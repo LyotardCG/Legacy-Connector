@@ -48,7 +48,7 @@ public final class ChatCommands1192 {
     public static void sendSigned(LocalPlayer player, String command) {
         sending = true;
         try {
-            player.connection.sendCommand(command);
+            player.connection.sendCommand(org.kylebeep.legacyconnector.v1_20_1.migrate.GiveLines1201.now(command));
         } finally {
             sending = false;
         }
@@ -58,7 +58,7 @@ public final class ChatCommands1192 {
     public static boolean sendUnsigned(LocalPlayer player, String command) {
         sending = true;
         try {
-            return player.connection.sendUnsignedCommand(command);
+            return player.connection.sendUnsignedCommand(org.kylebeep.legacyconnector.v1_20_1.migrate.GiveLines1201.now(command));
         } finally {
             sending = false;
         }

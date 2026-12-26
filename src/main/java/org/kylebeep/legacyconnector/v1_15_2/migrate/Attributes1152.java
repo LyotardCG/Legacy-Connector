@@ -12,8 +12,8 @@ import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime;
 
 /**
- * The attribute suppliers of Minecraft 1.15.2 mods' entity types. A 1.15 mod never registered one (1.15 built each entity's attribute map in its
- * constructor, {@code registerAttributes()}); without one, 1.21.1 cannot construct the entity. Every entity type of a 1.15.2 mod that has no supplier
+ * The attribute suppliers of Minecraft 1.15.2, 1.14.4 and 1.13.2 mods' entity types. Such a mod never registered one (1.15 built each entity's attribute map in its
+ * constructor, {@code registerAttributes()}); without one, 1.21.1 cannot construct the entity. Every entity type of such a mod that has no supplier
  * when the native attribute creation event runs gets one holding every registered attribute at its default (mob defaults where 1.15's {@code Mob} set
  * them); the entity's own {@code registerAttributes()} then sets its values ({@code Attributes1152Pass}). A type that is not a living entity never reads it.
  */
@@ -26,7 +26,7 @@ public final class Attributes1152 {
         AttributeSupplier all = null;
         for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
             String ns = BuiltInRegistries.ENTITY_TYPE.getKey(type).getNamespace();
-            if (!"1.15.2".equals(Forge1201Runtime.sourceVersion(ns))) continue;
+            if (!Forge1201Runtime.before1165(Forge1201Runtime.sourceVersion(ns))) continue;
             EntityType<? extends LivingEntity> living = (EntityType<? extends LivingEntity>) type;
             if (DefaultAttributes.hasSupplier(living)) continue;
             if (all == null) all = everyAttribute();

@@ -22,6 +22,7 @@ public final class Placements1171 {
     public static final PlacementModifierType<Spread32Above> SPREAD_32_ABOVE = () -> Spread32Above.CODEC;
     public static final PlacementModifierType<ModDecorator> MOD_DECORATOR = () -> ModDecorator.CODEC;
     public static final PlacementModifierType<ProbabilityFilter> PROBABILITY = () -> ProbabilityFilter.CODEC;
+    public static final PlacementModifierType<BelowSeaLevelOr> BELOW_SEA_LEVEL_OR = () -> BelowSeaLevelOr.CODEC;
     public static final PlacementModifierType<StateConditions> STATE_CONDITIONS = () -> StateConditions.CODEC;
 
     static void register(IEventBus modBus) {
@@ -30,7 +31,9 @@ public final class Placements1171 {
         types.register("spread_32_above_1171", () -> SPREAD_32_ABOVE);
         types.register("mod_decorator_1171", () -> MOD_DECORATOR);
         types.register("probability_1171", () -> PROBABILITY);
+        types.register("below_sea_level_or_1165", () -> BELOW_SEA_LEVEL_OR);
         types.register("state_conditions_1165", () -> STATE_CONDITIONS);
+        org.kylebeep.legacyconnector.v1_15_2.migrate.Placements1152.register(types);
         types.register(modBus);
     }
 
@@ -51,6 +54,37 @@ public final class Placements1171 {
         @Override
         public PlacementModifierType<?> type() {
             return PROBABILITY;
+        }
+    }
+
+    /**
+     * The lava lakes' rule of 1.13 to 1.17: a position below the sea level stays, one at or above it with a chance of one in {@code chance}. 1.17 wrote the
+     * sea level as 63 ({@code y}); before, it was the level's (no {@code y}).
+     */
+    public static final class BelowSeaLevelOr extends net.minecraft.world.level.levelgen.placement.PlacementFilter {
+        static final MapCodec<BelowSeaLevelOr> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.mapCodec(i -> i.group(
+                com.mojang.serialization.Codec.INT.fieldOf("chance").forGetter(f -> f.chance),
+                com.mojang.serialization.Codec.INT.optionalFieldOf("y").forGetter(f -> f.y)).apply(i, BelowSeaLevelOr::new));
+        private final int chance;
+        private final java.util.Optional<Integer> y;
+
+        public BelowSeaLevelOr(int chance, java.util.Optional<Integer> y) {
+            this.chance = Math.max(1, chance);
+            this.y = y;
+        }
+
+        @Override
+        protected boolean shouldPlace(PlacementContext context, RandomSource random, BlockPos pos) {
+            return keeps(random, pos.getY(), y.orElseGet(() -> context.getLevel().getSeaLevel()));
+        }
+
+        boolean keeps(RandomSource random, int height, int seaLevel) {
+            return height < seaLevel || random.nextInt(chance) == 0;
+        }
+
+        @Override
+        public PlacementModifierType<?> type() {
+            return BELOW_SEA_LEVEL_OR;
         }
     }
 
@@ -102,7 +136,9 @@ public final class Placements1171 {
             int bottom = context.getLevel().getMinBuildHeight();
             int height = context.getHeight(heightmap, pos.getX(), pos.getZ());
             if (height <= bottom) return Stream.of();
-            return Stream.of(new BlockPos(pos.getX(), bottom + random.nextInt((height - bottom) * 2), pos.getZ()));
+            // over the overworld's ground from 0 up, where the world of 1.16 and 1.17 began: counts are chosen for its share of tries that hit the surface
+            int from = org.kylebeep.legacyconnector.v1_15_2.migrate.Placements1152.Headroom.from(height, bottom);
+            return Stream.of(new BlockPos(pos.getX(), from + random.nextInt((height - from) * 2), pos.getZ()));
         }
 
         @Override
@@ -153,7 +189,7 @@ public final class Placements1171 {
         private final FeatureDecorator1171<?> decorator;
         private final DecoratorConfiguration1171 config;
 
-        ModDecorator(FeatureDecorator1171<?> decorator, DecoratorConfiguration1171 config) {
+        public ModDecorator(FeatureDecorator1171<?> decorator, DecoratorConfiguration1171 config) {
             this.decorator = decorator;
             this.config = config;
         }

@@ -12,6 +12,13 @@ public class WorldGenTaiga2 extends WorldGenAbstractTree {
 
     @Override
     public boolean generate(World worldIn, Random rand, BlockPos position) {
-        return org.kylebeep.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(worldIn, net.minecraft.data.worldgen.features.TreeFeatures.SPRUCE, rand, position);
+        return mcc$modernTree(worldIn, net.minecraft.data.worldgen.features.TreeFeatures.SPRUCE, rand, position);
+    }
+
+    @Override
+    protected void mcc$drawHeight(Random rand) {
+        rand.nextInt(4);
+        rand.nextInt(2);
+        rand.nextInt(2);
     }
 }

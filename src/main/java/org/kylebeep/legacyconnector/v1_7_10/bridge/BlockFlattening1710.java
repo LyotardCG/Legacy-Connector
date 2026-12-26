@@ -212,8 +212,7 @@ public final class BlockFlattening1710 {
     /** The subtype's name key (1.7.10 named a placed block's subtype by its ItemBlock), or null for the block's own. */
     private static String description(ItemBlock ib, int damage) {
         try {
-            String name = ib.getUnlocalizedName(new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(ib, 1, damage));
-            return name == null || name.isEmpty() ? null : name + ".name";
+            return ShownNames1710.key(ib, new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(ib, 1, damage));
         } catch (RuntimeException | LinkageError e) {
             return null;
         }

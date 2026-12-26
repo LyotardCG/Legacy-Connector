@@ -27,6 +27,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeFeature;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,6 +42,8 @@ public final class LegacyBiomes {
     /** Decoration step "vegetal_decoration". */
     private static final int VEGETAL_DECORATION = 9;
     private static volatile Map<ResourceLocation, BiomeGenBase> byId = Map.of();
+    /** The mods' biomes in the place of vanilla ones, by the modern biome they generate as. */
+    private static volatile Map<ResourceLocation, BiomeGenBase> replaced = Map.of();
     private static boolean hooked;
     /** Chunks the legacy biome decoration ran in (diagnostics). */
     public static final java.util.concurrent.atomic.AtomicInteger DECORATED = new java.util.concurrent.atomic.AtomicInteger();
@@ -84,9 +87,11 @@ public final class LegacyBiomes {
             }
         }
         byId = map;
+        replaced = findReplaced();
         if (!hooked) {
             hooked = true;
             LegacyBiomeFeature.addHook(LegacyBiomes::decorate);
+            LegacyBiomeFeature.addVanillaHook(LegacyBiomes::decorateReplaced);
             WorldGenBridge.hook();
         }
         return out;
@@ -94,9 +99,85 @@ public final class LegacyBiomes {
 
     /** Whether the chunk is decorated as a legacy biome (by the biome at its centre, as {@link #decorate} picks it). */
     static boolean isLegacyChunk(WorldGenLevel level, int chunkX, int chunkZ) {
-        if (byId.isEmpty()) return false;
+        if (byId.isEmpty() && replaced.isEmpty()) return false;
         BlockPos center = new BlockPos((chunkX << 4) + 8, level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, (chunkX << 4) + 8, (chunkZ << 4) + 8), (chunkZ << 4) + 8);
-        return level.getBiome(center).unwrapKey().map(k -> byModernId(k.location()) != null).orElse(false);
+        return level.getBiome(center).unwrapKey().map(k -> byModernId(k.location()) != null || replaced.containsKey(k.location())).orElse(false);
+    }
+
+    /**
+     * The mods' biomes that took a vanilla biome's place, by its modern id. Where several legacy biomes generate as one modern biome (Forest and Forest
+     * Hills), the main one decides. Not the Nether's: 1.7.10's chunk provider there never asked the biome to decorate.
+     */
+    static Map<ResourceLocation, BiomeGenBase> findReplaced() {
+        Map<ResourceLocation, BiomeGenBase> out = new java.util.LinkedHashMap<>();
+        for (BiomeGenBase b : BiomeGenBase.getBiomeGenArray()) {
+            if (b == null || b.biomeID == 8 || !b.mcc$replacesVanilla()) continue;
+            ResourceLocation id = LegacyEntitySpawns.modernBiome(b);
+            if (id != null && id.getNamespace().equals("minecraft") && LegacyEntitySpawns.legacyBiome(id) == b) out.put(id, b);
+        }
+        return out;
+    }
+
+    /**
+     * A vanilla biome a mod replaced stays the modern biome and gets the mod's decorator as one more feature. A biome built around the game's own has the
+     * game decorate first, which the modern biome does; one that is all the mod's grows its trees and grass itself, so the modern ones are taken out.
+     */
+    public static void contributeReplaced(Map<String, Supplier<byte[]>> out) {
+        findReplaced().forEach((id, b) -> {
+            String file = "data/legacyconnector/neoforge/biome_modifier/vanilla_biome/" + id.getPath();
+            JsonObject add = new JsonObject();
+            add.addProperty("type", "neoforge:add_features");
+            add.addProperty("biomes", id.toString());
+            add.addProperty("features", "legacyconnector:legacy_vanilla_biome");
+            add.addProperty("step", "vegetal_decoration");
+            byte[] bytes = GSON.toJson(add).getBytes(StandardCharsets.UTF_8);
+            out.put(file + ".json", () -> bytes);
+            JsonArray gone = new JsonArray();
+            boolean around = b.mcc$gameBiomeWithin() != null;
+            // the game's decorator made the trees of every biome but the roofed forest, whose biome class did: a mod's biome around it brings its own
+            if (!around || b.biomeID == 29 && ownTrees(b)) {
+                JsonArray steps = template(id.getPath()).getAsJsonArray("features");
+                if (steps != null && steps.size() > VEGETAL_DECORATION) {
+                    for (JsonElement f : steps.get(VEGETAL_DECORATION).getAsJsonArray()) {
+                        String feature = f.isJsonPrimitive() ? f.getAsString() : "";
+                        if (isTrees(feature) || !around && isGrass(feature)) gone.add(feature);
+                    }
+                }
+            }
+            if (!gone.isEmpty()) {
+                JsonObject remove = new JsonObject();
+                remove.addProperty("type", "neoforge:remove_features");
+                remove.addProperty("biomes", id.toString());
+                remove.add("features", gone);
+                remove.addProperty("steps", "vegetal_decoration");
+                byte[] removed = GSON.toJson(remove).getBytes(StandardCharsets.UTF_8);
+                out.put(file + "_without_trees.json", () -> removed);
+            }
+            LOG.info("{} is decorated by {} of {} as well{}", id, b.getClass().getSimpleName(), b.mcc$owner, gone.isEmpty() ? "" : ", in place of " + gone);
+        });
+    }
+
+    private static boolean isTrees(String feature) {
+        return feature.contains("tree") || feature.endsWith(":dark_forest_vegetation") || feature.endsWith(":birch_tall");
+    }
+
+    private static boolean isGrass(String feature) {
+        return feature.contains("grass") || feature.contains("bamboo") || feature.contains("vines");
+    }
+
+    /** Whether the biome picks other trees than the game's biome it was built around. */
+    private static boolean ownTrees(BiomeGenBase b) {
+        BiomeGenBase game = b.mcc$gameBiomeWithin();
+        try {
+            for (int seed = 0; seed < 64; seed++) {
+                var mine = b.getRandomWorldGenForTrees(new Random(seed));
+                var its = game.getRandomWorldGenForTrees(new Random(seed));
+                if ((mine == null ? null : mine.getClass()) != (its == null ? null : its.getClass())) return true;
+            }
+        } catch (RuntimeException | LinkageError e) {
+            // cannot tell: the modern trees stay
+        }
+        return false;
     }
 
     public static BiomeGenBase byModernId(ResourceLocation id) {
@@ -230,7 +311,7 @@ public final class LegacyBiomes {
     private static List<net.minecraft.tags.TagKey<net.minecraft.world.level.biome.Biome>> biomeTagKeys() {
         List<net.minecraft.tags.TagKey<net.minecraft.world.level.biome.Biome>> keys = new ArrayList<>();
         for (Class<?> holder : new Class<?>[] {net.minecraft.tags.BiomeTags.class, net.minecraftforge.common.Tags.Biomes.class}) {
-            for (var f : holder.getFields()) {
+            for (var f : Declared.publicFields(holder)) {
                 if (!java.lang.reflect.Modifier.isStatic(f.getModifiers()) || !net.minecraft.tags.TagKey.class.isAssignableFrom(f.getType())) continue;
                 try {
                     @SuppressWarnings("unchecked")
@@ -287,6 +368,13 @@ public final class LegacyBiomes {
         JsonObject json = template(templateFor(b));
         json.addProperty("temperature", b.temperature);
         json.addProperty("downfall", Math.max(0.0F, Math.min(1.0F, b.rainfall)));
+        // how many animals a new chunk gets; the template's own rate is what the default stands for
+        try {
+            float chance = b.getSpawningChance();
+            if (chance != 0.1F) json.addProperty("creature_spawn_probability", Math.max(0.0F, Math.min(0.9999999F, chance)));
+        } catch (RuntimeException | LinkageError e) {
+            // the template's
+        }
         json.addProperty("has_precipitation", b.getEnableSnow() || b.canSpawnLightningBolt());
         applySpawnLists(json, b);
         JsonObject effects = json.getAsJsonObject("effects");
@@ -294,18 +382,7 @@ public final class LegacyBiomes {
             effects = new JsonObject();
             json.add("effects", effects);
         }
-        // The colours are the legacy biome's own, never the template's: a wet warm biome took the swamp template, whose swamp grass
-        // modifier and foliage colour painted LOTR's Shire (and every other wet biome) in swamp greys over its own colours. Only a
-        // legacy swamp keeps vanilla's swamp colouring, which its 1.7.10 class had too.
-        if (!(b instanceof legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenSwamp)) {
-            effects.remove("grass_color_modifier");
-            effects.remove("grass_color");
-            effects.remove("foliage_color");
-        }
-        int grass = safeColor(() -> b.getBiomeGrassColor(0, 64, 0), 0x91BD59);
-        int foliage = safeColor(() -> b.getBiomeFoliageColor(0, 64, 0), 0x77AB2F);
-        if (grass != 0x91BD59) effects.addProperty("grass_color", grass & 0xFFFFFF);
-        if (foliage != 0x77AB2F) effects.addProperty("foliage_color", foliage & 0xFFFFFF);
+        colours(effects, b);
         effects.addProperty("water_color", waterColor(safeColor(b::getWaterColorMultiplier, b.waterColorMultiplier)));
         effects.addProperty("sky_color", safeColor(() -> b.getSkyColorByTemp(b.temperature), 0x78A7FF) & 0xFFFFFF);
         JsonArray steps = json.getAsJsonArray("features");
@@ -361,7 +438,7 @@ public final class LegacyBiomes {
                     }
                     JsonObject o = new JsonObject();
                     o.addProperty("type", typeId.toString());
-                    o.addProperty("weight", entry.itemWeight);
+                    o.addProperty("weight", LegacyEntitySpawns.presentWeight(entry, types[i], entries));
                     o.addProperty("minCount", Math.max(1, entry.minGroupCount));
                     o.addProperty("maxCount", Math.max(Math.max(1, entry.minGroupCount), entry.maxGroupCount));
                     lists[target].add(o);
@@ -378,16 +455,37 @@ public final class LegacyBiomes {
      * grey and tinted with the whole colour, so the multiplier applies to the default blue.
      */
     static int waterColor(int multiplier) {
-        int out = 0;
-        for (int shift = 0; shift <= 16; shift += 8) out |= ((DEFAULT_WATER >> shift & 0xFF) * (multiplier >> shift & 0xFF) / 255) << shift;
-        return out;
+        return org.kylebeep.legacyconnector.core.worldgen.LegacyClimate.modernWater(multiplier);
     }
 
-    private static final int DEFAULT_WATER = 0x3F76E4;
+    /** The climates mods wrote into the game's own biomes, as biome modifiers on the modern biomes (config {@code legacy.biomeClimate}). */
+    public static void contributeClimates(Map<String, Supplier<byte[]>> out) {
+        if (!org.kylebeep.legacyconnector.core.LegacyConfig.biomeClimate()) return;
+        BiomeGenBase.mcc$climateChanges().forEach((legacy, change) -> {
+            ResourceLocation id = LegacyEntitySpawns.modernBiome(legacy);
+            // several legacy biomes can stand on one modern biome (Desert and DesertHills): the main one decides, a variant edited alone changes nothing
+            if (id == null || !id.getNamespace().equals("minecraft") || LegacyEntitySpawns.legacyBiome(id) != legacy) return;
+            org.kylebeep.legacyconnector.core.worldgen.LegacyClimateModifier.contribute(out, "1710", id, change);
+        });
+    }
+
+    /**
+     * The colours are the legacy biome's own, never the template's: a wet warm biome took the swamp template, whose swamp grass modifier and foliage
+     * colour painted every wet biome in swamp greys over its own colours. Only a biome whose grass is the 1.7.10 swamp's or
+     * roofed forest's takes the game's modifier for it.
+     */
+    static void colours(JsonObject effects, BiomeGenBase b) {
+        int mapGrass = b.mcc$mapGrass(0, 64, 0), mapFoliage = b.mcc$mapFoliage(0, 64, 0);
+        String modifier = b.mcc$grassModifier(biome -> org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHosts.overrides(biome.getClass(), "getBiomeGrassColor",
+                int.class, int.class, int.class));
+        org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.write(effects, safeColor(() -> b.getBiomeGrassColor(0, 64, 0), mapGrass), mapGrass,
+                safeColor(() -> b.getBiomeFoliageColor(0, 64, 0), mapFoliage), mapFoliage, modifier);
+    }
 
     private static int safeColor(Supplier<Integer> s, int fallback) {
         try {
-            return s.get();
+            // without the BiomeEvent listeners, which are asked as the colour is drawn (BiomeColors1710)
+            return org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.probe(s).value();
         } catch (RuntimeException | LinkageError e) {
             return fallback;
         }
@@ -444,20 +542,29 @@ public final class LegacyBiomes {
     // ------------------------------------------------------------------ decoration
 
     private static boolean decorate(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
+        return decorate(ctx, byId);
+    }
+
+    private static boolean decorateReplaced(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
+        return decorate(ctx, replaced);
+    }
+
+    private static boolean decorate(FeaturePlaceContext<NoneFeatureConfiguration> ctx, Map<ResourceLocation, BiomeGenBase> biomes) {
         WorldGenLevel level = ctx.level();
         BlockPos origin = ctx.origin();
         int chunkX = origin.getX() >> 4;
         int chunkZ = origin.getZ() >> 4;
         BlockPos center = new BlockPos((chunkX << 4) + 8, level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, (chunkX << 4) + 8, (chunkZ << 4) + 8), (chunkZ << 4) + 8);
-        BiomeGenBase legacy = level.getBiome(center).unwrapKey().map(k -> byModernId(k.location())).orElse(null);
+        BiomeGenBase legacy = level.getBiome(center).unwrapKey().map(k -> biomes.get(k.location())).orElse(null);
         if (legacy == null) {
-            if (SKIPPED_LOGGED.incrementAndGet() <= 5) {
+            if (biomes == byId && SKIPPED_LOGGED.incrementAndGet() <= 5) {
                 LOG.info("Legacy decoration skipped at chunk {} {}: biome at {} is {}", chunkX, chunkZ, center, level.getBiome(center).unwrapKey().orElse(null));
             }
             return false;
         }
         if (DECORATED.incrementAndGet() <= 5) LOG.info("Legacy decoration of chunk {} {} in {}", chunkX, chunkZ, legacy.mcc$modernId());
-        applySurface(level, chunkX, chunkZ, legacy);
+        // a biome built around the game's has the game's ground too
+        if (biomes == byId || legacy.mcc$gameBiomeWithin() == null) applySurface(level, chunkX, chunkZ, legacy, biomes);
         // 1.7.10 seeded each chunk's decoration from the world seed and chunk position.
         Random rand = new Random(level.getSeed());
         long a = rand.nextLong() / 2L * 2L + 1L;
@@ -469,15 +576,15 @@ public final class LegacyBiomes {
         // the chunk upgrade failed and the server waited for its spawn area for ever.
         World world = World.mcc$wrap(level);
         org.kylebeep.legacyconnector.core.LegacyModLocks.generation(org.kylebeep.legacyconnector.core.LegacyModLocks.of(legacy),
-                () -> {
+                () -> world.mcc$reading(() -> {
                     // coremod place BIOME_DECORATOR (ChunkProviderGenerate.populate's biome.decorate call): a hook that decorated leaves the biome's own out
                     if (!CoremodSitesGen.biomeDecorator(legacy, world, rand, chunkX << 4, chunkZ << 4)) legacy.decorate(world, rand, chunkX << 4, chunkZ << 4);
-                });
+                }));
         return true;
     }
 
     /** The legacy biome's topBlock/fillerBlock replace grass/dirt in its columns (what genTerrainBlocks did). */
-    private static void applySurface(WorldGenLevel level, int chunkX, int chunkZ, BiomeGenBase legacy) {
+    private static void applySurface(WorldGenLevel level, int chunkX, int chunkZ, BiomeGenBase legacy, Map<ResourceLocation, BiomeGenBase> biomes) {
         Block top = legacy.topBlock;
         Block filler = legacy.fillerBlock;
         if ((top == null || top == Blocks.grass) && (filler == null || filler == Blocks.dirt)) return;
@@ -490,7 +597,7 @@ public final class LegacyBiomes {
                 int z = (chunkZ << 4) + dz;
                 int y = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z) - 1;
                 pos.set(x, y, z);
-                if (level.getBiome(pos).unwrapKey().map(k -> byModernId(k.location()) != legacy).orElse(true)) continue;
+                if (level.getBiome(pos).unwrapKey().map(k -> biomes.get(k.location()) != legacy).orElse(true)) continue;
                 for (int depth = 0; depth < 4; depth++, pos.move(0, -1, 0)) {
                     BlockState s = level.getBlockState(pos);
                     if (depth == 0 && topState != null && s.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)) {

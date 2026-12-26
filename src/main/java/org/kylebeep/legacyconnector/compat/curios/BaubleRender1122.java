@@ -11,7 +11,6 @@ import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
@@ -56,7 +55,8 @@ public final class BaubleRender1122 implements ICurioRenderer {
             @SuppressWarnings("unchecked") PlayerModel<AbstractClientPlayer> playerModel = (PlayerModel<AbstractClientPlayer>) model;
             if (renderer != null) LegacyPlayerLayer1122.pose(renderer.getMainModel(), playerModel, player);
         }
-        RenderContext.beginWorld(pose, buffers, light, LivingEntityRenderer.getOverlayCoords(player, 0.0F));
+        // Baubles' layer answered false to shouldCombineTextures: a hurt player's baubles were not reddened
+        RenderContext.beginWorld(pose, buffers, light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
         try {
             draw(bauble, legacyStack, legacyPlayer, IRenderBauble.RenderType.BODY, partialTicks);
             float yaw = player.yHeadRotO + (player.yHeadRot - player.yHeadRotO) * partialTicks;

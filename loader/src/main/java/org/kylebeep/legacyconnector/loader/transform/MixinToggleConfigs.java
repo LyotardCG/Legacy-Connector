@@ -22,7 +22,7 @@ import org.objectweb.asm.tree.FieldNode;
 
 /**
  * Mixin configs a 1.12.2 mod switches on and off through annotated config fields ({@code @MixinConfig(name)} on a Forge {@code @Config}
- * class, {@code @MixinConfig.MixinToggle(earlyMixin, lateMixin, defaultValue)} and {@code @MixinConfig.CompatHandling(modid, desired,
+ * class, {@code @MixinConfig.MixinToggle(mixinJson, earlyMixin, lateMixin, defaultValue)} and {@code @MixinConfig.CompatHandling(modid, desired,
  * disableMixin)} on its boolean fields). On 1.12.2 the booter library reads these before the game starts and queues only the configs whose
  * field is true in {@code config/<name>.cfg} (the field's default when the file or the line is missing), dropping a config when a mod its
  * compat handling names is present or absent against its wish. The library's loading plugin does not run here, and {@link LegacyMixinConfigs}
@@ -30,7 +30,10 @@ import org.objectweb.asm.tree.FieldNode;
  *
  * <p>The decision follows the original's text matching exactly: the {@code B:} lines of the file are joined, and a field counts as set when
  * {@code B:"name"=} or {@code B:name=} occurs, as true when {@code B:"name"=true} or {@code B:name=true} does ({@code name} is the field's
- * {@code @Config.Name}, else its field name). Not covered: configs a mod queues from code through the library's registry API, and the
+ * {@code @Config.Name}, else its field name). Newer booters name the config in {@code mixinJson} (the early and late names are deprecated there; all
+ * that are set are switched) and may ask for the opposite value ({@code condition = FALSE}). Not covered: conditions on numbers, texts and lists
+ * (such a field counts by its default), compat handlings limited to a mod's name or version range (the mod id alone counts), toggles on single
+ * mixin classes ({@code ConfigToggle}), configs a mod queues from code through the library's registry API, and the
  * library's own switch that overrides compatibility checks (off by default).
  */
 public final class MixinToggleConfigs {
@@ -38,6 +41,7 @@ public final class MixinToggleConfigs {
     private static final String TOGGLE_SUFFIX = "fermiumbooter/annotations/MixinConfig$MixinToggle;";
     private static final String COMPAT_SUFFIX = "fermiumbooter/annotations/MixinConfig$CompatHandling;";
     private static final String COMPATS_SUFFIX = "fermiumbooter/annotations/MixinConfig$CompatHandlings;";
+    private static final String COMPAT_CONTAINER_SUFFIX = "fermiumbooter/annotations/MixinConfig$CompatHandlingContainer;";
     private static final String NAME_SUFFIX = "/common/config/Config$Name;";
     private static final byte[] MARKER = "fermiumbooter/annotations/MixinConfig$MixinToggle".getBytes(StandardCharsets.US_ASCII);
 
@@ -55,8 +59,8 @@ public final class MixinToggleConfigs {
     /** One compat handling: the config is dropped when {@code modid}'s presence is not {@code desired} and {@code disableMixin} is set. */
     public record Compat(String modid, boolean desired, boolean disableMixin) {}
 
-    /** One toggled field. */
-    public record Toggle(String key, String earlyMixin, String lateMixin, boolean defaultValue, List<Compat> compat) {}
+    /** One toggled field: the mixin configs it switches, and the {@code condition} its value has to meet ({@code TRUE} unless the mod names another). */
+    public record Toggle(String key, List<String> configs, boolean defaultValue, String condition, List<Compat> compat) {}
 
     /** The toggles of one {@code @MixinConfig} class, read from {@code config/<cfgName>.cfg}. */
     public record Group(String cfgName, List<Toggle> toggles) {}
@@ -82,8 +86,13 @@ public final class MixinToggleConfigs {
                 AnnotationNode named = find(field.visibleAnnotations, NAME_SUFFIX);
                 String key = named != null && value(named, "value") instanceof String s ? s : field.name;
                 Object def = value(toggle, "defaultValue");
-                toggles.add(new Toggle(key, (String) value(toggle, "earlyMixin"), (String) value(toggle, "lateMixin"),
-                        Boolean.TRUE.equals(def), compat(field.visibleAnnotations)));
+                List<String> configs = new ArrayList<>();
+                for (String member : new String[] {"mixinJson", "earlyMixin", "lateMixin"}) {
+                    if (value(toggle, member) instanceof String s && !s.isEmpty()) configs.add(s);
+                }
+                // ASM gives an enum constant as {descriptor, name}
+                String condition = value(toggle, "condition") instanceof String[] c ? c[1] : "TRUE";
+                toggles.add(new Toggle(key, configs, Boolean.TRUE.equals(def), condition, compat(field.visibleAnnotations)));
             }
             if (!toggles.isEmpty()) groups.add(new Group(name instanceof String s ? s : null, toggles));
         }
@@ -105,17 +114,18 @@ public final class MixinToggleConfigs {
                         if (c.disableMixin && c.modid != null && modPresent.test(c.modid) != c.desired) on = false;
                     }
                 }
-                if (t.earlyMixin != null) out.merge(t.earlyMixin, on, Boolean::logicalOr);
-                if (t.lateMixin != null) out.merge(t.lateMixin, on, Boolean::logicalOr);
+                for (String config : t.configs) out.merge(config, on, Boolean::logicalOr);
             }
         }
         return out;
     }
 
-    /** The field's value in the config text, or its default when the text does not set it. */
+    /** Whether the field's value in the config text meets its condition; the field's default when the text does not set it. */
     private static boolean switchedOn(Toggle t, String text) {
+        boolean negated = t.condition.equals("FALSE");
+        if (!negated && !t.condition.equals("TRUE")) return t.defaultValue;
         if (!text.contains("B:\"" + t.key + "\"=") && !text.contains("B:" + t.key + "=")) return t.defaultValue;
-        return text.contains("B:\"" + t.key + "\"=true") || text.contains("B:" + t.key + "=true");
+        return negated != (text.contains("B:\"" + t.key + "\"=true") || text.contains("B:" + t.key + "=true"));
     }
 
     /**
@@ -180,7 +190,7 @@ public final class MixinToggleConfigs {
         List<Compat> out = new ArrayList<>();
         for (AnnotationNode a : annotations) {
             if (a.desc.endsWith(COMPAT_SUFFIX)) out.add(compatOf(a));
-            else if (a.desc.endsWith(COMPATS_SUFFIX) && value(a, "value") instanceof List<?> list) {
+            else if ((a.desc.endsWith(COMPATS_SUFFIX) || a.desc.endsWith(COMPAT_CONTAINER_SUFFIX)) && value(a, "value") instanceof List<?> list) {
                 for (Object o : list) if (o instanceof AnnotationNode n) out.add(compatOf(n));
             }
         }

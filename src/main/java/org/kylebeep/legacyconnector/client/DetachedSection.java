@@ -49,6 +49,8 @@ public final class DetachedSection {
     private List<BlockEntity> blockEntities = List.of();
     private int x, y, z;
     private boolean dirty = true;
+    /** What the last compile found (layers, which faces see each other), or null before the first one. */
+    private net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.CompiledChunk compiled;
     private boolean released;
 
     private DetachedSection(Object owner, int x, int y, int z) {
@@ -73,6 +75,7 @@ public final class DetachedSection {
         this.y = y;
         this.z = z;
         dirty = true;
+        compiled = null;
     }
 
     public void markDirty() {
@@ -83,8 +86,33 @@ public final class DetachedSection {
         return dirty;
     }
 
+    /** The last compile's result, or null while the section has none at its place. */
+    public net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.CompiledChunk compiled() {
+        return compiled;
+    }
+
+    /** A compile's result as the game describes its own sections. */
+    static final class Compiled extends net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.CompiledChunk {
+        private final net.minecraft.client.renderer.chunk.VisibilitySet faces;
+
+        Compiled(java.util.Collection<RenderType> layers, net.minecraft.client.renderer.chunk.VisibilitySet faces) {
+            hasBlocks.addAll(layers);
+            this.faces = faces;
+        }
+
+        @Override
+        public boolean facesCanSeeEachother(net.minecraft.core.Direction a, net.minecraft.core.Direction b) {
+            return faces.visibilityBetween(a, b);
+        }
+    }
+
     public BlockPos origin() {
         return new BlockPos(x, y, z);
+    }
+
+    /** Sodium has the section at this place and draws it in every view. */
+    boolean drawnBySodium() {
+        return org.kylebeep.legacyconnector.compat.SodiumSecondView.holds(x, y, z);
     }
 
     /** Frees the vertex buffers; the section compiles again when it is used. */
@@ -94,6 +122,7 @@ public final class DetachedSection {
         buffers.clear();
         blockEntities = List.of();
         dirty = true;
+        compiled = null;
     }
 
     /** Frees the section for good. */
@@ -151,6 +180,7 @@ public final class DetachedSection {
                     buffer.bind();
                     buffer.upload(e.getValue()); // closes the mesh
                 }
+                compiled = new Compiled(results.renderedLayers.keySet(), results.visibilitySet);
                 results.renderedLayers.clear();
                 VertexBuffer.unbind();
                 List<BlockEntity> bes = new ArrayList<>(results.blockEntities);

@@ -177,7 +177,8 @@ def main():
         cmd += ["-Dforgewrapper.librariesDir=" + str(libs), "-Dforgewrapper.installer=" + str(installer),
                 "-Dforgewrapper.minecraft=" + str(mc_jar)]
     if a.control:
-        cmd += ["-Dlegacyconnector.screenshotTest=true", "-Dlegacyconnector.shotScenario=control",
+        cmd += ["-Dfml.queryResult=confirm", "-Dfml.doNotBackup=true",  # nobody answers the question about missing mods here
+                "-Dlegacyconnector.screenshotTest=true", "-Dlegacyconnector.shotScenario=control",
                 "-Dlegacyconnector.shotWorldType=" + a.world_type,
                 "-Dlegacyconnector.shotRenderDistance=%d" % a.render_distance]
     for e in a.extra_jvm:

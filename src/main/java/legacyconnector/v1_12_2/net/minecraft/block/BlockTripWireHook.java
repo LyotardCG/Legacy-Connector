@@ -10,6 +10,7 @@ import legacyconnector.v1_12_2.net.minecraft.creativetab.CreativeTabs;
 import legacyconnector.v1_12_2.net.minecraft.util.EnumFacing;
 import legacyconnector.v1_12_2.net.minecraft.util.Mirror;
 import legacyconnector.v1_12_2.net.minecraft.util.Rotation;
+import legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess;
 
@@ -24,6 +25,11 @@ public class BlockTripWireHook extends Block {
         setDefaultState(blockState.getBaseState().withProperty(FACING, EnumFacing.NORTH).withProperty(POWERED, false).withProperty(ATTACHED, false));
         setCreativeTab(CreativeTabs.REDSTONE);
         setTickRandomly(true);
+    }
+
+    @Override
+    public AxisAlignedBB getCollisionBoundingBox(IBlockState blockState, IBlockAccess worldIn, BlockPos pos) {
+        return NULL_AABB;
     }
 
     @Override

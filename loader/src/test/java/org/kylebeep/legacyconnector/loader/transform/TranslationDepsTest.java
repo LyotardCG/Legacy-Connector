@@ -97,4 +97,74 @@ class TranslationDepsTest {
         });
         assertFalse(TranslationDeps.active());
     }
+
+    private static ClassInfo mixin(String name, String target, String method) {
+        ClassInfo c = new ClassInfo(name, "java/lang/Object", java.util.List.of(), 1);
+        c.mixinTargets = java.util.List.of(target);
+        c.mixinMethods = java.util.Set.of(method);
+        return c;
+    }
+
+    @Test void whatOtherMixinsAddIsAskedPerMember() throws Exception {
+        Map<String, ClassInfo> set = new HashMap<>(Map.of("m/A", mixin("m/A", "game/Level", "a()V"), "m/B", mixin("m/B", "game/Item", "b()V")));
+        TranslationDeps deps = new TranslationDeps((kind, q) -> kind + "!");
+        deps.during(() -> {
+            assertEquals(java.util.Set.of("m/A"), PeerMixins.of(deps.peers(set)).adding("game/Level", "a()V"));
+            assertEquals(java.util.Set.of(), PeerMixins.of(deps.peers(set)).adding("game/Level", "b()V"));
+            assertEquals(java.util.Set.of(), PeerMixins.of(deps.peers(set)).adding("game/Other", null));
+            return null;
+        });
+        assertFalse(deps.whole(), "asked by name, not read by walking the set");
+        assertEquals(Map.of("mixin-adds\tgame/Level a()V", "mixin-adds!", "mixin-adds\tgame/Level b()V", "mixin-adds!", "mixin-adds\tgame/Other", "mixin-adds!"), deps.answers());
+    }
+
+    @Test void whatTheScanOfAPeerAskedBelongsToWhoeverLooksItUp() throws Exception {
+        Map<String, ClassInfo> set = peers("lib/Base", "lib/Other");
+        set.get("lib/Base").asked = TranslationDeps.asked(() -> TranslationDeps.record("native-presence", "nat/Lib", () -> "true"));
+        TranslationDeps user = new TranslationDeps(answers(Map.of(), Map.of())), other = new TranslationDeps(answers(Map.of(), Map.of()));
+        user.during(() -> user.peers(set).get("lib/Base"));
+        other.during(() -> other.peers(set).get("lib/Other"));
+        assertEquals("true", user.answers().get("native-presence\tnat/Lib"));
+        assertNull(other.answers().get("native-presence\tnat/Lib"));
+    }
+
+    /** A kind nobody answers makes its jar translate again at every launch ({@code native-modid} did). */
+    @Test void everyRecordedKindHasAnAnswer() throws Exception {
+        java.util.Set<String> kinds = new java.util.TreeSet<>();
+        var call = java.util.regex.Pattern.compile("TranslationDeps\\s*\\.record\\(\\s*\"([a-z0-9-]+)\"");
+        Path src = Path.of("src/main/java");
+        try (var files = Files.walk(src)) {
+            for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                var m = call.matcher(Files.readString(p));
+                while (m.find()) kinds.add(m.group(1));
+            }
+        }
+        assertTrue(kinds.contains("native-modid") && kinds.size() > 10, kinds.toString());
+        for (String kind : kinds) {
+            String question = kind.equals("native-calls") ? "no/such/Name m()V Lx/Y;n()V" : "no/such/Name";
+            assertDoesNotThrow(() -> org.kylebeep.legacyconnector.loader.SetAnswers1201.launch(kind, question), kind);
+        }
+        assertThrows(IllegalArgumentException.class, () -> org.kylebeep.legacyconnector.loader.SetAnswers1201.launch("future-kind", "x"));
+    }
+
+    /** The first question of a launch builds the index of the set, which asks questions itself: none is lost. */
+    @Test void anAnswerMayAskQuestions() throws Exception {
+        TranslationDeps deps = new TranslationDeps((kind, q) -> "a");
+        deps.during(() -> {
+            deps.peers(peers("lib/Base")).get("lib/Base");
+            TranslationDeps.record("native-info", "x/X", () -> {
+                for (int i = 0; i < 100; i++) TranslationDeps.record("native-presence", "m/M" + i, () -> "true");
+                return "b";
+            });
+            return null;
+        });
+        assertEquals("a", deps.answers().get("peer\tlib/Base"));
+        assertEquals("b", deps.answers().get("native-info\tx/X"));
+        assertEquals(102, deps.answers().size());
+    }
+
+    @Test void theInterfacesOfTheLayerDoNotDependOnEarlierTranslations() {
+        assertTrue(Mc1201Hierarchy.isLayerMarker("org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyRaritySource"));
+        assertFalse(Mc1201Hierarchy.isLayerMarker("mod/Own"));
+    }
 }

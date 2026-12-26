@@ -64,6 +64,10 @@ legacyForge {
         minecraftVersion = project.parchment_minecraft_version
     }
 
+    // -PvanillaClean: also writes Minecraft as Mojang ships it, in Mojang's names and without NeoForge's patches. Sinytra Connector compares mixins with it and
+    // finds it in an installation's libraries folder; a development run has to name it (docs/wiki/Fabric-1.20.1.md). It stays in build/: never commit or upload it.
+    if (project.hasProperty('vanillaClean')) additionalMinecraftArtifacts.put('vanillaDeobfuscated', vanillaCleanJar.get().asFile)
+
     runs {
         client {
             client()
@@ -347,5 +351,6 @@ tasks.register('bundleJar', Jar) {
             def nested = zip.entries().findAll { it.name ==~ /(?i).*\.(jar|zip)/ }*.name
             if (nested) throw new GradleException("The distributable jar contains nested archives: ${nested}")
         }
+        failOnDeveloperClasses(archiveFile.get().asFile)
     }
 }

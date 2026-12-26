@@ -23,6 +23,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * them (a mod drawing its own skull type there) still have a target. Applied before mods' mixins (priority). Every 1.21.1 head (block, item, worn) asks
  * {@code getRenderType(type, profile)} and then {@code renderSkull(..., model, renderType)}; for a 1.16.5 mod's own skull type ({@link Skulls1165}) that
  * draw goes through the 1.16 method, as 1.16 drew every head, whose own body draws it the 1.21.1 way.
+ *
+ * <p>{@code getRenderType(type, profile)} kept its shape until 1.20.1, and every head asked it, vanilla's too: a 1.20.1 mod that gives the creeper head
+ * its own texture there is asked for every head again. The 1.21.1 method's answer goes through the old one, whose body returns it unchanged.
  */
 @Mixin(value = SkullBlockRenderer.class, priority = 100)
 public abstract class SkullRenderLegacy1165Mixin {
@@ -38,6 +41,26 @@ public abstract class SkullRenderLegacy1165Mixin {
         if (lc$drawType != null) return;   // the 1.16 method's own getRenderType call
         lc$pendingType = Skulls1165.isLegacyType(type) ? type : null;
         lc$pendingProfile = lc$pendingType != null && profile != null ? profile.gameProfile() : null;
+    }
+
+    /** The 1.21.1 method's answer while the old method is asked about it, and whether either of them runs for the other. */
+    private static RenderType lc$answer;
+    private static boolean lc$asking;
+
+    @Inject(method = "getRenderType(Lnet/minecraft/world/level/block/SkullBlock$Type;Lnet/minecraft/world/item/component/ResolvableProfile;)Lnet/minecraft/client/renderer/RenderType;",
+            at = @At("RETURN"), cancellable = true)
+    private static void lc$askOldMethod(SkullBlock.Type type, @Nullable ResolvableProfile profile, CallbackInfoReturnable<RenderType> cir) {
+        if (lc$asking) return;   // the old method was called itself: its injections ran
+        RenderType answer = cir.getReturnValue();
+        lc$asking = true;
+        lc$answer = answer;
+        try {
+            RenderType asked = getRenderType(type, profile == null ? null : profile.gameProfile());
+            if (asked != answer) cir.setReturnValue(asked);
+        } finally {
+            lc$asking = false;
+            lc$answer = null;
+        }
     }
 
     @Inject(method = "renderSkull(Lnet/minecraft/core/Direction;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/model/SkullModelBase;Lnet/minecraft/client/renderer/RenderType;)V",
@@ -80,8 +103,14 @@ public abstract class SkullRenderLegacy1165Mixin {
         }
     }
 
-    /** 1.16's {@code getRenderType(type, profile)} (1.21.1 takes a resolvable profile). */
+    /** 1.16-1.20.1's {@code getRenderType(type, profile)} (1.21.1 takes a resolvable profile). */
     private static RenderType getRenderType(SkullBlock.Type type, @Nullable GameProfile profile) {
-        return SkullBlockRenderer.getRenderType(type, profile == null ? null : new ResolvableProfile(profile));
+        if (lc$asking) return lc$answer;
+        lc$asking = true;
+        try {
+            return SkullBlockRenderer.getRenderType(type, profile == null ? null : new ResolvableProfile(profile));
+        } finally {
+            lc$asking = false;
+        }
     }
 }

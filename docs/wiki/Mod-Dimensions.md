@@ -15,6 +15,8 @@ Biome lookups need the mod's generation monitor (mods keep layer state in static
 looks up 8x8 quarts per hold of the lock and keeps them in a lock-free table, and the server thread reads that table first, so a
 mob asking for its biome does not wait for a worker populating a chunk. Mod dimensions leave out the game's stronghold rings
 (1.7.10 had none there; their placement sampled about a hundred thousand legacy biomes per dimension at every server start).
+A legacy mod that asks for the biome of a place gets the provider's answer for that block column, as its chunks kept it (`LegacyBiomeSource.exactLegacy`, 1.12.2:
+`LegacyBiomeSource1122.exactLegacy`); the modern chunk knows one biome per 4x4 columns only. A cell whose biome a mod changed since keeps the changed one.
 After `populate` the mods' IWorldGenerators run, as `Chunk.populateChunk` ran them; hooks that coremods patched around that pass
 run first (`LegacyChunkGenerator.addPopulationInterceptor`, a cancelled hook skips the pass): DragonAPI's `ChunkPopulationEvent`,
 from which ChromatiCraft places its dimension structures. Those are computed whole at startup into per-chunk buffers (about
@@ -38,6 +40,20 @@ verified yet.
 A pack may mix 1.7.10 and 1.12.2 mods. A library shipped for both versions (CodeChickenLib) or an API shaded by mods of both
 keeps one copy per version: the 1.12.2 jars' copy of every package that 1.7.10 jars also define is relocated, so each version's
 mods link to their own, and `Loader.isModLoaded` does not report a mod of the other version.
+
+## What a world asks its provider
+
+`World.isDaytime` and the biome of a place (`getBiomeGenForCoords`, `getBiome`) go to the mod's `WorldProvider` when its class answers them, as Forge did; the provider's default is the
+world's own answer. `getCloudHeight` defaults to the world type's. Transfers through a legacy teleporter, and an entity's own `travelToDimension` / `changeDimension`, multiply x and z by the two providers' `getMovementFactor` (8 for the Nether) before
+the teleporter runs, except to and from the End; a 1.7.10 teleporter still gets the unscaled coordinates as its arguments, as then. A 1.12.2 arrival stays 16 blocks inside the target world's border. The game's own portals and `/execute in` do
+not know the factor of a mod dimension.
+
+Making the land around an arrival can keep the server busy for seconds. The client's player stands still for that time, as in 1.7.10 and 1.12.2, where a player without the chunk it is in was not ticked; the server's place
+for an arriving player is the one the teleporter gave it (`LegacyTravel.tellPlace`), also when the portal was touched in the middle of the player's own tick (`doTick`).
+A portal touched while a movement packet is handled is not covered: `handleMovePlayer` then goes on with the packet's place until the client confirms the journey, as 1.12.2's `processPlayer` did.
+
+A 1.12.2 teleporter may ask for every block column around the arrival whether its chunk was made before (`isChunkGeneratedAt`). The answer comes from the table of the region file, as then (`SavedChunks`);
+a chunk 1.21.1 has saved half made counts as not made, since a mod told otherwise asks for it. Of a saved chunk only that state is read, once for each time it was saved.
 
 ## Eyes of ender and `/locate` in mod dimensions
 
@@ -86,6 +102,19 @@ Hardcore Ender Expansion and Mariculture have no dimension of their own (HEE rep
 only for a dimension that has no configured or inferred name; a named dimension is not registered under its number at all. A world saved
 under an older key keeps its chunks: when the folder of the dimension's key does not exist and the folder of another of its keys does
 (`dimensions/legacyconnector/dim_100`), the level uses that folder (`DimensionStorageFolderMixin`; also when names are turned off again).
+
+**Dimensions made while a world runs** (Mystcraft ages, RFTools dimensions, space stations: registered after loading, under another id than their
+provider type's) always have the id in their name: `mystcraft:myst_7`, `rftoolsdim:generic_7`. One type serves any number of them, so the plain name
+would go to whichever is asked for first, another one after a restart, and the folder with it (`LegacyDimensions.registered`,
+`Dimensions1122.registered`). Older versions did that for 1.12.2 mods: a dimension the mod registers from its saved data when the world starts and that
+has no folder yet takes the folder with the plain name over. The folder is moved, by ascending id, and `legacyconnector-former-key.txt` in it keeps the
+old key as an alias for the players saved there (`FormerKeys1122`).
+
+**A provider type without a dimension.** 1.7.10 mods register provider types while loading, and some register the dimension of the same id only when the
+server starts (Galacticraft), after the dimension data is written. Such a type gets a level under its own id. When no dimension ever comes (Mystcraft:
+`mystcraft:myst` is the type, the ages have their own ids) that level is a placeholder: its provider cannot be built, it stays empty without an
+error, no mod's world generators or world events run for it, and the dimension self test does not count it (`LegacyDimensions.emptyPlaceholder`).
+
 Players who logged out inside a named dimension under an old key, and commands naming the old key, no longer find it. The level.dat entry
 of an old key names a dimension type that no longer exists, so the game drops it as it loads.
 `LegacyDimensions.idOf` reads every key in force, and the layer's code asks it instead of parsing keys.
@@ -224,6 +253,27 @@ The same comparison against a reference copy of 1.7.10's terrain algorithm (`Mod
 hills, 3 seeds): border jump mean 1.84 -> 0.72 blocks, p95 4 -> 2, max 8 -> 2, with the same mean height (75.3 / 75.9)
 and roughness inside the biomes (mean jump 0.19 / 0.21; a rough biome alone: relief 12.0 / 14.5).
 
+## Unloading a dimension
+
+`DimensionManager.unloadWorld` works in 1.7.10 and 1.12.2 as Forge had it: the request goes on a list, and at the end of the server tick the level's
+chunks and data are saved, the unload event is posted, the files are closed and the level leaves the server (`core/LevelUnloads`). Whoever asks for
+it next (a portal, a command, a modern mod) gets it made again, with everything in it; `DimensionManager.getWorld` answers null until then.
+
+- Unloaded can be the dimensions the layer made while the server runs, and the Nether and the End with `legacy.unloadGameDimensions` (on by
+  default). The overworld and the dimensions of the data pack (a mod's fixed ones) stay loaded.
+- Only a mod's request unloads one. The layer itself never does, and Forge 1.12.2's own unloading of empty dimensions is left out.
+- Never with a player inside. Chunk loading tickets of any mod and the game's `/forceload` also hold a request back; in 1.7.10 Forge did not look at
+  either, which left players in a world the server no longer had. A 1.7.10 request waits, until a player enters after it: then the world is in use again and the request is dropped; a 1.12.2 request is dropped, as in Forge, which asked
+  `canUnloadWorld` when the request came and again when its turn came. `dimensionUnloadQueueDelay` of 1.12.2's `forge.cfg` is read.
+- A level that cannot be saved stays loaded.
+
+**A mod may then delete the dimension.** Some mods reset the End or the Nether: they have it unloaded and delete `DIM1` or `DIM-1`, with everything
+that was built there. With `legacy.unloadGameDimensions = true` that works as it did, and it cannot be undone. `core/DimensionFolders` stands in for the
+file calls these mods use: the folder is moved aside in one step and deleted then, so a failure leaves all of the old chunks; it goes only if a mod had
+that dimension unloaded in this session and nobody is inside. An End reset that got stuck under an older version of the layer stays stopped when the
+world is opened, and operators are told to hold the ritual again. After the End is gone its dragon fight starts fresh. A mod that only unloads loses nothing.
+With `false` nothing is unloaded or deleted, and the log says so once per dimension.
+
 ## A replaced End
 
 A mod that takes the End over (it unregisters provider type 1 and registers its own `WorldProvider` with its own chunk
@@ -335,9 +385,16 @@ blocks); a pack replaces it with `<dimension id>=<blocks>` entries ([Configurati
 (`legacyconnector.worldgen.lanes1122`: 0 = half the cores, at most 8; 1 = off), so C2ME's or the game's generation threads are not
 queued behind one instance. Each instance comes from the dimension's world provider (`createChunkGenerator`), like the first one.
 Mods keep per-chunk state on shared objects too (the Betweenlands' biome generators hold their noise and the chunk's biome grid on the
-biome singletons), so a dimension earns it: its first generation builds 64 test chunks on one instance, then twice on several at once,
-and uses them only when every chunk's blocks come out the same (the log says which: "terrain is built by up to N generator instances at
-once" or "... by one generator instance: <why>"). Population stays on the first instance and in order; it learns the structure starts of
+biome singletons), so a dimension earns it: `TerrainLaneCheck` builds 64 test chunks on one instance, then twice on several at once,
+and several are used only when every chunk's blocks come out the same (the log says which: "terrain is built by up to N generator
+instances at once" or "... by one generator instance: <why>"). The check keeps no chunk waiting: until it is done the first instance
+builds everything, and it works on its own thread in moments when no chunk of the dimension is wanted (none for 250 ms), in slices of one
+or two chunks per instance, each alone under the lock. After 60 s of work it gives up and the dimension stays on one instance for the session.
+The answer is kept in `.legacyconnector/terrain-lanes/` (one file per world and dimension) and holds as long as nothing it may depend on
+changes (`TerrainLaneKey`): every mod file as loaded and the jars in `mods`, the layer, Java, the layer's switches, the config files
+(without those of mods made for 1.21.1), the world, its seed and options, the generator's class. Any other key, or a damaged file, is no
+answer. A kept "yes" is used at once but checked again in the background until three sessions agree; a "no" is kept as it is. Delete the
+folder to check again. Population stays on the first instance and in order; it learns the structure starts of
 chunks another instance built through `recreateStructures`, the hook 1.12 runs for chunks loaded from disk. Lanes run only beside each
 other, never beside the first instance's terrain, population or structure replay. Thread safety in the shim: `GenLayer`'s chunk seed is
 per thread, `MapGenStructureData` and `MapGenStructure.initializeStructureData` lock the shared per-world structure data. 1.12.2 mod

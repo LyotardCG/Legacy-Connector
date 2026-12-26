@@ -21,33 +21,26 @@ public final class Variants1165 {
     private Variants1165() {
     }
 
-    /** 1.16's cat types in their numeric order (the order 1.21.1 still registers them in). */
-    static final List<ResourceKey<CatVariant>> CAT_TYPES = List.of(CatVariant.TABBY, CatVariant.BLACK, CatVariant.RED, CatVariant.SIAMESE,
-            CatVariant.BRITISH_SHORTHAIR, CatVariant.CALICO, CatVariant.PERSIAN, CatVariant.RAGDOLL, CatVariant.WHITE, CatVariant.JELLIE,
-            CatVariant.ALL_BLACK);
-
     /** 1.16's tropical fish pattern names by base (small 0, large 1) and pattern index ({@code getFishTypeName}). */
     private static final String[] FISH_PATTERNS = {"kob", "sunstreak", "snooper", "dasher", "brinely", "spotty", "flopper", "stripey", "glitter",
             "blockfish", "betty", "clayfish"};
 
-    /** {@code cat.getCatType()}: the 1.16 number of the cat's variant; a variant 1.16 did not have answers 0 (tabby). */
+    /** {@code cat.getCatType()}: the 1.16 number of the cat's variant; a number a mod added is known too, any other variant answers 0 (tabby). */
     public static int catType(Cat cat) {
         return catTypeOf(cat.getVariant().unwrapKey().orElse(null));
     }
 
     static int catTypeOf(ResourceKey<CatVariant> key) {
-        int index = CAT_TYPES.indexOf(key);
-        return index < 0 ? 0 : index;
+        return org.kylebeep.legacyconnector.v1_18_2.migrate.CatTypes1182.typeOf(key);
     }
 
     /** {@code cat.setCatType(type)}: 1.16 picked a random type of the first ten for a number out of range. */
     public static void setCatType(Cat cat, int type) {
-        if (type < 0 || type >= CAT_TYPES.size()) type = cat.getRandom().nextInt(10);
-        cat.setVariant(catVariant(type));
+        ((org.kylebeep.legacyconnector.v1_18_2.migrate.CatTypes1182.Numbered) cat).setCatType(type);
     }
 
     static Holder<CatVariant> catVariant(int type) {
-        return BuiltInRegistries.CAT_VARIANT.getHolderOrThrow(CAT_TYPES.get(type));
+        return org.kylebeep.legacyconnector.v1_18_2.migrate.CatTypes1182.variant(type);
     }
 
     /** {@code cat.getResourceLocation()}: the texture of the cat's variant. */
@@ -68,6 +61,16 @@ public final class Variants1165 {
     /** {@code new Rabbit.RabbitGroupData(type)}. */
     public static Rabbit.RabbitGroupData rabbitGroupData(int type) {
         return new Rabbit.RabbitGroupData(Rabbit.Variant.byId(type));
+    }
+
+    /** The variant of a rabbit type id, for {@code super(type)} of a mod's group data. */
+    public static Rabbit.Variant rabbitVariant(int type) {
+        return Rabbit.Variant.byId(type);
+    }
+
+    /** {@code groupData.rabbitType}: the variant's id. */
+    public static int rabbitGroupType(Rabbit.RabbitGroupData data) {
+        return data.variant.id();
     }
 
     /** {@code llama.getVariant()} (also trader llamas): 0 creamy, 1 white, 2 brown, 3 gray. */

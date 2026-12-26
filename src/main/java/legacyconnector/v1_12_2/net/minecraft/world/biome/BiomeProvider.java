@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * 1.12.2 biome source. The provider of a modern world answers from the world's own biome source (the biomes the modern generator
@@ -32,7 +33,8 @@ public class BiomeProvider {
                 info == null ? "" : info.getGeneratorOptions());
     }
 
-    private BiomeProvider(long seed, legacyconnector.v1_12_2.net.minecraft.world.WorldType worldType, String options) {
+    /** Private in 1.12, public in 1.8. */
+    public BiomeProvider(long seed, legacyconnector.v1_12_2.net.minecraft.world.WorldType worldType, String options) {
         this();
         try {
             var settings = worldType == legacyconnector.v1_12_2.net.minecraft.world.WorldType.CUSTOMIZED && options != null && !options.isEmpty()
@@ -51,6 +53,11 @@ public class BiomeProvider {
     private BiomeProvider(legacyconnector.v1_12_2.net.minecraft.world.World world) {
         this.world = world;
         biomesToSpawnIn.addAll(allowedBiomes);
+    }
+
+    /** Whether this provider only repeats what its world's modern generator says. */
+    public boolean mcc$asksItsWorld() {
+        return world != null;
     }
 
     /** The provider of a world (its biomes come from the modern generator). */
@@ -85,11 +92,19 @@ public class BiomeProvider {
     private boolean overrides(String name, Class<?>... params) {
         return mcc$overrides.computeIfAbsent(name, n -> {
             try {
-                return getClass().getMethod(n, params).getDeclaringClass() != BiomeProvider.class;
+                return Declared.publicMethod(getClass(), n, params).getDeclaringClass() != BiomeProvider.class;
             } catch (ReflectiveOperationException | LinkageError e) {
                 return false;
             }
         });
+    }
+
+    /** 1.8: the rainfall (0 to 1) of each block of an area. */
+    public float[] getRainfall(float[] listToReuse, int x, int z, int width, int length) {
+        if (listToReuse == null || listToReuse.length < width * length) listToReuse = new float[width * length];
+        Biome[] biomes = getBiomes(null, x, z, width, length, false);
+        for (int i = 0; i < width * length; i++) listToReuse[i] = biomes[i] == null ? 0.0F : Math.min(1.0F, biomes[i].getRainfall());
+        return listToReuse;
     }
 
     public float getTemperatureAtHeight(float temperature, int height) {

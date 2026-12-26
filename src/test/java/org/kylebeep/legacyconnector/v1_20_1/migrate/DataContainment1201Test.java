@@ -31,6 +31,32 @@ class DataContainment1201Test {
         assertTrue(DataContainment1201.unboundIds("Unbound values in registry ResourceKey[minecraft:root / minecraft:worldgen/biome]").isEmpty());
     }
 
+    /** A 1.17 mod's copy of a vanilla biome does not decode: the versions below it are offered, the nearest first, and none above it. */
+    @Test
+    void theVersionsBelowABrokenOneAreOffered() {
+        var file = net.minecraft.resources.ResourceLocation.withDefaultNamespace("worldgen/biome/ocean.json");
+        var vanilla = resource("vanilla");
+        var lower = resource("mod/lower");
+        var ships = resource("mod/ships");
+        var user = resource("file/user");
+        var rm = (net.minecraft.server.packs.resources.ResourceManager) proxy(net.minecraft.server.packs.resources.ResourceManager.class,
+                (p, m, a) -> m.getName().equals("getResourceStack") && file.equals(a[0]) ? List.of(vanilla, lower, ships, user) : List.of());
+        var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.BIOME,
+                net.minecraft.resources.ResourceLocation.withDefaultNamespace("ocean"));
+        assertEquals(List.of(lower, vanilla), DataContainment1201.below(rm, key, ships));
+        assertTrue(DataContainment1201.below(rm, key, vanilla).isEmpty());
+    }
+
+    private static net.minecraft.server.packs.resources.Resource resource(String pack) {
+        var source = (net.minecraft.server.packs.PackResources) proxy(net.minecraft.server.packs.PackResources.class,
+                (p, m, a) -> m.getName().equals("packId") ? pack : null);
+        return new net.minecraft.server.packs.resources.Resource(source, () -> java.io.InputStream.nullInputStream());
+    }
+
+    private static Object proxy(Class<?> type, java.lang.reflect.InvocationHandler handler) {
+        return java.lang.reflect.Proxy.newProxyInstance(DataContainment1201Test.class.getClassLoader(), new Class<?>[] {type}, handler);
+    }
+
     @Test
     void theGeneratedDataPackIsLegacyContent() {
         assertTrue(DataContainment1201.legacyPack("legacyconnector_legacy_data"));

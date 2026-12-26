@@ -26,7 +26,7 @@ class Mc132CorpusDetectionTest {
     private static List<Path> jars(String folder) throws IOException {
         Path dir = root().resolve(folder);
         assumeTrue(Files.isDirectory(dir), "no corpus at " + dir);
-        assumeTrue(org.kylebeep.legacyconnector.loader.transform.Notch125To147.available132(), "no 1.3.2 table in this build");
+        assumeTrue(org.kylebeep.legacyconnector.loader.transform.Notch125To147.available(LegacyVersion.V1_3_2), "no 1.3.2 table in this build");
         List<Path> out = new ArrayList<>();
         try (var s = Files.list(dir)) {
             s.filter(p -> p.toString().toLowerCase().endsWith(".zip") || p.toString().toLowerCase().endsWith(".jar")).sorted().forEach(out::add);

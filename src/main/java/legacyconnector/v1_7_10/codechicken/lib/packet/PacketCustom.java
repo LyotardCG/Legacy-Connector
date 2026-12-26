@@ -43,6 +43,18 @@ public final class PacketCustom implements MCDataInput, MCDataOutput {
         void handlePacket(PacketCustom packetCustom, EntityPlayerMP sender, INetHandlerPlayServer handler);
     }
 
+    /** Told when a player's connection to the server is set up, before the player joins (the library's spelling). */
+    public interface IHandshakeHandler {
+        void handshakeRecieved(NetHandlerPlayServer netHandler);
+    }
+
+    /** On the server, for each connection that completed its handshake: the place to send what the client must know first (id maps). */
+    public static void assignHandshakeHandler(Object channelKey, IHandshakeHandler handler) {
+        org.kylebeep.legacyconnector.v1_7_10.bridge.FmlChannelBridge.onHandshake(channelName(channelKey), (side, netHandler) -> {
+            if (netHandler instanceof NetHandlerPlayServer server) handler.handshakeRecieved(server);
+        });
+    }
+
     private static final Map<String, FMLEventChannel> CHANNELS = new ConcurrentHashMap<>();
     private static final Map<String, Dispatcher> DISPATCHERS = new ConcurrentHashMap<>();
 
@@ -179,6 +191,10 @@ public final class PacketCustom implements MCDataInput, MCDataOutput {
 
     public void sendToAllAround(double x, double y, double z, double range, int dim) {
         channel(channel).sendToAllAround(toPacket(), new NetworkRegistry.TargetPoint(dim, x, y, z, range));
+    }
+
+    public void sendPacketToAllAround(double x, double y, double z, double range, int dim) {
+        sendToAllAround(x, y, z, range, dim);
     }
 
     public void sendToChunk(World world, int chunkX, int chunkZ) {

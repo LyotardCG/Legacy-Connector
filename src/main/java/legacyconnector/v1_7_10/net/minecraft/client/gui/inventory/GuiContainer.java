@@ -29,6 +29,22 @@ public abstract class GuiContainer extends GuiScreen {
         this.guiTop = (this.height - this.ySize) / 2;
     }
 
+    private boolean mcc$areaClicked;
+
+    /** NEI's transfer areas come before the buttons and slots, and after a GUI's own code: one that overrides this reaches them with its super call. */
+    @Override
+    protected void mouseClicked(int mouseX, int mouseY, int button) {
+        if (org.kylebeep.legacyconnector.compat.nei.TransferAreas.click(this, mouseX, mouseY, button)) mcc$areaClicked = true;
+        else super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    /** True once after a click a transfer area took: the hosting screen does not click a slot with it. */
+    public final boolean mcc$takeAreaClick() {
+        boolean taken = mcc$areaClicked;
+        mcc$areaClicked = false;
+        return taken;
+    }
+
     protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
     }
 
@@ -66,6 +82,9 @@ public abstract class GuiContainer extends GuiScreen {
         return legacyconnector.v1_7_10.codechicken.nei.forge.GuiContainerManager.getManager(self);
     }
 
+    /** The screen's {@code guihook} manager, made on first use (a table of managers would keep every screen: a manager holds its screen). */
+    public legacyconnector.v1_7_10.codechicken.nei.guihook.GuiContainerManager mcc$hookManager;
+
     /** The slot under GUI coordinates (x, y), or null. */
     public Slot mcc$slotAt(int x, int y) {
         return inventorySlots == null ? null : getSlotAtPosition(x, y);
@@ -77,6 +96,13 @@ public abstract class GuiContainer extends GuiScreen {
             if (isPointInRegion(s.xDisplayPosition, s.yDisplayPosition, 16, 16, x, y)) return s;
         }
         return null;
+    }
+
+    /** 1.7.10's private field of the slot under the pointer, for mods that read it by reflection; kept by {@link #mcc$pointAt}. */
+    private Slot theSlot;
+
+    public final void mcc$pointAt(Slot slot) {
+        theSlot = slot;
     }
 
     /** The slot under the pointer, as the hosting modern screen tracks it (1.7.10's private {@code theSlot}). */
@@ -113,6 +139,14 @@ public abstract class GuiContainer extends GuiScreen {
     }
 
     // Bridge accessors for the hosting modern screen.
+    public int mcc$guiLeft() {
+        return guiLeft;
+    }
+
+    public int mcc$guiTop() {
+        return guiTop;
+    }
+
     public int mcc$xSize() {
         return xSize;
     }
@@ -245,6 +279,8 @@ public abstract class GuiContainer extends GuiScreen {
     @Override
     protected void keyTyped(char c, int keyCode) {
         if (keyCode == 0) return;
+        // NEI's place for the keys the GUI left over, before the keys that close it: recipes and uses of the transfer area under the mouse
+        if (org.kylebeep.legacyconnector.compat.nei.TransferAreas.key(this, keyCode)) return;
         boolean inventoryKey = false;
         try {
             var settings = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.mcc$get$gameSettings(mc);

@@ -105,6 +105,12 @@ public final class LegacyEntitySpawns {
         return VANILLA.containsKey(id);
     }
 
+    /** The legacy biome the modern one is (not merely reads as: a meadow reads as plains, a mod's modern forest as some forest), or null. */
+    static BiomeGenBase ownLegacyBiome(ResourceLocation modern) {
+        BiomeGenBase legacy = legacyBiome(modern);
+        return legacy != null && modern.equals(modernBiome(legacy)) ? legacy : null;
+    }
+
     public static ResourceLocation modernBiome(BiomeGenBase biome) {
         if (biome == null) return null;
         if (biome.mcc$isModBiome()) return biome.mcc$modernId();
@@ -203,6 +209,43 @@ public final class LegacyEntitySpawns {
         return "#legacyconnector:" + tag;
     }
 
+    /** How many times as heavy 1.7 made the overworld's monsters (zombie 10 to 100, enderman 1 to 10); animals, the Nether and the End kept their numbers. */
+    private static final int MONSTER_WEIGHTS_SINCE_17 = 10;
+
+    /** Whether the mob comes from a mod of 1.6.4 or older, whose monster weights stand next to a zombie's 10. */
+    private static boolean oldWeights(Class<?> cls) {
+        var owner = LegacyHosts.ownerOf(cls);
+        return owner != null && owner.version != null && switch (owner.version) {
+            case "1.4.7", "1.5.2", "1.6.4" -> true; // 1.0 to 1.3.2 mods are hosted as 1.4.7
+            default -> false;
+        };
+    }
+
+    /**
+     * The weight of a spawn entry next to the game's present ones: 1.6.4 and older mods chose a monster's weight against a total of about 50, the game's is about 500
+     * now, so their monsters were ten times too rare in the overworld.
+     */
+    static int presentWeight(int weight, boolean monster, boolean overworld, boolean oldWeights) {
+        return monster && overworld && oldWeights ? (int) Math.min(Integer.MAX_VALUE, (long) weight * MONSTER_WEIGHTS_SINCE_17) : weight;
+    }
+
+    /** {@link #presentWeight(int, boolean, boolean, boolean)} for an entry of a mod biome's own list, which holds the game's monsters at their present weights unless the mod wrote its own. */
+    static int presentWeight(BiomeGenBase.SpawnListEntry entry, EnumCreatureType type, List<?> list) {
+        if (type != EnumCreatureType.monster || LegacyHosts.info(entry.entityClass) == null || !oldWeights(entry.entityClass)) return entry.itemWeight;
+        boolean present = false;
+        for (Object o : list) present |= o instanceof BiomeGenBase.SpawnListEntry e && e.entityClass == legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityZombie.class && e.itemWeight >= 100;
+        return presentWeight(entry.itemWeight, true, present, true);
+    }
+
+    /** {@link #presentWeight(int, boolean, boolean, boolean)} for a mob a mod put on a biome's list while the world runs. */
+    static int presentWeight(Class<?> cls, int weight, EnumCreatureType type, ResourceLocation biome) {
+        return presentWeight(weight, type == EnumCreatureType.monster && LegacyHosts.info(cls) != null, biome == null || overworld(biome.toString()), oldWeights(cls));
+    }
+
+    private static boolean overworld(String biome) {
+        return !biome.equals("minecraft:nether_wastes") && !biome.equals("minecraft:the_end");
+    }
+
     public static void contribute(Map<String, Supplier<byte[]>> out) {
         fortressSpawns(out);
         Set<ResourceLocation> generated = new java.util.HashSet<>();
@@ -220,20 +263,34 @@ public final class LegacyEntitySpawns {
                 if (id != null && (id.getNamespace().equals("minecraft") || generated.contains(id))) biomes.add(id.toString());
             }
             if (biomes.isEmpty()) continue;
-            JsonObject json = new JsonObject();
-            json.addProperty("type", "neoforge:add_spawns");
-            // a tag instead of the bare vanilla ids: the pack's own biomes (Biomes O' Plenty, Terralith...) replace the vanilla ones
-            // in the overworld, and a mob listed for "forest" must also spawn in the forests those mods add
-            json.addProperty("biomes", biomeTag(out, "legacy_spawn_" + info.id().getNamespace() + "_" + info.id().getPath() + "_" + n, biomes));
-            JsonObject spawner = new JsonObject();
-            spawner.addProperty("type", info.id().toString());
-            spawner.addProperty("weight", s.weight());
-            spawner.addProperty("minCount", Math.max(1, s.min()));
-            spawner.addProperty("maxCount", Math.max(Math.max(1, s.min()), s.max()));
-            json.add("spawners", spawner);
-            byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
-            out.put("data/legacyconnector/neoforge/biome_modifier/spawns/" + info.id().getNamespace() + "_" + info.id().getPath() + "_" + (n++) + ".json", () -> bytes);
+            int weight = presentWeight(s.weight(), s.type() == EnumCreatureType.monster, true, oldWeights(s.entityClass()));
+            if (weight != s.weight() && !biomes.stream().allMatch(LegacyEntitySpawns::overworld)) {
+                // the Nether and the End keep the mod's number: an entry of their own
+                Set<String> others = new LinkedHashSet<>(biomes);
+                others.removeIf(LegacyEntitySpawns::overworld);
+                biomes.removeAll(others);
+                addSpawns(out, info, s, s.weight(), others, n++);
+                if (biomes.isEmpty()) continue;
+            }
+            addSpawns(out, info, s, weight, biomes, n++);
         }
+        LateSpawnEdits1710.built();
+    }
+
+    private static void addSpawns(Map<String, Supplier<byte[]>> out, LegacyHosts.Info info, EntityRegistry.Spawn s, int weight, Set<String> biomes, int n) {
+        JsonObject json = new JsonObject();
+        json.addProperty("type", "neoforge:add_spawns");
+        // a tag instead of the bare vanilla ids: the pack's own biomes (Biomes O' Plenty, Terralith...) replace the vanilla ones
+        // in the overworld, and a mob listed for "forest" must also spawn in the forests those mods add
+        json.addProperty("biomes", biomeTag(out, "legacy_spawn_" + info.id().getNamespace() + "_" + info.id().getPath() + "_" + n, biomes));
+        JsonObject spawner = new JsonObject();
+        spawner.addProperty("type", info.id().toString());
+        spawner.addProperty("weight", weight);
+        spawner.addProperty("minCount", Math.max(1, s.min()));
+        spawner.addProperty("maxCount", Math.max(Math.max(1, s.min()), s.max()));
+        json.add("spawners", spawner);
+        byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
+        out.put("data/legacyconnector/neoforge/biome_modifier/spawns/" + info.id().getNamespace() + "_" + info.id().getPath() + "_" + n + ".json", () -> bytes);
     }
 
     /** Mod mobs coremods added to the fortress spawn list ({@link CoremodSitesWorld#FORTRESS_SPAWNS}): spawn overrides of the modern fortress. */

@@ -30,6 +30,50 @@ public class EntityDragon extends legacyconnector.v1_12_2.net.minecraft.entity.E
         return mcc$entity instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon m ? m : null;
     }
 
+    /** Phantom: the ticks until the next growl, the newest entry of the flight path buffer (-1 before the first tick) and the damage taken while sitting. */
+    @Deprecated
+    public int growlTime;
+    private int mcc$local_growlTime = 100;
+    @Deprecated
+    public int ringBufferIndex;
+    private int mcc$local_ringBufferIndex = -1;
+    @Deprecated
+    public int sittingDamageReceived;
+    private int mcc$local_sittingDamageReceived;
+
+    public static int mcc$get$growlTime(EntityDragon e) {
+        var m = e.mcc$self();
+        return m != null ? org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.DRAGON_GROWL_TIME.getInt(m) : e.mcc$local_growlTime;
+    }
+
+    public static void mcc$set$growlTime(EntityDragon e, int v) {
+        var m = e.mcc$self();
+        if (m != null) org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.DRAGON_GROWL_TIME.set(m, v);
+        else e.mcc$local_growlTime = v;
+    }
+
+    public static int mcc$get$ringBufferIndex(EntityDragon e) {
+        var m = e.mcc$self();
+        return m != null ? org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.DRAGON_RING_BUFFER_INDEX.getInt(m) : e.mcc$local_ringBufferIndex;
+    }
+
+    public static void mcc$set$ringBufferIndex(EntityDragon e, int v) {
+        var m = e.mcc$self();
+        if (m != null) org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.DRAGON_RING_BUFFER_INDEX.set(m, v);
+        else e.mcc$local_ringBufferIndex = v;
+    }
+
+    public static int mcc$get$sittingDamageReceived(EntityDragon e) {
+        var m = e.mcc$self();
+        return m != null ? org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.DRAGON_SITTING_DAMAGE_RECEIVED.getInt(m) : e.mcc$local_sittingDamageReceived;
+    }
+
+    public static void mcc$set$sittingDamageReceived(EntityDragon e, int v) {
+        var m = e.mcc$self();
+        if (m != null) org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.DRAGON_SITTING_DAMAGE_RECEIVED.set(m, v);
+        else e.mcc$local_sittingDamageReceived = v;
+    }
+
     /** The phases of the fight (the modern dragon's). */
     public legacyconnector.v1_12_2.net.minecraft.entity.boss.dragon.phase.PhaseManager getPhaseManager() {
         return new legacyconnector.v1_12_2.net.minecraft.entity.boss.dragon.phase.PhaseManager(this);
@@ -40,6 +84,34 @@ public class EntityDragon extends legacyconnector.v1_12_2.net.minecraft.entity.E
         var m = mcc$self();
         var fight = m == null ? null : m.getDragonFight();
         return fight == null ? null : new legacyconnector.v1_12_2.net.minecraft.world.end.DragonFightManager(fight);
+    }
+
+    /**
+     * 1.8's private {@code target}, the entity the dragon flew at (null: a point of its round). Phantom: the modern dragon follows an entity only in its strafing
+     * phase, so that phase's target is read, and setting one puts the dragon into the phase (null sends it back to its round). It fires a
+     * fireball at its target there, where 1.8's flew into it.
+     */
+    @Deprecated
+    public legacyconnector.v1_12_2.net.minecraft.entity.Entity target;
+    private legacyconnector.v1_12_2.net.minecraft.entity.Entity mcc$target;
+
+    public static legacyconnector.v1_12_2.net.minecraft.entity.Entity mcc$get$target(EntityDragon e) {
+        var m = e.mcc$self();
+        if (m == null || e.mcc$hosted()) return e.mcc$target;
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.dragonTarget(m));
+    }
+
+    public static void mcc$set$target(EntityDragon e, legacyconnector.v1_12_2.net.minecraft.entity.Entity target) {
+        e.mcc$target = target;
+        var m = e.mcc$self();
+        if (m == null || e.mcc$hosted() || m.level().isClientSide) return;
+        var strafe = net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase.STRAFE_PLAYER;
+        if (target != null && target.mcc$modern() instanceof net.minecraft.world.entity.LivingEntity living) {
+            m.getPhaseManager().setPhase(strafe);
+            m.getPhaseManager().getPhase(strafe).setTarget(living);
+        } else if (m.getPhaseManager().getCurrentPhase().getPhase() == strafe) {
+            m.getPhaseManager().setPhase(net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase.HOLDING_PATTERN);
+        }
     }
 
     @Deprecated
@@ -174,5 +246,26 @@ public class EntityDragon extends legacyconnector.v1_12_2.net.minecraft.entity.E
     @Override
     public World getWorld() {
         return mcc$get$world(this);
+    }
+
+    @Override
+    public void writeEntityToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        super.writeEntityToNBT(tag);
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
+        var phase = getPhaseManager().getCurrentPhase();
+        if (phase != null) tag.setInteger("DragonPhase", phase.getType().getId());
+    }
+
+    @Override
+    public void readEntityFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        super.readEntityFromNBT(tag);
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
+        if (tag.hasKey("DragonPhase")) getPhaseManager().setPhase(legacyconnector.v1_12_2.net.minecraft.entity.boss.dragon.phase.PhaseList.getById(tag.getInteger("DragonPhase")));
+    }
+
+    /** It rides nothing. */
+    @Override
+    protected boolean canBeRidden(legacyconnector.v1_12_2.net.minecraft.entity.Entity vehicle) {
+        return false;
     }
 }

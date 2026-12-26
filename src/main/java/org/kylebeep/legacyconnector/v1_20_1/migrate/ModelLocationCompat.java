@@ -44,12 +44,37 @@ public final class ModelLocationCompat {
         return m == null ? null : SIDE_LOADED.get(m);
     }
 
+    /** The top-level model of the bakery a legacy model location names (a side-loaded one is kept under its standalone record), or null. */
+    public static net.minecraft.client.resources.model.UnbakedModel topLevelModel(net.minecraft.client.resources.model.ModelBakery bakery, LegacyModelResourceLocation location) {
+        ModelResourceLocation m = modern(location);
+        net.minecraft.client.resources.model.UnbakedModel model = bakery.topLevelModels.get(m);
+        ModelResourceLocation side = model == null ? sideLoaded(m) : null;
+        return side == null ? model : bakery.topLevelModels.get(side);
+    }
+
+    /** {@code bakery.getBakedTopLevelModels()}: keyed by location up to 1.20.1; a live view. */
+    public static Map<ResourceLocation, BakedModel> bakedTopLevelModels(net.minecraft.client.resources.model.ModelBakery bakery) {
+        return new LegacyModelMap(bakery.getBakedTopLevelModels());
+    }
+
+    /** A read of {@code bakery.topLevelModels}, keyed by location up to 1.20.1; writes put the record as key. */
+    public static Map<ResourceLocation, Object> topLevelModels(net.minecraft.client.resources.model.ModelBakery bakery) {
+        return ModelMapView1201.of(bakery.topLevelModels);
+    }
+
     /** The record for a key a legacy mod uses (a legacy model location, a plain location = standalone model, or already a record). */
     public static ModelResourceLocation modern(Object key) {
         if (key instanceof LegacyModelResourceLocation l) return new ModelResourceLocation(ResourceLocation.fromNamespaceAndPath(l.getNamespace(), l.getPath()), l.getVariant());
         if (key instanceof ModelResourceLocation m) return m;
         if (key instanceof ResourceLocation r) return ModelResourceLocation.standalone(plain(r));
         return null;
+    }
+
+    /** The record a write under a legacy mod's key goes to: a model the mod side-loaded under this name lives under its standalone record. */
+    public static ModelResourceLocation written(Map<ModelResourceLocation, BakedModel> models, Object key) {
+        ModelResourceLocation m = modern(key);
+        ModelResourceLocation side = m == null || models.containsKey(m) ? null : sideLoaded(m);
+        return side != null ? side : m;
     }
 
     private static ResourceLocation plain(ResourceLocation r) {
@@ -143,7 +168,15 @@ public final class ModelLocationCompat {
 
     /** Reads of the public static model-location constants of ItemRenderer ({@code TRIDENT_IN_HAND_MODEL}...): post step of the field rows. */
     public static LegacyModelResourceLocation constant(ModelResourceLocation m) {
-        return legacyLocation(m);
+        return m == null ? null : CONSTANTS.computeIfAbsent(m, ModelLocationCompat::legacyLocation);
+    }
+
+    /** A constant is one object: mods compare a location with {@code ModelBakery.MISSING_MODEL_LOCATION} by identity. */
+    private static final Map<ModelResourceLocation, LegacyModelResourceLocation> CONSTANTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The location a 1.20.1 {@code ModelBakery.loadTopLevel(location)} hook got, at 1.21.1's {@code registerModel}: the missing model's comes first in both. */
+    public static LegacyModelResourceLocation topLevel(ModelResourceLocation m) {
+        return net.minecraft.client.resources.model.ModelBakery.MISSING_MODEL_VARIANT.equals(m) ? constant(m) : legacyLocation(m);
     }
 
     /**

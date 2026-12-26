@@ -25,6 +25,14 @@ class LegacyJukeboxSongsTest {
         assertEquals(0, LegacyJukeboxSongs.song(ResourceLocation.fromNamespaceAndPath("mod", "s"), "k", 20, -3).get("comparator_output").getAsInt());
     }
 
+    /** A disc whose sound event a mod only constructed (never registered) gets its song's event inline, in the shape SoundEvent's codec reads. */
+    @Test
+    void unregisteredSoundEventIsWrittenInlineAndReadBackBySoundEventCodec() {
+        JsonObject inline = LegacyJukeboxSongs.inlineSoundEvent(ResourceLocation.fromNamespaceAndPath("mod", "disc_sound"));
+        var decoded = net.minecraft.sounds.SoundEvent.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, inline).getOrThrow();
+        assertEquals(ResourceLocation.fromNamespaceAndPath("mod", "disc_sound"), decoded.value().getLocation());
+    }
+
     /** An Ogg page: capture pattern, version 0, header type, granule position, serial, sequence, CRC (unchecked), one segment of the packet. */
     private static byte[] page(long granule, byte[] packet) {
         java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(28 + packet.length).order(java.nio.ByteOrder.LITTLE_ENDIAN);

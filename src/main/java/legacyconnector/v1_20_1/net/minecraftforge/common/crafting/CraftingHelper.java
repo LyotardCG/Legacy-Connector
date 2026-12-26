@@ -201,21 +201,25 @@ public final class CraftingHelper {
         if (!active.add(owner)) return null;
         try {
             if (owner instanceof AbstractIngredient a) return a.toJson();
-            java.lang.reflect.Method m = owner.getClass().getMethod("toJson");
-            if (m.getParameterCount() != 0 || !JsonElement.class.isAssignableFrom(m.getReturnType())) return null;
-            return (JsonElement) m.invoke(owner);
-        } catch (java.lang.reflect.InvocationTargetException e) {
-            if (e.getCause() instanceof RuntimeException r) throw r;
-            if (e.getCause() instanceof Error err) throw err;
-            return null;
-        } catch (ReflectiveOperationException e) {
-            return null;
+            java.lang.invoke.MethodHandle own = own(owner.getClass(), "toJson", JsonElement.class);
+            return own == null ? null : (JsonElement) org.kylebeep.legacyconnector.util.OwnMethods.invoke(own, owner);
         } finally {
             active.remove(owner);
         }
     }
 
-    private static final Map<Class<?>, java.util.Optional<java.lang.reflect.Method>> SERIALIZER_GETTERS = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, java.util.Optional<java.lang.invoke.MethodHandle>> SERIALIZER_GETTERS = new ConcurrentHashMap<>();
+
+    /**
+     * A method without parameters a mod's class has, looked up by itself: a class of which another method names a type of an absent mod keeps this one. Said
+     * when the class has it and it cannot be reached either, as the ingredient or condition is then written as one without it.
+     */
+    static java.lang.invoke.MethodHandle own(Class<?> type, String name, Class<?> answer) {
+        var found = org.kylebeep.legacyconnector.util.OwnMethods.find(type, name, java.lang.invoke.MethodType.methodType(answer));
+        if (found != null) return found.handle();
+        if (org.kylebeep.legacyconnector.util.OwnMethods.declares(type, name)) com.mojang.logging.LogUtils.getLogger().warn("{}.{}() cannot be called", type.getName(), name);
+        return null;
+    }
 
     /**
      * The 1.20.1 {@code getSerializer()} of an ingredient class (declared on {@code Ingredient} in 1.20.1, so subclasses that extend it directly have it). A
@@ -224,20 +228,14 @@ public final class CraftingHelper {
     static IIngredientSerializer<?> serializerOf(net.minecraft.world.item.crafting.Ingredient ingredient) {
         if (ingredient instanceof AbstractIngredient a) return a.getSerializer();
         if (ingredient.getClass() == net.minecraft.world.item.crafting.Ingredient.class) return null;
-        java.lang.reflect.Method m = SERIALIZER_GETTERS.computeIfAbsent(ingredient.getClass(), c -> {
-            try {
-                java.lang.reflect.Method g = c.getMethod("getSerializer");
-                return IIngredientSerializer.class.isAssignableFrom(g.getReturnType()) ? java.util.Optional.of(g) : java.util.Optional.empty();
-            } catch (ReflectiveOperationException | RuntimeException e) {
-                return java.util.Optional.empty();
-            }
-        }).orElse(null);
+        java.lang.invoke.MethodHandle m = SERIALIZER_GETTERS.computeIfAbsent(ingredient.getClass(),
+                c -> java.util.Optional.ofNullable(own(c, "getSerializer", IIngredientSerializer.class))).orElse(null);
         if (m == null) {
             return org.kylebeep.legacyconnector.v1_20_1.LegacyQueries1201.ingredientSerializer(ingredient) instanceof IIngredientSerializer<?> s ? s : null;
         }
         try {
-            return (IIngredientSerializer<?>) m.invoke(ingredient);
-        } catch (ReflectiveOperationException | RuntimeException e) {
+            return (IIngredientSerializer<?>) org.kylebeep.legacyconnector.util.OwnMethods.invoke(m, ingredient);
+        } catch (RuntimeException e) {
             return null;
         }
     }
@@ -333,6 +331,30 @@ public final class CraftingHelper {
         IConditionSerializer s = CONDITIONS.get(id);
         if (s == null) throw new IllegalStateException("No condition serializer registered for " + id);
         return conditionCodec(s);
+    }
+
+    private static final ClassValue<java.util.Optional<java.lang.invoke.MethodHandle>> CONDITION_ID = new ClassValue<>() {
+        @Override
+        protected java.util.Optional<java.lang.invoke.MethodHandle> computeValue(Class<?> type) {
+            return java.util.Optional.ofNullable(own(type, "getID", ResourceLocation.class));
+        }
+    };
+
+    /**
+     * {@code codec()} of a 1.20.1 condition whose class leaves {@code getID()} to its subclasses (an abstract condition base: 1.20.1's {@code ICondition}
+     * declared it, 1.21.1's has none, so the class cannot call it by name): the id comes from the condition's own class, as Forge's virtual call did.
+     */
+    @SuppressWarnings("rawtypes")
+    public static com.mojang.serialization.MapCodec conditionCodecOfCondition(Object condition) {
+        java.lang.invoke.MethodHandle getId = CONDITION_ID.get(condition.getClass()).orElse(null);
+        if (getId == null) throw new IllegalStateException("Condition " + condition.getClass().getName() + " has no getID()");
+        ResourceLocation id;
+        try {
+            id = (ResourceLocation) org.kylebeep.legacyconnector.util.OwnMethods.invoke(getId, condition);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("Condition " + condition.getClass().getName() + ": getID() failed", e);
+        }
+        return conditionCodecOf(id);
     }
 
     /** {@code getItem(name, disallowsAirInRecipe)}: the item of a recipe's item name; an unknown name (or air, when not allowed) is a syntax error. */

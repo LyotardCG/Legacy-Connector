@@ -215,6 +215,11 @@ public final class MineTweakerHost1710 {
         return new SourcePlayer(source);
     }
 
+    /** The player behind a value of {@link #player}; null for the console, a command block and any other implementation. */
+    public static ServerPlayer serverPlayer(IPlayer player) {
+        return player instanceof SourcePlayer p ? p.player() : null;
+    }
+
     /** A text component as MineTweaker 3's chat message. */
     record Message(Component component) implements IChatMessage {
         @Override public IChatMessage add(IChatMessage other) {

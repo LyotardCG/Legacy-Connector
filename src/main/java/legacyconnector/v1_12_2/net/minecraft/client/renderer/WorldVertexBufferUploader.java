@@ -15,13 +15,26 @@ import org.kylebeep.legacyconnector.v1_7_10.client.LegacyVertices;
 public class WorldVertexBufferUploader {
     private static final boolean LITTLE = ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN;
     private final LegacyVertices vertices = new LegacyVertices();
+    /** Its vertices are being drawn: a draw made meanwhile (none is known) takes its vertices with it instead. */
+    private boolean drawing;
 
     public void draw(BufferBuilder buffer) {
         if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("BB.draw", buffer);
         if (buffer.getVertexCount() > 0) {
             try {
-                LegacyVertices.Snapshot draw = decode(vertices, buffer);
-                if (!DisplayLists.recording() || !DisplayLists.record(() -> LegacyVertices.emit(draw))) LegacyVertices.emit(draw);
+                if (DisplayLists.recording() || drawing) {
+                    LegacyVertices.Snapshot draw = decode(vertices, buffer);
+                    if (!DisplayLists.recording() || !DisplayLists.record(() -> LegacyVertices.emit(draw))) LegacyVertices.emit(draw);
+                } else {
+                    // drawn once, now: the vertex arrays are used again by the next draw instead of made for each
+                    fill(vertices, buffer.getByteBuffer(), buffer.getVertexFormat(), buffer.getVertexCount(), buffer.getDrawMode(), buffer.isColorDisabled());
+                    drawing = true;
+                    try {
+                        vertices.end();
+                    } finally {
+                        drawing = false;
+                    }
+                }
             } catch (RuntimeException e) {
                 org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a legacy vertex buffer", e);
             }
@@ -36,6 +49,11 @@ public class WorldVertexBufferUploader {
 
     /** Decodes {@code n} vertices of {@code format} from raw legacy bytes (a buffer builder's, or a vertex buffer's copy). */
     public static LegacyVertices.Snapshot decode(LegacyVertices out, ByteBuffer bytes, VertexFormat format, int n, int mode, boolean noColor) {
+        fill(out, bytes, format, n, mode, noColor);
+        return out.take();
+    }
+
+    private static void fill(LegacyVertices out, ByteBuffer bytes, VertexFormat format, int n, int mode, boolean noColor) {
         int stride = format.getSize();
         int pos = format.mcc$offsetOf(VertexFormatElement.EnumUsage.POSITION, 0);
         VertexFormatElement posE = format.mcc$elementOf(VertexFormatElement.EnumUsage.POSITION, 0);
@@ -88,7 +106,6 @@ public class WorldVertexBufferUploader {
             }
             if (pos >= 0) out.vertex(read(bytes, base + pos, posE, 0), read(bytes, base + pos, posE, 1), read(bytes, base + pos, posE, 2));
         }
-        return out.take();
     }
 
     private static double read(ByteBuffer b, int at, VertexFormatElement e, int component) {

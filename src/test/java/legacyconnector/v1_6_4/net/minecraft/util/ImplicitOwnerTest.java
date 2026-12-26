@@ -10,6 +10,7 @@ import legacyconnector.v1_7_10.cpw.mods.fml.common.LoadController;
 import legacyconnector.v1_7_10.net.minecraft.block.Block;
 import legacyconnector.v1_7_10.net.minecraft.block.material.Material;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +24,7 @@ import org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge;
  * phase constructed it, as FML 1.4.7-1.6.4 gave the id to the active mod. Several modules of one jar share a package, so the class's package
  * cannot tell them apart: the first module in discovery order took every module's blocks, and the order changed from launch to launch.
  */
+@org.junit.jupiter.api.extension.ExtendWith(org.kylebeep.legacyconnector.NumberTablesReset.class)
 class ImplicitOwnerTest {
     private static final IdRegistry.Resolver NO_OBJECTS = new IdRegistry.Resolver() {
         public Object block(String n) { return null; }
@@ -44,6 +46,11 @@ class ImplicitOwnerTest {
         meta.addProperty("modernId", id.toLowerCase(java.util.Locale.ROOT));
         meta.addProperty("version", "1.0");
         return new LegacyModRecord("1.4.7", id, "legacyconnector.v1_6_4.net.minecraft.util.Main" + id, null, null, meta);
+    }
+
+    @AfterAll
+    static void leaveNoTables() {
+        Ids.forgetForTest();
     }
 
     @BeforeAll

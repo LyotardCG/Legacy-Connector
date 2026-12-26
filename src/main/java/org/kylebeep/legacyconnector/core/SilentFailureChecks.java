@@ -340,11 +340,16 @@ public final class SilentFailureChecks {
     // ---------------------------------------------------------------- network
 
     /**
-     * Legacy channels travel as the play-phase payload. The one payload meant for another phase is Forge's login wrapper ({@code LoginExchange}): it
-     * carries the login payloads of legacy channels in the configuration phase, where NeoForge 1.21.1 put what Forge sent as login queries.
+     * Legacy channels travel as the play-phase payload. Meant for another phase are Forge's login wrapper ({@code LoginExchange}), which carries the login
+     * payloads of legacy channels in the configuration phase, where NeoForge 1.21.1 put what Forge sent as login queries, the two of
+     * {@code BackportHandshake}: a player whose back-port switches differ is told so before joining, and {@code NumbersSync}: a joining client gets the
+     * world's block and item numbers before the first packet of any mod.
      */
     static boolean configurationPayloadExpected(String phase, ResourceLocation id) {
-        return phase.equals("CONFIGURATION") && id.equals(legacyconnector.v1_20_1.net.minecraftforge.network.LoginExchange.TYPE.id());
+        return phase.equals("CONFIGURATION") && (id.equals(legacyconnector.v1_20_1.net.minecraftforge.network.LoginExchange.TYPE.id())
+                || id.equals(org.kylebeep.legacyconnector.compat.backport.BackportHandshake.Values.TYPE.id())
+                || id.equals(org.kylebeep.legacyconnector.compat.backport.BackportHandshake.Same.TYPE.id())
+                || id.equals(org.kylebeep.legacyconnector.core.numbers.NumbersSync.Piece.TYPE.id()));
     }
 
     @SuppressWarnings("unchecked")
@@ -435,7 +440,9 @@ public final class SilentFailureChecks {
             ResourceLocation id = e.getKey().location();
             if (id.getNamespace().equals("minecraft")) continue;
             // a mod may register an event under one key and name another sound of its own namespace (sounds.json is keyed by the location): fine
-            if (e.getValue() == null || !id.getNamespace().equals(e.getValue().getLocation().getNamespace())) out.add("sound " + id + " resolves to " + (e.getValue() == null ? "null" : e.getValue().getLocation()));
+            // so is another name for a sound that exists elsewhere (a vanilla one): only a location nobody registered means the namespace got lost
+            if (e.getValue() == null || !id.getNamespace().equals(e.getValue().getLocation().getNamespace())
+                    && !BuiltInRegistries.SOUND_EVENT.containsKey(e.getValue().getLocation())) out.add("sound " + id + " resolves to " + (e.getValue() == null ? "null" : e.getValue().getLocation()));
         }
         return out;
     }

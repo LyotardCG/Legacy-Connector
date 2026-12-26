@@ -11,7 +11,7 @@ public final class Controls1165 {
     private Controls1165() {}
 
     /**
-     * {@code KeyBindsList.Entry.refreshEntry()} of a legacy entry ({@code forward/1.16.5/mc-defaults.tsv}): 1.21.1 asks every entry to update its
+     * {@code KeyBindsList.Entry.refreshEntry()} of a legacy entry ({@code forward/1.19.2/mc-defaults.tsv}): 1.21.1 asks every entry to update its
      * buttons after a key changed. A 1.16 entry updated its buttons while drawing, so there is nothing to do.
      */
     public static void refreshEntry(Object entry) {}

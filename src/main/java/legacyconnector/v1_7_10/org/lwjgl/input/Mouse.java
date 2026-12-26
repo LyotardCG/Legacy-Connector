@@ -75,6 +75,16 @@ public class Mouse {
         wheel += (int) Math.round(vertical * 120.0D);
     }
 
+    /**
+     * LWJGL 2's {@code setGrabbed} dropped the movement and wheel counted so far, which happened whenever a screen opened over the game: the wheel
+     * turned in earlier screens is not the new screen's.
+     */
+    public static void mcc$resetMotion() {
+        wheel = 0;
+        lastX = Double.NaN;
+        lastY = Double.NaN;
+    }
+
     /** Movement since the last call, in window pixels (up is positive in LWJGL 2's y axis). */
     public static int getDX() {
         try {
@@ -98,20 +108,28 @@ public class Mouse {
         }
     }
 
+    /** The event a mod took with {@link #next}, while no other is dispatched. */
+    private static org.kylebeep.legacyconnector.core.client.MouseQueue.Event taken() {
+        return inScreenEvent ? null : org.kylebeep.legacyconnector.core.client.MouseQueue.GAME.taken();
+    }
+
     public static int getEventX() {
-        return getX();
+        var taken = taken();
+        return taken != null ? taken.x : getX();
     }
 
     public static int getEventY() {
-        return getY();
+        var taken = taken();
+        return taken != null ? taken.y : getY();
     }
 
+    /** (a click or a wheel step has no movement; movements are not in the queue) */
     public static int getEventDX() {
-        return getDX();
+        return taken() != null ? 0 : getDX();
     }
 
     public static int getEventDY() {
-        return getDY();
+        return taken() != null ? 0 : getDY();
     }
 
     public static int getDWheel() {
@@ -139,8 +157,9 @@ public class Mouse {
         return true;
     }
 
+    /** The next waiting event of a button or the wheel ({@link org.kylebeep.legacyconnector.core.client.MouseQueue}); false when there is none. */
     public static boolean next() {
-        return false;
+        return org.kylebeep.legacyconnector.core.client.MouseQueue.GAME.next();
     }
 
     /** The button event being handled (FML's MouseInputEvent and Forge's MouseEvent handlers read it); -1 for none. */
@@ -152,12 +171,18 @@ public class Mouse {
         eventButtonState = state;
     }
 
+    // While a screen event is dispatched it is that event which is read, also one without a button (a movement right after a click, in the same
+    // frame): answered with the held click it was handled as a second press or release, which put a picked up item back into its slot.
     public static int getEventButton() {
-        return eventButton == -1 && readBuffer.hasRemaining() ? heldButton : eventButton;
+        var taken = taken();
+        if (taken != null) return taken.button;
+        return !inScreenEvent && eventButton == -1 && readBuffer.hasRemaining() ? heldButton : eventButton;
     }
 
     public static boolean getEventButtonState() {
-        return eventButton == -1 && readBuffer.hasRemaining() ? heldState : eventButtonState;
+        var taken = taken();
+        if (taken != null) return taken.pressed;
+        return !inScreenEvent && eventButton == -1 && readBuffer.hasRemaining() ? heldState : eventButtonState;
     }
 
     /**
@@ -199,6 +224,8 @@ public class Mouse {
 
     public static int getEventDWheel() {
         if (inScreenEvent) return eventWheel;
+        var taken = taken();
+        if (taken != null) return taken.wheel;
         return heldWheel != 0 && readBuffer.hasRemaining() ? heldWheel : wheel;
     }
 

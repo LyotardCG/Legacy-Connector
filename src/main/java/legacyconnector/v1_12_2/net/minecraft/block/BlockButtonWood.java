@@ -10,7 +10,6 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
 public class BlockButtonWood extends BlockButton {
     protected BlockButtonWood() {
         super(true);
-        setSoundType(SoundType.WOOD);
     }
 
     @Override

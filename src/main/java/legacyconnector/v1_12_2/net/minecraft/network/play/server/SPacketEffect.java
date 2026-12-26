@@ -62,13 +62,11 @@ public class SPacketEffect implements Packet<INetHandlerPlayClient> {
     @Override
     public net.minecraft.network.protocol.Packet<?> mcc$modern() {
         if (soundPos == null) return null;
-        int data = soundData;
-        if (soundType == 2001) {
-            // block break particles: the data is 1.12's state id, the modern client wants its own
-            var legacy = legacyconnector.v1_12_2.net.minecraft.block.Block.getStateById(soundData);
-            var modern = legacy == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(legacy);
-            data = modern == null ? 1 : net.minecraft.world.level.block.Block.getId(modern);
+        int[] modern = {soundType, soundData}; // a broadcast's numbers are the same
+        if (!serverWide) {
+            var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+            modern = org.kylebeep.legacyconnector.v1_12_2.bridge.LevelEvents1122.toModern(server == null ? null : server.overworld(), soundType, soundData);
         }
-        return new net.minecraft.network.protocol.game.ClientboundLevelEventPacket(soundType, soundPos.mcc$modern(), data, serverWide);
+        return modern == null ? null : new net.minecraft.network.protocol.game.ClientboundLevelEventPacket(modern[0], soundPos.mcc$modern(), modern[1], serverWide);
     }
 }

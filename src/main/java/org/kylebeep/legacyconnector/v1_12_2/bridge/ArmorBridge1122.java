@@ -44,6 +44,7 @@ public final class ArmorBridge1122 {
             }
         });
         bus.addListener((LivingDamageEvent e) -> wear(e));
+        EnchantmentGetters1122.register(bus);
     }
 
     private static Item legacy(LivingEntity entity, EquipmentSlot slot) {

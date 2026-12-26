@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.net.minecraft.util;
 
 import net.minecraft.network.chat.Style;
 
-/** Style subset: color and decorations. Click events (url, command) and text hover events are translated. */
+/** 1.7.10's text style: colour, formats, what a click does and what the pointer shows; unset values come from the parent style. */
 public class ChatStyle {
     private EnumChatFormatting color;
     private Boolean bold;
@@ -14,6 +14,32 @@ public class ChatStyle {
     private legacyconnector.v1_7_10.net.minecraft.event.HoverEvent hoverEvent;
 
     private ChatStyle parentStyle;
+
+    /** The modern style this one was read from, for what the fields above cannot say (an RGB colour, an item's tooltip, a font); a setter takes its part out. */
+    private Style rest;
+
+    /** A modern style as 1.7.10's; turned back ({@link #mcc$modern}) nothing of it is lost but what a mod has set anew. */
+    public static ChatStyle mcc$of(Style modern) {
+        ChatStyle s = new ChatStyle();
+        if (modern == null || modern.isEmpty()) return s;
+        s.rest = modern;
+        if (modern.getColor() != null) s.color = EnumChatFormatting.getValueByName(modern.getColor().serialize());
+        // a Style answers "unset" and "off" alike: laid over one that has it on, only "off" shows
+        Style on = modern.applyTo(Style.EMPTY.withBold(true).withItalic(true).withUnderlined(true).withStrikethrough(true).withObfuscated(true));
+        s.bold = modern.isBold() ? Boolean.TRUE : on.isBold() ? null : Boolean.FALSE;
+        s.italic = modern.isItalic() ? Boolean.TRUE : on.isItalic() ? null : Boolean.FALSE;
+        s.underlined = modern.isUnderlined() ? Boolean.TRUE : on.isUnderlined() ? null : Boolean.FALSE;
+        s.strikethrough = modern.isStrikethrough() ? Boolean.TRUE : on.isStrikethrough() ? null : Boolean.FALSE;
+        s.obfuscated = modern.isObfuscated() ? Boolean.TRUE : on.isObfuscated() ? null : Boolean.FALSE;
+        var click = modern.getClickEvent();
+        if (click != null) {
+            var action = legacyconnector.v1_7_10.net.minecraft.event.ClickEvent.Action.getValueByCanonicalName(click.getAction().getSerializedName());
+            if (action != null) s.clickEvent = new legacyconnector.v1_7_10.net.minecraft.event.ClickEvent(action, click.getValue());
+        }
+        var hover = modern.getHoverEvent();
+        if (hover != null) s.hoverEvent = legacyconnector.v1_7_10.net.minecraft.event.HoverEvent.mcc$of(hover);
+        return s;
+    }
 
     /** The style this one inherits unset attributes from (a component's style inherits from its parent component's). */
     public ChatStyle setParentStyle(ChatStyle parent) {
@@ -27,6 +53,7 @@ public class ChatStyle {
 
     public ChatStyle setChatClickEvent(legacyconnector.v1_7_10.net.minecraft.event.ClickEvent event) {
         clickEvent = event;
+        if (rest != null) rest = rest.withClickEvent(null);
         return this;
     }
 
@@ -36,6 +63,7 @@ public class ChatStyle {
 
     public ChatStyle setChatHoverEvent(legacyconnector.v1_7_10.net.minecraft.event.HoverEvent event) {
         hoverEvent = event;
+        if (rest != null) rest = rest.withHoverEvent(null);
         return this;
     }
 
@@ -78,31 +106,37 @@ public class ChatStyle {
 
     public ChatStyle setColor(EnumChatFormatting color) {
         this.color = color;
+        if (rest != null) rest = rest.withColor((net.minecraft.network.chat.TextColor) null);
         return this;
     }
 
     public ChatStyle setBold(Boolean v) {
         bold = v;
+        if (rest != null) rest = rest.withBold(null);
         return this;
     }
 
     public ChatStyle setItalic(Boolean v) {
         italic = v;
+        if (rest != null) rest = rest.withItalic(null);
         return this;
     }
 
     public ChatStyle setUnderlined(Boolean v) {
         underlined = v;
+        if (rest != null) rest = rest.withUnderlined(null);
         return this;
     }
 
     public ChatStyle setStrikethrough(Boolean v) {
         strikethrough = v;
+        if (rest != null) rest = rest.withStrikethrough(null);
         return this;
     }
 
     public ChatStyle setObfuscated(Boolean v) {
         obfuscated = v;
+        if (rest != null) rest = rest.withObfuscated(null);
         return this;
     }
 
@@ -117,11 +151,42 @@ public class ChatStyle {
         s.clickEvent = clickEvent;
         s.hoverEvent = hoverEvent;
         s.parentStyle = parentStyle;
+        s.rest = rest;
         return s;
     }
 
     public ChatStyle createDeepCopy() {
-        return createShallowCopy();
+        // nothing left to inherit: every value as it is now, those of the parents too
+        ChatStyle s = new ChatStyle();
+        s.bold = getBold();
+        s.italic = getItalic();
+        s.strikethrough = getStrikethrough();
+        s.underlined = getUnderlined();
+        s.obfuscated = getObfuscated();
+        s.color = getColor();
+        s.clickEvent = getChatClickEvent();
+        s.hoverEvent = getChatHoverEvent();
+        s.rest = mcc$modern();
+        return s;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return this == other || other instanceof ChatStyle that && getBold() == that.getBold() && getColor() == that.getColor() && getItalic() == that.getItalic()
+                && getObfuscated() == that.getObfuscated() && getStrikethrough() == that.getStrikethrough() && getUnderlined() == that.getUnderlined()
+                && java.util.Objects.equals(getChatClickEvent(), that.getChatClickEvent()) && java.util.Objects.equals(getChatHoverEvent(), that.getChatHoverEvent());
+    }
+
+    /** Over the values {@link #equals} compares: 1.7.10 took the fields and failed for every style with an unset one. */
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(getColor(), getBold(), getItalic(), getUnderlined(), getStrikethrough(), getObfuscated(), getChatClickEvent(), getChatHoverEvent());
+    }
+
+    @Override
+    public String toString() {
+        return "Style{hasParent=" + (parentStyle != null) + ", color=" + color + ", bold=" + bold + ", italic=" + italic + ", underlined=" + underlined
+                + ", obfuscated=" + obfuscated + ", clickEvent=" + getChatClickEvent() + ", hoverEvent=" + getChatHoverEvent() + '}';
     }
 
     /** Whether nothing is set (the style inherits everything). */
@@ -187,9 +252,49 @@ public class ChatStyle {
         }
     }
 
+    /** With all it inherits: what a line printed on the client shows. */
     public Style mcc$modern() {
-        Style s = parentStyle == null ? Style.EMPTY : parentStyle.mcc$modern();
-        if (color != null && color.mcc$modern() != null) s = s.withColor(color.mcc$modern());
+        return mcc$over(parentStyle == null ? Style.EMPTY : parentStyle.mcc$modern());
+    }
+
+    /**
+     * What this style says itself, as 1.7.10 wrote it into a packet: a text inside another inherits there again, and a style that has served in another
+     * message brings nothing of it along. A click only the client's own lines may have (a file) is left out, 1.7.10's reader dropped it too.
+     */
+    Style mcc$ownModern() {
+        Style s = mcc$over(Style.EMPTY);
+        return s.getClickEvent() == null || s.getClickEvent().getAction().isAllowedFromServer() ? s : s.withClickEvent(null);
+    }
+
+    /** Whether a text of this style may look other than plain. Styles two messages share can be each other's parents: looked up a limited number of steps. */
+    boolean mcc$shows() {
+        ChatStyle s = this;
+        for (int i = 0; s != null && i < 64; i++, s = s.parentStyle) {
+            if (s.color != null || Boolean.TRUE.equals(s.bold) || Boolean.TRUE.equals(s.italic) || Boolean.TRUE.equals(s.underlined)
+                    || Boolean.TRUE.equals(s.strikethrough) || Boolean.TRUE.equals(s.obfuscated) || s.rest != null && s.rest.getColor() != null) return true;
+        }
+        return false;
+    }
+
+    /** A format as this style itself says it: null when it leaves it to its parent. */
+    public Boolean mcc$said(EnumChatFormatting format) {
+        return switch (format) {
+            case BOLD -> bold;
+            case ITALIC -> italic;
+            case UNDERLINE -> underlined;
+            case STRIKETHROUGH -> strikethrough;
+            case OBFUSCATED -> obfuscated;
+            default -> null;
+        };
+    }
+
+    private Style mcc$over(Style s) {
+        if (rest != null) s = rest.applyTo(s);
+        if (color != null) {
+            // whatever was given as the colour was written as a code in front of the text, in place of the parent's: a reset or a format leaves it white
+            s = s.withColor(color.isColor() ? color.mcc$modern() : net.minecraft.ChatFormatting.WHITE);
+            if (color.isFancyStyling()) s = s.applyFormat(color.mcc$modern());
+        }
         if (bold != null) s = s.withBold(bold);
         if (italic != null) s = s.withItalic(italic);
         if (underlined != null) s = s.withUnderlined(underlined);

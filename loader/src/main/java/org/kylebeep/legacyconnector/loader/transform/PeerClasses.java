@@ -45,7 +45,8 @@ public final class PeerClasses {
         return internalName.startsWith("java/") || internalName.startsWith("javax/");
     }
 
-    static String root(String internalName) {
+    /** The part of a class name whose classes are counted per jar. */
+    public static String root(String internalName) {
         int first = internalName.indexOf('/');
         if (first < 0) return "";
         int second = internalName.indexOf('/', first + 1);

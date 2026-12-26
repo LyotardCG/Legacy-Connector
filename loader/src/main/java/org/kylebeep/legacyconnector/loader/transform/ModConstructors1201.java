@@ -209,6 +209,22 @@ final class ModConstructors1201 {
         return false;
     }
 
+    /**
+     * Takes the {@code @Mod} off every class where it has no {@code value}: that is the main class of a 1.12 mod ({@code @Mod(modid = ...)}) in a jar
+     * translated as a 1.13+ one (an example mod left in it, a jar judged by a mods.toml that is not its own). NeoForge's javafml provider compares the
+     * value of every {@code @Mod} it finds without a null check, so one such class ended the start of the whole game.
+     *
+     * @return the classes, with dots
+     */
+    static List<String> dropUnnamed(List<ClassNode> nodes) {
+        List<String> dropped = new ArrayList<>();
+        for (ClassNode n : nodes) {
+            if (n.visibleAnnotations == null || modId(n) != null) continue;
+            if (n.visibleAnnotations.removeIf(a -> a.desc.equals(MOD))) dropped.add(n.name.replace('/', '.'));
+        }
+        return dropped;
+    }
+
     private static String modId(ClassNode n) {
         if (n.visibleAnnotations == null) return null;
         for (org.objectweb.asm.tree.AnnotationNode a : n.visibleAnnotations) {

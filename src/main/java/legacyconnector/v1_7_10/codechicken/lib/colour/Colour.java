@@ -84,4 +84,37 @@ public abstract class Colour {
     public int hashCode() {
         return rgba();
     }
+
+    /** Darkens or brightens the colour; the alpha stays. */
+    public Colour multiplyC(double d) {
+        r = (byte) (int) Math.max(0, Math.min(255, (r & 0xFF) * d));
+        g = (byte) (int) Math.max(0, Math.min(255, (g & 0xFF) * d));
+        b = (byte) (int) Math.max(0, Math.min(255, (b & 0xFF) * d));
+        return this;
+    }
+
+    /** Adds byte by byte, without a limit at 255 (as the library). */
+    public Colour add(Colour colour) {
+        r += colour.r;
+        g += colour.g;
+        b += colour.b;
+        a += colour.a;
+        return this;
+    }
+
+    public Colour sub(Colour colour) {
+        r = (byte) Math.max(0, (r & 0xFF) - (colour.r & 0xFF));
+        g = (byte) Math.max(0, (g & 0xFF) - (colour.g & 0xFF));
+        b = (byte) Math.max(0, (b & 0xFF) - (colour.b & 0xFF));
+        a = (byte) Math.max(0, (a & 0xFF) - (colour.a & 0xFF));
+        return this;
+    }
+
+    public Colour invert() {
+        r = (byte) ~r;
+        g = (byte) ~g;
+        b = (byte) ~b;
+        a = (byte) ~a;
+        return this;
+    }
 }

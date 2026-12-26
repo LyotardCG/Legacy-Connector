@@ -18,7 +18,13 @@ public final class LegacyProgramTypes {
             com.mojang.blaze3d.vertex.VertexFormat.Mode mode) {}
 
     private static final Map<FormatKey, RenderType> FORMAT_TYPES = new ConcurrentHashMap<>();
-    private static final Map<Key, RenderType> TYPES = new ConcurrentHashMap<>();
+    /** Bounded: the base types of a sky with its own fog are made again with every fog colour. A type dropped here is made again with the same state. */
+    private static final Map<Key, RenderType> TYPES = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(64, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<Key, RenderType> eldest) {
+            return size() > 512;
+        }
+    });
 
     private LegacyProgramTypes() {}
 
@@ -38,7 +44,10 @@ public final class LegacyProgramTypes {
         // Iris draws entities a second time into its shadow map: a mod's program there only costs time and writes into the wrong target
         if (IrisState.compatShadowPass()) return base;
         LegacyPrograms.geometryWith(p);
-        return TYPES.computeIfAbsent(new Key(base, p.id(), alphaRef), k -> {
+        Key key = new Key(base, p.id(), alphaRef);
+        RenderType known = TYPES.get(key);
+        if (known != null) return known;
+        return TYPES.computeIfAbsent(key, k -> {
             RenderType wrapper = new RenderType(base + "/legacy_program_" + k.program(), base.format(), base.mode(), base.bufferSize(),
                     base.affectsCrumbling(), base.sortOnUpload, () -> {
                         base.setupRenderState();
@@ -87,5 +96,8 @@ public final class LegacyProgramTypes {
     /** Forgets the types of a program that was relinked or deleted (its shaders are closed). */
     static void forget(int program) {
         FORMAT_TYPES.keySet().removeIf(k -> k.program() == program);
+        synchronized (TYPES) {
+            TYPES.keySet().removeIf(k -> k.program() == program);
+        }
     }
 }

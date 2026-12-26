@@ -53,10 +53,34 @@ public abstract class NodeProcessor {
 
     public abstract int findPathOptions(PathPoint[] pathOptions, PathPoint currentPoint, PathPoint targetPoint, float maxDistance);
 
-    public abstract PathNodeType getPathNodeType(IBlockAccess blockaccessIn, int x, int y, int z, EntityLiving entity, int xSize, int ySize, int zSize,
-            boolean canBreakDoorsIn, boolean canEnterDoorsIn);
+    /*
+     * Up to 1.8.9 these three were given the entity, 1.9 reads the field. The path finder asks the 1.8 forms, so a processor of a 1.8 mod is asked in the form
+     * it overrides; for every other processor, and for a super call, they pass on to the 1.12 forms.
+     */
+    /** 1.8.9's {@link #getStart}. */
+    public PathPoint getPathPointTo(Entity mob) {
+        return getStart();
+    }
 
-    public abstract PathNodeType getPathNodeType(IBlockAccess blockaccessIn, int x, int y, int z);
+    /** 1.8.9's {@link #getPathPointToCoords(double, double, double)}. */
+    public PathPoint getPathPointToCoords(Entity mob, double x, double y, double z) {
+        return getPathPointToCoords(x, y, z);
+    }
+
+    /** 1.8.9's {@link #findPathOptions(PathPoint[], PathPoint, PathPoint, float)}. */
+    public int findPathOptions(PathPoint[] pathOptions, Entity mob, PathPoint currentPoint, PathPoint targetPoint, float maxDistance) {
+        return findPathOptions(pathOptions, currentPoint, targetPoint, maxDistance);
+    }
+
+    /** Abstract in 1.12; a processor of a 1.8 mod has no such method (the ground navigator asks it), its blocks are what they are to a walking mob. */
+    public PathNodeType getPathNodeType(IBlockAccess blockaccessIn, int x, int y, int z, EntityLiving entity, int xSize, int ySize, int zSize,
+            boolean canBreakDoorsIn, boolean canEnterDoorsIn) {
+        return new WalkNodeProcessor().getPathNodeType(blockaccessIn, x, y, z, entity, xSize, ySize, zSize, canBreakDoorsIn, canEnterDoorsIn);
+    }
+
+    public PathNodeType getPathNodeType(IBlockAccess blockaccessIn, int x, int y, int z) {
+        return WalkNodeProcessor.mcc$nodeType(blockaccessIn, x, y, z);
+    }
 
     public void setCanEnterDoors(boolean value) {
         canEnterDoors = value;

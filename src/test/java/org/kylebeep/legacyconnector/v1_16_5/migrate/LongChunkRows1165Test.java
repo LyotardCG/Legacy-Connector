@@ -22,7 +22,7 @@ class LongChunkRows1165Test {
     @Test
     void theLongConstructorRowsHaveTheirHelpers() throws Exception {
         String[] plain = null, special = null;
-        for (String l : Files.readAllLines(Path.of("loader/src/main/resources/legacyconnector/forward/1.16.5/mc-calls.tsv"))) {
+        for (String l : Files.readAllLines(Path.of("loader/src/main/resources/legacyconnector/forward/1.17.1/mc-calls.tsv"))) {
             String[] f = l.split("\t", -1);
             if (f.length < 5 || !f[0].equals("net/minecraft/world/level/chunk/LevelChunk") || !f[1].equals("<init>") || !f[2].contains("TickList1171")) continue;
             if (f[2].endsWith("@special")) special = f;

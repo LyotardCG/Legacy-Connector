@@ -50,8 +50,14 @@ public final class BlockAccessView implements IBlockAccess {
 
     public static int tint(BlockGetter getter, int x, int y, int z, int kind) {
         if (!(getter instanceof net.minecraft.world.level.BlockAndTintGetter tinted)) return 0xFFFFFF;
-        net.minecraft.world.level.ColorResolver resolver = kind == 0 ? (biome, bx, bz) -> biome.getGrassColor(bx, bz) : (biome, bx, bz) -> biome.getFoliageColor();
+        var resolver = resolver(kind, net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT);
         return tinted.getBlockTint(new BlockPos(x, y, z), resolver) & 0xFFFFFF;
+    }
+
+    /** The client's level keeps a colour cache for each of the game's own resolvers and fails for any other, so the client asks with those; both give the same colours. */
+    static net.minecraft.world.level.ColorResolver resolver(int kind, boolean client) {
+        if (client) return ClientAccess.resolver(kind);
+        return kind == 0 ? net.minecraft.world.level.biome.Biome::getGrassColor : (biome, x, z) -> biome.getFoliageColor();
     }
 
     @Override
@@ -73,8 +79,13 @@ public final class BlockAccessView implements IBlockAccess {
 
     /** Isolated so the dedicated server never loads client classes. */
     private static final class ClientAccess {
+        static net.minecraft.world.level.ColorResolver resolver(int kind) {
+            return kind == 0 ? net.minecraft.client.renderer.BiomeColors.GRASS_COLOR_RESOLVER : net.minecraft.client.renderer.BiomeColors.FOLIAGE_COLOR_RESOLVER;
+        }
+
         static net.minecraft.world.level.LevelReader level() {
-            return net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() ? net.minecraft.client.Minecraft.getInstance().level : null;
+            return net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() && net.minecraft.client.Minecraft.getInstance() != null
+                    ? net.minecraft.client.Minecraft.getInstance().level : null;
         }
     }
 
@@ -118,25 +129,26 @@ public final class BlockAccessView implements IBlockAccess {
         var state = getter.getBlockState(pos);
         if (!(state.getBlock() instanceof org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyEntityHost host) || !state.hasBlockEntity()) return null;
         BlockPos key = pos.immutable();
+        var world = ClientAccess.level() instanceof net.minecraft.world.level.LevelAccessor level ? World.mcc$wrap(level) : null;
         var known = DETACHED.get(key);
-        if (known != null && known.getKey() == state) return known.getValue();
+        if (known != null && known.getKey() == state && known.getValue().worldObj == world) return known.getValue();
+        TileEntity te = detached(host, key, state, world);
+        if (te == null) return null;
+        if (DETACHED.size() > 512) DETACHED.clear();
+        DETACHED.put(key, java.util.Map.entry(state, te));
+        return te;
+    }
+
+    /** A tile entity of the block made in {@code world}, which its new holder does not know: without it the holder makes none. */
+    public static TileEntity detached(org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyEntityHost host, BlockPos pos,
+            net.minecraft.world.level.block.state.BlockState state, World world) {
         TileEntity te;
         try {
-            var be = host.newBlockEntity(key, state);
-            te = be instanceof LegacyBlockEntity l ? l.legacy() : null;
+            te = host.newBlockEntity(pos, state) instanceof LegacyBlockEntity l ? l.legacy(world) : null;
         } catch (RuntimeException | LinkageError e) {
             return null;
         }
-        if (te == null) return null;
-        if (te.worldObj == null) {
-            var level = ClientAccess.level();
-            if (level instanceof net.minecraft.world.level.LevelAccessor la) te.worldObj = World.mcc$wrap(la);
-            te.xCoord = key.getX();
-            te.yCoord = key.getY();
-            te.zCoord = key.getZ();
-        }
-        if (DETACHED.size() > 512) DETACHED.clear();
-        DETACHED.put(key, java.util.Map.entry(state, te));
+        if (te != null && te.worldObj == null) te.worldObj = world;
         return te;
     }
 
@@ -216,6 +228,17 @@ public final class BlockAccessView implements IBlockAccess {
         return 256;
     }
 
+    /** Whether the block here is a normal cube, and whether it fills its cell: for {@link AccessWorld}. */
+    boolean normalCube(int x, int y, int z) {
+        BlockPos p = at(x, y, z);
+        return org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockCore.normalCube(getter, p, getter.getBlockState(p));
+    }
+
+    boolean fullCube(int x, int y, int z) {
+        BlockPos p = at(x, y, z);
+        return getter.getBlockState(p).isCollisionShapeFullBlock(getter, p);
+    }
+
     /** The getter's build range (render regions span the level's, -64..320 in the overworld), for {@link BuildHeight}. */
     int buildBottom() {
         return getter.getMinBuildHeight();
@@ -234,6 +257,6 @@ public final class BlockAccessView implements IBlockAccess {
     public boolean isSideSolid(int x, int y, int z, ForgeDirection side, boolean defaultValue) {
         BlockPos p = at(x, y, z);
         var d = side.mcc$modern();
-        return d == null ? defaultValue : getter.getBlockState(p).isFaceSturdy(getter, p, d);
+        return d == null ? defaultValue : org.kylebeep.legacyconnector.core.SolidFaces.isSideSolid(getter.getBlockState(p), getter, p, d);
     }
 }

@@ -4,7 +4,8 @@
 > (pilot mod: Symbiote). Included unchanged below for reference. It describes the fork's design (separate `Forge1201*` loader classes, scoped
 > call-site adapter profiles, offline verifiers), not our main pipeline: for that see [Legacy-1.20.1-Estimate](Legacy-1.20.1-Estimate.md).
 > The ported offline tools live in `loader/.../tools/forge1201`. Gradle task names and commands mentioned here (`inspectForge1201`, `transformForge1201`, ...)
-> belong to the fork's build files and do not exist in this repository.
+> belong to the fork's build files and do not exist in this repository. The fork's own jar transformer and its adapters (`Forge1201JarTransformer`, `Forge1201BytecodeTransformer`,
+> `Forge1201EventAdapter`, ...) were never part of loading here and were removed; `Forge1201Transformer` and `Mc1201Migration` translate the mods.
 
 # Forge 1.20.1 mods on NeoForge 1.21.1
 

@@ -44,7 +44,7 @@ public class LegacyComponentSerializer implements JsonDeserializer<MutableCompon
         @Override
         public Style deserialize(JsonElement json, Type type, JsonDeserializationContext context) throws JsonParseException {
             if (json == null || !json.isJsonObject()) return null;
-            return Style.Serializer.CODEC.parse(MigrateContext.provider().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE), json)
+            return Style.Serializer.CODEC.parse(MigrateContext.provider().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE), MiscCompat.legacyText(json))
                     .getOrThrow(JsonParseException::new);
         }
 

@@ -6,7 +6,7 @@ import org.kylebeep.legacyconnector.core.LegacyMods;
 
 /** The owning mod of a legacy class, by the module (jar) or class loader the class came from (cached). */
 public final class DegradedOwners {
-    private static final ConcurrentHashMap<Object, String> BY_LOADER = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Object, LegacyModRecord> BY_LOADER = new ConcurrentHashMap<>();
 
     private DegradedOwners() {}
 
@@ -19,6 +19,12 @@ public final class DegradedOwners {
 
     /** The legacy id of the mod whose jar (module) or class loader holds {@code cls}, or null when no mod owns it (JDK, game, layer classes). */
     public static String ofMod(Class<?> cls) {
+        LegacyModRecord mod = recordOf(cls);
+        return mod == null ? null : mod.legacyId;
+    }
+
+    /** The mod whose jar holds {@code cls}, or null. Two versions of one mod share the legacy id, not the jar: only the record tells them apart. */
+    public static LegacyModRecord recordOf(Class<?> cls) {
         if (cls == null) return null;
         try {
             ClassLoader loader = cls.getClassLoader();
@@ -26,11 +32,11 @@ public final class DegradedOwners {
             // FML puts every mod jar in one module layer with a shared class loader, so a jar is told apart by its module
             Object key = cls.getModule().isNamed() ? cls.getModule() : loader;
             if (key == loader && loader == DegradedOwners.class.getClassLoader()) return null; // unnamed module of the layer's own loader
-            String cached = BY_LOADER.get(key);
+            LegacyModRecord cached = BY_LOADER.get(key);
             if (cached == null) {
                 for (LegacyModRecord m : LegacyMods.all()) {
                     if (m.mainClass != null && (key instanceof Module ? m.mainClass.getModule() == key : m.mainClass.getClassLoader() == key)) {
-                        cached = m.legacyId;
+                        cached = m;
                         break;
                     }
                 }

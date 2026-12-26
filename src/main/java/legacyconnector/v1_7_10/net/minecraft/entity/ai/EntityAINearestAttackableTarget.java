@@ -55,13 +55,14 @@ public class EntityAINearestAttackableTarget extends EntityAITarget {
         if (!(taskOwner.mcc$entity instanceof LivingEntity self)) return false;
         double range = getTargetDistance();
         var box = self.getBoundingBox().inflate(range, 4.0, range);
-        targetEntity = self.level().getEntitiesOfClass(LivingEntity.class, box, e -> e != self).stream()
-                .map(e -> EntityBridge.wrap(e))
-                .filter(e -> targetClass == null || targetClass.isInstance(e))
-                .filter(e -> e instanceof EntityLivingBase)
-                .map(e -> (EntityLivingBase) e)
-                .filter(e -> selects(e) && isSuitableTarget(e, false))
-                .min(theNearestAttackableTargetSorter).orElse(null);
+        Class<?> type = targetClass == null ? EntityLivingBase.class : targetClass;
+        java.util.List<Object> found = new java.util.ArrayList<>(self.level().getEntitiesOfClass(LivingEntity.class, box, e -> e != self));
+        org.kylebeep.legacyconnector.core.EntityViewSearch.keep(found, type, EntityBridge.wanted(type), EntityBridge.SEARCH, null,
+                e -> e instanceof EntityLivingBase living && selects(living) && isSuitableTarget(living, false));
+        targetEntity = null;
+        for (Object o : found) {
+            if (targetEntity == null || theNearestAttackableTargetSorter.compare((Entity) o, targetEntity) < 0) targetEntity = (EntityLivingBase) o;
+        }
         return targetEntity != null;
     }
 

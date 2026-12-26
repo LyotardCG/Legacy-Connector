@@ -33,6 +33,15 @@ public class RenderItem extends Render {
         ItemStack stack = entity.getEntityItem();
         var pose = RenderContext.pose();
         if (stack == null || pose == null) return;
+        if (!preview) {
+            // a mod's own item entity in the world looks like any other, unless its renderer has a say in it
+            if (!renderInFrame && getClass() == RenderItem.class && HostedVanillaDraw.item(entity, x, y, z, partialTicks)) return;
+            var textures = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().getTextureManager();
+            bindEntityTexture(entity);
+            org.kylebeep.legacyconnector.v1_7_10.client.DroppedItemLook.draw(this, entity, x, y, z, partialTicks, textures, field_147909_c);
+            bindEntityTexture(entity);
+            return;
+        }
         var modern = stack.mcc$modern();
         if (modern.isEmpty()) return;
         var mc = Minecraft.getInstance();
@@ -41,8 +50,8 @@ public class RenderItem extends Render {
         pose.pushPose();
         try {
             pose.translate(x, y, z);
-            if (!renderInFrame && shouldBob()) pose.translate(0, Math.sin(((entity.mcc$entity == null ? 0 : entity.mcc$entity.tickCount) + partialTicks) / 10.0F) * 0.1F + 0.1F, 0);
-            if (preview && !model.isGui3d()) pose.mulPose(mc.gameRenderer.getMainCamera().rotation());
+            if (shouldBob()) pose.translate(0, Math.sin(((entity.mcc$entity == null ? 0 : entity.mcc$entity.tickCount) + partialTicks) / 10.0F) * 0.1F + 0.1F, 0);
+            if (!model.isGui3d()) pose.mulPose(mc.gameRenderer.getMainCamera().rotation());
             // The GROUND transform supplies the dropped size for both items and blocks.
             renderer.render(modern, ItemDisplayContext.GROUND, false, pose, RenderContext.buffers(), RenderContext.light(), RenderContext.overlay(), model);
         } finally {
@@ -52,7 +61,8 @@ public class RenderItem extends Render {
 
     @Override
     protected ResourceLocation getEntityTexture(Entity entity) {
-        return null;
+        if (!(entity instanceof EntityItem item) || item.getEntityItem() == null) return null;
+        return legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().getTextureManager().getResourceLocation(item.getEntityItem().getItemSpriteNumber());
     }
 
     public void renderItemIntoGUI(FontRenderer font, TextureManager tm, ItemStack stack, int x, int y) {
@@ -88,8 +98,29 @@ public class RenderItem extends Render {
         if (stack == null) return;
         if (inColor) RenderContext.color(1.0F, 1.0F, 1.0F, 1.0F);
         var gui = RenderContext.gui();
-        if (gui != null) gui.renderItem(stack.mcc$displayStack(), x, y);
+        if (gui != null && mcc$isItemless(stack)) mcc$drawFlat(gui, stack, x, y);
+        else if (gui != null) gui.renderItem(stack.mcc$displayStack(), x, y);
         else drawGuiIconInWorld(stack, x, y, depth);
+    }
+
+    /** A block the game has no item for any more (water, lava, fire, a portal): 1.7.10 had one, with an icon (the Infernal Furnace's lava, #152). */
+    static boolean mcc$isItemless(ItemStack stack) {
+        return stack.getItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock && stack.mcc$modern().isEmpty()
+                && org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge.toModern(stack.getItem(), 1, stack.getItemDamage()).isEmpty();
+    }
+
+    /** As 1.7.10 drew an item that is no block in 3D: its icon, 16 by 16. */
+    private static void mcc$drawFlat(net.minecraft.client.gui.GuiGraphics gui, ItemStack stack, int x, int y) {
+        var icon = stack.getIconIndex();
+        if (icon == null) return;
+        RenderContext.bindTexture(legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap.locationBlocksTexture.mcc$modern());
+        gui.pose().pushPose();
+        try {
+            gui.pose().translate(0.0F, 0.0F, 150.0F); // where the game draws an item
+            new legacyconnector.v1_7_10.net.minecraft.client.gui.Gui().drawTexturedModelRectFromIcon(x, y, icon, 16, 16);
+        } finally {
+            gui.pose().popPose();
+        }
     }
 
     /** Nesting of {@link #drawGuiIconInWorld}: an item renderer drawing its own stack this way must not recurse. */

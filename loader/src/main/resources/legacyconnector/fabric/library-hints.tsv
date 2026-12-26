@@ -1,0 +1,11 @@
+# Libraries of Fabric mods that the report explains (FabricLibraryHints). Tab separated.
+# package: package prefix, mod id prefix, name. A mod that uses the package needs a copy in some jar, although it does not say so.
+# entry: the same, for a library many mods use only when it is there: needed when an entry point of the mod names it and no class asks for that mod id.
+#   The prefix is a package or class that only the 1.20.1 version has: the mod's build for 1.21.1 does not help such a mod.
+# older: mod id, the newest versions Sinytra Connector can load.
+package	io/github/fabricators_of_create/porting_lib/	porting_lib	Porting Lib
+package	dev/architectury/registry/	architectury	Architectury API
+package	me/crimsondawn45/fabricshieldlib/lib/object/FabricShield	fabricshieldlib	Fabric Shield Lib
+entry	com/illusivesoulworks/polymorph/api/common/base/IPolymorphCommon	polymorph	Polymorph
+entry	com/tom/storagemod/tile/	toms_storage	Tom's Simple Storage
+older	fabric-language-kotlin	1.13.x

@@ -121,4 +121,18 @@ class LegacyModsIdentityTest {
         var parent=mod("1.7.10","Botania","");var addon=mod("1.12.2","botania_tweaks","required-before:botania;after:jei");var other=mod("1.12.2","aaa","");
         withMods(List.of(addon,other,parent),()->{var ordered=LegacyMods.ordered();assertTrue(ordered.indexOf(parent)<ordered.indexOf(addon),"the hosted parent's preInit makes what the add-on reads");});
     }
+
+    @Test void aLibraryComesRightBeforeTheFirstModThatRequiresIt()throws Exception{
+        // "bbb_silent" uses the library without declaring it and sorts before it; it works in FML because "aaa_user" declares the library
+        // and pulls it to the front. The library's preInit sets the state the other mod's preInit reads.
+        for(String version:List.of("1.4.7","1.5.2","1.6.4","1.7.10","1.12.2")){
+            var user=mod(version,"aaa_user","required-after:library");var silent=mod(version,"bbb_silent","");var library=mod(version,"library","before:absent");var late=mod(version,"zzz_user","required-after:library");
+            withMods(List.of(late,silent,library,user),()->assertEquals(List.of(library,user,silent,late),LegacyMods.ordered(),version));
+        }
+    }
+    @Test void aChainOfLibrariesIsPulledForwardTogetherEvenBesideACycle()throws Exception{
+        var user=mod("1.7.10","aaa_user","after:ccc_mid");var silent=mod("1.7.10","bbb_silent","");var mid=mod("1.7.10","ccc_mid","required-after:ddd_base");var base=mod("1.7.10","ddd_base","");
+        var x=mod("1.7.10","xxx","after:yyy");var y=mod("1.7.10","yyy","after:xxx");
+        withMods(List.of(silent,user,y,base,x,mid),()->assertEquals(List.of(base,mid,user,silent,x,y),LegacyMods.ordered()));
+    }
 }

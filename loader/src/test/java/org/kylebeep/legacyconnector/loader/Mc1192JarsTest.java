@@ -71,6 +71,8 @@ class Mc1192JarsTest {
     void exactPinAnd119RangeCount() throws IOException {
         assertEquals(LegacyVersion.V1_19_2, inspect(jar("b.jar", toml("[43,)", null, "[1.19.2]"), null)).sourceVersion);
         assertEquals(LegacyVersion.V1_19_2, inspect(jar("c.jar", toml("[41,)", null, "[1.19,1.20)"), null)).sourceVersion);
+        // a 1.19.1-only range (Forge 42) leaves 1.19.2 out; 1.19.1 jars are hosted as 1.19.2 ones
+        assertEquals(LegacyVersion.V1_19_2, inspect(jar("d.jar", toml("[42,)", "[42,)", "[1.19.1, 1.19.2)"), null)).sourceVersion);
     }
 
     /** One version whose brackets do not match ("[1.19.2)", Extreme Sound Muffler): that version, not an empty range that no version satisfies. */

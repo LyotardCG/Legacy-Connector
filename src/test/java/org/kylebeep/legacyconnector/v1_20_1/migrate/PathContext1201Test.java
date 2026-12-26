@@ -40,4 +40,24 @@ class PathContext1201Test {
         }
         assertEquals(BlockPos.ZERO, PathContext1201.pos(null));
     }
+
+    /** A shape that is not the state's alone (a shulker box's) is asked at the place, for an old mod and during a check only. */
+    @org.junit.jupiter.api.Test
+    void theDefaultAsksThePlaceOfAnOldModsChangingShape() {
+        org.kylebeep.legacyconnector.GameForTests.boot();
+        var box = net.minecraft.world.level.block.Blocks.SHULKER_BOX.defaultBlockState();
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        org.junit.jupiter.api.Assertions.assertFalse(PathContext1201.asksThePlace(box, "1.20.1"));
+        PathContext1201.Frame frame = PathContext1201.frame();
+        var before = PathContext1201.swapLevel(frame, net.minecraft.world.level.EmptyBlockGetter.INSTANCE);
+        try {
+            org.junit.jupiter.api.Assertions.assertTrue(PathContext1201.asksThePlace(box, "1.20.1"));
+            org.junit.jupiter.api.Assertions.assertTrue(PathContext1201.asksThePlace(box, "1.16.5"));
+            org.junit.jupiter.api.Assertions.assertFalse(PathContext1201.asksThePlace(box, ""));
+            org.junit.jupiter.api.Assertions.assertFalse(PathContext1201.asksThePlace(stone, "1.20.1"));
+            org.junit.jupiter.api.Assertions.assertFalse(PathContext1201.asksThePlace(box));
+        } finally {
+            PathContext1201.swapLevel(frame, before);
+        }
+    }
 }

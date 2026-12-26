@@ -19,6 +19,9 @@ public class WorldGenForest extends WorldGenAbstractTree {
 
     @Override
     public boolean generate(World world, Random random, int x, int y, int z) {
-        return ModernFeature.tree(world, field_150531_a ? "super_birch_bees_0002" : "birch", random, x, y, z);
+        return ModernFeature.tree(world, field_150531_a ? "super_birch_bees_0002" : "birch", random, x, y, z, r -> {
+            r.nextInt(3);
+            if (field_150531_a) r.nextInt(7);
+        });
     }
 }

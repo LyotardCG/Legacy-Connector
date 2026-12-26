@@ -27,7 +27,8 @@ public class NBTTagIntArray extends NBTBase {
 
     @Override
     public Tag mcc$modern() {
-        return new IntArrayTag(intArray.clone());
+        // the array itself, as in the game: a mod may go on writing into the array it handed over
+        return new IntArrayTag(intArray);
     }
 
     public int[] getIntArray() {

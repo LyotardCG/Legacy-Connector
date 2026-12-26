@@ -33,10 +33,42 @@ public final class TinkersApiBootstrap1122 {
         if (node.name.equals("slimeknights/tconstruct/smeltery/TinkerSmeltery")) {
             // The smeltery module never runs next to the native mod, so its cast item stacks (castIngot, castNugget, ...) stay null. Addons'
             // MaterialIntegration.integrate calls this method for every ore dictionary fluid and RecipeMatch.ofNBT(null) threw in init (TAIGA, #496).
-            // The call is recorded instead: the native export writes melting and casting of the ore dictionary shapes for the fluid.
+            // The call is recorded instead: the native export writes melting and casting of the ore dictionary shapes for the fluid. The melting half needs no
+            // casts and stays the original's: add-ons ask TinkerRegistry.getMelting for the fluid and amount of a metal's items (Ender IO's casting).
             for (MethodNode method : node.methods) {
+                if (method.name.equals("registerToolpartMeltingCasting") && method.desc.equals("(Lslimeknights/tconstruct/library/materials/Material;)V")) {
+                    // with Tinkers 1.7.10 the tool parts of this API are stand-ins: the material is cast into 1.7.10's own parts instead
+                    LabelNode original = new LabelNode();
+                    InsnList start = new InsnList();
+                    start.add(new MethodInsnNode(Opcodes.INVOKESTATIC, RECORDER, "ownParts", "()Z", false));
+                    start.add(new JumpInsnNode(Opcodes.IFEQ, original));
+                    start.add(new InsnNode(Opcodes.RETURN));
+                    start.add(original);
+                    start.add(new FrameNode(Opcodes.F_SAME, 0, null, 0, null));
+                    method.instructions.insert(start);
+                    method.maxStack = Math.max(method.maxStack, 1);
+                    continue;
+                }
                 if (!method.name.equals("registerOredictMeltingCasting") || !method.desc.equals("(Lnet/minecraftforge/fluids/Fluid;Ljava/lang/String;)V")) continue;
-                method.instructions.clear();
+                AbstractInsnNode melted = null;
+                for (AbstractInsnNode insn : method.instructions.toArray()) {
+                    if (insn instanceof MethodInsnNode call && call.owner.equals(node.name) && call.name.equals("addKnownOreFluid")) melted = insn;
+                }
+                if (melted == null) {
+                    method.instructions.clear();
+                } else {
+                    while (method.instructions.getLast() != melted) method.instructions.remove(method.instructions.getLast());
+                    LabelNode original = new LabelNode();
+                    InsnList start = new InsnList();
+                    start.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                    start.add(new VarInsnNode(Opcodes.ALOAD, 1));
+                    start.add(new MethodInsnNode(Opcodes.INVOKESTATIC, RECORDER, "begin", "(Ljava/lang/Object;Ljava/lang/String;)Z", false));
+                    start.add(new JumpInsnNode(Opcodes.IFNE, original));
+                    start.add(new InsnNode(Opcodes.RETURN));
+                    start.add(original);
+                    start.add(new FrameNode(Opcodes.F_SAME, 0, null, 0, null));
+                    method.instructions.insert(start);
+                }
                 method.tryCatchBlocks.clear();
                 if (method.localVariables != null) method.localVariables.clear();
                 method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));

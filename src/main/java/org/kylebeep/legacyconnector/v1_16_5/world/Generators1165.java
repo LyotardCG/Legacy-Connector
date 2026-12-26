@@ -300,4 +300,9 @@ public final class Generators1165 {
         org.kylebeep.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.register(registry, key, value);
         return value;
     }
+
+    /** 1.17's {@code NoiseColumn.getBlockState(pos)}: only the height counts (1.18: {@code getBlock(y)}). */
+    public static BlockState columnBlock(NoiseColumn column, BlockPos pos) {
+        return column.getBlock(pos.getY());
+    }
 }

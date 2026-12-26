@@ -432,34 +432,44 @@ public class RenderBlocks {
         return renderStandardBlockWithColorMultiplier(block, x, y, z, r, g, b);
     }
 
-    /** 1.7.10's renderBlockAsItem tinted the block by its render colour (grass excepted) before drawing it or calling its handler. */
+    /** 1.7.10's renderBlockAsItem tinted the block by its render colour before drawing it or calling its handler; grass is white here, its top gets the colour later. */
     public static void mcc$inventoryTint(Block block, int meta, float brightness) {
-        if (block == null || block == legacyconnector.v1_7_10.net.minecraft.init.Blocks.grass) return;
+        if (block == null) return;
         try {
             int rgb = block.getRenderColor(meta);
-            org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.color((rgb >> 16 & 255) / 255.0F * brightness, (rgb >> 8 & 255) / 255.0F * brightness,
-                    (rgb & 255) / 255.0F * brightness, 1.0F);
+            if (block == legacyconnector.v1_7_10.net.minecraft.init.Blocks.grass) rgb = 0xFFFFFF;
+            mcc$itemColor(rgb, brightness);
         } catch (RuntimeException | LinkageError e) {
             // a render colour that needs a world: untinted
         }
     }
 
-    /** The six faces of the current bounds at the origin, with the block's icons for metadata {@code meta}. */
+    private static void mcc$itemColor(int rgb, float brightness) {
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glColor4f((rgb >> 16 & 255) / 255.0F * brightness, (rgb >> 8 & 255) / 255.0F * brightness,
+                (rgb & 255) / 255.0F * brightness, 1.0F);
+    }
+
+    /** The block as 1.7.10 drew it for an item, centred on the origin: each render type its own shape, with the icons for metadata {@code meta}. */
     public void renderBlockAsItem(Block block, int meta, float brightness) {
+        // these three were always drawn with their front to the south, whatever the stack's damage
+        if (block == legacyconnector.v1_7_10.net.minecraft.init.Blocks.dispenser || block == legacyconnector.v1_7_10.net.minecraft.init.Blocks.dropper
+                || block == legacyconnector.v1_7_10.net.minecraft.init.Blocks.furnace) meta = 3;
         if (useInventoryTint) mcc$inventoryTint(block, meta, brightness);
         // FML: a render type with a rendering handler is drawn by its renderInventoryBlock (Thaumcraft's filled jar item
         // draws its glass this way); 1.7.10's cube renderer turned the block and centred it on the origin
         int renderType = block.getRenderType();
-        var handler = legacyconnector.v1_7_10.cpw.mods.fml.client.registry.RenderingRegistry.mcc$blockHandler(renderType);
+        setRenderBoundsFromBlock(block); // before the type is looked at: a handler starts with the block's own bounds
+        // a type 1.7.10 had an item shape for never reached the handler
+        var handler = mcc$hasItemShape(renderType) ? null : legacyconnector.v1_7_10.cpw.mods.fml.client.registry.RenderingRegistry.mcc$blockHandler(renderType);
         if (handler != null) {
-            handler.renderInventoryBlock(block, meta, renderType, this);
+            legacyconnector.v1_7_10.cpw.mods.fml.client.registry.RenderingRegistry.mcc$renderInventory(handler, this, block, meta, renderType);
             return;
         }
         // 1.7.10 drew nothing for a render type it had no shape for: -1 (a TileEntitySpecialRenderer block) and a mod render
         // id without a handler went to FML's renderInventoryBlock, which found none. ChromatiCraft's ChromaItemRenderer calls
         // renderBlockAsItem for every placer whose tile has no TESR (AI Shutdown, Life Emitter: -1 blocks with no icons), which
         // drew a missing-texture cube here.
-        if (renderType == -1 || renderType > 41) return;
+        if (renderType < 0 || renderType > 41) return;
         if (renderType == 22 && !org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.capturing()) {
             // the chest shape: 1.4.7 to 1.7.10 turned and shifted, drew the chest and left the matrix like that (Railcraft's chest cart
             // undoes exactly these two steps); a cube with the chest's particle icon was drawn here before (#323)
@@ -468,45 +478,152 @@ public class RenderBlocks {
             org.kylebeep.legacyconnector.v1_7_10.client.LegacyChestItemRenderer.renderInContext(block, meta, brightness);
             return;
         }
+        meta = mcc$itemMeta(renderType, meta);
         Tessellator t = Tessellator.mcc$get$instance();
+        if (!org.kylebeep.legacyconnector.v1_7_10.client.ItemBlockShapes.cube(renderType) && mcc$shapeAsItem(block, renderType, meta, t)) return;
         block.setBlockBoundsForItemRender();
         setRenderBoundsFromBlock(block);
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glRotatef(90.0F, 0.0F, 1.0F, 0.0F);
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
         try {
-            mcc$itemFaces(block, meta, t);
+            mcc$itemFaces(block, meta, t, 0.0D, useInventoryTint && block == legacyconnector.v1_7_10.net.minecraft.init.Blocks.grass ? brightness : Float.NaN);
         } finally {
             legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glTranslatef(0.5F, 0.5F, 0.5F);
         }
     }
 
-    private void mcc$itemFaces(Block block, int meta, Tessellator t) {
+    /** The render types renderBlockAsItem had a shape for; every other one went to FML's rendering handlers. */
+    public static boolean mcc$hasItemShape(int renderType) {
+        return switch (renderType) {
+            case 0, 1, 2, 6, 10, 11, 13, 16, 19, 21, 22, 23, 26, 27, 31, 32, 34, 35, 38, 39 -> true;
+            default -> false;
+        };
+    }
+
+    /** In place of the metadata: 1.7.10 asked stairs, fences, gates, the dragon egg and the cactus for a side's icon without it. */
+    private static final int MCC$SIDE_ONLY = Integer.MIN_VALUE;
+
+    /**
+     * The item shapes of the render types that are no box. All of them were one cube here (a mod's item renderer that calls renderBlockAsItem for a
+     * wall, a fence, stairs: Ender IO's painted ones, #168). A type 1.7.10 had no item shape for (doors, rails, vines, panes) draws nothing.
+     * False: an anvil or hopper type on a block of another class, which 1.7.10 could not draw; it stays a cube.
+     */
+    private boolean mcc$shapeAsItem(Block block, int renderType, int meta, Tessellator t) {
+        // the bounds are still the block's from before setBlockBoundsForItemRender: the cactus and the stem are drawn with these
+        switch (renderType) {
+            case 10, 11, 21, 27 -> mcc$itemBoxes(block, MCC$SIDE_ONLY, t, renderType, org.kylebeep.legacyconnector.v1_7_10.client.ItemBlockShapes.boxes(renderType));
+            case 32 -> mcc$itemBoxes(block, meta, t, renderType, org.kylebeep.legacyconnector.v1_7_10.client.ItemBlockShapes.boxes(renderType));
+            case 34 -> {
+                Block[] looks = {legacyconnector.v1_7_10.net.minecraft.init.Blocks.obsidian, legacyconnector.v1_7_10.net.minecraft.init.Blocks.beacon,
+                        legacyconnector.v1_7_10.net.minecraft.init.Blocks.glass};
+                for (int i = 0; i < looks.length; i++) {
+                    setOverrideBlockTexture(getBlockIcon(looks[i]));
+                    mcc$itemBoxes(block, meta, t, renderType, new double[][] {org.kylebeep.legacyconnector.v1_7_10.client.ItemBlockShapes.boxes(renderType)[i]});
+                }
+                clearOverrideBlockTexture();
+            }
+            case 13 -> {
+                // the cactus: its sides stand a pixel inside the box
+                block.setBlockBoundsForItemRender();
+                mcc$centred(() -> mcc$itemFaces(block, MCC$SIDE_ONLY, t, 0.0625D));
+            }
+            case 35 -> {
+                if (!(block instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockAnvil anvil)) return false;
+                mcc$centred(() -> renderBlockAnvilOrient(anvil, 0, 0, 0, meta << 2, true));
+            }
+            case 38 -> {
+                if (!(block instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockHopper hopper)) return false;
+                mcc$centred(() -> renderBlockHopperMetadata(hopper, 0, 0, 0, 0, true));
+            }
+            case 1 -> mcc$flat(t, () -> drawCrossedSquares(getBlockIconFromSideAndMetadata(block, 0, meta), -0.5D, -0.5D, -0.5D, 1.0F));
+            case 2 -> mcc$flat(t, () -> renderTorchAtAngle(block, -0.5D, -0.5D, -0.5D, 0.0D, 0.0D, 0));
+            case 6 -> mcc$flat(t, () -> renderBlockCropsImpl(block, meta, -0.5D, -0.5D, -0.5D));
+            case 19 -> mcc$flat(t, () -> {
+                block.setBlockBoundsForItemRender();
+                renderBlockStemSmall(block, meta, renderMaxY, -0.5D, -0.5D, -0.5D);
+            });
+            case 23 -> block.setBlockBoundsForItemRender(); // an empty batch in 1.7.10
+            case 22 -> {
+                return false; // a chest being captured, see renderBlockAsItem
+            }
+            default -> { }
+        }
+        return true;
+    }
+
+    /** The boxes one after the other, centred; {@link #MCC$SIDE_ONLY}: the icons of the block's sides, whatever the stack's damage. */
+    private void mcc$itemBoxes(Block block, int meta, Tessellator t, int renderType, double[][] boxes) {
+        mcc$centred(() -> {
+            for (double[] b : boxes) {
+                setRenderBounds(b[0], b[1], b[2], b[3], b[4], b[5]);
+                mcc$itemFaces(block, meta, t, 0.0D);
+            }
+        });
+        // the stairs and the gate left their last box set
+        if (renderType != 10 && renderType != 21) setRenderBounds(0.0D, 0.0D, 0.0D, 1.0D, 1.0D, 1.0D);
+    }
+
+    private IIcon mcc$itemIcon(Block block, int side, int meta) {
+        return meta == MCC$SIDE_ONLY ? getBlockIconFromSide(block, side) : getBlockIconFromSideAndMetadata(block, side, meta);
+    }
+
+    private static void mcc$centred(Runnable shape) {
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
+        try {
+            shape.run();
+        } finally {
+            legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glTranslatef(0.5F, 0.5F, 0.5F);
+        }
+    }
+
+    private static void mcc$flat(Tessellator t, Runnable shape) {
+        t.startDrawingQuads();
+        t.setNormal(0.0F, -1.0F, 0.0F);
+        shape.run();
+        // the whole plant is lit by this one normal, also inside an item renderer
+        t.draw();
+    }
+
+    /** The metadata an item's block is drawn with: 1.7.10 drew a piston (render type 16) facing up, whatever the stack's damage. */
+    public static int mcc$itemMeta(int renderType, int meta) {
+        return renderType == 16 ? 1 : meta;
+    }
+
+    /** The six faces of the current bounds, the four sides {@code inset} inside them; {@code meta} as in mcc$itemBoxes. */
+    private void mcc$itemFaces(Block block, int meta, Tessellator t, double inset) {
+        mcc$itemFaces(block, meta, t, inset, Float.NaN);
+    }
+
+    /** {@code grass}: the brightness of a grass block, whose top alone is drawn in its render colour; NaN for every other block. */
+    private void mcc$itemFaces(Block block, int meta, Tessellator t, double inset, float grass) {
         for (int side = 0; side < 6; side++) {
+            if (grass == grass && side == 1) mcc$itemColor(block.getRenderColor(meta), grass);
+            if (grass == grass && side == 2) mcc$itemColor(0xFFFFFF, grass);
             t.startDrawingQuads();
             switch (side) {
                 case 0 -> {
                     t.setNormal(0.0F, -1.0F, 0.0F);
-                    renderFaceYNeg(block, 0.0D, 0.0D, 0.0D, getBlockIconFromSideAndMetadata(block, 0, meta));
+                    renderFaceYNeg(block, 0.0D, 0.0D, 0.0D, mcc$itemIcon(block, 0, meta));
                 }
                 case 1 -> {
                     t.setNormal(0.0F, 1.0F, 0.0F);
-                    renderFaceYPos(block, 0.0D, 0.0D, 0.0D, getBlockIconFromSideAndMetadata(block, 1, meta));
+                    renderFaceYPos(block, 0.0D, 0.0D, 0.0D, mcc$itemIcon(block, 1, meta));
                 }
                 case 2 -> {
                     t.setNormal(0.0F, 0.0F, -1.0F);
-                    renderFaceZNeg(block, 0.0D, 0.0D, 0.0D, getBlockIconFromSideAndMetadata(block, 2, meta));
+                    renderFaceZNeg(block, 0.0D, 0.0D, inset, mcc$itemIcon(block, 2, meta));
                 }
                 case 3 -> {
                     t.setNormal(0.0F, 0.0F, 1.0F);
-                    renderFaceZPos(block, 0.0D, 0.0D, 0.0D, getBlockIconFromSideAndMetadata(block, 3, meta));
+                    renderFaceZPos(block, 0.0D, 0.0D, -inset, mcc$itemIcon(block, 3, meta));
                 }
                 case 4 -> {
                     t.setNormal(-1.0F, 0.0F, 0.0F);
-                    renderFaceXNeg(block, 0.0D, 0.0D, 0.0D, getBlockIconFromSideAndMetadata(block, 4, meta));
+                    renderFaceXNeg(block, inset, 0.0D, 0.0D, mcc$itemIcon(block, 4, meta));
                 }
                 default -> {
                     t.setNormal(1.0F, 0.0F, 0.0F);
-                    renderFaceXPos(block, 0.0D, 0.0D, 0.0D, getBlockIconFromSideAndMetadata(block, 5, meta));
+                    renderFaceXPos(block, -inset, 0.0D, 0.0D, mcc$itemIcon(block, 5, meta));
                 }
             }
             t.draw();
@@ -5584,6 +5701,7 @@ public class RenderBlocks {
     /** Forge's hook for render types no vanilla renderer handles: the ISBRH registered for the id draws the block. */
     private boolean mcc$renderModBlock(Block block, int x, int y, int z, int renderType) {
         var handler = legacyconnector.v1_7_10.cpw.mods.fml.client.registry.RenderingRegistry.mcc$blockHandler(renderType);
-        return handler != null && handler.renderWorldBlock(this.blockAccess, x, y, z, block, renderType, this);
+        return handler != null
+                && legacyconnector.v1_7_10.cpw.mods.fml.client.registry.RenderingRegistry.mcc$renderWorld(handler, this, this.blockAccess, x, y, z, block, renderType);
     }
 }

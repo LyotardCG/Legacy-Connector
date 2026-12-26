@@ -57,9 +57,16 @@ class Stage1182ChainTest {
             assertTrue(e.getValue().startsWith("net/minecraftforge/") || e.getValue().equals("java/lang/Object")
                     || e.getValue().startsWith("org/kylebeep/legacyconnector/v1_18_2/") || e.getValue().startsWith("org/kylebeep/legacyconnector/v1_16_5/")
                     || e.getValue().startsWith("org/kylebeep/legacyconnector/v1_19_2/")
-                    || e.getValue().startsWith("net/minecraft/"), e.getValue());
+                    || e.getValue().startsWith("net/minecraft/") || e.getValue().startsWith("net/neoforged/neoforge/client/model/obj/"), e.getValue());
             assertTrue(!e.getKey().equals(e.getValue()), e.getKey());
         }
+    }
+
+    /** The event has another class name per stage, so the 1.16.5 and 1.18.2 member rows look the same but are both needed. */
+    @Test
+    void aMemberRowGoesByItsOwnStagesClassName() {
+        for (String v : new String[] {"1.16.5", "1.17.1", "1.18.2"})
+            assertEquals("getModels", Forge1201Transformer.forgeMembers(v).get("net/minecraftforge/client/event/ModelBakeEvent.getModelRegistry()Ljava/util/Map;"), v);
     }
 
     @Test
@@ -175,12 +182,41 @@ class Stage1182ChainTest {
         assertFalse(older.accessTransformer(line + "\n").contains("dropped"));
     }
 
+    /** The Undergarden 1.19.2: a line opening a method a call row gives another descriptor opens the method the calls go to, for a 1.20.1 jar too. */
+    @Test
+    void anAccessTransformerLineFollowsAnInPlaceCallWithOtherArguments() {
+        String to = "public net.minecraft.world.level.block.CropBlock getGrowthSpeed(Lnet/minecraft/world/level/block/state/BlockState;"
+                + "Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F # getGrowthSpeed";
+        String line = "public net.minecraft.world.level.block.CropBlock m_52272_(Lnet/minecraft/world/level/block/Block;"
+                + "Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F # getGrowthSpeed";
+        for (LegacyVersion v : List.of(LegacyVersion.V1_19_2, LegacyVersion.V1_20_1)) {
+            assertEquals(to, transformer(v).accessTransformer(line).strip(), v.toString());
+            assertEquals(to, transformer(v).accessTransformer(to).strip(), "a method the host has stays as written");
+        }
+    }
+
     /** ATM7 run 101: 1.18.2's ServerLevel.structureFeatureManager() is structureManager() since 1.19 (Structure Gel's lake hook). */
     @Test
     void theStructureFeatureManagerGetterIsStructureManager() {
         Mc1201Tables t = Mc1201Tables.forSource("1.18.2");
         assertEquals("structureManager", t.renamedMember("net/minecraft/server/level/ServerLevel", "structureFeatureManager", "()Lnet/minecraft/world/level/StructureFeatureManager;"));
         assertEquals("structureManager", t.renamedMember("net/minecraft/server/level/ServerLevel", "structureFeatureManager", "()Lnet/minecraft/world/level/StructureManager;"));
+    }
+
+    @Test
+    void aModItemsOverrideOfAForgeItemHookIsRenamedThroughTheGameClass() {
+        // ATM7 run: a 1.18.2 item overrode IForgeItem.getContainerItem(stack), keyed by the interface Forge patched onto Item; the override kept its
+        // name, NeoForge's default getCraftingRemainingItem(stack) ran and made new ItemStack(null) (MineColonies' recipe scan of every such recipe)
+        Assumptions.assumeFalse(Mc1201Hierarchy.gameSupers("net/minecraft/world/item/Item").isEmpty(), "no 1.21.1 class index");
+        Forge1201Transformer t = transformer(LegacyVersion.V1_18_2);
+        String stack = "Lnet/minecraft/world/item/ItemStack;";
+        assertEquals("getCraftingRemainingItem", t.inheritedThroughGameClass("net/minecraft/world/item/Item", "getContainerItem",
+                "(" + stack + ")" + stack, new java.util.HashSet<>()));
+        assertEquals("hasCraftingRemainingItem", t.inheritedThroughGameClass("net/minecraft/world/item/Item", "hasContainerItem",
+                "(" + stack + ")Z", new java.util.HashSet<>()));
+        // a method no Forge interface of the class renamed keeps its name
+        assertEquals(null, t.inheritedThroughGameClass("net/minecraft/world/item/Item", "useOn", "(Lnet/minecraft/world/item/context/UseOnContext;)"
+                + "Lnet/minecraft/world/InteractionResult;", new java.util.HashSet<>()));
     }
 
     @Test

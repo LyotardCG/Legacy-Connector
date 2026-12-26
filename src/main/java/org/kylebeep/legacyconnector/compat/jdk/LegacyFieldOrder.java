@@ -25,9 +25,10 @@ import java.util.Map;
  * <p>1.6.4 and older mods run on the 1.7.10 shim and count the fields of their own version: they get Forge 1.6.4's order (its own table,
  * keyed by the 1.7.10 class names; a 1.6.4 field 1.7.10 dropped is a stand-in), and for a class that table lacks the 1.7.10 order without
  * the fields 1.7 added to nearly every class ({@link #ADDED_IN_1_7}: log4j's {@code logger}, MCP's {@code __OBFID}). 1.5.2 and 1.4.7 mods
- * (1.2.5 ones are 1.4.7 mods after their rename) get Forge 1.5.2's and 1.4.7's own tables: 1.6 rewrote classes such as
- * {@code StringTranslate}, whose field 1 was the {@code translateTable} RedPower's {@code Config} reads; a class their table lacks answers
- * as it does for a 1.6.4 mod.</p>
+ * get Forge 1.5.2's and 1.4.7's own tables: 1.6 rewrote classes such as {@code StringTranslate}, whose field 1 was the {@code
+ * translateTable} RedPower's {@code Config} reads; a class their table lacks answers as it does for a 1.6.4 mod. 1.2.5 mods (hosted as
+ * 1.4.7 ones after their rename) get Forge 1.2.5's table: 1.3 to 1.4.7 rewrote {@code InventoryPlayer}, {@code RenderEngine}, {@code
+ * RenderGlobal}, {@code EntityLiving} and {@code Minecraft}, whose field 1 was the static instance GuiAPI and AudioMod read.</p>
  */
 public final class LegacyFieldOrder {
     private static final String[][] SHIMS = {
@@ -76,8 +77,11 @@ public final class LegacyFieldOrder {
     /** The fields as a 1.5.2 mod counts them: Forge 1.5.2's order where its table has the class, else as for a 1.6.4 mod. */
     private static final ClassValue<Field[]> ORDERED_1_5_2 = ownVersion("1.5.2");
 
-    /** The same for 1.4.7 (and 1.2.5) mods, with Forge 1.4.7's table. */
+    /** The same for 1.4.7 mods, with Forge 1.4.7's table. */
     private static final ClassValue<Field[]> ORDERED_1_4_7 = ownVersion("1.4.7");
+
+    /** The same for 1.2.5 mods, with Forge 1.2.5's table. */
+    private static final ClassValue<Field[]> ORDERED_1_2_5 = ownVersion("1.2.5");
 
     private static ClassValue<Field[]> ownVersion(String version) {
         return new ClassValue<>() {
@@ -101,7 +105,8 @@ public final class LegacyFieldOrder {
         @Override
         protected Boolean computeValue(Class<?> type) {
             Field[] ordered = ORDERED.get(type);
-            return ORDERED_PRE_1_7.get(type) != ordered || ORDERED_1_5_2.get(type) != ordered || ORDERED_1_4_7.get(type) != ordered;
+            return ORDERED_PRE_1_7.get(type) != ordered || ORDERED_1_5_2.get(type) != ordered || ORDERED_1_4_7.get(type) != ordered
+                    || ORDERED_1_2_5.get(type) != ordered;
         }
     };
 
@@ -127,7 +132,7 @@ public final class LegacyFieldOrder {
         if (ordered == AS_DECLARED) return type.getDeclaredFields();
         // asked only for a class an older version declared otherwise, and walks the stack: a 1.6.4 and older mod's call
         if (OLD_VIEW_DIFFERS.get(type)) {
-            String version = legacyconnector.v1_6_4.net.minecraft.util.Ids.modVersionOnStack();
+            String version = legacyconnector.v1_6_4.net.minecraft.util.Ids.sourceVersionOnStack();
             if (version != null) ordered = view(type, version);
         }
         return ordered.clone();
@@ -147,7 +152,8 @@ public final class LegacyFieldOrder {
     private static Field[] view(Class<?> type, String version) {
         return switch (version) {
             case "1.5.2" -> ORDERED_1_5_2.get(type);
-            case "1.4.7", "1.2.5" -> ORDERED_1_4_7.get(type);
+            case "1.4.7" -> ORDERED_1_4_7.get(type);
+            case "1.2.5" -> ORDERED_1_2_5.get(type);
             default -> ORDERED_PRE_1_7.get(type);
         };
     }

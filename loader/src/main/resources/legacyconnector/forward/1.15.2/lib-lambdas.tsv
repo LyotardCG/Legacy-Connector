@@ -1,0 +1,8 @@
+# 1.15.2 -> 1.16.5 (forward stage A0): lambdas and method references of functional interfaces whose method changed its parameters. Same columns as
+# forward/1.20.1/lib-lambdas.tsv (Mc1201Migration.adaptLambda), in 1.21.1 host names.
+# StateDefinition.Factory.create(owner, values): 1.16 added the codec, 1.21.1 takes the values in another map (BlockState::new). It answered an AbstractStateHolder (StateHolder by its class row), not an Object
+net/minecraft/world/level/block/state/StateDefinition$Factory	create	(Ljava/lang/Object;Lcom/google/common/collect/ImmutableMap;)Lnet/minecraft/world/level/block/state/StateHolder;	(Ljava/lang/Object;Lit/unimi/dsi/fastutil/objects/Reference2ObjectArrayMap;Lcom/mojang/serialization/MapCodec;)Ljava/lang/Object;	-	0,1:MiscCompat.immutableStateValues
+# types that read from a Dynamic (MyProcessor::new) and hold a codec since 1.16: "interface:" makes the lambda an instance of that sub-interface
+net/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorType	deserialize	(Lcom/mojang/serialization/Dynamic;)Ljava/lang/Object;	interface:org/kylebeep/legacyconnector/v1_15_2/migrate/Deserialized1152$ProcessorType
+net/minecraft/world/level/levelgen/structure/pools/StructurePoolElementType	deserialize	(Lcom/mojang/serialization/Dynamic;)Ljava/lang/Object;	interface:org/kylebeep/legacyconnector/v1_15_2/migrate/Deserialized1152$ElementType
+net/minecraft/world/level/levelgen/structure/templatesystem/RuleTestType	deserialize	(Lcom/mojang/serialization/Dynamic;)Ljava/lang/Object;	interface:org/kylebeep/legacyconnector/v1_15_2/migrate/Deserialized1152$TestType

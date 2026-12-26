@@ -33,13 +33,18 @@ public class PathFinder {
         path.clearPath();
         nodeProcessor.init(worldIn, entity);
         try {
-            PathPoint start = nodeProcessor.getStart();
-            PathPoint end = nodeProcessor.getPathPointToCoords(x, y, z);
+            mcc$entity = entity;
+            PathPoint start = nodeProcessor.getPathPointTo(entity);   // the 1.8 forms, which pass on to 1.12's
+            PathPoint end = nodeProcessor.getPathPointToCoords(entity, x, y, z);
             return start == null || end == null ? null : findPath(start, end, maxDistance);
         } finally {
+            mcc$entity = null;
             nodeProcessor.postProcess();
         }
     }
+
+    /** The one the path is for; a mod's own node processor of 1.8.9 need not have kept it in its field. */
+    private EntityLiving mcc$entity;
 
     private Path findPath(PathPoint from, PathPoint to, float maxDistance) {
         from.totalPathDistance = 0.0F;
@@ -59,7 +64,7 @@ public class PathFinder {
             }
             if (current.distanceManhattan(to) < best.distanceManhattan(to)) best = current;
             current.visited = true;
-            int n = nodeProcessor.findPathOptions(pathOptions, current, to, maxDistance);
+            int n = nodeProcessor.findPathOptions(pathOptions, mcc$entity, current, to, maxDistance);
             for (int k = 0; k < n; k++) {
                 PathPoint option = pathOptions[k];
                 float d = current.distanceManhattan(option);

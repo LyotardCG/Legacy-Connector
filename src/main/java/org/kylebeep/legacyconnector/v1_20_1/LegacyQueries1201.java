@@ -191,17 +191,17 @@ public final class LegacyQueries1201 {
         }
     }
 
-    /**
-     * True when 1.20.1's {@code getMobType()} answers undead for an entity whose class does not answer it itself (a mod entity overriding it is bridged on
-     * its own): a mod's injection made it undead.
-     */
+    /** True when 1.20.1's {@code getMobType()} answers undead ({@link #legacyMobType}). */
     public static boolean legacyUndead(LivingEntity entity) {
         return legacyMobType(entity) == org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyMobType.UNDEAD;
     }
 
-    /** 1.20.1's {@code getMobType()} for an entity whose class does not answer it itself (null for one that does, or when the method fails). */
+    /**
+     * 1.20.1's {@code getMobType()} of an entity: its class's own override, a mod's injection into the put-back method, the game's class it extends, or the tags.
+     * The game asked it wherever 1.21.1 asks an entity type tag a legacy mod's mob cannot be in (Smite, the wither's friends, ...).
+     */
     public static org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyMobType legacyMobType(LivingEntity entity) {
-        return entity instanceof org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyMobTypeSource ? null : mobType(entity);
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.MiscCompat.getMobType(entity);
     }
 
     private static Method exitPortal;

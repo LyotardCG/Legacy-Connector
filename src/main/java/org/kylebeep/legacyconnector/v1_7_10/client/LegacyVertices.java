@@ -142,7 +142,7 @@ public final class LegacyVertices {
 
     /**
      * The normal of a quad in a draw that set a normal per face or vertex (a Forge OBJ model, which 1.7.10 lit per vertex): the sum of its first
-     * three corners' normals, or null when the draw did not vary its normal (one normal for the whole draw keeps the old handling).
+     * three corners' normals, or null when the draw did not vary its normal (one normal for the whole draw lights all of it, as GL did).
      */
     private static float[] variedNormal(Snapshot s, double[] a, double[] b, double[] c) {
         if (!s.varied) return null;
@@ -302,6 +302,14 @@ public final class LegacyVertices {
         // the GL provoking vertex (flat shading): the last of each primitive, as the corners are assembled the last corner of each quad,
         // but the first vertex of a polygon and the corner taken from vertex 2i + 4 of a quad strip
         st.provoking = s.mode == GL_POLYGON ? 0 : s.mode == GL_QUAD_STRIP ? 2 : 3;
+        float depth = RenderContext.holdable(st) ? RenderContext.depthOf(st, s.vertices()) : Float.NaN;
+        st.drawType = null;
+        if (GuiHold.goesOn(RenderContext.gui(st), depth)) GuiHold.white(() -> emitAll(st, s)); // another type drawn next ends the held batch here
+        else emitAll(st, s);
+        flushGui(st, depth);
+    }
+
+    private static void emitAll(RenderContext.State st, Snapshot s) {
         try {
             // compiled from the second emit on: a snapshot drawn once (1.12.2's buffer uploads) is not worth it
             if (s.kept && !st.lineMode && filled(s.mode) && (s.compiled != null || s.emits++ > 0)) emitCompiled(st, s);
@@ -314,7 +322,6 @@ public final class LegacyVertices {
             st.drawColorSet = false;
             st.provoking = 3;
         }
-        flushGui(st);
     }
 
     private static boolean filled(int mode) {
@@ -343,16 +350,7 @@ public final class LegacyVertices {
                     fx = normals[q * 3];
                     fy = normals[q * 3 + 1];
                     fz = normals[q * 3 + 2];
-                    boolean uniform = uniformItemNormal(st, s);
-                    if (uniform) {
-                        float[] g = geometricNormal(corners[q * 4], corners[q * 4 + 1], corners[q * 4 + 2]);
-                        if (g != null) {
-                            fx = g[0];
-                            fy = g[1];
-                            fz = g[2];
-                        }
-                    }
-                    if ((!s.hasNormal || uniform) && !st.itemBrightness.isEmpty()
+                    if (!s.hasNormal && !st.itemBrightness.isEmpty()
                             && facesInward(corners[q * 4], corners[q * 4 + 1], corners[q * 4 + 2], corners[q * 4 + 3], fx, fy, fz)) {
                         fx = -fx;
                         fy = -fy;
@@ -453,13 +451,16 @@ public final class LegacyVertices {
                 for (int i = 0; i + 3 < n; i += 2) emit(st, s, vertices.get(i), vertices.get(i + 1), vertices.get(i + 3), vertices.get(i + 2));
             }
             case GL_LINES -> {
-                for (int i = 0; i + 1 < n; i += 2) line(st, s, vertices.get(i), vertices.get(i + 1));
+                LineStrip strip = LineStrip.current(st);
+                for (int i = 0; i + 1 < n; i += 2) line(st, s, vertices.get(i), vertices.get(i + 1), strip);
             }
             case GL_LINE_STRIP -> {
-                for (int i = 0; i + 1 < n; i++) line(st, s, vertices.get(i), vertices.get(i + 1));
+                LineStrip strip = LineStrip.current(st);
+                for (int i = 0; i + 1 < n; i++) line(st, s, vertices.get(i), vertices.get(i + 1), strip);
             }
             case GL_LINE_LOOP -> {
-                for (int i = 0; i < n && n > 1; i++) line(st, s, vertices.get(i), vertices.get((i + 1) % n));
+                LineStrip strip = LineStrip.current(st);
+                for (int i = 0; i < n && n > 1; i++) line(st, s, vertices.get(i), vertices.get((i + 1) % n), strip);
             }
             case GL_POINTS -> {
                 // no point primitive in the modern pipelines: a square glPointSize window pixels wide around each point, facing the
@@ -473,22 +474,24 @@ public final class LegacyVertices {
         }
     }
 
-    private static void flushGui(RenderContext.State st) {
-        // 1.7.10 drew immediately: in a screen, what comes later (blitted textures, items) must cover this draw, so it is
-        // not left batched until the end of the frame (Thaumonomicon lines showed over the research icons)
+    /**
+     * 1.7.10 drew immediately: in a screen, what comes later (blitted textures, items) must cover this draw, so it is not left batched until the end
+     * of the frame (Thaumonomicon lines showed over the research icons). Only plain rectangles stay for the next one like them ({@link GuiHold}).
+     */
+    private static void flushGui(RenderContext.State st, float depth) {
         var gui = RenderContext.gui(st);
-        if (gui != null) {
-            // the vertices already carry glColor (or their own colour, which in 1.7.10 replaced it): the shader colour the
-            // screen applies would multiply it in a second time (Thaumcraft's aspects came out dark)
-            float[] shader = com.mojang.blaze3d.systems.RenderSystem.getShaderColor();
-            float r = shader[0], g = shader[1], b = shader[2], a = shader[3];
-            com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            try {
-                gui.flush();
-            } finally {
-                com.mojang.blaze3d.systems.RenderSystem.setShaderColor(r, g, b, a);
-            }
+        if (gui == null || RenderContext.holdable(st) && GuiHold.hold(gui, st.drawType, depth)) return;
+        GuiHold.white(gui::flush);
+    }
+
+    /** A line of the world with a texture along it is drawn as {@link LineStrip} says, every other one by its colour. */
+    static void line(RenderContext.State st, Snapshot s, double[] a, double[] b, LineStrip strip) {
+        if (strip == null || !LineStrip.textured(a, b)) {
+            line(st, s, a, b);
+            return;
         }
+        double[][] c = strip.corners(a, b);
+        if (c != null) unculled(st, () -> emitFilled(st, s, c[0], c[1], c[2], c[3]));
     }
 
     /**
@@ -531,7 +534,18 @@ public final class LegacyVertices {
         v3[0] -= px; v3[1] -= py; v3[2] -= pz;
         // filled whatever the polygon mode: in GL_LINE mode the quad's own edges were lines again, recursing until the stack
         // overflowed (CustomOreGen's wireframes crashed the game)
-        emitFilled(st, s, v0, v1, v2, v3);
+        unculled(st, () -> emitFilled(st, s, v0, v1, v2, v3));
+    }
+
+    /** GL culls filled polygons only: the quads that stand for a line or a point are drawn whichever way they are wound. */
+    private static void unculled(RenderContext.State st, Runnable quad) {
+        boolean cull = st.cull;
+        st.cull = false;
+        try {
+            quad.run();
+        } finally {
+            st.cull = cull;
+        }
     }
 
     /** The legacy camera at one draw, to turn a point into the square GL drew for it. */
@@ -566,7 +580,7 @@ public final class LegacyVertices {
             float hx = size * w / (Math.abs(projection.m00()) * width), hy = size * w / (Math.abs(projection.m11()) * height);
             org.joml.Vector3f right = inverse.transformDirection(new org.joml.Vector3f(hx, 0.0F, 0.0F));
             org.joml.Vector3f up = inverse.transformDirection(new org.joml.Vector3f(0.0F, hy, 0.0F));
-            LegacyVertices.emit(st, s, corner(v, right, up, -1, -1), corner(v, right, up, 1, -1), corner(v, right, up, 1, 1), corner(v, right, up, -1, 1));
+            unculled(st, () -> LegacyVertices.emit(st, s, corner(v, right, up, -1, -1), corner(v, right, up, 1, -1), corner(v, right, up, 1, 1), corner(v, right, up, -1, 1)));
         }
 
         private static double[] corner(double[] v, org.joml.Vector3f right, org.joml.Vector3f up, int sx, int sy) {
@@ -592,22 +606,6 @@ public final class LegacyVertices {
             return;
         }
         emitFilled(st, s, a, b, c, d);
-    }
-
-    /**
-     * A block drawn as an item whose handler sets one normal for a draw of several quads (RedPower's inventory boxes call setNormal once for every face of a block): lit by
-     * that single normal every face got the same light, and the block as dark as a face turned from the light. Such a draw is lit by the faces' own normals instead.
-     */
-    private static boolean uniformItemNormal(RenderContext.State st, Snapshot s) {
-        return !st.itemBrightness.isEmpty() && s.hasNormal() && !s.varied && s.vertices().size() > 4;
-    }
-
-    private static float[] geometricNormal(double[] a, double[] b, double[] c) {
-        double ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-        double vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-        double cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
-        double len = Math.sqrt(cx * cx + cy * cy + cz * cz);
-        return len > 1.0E-9 ? new float[] {(float) (cx / len), (float) (cy / len), (float) (cz / len)} : null;
     }
 
     /**
@@ -640,7 +638,7 @@ public final class LegacyVertices {
             fx = 0.0F;
             fy = 0.0F;
             fz = 1.0F;
-        } else if (!s.hasNormal() || uniformItemNormal(st, s)) {
+        } else if (!s.hasNormal()) {
             // Face normal from the first three corners.
             double ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
             double vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];

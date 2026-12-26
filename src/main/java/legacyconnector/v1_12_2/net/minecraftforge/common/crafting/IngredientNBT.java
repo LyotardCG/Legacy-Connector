@@ -24,6 +24,12 @@ public class IngredientNBT extends Ingredient {
                 && ItemStack.areItemStackShareTagsEqual(stack, input);
     }
 
+    /** It wants exactly the stack's tag; a data pack ingredient can only ask for at least that. */
+    @Override
+    public boolean mcc$ownMatching() {
+        return true;
+    }
+
     @Override
     public boolean isSimple() {
         return false;

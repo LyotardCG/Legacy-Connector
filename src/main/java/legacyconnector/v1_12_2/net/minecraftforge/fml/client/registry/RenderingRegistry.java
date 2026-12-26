@@ -11,6 +11,8 @@ import org.kylebeep.legacyconnector.v1_12_2.bridge.ClientRegistrations1122;
  * {@link RenderManager} makes the renderers from them on first use and the layer draws mod entities with them.
  */
 public class RenderingRegistry {
+    private static final RenderingRegistry INSTANCE = new RenderingRegistry();
+
     private RenderingRegistry() {}
 
     public static <T extends Entity> void registerEntityRenderingHandler(Class<T> entityClass, IRenderFactory<? super T> renderFactory) {

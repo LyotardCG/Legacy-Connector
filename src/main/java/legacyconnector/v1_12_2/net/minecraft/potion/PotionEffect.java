@@ -33,6 +33,7 @@ public class PotionEffect implements Comparable<PotionEffect> {
 
     public PotionEffect(PotionEffect other) {
         this(other.potion, other.duration, other.amplifier, other.isAmbient, other.showParticles);
+        this.mcc$curativeItems = other.mcc$curativeItems == null ? null : new java.util.ArrayList<>(other.mcc$curativeItems);
     }
 
     /** 1.8: the numeric id of the potion. */
@@ -91,15 +92,25 @@ public class PotionEffect implements Comparable<PotionEffect> {
         tag.setInteger("Duration", duration);
         tag.setBoolean("Ambient", isAmbient);
         tag.setBoolean("ShowParticles", showParticles);
+        var cures = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagList();
+        for (var stack : getCurativeItems()) cures.appendTag(stack.writeToNBT(new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound()));
+        tag.setTag("CurativeItems", cures);
         return tag;
     }
 
     public static PotionEffect readCustomPotionEffectFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
-        Potion potion = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.POTIONS.getValue(tag.getByte("Id") & 0xFF);
+        Potion potion = Potion.getPotionById(tag.getByte("Id") & 0xFF); // registers vanilla's first
         if (potion == null) return null;
         int amplifier = Math.max(tag.getByte("Amplifier"), 0);
         boolean particles = !tag.hasKey("ShowParticles", 1) || tag.getBoolean("ShowParticles");
-        return new PotionEffect(potion, tag.getInteger("Duration"), amplifier, tag.getBoolean("Ambient"), particles);
+        var effect = new PotionEffect(potion, tag.getInteger("Duration"), amplifier, tag.getBoolean("Ambient"), particles);
+        if (tag.hasKey("CurativeItems", 9)) {
+            var items = new java.util.ArrayList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack>();
+            var cures = tag.getTagList("CurativeItems", 10);
+            for (int i = 0; i < cures.tagCount(); i++) items.add(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(cures.getCompoundTagAt(i)));
+            effect.setCurativeItems(items);
+        }
+        return effect;
     }
 
     /** The legacy effect of a modern one (vanilla effects by their shared names), or null when its potion has no legacy object. */
@@ -108,13 +119,21 @@ public class PotionEffect implements Comparable<PotionEffect> {
         if (id == null) return null;
         Potion potion = Potion.getPotionFromResourceLocation(id.toString());
         if (potion == null) return null;
-        return new PotionEffect(potion, e.getDuration(), e.getAmplifier(), e.isAmbient(), e.isVisible());
+        var effect = new PotionEffect(potion, e.getDuration(), e.getAmplifier(), e.isAmbient(), e.isVisible());
+        effect.mcc$curativeItems = org.kylebeep.legacyconnector.v1_12_2.entity.Cures1122.own(e.getCures());
+        return effect;
     }
 
     /** The modern effect, or null when the potion has no modern counterpart (mod potions are not bridged yet). */
     public net.minecraft.world.effect.MobEffectInstance mcc$toModern() {
         var modern = potion == null ? null : potion.mcc$modern();
-        return modern == null ? null : new net.minecraft.world.effect.MobEffectInstance(modern, duration, amplifier, isAmbient, showParticles);
+        if (modern == null) return null;
+        var instance = new net.minecraft.world.effect.MobEffectInstance(modern, duration, amplifier, isAmbient, showParticles);
+        // the items this effect names (changed through it, or a mod's own class of effect); the potion's are in the new instance already
+        if (mcc$curativeItems != null || getClass() != PotionEffect.class) {
+            org.kylebeep.legacyconnector.v1_12_2.entity.Cures1122.name(instance.getCures(), getCurativeItems());
+        }
+        return instance;
     }
 
     @Override

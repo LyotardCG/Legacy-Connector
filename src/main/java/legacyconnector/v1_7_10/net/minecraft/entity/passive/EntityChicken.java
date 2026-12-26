@@ -1,6 +1,15 @@
 package legacyconnector.v1_7_10.net.minecraft.entity.passive;
 
+import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
 import legacyconnector.v1_7_10.net.minecraft.entity.EntityAgeable;
+import legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase;
+import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
+import legacyconnector.v1_7_10.net.minecraft.init.Items;
+import legacyconnector.v1_7_10.net.minecraft.item.Item;
+import legacyconnector.v1_7_10.net.minecraft.item.ItemSeeds;
+import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
+import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
+import legacyconnector.v1_7_10.net.minecraft.util.MathHelper;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** 1.7.10 chicken: lays an egg every five to ten minutes. */
@@ -16,10 +25,11 @@ public class EntityChicken extends EntityAnimal {
     /** MCP {@code func_152117_i}: sets the chicken-jockey flag. */
     public void func_152117_i(boolean jockey) {
         this.mcc$jockey = jockey;
+        if (mcc$entity instanceof net.minecraft.world.entity.animal.Chicken c && !mcc$hosted()) c.setChickenJockey(jockey);
     }
 
     public boolean func_152116_bZ() {
-        return mcc$jockey;
+        return mcc$entity instanceof net.minecraft.world.entity.animal.Chicken c && !mcc$hosted() ? c.isChickenJockey() : mcc$jockey;
     }
 
     /** View of a modern vanilla mob (mods test and cast vanilla mobs against this class). */
@@ -64,7 +74,83 @@ public class EntityChicken extends EntityAnimal {
         return true;
     }
 
-    // 1.7.10 vanilla sounds: mods' subclasses (OreSpawn's cows...) inherit them
+    /** 1.7.10: only the mount of a chicken jockey, once it has lost its rider. */
+    @Override
+    protected boolean canDespawn() {
+        return func_152116_bZ() && mcc$get$riddenByEntity(this) == null;
+    }
+
+    @Override
+    public void readEntityFromNBT(NBTTagCompound tag) {
+        super.readEntityFromNBT(tag);
+        mcc$jockey = tag.getBoolean("IsChickenJockey");
+    }
+
+    @Override
+    public void writeEntityToNBT(NBTTagCompound tag) {
+        super.writeEntityToNBT(tag);
+        tag.setBoolean("IsChickenJockey", mcc$jockey);
+    }
+
+    /** Beats its wings, sinks slowly, and lays an egg when the time has come. */
+    @Override
+    public void onLivingUpdate() {
+        super.onLivingUpdate();
+        if (!mcc$hosted()) return;
+        field_70888_h = field_70886_e;
+        field_70884_g = destPos;
+        boolean onGround = mcc$get$onGround(this);
+        destPos = MathHelper.clamp_float((float) (destPos + (onGround ? -1 : 4) * 0.3D), 0.0F, 1.0F);
+        if (!onGround && field_70889_i < 1.0F) field_70889_i = 1.0F;
+        field_70889_i = (float) (field_70889_i * 0.9D);
+        if (!onGround && mcc$get$motionY(this) < 0.0D) mcc$set$motionY(this, mcc$get$motionY(this) * 0.6D);
+        field_70886_e += field_70889_i * 2.0F;
+        if (!mcc$world().isRemote && !isChild() && !func_152116_bZ() && --timeUntilNextEgg <= 0) {
+            playSound("mob.chicken.plop", 1.0F, (rand.nextFloat() - rand.nextFloat()) * 0.2F + 1.0F);
+            dropItem(Items.egg, 1);
+            timeUntilNextEgg = rand.nextInt(6000) + 6000;
+        }
+    }
+
+    @Override
+    protected void fall(float distance) {
+        if (!mcc$hosted()) super.fall(distance);
+    }
+
+    /** A rider sits a little behind the middle and turns with it (1.7, which had the chicken jockeys). */
+    @Override
+    public void updateRiderPosition() {
+        super.updateRiderPosition();
+        Entity rider = mcc$get$riddenByEntity(this);
+        if (!mcc$hosted() || rider == null || legacyconnector.v1_6_4.net.minecraft.util.Ids.idEraClass(getClass())) return;
+        float yaw = mcc$get$renderYawOffset(this) * (float) Math.PI / 180.0F;
+        rider.setPosition(mcc$get$posX(this) + 0.1F * MathHelper.sin(yaw), mcc$get$posY(this) + mcc$get$height(this) * 0.5F + rider.getYOffset(),
+                mcc$get$posZ(this) - 0.1F * MathHelper.cos(yaw));
+        if (rider instanceof EntityLivingBase living) EntityLivingBase.mcc$set$renderYawOffset(living, mcc$get$renderYawOffset(this));
+    }
+
+    @Override
+    protected int getExperiencePoints(EntityPlayer player) {
+        return func_152116_bZ() ? 10 : super.getExperiencePoints(player);
+    }
+
+    @Override
+    public boolean isBreedingItem(ItemStack stack) {
+        return mcc$hosted() ? stack != null && stack.getItem() instanceof ItemSeeds : super.isBreedingItem(stack);
+    }
+
+    @Override
+    protected Item getDropItem() {
+        return Items.feather;
+    }
+
+    @Override
+    protected void dropFewItems(boolean recentlyHit, int looting) {
+        int feathers = rand.nextInt(3) + rand.nextInt(1 + looting);
+        for (int i = 0; i < feathers; i++) dropItem(Items.feather, 1);
+        dropItem(isBurning() ? Items.cooked_chicken : Items.chicken, 1);
+    }
+
     @Override
     protected String getLivingSound() {
         return "mob.chicken.say";
@@ -83,5 +169,10 @@ public class EntityChicken extends EntityAnimal {
     @Override
     protected void playStepSound(int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.block.Block block) {
         playSound("mob.chicken.step", 0.15F, 1.0F);
+    }
+
+    @Override
+    public boolean mcc$answers(String method) {
+        return method.equals("playStepSound") || method.equals("updateRiderPosition") && !legacyconnector.v1_6_4.net.minecraft.util.Ids.idEraClass(getClass()) || super.mcc$answers(method);
     }
 }

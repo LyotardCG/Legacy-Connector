@@ -56,6 +56,16 @@ final class IsbrhQuads {
                     continue; // an empty (fully transparent) tile of a cut sheet: nothing to draw
                 }
             }
+            if (tile == null) {
+                // plain atlas coordinates: the quad's sprite is the one they lie in, not the block's particle icon
+                float cu = 0, cv = 0;
+                for (int i = 0; i < 4; i++) {
+                    cu += (float) capture.get(q, i, 3) / 4;
+                    cv += (float) capture.get(q, i, 4) / 4;
+                }
+                var own = org.kylebeep.legacyconnector.core.client.AtlasSprites.blockSpriteAt(cu, cv);
+                if (own != null) quadSprite = own;
+            }
             float n0 = capture.normal(q, 0), n1 = capture.normal(q, 1), n2 = capture.normal(q, 2);
             int[] data = new int[32];
             // A colour the renderer set (Thaumcraft's aspect tint on infused stone, a colorMultiplier) was the final colour in
@@ -108,6 +118,57 @@ final class IsbrhQuads {
             else out.add(new BakedQuad(data, -1, dir, quadSprite, unshade != 1.0F, uniform && ao));
         }
         return out;
+    }
+
+    /**
+     * The opaque faces of a translucent pass that have a see-through face drawn over them in the same plane (a base texture with a fading or
+     * tinted one on top). 1.7.10 drew a block's faces in the order the renderer gave them; the modern translucent layer is sorted by distance,
+     * where two faces in one plane may come out the other way round, and the upper one then hides the base. In the cut-out layer, drawn
+     * before, the base is always there first and looks the same.
+     */
+    static List<BakedQuad> underlays(List<BakedQuad> quads, java.util.function.Predicate<TextureAtlasSprite> opaqueSprite) {
+        List<BakedQuad> out = null;
+        for (int i = 0; i < quads.size() - 1; i++) {
+            BakedQuad base = quads.get(i);
+            if (!opaqueColours(base)) continue;
+            float plane = plane(base);
+            for (int k = i + 1; k < quads.size(); k++) {
+                BakedQuad over = quads.get(k);
+                if (over.getDirection() != base.getDirection() || !(Math.abs(plane(over) - plane) < SAME_PLANE)) continue;
+                if (opaqueColours(over) && opaqueSprite.test(over.getSprite())) continue;
+                if (opaqueSprite.test(base.getSprite())) {
+                    if (out == null) out = new ArrayList<>();
+                    out.add(base);
+                }
+                break;
+            }
+        }
+        return out == null ? List.of() : out;
+    }
+
+    /** Renderers that lift the upper face off the base do so by a few thousandths of a block. */
+    private static final float SAME_PLANE = 0.01F;
+
+    private static boolean opaqueColours(BakedQuad quad) {
+        int[] data = quad.getVertices();
+        for (int i = 0; i < 4; i++) if (data[i * 8 + 3] >>> 24 != 255) return false;
+        return true;
+    }
+
+    /**
+     * Where a face that lies along an axis is on that axis; NaN (no plane in common with any other) for a slanted one. A base pulled in at
+     * some corners by less than {@link #SAME_PLANE}, so that the face over it wins, still counts as lying along the axis.
+     */
+    private static float plane(BakedQuad quad) {
+        int[] data = quad.getVertices();
+        int axis = quad.getDirection().getAxis().ordinal();
+        float min = Float.POSITIVE_INFINITY, max = Float.NEGATIVE_INFINITY;
+        for (int i = 0; i < 4; i++) {
+            float at = Float.intBitsToFloat(data[i * 8 + axis]);
+            min = Math.min(min, at);
+            max = Math.max(max, at);
+        }
+        return max - min < SAME_PLANE ? (min + max) / 2 : Float.NaN;
     }
 
     /** The block atlas sprite of a non-square 1.4.7 image (a model texture) the pack added whole; null for a tile sheet. */

@@ -7,6 +7,102 @@ public class GuiIngame extends Gui {
     public static final GuiIngame mcc$INSTANCE = new legacyconnector.v1_12_2.net.minecraftforge.client.GuiIngameForge(null);
 
     public GuiIngame(Minecraft mcIn) {
+        this.overlayDebug = new GuiOverlayDebug(mcIn);
+        this.overlayBoss = GuiBossOverlay.mcc$INSTANCE;
+        this.overlaySubtitle = new GuiSubtitleOverlay(mcIn);
+        this.persistantChatGUI = GuiNewChat.mcc$INSTANCE;
+    }
+
+    /** The parts of the HUD that are classes of their own; a mod's HUD draws them itself, or puts its own in their place. */
+    protected final GuiOverlayDebug overlayDebug;
+    protected final GuiBossOverlay overlayBoss;
+    protected final GuiSubtitleOverlay overlaySubtitle;
+
+    // ------------------------------------------------------------------ drawing (a mod's HUD in ingameGUI is asked by the game, see Hud1122)
+
+    /**
+     * Draws the whole HUD: the game's own, with its layers. A mod's HUD that calls this from its {@code renderGameOverlay} gets it at that point.
+     * The elements below are not asked one by one from here: the modern HUD draws its layers itself.
+     */
+    public void renderGameOverlay(float partialTicks) {
+        org.kylebeep.legacyconnector.v1_12_2.client.Hud1122.drawAll();
+    }
+
+    private static net.minecraft.client.DeltaTracker timer() {
+        return net.minecraft.client.Minecraft.getInstance().getTimer();
+    }
+
+    private static void draw(String element, Object... args) {
+        org.kylebeep.legacyconnector.v1_12_2.client.Hud1122.draw(element, args);
+    }
+
+    private static void drawKeepingBlend(String element, Object... args) {
+        org.kylebeep.legacyconnector.v1_12_2.client.Hud1122.drawKeepingBlend(element, args);
+    }
+
+    /** The crosshair with the attack indicator below it. */
+    protected void renderAttackIndicator(float partialTicks, ScaledResolution resolution) {
+        drawKeepingBlend("renderCrosshair", timer());
+    }
+
+    protected void renderPotionEffects(ScaledResolution resolution) {
+        draw("renderEffects", timer());
+    }
+
+    protected void renderHotbar(ScaledResolution resolution, float partialTicks) {
+        draw("renderItemHotbar", timer());
+    }
+
+    /** The charge of a ridden horse's jump; {@code x} is the bar's left edge. */
+    public void renderHorseJumpBar(ScaledResolution resolution, int x) {
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        var ridden = player == null ? null : player.jumpableVehicle();
+        if (ridden != null) drawKeepingBlend("renderJumpMeter", ridden, x);
+    }
+
+    /** The experience bar and the level above it. */
+    public void renderExpBar(ScaledResolution resolution, int x) {
+        drawKeepingBlend("renderExperienceBar", x);
+        draw("renderExperienceLevel", timer());
+    }
+
+    /** The name of the item just selected, above the hotbar. */
+    public void renderSelectedItem(ScaledResolution resolution) {
+        draw("renderSelectedItemName", 0);
+    }
+
+    public void renderDemo(ScaledResolution resolution) {
+        draw("renderDemoOverlay", timer());
+    }
+
+    protected void renderScoreboard(legacyconnector.v1_12_2.net.minecraft.scoreboard.ScoreObjective objective, ScaledResolution resolution) {
+        if (objective != null) draw("displayScoreboardSidebar", objective.mcc$modern());
+    }
+
+    /** Hearts, armour, food and air. */
+    protected void renderPlayerStats(ScaledResolution resolution) {
+        drawKeepingBlend("renderPlayerHealth");
+    }
+
+    /** The hearts of the living thing being ridden. */
+    protected void renderMountHealth(ScaledResolution resolution) {
+        drawKeepingBlend("renderVehicleHealth");
+    }
+
+    private static final net.minecraft.resources.ResourceLocation PUMPKIN_BLUR = new net.minecraft.resources.ResourceLocation("textures/misc/pumpkinblur.png");
+
+    protected void renderPumpkinOverlay(ScaledResolution resolution) {
+        drawKeepingBlend("renderTextureOverlay", PUMPKIN_BLUR, 1.0F);
+    }
+
+    /** The dark edge of the view, red near the world border. The modern game eases its brightness itself, so {@code lightLevel} is not used. */
+    protected void renderVignette(float lightLevel, ScaledResolution resolution) {
+        drawKeepingBlend("renderVignette", net.minecraft.client.Minecraft.getInstance().getCameraEntity());
+    }
+
+    /** The purple veil of a nether portal, {@code timeInPortal} from 0 to 1. */
+    protected void renderPortal(float timeInPortal, ScaledResolution resolution) {
+        drawKeepingBlend("renderPortalOverlay", timeInPortal);
     }
 
     /** 1.12's chat listeners by kind: the game's own are the modern HUD, so the lists hold what mods add to them (BnBGaming Lib's chat copy, #393). */
@@ -152,6 +248,106 @@ public class GuiIngame extends Gui {
         setField("healthBlinkTime", value);
     }
 
+    /** Phantom: the ticks the title is still shown. */
+    @Deprecated
+    protected int titlesTimer;
+
+    public static int mcc$get$titlesTimer(GuiIngame g) {
+        return intField("titleTime");
+    }
+
+    public static void mcc$set$titlesTimer(GuiIngame g, int value) {
+        setField("titleTime", value);
+    }
+
+    /** Phantom: the ticks a title takes to appear. */
+    @Deprecated
+    protected int titleFadeIn;
+
+    public static int mcc$get$titleFadeIn(GuiIngame g) {
+        return intField("titleFadeInTime");
+    }
+
+    public static void mcc$set$titleFadeIn(GuiIngame g, int value) {
+        setField("titleFadeInTime", value);
+    }
+
+    /** Phantom: the ticks a title stays. */
+    @Deprecated
+    protected int titleDisplayTime;
+
+    public static int mcc$get$titleDisplayTime(GuiIngame g) {
+        return intField("titleStayTime");
+    }
+
+    public static void mcc$set$titleDisplayTime(GuiIngame g, int value) {
+        setField("titleStayTime", value);
+    }
+
+    /** Phantom: the ticks a title takes to go. */
+    @Deprecated
+    protected int titleFadeOut;
+
+    public static int mcc$get$titleFadeOut(GuiIngame g) {
+        return intField("titleFadeOutTime");
+    }
+
+    public static void mcc$set$titleFadeOut(GuiIngame g, int value) {
+        setField("titleFadeOutTime", value);
+    }
+
+    /** Phantom: the title, empty while there is none. */
+    @Deprecated
+    protected String displayedTitle;
+
+    public static String mcc$get$displayedTitle(GuiIngame g) {
+        return mcc$text("title");
+    }
+
+    public static void mcc$set$displayedTitle(GuiIngame g, String value) {
+        setField("title", value == null || value.isEmpty() ? null : net.minecraft.network.chat.Component.literal(value));
+    }
+
+    /** Phantom: the line below the title. */
+    @Deprecated
+    protected String displayedSubTitle;
+
+    public static String mcc$get$displayedSubTitle(GuiIngame g) {
+        return mcc$text("subtitle");
+    }
+
+    public static void mcc$set$displayedSubTitle(GuiIngame g, String value) {
+        setField("subtitle", value == null || value.isEmpty() ? null : net.minecraft.network.chat.Component.literal(value));
+    }
+
+    private static String mcc$text(String field) {
+        Object text = org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.get(hudClass(), hud(), field);
+        return text instanceof net.minecraft.network.chat.Component component ? org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.legacy(component).getFormattedText() : "";
+    }
+
+    /**
+     * 1.8: whether the crosshair is shown: not under the debug screen, and to a spectator only where there is something to choose. A HUD of a
+     * mod's that answers no hides the game's.
+     */
+    protected boolean showCrosshair() {
+        return mcc$crosshairShown();
+    }
+
+    /** Whether the mod's HUD hides a crosshair the game shows. */
+    public final boolean mcc$hidesCrosshair() {
+        return mcc$crosshairShown() && !showCrosshair();
+    }
+
+    private static boolean mcc$crosshairShown() {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || mc.gameMode == null) return true;
+        if (mc.getDebugOverlay().showDebugScreen() && !mc.player.isReducedDebugInfo() && !mc.options.reducedDebugInfo().get()) return false;
+        if (mc.gameMode.getPlayerMode() != net.minecraft.world.level.GameType.SPECTATOR) return true;
+        if (mc.crosshairPickEntity != null) return true;
+        return mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                && mc.level.getBlockEntity(hit.getBlockPos()) instanceof net.minecraft.world.Container;
+    }
+
     public static GuiPlayerTabOverlay mcc$get$overlayPlayerList(GuiIngame g) {
         return GuiPlayerTabOverlay.mcc$INSTANCE;
     }
@@ -164,7 +360,14 @@ public class GuiIngame extends Gui {
     public void addChatMessage(legacyconnector.v1_12_2.net.minecraft.util.text.ChatType chatTypeIn, legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent message) {
         if (message == null || hud() == null) return; // a mod chatting during init (before the HUD exists)
         var kind = chatTypeIn == null ? legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.CHAT : chatTypeIn;
-        for (var listener : new java.util.ArrayList<>(chatListeners.get(kind))) listener.say(kind, message);
+        boolean shown = false;
+        for (var listener : new java.util.ArrayList<>(chatListeners.get(kind))) {
+            listener.say(kind, message);
+            // a mod's HUD that listed the game's own listener, as 1.12's constructor did: the message is shown by it
+            shown |= listener instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.chat.NormalChatListener
+                    || listener instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.chat.OverlayChatListener;
+        }
+        if (shown) return;
         if (chatTypeIn == legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.GAME_INFO) hud().setOverlayMessage(message.mcc$modern(), false);
         else hud().getChat().addMessage(message.mcc$modern());
     }
@@ -173,15 +376,11 @@ public class GuiIngame extends Gui {
         return net.minecraft.client.Minecraft.getInstance().gui;
     }
 
-    /** Phantom: the chat (1.12's field name, misspelled as there). */
-    @Deprecated private GuiNewChat persistantChatGUI;
-
-    public static GuiNewChat mcc$get$persistantChatGUI(GuiIngame gui) {
-        return gui.getChatGUI();
-    }
+    /** The chat (1.12's field name, misspelled as there). Mods put one of their own here, which the game then uses (see Chat1122). */
+    protected GuiNewChat persistantChatGUI;
 
     public GuiNewChat getChatGUI() {
-        return GuiNewChat.mcc$INSTANCE;
+        return persistantChatGUI;
     }
 
     public int getUpdateCounter() {
@@ -218,7 +417,7 @@ public class GuiIngame extends Gui {
 
     /** The boss bars (area R2b). */
     public GuiBossOverlay getBossOverlay() {
-        return GuiBossOverlay.mcc$INSTANCE;
+        return overlayBoss;
     }
 
     // ------------------------------------------------------------------ vignette and spectator hotbar (runtime list, client)

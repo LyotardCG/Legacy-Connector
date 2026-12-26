@@ -20,36 +20,64 @@ public class GuiNewChat extends Gui {
     @Deprecated
     public java.util.List<ChatLine> chatLines;
 
+    private static final java.util.List<ChatLine> MCC_LINES = new org.kylebeep.legacyconnector.core.client.ChatLineList<>(() -> {
+        var gui = net.minecraft.client.Minecraft.getInstance().gui;
+        return gui == null ? new java.util.ArrayList<net.minecraft.client.GuiMessage>() : gui.getChat().allMessages;
+    }, m -> new ChatLine(m.addedTime(), IChatComponent.mcc$fromModern(m.content()), 0),
+            l -> new net.minecraft.client.GuiMessage(l.getUpdatedCounter(), mcc$text(l), null, net.minecraft.client.GuiMessageTag.system()),
+            () -> net.minecraft.client.Minecraft.getInstance().gui.getChat().refreshTrimmedMessages());
+
     public static java.util.List<ChatLine> mcc$get$chatLines(GuiNewChat chat) {
-        return new java.util.AbstractList<>() {
-            private java.util.List<net.minecraft.client.GuiMessage> messages() {
-                var gui = net.minecraft.client.Minecraft.getInstance().gui;
-                return gui == null ? java.util.List.of() : gui.getChat().allMessages;
-            }
-
-            @Override
-            public ChatLine get(int i) {
-                var message = messages().get(i);
-                return new ChatLine(message.addedTime(), IChatComponent.mcc$fromModern(message.content()), 0);
-            }
-
-            @Override
-            public int size() {
-                return messages().size();
-            }
-
-            @Override
-            public ChatLine remove(int i) {
-                ChatLine line = get(i);
-                messages().remove(i);
-                net.minecraft.client.Minecraft.getInstance().gui.getChat().rescaleChat();
-                return line;
-            }
-        };
+        return MCC_LINES;
     }
 
     public static void mcc$set$chatLines(GuiNewChat chat, java.util.List<ChatLine> lines) {
         // the modern chat keeps its own list
+    }
+
+    /**
+     * Phantom: 1.7.10's second list, the lines as they are wrapped to the window's width, newest first: a live view of the modern chat's. Taking one out
+     * or putting one in holds until the chat is wrapped again. A text changed inside its line is not seen by the modern chat.
+     */
+    @Deprecated
+    public java.util.List<ChatLine> field_146253_i;
+
+    private static final java.util.List<ChatLine> MCC_DRAWN = new org.kylebeep.legacyconnector.core.client.ChatLineList<>(() -> {
+        var gui = net.minecraft.client.Minecraft.getInstance().gui;
+        return gui == null ? new java.util.ArrayList<net.minecraft.client.GuiMessage.Line>() : gui.getChat().trimmedMessages;
+    }, l -> {
+        var text = Component.empty();
+        org.kylebeep.legacyconnector.core.client.ChatPieces.of(l.content()).forEach(text::append);
+        return new ChatLine(l.addedTime(), IChatComponent.mcc$fromModern(text), 0);
+    }, l -> new net.minecraft.client.GuiMessage.Line(l.getUpdatedCounter(), mcc$text(l).getVisualOrderText(), null, true), () -> {});
+
+    public static java.util.List<ChatLine> mcc$get$field_146253_i(GuiNewChat chat) {
+        return MCC_DRAWN;
+    }
+
+    public static void mcc$set$field_146253_i(GuiNewChat chat, java.util.List<ChatLine> lines) {
+        // the modern chat keeps its own list
+    }
+
+    private static Component mcc$text(ChatLine line) {
+        return line.getChatComponent() == null ? Component.empty() : mcc$line(line.getChatComponent());
+    }
+
+    /** Phantom: the history the arrow keys walk through, see {@link #getSentMessages}. */
+    @Deprecated
+    public java.util.List sentMessages;
+
+    public static java.util.List mcc$get$sentMessages(GuiNewChat chat) {
+        return chat.getSentMessages();
+    }
+
+    /** A chat replacement hands the old window's history to its own: the lines become the modern chat's history. */
+    public static void mcc$set$sentMessages(GuiNewChat chat, java.util.List messages) {
+        java.util.List now = chat.getSentMessages();
+        if (messages == null || messages == now) return;
+        java.util.List copy = new java.util.ArrayList(messages);
+        now.clear();
+        now.addAll(copy);
     }
 
     /**
@@ -65,19 +93,29 @@ public class GuiNewChat extends Gui {
     }
 
     /**
-     * The text component under the mouse ({@code mouseX}/{@code mouseY} in window pixels, y from the bottom as {@code Mouse.getY} gives it),
-     * with its style and so its click and hover events, or null when the pointer is not over chat text. Mods use it to make links in chat
+     * The piece of text under the mouse ({@code mouseX}/{@code mouseY} in window pixels, y from the bottom as {@code Mouse.getY} gives it): its words
+     * on that line behind the codes of its style, as 1.7.10 kept them, with its click and hover events; null when the pointer is not over chat text.
+     * Neighbouring pieces that look and act the same are one piece here. Mods use it to make links in chat
      * clickable or to show a hand cursor over them.
      */
     public IChatComponent getChatComponent(int mouseX, int mouseY) {
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.gui == null) return null;
         double scale = Math.max(1.0D, mc.getWindow().getGuiScale());
-        var style = mc.gui.getChat().getClickedComponentStyleAt(mouseX / scale, mc.getWindow().getGuiScaledHeight() - mouseY / scale);
-        return style == null ? null : IChatComponent.mcc$fromModern(Component.empty().withStyle(style));
+        return mcc$piece(org.kylebeep.legacyconnector.core.client.ChatPieces.under(mouseX / scale, mc.getWindow().getGuiScaledHeight() - mouseY / scale));
+    }
+
+    static IChatComponent mcc$piece(Component piece) {
+        if (piece == null) return null;
+        var style = legacyconnector.v1_7_10.net.minecraft.util.ChatStyle.mcc$of(piece.getStyle());
+        return new legacyconnector.v1_7_10.net.minecraft.util.ChatComponentText(style.getFormattingCode() + piece.getString()).setChatStyle(style);
     }
 
     public void printChatMessage(IChatComponent message) {
+        mcc$print(message, 0);
+    }
+
+    private static void mcc$print(IChatComponent message, int id) {
         if (message == null) return;
         var gui = net.minecraft.client.Minecraft.getInstance().gui;
         if (gui == null) {
@@ -85,7 +123,13 @@ public class GuiNewChat extends Gui {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Chat").info("[chat] {}", message.getUnformattedText());
             return;
         }
-        gui.getChat().addMessage(Component.literal(message.getFormattedText()));
+        Component text = mcc$line(message);
+        if (id == 0) gui.getChat().addMessage(text);
+        else gui.getChat().addMessage(text, mcc$signature(id), net.minecraft.client.GuiMessageTag.system());
+    }
+
+    static Component mcc$line(IChatComponent message) {
+        return legacyconnector.v1_7_10.net.minecraft.util.ChatComponentStyle.mcc$line(message);
     }
 
     /** 1.6.4: prints the translated, formatted message for a language key. */
@@ -94,8 +138,25 @@ public class GuiNewChat extends Gui {
                 legacyconnector.v1_7_10.net.minecraft.util.StatCollector.translateToLocalFormatted(key, args)));
     }
 
+    /** Prints a line that takes the place of the earlier line with the same id (0: an ordinary line). */
     public void printChatMessageWithOptionalDeletion(IChatComponent message, int id) {
-        printChatMessage(message);
+        if (id == 0) {
+            printChatMessage(message);
+            return;
+        }
+        deleteChatLine(id);
+        mcc$print(message, id);
+    }
+
+    /** The ids of printed lines as message signatures: the modern chat deletes a line by its signature. */
+    private static final java.util.Map<Integer, net.minecraft.network.chat.MessageSignature> MCC_SIGNATURES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static net.minecraft.network.chat.MessageSignature mcc$signature(int id) {
+        return MCC_SIGNATURES.computeIfAbsent(id, i -> {
+            byte[] bytes = new byte[256];
+            java.nio.ByteBuffer.wrap(bytes).putLong(0x4C4547414359L).putInt(i).putInt(1710); // never a real signature, nor one of another legacy version
+            return new net.minecraft.network.chat.MessageSignature(bytes);
+        });
     }
 
     public void clearChatMessages() {
@@ -112,7 +173,14 @@ public class GuiNewChat extends Gui {
         if (gui != null) gui.getChat().addRecentChat(message);
     }
 
+    /** Takes the line printed with that id out of the chat. */
     public void deleteChatLine(int id) {
+        var signature = MCC_SIGNATURES.get(id);
+        if (signature == null) return;
+        var gui = net.minecraft.client.Minecraft.getInstance().gui;
+        if (gui == null) return;
+        // removed, not replaced: the modern deleteMessage leaves a "deleted by the server" line for a second and marks young messages only later
+        if (gui.getChat().allMessages.removeIf(m -> signature.equals(m.signature()))) gui.getChat().refreshTrimmedMessages();
     }
 
     /** The lines the player sent (oldest first): the modern chat's recent-message list, live. */

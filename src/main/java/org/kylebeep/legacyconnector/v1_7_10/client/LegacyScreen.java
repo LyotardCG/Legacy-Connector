@@ -52,30 +52,30 @@ public class LegacyScreen extends Screen implements ScreenGuard.Host {
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
-        legacy.mcc$mouseClicked((int) x, (int) y, button);
+        legacy.mcc$input.event(() -> legacy.mcc$mouseClicked((int) x, (int) y, button));
         return true;
     }
 
     @Override
     public boolean mouseReleased(double x, double y, int button) {
-        legacy.mcc$mouseReleased((int) x, (int) y, button);
+        legacy.mcc$input.event(() -> legacy.mcc$mouseReleased((int) x, (int) y, button));
         return true;
     }
 
     @Override
     public void mouseMoved(double x, double y) {
-        if (!failed) failed = !ScreenGuard.run(this, () -> legacy.mcc$mouseMoved((int) x, (int) y));
+        if (!failed) failed = !ScreenGuard.run(this, () -> legacy.mcc$input.event(() -> legacy.mcc$mouseMoved((int) x, (int) y)));
     }
 
     @Override
     public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
-        legacy.mcc$mouseDragged((int) x, (int) y, button);
+        legacy.mcc$input.event(() -> legacy.mcc$mouseDragged((int) x, (int) y, button));
         return true;
     }
 
     @Override
     public boolean mouseScrolled(double x, double y, double scrollY) { double scrollX = 0; // shortcut: 1.20.1 has no horizontal scroll
-        if (!failed) failed = !ScreenGuard.run(this, () -> legacy.mcc$mouseScrolled((int) x, (int) y, scrollY));
+        if (!failed) failed = !ScreenGuard.run(this, () -> legacy.mcc$input.event(() -> legacy.mcc$mouseScrolled((int) x, (int) y, scrollY)));
         return true;
     }
 
@@ -115,7 +115,7 @@ public class LegacyScreen extends Screen implements ScreenGuard.Host {
     @Override
     public void tick() {
         keyPairing.flush(this::sendKey);
-        legacy.updateScreen();
+        if (!failed) failed = !ScreenGuard.run(this, () -> legacy.mcc$tick(ClientGui::open));
     }
 
     @Override

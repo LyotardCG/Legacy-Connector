@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * block for a ticker, which a 1.16 block never supplies. When the block gives none and the block entity is such a legacy ticking one, it gets the ticker
  * that calls its {@code tick()} ({@link BlockEntity1165#tickerFor}). Every other block entity gets what its block returns. Wrapped, not redirected, so
  * other mods' changes to the call still apply. A block entity a mod took out of 1.16's {@code tickableBlockEntities} gets no ticker until it is placed again
- * ({@link Level1165#tickerAllowed}).
+ * ({@link Level1165#tickerAllowed}); neither does one of a block its type does not list, which 1.16 never ticked ({@link BlockEntity1165#neverTicked}).
  */
 @Mixin(LevelChunk.class)
 public abstract class LevelChunkLegacyTicker1165Mixin {
@@ -29,6 +29,7 @@ public abstract class LevelChunkLegacyTicker1165Mixin {
             target = "Lnet/minecraft/world/level/block/state/BlockState;getTicker(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/BlockEntityType;)Lnet/minecraft/world/level/block/entity/BlockEntityTicker;"))
     private BlockEntityTicker<?> legacyconnector$legacyTicker1165(BlockState state, Level level, BlockEntityType<?> type, Operation<BlockEntityTicker<?>> original,
             @Local(argsOnly = true) BlockEntity blockEntity) {
+        if (BlockEntity1165.neverTicked(blockEntity.getType(), state)) return null;
         BlockEntityTicker<?> ticker = BlockEntity1165.tickerFor(original.call(state, level, type), blockEntity);
         return ticker != null && !Level1165.tickerAllowed(blockEntity) ? null : ticker;
     }

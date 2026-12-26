@@ -45,7 +45,7 @@ public final class SpawnerAnimals {
             var pos = new net.minecraft.core.BlockPos(x + width / 2, server.getSeaLevel(), z + height / 2);
             var chunk = new net.minecraft.world.level.ChunkPos(pos);
             net.minecraft.world.level.NaturalSpawner.spawnMobsForChunkGeneration(server, server.getBiome(pos), chunk,
-                    net.minecraft.util.RandomSource.create(random == null ? 0L : random.nextLong()));
+                    org.kylebeep.legacyconnector.core.worldgen.DrawnRandom.of(random == null ? new Random(0L) : random));
         } catch (RuntimeException e) {
             // generation must not fail for its animals
         }

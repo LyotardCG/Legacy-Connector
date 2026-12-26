@@ -1,5 +1,6 @@
 package org.kylebeep.legacyconnector.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import org.kylebeep.legacyconnector.v1_20_1.migrate.OverrideHooks1201;
@@ -19,5 +20,11 @@ public abstract class ItemStackLegacyRarityMixin {
     private void legacyconnector$legacyRarity(CallbackInfoReturnable<Rarity> cir) {
         Rarity rarity = OverrideHooks1201.legacyRarity((ItemStack) (Object) this);
         if (rarity != null) cir.setReturnValue(rarity);
+    }
+
+    /** What legacy hooks of {@code Item.getRarity(stack)} make of it ({@link ItemLegacyRarityMixin}). */
+    @ModifyReturnValue(method = "getRarity", at = @At("RETURN"), require = 0)
+    private Rarity legacyconnector$hookedRarity(Rarity rarity) {
+        return OverrideHooks1201.hookedRarity((ItemStack) (Object) this, rarity);
     }
 }

@@ -36,15 +36,24 @@ public class LegacyChestItemRenderer extends BlockEntityWithoutLevelRenderer {
         if (TileEntityRendererChestHelper.instance.getClass() == TileEntityRendererChestHelper.class) {
             // no mod installed its own chest helper: 1.7.10's default helper drew a vanilla chest here (blocks that extend BlockChest or
             // BlockEnderChest and bring no renderer of their own, such as Witchery's refilling chest)
-            renderVanillaChest(block, pose, buffers, light, overlay);
+            RenderContext.beginWorld(pose, buffers, light, overlay);
+            Object chestSlot = context == ItemDisplayContext.GUI ? RenderContext.beginSlotItem(true) : null;
+            try {
+                renderVanillaChest(block, pose, RenderContext.legacyLitBuffers(), light, overlay);
+            } finally {
+                if (context == ItemDisplayContext.GUI) RenderContext.endSlotItem(chestSlot);
+                RenderContext.end();
+            }
             return;
         }
         RenderContext.beginWorld(pose, buffers, light, overlay);
+        Object slot = context == ItemDisplayContext.GUI ? RenderContext.beginSlotItem(true) : null;
         try {
             TileEntityRendererChestHelper.instance.renderChest(block, view.getItemDamage(), 0.0F);
         } catch (RuntimeException | LinkageError e) {
             // keep the inventory usable if a legacy renderer breaks
         } finally {
+            if (context == ItemDisplayContext.GUI) RenderContext.endSlotItem(slot);
             RenderContext.end();
         }
     }
@@ -66,19 +75,21 @@ public class LegacyChestItemRenderer extends BlockEntityWithoutLevelRenderer {
 
     /** A chest drawn by legacy code through {@code RenderBlocks.renderBlockAsItem}, in the unit cube of the current legacy matrix. */
     public static void renderInContext(Block block, int meta, float brightness) {
-        if (TileEntityRendererChestHelper.instance.getClass() != TileEntityRendererChestHelper.class) {
-            TileEntityRendererChestHelper.instance.renderChest(block, meta, brightness);
-            return;
-        }
+        TileEntityRendererChestHelper.instance.renderChest(block, meta, brightness);
+    }
+
+    /**
+     * 1.7.10's own chest helper ({@link TileEntityRendererChestHelper#renderChest}, 1.6.4's ChestItemRenderHelper): entity renderers call it
+     * for a falling or carried chest (an air-dropped crate), and a mod's helper hands it the blocks it does not know.
+     */
+    public static void renderDefault(Block block) {
         PoseStack pose = RenderContext.pose();
-        if (pose == null) return;
-        pose.pushPose();
-        // the legacy chest without a world faced south; the modern block state's default faces north
-        pose.translate(0.5, 0.5, 0.5);
-        pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180.0F));
-        pose.translate(-0.5, -0.5, -0.5);
-        renderVanillaChest(block, pose, RenderContext.buffers(), RenderContext.light(), RenderContext.overlay());
-        pose.popPose();
+        if (pose == null || block == null) return;
+        // The legacy chest without a world faced south, and so does the game's: its renderer asks a chest without a level for no block state.
+        // Both chest renderers of 1.7.10 set white before the model and left white behind.
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        renderVanillaChest(block, pose, RenderContext.legacyLitBuffers(), RenderContext.light(), RenderContext.overlay());
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     private static void renderVanillaChest(Block block, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {

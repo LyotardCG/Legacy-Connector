@@ -11,7 +11,23 @@ import org.slf4j.LoggerFactory;
 public final class LegacyNetwork {
     private static final Map<String, BiConsumer<LegacyPayload, IPayloadContext>> RECEIVERS = new ConcurrentHashMap<>();
 
+    /**
+     * The most a client may send in one message. The old versions took 32767 bytes ({@code C17PacketCustomPayload} and its relatives); twice that,
+     * because an item or a tag can be a little longer in today's form.
+     */
+    static final int SERVER_BOUND = 65536;
+    /** The families of the layer's own that send a server more. */
+    private static final Map<String, Integer> SERVER_BOUND_OF = Map.of(
+            "b1.7.3", 1 << 20, // whole Beta packets, which had no common limit (PacketsB173 has its own)
+            "b1.7.3-gui", 1 << 17); // a pasted text of up to 65535 bytes beside the input
+    private static final PeerNames TOO_LONG = new PeerNames();
+
     private LegacyNetwork() {}
+
+    /** Whether a message is of a size its direction takes. */
+    static boolean fits(LegacyPayload payload, boolean serverBound) {
+        return !serverBound || payload.data().length <= SERVER_BOUND_OF.getOrDefault(payload.version(), SERVER_BOUND);
+    }
 
     public static void registerReceiver(String version, BiConsumer<LegacyPayload, IPayloadContext> receiver) {
         var previous = RECEIVERS.put(version, receiver);
@@ -32,6 +48,12 @@ public final class LegacyNetwork {
         var receiver = RECEIVERS.get(payload.version());
         if (receiver == null) {
             LoggerFactory.getLogger("LegacyConnector/Network").debug("Dropping legacy message for unknown family {}", PeerNames.shown(payload.version()));
+            return;
+        }
+        if (!fits(payload, context.flow().isServerbound())) {
+            if (TOO_LONG.first(payload.version() + " " + payload.channel()))
+                LoggerFactory.getLogger("LegacyConnector/Network").warn("Dropped a message of {} bytes from a client on legacy channel {} ({}): more than a server takes",
+                        payload.data().length, PeerNames.shown(payload.channel()), payload.version());
             return;
         }
         receiver.accept(payload, context);

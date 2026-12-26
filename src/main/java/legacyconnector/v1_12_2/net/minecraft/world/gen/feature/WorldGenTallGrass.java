@@ -34,7 +34,7 @@ public class WorldGenTallGrass extends WorldGenerator {
         if (access == null || position == null) return false;
         try {
             var p = position.mcc$modern();
-            while (p.getY() > access.getMinBuildHeight()) {
+            while (p.getY() > access.getMinBuildHeight() && !org.kylebeep.legacyconnector.core.worldgen.RegionChunks.outOfReach(access, p.getX(), p.getZ())) {
                 var s = access.getBlockState(p);
                 if (!s.isAir() && !s.is(net.minecraft.tags.BlockTags.LEAVES)) break;
                 p = p.below();
@@ -42,6 +42,8 @@ public class WorldGenTallGrass extends WorldGenerator {
             var state = mcc$plant.defaultBlockState();
             for (int i = 0; i < 128; ++i) {
                 var q = p.offset(rand.nextInt(8) - rand.nextInt(8), rand.nextInt(4) - rand.nextInt(4), rand.nextInt(8) - rand.nextInt(8));
+                // one try past the region is one plant less: the others, and the random numbers after them, go on
+                if (org.kylebeep.legacyconnector.core.worldgen.RegionChunks.outOfReach(access, q.getX(), q.getZ())) continue;
                 if (access.isEmptyBlock(q) && state.canSurvive(access, q)) access.setBlock(q, state, 2);
             }
         } catch (RuntimeException e) {

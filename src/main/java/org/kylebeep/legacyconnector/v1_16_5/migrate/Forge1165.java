@@ -67,6 +67,7 @@ public final class Forge1165 {
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void registerExtensionPoint(ModContainer container, ExtensionPoint1165<?> point, Supplier<?> value) {
+        if (container != null && value != null && point == ExtensionPoint1165.GUIFACTORY) org.kylebeep.legacyconnector.v1_13_2.migrate.Menus1132.registerGuiFactory(container.getModId(), value);
         if (container == null || point != ExtensionPoint1165.CONFIGGUIFACTORY || value == null) return;
         BiFunction factory = (minecraft, parent) -> ((BiFunction) value.get()).apply(minecraft, parent);
         container.registerExtensionPoint(ConfigScreenHandler$ConfigScreenFactory.class,
@@ -82,6 +83,16 @@ public final class Forge1165 {
         if (container == null || point != ExtensionPoint1165.CONFIGGUIFACTORY) return Optional.empty();
         Supplier<?> value = CONFIG_GUIS.get(container.getModId());
         return value == null ? Optional.empty() : Optional.ofNullable(value.get());
+    }
+
+    /** Forge 36 {@code ForgeEventFactory.onClientSendMessage(message)}: posts {@code ClientChatEvent}, "" when cancelled (NeoForge's hook does the same). */
+    public static String onClientSendMessage(String message) {
+        return net.neoforged.neoforge.client.ClientHooks.onClientSendMessage(message);
+    }
+
+    /** Forge 36 {@code ForgeHooksClient.getWorldRenderPass()}: a field Forge 36 never set any more (block entity renderers draw in one pass), so 0. */
+    public static int worldRenderPass() {
+        return 0;
     }
 
     /** Forge 36 {@code ConfigGuiHandler.getGuiFactoryFor(modInfo)} (Forge 39: {@code ConfigScreenHandler.getScreenFactoryFor}): the mod's config screen factory. */

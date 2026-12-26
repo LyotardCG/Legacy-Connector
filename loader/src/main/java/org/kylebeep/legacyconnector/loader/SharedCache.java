@@ -93,7 +93,7 @@ final class SharedCache {
             Files.createDirectories(root);
             return new SharedCache(root);
         } catch (IOException | RuntimeException e) {
-            LOG.warn("Legacy Connector: shared translation cache {} is not usable: {}", dir, e.toString());
+            LOG.warn("Legacy Connector: shared translation cache {} is not usable: {}", ArchivePaths.shown(dir), e.toString());
             return null;
         }
     }
@@ -279,9 +279,9 @@ final class SharedCache {
             try {
                 Files.writeString(mark, String.valueOf(System.currentTimeMillis()), StandardCharsets.UTF_8);
                 long[] r = prune(days * 86_400_000L, gb << 30, System.currentTimeMillis());
-                if (r[0] > 0) LOG.info("Legacy Connector: shared cache {}: pruned {} entr{} ({} MiB); {} left ({} MiB)", root, r[0], r[0] == 1 ? "y" : "ies", r[1] >> 20, r[2], r[3] >> 20);
+                if (r[0] > 0) LOG.info("Legacy Connector: shared cache {}: pruned {} entr{} ({} MiB); {} left ({} MiB)", ArchivePaths.shown(root), r[0], r[0] == 1 ? "y" : "ies", r[1] >> 20, r[2], r[3] >> 20);
             } catch (IOException | RuntimeException e) {
-                LOG.warn("Legacy Connector: could not prune the shared cache {}: {}", root, e.toString());
+                LOG.warn("Legacy Connector: could not prune the shared cache {}: {}", ArchivePaths.shown(root), e.toString());
             }
         });
     }

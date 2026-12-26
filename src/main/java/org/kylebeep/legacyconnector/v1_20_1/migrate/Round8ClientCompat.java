@@ -42,7 +42,7 @@ public final class Round8ClientCompat {
      * texture; these are the stray's own (as vanilla's {@code StrayRenderer} passes them).
      */
     @SuppressWarnings({"rawtypes", "unchecked"})
-    public static net.minecraft.client.renderer.entity.layers.RenderLayer strayClothingLayer(net.minecraft.client.renderer.entity.RenderLayerParent parent,
+    public static net.minecraft.client.renderer.entity.layers.SkeletonClothingLayer strayClothingLayer(net.minecraft.client.renderer.entity.RenderLayerParent parent,
             net.minecraft.client.model.geom.EntityModelSet models) {
         return new net.minecraft.client.renderer.entity.layers.SkeletonClothingLayer(parent, models,
                 net.minecraft.client.model.geom.ModelLayers.STRAY_OUTER_LAYER, ResourceLocation.withDefaultNamespace("textures/entity/skeleton/stray_overlay.png"));
@@ -57,13 +57,13 @@ public final class Round8ClientCompat {
      * 1.21.1 takes byte buffers. APPROXIMATION: the old builders only supplied memory, so the fallback is a fresh buffer.
      */
     public static ByteBufferBuilder fallbackBuffer(CompatBufferBuilder ignored) {
-        return new ByteBufferBuilder(256);
+        return new CollectedBuffer(256);
     }
 
     /** The layer map of the constructor above: one byte buffer of the layer's own size per render type, in the map's order. */
     public static SequencedMap<RenderType, ByteBufferBuilder> layerBuffers(Map<RenderType, ?> layers) {
         SequencedMap<RenderType, ByteBufferBuilder> out = new LinkedHashMap<>();
-        if (layers != null) for (RenderType type : layers.keySet()) out.put(type, new ByteBufferBuilder(type.bufferSize()));
+        if (layers != null) for (RenderType type : layers.keySet()) out.put(type, new CollectedBuffer(type.bufferSize()));
         return out;
     }
 

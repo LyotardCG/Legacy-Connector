@@ -33,6 +33,9 @@ public interface LegacyHost {
     /** Vanilla lightning hit (thunderHit). */
     void mcc$superThunderHit(net.minecraft.server.level.ServerLevel level, net.minecraft.world.entity.LightningBolt bolt);
 
+    /** Vanilla push of two entities that touch (push). */
+    void mcc$superPush(net.minecraft.world.entity.Entity other);
+
     /** Vanilla placement of a passenger (positionRider). */
     void mcc$superPositionRider(net.minecraft.world.entity.Entity passenger);
 

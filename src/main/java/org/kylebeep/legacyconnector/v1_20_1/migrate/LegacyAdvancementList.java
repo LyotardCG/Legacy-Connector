@@ -56,7 +56,7 @@ public class LegacyAdvancementList {
         return out;
     }
 
-    public Iterable<AdvancementHolder> getAllAdvancements() {
+    public java.util.Collection<AdvancementHolder> getAllAdvancements() {
         List<AdvancementHolder> out = new ArrayList<>();
         for (AdvancementNode n : tree.nodes()) out.add(n.holder());
         return out;

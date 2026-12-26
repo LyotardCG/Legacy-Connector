@@ -100,4 +100,58 @@ public class EntityPotion extends EntityThrowable {
         level.levelEvent(lingering ? 2007 : 2002, mcc$entity.blockPosition(), legacyconnector.v1_12_2.net.minecraft.potion.PotionUtils.getColor(stack));
         setDead();
     }
+
+    /** 1.8: made and thrown at once. */
+    public EntityPotion(World world, EntityLivingBase thrower, Void thrown) {
+        super(world, thrower, thrown);
+    }
+
+    /** 1.8: made and thrown at once. */
+    public EntityPotion(World world, EntityLivingBase thrower, legacyconnector.v1_12_2.net.minecraft.item.ItemStack potion, Void thrown) {
+        super(world, thrower, thrown);
+        setItem(potion);
+    }
+
+    @Override
+    protected float getVelocity() {
+        return 0.5F;
+    }
+
+    @Override
+    protected float getInaccuracy() {
+        return -20.0F;
+    }
+
+    /** 1.8: the potion by its damage value, made and thrown at once. */
+    public EntityPotion(World world, EntityLivingBase thrower, int damage) {
+        this(world, thrower, org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.splashPotion(damage), null);
+    }
+
+    /** 1.8: the potion by its damage value. */
+    public EntityPotion(World world, double x, double y, double z, int damage) {
+        this(world, x, y, z, org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.splashPotion(damage));
+    }
+
+    /** 1.8: the potion by its damage value. */
+    public void setPotionDamage(int damage) {
+        setItem(org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.splashPotion(damage));
+    }
+
+    @Override
+    protected void writeEntityToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        super.writeEntityToNBT(tag);
+        if (!mcc$hosted() && mcc$entity instanceof net.minecraft.world.entity.projectile.ThrownPotion && mcc$ownTag(tag)) return;
+        var stack = getPotion();
+        if (!stack.isEmpty()) tag.setTag("Potion", stack.writeToNBT(new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound()));
+    }
+
+    @Override
+    protected void readEntityFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        super.readEntityFromNBT(tag);
+        if (!mcc$hosted() && mcc$entity instanceof net.minecraft.world.entity.projectile.ThrownPotion && mcc$ownTag(tag)) return;
+        var stack = new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(tag.getCompoundTag("Potion"));
+        if (!stack.isEmpty()) setItem(stack);
+        // the layer's saves from before had no potion: such a bottle flies on empty
+        else if (tag.hasKey("Potion") || !mcc$ownTag(tag)) setDead();
+    }
 }

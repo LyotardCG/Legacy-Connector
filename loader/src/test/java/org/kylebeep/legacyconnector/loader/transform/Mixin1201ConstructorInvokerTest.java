@@ -66,10 +66,75 @@ class Mixin1201ConstructorInvokerTest implements Opcodes {
         new org.objectweb.asm.tree.analysis.Analyzer<>(new org.objectweb.asm.tree.analysis.BasicVerifier()).analyze(n.name, clinit);
     }
 
+    /** 1.21.1's poses have a network id that must be the next free one: zero, as before, was the id of another pose, and the enum did not load. */
+    @Test
+    void aNewNetworkIdIsTheOrdinal() {
+        String pose = "net/minecraft/world/entity/Pose";
+        MethodNode m = mixinWithCtorInvoker("(Ljava/lang/String;I)L" + pose + ";").methods.get(0);
+        org.junit.jupiter.api.Assertions.assertTrue(Mixin1201.enumConstructorInvokerRewritten(m, m.visibleAnnotations.get(0), pose));
+        List<Integer> read = new ArrayList<>();
+        for (var in : m.instructions) if (in instanceof org.objectweb.asm.tree.VarInsnNode v) read.add(v.var);
+        assertEquals(List.of(0, 1, 1, 1), read, "the name asked for with the ordinal, the ordinal, the id");
+    }
+
+    /** An appender of poses (static hook that calls {@code create(name, last.ordinal() + n)}) keeps its mixin; one whose new constructor wants a texture does not. */
+    @Test
+    void aFactoryWhoseValuesAreAllKnownKeepsItsMixin() throws Exception {
+        String pose = "net/minecraft/world/entity/Pose";
+        ClassNode n = mixinWithCtorInvoker("(Ljava/lang/String;I)L" + pose + ";");
+        assertEquals("<init>(Ljava/lang/String;I)V", Mixin1201.missingConstructorInvoker(n, List.of(pose)), "1.21.1's takes the network id too");
+        assertEquals(List.of("create(Ljava/lang/String;I)L" + pose + ";"), Mixin1201.knownEnumConstructors(n, List.of(pose)));
+        assertNull(Mixin1201.missingConstructorInvoker(n, List.of(pose)));
+        MethodNode create = n.methods.get(0);
+        assertEquals("(Ljava/lang/String;I)L" + pose + ";", create.desc, "the mod's calls stay");
+        create.maxLocals = 2;
+        create.maxStack = 5;
+        new org.objectweb.asm.tree.analysis.Analyzer<>(new org.objectweb.asm.tree.analysis.BasicVerifier()).analyze(n.name, create);
+
+        ClassNode icon = mixinWithCtorInvoker("(Ljava/lang/String;IIIII)L" + ICON + ";");
+        assertEquals(List.of(), Mixin1201.knownEnumConstructors(icon, List.of(ICON)));
+        assertEquals("<init>(Ljava/lang/String;IIIII)V", Mixin1201.missingConstructorInvoker(icon, List.of(ICON)));
+    }
+
     @Test
     void existingConstructorIsKept() {
         String present = McMembers1201.get(ICON).methods().stream().filter(k -> k.startsWith("<init>(")).findFirst().orElseThrow();
         String args = present.substring("<init>".length(), present.indexOf(')') + 1);
         assertNull(Mixin1201.missingConstructorInvoker(mixinWithCtorInvoker(args + "L" + ICON + ";"), List.of(ICON)));
+    }
+
+    /** The id table is made right after {@code $VALUES}: a constant a hook at the end or the mixin's own initializer adds is not in it. */
+    @Test
+    void aConstantAddedAfterTheIdTableIsNamed() {
+        String pose = "net/minecraft/world/entity/Pose", factory = "create(Ljava/lang/String;I)L" + pose + ";";
+        for (Object[] c : new Object[][] {{"TAIL", true}, {"FIELD", false}}) {
+            ClassNode n = mixinWithCtorInvoker("(Ljava/lang/String;I)L" + pose + ";");
+            MethodNode add = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC, "add", "()V", null, null), hook = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC, "hook", "()V", null, null);
+            add.instructions.add(new org.objectweb.asm.tree.MethodInsnNode(Opcodes.INVOKESTATIC, n.name, "create", "(Ljava/lang/String;I)L" + pose + ";", false));
+            hook.instructions.add(new org.objectweb.asm.tree.MethodInsnNode(Opcodes.INVOKESTATIC, n.name, "add", "()V", false));
+            AnnotationNode at = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/At;"), inject = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/Inject;");
+            at.values = new ArrayList<>(List.of("value", c[0]));
+            inject.values = new ArrayList<>(List.of("method", new ArrayList<>(List.of("<clinit>")), "at", new ArrayList<>(List.of(at))));
+            hook.visibleAnnotations = new ArrayList<>(List.of(inject));
+            n.methods.add(add);
+            n.methods.add(hook);
+            assertEquals(c[1], Mixin1201.lateEnumConstants(n, pose, factory));
+        }
+    }
+
+    @Test
+    void aLateConstantAddedThroughALambdaIsNamedToo() {
+        String pose = "net/minecraft/world/entity/Pose", desc = "(Ljava/lang/String;I)L" + pose + ";";
+        ClassNode n = mixinWithCtorInvoker(desc);
+        MethodNode hook = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC, "hook", "()V", null, null);
+        hook.instructions.add(new org.objectweb.asm.tree.InvokeDynamicInsnNode("apply", "()Ljava/util/function/BiFunction;",
+                new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC, "java/lang/invoke/LambdaMetafactory", "metafactory", "()V", false),
+                new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC, n.name, "create", desc, false)));
+        AnnotationNode at = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/At;"), inject = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/Inject;");
+        at.values = new ArrayList<>(List.of("value", "TAIL"));
+        inject.values = new ArrayList<>(List.of("method", new ArrayList<>(List.of("<clinit>")), "at", new ArrayList<>(List.of(at))));
+        hook.visibleAnnotations = new ArrayList<>(List.of(inject));
+        n.methods.add(hook);
+        assertEquals(true, Mixin1201.lateEnumConstants(n, pose, "create" + desc));
     }
 }

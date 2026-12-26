@@ -1,14 +1,20 @@
 package org.kylebeep.legacyconnector.v1_18_2.client;
 
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.ChunkRenderTypeSet;
+import org.kylebeep.legacyconnector.v1_18_2.migrate.RegistryDelegate1182;
+import org.kylebeep.legacyconnector.v1_18_2.migrate.RegistryNames1182;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -54,6 +60,35 @@ public final class RenderLayers1182 {
     public static boolean baseContains(BlockState state, RenderType layer) {
         ChunkRenderTypeSet base = BASE.get();
         return (base != null ? base : ItemBlockRenderTypes.getRenderLayers(state)).contains(layer);
+    }
+
+    /**
+     * Forge 40's {@code ItemBlockRenderTypes.getBlockLayerPredicatesView()}: a read-only map from a block's delegate to the test of its layers, which answers
+     * the solid layer for a block without an entry (its default return value). Forge copied its map when it was asked after a change, so a map a mod holds
+     * does not follow later changes; this one is a copy too, made at every call. Leaves have no special case here, as in Forge ({@code canRenderInLayer}
+     * tests them before the map).
+     */
+    public static Map<RegistryDelegate1182<?>, Predicate<RenderType>> getBlockLayerPredicatesView() {
+        synchronized (ItemBlockRenderTypes.class) {
+            Object2ObjectOpenHashMap<RegistryDelegate1182<?>, Predicate<RenderType>> map = predicates(ItemBlockRenderTypes.BLOCK_RENDER_TYPES.size());
+            ItemBlockRenderTypes.BLOCK_RENDER_TYPES.forEach((block, layers) -> map.put(RegistryNames1182.delegate(block), layers::contains));
+            return Collections.unmodifiableMap(map);
+        }
+    }
+
+    /** Forge 40's {@code ItemBlockRenderTypes.getFluidLayerPredicatesView()}, like {@link #getBlockLayerPredicatesView()}: a fluid has one layer in 1.21.1. */
+    public static Map<RegistryDelegate1182<?>, Predicate<RenderType>> getFluidLayerPredicatesView() {
+        synchronized (ItemBlockRenderTypes.class) {
+            Object2ObjectOpenHashMap<RegistryDelegate1182<?>, Predicate<RenderType>> map = predicates(ItemBlockRenderTypes.TYPE_BY_FLUID.size());
+            ItemBlockRenderTypes.TYPE_BY_FLUID.forEach((fluid, layer) -> map.put(RegistryNames1182.delegate(fluid), layer::equals));
+            return Collections.unmodifiableMap(map);
+        }
+    }
+
+    private static Object2ObjectOpenHashMap<RegistryDelegate1182<?>, Predicate<RenderType>> predicates(int size) {
+        Object2ObjectOpenHashMap<RegistryDelegate1182<?>, Predicate<RenderType>> map = new Object2ObjectOpenHashMap<>(size, 0.5F);
+        map.defaultReturnValue(type -> type == RenderType.solid());
+        return map;
     }
 
     /** The layers {@code canRenderInLayer} accepts, when mods' handlers change vanilla's set; null to keep it. */

@@ -49,6 +49,12 @@ public final class ReflectedFields1165 {
      */
     public static Object STRUCTURE_FEATURES;
 
+    /** Forge 36's {@code AddReloadListenerEvent.dataPackRegistries} (1.16's {@code DataPackRegistries} of the load the event is posted for). Never holds a value. */
+    public static Object dataPackRegistries;
+
+    /** 1.16's to 1.20.1's {@code MobEffectsPredicate.effects} (effect -> what it must be like; 1.21.1's {@code effectMap} is keyed by holder). Never holds a value. */
+    public static Object effects;
+
     /**
      * Any other game field 1.21.1 no longer has that a forward stage's access row answers ({@code FieldAccessRows1201}: {@code SpawnEggItem.color1},
      * {@code PotionBrewing.POTION_MIXES}, {@code ThrownTrident.tridentItem}...): each lookup gets its own copy of this field, which stands for the row's
@@ -61,7 +67,7 @@ public final class ReflectedFields1165 {
             new com.google.common.collect.MapMaker().weakKeys().makeMap();
 
     /** Stand-ins of instance fields: a getter handle takes the object the mod read the field of. */
-    private static final java.util.Set<String> INSTANCE_FIELDS = java.util.Set.of("legacy$serverResources", "capNBT", "tooltipFont", "locations", "toolClasses", "ister");
+    private static final java.util.Set<String> INSTANCE_FIELDS = java.util.Set.of("legacy$serverResources", "capNBT", "tooltipFont", "locations", "toolClasses", "ister", "dataPackRegistries", "effects");
 
     private ReflectedFields1165() {}
 
@@ -76,7 +82,9 @@ public final class ReflectedFields1165 {
         boolean renderChecks = "blockRenderChecks".equals(name) && owner.getName().equals("net.minecraft.client.renderer.ItemBlockRenderTypes");
         boolean itemModels = "locations".equals(name) && (owner.getName().equals("net.minecraft.client.renderer.ItemModelShaper") || owner.getName().equals(REGISTRY_SHAPER));
         boolean flatStructures = "STRUCTURE_FEATURES".equals(name) && owner == net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings.class;
-        if (!server && !capNbt && !toolClasses && !ister && !tooltip && !renderChecks && !itemModels && !flatStructures) return accessorField(owner, name);
+        boolean reload = "dataPackRegistries".equals(name) && owner == net.neoforged.neoforge.event.AddReloadListenerEvent.class;
+        boolean effects = "effects".equals(name) && owner == net.minecraft.advancements.critereon.MobEffectsPredicate.class;
+        if (!reload && !effects && !server && !capNbt && !toolClasses && !ister && !tooltip && !renderChecks && !itemModels && !flatStructures) return accessorField(owner, name);
         try {
             return ReflectedFields1165.class.getField(name);
         } catch (NoSuchFieldException e) {
@@ -98,7 +106,19 @@ public final class ReflectedFields1165 {
 
     /** A copy of {@link #legacy$accessor} standing for the access row of {@code owner.name}, or null when no row answers that field. */
     static Field accessorField(Class<?> owner, String name) {
-        var accessor = org.kylebeep.legacyconnector.v1_20_1.migrate.FieldAccessRows1201.find(owner, name);
+        return accessorField(org.kylebeep.legacyconnector.v1_20_1.migrate.FieldAccessRows1201.find(owner, name));
+    }
+
+    /**
+     * What a mod's lookup that found {@code real} gets: the field itself, or, when 1.21.1 only kept its name and an access row answers it in the type
+     * the mod was written for, a stand-in for that row, as a direct read of the field goes through the row's helper.
+     */
+    public static Field retyped(Field real) {
+        Field standIn = accessorField(org.kylebeep.legacyconnector.v1_20_1.migrate.FieldAccessRows1201.retyped(real));
+        return standIn != null ? standIn : real;
+    }
+
+    private static Field accessorField(org.kylebeep.legacyconnector.v1_20_1.migrate.FieldAccessRows1201.Accessor accessor) {
         if (accessor == null) return null;
         try {
             Field field = ReflectedFields1165.class.getField("legacy$accessor");
@@ -107,6 +127,36 @@ public final class ReflectedFields1165 {
         } catch (NoSuchFieldException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** What stands at the place of an old field nothing answers ({@code OldFieldOrder1201}): it reads as null and takes no value. */
+    public static Object legacy$absent;
+
+    public static Field absent() {
+        try {
+            return ReflectedFields1165.class.getField("legacy$absent");
+        } catch (NoSuchFieldException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** {@code field.getType()} of a stand-in: the type of the field it stands for (mods find a field by its type). */
+    public static Class<?> type(Field field) {
+        var accessor = ACCESSORS.get(field);
+        return accessor != null ? accessor.type() : field.getType();
+    }
+
+    /** {@code field.getName()} of a stand-in: the name of the field it stands for. */
+    public static String name(Field field) {
+        var accessor = ACCESSORS.get(field);
+        return accessor != null ? accessor.name() : field.getName();
+    }
+
+    /** {@code field.getModifiers()} of a stand-in: a private field, static when the one it stands for was. */
+    public static int modifiers(Field field) {
+        var accessor = ACCESSORS.get(field);
+        if (accessor == null) return field.getModifiers();
+        return java.lang.reflect.Modifier.PRIVATE | (accessor.instance() ? 0 : java.lang.reflect.Modifier.STATIC);
     }
 
     /** Whether {@code type} is or extends the class named, without loading that class (client classes on a server). */
@@ -118,12 +168,17 @@ public final class ReflectedFields1165 {
     public static Object get(Field field, Object target) {
         var accessor = ACCESSORS.get(field);
         if (accessor != null) return accessor.get(target);
-        if (field.getName().equals("capNBT")) return null;
+        if (field.getName().equals("capNBT") || field.getName().equals("legacy$absent")) return null;
         if (field.getName().equals("toolClasses")) return Harvest1165.toolClasses(target instanceof net.minecraft.world.item.Item i ? i : null);
         if (field.getName().equals("ister")) return target instanceof net.minecraft.world.item.Item i ? Isters1165.fieldValue(i) : null;
         if (field.getName().equals("tooltipFont")) return ClientFont.font();
         if (field.getName().equals("blockRenderChecks")) return ClientRenderChecks.MAP;
         if (field.getName().equals("locations")) return ClientItemModels.MAP;
+        if (field.getName().equals("effects")) {
+            return target instanceof net.minecraft.advancements.critereon.MobEffectsPredicate p
+                    ? org.kylebeep.legacyconnector.v1_20_1.migrate.AdvancementFields1201.effects(p) : null;
+        }
+        if (field.getName().equals("dataPackRegistries")) return target instanceof net.neoforged.neoforge.event.AddReloadListenerEvent e ? Misc1165.serverResources(e) : null;
         if (field.getName().equals("STRUCTURE_FEATURES")) return org.kylebeep.legacyconnector.v1_16_5.world.Structures1165.flatStructureFeatures();
         return target instanceof MinecraftServer server ? Misc1165.serverResourcesOf(server) : null;
     }

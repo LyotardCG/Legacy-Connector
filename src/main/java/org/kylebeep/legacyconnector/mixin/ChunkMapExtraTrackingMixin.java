@@ -1,8 +1,5 @@
 package org.kylebeep.legacyconnector.mixin;
 
-import it.unimi.dsi.fastutil.longs.LongSet;
-import java.util.Map;
-import java.util.WeakHashMap;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.level.ChunkMap;
@@ -12,6 +9,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.kylebeep.legacyconnector.core.ExtraChunkTracking;
+import org.kylebeep.legacyconnector.core.FarChunkSets;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -35,7 +33,7 @@ public abstract class ChunkMapExtraTrackingMixin implements ExtraChunkTracking.H
     ServerLevel level;
 
     @Unique
-    private final Map<ServerPlayer, LongSet> legacyconnector$extraTracked = new WeakHashMap<>();
+    private final FarChunkSets<ServerPlayer> legacyconnector$farChunks = new FarChunkSets<>(ExtraChunkTracking.game((ChunkMap) (Object) this));
 
     @Shadow
     abstract int getPlayerViewDistance(ServerPlayer player);
@@ -51,8 +49,8 @@ public abstract class ChunkMapExtraTrackingMixin implements ExtraChunkTracking.H
     }
 
     @Override
-    public Map<ServerPlayer, LongSet> legacyconnector$extraTracked() {
-        return legacyconnector$extraTracked;
+    public FarChunkSets<ServerPlayer> legacyconnector$farChunks() {
+        return legacyconnector$farChunks;
     }
 
     @Override
@@ -71,6 +69,11 @@ public abstract class ChunkMapExtraTrackingMixin implements ExtraChunkTracking.H
     }
 
     @Override
+    public ServerLevel legacyconnector$level() {
+        return level;
+    }
+
+    @Override
     public int legacyconnector$viewDistance(ServerPlayer player) {
         return getPlayerViewDistance(player);
     }
@@ -83,6 +86,11 @@ public abstract class ChunkMapExtraTrackingMixin implements ExtraChunkTracking.H
     @Inject(method = "dropChunk", at = @At("HEAD"), cancellable = true)
     private static void legacyconnector$keepTrackedBeyondView(ServerPlayer player, ChunkPos pos, CallbackInfo ci) {
         if (ExtraChunkTracking.keeps(player, pos)) ci.cancel();
+    }
+
+    @Inject(method = "onChunkReadyToSend", at = @At("TAIL"))
+    private void legacyconnector$sendToWatchers(LevelChunk chunk, CallbackInfo ci) {
+        ExtraChunkTracking.chunkReady((ChunkMap) (Object) this, chunk);
     }
 
     @Inject(method = "updatePlayerStatus", at = @At("HEAD"))
@@ -110,6 +118,11 @@ public abstract class ChunkMapExtraTrackingMixin implements ExtraChunkTracking.H
             x = Mth.floor(player.getX() / 16.0);
             z = Mth.floor(player.getZ() / 16.0);
         }
+        return Math.max(Math.abs(pos.x - x), Math.abs(pos.z - z));
+    }
+
+    /** 1.16 {@code ChunkManager.checkerboardDistance(pos, x, z)}: chunks between {@code pos} and the chunk at {@code x, z}, the longer of the two sides (after the other, as in 1.16). */
+    private static int checkerboardDistance(ChunkPos pos, int x, int z) {
         return Math.max(Math.abs(pos.x - x), Math.abs(pos.z - z));
     }
 }

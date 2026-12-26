@@ -153,5 +153,5 @@ The log line `Modern names: N alias(es) for M legacy mod namespace(s), serving [
 | Effects of legacy potions | yes (1.7.10 shim) | named after the potion's own name key without a list entry (no shipped list: potion ids depend on the pack, and the name key already gives a readable id); `<mod>:legacy_potion_<id>` for a potion with no name or a vanilla key, and as the alias of every other |
 | Enchantments | no | 1.7.10 mod enchantments stay legacy data (numbered in item NBT as in 1.7.10) and are no modern registry entries, so there is no id to name |
 | Entities | no | registered under the mod's own entity names (`registerModEntity`), already readable |
-| Villager professions | no | `minecraft:villager_<id>` is seen only in `villagers.jobSites`; the trade screen already shows a name taken from the villager's skin, and a readable path in the `minecraft` namespace could collide with a vanilla profession |
+| Villager professions | yes | a number (`2435`) becomes `<mod>:<name>` after the skin the mod's code sets for it (`witchery:apothecary`); older builds' ids stay aliases; `villagers.jobSites` still takes the number |
 | 1.12.2 blocks, items, entities | no | 1.12.2 mods register with resource locations of their own |

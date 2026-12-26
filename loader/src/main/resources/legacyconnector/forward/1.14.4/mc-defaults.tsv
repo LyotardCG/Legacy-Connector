@@ -1,0 +1,12 @@
+# 1.14.4 -> 1.15.2 (forward stage Z0). Methods 1.21.1 declares abstract that a 1.14.4 class never had to write; columns as in
+# forward/1.20.1/mc-defaults.tsv (owner, name, descriptor, static helper taking the receiver as Object then the parameters, requires).
+# --- 1.15 gave the level view used for drawing its light engine and block tint; 1.15.2 gave baked models usesBlockLight
+net/minecraft/world/level/BlockAndTintGetter	getLightEngine	()Lnet/minecraft/world/level/lighting/LevelLightEngine;	org/kylebeep/legacyconnector/v1_14_4/migrate/Gaps1144.lightEngine	-
+net/minecraft/world/level/BlockAndTintGetter	getBlockTint	(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/ColorResolver;)I	org/kylebeep/legacyconnector/v1_14_4/migrate/Gaps1144.blockTint	-
+net/minecraft/client/resources/model/BakedModel	usesBlockLight	()Z	org/kylebeep/legacyconnector/v1_14_4/migrate/Gaps1144.usesBlockLight	-
+# --- a mod's own level: 1.15's biome manager
+net/minecraft/world/level/LevelReader	getBiomeManager	()Lnet/minecraft/world/level/biome/BiomeManager;	org/kylebeep/legacyconnector/v1_16_5/migrate/OwnLevelGaps1165.biomeManager	-
+net/minecraft/world/level/LevelReader	getUncachedNoiseBiome	(III)Lnet/minecraft/core/Holder;	org/kylebeep/legacyconnector/v1_16_5/migrate/OwnLevelGaps1165.uncachedBiome	-
+# --- EntityModel's setupAnim and render did nothing in 1.14 and are abstract now: a model that wrote only one of them (setupAnim also keeps what render is given)
+net/minecraft/client/model/EntityModel	setupAnim	(Lnet/minecraft/world/entity/Entity;FFFFF)V	org/kylebeep/legacyconnector/v1_14_4/migrate/Model1144.setupAnim	-	-	none
+net/minecraft/client/model/EntityModel	renderToBuffer	(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V	org/kylebeep/legacyconnector/v1_14_4/migrate/Model1144.renderToBuffer	-	-	none

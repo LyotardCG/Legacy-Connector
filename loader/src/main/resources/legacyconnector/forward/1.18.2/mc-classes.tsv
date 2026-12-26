@@ -16,7 +16,7 @@ net/minecraft/tags/Tag$BuilderEntry	net/minecraft/tags/TagLoader$EntryWithSource
 net/minecraft/tags/Tag	org/kylebeep/legacyconnector/v1_17_1/migrate/Tag1171	hand
 net/minecraft/network/syncher/EntityDataSerializers$10	net/minecraft/network/syncher/EntityDataSerializers$10	hand
 net/minecraft/client/gui/chat/ChatListener	net/minecraft/client/gui/chat/ChatListener	hand
-net/minecraft/client/gui/screens/worldselection/WorldPreset	net/minecraft/client/gui/screens/worldselection/WorldPreset	hand
+net/minecraft/client/gui/screens/worldselection/WorldPreset	org/kylebeep/legacyconnector/v1_16_5/client/WorldPreset1165	hand
 net/minecraft/network/protocol/game/ClientboundBlockBreakAckPacket	net/minecraft/network/protocol/game/ClientboundBlockBreakAckPacket	hand
 net/minecraft/advancements/critereon/ItemPickedUpByEntityTrigger$TriggerInstance	net/minecraft/advancements/critereon/PickedUpItemTrigger$TriggerInstance	gen
 net/minecraft/advancements/critereon/LocationTrigger$TriggerInstance	net/minecraft/advancements/critereon/PlayerTrigger$TriggerInstance	gen
@@ -111,6 +111,12 @@ net/minecraft/network/chat/BaseComponent	org/kylebeep/legacyconnector/v1_18_2/mi
 net/minecraft/network/chat/TextComponent	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyTextComponent1182	hand
 net/minecraft/network/chat/TranslatableComponent	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyTranslatableComponent1182	hand
 net/minecraft/network/chat/KeybindComponent	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyKeybindComponent1182	hand
+net/minecraft/network/chat/ScoreComponent	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyScoreComponent1182	hand
+net/minecraft/network/chat/SelectorComponent	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacySelectorComponent1182	hand
+net/minecraft/network/chat/NbtComponent	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyNbtComponent1182	hand
+net/minecraft/network/chat/NbtComponent$BlockNbtComponent	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyNbtComponent1182$Block	hand
+net/minecraft/network/chat/NbtComponent$EntityNbtComponent	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyNbtComponent1182$Entity	hand
+net/minecraft/network/chat/NbtComponent$StorageNbtComponent	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyNbtComponent1182$Storage	hand
 # the ChatType enum became registry entries in 1.19 (Chat1182 maps the calls that took one)
 net/minecraft/network/chat/ChatType	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyChatType1182	hand
 net/minecraft/server/network/TextFilter$FilteredText	org/kylebeep/legacyconnector/v1_18_2/migrate/FilteredText1182	hand
@@ -149,12 +155,13 @@ net/minecraft/client/searchtree/ReloadableIdSearchTree	org/kylebeep/legacyconnec
 # classes as stage A1 (forward/1.16.5/mc-classes.tsv)
 com/mojang/blaze3d/platform/MemoryTracker	org/kylebeep/legacyconnector/v1_16_5/migrate/MemoryTracker1165	hand
 net/minecraft/client/CycleOption	org/kylebeep/legacyconnector/v1_16_5/client/CycleOption1165	hand
+net/minecraft/client/Minecraft$ExperimentalDialogType	org/kylebeep/legacyconnector/v1_18_2/client/ExperimentalDialogType1182	hand
 net/minecraft/client/Option	org/kylebeep/legacyconnector/v1_16_5/client/Option1165	hand
 net/minecraft/client/ProgressOption	org/kylebeep/legacyconnector/v1_16_5/client/ProgressOption1165	hand
 net/minecraft/client/gui/chat/NarratorChatListener	org/kylebeep/legacyconnector/v1_16_5/client/NarratorChatListener1165	hand
+# the chat window's listener: 1.21.1's ChatListener adds the message itself (ChatListenerStandardLegacy1182Mixin runs handle there)
+net/minecraft/client/gui/chat/StandardChatListener	org/kylebeep/legacyconnector/v1_18_2/client/StandardChatListener1182	hand
 net/minecraft/client/gui/components/SliderButton	org/kylebeep/legacyconnector/v1_16_5/client/gui/SliderButton1165	hand
-net/minecraft/server/packs/FolderPackResources	org/kylebeep/legacyconnector/v1_16_5/migrate/FolderPackResources1165	hand
-net/minecraft/server/packs/ResourcePackFileNotFoundException	org/kylebeep/legacyconnector/v1_16_5/migrate/ResourcePackFileNotFound1165	hand
 # ATM 7 lane (2026-12-18), group 2: 1.18.2's item string parser (NBT syntax; 1.20.5 parses components) and the volume slider (gone in 1.19)
 net/minecraft/commands/arguments/item/ItemParser	org/kylebeep/legacyconnector/v1_18_2/migrate/ItemParser1182	hand
 net/minecraft/client/gui/components/VolumeSlider	org/kylebeep/legacyconnector/v1_18_2/client/gui/VolumeSlider1182	hand
@@ -174,7 +181,6 @@ net/minecraft/tags/Tag$OptionalTagEntry	org/kylebeep/legacyconnector/v1_18_2/mig
 # resources a mod made itself (round 10, fork A): 1.16-1.18's SimpleResource; 1.19's Resource is the class (SimpleResource1182 builds it)
 net/minecraft/server/packs/resources/SimpleResource	net/minecraft/server/packs/resources/Resource	hand
 # 1.18.2's RegistryAccess.Writable (1.19.3 removed it): DimensionType.registerBuiltin's registries and builtinCopy() (WritableAccess1182)
-net/minecraft/core/RegistryAccess$Writable	org/kylebeep/legacyconnector/v1_18_2/world/WritableAccess1182	hand
 # 1.19 merged the mob spawn packet into the entity spawn packet (it gained the head rotation): a mod that builds, reads or writes one, or
 # overrides Entity.recreateFromPacket with it, uses the entity packet (stage C maps the LivingEntity constructor, stage D the buffer forms)
 net/minecraft/network/protocol/game/ClientboundAddMobPacket	net/minecraft/network/protocol/game/ClientboundAddEntityPacket	hand
@@ -188,8 +194,8 @@ net/minecraft/world/level/levelgen/structure/MineShaftPieces$MineShaftStairs	net
 net/minecraft/world/level/levelgen/feature/MineshaftFeature$Type	net/minecraft/world/level/levelgen/structure/structures/MineshaftStructure$Type	hand
 # 1.16.5 stage rows a 1.18.2 jar needs as well (the same class, gone from 1.21.1; copied by an exact match against the 1.18.2 probe's unresolved references)
 # (not TooltipAccessor: 1.17-1.19.2 answered a List, 1.16 an Optional; the 1.19.2 stage maps it to LegacyTooltipAccessor1192, Tombstone, FpsReducer)
-com/mojang/blaze3d/audio/OggAudioStream	net/minecraft/client/sounds/JOrbisAudioStream	hand
-net/minecraft/client/renderer/texture/TextureAtlasSprite$InterpolationData	org/kylebeep/legacyconnector/v1_16_5/client/InterpolationData1165	hand
+# (1.17 to 1.19.2: InterpolationData.uploadInterpolatedFrame takes the animation, 1.16's takes nothing)
+net/minecraft/client/renderer/texture/TextureAtlasSprite$InterpolationData	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyInterpolationData1192	hand
 net/minecraft/client/renderer/texture/Stitcher$SpriteLoader	org/kylebeep/legacyconnector/v1_16_5/client/SpriteLoader1165	hand
 # 1.19 renamed the glow lichen feature and its configuration to multiface growth (the configuration gained the block it places: GlowLichen1182)
 net/minecraft/world/level/levelgen/feature/GlowLichenFeature	net/minecraft/world/level/levelgen/feature/MultifaceGrowthFeature	hand
@@ -197,14 +203,21 @@ net/minecraft/world/level/levelgen/feature/configurations/GlowLichenConfiguratio
 # 1.18.2 CycleButton.TooltipSupplier: a Function<T, List<FormattedCharSequence>>; withTooltip converts it (v1_18_2/client/gui/CycleTooltips1182)
 net/minecraft/client/gui/components/CycleButton$TooltipSupplier	java/util/function/Function	hand
 # 1.16.5 stage rows for members 1.18.2 shares (sweep of the 1.18.2 probe, 2026-12-21: exact owner, name and descriptor of a reference that did not link)
-net/minecraft/client/AmbientOcclusionStatus	org/kylebeep/legacyconnector/v1_16_5/client/AmbientOcclusionStatus1165	hand
-net/minecraft/client/gui/screens/achievement/StatsUpdateListener	org/kylebeep/legacyconnector/v1_16_5/client/StatsUpdateListener1165	hand
 # RegistryResourceAccess (1.18: one data-pack registry entry at a time; 1.19.3: RegistryDataLoader loads whole registries)
 net/minecraft/resources/RegistryResourceAccess	org/kylebeep/legacyconnector/v1_18_2/world/RegistryResourceAccess1182	hand
 net/minecraft/resources/RegistryResourceAccess$ParsedEntry	org/kylebeep/legacyconnector/v1_18_2/world/RegistryResourceAccess1182$ParsedEntry	hand
 # 1.19 renamed the chunk sections' game event dispatcher (GameEventDispatcher -> GameEventListenerRegistry, NOOP, isEmpty, register, unregister kept)
-net/minecraft/world/level/gameevent/GameEventDispatcher	net/minecraft/world/level/gameevent/GameEventListenerRegistry	hand
 # MatchTool.Serializer (Blood Magic registers its own condition type over it; 1.20.5 reads conditions by codec): the 1.16.5 stand-in, which 1.16.5 jars reach through this stage too
-net/minecraft/world/level/storage/loot/predicates/MatchTool$Serializer	org/kylebeep/legacyconnector/v1_16_5/migrate/MatchToolSerializer1165	hand
 # ArgumentTypes.Entry (an argument type's id and class; KubeJS reads ArgumentTypes.BY_CLASS to look argument types up by name)
 net/minecraft/commands/synchronization/ArgumentTypes$Entry	org/kylebeep/legacyconnector/v1_18_2/migrate/Arguments1182$Entry	hand
+# members 1.18.2 still had, whose rows stood in an older stage only (tools/dev/audit_stage_rows.py)
+net/minecraft/client/LogaritmicProgressOption	org/kylebeep/legacyconnector/v1_16_5/client/LogaritmicProgressOption1165	hand
+net/minecraft/client/gui/screens/worldselection/WorldPreset$PresetEditor	org/kylebeep/legacyconnector/v1_16_5/client/PresetEditor1165	hand
+net/minecraft/server/commands/LocateBiomeCommand	org/kylebeep/legacyconnector/v1_16_5/migrate/LocateBiomeCommand1165	hand
+# the setter interface of 1.17's cycle option (a class row does not cover nested classes)
+net/minecraft/client/CycleOption$OptionSetter	org/kylebeep/legacyconnector/v1_16_5/client/CycleOption1165$OptionSetter	hand
+# the configurations of vanilla structures (1.19: part of the structure, one structure per variant)
+net/minecraft/world/level/levelgen/feature/configurations/MineshaftConfiguration	org/kylebeep/legacyconnector/v1_18_2/world/structure/MineshaftConfiguration1182	hand
+net/minecraft/world/level/levelgen/feature/configurations/ShipwreckConfiguration	org/kylebeep/legacyconnector/v1_18_2/world/structure/ShipwreckConfiguration1182	hand
+net/minecraft/world/level/levelgen/feature/configurations/OceanRuinConfiguration	org/kylebeep/legacyconnector/v1_18_2/world/structure/OceanRuinConfiguration1182	hand
+net/minecraft/world/level/levelgen/structure/OceanRuinFeature$Type	net/minecraft/world/level/levelgen/structure/structures/OceanRuinStructure$Type	hand

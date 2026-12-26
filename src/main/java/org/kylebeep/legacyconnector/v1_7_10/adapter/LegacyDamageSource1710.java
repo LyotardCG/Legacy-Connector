@@ -13,17 +13,37 @@ import net.minecraft.world.entity.LivingEntity;
 public final class LegacyDamageSource1710 extends DamageSource {
     private final legacyconnector.v1_7_10.net.minecraft.util.DamageSource legacy;
 
+    /** Whether the death message is the legacy source's; a source of the game's own types keeps the game's. */
+    private final boolean ownMessage;
+
     public LegacyDamageSource1710(DamageSource base, legacyconnector.v1_7_10.net.minecraft.util.DamageSource legacy) {
+        this(base, legacy, true);
+    }
+
+    public LegacyDamageSource1710(DamageSource base, legacyconnector.v1_7_10.net.minecraft.util.DamageSource legacy, boolean ownMessage) {
         super(base.typeHolder(), base.getDirectEntity(), base.getEntity(), base.sourcePositionRaw());
         this.legacy = legacy;
+        this.ownMessage = ownMessage;
     }
 
     public legacyconnector.v1_7_10.net.minecraft.util.DamageSource legacy() {
         return legacy;
     }
 
+    /** The legacy source's own answer ({@code isDifficultyScaled}), whatever the picked type says: whether a player takes more of it on hard and less on easy. */
+    @Override
+    public boolean scalesWithDifficulty() {
+        try {
+            return legacy.isDifficultyScaled();
+        } catch (RuntimeException | LinkageError e) {
+            // the mod's override failed: the picked type's rule
+        }
+        return super.scalesWithDifficulty();
+    }
+
     @Override
     public Component getLocalizedDeathMessage(LivingEntity victim) {
+        if (!ownMessage) return super.getLocalizedDeathMessage(victim);
         try {
             var victimView = org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(victim);
             if (victimView instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase living) {

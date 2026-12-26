@@ -147,7 +147,7 @@ public final class HudEvents1710 {
         int left = legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.left_height;
         int right = legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.right_height;
         try {
-            for (ElementType row : new ElementType[] {ElementType.HEALTH, ElementType.ARMOR, ElementType.FOOD, ElementType.AIR}) {
+            for (ElementType row : new ElementType[] {ElementType.HEALTH, ElementType.ARMOR, ElementType.FOOD, ElementType.HEALTHMOUNT, ElementType.AIR}) {
                 if (drawnForMode(row)) advanceStack(row);
             }
             return post(graphics, partial, type, after);
@@ -166,23 +166,11 @@ public final class HudEvents1710 {
         var player = Minecraft.getInstance().player;
         if (player == null) return;
         switch (type) {
-            case HEALTH -> {
-                float max = player.getMaxHealth();
-                float absorb = player.getAbsorptionAmount();
-                int rows = (int) Math.ceil((max + absorb) / 2.0F / 10.0F);
-                int rowHeight = Math.max(10 - (rows - 2), 3);
-                legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.left_height += rows * rowHeight;
-                if (rowHeight != 10) legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.left_height += 10 - rowHeight;
-            }
-            case ARMOR -> {
-                if (player.getArmorValue() > 0) legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.left_height += 10; // renderArmor drew (and counted) its row only with armour on
-            }
-            case FOOD -> legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.right_height += 10;
-            case AIR -> {
-                if (player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) || player.getAirSupply() < player.getMaxAirSupply()) {
-                    legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.right_height += 10;
-                }
-            }
+            case HEALTH -> legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.left_height += org.kylebeep.legacyconnector.core.client.LegacyHudRows.health(player);
+            case ARMOR -> legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.left_height += org.kylebeep.legacyconnector.core.client.LegacyHudRows.ARMOR; // also without armour on, as renderArmor
+            case FOOD -> legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.right_height += org.kylebeep.legacyconnector.core.client.LegacyHudRows.food(player);
+            case HEALTHMOUNT -> legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.right_height += org.kylebeep.legacyconnector.core.client.LegacyHudRows.mountHealth(player);
+            case AIR -> legacyconnector.v1_7_10.net.minecraftforge.client.GuiIngameForge.right_height += org.kylebeep.legacyconnector.core.client.LegacyHudRows.air(player);
             default -> {
             }
         }
@@ -205,10 +193,10 @@ public final class HudEvents1710 {
 
     /**
      * Whether a legacy listener receives events of this kind (the bus counts listeners of superclasses, RenderGameOverlayEvent
-     * itself, too): an overlay kind nobody listens to is neither built nor posted, each frame and HUD element.
+     * itself, too): an overlay kind nobody listens to is neither built nor posted, each frame and HUD element. None while the HUD is hidden.
      */
-    private static boolean wants(Class<? extends RenderGameOverlayEvent> kind) {
-        return MinecraftForge.EVENT_BUS.mcc$hasListeners(kind);
+    static boolean wants(Class<? extends RenderGameOverlayEvent> kind) {
+        return org.kylebeep.legacyconnector.core.client.HudShown.now() && MinecraftForge.EVENT_BUS.mcc$hasListeners(kind);
     }
 
     /**
@@ -232,6 +220,33 @@ public final class HudEvents1710 {
     }
 
     /** Posts one overlay event; returns whether a Pre listener cancelled it. */
+    /** GuiIngameForge.renderHelmet for an item of the layer: drawn with blending on, not while the HUD is hidden. */
+    static void helmetOverlay(net.minecraft.world.item.ItemStack worn, GuiGraphics graphics, float partial) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!org.kylebeep.legacyconnector.core.client.HudShown.now()) return;
+        var stack = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(worn);
+        if (stack == null || stack.getItem() == null) return;
+        var legacy = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft();
+        var window = mc.getWindow();
+        int mouseX = (int) (mc.mouseHandler.xpos() * window.getGuiScaledWidth() / Math.max(1, window.getScreenWidth()));
+        int mouseY = (int) (mc.mouseHandler.ypos() * window.getGuiScaledHeight() / Math.max(1, window.getScreenHeight()));
+        RenderContext.beginGui(graphics);
+        try {
+            legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glEnable(legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.GL_BLEND);
+            legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glBlendFunc(770, 771);
+            stack.getItem().renderHelmetOverlay(stack, legacyconnector.v1_7_10.net.minecraft.client.Minecraft.mcc$get$thePlayer(legacy),
+                    new ScaledResolution(legacy, window.getWidth(), window.getHeight()), partial, mc.screen != null, mouseX, mouseY);
+        } catch (RuntimeException | LinkageError ex) {
+            org.kylebeep.legacyconnector.core.degraded.Ledgers.swallowed("1.7.10 helmet overlay", null, ex);
+            if (HUD_FAILURES.merge("helmet " + ex, 1, Integer::sum) == 1) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Hud").warn("The helmet overlay of {} failed (reported once per kind of failure): {}",
+                        stack.getItem().getClass().getName(), ex.toString());
+            }
+        } finally {
+            RenderContext.end();
+        }
+    }
+
     private static boolean post(GuiGraphics graphics, float partial, ElementType type, boolean after) {
         Minecraft mc = Minecraft.getInstance();
         var window = mc.getWindow();
@@ -253,7 +268,8 @@ public final class HudEvents1710 {
             org.joml.Matrix4f start = new org.joml.Matrix4f(graphics.pose().last().pose());
             if (fromIcons(type)) bindIcons();
             boolean canceled = MinecraftForge.EVENT_BUS.post(new RenderGameOverlayEvent.Pre(root, type));
-            org.joml.Matrix4f now = RenderContext.pose().last().pose();
+            // a handler that set a projection of its own (a minimap's framebuffer pass) still has it here: its depth is no move of the element
+            org.joml.Matrix4f now = RenderContext.modernPose();
             if (!canceled && type != ElementType.ALL && !start.equals(now, 1.0e-4f)) preTransform = start.invert().mul(now);
             return canceled;
         } catch (RuntimeException | LinkageError ex) {

@@ -97,7 +97,7 @@ public class MapData extends WorldSavedData {
             MapInfo info = (MapInfo) playersArrayList.get(i);
             var holder = info.entityplayerObj;
             boolean onFrame = stack != null && stack.isOnItemFrame();
-            if (!legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$isDead(holder) && (holder.inventory.hasItemStack(stack) || onFrame)) {
+            if (!legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$isDead(holder) && (holder == player || holder.inventory.hasItemStack(stack) || onFrame)) {
                 if (!onFrame && legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$dimension(holder) == dimension) {
                     mcc$marker(0, legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$worldObj(holder), holder.getCommandSenderName(), holder.mcc$x(), holder.mcc$z(),
                             legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$rotationYaw(holder));

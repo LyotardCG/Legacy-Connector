@@ -25,4 +25,26 @@ public class BiomeGenMutated extends BiomeGenBase {
         this.spawnableMonsterList.addAll(base.spawnableMonsterList);
         this.spawnableWaterCreatureList.addAll(base.spawnableWaterCreatureList);
     }
+
+    /** The base biome's colour. 1.7.10 passed y in place of z, so it does here. */
+    @Override
+    public int getBiomeGrassColor(int x, int y, int z) {
+        return baseBiome.getBiomeGrassColor(x, y, y);
+    }
+
+    @Override
+    public int getBiomeFoliageColor(int x, int y, int z) {
+        return baseBiome.getBiomeFoliageColor(x, y, y);
+    }
+
+    @Override
+    public String mcc$grassModifier(java.util.function.Predicate<BiomeGenBase> own) {
+        return own.test(this) ? null : baseBiome.mcc$grassModifier(own);
+    }
+
+    /** The base biome's trees. */
+    @Override
+    public legacyconnector.v1_7_10.net.minecraft.world.gen.feature.WorldGenAbstractTree func_150567_a(java.util.Random rand) {
+        return baseBiome.func_150567_a(rand);
+    }
 }

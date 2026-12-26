@@ -72,7 +72,7 @@ public final class LegacyBiomes1122 {
             try {
                 ResourceLocation id = BiomeBridge1122.modernId(b);
                 JsonObject biome = biomeJson(b);
-                if (placed.containsKey(id)) inheritAnalog(biome, placed.get(id));
+                if (placed.containsKey(id)) inheritAnalog(biome, placed.get(id), b.decorator == null || b.decorator.generateFalls);
                 byte[] bytes = biome.toString().getBytes(StandardCharsets.UTF_8);
                 out.put("data/" + id.getNamespace() + "/worldgen/biome/" + id.getPath() + ".json", () -> bytes);
                 n++;
@@ -88,11 +88,16 @@ public final class LegacyBiomes1122 {
         if (!templates.isEmpty()) org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyBiomes.contributeTags(out, templates);
     }
 
+    /** Parts of the names of vanilla plant features that stand for what 1.12.2's decorator grows by itself. */
+    private static final List<String> DECORATOR_PLANTS = List.of("tree", "grass", "bamboo", "vines", "flower", "mushroom", "sugar_cane", "pumpkin", "cactus",
+            "dead_bush", "waterlily");
+
     /**
      * A mod biome that generates in the default overworld: the vanilla analog's features (ores, caves' carvers, plants) with its
-     * trees and grass replaced by the legacy decorator ({@code legacyconnector:legacy_biome}, which also applies the surface blocks).
+     * trees and small plants replaced by the legacy decorator ({@code legacyconnector:legacy_biome}, which also applies the surface blocks): it makes the
+     * flowers, mushrooms, reeds and patches of sand, clay and gravel in the mod's own numbers, so the analog's would come on top of them.
      */
-    private static void inheritAnalog(JsonObject json, String analog) {
+    static void inheritAnalog(JsonObject json, String analog, boolean springs) {
         JsonObject template = null;
         String path = "data/minecraft/worldgen/biome/" + analog + ".json";
         for (ClassLoader cl : new ClassLoader[] {net.minecraft.world.level.biome.Biome.class.getClassLoader(), Thread.currentThread().getContextClassLoader()}) {
@@ -115,11 +120,16 @@ public final class LegacyBiomes1122 {
         JsonArray vegetation = new JsonArray();
         for (var f : steps.get(9).getAsJsonArray()) {
             String id = f.isJsonPrimitive() ? f.getAsString() : "";
-            if (id.contains("tree") || id.contains("grass") || id.contains("bamboo") || id.contains("vines")) continue;
-            vegetation.add(f);
+            if (DECORATOR_PLANTS.stream().noneMatch(id::contains)) vegetation.add(f);
         }
         vegetation.add("legacyconnector:legacy_biome");
         steps.set(9, vegetation);
+        JsonArray ores = new JsonArray();
+        for (var f : steps.get(6).getAsJsonArray()) {
+            if (!(f.isJsonPrimitive() && f.getAsString().startsWith("minecraft:disk_"))) ores.add(f);
+        }
+        steps.set(6, ores);
+        if (!springs) steps.set(8, new JsonArray());
         json.add("features", steps);
         if (template.has("carvers")) json.add("carvers", template.get("carvers"));
     }
@@ -146,8 +156,7 @@ public final class LegacyBiomes1122 {
         effects.addProperty("water_color", water == 0xFFFFFF ? 4159204 : water);
         effects.addProperty("water_fog_color", 329011);
         effects.addProperty("sky_color", safeInt(() -> b.getSkyColorByTemp(temperature), 0x78A7FF) & 0xFFFFFF);
-        effects.addProperty("grass_color", safeInt(() -> b.getGrassColorAtPos(new BlockPos(0, 64, 0)), 0x91BD59) & 0xFFFFFF);
-        effects.addProperty("foliage_color", safeInt(() -> b.getFoliageColorAtPos(new BlockPos(0, 64, 0)), 0x77AB2F) & 0xFFFFFF);
+        colours(effects, b);
         json.add("effects", effects);
 
         json.add("spawners", spawners(b));
@@ -203,9 +212,21 @@ public final class LegacyBiomes1122 {
         }
     }
 
+    /** The biome's own grass and foliage colour; the colour map's is left to the client (a dedicated server has no map: every such biome came out black). */
+    static void colours(JsonObject effects, Biome b) {
+        double t = Math.max(0.0F, Math.min(1.0F, safe(b::getDefaultTemperature, 0.5F))), r = Math.max(0.0F, Math.min(1.0F, safe(b::getRainfall, 0.5F)));
+        int mapGrass = legacyconnector.v1_12_2.net.minecraft.world.ColorizerGrass.getGrassColor(t, r);
+        int mapFoliage = legacyconnector.v1_12_2.net.minecraft.world.ColorizerFoliage.getFoliageColor(t, r);
+        BlockPos at = new BlockPos(0, 64, 0);
+        boolean own = org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.overrides(b.getClass(), "getGrassColorAtPos", BlockPos.class);
+        org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.write(effects, safeInt(() -> b.getGrassColorAtPos(at), mapGrass), mapGrass,
+                safeInt(() -> b.getFoliageColorAtPos(at), mapFoliage), mapFoliage, b.mcc$grassModifier(own));
+    }
+
     private static int safeInt(IntSupplier s, int fallback) {
         try {
-            return s.getAsInt();
+            // without the BiomeEvent listeners, which are asked as the colour is drawn (BiomeColors1122)
+            return org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.probe(s::getAsInt).value();
         } catch (RuntimeException | LinkageError e) {
             return fallback;
         }
@@ -236,16 +257,26 @@ public final class LegacyBiomes1122 {
         return m.get(id);
     }
 
+    /** The mod biome a chunk is decorated as (the one at its centre), or null. */
+    private static Biome chunkBiome(net.minecraft.world.level.WorldGenLevel level, int chunkX, int chunkZ) {
+        int cx = (chunkX << 4) + 8;
+        int cz = (chunkZ << 4) + 8;
+        var center = new net.minecraft.core.BlockPos(cx, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, cx, cz), cz);
+        return level.getBiome(center).unwrapKey().map(k -> byModernId(k.location())).orElse(null);
+    }
+
+    /** Whether the chunk is decorated as a mod biome: its decorator posts the decoration events then. */
+    static boolean isLegacyChunk(net.minecraft.world.level.WorldGenLevel level, int chunkX, int chunkZ) {
+        return chunkBiome(level, chunkX, chunkZ) != null;
+    }
+
     /** What GenLayer-placed mod biomes got in 1.12: the surface blocks of genTerrainBlocks, then the biome's decorator for the chunk. */
     private static boolean decorate(net.minecraft.world.level.levelgen.feature.FeaturePlaceContext<net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration> ctx) {
         net.minecraft.world.level.WorldGenLevel level = ctx.level();
         net.minecraft.core.BlockPos origin = ctx.origin();
         int chunkX = origin.getX() >> 4;
         int chunkZ = origin.getZ() >> 4;
-        int cx = (chunkX << 4) + 8;
-        int cz = (chunkZ << 4) + 8;
-        var center = new net.minecraft.core.BlockPos(cx, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, cx, cz), cz);
-        Biome legacy = level.getBiome(center).unwrapKey().map(k -> byModernId(k.location())).orElse(null);
+        Biome legacy = chunkBiome(level, chunkX, chunkZ);
         if (legacy == null) return false;
         if (DECORATED.incrementAndGet() <= 5) LOG.info("1.12.2 overworld decoration of chunk {} {} in {}", chunkX, chunkZ, BiomeBridge1122.modernId(legacy));
         applySurface(level, chunkX, chunkZ, legacy);
@@ -257,12 +288,20 @@ public final class LegacyBiomes1122 {
             long a = rand.nextLong() / 2L * 2L + 1L;
             long b = rand.nextLong() / 2L * 2L + 1L;
             rand.setSeed((long) chunkX * a + (long) chunkZ * b ^ level.getSeed());
-            legacy.decorate(world, rand, new BlockPos(chunkX << 4, 0, chunkZ << 4));
+            decorateLocked(legacy, world, rand, new BlockPos(chunkX << 4, 0, chunkZ << 4));
         } finally {
             legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk.mcc$endPopulating();
             WorldBridge1122.mcc$releaseRegion();
         }
         return true;
+    }
+
+    /**
+     * The biome's decoration under its mod's lock, as the mod's world generators run. A biome has one decorator object, which keeps the chunk it decorates in its
+     * fields and refuses a second chunk while it runs: with several generation workers (C2ME) the second chunk was left bare or got the first one's position.
+     */
+    static void decorateLocked(Biome legacy, legacyconnector.v1_12_2.net.minecraft.world.World world, java.util.Random rand, BlockPos pos) {
+        org.kylebeep.legacyconnector.core.LegacyModLocks.generation(org.kylebeep.legacyconnector.core.LegacyModLocks.of(legacy), () -> legacy.decorate(world, rand, pos));
     }
 
     /** The legacy biome's topBlock/fillerBlock replace the vanilla grass/dirt in its columns (what genTerrainBlocks did). */

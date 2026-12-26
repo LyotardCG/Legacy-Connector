@@ -23,6 +23,22 @@ class AnimalRenderStateB173Test {
         pig.setSaddled(true);AnimalRenderStateB173.apply(pigClient,null,AnimalRenderStateB173.capture(pig));
         assertTrue(pigClient.isSaddled());
     }
+    /** Beta's data slot 0: what a mod sets on the server is seen by the clients. */
+    @Test void flagsReachTheClient() {
+        class Mob extends legacyconnector.vb1_7_3.net.minecraft.entity.passive.ChickenEntity {
+            Mob(){super(null);}
+            boolean flag(int bit){return getFlag(bit);}
+            void flag(int bit,boolean on){setFlag(bit,on);}
+        }
+        Mob server=new Mob(),client=new Mob();
+        var first=AnimalRenderStateB173.capture(server);AnimalRenderStateB173.apply(client,null,first);
+        server.flag(1,true);server.flag(5,true);
+        var second=AnimalRenderStateB173.capture(server);AnimalRenderStateB173.apply(client,first,second);
+        assertTrue(client.flag(1));assertTrue(client.isSneaking());assertTrue(client.flag(5));assertFalse(client.flag(3));
+        server.flag(1,false);server.flag(5,false);
+        AnimalRenderStateB173.apply(client,second,AnimalRenderStateB173.capture(server));
+        assertFalse(client.flag(1));assertFalse(client.flag(5));
+    }
     static class Parent {private long count=19;int same=7;}
     static class State extends Parent {
         static int shared=90;final int fixed=91;Object reference=new Object();

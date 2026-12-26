@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import org.kylebeep.legacyconnector.forge.compat.network.PacketDistributor;
 import org.kylebeep.legacyconnector.core.network.LegacyNetwork;
 import org.kylebeep.legacyconnector.core.network.LegacyPayload;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -52,7 +53,7 @@ public final class ModStaticsB173 {
     private static List<Field> fields(Class<?> type) {
         return FIELDS.computeIfAbsent(type, t -> {
             var out = new ArrayList<Field>();
-            for (Field field : t.getDeclaredFields()) {
+            for (Field field : Declared.fields(t)) {
                 int modifiers = field.getModifiers();
                 if (!Modifier.isStatic(modifiers) || Modifier.isFinal(modifiers) || field.isSynthetic() || field.getName().startsWith("mcc$")) continue;
                 Class<?> kind = field.getType();

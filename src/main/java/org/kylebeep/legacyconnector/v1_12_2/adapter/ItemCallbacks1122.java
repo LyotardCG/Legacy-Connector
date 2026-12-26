@@ -27,7 +27,7 @@ import org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122;
  * The item hooks a 1.12.2 item overrides, forwarded from its modern item (plain items and block items alike). Which hooks the mod
  * overrides is looked up once per item; the others keep the modern behaviour. Stacks are passed as live views, flushed after each call.
  */
-final class ItemCallbacks1122 {
+public final class ItemCallbacks1122 {
     private final Item legacy;
     final boolean rightClick;
     final boolean use;
@@ -80,7 +80,9 @@ final class ItemCallbacks1122 {
         use = o("onItemUse", P, W, B, H, F, f, f, f) || o("placeBlockAt", S, P, W, B, F, f, f, f, IBlockState.class);
         useFirst = o("onItemUseFirst", P, W, B, F, f, f, f, H);
         update = o("onUpdate", S, W, legacyconnector.v1_12_2.net.minecraft.entity.Entity.class, int.class, boolean.class);
-        useFinish = o("onItemUseFinish", S, W, L);
+        // food is eaten through its modern food component; only a mod's own onItemUseFinish replaces that, not the one the shim's ItemFood has for super calls
+        useFinish = legacy instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemFood
+                ? LegacyOverrideLookup1122.overridesBeforeConnectorBase(legacy.getClass(), "onItemUseFinish", S, W, L) : o("onItemUseFinish", S, W, L);
         foodEaten = o("onFoodEaten", S, W, P);
         stoppedUsing = o("onPlayerStoppedUsing", S, W, L, int.class);
         usingTick = o("onUsingTick", S, L, int.class);
@@ -95,9 +97,12 @@ final class ItemCallbacks1122 {
         effect = o("hasEffect", S);
         // an item with subtypes that also has a maximum damage (Galacticraft's canisters: damage = how empty) is not a modern damageable item, so
         // its modern stacks draw no bar by themselves; 1.12's defaults (damage / max damage) answer through the legacy methods
-        boolean damageBar = legacy.getHasSubtypes() && legacy.getMaxDamage() > 0;
+        // so does an item that answers its damage or maximum per stack and leaves the bar to 1.12's defaults, which ask those methods
+        boolean damageBar = legacy.getHasSubtypes() && legacy.getMaxDamage() > 0 || o("isDamaged", S) || o("getDamage", S) || o("getMaxDamage", S);
         durabilityBar = damageBar || o("showDurabilityBar", S);
-        durability = damageBar || o("getDurabilityForDisplay", S);
+        // an item that decides itself when the bar shows (showDurabilityBar) may keep its damage elsewhere (a maximum per stack, a tag), so it
+        // may have no modern max damage to size the bar from: the width is 1.12's getDurabilityForDisplay (default: damage / max damage of the stack)
+        durability = durabilityBar || o("getDurabilityForDisplay", S);
         // 1.12 colours the bar from getDurabilityForDisplay; an item that answers that itself (charge) has no modern max damage to colour from
         durabilityColor = durabilityBar || durability || o("getRGBDurabilityForDisplay", S);
         created = o("onCreated", S, W, P);
@@ -180,6 +185,36 @@ final class ItemCallbacks1122 {
         }
     }
 
+    /** Whether two damaged ones make a better one in the crafting grid: the mod's {@code isRepairable} ({@code setNoRepair}, electric tools). */
+    boolean combinable() {
+        try {
+            return legacy.isRepairable();
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
+    /**
+     * What {@code TileEntityFurnace.getItemBurnTime} answered by class and material, for an item no data map or tag names: any block of wood, wooden
+     * tools, bows, fishing rods and boats. 0 when it is no fuel (the fuel handlers are asked next).
+     */
+    int classBurnTime() {
+        if (legacy instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemBlock block) {
+            try {
+                return block.getBlock() != null && block.getBlock().getDefaultState().getMaterial() == legacyconnector.v1_12_2.net.minecraft.block.material.Material.WOOD ? 300 : 0;
+            } catch (RuntimeException | LinkageError e) {
+                failure("getMaterial", e);
+                return 0;
+            }
+        }
+        String material = legacy instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemTool tool ? tool.getToolMaterialName()
+                : legacy instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemSword sword ? sword.getToolMaterialName()
+                : legacy instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemHoe hoe ? hoe.getMaterialName() : null;
+        if (material != null) return "WOOD".equals(material) ? 200 : 0;
+        if (legacy instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemBow || legacy instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemFishingRod) return 300;
+        return legacy instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemBoat ? 400 : 0;
+    }
+
     /** The anvil repairs the item with what its getIsRepairable accepts (its tool or armor material's repair item, a mod's own rule). */
     /** Forge's Item.isBookEnchantable: the anvil asks the item whether the book may be applied. */
     boolean bookEnchantable(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.ItemStack book) {
@@ -188,6 +223,19 @@ final class ItemCallbacks1122 {
         } catch (RuntimeException | LinkageError e) {
             failure("isBookEnchantable", e);
             return true;
+        }
+    }
+
+    /** Forge's Item.canDisableShield (an axe by default): whether a blow with the item knocks the target's shield down for a while. */
+    boolean disablesShield(net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.ItemStack shield, net.minecraft.world.entity.LivingEntity holder,
+            net.minecraft.world.entity.LivingEntity attacker) {
+        try {
+            return legacy.canDisableShield(Stacks1122.fromModern(stack), Stacks1122.fromModern(shield),
+                    EntityBridge1122.wrap(holder) instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase h ? h : null,
+                    EntityBridge1122.wrap(attacker) instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase a ? a : null);
+        } catch (RuntimeException | LinkageError e) {
+            failure("canDisableShield", e);
+            return legacy instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemAxe;
         }
     }
 
@@ -231,7 +279,7 @@ final class ItemCallbacks1122 {
     private static volatile java.util.Map<net.minecraft.resources.ResourceLocation, legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment> legacyEnchantments;
 
     /** The 1.12 enchantment behind a modern one (vanilla ids, mods' ids as {@code Enchantments1122} registers them), or null. */
-    static legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment legacyEnchantment(net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> holder) {
+    public static legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment legacyEnchantment(net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> holder) {
         var key = holder.unwrapKey().orElse(null);
         if (key == null) return null;
         var map = legacyEnchantments;
@@ -247,12 +295,15 @@ final class ItemCallbacks1122 {
         return map.get(key.location());
     }
 
-    /** Forge's Item.canApplyAtEnchantingTable for a modern enchantment; null when the enchantment has no 1.12 counterpart. */
+    /**
+     * The enchanting table's question for a modern enchantment on an item that answers it itself: Forge asks the enchantment
+     * ({@code Enchantment.canApplyAtEnchantingTable}), which asks the item unless a mod overrides it. Null when the enchantment has no 1.12 counterpart.
+     */
     Boolean enchantingTable(net.minecraft.world.item.ItemStack stack, net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> enchantment) {
         var legacyEnchantment = legacyEnchantment(enchantment);
         if (legacyEnchantment == null) return null;
         try {
-            return legacy.canApplyAtEnchantingTable(Stacks1122.fromModern(stack), legacyEnchantment);
+            return legacyEnchantment.canApplyAtEnchantingTable(Stacks1122.fromModern(stack));
         } catch (RuntimeException | LinkageError e) {
             failure("canApplyAtEnchantingTable", e);
             return null;
@@ -292,7 +343,7 @@ final class ItemCallbacks1122 {
         }
     }
 
-    private void failure(String callback, Throwable e) {
+    void failure(String callback, Throwable e) {
         if (failures++ < 3) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Items").error("{} of {} threw; the call is skipped{}", callback, legacy.getClass().getName(),
                     failures == 3 ? " (further failures of this item are not logged)" : "", e);
@@ -333,7 +384,7 @@ final class ItemCallbacks1122 {
         int damageBefore = held.getDamageValue();
         var snapshot = held.copy();
         try {
-            var r = legacy.onItemRightClick(world(level), p, hand(hand));
+            var r = org.kylebeep.legacyconnector.core.worldgen.LegacySearches.click(player, () -> legacy.onItemRightClick(world(level), p, hand(hand)));
             if (r == null) return InteractionResultHolder.pass(held);
             net.minecraft.world.item.ItemStack out = held;
             // the held stack handed back stays the modern stack in the hand (its changes written to it), not a converted copy of it
@@ -379,8 +430,9 @@ final class ItemCallbacks1122 {
         var snapshot = heldBefore.copy();
         AutoCloseable aim = org.kylebeep.legacyconnector.core.ClickAim.begin(context.getPlayer(), hit);
         try {
-            return result(call.call(p, world(level), BlockPos.mcc$of(pos), hand(context.getHand()), EnumFacing.mcc$of(context.getClickedFace()),
-                    (float) (hit.x - pos.getX()), (float) (hit.y - pos.getY()), (float) (hit.z - pos.getZ())), level);
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.FailedClick1122.answered(result(org.kylebeep.legacyconnector.core.worldgen.LegacySearches.click(context.getPlayer(),
+                    () -> call.call(p, world(level), BlockPos.mcc$of(pos), hand(context.getHand()), EnumFacing.mcc$of(context.getClickedFace()),
+                            (float) (hit.x - pos.getX()), (float) (hit.y - pos.getY()), (float) (hit.z - pos.getZ()))), level), level.isClientSide);
         } catch (RuntimeException | LinkageError e) {
             failure(name, e);
             return InteractionResult.PASS;
@@ -412,7 +464,11 @@ final class ItemCallbacks1122 {
 
     void update(net.minecraft.world.item.ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         try {
-            legacy.onUpdate(tickView(stack, entity, slot), world(level), EntityBridge1122.wrap(entity), slot, selected);
+            ItemStack view = tickView(stack, entity, slot);
+            legacy.onUpdate(view, world(level), EntityBridge1122.wrap(entity), slot, selected);
+            if (legacy instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemMapBase map && entity instanceof net.minecraft.server.level.ServerPlayer holder) {
+                org.kylebeep.legacyconnector.v1_12_2.bridge.Maps1122.send(map, view, world(level), holder);
+            }
         } catch (RuntimeException | LinkageError e) {
             failure("onUpdate", e);
         } finally {
@@ -429,18 +485,9 @@ final class ItemCallbacks1122 {
         if (entity instanceof Player player && slot >= 0 && slot < 41 && !stack.isEmpty()) {
             var inv = player.getInventory();
             if (inv.getItem(slot) == stack) {
-                ItemStack live = org.kylebeep.legacyconnector.v1_12_2.entity.LiveStacks1122.view(player, "inv:" + slot,
-                        new org.kylebeep.legacyconnector.v1_12_2.entity.LiveStacks1122.Slot() {
-                            @Override
-                            public net.minecraft.world.item.ItemStack get() {
-                                return inv.getItem(slot);
-                            }
-
-                            @Override
-                            public void set(net.minecraft.world.item.ItemStack s) {
-                                inv.setItem(slot, s);
-                            }
-                        });
+                ItemStack live = org.kylebeep.legacyconnector.v1_12_2.entity.LiveStacks1122.view(player,
+                        org.kylebeep.legacyconnector.v1_12_2.entity.LiveStacks1122.InventorySlot.key(slot),
+                        new org.kylebeep.legacyconnector.v1_12_2.entity.LiveStacks1122.InventorySlot(inv, slot));
                 if (!live.isEmpty()) return live;
             }
         }
@@ -449,7 +496,8 @@ final class ItemCallbacks1122 {
 
     net.minecraft.world.item.ItemStack useFinish(net.minecraft.world.item.ItemStack stack, Level level, LivingEntity entity) {
         try {
-            ItemStack out = legacy.onItemUseFinish(Stacks1122.view(stack), world(level), living(entity));
+            ItemStack out = org.kylebeep.legacyconnector.core.worldgen.LegacySearches.click(entity instanceof Player user ? user : null,
+                    () -> legacy.onItemUseFinish(Stacks1122.view(stack), world(level), living(entity)));
             return out == null ? stack : Stacks1122.toModernLive(out);
         } catch (RuntimeException | LinkageError e) {
             failure("onItemUseFinish", e);

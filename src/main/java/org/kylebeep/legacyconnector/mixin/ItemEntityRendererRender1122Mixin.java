@@ -1,5 +1,6 @@
 package org.kylebeep.legacyconnector.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -12,9 +13,7 @@ import org.kylebeep.legacyconnector.mixinplugin.CoremodHook;
 import org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -45,13 +44,13 @@ public abstract class ItemEntityRendererRender1122Mixin {
         CoremodSitesRender1122.itemEntityDrawn();
     }
 
-    @ModifyConstant(method = COPIES, constant = @Constant(floatValue = -0.09375F), require = 0)
+    @ModifyExpressionValue(method = COPIES, at = @At(value = "CONSTANT", args = "floatValue=-0.09375"), require = 0)
     private float legacyconnector$coremodRender1122SpreadStart(float value, @Local(argsOnly = true) ItemEntity entity) {
         ItemStack stack = entity.getItem();
         return CoremodSitesRender1122.ITEM_ENTITY_SPREAD_START.listed() ? CoremodSitesRender1122.itemEntitySpread(value, stack, true) : value;
     }
 
-    @ModifyConstant(method = COPIES, constant = @Constant(doubleValue = 0.09375), require = 0)
+    @ModifyExpressionValue(method = COPIES, at = @At(value = "CONSTANT", args = "doubleValue=0.09375"), require = 0)
     private double legacyconnector$coremodRender1122Spread(double value, @Local(argsOnly = true) ItemEntity entity) {
         ItemStack stack = entity.getItem();
         return CoremodSitesRender1122.ITEM_ENTITY_SPREAD.listed() ? CoremodSitesRender1122.itemEntitySpread((float) value, stack, false) : value;

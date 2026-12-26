@@ -10,6 +10,21 @@ public final class WorldType {
     private static final java.util.Map<legacyconnector.v1_7_10.net.minecraft.world.WorldType, BiomeGenBase[]> ASSIGNED =
             java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
+    private static final BiomeGenBase[] BASE_11 = {BiomeGenBase.desert, BiomeGenBase.forest, BiomeGenBase.extremeHills, BiomeGenBase.swampland, BiomeGenBase.plains,
+            BiomeGenBase.taiga};
+    private static final BiomeGenBase[] BASE_12 = {BiomeGenBase.desert, BiomeGenBase.forest, BiomeGenBase.extremeHills, BiomeGenBase.swampland, BiomeGenBase.plains,
+            BiomeGenBase.taiga, BiomeGenBase.jungle};
+
+    /** Forge's {@code WorldType.base11Biomes} (1.4 to 1.6.4): the overworld biomes of Minecraft 1.1, which mods hand to {@code addSpawn}. */
+    public static BiomeGenBase[] mcc$get$base11Biomes() {
+        return BASE_11;
+    }
+
+    /** Forge's {@code WorldType.base12Biomes} (1.4 to 1.6.4): the overworld biomes since 1.2, with the jungle. */
+    public static BiomeGenBase[] mcc$get$base12Biomes() {
+        return BASE_12;
+    }
+
     private static java.util.Set<BiomeGenBase> forgeLists() {
         java.util.LinkedHashSet<BiomeGenBase> out = new java.util.LinkedHashSet<>();
         for (BiomeManager.BiomeType type : BiomeManager.BiomeType.values()) {
@@ -35,5 +50,10 @@ public final class WorldType {
     public static BiomeGenBase[] mcc$get$biomesForWorldType(legacyconnector.v1_7_10.net.minecraft.world.WorldType self) {
         BiomeGenBase[] assigned = ASSIGNED.get(self);
         return assigned != null ? assigned : forgeLists().toArray(new BiomeGenBase[0]);
+    }
+
+    /** Forge 1.6.4's getter of {@code biomesForWorldType}. */
+    public static BiomeGenBase[] getBiomesForWorldType(legacyconnector.v1_7_10.net.minecraft.world.WorldType self) {
+        return mcc$get$biomesForWorldType(self);
     }
 }

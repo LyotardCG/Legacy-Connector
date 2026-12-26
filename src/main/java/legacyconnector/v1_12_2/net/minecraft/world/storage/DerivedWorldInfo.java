@@ -14,6 +14,16 @@ public class DerivedWorldInfo extends WorldInfo {
         return delegate.cloneNBTCompound(nbt);
     }
 
+    @Override
+    public void setDimensionData(int dimension, legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        delegate.setDimensionData(dimension, tag);
+    }
+
+    @Override
+    public legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound getDimensionData(int dimension) {
+        return delegate.getDimensionData(dimension);
+    }
+
     public void setServerInitialized(boolean initializedIn) {
     }
 

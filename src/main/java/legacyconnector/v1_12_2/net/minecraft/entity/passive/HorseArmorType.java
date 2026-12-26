@@ -55,7 +55,7 @@ public enum HorseArmorType {
     }
 
     public static HorseArmorType getByItemStack(ItemStack stack) {
-        return stack == null || stack.isEmpty() ? NONE : getByItem(stack.getItem());
+        return stack == null || stack.isEmpty() ? NONE : stack.getItem().getHorseArmorType(stack);
     }
 
     public static HorseArmorType getByItem(Item item) {

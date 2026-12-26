@@ -3,6 +3,7 @@ package org.kylebeep.legacyconnector.core.tags;
 import java.lang.reflect.Field;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * A legacy entity class asked a question that needs an instance ({@code getCreatureAttribute()}, {@code isNonBoss()}) while the data
@@ -36,7 +37,7 @@ public final class LegacyProbe {
     /** Whether {@code cls} (or a class between it and {@code base}) declares the method, so that asking it is worth an instance. */
     public static boolean declaresBelow(Class<?> cls, Class<?> base, String method) {
         for (Class<?> c = cls; c != null && c != base && c != Object.class; c = c.getSuperclass()) {
-            for (var m : c.getDeclaredMethods()) {
+            for (var m : Declared.methods(c)) {
                 if (m.getName().equals(method) && m.getParameterCount() == 0) return true;
             }
         }

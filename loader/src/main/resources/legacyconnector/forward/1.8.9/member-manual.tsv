@@ -3,8 +3,18 @@
 M	net/minecraft/entity/player/EntityPlayer	getCurrentEquippedItem	()Lnet/minecraft/item/ItemStack;	getHeldItemMainhand
 M	net/minecraft/entity/player/EntityPlayer	getHeldItem	()Lnet/minecraft/item/ItemStack;	getHeldItemMainhand
 M	net/minecraft/world/WorldProvider	getDimensionId	()I	getDimension
+# 1.9 gave the two box methods of Block each other's SRG id: func_180640_a was getCollisionBoundingBox in 1.8 and is getSelectedBoundingBox since, func_180646_a the
+# other way round. The names of the chain are 1.12.2's, so the 1.8 shapes get their own names back (a jar with MCP names has them already).
+M	net/minecraft/block/Block	getSelectedBoundingBox	(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/state/IBlockState;)Lnet/minecraft/util/math/AxisAlignedBB;	getCollisionBoundingBox
+M	net/minecraft/block/Block	getCollisionBoundingBox	(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/util/math/AxisAlignedBB;	getSelectedBoundingBox
 # fields of 1.8.9 that are methods, objects or computed in 1.12
 G	net/minecraft/entity/Entity	dataWatcher	Lnet/minecraft/entity/DataWatcher;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	dataWatcher	(Lnet/minecraft/entity/Entity;)Lnet/minecraft/entity/DataWatcher;
+# a copy made for drawing was given the watcher of the entity it shows
+S	net/minecraft/entity/Entity	dataWatcher	Lnet/minecraft/entity/DataWatcher;	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setDataWatcher	(Lnet/minecraft/entity/Entity;Lnet/minecraft/entity/DataWatcher;)V
+S	net/minecraft/entity/Entity	dataManager	Lnet/minecraft/entity/DataWatcher;	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setDataWatcher	(Lnet/minecraft/entity/Entity;Lnet/minecraft/entity/DataWatcher;)V
+# the item in use moved up to EntityLivingBase (activeItemStack)
+G	net/minecraft/entity/player/EntityPlayer	itemInUse	Lnet/minecraft/item/ItemStack;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	itemInUse	(Lnet/minecraft/entity/player/EntityPlayer;)Lnet/minecraft/item/ItemStack;
+G	net/minecraft/entity/player/EntityPlayer	itemInUseCount	I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	itemInUseCount	(Lnet/minecraft/entity/player/EntityPlayer;)I
 G	net/minecraftforge/event/entity/player/PlayerInteractEvent	action	Lnet/minecraftforge/event/entity/player/PlayerInteractEvent$Action;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	interactAction	(Lnet/minecraftforge/event/entity/player/PlayerInteractEvent;)Lnet/minecraftforge/event/entity/player/PlayerInteractEvent$Action;
 G	net/minecraftforge/event/entity/player/PlayerInteractEvent	pos	Lnet/minecraft/util/math/BlockPos;	=	getPos	()Lnet/minecraft/util/math/BlockPos;
 G	net/minecraftforge/event/entity/player/PlayerInteractEvent	face	Lnet/minecraft/util/EnumFacing;	=	getFace	()Lnet/minecraft/util/EnumFacing;
@@ -80,6 +90,35 @@ S	net/minecraft/world/biome/Biome	biomeID	I	org/kylebeep/legacyconnector/v1_8_9/
 C	net/minecraft/item/ItemArmor	(Lnet/minecraft/item/ItemArmor$ArmorMaterial;II)V	(Lnet/minecraft/item/ItemArmor$ArmorMaterial;ILnet/minecraft/inventory/EntityEquipmentSlot;)V	args	0	1	2:org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189#armorSlot#(I)Lnet/minecraft/inventory/EntityEquipmentSlot;
 G	net/minecraft/potion/Potion	potionTypes	[Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/PotionTypes189	potionTypes
 M	net/minecraft/server/MinecraftServer	getConfigurationManager	()Lnet/minecraft/server/management/PlayerList;	getPlayerList
+M	net/minecraft/server/MinecraftServer	getPort	()I	getServerPort
+# PlayerManager and its PlayerInstance
+R	net/minecraft/server/management/PlayerChunkMap	getPlayerInstance	(IIZ)Lnet/minecraft/server/management/PlayerChunkMapEntry;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	playerInstance	(Lnet/minecraft/server/management/PlayerChunkMap;IIZ)Lnet/minecraft/server/management/PlayerChunkMapEntry;
+G	net/minecraft/server/management/PlayerChunkMapEntry	playersWatchingChunk	Ljava/util/List;	static	legacyconnector/v1_12_2/net/minecraft/server/management/PlayerChunkMapEntry	mcc$get$players	(Lnet/minecraft/server/management/PlayerChunkMapEntry;)Ljava/util/List;
+M	net/minecraft/server/management/PlayerChunkMapEntry	sendToAllPlayersWatchingChunk	(Lnet/minecraft/network/Packet;)V	sendPacket
+R	net/minecraft/server/management/PlayerInteractionManager	tryUseItem	(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/item/ItemStack;)Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	tryUseItem	(Lnet/minecraft/server/management/PlayerInteractionManager;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/item/ItemStack;)Z
+# packets: getters whose return type 1.9 (or 1.12.2) changed
+R	net/minecraft/network/play/server/SPacketEntityTeleport	getX	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	teleportX	(Lnet/minecraft/network/play/server/SPacketEntityTeleport;)I
+R	net/minecraft/network/play/server/SPacketEntityTeleport	getY	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	teleportY	(Lnet/minecraft/network/play/server/SPacketEntityTeleport;)I
+R	net/minecraft/network/play/server/SPacketEntityTeleport	getZ	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	teleportZ	(Lnet/minecraft/network/play/server/SPacketEntityTeleport;)I
+R	net/minecraft/network/play/server/SPacketSpawnMob	getX	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	mobX	(Lnet/minecraft/network/play/server/SPacketSpawnMob;)I
+R	net/minecraft/network/play/server/SPacketSpawnMob	getY	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	mobY	(Lnet/minecraft/network/play/server/SPacketSpawnMob;)I
+R	net/minecraft/network/play/server/SPacketSpawnMob	getZ	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	mobZ	(Lnet/minecraft/network/play/server/SPacketSpawnMob;)I
+R	net/minecraft/network/play/server/SPacketSpawnPlayer	getX	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	playerX	(Lnet/minecraft/network/play/server/SPacketSpawnPlayer;)I
+R	net/minecraft/network/play/server/SPacketSpawnPlayer	getY	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	playerY	(Lnet/minecraft/network/play/server/SPacketSpawnPlayer;)I
+R	net/minecraft/network/play/server/SPacketSpawnPlayer	getZ	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	playerZ	(Lnet/minecraft/network/play/server/SPacketSpawnPlayer;)I
+R	net/minecraft/network/play/server/SPacketSpawnObject	getX	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	objectX	(Lnet/minecraft/network/play/server/SPacketSpawnObject;)I
+R	net/minecraft/network/play/server/SPacketSpawnObject	getY	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	objectY	(Lnet/minecraft/network/play/server/SPacketSpawnObject;)I
+R	net/minecraft/network/play/server/SPacketSpawnObject	getZ	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	objectZ	(Lnet/minecraft/network/play/server/SPacketSpawnObject;)I
+R	net/minecraft/network/play/server/SPacketEntityEquipment	getEquipmentSlot	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	equipmentSlot	(Lnet/minecraft/network/play/server/SPacketEntityEquipment;)I
+R	net/minecraft/network/play/client/CPacketUpdateSign	getLines	()[Lnet/minecraft/util/text/ITextComponent;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	signLines	(Lnet/minecraft/network/play/client/CPacketUpdateSign;)[Lnet/minecraft/util/text/ITextComponent;
+R	net/minecraft/network/play/server/SPacketKeepAlive	getId	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	keepAliveId	(Lnet/minecraft/network/play/server/SPacketKeepAlive;)I
+R	net/minecraft/network/play/client/CPacketKeepAlive	getKey	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	keepAliveKey	(Lnet/minecraft/network/play/client/CPacketKeepAlive;)I
+R	net/minecraft/network/play/server/SPacketSpawnMob	getDataManagerEntries	()Ljava/util/List;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	watched	(Lnet/minecraft/network/play/server/SPacketSpawnMob;)Ljava/util/List;
+R	net/minecraft/network/play/server/SPacketSpawnPlayer	getDataManagerEntries	()Ljava/util/List;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	watched	(Lnet/minecraft/network/play/server/SPacketSpawnPlayer;)Ljava/util/List;
+R	net/minecraft/network/play/server/SPacketEntityMetadata	getDataManagerEntries	()Ljava/util/List;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	watched	(Lnet/minecraft/network/play/server/SPacketEntityMetadata;)Ljava/util/List;
+R	net/minecraft/network/play/server/SPacketWindowItems	getItemStacks	()[Lnet/minecraft/item/ItemStack;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	itemStacks	(Lnet/minecraft/network/play/server/SPacketWindowItems;)[Lnet/minecraft/item/ItemStack;
+R	net/minecraft/network/ServerStatusResponse	getPlayers	()Lnet/minecraft/network/ServerStatusResponse$PlayerCountData;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	players	(Lnet/minecraft/network/ServerStatusResponse;)Lnet/minecraft/network/ServerStatusResponse$PlayerCountData;
+R	net/minecraft/network/ServerStatusResponse	getVersion	()Lnet/minecraft/network/ServerStatusResponse$MinecraftProtocolVersionIdentifier;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Packets189	version	(Lnet/minecraft/network/ServerStatusResponse;)Lnet/minecraft/network/ServerStatusResponse$MinecraftProtocolVersionIdentifier;
 G	net/minecraft/server/management/PlayerList	playerEntityList	Ljava/util/List;	=	getPlayers	()Ljava/util/List;
 M	net/minecraft/block/SoundType	getFrequency	()F	getPitch
 G	net/minecraft/block/Block	soundTypeStone	Lnet/minecraft/block/SoundType;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/SoundTypes189	STONE
@@ -97,6 +136,7 @@ G	net/minecraft/block/Block	soundTypeAnvil	Lnet/minecraft/block/SoundType;	sfiel
 G	net/minecraft/block/Block	SLIME_SOUND	Lnet/minecraft/block/SoundType;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/SoundTypes189	SLIME
 G	net/minecraft/enchantment/Enchantment	effectId	I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	enchantmentId	(Lnet/minecraft/enchantment/Enchantment;)I
 G	net/minecraft/potion/Potion	id	I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	potionId	(Lnet/minecraft/potion/Potion;)I
+R	net/minecraft/potion/Potion	getPotionLocations	()Ljava/util/Set;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	potionLocations	()Ljava/util/Set;
 G	net/minecraft/entity/Entity	dataManager	Lnet/minecraft/entity/DataWatcher;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	dataWatcher	(Lnet/minecraft/entity/Entity;)Lnet/minecraft/entity/DataWatcher;
 G	net/minecraft/world/biome/Biome	height_Default	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/BiomeHeights189	Default
 G	net/minecraft/world/biome/Biome	height_ShallowWaters	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/BiomeHeights189	ShallowWaters
@@ -143,3 +183,398 @@ C	net/minecraft/potion/PotionEffect	(III)V	(Lnet/minecraft/potion/Potion;II)V	ar
 C	net/minecraft/potion/PotionEffect	(II)V	(Lnet/minecraft/potion/Potion;I)V	args	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189#potionById#(I)Lnet/minecraft/potion/Potion;	1
 C	net/minecraft/potion/PotionEffect	(IIIZZ)V	(Lnet/minecraft/potion/Potion;IIZZ)V	args	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189#potionById#(I)Lnet/minecraft/potion/Potion;	1	2	3	4
 M	net/minecraft/entity/EntityLivingBase	getHeldItem	()Lnet/minecraft/item/ItemStack;	getHeldItemMainhand
+# 1.8 had one hand: its two camera transform types are the main hand's
+G	net/minecraft/client/renderer/block/model/ItemCameraTransforms$TransformType	THIRD_PERSON	Lnet/minecraft/client/renderer/block/model/ItemCameraTransforms$TransformType;	sfield	net/minecraft/client/renderer/block/model/ItemCameraTransforms$TransformType	THIRD_PERSON_RIGHT_HAND
+G	net/minecraft/client/renderer/block/model/ItemCameraTransforms$TransformType	FIRST_PERSON	Lnet/minecraft/client/renderer/block/model/ItemCameraTransforms$TransformType;	sfield	net/minecraft/client/renderer/block/model/ItemCameraTransforms$TransformType	FIRST_PERSON_RIGHT_HAND
+# World generation: 1.8's IChunkProvider was also the generator (1.9: IChunkGenerator). The mods' classes are both (transform/ChunkProviders189), the calls dispatch
+# on what the object is, and events that carry the generator convert it (Worldgen189)
+R	net/minecraft/world/chunk/IChunkProvider	provideChunk	(II)Lnet/minecraft/world/chunk/Chunk;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	provideChunk	(Ljava/lang/Object;II)Lnet/minecraft/world/chunk/Chunk;
+R	net/minecraft/world/chunk/IChunkProvider	provideChunk	(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/world/chunk/Chunk;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	provideChunkAt	(Ljava/lang/Object;Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/world/chunk/Chunk;
+R	net/minecraft/world/chunk/IChunkProvider	chunkExists	(II)Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	chunkExists	(Ljava/lang/Object;II)Z
+R	net/minecraft/world/chunk/IChunkProvider	populate	(Lnet/minecraft/world/chunk/IChunkProvider;II)V	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	populate	(Ljava/lang/Object;Ljava/lang/Object;II)V
+R	net/minecraft/world/chunk/IChunkProvider	populateChunk	(Lnet/minecraft/world/chunk/IChunkProvider;Lnet/minecraft/world/chunk/Chunk;II)Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	populateChunk	(Ljava/lang/Object;Ljava/lang/Object;Lnet/minecraft/world/chunk/Chunk;II)Z
+R	net/minecraft/world/chunk/IChunkProvider	saveChunks	(ZLnet/minecraft/util/IProgressUpdate;)Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	saveChunks	(Ljava/lang/Object;ZLnet/minecraft/util/IProgressUpdate;)Z
+R	net/minecraft/world/chunk/IChunkProvider	flushToDisk	()V	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	saveExtraData	(Ljava/lang/Object;)V
+R	net/minecraft/world/chunk/IChunkProvider	tick	()Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	unloadQueuedChunks	(Ljava/lang/Object;)Z
+R	net/minecraft/world/chunk/IChunkProvider	canSave	()Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	canSave	(Ljava/lang/Object;)Z
+R	net/minecraft/world/chunk/IChunkProvider	makeString	()Ljava/lang/String;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	makeString	(Ljava/lang/Object;)Ljava/lang/String;
+R	net/minecraft/world/chunk/IChunkProvider	getLoadedChunkCount	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	getLoadedChunkCount	(Ljava/lang/Object;)I
+R	net/minecraft/world/chunk/IChunkProvider	getPossibleCreatures	(Lnet/minecraft/entity/EnumCreatureType;Lnet/minecraft/util/math/BlockPos;)Ljava/util/List;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	getPossibleCreatures	(Ljava/lang/Object;Lnet/minecraft/entity/EnumCreatureType;Lnet/minecraft/util/math/BlockPos;)Ljava/util/List;
+R	net/minecraft/world/chunk/IChunkProvider	getNearestStructurePos	(Lnet/minecraft/world/World;Ljava/lang/String;Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/util/math/BlockPos;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	getStrongholdGen	(Ljava/lang/Object;Lnet/minecraft/world/World;Ljava/lang/String;Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/util/math/BlockPos;
+R	net/minecraft/world/chunk/IChunkProvider	recreateStructures	(Lnet/minecraft/world/chunk/Chunk;II)V	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	recreateStructures	(Ljava/lang/Object;Lnet/minecraft/world/chunk/Chunk;II)V
+C	net/minecraftforge/event/terraingen/ChunkGeneratorEvent	(Lnet/minecraft/world/chunk/IChunkProvider;)V	(Lnet/minecraft/world/gen/IChunkGenerator;)V	args	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189#generator#(Ljava/lang/Object;)Lnet/minecraft/world/gen/IChunkGenerator;
+C	net/minecraftforge/event/terraingen/ChunkGeneratorEvent$ReplaceBiomeBlocks	(Lnet/minecraft/world/chunk/IChunkProvider;IILnet/minecraft/world/chunk/ChunkPrimer;Lnet/minecraft/world/World;)V	(Lnet/minecraft/world/gen/IChunkGenerator;IILnet/minecraft/world/chunk/ChunkPrimer;Lnet/minecraft/world/World;)V	args	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189#generator#(Ljava/lang/Object;)Lnet/minecraft/world/gen/IChunkGenerator;	1	2	3	4
+C	net/minecraftforge/event/terraingen/ChunkGeneratorEvent$InitNoiseField	(Lnet/minecraft/world/chunk/IChunkProvider;[DIIIIII)V	(Lnet/minecraft/world/gen/IChunkGenerator;[DIIIIII)V	args	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189#generator#(Ljava/lang/Object;)Lnet/minecraft/world/gen/IChunkGenerator;	1	2	3	4	5	6	7
+C	net/minecraftforge/event/terraingen/PopulateChunkEvent	(Lnet/minecraft/world/chunk/IChunkProvider;Lnet/minecraft/world/World;Ljava/util/Random;IIZ)V	(Lnet/minecraft/world/gen/IChunkGenerator;Lnet/minecraft/world/World;Ljava/util/Random;IIZ)V	args	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189#generator#(Ljava/lang/Object;)Lnet/minecraft/world/gen/IChunkGenerator;	1	2	3	4	5
+C	net/minecraftforge/event/terraingen/PopulateChunkEvent$Pre	(Lnet/minecraft/world/chunk/IChunkProvider;Lnet/minecraft/world/World;Ljava/util/Random;IIZ)V	(Lnet/minecraft/world/gen/IChunkGenerator;Lnet/minecraft/world/World;Ljava/util/Random;IIZ)V	args	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189#generator#(Ljava/lang/Object;)Lnet/minecraft/world/gen/IChunkGenerator;	1	2	3	4	5
+C	net/minecraftforge/event/terraingen/PopulateChunkEvent$Post	(Lnet/minecraft/world/chunk/IChunkProvider;Lnet/minecraft/world/World;Ljava/util/Random;IIZ)V	(Lnet/minecraft/world/gen/IChunkGenerator;Lnet/minecraft/world/World;Ljava/util/Random;IIZ)V	args	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189#generator#(Ljava/lang/Object;)Lnet/minecraft/world/gen/IChunkGenerator;	1	2	3	4	5
+C	net/minecraftforge/event/terraingen/PopulateChunkEvent$Populate	(Lnet/minecraft/world/chunk/IChunkProvider;Lnet/minecraft/world/World;Ljava/util/Random;IIZLnet/minecraftforge/event/terraingen/PopulateChunkEvent$Populate$EventType;)V	(Lnet/minecraft/world/gen/IChunkGenerator;Lnet/minecraft/world/World;Ljava/util/Random;IIZLnet/minecraftforge/event/terraingen/PopulateChunkEvent$Populate$EventType;)V	args	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189#generator#(Ljava/lang/Object;)Lnet/minecraft/world/gen/IChunkGenerator;	1	2	3	4	5	6
+C	net/minecraft/world/biome/BiomeProvider	(Lnet/minecraft/world/World;)V	(Lnet/minecraft/world/storage/WorldInfo;)V	args	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189#worldInfo#(Lnet/minecraft/world/World;)Lnet/minecraft/world/storage/WorldInfo;
+G	net/minecraftforge/event/terraingen/ChunkGeneratorEvent	chunkProvider	Lnet/minecraft/world/chunk/IChunkProvider;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	eventProvider	(Ljava/lang/Object;)Ljava/lang/Object;
+G	net/minecraft/world/gen/ChunkProviderServer	serverChunkGenerator	Lnet/minecraft/world/chunk/IChunkProvider;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	serverGenerator	(Ljava/lang/Object;)Ljava/lang/Object;
+S	net/minecraft/world/gen/ChunkProviderServer	serverChunkGenerator	Lnet/minecraft/world/chunk/IChunkProvider;	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	setServerGenerator	(Ljava/lang/Object;Ljava/lang/Object;)V
+G	net/minecraft/world/WorldServer	theChunkProviderServer	Lnet/minecraft/world/gen/ChunkProviderServer;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	serverProvider	(Ljava/lang/Object;)Lnet/minecraft/world/gen/ChunkProviderServer;
+M	net/minecraft/world/WorldProvider	getBiomeGenForCoords	(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/world/biome/Biome;	getBiomeForCoords
+# 1.8 registry names are strings; its setters answer the block or item (1.9: IForgeRegistryEntry.Impl). R rows, because mods call them on their own classes
+R	net/minecraft/block/Block	getRegistryName	()Ljava/lang/String;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	registryName	(Ljava/lang/Object;)Ljava/lang/String;
+R	net/minecraft/block/Block	setRegistryName	(Ljava/lang/String;)Lnet/minecraft/block/Block;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setRegistryName	(Lnet/minecraft/block/Block;Ljava/lang/String;)Lnet/minecraft/block/Block;
+R	net/minecraft/block/Block	setRegistryName	(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/block/Block;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setRegistryName	(Lnet/minecraft/block/Block;Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/block/Block;
+R	net/minecraft/block/Block	setRegistryName	(Lnet/minecraft/util/ResourceLocation;)Lnet/minecraft/block/Block;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setRegistryName	(Lnet/minecraft/block/Block;Lnet/minecraft/util/ResourceLocation;)Lnet/minecraft/block/Block;
+R	net/minecraft/item/Item	getRegistryName	()Ljava/lang/String;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	registryName	(Ljava/lang/Object;)Ljava/lang/String;
+R	net/minecraft/item/Item	setRegistryName	(Ljava/lang/String;)Lnet/minecraft/item/Item;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setRegistryName	(Lnet/minecraft/item/Item;Ljava/lang/String;)Lnet/minecraft/item/Item;
+R	net/minecraft/item/Item	setRegistryName	(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/item/Item;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setRegistryName	(Lnet/minecraft/item/Item;Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/item/Item;
+R	net/minecraft/item/Item	setRegistryName	(Lnet/minecraft/util/ResourceLocation;)Lnet/minecraft/item/Item;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setRegistryName	(Lnet/minecraft/item/Item;Lnet/minecraft/util/ResourceLocation;)Lnet/minecraft/item/Item;
+# more event fields that are getters in 1.12
+G	net/minecraftforge/event/terraingen/DecorateBiomeEvent	pos	Lnet/minecraft/util/math/BlockPos;	=	getPos	()Lnet/minecraft/util/math/BlockPos;
+G	net/minecraftforge/event/entity/living/LivingAttackEvent	ammount	F	=	getAmount	()F
+G	net/minecraftforge/event/world/BlockEvent$PlaceEvent	itemInHand	Lnet/minecraft/item/ItemStack;	=	getItemInHand	()Lnet/minecraft/item/ItemStack;
+G	net/minecraftforge/event/entity/player/ItemTooltipEvent	showAdvancedItemTooltips	Z	field	mcc$advanced	Z
+G	net/minecraftforge/event/entity/player/PlayerEvent$HarvestCheck	block	Lnet/minecraft/block/Block;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	harvestedBlock	(Lnet/minecraftforge/event/entity/player/PlayerEvent$HarvestCheck;)Lnet/minecraft/block/Block;
+G	net/minecraftforge/event/entity/player/PlayerWakeUpEvent	wakeImmediatly	Z	=	wakeImmediately	()Z
+G	net/minecraftforge/event/ServerChatEvent	component	Lnet/minecraft/util/text/TextComponentTranslation;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	chatComponent	(Lnet/minecraftforge/event/ServerChatEvent;)Lnet/minecraft/util/text/TextComponentTranslation;
+S	net/minecraftforge/event/ServerChatEvent	component	Lnet/minecraft/util/text/TextComponentTranslation;	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	setChatComponent	(Lnet/minecraftforge/event/ServerChatEvent;Lnet/minecraft/util/text/TextComponentTranslation;)V
+C	net/minecraftforge/event/entity/minecart/MinecartInteractEvent	(Lnet/minecraft/entity/item/EntityMinecart;Lnet/minecraft/entity/player/EntityPlayer;)V	(Lnet/minecraft/entity/item/EntityMinecart;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/util/EnumHand;)V	args	0	1	-1:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#mainHand#()Lnet/minecraft/util/EnumHand;
+R	net/minecraftforge/event/ForgeEventFactory	onPlayerDestroyItem	(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/item/ItemStack;)V	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	onPlayerDestroyItem	(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/item/ItemStack;)V
+R	net/minecraftforge/common/ForgeHooks	onPlaceItemIntoWorld	(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;FFF)Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	placeItemIntoWorld	(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;FFF)Z
+G	net/minecraftforge/oredict/OreDictionary$OreRegisterEvent	Name	Ljava/lang/String;	=	getName	()Ljava/lang/String;
+G	net/minecraftforge/oredict/OreDictionary$OreRegisterEvent	Ore	Lnet/minecraft/item/ItemStack;	=	getOre	()Lnet/minecraft/item/ItemStack;
+G	net/minecraftforge/oredict/OreDictionary	EMPTY_LIST	Lcom/google/common/collect/ImmutableList;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	EMPTY_ORES
+G	net/minecraftforge/oredict/ShapedOreRecipe	input	[Ljava/lang/Object;	static	legacyconnector/v1_12_2/net/minecraftforge/oredict/ShapedOreRecipe	mcc$legacyGrid	(Lnet/minecraftforge/oredict/ShapedOreRecipe;)[Ljava/lang/Object;
+# the view events named the block at the camera, 1.9 its state
+G	net/minecraftforge/client/event/EntityViewRenderEvent	block	Lnet/minecraft/block/Block;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/ClientMembers189	viewBlock	(Lnet/minecraftforge/client/event/EntityViewRenderEvent;)Lnet/minecraft/block/Block;
+C	net/minecraftforge/client/event/EntityViewRenderEvent	(Lnet/minecraft/client/renderer/EntityRenderer;Lnet/minecraft/entity/Entity;Lnet/minecraft/block/Block;D)V	(Lnet/minecraft/client/renderer/EntityRenderer;Lnet/minecraft/entity/Entity;Lnet/minecraft/block/state/IBlockState;D)V	args	0	1	2:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#stateOf#(Lnet/minecraft/block/Block;)Lnet/minecraft/block/state/IBlockState;	3
+C	net/minecraftforge/client/event/EntityViewRenderEvent$FogDensity	(Lnet/minecraft/client/renderer/EntityRenderer;Lnet/minecraft/entity/Entity;Lnet/minecraft/block/Block;DF)V	(Lnet/minecraft/client/renderer/EntityRenderer;Lnet/minecraft/entity/Entity;Lnet/minecraft/block/state/IBlockState;DF)V	args	0	1	2:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#stateOf#(Lnet/minecraft/block/Block;)Lnet/minecraft/block/state/IBlockState;	3	4
+C	net/minecraftforge/client/event/EntityViewRenderEvent$RenderFogEvent	(Lnet/minecraft/client/renderer/EntityRenderer;Lnet/minecraft/entity/Entity;Lnet/minecraft/block/Block;DIF)V	(Lnet/minecraft/client/renderer/EntityRenderer;Lnet/minecraft/entity/Entity;Lnet/minecraft/block/state/IBlockState;DIF)V	args	0	1	2:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#stateOf#(Lnet/minecraft/block/Block;)Lnet/minecraft/block/state/IBlockState;	3	4	5
+C	net/minecraftforge/client/event/EntityViewRenderEvent$FogColors	(Lnet/minecraft/client/renderer/EntityRenderer;Lnet/minecraft/entity/Entity;Lnet/minecraft/block/Block;DFFF)V	(Lnet/minecraft/client/renderer/EntityRenderer;Lnet/minecraft/entity/Entity;Lnet/minecraft/block/state/IBlockState;DFFF)V	args	0	1	2:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#stateOf#(Lnet/minecraft/block/Block;)Lnet/minecraft/block/state/IBlockState;	3	4	5	6
+C	net/minecraftforge/client/event/EntityViewRenderEvent$CameraSetup	(Lnet/minecraft/client/renderer/EntityRenderer;Lnet/minecraft/entity/Entity;Lnet/minecraft/block/Block;DFFF)V	(Lnet/minecraft/client/renderer/EntityRenderer;Lnet/minecraft/entity/Entity;Lnet/minecraft/block/state/IBlockState;DFFF)V	args	0	1	2:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#stateOf#(Lnet/minecraft/block/Block;)Lnet/minecraft/block/state/IBlockState;	3	4	5	6
+C	net/minecraftforge/client/event/EntityViewRenderEvent$FOVModifier	(Lnet/minecraft/client/renderer/EntityRenderer;Lnet/minecraft/entity/Entity;Lnet/minecraft/block/Block;DF)V	(Lnet/minecraft/client/renderer/EntityRenderer;Lnet/minecraft/entity/Entity;Lnet/minecraft/block/state/IBlockState;DF)V	args	0	1	2:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#stateOf#(Lnet/minecraft/block/Block;)Lnet/minecraft/block/state/IBlockState;	3	4
+# structures, chunks and biomes as 1.8 generators read them
+G	net/minecraft/world/gen/structure/StructureStart	components	Ljava/util/LinkedList;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	components	(Lnet/minecraft/world/gen/structure/StructureStart;)Ljava/util/LinkedList;
+R	net/minecraft/world/chunk/Chunk	getBlock	(III)Lnet/minecraft/block/Block;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	block	(Lnet/minecraft/world/chunk/Chunk;III)Lnet/minecraft/block/Block;
+R	net/minecraft/world/chunk/Chunk	getBlockMetadata	(Lnet/minecraft/util/math/BlockPos;)I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	blockMetadata	(Lnet/minecraft/world/chunk/Chunk;Lnet/minecraft/util/math/BlockPos;)I
+R	net/minecraft/world/chunk/Chunk	getBlock	(Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/block/Block;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	blockAt	(Lnet/minecraft/world/chunk/Chunk;Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/block/Block;
+# a chunk section was one char per block (id << 4 | meta), 1.9 made it a palette; the id map mods read the chars with counts the same way
+R	net/minecraft/world/chunk/storage/ExtendedBlockStorage	getData	()[C	static	org/kylebeep/legacyconnector/v1_8_9/bridge/StateIds189	data	(Lnet/minecraft/world/chunk/storage/ExtendedBlockStorage;)[C
+G	net/minecraft/block/Block	BLOCK_STATE_IDS	Lnet/minecraft/util/ObjectIntIdentityMap;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/StateIds189	BLOCK_STATE_IDS
+R	net/minecraft/world/World	getStrongholdPos	(Ljava/lang/String;Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/util/math/BlockPos;	append-int	findNearestStructure	(Ljava/lang/String;Lnet/minecraft/util/math/BlockPos;Z)Lnet/minecraft/util/math/BlockPos;	0
+M	net/minecraft/util/math/BlockPos	getImmutable	()Lnet/minecraft/util/math/BlockPos;	toImmutable
+R	net/minecraft/world/biome/Biome	getIntRainfall	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	intRainfall	(Lnet/minecraft/world/biome/Biome;)I
+G	net/minecraft/world/gen/ChunkProviderServer	loadedChunks	Ljava/util/List;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	loadedChunks	(Lnet/minecraft/world/gen/ChunkProviderServer;)Ljava/util/List;
+# 1.8 had the list loadedChunks and the map id2ChunkMap; 1.12 calls the map's SRG id (field_73244_f) loadedChunks too, so the type of the read tells them apart
+G	net/minecraft/world/gen/ChunkProviderServer	loadedChunks	Lnet/minecraft/util/LongHashMap;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	loadedChunkMap	(Lnet/minecraft/world/gen/ChunkProviderServer;)Lnet/minecraft/util/LongHashMap;
+C	net/minecraft/world/gen/ChunkGeneratorEnd	(Lnet/minecraft/world/World;J)V	(Lnet/minecraft/world/World;ZJLnet/minecraft/util/math/BlockPos;)V	args	0	-1:org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189#endStructures#()Z	1	-1:org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189#endSpawn#()Lnet/minecraft/util/math/BlockPos;
+# structure pieces: 1.8 mods turn a state before they place it, 1.12 while placing (StructurePieces189)
+R	net/minecraft/world/gen/structure/StructureComponent	getMetadataWithOffset	(Lnet/minecraft/block/Block;I)I	static	legacyconnector/v1_12_2/net/minecraft/world/gen/structure/StructurePieces189	getMetadataWithOffset	(Lnet/minecraft/world/gen/structure/StructureComponent;Lnet/minecraft/block/Block;I)I
+R	net/minecraft/world/gen/structure/StructureComponent	setBlockState	(Lnet/minecraft/world/World;Lnet/minecraft/block/state/IBlockState;IIILnet/minecraft/world/gen/structure/StructureBoundingBox;)V	static	legacyconnector/v1_12_2/net/minecraft/world/gen/structure/StructurePieces189	setBlockState	(Lnet/minecraft/world/gen/structure/StructureComponent;Lnet/minecraft/world/World;Lnet/minecraft/block/state/IBlockState;IIILnet/minecraft/world/gen/structure/StructureBoundingBox;)V
+R	net/minecraft/world/gen/structure/StructureComponent	fillWithBlocks	(Lnet/minecraft/world/World;Lnet/minecraft/world/gen/structure/StructureBoundingBox;IIIIIILnet/minecraft/block/state/IBlockState;Lnet/minecraft/block/state/IBlockState;Z)V	static	legacyconnector/v1_12_2/net/minecraft/world/gen/structure/StructurePieces189	fillWithBlocks	(Lnet/minecraft/world/gen/structure/StructureComponent;Lnet/minecraft/world/World;Lnet/minecraft/world/gen/structure/StructureBoundingBox;IIIIIILnet/minecraft/block/state/IBlockState;Lnet/minecraft/block/state/IBlockState;Z)V
+R	net/minecraft/world/gen/structure/StructureComponent	fillWithBlocksRandomly	(Lnet/minecraft/world/World;Lnet/minecraft/world/gen/structure/StructureBoundingBox;Ljava/util/Random;FIIIIIILnet/minecraft/block/state/IBlockState;Lnet/minecraft/block/state/IBlockState;Z)V	static	legacyconnector/v1_12_2/net/minecraft/world/gen/structure/StructurePieces189	fillWithRandomBox	(Lnet/minecraft/world/gen/structure/StructureComponent;Lnet/minecraft/world/World;Lnet/minecraft/world/gen/structure/StructureBoundingBox;Ljava/util/Random;FIIIIIILnet/minecraft/block/state/IBlockState;Lnet/minecraft/block/state/IBlockState;Z)V
+R	net/minecraft/world/gen/structure/StructureComponent	randomlyPlaceBlock	(Lnet/minecraft/world/World;Lnet/minecraft/world/gen/structure/StructureBoundingBox;Ljava/util/Random;FIIILnet/minecraft/block/state/IBlockState;)V	static	legacyconnector/v1_12_2/net/minecraft/world/gen/structure/StructurePieces189	randomlyPlaceBlock	(Lnet/minecraft/world/gen/structure/StructureComponent;Lnet/minecraft/world/World;Lnet/minecraft/world/gen/structure/StructureBoundingBox;Ljava/util/Random;FIIILnet/minecraft/block/state/IBlockState;)V
+R	net/minecraft/world/gen/structure/StructureComponent	randomlyRareFillWithBlocks	(Lnet/minecraft/world/World;Lnet/minecraft/world/gen/structure/StructureBoundingBox;IIIIIILnet/minecraft/block/state/IBlockState;Z)V	static	legacyconnector/v1_12_2/net/minecraft/world/gen/structure/StructurePieces189	randomlyRareFillWithBlocks	(Lnet/minecraft/world/gen/structure/StructureComponent;Lnet/minecraft/world/World;Lnet/minecraft/world/gen/structure/StructureBoundingBox;IIIIIILnet/minecraft/block/state/IBlockState;Z)V
+R	net/minecraft/world/gen/structure/StructureComponent	replaceAirAndLiquidDownwards	(Lnet/minecraft/world/World;Lnet/minecraft/block/state/IBlockState;IIILnet/minecraft/world/gen/structure/StructureBoundingBox;)V	static	legacyconnector/v1_12_2/net/minecraft/world/gen/structure/StructurePieces189	replaceAirAndLiquidDownwards	(Lnet/minecraft/world/gen/structure/StructureComponent;Lnet/minecraft/world/World;Lnet/minecraft/block/state/IBlockState;IIILnet/minecraft/world/gen/structure/StructureBoundingBox;)V
+R	net/minecraft/world/gen/structure/StructureComponent	placeDoorCurrentPosition	(Lnet/minecraft/world/World;Lnet/minecraft/world/gen/structure/StructureBoundingBox;Ljava/util/Random;IIILnet/minecraft/util/EnumFacing;)V	static	legacyconnector/v1_12_2/net/minecraft/world/gen/structure/StructurePieces189	placeDoorCurrentPosition	(Lnet/minecraft/world/gen/structure/StructureComponent;Lnet/minecraft/world/World;Lnet/minecraft/world/gen/structure/StructureBoundingBox;Ljava/util/Random;IIILnet/minecraft/util/EnumFacing;)V
+R	net/minecraft/world/gen/structure/StructureComponent	generateChestContents	(Lnet/minecraft/world/World;Lnet/minecraft/world/gen/structure/StructureBoundingBox;Ljava/util/Random;IIILjava/util/List;I)Z	static	legacyconnector/v1_12_2/net/minecraft/world/gen/structure/StructurePieces189	generateChestContents	(Lnet/minecraft/world/gen/structure/StructureComponent;Lnet/minecraft/world/World;Lnet/minecraft/world/gen/structure/StructureBoundingBox;Ljava/util/Random;IIILjava/util/List;I)Z
+R	net/minecraft/world/gen/structure/StructureComponent	generateDispenserContents	(Lnet/minecraft/world/World;Lnet/minecraft/world/gen/structure/StructureBoundingBox;Ljava/util/Random;IIIILjava/util/List;I)Z	static	legacyconnector/v1_12_2/net/minecraft/world/gen/structure/StructurePieces189	generateDispenserContents	(Lnet/minecraft/world/gen/structure/StructureComponent;Lnet/minecraft/world/World;Lnet/minecraft/world/gen/structure/StructureBoundingBox;Ljava/util/Random;IIIILjava/util/List;I)Z
+S	net/minecraft/world/gen/structure/StructureComponent	coordBaseMode	Lnet/minecraft/util/EnumFacing;	legacyconnector/v1_12_2/net/minecraft/world/gen/structure/StructurePieces189	setCoordBaseMode	(Lnet/minecraft/world/gen/structure/StructureComponent;Lnet/minecraft/util/EnumFacing;)V
+# the noise generators as an array
+G	net/minecraftforge/event/terraingen/InitNoiseGensEvent	newNoiseGens	[Lnet/minecraft/world/gen/NoiseGenerator;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	newNoiseGens	(Lnet/minecraftforge/event/terraingen/InitNoiseGensEvent;)[Lnet/minecraft/world/gen/NoiseGenerator;
+S	net/minecraftforge/event/terraingen/InitNoiseGensEvent	newNoiseGens	[Lnet/minecraft/world/gen/NoiseGenerator;	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	setNewNoiseGens	(Lnet/minecraftforge/event/terraingen/InitNoiseGensEvent;[Lnet/minecraft/world/gen/NoiseGenerator;)V
+G	net/minecraftforge/event/terraingen/InitNoiseGensEvent	originalNoiseGens	[Lnet/minecraft/world/gen/NoiseGenerator;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	originalNoiseGens	(Lnet/minecraftforge/event/terraingen/InitNoiseGensEvent;)[Lnet/minecraft/world/gen/NoiseGenerator;
+# ---- 1.8 forms with the same behaviour in 1.12 under another shape (helpers: Redirects189; plain extra overloads live on the shim classes themselves)
+G	net/minecraft/block/Block	minX	D	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	minX	(Lnet/minecraft/block/Block;)D
+S	net/minecraft/block/Block	minX	D	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setMinX	(Lnet/minecraft/block/Block;D)V
+G	net/minecraft/block/Block	maxX	D	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	maxX	(Lnet/minecraft/block/Block;)D
+S	net/minecraft/block/Block	maxX	D	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setMaxX	(Lnet/minecraft/block/Block;D)V
+G	net/minecraft/block/Block	minY	D	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	minY	(Lnet/minecraft/block/Block;)D
+S	net/minecraft/block/Block	minY	D	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setMinY	(Lnet/minecraft/block/Block;D)V
+G	net/minecraft/block/Block	maxY	D	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	maxY	(Lnet/minecraft/block/Block;)D
+S	net/minecraft/block/Block	maxY	D	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setMaxY	(Lnet/minecraft/block/Block;D)V
+G	net/minecraft/block/Block	minZ	D	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	minZ	(Lnet/minecraft/block/Block;)D
+S	net/minecraft/block/Block	minZ	D	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setMinZ	(Lnet/minecraft/block/Block;D)V
+G	net/minecraft/block/Block	maxZ	D	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	maxZ	(Lnet/minecraft/block/Block;)D
+S	net/minecraft/block/Block	maxZ	D	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setMaxZ	(Lnet/minecraft/block/Block;D)V
+G	net/minecraft/item/ItemRecord	recordName	Ljava/lang/String;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	recordName	(Lnet/minecraft/item/ItemRecord;)Ljava/lang/String;
+G	net/minecraft/item/ItemArmor	armorType	I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	armorType	(Lnet/minecraft/item/ItemArmor;)I
+R	net/minecraft/item/ItemArmor$ArmorMaterial	getDamageReductionAmount	(I)I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	armorReduction	(Lnet/minecraft/item/ItemArmor$ArmorMaterial;I)I
+R	net/minecraft/item/ItemStack	canHarvestBlock	(Lnet/minecraft/block/Block;)Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	canHarvestBlock	(Lnet/minecraft/item/ItemStack;Lnet/minecraft/block/Block;)Z
+# calls on an item: 1.8 passed the stack, 1.12's hooks read it from a hand
+R	net/minecraft/item/Item	itemInteractionForEntity	(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/entity/EntityLivingBase;)Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	itemInteraction	(Lnet/minecraft/item/Item;Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/entity/EntityLivingBase;)Z
+R	net/minecraft/item/Item	onItemUseFirst	(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;FFF)Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	itemUseFirst	(Lnet/minecraft/item/Item;Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;FFF)Z
+R	net/minecraft/item/Item	onItemUse	(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;FFF)Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	itemUse	(Lnet/minecraft/item/Item;Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;FFF)Z
+R	net/minecraft/item/Item	onItemRightClick	(Lnet/minecraft/item/ItemStack;Lnet/minecraft/world/World;Lnet/minecraft/entity/player/EntityPlayer;)Lnet/minecraft/item/ItemStack;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	itemRightClick	(Lnet/minecraft/item/Item;Lnet/minecraft/item/ItemStack;Lnet/minecraft/world/World;Lnet/minecraft/entity/player/EntityPlayer;)Lnet/minecraft/item/ItemStack;
+G	net/minecraft/inventory/ContainerEnchantment	enchantmentIds	[I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	enchantmentIds	(Lnet/minecraft/inventory/ContainerEnchantment;)[I
+G	net/minecraft/entity/projectile/EntityArrow	canBePickedUp	I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	canBePickedUp	(Lnet/minecraft/entity/projectile/EntityArrow;)I
+S	net/minecraft/entity/projectile/EntityArrow	canBePickedUp	I	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setCanBePickedUp	(Lnet/minecraft/entity/projectile/EntityArrow;I)V
+G	net/minecraft/entity/projectile/EntityArrow	pickupStatus	I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	canBePickedUp	(Lnet/minecraft/entity/projectile/EntityArrow;)I
+S	net/minecraft/entity/projectile/EntityArrow	pickupStatus	I	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setCanBePickedUp	(Lnet/minecraft/entity/projectile/EntityArrow;I)V
+G	net/minecraft/entity/ai/EntityMoveHelper	update	Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	moveUpdate	(Lnet/minecraft/entity/ai/EntityMoveHelper;)Z
+S	net/minecraft/entity/ai/EntityMoveHelper	update	Z	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setMoveUpdate	(Lnet/minecraft/entity/ai/EntityMoveHelper;Z)V
+G	net/minecraftforge/event/entity/player/PlayerInteractEvent	useBlock	Lnet/minecraftforge/fml/common/eventhandler/Event$Result;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	useBlock	(Lnet/minecraftforge/event/entity/player/PlayerInteractEvent;)Lnet/minecraftforge/fml/common/eventhandler/Event$Result;
+S	net/minecraftforge/event/entity/player/PlayerInteractEvent	useBlock	Lnet/minecraftforge/fml/common/eventhandler/Event$Result;	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setUseBlock	(Lnet/minecraftforge/event/entity/player/PlayerInteractEvent;Lnet/minecraftforge/fml/common/eventhandler/Event$Result;)V
+G	net/minecraftforge/event/entity/player/PlayerInteractEvent	useItem	Lnet/minecraftforge/fml/common/eventhandler/Event$Result;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	useItem	(Lnet/minecraftforge/event/entity/player/PlayerInteractEvent;)Lnet/minecraftforge/fml/common/eventhandler/Event$Result;
+S	net/minecraftforge/event/entity/player/PlayerInteractEvent	useItem	Lnet/minecraftforge/fml/common/eventhandler/Event$Result;	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setUseItem	(Lnet/minecraftforge/event/entity/player/PlayerInteractEvent;Lnet/minecraftforge/fml/common/eventhandler/Event$Result;)V
+G	net/minecraftforge/event/entity/PlaySoundAtEntityEvent	name	Ljava/lang/String;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	playedSound	(Lnet/minecraftforge/event/entity/PlaySoundAtEntityEvent;)Ljava/lang/String;
+S	net/minecraftforge/event/entity/PlaySoundAtEntityEvent	name	Ljava/lang/String;	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setPlayedSound	(Lnet/minecraftforge/event/entity/PlaySoundAtEntityEvent;Ljava/lang/String;)V
+# a thrown entity made with its thrower was also thrown
+C	net/minecraft/entity/projectile/EntityThrowable	(Lnet/minecraft/world/World;Lnet/minecraft/entity/EntityLivingBase;)V	(Lnet/minecraft/world/World;Lnet/minecraft/entity/EntityLivingBase;Ljava/lang/Void;)V	args	0	1	-1:org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189#thrown#()Ljava/lang/Void;
+C	net/minecraft/entity/projectile/EntitySnowball	(Lnet/minecraft/world/World;Lnet/minecraft/entity/EntityLivingBase;)V	(Lnet/minecraft/world/World;Lnet/minecraft/entity/EntityLivingBase;Ljava/lang/Void;)V	args	0	1	-1:org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189#thrown#()Ljava/lang/Void;
+C	net/minecraft/entity/projectile/EntityEgg	(Lnet/minecraft/world/World;Lnet/minecraft/entity/EntityLivingBase;)V	(Lnet/minecraft/world/World;Lnet/minecraft/entity/EntityLivingBase;Ljava/lang/Void;)V	args	0	1	-1:org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189#thrown#()Ljava/lang/Void;
+C	net/minecraft/entity/item/EntityEnderPearl	(Lnet/minecraft/world/World;Lnet/minecraft/entity/EntityLivingBase;)V	(Lnet/minecraft/world/World;Lnet/minecraft/entity/EntityLivingBase;Ljava/lang/Void;)V	args	0	1	-1:org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189#thrown#()Ljava/lang/Void;
+C	net/minecraft/entity/item/EntityExpBottle	(Lnet/minecraft/world/World;Lnet/minecraft/entity/EntityLivingBase;)V	(Lnet/minecraft/world/World;Lnet/minecraft/entity/EntityLivingBase;Ljava/lang/Void;)V	args	0	1	-1:org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189#thrown#()Ljava/lang/Void;
+C	net/minecraft/entity/projectile/EntityPotion	(Lnet/minecraft/world/World;Lnet/minecraft/entity/EntityLivingBase;)V	(Lnet/minecraft/world/World;Lnet/minecraft/entity/EntityLivingBase;Ljava/lang/Void;)V	args	0	1	-1:org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189#thrown#()Ljava/lang/Void;
+C	net/minecraft/entity/projectile/EntityPotion	(Lnet/minecraft/world/World;Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/item/ItemStack;)V	(Lnet/minecraft/world/World;Lnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/item/ItemStack;Ljava/lang/Void;)V	args	0	1	2	-1:org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189#thrown#()Ljava/lang/Void;
+# constants of 1.8 classes
+G	net/minecraft/enchantment/Enchantment	enchantmentsBookList	[Lnet/minecraft/enchantment/Enchantment;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Enchantments189	enchantmentsBookList
+G	net/minecraft/enchantment/Enchantment	protection	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	PROTECTION
+G	net/minecraft/enchantment/Enchantment	PROTECTION	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	PROTECTION
+G	net/minecraft/enchantment/Enchantment	fireProtection	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	FIRE_PROTECTION
+G	net/minecraft/enchantment/Enchantment	FIRE_PROTECTION	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	FIRE_PROTECTION
+G	net/minecraft/enchantment/Enchantment	featherFalling	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	FEATHER_FALLING
+G	net/minecraft/enchantment/Enchantment	FEATHER_FALLING	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	FEATHER_FALLING
+G	net/minecraft/enchantment/Enchantment	blastProtection	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	BLAST_PROTECTION
+G	net/minecraft/enchantment/Enchantment	BLAST_PROTECTION	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	BLAST_PROTECTION
+G	net/minecraft/enchantment/Enchantment	projectileProtection	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	PROJECTILE_PROTECTION
+G	net/minecraft/enchantment/Enchantment	PROJECTILE_PROTECTION	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	PROJECTILE_PROTECTION
+G	net/minecraft/enchantment/Enchantment	respiration	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	RESPIRATION
+G	net/minecraft/enchantment/Enchantment	RESPIRATION	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	RESPIRATION
+G	net/minecraft/enchantment/Enchantment	aquaAffinity	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	AQUA_AFFINITY
+G	net/minecraft/enchantment/Enchantment	AQUA_AFFINITY	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	AQUA_AFFINITY
+G	net/minecraft/enchantment/Enchantment	thorns	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	THORNS
+G	net/minecraft/enchantment/Enchantment	THORNS	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	THORNS
+G	net/minecraft/enchantment/Enchantment	depthStrider	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	DEPTH_STRIDER
+G	net/minecraft/enchantment/Enchantment	DEPTH_STRIDER	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	DEPTH_STRIDER
+G	net/minecraft/enchantment/Enchantment	sharpness	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	SHARPNESS
+G	net/minecraft/enchantment/Enchantment	SHARPNESS	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	SHARPNESS
+G	net/minecraft/enchantment/Enchantment	smite	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	SMITE
+G	net/minecraft/enchantment/Enchantment	SMITE	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	SMITE
+G	net/minecraft/enchantment/Enchantment	baneOfArthropods	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	BANE_OF_ARTHROPODS
+G	net/minecraft/enchantment/Enchantment	BANE_OF_ARTHROPODS	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	BANE_OF_ARTHROPODS
+G	net/minecraft/enchantment/Enchantment	knockback	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	KNOCKBACK
+G	net/minecraft/enchantment/Enchantment	KNOCKBACK	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	KNOCKBACK
+G	net/minecraft/enchantment/Enchantment	fireAspect	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	FIRE_ASPECT
+G	net/minecraft/enchantment/Enchantment	FIRE_ASPECT	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	FIRE_ASPECT
+G	net/minecraft/enchantment/Enchantment	looting	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	LOOTING
+G	net/minecraft/enchantment/Enchantment	LOOTING	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	LOOTING
+G	net/minecraft/enchantment/Enchantment	efficiency	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	EFFICIENCY
+G	net/minecraft/enchantment/Enchantment	EFFICIENCY	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	EFFICIENCY
+G	net/minecraft/enchantment/Enchantment	silkTouch	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	SILK_TOUCH
+G	net/minecraft/enchantment/Enchantment	SILK_TOUCH	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	SILK_TOUCH
+G	net/minecraft/enchantment/Enchantment	unbreaking	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	UNBREAKING
+G	net/minecraft/enchantment/Enchantment	UNBREAKING	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	UNBREAKING
+G	net/minecraft/enchantment/Enchantment	fortune	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	FORTUNE
+G	net/minecraft/enchantment/Enchantment	FORTUNE	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	FORTUNE
+G	net/minecraft/enchantment/Enchantment	power	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	POWER
+G	net/minecraft/enchantment/Enchantment	POWER	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	POWER
+G	net/minecraft/enchantment/Enchantment	punch	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	PUNCH
+G	net/minecraft/enchantment/Enchantment	PUNCH	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	PUNCH
+G	net/minecraft/enchantment/Enchantment	flame	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	FLAME
+G	net/minecraft/enchantment/Enchantment	FLAME	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	FLAME
+G	net/minecraft/enchantment/Enchantment	infinity	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	INFINITY
+G	net/minecraft/enchantment/Enchantment	INFINITY	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	INFINITY
+G	net/minecraft/enchantment/Enchantment	luckOfTheSea	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	LUCK_OF_THE_SEA
+G	net/minecraft/enchantment/Enchantment	LUCK_OF_THE_SEA	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	LUCK_OF_THE_SEA
+G	net/minecraft/enchantment/Enchantment	lure	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	LURE
+G	net/minecraft/enchantment/Enchantment	LURE	Lnet/minecraft/enchantment/Enchantment;	sfield	legacyconnector/v1_12_2/net/minecraft/init/Enchantments	LURE
+G	net/minecraft/stats/AchievementList	openInventory	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	OPEN_INVENTORY
+G	net/minecraft/stats/AchievementList	mineWood	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	MINE_WOOD
+G	net/minecraft/stats/AchievementList	buildWorkBench	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	BUILD_WORK_BENCH
+G	net/minecraft/stats/AchievementList	buildPickaxe	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	BUILD_PICKAXE
+G	net/minecraft/stats/AchievementList	buildFurnace	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	BUILD_FURNACE
+G	net/minecraft/stats/AchievementList	acquireIron	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	ACQUIRE_IRON
+G	net/minecraft/stats/AchievementList	buildHoe	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	BUILD_HOE
+G	net/minecraft/stats/AchievementList	makeBread	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	MAKE_BREAD
+G	net/minecraft/stats/AchievementList	bakeCake	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	BAKE_CAKE
+G	net/minecraft/stats/AchievementList	buildBetterPickaxe	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	BUILD_BETTER_PICKAXE
+G	net/minecraft/stats/AchievementList	cookFish	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	COOK_FISH
+G	net/minecraft/stats/AchievementList	onARail	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	ON_A_RAIL
+G	net/minecraft/stats/AchievementList	buildSword	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	BUILD_SWORD
+G	net/minecraft/stats/AchievementList	killEnemy	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	KILL_ENEMY
+G	net/minecraft/stats/AchievementList	killCow	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	KILL_COW
+G	net/minecraft/stats/AchievementList	flyPig	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	FLY_PIG
+G	net/minecraft/stats/AchievementList	snipeSkeleton	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	SNIPE_SKELETON
+G	net/minecraft/stats/AchievementList	diamonds	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	DIAMONDS
+G	net/minecraft/stats/AchievementList	diamondsToYou	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	DIAMONDS_TO_YOU
+G	net/minecraft/stats/AchievementList	portal	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	PORTAL
+G	net/minecraft/stats/AchievementList	ghast	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	GHAST
+G	net/minecraft/stats/AchievementList	blazeRod	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	BLAZE_ROD
+G	net/minecraft/stats/AchievementList	potion	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	POTION
+G	net/minecraft/stats/AchievementList	theEnd	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	THE_END
+G	net/minecraft/stats/AchievementList	theEnd2	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	THE_END2
+G	net/minecraft/stats/AchievementList	enchantments	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	ENCHANTMENTS
+G	net/minecraft/stats/AchievementList	overkill	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	OVERKILL
+G	net/minecraft/stats/AchievementList	bookcase	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	BOOKCASE
+G	net/minecraft/stats/AchievementList	breedCow	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	BREED_COW
+G	net/minecraft/stats/AchievementList	spawnWither	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	SPAWN_WITHER
+G	net/minecraft/stats/AchievementList	killWither	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	KILL_WITHER
+G	net/minecraft/stats/AchievementList	fullBeacon	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	FULL_BEACON
+G	net/minecraft/stats/AchievementList	exploreAllBiomes	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	EXPLORE_ALL_BIOMES
+G	net/minecraft/stats/AchievementList	overpowered	Lnet/minecraft/stats/Achievement;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	OVERPOWERED
+G	net/minecraft/stats/AchievementList	achievementList	Ljava/util/List;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/AchievementList	ACHIEVEMENTS
+# the same name with another return type
+R	net/minecraft/enchantment/Enchantment	getRarity	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	enchantmentWeight	(Ljava/lang/Object;)I
+R	net/minecraft/world/gen/structure/StructureStart	getComponents	()Ljava/util/LinkedList;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	components	(Ljava/lang/Object;)Ljava/util/LinkedList;
+# the chat type was a byte until 1.12
+G	net/minecraftforge/client/event/ClientChatReceivedEvent	type	B	static	legacyconnector/v1_12_2/net/minecraftforge/client/event/ClientChatReceivedEvent	mcc$typeId	(Lnet/minecraftforge/client/event/ClientChatReceivedEvent;)B
+# packets: 1.8 shapes of the constructors and getters
+R	net/minecraft/network/play/server/SPacketChat	getType	()B	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	chatType	(Lnet/minecraft/network/play/server/SPacketChat;)B
+R	net/minecraft/network/play/client/CPacketPlayer	getPositionX	()D	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	packetX	(Lnet/minecraft/network/play/client/CPacketPlayer;)D
+R	net/minecraft/network/play/client/CPacketPlayer	getPositionY	()D	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	packetY	(Lnet/minecraft/network/play/client/CPacketPlayer;)D
+R	net/minecraft/network/play/client/CPacketPlayer	getPositionZ	()D	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	packetZ	(Lnet/minecraft/network/play/client/CPacketPlayer;)D
+R	net/minecraft/network/play/client/CPacketPlayer	getYaw	()F	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	packetYaw	(Lnet/minecraft/network/play/client/CPacketPlayer;)F
+R	net/minecraft/network/play/client/CPacketPlayer	getPitch	()F	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	packetPitch	(Lnet/minecraft/network/play/client/CPacketPlayer;)F
+R	net/minecraft/network/play/client/CPacketPlayerTryUseItemOnBlock	getPlacedBlockDirection	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	placedDirection	(Lnet/minecraft/network/play/client/CPacketPlayerTryUseItemOnBlock;)I
+C	net/minecraft/network/play/client/CPacketTabComplete	(Ljava/lang/String;)V	(Ljava/lang/String;Lnet/minecraft/util/math/BlockPos;Z)V	args	0	-1:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#noPos#()Lnet/minecraft/util/math/BlockPos;	-1:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#no#()Z
+C	net/minecraft/network/play/client/CPacketTabComplete	(Ljava/lang/String;Lnet/minecraft/util/math/BlockPos;)V	(Ljava/lang/String;Lnet/minecraft/util/math/BlockPos;Z)V	args	0	1	-1:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#no#()Z
+C	net/minecraft/network/play/server/SPacketEntityEquipment	(IILnet/minecraft/item/ItemStack;)V	(ILnet/minecraft/inventory/EntityEquipmentSlot;Lnet/minecraft/item/ItemStack;)V	args	0	1:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#equipmentSlot#(I)Lnet/minecraft/inventory/EntityEquipmentSlot;	2
+# a relative move counted 1/32 blocks in a byte, 1.9 counts 1/4096
+C	net/minecraft/network/play/server/SPacketEntity$S15PacketEntityRelMove	(IBBBZ)V	(IJJJZ)V	args	0	1:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#relative#(B)J	2:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#relative#(B)J	3:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#relative#(B)J	4
+C	net/minecraft/network/play/server/SPacketEntity$S17PacketEntityLookMove	(IBBBBBZ)V	(IJJJBBZ)V	args	0	1:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#relative#(B)J	2:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#relative#(B)J	3:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#relative#(B)J	4	5	6
+# Vec4b, an icon on a map
+C	net/minecraft/world/storage/MapDecoration	(BBBB)V	(Lnet/minecraft/world/storage/MapDecoration$Type;BBB)V	args	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#mapIcon#(B)Lnet/minecraft/world/storage/MapDecoration$Type;	1	2	3
+C	net/minecraft/world/storage/MapDecoration	(Lnet/minecraft/world/storage/MapDecoration;)V	(Lnet/minecraft/world/storage/MapDecoration$Type;BBB)V	args	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#iconOf#(Lnet/minecraft/world/storage/MapDecoration;)Lnet/minecraft/world/storage/MapDecoration$Type;	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#iconX#(Lnet/minecraft/world/storage/MapDecoration;)B	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#iconY#(Lnet/minecraft/world/storage/MapDecoration;)B	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#iconRotation#(Lnet/minecraft/world/storage/MapDecoration;)B
+# a chest's type was a number, and a tile entity's update packet could be any packet
+C	net/minecraft/tileentity/TileEntityChest	(I)V	(Lnet/minecraft/block/BlockChest$Type;)V	args	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#chestType#(I)Lnet/minecraft/block/BlockChest$Type;
+M	net/minecraft/tileentity/TileEntity	getDescriptionPacket	()Lnet/minecraft/network/Packet;	mcc$getDescriptionPacket
+R	net/minecraft/tileentity/TileEntityChest	getChestType	()I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	chestTypeNumber	(Lnet/minecraft/tileentity/TileEntityChest;)I
+# SoundCategory: 1.9 renamed two constants and the lookup; ResourceLocation its two fields
+G	net/minecraft/util/SoundCategory	ANIMALS	Lnet/minecraft/util/SoundCategory;	sfield	legacyconnector/v1_12_2/net/minecraft/util/SoundCategory	NEUTRAL
+G	net/minecraft/util/SoundCategory	MOBS	Lnet/minecraft/util/SoundCategory;	sfield	legacyconnector/v1_12_2/net/minecraft/util/SoundCategory	HOSTILE
+M	net/minecraft/util/SoundCategory	getCategory	(Ljava/lang/String;)Lnet/minecraft/util/SoundCategory;	getByName
+F	net/minecraft/util/ResourceLocation	resourceDomain	namespace
+F	net/minecraft/util/ResourceLocation	resourcePath	path
+# the chunk watchers (PlayerManager until 1.8.9)
+M	net/minecraft/world/WorldServer	getPlayerManager	()Lnet/minecraft/server/management/PlayerChunkMap;	getPlayerChunkMap
+# BiomeGenBase.BIOME_ID_MAP: the biomes by their display name (a live view of the registry)
+G	net/minecraft/world/biome/Biome	BIOME_ID_MAP	Ljava/util/Map;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	BIOME_ID_MAP
+# particles were entities until 1.9
+M	net/minecraft/client/particle/Particle	setDead	()V	setExpired
+G	net/minecraft/client/particle/Particle	noClip	Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	particleNoClip	(Lnet/minecraft/client/particle/Particle;)Z
+S	net/minecraft/client/particle/Particle	noClip	Z	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setParticleNoClip	(Lnet/minecraft/client/particle/Particle;Z)V
+R	net/minecraft/block/Block	getMixedBrightnessForBlock	(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;)I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	mixedBrightness	(Ljava/lang/Object;Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;)I
+R	net/minecraft/block/Block	getStateForEntityRender	(Lnet/minecraft/block/state/IBlockState;)Lnet/minecraft/block/state/IBlockState;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	stateForEntityRender	(Ljava/lang/Object;Lnet/minecraft/block/state/IBlockState;)Lnet/minecraft/block/state/IBlockState;
+R	net/minecraft/potion/Potion	getDurationString	(Lnet/minecraft/potion/PotionEffect;)Ljava/lang/String;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	durationString	(Lnet/minecraft/potion/PotionEffect;)Ljava/lang/String;
+G	net/minecraft/stats/StatList	timesTalkedToVillagerStat	Lnet/minecraft/stats/StatBase;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/StatList	TALKED_TO_VILLAGER
+G	net/minecraft/stats/StatList	timesTradedWithVillagerStat	Lnet/minecraft/stats/StatBase;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/StatList	TRADED_WITH_VILLAGER
+G	net/minecraft/stats/StatList	deathsStat	Lnet/minecraft/stats/StatBase;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/StatList	DEATHS
+G	net/minecraft/stats/StatList	fishCaughtStat	Lnet/minecraft/stats/StatBase;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/StatList	FISH_CAUGHT
+G	net/minecraft/stats/StatList	field_181723_aa	Lnet/minecraft/stats/StatBase;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/StatList	CHEST_OPENED
+G	net/minecraft/stats/StatList	field_181725_I	Lnet/minecraft/stats/StatBase;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/StatList	CAULDRON_FILLED
+G	net/minecraft/stats/StatList	field_181730_N	Lnet/minecraft/stats/StatBase;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/StatList	BEACON_INTERACTION
+G	net/minecraft/stats/StatList	itemStats	Ljava/util/List;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/StatList	USE_ITEM_STATS
+G	net/minecraft/stats/StatList	objectMineStats	Ljava/util/List;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/StatList	MINE_BLOCK_STATS
+G	net/minecraft/stats/StatList	mineBlockStatArray	[Lnet/minecraft/stats/StatBase;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/StatList	BLOCKS_STATS
+G	net/minecraft/stats/StatList	objectCraftStats	[Lnet/minecraft/stats/StatBase;	sfield	legacyconnector/v1_12_2/net/minecraft/stats/StatList	CRAFTS_STATS
+G	net/minecraftforge/client/model/obj/OBJLoader	instance	Lnet/minecraftforge/client/model/obj/OBJLoader;	sfield	legacyconnector/v1_12_2/net/minecraftforge/client/model/obj/OBJLoader	INSTANCE
+G	net/minecraftforge/client/model/b3d/B3DLoader	instance	Lnet/minecraftforge/client/model/b3d/B3DLoader;	sfield	legacyconnector/v1_12_2/net/minecraftforge/client/model/b3d/B3DLoader	INSTANCE
+G	net/minecraftforge/client/model/ItemLayerModel	instance	Lnet/minecraftforge/client/model/ItemLayerModel;	sfield	legacyconnector/v1_12_2/net/minecraftforge/client/model/ItemLayerModel	INSTANCE
+G	net/minecraftforge/client/event/ModelBakeEvent	modelRegistry	Lnet/minecraft/util/registry/IRegistry;	=	getModelRegistry	()Lnet/minecraft/util/registry/IRegistry;
+G	net/minecraftforge/client/event/ModelBakeEvent	modelBakery	Lnet/minecraft/client/renderer/block/model/ModelBakery;	=	getModelLoader	()Lnet/minecraftforge/client/model/ModelLoader;
+R	net/minecraftforge/client/model/ModelLoader	getModel	(Lnet/minecraft/util/ResourceLocation;)Lnet/minecraftforge/client/model/IModel;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/ClientMembers189	loaderModel	(Lnet/minecraftforge/client/model/ModelLoader;Lnet/minecraft/util/ResourceLocation;)Lnet/minecraftforge/client/model/IModel;
+R	net/minecraftforge/client/ClientCommandHandler	autoComplete	(Ljava/lang/String;Ljava/lang/String;)V	droplast	autoComplete	(Ljava/lang/String;)V
+R	net/minecraftforge/fml/client/FMLClientHandler	tryLoadExistingWorld	(Lnet/minecraft/client/gui/GuiWorldSelection;Ljava/lang/String;Ljava/lang/String;)V	static	org/kylebeep/legacyconnector/v1_8_9/bridge/ClientMembers189	loadExistingWorld	(Lnet/minecraftforge/fml/client/FMLClientHandler;Lnet/minecraft/client/gui/GuiWorldSelection;Ljava/lang/String;Ljava/lang/String;)V
+# a registry delegate named its thing getResourceName; its name() was a String
+M	net/minecraftforge/registries/IRegistryDelegate	getResourceName	()Lnet/minecraft/util/ResourceLocation;	name
+R	net/minecraftforge/registries/IRegistryDelegate	name	()Ljava/lang/String;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	delegateName	(Lnet/minecraftforge/registries/IRegistryDelegate;)Ljava/lang/String;
+R	net/minecraftforge/fml/common/registry/FMLControlledNamespacedRegistry	getObject	(Lnet/minecraft/util/ResourceLocation;)Ljava/lang/Object;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	registryObject	(Lnet/minecraftforge/fml/common/registry/FMLControlledNamespacedRegistry;Lnet/minecraft/util/ResourceLocation;)Ljava/lang/Object;
+R	net/minecraftforge/fml/common/registry/GameRegistry	generateWorld	(IILnet/minecraft/world/World;Lnet/minecraft/world/chunk/IChunkProvider;Lnet/minecraft/world/chunk/IChunkProvider;)V	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Members189	generateWorld	(IILnet/minecraft/world/World;Lnet/minecraft/world/chunk/IChunkProvider;Lnet/minecraft/world/chunk/IChunkProvider;)V
+M	net/minecraft/entity/item/EntityMinecart	getMinecartType	()Lnet/minecraft/entity/item/EntityMinecart$Type;	getType
+# the string named entity registry (the live views of the 1.9 row)
+G	net/minecraft/entity/EntityList	stringToClassMapping	Ljava/util/Map;	sfield	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	NAME_TO_CLASS
+G	net/minecraft/entity/EntityList	classToStringMapping	Ljava/util/Map;	sfield	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	CLASS_TO_NAME
+M	net/minecraft/network/NetHandlerPlayServer	kickPlayerFromServer	(Ljava/lang/String;)V	disconnect
+M	net/minecraft/entity/player/EntityPlayer	isBlocking	()Z	isActiveItemStackBlocking
+# 1.9 replaced the arm flags of the biped model by arm poses
+G	net/minecraft/client/model/ModelBiped	aimedBow	Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	aimedBow	(Lnet/minecraft/client/model/ModelBiped;)Z
+S	net/minecraft/client/model/ModelBiped	aimedBow	Z	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	setAimedBow	(Lnet/minecraft/client/model/ModelBiped;Z)V
+G	net/minecraft/client/model/ModelBiped	heldItemRight	I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	heldItemRight	(Lnet/minecraft/client/model/ModelBiped;)I
+S	net/minecraft/client/model/ModelBiped	heldItemRight	I	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	setHeldItemRight	(Lnet/minecraft/client/model/ModelBiped;I)V
+G	net/minecraft/client/model/ModelBiped	heldItemLeft	I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	heldItemLeft	(Lnet/minecraft/client/model/ModelBiped;)I
+S	net/minecraft/client/model/ModelBiped	heldItemLeft	I	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	setHeldItemLeft	(Lnet/minecraft/client/model/ModelBiped;I)V
+# SRG ids in strings (reflection) that mean another member since, or whose member has another id now
+I	func_180640_a	getCollisionBoundingBox
+I	func_180646_a	getSelectedBoundingBox
+I	func_71203_ab	getPlayerList
+I	func_70694_bm	getHeldItemMainhand
+# the item that repairs a tool material: a field in 1.8, a stack behind a setter since
+G	net/minecraft/item/Item$ToolMaterial	customCraftingMaterial	Lnet/minecraft/item/Item;	=	getRepairItem	()Lnet/minecraft/item/Item;
+S	net/minecraft/item/Item$ToolMaterial	customCraftingMaterial	Lnet/minecraft/item/Item;	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setCraftingMaterial	(Lnet/minecraft/item/Item$ToolMaterial;Lnet/minecraft/item/Item;)V
+# 1.8 read a numeric item id too (zx.c(dn); 1.9: names only)
+R	net/minecraft/item/ItemStack	readFromNBT	(Lnet/minecraft/nbt/NBTTagCompound;)V	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	readFromNBT	(Lnet/minecraft/item/ItemStack;Lnet/minecraft/nbt/NBTTagCompound;)V
+# ---- members 1.9 gave another name, owner or shape (list 2a, first half)
+# sounds: the entry of an event was a SoundPoolEntry, the event was looked up by getSound
+R	net/minecraft/client/audio/SoundHandler	getSound	(Lnet/minecraft/util/ResourceLocation;)Lnet/minecraft/client/audio/SoundEventAccessor;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	getSound	(Lnet/minecraft/client/audio/SoundHandler;Lnet/minecraft/util/ResourceLocation;)Lnet/minecraft/client/audio/SoundEventAccessor;
+M	net/minecraft/client/audio/Sound	getSoundPoolEntryLocation	()Lnet/minecraft/util/ResourceLocation;	getSoundAsOggLocation
+M	net/minecraft/client/audio/Sound	isStreamingSound	()Z	isStreaming
+R	net/minecraft/client/audio/Sound	getVolume	()D	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	soundVolume	(Lnet/minecraft/client/audio/Sound;)D
+R	net/minecraft/client/audio/Sound	getPitch	()D	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	soundPitch	(Lnet/minecraft/client/audio/Sound;)D
+F	net/minecraft/block/SoundType	frequency	pitch
+# screens
+M	net/minecraft/client/gui/GuiChat	onAutocompleteResponse	([Ljava/lang/String;)V	setCompletions
+F	net/minecraft/client/gui/GuiWorldSelection	parentScreen	prevScreen
+F	net/minecraft/client/settings/GameSettings	mapSoundLevels	soundLevels
+# the client's player controller: 1.9 gave each action a hand and an EnumActionResult
+R	net/minecraft/client/multiplayer/PlayerControllerMP	interactWithEntitySendPacket	(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/entity/Entity;)Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	interactWithEntity	(Lnet/minecraft/client/multiplayer/PlayerControllerMP;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/entity/Entity;)Z
+R	net/minecraft/client/multiplayer/PlayerControllerMP	isPlayerRightClickingOnEntity	(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/entity/Entity;Lnet/minecraft/util/math/RayTraceResult;)Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	interactAtEntity	(Lnet/minecraft/client/multiplayer/PlayerControllerMP;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/entity/Entity;Lnet/minecraft/util/math/RayTraceResult;)Z
+R	net/minecraft/client/multiplayer/PlayerControllerMP	sendUseItem	(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/item/ItemStack;)Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	sendUseItem	(Lnet/minecraft/client/multiplayer/PlayerControllerMP;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/world/World;Lnet/minecraft/item/ItemStack;)Z
+R	net/minecraft/client/multiplayer/PlayerControllerMP	onPlayerDestroyBlock	(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;)Z	droplast	onPlayerDestroyBlock	(Lnet/minecraft/util/math/BlockPos;)Z
+G	net/minecraft/client/multiplayer/ChunkProviderClient	chunkListing	Ljava/util/List;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	loadedChunks	(Lnet/minecraft/client/multiplayer/ChunkProviderClient;)Ljava/util/List;
+# particles
+F	net/minecraft/client/particle/Particle	isDead	isExpired
+F	net/minecraft/client/particle/Particle	particleIcon	particleTexture
+G	net/minecraft/client/particle/ParticleManager	fxLayers	[[Ljava/util/List;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	fxLayers	(Lnet/minecraft/client/particle/ParticleManager;)[[Ljava/util/List;
+S	net/minecraft/client/particle/ParticleManager	fxLayers	[[Ljava/util/List;	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	setFxLayers	(Lnet/minecraft/client/particle/ParticleManager;[[Ljava/util/List;)V
+G	net/minecraft/client/particle/ParticleManager	particleEmitters	Ljava/util/List;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/ClientGaps189	particleEmitters	(Lnet/minecraft/client/particle/ParticleManager;)Ljava/util/List;
+# 1.12.2 spawns particles twice as far from the viewer
+R	net/minecraft/client/renderer/RenderGlobal	spawnParticle0	(IZDDDDDD[I)Lnet/minecraft/client/particle/Particle;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/ClientGaps189	spawnParticle	(Lnet/minecraft/client/renderer/RenderGlobal;IZDDDDDD[I)Lnet/minecraft/client/particle/Particle;
+# drawing blocks
+R	net/minecraft/client/renderer/ActiveRenderInfo	getBlockAtEntityViewpoint	(Lnet/minecraft/world/World;Lnet/minecraft/entity/Entity;F)Lnet/minecraft/block/Block;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	blockAtEntityViewpoint	(Lnet/minecraft/world/World;Lnet/minecraft/entity/Entity;F)Lnet/minecraft/block/Block;
+R	net/minecraft/client/renderer/BlockModelRenderer	renderModel	(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/client/renderer/block/model/IBakedModel;Lnet/minecraft/block/state/IBlockState;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/client/renderer/BufferBuilder;)Z	append-int	renderModel	(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/client/renderer/block/model/IBakedModel;Lnet/minecraft/block/state/IBlockState;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/client/renderer/BufferBuilder;Z)Z	1
+R	net/minecraft/client/renderer/BlockModelRenderer	renderModelStandard	(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/client/renderer/block/model/IBakedModel;Lnet/minecraft/block/Block;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/client/renderer/BufferBuilder;Z)Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	renderModelStandard	(Lnet/minecraft/client/renderer/BlockModelRenderer;Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/client/renderer/block/model/IBakedModel;Lnet/minecraft/block/Block;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/client/renderer/BufferBuilder;Z)Z
+# the held item: 1.9 keeps one set per hand, 1.8's is the main hand's
+F	net/minecraft/client/renderer/ItemRenderer	itemToRender	itemStackMainHand
+F	net/minecraft/client/renderer/ItemRenderer	equippedProgress	equippedProgressMainHand
+F	net/minecraft/client/renderer/ItemRenderer	prevEquippedProgress	prevEquippedProgressMainHand
+R	net/minecraft/client/renderer/ItemRenderer	resetEquippedProgress2	()V	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	resetEquippedProgress	(Ljava/lang/Object;)V
+# baked models: one transform per hand since 1.9 (1.8's fits both), the quads of a side in a map, item overrides
+F	net/minecraft/client/renderer/block/model/ItemCameraTransforms	thirdPerson	thirdperson_right
+F	net/minecraft/client/renderer/block/model/ItemCameraTransforms	firstPerson	firstperson_right
+C	net/minecraft/client/renderer/block/model/ItemCameraTransforms	(Lnet/minecraft/client/renderer/block/model/ItemTransformVec3f;Lnet/minecraft/client/renderer/block/model/ItemTransformVec3f;Lnet/minecraft/client/renderer/block/model/ItemTransformVec3f;Lnet/minecraft/client/renderer/block/model/ItemTransformVec3f;Lnet/minecraft/client/renderer/block/model/ItemTransformVec3f;Lnet/minecraft/client/renderer/block/model/ItemTransformVec3f;)V	(Lnet/minecraft/client/renderer/block/model/ItemTransformVec3f;Lnet/minecraft/client/renderer/block/model/ItemTransformVec3f;Lnet/minecraft/client/renderer/block/model/ItemTransformVec3f;Lnet/minecraft/client/renderer/block/model/ItemTransformVec3f;Lnet/minecraft/client/renderer/block/model/ItemTransformVec3f;Lnet/minecraft/client/renderer/block/model/ItemTransformVec3f;Lnet/minecraft/client/renderer/block/model/ItemTransformVec3f;Lnet/minecraft/client/renderer/block/model/ItemTransformVec3f;)V	args	0	0	1	1	2	3	4	5
+M	net/minecraft/client/renderer/block/model/Variant	isUvLocked	()Z	isUvLock
+M	net/minecraft/client/renderer/block/model/VariantList	getVariants	()Ljava/util/List;	getVariantList
+C	net/minecraft/client/renderer/block/model/VariantList	(Ljava/lang/String;Ljava/util/List;)V	(Ljava/util/List;)V	args	1
+C	net/minecraft/client/renderer/block/model/SimpleBakedModel	(Ljava/util/List;Ljava/util/List;ZZLnet/minecraft/client/renderer/texture/TextureAtlasSprite;Lnet/minecraft/client/renderer/block/model/ItemCameraTransforms;)V	(Ljava/util/List;Ljava/util/Map;ZZLnet/minecraft/client/renderer/texture/TextureAtlasSprite;Lnet/minecraft/client/renderer/block/model/ItemCameraTransforms;Lnet/minecraft/client/renderer/block/model/ItemOverrideList;)V	args	0	1:org/kylebeep/legacyconnector/v1_8_9/bridge/Client189#quadsBySide#(Ljava/util/List;)Ljava/util/Map;	2	3	4	5	-1:org/kylebeep/legacyconnector/v1_8_9/bridge/Client189#noOverrides#()Lnet/minecraft/client/renderer/block/model/ItemOverrideList;
+M	net/minecraft/client/renderer/block/model/WeightedBakedModel	getAlternativeModel	(J)Lnet/minecraft/client/renderer/block/model/IBakedModel;	getRandomModel
+# render chunks were made at a position; since 1.9 they are placed after
+R	net/minecraft/client/renderer/chunk/IRenderChunkFactory	makeRenderChunk	(Lnet/minecraft/world/World;Lnet/minecraft/client/renderer/RenderGlobal;Lnet/minecraft/util/math/BlockPos;I)Lnet/minecraft/client/renderer/chunk/RenderChunk;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	makeRenderChunk	(Lnet/minecraft/client/renderer/chunk/IRenderChunkFactory;Lnet/minecraft/world/World;Lnet/minecraft/client/renderer/RenderGlobal;Lnet/minecraft/util/math/BlockPos;I)Lnet/minecraft/client/renderer/chunk/RenderChunk;
+G	net/minecraft/client/renderer/chunk/RenderChunk	position	Lnet/minecraft/util/math/BlockPos;	=	getPosition	()Lnet/minecraft/util/math/BlockPos;
+# the queue of chunk tasks was any blocking queue, a priority queue in 1.12.2
+G	net/minecraft/client/renderer/chunk/ChunkRenderDispatcher	queueChunkUpdates	Ljava/util/concurrent/BlockingQueue;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/ClientGaps189	chunkQueue	(Lnet/minecraft/client/renderer/chunk/ChunkRenderDispatcher;)Ljava/util/concurrent/BlockingQueue;
+S	net/minecraft/client/renderer/chunk/ChunkRenderDispatcher	queueChunkUpdates	Ljava/util/concurrent/BlockingQueue;	org/kylebeep/legacyconnector/v1_8_9/bridge/ClientGaps189	setChunkQueue	(Lnet/minecraft/client/renderer/chunk/ChunkRenderDispatcher;Ljava/util/concurrent/BlockingQueue;)V
+R	net/minecraft/client/renderer/chunk/RenderChunk	setNeedsUpdate	(Z)V	static	org/kylebeep/legacyconnector/v1_8_9/bridge/ClientGaps189	setNeedsUpdate	(Lnet/minecraft/client/renderer/chunk/RenderChunk;Z)V
+# entity renderers
+R	net/minecraft/client/renderer/entity/RenderManager	renderEntitySimple	(Lnet/minecraft/entity/Entity;F)Z	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	renderEntitySimple	(Lnet/minecraft/client/renderer/entity/RenderManager;Lnet/minecraft/entity/Entity;F)Z
+M	net/minecraft/client/renderer/entity/RenderMinecart	func_180560_a	(Lnet/minecraft/entity/item/EntityMinecart;FLnet/minecraft/block/state/IBlockState;)V	renderCartContents
+# commands: the static searches take the server since 1.9
+R	net/minecraft/command/CommandBase	getEntity	(Lnet/minecraft/command/ICommandSender;Ljava/lang/String;)Lnet/minecraft/entity/Entity;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	getEntity	(Lnet/minecraft/command/ICommandSender;Ljava/lang/String;)Lnet/minecraft/entity/Entity;
+R	net/minecraft/command/CommandBase	getEntity	(Lnet/minecraft/command/ICommandSender;Ljava/lang/String;Ljava/lang/Class;)Lnet/minecraft/entity/Entity;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	getEntity	(Lnet/minecraft/command/ICommandSender;Ljava/lang/String;Ljava/lang/Class;)Lnet/minecraft/entity/Entity;
+# enchantments
+R	net/minecraft/enchantment/EnchantmentHelper	buildEnchantmentList	(Ljava/util/Random;Lnet/minecraft/item/ItemStack;I)Ljava/util/List;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	buildEnchantmentList	(Ljava/util/Random;Lnet/minecraft/item/ItemStack;I)Ljava/util/List;
+R	net/minecraft/enchantment/EnchantmentHelper	getDepthStriderModifier	(Lnet/minecraft/entity/Entity;)I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	depthStrider	(Lnet/minecraft/entity/Entity;)I
+G	net/minecraft/enchantment/EnumEnchantmentType	ARMOR_TORSO	Lnet/minecraft/enchantment/EnumEnchantmentType;	sfield	legacyconnector/v1_12_2/net/minecraft/enchantment/EnumEnchantmentType	ARMOR_CHEST
+# entities: the last position the server sent, in 1/32 block (since 1.9 in 1/4096, as a long)
+G	net/minecraft/entity/Entity	serverPosX	I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	serverPosX	(Lnet/minecraft/entity/Entity;)I
+G	net/minecraft/entity/Entity	serverPosY	I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	serverPosY	(Lnet/minecraft/entity/Entity;)I
+G	net/minecraft/entity/Entity	serverPosZ	I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	serverPosZ	(Lnet/minecraft/entity/Entity;)I
+S	net/minecraft/entity/Entity	serverPosX	I	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setServerPosX	(Lnet/minecraft/entity/Entity;I)V
+S	net/minecraft/entity/Entity	serverPosY	I	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setServerPosY	(Lnet/minecraft/entity/Entity;I)V
+S	net/minecraft/entity/Entity	serverPosZ	I	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setServerPosZ	(Lnet/minecraft/entity/Entity;I)V
+R	net/minecraft/entity/EntityLiving	getArmorItemForSlot	(II)Lnet/minecraft/item/Item;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	armorItemForSlot	(II)Lnet/minecraft/item/Item;
+R	net/minecraft/entity/EntityLiving	setEquipmentDropChance	(IF)V	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setEquipmentDropChance	(Lnet/minecraft/entity/EntityLiving;IF)V
+G	net/minecraft/entity/EntityList$EntityEggInfo	spawnedID	I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	spawnedId	(Lnet/minecraft/entity/EntityList$EntityEggInfo;)I
+M	net/minecraft/entity/monster/EntityWitch	getAggressive	()Z	isDrinkingPotion
+# the task list of a mob was a List, a set since 1.9
+G	net/minecraft/entity/ai/EntityAITasks	taskEntries	Ljava/util/List;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/TaskList189	of	(Lnet/minecraft/entity/ai/EntityAITasks;)Ljava/util/List;
+G	net/minecraft/entity/ai/EntityAITasks	executingTaskEntries	Ljava/util/List;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/TaskList189	running	(Lnet/minecraft/entity/ai/EntityAITasks;)Ljava/util/List;
+S	net/minecraft/entity/ai/EntityAITasks	taskEntries	Ljava/util/List;	org/kylebeep/legacyconnector/v1_8_9/bridge/TaskList189	set	(Lnet/minecraft/entity/ai/EntityAITasks;Ljava/util/List;)V
+# blocks: a chest's type was a number, the depth of a liquid was asked with its position
+C	net/minecraft/block/BlockChest	(I)V	(Lnet/minecraft/block/BlockChest$Type;)V	args	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Members189#chestType#(I)Lnet/minecraft/block/BlockChest$Type;
+R	net/minecraft/block/BlockLiquid	getLevel	(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;)I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	liquidLevel	(Lnet/minecraft/block/BlockLiquid;Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;)I

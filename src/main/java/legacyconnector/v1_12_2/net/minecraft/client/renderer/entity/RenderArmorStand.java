@@ -1,7 +1,7 @@
 package legacyconnector.v1_12_2.net.minecraft.client.renderer.entity;
 
 import legacyconnector.v1_12_2.net.minecraft.client.model.ModelArmorStand;
-import legacyconnector.v1_12_2.net.minecraft.client.model.ModelBiped;
+import legacyconnector.v1_12_2.net.minecraft.client.model.ModelArmorStandArmor;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.entity.layers.LayerBipedArmor;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.entity.layers.LayerCustomHead;
@@ -19,8 +19,8 @@ public class RenderArmorStand extends RenderLivingBase<EntityArmorStand> {
         addLayer(new LayerBipedArmor(this) {
             @Override
             protected void initArmor() {
-                this.modelLeggings = new ModelBiped(0.5F);
-                this.modelArmor = new ModelBiped(1.0F);
+                this.modelLeggings = new ModelArmorStandArmor(0.5F);
+                this.modelArmor = new ModelArmorStandArmor(1.0F);
             }
         });
         addLayer(new LayerHeldItem(this));

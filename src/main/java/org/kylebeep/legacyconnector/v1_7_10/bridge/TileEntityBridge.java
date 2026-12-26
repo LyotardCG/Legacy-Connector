@@ -11,6 +11,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import org.kylebeep.legacyconnector.core.registry.LegacyRegistrar;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter;
 import org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockEntity;
 import org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyEntityHost;
@@ -76,6 +77,15 @@ public final class TileEntityBridge {
         return id;
     }
 
+    /** The id a tile entity is saved under; a view of a block entity 1.7.10 had no class for (a barrel, a modern mod's machine) has that one's own id. */
+    public static String idOf(TileEntity tile, net.minecraft.world.level.block.entity.BlockEntity host) {
+        if (host != null && !(host instanceof LegacyBlockEntity) && tile.getClass().getName().startsWith("org.kylebeep.legacyconnector.")) {
+            var id = net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(host.getType());
+            if (id != null) return id.toString();
+        }
+        return idOrFallback(tile.getClass());
+    }
+
     private static synchronized Class<? extends TileEntity> resolveFallback(String id) {
         if (!id.startsWith(FALLBACK)) return null;
         String name = id.substring(FALLBACK.length());
@@ -120,7 +130,7 @@ public final class TileEntityBridge {
             return null;
         }
         try {
-            var ctor = cls.getDeclaredConstructor();
+            var ctor = Declared.constructor(cls);
             ctor.setAccessible(true);
             return ctor.newInstance();
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
@@ -197,6 +207,9 @@ public final class TileEntityBridge {
     }
 
     public static TileEntity legacyAt(World world, BlockPos pos) {
+        // as 1.7.10's World.getTileEntity, before anything takes the chunk: Lithium's Level.getBlockState takes it first and looks at the height
+        // afterwards, and a chunk made for a position that has run over (ChromatiCraft's lone pylon block: 2147483647) never gets ready
+        if (world.mcc$level() != null && world.mcc$level().isOutsideBuildHeight(pos)) return null;
         var be = blockEntityAt(world.mcc$level(), pos);
         if (be == null && world.mcc$level() instanceof net.minecraft.server.level.ServerLevel stopping && !stopping.getServer().isRunning()) return null;
         if (be == null && world.mcc$level() instanceof net.minecraft.world.level.Level live) {
@@ -216,10 +229,9 @@ public final class TileEntityBridge {
                 if (be != null) region.getChunk(pos).setBlockEntity(be);
             } else {
                 // a write the in-place structure guard refused (inside a modern structure): a detached tile entity, never placed
-                var refused = org.kylebeep.legacyconnector.core.worldgen.InPlaceStructureGuard.refusedAt(region, pos);
-                if (refused != null && refused.getBlock() instanceof org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyEntityHost a && refused.hasBlockEntity()) {
-                    be = a.newBlockEntity(pos.immutable(), refused);
-                }
+                be = org.kylebeep.legacyconnector.core.worldgen.InPlaceStructureGuard.refusedTile(region, pos, refused ->
+                        refused.getBlock() instanceof org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyEntityHost a && refused.hasBlockEntity()
+                                ? a.newBlockEntity(pos.immutable(), refused) : null);
             }
         }
         if (be == null) return stateView(world, pos);
@@ -238,6 +250,7 @@ public final class TileEntityBridge {
             return te;
         }
         TileEntity view = VIEWS.computeIfAbsent(be, TileEntityBridge::view);
+        if (view == null) view = otherVersionView(be);
         if (view != null) {
             view.worldObj = world;
             view.xCoord = pos.getX();
@@ -246,6 +259,7 @@ public final class TileEntityBridge {
             if (view instanceof legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityChest chest) {
                 chest.mcc$refresh();
                 chest.numPlayersUsing = net.minecraft.world.level.block.entity.ChestBlockEntity.getOpenCount(world.mcc$level(), pos);
+                chest.mcc$refreshLid();
                 linkDoubleChest(world, pos, chest);
             } else if (view instanceof legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntitySign sign) {
                 sign.mcc$refresh();
@@ -346,7 +360,20 @@ public final class TileEntityBridge {
         if (be instanceof LegacyBlockEntity own && own.legacy() != null) return own.legacy();
         LegacyBlockEntity foreign = org.kylebeep.legacyconnector.v1_7_10.adapter.ForeignHost1710.hostIn(be);
         if (foreign != null) return foreign.legacy();
-        return view(be);
+        TileEntity view = view(be);
+        return view == null ? otherVersionView(be) : view;
+    }
+
+    /**
+     * A plain tile entity standing for another legacy version's one that offers no capability (a 1.12.2 cable or conduit): 1.7.10 code finds a tile
+     * there, and its check for an interface linked across versions sees the hosted tile through the block entity. Null for any other block entity.
+     * A new one each time, not cached: the block entity may offer a capability later (a cable added to a bundle) and is then the view of that.
+     */
+    private static TileEntity otherVersionView(net.minecraft.world.level.block.entity.BlockEntity be) {
+        if (!(be instanceof org.kylebeep.legacyconnector.core.crossversion.Hybrid.Outer)) return null;
+        TileEntity view = new TileEntity();
+        view.mcc$host = be;
+        return view;
     }
 
     private static TileEntity view(net.minecraft.world.level.block.entity.BlockEntity be) {

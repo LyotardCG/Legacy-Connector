@@ -7,10 +7,16 @@ net/minecraft/entity/EntityLivingBase	moveEntityWithHeading	(FF)V	travel	(FFF)V	
 # 1.12 added the observers flag (a 1.9 call passes false: observers did not exist)
 net/minecraft/world/World	notifyNeighborsOfStateChange	(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/Block;)V	notifyNeighborsOfStateChange	(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/Block;Z)V	0,1
 # 1.12 added the player that gets the damage statistics (null: none)
-net/minecraft/item/ItemStack	attemptDamageItem	(ILjava/util/Random;)Z	attemptDamageItem	(ILjava/util/Random;Lnet/minecraft/entity/player/EntityPlayerMP;)Z	0,1
 # 1.12's getHarvestLevel also gets the player and the block state (null: asked without a block)
 net/minecraft/item/Item	getHarvestLevel	(Lnet/minecraft/item/ItemStack;Ljava/lang/String;)I	getHarvestLevel	(Lnet/minecraft/item/ItemStack;Ljava/lang/String;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/block/state/IBlockState;)I	0,1
 # 1.12's getCollisionBoxes names the entity that asks (null: none)
 net/minecraft/world/World	getCollisionBoxes	(Lnet/minecraft/util/math/AxisAlignedBB;)Ljava/util/List;	getCollisionBoxes	(Lnet/minecraft/entity/Entity;Lnet/minecraft/util/math/AxisAlignedBB;)Ljava/util/List;	1
 # 1.11 made IRecipe.getRemainingItems answer a NonNullList: a mod's own override that answers an array gets the 1.12 bridge (the array is converted; calls have their own redirect)
 net/minecraft/item/crafting/IRecipe	getRemainingItems	(Lnet/minecraft/inventory/InventoryCrafting;)[Lnet/minecraft/item/ItemStack;	getRemainingItems	(Lnet/minecraft/inventory/InventoryCrafting;)Lnet/minecraft/util/NonNullList;	0	declarations
+# 1.9/1.10 Forge gave the collision box hook the World, 1.12 the IBlockAccess (asked with the chunk during generation and pathfinding: the shim's box then)
+net/minecraft/block/Block	causesSuffocation	()Z	causesSuffocation	(Lnet/minecraft/block/state/IBlockState;)Z
+# shapes 1.8.9, 1.9.x and 1.10.x jars share (moved from forward/1.8.9)
+net/minecraft/world/gen/IChunkGenerator	getNearestStructurePos	(Lnet/minecraft/world/World;Ljava/lang/String;Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/util/math/BlockPos;	getNearestStructurePos	(Lnet/minecraft/world/World;Ljava/lang/String;Lnet/minecraft/util/math/BlockPos;Z)Lnet/minecraft/util/math/BlockPos;	0,1,2
+net/minecraft/world/gen/structure/MapGenStructure	getNearestStructurePos	(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/util/math/BlockPos;	getNearestStructurePos	(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Z)Lnet/minecraft/util/math/BlockPos;	0,1
+net/minecraft/block/Block	canReplace	(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;Lnet/minecraft/item/ItemStack;)Z	canPlaceBlockOnSide	(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;)Z	0,1,2,none
+net/minecraft/inventory/IContainerListener	sendAllContents	(Lnet/minecraft/inventory/Container;Ljava/util/List;)V	sendAllContents	(Lnet/minecraft/inventory/Container;Lnet/minecraft/util/NonNullList;)V	0,1	declarations

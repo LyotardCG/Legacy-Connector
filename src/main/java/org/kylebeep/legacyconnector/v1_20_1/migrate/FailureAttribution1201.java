@@ -60,7 +60,7 @@ public final class FailureAttribution1201 extends AbstractFilter {
             Throwable t = event.getThrown();
             if (t == null || !event.getLevel().isMoreSpecificThan(Level.ERROR)) return Filter.Result.NEUTRAL;
             if (event.getLoggerName() != null && event.getLoggerName().startsWith("LegacyConnector/Attribution")) return Filter.Result.NEUTRAL;
-            attribute(t, event.getLevel().equals(Level.FATAL), String.valueOf(event.getMessage().getFormattedMessage()));
+            attribute(t, event.getLevel().equals(Level.FATAL), String.valueOf(event.getMessage().getFormattedMessage()), event.getLoggerName());
         } catch (RuntimeException | LinkageError ignored) {
             // a logging hook never fails the log call
         }
@@ -69,17 +69,37 @@ public final class FailureAttribution1201 extends AbstractFilter {
 
     /** Names the mod behind {@code t}; returns it (null when no translated mod is on the stack). */
     public static String attribute(Throwable t, boolean fatal, String context) {
+        return attribute(t, fatal, context, null);
+    }
+
+    /** {@code logger}: the name of the logger that reported {@code t}, null when it did not come from the log. */
+    static String attribute(Throwable t, boolean fatal, String context, String logger) {
         String mod = ModOwners1201.of(t);
         if (mod == null) return null;
         // a lookup a native mod made itself (its optional compat looking a member up by name) failed: the legacy mod further down the stack only
         // happened to be running when that code first ran
         if (lookupFailedInNativeMod(t)) return null;
+        // a stack marker another mod's code logged (new Exception() to show who called it, as ModernFix's check of a renderer layer added off the render
+        // thread does): nothing was thrown, the mod's call went on
+        if (isStackMarker(t, mod)) return null;
         String clientOnly = org.kylebeep.legacyconnector.core.Quarantine.clientOnlyReason(t);
         if (clientOnly != null && !phase.equals("running")) {
-            if (REPORTED.add(mod + "|" + clientOnly)) {
-                LOG.warn("Legacy 1.20.1 mod '{}' is a client-only mod ({}); a dedicated server leaves it out from the next launch.", mod,
-                        clientOnly.substring(org.kylebeep.legacyconnector.core.Quarantine.CLIENT_ONLY.length()));
-                org.kylebeep.legacyconnector.core.Quarantine.mark(mod, clientOnly);
+            boolean whole = stopsTheMod(logger, fatal, context);
+            if (REPORTED.add(mod + "|" + whole + "|" + clientOnly)) {
+                String version = org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.sourceVersion(mod);
+                String why = clientOnly.substring(org.kylebeep.legacyconnector.core.Quarantine.CLIENT_ONLY.length());
+                String entry = standInEntry(context);
+                if (whole) {
+                    LOG.warn(clientClassMessage(version, mod, null, why, org.kylebeep.legacyconnector.core.LegacyConfig.quarantineEnabled()));
+                    org.kylebeep.legacyconnector.core.Quarantine.mark(mod, clientOnly);
+                } else {
+                    // the mod is kept, so the quarantine list has no part in it
+                    if (entry != null) LOG.warn(clientClassMessage(version, mod, entry, why, false));
+                    else LOG.warn("A part of legacy {} mod '{}' does not load on a dedicated server ({}): {}. The mod is kept without that part; if it worked on "
+                            + "a server of {}, report it with latest.log.", version, mod, why, shorten(context), version);
+                    org.kylebeep.legacyconnector.core.problems.LegacyProblems.record(org.kylebeep.legacyconnector.core.problems.LegacyProblems.Kind.RUNTIME_ERROR,
+                            mod, describe(t), "during " + phase + "; a part of the mod needs a client class on a dedicated server; see latest.log");
+                }
             }
             return mod;
         }
@@ -91,11 +111,10 @@ public final class FailureAttribution1201 extends AbstractFilter {
             for (int i = 0; i < 16 && root.getCause() != null && root.getCause() != root; i++) root = root.getCause();
             // a member another installed mod lacks: the two mods' versions do not match; the mod is kept (LoadGuard1201)
             if (isLinkFailure(t) && org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.otherModsMember(mod, root) == null) {
-                LOG.error("Legacy {} mod '{}' cannot run here: {} during {} ({}). Remove this mod or install what it needs; "
-                        + "Legacy Connector will leave it out on the next launch when the start fails.", version, mod, detail, phase, shorten(context));
+                LOG.error(cannotRunMessage(version, mod, detail, phase, shorten(context), org.kylebeep.legacyconnector.core.LegacyConfig.quarantineEnabled()));
                 org.kylebeep.legacyconnector.core.problems.LegacyProblems.record(org.kylebeep.legacyconnector.core.problems.LegacyProblems.Kind.LOAD_FAILURE,
                         mod, detail, "during " + phase + "; remove this mod, or install the library it needs; see latest.log");
-                boolean marks = fatal || !phase.equals("running") && context != null && (context.contains("Failed to start") || context.contains("Exception loading"));
+                boolean marks = fatal || !phase.equals("running") && startFailed(context);
                 if (marks) org.kylebeep.legacyconnector.core.Quarantine.mark(mod, detail);
             } else if (isLinkFailure(t) && nativeOwner(mod, root) != null) {
                 // a member of a NATIVE 1.21.1 library the mod's 1.20.1 build of that library had: a gap of the layer, the mod is kept (LoadGuard1201)
@@ -118,6 +137,47 @@ public final class FailureAttribution1201 extends AbstractFilter {
         return mod;
     }
 
+    /** What the registry log line says of an entry that became a plain stand-in; {@link #standInEntry} reads the entry back from it. */
+    public static final String STAND_IN = "could not be created on 1.21.1, a plain stand-in keeps its id so the rest of the mod loads";
+    private static final java.util.regex.Pattern STAND_IN_ENTRY = java.util.regex.Pattern.compile("(\\S+) entry (\\S+) " + java.util.regex.Pattern.quote(STAND_IN));
+
+    /** "item a:b" when {@code context} is the log line of a registry entry that became a stand-in, or null. */
+    static String standInEntry(String context) {
+        if (context == null) return null;
+        java.util.regex.Matcher m = STAND_IN_ENTRY.matcher(context);
+        return m.find() ? m.group(1).substring(m.group(1).indexOf(':') + 1) + " " + m.group(2) : null;
+    }
+
+    /**
+     * The line for a mod that needed a client class while a dedicated server loaded it. One entry that became a stand-in says nothing about the rest of
+     * the mod, so the entry is named; the next launch is mentioned only when the quarantine list is on (it is off by default).
+     */
+    static String clientClassMessage(String version, String mod, String entry, String reason, boolean quarantine) {
+        String what = entry == null ? "Legacy " + version + " mod '" + mod + "' needs a client class (" + reason + ")."
+                : "Legacy " + version + " mod '" + mod + "': " + entry + " is only a plain stand-in (" + reason + "). Other entries that fail the same way "
+                        + "are logged one by one; the rest of the mod is loaded.";
+        return quarantine ? what + " quarantine.enabled is on: a dedicated server leaves the whole mod out from the next launch." : what;
+    }
+
+    /** The line for a mod that uses something missing here; the next launch is mentioned only when the quarantine list is on. */
+    static String cannotRunMessage(String version, String mod, String detail, String phase, String context, boolean quarantine) {
+        return "Legacy " + version + " mod '" + mod + "' cannot run here: " + detail + " during " + phase + " (" + context + "). Remove this mod or install "
+                + "what it needs" + (quarantine ? "; quarantine.enabled is on: Legacy Connector leaves it out on the next launch when the start fails." : ".");
+    }
+
+    /**
+     * Whether the report of a failure says that the mod as a whole did not load: a fatal error, the mod loader's own report (the mod's constructor, its
+     * subscriber classes, an event handler nobody contained) or the start of the server failing. Any other report comes from code that caught the failure
+     * and went on, the layer (one registry entry that got a stand-in, one handler) or the mod itself (its own optional parts): the mod is loaded.
+     */
+    static boolean stopsTheMod(String logger, boolean fatal, String context) {
+        return fatal || logger != null && logger.startsWith("net.neoforged.fml.") || startFailed(context);
+    }
+
+    private static boolean startFailed(String context) {
+        return context != null && (context.contains("Failed to start") || context.contains("Exception loading"));
+    }
+
     /** The native mod that owns the member a link failure names, or null (see {@code LoadGuard1201.nativeModOf}). */
     private static String nativeOwner(String mod, Throwable root) {
         String owner = org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.otherModsMember(mod, root);
@@ -132,10 +192,25 @@ public final class FailureAttribution1201 extends AbstractFilter {
         Throwable c = t;
         for (int i = 0; c != null && i < 16; i++, c = c.getCause() == c ? null : c.getCause()) {
             // a class whose static initializer threw earlier is not missing: the earlier exception is the cause, judged on its own
+            // (from the second use on the JVM keeps only its name and message, in the text of the initializer error)
+            if (c instanceof ExceptionInInitializerError && c.getCause() == null && recordedLinkFailure(c.getMessage())) return true;
             if (c instanceof ExceptionInInitializerError || c instanceof NoClassDefFoundError && c.getMessage() != null && c.getMessage().startsWith("Could not initialize class")) continue;
             if (c instanceof SoftLinkException || c instanceof LinkageError || c instanceof ClassNotFoundException) return true;
         }
         return false;
+    }
+
+    /** The text a class whose initializer failed is refused with later: {@code Exception java.lang.NoClassDefFoundError: a/B [in thread "main"]}. */
+    private static final java.util.regex.Pattern RECORDED = java.util.regex.Pattern.compile("Exception ([\\w.$]+): (.*)", java.util.regex.Pattern.DOTALL);
+
+    /** Whether the JVM's record of a failed static initializer names a link failure. */
+    private static boolean recordedLinkFailure(String message) {
+        java.util.regex.Matcher m = message == null ? null : RECORDED.matcher(message);
+        if (m == null || !m.matches() || m.group(2).startsWith("Could not initialize class")) return false;
+        String type = m.group(1);
+        return type.equals(SoftLinkException.class.getName()) || java.util.Set.of("java.lang.NoClassDefFoundError", "java.lang.ClassNotFoundException",
+                "java.lang.NoSuchMethodError", "java.lang.NoSuchFieldError", "java.lang.AbstractMethodError", "java.lang.IncompatibleClassChangeError",
+                "java.lang.IllegalAccessError", "java.lang.VerifyError", "java.lang.UnsatisfiedLinkError").contains(type);
     }
 
     /**
@@ -159,6 +234,22 @@ public final class FailureAttribution1201 extends AbstractFilter {
             return "TRANSFORMER".equals(f.getClassLoaderName()) && module != null && !module.equals("minecraft") && !module.equals("neoforge");
         }
         return false;
+    }
+
+    /**
+     * A bare {@code Exception}/{@code Throwable} with no message and no cause that was made outside {@code mod}'s own code: a logger's stack marker (the
+     * code that logs it builds it only to print where it was called from), not a failure of the mod further down the stack. A bare exception the
+     * mod's own code raised still counts.
+     */
+    static boolean isStackMarker(Throwable t, String mod) {
+        return isStackMarker(t, mod, ModOwners1201::of);
+    }
+
+    static boolean isStackMarker(Throwable t, String mod, java.util.function.Function<StackTraceElement, String> ownerOf) {
+        if (t.getClass() != Exception.class && t.getClass() != Throwable.class) return false;
+        if (t.getMessage() != null || t.getCause() != null || t.getSuppressed().length > 0) return false;
+        StackTraceElement at = raisingFrame(t);
+        return at != null && !mod.equals(ownerOf.apply(at));
     }
 
     /** The frame that raised {@code t}: its first frame outside the JDK and the layer, or null. */

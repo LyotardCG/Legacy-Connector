@@ -52,6 +52,7 @@ class TagFolders1165Test {
         net.minecraft.tags.TagLoader<Object> items = new net.minecraft.tags.TagLoader<>(id -> java.util.Optional.empty(), "tags/item");
         assertEquals("tags/items", TagFolders1165.tagLoaderDirectory(items));
         assertEquals("item", TagFolders1165.tagLoaderName(items));
+        assertEquals("tags/items", org.kylebeep.legacyconnector.v1_20_1.migrate.Round11Compat.tagLoaderDirectory(items));
         net.minecraft.tags.TagLoader<Object> biomes = new net.minecraft.tags.TagLoader<>(id -> java.util.Optional.empty(), "tags/worldgen/biome");
         assertEquals("tags/worldgen/biome", TagFolders1165.tagLoaderDirectory(biomes));
         // Forge 36's tagFolder of the tile entity type registry

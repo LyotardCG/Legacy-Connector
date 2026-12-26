@@ -32,6 +32,13 @@ public class WeightedRandomChestContent extends WeightedRandom.Item {
     }
 
     public static void generateChestContents(Random random, List<WeightedRandomChestContent> items, IInventory inventory, int rolls) {
+        // filled from one of Forge's categories: the matching modern loot table, which has the pack's loot and the mods' additions
+        var table = org.kylebeep.legacyconnector.v1_8_9.bridge.ChestLoot189.tableFor(
+                legacyconnector.v1_12_2.net.minecraftforge.common.ChestGenHooks.mcc$categoryOf(items));
+        if (table != null && inventory instanceof legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityChest chest) {
+            chest.setLootTable(new ResourceLocation(table), random.nextLong());
+            return;
+        }
         for (int i = 0; i < rolls && !items.isEmpty(); i++) {
             WeightedRandomChestContent entry = WeightedRandom.getRandomItem(random, items);
             for (ItemStack s : entry.generateChestContent(random, inventory)) {

@@ -45,4 +45,18 @@ class CameraStartTurnTest {
             assertEquals(0.0F, a[2] - c[2], 90.0F, "yaw stays next to the camera's (no jump of 360; near the poles a small turn moves the yaw more)");
         }
     }
+
+    /** Straight up and down (where the mouse stops) roll and yaw turn about one axis: the turn goes into the roll and the yaw stays the camera's. */
+    @Test
+    void aTurnAtThePolesGivesTheLegacyView() {
+        for (float pitch : new float[] {90.0F, -90.0F}) {
+            for (float turned : new float[] {12.0F, 45.0F, 180.0F}) {
+                Matrix3f turn = new Matrix3f().rotationZ((float) Math.toRadians(turned));
+                float[] a = CoremodClientSites.turnView(new Matrix3f(turn), 0.0F, pitch, 30.0F);
+                assertSameView(new Matrix3f(turn).mul(view(0.0F, pitch, 30.0F)), a);
+                assertEquals(30.0F, a[2], 1.0E-3F);
+                assertEquals(turned, Math.abs(a[0]), 1.0E-2F);
+            }
+        }
+    }
 }

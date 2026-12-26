@@ -28,4 +28,15 @@ class LegacyLootContext1192Test {
         assertEquals(random, ctx.getRandom());
         assertNotNull(Loot1192.newContext(random, 0f, null, null, null, null, null));
     }
+
+    /** 1.18.2's and 1.19.2's builder threw IllegalArgumentException for a missing parameter (mods catch it); 1.21.1's throws NoSuchElementException. */
+    @Test
+    void aMissingParameterThrowsTheOldException() {
+        var origin = net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN;
+        var builder = new LegacyLootContextBuilder1192(new net.minecraft.world.level.storage.loot.LootParams.Builder(null));
+        var e = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> builder.getParameter(origin));
+        assertEquals("No parameter " + origin, e.getMessage());
+        builder.withParameter(origin, net.minecraft.world.phys.Vec3.ZERO);
+        assertEquals(net.minecraft.world.phys.Vec3.ZERO, builder.getParameter(origin));
+    }
 }

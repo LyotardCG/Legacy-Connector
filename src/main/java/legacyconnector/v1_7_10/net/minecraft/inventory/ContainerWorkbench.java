@@ -41,7 +41,7 @@ public class ContainerWorkbench extends Container {
         org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesServer.workbenchCreated(this, inventory, world, x, y, z);
     }
 
-    private ContainerWorkbench(World world, int x, int y, int z) {
+    protected ContainerWorkbench(World world, int x, int y, int z) {
         this.mcc$view = true;
         this.worldObj = world;
         this.posX = x;

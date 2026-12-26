@@ -94,6 +94,50 @@ class UnwrapRootFolderTest {
         }
     }
 
+    private static byte[] emptyClass(String name) {
+        org.objectweb.asm.ClassWriter cw = new org.objectweb.asm.ClassWriter(0);
+        cw.visit(org.objectweb.asm.Opcodes.V1_6, org.objectweb.asm.Opcodes.ACC_PUBLIC, name, null, "java/lang/Object", null);
+        cw.visitEnd();
+        return cw.toByteArray();
+    }
+
+    /** The ModLoader era's "copy the contents of this folder into minecraft.jar", with a readme beside the folder. */
+    @Test
+    void classesInAFolderTheirNamesDoNotSayAreMovedToTheRoot(@TempDir Path temp) throws IOException {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("minecraft/", null);
+        entries.put("readme.txt", "outer".getBytes(StandardCharsets.UTF_8));
+        entries.put("minecraft/mod_X.class", emptyClass("mod_X"));
+        entries.put("minecraft/pkg/Helper.class", emptyClass("pkg/Helper"));
+        entries.put("minecraft/gui/x.png", new byte[] {1});
+        Path archive = temp.resolve("X.zip");
+        Files.write(archive, zip(entries));
+
+        Path[] result = LegacyModLocator.unwrapRootFolder(archive, temp.resolve("nested"));
+        assertNotNull(result);
+        try (ZipFile zf = new ZipFile(result[0].toFile())) {
+            assertNotNull(zf.getEntry("mod_X.class"));
+            assertNotNull(zf.getEntry("pkg/Helper.class"));
+            assertNotNull(zf.getEntry("gui/x.png"));
+            assertNotNull(zf.getEntry("readme.txt"));
+            assertNull(zf.getEntry("minecraft/mod_X.class"));
+        }
+    }
+
+    @Test
+    void packagedClassesAndTwoBuildsSideBySideStayAsTheyAre(@TempDir Path temp) throws IOException {
+        Path normal = temp.resolve("Normal.jar");
+        Files.write(normal, zip(Map.of("pkg/Main.class", emptyClass("pkg/Main"))));
+        assertNull(LegacyModLocator.unwrapRootFolder(normal, temp.resolve("nested")));
+
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        entries.put("client/mod_X.class", emptyClass("mod_X"));
+        entries.put("server/mod_X.class", emptyClass("mod_X"));
+        Path both = temp.resolve("Both.zip");
+        Files.write(both, zip(entries));
+        assertNull(LegacyModLocator.unwrapRootFolder(both, temp.resolve("nested")));
+    }
+
     @Test
     void regularNeoForgeJarWithMetaInfModsTomlIsNotUnwrapped(@TempDir Path temp) throws IOException {
         Map<String, byte[]> entries = new LinkedHashMap<>();
@@ -103,5 +147,19 @@ class UnwrapRootFolderTest {
         Files.write(archive, zip(entries));
 
         assertNull(LegacyModLocator.unwrapRootFolder(archive, temp.resolve("nested")));
+    }
+
+    /** A jar mod in mods/1.0 used to be passed over without a word. */
+    @Test
+    void anArchiveWithoutAModInAnEarlyFolderIsReported(@TempDir Path temp) throws IOException {
+        Path axes = temp.resolve("Axes.zip"), pictures = temp.resolve("Pictures.zip");
+        Files.write(axes, zip(Map.of("zzzz.class", new byte[] {1})));
+        Files.write(pictures, zip(Map.of("a.png", new byte[] {1})));
+        String line = McEarlyJars.jarModLine(axes, "1.0");
+        assertNotNull(line);
+        assertTrue(line.startsWith("Axes.zip: no ModLoader or Forge mod in it"), line);
+        assertNull(McEarlyJars.jarModLine(pictures, "1.0"));
+        assertNull(McEarlyJars.jarModLine(axes, "1.7.10"));
+        assertNull(McEarlyJars.jarModLine(axes, "mods"));
     }
 }

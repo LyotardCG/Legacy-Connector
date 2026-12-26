@@ -17,12 +17,23 @@ public class InventoryCrafting implements IInventory {
     private final Container eventHandler;
 
     public InventoryCrafting(CraftingContainer grid) {
+        this(grid, mcc$window());
+    }
+
+    /** The container of the window whose recipe lookup runs (coremod place WORKBENCH_INIT: the view its hook has seen), or null. */
+    private static Container mcc$window() {
+        Container coremods = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesServer.crafting();
+        return coremods != null ? coremods
+                : org.kylebeep.legacyconnector.v1_7_10.gui.ModernContainers1710.of(org.kylebeep.legacyconnector.core.CraftingWindow.current());
+    }
+
+    /** The live grid of a modern crafting window, as the {@code craftMatrix} of the window's container. */
+    public InventoryCrafting(CraftingContainer grid, Container eventHandler) {
         this.mcc$grid = grid;
         this.stackList = null;
         this.inventoryWidth = grid.getWidth();
         this.inventoryHeight = grid.getHeight();
-        // a 1.21 crafting table's grid: while its recipe lookup runs, a crafting table container view of it (coremod place WORKBENCH_INIT), else none
-        this.eventHandler = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesServer.crafting();
+        this.eventHandler = eventHandler;
     }
 
     public InventoryCrafting(Container eventHandler, int width, int height) {

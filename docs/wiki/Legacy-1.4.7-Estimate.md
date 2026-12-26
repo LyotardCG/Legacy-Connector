@@ -191,3 +191,7 @@ again through the re-entry guarded `Redirects147`, `WorldGenerator.setBlock(worl
   with raw sheet UVs, whose UVs did not come from an atlas icon, is now mapped onto that sheet's tiles (`RenderContext.setDefaultSheet`). Forestry's
   saplings draw this way.
 - **Open:** trees generated on top of other trees (ExtrabiomesXL), Forestry ores without deepslate textures.
+
+## Jars built for Minecraft 1.4.5
+
+A 1.4.5 jar has its own obfuscation, so read as 1.4.7 a part of its letters means other members. When the build carries the 1.4.5 name table (`-Pmappings125` or `bundleJar`; joined by SRG id from the Forge source zip, never committed), `NeighbourNames` renames such a jar to 1.4.7's letters first. It is used only when it resolves references the 1.4.7 names do not, loses none, and explains at least 60 % of the references to game classes, of which there must be 15 or more. A field counts as lost too, unless the old letter names one of another kind of type (a primitive against an object or array, or two unrelated game classes), which the reference could never link to; the translation notes name those with both types. Limits: a class that extends a game class through another jar's class keeps its letters, and coremods see the jar unrenamed. Not run in a game.

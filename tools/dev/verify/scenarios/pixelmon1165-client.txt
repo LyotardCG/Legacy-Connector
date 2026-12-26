@@ -18,8 +18,7 @@
 mods: 1.16.5 Pixelmon-1.16.5-9.1.13
 data: pixelmon1165-nostarter
 cmd /gamemode creative @s
-wait 100
-expect ^renderers pixel pixel$ :: (function(){ var m=mc.getEntityRenderDispatcher().getSkinMap(); var M=Java.type('net.minecraft.client.resources.PlayerSkin$Model'); function n(r){ return r == null ? 'none' : (String(r.getClass().getName()).indexOf('PixelRenderPlayer') >= 0 ? 'pixel' : String(r.getClass().getName())); } return 'renderers ' + n(m.get(M.WIDE)) + ' ' + n(m.get(M.SLIM)); })()
+expect within 20 ^renderers pixel pixel$ :: (function(){ var m=mc.getEntityRenderDispatcher().getSkinMap(); var M=Java.type('net.minecraft.client.resources.PlayerSkin$Model'); function n(r){ return r == null ? 'none' : (String(r.getClass().getName()).indexOf('PixelRenderPlayer') >= 0 ? 'pixel' : String(r.getClass().getName())); } return 'renderers ' + n(m.get(M.WIDE)) + ' ' + n(m.get(M.SLIM)); })()
 expect ^presence ok$ :: (function(){ return Java.type('com.pixelmonmod.pixelmon.client.ClientProxy').getRichPresence() != null ? 'presence ok' : 'presence null'; })()
 expect ^lifecycle stable$ :: (function(){ var L=Java.type('com.mojang.serialization.Lifecycle'); return L.experimental() === L.stable() ? 'lifecycle stable' : 'lifecycle experimental'; })()
 # the creative screen builds the tabs (1.21.1 builds them nowhere else): the search tab holds the stacks Pixelmon added

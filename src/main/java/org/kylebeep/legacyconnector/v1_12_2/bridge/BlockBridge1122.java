@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import org.kylebeep.legacyconnector.core.Ids;
 import org.kylebeep.legacyconnector.core.registry.LegacyRegistrar;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Block;
 
 /** Turns 1.12.2 blocks registered through {@code RegistryEvent.Register<Block>} into modern blocks. */
@@ -18,8 +19,8 @@ public final class BlockBridge1122 {
     /** Whether the block's own class (not Block or BlockContainer) overrides hasTileEntity(IBlockState) or createTileEntity. */
     private static boolean decidesTileEntity(legacyconnector.v1_12_2.net.minecraft.block.Block block) {
         try {
-            Class<?> has = block.getClass().getMethod("hasTileEntity", legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState.class).getDeclaringClass();
-            Class<?> create = block.getClass().getMethod("createTileEntity", legacyconnector.v1_12_2.net.minecraft.world.World.class, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState.class).getDeclaringClass();
+            Class<?> has = Declared.publicMethod(block.getClass(), "hasTileEntity", legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState.class).getDeclaringClass();
+            Class<?> create = Declared.publicMethod(block.getClass(), "createTileEntity", legacyconnector.v1_12_2.net.minecraft.world.World.class, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState.class).getDeclaringClass();
             return !isBase(has) || !isBase(create);
         } catch (NoSuchMethodException | LinkageError e) {
             return false;
@@ -36,6 +37,45 @@ public final class BlockBridge1122 {
 
     static ResourceLocation modernId(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation name) {
         return new ResourceLocation(Ids.modernModId(name.getNamespace()), Ids.normalizePath(name.getPath()).replace('/', '_'));
+    }
+
+    static boolean fullBright(Block block, net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.level.BlockGetter getter,
+            net.minecraft.core.BlockPos pos) {
+        try {
+            var ls = StatesBridge1122.toLegacy(state);
+            return ls != null && block.getPackedLightmapCoords(ls, WorldBridge1122.access(getter), legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.mcc$of(pos)) == 15728880;
+        } catch (RuntimeException | LinkageError e) {
+            return false; // drawn in the light around it
+        }
+    }
+
+    /**
+     * The material said what 1.12.2 asked a material for (water flows in, no suffocation, not solid ground); what stops an entity was the block's
+     * collision box alone, the whole bounding box unless its class answered another one. Hosts ask a class that does.
+     */
+    static void solidity(BlockBehaviour.Properties p, Block block, Material m) {
+        if (m == null || m.blocksMovement()) return;
+        p.forceSolidOff();
+        Class<?> state = legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState.class;
+        Class<?> pos = legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class;
+        boolean answers = Block.MCC_COLLISION18.get(block.getClass()) || Block.MCC_BOUNDS_BY_STATE.get(block.getClass())
+                || Legacy1122Block.overrides(block, "getCollisionBoundingBox", state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess.class, pos)
+                || Legacy1122Block.overrides(block, "addCollisionBoxToList", state, legacyconnector.v1_12_2.net.minecraft.world.World.class, pos,
+                        legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB.class, java.util.List.class,
+                        legacyconnector.v1_12_2.net.minecraft.entity.Entity.class, boolean.class);
+        if (answers) p.noCollission();
+    }
+
+    /** The colour of the block's default state on maps; the host asks the block for each state in the world. */
+    static net.minecraft.world.level.material.MapColor mapColor(Block block, Material m) {
+        legacyconnector.v1_12_2.net.minecraft.block.material.MapColor color = null;
+        try {
+            color = block.getMapColor(block.getDefaultState(), null, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.ORIGIN);
+        } catch (RuntimeException | LinkageError e) {
+            // a block that reads the world for it
+        }
+        if (color == null && m != null) color = m.getMaterialMapColor();
+        return color == null ? net.minecraft.world.level.material.MapColor.STONE : color.mcc$modern();
     }
 
     static void register(Block block) {
@@ -69,7 +109,8 @@ public final class BlockBridge1122 {
             }
         }
         if (!opaque) p.noOcclusion();
-        if (m != null && !m.blocksMovement()) p.noCollission();
+        solidity(p, block, m);
+        p.mapColor(mapColor(block, m));
         // suffocation and the client's push out of blocks: 1.12 asked causesSuffocation (a full cube of a solid material); the modern rule (a full
         // collision box) is cached from the block's empty-world bounds, a full cube for stairs, so players standing on Techguns' stairs were
         // pushed off them
@@ -83,6 +124,11 @@ public final class BlockBridge1122 {
             }
         };
         p.isSuffocating(suffocates).isViewBlocking(suffocates);
+        // a block that answers getPackedLightmapCoords with full light is drawn in it whatever the light around (magma, glowing ores)
+        if (Legacy1122Block.overrides(block, "getPackedLightmapCoords", legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState.class,
+                legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess.class, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class)) {
+            p.emissiveRendering((state, getter, pos) -> fullBright(block, state, getter, pos));
+        }
         // 1.12: rock, iron and the like drop nothing without the right tool (Forge's canHarvestBlock; the tags of ToolTags1122 say which tool)
         if (m != null && !m.isToolNotRequired()) p.requiresCorrectToolForDrops();
         if (m != null) {
@@ -246,21 +292,12 @@ public final class BlockBridge1122 {
      * The mod's own Forge {@code canCreatureSpawn(state, world, pos, placementType)} (its last parameter is a synthesized enum, so it is
      * found by name), or null when the block keeps the modern rule (a sturdy top face).
      */
-    private static java.lang.reflect.Method creatureSpawnHook(Block block) {
+    private static java.lang.invoke.MethodHandle creatureSpawnHook(Block block) {
         for (Class<?> c = block.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
             String name = c.getName();
             if (name.startsWith("legacyconnector.") || name.startsWith("legacyconnector_synth.")) return null;
-            try {
-                for (var m : c.getDeclaredMethods()) {
-                    if (m.getName().equals("canCreatureSpawn") && m.getParameterCount() == 4 && m.getReturnType() == boolean.class
-                            && !java.lang.reflect.Modifier.isStatic(m.getModifiers())) {
-                        m.setAccessible(true);
-                        return m;
-                    }
-                }
-            } catch (LinkageError | RuntimeException e) {
-                return null;
-            }
+            var hook = org.kylebeep.legacyconnector.util.OwnMethods.own(c, m -> m.name().equals("canCreatureSpawn") && m.count() == 4 && m.returns(boolean.class));
+            if (hook != null) return hook;
         }
         return null;
     }
@@ -268,18 +305,18 @@ public final class BlockBridge1122 {
     private static int spawnFailures;
 
     /** Asks the legacy block whether a mob of this type may spawn on it, with the 1.12 placement type of the entity type. */
-    private static boolean canCreatureSpawn(Block block, java.lang.reflect.Method hook, net.minecraft.world.level.block.state.BlockState state,
+    private static boolean canCreatureSpawn(Block block, java.lang.invoke.MethodHandle hook, net.minecraft.world.level.block.state.BlockState state,
             net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos, net.minecraft.world.entity.EntityType<?> type) {
         try {
             var placement = net.minecraft.world.entity.SpawnPlacements.getPlacementType(type);
             String legacy = placement == net.minecraft.world.entity.SpawnPlacements.Type.IN_WATER ? "IN_WATER"
                     : placement == net.minecraft.world.entity.SpawnPlacements.Type.NO_RESTRICTIONS ? "IN_AIR" : "ON_GROUND";
             Object legacyType = null;
-            Object[] constants = hook.getParameterTypes()[3].getEnumConstants();
+            Object[] constants = hook.type().parameterType(4).getEnumConstants();
             if (constants != null) for (Object c : constants) if (((Enum<?>) c).name().equals(legacy)) legacyType = c;
-            return (Boolean) hook.invoke(block, StatesBridge1122.toLegacy(state), WorldBridge1122.access(level),
+            return (Boolean) org.kylebeep.legacyconnector.util.OwnMethods.invoke(hook, block, StatesBridge1122.toLegacy(state), WorldBridge1122.access(level),
                     legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.mcc$of(pos), legacyType);
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+        } catch (RuntimeException | LinkageError e) {
             if (spawnFailures++ < 3) {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Blocks").warn("canCreatureSpawn of {} failed; the modern rule applies", block.getClass().getName(), e);
             }

@@ -27,7 +27,9 @@ public final class VanillaChestPlacementB173 {
         write.accept(otherPos,other.setValue(ChestBlock.FACING,facing).setValue(ChestBlock.TYPE,type.getOpposite()));
         return next.setValue(ChestBlock.FACING,facing).setValue(ChestBlock.TYPE,type);
     }
-    public static void placed(BlockPos pos,Function<BlockPos,BlockState> read,BiConsumer<BlockPos,BlockState> write){
+    public static void placed(BlockPos pos,Function<BlockPos,BlockState> read,BiConsumer<BlockPos,BlockState> write){placed(pos,read,write,at->false);}
+    /** Beta stored no facing: a double chest was drawn facing south (east along z), or away from a wall behind either half. */
+    public static void placed(BlockPos pos,Function<BlockPos,BlockState> read,BiConsumer<BlockPos,BlockState> write,java.util.function.Predicate<BlockPos> solid){
         var state=read.apply(pos);
         if(!chest(state))return;
         if(state.getValue(ChestBlock.TYPE)!=ChestType.SINGLE){
@@ -42,9 +44,7 @@ public final class VanillaChestPlacementB173 {
         var otherPos=pos.relative(adjacent);var other=read.apply(otherPos);
         if(other.getValue(ChestBlock.TYPE)!=ChestType.SINGLE)return;
         for(var side:SIDES)if(!otherPos.relative(side).equals(pos)&&chest(read.apply(otherPos.relative(side))))return;
-        var facing=state.getValue(ChestBlock.FACING);
-        if(facing.getAxis()==adjacent.getAxis())facing=other.getValue(ChestBlock.FACING);
-        if(facing.getAxis()==adjacent.getAxis())facing=adjacent.getAxis()==Direction.Axis.X?Direction.NORTH:Direction.WEST;
+        var facing=org.kylebeep.legacyconnector.core.LegacyFrontFacing.ofPair(adjacent,null,side->solid.test(pos.relative(side))||solid.test(otherPos.relative(side)));
         var type=adjacent==facing.getClockWise()?ChestType.LEFT:ChestType.RIGHT;
         write.accept(pos,state.setValue(ChestBlock.FACING,facing).setValue(ChestBlock.TYPE,type));
         write.accept(otherPos,other.setValue(ChestBlock.FACING,facing).setValue(ChestBlock.TYPE,type.getOpposite()));

@@ -94,6 +94,26 @@ public final class LegacyFixedState {
         revision++;
     }
 
+    /** {@code glGetLight(light, pname)}: what {@link #light(int, int, float[], Matrix4f)} set or GL starts with; empty for a light or name GL does not have. */
+    public synchronized float[] light(int light, int pname) {
+        int i = light - GL_LIGHT0;
+        if (i < 0 || i >= 8) return new float[0];
+        Light l = lights[i];
+        return switch (pname) {
+            case GL_AMBIENT -> l.ambient.clone();
+            case GL_DIFFUSE -> l.diffuse.clone();
+            case GL_SPECULAR -> l.specular.clone();
+            case GL_POSITION -> l.position.clone();
+            case GL_SPOT_DIRECTION -> l.spotDirection.clone();
+            case GL_SPOT_EXPONENT -> new float[] {l.spotExponent};
+            case GL_SPOT_CUTOFF -> new float[] {l.spotCutoff};
+            case GL_CONSTANT_ATTENUATION -> new float[] {l.constant};
+            case GL_LINEAR_ATTENUATION -> new float[] {l.linear};
+            case GL_QUADRATIC_ATTENUATION -> new float[] {l.quadratic};
+            default -> new float[0];
+        };
+    }
+
     /** {@code glMaterial(face, pname, params)}: the back face has no built-in of its own in the translation, so every face sets the front. */
     public synchronized void material(int pname, float[] p) {
         if (p == null || p.length == 0) return;

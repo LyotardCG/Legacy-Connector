@@ -277,6 +277,12 @@ public abstract class CommandBase implements ICommand {
      * {@code flags} is set.
      */
     public static void notifyOperators(ICommandSender sender, ICommand command, int flags, String message, Object... args) {
+        // a mod's own announcer replaced the server's command manager in 1.7.10
+        if (theAdmin != null) theAdmin.func_152372_a(sender, command, flags, message, args);
+        else mcc$announce(sender, command, flags, message, args);
+    }
+
+    static void mcc$announce(ICommandSender sender, ICommand command, int flags, String message, Object... args) {
         var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server != null && server.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_SENDCOMMANDFEEDBACK)) {
             var said = new legacyconnector.v1_7_10.net.minecraft.util.ChatComponentTranslation(message, args).mcc$toModern();

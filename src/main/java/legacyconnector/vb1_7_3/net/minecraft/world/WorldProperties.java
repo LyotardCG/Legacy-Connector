@@ -15,14 +15,27 @@ public final class WorldProperties {
     private String name = "";
     private boolean raining, thundering;
     private int rainTime, thunderTime;
-    private long time;
+    private long time, seed;
     private legacyconnector.vb1_7_3.net.minecraft.nbt.NbtCompound playerNbt;
 
     public WorldProperties(World world){this.world=java.util.Objects.requireNonNull(world);}
+    /** Beta's {@code WorldInfo(seed, name)} of a world without a native level. */
+    WorldProperties(World world,long seed,String name){this(world);this.seed=seed;setName(name);}
+    /** Beta's copy constructor: {@code world} starts with the values {@code from} has now. */
+    WorldProperties(World world,WorldProperties from){
+        this(world);seed=from.getSeed();
+        spawnX=from.getSpawnX();spawnY=from.getSpawnY();spawnZ=from.getSpawnZ();time=from.getTime();name=from.getName();
+        version=from.version;dimensionId=from.dimensionId;playerNbt=from.playerNbt;
+        rainTime=from.getRainTime();raining=from.getRaining();thunderTime=from.getThunderTime();thundering=from.getThundering();
+    }
 
     private ServerLevelData data(){
         return world.mcc$level() instanceof ServerLevel level&&level.getLevelData() instanceof ServerLevelData data?data:null;
     }
+
+    /** The clock and seed of a world without a native level. */
+    long mcc$ownTime(){return time;}
+    long mcc$ownSeed(){return seed;}
 
     public long getTime(){long live=world.getTime();return world.mcc$level()==null&&live==0?time:live;}
     public void setTime(long time){

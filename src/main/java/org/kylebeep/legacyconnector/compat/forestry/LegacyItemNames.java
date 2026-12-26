@@ -76,6 +76,24 @@ final class LegacyItemNames {
         name("thermionicTubes", "copper_electron_tube", "tin_electron_tube", "bronze_electron_tube", "iron_electron_tube",
                 "golden_electron_tube", "diamantine_electron_tube", "obsidian_electron_tube", "blazing_electron_tube",
                 "rubber_electron_tube|electron_tube_rubber", "emerald_electron_tube", "apatine_electron_tube", "lapis_electron_tube", "ender_electron_tube", "orchid_electron_tube|electron_tube_orchid");
+        name("crate", "crate");
+        // the block names of Forestry 1.4.7 to 1.6.4 (its block list, BlockInterface): four woods a log block, sixteen a planks block, in the order
+        // of its wood types (its desert acacia is camelthorn now, its citrus lemon, its cherry sour cherry, its giganteum giant sequoia)
+        name("log1", "larch_log", "teak_log", "camelthorn_log", "lime_log");
+        name("log2", "chestnut_log", "wenge_log", "baobab_log", "sequoia_log");
+        name("log3", "kapok_log", "ebony_log", "mahogany_log", "balsa_log");
+        name("log4", "willow_log", "walnut_log", "greenheart_log", "sour_cherry_log");
+        name("log5", "mahoe_log", "poplar_log", "palm_log", "papaya_log");
+        name("log6", "pine_log", "plum_log", "maple_log", "lemon_log");
+        name("log7", "giant_sequoia_log");
+        name("planks", "larch_planks", "teak_planks", "camelthorn_planks", "lime_planks", "chestnut_planks", "wenge_planks",
+                "baobab_planks", "sequoia_planks", "kapok_planks", "ebony_planks", "mahogany_planks", "balsa_planks", "willow_planks",
+                "walnut_planks", "greenheart_planks", "sour_cherry_planks");
+        name("planks1", "larch_planks", "teak_planks", "camelthorn_planks", "lime_planks", "chestnut_planks", "wenge_planks",
+                "baobab_planks", "sequoia_planks", "kapok_planks", "ebony_planks", "mahogany_planks", "balsa_planks", "willow_planks",
+                "walnut_planks", "greenheart_planks", "sour_cherry_planks");
+        name("planks2", "mahoe_planks", "poplar_planks", "palm_planks", "papaya_planks", "pine_planks", "plum_planks", "maple_planks",
+                "lemon_planks", "giant_sequoia_planks");
     }
 
     /** Registers every name whose CE item exists; returns how many. Runs once, after the modern registries are filled. */

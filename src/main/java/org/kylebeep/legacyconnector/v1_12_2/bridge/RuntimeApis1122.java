@@ -26,6 +26,7 @@ import legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter;
 import legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializer;
 import org.kylebeep.legacyconnector.core.LegacyEnums;
 import org.kylebeep.legacyconnector.core.synth.Synth;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,7 +43,7 @@ public final class RuntimeApis1122 {
     private static final ClassValue<Optional<Method>> HORSE_ARMOR_TYPE_METHODS = new ClassValue<>() {
         @Override
         protected Optional<Method> computeValue(Class<?> type) {
-            for (Method method : type.getMethods()) {
+            for (Method method : Declared.publicMethods(type)) {
                 if (method.getName().equals("getHorseArmorType") && method.getParameterCount() == 1) {
                     return Optional.of(method);
                 }
@@ -118,7 +119,7 @@ public final class RuntimeApis1122 {
     static Object invoke(Object target, String name) {
         if (target == null) return null;
         try {
-            Method m = target.getClass().getMethod(name);
+            Method m = Declared.publicMethod(target.getClass(), name);
             m.setAccessible(true);
             return m.invoke(target);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
@@ -447,6 +448,7 @@ public final class RuntimeApis1122 {
         var access = w.mcc$access();
         if (access == null) return false;
         var modern = bp.mcc$modern();
+        if (org.kylebeep.legacyconnector.core.worldgen.RegionChunks.outOfReach(access, modern.getX(), modern.getZ())) return false; // air: neither water nor a floor
         try {
             if ("IN_WATER".equals(enumName(type))) {
                 return net.minecraft.world.level.NaturalSpawner.isSpawnPositionOk(net.minecraft.world.entity.SpawnPlacements.Type.IN_WATER, access, modern, net.minecraft.world.entity.EntityType.SQUID)

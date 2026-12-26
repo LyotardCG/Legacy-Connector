@@ -1,7 +1,6 @@
 package org.kylebeep.legacyconnector.core.worldgen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.mojang.datafixers.util.Pair;
@@ -36,41 +35,6 @@ class BiomePlacementTest {
 
     private static Map<String, ResourceKey<Biome>> keyMap() {
         return Map.of("minecraft:plains", PLAINS, "minecraft:forest", FOREST);
-    }
-
-    @Test
-    void overlaysLegacyBiomeOnItsAnalogAndPreservesUnrelatedEntries() {
-        List<Pair<Climate.ParameterPoint, String>> base = base();
-        var blended = BiomePlacement.blend(base, List.of(new BiomePlacement.Entry(LEGACY_PLAINS, PLAINS, 10)),
-                keyMap()::get, key -> key.location().toString(), 1.0);
-
-        assertEquals(4, blended.size());
-        assertEquals(2, blended.stream().filter(p -> p.getSecond().equals("minecraft:plains")).count());
-        assertEquals(1, blended.stream().filter(p -> p.getSecond().equals("test:legacy_plains")).count());
-        assertSame(base.get(1), blended.get(3), "unrelated biome entries should be preserved without rewriting");
-        assertEquals("minecraft:forest", blended.get(3).getSecond());
-    }
-
-    @Test
-    void zeroFrequencyLeavesTheNativeClimateListUnchanged() {
-        List<Pair<Climate.ParameterPoint, String>> base = base();
-        var blended = BiomePlacement.blend(base, List.of(new BiomePlacement.Entry(LEGACY_PLAINS, PLAINS, 10)),
-                keyMap()::get, key -> key.location().toString(), 0.0);
-
-        assertEquals(base, blended);
-        assertSame(base.get(0), blended.get(0));
-        assertSame(base.get(1), blended.get(1));
-    }
-
-    @Test
-    void narrowClimateIntervalsRemainUntouchedWhenTheyCannotBeSplitSafely() {
-        var narrow = List.of(Pair.of(point(0, 2), "minecraft:plains"));
-        var blended = BiomePlacement.blend(narrow, List.of(new BiomePlacement.Entry(LEGACY_PLAINS, PLAINS, 10)),
-                keyMap()::get, key -> key.location().toString(), 1.0);
-
-        assertEquals(narrow, blended);
-        assertSame(narrow.get(0), blended.get(0));
-        assertTrue(blended.stream().noneMatch(p -> p.getSecond().equals("test:legacy_plains")));
     }
 
     @Test
@@ -112,9 +76,14 @@ class BiomePlacementTest {
         var plain = BiomePlacement.region(base, List.of(new BiomePlacement.Entry(LEGACY_PLAINS, PLAINS, 10)), 0, 1, keyMap()::get,
                 key -> key.location().toString(), 1.0);
         assertTrue(plain.stream().allMatch(p -> p.getSecond().equals("test:legacy_plains")), "no variant: the biome keeps every point");
-        // the safety-net overlay: the biome's humidity pieces on hilly points are the variant's
-        var blended = BiomePlacement.blend(base, entries, keyMap()::get, key -> key.location().toString(), 1.0);
-        assertEquals(2, blended.stream().filter(p -> p.getSecond().equals("test:legacy_hills")).count());
-        assertEquals(2, blended.stream().filter(p -> p.getSecond().equals("test:legacy_plains")).count());
+    }
+
+    @Test
+    void regionWeightsFollowTheBiomesWeights() {
+        var one = new BiomePlacement.Entry(LEGACY_PLAINS, PLAINS, 10);
+        assertEquals(List.of(3), java.util.Arrays.stream(BiomePlacement.regionWeights(List.of(one), 1.0)).boxed().toList());
+        var three = java.util.Collections.nCopies(3, new BiomePlacement.Entry(LEGACY_PLAINS, PLAINS, 10));
+        assertEquals(List.of(4, 3, 3), java.util.Arrays.stream(BiomePlacement.regionWeights(three, 1.0)).boxed().toList());
+        assertEquals(List.of(4, 4, 4), java.util.Arrays.stream(BiomePlacement.regionWeights(three, 10.0)).boxed().toList(), "at most 12 in total");
     }
 }

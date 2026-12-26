@@ -182,6 +182,33 @@ public final class MigrateContext {
     }
 
     /**
+     * {@code value} as NBT, written with the registries it belongs to. In single player both sides run in one game, each with its own holders of the data-driven
+     * registries (enchantments), and a thread that is neither side's (a chunk mesh being built) handles stacks of either: the other side's registries are
+     * asked when {@link #registries()} do not know a holder. The text is the same for both.
+     */
+    public static <T> com.mojang.serialization.DataResult<net.minecraft.nbt.Tag> encode(com.mojang.serialization.Codec<T> codec, T value) {
+        java.util.Set<HolderLookup.Provider> sides = new java.util.LinkedHashSet<>();
+        sides.add(registries());
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (server != null) sides.add(server.registryAccess());
+        if (FMLEnvironment.dist != null && FMLEnvironment.dist.isClient()) {
+            RegistryAccess client = Client.registries();
+            if (client != null) sides.add(client);
+        }
+        return encode(codec, value, sides);
+    }
+
+    static <T> com.mojang.serialization.DataResult<net.minecraft.nbt.Tag> encode(com.mojang.serialization.Codec<T> codec, T value, Iterable<HolderLookup.Provider> sides) {
+        com.mojang.serialization.DataResult<net.minecraft.nbt.Tag> first = null;
+        for (HolderLookup.Provider side : sides) {
+            var out = codec.encodeStart(side.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), value);
+            if (out.result().isPresent()) return out;
+            if (first == null) first = out;
+        }
+        return first;
+    }
+
+    /**
      * An access of no world: only the built-in registries, none of the data-driven ones every world has (dimension types are in the server's access and
      * in the registries a client receives). Such an access never stands for a world's.
      */

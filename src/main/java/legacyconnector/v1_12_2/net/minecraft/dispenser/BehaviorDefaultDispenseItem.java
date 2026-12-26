@@ -46,12 +46,12 @@ public class BehaviorDefaultDispenseItem implements IBehaviorDispenseItem {
 
     protected void playDispenseSound(IBlockSource source) {
         var p = source.getBlockPos();
-        source.getWorld().mcc$level().levelEvent(1000, new net.minecraft.core.BlockPos(p.getX(), p.getY(), p.getZ()), 0);
+        source.getWorld().playEvent(1000, p, 0);
     }
 
     protected void spawnDispenseParticles(IBlockSource source, EnumFacing facingIn) {
         var p = source.getBlockPos();
-        source.getWorld().mcc$level().levelEvent(2000, new net.minecraft.core.BlockPos(p.getX(), p.getY(), p.getZ()), facingIn.mcc$modern().get3DDataValue());
+        source.getWorld().playEvent(2000, p, getWorldEventDataFrom(facingIn));
     }
 
     private int getWorldEventDataFrom(EnumFacing facingIn) {

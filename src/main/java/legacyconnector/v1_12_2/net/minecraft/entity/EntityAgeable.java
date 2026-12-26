@@ -88,19 +88,20 @@ public abstract class EntityAgeable extends EntityCreature {
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound tag) {
+    public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
-        if (mcc$ageable() != null) return;
+        if (mcc$ageable() != null && mcc$ownTag(tag)) return;
         tag.setInteger("Age", getGrowingAge());
-        tag.setInteger("ForcedAge", forcedAge);
+        tag.setInteger("ForcedAge", mcc$ageable() != null ? org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.AGEABLE_FORCED_AGE.getInt(mcc$ageable()) : forcedAge);
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
+    public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
-        if (mcc$ageable() != null) return;
+        if (mcc$ageable() != null && mcc$ownTag(tag)) return;
         setGrowingAge(tag.getInteger("Age"));
         forcedAge = tag.getInteger("ForcedAge");
+        if (mcc$ageable() != null) org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.AGEABLE_FORCED_AGE.set(mcc$ageable(), forcedAge);
     }
 
     @Override

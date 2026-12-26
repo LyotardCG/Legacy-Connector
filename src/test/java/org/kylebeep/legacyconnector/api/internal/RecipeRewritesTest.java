@@ -9,6 +9,7 @@ import com.google.gson.JsonParser;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.kylebeep.legacyconnector.api.LegacyApi;
+import org.kylebeep.legacyconnector.core.recipe.SameThings;
 
 /** API 0.5 {@code LegacyRecipes}: the JSON rewrites of translated legacy recipes (no game). */
 class RecipeRewritesTest {
@@ -26,7 +27,7 @@ class RecipeRewritesTest {
         JsonObject r = json("""
                 {"type":"minecraft:crafting_shaped","key":{"A":{"item":"a:sapling"},"B":{"item":"minecraft:stick"},
                  "C":[{"item":"b:sapling"},{"item":"minecraft:dirt"}]},"result":{"id":"a:sapling","count":1}}""");
-        assertTrue(RecipeRewrites.widen(r, Map.of("a:sapling", "x:same/sapling", "b:sapling", "x:same/sapling")));
+        assertTrue(SameThings.widen(r, Map.of("a:sapling", "x:same/sapling", "b:sapling", "x:same/sapling")));
         JsonObject key = r.getAsJsonObject("key");
         assertEquals("x:same/sapling", key.getAsJsonObject("A").get("tag").getAsString());
         assertEquals("minecraft:stick", key.getAsJsonObject("B").get("item").getAsString());
@@ -38,7 +39,7 @@ class RecipeRewritesTest {
     void ingredientsWithComponentsStay() {
         JsonObject r = json("""
                 {"type":"minecraft:smelting","ingredient":{"type":"neoforge:components","items":"a:sapling","components":{}},"result":{"id":"a:log"}}""");
-        assertFalse(RecipeRewrites.widen(r, Map.of("a:sapling", "x:same/sapling")));
+        assertFalse(SameThings.widen(r, Map.of("a:sapling", "x:same/sapling")));
     }
 
     @Test

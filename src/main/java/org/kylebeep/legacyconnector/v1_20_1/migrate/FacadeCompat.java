@@ -76,6 +76,40 @@ public final class FacadeCompat {
         return new ServerboundCustomPayloadPacket(rawPayload(id, data));
     }
 
+    /** The channel of a custom payload packet built empty ({@code new SCustomPayloadPlayPacket()}) until the mod names it. */
+    private static final ResourceLocation UNNAMED = ResourceLocation.fromNamespaceAndPath("legacyconnector", "unnamed_payload");
+
+    /**
+     * Forge 36's {@code new SCustomPayloadPlayPacket()} / {@code new CCustomPayloadPacket()}, which Forge's {@code ICustomPacket.setName(channel)} and
+     * {@code setData(buffer)} then named and filled (Forge's own {@code NetworkDirection.buildPacket} built its packets so): an empty packet whose payload
+     * the setters replace ({@code ClientboundCustomPayloadAccess}), each time through {@link #rawPayload}, so a channel of the layer still gets its own
+     * payload type. The data are the buffer's readable bytes when {@code setData} runs; Forge 36 kept the buffer itself, so bytes a mod wrote to it
+     * afterwards were sent too (mods fill it first).
+     */
+    public static ClientboundCustomPayloadPacket newEmptyClientboundPayload() {
+        return new ClientboundCustomPayloadPacket(new LegacyRawPayload(UNNAMED, new byte[0]));
+    }
+
+    public static ServerboundCustomPayloadPacket newEmptyServerboundPayload() {
+        return new ServerboundCustomPayloadPacket(new LegacyRawPayload(UNNAMED, new byte[0]));
+    }
+
+    public static void clientboundSetName(ClientboundCustomPayloadPacket packet, ResourceLocation name) {
+        ((org.kylebeep.legacyconnector.mixin.ClientboundCustomPayloadAccess) (Object) packet).legacyconnector$setPayload(rawPayload(name, payloadData(packet.payload())));
+    }
+
+    public static void clientboundSetData(ClientboundCustomPayloadPacket packet, FriendlyByteBuf data) {
+        ((org.kylebeep.legacyconnector.mixin.ClientboundCustomPayloadAccess) (Object) packet).legacyconnector$setPayload(rawPayload(payloadId(packet.payload()), data));
+    }
+
+    public static void serverboundSetName(ServerboundCustomPayloadPacket packet, ResourceLocation name) {
+        ((org.kylebeep.legacyconnector.mixin.ServerboundCustomPayloadAccess) (Object) packet).legacyconnector$setPayload(rawPayload(name, payloadData(packet.payload())));
+    }
+
+    public static void serverboundSetData(ServerboundCustomPayloadPacket packet, FriendlyByteBuf data) {
+        ((org.kylebeep.legacyconnector.mixin.ServerboundCustomPayloadAccess) (Object) packet).legacyconnector$setPayload(rawPayload(payloadId(packet.payload()), data));
+    }
+
     /** {@code packet.getIdentifier()}: the channel of the payload (a raw payload's own channel, not its envelope type). */
     public static ResourceLocation clientboundPayloadId(ClientboundCustomPayloadPacket packet) {
         return payloadId(packet.payload());
@@ -86,7 +120,7 @@ public final class FacadeCompat {
     }
 
     static ResourceLocation payloadId(CustomPacketPayload payload) {
-        return payload instanceof LegacyRawPayload raw ? raw.id() : payload.type().id();
+        return LegacyRawPayload.idOf(payload);
     }
 
     /**

@@ -48,6 +48,8 @@ TYPED_BLOCKS = {
     "LEAVES": "new %sBlockOldLeaf()" % B,
     "LEAVES2": "new %sBlockNewLeaf()" % B,
     "SAPLING": "new %sBlockSapling() {}" % B,
+    "TORCH": "new %sBlockTorch() {}" % B,
+    "VINE": "new %sBlockVine() {}" % B,
     "WOOL": "new %sBlockColored(%sCLOTH)" % (B, M),
     "CONCRETE": "new %sBlockColored(%sROCK)" % (B, M),
     "STAINED_HARDENED_CLAY": "new %sBlockStainedHardenedClay()" % B,

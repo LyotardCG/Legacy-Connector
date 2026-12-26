@@ -1,0 +1,140 @@
+package org.kylebeep.legacyconnector.loader;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.kylebeep.legacyconnector.loader.transform.LegacyJarTransformer;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
+
+/** A library bridge serves the versions whose shim has its API: elsewhere the library's own jar and the references to it are left alone. */
+class BridgeHostsTest {
+    @TempDir
+    Path dir;
+
+    @AfterEach
+    void reset() {
+        LegacyVersion.setBridgedRoots(List.of());
+    }
+
+    /** A jar whose first class extends the second: {@code classes} are "name super" pairs. */
+    private LegacyJar jar(LegacyVersion version, LegacyVersion source, String id, String dependencies, String... classes) throws IOException {
+        Path path = dir.resolve(version.id() + "-" + id + "-" + classes.length + ".jar");
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(path))) {
+            for (String c : classes) {
+                String[] names = c.split(" ");
+                ClassWriter w = new ClassWriter(0);
+                w.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, names[0], null, names.length > 1 ? names[1] : "java/lang/Object", null);
+                zip.putNextEntry(new ZipEntry(names[0] + ".class"));
+                zip.write(w.toByteArray());
+                zip.closeEntry();
+            }
+        }
+        LegacyJar jar = new LegacyJar(path);
+        jar.version = version;
+        jar.sourceVersion = source;
+        LegacyModDecl mod = new LegacyModDecl();
+        mod.legacyId = id;
+        mod.dependencies = dependencies;
+        jar.mods.add(mod);
+        return jar;
+    }
+
+    private static LibraryBridges.Bridge bridgeOf(LegacyJar jar) {
+        return LibraryBridges.bridgedBy(jar, LibraryBridges.KNOWN);
+    }
+
+    private static boolean shimHas(String version, String root) throws IOException {
+        Path shim = Path.of("..", "src", "main", "java", "legacyconnector", version);
+        assertTrue(Files.isDirectory(shim), shim.toAbsolutePath().toString());
+        if (!root.endsWith("/")) return Files.isRegularFile(shim.resolve(root + ".java"));
+        if (!Files.isDirectory(shim.resolve(root))) return false;
+        try (Stream<Path> files = Files.walk(shim.resolve(root))) {
+            return files.anyMatch(f -> f.toString().endsWith(".java"));
+        }
+    }
+
+    @Test
+    void aBridgeClaimsTheVersionsWhoseShimHasItsApi() throws IOException {
+        for (LibraryBridges.Bridge b : LibraryBridges.KNOWN) {
+            // no mod is replaced (the API is only shaded into others), or no API is offered
+            if (b.legacyModId() == null || b.apiRoot().contains("__bridged__")) continue;
+            assertEquals(shimHas("v1_7_10", b.apiRoot()), b.serves(LegacyVersion.V1_7_10), b + " on 1.7.10");
+            assertEquals(shimHas("v1_12_2", b.apiRoot()), b.serves(LegacyVersion.V1_12_2), b + " on 1.12.2");
+        }
+    }
+
+    @Test
+    void aBuildForAnotherVersionIsNotReplaced() throws IOException {
+        assertNotNull(bridgeOf(jar(LegacyVersion.V1_7_10, null, "Forestry", null, "forestry/api/core/ForestryAPI")));
+        assertNotNull(bridgeOf(jar(LegacyVersion.V1_6_4, null, "Forestry", null, "forestry/api/core/ForestryAPI", "forestry/A")));
+        assertNull(bridgeOf(jar(LegacyVersion.V1_12_2, null, "forestry", null, "forestry/api/core/ForestryAPI")));
+        assertNotNull(bridgeOf(jar(LegacyVersion.V1_7_10, null, "MineTweaker3", null, "minetweaker/MineTweakerAPI")));
+        assertNull(bridgeOf(jar(LegacyVersion.V1_12_2, LegacyVersion.V1_10_2, "MineTweaker3", null, "minetweaker/MineTweakerAPI")));
+        // Forge 1.20.1 jars have no shim: as before
+        assertNotNull(bridgeOf(jar(LegacyVersion.V1_20_1, null, "jei", null, "mezz/jei/common/Internal")));
+        assertNotNull(bridgeOf(jar(LegacyVersion.V1_20_1, null, "crafttweaker", null, "com/blamejared/crafttweaker/CraftTweakerCommon")));
+    }
+
+    @Test
+    void theSameLibraryUnderItsLaterModIdIsReplacedToo() throws IOException {
+        assertNotNull(bridgeOf(jar(LegacyVersion.V1_7_10, null, "NotEnoughItems", null, "codechicken/nei/NEIActions")));
+        assertNotNull(bridgeOf(jar(LegacyVersion.V1_12_2, null, "nei", null, "codechicken/nei/NEIActions")));
+    }
+
+    @Test
+    void anEarlierLibraryOfTheSameIdAndAnotherApiIsNotReplaced() throws IOException {
+        assertNotNull(bridgeOf(jar(LegacyVersion.V1_12_2, null, "crafttweaker", null, "crafttweaker/CraftTweakerAPI")));
+        assertNull(bridgeOf(jar(LegacyVersion.V1_12_2, LegacyVersion.V1_11_2, "crafttweaker", null, "minetweaker/MineTweakerAPI", "minetweaker/A")));
+    }
+
+    @Test
+    void onlyTheServedVersionsLinkToTheShim() {
+        LegacyVersion.setBridges(LibraryBridges.KNOWN);
+        assertTrue(LegacyVersion.V1_7_10.relocatesRoot("forestry/api/core/ForestryAPI"));
+        assertTrue(LegacyVersion.V1_4_7.relocatesRoot("forestry/api/core/ForestryAPI"));
+        assertFalse(LegacyVersion.V1_12_2.relocatesRoot("forestry/api/core/ForestryAPI"));
+        assertTrue(LegacyVersion.V1_12_2.relocatesRoot("mezz/jei/api/IModPlugin"));
+        assertFalse(LegacyVersion.V1_7_10.relocatesRoot("mezz/jei/api/IModPlugin"));
+        assertTrue(LegacyVersion.V1_7_10.relocatesRoot("baubles/api/IBauble") && LegacyVersion.V1_12_2.relocatesRoot("baubles/api/IBauble"));
+        assertTrue(LegacyVersion.V1_12_2.relocatesRoot("net/minecraft/block/Block"));
+    }
+
+    @Test
+    void theBridgedModCountsAsPresentForItsVersionsOnly() {
+        List<String> present = List.of("Botania", "1.7.10:Forestry", "1.12.2:jei");
+        assertEquals(List.of("Botania", "Forestry"), LegacyJarTransformer.presentFor(present, LegacyVersion.V1_6_4));
+        assertEquals(List.of("Botania", "jei"), LegacyJarTransformer.presentFor(present, LegacyVersion.V1_12_2));
+    }
+
+    @Test
+    void aBridgeWithPartOfAnApiStandsDownForAModThatNeedsMore() throws IOException {
+        LibraryBridges.Bridge part = new LibraryBridges.Bridge("biglib", "x/biglib/", "biglib", "x", LegacyVersion.V1_12_2, true);
+        LibraryBridges.Bridge whole = new LibraryBridges.Bridge("biglib", "x/biglib/", "biglib", "x", LegacyVersion.V1_12_2);
+        LegacyJar library = jar(LegacyVersion.V1_12_2, null, "biglib", null, "x/biglib/Items", "x/biglib/Model");
+        LegacyJar small = jar(LegacyVersion.V1_12_2, null, "small", "required-after:biglib", "a/Small x/biglib/Items");
+        LegacyJar large = jar(LegacyVersion.V1_12_2, null, "large", "required-after:biglib", "a/Large x/biglib/Model");
+        LegacyJar optional = jar(LegacyVersion.V1_12_2, null, "optional", "after:biglib", "a/Optional x/biglib/Model");
+        java.util.function.BiPredicate<LegacyVersion, String> shim = (v, c) -> v == LegacyVersion.V1_12_2 && Set.of("x/biglib/Items").contains(c);
+
+        assertEquals(List.of(part), LibraryBridges.withoutOutgrown(List.of(library, small, optional), List.of(part), shim));
+        assertEquals(List.of(), LibraryBridges.withoutOutgrown(List.of(library, small, large), List.of(part), shim));
+        assertTrue(large.notes.stream().anyMatch(n -> n.contains("x.biglib.Model")), large.notes.toString());
+        assertEquals(List.of(part), LibraryBridges.withoutOutgrown(List.of(small, large), List.of(part), shim), "nothing to take the bridge's place");
+        assertEquals(List.of(whole), LibraryBridges.withoutOutgrown(List.of(library, large), List.of(whole), shim));
+    }
+}

@@ -9,6 +9,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge;
 import legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.OreDictBridge;
 
 /**
@@ -31,9 +32,9 @@ public class OreDictionary {
     /** Ore ids per item object and metadata (-1: any metadata), what registerOre put in the lists; getOreIDs reads it. */
     private static final Map<Item, Map<Integer, List<Integer>>> byItem = new HashMap<>();
     /** Forge's item-key to ore-ids map; mods that replace vanilla blocks read it by reflection. Key: item id | (damage + 1) << 16. */
-    private static final Map<Integer, List<Integer>> stackToId = new HashMap<>();
+    private static volatile Map<Integer, List<Integer>> stackToId = new HashMap<>();
     /** Ore ids registered for an item at any metadata (see getOreIDs). */
-    private static final Map<Integer, java.util.Set<Integer>> itemToIds = new HashMap<>();
+    private static final Map<Item, java.util.Set<Integer>> itemToIds = new HashMap<>();
 
     static {
         OreDictBridge.registerVanillaDefaults();
@@ -77,7 +78,6 @@ public class OreDictionary {
             List<Integer> exact = damage == WILDCARD_VALUE ? null : forItem.get(damage);
             if (exact != null) found.addAll(exact);
         }
-        int itemId = Item.getIdFromItem(stack.getItem());
         for (int i = 0; i < idToStack.size(); i++) {
             ArrayList<ItemStack> list = idToStack.get(i);
             if (list.size() == registeredCount.get(i)) continue;
@@ -93,7 +93,7 @@ public class OreDictionary {
         // Names from the modern item's tags (a modern mod's or vanilla's copper in c:ingots/copper). Tags cannot tell metadata apart: a
         // name this item was registered under at some metadata is in the tag of the whole item (Mariculture's materials item carried every
         // one of its subtypes' names, dyes included, on each subtype), and the metadata-exact entries above have already answered for it.
-        java.util.Set<Integer> own = itemToIds.get(itemId);
+        java.util.Set<Integer> own = itemToIds.get(stack.getItem());
         for (String name : OreDictBridge.modernNamesFor(stack)) {
             int id = getOreID(name);
             if (own != null && own.contains(id)) continue;
@@ -192,7 +192,19 @@ public class OreDictionary {
     public static void initVanillaEntries() {
     }
 
+    /** Forge: numbers changed, so the maps that are keyed by them are made again. */
     public static void rebakeMap() {
+        // a finished map takes the old one's place: a tooltip on the client's thread may ask while the server's changes the numbers
+        Map<Integer, List<Integer>> baked = new HashMap<>();
+        byItem.forEach((item, metas) -> {
+            int itemId = Item.getIdFromItem(item);
+            metas.forEach((meta, ids) -> {
+                int key = meta < 0 ? itemId : itemId | (meta + 1) << 16;
+                List<Integer> list = baked.computeIfAbsent(key, k -> new ArrayList<>());
+                for (Integer id : ids) if (!list.contains(id)) list.add(id);
+            });
+        });
+        stackToId = baked;
     }
 
     public static ArrayList<ItemStack> getOres(Integer id) {
@@ -267,7 +279,7 @@ public class OreDictionary {
         int meta = copy.getItemDamage() == WILDCARD_VALUE ? -1 : copy.getItemDamage();
         List<Integer> mine = byItem.computeIfAbsent(copy.getItem(), k -> new HashMap<>()).computeIfAbsent(meta, k -> new ArrayList<>());
         if (!mine.contains(id)) mine.add(id);
-        itemToIds.computeIfAbsent(Item.getIdFromItem(copy.getItem()), k -> new java.util.HashSet<>()).add(id);
+        itemToIds.computeIfAbsent(copy.getItem(), k -> new java.util.HashSet<>()).add(id);
         OreDictBridge.onRegister(name, copy);
         org.kylebeep.legacyconnector.core.crossversion.CrossOreDict.changed("1.7.10");
         if (name.startsWith("stone") && copy.getItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock stone && copy.getItemDamage() != WILDCARD_VALUE) {
@@ -308,7 +320,7 @@ public class OreDictionary {
     public static Object mcc$ingredient(Object o) {
         if (o == null || o instanceof ItemStack || o instanceof String || o instanceof java.util.List) return o;
         try {
-            java.lang.reflect.Method m = o.getClass().getMethod("asItemStack");
+            java.lang.reflect.Method m = Declared.publicMethod(o.getClass(), "asItemStack");
             if (ItemStack.class.isAssignableFrom(m.getReturnType())) {
                 Object stack = m.invoke(o);
                 if (stack != null) return stack;

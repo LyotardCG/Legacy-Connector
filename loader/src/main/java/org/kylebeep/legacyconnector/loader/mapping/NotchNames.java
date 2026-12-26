@@ -14,7 +14,7 @@ import java.util.Map;
  * {@code legacy/1.6.4/notch.txt}, written by {@code tools/extract_legacy_signatures.py 1.6.4} from the client jar and the MCP joined.srg:
  * <pre>
  * C notchClass mcpClass notchSuper notchInterfaces,...
- * F notchOwner notchName srgName
+ * F notchOwner notchName srgName [notchDescriptor]
  * M notchOwner notchName notchDescriptor srgName
  * </pre>
  * A member is looked up on its owner and then up the owner's supertypes, which for a mod's own subclass of a vanilla class
@@ -28,8 +28,12 @@ public final class NotchNames {
     /** MCP class name to notch name, for walking up from a Forge class (not obfuscated) into the vanilla interfaces it extends. */
     private final Map<String, String> byMcp = new HashMap<>();
     private org.kylebeep.legacyconnector.loader.synth.LegacyHierarchyData hierarchy;
+    private org.kylebeep.legacyconnector.loader.LegacyVersion version;
     private final Map<String, String> fields = new HashMap<>();
+    /** SRG field name to its obfuscated descriptor, in the tables that carry it (1.8.9, which has no field list of its own in {@code LegacyFields}). */
+    private final Map<String, String> fieldTypes = new HashMap<>();
     private final Map<String, String> methods = new HashMap<>();
+    private java.util.Set<String> srgNames;
 
     /** The 1.6.4 table. */
     public static NotchNames get() {
@@ -67,6 +71,7 @@ public final class NotchNames {
                     }
                     case "F" -> {
                         if (p.length >= 4) n.fields.put(p[1] + "." + p[2], p[3]);
+                        if (p.length >= 5) n.fieldTypes.put(p[3], p[4]);
                     }
                     case "M" -> {
                         if (p.length >= 5) n.methods.put(p[1] + "." + p[2] + p[3], p[4]);
@@ -79,6 +84,7 @@ public final class NotchNames {
         }
         for (org.kylebeep.legacyconnector.loader.LegacyVersion v : org.kylebeep.legacyconnector.loader.LegacyVersion.values()) {
             if (v.id().equals(versionId)) {
+                n.version = v;
                 n.hierarchy = org.kylebeep.legacyconnector.loader.synth.LegacyHierarchyData.forVersion(v);
                 if (v.flatNames()) {
                     // the hierarchy data uses packaged names; this table lists the flat net/minecraft/src names (1.4.7): index both
@@ -97,6 +103,13 @@ public final class NotchNames {
             "codechicken/nei/recipe/GuiCraftingRecipe", "net/minecraft/client/gui/inventory/GuiContainer",
             "codechicken/nei/recipe/GuiUsageRecipe", "net/minecraft/client/gui/inventory/GuiContainer");
 
+    /**
+     * Classes older than this table that the layer provides under a name of its own ({@code s} rows of {@code manual-aliases.tsv}): their game superclass. The 1.2.5 stage has given
+     * the overrides of a mod's subclass this version's notch names already, and the walk has to get past the class to find them.
+     */
+    private static final Map<String, String> LAYER_CLASSES = Map.of("net/minecraft/src/EntityDragonBase", "net/minecraft/src/EntityLiving",
+            "EntityRendererProxy", "net/minecraft/client/renderer/EntityRenderer");   // ModLoader's, named without a package by obfuscated jars
+
     /** The supertypes of a class this table does not list (a Forge class such as ISidedInventory), in notch names where they have one: from the version's API data. */
     private String[] upFromHierarchy(String owner) {
         if (hierarchy == null || owner.indexOf('/') < 0 && classes.containsKey(owner)) return null;
@@ -104,6 +117,8 @@ public final class NotchNames {
         // Forge 3.x's classes (forge/ISidedInventory) live in net/minecraft/src/forge of the shim; the API data lists the later package
         if (entry == null && owner.startsWith("net/minecraft/src/forge/")) entry = hierarchy.get("net/minecraftforge/common/" + owner.substring("net/minecraft/src/forge/".length()));
         if (entry == null) {
+            String layered = byMcp.get(LAYER_CLASSES.getOrDefault(owner, ""));
+            if (layered != null) return new String[] {layered};
             // NEI's own screens extend a vanilla one (NEI's coremod made them GuiContainers): the fields a handler reads off them (xSize, width, ...) are the vanilla ones
             String vanilla = NEI_SCREENS.get(owner);
             String notchSuper = vanilla == null ? null : byMcp.get(vanilla);
@@ -146,6 +161,15 @@ public final class NotchNames {
         return outer == null ? null : outer + mcp.substring(inner);
     }
 
+    /** Does a game member of this version have this SRG name ({@code func_71857_b}, {@code field_70170_p})? */
+    public synchronized boolean hasSrgName(String name) {
+        if (srgNames == null) {
+            srgNames = new java.util.HashSet<>(fields.values());
+            srgNames.addAll(methods.values());
+        }
+        return srgNames.contains(name);
+    }
+
     /** The MCP class name of a notch class name (no package), or null. */
     public String mcpClass(String notch) {
         return classes.get(notch);
@@ -158,6 +182,59 @@ public final class NotchNames {
 
     public String field(String owner, String name, Map<String, String[]> locals) {
         return find(owner, name, "", fields, locals, 0);
+    }
+
+    /**
+     * The SRG field name of a reference with its descriptor. The obfuscator gave a class and its superclass the same letter for fields of different types ({@code d} is the
+     * attribute map of EntityLivingBase and the fire ticks of Entity); the JVM tells them apart by the descriptor, so a hit of another type does not end the walk. When no
+     * field on the way has the type (one retyped by a patch), the nearest of that name is the answer, as without a descriptor.
+     */
+    public String field(String owner, String name, String desc, Map<String, String[]> locals) {
+        String typed = desc == null ? null : findTyped(owner, name, desc, locals, 0);
+        return typed != null ? typed : field(owner, name, locals);
+    }
+
+    /** The SRG field name of a reference by name and type alone, as Forge looked it up: null when no field on the way has both. */
+    public String typedField(String owner, String name, String desc, Map<String, String[]> locals) {
+        return findTyped(owner, name, desc, locals, 0);
+    }
+
+    private String findTyped(String owner, String name, String desc, Map<String, String[]> locals, int depth) {
+        if (owner == null || depth > 24) return null;
+        if (owner.indexOf('/') > 0) {
+            String notch = notchClass(owner);
+            if (notch != null) owner = notch;
+        }
+        String hit = fields.get(owner + "." + name);
+        if (hit != null && sameType(hit, desc)) return hit;
+        String[] up = supers.get(owner);
+        if (up == null && locals != null) up = locals.get(owner);
+        if (up == null) up = upFromHierarchy(owner);
+        if (up == null) return null;
+        for (String s : up) {
+            String r = findTyped(s, name, desc, locals, depth + 1);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    /** Whether the field with this SRG name has the type of the (obfuscated) descriptor; true when its type is not known. */
+    private boolean sameType(String srg, String desc) {
+        String listed = fieldTypes.get(srg);
+        if (listed != null) return listed.equals(desc);
+        var known = version == null ? null : org.kylebeep.legacyconnector.loader.synth.LegacyFields.bySrg(version, srg);
+        if (known == null) return true;
+        StringBuilder readable = new StringBuilder();
+        for (int i = 0; i < desc.length(); i++) {
+            char ch = desc.charAt(i);
+            readable.append(ch);
+            if (ch != 'L') continue;
+            int end = desc.indexOf(';', i);
+            String type = desc.substring(i + 1, end);
+            readable.append(classes.getOrDefault(type, type)).append(';');
+            i = end;
+        }
+        return readable.toString().equals(known.desc());
     }
 
     private String find(String owner, String name, String desc, Map<String, String> table, Map<String, String[]> locals, int depth) {

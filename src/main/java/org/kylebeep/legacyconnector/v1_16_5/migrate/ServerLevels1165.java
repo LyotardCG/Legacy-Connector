@@ -61,6 +61,11 @@ public final class ServerLevels1165 {
         return level.getBiome(pos).value().getModifiedClimateSettings().downfall() > 0.85F;
     }
 
+    /** The same of a common level: it was on {@code Level} up to 1.19.2. */
+    public static boolean isHumidAt(net.minecraft.world.level.Level level, BlockPos pos) {
+        return level.getBiome(pos).value().getModifiedClimateSettings().downfall() > 0.85F;
+    }
+
     /** {@code makeObsidianPlatform(level)}: the End's arrival platform below its spawn point (1.17+ build it with the end platform feature). */
     public static void makeObsidianPlatform(ServerLevel level) {
         EndPlatformFeature.createEndPlatform(level, ServerLevel.END_SPAWN_POINT.below(), true);

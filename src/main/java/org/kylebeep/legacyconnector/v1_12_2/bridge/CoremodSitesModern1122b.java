@@ -11,6 +11,7 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackLinkedSet;
 import net.minecraft.world.item.Items;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Site;
 
@@ -111,7 +112,7 @@ public final class CoremodSitesModern1122b {
         Field found = null;
         for (Class<?> c = type; c != null && c != Object.class && c != legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.class;
                 c = c.getSuperclass()) {
-            for (Field f : c.getDeclaredFields()) {
+            for (Field f : Declared.fields(c)) {
                 int m = f.getModifiers();
                 if (f.getType() != valueType || !Modifier.isPublic(m) || Modifier.isStatic(m) || Modifier.isFinal(m)) continue;
                 if (found != null) return Optional.empty(); // two candidates: the amount is not known

@@ -22,6 +22,11 @@ public final class PackFiles1165 {
         return FILE_PACK_LOGGER;
     }
 
+    /** 1.17's {@code ServerAddressResolver.LOGGER}. */
+    public static org.apache.logging.log4j.Logger addressLogger() {
+        return org.apache.logging.log4j.LogManager.getLogger("net.minecraft.client.multiplayer.resolver.ServerAddressResolver");
+    }
+
     /** 1.16's {@code super(file)} of a subclass, first argument of the host constructor: the pack named after its file. */
     public static PackLocationInfo location(File file) {
         String name = file.getName();

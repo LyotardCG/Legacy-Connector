@@ -39,6 +39,7 @@ class ArchivePathsTest {
         for (String n : new String[] {null, "", ".", "../x", "a/../../x", "a\\..\\..\\x", "/x", "\\x", "\\\\host\\x", "C:\\x", "C:x", ".. /x"}) {
             assertNull(ArchivePaths.inside(dir, n), () -> "\"" + n + "\"");
         }
+        assertEquals("~" + java.io.File.separator + "game", ArchivePaths.shown(Path.of(System.getProperty("user.home"), "game")));
         assertTrue(ArchivePaths.staysInside("a..b/c"));
         assertFalse(ArchivePaths.staysInside("a/../b"));
     }

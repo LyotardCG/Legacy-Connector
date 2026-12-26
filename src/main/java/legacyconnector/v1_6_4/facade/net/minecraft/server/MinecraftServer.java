@@ -59,4 +59,13 @@ public final class MinecraftServer {
         self.getCommandManager().executeCommand(self, command);
         return "";
     }
+
+    /**
+     * 1.2.5's dedicated server, the static question {@code a(MinecraftServer)} (the join table has no name for it): the only yes or no the server class
+     * answers about a server given to it. Mods ask it from their server tick before they do the tick's work. A mod can only be asking while the server runs,
+     * so a running server answers yes; no would switch the mod's tick off.
+     */
+    public static boolean mcc125$m_7569445(legacyconnector.v1_7_10.net.minecraft.server.MinecraftServer server) {
+        return server.mcc$modern().isRunning();
+    }
 }

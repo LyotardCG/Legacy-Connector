@@ -17,4 +17,9 @@ public final class EntityMinecart {
     public static ItemStack getStackInSlot(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityMinecart self, int slot) {
         return self instanceof IInventory inventory && slot >= 0 && slot < inventory.getSizeInventory() ? inventory.getStackInSlot(slot) : null;
     }
+
+    /** 1.5.2's {@code setMinecartName} under its SRG name. */
+    public static void func_96094_a(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityMinecart self, String name) {
+        self.setMinecartName(name);
+    }
 }

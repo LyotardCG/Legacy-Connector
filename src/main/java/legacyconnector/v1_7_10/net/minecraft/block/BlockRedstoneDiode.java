@@ -22,6 +22,7 @@ public class BlockRedstoneDiode extends legacyconnector.v1_7_10.net.minecraft.bl
     protected BlockRedstoneDiode(boolean p0) {
         this(legacyconnector.v1_7_10.net.minecraft.block.material.Material.circuits);
         this.isRepeaterPowered = p0;
+        setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 0.125F, 1.0F);
     }
 
     /** The strongest redstone signal arriving at the two sides of the diode (1.7.10's getPowerOnSides). */

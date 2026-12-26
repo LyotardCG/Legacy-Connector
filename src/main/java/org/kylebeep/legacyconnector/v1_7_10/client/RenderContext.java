@@ -1,5 +1,6 @@
 package org.kylebeep.legacyconnector.v1_7_10.client;
 
+import org.kylebeep.legacyconnector.core.client.PendingBatches;
 import org.kylebeep.legacyconnector.core.flags.Flags;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -40,9 +41,13 @@ public final class RenderContext {
 
     /** {@code open}: the matrices this frame's legacy code pushed and has not popped yet (what the frame may still pop at its end). */
     private record Frame(GuiGraphics gui, PoseStack pose, MultiBufferSource buffers, int light, int overlay, PoseStack.Pose base, boolean locked,
-            int kind, boolean exactDepthState, int[] open, boolean isolated) {
+            int kind, boolean exactDepthState, int[] open, boolean isolated, DrawOrder order) {
         Frame(GuiGraphics gui, PoseStack pose, MultiBufferSource buffers, int light, int overlay, PoseStack.Pose base, boolean locked, int kind) {
             this(gui, pose, buffers, light, overlay, base, locked, kind, false, new int[1], false);
+        }
+        Frame(GuiGraphics gui, PoseStack pose, MultiBufferSource buffers, int light, int overlay, PoseStack.Pose base, boolean locked, int kind, boolean exactDepthState,
+                int[] open, boolean isolated) {
+            this(gui, pose, buffers, light, overlay, base, locked, kind, exactDepthState, open, isolated, new DrawOrder());
         }
         Frame(GuiGraphics gui, PoseStack pose, MultiBufferSource buffers, int light, int overlay, PoseStack.Pose base, boolean locked, int kind, boolean exactDepthState) {
             this(gui, pose, buffers, light, overlay, base, locked, kind, exactDepthState, new int[1], false);
@@ -51,11 +56,12 @@ public final class RenderContext {
 
     /** Matrix state owned by the caller of a GUI frame, including a surrounding legacy projection. */
     private record GuiMatrices(int mode, org.joml.Matrix4f projection, java.util.List<org.joml.Matrix4f> projectionStack,
-            org.joml.Matrix4f texture, java.util.List<org.joml.Matrix4f> textureStack) {}
+            org.joml.Matrix4f texture, java.util.List<org.joml.Matrix4f> textureStack, org.joml.Matrix4f basePose, org.joml.Matrix3f baseNormal) {}
 
     private static void beginMatrixScope(State s, PoseStack pose) {
         s.guiMatrices.push(new GuiMatrices(s.matrixMode, s.projection == null ? null : new org.joml.Matrix4f(s.projection),
-                copyMatrices(s.projectionStack), s.textureMatrix == null ? null : new org.joml.Matrix4f(s.textureMatrix), copyMatrices(s.textureStack)));
+                copyMatrices(s.projectionStack), s.textureMatrix == null ? null : new org.joml.Matrix4f(s.textureMatrix), copyMatrices(s.textureStack),
+                new org.joml.Matrix4f(pose.last().pose()), new org.joml.Matrix3f(pose.last().normal())));
         pose.pushPose();
     }
 
@@ -89,6 +95,7 @@ public final class RenderContext {
         VertexConsumer lineBuffer;
         boolean lineBufferDepth;
         float lineBufferWidth;
+        boolean lineBufferAdditive;
         int lineBufferProgram;
         /** glLineWidth as the mod last set it, 0 if it set none. */
         float lineWidth;
@@ -97,6 +104,8 @@ public final class RenderContext {
         final Deque<Frame> frames = new ArrayDeque<>();
         final Deque<GuiMatrices> guiMatrices = new ArrayDeque<>();
         Capture capture;
+        /** The render type the draw being emitted went to, when {@link #holdable} (see GuiHold). */
+        RenderType drawType;
         final Deque<float[]> itemBrightness = new ArrayDeque<>();
         /** The slot's own pose while an item renderer draws a flat slot icon, else null (see {@link #setFlatSlot}). */
         PoseStack.Pose flatSlot;
@@ -127,10 +136,14 @@ public final class RenderContext {
         /** GL_FOG: sky geometry fogs by it, world geometry through LegacyFixedFunction (on: the frame's or the legacy code's own fog; off: none). */
         boolean fog = true;
         /**
-         * GL_CULL_FACE as legacy code set it in this context, with glCullFace and glFrontFace: carried by the render types (see stated). Off when a
-         * context starts, as the emulation always drew legacy geometry from both sides; only legacy code that switches it on itself culls.
+         * GL_CULL_FACE as legacy code set it in this context, with glCullFace and glFrontFace: carried by the render types (see stated), of raw
+         * geometry and of model boxes. Off when a
+         * world context starts, as the emulation always drew legacy geometry from both sides; a hosted screen starts with it on; an item drawn by an item renderer or a block handler starts with
+         * 1.7.10's value (LegacyItemRenderer.culls).
          */
         boolean cull;
+        /** The old game had GL_CULL_FACE on where this context starts and legacy code has not set it since: see {@link #startCulled}. */
+        boolean startCulled;
         int cullFace = 1029; // GL_BACK
         int frontFace = 2305; // GL_CCW
         /** glShadeModel(GL_FLAT): every corner of a primitive takes its provoking vertex's colour (see quad). */
@@ -147,9 +160,16 @@ public final class RenderContext {
         /** Additive with the source weighted by alpha (GL_SRC_ALPHA, GL_ONE) rather than GL_ONE, GL_ONE. */
         boolean additiveAlpha;
         boolean lighting = true;
-        /** In a slot: the normal unlit quads get, halfway between the slot's two lights (see {@link #beginSlotItem}); null elsewhere. */
-        float[] slotNormal;
+        /** In a slot: the lights it is drawn with (see {@link #beginSlotItem}), else null. */
+        SlotLight slotLight;
+        /** The old lights as RenderHelper set them under a matrix of the item or screen being drawn; null: those of the item's slot. */
+        SlotLight.Lights oldLights;
+        /** Legacy code switched GL lighting on or off in this screen; until then the flag says nothing (screens began with it off). */
+        boolean guiLighting;
         int forcedLight = -1;
+        /** The overlay (hurt red, flash white) of the living model being drawn in place of the frame's, or -1 ({@link #beginTint}). */
+        int tintOverlay = -1;
+        final ConstantMix constantMix = new ConstantMix();
         /** The emulated active texture unit, relative to GL_TEXTURE0. */
         int activeUnit;
         /** GL textures legacy code bound on units 1-31 (index = unit; 0 for none): what a bound legacy program's samplers read (see LegacyProgramDraw). */
@@ -173,6 +193,8 @@ public final class RenderContext {
         int matrixMode = GL_MODELVIEW;
         /** The emulated texture matrix applied to legacy texture coordinates; null is the identity. */
         org.joml.Matrix4f textureMatrix;
+        /** A player skin of the modern square layout that legacy 64x32 model boxes are drawn with ({@link #bindModernSkin}). */
+        ResourceLocation squareSkin;
         final Deque<org.joml.Matrix4f> textureStack = new ArrayDeque<>();
         /** Emulated glTexGen per texture coordinate S, T, R, Q (end-portal style effects): enabled, mode, object and eye planes. */
         final boolean[] texGenOn = new boolean[4];
@@ -194,6 +216,10 @@ public final class RenderContext {
         com.mojang.blaze3d.vertex.VertexSorting savedSorting;
         org.joml.Matrix4f savedModelView;
         PoseStack.Pose foldedPose;
+        /** How far the folded base was moved to the old GUI depth ({@link LegacyGuiDepth}); taken back when the projection ends. */
+        float guiDepthShift;
+        /** The depth of {@link #foldedPose} when the projection began; NaN when the code had loaded the identity (see {@link LegacyGuiDepth#untouched}). */
+        float foldedDepth = Float.NaN;
         /** The legacy code loaded the identity into the model-view before starting its own projection (a HUD that draws in normalised coordinates). */
         boolean modelIdentityPending;
         /** Scratch for {@link #quad}: the corners with the texture matrix applied. */
@@ -210,6 +236,12 @@ public final class RenderContext {
         long drawColor;
         /** The real GL state legacy code changed in this thread's outermost context, put back when it ends. */
         final LegacyGlState gl = new LegacyGlState();
+        /** What may stay batched over a change of the depth mask. */
+        final HeldBatch held = new HeldBatch();
+        /** The type picked last carries its masks, and batches of it can be one ({@link HeldBatch}). */
+        boolean carriesMasks;
+        /** glBlendColor: all zero, as GL starts. */
+        boolean blendConstantZero = true;
     }
 
     private static final ThreadLocal<State> STATE = ThreadLocal.withInitial(State::new);
@@ -218,11 +250,27 @@ public final class RenderContext {
 
     private static volatile Cached cached;
 
+    /** Told once, before the render thread uses the emulated GL state the next time. */
+    private static Runnable firstUse;
+
+    /** Runs {@code told} before the render thread's next use of the emulated GL state (null: no longer). */
+    public static void onFirstUse(Runnable told) {
+        firstUse = told;
+    }
+
+    private static void firstUse() {
+        if (!RenderSystem.isOnRenderThread()) return;
+        Runnable told = firstUse;
+        firstUse = null;
+        if (told != null) told.run();
+    }
+
     /**
      * This thread's state. The render thread asks for it several times per emulated GL call (a wireframe is thousands of calls per frame) and a
      * ThreadLocal lookup in a crowded thread map was the biggest single cost of drawing one: the last thread's state is kept beside it.
      */
     private static State st() {
+        if (firstUse != null) firstUse();
         Thread t = Thread.currentThread();
         Cached c = cached;
         if (c != null && c.thread == t) return c.state;
@@ -331,7 +379,7 @@ public final class RenderContext {
     public static void flushPending() {
         if (!RenderSystem.isOnRenderThread()) return;
         State s = st();
-        if (s != null && s.frames != null && !s.frames.isEmpty()) flushBatch(s);
+        if (s != null && s.frames != null && !s.frames.isEmpty()) flushBatch(s, "a program or target change");
     }
 
     private static Deque<Frame> frames() {
@@ -374,6 +422,7 @@ public final class RenderContext {
     }
 
     public static void beginGui(GuiGraphics gui) {
+        GuiHold.settle();
         boolean locked = lockRender();
         State s = st();
         if (s.frames.isEmpty()) legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator.mcc$get$instance().mcc$reset();
@@ -402,6 +451,7 @@ public final class RenderContext {
     }
 
     public static void beginItem(PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        GuiHold.settle();
         float[] saved = {legacyconnector.v1_7_10.net.minecraft.client.renderer.OpenGlHelper.lastBrightnessX,
                 legacyconnector.v1_7_10.net.minecraft.client.renderer.OpenGlHelper.lastBrightnessY};
         boolean locked = lockRender(ITEM_LOCK);
@@ -413,7 +463,7 @@ public final class RenderContext {
         boolean isolated = !s.guiMatrices.isEmpty();
         if (isolated) beginMatrixScope(s, pose);
         if (s.frames.isEmpty()) s.activeUnit = 0; // 1.7.10's renderer selected the default texture unit again every frame: a mod that left the lightmap unit active must not drop later binds (DragonAPI binds its GUI art by raw id)
-        s.frames.push(new Frame(null, pose, buffers, light, overlay, pose.last(), locked, KIND_WORLD, false, new int[1], isolated));
+        s.frames.push(new Frame(null, pose, plain(buffers), light, overlay, pose.last(), locked, KIND_WORLD, false, new int[1], isolated));
         resetColor(s);
     }
 
@@ -438,6 +488,7 @@ public final class RenderContext {
 
     /** Opt in when original multipass world rendering requires its precise depth and alpha-blend state. */
     public static void beginWorld(PoseStack pose, MultiBufferSource buffers, int light, int overlay, int kind, boolean exactDepthState) {
+        GuiHold.settle();
         boolean locked = lockRender();
         State s = st();
         if (s.frames.isEmpty()) {
@@ -451,7 +502,7 @@ public final class RenderContext {
         boolean isolated = !s.guiMatrices.isEmpty();
         if (isolated) beginMatrixScope(s, pose);
         if (s.frames.isEmpty()) s.activeUnit = 0; // 1.7.10's renderer selected the default texture unit again every frame: a mod that left the lightmap unit active must not drop later binds (DragonAPI binds its GUI art by raw id)
-        s.frames.push(new Frame(null, pose, buffers, light, overlay, pose.last(), locked, kind, exactDepthState, new int[1], isolated));
+        s.frames.push(new Frame(null, pose, plain(buffers), light, overlay, pose.last(), locked, kind, exactDepthState, new int[1], isolated));
         // 1.7.10 entered renderSky with the sky fog on; a sky renderer turns it off for its sun, moon and stars
         if (kind == KIND_SKY) {
             s.fog = true;
@@ -461,9 +512,11 @@ public final class RenderContext {
     }
 
     public static void end() {
+        GuiHold.settle();
         State s = st();
+        if (s.held.held()) drawHeld(s);
         Frame f = s.frames.pop();
-        if (s.frames.isEmpty()) s.hitTint = -1;
+        f.order.end();
         GuiMatrices guiMatrices = f.isolated ? s.guiMatrices.pop() : null;
         try {
             try {
@@ -475,7 +528,7 @@ public final class RenderContext {
                             // A failing callback may leave geometry queued while its stencil is active.
                             // Draw it on this target before restoring the caller's stencil state.
                             try {
-                                if (s.gl.saved(LegacyGlState.STENCIL) && gui(s) != null) flushBatch(s);
+                                if (s.gl.saved(LegacyGlState.STENCIL) && gui(s) != null) flushBatch(s, "the end of a stencil screen");
                             } finally {
                                 resetMatrixModes(s);
                             }
@@ -620,7 +673,8 @@ public final class RenderContext {
             // rift) is batched too. A change the batch's render types do not carry (colour or depth mask, culling...) must draw what was
             // batched first: the rift's sky was flushed by its next clear under colorMask(false, false, false, true) and lost its colour.
             if (what == 0x0C23 || what == 0x0B72 || what == 0x8009 || what == 0x0B45 || what == 0x0B46 || what == 32823 || what == 3058
-                    || what == 3089 || what == 2960 || what == 2884) mcc$beforeTargetChange();
+                    || what == 3089 || what == 2960 || what == 2884) mcc$flushIfRenderThread(s, DrawStats.ON ? LegacyGlState.name(what) : null);
+            if (DrawStats.ON) DrawStats.asks(false);
             return;
         }
         int part = switch (what) {
@@ -641,9 +695,86 @@ public final class RenderContext {
             default -> 0;
         };
         if (part == 0) return;
-        if (LegacyGlState.keptByRenderTypes(part)) drawPendingWorldBatch(s);
+        beforeChange(s, part, what, false);
+    }
+
+    /** {@code glDepthMask(on)}: {@link #mcc$beforeGlChange}, without drawing what a depth mask set now cannot change. */
+    public static void mcc$beforeDepthMask(boolean on) {
+        State s = st();
+        if (s.frames.isEmpty()) {
+            mcc$beforeGlChange(0x0B72);
+            return;
+        }
+        // writes are on and stay on: every type leaves them on after its draw, so what is batched can be drawn later as well
+        beforeChange(s, LegacyGlState.DEPTH_MASK, 0x0B72, on && RenderSystem.isOnRenderThread() && com.mojang.blaze3d.platform.GlStateManager.DEPTH.mask || holds(s));
+    }
+
+    /** {@code glColorMask}: {@link #mcc$beforeGlChange}, without drawing what is batched when all channels are written and stay so. */
+    public static void mcc$beforeColorMask(boolean r, boolean g, boolean b, boolean a) {
+        State s = st();
+        if (s.frames.isEmpty()) {
+            mcc$beforeGlChange(0x0C23);
+            return;
+        }
+        var now = com.mojang.blaze3d.platform.GlStateManager.COLOR_MASK;
+        beforeChange(s, LegacyGlState.COLOR_MASK, 0x0C23, r && g && b && a && RenderSystem.isOnRenderThread() && now.red && now.green && now.blue && now.alpha);
+    }
+
+    /** {@code glDisable(cap)}: {@link #mcc$beforeGlChange}, without drawing what is batched when the capability is off already (types that use one switch it off again). */
+    public static void mcc$beforeDisable(int cap) {
+        State s = st();
+        int part = s.frames.isEmpty() || !RenderSystem.isOnRenderThread() ? 0 : switch (cap) {
+            case 32823 -> com.mojang.blaze3d.platform.GlStateManager.POLY_OFFSET.fill.enabled ? 0 : LegacyGlState.POLYGON_OFFSET;
+            case 3058 -> com.mojang.blaze3d.platform.GlStateManager.COLOR_LOGIC.enable.enabled ? 0 : LegacyGlState.LOGIC_OP;
+            case 3089 -> com.mojang.blaze3d.platform.GlStateManager.SCISSOR.mode.enabled ? 0 : LegacyGlState.SCISSOR;
+            default -> 0;
+        };
+        if (part == 0) mcc$beforeGlChange(cap);
+        else beforeChange(s, part, cap, true);
+    }
+
+    /** glBlendColor: a blend function with the constant adds light only while the constant is zero. */
+    public static void mcc$blendConstant(float r, float g, float b, float a) {
+        mcc$beforeGlChange(0x8009);
+        st().blendConstantZero = r == 0 && g == 0 && b == 0 && a == 0;
+    }
+
+    /** Whether the world's batch can wait over a change of the depth mask ({@link HeldBatch}); the next quads look their buffer up again then. */
+    private static boolean holds(State s) {
+        if (!RenderSystem.isOnRenderThread() || gui(s) != null) return false;
+        MultiBufferSource.BufferSource source = batched(s.frames.peek().buffers);
+        if (source == null || source.getClass() != MultiBufferSource.BufferSource.class) return false;
+        if (!s.held.hold(PendingBatches.sharedType(source), PendingBatches.onlySharedStarted(source))) return false;
+        s.drawBuffer = null;
+        s.lineBuffer = null;
+        return true;
+    }
+
+    /** The renderer is done: what waited over its last change of the mask is drawn while its other state is still set, as it was at that change. */
+    private static void drawHeld(State s) {
+        Frame f = s.frames.peek();
+        MultiBufferSource.BufferSource source = f == null ? null : batched(f.buffers);
+        s.drawBuffer = null;
+        s.lineBuffer = null;
+        if (source != null && RenderSystem.isOnRenderThread()) source.endLastBatch();
+    }
+
+    /** {@code same}: what is batched is drawn the same after the change. */
+    private static void beforeChange(State s, int part, int what, boolean same) {
+        if (!same && LegacyGlState.keptByRenderTypes(part)) drawPendingWorldBatch(s, part, DrawStats.ON ? LegacyGlState.name(what) : null);
+        if (DrawStats.ON) DrawStats.asks(false);
         s.gl.save(part);
     }
+
+    /** The sheets items and blocks are drawn into, solid ones first, each with its glint after it. */
+    private static final java.util.function.Supplier<java.util.List<RenderType>> FIXED_SHEETS = com.google.common.base.Suppliers.memoize(() -> java.util.List.of(
+            net.minecraft.client.renderer.Sheets.solidBlockSheet(), net.minecraft.client.renderer.Sheets.cutoutBlockSheet(),
+            net.minecraft.client.renderer.Sheets.bannerSheet(), net.minecraft.client.renderer.Sheets.shieldSheet(),
+            net.minecraft.client.renderer.Sheets.bedSheet(), net.minecraft.client.renderer.Sheets.shulkerBoxSheet(),
+            net.minecraft.client.renderer.Sheets.signSheet(), net.minecraft.client.renderer.Sheets.hangingSignSheet(),
+            net.minecraft.client.renderer.Sheets.chestSheet(), net.minecraft.client.renderer.Sheets.translucentItemSheet(),
+            net.minecraft.client.renderer.Sheets.translucentCullBlockSheet(), RenderType.armorEntityGlint(), RenderType.glint(),
+            RenderType.glintTranslucent(), RenderType.entityGlint(), RenderType.entityGlintDirect()))::get;
 
     /**
      * Draws what the world's shared buffer still holds before a real GL state change that render types do not set themselves. A modern
@@ -651,16 +782,35 @@ public final class RenderContext {
      * after glDepthMask(false)) it was drawn with that code's state: chests with their own render type lost their depth writes and looked
      * inside out for as long as a duct attachment was held. Legacy GL drew immediately, so what came before keeps the old state.
      */
-    private static void drawPendingWorldBatch(State s) {
+    private static void drawPendingWorldBatch(State s, int part, String reason) {
         if (!RenderSystem.isOnRenderThread() || gui(s) != null) return;
         MultiBufferSource.BufferSource source = batched(s.frames.peek().buffers);
         if (source != null) {
             s.drawBuffer = null;
             s.lineBuffer = null;
+            if (!DrawStats.ON && PendingBatches.nothingStarted(source)) return;
+            Object outer = DrawStats.ON ? DrawStats.begin(reason, PendingBatches.sharedType(source)) : null;
+            try {
+                drawBefore(source, part);
+            } finally {
+                if (DrawStats.ON) DrawStats.end(outer);
+            }
+        }
+    }
+
+    /**
+     * The block, item, shield, chest and glint sheets have buffers of their own, which endLastBatch never ends: an item or block drawn inside a
+     * legacy stencil pass came out later, outside it (the sword, stone and glass held before a mod's mirror). endBatch() ends the shared one and
+     * then all of those, in the game's order. A subclass has its own idea of endBatch(): Iris's source, in place of the game's while the level is
+     * drawn (with or without a shader pack), keeps everything for one ordered draw and answers the two smaller calls with nothing. It is asked for
+     * that draw only before a change no render type carries; the others travel in the layer's types and leave its batching alone.
+     */
+    static void drawBefore(MultiBufferSource.BufferSource source, int part) {
+        if (source.getClass() == MultiBufferSource.BufferSource.class || LegacyGlState.carriedByNoType(part)) {
+            source.endBatch();
+        } else {
             source.endLastBatch();
-            // the item sheet is one of the source's fixed buffers, which endLastBatch never ends: 1.12 item renderers draw their models into it,
-            // and an item drawn inside a legacy stencil pass came out later, outside it (the items reflected by The Betweenlands' Beam Origin)
-            source.endBatch(net.minecraft.client.renderer.Sheets.translucentItemSheet());
+            for (var sheet : FIXED_SHEETS.get()) source.endBatch(sheet);
         }
     }
 
@@ -752,7 +902,7 @@ public final class RenderContext {
     private static void clipChanged(State s) {
         s.clip = s.clipMask == 0 ? null : new LegacyFixedFunction.Clip(s.clipPlanes, s.clipMask);
         s.drawBuffer = null; // the next quads pick their type again: it carries the planes
-        if (gui(s) != null) flushBatch(s);
+        if (gui(s) != null) flushBatch(s, "a clip plane");
     }
 
     public static void readModelView(java.nio.FloatBuffer out) {
@@ -849,6 +999,24 @@ public final class RenderContext {
         return mc.renderBuffers().bufferSource();
     }
 
+    /** {@link #buffers(State)} for the geometry of a renderer in the world: its solid and blended types keep the order it draws them in ({@link DrawOrder}). */
+    private static MultiBufferSource orderedBuffers(State s) {
+        MultiBufferSource buffers = buffers(s);
+        Frame f = s.frames.peek();
+        if (f == null || f.gui != null || f.kind != KIND_WORLD || !RenderSystem.isOnRenderThread() || IrisState.compatShadowPass()) return buffers;
+        MultiBufferSource.BufferSource source = batched(IrisState.unwrapped(buffers));
+        return source == null ? buffers : type -> {
+            RenderType given = f.order.next(type, s.blend, buffers, source, held -> {
+                s.drawBuffer = null;
+                s.lineBuffer = null;
+                held.endLastBatch();
+            });
+            VertexConsumer buffer = buffers.getBuffer(given); // draws a held batch of another type first, which still has to know it was held
+            s.held.given(given, s.carriesMasks);
+            return buffer;
+        };
+    }
+
     public static int light() {
         Frame f = frames().peek();
         return f == null ? LightTexture.FULL_BRIGHT : f.light;
@@ -857,6 +1025,7 @@ public final class RenderContext {
     /** The context light, or the light a mod forced with OpenGlHelper.setLightmapTextureCoords / Tessellator.setBrightness (glow parts of a model). */
     public static int lightOrForced() {
         State s = st();
+        if (!s.lightmap) return LightTexture.FULL_BRIGHT; // lightmap unit off: no brightness is applied
         return s.forcedLight >= 0 ? s.forcedLight : light();
     }
 
@@ -866,13 +1035,29 @@ public final class RenderContext {
     }
 
     private static int overlay(State s, Frame f) {
-        return s.hitTint >= 0 ? s.hitTint : f.overlay;
+        return s.tintOverlay >= 0 ? s.tintOverlay : f.overlay;
     }
 
-    /** What is drawn from now on is tinted with this hit colour ({@link HitTint#coords}); -1: with the entity's own again. */
-    public static void setHitTint(int coords) {
-        State s = st();
-        s.hitTint = s.frames.isEmpty() ? -1 : coords;
+    /**
+     * Lays the red of a hurt entity and the ARGB colour of a living renderer's {@code getColorMultiplier} over whatever is drawn until {@link #endTint};
+     * false (nothing to end) when there is neither. The entity is the one the renderer draws, which need not be the one the game asked to draw (a
+     * multipart boss drawn by one of its parts). A hurt model keeps its red, which the overlay texture cannot mix with white.
+     */
+    public static boolean beginTint(int argb, boolean hurt) {
+        var tint = org.kylebeep.legacyconnector.core.client.LivingTint.of(argb);
+        if (tint == null && !hurt) return false;
+        st().tintOverlay = OverlayTexture.pack(tint == null ? 0 : tint.white(), OverlayTexture.v(hurt));
+        if (tint != null && tint.coloured()) color(tint.r(), tint.g(), tint.b(), 1.0F);
+        return true;
+    }
+
+    public static void endTint() {
+        st().tintOverlay = -1;
+        color(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    static ConstantMix constantMix() {
+        return st().constantMix;
     }
 
     /** This thread's glBegin/glEnd vertices (GL11's immediate mode). */
@@ -909,6 +1094,19 @@ public final class RenderContext {
     public static void bindTexture(ResourceLocation rl) {
         // the resources being reloaded are not visible yet while the pack is built (mods bind textures in TextureStitchEvent.Pre)
         if (org.kylebeep.legacyconnector.core.pack.GeneratedPack.building()) return;
+        bindNow(rl);
+    }
+
+    /**
+     * Binds a GL texture the mod made itself. It needs no resources, so it is never put off: a mod that binds its new texture, sets its
+     * parameters and uploads the image would otherwise write into the texture bound before (the block atlas, whose animated sprites then
+     * failed to upload every tick).
+     */
+    public static void bindRawTexture(int glId) {
+        bindNow(RawGlTextures.location(glId));
+    }
+
+    private static void bindNow(ResourceLocation rl) {
         // the vanilla sheets 1.20.2 split into sprites, composed the first time they are bound by any path (1.12's GuiUtils binds the button
         // sheet here directly: Techguns' redstone and security buttons drew the missing texture as their frame)
         if (rl != null && "minecraft".equals(rl.getNamespace())) {
@@ -1132,11 +1330,11 @@ public final class RenderContext {
     public static void setBlend(boolean on) {
         State s = st();
         if (on == s.blend) return;
-        if (gui(s) != null && (s.blendSrc != 770 || s.blendDst != 771)) flushBatch(s);
+        if (gui(s) != null && (s.blendSrc != 770 || s.blendDst != 771)) flushBatch(s, "blending on or off");
         s.blend = on;
     }
 
-    static boolean cull() {
+    public static boolean cull() {
         return st().cull;
     }
 
@@ -1148,6 +1346,7 @@ public final class RenderContext {
      */
     public static void mcc$flushGui(GuiGraphics gui) {
         State s = st();
+        GuiHold.settle();
         gui.flush();
         if (!s.frames.isEmpty()) {
             s.gl.save(LegacyGlState.DEPTH_TEST);
@@ -1204,9 +1403,31 @@ public final class RenderContext {
         else gui.fill(x1, y1, x2, y2, color);
     }
 
+    /**
+     * 1.7.10's and 1.12.2's font renderers set glColor to the text's own colour before each string, so a colour left over from earlier drawing never
+     * reached the text. The modern text is multiplied by the shader colour, which glColor sets in a screen: a text box's grey made the titles after it
+     * dark (Fisk's suit database, #151). Text is drawn with a white shader colour, and the colour set before comes back after it. Null: nothing to undo.
+     */
+    private static float[] mcc$beginText(GuiGraphics gui) {
+        float[] c = com.mojang.blaze3d.systems.RenderSystem.getShaderColor();
+        if (c[0] == 1.0F && c[1] == 1.0F && c[2] == 1.0F && c[3] == 1.0F) return null;
+        float[] before = c.clone();
+        gui.flush();
+        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        return before;
+    }
+
+    private static void mcc$endText(GuiGraphics gui, float[] before) {
+        if (before == null) return;
+        gui.flush();
+        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(before[0], before[1], before[2], before[3]);
+    }
+
     /** gui.drawString (same return value), see-through when the legacy code runs without depth testing. */
     /** {@link #mcc$drawString(GuiGraphics, net.minecraft.client.gui.Font, String, int, int, int, boolean)} for styled text (a legacy font renderer's unicode flag). */
     public static int mcc$drawString(GuiGraphics gui, net.minecraft.client.gui.Font font, net.minecraft.util.FormattedCharSequence text, int x, int y, int argb, boolean shadow) {
+        float[] tint = mcc$beginText(gui);
+        try {
         if (!mcc$guiDepthOff()) return gui.drawString(font, text, x, y, argb, shadow);
         if (org.kylebeep.legacyconnector.client.hud.HudLayout.measuring) {
             org.kylebeep.legacyconnector.client.hud.HudLayout.mark(gui.pose().last().pose(), x, y, x + font.width(text), y + 9);
@@ -1215,9 +1436,14 @@ public final class RenderContext {
                 net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, 0, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
         gui.flush();
         return end;
+        } finally {
+            mcc$endText(gui, tint);
+        }
     }
 
     public static int mcc$drawString(GuiGraphics gui, net.minecraft.client.gui.Font font, String text, int x, int y, int argb, boolean shadow) {
+        float[] tint = mcc$beginText(gui);
+        try {
         if (!mcc$guiDepthOff()) return gui.drawString(font, text, x, y, argb, shadow);
         if (org.kylebeep.legacyconnector.client.hud.HudLayout.measuring) {
             org.kylebeep.legacyconnector.client.hud.HudLayout.mark(gui.pose().last().pose(), x, y, x + font.width(text), y + 9);
@@ -1226,25 +1452,38 @@ public final class RenderContext {
                 net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, 0, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
         gui.flush();
         return end;
+        } finally {
+            mcc$endText(gui, tint);
+        }
     }
 
     /** gui.drawString of a visual-order text (same return value), see-through when the legacy code runs without depth testing. */
     public static int mcc$drawString(GuiGraphics gui, net.minecraft.client.gui.Font font, net.minecraft.util.FormattedCharSequence text, float x, float y,
             int argb, boolean shadow) {
+        float[] tint = mcc$beginText(gui);
+        try {
         if (!mcc$guiDepthOff()) return gui.drawString(font, text, x, y, argb, shadow);
         int end = font.drawInBatch(text, x, y, argb, shadow, gui.pose().last().pose(), gui.bufferSource(),
                 net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, 0, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
         gui.flush();
         return end;
+        } finally {
+            mcc$endText(gui, tint);
+        }
     }
 
     /** gui.drawString of a plain text at float coordinates, see-through when the legacy code runs without depth testing. */
     public static int mcc$drawString(GuiGraphics gui, net.minecraft.client.gui.Font font, String text, float x, float y, int argb, boolean shadow) {
+        float[] tint = mcc$beginText(gui);
+        try {
         if (!mcc$guiDepthOff()) return gui.drawString(font, text, x, y, argb, shadow);
         int end = font.drawInBatch(text, x, y, argb, shadow, gui.pose().last().pose(), gui.bufferSource(),
                 net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, 0, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
         gui.flush();
         return end;
+        } finally {
+            mcc$endText(gui, tint);
+        }
     }
 
     /**
@@ -1252,7 +1491,8 @@ public final class RenderContext {
      * item's depth must not keep the backdrop off it) and the depth test on with GL_LEQUAL and depth writes. Screens rely on it: the
      * achievement-style maps (vanilla's, the Thaumonomicon's) draw the backdrop at z=0, their map tiles behind it at z=-200 with GL_GEQUAL
      * (so tiles write depth only inside the map), then the connection lines and nodes with GL_LEQUAL, which clips them to the map; with
-     * the test off nothing wrote depth and the lines ran out of the book frame over the whole screen.
+     * the test off nothing wrote depth and the lines ran out of the book frame over the whole screen. GL_CULL_FACE is on as well: renderWorld
+     * switched it on again at its end (a machine drawn in a handbook showed the inside of its rear walls, cut off by the page).
      */
     public static void mcc$beginScreenDepth() {
         State s = st();
@@ -1261,6 +1501,9 @@ public final class RenderContext {
         s.depthTest = true;
         s.depthFunc = 515; // GL_LEQUAL
         s.depthWrite = true;
+        s.cull = true;
+        s.cullFace = 1029; // GL_BACK
+        s.frontFace = 2305; // GL_CCW
         com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
         org.lwjgl.opengl.GL11.glEnable(org.lwjgl.opengl.GL11.GL_DEPTH_TEST); // the state cache can be out of step with GL
         com.mojang.blaze3d.systems.RenderSystem.depthFunc(515);
@@ -1319,7 +1562,7 @@ public final class RenderContext {
         State s = st();
         if (src == s.blendSrc && dst == s.blendDst) return;
         // what a screen batched was drawn with the previous function (the function travels with the render type, see stated)
-        if (s.blend && gui(s) != null) flushBatch(s);
+        if (s.blend && gui(s) != null) flushBatch(s, "the blend function");
         s.blendSrc = src;
         s.blendDst = dst;
         // GL_ONE; with the default constant colour (0) one minus that constant is one too (Advanced Lightsabers' blade glow and lightning)
@@ -1356,44 +1599,106 @@ public final class RenderContext {
         if (RenderSystem.isOnRenderThread()) RenderSystem.lineWidth(width);
     }
 
-    private static java.lang.reflect.Field shaderLights;
-    private static boolean shaderLightsMissing;
+    private record Slot(SlotLight light, SlotLight.Lights old, boolean lighting, boolean lightmap) {}
 
     /**
-     * An item renderer starts drawing in a slot: unlit quads face halfway between the two shader lights the slot uses now (flat
-     * or 3D item lighting, both set before the item is drawn and flushed). {@link #endSlotItem} ends it.
+     * An item starts drawing in a slot: its surfaces get the brightness the old slot lights gave them ({@link SlotLight}). GL lighting is on for a
+     * block-like item and off for a flat one ({@code lit}), and the lightmap unit is off, as in every screen and the hotbar: the brightness a renderer
+     * gives its vertices for the world (setBrightness, setLightmapTextureCoords) has no effect. Returns what {@link #endSlotItem} puts back (an item
+     * renderer may draw another slot item).
      */
-    public static void beginSlotItem() {
-        st().slotNormal = slotLightNormal();
+    public static Object beginSlotItem(boolean lit) {
+        State s = st();
+        Slot before = new Slot(s.slotLight, s.oldLights, s.lighting, s.lightmap);
+        s.slotLight = s.slotLight != null ? s.slotLight : SlotLight.current();
+        s.oldLights = null;
+        s.lighting = lit;
+        s.lightmap = false;
+        return before;
     }
 
-    public static void endSlotItem() {
-        st().slotNormal = null;
+    public static void endSlotItem(Object before) {
+        State s = st();
+        Slot b = (Slot) before;
+        s.slotLight = b.light;
+        s.oldLights = b.old;
+        s.lighting = b.lighting;
+        s.lightmap = b.lightmap;
     }
 
-    private static float[] slotLightNormal() {
-        if (shaderLightsMissing) return null;
-        try {
-            if (shaderLights == null) {
-                java.lang.reflect.Field f = RenderSystem.class.getDeclaredField("shaderLightDirections");
-                f.setAccessible(true);
-                shaderLights = f;
-            }
-            org.joml.Vector3f[] lights = (org.joml.Vector3f[]) shaderLights.get(null);
-            if (lights == null || lights.length < 2 || lights[0] == null || lights[1] == null) return null;
-            org.joml.Vector3f sum = new org.joml.Vector3f(lights[0]).add(lights[1]);
-            if (sum.lengthSquared() < 1.0E-6F) return null;
-            sum.normalize();
-            return new float[] {sum.x, sum.y, sum.z};
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            shaderLightsMissing = true;
-            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Render").warn("No shader light directions; unlit slot items keep the world normal", e);
-            return null;
+    /** The lights of the slot a legacy renderer is drawing now, or null. */
+    static SlotLight slotLight() {
+        return st().slotLight;
+    }
+
+    /** The old lights lit surfaces are drawn with now. */
+    static SlotLight.Lights oldLights() {
+        return oldLights(st());
+    }
+
+    private static SlotLight.Lights oldLights(State s) {
+        return s.oldLights != null ? s.oldLights : SlotLight.itemLights();
+    }
+
+    /** The lights the shader has where the old game had others: in slots, and in screens whose code set the lighting; else null. */
+    private static SlotLight shaderLight(State s) {
+        if (gui(s) == null) return s.slotLight;
+        return s.guiLighting && RenderSystem.isOnRenderThread() ? SlotLight.current() : null;
+    }
+
+    /**
+     * A buffer the game's own code draws block or item quads to, for legacy code in the middle of a drawing of its own: the quads take the old light, as
+     * the legacy vertices beside them do (in a slot or screen the old lights', with GL lighting off the full light).
+     */
+    public static VertexConsumer legacyLit(VertexConsumer buffer) {
+        State s = st();
+        if (s.frames.isEmpty() || s.capture != null || !RenderSystem.isOnRenderThread()) return buffer;
+        // a buffer of modelBuffer() has it already
+        if (buffer instanceof SlotNormalConsumer || buffer instanceof UnlitNormalConsumer || buffer instanceof TextureMatrixConsumer) return buffer;
+        SlotLight slot = shaderLight(s);
+        if (slot != null) return new SlotNormalConsumer(buffer, slot, s.lighting, oldLights(s));
+        return s.lighting || gui(s) != null ? buffer : new UnlitNormalConsumer(buffer, unlitNormal(s));
+    }
+
+    /** {@link #buffers} through {@link #legacyLit}. */
+    public static MultiBufferSource legacyLitBuffers() {
+        return legacyLit(buffers());
+    }
+
+    /** Buffers whose quads take the old light. A legacy renderer that is handed them draws to the plain ones, its vertices have it already. */
+    private record LitBuffers(MultiBufferSource plain) implements MultiBufferSource {
+        @Override
+        public VertexConsumer getBuffer(RenderType type) {
+            return legacyLit(plain.getBuffer(type));
         }
     }
 
+    static MultiBufferSource legacyLit(MultiBufferSource buffers) {
+        return buffers == null || buffers instanceof LitBuffers ? buffers : new LitBuffers(buffers);
+    }
+
+    private static MultiBufferSource plain(MultiBufferSource buffers) {
+        return buffers instanceof LitBuffers lit ? lit.plain : buffers;
+    }
+
+    /**
+     * RenderHelper's lights switched on: GL turned them by the model-view matrix of the call and kept them there. Followed in slots and screens; the
+     * world's lights are where the old game had them.
+     */
+    public static void standardLights(boolean slotLights) {
+        setLighting(true);
+        State s = st();
+        if (gui(s) == null && s.slotLight == null) return;
+        PoseStack p = pose(s);
+        if (p == null) return;
+        org.joml.Matrix4f m = p.last().pose();
+        s.oldLights = slotLights ? SlotLight.Lights.underGui(m) : SlotLight.Lights.under(m);
+    }
+
     public static void setLighting(boolean on) {
-        st().lighting = on;
+        State s = st();
+        s.lighting = on;
+        if (gui(s) != null) s.guiLighting = true;
     }
 
     /**
@@ -1413,6 +1718,20 @@ public final class RenderContext {
     /** The legacy GL_LIGHTING state, including screen renderers that deliberately disable item shading. */
     public static boolean isLightingEnabled() {
         return st().lighting;
+    }
+
+    /**
+     * What {@code glIsEnabled} answers for GL_LIGHTING, GL_FOG and GL_ALPHA_TEST: renderers ask, switch it off for an effect and switch it back
+     * on only if it was on. Screens began with lighting and fog off in the old game.
+     */
+    public static boolean fixedFunctionEnabled(int cap) {
+        State s = st();
+        return switch (cap) {
+            case 2896 -> s.lighting && (gui(s) == null || s.guiLighting);
+            case 2912 -> s.fog && gui(s) == null;
+            case 3008 -> s.alphaTest;
+            default -> false;
+        };
     }
 
     /** Light set through OpenGlHelper.setLightmapTextureCoords / Tessellator.setBrightness (-1 = context light). */
@@ -1459,14 +1778,14 @@ public final class RenderContext {
     public static void setAlphaTest(boolean enabled) {
         State s = st();
         if (s.alphaTest == enabled) return;
-        if (gui(s) != null) flushBatch(s);
+        if (gui(s) != null) flushBatch(s, "the alpha test");
         s.alphaTest = enabled;
     }
 
     public static void setAlphaFunc(int func, float ref) {
         State s = st();
         if (s.alphaFunc == func && s.alphaRef == ref) return;
-        if (gui(s) != null) flushBatch(s);
+        if (gui(s) != null) flushBatch(s, "the alpha test");
         s.alphaFunc = func;
         s.alphaRef = Math.max(0.0f, Math.min(1.0f, ref));
     }
@@ -1475,11 +1794,12 @@ public final class RenderContext {
     private static final java.util.Set<String> SKY_SEEN = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static VertexConsumer geometryBuffer(State s) {
+        s.carriesMasks = false;
         boolean gui = gui(s) != null;
         if (depthOnlyMask(s)) return buffers(s).getBuffer(stated(s, texturedDepthMask(s)
                 ? LegacyRenderTypes.guiDepthMask(s.texture) : RenderType.debugQuads()));
         ResourceLocation texture = s.texture;
-        MultiBufferSource buffers = buffers(s);
+        MultiBufferSource buffers = orderedBuffers(s);
         if (SKY_DEBUG) {
             Frame sf = s.frames.peek();
             if (sf != null && sf.kind == KIND_SKY && SKY_SEEN.add(texture + "|" + s.blend + s.additive + s.additiveAlpha + s.depthTest + s.fog + s.texture2d + "|" + (int) (s.a * 10)))
@@ -1567,14 +1887,20 @@ public final class RenderContext {
 
     private record Stated(RenderType base, int depthFunc, boolean depthWrite, int colorWrite, int blendSrc, int blendDst, int worldDepthFunc,
             int cullFace, int frontFace) {}
-    private static final java.util.Map<Stated, RenderType> STATED = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Bounded: a sky with its own fog has a new base type for every fog colour. A type dropped here is made again with the same state. */
+    private static final java.util.Map<Stated, RenderType> STATED = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(64, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<Stated, RenderType> eldest) {
+            return size() > 512;
+        }
+    });
 
     public static void setDepthFunc(int func) {
         State s = st();
         if (func == s.depthFunc) return;
         Frame frame=s.frames.peek();
         // An EQUAL overlay needs the body in depth first, even when its texture uses a fixed buffer.
-        if (gui(s) != null || frame!=null&&frame.exactDepthState || itemMask(s, func)) flushBatch(s);
+        if (gui(s) != null || frame!=null&&frame.exactDepthState || itemMask(s, func)) flushBatch(s, "the depth function");
         s.depthFunc = func;
     }
 
@@ -1583,7 +1909,7 @@ public final class RenderContext {
         if (on == s.depthWrite) return;
         Frame frame = s.frames.peek();
         // outside any frame (a sky renderer drawing into its own framebuffer) the batch carries no mask: draw it first
-        if (gui(s) != null || frame == null || frame.exactDepthState || itemMask(s, s.depthFunc)) mcc$flushIfRenderThread(s);
+        if (gui(s) != null || frame == null || frame.exactDepthState || itemMask(s, s.depthFunc)) mcc$flushIfRenderThread(s, "the depth mask");
         s.depthWrite = on;
     }
 
@@ -1595,8 +1921,8 @@ public final class RenderContext {
         return !s.itemBrightness.isEmpty() && (func == 514 || s.depthFunc == 514);
     }
 
-    private static void mcc$flushIfRenderThread(State s) {
-        if (RenderSystem.isOnRenderThread()) flushBatch(s);
+    private static void mcc$flushIfRenderThread(State s, String reason) {
+        if (RenderSystem.isOnRenderThread()) flushBatch(s, reason);
     }
 
     public static void setColorWrite(boolean r, boolean g, boolean b, boolean a) {
@@ -1607,23 +1933,53 @@ public final class RenderContext {
         // and sky geometry carry no mask). The Betweenlands rift drew its overworld sky in a sky frame and then masked the colour off for
         // an alpha clear: the batched sky was drawn by that clear under colorMask(false, false, false, true) and kept only its alpha.
         // Mask changes are rare, so the full flush costs little.
-        mcc$flushIfRenderThread(s);
+        mcc$flushIfRenderThread(s, "the colour mask");
         s.colorWrite = bits;
     }
 
     /** glEnable / glDisable(GL_CULL_FACE): carried by the render types (see stated); a screen draws what it batched first, in order. */
     public static void setCull(boolean on) {
         State s = st();
+        s.startCulled = false;
         if (on == s.cull) return;
-        if (gui(s) != null) mcc$flushIfRenderThread(s);
+        if (gui(s) != null) mcc$flushIfRenderThread(s, "culling");
         s.cull = on;
+    }
+
+    /**
+     * A tile entity's or entity's own renderer starts: the old game had GL_CULL_FACE on there. Its geometry is still drawn from both sides until it
+     * sets the state itself, but for model boxes without thickness: their two faces lie in one plane with different parts of the texture, and only
+     * culling decides which one is seen (drawn both, they flicker through each other). Blended model boxes are culled too: their far sides would
+     * shine through the near ones (The Betweenlands' fortress turret, a head added to what is behind it, was a white block without a face).
+     */
+    public static void startCulled() {
+        State s = st();
+        if (s.frames.size() == 1 && !s.cull) s.startCulled = true;
+    }
+
+    /** Whether boxes without thickness are drawn apart from the others, through {@link #flatModelBuffer}. */
+    public static boolean flatBoxesApart() {
+        State s = st();
+        return s.startCulled && !s.cull && gui(s) == null;
+    }
+
+    /** {@link #modelBuffer} for boxes without thickness and blended ones: only the faces turned to the viewer are drawn. Ends the use of a buffer taken before. */
+    public static VertexConsumer flatModelBuffer() {
+        State s = st();
+        boolean cull = s.cull;
+        s.cull = true;
+        try {
+            return modelBuffer();
+        } finally {
+            s.cull = cull;
+        }
     }
 
     /** glCullFace: carried by the render types while culling is on (see stated); the real call follows as before. */
     public static void mcc$cullFace(int mode) {
         State s = st();
         if (mode != s.cullFace) {
-            if (s.cull && gui(s) != null) mcc$flushIfRenderThread(s);
+            if (s.cull && gui(s) != null) mcc$flushIfRenderThread(s, "culling");
             s.cullFace = mode;
         }
         mcc$beforeGlChange(0x0B45); // GL_CULL_FACE_MODE
@@ -1634,7 +1990,7 @@ public final class RenderContext {
     public static void mcc$frontFace(int mode) {
         State s = st();
         if (mode != s.frontFace) {
-            if (s.cull && gui(s) != null) mcc$flushIfRenderThread(s);
+            if (s.cull && gui(s) != null) mcc$flushIfRenderThread(s, "culling");
             s.frontFace = mode;
         }
         mcc$beforeGlChange(0x0B46); // GL_FRONT_FACE
@@ -1649,7 +2005,7 @@ public final class RenderContext {
     /** Before a legacy stencil change: what a screen batched was drawn under the previous stencil state in 1.7.10. */
     public static void beforeClear() {
         State s = st();
-        if (gui(s) != null && RenderSystem.isOnRenderThread()) flushBatch(s);
+        if (gui(s) != null && RenderSystem.isOnRenderThread()) flushBatch(s, "the stencil");
     }
 
     /**
@@ -1658,7 +2014,8 @@ public final class RenderContext {
      * landed on the screen and the buffer's alpha was never carved, so the overworld sky showed across the whole sky).
      */
     public static void mcc$beforeTargetChange() {
-        if (RenderSystem.isOnRenderThread()) flushBatch(st());
+        GuiHold.settle();
+        if (RenderSystem.isOnRenderThread()) flushBatch(st(), "a target, clear or texture change");
     }
 
     /** Force the host stencil cache to the requested values despite its 1.21.1 argument-comparison bug. */
@@ -1689,7 +2046,9 @@ public final class RenderContext {
      */
     private static RenderType programmed(State s, RenderType type) {
         // GL_GREATER, and GL_GEQUAL (the same to within one step); other functions are rare in mods and drawn as off
-        return org.kylebeep.legacyconnector.core.glsl.LegacyProgramTypes.wrap(type, s.alphaTest && (s.alphaFunc == 516 || s.alphaFunc == 518) ? s.alphaRef : -1.0F);
+        RenderType wrapped = org.kylebeep.legacyconnector.core.glsl.LegacyProgramTypes.wrap(type, s.alphaTest && (s.alphaFunc == 516 || s.alphaFunc == 518) ? s.alphaRef : -1.0F);
+        if (wrapped != type) s.carriesMasks = false; // the program's uniforms are read when the batch is drawn
+        return wrapped;
     }
 
     /**
@@ -1709,7 +2068,21 @@ public final class RenderContext {
     private static RenderType stated(State s, RenderType base, LegacyFixedFunction.Kind kind) {
         RenderType type = statedState(s, base, true), programmed = programmed(s, type);
         if (programmed != type) return programmed;
-        return LegacyFixedFunction.apply(type, kind, gui(s) == null, s.alphaTest, s.alphaFunc, s.alphaRef, s.fog, s.texProj, s.clip);
+        return s.drawType = LegacyFixedFunction.apply(type, kind, gui(s) == null, s.alphaTest, s.alphaFunc, s.alphaRef, s.fog, s.texProj, s.clip);
+    }
+
+    /** Whether the draw is an untextured one of a screen whose whole state its render type and corners carry ({@link GuiHold}). */
+    static boolean holdable(State s) {
+        return !s.texture2d && !s.flat && s.capture == null && s.clip == null && gui(s) != null && RenderSystem.isOnRenderThread() && !depthOnlyMask(s)
+                && !org.kylebeep.legacyconnector.core.glsl.LegacyPrograms.anyCurrent() && !org.kylebeep.legacyconnector.client.hud.HudLayout.measuring;
+    }
+
+    /** The one depth the corners are drawn at, or NaN. */
+    static float depthOf(State s, java.util.List<double[]> corners) {
+        PoseStack p = pose(s);
+        if (p == null) return Float.NaN;
+        var m = p.last().pose();
+        return GuiHold.depth(corners, m.m02(), m.m12(), m.m22(), m.m32());
     }
 
     /**
@@ -1738,22 +2111,24 @@ public final class RenderContext {
         out[3] = s.a;
     }
 
-    /** {@code cullable}: legacy culling applies (raw geometry; model boxes are drawn from both sides as before). */
+    /** {@code cullable}: legacy culling applies. */
     private static RenderType statedState(State s, RenderType base, boolean cullable) {
         Frame frame=s.frames.peek();boolean exactDepthState=frame!=null&&frame.exactDepthState;
-        // Untextured world glows (AM2's lectern rays) must not occlude geometry behind their transparent edges.
+        // Blended geometry drawn with glDepthMask(false) must not hide what is drawn behind it later: the game's own blended entity types write depth
+        // (armour behind the see-through body of an invisible teammate, AM2's lectern rays).
         boolean depthState = (gui(s) != null || exactDepthState || itemMask(s, s.depthFunc)) && !(s.depthFunc == 515 && s.depthWrite && s.colorWrite == 0xF)
-                || !s.texture2d && s.blend && !s.depthWrite
+                || s.blend && !s.depthWrite
                 // a colour mask is carried wherever it is set: a type that carries one puts the host's mask back to all channels after
                 // it draws, so the next draw of a type that carried none wrote the masked channels (glPopAttrib(GL_ENABLE_BIT) between)
                 || s.colorWrite != 0xF;
         boolean blendState = s.blend && (exactDepthState || s.blendSrc != 770 || s.blendDst != 771);
+        s.carriesMasks = depthState && HeldBatch.mergeable(base.sortOnUpload, s.depthWrite, s.blendSrc, s.blendDst, s.blendConstantZero);
         // the depth function alone, where the write masks are not carried (the world): GL_GREATER, GL_EQUAL... were drawn as GL_LEQUAL
         int worldDepthFunc = !depthState && s.depthTest && s.depthFunc != 515 ? s.depthFunc : -1;
         // GL_CULL_FACE on: the types draw both sides
         int cullFace = s.cull && cullable ? s.cullFace : -1;
         if (!depthState && !blendState && worldDepthFunc < 0 && cullFace < 0) return base;
-        // -1: the part is not carried, the base type's own state stays (a translucent type's depth writes are off)
+        // -1: the part is not carried, the base type's own state stays
         Stated key = new Stated(base, depthState ? s.depthFunc : -1, !depthState || s.depthWrite, depthState ? s.colorWrite : 0xF,
                 blendState ? s.blendSrc : NO_BLEND, blendState ? s.blendDst : NO_BLEND, worldDepthFunc, cullFace, cullFace < 0 ? 2305 : s.frontFace);
         RenderType known = STATED.get(key);
@@ -1764,6 +2139,7 @@ public final class RenderContext {
                         + (k.worldDepthFunc() < 0 ? "" : "/legacy_depthfunc_" + k.worldDepthFunc())
                         + (k.cullFace() < 0 ? "" : "/legacy_cull_" + k.cullFace() + "_" + k.frontFace()), base.format(), base.mode(),
                 base.bufferSize(), base.affectsCrumbling(), base.sortOnUpload, () -> {
+                    if (k.depthFunc() >= 0) st().held.drawing(com.mojang.blaze3d.platform.GlStateManager.DEPTH.mask);
                     base.setupRenderState();
                     if (k.depthFunc() >= 0) {
                         RenderSystem.depthFunc(k.depthFunc());
@@ -1784,7 +2160,7 @@ public final class RenderContext {
                     base.clearRenderState();
                     if (k.depthFunc() >= 0) {
                         RenderSystem.depthFunc(515);
-                        RenderSystem.depthMask(true);
+                        RenderSystem.depthMask(st().held.maskAfter());
                         RenderSystem.colorMask(true, true, true, true);
                     }
                     if (k.worldDepthFunc() >= 0) RenderSystem.depthFunc(515);
@@ -1958,8 +2334,8 @@ public final class RenderContext {
     /** The corners with their UVs moved from a 1.4.7 sheet's positions into the atlas sprite of the tile the quad lies on; null when the pack has no such tile. */
     private static double[][] mapSheetUv(String sheet, double[] v0, double[] v1, double[] v2, double[] v3) {
         double cu = (v0[3] + v1[3] + v2[3] + v3[3]) / 4, cv = (v0[4] + v1[4] + v2[4] + v3[4]) / 4;
-        int col = net.minecraft.util.Mth.clamp((int) Math.floor(cu * 16), 0, 15), row = net.minecraft.util.Mth.clamp((int) Math.floor(cv * 16), 0, 15);
-        var tile = IsbrhQuads.sheetTile(sheet, row * 16 + col);
+        int index = org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.tileAt(sheet, cu, cv), col = index % 16, row = index / 16;
+        var tile = IsbrhQuads.sheetTile(sheet, index);
         if (tile == null) return null;
         double[][] out = {v0.clone(), v1.clone(), v2.clone(), v3.clone()};
         for (double[] c : out) {
@@ -2015,16 +2391,24 @@ public final class RenderContext {
             vc.uv2(s.lightmap ? (int) x[6] : LightTexture.FULL_BRIGHT); // lightmap unit off: its brightness was not applied
             // GL lighting off in the world: no directional shading (the lit entity shader dimmed Thaumcraft's aspect icons above a node,
             // #152). A normal straight up, not turned by the pose, takes the full diffuse light; the lightmap above still applies.
-            // In a slot the item lights (flat or 3D) are not the world's: there an unlit draw faces halfway between them, which takes
-            // the full light under either. GL lighting on in a slot, for a quad without a normal of its own: 1.7.10 lit it with GL's
-            // current normal, facing the viewer (ChromatiCraft's info fragments came out dark under the face normal).
-            if (s.lighting && s.noOwnNormal && s.slotNormal != null && gui(s) == null) vc.normal(s.slotNormal[0], s.slotNormal[1], s.slotNormal[2]);
-            else if (!s.lighting && gui(s) == null) {
-                float[] n = s.slotNormal;
-                if (n != null) vc.normal(n[0], n[1], n[2]);
+            // In a slot the item lights (flat or 3D) are neither the world's nor 1.7.10's: SlotLight finds the normal that takes the old
+            // brightness, full for an unlit draw (straight up it took only the ambient light: Reika's sprite-sheet items at 40 %).
+            // Lit without a normal of its own: GL's current normal, facing the viewer (0.84; ChromatiCraft's info fragments).
+            SlotLight slot = shaderLight(s);
+            if (slot != null) {
+                if (!s.lighting) slot.unlit(vc);
+                else if (s.noOwnNormal) slot.lit(vc, oldLights(s), 0.0F, 0.0F, 1.0F);
+                else {
+                    org.joml.Vector3f n = last.transformNormal(nx, ny, nz, new org.joml.Vector3f());
+                    slot.lit(vc, oldLights(s), n.x, n.y, n.z);
+                }
+            } else if (!s.lighting && gui(s) == null) {
                 // in a flat slot the full light comes from the front
-                else if (s.flatSlot != null) vc.normal(s.flatSlot.normal(), 0.0F, 0.0F, 1.0F);
-                else vc.normal(0.0F, 1.0F, 0.0F);
+                if (s.flatSlot != null) vc.normal(s.flatSlot.normal(), 0.0F, 0.0F, 1.0F);
+                else {
+                    float[] n = unlitNormal(s);
+                    vc.normal(n[0], n[1], n[2]);
+                }
             }
             else vc.normal(last.normal(), nx, ny, nz);
         } else {
@@ -2036,6 +2420,10 @@ public final class RenderContext {
 
     public static void resetState() {
         State s = st();
+        if (s.frames.size() <= 1) {   // a draw inside a tinted one leaves its tint
+            s.constantMix.clear();
+            s.tintOverlay = -1;
+        }
         s.lineWidth = 0;
         s.legacyDepthTest = true;
         s.alphaTest = true;
@@ -2044,6 +2432,7 @@ public final class RenderContext {
         s.texture2d = true;
         s.blend = false;
         s.cull = false;
+        s.startCulled = false;
         s.blendSrc = 770;
         s.blendDst = 771;
         s.depthTest = true;
@@ -2053,6 +2442,8 @@ public final class RenderContext {
         s.additive = false;
         s.additiveAlpha = false;
         s.lighting = true;
+        s.guiLighting = false;
+        s.oldLights = null;
         s.forcedLight = -1;
         s.activeUnit = 0;
         s.lightmap = true;
@@ -2076,7 +2467,7 @@ public final class RenderContext {
 
     private record Attribs(int mask, boolean texture2d, boolean blend, int blendSrc, int blendDst, boolean legacyDepthTest,
             boolean depthTest, int depthFunc, boolean depthWrite, int colorWrite, boolean lighting, boolean alphaTest, int alphaFunc, float alphaRef, float r, float g, float b, float a,
-            int activeUnit, boolean lightmap, ResourceLocation texture, String sheet, boolean fog, boolean cull, int cullFace, int frontFace, boolean flat,
+            int activeUnit, boolean lightmap, ResourceLocation texture, String sheet, boolean fog, boolean cull, boolean startCulled, int cullFace, int frontFace, boolean flat,
             boolean scissor, int[] scissorBox, int[] viewport, int clipMask, float[][] clipPlanes) {}
 
     private static final int GL_CURRENT_BIT = 0x1, GL_POLYGON_BIT = 0x8, GL_FOG_BIT = 0x80, GL_LIGHTING_BIT = 0x40, GL_DEPTH_BUFFER_BIT = 0x100, GL_ENABLE_BIT = 0x2000,
@@ -2088,7 +2479,7 @@ public final class RenderContext {
         boolean gl = RenderSystem.isOnRenderThread();
         s.attribs.push(new Attribs(mask, s.texture2d, s.blend, s.blendSrc, s.blendDst, s.legacyDepthTest, s.depthTest, s.depthFunc, s.depthWrite,
                 s.colorWrite, s.lighting, s.alphaTest, s.alphaFunc, s.alphaRef, s.r, s.g, s.b, s.a, s.activeUnit, s.lightmap, s.texture, s.sheet,
-                s.fog, s.cull, s.cullFace, s.frontFace, s.flat,
+                s.fog, s.cull, s.startCulled, s.cullFace, s.frontFace, s.flat,
                 // the scissor test, its box and the viewport go to GL at once (not batched): read back from GL, only when the mask saves them
                 // and only on the render thread (the one with a GL context)
                 gl && (mask & (GL_ENABLE_BIT | GL_SCISSOR_BIT)) != 0 && org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST),
@@ -2146,6 +2537,7 @@ public final class RenderContext {
         }
         if ((m & (GL_ENABLE_BIT | GL_FOG_BIT)) != 0) enable(2912, s.fog()); // GL_FOG
         if ((m & (GL_ENABLE_BIT | GL_POLYGON_BIT)) != 0) enable(2884, s.cull()); // GL_CULL_FACE
+        if ((m & (GL_ENABLE_BIT | GL_POLYGON_BIT)) != 0) st.startCulled = s.startCulled();
         if ((m & GL_POLYGON_BIT) != 0) {
             if (s.cullFace() != st.cullFace) legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glCullFace(s.cullFace());
             if (s.frontFace() != st.frontFace) legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glFrontFace(s.frontFace());
@@ -2211,17 +2603,20 @@ public final class RenderContext {
         }
         VertexConsumer buffer;
         // a mod's shader program bound (docs/wiki/Rendering.md, "Legacy shader programs"): the lines draw through it too
+        final boolean additive = s.blend && s.additive;
         final int lineProgram = org.kylebeep.legacyconnector.core.glsl.LegacyPrograms.currentId();
-        if (s.inDraw && s.lineBuffer != null && s.lineBufferDepth == s.depthTest && s.lineBufferWidth == s.lineWidth && s.lineBufferProgram == lineProgram) {
+        if (s.inDraw && s.lineBuffer != null && s.lineBufferDepth == s.depthTest && s.lineBufferWidth == s.lineWidth && s.lineBufferProgram == lineProgram
+                && s.lineBufferAdditive == additive) {
             buffer = s.lineBuffer; // the lines of one draw call share their buffer (a lookup per line was the cost of a wireframe)
         } else {
             s.drawBuffer = null; // another render type: the quads' buffer may be ended by this lookup
-            buffer = buffers(s).getBuffer(programmed(s, LegacyRenderTypes.lines(s.depthTest, s.lineWidth)));
+            buffer = buffers(s).getBuffer(programmed(s, LegacyRenderTypes.lines(s.depthTest, s.lineWidth, additive, s.additiveAlpha)));
             s.lineBufferProgram = lineProgram;
             if (s.inDraw) {
                 s.lineBuffer = buffer;
                 s.lineBufferDepth = s.depthTest;
                 s.lineBufferWidth = s.lineWidth;
+                s.lineBufferAdditive = additive;
             }
         }
         PoseStack.Pose last = p.last();
@@ -2240,37 +2635,70 @@ public final class RenderContext {
     /** Entity-style buffer for the bound texture, used by legacy models. */
     public static VertexConsumer modelBuffer() {
         State s = st();
+        if (s.startCulled && !s.cull && s.blend && gui(s) == null) return flatModelBuffer(); // see startCulled
         VertexConsumer buffer = modelBuffer(s);
         if (buffer == DISCARD) return buffer;
         // GL_LIGHTING off in the world: the boxes take the unlit normal raw geometry takes there (vertex emission above), not their face
         // normals, which the entity shader shaded (a blade core drawn white with lighting off showed a grey side)
-        if (!s.lighting && gui(s) == null) buffer = new UnlitNormalConsumer(buffer, unlitNormal(s));
+        SlotLight slot = shaderLight(s);
+        if (slot != null) buffer = new SlotNormalConsumer(buffer, slot, s.lighting, oldLights(s));
+        else if (!s.lighting && gui(s) == null) buffer = new UnlitNormalConsumer(buffer, unlitNormal(s));
+        // while the square skin itself is bound: 64x32 boxes find their parts in its upper half (a part that binds a texture of its own keeps its UVs)
+        if (s.squareSkin != null && s.squareSkin.equals(s.texture)) buffer = new TextureMatrixConsumer(buffer, UPPER_HALF);
         // a legacy texture matrix (a model's 0-1 UVs mapped onto an atlas sprite by translate and scale in GL_TEXTURE mode) moves the UVs of the boxes
         return s.textureMatrix != null && s.texture2d ? new TextureMatrixConsumer(buffer, s.textureMatrix) : buffer;
     }
 
+    /** The V of a 64x32 sheet on a 64x64 one whose upper half has the same layout. */
+    static final org.joml.Matrix4f UPPER_HALF = new org.joml.Matrix4f().scaling(1.0F, 0.5F, 1.0F);
+
     /**
-     * The normal of what is drawn with GL_LIGHTING off outside a screen, as vertex emission sets it: the item's slot normal, the front of a
-     * flat slot, else straight up, not turned by the pose, which takes the full diffuse light.
+     * Binds the game's own skin texture for legacy model parts. Skins were 64x32 in 1.7.10 and their boxes' UVs say so; the modern texture is 64x64 with the
+     * old layout in its upper half, so the V of the boxes is halved for as long as this texture is the bound one. {@link #endModernSkin} ends it.
+     */
+    public static void bindModernSkin(ResourceLocation skin) {
+        bindTexture(skin);
+        st().squareSkin = skin;
+    }
+
+    public static void endModernSkin() {
+        st().squareSkin = null;
+    }
+
+    /**
+     * The normal of what is drawn with GL_LIGHTING off outside a screen, as vertex emission sets it: the front of a
+     * flat slot, else straight up, not turned by the pose, which takes the full diffuse light of the level; under other lights (the figure in the
+     * inventory) the normal that takes it there ({@link UnlitNormal}). A list that is baked is drawn under other lights later and keeps straight up.
      */
     private static float[] unlitNormal(State s) {
-        if (s.slotNormal != null) return s.slotNormal;
         if (s.flatSlot != null) {
             org.joml.Vector3f n = s.flatSlot.normal().transform(new org.joml.Vector3f(0.0F, 0.0F, 1.0F)).normalize();
             return new float[] {n.x, n.y, n.z};
         }
-        return UP;
+        if (s.bakeColor != 0 || !RenderSystem.isOnRenderThread()) return UnlitNormal.UP;
+        org.joml.Vector3f[] lights = BakedLists.lights();
+        return lights == null ? UnlitNormal.UP : UnlitNormal.of(lights[0], lights[1]);
     }
-
-    private static final float[] UP = {0.0F, 1.0F, 0.0F};
 
     private static VertexConsumer modelBuffer(State s) {
         // model boxes count as drawn geometry too (an inventory block handler drawing a TESR model: Thaumcraft's crystals)
         s.quadCount++;
-        MultiBufferSource buffers = buffers(s);
+        MultiBufferSource ordered = orderedBuffers(s);
+        // Boxes follow GL_CULL_FACE like raw geometry. In the world they were always drawn from both sides, so a model of boxes without thickness whose
+        // renderer switched culling on around it showed both faces of each box in one plane (Fisk's pizza box, #151). Off is still two-sided.
+        boolean cullable = gui(s) != null || s.cull;
+        MultiBufferSource buffers = gui(s) == null ? ordered : type -> {
+            VertexConsumer buffer = ordered.getBuffer(type);
+            GuiHold.boxes(type); // after: getting the buffer can end a batch of the same type
+            return buffer;
+        };
         // GL_TEXTURE_2D off: the boxes are drawn in the current colour alone. Left on the bound texture they showed whatever was
         // bound last (Advanced Lightsabers' crystals, coloured but with another block's pixels)
         ResourceLocation texture = s.texture2d ? s.texture : WHITE_TEXTURE;
+        // faded armour parts (a suit's glow or beam model at a glColor alpha below 1) blend; the armour type drew them solid, or dropped them below 0.1
+        if (s.armorLayering && s.blend && s.a < 0.99F) {
+            return buffers.getBuffer(fixed(s, statedState(s, LegacyRenderTypes.armorTranslucent(texture), cullable), LegacyFixedFunction.Kind.LIT));
+        }
         if (s.armorLayering) return buffers.getBuffer(programmed(s, RenderType.armorCutoutNoCull(texture)));
         // blended models keep their blending, as raw geometry does: Thaumcraft's infusion matrix draws its glowing runes as
         // a second additive cube over the stone one, which drew opaque
@@ -2279,20 +2707,22 @@ public final class RenderContext {
                 if (IrisState.compatShadowPass()) return DISCARD;
                 return buffers.getBuffer(programmed(s, statedState(s, LegacyRenderTypes.glow(texture, s.additiveAlpha, !s.additiveAlpha || s.depthTest), false)));
             }
-            if (s.additiveAlpha) return buffers.getBuffer(fixed(s, statedState(s, LegacyRenderTypes.additiveAlpha(texture, s.depthTest), false), LegacyFixedFunction.Kind.EYES));
-            if (s.additive) return buffers.getBuffer(fixed(s, statedState(s, LegacyRenderTypes.additiveCutout(texture), false), LegacyFixedFunction.Kind.LIT));
+            if (s.additiveAlpha) return buffers.getBuffer(fixed(s, statedState(s, LegacyRenderTypes.additiveAlpha(texture, s.depthTest), cullable), LegacyFixedFunction.Kind.EYES));
+            if (s.additive) return buffers.getBuffer(fixed(s, statedState(s, LegacyRenderTypes.additiveCutout(texture), cullable), LegacyFixedFunction.Kind.LIT));
             if (IrisState.overridingShaders() && binaryAlphaOverlay(s)) {
                 // a lamp layer of a few texels drawn as plain alpha shows nothing in vanilla rendering (Doctor Octopus's claw lights:
                 // the eye cube sits inside the claw), but a shader pack's entity pass showed it as a solid red cube on every claw
                 if (TextureAlpha.sparse(texture)) return DISCARD;
-                return buffers.getBuffer(programmed(s, RenderType.entityCutoutNoCull(texture)));
+                RenderType cutout = RenderType.entityCutoutNoCull(texture);
+                return buffers.getBuffer(programmed(s, cullable ? statedState(s, cutout, true) : cutout));
             }
-            return buffers.getBuffer(fixed(s, statedState(s, RenderType.entityTranslucent(texture), false), LegacyFixedFunction.Kind.LIT));
+            return buffers.getBuffer(fixed(s, statedState(s, RenderType.entityTranslucent(texture), cullable), LegacyFixedFunction.Kind.LIT));
         }
-        return buffers.getBuffer(fixed(s, RenderType.entityCutoutNoCull(texture), LegacyFixedFunction.Kind.LIT));
+        RenderType solid = RenderType.entityCutoutNoCull(texture);
+        return buffers.getBuffer(fixed(s, cullable ? statedState(s, solid, true) : solid, LegacyFixedFunction.Kind.LIT));
     }
 
-    /** Model boxes: the legacy alpha test and fog (see LegacyFixedFunction), without the culling raw geometry carries. */
+    /** Model boxes: the legacy alpha test and fog (see LegacyFixedFunction). */
     private static RenderType fixed(State s, RenderType type, LegacyFixedFunction.Kind kind) {
         RenderType programmed = programmed(s, type);
         if (programmed != type) return programmed;
@@ -2326,7 +2756,7 @@ public final class RenderContext {
             boolean additiveAlpha, boolean lighting, boolean lightmap, boolean legacyDepthTest, boolean depthWrite, boolean lineMode,
             boolean armorLayering, boolean exactDepthState, boolean compatPack, int forcedLight, int blendSrc, int blendDst, int depthFunc,
             int colorWrite, int light, int overlay, int kind, float r, float g, float b, float a, boolean alphaTest, int alphaFunc, float alphaRef,
-            boolean fog, boolean cull, int cullFace, int frontFace, boolean flat, LegacyFog.WorldFog worldFog) {}
+            boolean fog, boolean cull, boolean startCulled, int cullFace, int frontFace, boolean flat, LegacyFog.WorldFog worldFog) {}
 
     /** Calls that could not be baked by reason (1 no frame, 2 screen, 3 no buffers, 4 capture, 5 projection, 6 texture matrix, 7 texgen, 8 bounds, 9 matrix mode, 10 texture unit, 11 glBegin open, 12 item, 13 nested frames, 14 shadow pass); racy counts for logs. */
     static final int[] NOT_ELIGIBLE = new int[15];
@@ -2363,7 +2793,7 @@ public final class RenderContext {
         Frame f = s.frames.peek();
         int no = f == null ? 1 : f.gui != null ? 2 : f.buffers == null ? 3 : s.capture != null ? 4 : s.projection != null ? 5
                 : s.textureMatrix != null ? 6 : s.texGenMask != 0 ? 7 : s.bounds != null ? 8 : s.matrixMode != GL_MODELVIEW ? 9
-                : s.activeUnit != 0 ? 10 : s.immediate.isDrawing() ? 11 : !s.itemBrightness.isEmpty() ? 12 : s.frames.size() > 4 ? 13
+                : s.activeUnit != 0 ? 10 : s.immediate.isDrawing() ? 11 : !s.itemBrightness.isEmpty() || s.slotLight != null ? 12 : s.frames.size() > 4 ? 13
                 : IrisState.compatShadowPass() ? 14 : 0;
         if (no != 0) {
             NOT_ELIGIBLE[no]++;
@@ -2372,7 +2802,12 @@ public final class RenderContext {
         return new BakeState(s.texture, s.sheet, s.texture2d, s.blend, s.depthTest, s.additive, s.additiveAlpha, s.lighting, s.lightmap,
                 s.legacyDepthTest, s.depthWrite, s.lineMode, s.armorLayering, f.exactDepthState, IrisState.overridingShaders(), s.forcedLight,
                 s.blendSrc, s.blendDst, s.depthFunc, s.colorWrite, f.light, overlay(s, f), f.kind, s.r, s.g, s.b, s.a, s.alphaTest, s.alphaFunc, s.alphaRef,
-                s.fog, s.cull, s.cullFace, s.frontFace, s.flat, LegacyFog.worldFog());
+                s.fog, s.cull, s.startCulled, s.cullFace, s.frontFace, s.flat, LegacyFog.worldFog());
+    }
+
+    /** Whether a legacy clip plane is on. */
+    static boolean clipped() {
+        return st().clip != null;
     }
 
     /** The caller's current pose (positions of a baked list are placed with it). */
@@ -2418,7 +2853,7 @@ public final class RenderContext {
         return new BakeState(k.texture(), k.sheet(), k.texture2d(), k.blend(), k.depthTest(), k.additive(), k.additiveAlpha(), k.lighting(), k.lightmap(),
                 k.legacyDepthTest(), k.depthWrite(), k.lineMode(), k.armorLayering(), k.exactDepthState(), k.compatPack(), k.forcedLight(), k.blendSrc(),
                 k.blendDst(), k.depthFunc(), k.colorWrite(), k.light(), k.overlay(), k.kind(), 0, 0, 0, 0, k.alphaTest(), k.alphaFunc(), k.alphaRef(),
-                k.fog(), k.cull(), k.cullFace(), k.frontFace(), k.flat(), k.worldFog());
+                k.fog(), k.cull(), k.startCulled(), k.cullFace(), k.frontFace(), k.flat(), k.worldFog());
     }
 
     /** Ends a baking run and puts the emulated state back as it was at the call (the list ran against it only to be recorded). */
@@ -2451,6 +2886,7 @@ public final class RenderContext {
         s.alphaRef = before.alphaRef();
         s.fog = before.fog();
         s.cull = before.cull();
+        s.startCulled = before.startCulled();
         s.cullFace = before.cullFace();
         s.frontFace = before.frontFace();
         s.flat = before.flat();
@@ -2465,7 +2901,11 @@ public final class RenderContext {
         State s = st();
         Frame f = s.frames.peek();
         if (f == null || s.matrixMode != GL_MODELVIEW || s.activeUnit != 0 || !s.itemBrightness.isEmpty()) return false;
+        // a list that only switches culling off leaves the state as it was: where the context started with it is no GL state
+        boolean started = s.startCulled;
+        s.startCulled = before.startCulled();
         BakeState now = bakeStateNow(s, f);
+        s.startCulled = started;
         return ignoreColor ? withoutColor(now).equals(withoutColor(before)) : now.equals(before);
     }
 
@@ -2497,7 +2937,7 @@ public final class RenderContext {
         return new BakeState(s.texture, s.sheet, s.texture2d, s.blend, s.depthTest, s.additive, s.additiveAlpha, s.lighting, s.lightmap,
                 s.legacyDepthTest, s.depthWrite, s.lineMode, s.armorLayering, f.exactDepthState, IrisState.overridingShaders(), s.forcedLight,
                 s.blendSrc, s.blendDst, s.depthFunc, s.colorWrite, f.light, overlay(s, f), f.kind, s.r, s.g, s.b, s.a, s.alphaTest, s.alphaFunc, s.alphaRef,
-                s.fog, s.cull, s.cullFace, s.frontFace, s.flat, LegacyFog.worldFog());
+                s.fog, s.cull, s.startCulled, s.cullFace, s.frontFace, s.flat, LegacyFog.worldFog());
     }
 
     // ------------------------------------------------------------------ matrix stack
@@ -2505,6 +2945,7 @@ public final class RenderContext {
     public static void push() {
         State s = st();
         if (s.matrixMode == GL_TEXTURE) {
+            if (s.activeUnit != 0) return;
             s.textureStack.push(s.textureMatrix == null ? new org.joml.Matrix4f() : new org.joml.Matrix4f(s.textureMatrix));
             return;
         }
@@ -2524,6 +2965,7 @@ public final class RenderContext {
     public static void pop() {
         State s = st();
         if (s.matrixMode == GL_TEXTURE) {
+            if (s.activeUnit != 0) return;
             GuiMatrices scope = s.guiMatrices.peek();
             int floor = scope == null ? 0 : scope.textureStack.size();
             if (s.textureStack.size() > floor) s.textureMatrix = s.textureStack.pop();
@@ -2583,6 +3025,9 @@ public final class RenderContext {
     // 1.7.10 code switches to GL_TEXTURE to scroll or scale texture coordinates (glints, energy fields) and to GL_PROJECTION
     // to draw its own perspective or orthographic view (Galacticraft's galaxy map, 3D previews in screens). Without the modes
     // those calls landed on the model-view matrix and moved the geometry instead.
+    // Each texture unit has a texture matrix of its own; s.textureMatrix is the main unit's. The lightmap unit's (scale 1/256, translate 8 in
+    // EntityRenderer.enableLightmap, which mods copy) is part of how lightmap coordinates are packed, so the calls on another unit change nothing here:
+    // on the main unit's matrix they shrank every texture drawn afterwards to a single texel.
 
     public static void matrixMode(int mode) {
         st().matrixMode = mode;
@@ -2608,9 +3053,17 @@ public final class RenderContext {
     public static void loadMatrix(org.joml.Matrix4f m) {
         State s = st();
         if (s.matrixMode == GL_TEXTURE) {
+            if (s.activeUnit != 0) return;
             s.textureMatrix = new org.joml.Matrix4f(m);
         } else if (s.matrixMode == GL_PROJECTION) {
-            if (beginProjection(s)) setProjection(s, m);
+            if (!beginProjection(s)) return;
+            // also after glPushMatrix, which begins the projection without replacing it; not once the code has set up a model-view of its own
+            if (s.guiDepthShift == 0 && gui(s) != null && !m.equals(s.savedProjection) && s.foldedPose != null && pose(s).last() == s.foldedPose
+                    && LegacyGuiDepth.untouched(s.foldedPose.pose(), s.foldedDepth)) {
+                s.guiDepthShift = LegacyGuiDepth.shift(s.foldedPose.pose());
+                s.foldedPose.pose().translateLocal(0, 0, s.guiDepthShift);
+            }
+            setProjection(s, m);
         } else if (s.projection == null && pose(s) != null && m.equals(new org.joml.Matrix4f())) {
             // glPushMatrix, glLoadIdentity, then glMatrixMode(GL_PROJECTION): the identity belongs to the projection the code is about to
             // start; beginProjection puts it into the pose (the HUD pass sits at a raised depth that a projection of its own would clip)
@@ -2623,6 +3076,29 @@ public final class RenderContext {
         }
     }
 
+    /**
+     * {@code EntityRenderer.setupOverlayRendering}: the GUI's projection and model-view again, over a cleared depth buffer, whatever the code did to
+     * the matrices before (a HUD that scaled its own part, or projected with a matrix of its own). As glLoadIdentity did, it replaces the matrices in
+     * place: a later glPopMatrix still pops. Outside a GUI frame there is no GUI pass to return to, and nothing changes.
+     */
+    public static void mcc$setupOverlay() {
+        State s = st();
+        Frame f = s.frames.peek();
+        if (f == null || f.gui == null || !f.isolated || !RenderSystem.isOnRenderThread()) return;
+        GuiMatrices scope = s.guiMatrices.peek();
+        if (scope == null) return;
+        flushBatch(s, "the screen projection again");
+        if (s.projection != null) setProjection(s, s.savedProjection);
+        PoseStack.Pose top = f.pose.last();
+        top.pose().set(scope.basePose);
+        top.normal().set(scope.baseNormal);
+        // a projection still emulated keeps the modern model-view in the pose; one that was already in force around this frame is in the base pose
+        if (s.projection != null && scope.projection == null) top.pose().mulLocal(s.savedModelView);
+        s.modelIdentityPending = false;
+        s.matrixMode = GL_MODELVIEW;
+        RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, net.minecraft.client.Minecraft.ON_OSX);
+    }
+
     /** glMultMatrix, glOrtho and glFrustum (and translate/rotate/scale) in the texture or projection mode; false in the model-view mode. */
     public static boolean multMatrix(org.joml.Matrix4f m) {
         return multMatrix(st(), m);
@@ -2630,6 +3106,7 @@ public final class RenderContext {
 
     private static boolean multMatrix(State s, org.joml.Matrix4f m) {
         if (s.matrixMode == GL_TEXTURE) {
+            if (s.activeUnit != 0) return true;
             if (s.textureMatrix == null) s.textureMatrix = new org.joml.Matrix4f();
             s.textureMatrix.mul(m);
             return true;
@@ -2650,7 +3127,7 @@ public final class RenderContext {
         if (s.projection != null) return true;
         PoseStack p = pose(s);
         if (p == null || !RenderSystem.isOnRenderThread()) return false;
-        flushBatch(s);
+        flushBatch(s, "the projection");
         s.savedProjection = new org.joml.Matrix4f(RenderSystem.getProjectionMatrix());
         s.savedSorting = RenderSystem.getVertexSorting();
         s.savedModelView = new org.joml.Matrix4f(RenderSystem.getModelViewMatrix());
@@ -2661,6 +3138,7 @@ public final class RenderContext {
             s.foldedPose.pose().identity();
             s.foldedPose.normal().identity();
         }
+        s.foldedDepth = s.modelIdentityPending ? Float.NaN : s.foldedPose.pose().m32();
         s.modelIdentityPending = false;
         var stack = RenderSystem.getModelViewStack();
         stack.pushPose();
@@ -2671,18 +3149,30 @@ public final class RenderContext {
 
     private static void setProjection(State s, org.joml.Matrix4f m) {
         try {
-            flushBatch(s);
+            flushBatch(s, "the projection");
         } finally {
             s.projection = new org.joml.Matrix4f(m);
             RenderSystem.setProjectionMatrix(s.projection, s.savedSorting);
+            if (s.guiDepthShift != 0 && s.foldedPose != null && m.equals(s.savedProjection)) {
+                // the game's own projection again (an inner glPopMatrix): what is drawn now belongs at the game's depth
+                s.foldedPose.pose().translateLocal(0, 0, -s.guiDepthShift);
+                s.guiDepthShift = 0;
+            }
         }
+    }
+
+    /** The current pose as the modern renderer sees it: without the base model-view a legacy projection still in force put into it. */
+    static org.joml.Matrix4f modernPose() {
+        State s = st();
+        org.joml.Matrix4f m = new org.joml.Matrix4f(pose(s).last().pose());
+        return s.projection == null ? m : LegacyGuiDepth.unfold(m, s.savedModelView, s.guiDepthShift);
     }
 
     /** Puts the modern projection and model-view back (the legacy code popped its projection, or the frame ended). */
     private static void endProjection(State s) {
         if (s.projection == null) return;
         try {
-            flushBatch(s);
+            flushBatch(s, "the projection");
         } finally {
             try {
                 RenderSystem.setProjectionMatrix(s.savedProjection, s.savedSorting);
@@ -2692,17 +3182,46 @@ public final class RenderContext {
                     RenderSystem.applyModelViewMatrix();
                 } finally {
                     // The folded base may sit below the top pose when legacy code pops projection first.
-                    if (s.foldedPose != null) s.foldedPose.pose().mulLocal(new org.joml.Matrix4f(s.savedModelView).invert());
+                    if (s.foldedPose != null) LegacyGuiDepth.unfold(s.foldedPose.pose(), s.savedModelView, s.guiDepthShift);
                     s.projection = null;
                     s.projectionStack.clear();
                     s.foldedPose = null;
+                    s.guiDepthShift = 0;
+                    s.foldedDepth = Float.NaN;
                 }
             }
         }
     }
 
     /** Draws the geometry batched so far, before the projection it was meant for changes. */
+    private static void flushBatch(State s, String reason) {
+        if (!DrawStats.ON) {
+            flushBatch(s);
+            return;
+        }
+        GuiGraphics gui = gui(s);
+        MultiBufferSource.BufferSource source = gui != null ? gui.bufferSource() : batched(buffers(s));
+        Object outer = DrawStats.begin(gui != null ? reason + " (screen)" : reason, source == null ? null : PendingBatches.sharedType(source));
+        try {
+            flushBatch(s);
+        } finally {
+            DrawStats.end(outer);
+        }
+    }
+
+    /**
+     * Whether a flush would certainly draw nothing and change nothing: no screen (its flush also puts the legacy GL state back) and the game's own
+     * buffer source without a batch begun. A caller that would ask GL whether the flush is needed can skip the question then.
+     */
+    public static boolean mcc$nothingBatched() {
+        State s = st();
+        if (gui(s) != null) return false;
+        MultiBufferSource.BufferSource source = batched(buffers(s));
+        return source != null && PendingBatches.nothingStarted(source);
+    }
+
     private static void flushBatch(State s) {
+        GuiHold.settle();
         if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.event("RC.flushBatch");
         GuiGraphics gui = gui(s);
         if (gui != null) {

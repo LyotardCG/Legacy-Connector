@@ -31,22 +31,25 @@ public class EntityMule extends AbstractChestHorse {
 
     @Override
     protected SoundEvent getAmbientSound() {
+        if (mcc$hosted()) super.getAmbientSound();
         return legacy(SoundEvents.MULE_AMBIENT);
     }
 
     @Override
     protected SoundEvent getHurtSound(DamageSource source) {
+        if (mcc$hosted()) super.getHurtSound(source);
         return legacy(SoundEvents.MULE_HURT);
     }
 
     @Override
     protected SoundEvent getDeathSound() {
+        if (mcc$hosted()) super.getDeathSound();
         return legacy(SoundEvents.MULE_DEATH);
     }
 
     @Override
-    public legacyconnector.v1_12_2.net.minecraft.entity.EntityAgeable createChild(legacyconnector.v1_12_2.net.minecraft.entity.EntityAgeable ageable) {
-        return new EntityMule(mcc$get$world(this));
+    protected void playChestEquipSound() {
+        playSound(legacy(SoundEvents.MULE_CHEST), 1.0F, (getRNG().nextFloat() - getRNG().nextFloat()) * 0.2F + 1.0F);
     }
 
     @Override

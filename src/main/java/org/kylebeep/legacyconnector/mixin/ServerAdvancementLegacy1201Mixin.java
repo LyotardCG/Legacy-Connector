@@ -28,6 +28,7 @@ public abstract class ServerAdvancementLegacy1201Mixin {
             at = @At(value = "FIELD", target = "Lnet/minecraft/server/ServerAdvancementManager;advancements:Ljava/util/Map;", opcode = org.objectweb.asm.Opcodes.PUTFIELD,
                     shift = At.Shift.AFTER))
     private void lc$legacyPoint(Map<ResourceLocation, JsonElement> object, ResourceManager resourceManager, ProfilerFiller profiler, CallbackInfo ci) {
+        this.advancements = org.kylebeep.legacyconnector.v1_20_1.migrate.AdvancementJson1201.built(this.advancements, object);
         lc$legacyApply(object, resourceManager, profiler);
     }
 

@@ -3,6 +3,7 @@ package org.kylebeep.legacyconnector.compat.mods.betterstrongholds;
 import java.nio.charset.StandardCharsets;
 import net.minecraft.server.packs.PackType;
 import org.kylebeep.legacyconnector.core.pack.GeneratedPack;
+import org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime;
 
 /**
  * Mod-specific (1.16 Better Strongholds, loss row 101), removable. The mod's 1.16 mixins replace the game's stronghold with its own: one cancels
@@ -23,9 +24,10 @@ public final class StrongholdLocating {
     private StrongholdLocating() {}
 
     public static void install() {
+        // only the 1.16 mod: from 1.18.2 on it ships its structure and the eye's tag as data, and its mixins into ChunkGenerator still apply
         // asked when the data pack is built (hosted mods are listed by then); late, so the emptied tag replaces what the biome bridges wrote
         // (the mod's 1.16 mixin removed the game's stronghold in every biome, a hosted mod's included)
-        GeneratedPack.addLateContributor((type, out) -> contribute(type, net.minecraftforge.fml.ModList.get().isLoaded(MOD), out));
+        GeneratedPack.addLateContributor((type, out) -> contribute(type, net.minecraftforge.fml.ModList.get().isLoaded(MOD) && Forge1201Runtime.upTo1165(MOD), out));
     }
 
     /** The two tag files, only for server data, with the mod loaded and its stronghold written by the structure bridge; otherwise nothing is written and the game keeps its strongholds. */

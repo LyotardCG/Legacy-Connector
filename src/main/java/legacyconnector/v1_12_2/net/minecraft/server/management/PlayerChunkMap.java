@@ -57,6 +57,16 @@ public class PlayerChunkMap {
         return out.iterator();
     }
 
+    /**
+     * Forgets a chunk's entry: players who watch it only because a mod added them ({@link PlayerChunkMapEntry#addPlayer}) stop doing so, and the chunk may
+     * unload. The players' own view areas stay the game's, which makes the entry anew while one of them covers the chunk.
+     */
+    public void removeEntry(PlayerChunkMapEntry entry) {
+        for (var player : entry.getWatchingPlayers()) entry.removePlayer(player);
+        var chunk = entry.getChunk();
+        if (chunk != null && getWorldServer() != null) getWorldServer().getChunkProvider().queueUnload(chunk);
+    }
+
     public boolean contains(int chunkX, int chunkZ) {
         return level != null && org.kylebeep.legacyconnector.core.ReadyChunks.holder(level, chunkX, chunkZ) != null;
     }
@@ -98,6 +108,22 @@ public class PlayerChunkMap {
             if (org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(sp) instanceof EntityPlayerMP mp) out.add(mp);
         }
         return out;
+    }
+
+    /** Phantom: how many chunks around a player are sent; redirected to {@link #mcc$get$playerViewRadius}. */
+    @Deprecated
+    public int playerViewRadius;
+    private int mcc$viewRadius = -1;
+
+    /** The value a mod wrote, else the server's view distance. */
+    public static int mcc$get$playerViewRadius(PlayerChunkMap m) {
+        if (m.mcc$viewRadius >= 0) return m.mcc$viewRadius;
+        return m.level == null ? 0 : m.level.getServer().getPlayerList().getViewDistance();
+    }
+
+    /** Kept for the mod that wrote it: which chunks a player gets stays the server's setting. The server's own value puts back the plain answer. */
+    public static void mcc$set$playerViewRadius(PlayerChunkMap m, int radius) {
+        m.mcc$viewRadius = m.level != null && radius == m.level.getServer().getPlayerList().getViewDistance() ? -1 : radius;
     }
 
     /** The view distance is the server's setting. */

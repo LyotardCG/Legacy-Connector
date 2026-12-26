@@ -362,6 +362,8 @@ item	fireball	fire_charge
 item	fireworks	firework_rocket
 item	fireworks_charge	firework_star
 item	fireworks_charge_overlay	firework_star_overlay
+item	boat	oak_boat
+item	fish_clownfish_raw	tropical_fish
 item	fish_cod_cooked	cooked_cod
 item	fish_cod_raw	cod
 item	fish_pufferfish_raw	pufferfish
@@ -444,3 +446,20 @@ block	melon_stem_disconnected	melon_stem
 block	pumpkin_stem_disconnected	pumpkin_stem
 block	melon_stem_connected	attached_melon_stem
 block	pumpkin_stem_connected	attached_pumpkin_stem
+
+# Found by tools/compat/vanilla_texture_names.py (every texture of the older clients compared with 1.21.1's). shulker_top_purple is the
+# same picture as shulker_box; ruby, quiver and the bed's block textures have no successor and get what the 1.7.10 table gives them.
+block	shulker_top_purple	shulker_box
+block	flower_paeonia	peony_top
+block	command_block	command_block_front
+block	bed_feet_end	oak_planks
+block	bed_feet_side	red_wool
+block	bed_feet_top	red_wool
+block	bed_head_end	oak_planks
+block	bed_head_side	red_wool
+block	bed_head_top	red_wool
+item	sign	oak_sign
+item	clock	clock_00
+item	compass	compass_00
+item	ruby	emerald
+item	quiver	arrow

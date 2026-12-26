@@ -9,6 +9,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.LoggerFactory;
 
 /** Shared original item callbacks for ordinary items and native armor hosts. No native Item is allocated here. */
@@ -25,10 +26,10 @@ final class ItemCallbacksB173 {
     ItemCallbacksB173(legacyconnector.vb1_7_3.net.minecraft.item.Item legacy) {
         this.legacy = legacy;
         try {
-            usesAir = legacy.getClass().getMethod("use", legacyconnector.vb1_7_3.net.minecraft.item.ItemStack.class,
+            usesAir = Declared.publicMethod(legacy.getClass(), "use", legacyconnector.vb1_7_3.net.minecraft.item.ItemStack.class,
                     World.class, legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerEntity.class).getDeclaringClass()
                     != legacyconnector.vb1_7_3.net.minecraft.item.Item.class;
-            usesEntity = legacy.getClass().getMethod("useOnEntity", legacyconnector.vb1_7_3.net.minecraft.item.ItemStack.class,
+            usesEntity = Declared.publicMethod(legacy.getClass(), "useOnEntity", legacyconnector.vb1_7_3.net.minecraft.item.ItemStack.class,
                     legacyconnector.vb1_7_3.net.minecraft.entity.LivingEntity.class).getDeclaringClass()
                     != legacyconnector.vb1_7_3.net.minecraft.item.Item.class;
         } catch (NoSuchMethodException e) {

@@ -9,6 +9,11 @@ public class PlayerInventory implements Inventory {
     public ItemStack[] armor = new ItemStack[4];
     public int selectedSlot;
     public PlayerEntity player;
+    /**
+     * Beta's {@code inventoryChanged}: set by {@link #markDirty()}, cleared only by whoever polls it. Here the game changes the slots without
+     * asking this object, so the player's view sets it as well when it finds a slot changed. Volatile: sorters poll it from a thread of their own.
+     */
+    public volatile boolean dirty;
     private ItemStack cursorStack;
 
     public ItemStack getCursorStack() { return cursorStack; }
@@ -99,7 +104,23 @@ public class PlayerInventory implements Inventory {
     }
 
     @Override
-    public void markDirty() {}
+    public void markDirty() { dirty = true; }
+
+    /**
+     * Beta's {@code getTotalArmorValue}: the protection of the worn pieces less what is worn off, 0 to 20. Whole number arithmetic as Beta's,
+     * so any wear at all lowers a full suit from 20 to 19.
+     */
+    public int getTotalArmorDurability() {
+        int protection = 0, left = 0, full = 0;
+        for (ItemStack piece : armor) {
+            if (piece == null || !(piece.getItem() instanceof legacyconnector.vb1_7_3.net.minecraft.item.ArmorItem item)) continue;
+            int max = piece.getMaxDamage();
+            left += max - piece.getDamage2();
+            full += max;
+            protection += item.maxProtection;
+        }
+        return full == 0 ? 0 : (protection - 1) * left / full + 1;
+    }
 
     @Override
     public boolean canPlayerUse(PlayerEntity player) {

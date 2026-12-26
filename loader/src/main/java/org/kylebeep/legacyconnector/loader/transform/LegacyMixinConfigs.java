@@ -22,7 +22,7 @@ import org.objectweb.asm.tree.MethodInsnNode;
  * generated {@code neoforge.mods.toml}, so Mixin applies them like any modern mod's.
  *
  * <p>Only mixins that target a class of a translated legacy jar survive: mixins aimed at vanilla Minecraft or Forge classes cannot
- * apply (the 1.12 classes are shim classes here, with other members). The config is rewritten to be harmless: renamed to
+ * apply (the 1.12 classes are shim classes here, with other members), except for the interfaces they add ({@link MixinInterfaceParts}). The config is rewritten to be harmless: renamed to
  * {@code legacyconnector.legacy.*} (the name the runtime mixin guard recognizes as ours), not required, no refmap (the names in
  * the annotations are the mod's own deobfuscated ones) and no config plugin (it runs legacy launcher code).
  */
@@ -68,6 +68,12 @@ final class LegacyMixinConfigs {
      */
     static List<String> apply(LegacyJar jar, Map<String, byte[]> other, Map<String, ClassNode> nodes, Hierarchy hierarchy, java.util.Set<String> droppedOut,
             java.util.function.UnaryOperator<String> classMap, java.util.function.Predicate<String> modPresent) {
+        return apply(jar, other, nodes, hierarchy, droppedOut, classMap, modPresent, new java.util.HashSet<>());
+    }
+
+    /** As above; the names of the mixin classes changed here ({@link MixinInterfaceParts}) are added to {@code reducedOut}: the caller writes those again. */
+    static List<String> apply(LegacyJar jar, Map<String, byte[]> other, Map<String, ClassNode> nodes, Hierarchy hierarchy, java.util.Set<String> droppedOut,
+            java.util.function.UnaryOperator<String> classMap, java.util.function.Predicate<String> modPresent, java.util.Set<String> reducedOut) {
         List<String> notes = new ArrayList<>();
         List<MixinToggleConfigs.Group> toggleGroups = MixinToggleConfigs.scan(nodes.values());
         Map<String, Boolean> toggled = toggleGroups.isEmpty() ? Map.of() : MixinToggleConfigs.decide(toggleGroups, modPresent);
@@ -111,7 +117,7 @@ final class LegacyMixinConfigs {
                     String moved = classMap.apply(plugin);
                     if (moved != null && !moved.equals(plugin)) cfg.addProperty("plugin", moved.replace('/', '.'));
                 }
-                // 1.7.10: only mixins on mod classes. The 1.7.10 engine classes are the layer's own translation of the API (their
+                // 1.7.10: only mixins on mod classes, and the interfaces mixins add to engine classes. The 1.7.10 engine classes are the layer's own translation of the API (their
                 // bodies are not the game's), and the engine patches of 1.7.10 mixin mods (spawning, respawn, chunk loading) are
                 // what 1.21 does natively.
                 boolean shimTargets = jar.version != org.kylebeep.legacyconnector.loader.LegacyVersion.V1_7_10;
@@ -119,7 +125,7 @@ final class LegacyMixinConfigs {
                 List<String> dropped = new ArrayList<>();
                 // which mixin classes of the jar apply: a mixin whose superclass is a mixin that does not apply cannot apply either (Mixin
                 // fails the whole target class, and a failed super call is a fatal transformer error)
-                java.util.Set<String> mixinClasses = new java.util.HashSet<>(), ok = new java.util.HashSet<>();
+                java.util.Set<String> mixinClasses = new java.util.HashSet<>(), ok = new java.util.HashSet<>(), reduced = new java.util.TreeSet<>();
                 if (cfg.has("plugin")) addPluginMixins(cfg, pkg, nodes);
                 else if (!listsMixins(cfg)) addCodeListedAccessors(cfg, pkg, nodes);
                 for (String section : new String[] {"mixins", "client", "server"}) {
@@ -128,7 +134,15 @@ final class LegacyMixinConfigs {
                         String cls = pkg + m.getAsString().replace('.', '/');
                         mixinClasses.add(cls);
                         ClassNode node = nodes.get(cls);
-                        if (node != null && !missingSpongeListenerType(node, hierarchy) && targetsLegacy(node, nodes, hierarchy, shimTargets)) ok.add(cls);
+                        if (node == null || missingSpongeListenerType(node, hierarchy)) continue;
+                        if (targetsLegacy(node, nodes, hierarchy, shimTargets)) {
+                            ok.add(cls);
+                        } else if (MixinInterfaceParts.reduce(node, hierarchy)) {
+                            // the mod casts the API class to the interfaces the mixin adds, whatever becomes of its changes to the game's code
+                            ok.add(cls);
+                            reduced.add(m.getAsString());
+                            reducedOut.add(cls);
+                        }
                     }
                 }
                 for (boolean changed = true; changed; ) {
@@ -192,6 +206,11 @@ final class LegacyMixinConfigs {
                 jar.mixinConfigResources.add(out);
                 notes.add("Mixin config " + name + ": " + kept + " of " + total + " mixin(s) target translated mod classes or legacy API classes that have their members and are applied"
                         + (dropped.isEmpty() ? "" : "; not applied: " + String.join(", ", dropped.subList(0, Math.min(8, dropped.size()))) + (dropped.size() > 8 ? ", ..." : "")));
+                reduced.removeAll(dropped);
+                if (!reduced.isEmpty()) {
+                    notes.add("Mixin config " + name + ": only the interfaces they add to legacy API classes are applied of " + String.join(", ", reduced)
+                            + " (their changes to the game's code are not)");
+                }
             } catch (RuntimeException ex) {
                 notes.add("Mixin config " + name + " could not be read: " + ex);
             }
@@ -316,6 +335,8 @@ final class LegacyMixinConfigs {
         return changed;
     }
 
+    private static final String ENVIRONMENT = "org/spongepowered/asm/mixin/MixinEnvironment";
+
     static void redirectRegistration(ClassNode node) {
         for (var method : node.methods) {
             for (var insn : method.instructions) {
@@ -323,6 +344,14 @@ final class LegacyMixinConfigs {
                         && boot.owner.equals("org/spongepowered/asm/launch/MixinBootstrap") && boot.name.equals("init") && boot.desc.equals("()V")) {
                     // LaunchWrapper plugins started Mixin themselves; here it runs already, and a second init throws ("wrong classloader")
                     boot.owner = "org/kylebeep/legacyconnector/mixinplugin/LegacyMixinRegistration";
+                    continue;
+                }
+                if (insn instanceof MethodInsnNode env && env.getOpcode() == Opcodes.INVOKEVIRTUAL && env.owner.equals(ENVIRONMENT)
+                        && env.name.equals("setObfuscationContext") && env.desc.equals("(Ljava/lang/String;)V")) {
+                    // "searge" was right for the plugin's own refmaps; here the environment is the whole game's, and the other mods' refmaps are read by it
+                    env.setOpcode(Opcodes.INVOKESTATIC);
+                    env.owner = "org/kylebeep/legacyconnector/mixinplugin/LegacyMixinRegistration";
+                    env.desc = "(L" + ENVIRONMENT + ";Ljava/lang/String;)V";
                     continue;
                 }
                 if (!(insn instanceof MethodInsnNode call) || call.getOpcode() != Opcodes.INVOKESTATIC
@@ -381,6 +410,7 @@ final class LegacyMixinConfigs {
     static int softenShimLocalCapture(ClassNode mixin, Hierarchy hierarchy) {
         if (!targetsOnlyShims(mixin, hierarchy)) return 0;
         int changed = 0;
+        boolean captures = false;
         for (var method : mixin.methods) {
             for (AnnotationNode a : anns(method.visibleAnnotations, method.invisibleAnnotations)) {
                 if (!"Lorg/spongepowered/asm/mixin/injection/Inject;".equals(a.desc) || a.values == null) continue;
@@ -393,12 +423,15 @@ final class LegacyMixinConfigs {
                         || !"Lorg/spongepowered/asm/mixin/injection/callback/LocalCapture;".equals(capture[0])
                         || !capture[1].startsWith("CAPTURE_")) continue;
                 boolean required = require >= 0 && a.values.get(require) instanceof Integer n && n > 0;
+                captures = true;
                 if ("CAPTURE_FAILSOFT".equals(capture[1]) && !required) continue;
                 a.values.set(locals, new String[] {capture[0], "CAPTURE_FAILSOFT"});
                 if (required) a.values.set(require, 0);
                 changed++;
             }
         }
+        // a shim method without any local at the point is a mismatch Mixin does not skip
+        if (captures) org.kylebeep.legacyconnector.loader.transform.mixin1201.CaptureSurrogates.add(mixin);
         return changed;
     }
 
@@ -617,6 +650,75 @@ final class LegacyMixinConfigs {
             changed++;
         }
         return changed;
+    }
+
+    private static final String AT_DESC = "Lorg/spongepowered/asm/mixin/injection/At;";
+
+    /**
+     * An injection point on a field access ({@code @At(value = "FIELD", target = "...EntityPlayerSP;experienceLevel:I")}) of a virtual shim
+     * field: the shim's own code and the translated mods read such a field through its static accessor, so the point becomes that call.
+     * Without an opcode the read is taken. An injector whose handler receives the field's owner keeps its point when the accessor takes
+     * another type than the one the target names (the handler would not fit).
+     */
+    static int bridgeVirtualFieldPoints(ClassNode mixin, Hierarchy hierarchy) {
+        int changed = 0;
+        for (var method : mixin.methods) {
+            for (AnnotationNode a : anns(method.visibleAnnotations, method.invisibleAnnotations)) {
+                if (!a.desc.startsWith("Lorg/spongepowered/asm/mixin/injection/") && !a.desc.startsWith("Lcom/llamalad7/mixinextras/injector/")) continue;
+                boolean takesOwner = a.desc.endsWith("/Redirect;") || a.desc.endsWith("/WrapOperation;") || a.desc.endsWith("/WrapWithCondition;")
+                        || a.desc.endsWith("/ModifyReceiver;");
+                changed += bridgeFieldPoints(a, takesOwner, hierarchy);
+            }
+        }
+        return changed;
+    }
+
+    private static int bridgeFieldPoints(Object value, boolean takesOwner, Hierarchy hierarchy) {
+        int changed = 0;
+        if (value instanceof List<?> list) {
+            for (Object o : list) changed += bridgeFieldPoints(o, takesOwner, hierarchy);
+            return changed;
+        }
+        if (!(value instanceof AnnotationNode a) || a.values == null) return 0;
+        if (!AT_DESC.equals(a.desc)) {
+            for (int i = 1; i < a.values.size(); i += 2) changed += bridgeFieldPoints(a.values.get(i), takesOwner, hierarchy);
+            return changed;
+        }
+        int point = -1, target = -1, opcode = -1;
+        for (int i = 0; i + 1 < a.values.size(); i += 2) {
+            switch ((String) a.values.get(i)) {
+                case "value" -> point = i + 1;
+                case "target" -> target = i + 1;
+                case "opcode" -> opcode = i + 1;
+                case "args" -> { return 0; } // an element or the length of an array field
+                default -> { }
+            }
+        }
+        if (point < 0 || target < 0 || !"FIELD".equals(a.values.get(point)) || !(a.values.get(target) instanceof String text)) return 0;
+        int semi = text.indexOf(';'), colon = text.indexOf(':', semi + 1);
+        if (!text.startsWith("L") || semi < 0 || colon < 0) return 0;
+        String owner = text.substring(1, semi), field = text.substring(semi + 1, colon), desc = text.substring(colon + 1);
+        boolean write = opcode >= 0 && a.values.get(opcode) instanceof Integer op && (op == Opcodes.PUTFIELD || op == Opcodes.PUTSTATIC);
+        String call = fieldAccessor(owner, field, desc, write, hierarchy);
+        if (call == null || takesOwner && !call.contains("(L" + owner + ";")) return 0;
+        a.values.set(point, "INVOKE");
+        a.values.set(target, call);
+        if (opcode >= 0) a.values.subList(opcode - 1, opcode + 1).clear();
+        return 1;
+    }
+
+    /** The static accessor of a virtual shim field, as a selector without owner; null when the field is a real one or unknown. */
+    private static String fieldAccessor(String owner, String field, String desc, boolean write, Hierarchy hierarchy) {
+        for (String c = owner; c != null && hierarchy.isShim(c); ) {
+            var info = hierarchy.find(c);
+            if (info == null) return null;
+            String accessor = write ? "mcc$set$" + field + "(L" + c + ";" + desc + ")V" : "mcc$get$" + field + "(L" + c + ";)" + desc;
+            Integer access = info.methods.get(accessor);
+            if (access != null && (access & Opcodes.ACC_STATIC) != 0) return accessor;
+            if (info.hasFieldNamed(field)) return null;
+            c = info.superName;
+        }
+        return null;
     }
 
     /** Match Mixin's inflection: an entirely uppercase target, such as getHASH, stays uppercase. */

@@ -76,4 +76,33 @@ class OldSprite1192PassTest implements Opcodes {
         assertEquals(0, OldSprite1192Pass.apply(modern));
         assertEquals(OldSprite1192Pass.ANIMATION, modern.superName);
     }
+
+    /** A jar's own frame blending: every ordinary class names the layer's base, the jar's mixins keep the game's class they apply to. */
+    @Test
+    void ownFrameBlendingMovesToTheLayersBaseThroughoutTheJar() {
+        String game = "L" + OldSprite1192Pass.INTERPOLATION + ";", layer = "L" + OldSprite1192Pass.INTERPOLATION_BASE + ";";
+        ClassNode own = new ClassNode();
+        own.version = V17;
+        own.name = "mod/OwnBlend";
+        own.superName = OldSprite1192Pass.INTERPOLATION;
+        ClassNode user = new ClassNode();
+        user.version = V17;
+        user.name = "mod/Sprite";
+        user.superName = "java/lang/Object";
+        user.methods.add(new MethodNode(ACC_ABSTRACT, "animation", "(" + game + ")V", null, null));
+        ClassNode mixin = new ClassNode();
+        mixin.version = V17;
+        mixin.name = "mod/BlendMixin";
+        mixin.superName = "java/lang/Object";
+        mixin.methods.add(new MethodNode(ACC_ABSTRACT, "self", "()" + game, null, null));
+        var a = new org.objectweb.asm.tree.AnnotationNode("Lorg/spongepowered/asm/mixin/Mixin;");
+        a.values = new java.util.ArrayList<>(java.util.List.of("value", new java.util.ArrayList<>(java.util.List.of(org.objectweb.asm.Type.getType(game)))));
+        mixin.invisibleAnnotations = new java.util.ArrayList<>(java.util.List.of(a));
+        var nodes = new java.util.ArrayList<>(java.util.List.of(own, user, mixin));
+        assertEquals(2, OldSprite1192Pass.ownInterpolation(nodes));
+        assertEquals(OldSprite1192Pass.INTERPOLATION_BASE, nodes.get(0).superName);
+        assertEquals("(" + layer + ")V", nodes.get(1).methods.get(0).desc);
+        assertEquals("()" + game, nodes.get(2).methods.get(0).desc);
+        assertEquals(0, OldSprite1192Pass.ownInterpolation(new java.util.ArrayList<>(java.util.List.of(user, mixin))), "a jar without such a class");
+    }
 }

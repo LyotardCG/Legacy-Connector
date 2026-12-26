@@ -12,6 +12,7 @@ public class BlockPistonMoving extends legacyconnector.v1_7_10.net.minecraft.blo
 
     protected BlockPistonMoving(legacyconnector.v1_7_10.net.minecraft.block.material.Material material) {
         super(material);
+        setHardness(-1.0F);
     }
 
     public BlockPistonMoving() {

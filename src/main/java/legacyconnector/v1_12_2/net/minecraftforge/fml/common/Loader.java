@@ -41,7 +41,7 @@ public class Loader {
             new legacyconnector.v1_12_2.net.minecraftforge.fml.common.discovery.ModDiscoverer();
 
     /** FML's load controller; libraries read its per-mod lifecycle buses by reflection (SuperMartijn642's Core Lib). */
-    private final LoadController modController = new LoadController();
+    private final LoadController modController = new LoadController(this);
 
     /** Populate Forge's class-package ownership index after mod construction. */
     public static void mcc$buildPackageOwners() {
@@ -58,6 +58,16 @@ public class Loader {
 
     public static void mcc$addCoreModContainer(ModContainer container) {
         if (container != null && container.getModId() != null) MCC$CORE_CONTAINERS.add(container);
+    }
+
+    /**
+     * FML's entry for a tool that runs mod code outside the game: it put the given containers in place of the loader's list and made the
+     * first the active mod. The layer's list is the running game's and stays; the containers are added to it.
+     */
+    public void setupTestHarness(ModContainer... containers) {
+        ModContainer first = containers[0];
+        for (ModContainer c : containers) if (!getIndexedModList().containsKey(c.getModId())) mcc$addCoreModContainer(c);
+        LoadController.mcc$setActive(first);
     }
 
     /** The coremods' containers. */
@@ -125,7 +135,7 @@ public class Loader {
         }
         if (org.kylebeep.legacyconnector.core.LegacyMods.presentOnDisk(modname, "1.12.2")) return true;
         // Legacy libraries replaced by a modern mod (LibraryBridges in the loader) count as loaded.
-        for (String bridged : Flags.BRIDGED_MODS.get("").split(",")) {
+        for (String bridged : LegacyMods.bridgedIds("1.12.2")) {
             if (!bridged.isEmpty() && bridged.equalsIgnoreCase(modname)) return true;
         }
         // A modern mod of the same id is not the legacy one: legacy integrations call the legacy API (ChromatiCraft registered its
@@ -215,7 +225,7 @@ public class Loader {
         for (ModContainer c : MCC$CORE_CONTAINERS) out.putIfAbsent(c.getModId(), c);
         // Forge itself and the libraries bridged to modern mods are "mods" too (mods read their versions).
         for (String id : new String[] {"Forge", "FML", "mcp", "Minecraft"}) out.computeIfAbsent(id, Loader::pseudo);
-        for (String bridged : Flags.BRIDGED_MODS.get("").split(",")) {
+        for (String bridged : LegacyMods.bridgedIds("1.12.2")) {
             if (!bridged.isEmpty()) out.computeIfAbsent(bridged, Loader::pseudo);
         }
         // mods the pack declares present (isModLoaded says yes, so the indexed list must hold them too)

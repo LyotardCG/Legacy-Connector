@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
  * Forge 1.20.1's event for attaching capability providers to block entities, entities, stacks and levels. The runtime fires it once per object
  * ({@code Caps1201.attach}); the providers it collects answer the object's {@code getCapability} calls. A {@code GenericEvent}, as on Forge: a mod's
  * generic listener whose handler takes {@code GenericEvent} (a method reference the bus cannot read the type of) gets it cast to that. Its generic type
- * is the object's own class, so the bus filters it by {@code isInstance} of the listener's type, not by the type ({@code ForgeApi1201}).
+ * is Forge's ({@code Entity} for a player); the bus filters it by {@code isInstance} of the listener's type, not by the type ({@code ForgeApi1201}).
  */
 public class AttachCapabilitiesEvent<T> extends legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.GenericEvent<T> {
     private final T object;

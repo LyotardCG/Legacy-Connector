@@ -98,6 +98,11 @@ public enum EnumParticleTypes {
         return particleID;
     }
 
+    /** 1.8: whether the particle takes a block or item number. */
+    public boolean hasArguments() {
+        return argumentCount > 0;
+    }
+
     public int getArgumentCount() {
         return argumentCount;
     }

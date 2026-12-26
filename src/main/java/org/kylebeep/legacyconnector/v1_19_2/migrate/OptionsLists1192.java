@@ -5,6 +5,9 @@ import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.components.OptionsList;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.network.chat.Component;
+import org.kylebeep.legacyconnector.util.LegacyCallers;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyListDirt1201;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyListLook;
 
 /**
  * 1.19.2's {@code OptionsList(minecraft, width, height, top, bottom, itemHeight)} for a settings screen of a mod's own (not an options sub screen):
@@ -17,6 +20,14 @@ public final class OptionsLists1192 {
     public static OptionsList create(Minecraft minecraft, int width, int height, int top, int bottom, int itemHeight) {
         OptionsList list = new OptionsList(minecraft, width, new Host(minecraft, width, height));
         list.updateSizeAndPosition(width, Math.max(0, bottom - top), top);
+        return look(list, width, height);
+    }
+
+    /** Drawn as in the version of the mod that builds it now. */
+    public static OptionsList look(OptionsList list, int width, int height) {
+        LegacyListLook look = (LegacyListLook) list;
+        look.legacyconnector$size(width, height);
+        look.legacyconnector$era(LegacyListDirt1201.era(LegacyCallers.callerWrittenFor()));
         return list;
     }
 

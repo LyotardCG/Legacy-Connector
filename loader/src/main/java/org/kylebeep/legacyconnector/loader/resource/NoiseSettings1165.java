@@ -823,6 +823,10 @@ final class NoiseSettings1165 {
         for (var b : biomeFiles.entrySet()) {
             if (!(b.getValue().get("starts") instanceof JsonArray starts)) continue;
             java.util.Set<String> allow = allowed.get(b.getKey());
+            // a jar's copy of a vanilla biome: vanilla's structures have vanilla's biome already, a mod's get the biome by its 1.21.1 name
+            boolean vanillaBiome = b.getKey().startsWith("minecraft:");
+            String biome = VanillaBiomes.current(b.getKey());
+            if (biome == null) continue;
             for (JsonElement s : starts) {
                 if (!s.isJsonPrimitive()) continue;
                 String id = withNamespace(s.getAsString());
@@ -831,12 +835,13 @@ final class NoiseSettings1165 {
                     // not required: a biome left out at load (a part 1.21.1 cannot read) must not void the others
                     JsonArray values = tags.computeIfAbsent(id, k -> new JsonArray());
                     JsonObject optional = new JsonObject();
-                    optional.addProperty("id", b.getKey());
+                    optional.addProperty("id", biome);
                     optional.addProperty("required", false);
                     if (!values.contains(optional)) values.add(optional);
                     stats.add("structure_starts_tagged_mod");
                     continue;
                 }
+                if (vanillaBiome) continue;
                 String[] vanilla = VANILLA_STARTS.get(id.substring(10));
                 if (vanilla == null || allow != null && !allow.contains(vanilla[0])) continue;
                 JsonArray values = tags.computeIfAbsent("minecraft:" + vanilla[1], k -> new JsonArray());

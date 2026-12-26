@@ -8,3 +8,18 @@ G	net/minecraft/entity/player/InventoryPlayer	armorInventory	[Lnet/minecraft/ite
 G	net/minecraft/entity/player/InventoryPlayer	offHandInventory	[Lnet/minecraft/item/ItemStack;	static	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	offHandInventory	(Lnet/minecraft/entity/player/InventoryPlayer;)[Lnet/minecraft/item/ItemStack;
 # 1.11 renamed the experience orb sound
 G	net/minecraft/init/SoundEvents	ENTITY_EXPERIENCE_ORB_TOUCH	Lnet/minecraft/util/SoundEvent;	sfield	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	ENTITY_EXPERIENCE_ORB_TOUCH
+# the world provider's hasNoSky: 1.11 split it into nether (the same field id) and hasSkyLight; reads of nether are right as they are
+S	net/minecraft/world/WorldProvider	nether	Z	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	setNoSky	(Lnet/minecraft/world/WorldProvider;Z)V
+# ItemStackHandler's slots were an ItemStack[] (1.11: NonNullList): a read is a snapshot, empty slots null; an array assigned to the field becomes the handler's list
+G	net/minecraftforge/items/ItemStackHandler	stacks	[Lnet/minecraft/item/ItemStack;	static	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	handlerStacks	(Lnet/minecraftforge/items/ItemStackHandler;)[Lnet/minecraft/item/ItemStack;
+S	net/minecraftforge/items/ItemStackHandler	stacks	[Lnet/minecraft/item/ItemStack;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	setHandlerStacks	(Lnet/minecraftforge/items/ItemStackHandler;[Lnet/minecraft/item/ItemStack;)V
+# Container.getInventory answered a plain list, null for an empty slot (1.11: NonNullList); mods' containers call it on themselves, so the row goes through the supertypes
+R	net/minecraft/inventory/Container	getInventory	()Ljava/util/List;	static	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	containerInventory	(Lnet/minecraft/inventory/Container;)Ljava/util/List;
+# the elytra layer's renderer was a RenderPlayer up to 1.10.2 (bum.b), any living renderer since 1.11
+G	net/minecraft/client/renderer/entity/layers/LayerElytra	renderPlayer	Lnet/minecraft/client/renderer/entity/RenderPlayer;	=	mcc$renderPlayer1102	()Lnet/minecraft/client/renderer/entity/RenderPlayer;
+# a furnace's slots were an ItemStack[] up to 1.10.2 (aqv.h), a list since 1.11 (asn.h); an element write reaches the slot (SlotArrayWrites)
+G	net/minecraft/tileentity/TileEntityFurnace	furnaceItemStacks	[Lnet/minecraft/item/ItemStack;	static	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	furnaceStacks	(Lnet/minecraft/tileentity/TileEntityFurnace;)[Lnet/minecraft/item/ItemStack;
+# the names of a block item's subtypes came from a Guava function up to 1.10.2 (aei), from the item's own Mapper since 1.11 (afs$a)
+C	net/minecraft/item/ItemMultiTexture	(Lnet/minecraft/block/Block;Lnet/minecraft/block/Block;Lcom/google/common/base/Function;)V	(Lnet/minecraft/block/Block;Lnet/minecraft/block/Block;Lnet/minecraft/item/ItemMultiTexture$Mapper;)V	args	0	1	2:org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102#mapper#(Lcom/google/common/base/Function;)Lnet/minecraft/item/ItemMultiTexture$Mapper;
+# up to 1.10.2 a creative tab's icon was an Item (1.11: a stack); the overrides are bridged by a row of 1.11.2/bridge-methods.tsv
+R	net/minecraft/creativetab/CreativeTabs	createIcon	()Lnet/minecraft/item/Item;	static	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	tabIconItem	(Lnet/minecraft/creativetab/CreativeTabs;)Lnet/minecraft/item/Item;

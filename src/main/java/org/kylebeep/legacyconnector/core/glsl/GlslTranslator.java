@@ -232,7 +232,7 @@ public final class GlslTranslator {
     }
 
     /** Prefix of a name the mod declared that GLSL 1.50 took for itself; uniforms keep their own name towards the mod ({@link UniformDecl}). */
-    static final String RENAMED = "lc_r_";
+    public static final String RENAMED = "lc_r_";
     /** Names 1.10/1.20 code could use for its variables that 1.50 made keywords, reserved words or (texture, inverse) built-in functions. */
     private static final Pattern TAKEN_NAME = Pattern.compile("\\b(?!return\\b|else\\b)[A-Za-z_]\\w*\\s+(texture|inverse|smooth|flat|noperspective|layout|common|"
             + "partition|active|filter|sample|precise|patch|subroutine)\\s*[;=,)\\[]");
@@ -626,11 +626,26 @@ public final class GlslTranslator {
      * is returned as it is.
      */
     public static String withAlphaTest(String fragment) {
+        return withDiscard(fragment, "lc_AlphaRef", "lc_AlphaRef >= 0.0", "lc_AlphaRef");
+    }
+
+    /** The uniform of {@link #withRawAlphaTest}. */
+    public static final String RAW_ALPHA = "lc_RawAlpha";
+
+    /**
+     * {@link #withAlphaTest} for a program the mod owns and draws with itself: {@link #RAW_ALPHA} is the reference plus one, so that the value GL
+     * gives a uniform nobody sets (0) is no test.
+     */
+    public static String withRawAlphaTest(String fragment) {
+        return withDiscard(fragment, RAW_ALPHA, RAW_ALPHA + " > 0.0", RAW_ALPHA + " - 1.0");
+    }
+
+    private static String withDiscard(String fragment, String uniform, String on, String ref) {
         String out = fragment.contains("out vec4 lc_FragColor;") ? "lc_FragColor" : fragment.contains("out vec4 lc_FragData[") ? "lc_FragData[0]" : null;
         int end = fragment.lastIndexOf('}');
         if (out == null || end < 0) return fragment;
-        return fragment.substring(0, end).replaceFirst("#version 150\n", "#version 150\nuniform float lc_AlphaRef;\n")
-                + "    if (lc_AlphaRef >= 0.0 && !(" + out + ".a > lc_AlphaRef)) discard;\n}\n";
+        return fragment.substring(0, end).replaceFirst("#version 150\n", "#version 150\nuniform float " + uniform + ";\n")
+                + "    if (" + on + " && !(" + out + ".a > " + ref + ")) discard;\n}\n";
     }
 
     private static final String FIXED_VERTEX = """

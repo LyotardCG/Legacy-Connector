@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,8 @@ import org.junit.jupiter.api.Test;
  * renderer: the lookup gets a stand-in, a read answers the renderer the item has (null without one), and a write gives the item that renderer.
  */
 class ItemIster1165Test {
+    private static net.neoforged.api.distmarker.Dist before;
+
     @BeforeAll
     static void bootstrap() throws Exception {
         var dist = net.neoforged.fml.loading.FMLLoader.class.getDeclaredField("dist");
@@ -31,6 +34,23 @@ class ItemIster1165Test {
         net.neoforged.fml.loading.LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+        // only a client has renderers, and FMLEnvironment keeps the side FMLLoader had when some test first used it: the server, after a test of one
+        before = net.neoforged.fml.loading.FMLEnvironment.dist;
+        setEnvironmentDist(net.neoforged.api.distmarker.Dist.CLIENT);
+    }
+
+    @AfterAll
+    static void sideAsBefore() throws Exception {
+        setEnvironmentDist(before);
+    }
+
+    @SuppressWarnings("removal")
+    private static void setEnvironmentDist(net.neoforged.api.distmarker.Dist d) throws Exception {
+        var uf = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        uf.setAccessible(true);
+        sun.misc.Unsafe u = (sun.misc.Unsafe) uf.get(null);
+        var field = net.neoforged.fml.loading.FMLEnvironment.class.getDeclaredField("dist");
+        u.putObjectVolatile(u.staticFieldBase(field), u.staticFieldOffset(field), d);
     }
 
     @AfterEach

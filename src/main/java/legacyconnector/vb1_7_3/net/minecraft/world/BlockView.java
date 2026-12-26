@@ -3,7 +3,7 @@ package legacyconnector.vb1_7_3.net.minecraft.world;
 import legacyconnector.vb1_7_3.net.minecraft.block.entity.BlockEntity;
 import legacyconnector.vb1_7_3.net.minecraft.block.material.Material;
 
-/** Beta 1.7.3 {@code IBlockAccess}: block ids and metadata by position. The world-generation and biome members are synthesized. */
+/** Beta 1.7.3 {@code IBlockAccess}: block ids and metadata by position. The world-generation members are synthesized. */
 public interface BlockView {
     int getBlockId(int x, int y, int z);
 
@@ -21,4 +21,7 @@ public interface BlockView {
 
     /** MCP {@code isBlockNormalCube}. */
     boolean shouldSuffocate(int x, int y, int z);
+
+    /** MCP {@code getWorldChunkManager} ({@code xp.a()Lxv;}). Declared here: a call on the interface of a member it lacks is answered with null, not by the world. */
+    legacyconnector.vb1_7_3.net.minecraft.world.biome.source.BiomeSource method_1781();
 }

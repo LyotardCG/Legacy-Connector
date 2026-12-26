@@ -1,5 +1,6 @@
 package legacyconnector.v1_7_10.net.minecraft.block;
 
+import legacyconnector.v1_7_10.net.minecraft.util.Direction;
 import legacyconnector.v1_7_10.net.minecraft.block.material.Material;
 import legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase;
 import legacyconnector.v1_7_10.net.minecraft.util.AxisAlignedBB;
@@ -19,6 +20,7 @@ public class BlockVine extends Block implements legacyconnector.v1_7_10.net.mine
     public BlockVine() {
         super(Material.vine);
         setTickRandomly(true);
+        setCreativeTab(legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs.tabDecorations);
     }
 
     /** Forge: shears take the vine itself. */
@@ -133,5 +135,105 @@ public class BlockVine extends Block implements legacyconnector.v1_7_10.net.mine
     @Override
     public int colorMultiplier(IBlockAccess world, int x, int y, int z) {
         return world.mcc$blockTint(x, y, z, 1);
+    }
+
+    /** Whether a vine can hang on this block. */
+    private static boolean mcc$holds(Block block) {
+        return block.renderAsNormalBlock() && block.getMaterial().blocksMovement();
+    }
+
+    /** Lets go of the sides without a block or a vine above that hangs on the same side; false when nothing holds the vine any more. */
+    private boolean mcc$stays(World world, int x, int y, int z) {
+        int meta = world.getBlockMetadata(x, y, z), left = meta;
+        for (int i = 0; i <= 3; i++) {
+            int side = 1 << i;
+            if ((meta & side) != 0 && !mcc$holds(world.getBlock(x + Direction.offsetX[i], y, z + Direction.offsetZ[i]))
+                    && (world.getBlock(x, y + 1, z) != this || (world.getBlockMetadata(x, y + 1, z) & side) == 0)) {
+                left &= ~side;
+            }
+        }
+        if (left == 0 && !mcc$holds(world.getBlock(x, y + 1, z))) return false;
+        if (left != meta) world.setBlockMetadataWithNotify(x, y, z, left, 2);
+        return true;
+    }
+
+    @Override
+    public void onNeighborBlockChange(World world, int x, int y, int z, Block neighbor) {
+        if (!world.isRemote && !mcc$stays(world, x, y, z)) {
+            dropBlockAsItem(world, x, y, z, world.getBlockMetadata(x, y, z), 0);
+            world.setBlockToAir(x, y, z);
+        }
+    }
+
+    /** Spreading, as 1.7.10 (1.4.7 to 1.6.4 do the same): one tick in four, up, down or sideways, not sideways or up with five vines around. */
+    @Override
+    public void updateTick(World world, int x, int y, int z, java.util.Random random) {
+        if (world.isRemote || world.rand.nextInt(4) != 0) return;
+        int free = 5;
+        boolean crowded = false;
+        search:
+        for (int i = x - 4; i <= x + 4; i++) {
+            for (int j = z - 4; j <= z + 4; j++) {
+                for (int k = y - 1; k <= y + 1; k++) {
+                    if (world.getBlock(i, k, j) == this && --free <= 0) {
+                        crowded = true;
+                        break search;
+                    }
+                }
+            }
+        }
+        int meta = world.getBlockMetadata(x, y, z);
+        int side = world.rand.nextInt(6), dir = Direction.facingToDirection[side];
+        if (side == 1 && y < 255 && world.isAirBlock(x, y + 1, z)) {
+            if (crowded) return;
+            int up = world.rand.nextInt(16) & meta;
+            if (up > 0) {
+                for (int i = 0; i <= 3; i++) {
+                    if (!mcc$holds(world.getBlock(x + Direction.offsetX[i], y + 1, z + Direction.offsetZ[i]))) up &= ~(1 << i);
+                }
+                if (up > 0) world.setBlock(x, y + 1, z, this, up, 2);
+            }
+        } else if (side >= 2 && side <= 5 && (meta & 1 << dir) == 0) {
+            if (crowded) return;
+            int nx = x + Direction.offsetX[dir], nz = z + Direction.offsetZ[dir];
+            Block next = world.getBlock(nx, y, nz);
+            if (next.getMaterial() == Material.air) {
+                int a = dir + 1 & 3, b = dir + 3 & 3;
+                int ax = Direction.offsetX[a], az = Direction.offsetZ[a], bx = Direction.offsetX[b], bz = Direction.offsetZ[b];
+                if ((meta & 1 << a) != 0 && mcc$holds(world.getBlock(nx + ax, y, nz + az))) {
+                    world.setBlock(nx, y, nz, this, 1 << a, 2);
+                } else if ((meta & 1 << b) != 0 && mcc$holds(world.getBlock(nx + bx, y, nz + bz))) {
+                    world.setBlock(nx, y, nz, this, 1 << b, 2);
+                } else if ((meta & 1 << a) != 0 && world.isAirBlock(nx + ax, y, nz + az) && mcc$holds(world.getBlock(x + ax, y, z + az))) {
+                    world.setBlock(nx + ax, y, nz + az, this, 1 << (dir + 2 & 3), 2);
+                } else if ((meta & 1 << b) != 0 && world.isAirBlock(nx + bx, y, nz + bz) && mcc$holds(world.getBlock(x + bx, y, z + bz))) {
+                    world.setBlock(nx + bx, y, nz + bz, this, 1 << (dir + 2 & 3), 2);
+                } else if (mcc$holds(world.getBlock(nx, y + 1, nz))) {
+                    world.setBlock(nx, y, nz, this, 0, 2);
+                }
+            } else if (next.getMaterial().isOpaque() && next.renderAsNormalBlock()) {
+                world.setBlockMetadataWithNotify(x, y, z, meta | 1 << dir, 2);
+            }
+        } else if (y > 1) {
+            Block below = world.getBlock(x, y - 1, z);
+            if (below.getMaterial() == Material.air) {
+                int down = world.rand.nextInt(16) & meta;
+                if (down > 0) world.setBlock(x, y - 1, z, this, down, 2);
+            } else if (below == this) {
+                int down = world.rand.nextInt(16) & meta, there = world.getBlockMetadata(x, y - 1, z);
+                if (there != (there | down)) world.setBlockMetadataWithNotify(x, y - 1, z, there | down, 2);
+            }
+        }
+    }
+
+    @Override
+    public legacyconnector.v1_7_10.net.minecraft.item.Item getItemDropped(int meta, java.util.Random random, int fortune) {
+        return null;
+    }
+
+    /** Nothing: only shears give the vine. */
+    @Override
+    public int quantityDropped(java.util.Random random) {
+        return 0;
     }
 }

@@ -132,10 +132,11 @@ public final class BugReport {
         b.append("Java: ").append(System.getProperty("java.version")).append(" (").append(System.getProperty("java.vendor")).append(')').append(nl);
         b.append("OS: ").append(System.getProperty("os.name")).append(' ').append(System.getProperty("os.version")).append(' ')
                 .append(System.getProperty("os.arch")).append(nl);
+        b.append(org.kylebeep.legacyconnector.core.HeapWatch.forFile()).append(nl);
         Runtime rt = Runtime.getRuntime();
         b.append("Memory: max ").append(rt.maxMemory() >> 20).append(" MB, committed ").append(rt.totalMemory() >> 20)
                 .append(" MB, free in committed ").append(rt.freeMemory() >> 20).append(" MB").append(nl);
-        b.append("JVM arguments: ").append(String.join(" ", ManagementFactory.getRuntimeMXBean().getInputArguments())).append(nl);
+        b.append("JVM arguments: ").append(BugReportBundle.jvmArguments(ManagementFactory.getRuntimeMXBean().getInputArguments())).append(nl);
         b.append(nl).append("Settings (config/legacyconnector.properties: versions.*, experimental.*, legacy.*, mods.*)").append(nl);
         TreeMap<String, String> toggles = new TreeMap<>();
         Path cfg = FMLPaths.CONFIGDIR.get().resolve("legacyconnector.properties");

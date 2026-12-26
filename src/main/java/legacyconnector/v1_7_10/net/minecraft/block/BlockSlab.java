@@ -27,9 +27,10 @@ public class BlockSlab extends legacyconnector.v1_7_10.net.minecraft.block.Block
         this(p1);
         this.isFullBlock = p0;
         this.mcc$slab = true;
-        // Block's constructor read isOpaqueCube() before the flag was set (1.7.10's BlockSlab refreshes these the same way)
+        // Block's constructor read isOpaqueCube() before the flag was set
         this.opaque = p0;
-        this.lightOpacity = p0 ? 255 : 0;
+        // the half slab too: 1.7.10's light stopped at it (LegacyBlockCore.neighborLit lets the light into the open half)
+        this.lightOpacity = 255;
         // 1.7.10's constructor: the half slab's box is the lower half (its block model and item are built from these bounds)
         if (!p0) setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 0.5F, 1.0F);
     }

@@ -2,9 +2,13 @@ package legacyconnector.v1_7_10.codechicken.nei;
 
 import legacyconnector.v1_7_10.codechicken.lib.vec.Rectangle4i;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
+import org.kylebeep.legacyconnector.compat.nei.NeiBridge;
 
-/** NEI's item list panel; the bridge shows JEI's instead, so it holds no slots. */
-public class ItemPanel {
+/**
+ * NEI's item list panel. The recipe viewer's list is shown instead: a position is over the panel when it is over that list. The viewers do not say
+ * where their cells are, so the panel has no slots of its own.
+ */
+public class ItemPanel extends Widget {
     public static class ItemPanelSlot {
         public ItemStack item;
         public int slotIndex;
@@ -16,11 +20,22 @@ public class ItemPanel {
     }
 
     public ItemStack draggedStack;
+    /** NEI's private count of the slots of a page; mods read it by reflection before they go through the slots. */
+    private int itemsPerPage = 0;
+
+    /** Over the viewer's list, and not where a GUI handler hides the panel ({@code hideItemPanelSlot}). */
+    @Override
+    public boolean contains(int px, int py) {
+        if (NeiBridge.hidesPanel(NEIClientUtils.getGuiContainer(), px, py, 1, 1)) return false;
+        var viewer = NeiBridge.viewer;
+        return viewer == null ? super.contains(px, py) : viewer.overList(px, py);
+    }
 
     public ItemPanelSlot getSlotMouseOver(int mousex, int mousey) {
         return null;
     }
 
+    /** An empty rectangle for every index: there are {@link #itemsPerPage} = 0 slots (NEI divided by its zero columns then). */
     public Rectangle4i getSlotRect(int slotIndex) {
         return new Rectangle4i(0, 0, 0, 0);
     }

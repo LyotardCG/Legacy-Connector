@@ -1,10 +1,11 @@
 package legacyconnector.v1_7_10.net.minecraftforge.common;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenBase;
 
 /** Forge's biome type tags (FOREST, HOT, MAGICAL...), with the vanilla biomes pre-tagged as in Forge 1.7.10. */
@@ -20,13 +21,18 @@ public class BiomeDictionary {
             this.subTags = List.of(subTags);
         }
 
+        /** The type of that name (any case), added to the enum when there is none: Forge's way for mods to make their own. */
         public static Type getType(String name, Type... subTypes) {
-            for (Type t : values()) if (t.name().equalsIgnoreCase(name)) return t;
-            return null;
+            String wanted = name.toUpperCase(java.util.Locale.ROOT);
+            synchronized (BiomeDictionary.class) {
+                for (Type t : values()) if (t.name().equals(wanted)) return t;
+                return org.kylebeep.legacyconnector.core.LegacyEnums.add(Type.class, wanted, new Class<?>[] {Type[].class}, new Object[] {subTypes});
+            }
         }
     }
 
-    private static final Map<BiomeGenBase, EnumSet<Type>> TYPES = new HashMap<>();
+    /** Sorted sets, not EnumSets: mods add types later, and an EnumSet made before that cannot be read once it holds one. */
+    private static final Map<BiomeGenBase, SortedSet<Type>> TYPES = new HashMap<>();
 
     static {
         registerVanilla();
@@ -34,7 +40,7 @@ public class BiomeDictionary {
 
     public static synchronized boolean registerBiomeType(BiomeGenBase biome, Type... types) {
         if (biome == null) return false;
-        EnumSet<Type> set = TYPES.computeIfAbsent(biome, b -> EnumSet.noneOf(Type.class));
+        SortedSet<Type> set = TYPES.computeIfAbsent(biome, b -> new TreeSet<>());
         for (Type t : types) {
             set.add(t);
             set.addAll(t.subTags);
@@ -51,10 +57,10 @@ public class BiomeDictionary {
     }
 
     public static synchronized Type[] getTypesForBiome(BiomeGenBase biome) {
-        EnumSet<Type> set = TYPES.get(biome);
+        SortedSet<Type> set = TYPES.get(biome);
         if (set == null) {
             makeBestGuess(biome);
-            set = TYPES.getOrDefault(biome, EnumSet.noneOf(Type.class));
+            set = TYPES.getOrDefault(biome, new TreeSet<>());
         }
         return set.toArray(new Type[0]);
     }
@@ -67,7 +73,7 @@ public class BiomeDictionary {
     /** As Forge's: a biome nobody registered gets the heuristic guess on first use (mod biomes, biomes the layer maps from modern ones). */
     public static synchronized boolean isBiomeOfType(BiomeGenBase biome, Type type) {
         if (biome == null) return false;
-        EnumSet<Type> set = TYPES.get(biome);
+        SortedSet<Type> set = TYPES.get(biome);
         if (set == null) {
             makeBestGuess(biome);
             set = TYPES.get(biome);
@@ -80,8 +86,13 @@ public class BiomeDictionary {
      * (which test {@code DESERT}, {@code FROZEN}, {@code WATER}) find the biomes Forge 1.6.4 tagged with them: the vanilla ones are
      * registered explicitly, other biomes (modern ones mapped in, mods') by what they are.
      */
-    private static boolean has(EnumSet<Type> set, Type type) {
+    private static boolean has(SortedSet<Type> set, Type type) {
+        if (type == null) return false;
         if (set.contains(type)) return true;
+        if (type.ordinal() > Type.FROZEN.ordinal()) { // a mod's type: as Forge's, present when one of its sub types is (it is outside the switch below)
+            for (Type sub : type.subTags) if (set.contains(sub)) return true;
+            return false;
+        }
         return switch (type) {
             case WATER -> set.contains(Type.OCEAN) || set.contains(Type.RIVER);
             case DESERT -> set.contains(Type.SANDY) && (set.contains(Type.HOT) || set.contains(Type.DRY)) && !set.contains(Type.MESA) && !set.contains(Type.BEACH);

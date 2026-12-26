@@ -67,10 +67,24 @@ public class EntityAIMate extends EntityAIBase {
     }
 
     private void spawnBaby() {
-        legacyconnector.v1_12_2.net.minecraft.entity.EntityAgeable child = animal.createChild(targetMate);
+        // Forge: handlers may take another child or cancel; a cancelled pair waits as after a birth. Posted for a null child too
+        var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.BabyEntitySpawnEvent(animal, targetMate, animal.createChild(targetMate));
+        boolean cancelled = legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
+        legacyconnector.v1_12_2.net.minecraft.entity.EntityAgeable child = event.getChild();
+        if (cancelled) {
+            animal.setGrowingAge(6000);
+            targetMate.setGrowingAge(6000);
+            animal.resetInLove();
+            targetMate.resetInLove();
+            return;
+        }
         if (child == null) return;
         var player = animal.getLoveCause();
         if (player == null && targetMate.getLoveCause() != null) player = targetMate.getLoveCause();
+        if (player != null) {
+            player.addStat(legacyconnector.v1_12_2.net.minecraft.stats.StatList.ANIMALS_BRED);
+            legacyconnector.v1_12_2.net.minecraft.advancements.CriteriaTriggers.BRED_ANIMALS.trigger(player, animal, targetMate, child);
+        }
         animal.setGrowingAge(6000);
         targetMate.setGrowingAge(6000);
         animal.resetInLove();

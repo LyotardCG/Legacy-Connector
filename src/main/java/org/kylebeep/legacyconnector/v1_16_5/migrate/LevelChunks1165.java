@@ -27,6 +27,7 @@ import net.minecraft.world.level.chunk.ChunkSource;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.loot.functions.CopyCustomDataFunction;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192;
 
 /**
@@ -83,6 +84,8 @@ public final class LevelChunks1165 {
 
     /** 1.16's {@code AbstractChunkProvider.isTickingChunk(pos)}: whether block entities at the position tick (the server's entity-ticking chunks). */
     public static boolean isTickingChunk(ChunkSource source, BlockPos pos) {
+        // mods' own answers count, as they did for every caller
+        if ((Object) source instanceof TickingChunks1165.Source ticking && !ticking.isTickingChunk(pos)) return false;
         if (source instanceof net.minecraft.server.level.ServerChunkCache cache) return cache.isPositionTicking(net.minecraft.world.level.ChunkPos.asLong(pos));
         return source.hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
     }
@@ -105,13 +108,8 @@ public final class LevelChunks1165 {
         return be.getPersistentData();
     }
 
-    /** Forge 36's {@code IForgeTileEntity.mirror}/{@code rotate} default: nothing (1.21.1 has no such hook; a mod's override is kept but not called). */
+    /** Forge 36's {@code IForgeTileEntity.mirror}/{@code rotate} default: nothing. A mod's override is called by {@link Turned1165}. */
     public static void noTransform(BlockEntity be, Object transform) {
-    }
-
-    /** Forge 36's {@code TileEntity.getViewDistance()} default (the renderer's view distance moved to the block entity renderer). */
-    public static double viewDistance(BlockEntity be) {
-        return 64.0;
     }
 
     /** 1.16's {@code BeaconTileEntity.getLevels()}. */
@@ -370,7 +368,7 @@ public final class LevelChunks1165 {
             if (net.neoforged.fml.loading.FMLEnvironment.dist != null && net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
                 try {
                     Class<?> minecraft = Class.forName("net.minecraft.client.Minecraft");
-                    instance = minecraft.getMethod("getInstance");
+                    instance = Declared.publicMethod(minecraft, "getInstance");
                     level = minecraft.getField("level");
                 } catch (ReflectiveOperationException | LinkageError e) {
                     instance = null;

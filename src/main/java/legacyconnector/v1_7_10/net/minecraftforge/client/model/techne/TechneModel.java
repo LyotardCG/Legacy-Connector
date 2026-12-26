@@ -22,10 +22,9 @@ import org.kylebeep.legacyconnector.v1_7_10.client.LegacySprites;
  * Forge's Techne (.tcn) model: a zip holding {@code model.xml}, whose cube shapes become {@link ModelRenderer}s keyed by
  * shape name. Mods read {@code parts} reflectively (EnderCore bakes it into block quads).
  */
-public class TechneModel implements IModelCustom {
+public class TechneModel extends ModelBase implements IModelCustom {
     private static final String CUBE_TYPE = "d9e621f7-957f-4b77-b1ae-20dcd0da7751";
 
-    private final ModelBase parentModel = new ModelBase() {};
     private Map<String, ModelRenderer> parts = new LinkedHashMap<>();
     private String fileName;
     private String texture;
@@ -66,8 +65,8 @@ public class TechneModel implements IModelCustom {
                 textureHeight = Integer.parseInt(wh[1].trim());
             }
         }
-        parentModel.textureWidth = textureWidth;
-        parentModel.textureHeight = textureHeight;
+        this.textureWidth = textureWidth;
+        this.textureHeight = textureHeight;
         NodeList shapes = doc.getElementsByTagName("Shape");
         for (int i = 0; i < shapes.getLength(); i++) {
             Element shape = (Element) shapes.item(i);
@@ -80,7 +79,7 @@ public class TechneModel implements IModelCustom {
             float[] size = floats(child(shape, "Size"));
             float[] texOffset = floats(child(shape, "TextureOffset"));
             if (position == null || offset == null || size == null || texOffset == null) continue;
-            ModelRenderer cube = new ModelRenderer(parentModel, name);
+            ModelRenderer cube = new ModelRenderer(this, name);
             cube.setTextureSize(textureWidth, textureHeight);
             cube.setTextureOffset((int) texOffset[0], (int) texOffset[1]);
             Node mirrored = child(shape, "IsMirrored");

@@ -36,6 +36,13 @@ public abstract class PlayerSwapPlayerMixin {
                 && PlayerSwapRuntime.call(this, SwapSlot.RIDE, null, null, null) != PlayerSwapRuntime.NOT_HANDLED) ci.cancel();
     }
 
+    @Inject(method = "getMovementEmission", at = @At("HEAD"), cancellable = true, require = 0)
+    private void legacyconnector$swapMovementEmission(CallbackInfoReturnable<net.minecraft.world.entity.Entity.MovementEmission> cir) {
+        if (!ClassSwaps.ACTIVE || !PlayerSwapRuntime.wants(this, SwapSlot.WALKING)) return;
+        // "yes" leaves the game its own conditions (flying, sneaking)
+        if (Boolean.FALSE.equals(PlayerSwapRuntime.call(this, SwapSlot.WALKING, null, null, null))) cir.setReturnValue(net.minecraft.world.entity.Entity.MovementEmission.NONE);
+    }
+
     @Inject(method = "hurt", at = @At("HEAD"), cancellable = true, require = 0)
     private void legacyconnector$swapHurt(net.minecraft.world.damagesource.DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         if (!ClassSwaps.ACTIVE || !PlayerSwapRuntime.wants(this, SwapSlot.HURT)) return;

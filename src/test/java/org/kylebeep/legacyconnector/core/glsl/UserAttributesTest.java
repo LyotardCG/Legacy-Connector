@@ -49,6 +49,24 @@ class UserAttributesTest {
         assertEquals(255f, UserAttributes.fetch(col, b, 0, 0));
     }
 
+    /** LWJGL 2's typed client buffers: from the buffer's position on, signed or unsigned as the caller says. */
+    @Test
+    void clientBuffersKeepTheirComponentType() {
+        java.nio.ShortBuffer s = java.nio.ShortBuffer.wrap(new short[] {7, -1, 32767});
+        s.position(1);
+        org.kylebeep.legacyconnector.compat.jdk.GlCompat.glVertexAttribPointerBuffer(5, 2, true, true, 0, s);
+        var p = UserAttributes.pointerOf(5);
+        assertEquals(1f, UserAttributes.fetch(p, p.client, 0, 0));
+        assertEquals(1, s.position());
+        org.kylebeep.legacyconnector.compat.jdk.GlCompat.glVertexAttribPointerBuffer(5, 2, false, false, 0, s);
+        p = UserAttributes.pointerOf(5);
+        assertEquals(-1f, UserAttributes.fetch(p, p.client, 0, 0));
+        assertEquals(32767f, UserAttributes.fetch(p, p.client, 0, 1));
+        org.kylebeep.legacyconnector.compat.jdk.GlCompat.glVertexAttribPointerBuffer(5, 1, false, 8, java.nio.DoubleBuffer.wrap(new double[] {1.5, 2.5}));
+        p = UserAttributes.pointerOf(5);
+        assertEquals(2.5f, UserAttributes.fetch(p, p.client, 1, 0));
+    }
+
     @Test
     void vertexArrayObjectsKeepTheirOwnPointers() {
         int vao = UserAttributes.genVertexArray();

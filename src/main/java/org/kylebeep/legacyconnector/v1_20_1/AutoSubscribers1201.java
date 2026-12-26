@@ -23,6 +23,7 @@ import net.minecraftforge.fml.javafmlmod.AutomaticEventSubscriber;
 import net.neoforged.neoforgespi.language.IModFileInfo;
 import net.neoforged.neoforgespi.language.IModInfo;
 import net.neoforged.neoforgespi.language.ModFileScanData;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.objectweb.asm.Type;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,7 +39,7 @@ import org.slf4j.LoggerFactory;
  *       of the file that registers ({@code getOrDefault("modid", ...)} as FML does); a class whose {@code value} (dist) does not include this side is skipped
  *       and never loaded;</li>
  *   <li>the same registration: the {@code @SubscribeEvent} methods decide the bus (mod-bus events go to the mod's bus, the others to the game bus; a class
- *       with both is registered per method), as FML 4 does; its {@code bus} attribute is not read, as FML 4 does not read it.</li>
+ *       with both is registered per method), as FML 4 does; only public methods count, as on Forge ({@link #registerClass}); its {@code bus} attribute is not read, as FML 4 does not read it.</li>
  * </ul>
  * FML would then register the same classes a second time: the first mod of a file to get here takes the file's {@code @EventBusSubscriber} entries out of
  * the scan data FML's {@code inject} reads (the same object, {@code IModFile.getScanResult()}), and every mod of the file registers from that taken list.
@@ -185,7 +186,7 @@ public final class AutoSubscribers1201 {
 
     /** The {@code INSTANCE} of a Kotlin {@code object} (no public constructor, a static final {@code INSTANCE} of its own type), else null. */
     static Object objectInstance(Class<?> type) throws IllegalAccessException {
-        if (type.getConstructors().length != 0) return null;
+        if (Declared.publicConstructors(type).length != 0) return null;
         java.lang.reflect.Field f;
         try {
             f = type.getDeclaredField("INSTANCE");
@@ -205,7 +206,7 @@ public final class AutoSubscribers1201 {
     private static void registerObject(String modId, Object instance, IEventBus modBus, IEventBus gameBus) {
         List<Method> modListeners = new ArrayList<>();
         List<Method> gameListeners = new ArrayList<>();
-        for (Method m : instance.getClass().getDeclaredMethods()) {
+        for (Method m : Declared.methods(instance.getClass())) {
             if (!m.isAnnotationPresent(SubscribeEvent.class)) continue;
             if (m.getParameterCount() != 1 || !Event.class.isAssignableFrom(m.getParameterTypes()[0]))
                 throw new IllegalArgumentException("Method " + m + " annotated with @SubscribeEvent must have only one parameter that is an Event subtype");
@@ -257,7 +258,7 @@ public final class AutoSubscribers1201 {
         Class<? extends Event> type = (Class<? extends Event>) m.getParameterTypes()[0];
         // addListener refuses an abstract event; Forge delivered every subclass's event to it (as busRegister does for a mod's own register)
         List<Class<? extends Event>> types = Modifier.isAbstract(type.getModifiers()) ? legacyconnector.v1_20_1.ForgeApi1201.concreteEvents(type) : List.of(type);
-        for (Class<? extends Event> t : types) bus.addListener(sub.priority(), sub.receiveCanceled(), (Class<Event>) t, listener);
+        for (Class<? extends Event> t : types) ScreenBackgrounds1201.addListener(bus, sub.priority(), sub.receiveCanceled(), t, listener, null);
     }
 
     @SuppressWarnings("unchecked")
@@ -268,8 +269,12 @@ public final class AutoSubscribers1201 {
     private static void registerClass(String modId, Class<?> type, IEventBus modBus, IEventBus gameBus) {
         List<Method> modListeners = new ArrayList<>();
         List<Method> gameListeners = new ArrayList<>();
-        for (Method m : type.getDeclaredMethods()) {
+        // the public methods, as Forge's bus took them: getDeclaredMethods() resolves the types of private ones too, so a class with a private helper
+        // or lambda over a class of an optional mod that is not installed failed as a whole, though its handlers check for that mod themselves
+        for (Method m : Declared.publicMethods(type)) {
             if (!m.isAnnotationPresent(SubscribeEvent.class)) continue;
+            // an instance handler a superclass has for objects of its own is none of this class's (Forge passed over every instance method)
+            if (!Modifier.isStatic(m.getModifiers()) && m.getDeclaringClass() != type) continue;
             if (!Modifier.isStatic(m.getModifiers()))
                 throw new IllegalArgumentException("Method " + m + " annotated with @SubscribeEvent is non-static. @EventBusSubscriber can only be used with static methods.");
             if (m.getParameterCount() != 1 || !Event.class.isAssignableFrom(m.getParameterTypes()[0]))

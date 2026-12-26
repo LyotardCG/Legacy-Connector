@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -277,7 +278,7 @@ public final class ReflectiveEventBus {
         // superclasses are walked for static subscribers too (Forge registered inherited public handlers); a handler two subscriber classes
         // share (Techguns' ClientProxy extends its CommonProxy, both @EventBusSubscriber) is kept to one run by staticHandlers below
         for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
-            for (Method m : c.getDeclaredMethods()) {
+            for (Method m : Declared.methods(c)) {
                 Annotation sub = m.getAnnotation(adapter.subscribeAnnotation());
                 if (sub == null) continue;
                 if (SkippedHandlers.skip(c.getName(), m.getName())) continue;
@@ -500,83 +501,120 @@ public final class ReflectiveEventBus {
         }
     }
 
-    /** Waits a few seconds for the lock (a handler that waits on a chunk must not deadlock the game); the caller runs unlocked when it did not get it. */
-    private static boolean lockForHandler(java.util.concurrent.locks.ReentrantLock lock) {
-        try {
-            return lock.tryLock(5, java.util.concurrent.TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return false;
-        }
+    /** Posts a server or world tick event: each handler runs in its mod's turn ({@link org.kylebeep.legacyconnector.core.LegacyTickTurns}). */
+    public void postTick(Object event) {
+        post(event, true);
+    }
+
+    /** Forgets put-off tick handlers: the server they belong to is stopping. */
+    public static void dropWaitingTicks() {
+        org.kylebeep.legacyconnector.core.LegacyTickTurns.drop();
+    }
+
+    /** Told of a listener's failure before the bus logs it; what it throws goes to the poster, and the event ends there. */
+    public interface FailureHandler {
+        void failed(Object event, List<ListenerView> listeners, int index, Throwable failure);
+    }
+
+    private volatile FailureHandler failureHandler;
+
+    /** For a shim whose event bus lets mods handle failures; without one (or when it returns) a failure is logged and the next listener runs. */
+    public void onFailure(FailureHandler handler) {
+        failureHandler = handler;
     }
 
     /** @return true if the event was canceled */
     public boolean post(Object event) {
+        return post(event, false);
+    }
+
+    private boolean post(Object event, boolean tick) {
         Class<?> eventClass = event.getClass();
         if (!POSTED.contains(eventClass)) POSTED.add(eventClass);
         List<Listener> targets = targets(eventClass);
         HudHook hud = hudHook;
         boolean hudEvent = hud != null && hud.covers(eventClass);
+        SomeListeners some = event instanceof SomeListeners s ? s : null;
         // indexed: posted for every entity every tick and for HUD elements every frame (no iterator, no lambda per post)
         for (int i = 0, count = targets.size(); i < count; i++) {
             Listener l = targets.get(i);
+            int index = i;
             boolean canceledBefore = adapter.isCanceled(event);
             if (!l.receiveCanceled && canceledBefore) continue;
             if (l.generic != null && event instanceof GenericEventType g && g.mcc$genericType() != l.generic) continue;
-            Object previousOwner = l.ownerToken == null ? null : adapter.enter(l.ownerToken);
-            Object hudToken = null;
-            java.util.concurrent.locks.ReentrantLock modLock = null;
+            if (some != null && l.owner != null && !some.mcc$reaches(ownerClass(l))) continue;
+            org.kylebeep.legacyconnector.core.LegacyModLocks.Turn modLock = null;
+            if (tick && l.owner != null) {
+                org.kylebeep.legacyconnector.core.LegacyTickTurns.run(ownerClass(l), () -> dispatch(l, index, event, eventClass, null, canceledBefore));
+                continue;
+            }
             if (MOD_LOCKED.get() != null && l.owner != null) {
-                var candidate = org.kylebeep.legacyconnector.core.LegacyModLocks.of(l.owner instanceof Class<?> c ? c : l.owner.getClass());
-                if (lockForHandler(candidate)) modLock = candidate;
+                modLock = org.kylebeep.legacyconnector.core.LegacyModLocks.forHandler(org.kylebeep.legacyconnector.core.LegacyModLocks.of(ownerClass(l)));
             }
             try {
-                if (hudEvent) hudToken = hud.enter(event, l.name, l.ownerToken);
-                if (TRACE_HANDLERS != null && l.name.contains(TRACE_HANDLERS) && traceCount++ < 60) {
-                    LOG.info("[{}] Legacy handler {} runs for {}", name, l.name, eventClass.getName());
-                }
-                l.handle.invoke(event);
-                if (!STREAKS.isEmpty()) {
-                    var streak = STREAKS.get(l.name);
-                    if (streak != null) streak.set(0);
-                }
-                if (!canceledBefore && adapter.isCanceled(event) && l.lastReportedCancelClass != eventClass) {
-                    l.lastReportedCancelClass = eventClass;
-                    if (CANCELLERS.add(l.name + " " + eventClass.getName())) {
-                        LOG.info("[{}] Legacy handler {} cancels {} (reported once)", name, l.name, eventClass.getName());
-                    }
-                }
-            } catch (Throwable t) {
-                org.kylebeep.legacyconnector.core.SafeLog.repairAfter("legacy event handler " + l.name);
-                // A handler that fails every tick would flood the log (and the disk) in seconds: say so a few times.
-                org.kylebeep.legacyconnector.core.degraded.Ledgers.swallowed("legacy event handler " + l.name + " for " + eventClass.getSimpleName(), l.owner, t);
-                int n = FAILURES.computeIfAbsent(l.name, k -> new java.util.concurrent.atomic.AtomicInteger()).incrementAndGet();
-                if (n <= 3) {
-                    LOG.error("[{}] Exception in legacy event handler {} for {}", name, l.name, eventClass.getName(), t);
-                } else if (n == 4 || n % 5000 == 0) {
-                    LOG.error("[{}] Legacy event handler {} keeps failing ({} times so far, last: {}); further failures are not logged", name,
-                            l.name, n, t.toString());
-                }
-                // A handler that can never work is dropped instead of paying for an exception on every tick or frame (ChromatiCraft's
-                // handlers, registered before the mod failed for want of DragonAPI, failed ~1,000 times a second): 1,000 failures in a
-                // row without one success is not a passing glitch. (One branch failing on a missing class resets with every success.)
-                int streak = STREAKS.computeIfAbsent(l.name, k -> new java.util.concurrent.atomic.AtomicInteger()).incrementAndGet();
-                if (streak >= DISABLE_AFTER) disable(l, t, n);
-                // Mixin reports an attempt to load an unapplied accessor interface as an Error,
-                // not a LinkageError. It is still a broken legacy handler, not a fatal JVM error.
-                if (t instanceof Error err && !(t instanceof LinkageError)
-                        && !(t instanceof org.spongepowered.asm.mixin.transformer.throwables.IllegalClassLoadError)) throw err;
+                dispatch(l, index, event, eventClass, hudEvent ? hud : null, canceledBefore);
             } finally {
-                org.kylebeep.legacyconnector.core.SafeLog.repairAfter("legacy event handler " + l.name);
-                try {
-                    if (hudToken != null) hud.exit(hudToken);
-                } finally {
-                    if (modLock != null) modLock.unlock();
-                    if (l.ownerToken != null) adapter.exit(previousOwner);
-                }
+                if (modLock != null) modLock.unlock();
             }
         }
         return adapter.isCanceled(event);
+    }
+
+    private static Class<?> ownerClass(Listener l) {
+        return l.owner instanceof Class<?> c ? c : l.owner.getClass();
+    }
+
+    /** Runs one listener, the {@code index}th of the event; {@code hud} is the hook for an event of the screen, else null. */
+    private void dispatch(Listener l, int index, Object event, Class<?> eventClass, HudHook hud, boolean canceledBefore) {
+        Object previousOwner = l.ownerToken == null ? null : adapter.enter(l.ownerToken);
+        Object hudToken = null;
+        try {
+            if (hud != null) hudToken = hud.enter(event, l.name, l.ownerToken);
+            if (TRACE_HANDLERS != null && l.name.contains(TRACE_HANDLERS) && traceCount++ < 60) {
+                LOG.info("[{}] Legacy handler {} runs for {}", name, l.name, eventClass.getName());
+            }
+            l.handle.invoke(event);
+            if (!STREAKS.isEmpty()) {
+                var streak = STREAKS.get(l.name);
+                if (streak != null) streak.set(0);
+            }
+            if (!canceledBefore && adapter.isCanceled(event) && l.lastReportedCancelClass != eventClass) {
+                l.lastReportedCancelClass = eventClass;
+                if (CANCELLERS.add(l.name + " " + eventClass.getName())) {
+                    LOG.info("[{}] Legacy handler {} cancels {} (reported once)", name, l.name, eventClass.getName());
+                }
+            }
+        } catch (Throwable t) {
+            org.kylebeep.legacyconnector.core.SafeLog.repairAfter("legacy event handler " + l.name);
+            org.kylebeep.legacyconnector.core.LegacyLifecycle.handlerFailed(l.ownerToken);
+            FailureHandler own = failureHandler;
+            if (own != null) own.failed(event, listenersFor(eventClass), index, t);
+            // A handler that fails every tick would flood the log (and the disk) in seconds: say so a few times.
+            org.kylebeep.legacyconnector.core.degraded.Ledgers.swallowed("legacy event handler " + l.name + " for " + eventClass.getSimpleName(), l.owner, t);
+            int n = FAILURES.computeIfAbsent(l.name, k -> new java.util.concurrent.atomic.AtomicInteger()).incrementAndGet();
+            if (n <= 3) {
+                LOG.error("[{}] Exception in legacy event handler {} for {}", name, l.name, eventClass.getName(), t);
+            } else if (n == 4 || n % 5000 == 0) {
+                LOG.error("[{}] Legacy event handler {} keeps failing ({} times so far, last: {}); further failures are not logged", name,
+                        l.name, n, t.toString());
+            }
+            // A handler that can never work is dropped instead of paying for an exception on every tick or frame (ChromatiCraft's
+            // handlers, registered before the mod failed for want of DragonAPI, failed ~1,000 times a second): 1,000 failures in a
+            // row without one success is not a passing glitch. (One branch failing on a missing class resets with every success.)
+            int streak = STREAKS.computeIfAbsent(l.name, k -> new java.util.concurrent.atomic.AtomicInteger()).incrementAndGet();
+            if (streak >= DISABLE_AFTER) disable(l, t, n);
+            // Mixin reports an attempt to load an unapplied accessor interface as an Error,
+            // not a LinkageError. It is still a broken legacy handler, not a fatal JVM error.
+            if (t instanceof Error err && !(t instanceof LinkageError)
+                    && !(t instanceof org.spongepowered.asm.mixin.transformer.throwables.IllegalClassLoadError)) throw err;
+        } finally {
+            org.kylebeep.legacyconnector.core.SafeLog.repairAfter("legacy event handler " + l.name);
+            try {
+                if (hudToken != null) hud.exit(hudToken);
+            } finally {
+                if (l.ownerToken != null) adapter.exit(previousOwner);
+            }
+        }
     }
 
     /** One listener as legacy code sees it (Forge's listener lists): its handler's name, priority and an invoker. */

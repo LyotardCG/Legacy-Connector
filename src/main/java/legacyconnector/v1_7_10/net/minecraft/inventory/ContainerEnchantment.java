@@ -56,6 +56,15 @@ public class ContainerEnchantment extends Container {
         for (int col = 0; col < 9; ++col) addSlotToContainer(new Slot(inventory, col, 8 + col * 18, 142));
     }
 
+    /** For a view of a modern menu ({@code ModernContainers1710}): no slots of its own. After the public one: a mixin that names only {@code <init>} means the first. */
+    protected ContainerEnchantment(IInventory table, World world, int x, int y, int z) {
+        this.tableInventory = table;
+        this.worldPointer = world;
+        this.posX = x;
+        this.posY = y;
+        this.posZ = z;
+    }
+
     @Override
     public void addCraftingToCrafters(ICrafting crafter) {
         super.addCraftingToCrafters(crafter);

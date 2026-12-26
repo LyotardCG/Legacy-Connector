@@ -68,7 +68,7 @@ public final class FluidClient1182 {
 
     private static final class Client {
         static net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions ext(FluidType type) {
-            return net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions.of(type);
+            return HookedFluids1182.original(type);
         }
     }
 

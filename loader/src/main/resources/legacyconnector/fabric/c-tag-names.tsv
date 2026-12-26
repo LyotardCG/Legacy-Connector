@@ -1,0 +1,47 @@
+# The common tags (c:) of Fabric API 1.20.1 and of the mods of its time, and their 1.21.1 names (the convention Fabric API and NeoForge share).
+# <kind of tag> <old path, a regular expression for all of it> <new path>; the first row that matches counts. "item" is for item and block tags; a path without
+# a row there goes on through the names the Forge 1.20.1 lane knows (DataConverter1201.conventionTagPath). "keep": a tag 1.21.1 has no counterpart of, with
+# the items Fabric API 1.20.1 had in it; a jar that uses it brings it along.
+item	raw_ores	raw_materials
+item	raw_(.+)_ores	raw_materials/$1
+item	raw_(.+)_blocks	storage_blocks/raw_$1
+item	(red|uncolored)_sandstone_(blocks|slabs|stairs)	sandstone/$1_$2
+item	sandstone_(blocks|slabs|stairs)	sandstone/$1
+item	(black|blue|brown|cyan|gray|green|light_blue|light_gray|lime|magenta|orange|pink|purple|red|white|yellow)_dyes	dyes/$1
+item	diamonds	gems/diamond
+item	emeralds	gems/emerald
+item	lapis	gems/lapis
+item	quartz	gems/quartz
+item	amethysts	gems/amethyst
+item	(empty|water|lava|milk|entity_water)_buckets	buckets/$1
+item	wooden_(barrels|chests)	$1/wooden
+item	(wooden_rods|wood_sticks)	rods/wooden
+item	fishing_rods	tools/fishing_rod
+item	bows	tools/bow
+item	shears	tools/shear
+item	shields	tools/shield
+item	spears	tools/spear
+item	(.+)_ores	ores/$1
+item	(?!.*pressure_plates)(.+)_(ingots|nuggets|dusts|gems|plates|gears|rods)	$2/$1
+item	(iron|gold|copper|coal|diamond|emerald|lapis|redstone|netherite|tin|lead|silver|nickel|steel|bronze|brass|electrum|invar|aluminum|zinc|uranium|osmium|platinum|tungsten|titanium|iridium|chrome)_blocks	storage_blocks/$1
+biome	in_(nether|overworld)	is_$1
+biome	in_the_end	is_end
+biome	climate_(hot|cold|temperate|wet|dry)	is_$1
+biome	vegetation_(sparse|dense)	is_$1_vegetation
+biome	mesa	is_badlands
+biome	extreme_hills	is_hill
+biome	caves	is_cave
+biome	(flower|nether)_forests	is_$1_forest
+biome	end_islands	is_outer_end_island
+biome	mountain_(peak|slope)	is_mountain/$1
+biome	tree_(coniferous|deciduous|jungle|savanna)	is_tree/$1
+biome	(aquatic|aquatic_icy|badlands|beach|birch_forest|dead|deep_ocean|desert|floral|forest|icy|jungle|mountain|mushroom|ocean|plains|river|savanna|shallow_ocean|snowy|snowy_plains|stony_shores|swamp|taiga|underground|void|wasteland|windswept)	is_$1
+enchantment	fortune	increase_block_drops
+enchantment	looting	increase_entity_drops
+enchantment	entity_movement_enhancement	entity_speed_enhancements
+enchantment	(entity_defense_enhancement|weapon_damage_enhancement)	$1s
+keep	axes	minecraft:wooden_axe,minecraft:stone_axe,minecraft:iron_axe,minecraft:golden_axe,minecraft:diamond_axe,minecraft:netherite_axe
+keep	hoes	minecraft:wooden_hoe,minecraft:stone_hoe,minecraft:iron_hoe,minecraft:golden_hoe,minecraft:diamond_hoe,minecraft:netherite_hoe
+keep	pickaxes	minecraft:wooden_pickaxe,minecraft:stone_pickaxe,minecraft:iron_pickaxe,minecraft:golden_pickaxe,minecraft:diamond_pickaxe,minecraft:netherite_pickaxe
+keep	shovels	minecraft:wooden_shovel,minecraft:stone_shovel,minecraft:iron_shovel,minecraft:golden_shovel,minecraft:diamond_shovel,minecraft:netherite_shovel
+keep	swords	minecraft:wooden_sword,minecraft:stone_sword,minecraft:iron_sword,minecraft:golden_sword,minecraft:diamond_sword,minecraft:netherite_sword

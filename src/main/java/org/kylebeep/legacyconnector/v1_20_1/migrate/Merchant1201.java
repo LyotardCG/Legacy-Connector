@@ -43,10 +43,40 @@ public final class Merchant1201 {
         if ((Object) offers instanceof LegacyNbtHooks1201.Loaded l) l.lc$loaded(offersTag);
     }
 
-    /** After a villager wrote its offers: what each offer's old {@code createTag()} adds goes into its element of the list. */
+    /** {@code new MerchantOffers(tag)} of 1.20.1 code: the list the codec read, then the old constructor's work points with their tags. */
+    public static MerchantOffers fromTag(MerchantOffers offers, CompoundTag offersTag) {
+        CompoundTag villager = new CompoundTag();
+        villager.put("Offers", offersTag);
+        loaded(offers, villager);
+        return offers;
+    }
+
+    /** {@code offers.createTag()} of 1.20.1 code: the tag the codec wrote, with what the old method's injections add to the list and each offer. */
+    public static CompoundTag toTag(MerchantOffers offers, CompoundTag written) {
+        CompoundTag villager = new CompoundTag();
+        villager.put("Offers", written);
+        saved(offers, villager);
+        return villager.getCompound("Offers");
+    }
+
+    /**
+     * After {@code copy()} of a list or an offer: 1.20.1 had no copy (its merchant packet held the list itself), so what legacy code keeps on the original
+     * reaches the copy as 1.20.1 code reads it back, through the old tag work points (only what legacy injections add to the tag; nothing without them).
+     */
+    public static void copied(Object original, Object copy) {
+        if (!(original instanceof LegacyNbtHooks1201.Saved s) || !(copy instanceof LegacyNbtHooks1201.Loaded l)) return;
+        CompoundTag extra = s.createTag();
+        if (extra != null && !extra.isEmpty()) l.lc$loaded(extra);
+    }
+
+    /** After a villager wrote its offers: what the list's old {@code createTag()} adds goes into the {@code Offers} tag, each offer's into its element. */
     public static void saved(MerchantOffers offers, CompoundTag villager) {
         if (offers == null || villager == null || !villager.contains("Offers", Tag.TAG_COMPOUND)) return;
         ListTag recipes = villager.getCompound("Offers").getList("Recipes", Tag.TAG_COMPOUND);
+        if ((Object) offers instanceof LegacyNbtHooks1201.Saved list) {
+            CompoundTag extra = list.createTag();
+            if (extra != null && !extra.isEmpty()) villager.getCompound("Offers").merge(extra);
+        }
         if (recipes.size() != offers.size()) return;
         for (int i = 0; i < offers.size(); i++) {
             if (!((Object) offers.get(i) instanceof LegacyNbtHooks1201.Saved s)) continue;

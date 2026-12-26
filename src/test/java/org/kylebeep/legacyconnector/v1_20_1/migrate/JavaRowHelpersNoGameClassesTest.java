@@ -98,6 +98,11 @@ class JavaRowHelpersNoGameClassesTest {
         assertEquals(true, helpersOfModMetadataRows(ForwardStage.D_1201).contains("org/kylebeep/legacyconnector/v1_20_1/migrate/ModInfo1201"));
         // MiscCompat, where the IModInfo.getVersion row pointed when the game stopped, is what the check must catch
         assertFalse(gameClassesOf("org/kylebeep/legacyconnector/v1_20_1/migrate/MiscCompat").isEmpty());
+        // and so is the class the rows of the second table pointed at when it stopped the same way again (2026-12-21)
+        assertEquals(true, helpersOfModMetadataRows(ForwardStage.D_1201).contains("legacyconnector/v1_20_1/Early1201"));
+        assertFalse(gameClassesOf("legacyconnector/v1_20_1/ForgeApiTail1201").isEmpty());
+        // and the class the row on a version's text pointed at (2026-12-25)
+        assertFalse(gameClassesOf("legacyconnector/v1_20_1/ForgeApi1201").isEmpty());
     }
 
     /** The helpers of rows on mod metadata types, which mods read from mixin config plugins (before Mixin has prepared its configs). */
@@ -111,6 +116,23 @@ class JavaRowHelpersNoGameClassesTest {
                 String[] f = line.split("\t");
                 if (f.length < 5 || !f[0].startsWith("net/neoforged/neoforgespi/") || f[3].startsWith("=")) continue;
                 out.add(f[3].contains("/") ? f[3] : stage.helperPackage() + f[3]);
+            }
+        }
+        // the second table of call rows (it wins over the first): on mod metadata, the mod list, FML's loading classes and the text of a mod's version, which plugins ask as well
+        try (InputStream in = ForwardStage.class.getResourceAsStream("/legacyconnector/forward/" + stage.dir() + "/forge-call-rewrites.tsv")) {
+            if (in == null) return out;
+            BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+            for (String line; (line = r.readLine()) != null; ) {
+                String[] f = line.split("\t");
+                if (line.startsWith("#") || f.length < 2 || !(f[0].startsWith("net/neoforged/neoforgespi/") || f[0].startsWith("net/neoforged/fml/ModList.")
+                        || f[0].startsWith("net/neoforged/fml/loading/") || f[0].contains("/MavenVersionStringHelper."))) continue;
+                String helper = f[1].substring(0, Math.max(0, f[1].lastIndexOf('.')));
+                out.add(helper.contains("/") ? helper : "legacyconnector/v1_20_1/" + switch (helper) {
+                    case "Early" -> "Early1201";
+                    case "Tail" -> "ForgeApiTail1201";
+                    case "TailClient" -> "ForgeApiTailClient1201";
+                    default -> "ForgeApi1201";
+                });
             }
         }
         return out;

@@ -94,6 +94,8 @@ expect ^x 2147483647 w [1-9] :: (function(){ var C=Java.type('org.kylebeep.legac
 # replaceButton writes the drawn list: same size, the new widget in, the old one out
 expect ^size true new true old false$ :: (function(){ var R=Java.type('org.kylebeep.legacyconnector.v1_16_5.client.Renderers1165'); var BC=Java.type('de.keksuccino.fancymenu.menu.button.ButtonCache'); var d=BC.getButtons().get(0), old=d.getButton(), n=R.buttons(mc.screen).size(); var w=Java.type('net.minecraft.client.gui.components.Button').builder(Java.type('net.minecraft.network.chat.Component').literal('lc'), function(b){}).bounds(old.getX(), old.getY(), 20, 20).build(); BC.replaceButton(d.getId(), w); var r=R.buttons(mc.screen); return 'size '+(r.size()==n)+' new '+r.contains(w)+' old '+r.contains(old); })()
 shot gaps1165-fancymenu-title
+# Konkrete's icon locations start with a slash (Forge's mod packs found them): the missing texture without the pack's tolerance
+logabsent Invalid path [a-z0-9_.-]+:/
 # the text editor: shiftPressed (gone in 1.21.1) lives in EditBoxShift1201, where the mod's accessor calls go (the @Accessor leaves its interface, so a script
 # cannot call it): a value written there is what the mod's cursor move reads (moving up a line with shift selects, without it does not), and the mod's
 # own write lands there (backspace on the focused line clears it)

@@ -34,6 +34,23 @@ class Data1192Test {
         assertEquals(JsonParser.parseString(expected), actual);
     }
 
+    /** A pool's fallback of its own namespace that the jar does not ship: a missing id added nothing up to 1.19.2, a dangling reference fails 1.19.3+. */
+    @Test
+    void aMissingFallbackPoolOfTheModBecomesEmpty() {
+        Map<String, byte[]> in = new java.util.LinkedHashMap<>();
+        in.put("data/m/worldgen/template_pool/ruins/up.json", "{\"name\":\"m:ruins/up\",\"fallback\":\"m:ruins/up_cap\",\"elements\":[]}".getBytes(StandardCharsets.UTF_8));
+        in.put("data/m/worldgen/template_pool/ruins/down.json", "{\"fallback\":\"m:ruins/cap\",\"elements\":[]}".getBytes(StandardCharsets.UTF_8));
+        in.put("data/m/worldgen/template_pool/ruins/cap.json", "{\"fallback\":\"minecraft:empty\",\"elements\":[]}".getBytes(StandardCharsets.UTF_8));
+        in.put("data/m/worldgen/template_pool/ruins/side.json", "{\"fallback\":\"other:pools/end\",\"elements\":[]}".getBytes(StandardCharsets.UTF_8));
+        DataConverter1201.Stats stats = new DataConverter1201.Stats();
+        Map<String, byte[]> out = Data1192.convertAll(in, java.util.List.of(), stats);
+        java.util.function.Function<String, String> fallback = n -> JsonParser.parseString(new String(out.get(n), StandardCharsets.UTF_8)).getAsJsonObject().get("fallback").getAsString();
+        assertEquals("minecraft:empty", fallback.apply("data/m/worldgen/template_pool/ruins/up.json"));
+        assertEquals("m:ruins/cap", fallback.apply("data/m/worldgen/template_pool/ruins/down.json"), "a pool the jar ships stays");
+        assertEquals("other:pools/end", fallback.apply("data/m/worldgen/template_pool/ruins/side.json"), "another namespace may be shipped elsewhere");
+        assertEquals(1, stats.counts.get("1192_pool_fallback_missing"));
+    }
+
     @Test
     void smithingBecomesSmithingTransformWithAnEmptyTemplate() {
         DataConverter1201.Stats stats = new DataConverter1201.Stats();

@@ -93,8 +93,23 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
         return net.minecraft.network.chat.Style.EMPTY.withFont(net.minecraft.client.Minecraft.UNIFORM_FONT);
     }
 
+    /**
+     * 1.12 read the sheet's glyph widths and the unicode glyph sizes again here. Drawing with the game font does not use them, but mods
+     * read both arrays by reflection to lay out text with renderers of their own (some keep references to them
+     * and would draw every glyph 0 wide while they are empty), so they are filled in place.
+     */
     @Override
     public void onResourceManagerReload(legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManager manager) {
+        if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return;
+        mcc$sheetRead = false;
+        mcc$readSheet();
+        try (var in = net.minecraft.client.Minecraft.getInstance().getResourceManager()
+                .open(new net.minecraft.resources.ResourceLocation("font/glyph_sizes.bin"))) {
+            in.readNBytes(glyphWidth, 0, glyphWidth.length);
+        } catch (java.io.IOException | RuntimeException e) {
+            byte[] sizes = org.kylebeep.legacyconnector.v1_7_10.client.LegacyFontPages.glyphSizes();
+            if (sizes != null) System.arraycopy(sizes, 0, glyphWidth, 0, Math.min(sizes.length, glyphWidth.length));
+        }
     }
 
     public int drawStringWithShadow(String text, float x, float y, int color) {
@@ -125,18 +140,16 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
         var gui = RenderContext.gui();
         // a screen that disabled the depth test draws over what it drew before (Botania's tooltip box is at z=300, its text at z=0)
         // text with colours a mod's own renderer decodes (three private-use characters): decoded here, not drawn as boxes
-        if (gui != null && org.kylebeep.legacyconnector.core.PrivateUseColors.has(text)) {
-            return RenderContext.mcc$drawString(gui, font(), org.kylebeep.legacyconnector.core.PrivateUseColors.decode(text).getVisualOrderText(), x, y, argb, dropShadow);
-        }
-        if (gui != null) return unicodeFlag ? RenderContext.mcc$drawString(gui, font(), mcc$uniform(text).getVisualOrderText(), x, y, argb, dropShadow)
+        var styled = org.kylebeep.legacyconnector.core.PrivateUseColors.styled(text, unicodeFlag ? mcc$uniformStyle() : net.minecraft.network.chat.Style.EMPTY);
+        if (gui != null) return styled != null ? RenderContext.mcc$drawString(gui, font(), styled.getVisualOrderText(), x, y, argb, dropShadow)
                 : RenderContext.mcc$drawString(gui, font(), text, x, y, argb, dropShadow);
         var pose = RenderContext.pose();
         if (pose == null) return (int) x + getStringWidth(text);
         // text in the world (labels over blocks): drawn with the legacy matrix; without depth testing it shows through blocks
         var mode = RenderContext.depthTest() ? Font.DisplayMode.NORMAL : Font.DisplayMode.SEE_THROUGH;
-        if (unicodeFlag) return font().drawInBatch(mcc$uniform(text), x, y, argb, dropShadow, pose.last().pose(), RenderContext.buffers(), mode, 0, RenderContext.light());
+        if (styled != null) return font().drawInBatch(styled, x, y, argb, dropShadow, pose.last().pose(), RenderContext.buffers(), mode, 0, RenderContext.vertexLight());
         return font().drawInBatch(text, x, y, argb, dropShadow, pose.last().pose(), RenderContext.buffers(),
-                mode, 0, RenderContext.light());
+                mode, 0, RenderContext.vertexLight());
     }
 
     /**
@@ -168,7 +181,8 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
     /** 1.12: walks the text, applying {@code §} codes (colours, styles, reset) and drawing each character through {@link #renderChar(char, boolean)}. */
     protected void renderStringAtPos(String text, boolean shadow) {
         if (!mcc$perCharacter()) {
-            posX = renderString(text, posX, posY, mcc$color(), shadow);
+            // renderString calls this in 1.12, so not through it: a mod's renderer may override it with a call back here
+            posX = mcc$drawModern(text, posX, posY, mcc$color(), shadow);
             return;
         }
         for (int i = 0; i < text.length(); i++) {
@@ -269,21 +283,12 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
             var res = net.minecraft.client.Minecraft.getInstance().getResourceManager().getResourceOrThrow(r.locationFontTexture.mcc$modern());
             try (var in = res.open(); var image = com.mojang.blaze3d.platform.NativeImage.read(in)) {
                 int w = image.getWidth(), h = image.getHeight();
-                int rowH = h / 16, cell = w / 16;
-                float scale = 8.0F / cell;
-                for (int c = 0; c < 256; c++) {
-                    int col = c % 16, row = c / 16;
-                    int x;
-                    for (x = cell - 1; x >= 0; x--) {
-                        boolean clear = true;
-                        for (int y = 0; y < rowH && clear; y++) {
-                            int px = col * cell + x, py = row * cell + y;
-                            if (px < w && py < h && (image.getPixelRGBA(px, py) >>> 24) != 0) clear = false;
-                        }
-                        if (!clear) break;
-                    }
-                    charWidth[c] = c == 32 ? 4 : (int) (0.5D + (x + 1) * scale) + 1;
+                int[] pixels = new int[w * h];
+                // NativeImage is ABGR: alpha is the top byte, which is all the measurement looks at
+                for (int y = 0; y < h; y++) {
+                    for (int x = 0; x < w; x++) pixels[x + y * w] = image.getPixelRGBA(x, y);
                 }
+                org.kylebeep.legacyconnector.core.client.LegacyFontWidths.measure(pixels, w, h, charWidth);
             }
         }
 
@@ -304,11 +309,11 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
                 if (pose == null || RenderContext.buffers() == null) return width;
                 matrix = pose.last().pose();
                 buffers = RenderContext.buffers();
-                light = RenderContext.light();
+                light = RenderContext.vertexLight();
             }
             var vc = buffers.getBuffer(net.minecraft.client.renderer.RenderType.text(r.locationFontTexture.mcc$modern()));
             float u = index % 16 * 8, v = index / 16 * 8, k = italic ? 1.0F : 0.0F, f = width - 0.01F;
-            int color = r.mcc$color();
+            int color = gui != null ? -1 : r.mcc$color(); // in a screen the GL colour multiplies what is drawn
             float x = r.posX, y = r.posY;
             vc.vertex(matrix, x + k, y, 0.0F).color(color).uv(u / 128.0F, v / 128.0F).uv2(light).endVertex();
             vc.vertex(matrix, x - k, y + 7.99F, 0.0F).color(color).uv(u / 128.0F, (v + 7.99F) / 128.0F).uv2(light).endVertex();
@@ -331,7 +336,7 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
 
     /** Forge: after a character, the underline and strikethrough of its advance (in the current colour), then the pen moves on. */
     protected void doDraw(float f) {
-        int color = mcc$color();
+        int color = RenderContext.gui() != null ? -1 : mcc$color(); // as the glyphs: the GL colour of a screen multiplies it
         if (strikethroughStyle) Gui.drawRect((int) posX, (int) (posY + FONT_HEIGHT / 2.0F), (int) (posX + f), (int) (posY + FONT_HEIGHT / 2.0F) + 1, color);
         if (underlineStyle) Gui.drawRect((int) posX - 1, (int) (posY + FONT_HEIGHT), (int) (posX + f), (int) (posY + FONT_HEIGHT) + 1, color);
         posX += (float) (int) f;
@@ -392,6 +397,8 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
         mcc$g = g;
         mcc$b = b;
         mcc$a = a;
+        // a renderer that draws its glyphs itself (glBegin over its own sheet) draws them in the GL colour
+        RenderContext.color(r, g, b, a);
     }
 
     protected void bindTexture(ResourceLocation location) {
@@ -415,6 +422,8 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
 
     public int getStringWidth(String text) {
         if (text == null) return 0;
+        // colours a mod's own renderer decodes take no room, also when the mod measures their characters one by one to wrap a line
+        text = org.kylebeep.legacyconnector.core.PrivateUseColors.strip(text);
         if (font() == null) {
             int width = 0;
             for (int i = 0; i < text.length(); i++) {
@@ -444,18 +453,21 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
             }
             return width;
         }
-        if (org.kylebeep.legacyconnector.core.PrivateUseColors.has(text)) return font().width(org.kylebeep.legacyconnector.core.PrivateUseColors.decode(text));
         return unicodeFlag ? font().width(mcc$uniform(text)) : font().width(text);
     }
 
     public int getCharWidth(char character) {
         if (character == 167) return -1;
         if (character == ' ') return 4;
+        if (org.kylebeep.legacyconnector.core.PrivateUseColors.channel(character)) return 0;
         int sheetIndex = mcc$ownSheet() && !unicodeFlag ? ASCII.indexOf(character) : -1;
         if (sheetIndex >= 0) {
             mcc$readSheet();
             return charWidth[sheetIndex];
         }
+        // 1.12: a unicode glyph's width from the glyph sizes, which a renderer with a sheet of its own draws by
+        int size = mcc$ownSheet() ? glyphWidth[character] & 255 : 0;
+        if (size != 0) return ((size & 15) + 1 - (size >>> 4)) / 2 + 1;
         if (font() == null) return mcc$defaultWidth(character);
         // measured here, never through getStringWidth: vanilla's getCharWidth read its width tables, and a mod's renderer that overrides
         // getStringWidth to add up getCharWidth would otherwise recurse until the stack overflows
@@ -482,11 +494,37 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
 
     public String trimStringToWidth(String text, int width, boolean reverse) {
         if (text == null) return "";
+        if (org.kylebeep.legacyconnector.core.PrivateUseColors.any(text)) return mcc$trimByCharacter(text, width, reverse);
         if (unicodeFlag) {
             var splitter = font().getSplitter();
             return reverse ? splitter.plainTailByWidth(text, width, mcc$uniformStyle()) : splitter.plainHeadByWidth(text, width, mcc$uniformStyle());
         }
         return reverse ? font().plainSubstrByWidth(text, width, true) : font().plainSubstrByWidth(text, width);
+    }
+
+    /** 1.12's own loop over {@link #getCharWidth}, for text with characters the modern font would give a width. */
+    private String mcc$trimByCharacter(String text, int width, boolean reverse) {
+        StringBuilder out = new StringBuilder();
+        int used = 0;
+        boolean code = false, bold = false;
+        for (int i = reverse ? text.length() - 1 : 0; i >= 0 && i < text.length() && used < width; i += reverse ? -1 : 1) {
+            char c = text.charAt(i);
+            int w = getCharWidth(c);
+            if (code) {
+                code = false;
+                if (c == 'l' || c == 'L') bold = true;
+                else if (c == 'r' || c == 'R') bold = false;
+            } else if (w < 0) {
+                code = true;
+            } else {
+                used += w;
+                if (bold) used++;
+            }
+            if (used > width) break;
+            if (reverse) out.insert(0, c);
+            else out.append(c);
+        }
+        return out.toString();
     }
 
     public void drawSplitString(String str, int x, int y, int wrapWidth, int textColor) {

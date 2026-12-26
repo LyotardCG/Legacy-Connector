@@ -82,6 +82,33 @@ public class MathHelper {
         return a > b ? a - b < max ? b : a - max : b - a < max ? b : a + max;
     }
 
+    /** Goes the given part of the way to b. */
+    public static double approachExp(double a, double b, double ratio) {
+        return a + (b - a) * ratio;
+    }
+
+    /** As above, by at most {@code cap}. */
+    public static double approachExp(double a, double b, double ratio, double cap) {
+        return a + clip((b - a) * ratio, -cap, cap);
+    }
+
+    /** Moves away from c towards b, faster the further it already is; {@code kick} gets it going. */
+    public static double retreatExp(double a, double b, double c, double ratio, double kick) {
+        double d = (Math.abs(c - a) + kick) * ratio;
+        return d > Math.abs(b - a) ? b : a + Math.signum(b - a) * d;
+    }
+
+    /** In whole numbers; where the step rounds to nothing, it arrives. */
+    public static int approachExpI(int a, int b, double ratio) {
+        int r = (int) Math.round(approachExp(a, b, ratio));
+        return r == a ? b : r;
+    }
+
+    public static int retreatExpI(int a, int b, int c, double ratio, int kick) {
+        int r = (int) Math.round(retreatExp(a, b, c, ratio, kick));
+        return r == a ? b : r;
+    }
+
     public static double interpolate(double a, double b, double d) {
         return a + (b - a) * d;
     }

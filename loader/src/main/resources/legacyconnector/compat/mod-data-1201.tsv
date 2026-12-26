@@ -1,0 +1,33 @@
+# Data of a mod whose native NeoForge 1.21.1 build is installed, in the form its 1.20.1 build and that build's add-ons wrote it (ModData1201). Nothing
+# here applies when the 1.20.1 jar itself runs translated: it reads its own form.
+#
+# item	<mod id>	<key in the 1.20.1 item tag>	<data component of the native build>	<form>
+#   the key alone is that key on any item; <item id>#<key> = on that item only (a key other mods may use for their own)
+#   form: field:name:key = the value is that field of the component, only when the tag also has <key>; field:name?:key = the same for a flag
+#   form: same = the same value; lower = the text in lower case; unit = a flag, present when true; rename:old=new = the same object with a field renamed
+# loot	<mod id>	<loot function>	<object the native build reads the fields from>	<fields 1.20.1 also took from the function itself>
+# recipe	<mod id>	<recipe type>	<field>	<form>
+#   form: stack:name = each entry's item, count and nbt are one stack in the field <name> (a chance stays beside it); object:name = the text is that field of an object
+# ingredient	<mod id>	<ingredient type>	<its name now>	same
+item	irons_spellbooks	ISB_Spells	irons_spellbooks:spell_container	rename:Improved=improved
+item	irons_spellbooks	irons_spellbooks:spell_container	irons_spellbooks:spell_container	same
+item	irons_spellbooks	irons_spellbooks:upgrade_data	irons_spellbooks:upgrade_data	same
+item	irons_spellbooks	irons_spellbooks:affinity_data	irons_spellbooks:affinity_data	same
+item	irons_spellbooks	irons_spellbooks:furled_map_data	irons_spellbooks:furled_map_data	same
+item	irons_spellbooks	irons_spellbooks:clothing_variant	irons_spellbooks:clothing_variant	same
+item	irons_spellbooks	irons_spellbooks:upgrade_orb_type	irons_spellbooks:upgrade_orb_type	same
+item	irons_spellbooks	irons_spellbooks:casting_implement	irons_spellbooks:casting_implement	unit
+item	irons_spellbooks	irons_spellbooks:bottle_type	irons_spellbooks:potion_bottle_type	lower
+item	citadel	citadel:icon_item#IconLocation	citadel:icon_location	same
+item	citadel	citadel:effect_item#DisplayEffect	citadel:display_effect	same
+item	citadel	citadel:fancy_item#DisplayItem	citadel:custom_render_display	field:item:DisplayItem
+item	citadel	citadel:fancy_item#DisplayShake	citadel:custom_render_display	field:shake?:DisplayItem
+item	citadel	citadel:fancy_item#DisplayBob	citadel:custom_render_display	field:bob?:DisplayItem
+item	citadel	citadel:fancy_item#DisplaySpin	citadel:custom_render_display	field:spin?:DisplayItem
+item	citadel	citadel:fancy_item#DisplayZoom	citadel:custom_render_display	field:zoom?:DisplayItem
+item	citadel	citadel:fancy_item#DisplayScale	citadel:custom_render_display	field:scale:DisplayItem
+loot	irons_spellbooks	irons_spellbooks:randomize_spell	spell_filter	school,spells,force
+loot	irons_spellbooks	irons_spellbooks:randomize_ring_enhancement	spell_filter	school,spells,force
+recipe	farmersdelight	farmersdelight:cutting	result	stack:item
+recipe	farmersdelight	farmersdelight:cutting	sound	object:sound_id
+ingredient	farmersdelight	farmersdelight:tool_action	farmersdelight:item_ability	same

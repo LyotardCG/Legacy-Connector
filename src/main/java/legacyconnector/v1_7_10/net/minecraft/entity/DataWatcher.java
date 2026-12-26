@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import legacyconnector.v1_7_10.net.minecraft.entity.item.EntityItem;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_7_10.net.minecraft.util.ChunkCoordinates;
@@ -15,7 +16,7 @@ import org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost;
 /**
  * 1.7.10 DataWatcher: typed values by id that the server syncs to clients. Values a mod adds live here; for a legacy
  * entity backed by a host, every change is pushed to the host's single synced compound, which clients read back.
- * The vanilla slots (0 flags, 1 air, 6 health) read and write the modern entity's real state.
+ * The vanilla slots (0 flags, 1 air, 6 health, an item entity's 10: its stack) read and write the modern entity's real state.
  */
 public class DataWatcher {
     private final Entity owner;
@@ -142,7 +143,14 @@ public class DataWatcher {
         return v instanceof String s ? s : "";
     }
 
+    /** EntityItem's slot 10, its stack: the modern item entity holds and syncs it (mods' copies of the item tick read it from here). */
+    private EntityItem mcc$itemSlot(int id) {
+        return id == 10 && owner instanceof EntityItem item ? item : null;
+    }
+
     public ItemStack getWatchableObjectItemStack(int id) {
+        var item = mcc$itemSlot(id);
+        if (item != null) return item.mcc$watchedStack();
         Object v = value(id);
         return v instanceof ItemStack s ? s : null;
     }
@@ -153,6 +161,11 @@ public class DataWatcher {
     }
 
     public void updateObject(int id, Object value) {
+        var item = mcc$itemSlot(id);
+        if (item != null && (value == null || value instanceof ItemStack)) {
+            item.mcc$watch((ItemStack) value);
+            return;
+        }
         var m = modern();
         if (m != null) {
             if (id == 0 && value instanceof Number n) {
@@ -192,6 +205,11 @@ public class DataWatcher {
     }
 
     public void setObjectWatched(int id) {
+        var item = mcc$itemSlot(id);
+        if (item != null) {
+            item.mcc$resend();
+            return;
+        }
         WatchableObject o = watched.get(id);
         if (o != null) {
             o.watched = true;

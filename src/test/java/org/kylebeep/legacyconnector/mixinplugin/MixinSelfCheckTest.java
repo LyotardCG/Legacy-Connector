@@ -141,6 +141,34 @@ class MixinSelfCheckTest {
                 "a required injector is never excused");
     }
 
+    /** {@link ReportUnapplied}: the call another mod took out of the method is a dead feature to warn about, not a guard with nothing to hook. */
+    @Test
+    void reportUnappliedIsNeverExcused() {
+        ClassNode t = new ClassNode();
+        t.name = "net/minecraft/Target";
+        t.methods.add(method("use", false));
+        var records = Map.of(t.name, new MixinSelfCheck.TargetRecord(Set.of("pkg/ClickMixin"), Map.of("wrapOperation$zzz000$legacyconnector$onUse", 0),
+                MixinSelfCheck.methodNames(t), MixinSelfCheck.referencedOwners(t)));
+        for (boolean report : new boolean[] {false, true}) {
+            ClassNode m = new ClassNode();
+            m.name = "pkg/ClickMixin";
+            AnnotationNode mixin = new AnnotationNode("Lorg/spongepowered/asm/mixin/Mixin;");
+            mixin.values = new ArrayList<>(List.of("value", List.of(Type.getObjectType(t.name))));
+            m.invisibleAnnotations = new ArrayList<>(List.of(mixin));
+            if (report) m.invisibleAnnotations.add(new AnnotationNode(Type.getDescriptor(ReportUnapplied.class)));
+            MethodNode handler = method("onUse", false);
+            AnnotationNode at = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/At;");
+            at.values = new ArrayList<>(List.of("value", "INVOKE", "target", "Llib/Mode;useItemOn()V"));
+            AnnotationNode wrap = new AnnotationNode("Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;");
+            wrap.values = new ArrayList<>(List.of("method", List.of("use"), "at", List.of(at), "require", 0));
+            handler.visibleAnnotations = new ArrayList<>(List.of(wrap));
+            m.methods.add(handler);
+            var r = MixinSelfCheck.evaluate(List.of(MixinSelfCheck.describe(m, false, false)), records, true);
+            assertEquals(report ? 1 : 0, r.warnings().size(), r.warnings().toString());
+            assertEquals(report ? 0 : 1, r.pending());
+        }
+    }
+
     @Test
     void mixinMissingFromTheTargetRecordIsNotApplied() {
         ClassNode t = target("inject$zzz000$legacyconnector$onApplied");

@@ -35,4 +35,16 @@ class VersionedExternalShimRemapTest {
 
         assertEquals(legacyName, remapper.map(legacyName));
     }
+
+    /** LWJGL 2's sync objects and debug callbacks have shims for 1.12.2; the OpenGL classes LWJGL 3 kept as they were stay the game's. */
+    @Test
+    void lwjgl2SyncObjectsAndDebugCallbacksGoToTheShim() {
+        LegacyRemapper remapper = new LegacyRemapper(LegacyVersion.V1_12_2,
+                McpMappings.forVersion(LegacyVersion.V1_12_2), new ShimIndex(Map.of()), null);
+        for (String name : List.of("GL32", "GLSync", "ARBSync", "ARBDebugOutput", "ARBDebugOutputCallback", "ARBDebugOutputCallback$Handler",
+                "AMDDebugOutput", "AMDDebugOutputCallback", "KHRDebug", "GL43")) {
+            assertEquals("legacyconnector/v1_12_2/org/lwjgl/opengl/" + name, remapper.map("org/lwjgl/opengl/" + name));
+        }
+        assertEquals("org/lwjgl/opengl/GL30", remapper.map("org/lwjgl/opengl/GL30"));
+    }
 }

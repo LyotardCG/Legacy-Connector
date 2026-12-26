@@ -32,4 +32,16 @@ class LegacyPrintfTest {
         assertEquals("12 at 4.00", LegacyPrintf.format("%d at %.2f", 11.6, 4));
         assertEquals("plain", LegacyPrintf.format("plain"));
     }
+
+    /** Biomancy (#728): "+25% Acid Resistance" was shown as "+25NULLcid Resistance". */
+    @Test
+    void aPercentSignInASentenceIsNoConversion() {
+        String t = "+15% Resistance to harmful Status-Effects\n +25% Injection Success\n -25% Acid Damage";
+        assertEquals(t.replace("%", "%%"), LegacyPrintf.rewrite(t, new Object[0]));
+        assertEquals("5%% of %1$s, 10%% damage, %2$s", LegacyPrintf.rewrite("5% of %s, 10% damage, %s", new Object[] {"a", 7}));
+        assertEquals("up 5%%, %1$s", LegacyPrintf.rewrite("up 5%, %s", new Object[] {"a"}));
+        assertEquals("50%%-damage", LegacyPrintf.rewrite("50%-damage", new Object[] {3}));
+        assertEquals("+25% Acid", LegacyPrintf.format("+25% Acid"));
+        assertEquals("at  5 now", LegacyPrintf.rewrite("at % d now", new Object[] {5}));
+    }
 }

@@ -37,6 +37,7 @@ public final class ModernOres1122 {
             MinecraftForge.EVENT_BUS.addListener((TagsUpdatedEvent e) -> {
                 generation++;
                 BY_NAME.clear();
+                GameRecipes1122.tagsBound();
                 publish();
             });
         }
@@ -95,6 +96,29 @@ public final class ModernOres1122 {
             }
         }
         if (added > 0) LOG.info("Registered {} modern ore block(s) in the 1.12.2 ore dictionary", added);
+    }
+
+    private record Legacy(List<net.minecraft.world.item.ItemStack> of, List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> stacks) {}
+
+    /** The 1.12.2 stacks of {@link #tagged}, by name, for {@link #matches} only: nobody else gets these objects. */
+    private static final ConcurrentHashMap<String, Legacy> LEGACY = new ConcurrentHashMap<>();
+
+    /** Whether a modern item tagged for {@code name} is the stack's. */
+    public static boolean matches(String name, legacyconnector.v1_12_2.net.minecraft.item.ItemStack input) {
+        if (name == null) return false;
+        List<net.minecraft.world.item.ItemStack> modern = tagged(name);
+        if (modern.isEmpty()) return false;
+        Legacy known = LEGACY.get(name);
+        if (known == null || known.of() != modern) {
+            List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> stacks = new ArrayList<>();
+            for (var m : modern) {
+                var s = Stacks1122.fromModern(m.copy());
+                if (s != null && !s.isEmpty()) stacks.add(s);
+            }
+            LEGACY.put(name, known = new Legacy(modern, stacks));
+        }
+        for (var s : known.stacks()) if (legacyconnector.v1_12_2.net.minecraftforge.oredict.OreDictionary.itemMatches(s, input, false)) return true;
+        return false;
     }
 
     /** Adds the modern items tagged for {@code name} to a getOres result, as 1.12.2 stacks, skipping items it already holds. */

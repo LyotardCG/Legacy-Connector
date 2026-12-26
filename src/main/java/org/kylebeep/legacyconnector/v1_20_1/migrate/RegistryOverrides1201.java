@@ -16,6 +16,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -130,7 +131,7 @@ public final class RegistryOverrides1201 {
         Class<?> holder = registry.key().equals(Registries.BLOCK) ? net.minecraft.world.level.block.Blocks.class
                 : registry.key().equals(Registries.ITEM) ? net.minecraft.world.item.Items.class : null;
         if (holder == null || !org.kylebeep.legacyconnector.core.LegacyConfig.registryOverrideStatics()) return;
-        for (Field f : holder.getDeclaredFields()) {
+        for (Field f : Declared.fields(holder)) {
             if (!java.lang.reflect.Modifier.isStatic(f.getModifiers()) || !f.getType().isInstance(value)) continue;
             try {
                 f.setAccessible(true);

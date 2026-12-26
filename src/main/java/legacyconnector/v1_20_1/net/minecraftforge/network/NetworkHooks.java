@@ -101,4 +101,10 @@ public final class NetworkHooks {
             throw new IllegalStateException("Invalid packet received, aborting connection");
         }
     }
+
+    /**
+     * Forge 28 and 31's {@code sendDimensionDataPacket(connection, player)}: it told a client the type of a mod's dimension before the player went there.
+     * 1.21.1 sends every dimension type when a player joins, so there is nothing left to send.
+     */
+    public static void sendDimensionDataPacket(net.minecraft.network.Connection connection, ServerPlayer player) {}
 }

@@ -20,13 +20,29 @@ class AdvancementsB173Test {
         for(var a:java.util.List.of(Achievements.MINE_WOOD,Achievements.BUILD_WORKBENCH,Achievements.BUILD_PICKAXE,Achievements.BUILD_FURNACE,iron,fish)){
             assertTrue(a.mcc$vanilla);assertEquals("legacyconnector",a.mcc$namespace);
             assertTrue(AdvancementsB173.all().contains(a));assertTrue(Achievements.ACHIEVEMENTS.contains(a));
-            var id=AdvancementsB173.idOf(a);assertEquals("legacyconnector",id.getNamespace());
+            var id=AdvancementsB173.idOf(a);assertEquals(a==iron?"minecraft:story/smelt_iron":"legacyconnector:beta/achievements/"+a.stringId.substring(12).toLowerCase(java.util.Locale.ROOT)+"_"+a.id,id.toString());
             assertEquals(a.parent==Achievements.OPEN_INVENTORY?AdvancementsB173.rootOf("legacyconnector"):AdvancementsB173.idOf(a.parent),AdvancementsB173.parentOf(a));
             var definition=AdvancementsB173.definition(a,AdvancementsB173.parentOf(a),"minecraft:book");
             assertEquals("minecraft:impossible",definition.getAsJsonObject("criteria").getAsJsonObject(AdvancementsB173.CRITERION).get("trigger").getAsString());
         }
         assertTrue(Achievements.OPEN_INVENTORY.localOnly);
         assertEquals("minecraft:story/root",AdvancementsB173.idOf(Achievements.OPEN_INVENTORY).toString());
+    }
+    /** A mod can award any of Beta's achievements: the two the modern game has are the game's, the rest are the layer's own. */
+    @Test void everyBetaAchievementHasAnAdvancement() {
+        for(var a:Achievements.ACHIEVEMENTS){
+            if(!a.mcc$vanilla||a==Achievements.OPEN_INVENTORY)continue;
+            assertTrue(a.mcc$unmatched!=(a.mcc$native!=null),a.stringId);
+            if(!a.mcc$unmatched)continue;
+            var parent=AdvancementsB173.parentOf(a);
+            assertEquals("legacyconnector",parent.getNamespace(),a.stringId); // never in the game's own tree
+            assertTrue(AdvancementsB173.definition(a,parent,"minecraft:book").getAsJsonObject("display").get("hidden").getAsBoolean());
+        }
+        assertEquals("minecraft:story/upgrade_tools",AdvancementsB173.idOf(Achievements.CRAFT_STONE_PICKAXE).toString());
+        assertEquals(AdvancementsB173.rootOf("legacyconnector"),AdvancementsB173.parentOf(Achievements.CRAFT_RAIL));
+        // the tab shows up with the first one earned, not by itself
+        assertEquals("minecraft:impossible",AdvancementsB173.hiddenRoot("minecraft:book").getAsJsonObject("criteria").getAsJsonObject("visible").get("trigger").getAsString());
+        assertEquals("minecraft:tick",AdvancementsB173.rootDefinition("Mod","minecraft:book").getAsJsonObject("criteria").getAsJsonObject("visible").get("trigger").getAsString());
     }
     @Test void registeredAchievementsCannotGenerateBetaPackOnModernOnlyInstance() {
         assertTrue(org.kylebeep.legacyconnector.core.LegacyMods.ordered().isEmpty());

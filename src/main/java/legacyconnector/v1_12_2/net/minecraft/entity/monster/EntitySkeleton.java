@@ -53,4 +53,28 @@ public class EntitySkeleton extends AbstractSkeleton {
     protected ResourceLocation getLootTable() {
         return new ResourceLocation("minecraft", "entities/skeleton");
     }
+
+    /** A charged creeper's blast leaves its head. */
+    @Override
+    public void onDeath(DamageSource cause) {
+        super.onDeath(cause);
+        if (mcc$hosted() && !mcc$get$world(this).isRemote) {
+            mcc$leaveHead(cause, new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.SKULL, 1, 0));
+        }
+    }
+
+    /** Shoots spectral arrows with some in its other hand, and tips its arrows with the ones it holds there. */
+    @Override
+    protected legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntityArrow getArrow(float distanceFactor) {
+        var other = getItemStackFromSlot(legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.OFFHAND);
+        if (other.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.SPECTRAL_ARROW) {
+            var spectral = new legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntitySpectralArrow(mcc$get$world(this), this);
+            spectral.setEnchantmentEffectsFromEntity(this, distanceFactor);
+            return spectral;
+        }
+        var arrow = super.getArrow(distanceFactor);
+        if (other.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.TIPPED_ARROW
+                && arrow instanceof legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntityTippedArrow tipped) tipped.setPotionEffect(other);
+        return arrow;
+    }
 }

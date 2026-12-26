@@ -135,7 +135,19 @@ class ExpressionMixinTargets1201Test {
     }
 
     @Test
-    void aReplacedCameraPoseGoesBackIntoTheFrustumMatrix() {
+    void aReplacedCameraPoseGoesBackIntoTheFrustumMatrix() throws ReflectiveOperationException {
+        var renderThread = com.mojang.blaze3d.systems.RenderSystem.class.getDeclaredField("renderThread");
+        renderThread.setAccessible(true);
+        Object other = renderThread.get(null); // another test of the same JVM may have named its own thread
+        renderThread.set(null, Thread.currentThread());
+        try {
+            cameraPoseThereAndBack();
+        } finally {
+            renderThread.set(null, other);
+        }
+    }
+
+    private static void cameraPoseThereAndBack() {
         org.joml.Matrix4f frustum = new org.joml.Matrix4f().rotateY(0.5F);
         com.mojang.blaze3d.vertex.PoseStack read = org.kylebeep.legacyconnector.v1_20_1.migrate.MixinTargetClientCompat.cameraPose(frustum);
         assertEquals(frustum, read.last().pose(), "the stack holds the camera pose");

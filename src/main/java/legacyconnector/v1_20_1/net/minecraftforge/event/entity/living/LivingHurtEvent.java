@@ -5,7 +5,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.ICancellableEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 
-/** Forge 1.20.1's hurt event (amount before armor); posted from NeoForge's {@code LivingIncomingDamageEvent}. */
+/** Forge 1.20.1's hurt event (amount before armor); posted at the start of {@code actuallyHurt} ({@code DamageHooks1201.hurt}). */
 public class LivingHurtEvent extends LivingEvent implements ICancellableEvent {
     private final DamageSource source;
     private float amount;

@@ -23,6 +23,10 @@ public class SharedMonsterAttributes {
     public static final IAttribute ARMOR_TOUGHNESS = new RangedAttribute(null, "generic.armorToughness", 0.0D, 0.0D, 20.0D).setShouldWatch(true);
     public static final IAttribute LUCK = new RangedAttribute(null, "generic.luck", 0.0D, -1024.0D, 1024.0D).setShouldWatch(true);
 
+    public static java.util.List<IAttribute> mcc$vanilla() {
+        return java.util.List.of(MAX_HEALTH, FOLLOW_RANGE, KNOCKBACK_RESISTANCE, MOVEMENT_SPEED, FLYING_SPEED, ATTACK_DAMAGE, ATTACK_SPEED, ARMOR, ARMOR_TOUGHNESS, LUCK);
+    }
+
     /** The vanilla attribute of a 1.12 name (also EntityPlayer.REACH_DISTANCE and the other Forge/vanilla extras), or null. */
     public static IAttribute mcc$byName(String name) {
         if (name == null) return null;
@@ -93,7 +97,11 @@ public class SharedMonsterAttributes {
     public static AttributeModifier readAttributeModifierFromNBT(NBTTagCompound tag) {
         UUID id = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.modifierId(tag.getUniqueId("UUID")); // coremod hook site (no-op unless listed)
         try {
-            return new AttributeModifier(id, tag.getString("Name"), tag.getDouble("Amount"), tag.getInteger("Operation"));
+            var modifier = new AttributeModifier(id, tag.getString("Name"), tag.getDouble("Amount"), tag.getInteger("Operation"));
+            var origin = org.kylebeep.legacyconnector.core.SavedLiving.modifier(id, tag.getString("Name"));
+            if (origin == null) return modifier;
+            var made = modifier.mcc$modern();
+            return modifier.mcc$readFrom(new net.minecraft.world.entity.ai.attributes.AttributeModifier(origin, made.amount(), made.operation()), true);
         } catch (IllegalArgumentException e) {
             return null;
         }

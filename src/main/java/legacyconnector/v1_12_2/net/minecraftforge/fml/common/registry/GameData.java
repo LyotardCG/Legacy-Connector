@@ -8,6 +8,7 @@ import legacyconnector.v1_12_2.net.minecraft.item.Item;
 public class GameData {
     private static volatile FMLControlledNamespacedRegistry<Item> items;
     private static volatile FMLControlledNamespacedRegistry<Block> blocks;
+    private static volatile FMLControlledNamespacedRegistry<legacyconnector.v1_12_2.net.minecraft.potion.Potion> potions;
 
     public static FMLControlledNamespacedRegistry<Item> getItemRegistry() {
         if (items == null) items = new FMLControlledNamespacedRegistry<>(ForgeRegistries.ITEMS);
@@ -15,8 +16,14 @@ public class GameData {
     }
 
     public static FMLControlledNamespacedRegistry<Block> getBlockRegistry() {
-        if (blocks == null) blocks = new FMLControlledNamespacedRegistry<>(ForgeRegistries.BLOCKS);
+        if (blocks == null) blocks = new FMLControlledNamespacedRegistry<>(ForgeRegistries.BLOCKS, new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft:air"));
         return blocks;
+    }
+
+    /** 1.8 and 1.9: the potion types ({@code Potion}), an unknown one is null. */
+    public static FMLControlledNamespacedRegistry<legacyconnector.v1_12_2.net.minecraft.potion.Potion> getPotionRegistry() {
+        if (potions == null) potions = new FMLControlledNamespacedRegistry<>(ForgeRegistries.POTIONS);
+        return potions;
     }
 
     public static BiMap<Block, Item> getBlockItemMap() {

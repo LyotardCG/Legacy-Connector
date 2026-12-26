@@ -1,5 +1,6 @@
 package org.kylebeep.legacyconnector.loader.transform;
 
+import org.kylebeep.legacyconnector.loader.ArchiveBudget;
 import org.kylebeep.legacyconnector.loader.LoaderFlags;
 import org.kylebeep.legacyconnector.loader.transform.compat.AlienEvoBeamAbilityParticles1201;
 import org.kylebeep.legacyconnector.loader.transform.compat.AlienEvoBoneAnchors1201;
@@ -195,6 +196,14 @@ public final class Forge1201Transformer {
         this.classRenames = loadRenames();
     }
 
+    private String fixedSource;
+
+    /** Translates every jar with the chain that starts at this stage, whatever the jar says: a Fabric jar has no {@link LegacyVersion} of its own. */
+    public Forge1201Transformer source(String stage) {
+        this.fixedSource = stage;
+        return this;
+    }
+
     /** The stage chain of a jar: its {@link LegacyJar#sourceVersion} when that is a version with a forward stage of its own, else {@code gap.source}. */
     static String sourceOf(LegacyJar jar) {
         LegacyVersion v = jar.sourceVersion;
@@ -203,7 +212,7 @@ public final class Forge1201Transformer {
 
     /** Selects the tables of the jar's chain; every entry point that reads a jar calls it first (one transformer translates jars of several versions). */
     void useSourceOf(LegacyJar jar) {
-        String s = sourceOf(jar);
+        String s = fixedSource != null ? fixedSource : sourceOf(jar);
         if (s.equals(source)) return;
         source = s;
         srg = SrgMojangTable.loadChain(s);
@@ -216,8 +225,9 @@ public final class Forge1201Transformer {
 
     /** The MCP to Mojang renaming of a 1.16.5 jar ({@link Mcp1165Names}) while one is translated (its chain starts with stage A1), else null. */
     private Mcp1165Names mcpNames() {
-        if (!ForwardStage.chainFrom(source).contains(ForwardStage.A1_1165)) return null;
-        String v = ForwardStage.chainFrom(source).contains(ForwardStage.A0_1152) ? "1.15.2" : "1.16.5";
+        // a Fabric jar has Mojang's names of its version already (FabricNames)
+        if (source.startsWith("fabric-") || !ForwardStage.chainFrom(source).contains(ForwardStage.A1_1165)) return null;
+        String v = ForwardStage.chainFrom(source).contains(ForwardStage.Y0_1132) ? "1.13.2" : ForwardStage.chainFrom(source).contains(ForwardStage.Z0_1144) ? "1.14.4" : ForwardStage.chainFrom(source).contains(ForwardStage.A0_1152) ? "1.15.2" : "1.16.5";
         Mcp1165Names names = Mcp1165Names.get(v);
         if (!names.available()) throw new IllegalStateException("This build has no " + v + " name tables (legacyconnector/mappings/" + v + "): Forge " + v + " jars cannot be translated");
         return names;
@@ -353,6 +363,7 @@ public final class Forge1201Transformer {
      */
     private String forgeMember(String owner, String name, String descriptor) {
         String r = forgeMemberOf(owner, name, descriptor);
+        if (r == null) r = mixinTargetMember(owner, name, descriptor);
         if (r != null || (!ownSupers.containsKey(owner) && (peerInfo == null || !peerInfo.containsKey(owner)))) return r;
         String key = owner + "." + name + (descriptor == null ? "" : descriptor);
         String cached = inheritedMembers.get(key);
@@ -360,6 +371,102 @@ public final class Forge1201Transformer {
         r = inheritedForgeMember(owner, name, descriptor, new HashSet<>());
         inheritedMembers.put(key, r == null ? "" : r);
         return r;
+    }
+
+    /** A mixin of the jar: its targets, and its {@code @Shadow} / {@code @Overwrite} members (methods as name + descriptor, fields as {@code name:}), in the jar's own names. */
+    private record MixinMembers(List<String> targets, Set<String> members) {}
+
+    private Map<String, MixinMembers> mixinMembers = Map.of();
+
+    /**
+     * The rename of a mixin's own {@code @Shadow} or {@code @Overwrite} member: it is the target's member under the target's name, so a method a later Forge
+     * renamed ({@code IForgeItemStack.getItemEnchantability()}, now {@code getEnchantmentValue}) is declared, and called on the mixin, under the new name.
+     * The rows asked are the ones a call naming the target would get; {@code shadow$} stays in front of the name. Null: no rename.
+     */
+    private String mixinTargetMember(String owner, String name, String descriptor) {
+        MixinMembers mixin = mixinMembers.get(owner);
+        if (mixin == null || !mixin.members.contains(name + (descriptor == null ? ":" : descriptor))) return null;
+        String prefix = name.startsWith("shadow$") ? "shadow$" : "";
+        for (String target : mixin.targets) {
+            if (target.equals(owner) || mixinMembers.containsKey(target)) continue;
+            String r = forgeMember(target, name.substring(prefix.length()), descriptor);
+            if (r != null) return prefix + r;
+        }
+        return null;
+    }
+
+    /** What {@link #mixinTargetMember} needs of one class, or null when it is no mixin or has no such member. */
+    private static MixinMembers mixinMembersOf(ClassReader reader) {
+        List<String> targets = new ArrayList<>();
+        Set<String> members = new HashSet<>();
+        final int api = org.objectweb.asm.Opcodes.ASM9;
+        reader.accept(new org.objectweb.asm.ClassVisitor(api) {
+            @Override
+            public org.objectweb.asm.AnnotationVisitor visitAnnotation(String desc, boolean visible) {
+                if (!desc.equals("Lorg/spongepowered/asm/mixin/Mixin;")) return null;
+                return new org.objectweb.asm.AnnotationVisitor(api) {
+                    @Override
+                    public org.objectweb.asm.AnnotationVisitor visitArray(String key) {
+                        if (!key.equals("value") && !key.equals("targets")) return null;
+                        return new org.objectweb.asm.AnnotationVisitor(api) {
+                            @Override
+                            public void visit(String n, Object v) {
+                                targets.add(v instanceof Type t ? t.getInternalName() : v.toString().replace('.', '/'));
+                            }
+                        };
+                    }
+                };
+            }
+
+            // the class annotations come before the members
+            private org.objectweb.asm.AnnotationVisitor member(String desc, String key) {
+                if (desc.equals("Lorg/spongepowered/asm/mixin/Shadow;") || desc.equals("Lorg/spongepowered/asm/mixin/Overwrite;")) members.add(key);
+                return null;
+            }
+
+            @Override
+            public org.objectweb.asm.MethodVisitor visitMethod(int access, String name, String d, String sig, String[] ex) {
+                if (targets.isEmpty()) return null;
+                return new org.objectweb.asm.MethodVisitor(api) {
+                    @Override
+                    public org.objectweb.asm.AnnotationVisitor visitAnnotation(String desc, boolean visible) {
+                        return member(desc, name + d);
+                    }
+                };
+            }
+
+            @Override
+            public org.objectweb.asm.FieldVisitor visitField(int access, String name, String d, String sig, Object value) {
+                if (targets.isEmpty()) return null;
+                return new org.objectweb.asm.FieldVisitor(api) {
+                    @Override
+                    public org.objectweb.asm.AnnotationVisitor visitAnnotation(String desc, boolean visible) {
+                        return member(desc, name + ":");
+                    }
+                };
+            }
+        }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        return members.isEmpty() ? null : new MixinMembers(List.copyOf(targets), members);
+    }
+
+    /**
+     * The Forge rename a mixin selector or {@code @At} target needs ({@code ForgeHooksClient.fireKeyInput} is {@code onKeyInput} since Forge 41): {@code owner}
+     * as the string spells it or as the class renames left it, {@code rest} the descriptor, {@code :} and a field's, or empty. Without a descriptor the rename
+     * must be the same for every row of that name. Null: no rename.
+     */
+    String forgeSelectorMember(String owner, String name, String rest) {
+        String descriptor = rest.startsWith("(") ? rest : null;
+        String r = forgeMemberOf(owner, name, descriptor);
+        Map<String, String> renamed = forgeMembersByRenamedOwner();
+        if (r == null && descriptor != null) r = renamed.get(owner + "." + name + descriptor);
+        if (r == null) r = renamed.get(owner + "." + name);
+        if (r != null || !rest.isEmpty()) return r;
+        for (Map<String, String> rows : List.of(forgeMembers(source), renamed)) {
+            Set<String> names = new HashSet<>();
+            for (Map.Entry<String, String> e : rows.entrySet()) if (e.getKey().startsWith(owner + "." + name + "(")) names.add(e.getValue());
+            if (names.size() == 1) return names.iterator().next();
+        }
+        return null;
     }
 
     private String inheritedForgeMember(String owner, String name, String descriptor, Set<String> seen) {
@@ -375,7 +482,7 @@ public final class Forge1201Transformer {
             return null;
         }
         var info = peerInfo == null ? null : peerInfo.get(owner);
-        if (info == null) return null;
+        if (info == null) return inheritedThroughGameClass(owner, name, descriptor, seen);
         if (info.originalSupers != null) {
             // a class of another jar of the set whose own supertype names are known: judged like a class of this jar. By the renamed names two Forge
             // classes can be one (IModelData and EmptyModelData both became ModelData), and EmptyModelData's INSTANCE -> EMPTY would rename a mod's own
@@ -396,6 +503,24 @@ public final class Forge1201Transformer {
             String r = forgeMembersByRenamedOwner().get(sup + "." + name + (descriptor == null ? "" : descriptor));
             if (r == null) r = forgeMembersByRenamedOwner().get(sup + "." + name);
             if (r == null) r = inheritedForgeMember(sup, name, descriptor, seen);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    /**
+     * The Forge rename a game class above a mod class passes down: Forge patched its extension interfaces onto vanilla classes ({@code Item} implements
+     * {@code IForgeItem}), and the rows are keyed by those interfaces, so a mod item's override of {@code IForgeItem.getContainerItem(stack)} (Forge 41's
+     * {@code getCraftingRemainingItem}) kept its old name and never overrode NeoForge's default (whose {@code new ItemStack(null)} then failed). The walk
+     * goes on through the 1.21.1 class's supertypes, where the renamed interface ({@code IItemExtension}) stands.
+     */
+    String inheritedThroughGameClass(String owner, String name, String descriptor, Set<String> seen) {
+        String host = mapClass(owner);
+        for (String sup : Mc1201Hierarchy.gameSupers(host)) {
+            if (!seen.add("game:" + sup) || seen.size() > 64) continue;
+            String r = forgeMembersByRenamedOwner().get(sup + "." + name + (descriptor == null ? "" : descriptor));
+            if (r == null) r = forgeMembersByRenamedOwner().get(sup + "." + name);
+            if (r == null) r = inheritedThroughGameClass(sup, name, descriptor, seen);
             if (r != null) return r;
         }
         return null;
@@ -628,6 +753,13 @@ public final class Forge1201Transformer {
         return n -> n.startsWith("m_") && table != null ? table.get(n) : null;
     }
 
+    /** The Mojang name of an SRG field id of this jar's version, or null. */
+    private java.util.function.Function<String, String> srgFieldIds(Mcp1165Names mcp) {
+        if (mcp != null) return n -> n.startsWith("field_") ? mcp.members.get(n) : null;
+        Map<String, String> table = srg;
+        return n -> n.startsWith("f_") && table != null ? table.get(n) : null;
+    }
+
     /** A class of the side that has SRG ids (the game, Forge, FML, Mojang's libraries), named as the jar names it before the renames. */
     static boolean srgSideType(String name) {
         return name.startsWith("net/minecraft/") || name.startsWith("net/minecraftforge/") || name.startsWith("com/mojang/") || name.startsWith("cpw/mods/");
@@ -686,6 +818,12 @@ public final class Forge1201Transformer {
             return tables().renamedMember(owner, name, descriptor);
         }
 
+        /** The element of one of the game's annotations ({@code @BeforeBatch(m_177037_ = "...")}): its method by SRG id. */
+        @Override
+        public String mapAnnotationAttributeName(String descriptor, String name) {
+            return descriptor.startsWith("Lnet/minecraft/") ? srgOnly(name) : name;
+        }
+
         @Override
         public String mapFieldName(String owner, String name, String descriptor) {
             if (isForeignIsolated(owner)) return srgOnly(name);
@@ -734,18 +872,19 @@ public final class Forge1201Transformer {
             Mapper mapper = new Mapper(names);
             Mcp1165Names mcp = mcpNames();
             Map<String, byte[]> raw = new LinkedHashMap<>();
+            ArchiveBudget budget = new ArchiveBudget();
             for (Enumeration<? extends ZipEntry> en = zip.entries(); en.hasMoreElements(); ) {
                 ZipEntry e = en.nextElement();
                 String name = e.getName();
                 if (!e.isDirectory() && nestedJarPath(name)) {
                     try (InputStream in = zip.getInputStream(e)) {
-                        nestedJars.put(name, in.readAllBytes());
+                        nestedJars.put(name, budget.read(in));
                     }
                     continue;
                 }
                 if (e.isDirectory() || !name.endsWith(".class") || name.startsWith("META-INF/")) continue;
                 try (InputStream in = zip.getInputStream(e)) {
-                    raw.put(name.substring(0, name.length() - 6), in.readAllBytes());
+                    raw.put(name.substring(0, name.length() - 6), budget.read(in));
                 }
             }
             // the methods its translation renames apart from a game method (SelfCallCollisions), published for the jars that call or override them
@@ -764,8 +903,17 @@ public final class Forge1201Transformer {
         if (!nestedJars.isEmpty()) {
             Set<String> own = new HashSet<>();
             for (var info : out) own.add(info.name);
-            for (var info : nestedPeers(nestedJars).values()) if (own.add(info.name)) out.add(info);
+            // which nested jars count depends on the installed native mods: whoever uses one of their classes depends on that
+            Map<String, org.kylebeep.legacyconnector.loader.shim.ClassInfo> nested = new LinkedHashMap<>();
+            Map<String, String> asked = TranslationDeps.asked(() -> nested.putAll(nestedPeers(nestedJars)));
+            for (var info : nested.values()) {
+                if (!own.add(info.name)) continue;
+                info.asked = asked;
+                out.add(info);
+            }
         }
+        mixinInterfaces(out);
+        for (var info : out) info.interfaceMethods = Set.of(); // only this needed them
         return out;
     }
 
@@ -788,14 +936,41 @@ public final class Forge1201Transformer {
         System.arraycopy(ifaces, 0, info.originalSupers, 1, ifaces.length);
         for (MethodNode m : node.methods) if (watched.contains(m.name) || m.name.equals("getCapability")) info.methods.put(m.name + m.desc, m.access);
         for (var f : node.fields) if (f.name.equals("entityData")) info.fields.put(f.name + ":" + f.desc, f.access);
-        if (mixins != null && (node.access & org.objectweb.asm.Opcodes.ACC_INTERFACE) != 0 && Mixin1201.isMixin(node)) mixins.accept(node, info);
+        if (mixins != null && (node.access & org.objectweb.asm.Opcodes.ACC_INTERFACE) != 0 && Mixin1201.isMixin(node))
+            info.asked = TranslationDeps.asked(() -> mixins.accept(node, info));
         if (Mixin1201.isMixin(node)) {
             info.mixinTargets = SoftLink1201.mixinTargets(node);
             java.util.Set<String> added = new java.util.HashSet<>();
             for (MethodNode m : node.methods) if (SoftLink1201.addedByMixin(m)) added.add(m.name + m.desc);
             info.mixinMethods = added;
+            info.mixinInterfaces = SoftLink1201.mixinInterfaces(node);
+        } else if ((node.access & org.objectweb.asm.Opcodes.ACC_INTERFACE) != 0) {
+            info.interfaceMethods = new HashSet<>();
+            for (MethodNode m : node.methods) {
+                if ((m.access & (org.objectweb.asm.Opcodes.ACC_STATIC | org.objectweb.asm.Opcodes.ACC_PRIVATE)) == 0) info.interfaceMethods.add(m.name + m.desc);
+            }
         }
         return info;
+    }
+
+    /**
+     * A mixin also adds what the interfaces it implements declare (KubeJS's {@code ItemStackKJS}, whose default methods an add-on calls on an
+     * {@code ItemStack}): the methods of those the jar holds itself, with their super interfaces.
+     */
+    static void mixinInterfaces(java.util.Collection<org.kylebeep.legacyconnector.loader.shim.ClassInfo> infos) {
+        Map<String, org.kylebeep.legacyconnector.loader.shim.ClassInfo> byName = new HashMap<>();
+        for (var c : infos) byName.putIfAbsent(c.name, c);
+        for (var c : infos) {
+            java.util.ArrayDeque<String> todo = new java.util.ArrayDeque<>(c.mixinInterfaces);
+            Set<String> seen = new HashSet<>();
+            while (!todo.isEmpty()) {
+                String n = todo.poll();
+                var i = seen.add(n) ? byName.get(n) : null;
+                if (i == null) continue;
+                c.mixinMethods.addAll(i.interfaceMethods);
+                todo.addAll(i.interfaces);
+            }
+        }
     }
 
     /** The stand-ins of a peer jar's mixin accessor interface ({@link Mixin1201#peerStandIns}), kept on its {@link org.kylebeep.legacyconnector.loader.shim.ClassInfo}. */
@@ -810,6 +985,9 @@ public final class Forge1201Transformer {
             info.staticStandIns.putAll(scratch.standIns);
             info.instanceStandIns.putAll(scratch.instanceStandIns);
             scratch.reshapedInvokers.forEach((k, r) -> info.reshapedInvokers.put(k, r.encode()));
+            scratch.retypedAccessors.forEach((k, r) -> info.retypedAccessors.put(k, r.encode()));
+            info.renamedAccessors.putAll(scratch.renamedAccessors);
+            info.accessorsGone = scratch.peerInterfacesGone.contains(node.name);
         } catch (RuntimeException ex) {
             // reported when the peer jar is translated
         }
@@ -821,20 +999,36 @@ public final class Forge1201Transformer {
      * NeoForge are asked of the set (each a recorded question of the per-jar cache).
      */
     static void peerStandIns(List<ClassNode> nodes, Set<String> own, Map<String, org.kylebeep.legacyconnector.loader.shim.ClassInfo> peers, Mixin1201.Stats st) {
-        if (peers == null || peers.isEmpty()) return;
+        if (peers == null) return; // not isEmpty(): that would be a question about the whole set
         Set<String> asked = new HashSet<>();
+        Map<String, List<String>> mine = AccessorNames1201.interfaces(nodes);
         for (ClassNode c : nodes) for (MethodNode m : c.methods) {
             if (m.instructions == null) continue;
             for (org.objectweb.asm.tree.AbstractInsnNode in : m.instructions) {
-                if (!(in instanceof org.objectweb.asm.tree.MethodInsnNode mi) || !mi.itf || own.contains(mi.owner) || !asked.add(mi.owner)) continue;
-                if (mi.owner.startsWith("java/") || mi.owner.startsWith("net/minecraft/") || mi.owner.startsWith("com/mojang/") || mi.owner.startsWith("net/neoforged/")) continue;
-                var info = peers.get(mi.owner);
-                if (info == null) continue;
-                st.standIns.putAll(info.staticStandIns);
-                st.instanceStandIns.putAll(info.instanceStandIns);
-                info.reshapedInvokers.forEach((k, line) -> st.reshapedInvokers.put(k, Mixin1201.Reshaped.decode(line)));
+                if (in instanceof org.objectweb.asm.tree.MethodInsnNode mi) {
+                    if (!mi.itf) continue;
+                    peerStandInsOf(mi.owner, own, asked, peers, st);
+                    AccessorNames1201.ofPeers(mi.owner, mine, peers, st.renamedAccessors, st.peerParents);
+                } else if (in instanceof org.objectweb.asm.tree.InvokeDynamicInsnNode indy) {
+                    for (Object arg : indy.bsmArgs) if (arg instanceof org.objectweb.asm.Handle h && h.isInterface()) {
+                        peerStandInsOf(h.getOwner(), own, asked, peers, st);
+                        AccessorNames1201.ofPeers(h.getOwner(), mine, peers, st.renamedAccessors, st.peerParents);
+                    }
+                }
             }
         }
+    }
+
+    private static void peerStandInsOf(String owner, Set<String> own, Set<String> asked, Map<String, org.kylebeep.legacyconnector.loader.shim.ClassInfo> peers, Mixin1201.Stats st) {
+        if (own.contains(owner) || !asked.add(owner)) return;
+        if (owner.startsWith("java/") || owner.startsWith("net/minecraft/") || owner.startsWith("com/mojang/") || owner.startsWith("net/neoforged/")) return;
+        var info = peers.get(owner);
+        if (info == null) return;
+        st.standIns.putAll(info.staticStandIns);
+        st.instanceStandIns.putAll(info.instanceStandIns);
+        info.reshapedInvokers.forEach((k, line) -> st.reshapedInvokers.put(k, Mixin1201.Reshaped.decode(line)));
+        info.retypedAccessors.forEach((k, line) -> st.retypedAccessors.put(k, Mixin1201.Retyped.decode(line)));
+        if (info.accessorsGone) st.peerInterfacesGone.add(info.name);
     }
 
     /**
@@ -860,6 +1054,7 @@ public final class Forge1201Transformer {
                 }
             }
         }
+        mixinInterfaces(out.values());
         return out;
     }
 
@@ -881,10 +1076,11 @@ public final class Forge1201Transformer {
             String path = e.getKey();
             if (!path.endsWith(".jar") || !(path.startsWith("META-INF/jars/") || path.startsWith("META-INF/jarjar/"))) continue;
             Map<String, byte[]> classes = new LinkedHashMap<>();
+            ArchiveBudget budget = ArchiveBudget.inMemory();
             try (java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(new ByteArrayInputStream(e.getValue()))) {
                 for (ZipEntry z; (z = zin.getNextEntry()) != null; ) {
                     String n = z.getName();
-                    if (!z.isDirectory() && n.endsWith(".class") && !n.startsWith("META-INF/")) classes.put(n.substring(0, n.length() - 6), zin.readAllBytes());
+                    if (!z.isDirectory() && n.endsWith(".class") && !n.startsWith("META-INF/")) classes.put(n.substring(0, n.length() - 6), budget.read(zin));
                 }
             } catch (IOException | RuntimeException ex) {
                 continue; // an unreadable nested jar is reported when it is translated
@@ -924,13 +1120,24 @@ public final class Forge1201Transformer {
     }
 
     /** The peers of the set with the classes of the jar's nested jars in front (those are not asked of the set: the jar's own cache key covers them). */
-    private static final class LayeredPeers extends java.util.AbstractMap<String, org.kylebeep.legacyconnector.loader.shim.ClassInfo> {
+    private static final class LayeredPeers extends java.util.AbstractMap<String, org.kylebeep.legacyconnector.loader.shim.ClassInfo> implements PeerMixins {
         private final Map<String, org.kylebeep.legacyconnector.loader.shim.ClassInfo> nested;
         private final Map<String, org.kylebeep.legacyconnector.loader.shim.ClassInfo> set;
 
         LayeredPeers(Map<String, org.kylebeep.legacyconnector.loader.shim.ClassInfo> nested, Map<String, org.kylebeep.legacyconnector.loader.shim.ClassInfo> set) {
             this.nested = nested;
             this.set = set == null ? Map.of() : set;
+            this.nestedMixins = new PeerMixins.Index(nested);
+        }
+
+        private final PeerMixins nestedMixins;
+
+        @Override
+        public Set<String> adding(String target, String member) {
+            Set<String> out = new HashSet<>(PeerMixins.of(set).adding(target, member));
+            out.removeAll(nested.keySet());
+            out.addAll(nestedMixins.adding(target, member));
+            return out;
         }
 
         @Override
@@ -983,13 +1190,14 @@ public final class Forge1201Transformer {
         useSourceOf(jar);
         Set<String> names = new HashSet<>();
         Map<String, byte[]> nestedJars = new LinkedHashMap<>();
+        ArchiveBudget budget = new ArchiveBudget();
         try (ZipFile zip = new ZipFile(jar.existing().toFile())) {
             for (Enumeration<? extends ZipEntry> en = zip.entries(); en.hasMoreElements(); ) {
                 ZipEntry e = en.nextElement();
                 String n = e.getName();
                 if (!e.isDirectory() && nestedJarPath(n)) {
                     try (InputStream in = zip.getInputStream(e)) {
-                        nestedJars.put(n, in.readAllBytes());
+                        nestedJars.put(n, budget.read(in));
                     }
                 } else if (!e.isDirectory() && n.endsWith(".class") && !n.startsWith("META-INF/")) names.add(n.substring(0, n.length() - 6));
             }
@@ -1016,6 +1224,7 @@ public final class Forge1201Transformer {
         useSourceOf(jar);
         Map<String, byte[]> classes = new LinkedHashMap<>();
         Map<String, byte[]> other = new LinkedHashMap<>();
+        ArchiveBudget budget = new ArchiveBudget();
         try (ZipFile zip = new ZipFile(jar.existing().toFile())) {
             for (Enumeration<? extends ZipEntry> en = zip.entries(); en.hasMoreElements(); ) {
                 ZipEntry e = en.nextElement();
@@ -1025,13 +1234,28 @@ public final class Forge1201Transformer {
                 boolean nestedJar = n.endsWith(".jar") && (n.startsWith("META-INF/jars/") || n.startsWith("META-INF/jarjar/"));
                 if (!cls && !nestedJar) continue;
                 try (InputStream in = zip.getInputStream(e)) {
-                    if (cls) classes.put(n.substring(0, n.length() - 6), in.readAllBytes());
-                    else other.put(n, in.readAllBytes());
+                    if (cls) classes.put(n.substring(0, n.length() - 6), budget.read(in));
+                    else other.put(n, budget.read(in));
                 }
             }
         }
         List<String> out = new ArrayList<>(runtimeProviderFacts(classes));
         for (Map<String, byte[]> nested : nestedClassBytes(other)) out.addAll(runtimeProviderFacts(nested));
+        return out;
+    }
+
+    /**
+     * The mixin classes of the jar (nested jars included, as {@link #scan} adds them) and what they add: {@code class TAB target TAB method,method...}.
+     * Kept beside the translation cache, so that a launch answers {@link PeerMixins} questions without reading every class.
+     */
+    public List<String> mixinFacts(LegacyJar jar) throws IOException {
+        List<String> out = new ArrayList<>();
+        for (var c : scan(jar)) {
+            if (c.mixinMethods.isEmpty()) continue;
+            String methods = String.join(",", new java.util.TreeSet<>(c.mixinMethods));
+            for (String t : new java.util.TreeSet<>(c.mixinTargets)) out.add(c.name + "\t" + t + "\t" + methods);
+        }
+        java.util.Collections.sort(out);
         return out;
     }
 
@@ -1086,13 +1310,14 @@ public final class Forge1201Transformer {
         Map<String, byte[]> classes = new LinkedHashMap<>();
         Map<String, byte[]> other = new LinkedHashMap<>();
         Manifest manifest = null;
+        ArchiveBudget budget = new ArchiveBudget();
         try (ZipFile zip = new ZipFile(jar.existing().toFile())) {
             for (Enumeration<? extends ZipEntry> en = zip.entries(); en.hasMoreElements(); ) {
                 ZipEntry e = en.nextElement();
                 if (e.isDirectory()) continue;
                 byte[] data;
                 try (InputStream in = zip.getInputStream(e)) {
-                    data = in.readAllBytes();
+                    data = budget.read(in);
                 }
                 String name = e.getName();
                 if (name.equals("META-INF/MANIFEST.MF")) manifest = new Manifest(new ByteArrayInputStream(data));
@@ -1101,11 +1326,14 @@ public final class Forge1201Transformer {
             }
         }
         Mcp1165Names mcp = mcpNames();
+        MixinAddedMembers1201.RawNames rawMixins = MixinAddedMembers1201.RawNames.of(classes);
         // a mod method named like a game method that the class calls by SRG id: the two must stay apart once the id takes the Mojang name
         // (also a method another jar of the set renamed so: this jar's calls and overrides follow it; each peer lookup is a recorded question)
         final Map<String, org.kylebeep.legacyconnector.loader.shim.ClassInfo> setPeers0 = peers;
         SelfCallCollisions.Result selfCalls = SelfCallCollisions.apply(classes, srgIds(mcp), Forge1201Transformer::srgSideType,
                 setPeers0 == null ? null : setPeers0::get);
+        int hidden = HidingFields.apply(classes, srgFieldIds(mcp));
+        if (hidden > 0) result.notes.add("Accesses to a game field moved past a field of the mod that has the same name once the SRG id is renamed: " + hidden);
         if (!selfCalls.renamed().isEmpty()) result.notes.add("Methods renamed with " + SelfCallCollisions.SUFFIX + " because the class calls the game method of"
                 + " the same name and descriptor by its SRG id (one method once renamed; it would call itself): " + new java.util.TreeSet<>(selfCalls.renamed()));
         if (!selfCalls.reflected().isEmpty()) result.notes.add("String constants naming a method renamed with " + SelfCallCollisions.SUFFIX + " (reflection by"
@@ -1119,6 +1347,7 @@ public final class Forge1201Transformer {
         }
         ownClasses = new HashSet<>(classes.keySet());
         Map<String, String[]> supers = new HashMap<>();
+        Map<String, MixinMembers> mixinsOfJar = new HashMap<>();
         for (Map.Entry<String, byte[]> c : classes.entrySet()) {
             try {
                 org.objectweb.asm.ClassReader cr = new org.objectweb.asm.ClassReader(c.getValue());
@@ -1129,11 +1358,14 @@ public final class Forge1201Transformer {
                 if (sup != null) all[i++] = sup;
                 for (String f : ifs) all[i++] = f;
                 supers.put(c.getKey(), all);
+                MixinMembers mixin = mixinMembersOf(cr);
+                if (mixin != null) mixinsOfJar.put(c.getKey(), mixin);
             } catch (RuntimeException ignored) {
                 // an unreadable class is reported where it is read for translation
             }
         }
         ownSupers = supers;
+        mixinMembers = mixinsOfJar;
         subclassStandIns = SubclassStandIns1201.forJar(supers);
         if (!subclassStandIns.isEmpty()) result.notes.add("Classes made final in 1.21.1 that the jar extends: it names the layer's stand-ins " + new java.util.TreeMap<>(subclassStandIns));
         peerInfo = peers;
@@ -1212,6 +1444,7 @@ public final class Forge1201Transformer {
             if (registryEntry && ForwardStage.chainFrom(source).contains(ForwardStage.B_1182)) rewrites += RegistryEntry1182Pass.apply(node, entryType);
             hierarchy.add(node);
             nodes.add(node);
+            rawMixins.translated(e.getKey(), node);
         }
         // a class whose super class is in another jar of the set: the hierarchy (peers) says whether that one is a world generation class
         Datagen1201.Stats datagen = Datagen1201.apply(nodes, hierarchy::isExtensiblePeer, RuntimeProviders1201::keep,
@@ -1230,8 +1463,12 @@ public final class Forge1201Transformer {
                 + String.join(", ", datagen.kept.stream().limit(8).map(x -> x.replace('/', '.')).toList()) + (datagen.kept.size() > 8 ? ", ..." : ""));
         Mc1201Migration.Counts mc = new Mc1201Migration.Counts();
         Mixin1201.Stats mixinStats = new Mixin1201.Stats();
+        mixinStats.forgeMembers = this::forgeSelectorMember;
+        mixinStats.repair.source = source;
         mixinStats.refmaps = org.kylebeep.legacyconnector.loader.transform.mixin1201.Refmaps.parse(other);
         mixinStats.refmapNames = org.kylebeep.legacyconnector.loader.transform.mixin1201.Refmaps.parseNames(other);
+        // 1.18.2 / 1.19.2: a jar's own frame blending of an animated sprite (the class is final since 1.19.3)
+        if (ForwardStage.chainFrom(source).contains(ForwardStage.C_1192)) rewrites += OldSprite1192Pass.ownInterpolation(nodes);
         Set<String> jarClasses = new HashSet<>();
         Set<String> compoundSubclasses = new HashSet<>();
         // casts to the jar's accessor-only mixins, for objects of layer stand-ins that are not the mixin's target (AccessorCasts1201)
@@ -1252,19 +1489,33 @@ public final class Forge1201Transformer {
             return info != null && CallRewrites1201.COMPOUND.equals(info.superName);
         };
         // attribute modifier subclasses of the jar and of the other jars of the set (ModifierSubclasses1201)
-        java.util.function.Predicate<String> modifierSubs = n -> {
+        Map<String, Boolean> modifierSubsAsked = new java.util.HashMap<>();
+        java.util.function.Predicate<String> modifierSubs = name -> modifierSubsAsked.computeIfAbsent(name, n -> {
             if (modifierSubclasses.contains(n)) return true;
             if (setPeers == null || jarClasses.contains(n)) return false;
             org.kylebeep.legacyconnector.loader.shim.ClassInfo info = setPeers.get(n);
             return info != null && ModifierSubclasses1201.MODIFIER.equals(info.superName);
-        };
+        });
         java.util.function.Predicate<String> modEvents = n -> (jarClasses.contains(n) || setPeers != null && setPeers.containsKey(n))
                 && hierarchy.isSubclassOf(n, "net/neoforged/bus/api/Event");
         Map<String, ClassNode> nodeByName = new java.util.HashMap<>();
         for (ClassNode node : nodes) nodeByName.put(node.name, node);
+        java.util.function.BiPredicate<String, String> modifierSubDeclares = (owner, method) -> {
+            ClassNode own = nodeByName.get(owner);
+            if (own != null) return own.methods.stream().anyMatch(m -> method.equals(m.name + m.desc));
+            org.kylebeep.legacyconnector.loader.shim.ClassInfo info = setPeers == null ? null : setPeers.get(owner);
+            return info != null && info.methods.containsKey(method);
+        };
         Map<String, ClassNode> jarMixins = new java.util.HashMap<>();
         for (ClassNode node : nodes) if (Mixin1201.isMixin(node)) jarMixins.put(node.name, node);
         mixinStats.jarMixins = jarMixins;
+        // mixins none of the jar's configs lists: translated like the rest, but never applied, so their drops are no loss
+        List<byte[]> mixinConfigs = new ArrayList<>();
+        for (var e : other.entrySet()) if (e.getKey().indexOf('/') < 0 && e.getKey().endsWith(".json") && looksLikeMixinConfig(e.getValue())) mixinConfigs.add(e.getValue());
+        Set<String> unlistedMixins = jarMixins.isEmpty() ? Set.of() : UnlistedMixins.of(mixinConfigs, nodes);
+        // before any pass that reads a mixin's members: a field or method the mod's mixin adds under a name the game's class has by now
+        if (!jarMixins.isEmpty()) MixinAddedMembers1201.apply(nodes, hierarchy, rawMixins, () -> MixinAddedMembers1201.names(srg, mcp == null ? null : mcp.members),
+                mixinStats.refmapNames, result.notes);
         // super.getCapability(...) naming a class of the jar that does not declare it (nor an ancestor of the jar): Minecraft's parent has none either
         java.util.Set<String> peerNames = peers == null ? java.util.Set.of() : peers.keySet();
         java.util.function.BiPredicate<String, String> baseIsMinecraft = (owner, desc) -> {
@@ -1346,7 +1597,7 @@ public final class Forge1201Transformer {
             // fastutil 8.5 dropped the boxed Map defaults of its type-specific maps (computeIfAbsent(Float, Function)): the Map call they made
             viaCalls += FastutilBoxedDefaults1201.apply(node);
             viaCalls += CallRewrites1201.retypeCompoundSubclasses(node, compoundSubs);
-            viaCalls += ModifierSubclasses1201.apply(node, modifierSubs);
+            viaCalls += ModifierSubclasses1201.apply(node, modifierSubs, modifierSubDeclares);
             int palladiumGeckoAnimationChange = compatPasses.run(node, PalladiumGeckoRenderLayer1201::apply);
             palladiumGeckoAnimationChanges += palladiumGeckoAnimationChange;
             viaCalls += palladiumGeckoAnimationChange;
@@ -1387,6 +1638,7 @@ public final class Forge1201Transformer {
             viaCalls += JavaCompatRedirects.guardDeserialization(node);
             // a Forge registry delegate read by reflection is the modern holder: a cast to the delegate type converts it
             viaCalls += DelegateCasts1182.apply(node);
+            viaCalls += PackSourceCasts1192.apply(node);
             // register event handlers that only read the key: Forge's place for the registries it posted after blocks and items
             viaCalls += RegisterTiming1201.apply(node);
             viaCalls += ExtensibleEnumCreate1201.apply(node);
@@ -1407,6 +1659,11 @@ public final class Forge1201Transformer {
                 viaCalls += StageInterfaces.apply(node, source);
                 // an interface a stage erased to Object (Forge 1.18.2's IForgeRegistryEntry): a class cannot implement Object
                 if (node.interfaces.removeIf("java/lang/Object"::equals)) viaCalls++;
+                // two interfaces a stage made one (Forge 28's IModel is IUnbakedModel here): a class file may name an interface once
+                if (node.interfaces.size() != new HashSet<>(node.interfaces).size()) {
+                    node.interfaces = new ArrayList<>(new java.util.LinkedHashSet<>(node.interfaces));
+                    viaCalls++;
+                }
                 // 1.18.2: java.util.Random where 1.19 takes RandomSource (calls, fields, overrides)
                 if (ForwardStage.chainFrom(source).contains(ForwardStage.B_1182)) viaCalls += Random1182Pass.apply(node, hierarchy, Mc1201Tables.forSource(source).calls.keySet(), Mc1201Tables.forSource(source));
                 // 1.18.2 / 1.19.2: a biome source handing its biomes to BiomeSource's old constructor (collectPossibleBiomes since 1.19.3)
@@ -1435,12 +1692,16 @@ public final class Forge1201Transformer {
                 if (ForwardStage.chainFrom(source).contains(ForwardStage.A1_1165)) viaCalls += BlockEntity1165Pass.apply(node, hierarchy);
                 // 1.15.2: a living entity's registerAttributes() ran in LivingEntity's constructor (1.16: the type's attribute supplier)
                 if (ForwardStage.chainFrom(source).contains(ForwardStage.A0_1152)) viaCalls += Attributes1152Pass.apply(node, hierarchy);
+                // 1.15.2: block methods 1.16 made block properties (redstone, suffocation, spawning, light, hardness)
+                if (ForwardStage.chainFrom(source).contains(ForwardStage.A0_1152)) viaCalls += BlockOverrides1152Pass.apply(node, hierarchy);
                 // 1.16.5: renderer constructors take a provider context instead of the dispatcher
                 if (ForwardStage.chainFrom(source).contains(ForwardStage.A1_1165)) viaCalls += RendererContext1165Pass.apply(node, hierarchy);
                 // 1.16.5: a mod's carver keeps its 1.16 hooks, on a stand-in super class; configured(config) takes 1.16's configuration
                 if (ForwardStage.chainFrom(source).contains(ForwardStage.A1_1165)) viaCalls += Carver1165Pass.apply(node, hierarchy);
                 // 1.16.5: a mod's subclass of a game class whose 1.16 constructor 1.17 removed extends the class below that still has it
-                if (ForwardStage.chainFrom(source).contains(ForwardStage.A1_1165)) viaCalls += SuperStandIn1165Pass.apply(node);
+                if (ForwardStage.chainFrom(source).contains(ForwardStage.A1_1165)) {
+                    viaCalls += SuperStandIn1165Pass.apply(node, ForwardStage.chainFrom(source).contains(ForwardStage.Z0_1144));
+                }
                 // 1.16.5: a raw OpenGL call the core profile does not have and no row routes is skipped (LWJGL aborted the JVM at it)
                 if (ForwardStage.chainFrom(source).contains(ForwardStage.A1_1165)) viaCalls += GlRemoved1165Pass.apply(node);
                 // 1.16.5: GameType.NOT_SET (null since 1.17) as the key of a map put: an EnumMap leaves the entry out instead of throwing
@@ -1449,13 +1710,27 @@ public final class Forge1201Transformer {
                 if (ForwardStage.chainFrom(source).contains(ForwardStage.A1_1165)) viaCalls += RegistryCodec1165Pass.apply(node);
                 // 1.16.5: static Level.isInWorldBounds / isOutsideBuildHeight answer the height of the level the calling method holds
                 if (ForwardStage.chainFrom(source).contains(ForwardStage.A1_1165)) viaCalls += LevelHeight1165Pass.apply(node);
+                // 1.17.1 and older: a position's hard-coded 0..255 check (pos.getY() >= 0) asks the level the calling method holds for its real range
+                if (ForwardStage.chainFrom(source).contains(ForwardStage.A2_1171)) viaCalls += PosHeightChecks.apply(node, PosHeightChecks.MODERN);
+                // the same for an entity's own void check (getY() < 0 ends it)
+                if (ForwardStage.chainFrom(source).contains(ForwardStage.A2_1171)) viaCalls += BuildHeightRewriter.voidHeightsModern(node);
+                // 1.17.1 and older: the text of a biome's name in the spelling the mod knows (1.18 renamed twelve vanilla biomes)
+                if (ForwardStage.chainFrom(source).contains(ForwardStage.A2_1171)) viaCalls += OldBiomeNames1171Pass.apply(node, ForwardStage.chainFrom(source).contains(ForwardStage.A0_1152));
                 // 1.16.5 / 1.17.1: @CapabilityInject fields and methods (Forge 38 removed the annotation)
                 if (ForwardStage.chainFrom(source).contains(ForwardStage.A2_1171)) viaCalls += CapabilityInjectPass.apply(node);
             }
             // an abstract event class below a concrete one of the mod set: NeoForge's bus refuses it, Forge's took it
             viaCalls += AbstractEventChain1201.apply(node, hierarchy);
+            // Forge's PortalForcer was an ITeleporter (before the call rows, which redirect a call of its getPortalInfo)
+            viaCalls += ForcerTeleporter1201Pass.apply(node);
+            // command lines the code runs are in the version's dialect, as its functions are
+            viaCalls += CommandLines1201Pass.apply(node);
             Mc1201Migration.Counts changed = Mc1201Migration.apply(node, hierarchy, tables());
             mc.add(changed);
+            // level events: numbers and data are those of the mod's version in its code, 1.21.1's outside it
+            viaCalls += LevelEvents1201Pass.apply(node, hierarchy, LevelEvents1201Pass.era(source));
+            // NeoForge: a block whose light depends on the position must say so, or a chunk being lit never asks it (after the renames: 1.16.5 getLightValue)
+            viaCalls += DynamicLight1201Pass.apply(node);
             // lambda bridges and markers that one erased or renamed type made identical (IForgeRegistryEntry -> Object): the JVM refuses duplicates
             viaCalls += LambdaBridges1201.apply(node);
             // a mixin handler's return value of a class the layer retyped (model location, bakery, model data): the layer's class in the handler, the game's for the game
@@ -1534,7 +1809,6 @@ public final class Forge1201Transformer {
             palladiumAccessoryScreenChanges += palladiumAccessoryScreenChange;
             int palladiumAdvancementWidgetChange = compatPasses.run(node, PalladiumAdvancementWidget1201::apply);
             palladiumAdvancementWidgetChanges += palladiumAdvancementWidgetChange;
-            SlimeDimensions1201.apply(node);
             int palladiumSelectionListChange = compatPasses.run(node, PalladiumSelectionLists1201::apply);
             palladiumSelectionListChanges += palladiumSelectionListChange;
             int mixinResigned = 0;
@@ -1577,12 +1851,18 @@ public final class Forge1201Transformer {
                 mixinStats.droppedClasses.add(node.name);
                 alienEvoMolangMixinDropped++;
             } else {
+                mixinStats.source = source;
+                UnlistedMixins.Mark before = unlistedMixins.contains(node.name) ? UnlistedMixins.Mark.of(mixinStats) : null;
                 mixinResigned = Mixin1201.apply(node, srg, hierarchy, tables(), mixinStats, this::mapClass);
+                if (before != null) before.restore(mixinStats, node.name);
+                // hooks into the classes of other translated mods, at calls the passes above turned into the layer's static helpers
+                mixinResigned += ModTargetCalls1201.apply(node, hierarchy, peerNames::contains, tables(), ForgeApiRewrites1201.table(source), shim, result.notes);
             }
             // a shadow field whose value is spelt differently in 1.21.1 (TagLoader.directory "tags/item"): the mixin reads the 1.20.1 value
             mixinResigned += ShadowFieldValues1201.apply(node);
             // --- ATM8 client gaps: a captured target parameter that holds other values since the source version (mixin-handler-args.tsv)
             mixinResigned += HandlerArgs.apply(node, source);
+            mixinResigned += LevelEventHooks1201.apply(node, LevelEvents1201Pass.era(source), result.notes);
             // the mod's mixin config plugin runs in Mixin's own bootstrap: its failures are contained (MixinPluginGuard1201)
             int pluginGuarded = MixinPluginGuard1201.apply(node);
             if (pluginGuarded > 0) result.notes.add("Mixin config plugin " + node.name + ": " + pluginGuarded + " callback(s) guarded (a failure is logged and answers 'no mixin applies', it no longer stops the game)");
@@ -1806,6 +2086,8 @@ public final class Forge1201Transformer {
         }
         if (collapsedTypeTests.get() > 0) result.notes.add("Collapsed type tests: " + collapsedTypeTests.get() + " instanceof / class literals of a Forge class that maps onto a broader class (strict/partial NBT ingredient onto Ingredient) test or name what the class meant");
         if (scalaPickles > 0) result.notes.add("Scala signatures: " + scalaPickles + " class reference(s) in pickled Scala signatures renamed like the class files (code that checks the pickle against the class finds the same classes)");
+        List<String> unnamed = ModConstructors1201.dropUnnamed(nodes);
+        if (!unnamed.isEmpty()) result.notes.add("@Mod without an id value (a Forge 1.12 main class in a jar read as a newer one): not loaded as a mod: " + String.join(", ", unnamed));
         int fixedIds = ModIdChars1201.apply(nodes);
         if (fixedIds > 0) result.notes.add("Mod id with - or . (Forge 1.16 allowed them, NeoForge does not): " + fixedIds + " @Mod/@EventBusSubscriber id(s) made valid (- and . as _); the original id stays the mod's namespace");
         if (forgeToml != null && ClientOnlyMods1201.clientOnly(new String(forgeToml, StandardCharsets.UTF_8)) && !ClientOnlyMods1201.shipsServerData(other.keySet())) {
@@ -1851,6 +2133,7 @@ public final class Forge1201Transformer {
         nestedStandIns(other, mixinStats);
         peerStandIns(nodes, jarClasses, setPeers, mixinStats);
         Mixin1201.redirectStandIns(nodes, mixinStats);
+        DroppedAccessors1201.redirect(nodes, mixinStats.droppedAccessors, mixinStats.repair.notes);
         // a mixin of a stand-in that casts it to the mod's accessor of the stood-in class's old superclass: the accessor also targets the stand-in
         StandInAccessors1201.apply(nodes, mixinStats.repair.notes);
         Mixin1201.droppedClassNames(nodes, mixinStats);
@@ -1862,7 +2145,11 @@ public final class Forge1201Transformer {
         {
             // a mixin that mentions a class which is not there at run time (an API generation of an installed library) makes Mixin throw and the game stop: drop that member
             Set<String> own = new HashSet<>(jarClasses);
-            int missingRefs = MixinMissingRefs1201.apply(nodes, n -> MixinMissingRefs1201.provenMissing(n, k -> own.contains(k) || peerNames.contains(k) || hierarchy.knows(k)), mixinStats);
+            java.util.function.Predicate<String> inSet = k -> own.contains(k) || peerNames.contains(k) || hierarchy.knows(k);
+            // "in no jar at all" only with the whole mod set at hand: a jar translated alone does not know the other jars
+            int missingRefs = MixinMissingRefs1201.apply(nodes, n -> MixinMissingRefs1201.provenMissing(n, inSet),
+                    n -> setPeers != null && MixinMissingRefs1201.absent(n, inSet), mixinStats);
+            UnlistedMixins.forget(mixinStats, unlistedMixins);
             if (missingRefs > 0) result.notes.add("Mixins: " + missingRefs + " member(s) removed because they reference a class that does not exist at run time (see mixin report lines)");
         }
         for (ClassNode node : nodes) {
@@ -1903,6 +2190,8 @@ public final class Forge1201Transformer {
             // an exhaustive switch over a game enum that gained constants: an override answers a new constant as the game does (EnumSwitchDefault1201)
             int switchDefaults = EnumSwitchDefault1201.apply(node, nodeByName, hierarchy);
             if (switchDefaults > 0) migrated.merge(node, switchDefaults, Integer::sum);
+            // a held-key test in code a dedicated server runs too: no client class, no key down there (the stack at branch targets stays)
+            KeyQuestions1201.apply(node);
             int softened = soft == null ? 0 : soft.apply(node);
             if (soft != null && Datagen1201.keptOrNested(node.name, datagen.kept)) {
                 // a data generation class kept for run-time use must link. A method with any stand-in (one that throws, or a no-op that would generate wrong
@@ -1940,12 +2229,12 @@ public final class Forge1201Transformer {
                     bytes = DeadLocalFrames.clean(writer.toByteArray());
                 } catch (RuntimeException ex) {
                     result.notes.add("Frames of " + node.name + " could not be recomputed (" + ex + "); the class keeps the old ones and may fail to verify");
-                    ClassWriter writer = new ClassWriter(0);
+                    ClassWriter writer = MethodMaximums.writer(node);
                     node.accept(soft == null ? writer : soft.writeView(node, writer));
                     bytes = writer.toByteArray();
                 }
             } else {
-                ClassWriter writer = new ClassWriter(0);
+                ClassWriter writer = MethodMaximums.writer(node);
                 node.accept(soft == null ? writer : soft.writeView(node, writer));
                 bytes = writer.toByteArray();
             }
@@ -1965,7 +2254,7 @@ public final class Forge1201Transformer {
                     keptFallen.put(node.name, Set.of("super class " + node.superName.replace('/', '.') + " fell back"));
                     datagen.shells.add(node.name);
                     Datagen1201.fallback(node, jarClasses, datagen.shells, hierarchy::isExtensiblePeer);
-                    ClassWriter writer = new ClassWriter(0);
+                    ClassWriter writer = MethodMaximums.writer(node);
                     node.accept(soft == null ? writer : soft.writeView(node, writer));
                     outClasses.put(node.name + ".class", writer.toByteArray());
                     more = true;
@@ -2084,6 +2373,7 @@ public final class Forge1201Transformer {
             result.notes.add("Minecraft 1.20.1 AbstractWidget.updateNarration() overrides migrated to the 1.21.1 updateWidgetNarration() hook: "
                     + mc.widgetNarrationOverrides + " widget class(es)");
         }
+        result.mixins = mixinStats;
         if (mixinStats.mixinClasses > 0) result.notes.add("Mixins: " + mixinStats.summary());
         for (String d : mixinStats.dropped) result.notes.add("Mixin dropped, its target no longer exists in Minecraft 1.21.1: " + d);
         result.notes.addAll(mixinStats.repair.notes);
@@ -2273,6 +2563,9 @@ public final class Forge1201Transformer {
             if (ownUnit) result.notes.add("Side-by-side library: mod id(s) " + ownIds + " load as separate unit(s), packages relocated under " + SideBySide.prefix(sbsVersion()));
             else result.notes.add("Side-by-side: references to isolated libraries " + plan.units().stream().filter(u -> u.version() == VER).map(SideBySide.Unit::modId).toList() + " link to their relocated copies");
         }
+        List<String> replacing = OverwritePriority1201.apply(outClasses, outResources);
+        if (!replacing.isEmpty()) result.notes.add("Mixins that replace a game method now apply just below the default priority, so that other mods' hooks in it keep working: "
+                + String.join(", ", replacing));
         // hooks the coremods insert into vanilla classes: vanilla-typed overloads of the mod's hooks (the guard points those calls at them)
         int hookOverloads = CoremodHookBridges1201.apply(outClasses, coremodTexts);
         if (hookOverloads > 0) result.notes.add("JavaScript coremods: " + hookOverloads + " hook overload(s) taking vanilla types added for calls the scripts insert into vanilla classes");
@@ -2324,16 +2617,31 @@ public final class Forge1201Transformer {
         if (AlienEvoResourceCompat1201.ensureAddonResourceRootMarker(outResources)) {
             result.notes.add("AlienEvo: added the 1.21.1 addon resource-root marker for its nonstandard addon/ asset tree");
         }
+        // a 1.14.4 jar (forward stage Z0): Forge's own blockstate format, and .obj files named by a blockstate, as vanilla blockstates and model files
+        if (ForwardStage.chainFrom(source).contains(ForwardStage.Z0_1144)) {
+            DataConverter1201.Stats stats1144 = new DataConverter1201.Stats();
+            outResources = new LinkedHashMap<>(org.kylebeep.legacyconnector.loader.resource.ForgeBlockstates1144.convertAll(outResources, stats1144));
+            if (stats1144.total() > 0) result.notes.add("1.14.4 blockstates converted: " + stats1144);
+        }
         // a 1.16.5 jar (forward stage A1): model files of Forge 36's OBJ loader name their options as NeoForge's OBJ loader does (ObjModels1165)
         if (ForwardStage.chainFrom(source).contains(ForwardStage.A1_1165)) {
             DataConverter1201.Stats stats1165 = new DataConverter1201.Stats();
             outResources = new LinkedHashMap<>(org.kylebeep.legacyconnector.loader.resource.ObjModels1165.convertAll(outResources, stats1165));
             if (stats1165.total() > 0) result.notes.add("1.16.5 resources converted to the 1.19+ formats: " + stats1165);
         }
+        // a 1.17.1 or older jar (forward stage A2): the explorer maps in its loot name a structure, not a structure tag
+        if (ForwardStage.chainFrom(source).contains(ForwardStage.A2_1171)) {
+            DataConverter1201.Stats stats1171 = new DataConverter1201.Stats();
+            outResources = new LinkedHashMap<>(org.kylebeep.legacyconnector.loader.resource.OldMaps1171.convertAll(outResources,
+                    ForwardStage.chainFrom(source).contains(ForwardStage.A0_1152), stats1171));
+            if (stats1171.total() > 0) result.notes.add("1.17.1 loot kept as it was: " + stats1171);
+        }
         // a 1.18.2 jar (forward stage B): its world generation data to 1.19.2's formats first (Data1182: configured structure features are structures)
         if (ForwardStage.chainFrom(source).contains(ForwardStage.B_1182)) {
             DataConverter1201.Stats stats1182 = new DataConverter1201.Stats();
             outResources = new LinkedHashMap<>(org.kylebeep.legacyconnector.loader.resource.Data1182.convertAll(outResources, stats1182));
+            // advancements granted at a place: the place was the trigger's own condition until 1.19 (OldLocationTriggers1182)
+            outResources = new LinkedHashMap<>(org.kylebeep.legacyconnector.loader.resource.OldLocationTriggers1182.convertAll(outResources, source, stats1182));
             if (stats1182.total() > 0) result.notes.add("1.18.2 data converted to the 1.19.2 formats: " + stats1182);
             // the entry classes of the registries the jar builds (DeferredRegister.create(Class, modid) is answered from them)
             byte[] registryTypes = RegistryTypes1182.scan(outClasses.values());
@@ -2407,6 +2715,9 @@ public final class Forge1201Transformer {
         // the jar names the milk fluid: the runtime enables NeoForge's milk fluid for it (runtime MilkFluid1201)
         byte[] milk = MilkFluid1201.scan(nodes, outResources);
         if (milk != null) outResources.put(MilkFluid1201.RESOURCE, milk);
+        // the jar names an item its bridged library's native build dropped: the runtime registers it
+        byte[] dropped = org.kylebeep.legacyconnector.loader.compat.DroppedLibraryItems1201.scan(nodes, outResources);
+        if (dropped != null) outResources.put(org.kylebeep.legacyconnector.loader.compat.DroppedLibraryItems1201.RESOURCE, dropped);
         LegacyJarTransformer.write(output, outManifest, outClasses, outResources, overlayOriginal);
         return result;
     }
@@ -2514,7 +2825,13 @@ public final class Forge1201Transformer {
      */
     private int muteMixinsBesideNative(Map<String, byte[]> resources, Map<String, byte[]> classes) {
         Set<String> installed = org.kylebeep.legacyconnector.loader.LibraryBridges.installedModernIds();
-        if (ownIds.stream().noneMatch(installed::contains)) return 0;
+        boolean besideNative = false;
+        for (String id : ownIds) {
+            boolean nativeBuild = installed.contains(id);
+            if (TranslationDeps.active()) TranslationDeps.record("native-modid", id, () -> String.valueOf(nativeBuild));
+            besideNative |= nativeBuild;
+        }
+        if (!besideNative) return 0;
         int muted = 0;
         for (var e : resources.entrySet()) {
             String n = e.getKey();
@@ -2759,12 +3076,28 @@ public final class Forge1201Transformer {
     static int addLegacySerializable(List<ClassNode> nodes, Mc1201Hierarchy hierarchy) {
         int added = 0;
         for (ClassNode node : nodes) {
-            if ((node.access & org.objectweb.asm.Opcodes.ACC_INTERFACE) != 0 || node.superName == null || !hierarchy.isMinecraft(node.superName)) continue;
-            if (node.interfaces.contains(LEGACY_SERIALIZABLE) || !hierarchy.isSubclassOf(node.superName, NEO_SERIALIZABLE)) continue;
+            if (node.superName == null || node.interfaces.contains(LEGACY_SERIALIZABLE)) continue;
+            boolean minecraft = (node.access & org.objectweb.asm.Opcodes.ACC_INTERFACE) == 0 && hierarchy.isMinecraft(node.superName)
+                    && hierarchy.isSubclassOf(node.superName, NEO_SERIALIZABLE);
+            if (!minecraft && !nativeSerializable(node, hierarchy)) continue;
             node.interfaces.add(LEGACY_SERIALIZABLE);
             added++;
         }
         return added;
+    }
+
+    /**
+     * The same for a super type from an installed native library (a spell library's cast data interface): its 1.20.1 build extended Forge's interface, so the
+     * mod wrote the methods without a provider, which nothing calls on the native type (an {@code AbstractMethodError} when the library saves the object).
+     */
+    private static boolean nativeSerializable(ClassNode node, Mc1201Hierarchy hierarchy) {
+        List<String> supers = new ArrayList<>(node.interfaces);
+        supers.add(node.superName);
+        for (String s : supers) {
+            if (hierarchy.isMinecraft(s) || hierarchy.isMod(s) || NativeClasses1201.info(s) == null) continue;
+            if (hierarchy.isSubclassOf(s, NEO_SERIALIZABLE)) return true;
+        }
+        return false;
     }
 
     /** The {@code bus} of an {@code @EventBusSubscriber} ({@code GAME} when absent: Forge's default was its game bus, NeoForge's is too). */
@@ -2873,7 +3206,7 @@ public final class Forge1201Transformer {
         Path out = Files.createTempFile("lc1201-out-", ".jar");
         try {
             Files.write(in, data);
-            LegacyJar nested = LegacyJarInspector.inspect(in);
+            LegacyJar nested = LegacyJarInspector.inspectNested(in);
             if ((nested == null || nested.version != LegacyVersion.V1_20_1) && forgeLibrary(data)) {
                 // a library without metadata of its own (FMLModType: GAMELIBRARY) built against Forge 1.20.1: it links to the same API as the mod around it
                 // (the inspector judges such a jar by its references alone and may take it for an older version; inside a 1.20.1 jar it is not one)
@@ -2912,6 +3245,7 @@ public final class Forge1201Transformer {
     static byte[] gameLibrary(byte[] data, String path, LegacyJarTransformer.Result result) throws IOException {
         java.util.jar.Manifest manifest = null;
         java.util.LinkedHashMap<String, byte[]> entries = new java.util.LinkedHashMap<>();
+        ArchiveBudget budget = new ArchiveBudget();
         try (java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(new ByteArrayInputStream(data))) {
             for (ZipEntry e = zin.getNextEntry(); e != null; e = zin.getNextEntry()) {
                 String n = e.getName();
@@ -2921,7 +3255,7 @@ public final class Forge1201Transformer {
                     entries.put(n, null);
                     continue;
                 }
-                byte[] bytes = zin.readAllBytes();
+                byte[] bytes = budget.read(zin);
                 if (n.equalsIgnoreCase("META-INF/MANIFEST.MF")) manifest = new java.util.jar.Manifest(new ByteArrayInputStream(bytes));
                 else entries.put(n, bytes);
             }
@@ -2972,12 +3306,13 @@ public final class Forge1201Transformer {
     static boolean forgeLibrary(byte[] data) {
         try (java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(new ByteArrayInputStream(data))) {
             boolean game = false;
+            ArchiveBudget budget = ArchiveBudget.inMemory();
             for (ZipEntry e = zin.getNextEntry(); e != null; e = zin.getNextEntry()) {
                 String n = e.getName();
                 if (n.equals("META-INF/mods.toml") || n.equals("META-INF/neoforge.mods.toml") || n.equals("fabric.mod.json") || n.equals("quilt.mod.json")
                         || n.equals("mcmod.info")) return false;
                 if (game || !n.endsWith(".class")) continue;
-                String text = new String(zin.readAllBytes(), StandardCharsets.ISO_8859_1);
+                String text = new String(budget.read(zin), StandardCharsets.ISO_8859_1);
                 game = text.contains("net/minecraftforge/") || text.contains("net/minecraft/");
             }
             return game;
@@ -3043,12 +3378,16 @@ public final class Forge1201Transformer {
      * launch. It is dropped like a host-provided library; the provider's NeoForge 1.21.1 build serves the mod instead.
      */
     static boolean forgeLanguageProvider(byte[] data, int depth) {
+        return forgeLanguageProvider(data, depth, ArchiveBudget.inMemory());
+    }
+
+    static boolean forgeLanguageProvider(byte[] data, int depth, ArchiveBudget budget) {
         if (depth > 3) return false;
         try (java.util.zip.ZipInputStream zin = new java.util.zip.ZipInputStream(new ByteArrayInputStream(data))) {
             for (ZipEntry e = zin.getNextEntry(); e != null; e = zin.getNextEntry()) {
                 String n = e.getName();
                 if (n.equals(FORGE_LANGUAGE_SERVICE)) return true;
-                if ((n.startsWith("META-INF/jarjar/") || n.startsWith("META-INF/jars/")) && n.endsWith(".jar") && forgeLanguageProvider(zin.readAllBytes(), depth + 1)) {
+                if ((n.startsWith("META-INF/jarjar/") || n.startsWith("META-INF/jars/")) && n.endsWith(".jar") && forgeLanguageProvider(budget.read(zin), depth + 1, budget)) {
                     return true;
                 }
             }
@@ -3133,6 +3472,22 @@ public final class Forge1201Transformer {
         List<String> out = new ArrayList<>();
         if (value != null) for (String c : value.split("[,\\s]+")) if (!c.isBlank()) out.add(c.strip());
         return out;
+    }
+
+    private static final Pattern SURROGATE_ESCAPES = Pattern.compile("(?<!\\\\)((?:\\\\\\\\)*)((?:\\\\u[dD][89a-fA-F][0-9a-fA-F]{2})+)");
+
+    /**
+     * A character beyond U+FFFF written as Java writes it, in two escapes (MCreator does so for a description with styled letters): Forge's TOML
+     * reader took each half, NeoForge's refuses the file (#726). A pair becomes the character itself, half a pair the replacement character.
+     */
+    static String surrogateEscapes(String text) {
+        return SURROGATE_ESCAPES.matcher(text).replaceAll(m -> {
+            StringBuilder units = new StringBuilder();
+            for (int i = 2; i < m.group(2).length(); i += 6) units.append((char) Integer.parseInt(m.group(2).substring(i, i + 4), 16));
+            StringBuilder out = new StringBuilder(m.group(1));
+            units.codePoints().forEach(c -> out.appendCodePoint(c >= 0xD800 && c <= 0xDFFF ? 0xFFFD : c));
+            return Matcher.quoteReplacement(out.toString());
+        });
     }
 
     static String modsToml(String text) {
@@ -3295,7 +3650,7 @@ public final class Forge1201Transformer {
     }
 
     static String modsToml(String text, List<String> mixinConfigs, String jarVersion) {
-        text = joinBrokenStrings(text);
+        text = joinBrokenStrings(surrogateEscapes(text));
         if (ScorgeEntries1201.isScorge(text)) text = ScorgeEntries1201.javaFml(text); // a Scorge mod is hosted by the Java loader (ScorgeEntries1201)
         text = ModIdChars1201.rewriteToml(text); // Forge 1.16 ids with - or . (ModIdChars1201)
         if (text.contains("[dependencies]")) text = expandInlineDependencies(text);
@@ -3369,7 +3724,19 @@ public final class Forge1201Transformer {
         for (String config : mixinConfigs) {
             if (!declared.contains(config)) out.append("\n[[mixins]]\nconfig=\"").append(config).append("\"\n");
         }
-        return out.toString();
+        return withoutRepeatedMixins(out.toString());
+    }
+
+    /** A config the mod's own table lists twice (a build script that added it once per run) is kept once: Forge read each name once, NeoForge fails on the second. */
+    static String withoutRepeatedMixins(String toml) {
+        Matcher m = Pattern.compile("(?ms)^[ \\t]*\\[\\[mixins\\]\\].*?(?=^[ \\t]*\\[|\\z)").matcher(toml); // to the next table header: a bracket may stand in a value or comment
+        Set<String> seen = new HashSet<>();
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            Matcher config = Pattern.compile("(?m)^\\s*config\\s*=\\s*[\"']([^\"']+)[\"']").matcher(m.group());
+            m.appendReplacement(out, config.find() && !seen.add(config.group(1)) ? "" : Matcher.quoteReplacement(m.group()));
+        }
+        return m.appendTail(out).toString();
     }
 
     /** The part of a toml before its first table header (its top-level keys). */
@@ -3414,6 +3781,8 @@ public final class Forge1201Transformer {
             Matcher m = KEY_LINE.matcher(l);
             if (m.matches() && m.group(2).equals("modId")) modId = m.group(4).replaceAll("^[\"']|[\"']\\s*(#.*)?$", "");
         }
+        // mods.alias.<id>: the pack maker says which installed mod stands for the one the jar names
+        String alias = modId == null ? null : org.kylebeep.legacyconnector.loader.LibraryBridges.alias(modId);
         boolean wroteType = false;
         boolean hasType = block.stream().anyMatch(l -> {
             Matcher k = KEY_LINE.matcher(l);
@@ -3427,6 +3796,7 @@ public final class Forge1201Transformer {
             }
             String key = m.group(2);
             if (key.equals("modId") && "forge".equals(modId)) out.append(m.group(1)).append("modId").append(m.group(3)).append("\"neoforge\"\n");
+            else if (key.equals("modId") && modId != null && !alias.equals(modId)) out.append(m.group(1)).append("modId").append(m.group(3)).append('"').append(alias).append("\"\n");
             else if (key.equals("versionRange") && "forge".equals(modId)) out.append(m.group(1)).append("versionRange").append(m.group(3)).append("\"[21.1,)\"\n");
             else if (key.equals("versionRange") && "minecraft".equals(modId)) out.append(m.group(1)).append("versionRange").append(m.group(3)).append("\"[1.21.1,1.22)\"\n");
             // other mods' 1.20.1 ranges ([1.20.1-x,1.21)) would reject their 1.21.1 versions: the dependency is kept, the range opened. "*" (a Maven
@@ -3450,6 +3820,10 @@ public final class Forge1201Transformer {
             Matcher m = AT_LINE.matcher(line);
             if (m.matches() && srg.containsKey(m.group(2))) line = m.group(1) + srg.get(m.group(2)) + m.group(3);
             if (olderSource()) line = renamedAtMember(line);
+            else {
+                Matcher member = AT_RENAMABLE.matcher(line);
+                if (member.matches()) line = redescribedAtMember(member, member.group(2).replace('.', '/'), member.group(4), member.group(5));
+            }
             String redirected = getterRedirectedField(line);
             if (redirected != null) {
                 // the line would make the field non-private, and NeoForge's field-to-getter coremod then refuses the whole class (Biome fails to load and the
@@ -3508,8 +3882,7 @@ public final class Forge1201Transformer {
      * An access transformer line of an older source (1.18.2, 1.19.2) in 1.21.1 names: the class and member renames of the forward stages, as the jar's
      * bytecode gets them. Without them a line opening 1.18.2's {@code WorldGenRegion.structureFeatureManager} (1.19: {@code structureManager}) named
      * nothing, was dropped, and the mod's direct read of the field, private again, had to be removed (ATM7 run 103). A method keeps its descriptor,
-     * unless an in-place call row ({@code mc-calls.tsv}, helper {@code =}) renamed it with a new one: the line opens the method the mod's calls now go to
-     * (1.16's {@code Screen.addButton(AbstractWidget)} is {@code addRenderableWidget(GuiEventListener)}; Pixelmon's title screen buttons).
+     * unless an in-place call row says otherwise ({@link #redescribedAtMember}).
      */
     String renamedAtMember(String line) {
         Matcher m = AT_RENAMABLE.matcher(line);
@@ -3518,14 +3891,28 @@ public final class Forge1201Transformer {
         String name = m.group(4);
         String desc = m.group(5);
         String renamed = tables().renamedMember(owner, name, desc == null ? ":*" : desc);
-        if (desc != null && renamed.equals(name)) {
+        return redescribedAtMember(m, owner, renamed, desc);
+    }
+
+    /**
+     * The line for a method whose calls an in-place row ({@code mc-calls.tsv}, helper {@code =...}) sends to a method of another name or descriptor: it opens
+     * the one the mod's calls now go to (1.16's {@code Screen.addButton(AbstractWidget)} is {@code addRenderableWidget(GuiEventListener)}: Pixelmon's title
+     * screen buttons; {@code CropBlock.getGrowthSpeed(Block, ...)} takes the state: The Undergarden's stem threw IllegalAccessError on its first random tick).
+     */
+    private String redescribedAtMember(Matcher line, String owner, String name, String desc) {
+        McMembers1201.Members host = desc == null ? null : McMembers1201.get(owner);
+        // a method the host still has is opened as written; a row may lead to a row of a later stage
+        for (int i = 0; desc != null && i < 4 && (host == null || !host.methods().contains(name + desc)); i++) {
             Mc1201Tables.Call call = tables().calls.get(owner + "." + name + desc);
-            if (call != null && "=".equals(call.helper()) && call.helperName() != null && !call.helperName().equals("-")) {
-                renamed = call.helperName();
-                if (call.helperDesc() != null) desc = call.helperDesc();
-            }
+            if (call == null) call = tables().calls.get(owner + "." + name + desc + "@virtual");
+            if (call == null || !call.helper().startsWith("=")) break;
+            // only a plain "=" row names the new method; the others ("=args", "=swap") keep the name
+            boolean renames = call.helper().equals("=") && call.helperName() != null && !call.helperName().equals("-");
+            if (!renames && call.helperDesc() == null) break;
+            if (renames) name = call.helperName();
+            if (call.helperDesc() != null) desc = call.helperDesc();
         }
-        return m.group(1) + owner.replace('/', '.') + m.group(3) + renamed + (desc == null ? "" : desc) + m.group(6);
+        return line.group(1) + owner.replace('/', '.') + line.group(3) + name + (desc == null ? "" : desc) + line.group(6);
     }
 
     private static final org.slf4j.Logger AT_LOG = org.slf4j.LoggerFactory.getLogger("Legacy Connector");
@@ -3552,7 +3939,7 @@ public final class Forge1201Transformer {
         return present ? null : m.group(1) + "." + member;
     }
 
-    private static boolean looksLikeMixinConfig(byte[] data) {
+    static boolean looksLikeMixinConfig(byte[] data) {
         if (data.length > 200_000) return false;
         String s = new String(data, StandardCharsets.UTF_8);
         return s.contains("\"package\"") && (s.contains("\"refmap\"") || s.contains("\"mixins\"") || s.contains("\"client\"") || s.contains("\"server\""));

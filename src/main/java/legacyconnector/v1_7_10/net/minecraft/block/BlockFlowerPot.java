@@ -74,4 +74,12 @@ public class BlockFlowerPot extends BlockContainer {
     public legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity createNewTileEntity(legacyconnector.v1_7_10.net.minecraft.world.World world, int meta) {
         return new legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityFlowerPot(null, 0);
     }
+
+    /** In creative the pot is emptied first, so nothing of the plant is left to drop. */
+    @Override
+    public void onBlockHarvested(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, int meta, legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player) {
+        super.onBlockHarvested(world, x, y, z, meta, player);
+        if (mcc$vanilla != null || !legacyconnector.v1_7_10.net.minecraft.entity.player.PlayerCapabilities.mcc$get$isCreativeMode(player.capabilities)) return;
+        if (world.getTileEntity(x, y, z) instanceof legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityFlowerPot pot) pot.func_145964_a(null, 0);
+    }
 }

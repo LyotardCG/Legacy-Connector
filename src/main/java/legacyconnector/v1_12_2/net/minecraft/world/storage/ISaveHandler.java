@@ -17,6 +17,12 @@ public interface ISaveHandler {
 
     java.io.File getWorldDirectory();
 
+    /** The name of the save's folder; a world of another server has none and says "none". */
+    default String getWorldDirectoryName() {
+        java.io.File dir = getWorldDirectory();
+        return dir == null ? "none" : dir.toPath().toAbsolutePath().normalize().getFileName().toString();
+    }
+
     java.io.File getMapFileFromName(String name);
 
     legacyconnector.v1_12_2.net.minecraft.world.gen.structure.template.TemplateManager getStructureTemplateManager();

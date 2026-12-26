@@ -198,7 +198,7 @@ public final class SameThings {
     }
 
     /** Rewrites the ingredients (never the result) of a recipe: an ingredient naming a grouped item takes the group's tag. */
-    static boolean widen(JsonObject recipe, Map<String, String> tagOf) {
+    public static boolean widen(JsonObject recipe, Map<String, String> tagOf) {
         boolean changed = false;
         if (recipe.has("key") && recipe.get("key").isJsonObject()) {
             JsonObject key = recipe.getAsJsonObject("key");
@@ -261,7 +261,7 @@ public final class SameThings {
         return t;
     }
 
-    private static void putTag(Map<String, Supplier<byte[]>> out, String kind, ResourceLocation tag, Set<String> ids) {
+    public static void putTag(Map<String, Supplier<byte[]>> out, String kind, ResourceLocation tag, Set<String> ids) {
         JsonObject json = new JsonObject();
         json.addProperty("replace", false);
         JsonArray values = new JsonArray();

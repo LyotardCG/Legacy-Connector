@@ -11,6 +11,7 @@ import java.util.function.Predicate;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Plain items a legacy version lacked that mods added themselves (mutton, rabbit hide, prismarine shards, copper ingots, ...): such a mod
@@ -120,7 +121,7 @@ public final class LaterVanillaItems<L> {
         for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
             if (c.getName().startsWith("legacyconnector.")) return true;
             try {
-                for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+                for (java.lang.reflect.Method m : Declared.methods(c)) {
                     if (m.isSynthetic() || m.isBridge() || java.lang.reflect.Modifier.isStatic(m.getModifiers())) continue;
                     if (m.getName().startsWith("mcc$")) continue;
                     if (!cosmetic.contains(m.getName())) return false;

@@ -24,6 +24,11 @@ public abstract class NBTBase {
 
     transient NBTBase mcc$parent;
     transient Runnable mcc$onChange;
+    /**
+     * The live item stack view this is the tag of. In 1.12.2 the tag was the stack's own, so a mod may keep the tag alone and change it later:
+     * as long as it is held, so is the view the change is read from (view and stack are collected together, {@code LegacyViewHolder}).
+     */
+    public transient Object mcc$owner;
 
     public abstract byte getId();
 
@@ -99,10 +104,18 @@ public abstract class NBTBase {
         };
     }
 
+    private transient int mcc$writes;
+
+    /** How often something was written to this tag or a tag in it, so a reader can tell that nothing was without comparing the tags. */
+    public final int mcc$writes() {
+        return mcc$writes;
+    }
+
     /** Called by mutators; walks to the root and fires its change listener. */
     protected void mcc$markDirty() {
         NBTBase n = this;
         while (n != null) {
+            n.mcc$writes++;
             if (n.mcc$onChange != null) n.mcc$onChange.run();
             n = n.mcc$parent;
         }

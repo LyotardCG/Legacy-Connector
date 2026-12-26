@@ -64,6 +64,11 @@ public final class CrossVersion {
             return false;
         }
 
+        /** Whether an owned item's metadata is a subtype (1.12's and 1.7.10's {@code getHasSubtypes}), not wear. */
+        default boolean hasSubtypes(net.minecraft.world.item.Item modern) {
+            return false;
+        }
+
         /** The metadata of a stack of an owned item. */
         default int damage(net.minecraft.world.item.ItemStack modern) {
             return 0;
@@ -133,6 +138,12 @@ public final class CrossVersion {
     public static int foreignDamage(String family, net.minecraft.world.item.ItemStack stack) {
         States s = ownerOf(family, stack.getItem());
         return s == null ? -1 : s.damage(stack);
+    }
+
+    /** Whether another family's item keeps subtypes in its metadata: {@code family}'s stand-in of it must say so too, or its code takes all of them for one. */
+    public static boolean foreignSubtypes(String family, net.minecraft.world.item.Item item) {
+        States s = ownerOf(family, item);
+        return s != null && s.hasSubtypes(item);
     }
 
     /** A stack of another family's item with the metadata {@code family}'s code gave it. */

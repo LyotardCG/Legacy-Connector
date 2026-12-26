@@ -85,7 +85,7 @@ public final class GuiCalls1192 {
 
     /**
      * {@code AbstractSelectionList.renderBackground(PoseStack)}: an empty hook from 1.16 to 1.20.1 (lists drew their own background around it), which
-     * a mod's override called through {@code super}; 1.20.5 dropped it, so the super call does nothing, as it did.
+     * a mod's override called through {@code super}: nothing, as it did. The override itself is asked through {@link LegacyListBackground1192}.
      */
     @SuppressWarnings("rawtypes")
     public static void listBackgroundHook(AbstractSelectionList list, PoseStack poseStack) {}

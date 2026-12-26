@@ -36,6 +36,12 @@ public class WorldPreset1165 {
         public int size() {
             return current().size();
         }
+
+        /** Mods add their own preset here: 1.21.1 lists the data presets only, so it is not offered. */
+        @Override
+        public void add(int index, WorldPreset1165 preset) {
+            com.mojang.logging.LogUtils.getLogger().info("Legacy Connector: the world type {} a mod adds in code is not offered", preset.description.getString());
+        }
     };
 
     /** 1.16's {@code description}: a translatable component, as 1.16 made it (mods compare its key). */
@@ -45,6 +51,11 @@ public class WorldPreset1165 {
     WorldPreset1165(ResourceKey<WorldPreset> key, String descriptionKey) {
         this.key = key;
         this.description = new LegacyTranslatableComponent1182(descriptionKey);
+    }
+
+    /** A mod's own preset class ({@code super("name")}); see {@link #PRESETS}. */
+    protected WorldPreset1165(String name) {
+        this(WorldPresets.NORMAL, "generator." + name);
     }
 
     /** The data world preset this type stands for. */

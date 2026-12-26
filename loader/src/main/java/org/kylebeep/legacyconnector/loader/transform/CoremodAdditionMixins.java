@@ -134,9 +134,11 @@ public final class CoremodAdditionMixins {
                     for (String key : info.methods.keySet()) if (key.startsWith(prefix)) return true;
                     return false;
                 };
+                java.util.function.Function<String, String> selector = CoremodInPlaceSwaps.selector(jar.version, shim);
                 boolean ownTransformer = classes.containsKey(c.transformer().replace('.', '/'));
                 mixin = mixin(c.before(), c.after(), packageOf(jar), classes.keySet(), done, ownTransformer, shim == null || shim.contains(shimClass), shimHas,
-                        CoremodInPlaceSwaps.selector(jar.version, shim), c.transformer(), CoremodInPlaceSwaps.inherits(shim, jar.version, c.before().name));
+                        selector, c.transformer(), CoremodInPlaceSwaps.inherits(shim, jar.version, c.before().name),
+                        CoremodConstructorTails.places(shim, shimClass, selector));
             } catch (RuntimeException e) {
                 continue; // an unreadable change: the class stays as the shim has it
             }
@@ -177,6 +179,13 @@ public final class CoremodAdditionMixins {
     /** {@code shimInherits}: a shim superclass of the class declares the method ({@code name+desc}, SRG): a replaced one is swapped as an override. */
     static ClassNode mixin(ClassNode before, ClassNode after, String pkg, Set<String> jarClasses, Set<String> done, boolean ownTransformer, boolean shimHasClass,
             Predicate<String> shimHas, java.util.function.Function<String, String> selector, String transformer, Predicate<String> shimInherits) {
+        return mixin(before, after, pkg, jarClasses, done, ownTransformer, shimHasClass, shimHas, selector, transformer, shimInherits, d -> CoremodConstructorTails.GIVEN);
+    }
+
+    /** {@code constructors}: where the shim class runs code added to a constructor ({@link CoremodConstructorTails#places}). */
+    static ClassNode mixin(ClassNode before, ClassNode after, String pkg, Set<String> jarClasses, Set<String> done, boolean ownTransformer, boolean shimHasClass,
+            Predicate<String> shimHas, java.util.function.Function<String, String> selector, String transformer, Predicate<String> shimInherits,
+            java.util.function.Function<String, String> constructors) {
         if (!shimHasClass) return null;
         List<String> interfaces = new ArrayList<>();
         boolean addedInterface = false;
@@ -239,10 +248,10 @@ public final class CoremodAdditionMixins {
             // the shim class inherits the method: the transformer's body becomes its override, like a method the transformer added
             for (MethodNode m : after.methods) if ((m.name + m.desc).equals(s.method()) && done.add(before.name + " " + m.name + m.desc)) mixin.methods.add(copy(m, before.name, added, mixin));
         }
-        // code inserted at the end of a constructor runs at the end of the shim class's constructors (CoremodConstructorTails)
+        // code inserted at the end of a constructor runs at the end of the shim class's own (CoremodConstructorTails)
         List<String> ctorLeftAlone = new ArrayList<>();
         int tails = 0;
-        for (CoremodConstructorTails.Tail tail : CoremodConstructorTails.find(before, after, ctorLeftAlone)) {
+        for (CoremodConstructorTails.Tail tail : CoremodConstructorTails.find(before, after, constructors, ctorLeftAlone)) {
             if (!done.add(before.name + " ctor " + tail.desc())) continue;
             CoremodConstructorTails.apply(mixin, before.name, tail, tails++, code -> state(code, before.name, added));
         }

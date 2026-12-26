@@ -37,6 +37,30 @@ public final class PoiTypes1182 {
         return null;
     }
 
+    /**
+     * The types' registry of 1.16.5 and 1.18.2 answered {@code unemployed} for an entry it did not know (vanilla's {@code Registry.POINT_OF_INTEREST_TYPE} and
+     * {@code GameData.init} of Forge 36 and 40; none since Forge 41). 1.21.1 has no such type, so the default entry is {@link #none()}: the id is the
+     * old one, the entry null. Its number was 0, which is another type's here: -1 is answered, which reads back as null.
+     */
+    private static final net.minecraft.resources.ResourceLocation UNEMPLOYED = net.minecraft.resources.ResourceLocation.withDefaultNamespace("unemployed");
+
+    private static final class Views {
+        static final net.minecraft.core.DefaultedRegistry<?> VANILLA = org.kylebeep.legacyconnector.v1_20_1.migrate.RoundCompat.defaultedView(
+                () -> BuiltInRegistries.POINT_OF_INTEREST_TYPE, net.minecraft.core.registries.Registries.POINT_OF_INTEREST_TYPE, UNEMPLOYED.getPath());
+        static final legacyconnector.v1_20_1.net.minecraftforge.registries.IForgeRegistry<PoiType> FORGE =
+                legacyconnector.v1_20_1.net.minecraftforge.registries.ForgeRegistryWrapper.withDefault(BuiltInRegistries.POINT_OF_INTEREST_TYPE, UNEMPLOYED);
+    }
+
+    /** {@code Registry.POINT_OF_INTEREST_TYPE}. */
+    public static net.minecraft.core.DefaultedRegistry<?> registry() {
+        return Views.VANILLA;
+    }
+
+    /** {@code ForgeRegistries.POI_TYPES}. */
+    public static legacyconnector.v1_20_1.net.minecraftforge.registries.IForgeRegistry<PoiType> forgeRegistry() {
+        return Views.FORGE;
+    }
+
     /** The type a predicate argument names: a type, or a holder of one. */
     private static PoiType typeOf(Object value) {
         if (value instanceof PoiType type) return type;

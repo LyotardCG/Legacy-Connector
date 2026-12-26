@@ -95,11 +95,16 @@ public class TileEntityChest extends TileEntityLockableLoot implements ITickable
     }
 
     @Override
+    protected Object mcc$viewed() {
+        return mcc$chest;
+    }
+
+    @Override
     public void readFromNBT(NBTTagCompound compound) {
         super.readFromNBT(compound);
         if (mcc$chest == null) chestContents = NonNullList.withSize(getSizeInventory(), ItemStack.EMPTY);
-        if (!checkLootAndRead(compound)) ItemStackHelper.loadAllItems(compound, chestContents);
-        if (compound.hasKey("CustomName", 8)) customName = compound.getString("CustomName");
+        if (!checkLootAndRead(compound)) org.kylebeep.legacyconnector.v1_12_2.bridge.ModernStackList1122.load(compound, chestContents);
+        mcc$readName(compound);
     }
 
     @Override

@@ -12,7 +12,7 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Cancelable;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event;
 
-/** A player is about to pick up an item (cancel to not pick it up; ALLOW picks it up regardless of space checks). */
+/** A player is about to pick an item up: cancelling leaves it on the ground; {@code ALLOW} says the handler took it, so nothing goes into the inventory; {@code DENY} does nothing. */
 @Cancelable
 @Event.HasResult
 public class EntityItemPickupEvent extends PlayerEvent {

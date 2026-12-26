@@ -41,6 +41,8 @@ public final class Features1171 {
         DeferredRegister<Feature<?>> features = DeferredRegister.create(Registries.FEATURE, "legacyconnector");
         features.register("decorated_1171", () -> DecoratedFeature1171.INSTANCE);
         features.register("random_patch_1171", () -> RandomPatchFeature1171.INSTANCE);
+        features.register("ice_patch_1171", () -> IcePatchFeature1171.INSTANCE);
+        features.register("disk_1182", () -> DiskReplaceFeature1182.INSTANCE);
         features.register(modBus);
         Placements1171.register(modBus);
         modBus.addListener((net.neoforged.neoforge.registries.NewRegistryEvent e) -> {
@@ -48,6 +50,7 @@ public final class Features1171 {
             e.register(BlockPlacerType1171.REGISTRY);
         });
         org.kylebeep.legacyconnector.v1_16_5.world.Registries1165.register(modBus);
+        org.kylebeep.legacyconnector.v1_15_2.world.Registries1152.register(modBus);
     }
 
     /**
@@ -86,9 +89,22 @@ public final class Features1171 {
                 .generationSettings(net.minecraft.world.level.biome.BiomeGenerationSettings.EMPTY).build();
     }
 
+    /** A feature of an older version that is one of today's configured features (1.14's trees and plants, {@code Plants1144}): configuring it answers that one. */
+    public interface SelfConfigured {
+        ConfiguredFeature<?, ?> configure(FeatureConfiguration config);
+    }
+
+    /** A configuration of an older version that one of the game's features took and no longer takes: the game's feature as it is configured today. */
+    public interface OwnFeatureForm {
+        /** The feature configured with this, or null when it is not the game's feature (a mod's own feature takes the configuration as it is). */
+        ConfiguredFeature<?, ?> configured(Feature<?> feature);
+    }
+
     /** {@code feature.configured(config)}; a 1.17 random patch configuration given to the game's patch features runs 1.17's patch (RandomPatchFeature1171). */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static ConfiguredFeature<?, ?> configured(Feature<?> feature, FeatureConfiguration config) {
+        if (feature instanceof SelfConfigured own) return own.configure(config);
+        if (config instanceof OwnFeatureForm old && old.configured(feature) instanceof ConfiguredFeature<?, ?> now) return now;
         feature = AbstractFlowerFeature1171.gameFeature(feature);
         // 1.16's marker features and configurations of their own (NO_SURFACE_ORE, SimpleBlock with placement lists): Features1165
         ConfiguredFeature<?, ?> legacy116 = org.kylebeep.legacyconnector.v1_16_5.world.Features1165.configured(feature, config);
@@ -115,12 +131,17 @@ public final class Features1171 {
 
     /** {@code configuredFeature.decorated(decorator)}: the decorator's positions, then the feature's own decoration at each (one flat list). */
     public static ConfiguredFeature<?, ?> decorated(ConfiguredFeature<?, ?> feature, ConfiguredDecorator1171 decorator) {
-        if (feature.feature() == DecoratedFeature1171.INSTANCE && feature.config() instanceof DecoratedFeature1171.Config inner) {
+        if (!ownClass(feature) && feature.feature() == DecoratedFeature1171.INSTANCE && feature.config() instanceof DecoratedFeature1171.Config inner) {
             List<PlacementModifier> all = new ArrayList<>(decorator.modifiers());
             all.addAll(inner.placement());
             return new ConfiguredFeature<>(DecoratedFeature1171.INSTANCE, new DecoratedFeature1171.Config(inner.feature(), List.copyOf(all)));
         }
         return new ConfiguredFeature<>(DecoratedFeature1171.INSTANCE, new DecoratedFeature1171.Config(Holder.direct(feature), decorator.modifiers()));
+    }
+
+    /** A mod's subclass of the configured feature (its {@code place} decides): kept as the object it is, never taken apart. */
+    static boolean ownClass(ConfiguredFeature<?, ?> feature) {
+        return feature.getClass() != ConfiguredFeature.class;
     }
 
     public static ConfiguredFeature<?, ?> squared(ConfiguredFeature<?, ?> feature) {
@@ -176,10 +197,11 @@ public final class Features1171 {
         // a feature whose mod class failed to load (null): refused here, where the mod adds it, not when a chunk places it
         if (feature == null || feature.feature() == null) throw new IllegalStateException("a configured feature without a feature (its class did not load)");
         // made directly on the layer's 1.17 flower stand-in (new ConfiguredFeature(Feature.FLOWER, config)): the game's feature, which has a data form
-        if (AbstractFlowerFeature1171.gameFeature(feature.feature()) != feature.feature()) feature = configured(feature.feature(), feature.config());
+        boolean own = ownClass(feature);
+        if (!own && (feature.feature() instanceof SelfConfigured || AbstractFlowerFeature1171.gameFeature(feature.feature()) != feature.feature())) feature = configured(feature.feature(), feature.config());
         List<PlacementModifier> modifiers = new ArrayList<>();
         Holder<ConfiguredFeature<?, ?>> inner;
-        if (feature.feature() == DecoratedFeature1171.INSTANCE && feature.config() instanceof DecoratedFeature1171.Config decorated) {
+        if (!own && feature.feature() == DecoratedFeature1171.INSTANCE && feature.config() instanceof DecoratedFeature1171.Config decorated) {
             inner = decorated.feature();
             modifiers.addAll(decorated.placement());
         } else {
@@ -236,5 +258,10 @@ public final class Features1171 {
     /** The registered id of a mod's decorator (null when it is not registered). */
     public static net.minecraft.resources.ResourceLocation decoratorId(FeatureDecorator1171<?> decorator) {
         return decorator == null ? null : DECORATORS.getKey(decorator);
+    }
+
+    /** The configured feature a 1.17 {@code FeaturePlaceContext} did not have. */
+    public static java.util.Optional<net.minecraft.world.level.levelgen.feature.ConfiguredFeature<?, ?>> noFeature() {
+        return java.util.Optional.empty();
     }
 }

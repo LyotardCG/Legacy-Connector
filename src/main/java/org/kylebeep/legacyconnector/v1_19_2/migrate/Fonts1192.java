@@ -36,7 +36,9 @@ public final class Fonts1192 {
         if (text == null) return 0;
         MultiBufferSource.BufferSource source = immediate();
         int end = font.drawInBatch(text, x, y, color, dropShadow, matrix, source, Font.DisplayMode.NORMAL, 0, 15728880, mirror);
+        float[] aside = org.kylebeep.legacyconnector.v1_16_5.migrate.Render1165.beginVertexColor();
         source.endBatch();
+        org.kylebeep.legacyconnector.v1_16_5.migrate.Render1165.endVertexColor(aside);
         return end;
     }
 
@@ -44,7 +46,9 @@ public final class Fonts1192 {
     public static int drawInternal(Font font, FormattedCharSequence text, float x, float y, int color, Matrix4f matrix, boolean dropShadow) {
         MultiBufferSource.BufferSource source = immediate();
         int end = font.drawInBatch(text, x, y, color, dropShadow, matrix, source, Font.DisplayMode.NORMAL, 0, 15728880);
+        float[] aside = org.kylebeep.legacyconnector.v1_16_5.migrate.Render1165.beginVertexColor();
         source.endBatch();
+        org.kylebeep.legacyconnector.v1_16_5.migrate.Render1165.endVertexColor(aside);
         return end;
     }
 }

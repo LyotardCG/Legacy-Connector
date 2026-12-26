@@ -1,5 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.block;
 
+import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
 import java.util.Random;
 import legacyconnector.v1_12_2.net.minecraft.block.material.Material;
 import legacyconnector.v1_12_2.net.minecraft.block.properties.PropertyInteger;
@@ -56,8 +57,27 @@ public class BlockFarmland extends Block {
         }
     }
 
+    /** Landing on it tramples it (Forge asks {@code FarmlandTrampleEvent}), and the fall counts as on any block. */
+    @Override
+    public void onFallenUpon(World worldIn, BlockPos pos, Entity entityIn, float fallDistance) {
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaSwap1122.superToVanilla(this)) return; // the game's farmland does the same
+        if (legacyconnector.v1_12_2.net.minecraftforge.common.ForgeHooks.onFarmlandTrample(worldIn, pos,
+                legacyconnector.v1_12_2.net.minecraft.init.Blocks.DIRT.getDefaultState(), fallDistance, entityIn)) turnToDirt(worldIn, pos);
+        super.onFallenUpon(worldIn, pos, entityIn, fallDistance);
+    }
+
+    /** The sixteenth of a block between farmland and the dirt it becomes. */
+    private static final AxisAlignedBB MCC_TOP = new AxisAlignedBB(0.0D, 0.9375D, 0.0D, 1.0D, 1.0D, 1.0D);
+
     protected static void turnToDirt(World world, BlockPos pos) {
         world.setBlockState(pos, legacyconnector.v1_12_2.net.minecraft.init.Blocks.DIRT.getDefaultState());
+        // who stood on the farmland stands on the dirt instead of in it
+        AxisAlignedBB top = MCC_TOP.offset(pos);
+        for (Object o : world.getEntitiesWithinAABBExcludingEntity(null, top)) {
+            Entity entity = (Entity) o;
+            double up = Math.min(top.maxY - top.minY, top.maxY - entity.getEntityBoundingBox().minY);
+            entity.setPositionAndUpdate(Entity.mcc$get$posX(entity), Entity.mcc$get$posY(entity) + up + 0.001D, Entity.mcc$get$posZ(entity));
+        }
     }
 
     private boolean hasCrops(World worldIn, BlockPos pos) {

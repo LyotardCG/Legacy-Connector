@@ -164,6 +164,10 @@ final class LegacyJadeTop1122 {
             var style = helper.progressStyle().color(p.filled(), p.alternate());
             return helper.progress(ratio, text, style, BoxStyle.getNestedBox(), false);
         }
+        if (node instanceof TopNode.Custom c) {
+            var own = org.kylebeep.legacyconnector.compat.top.TopBridge1122.restore(c);
+            return own == null ? null : new LegacyElement1122(() -> new java.awt.Dimension(own.getWidth(), own.getHeight()), () -> own.render(0, 0));
+        }
         return null;
     }
 

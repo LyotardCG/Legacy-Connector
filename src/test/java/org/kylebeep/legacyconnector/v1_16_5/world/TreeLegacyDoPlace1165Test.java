@@ -40,7 +40,7 @@ class TreeLegacyDoPlace1165Test {
     void aSubclassWithThe116ShapeIsFoundOnItsBase() {
         var m = Trees1165.legacyDoPlace(LegacyTree.class);
         assertNotNull(m);
-        assertEquals(LegacyBase.class, m.getDeclaringClass());
+        assertEquals(LegacyBase.class, m.type().parameterType(0), "the handle takes the class that declares it");
     }
 
     /** A native mod's tree with a doPlace of another shape (1.21.1's setters): not a 1.16 override, vanilla's place runs it untouched. */

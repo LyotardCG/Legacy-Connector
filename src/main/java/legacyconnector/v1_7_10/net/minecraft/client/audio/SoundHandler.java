@@ -16,7 +16,8 @@ import org.kylebeep.legacyconnector.v1_7_10.client.LegacySoundFiles;
  * The client's sound engine: legacy code hands it sounds by their 1.7.10 name. Each legacy sound played is remembered with
  * the modern sound instance playing it, so {@link #isSoundPlaying}, {@link #stopSound} and delayed sounds work on it.
  */
-public class SoundHandler implements legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManagerReloadListener {
+public class SoundHandler implements legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManagerReloadListener,
+        legacyconnector.v1_7_10.net.minecraft.server.gui.IUpdatePlayerListBox {
     public static final SoundHandler INSTANCE = new SoundHandler();
 
     static {
@@ -206,6 +207,18 @@ public class SoundHandler implements legacyconnector.v1_7_10.net.minecraft.clien
         java.util.Map<String, ISound> out = new java.util.LinkedHashMap<>();
         for (ISound s : sounds) if (s != null && isSoundPlaying(s)) out.put(Integer.toHexString(System.identityHashCode(s)), s);
         return out;
+    }
+
+    java.util.Map<ISound, Integer> mcc$delayedSounds() {
+        return new org.kylebeep.legacyconnector.core.client.DelayedSounds<>(() -> {
+            synchronized (playing) {
+                java.util.Map<ISound, SoundInstance> out = new java.util.LinkedHashMap<>();
+                playing.forEach((sound, instance) -> {
+                    if (sound != null && instance != null) out.put(sound, instance);
+                });
+                return out;
+            }
+        }, this::mcc$instance);
     }
 
     public boolean isSoundPlaying(ISound sound) {

@@ -43,6 +43,8 @@ CUSTOM = {("GL11", "glCullFace"): f"{FLUSH}.mcc$cullFace(p0);",
           ("GL14", "glBlendColor"): f"{FLUSH}.mcc$beforeGlChange(0x8009);\n            org.lwjgl.opengl.GL14.glBlendColor(p0, p1, p2, p3);",
           ("GL14", "glBlendEquation"): f"{FLUSH}.mcc$beforeGlChange(0x8009);\n            org.lwjgl.opengl.GL14.glBlendEquation(p0);",
           ("GL30", "glBindFramebuffer"): "legacyconnector.v1_7_10.net.minecraft.client.renderer.OpenGlHelper.func_153171_g(p0, p1);"}
+# glBegin geometry that gives its texture coordinates per unit: unit 0's are the ones the emulated immediate mode draws with (glTexCoord2*)
+UNIT0_COORDS = {f"glMultiTexCoord2{t}": f"glTexCoord2{t}" for t in "fdis"}
 UNGUARDED = {("GL30", "glBindFramebuffer")}
 # Calls that read what has been drawn (pixels, a texture, a framebuffer): the geometry batched so far is drawn first, or the read misses
 # it (The Betweenlands' depth copy for its god rays, glCopyTexImage2D of GL_DEPTH_COMPONENT right after its sky clip plane).
@@ -63,7 +65,9 @@ for line in out.splitlines():
     seen.add(key)
     decl = ", ".join(f"{t} p{i}" for i, t in enumerate(ptypes))
     call = ", ".join(f"p{i}" for i in range(len(ptypes)))
-    if COMPAT_ONLY.match(name):
+    if name in UNIT0_COORDS and len(ptypes) == 3:
+        body = f"        if (p0 == GL_TEXTURE0) legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.{UNIT0_COORDS[name]}(p1, p2);"
+    elif COMPAT_ONLY.match(name):
         d = DEFAULT.get(ret, "null")
         body = "        // not in the core profile"
         if ret != "void":

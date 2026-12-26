@@ -37,6 +37,13 @@ public final class LegacySpawnerData {
         return fixed;
     }
 
+    /** A spawner's data as the game reads it: the tag itself, or a changed copy when a mod wrote it in the old shape (the mod's tag stays as it is). */
+    public static CompoundTag present(CompoundTag spawner) {
+        if (spawner == null || !spawner.contains("SpawnData", Tag.TAG_COMPOUND) && !spawner.contains("SpawnPotentials", Tag.TAG_LIST)) return spawner;
+        CompoundTag copy = spawner.copy();
+        return completeSpawner(copy) ? copy : spawner;
+    }
+
     /** One spawner's data (a block entity or a spawner minecart): the 1.18 shape, as {@code SpawnerDataFix} makes it. Answers whether it changed. */
     public static boolean completeSpawner(CompoundTag spawner) {
         boolean changed = false;

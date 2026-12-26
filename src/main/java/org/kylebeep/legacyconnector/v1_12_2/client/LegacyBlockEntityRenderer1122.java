@@ -29,7 +29,7 @@ public final class LegacyBlockEntityRenderer1122 implements BlockEntityRenderer<
      * back by the offset, which the renderer's own translate undoes, as the 1.7.10 renderer does.
      */
     @Override
-    public void render(Legacy1122BlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+    public void render(Legacy1122BlockEntity be, float partialTick, PoseStack pose, MultiBufferSource hostBuffers, int light, int overlay) {
         TileEntity te = be.legacy();
         if (te == null) return;
         TileEntityRendererDispatcher dispatcher = TileEntityRendererDispatcher.instance;
@@ -42,14 +42,18 @@ public final class LegacyBlockEntityRenderer1122 implements BlockEntityRenderer<
         dispatcher.prepare(te.getWorld(), dispatcher.renderEngine, null, mc == null ? null : mc.getRenderViewEntity(), null, partialTick);
         var cam = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         double x = be.getBlockPos().getX() - cam.x, y = be.getBlockPos().getY() - cam.y, z = be.getBlockPos().getZ() - cam.z;
-        if (Math.abs(x) > FAR || Math.abs(y) > FAR || Math.abs(z) > FAR || org.kylebeep.legacyconnector.core.VirtualLevels.isVirtual(be.getLevel())) {
+        boolean virtual = Math.abs(x) > FAR || Math.abs(y) > FAR || Math.abs(z) > FAR || org.kylebeep.legacyconnector.core.VirtualLevels.isVirtual(be.getLevel());
+        if (virtual) {
             // the pose already places the block (a moving contraption, a sub-level far out): its translation is the offset from the camera
             var m = pose.last().pose();
             x = m.m30();
             y = m.m31();
             z = m.m32();
         }
+        int stage = virtual ? -1 : BreakingCracks1122.stage(te);
+        MultiBufferSource buffers = BreakingCracks1122.withoutOverlay(hostBuffers, stage >= 0);
         RenderContext.beginWorld(pose, buffers, light, overlay);
+        RenderContext.startCulled();
         boolean pushed = false;
         try {
             pose.pushPose();
@@ -77,6 +81,13 @@ public final class LegacyBlockEntityRenderer1122 implements BlockEntityRenderer<
                 long quads0 = audit ? RenderContext.quadCount() : 0;
                 dispatcher.render(te, x, y, z, partialTick, -1, 1.0F);
                 if (audit) org.kylebeep.legacyconnector.core.degraded.RenderAudit.sampled("tile entity", renderer.getClass(), RenderContext.quadCount() - quads0, RenderContext.texture());
+            }
+            if (stage >= 0 && BreakingCracks1122.drawnByRenderer(te)) {
+                double cx = x, cy = y, cz = z;
+                BreakingCracks1122.draw(buffers, () -> {
+                    OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 0xFFFF, light >>> 16);
+                    dispatcher.render(te, cx, cy, cz, partialTick, stage, 1.0F);
+                });
             }
         } finally {
             legacyconnector.v1_12_2.net.minecraftforge.client.ForgeHooksClient.setRenderPass(-1);

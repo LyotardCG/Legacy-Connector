@@ -52,4 +52,16 @@ public final class VanillaBiomes {
         if (full.startsWith("minecraft:") && !CURRENT.contains(full.substring("minecraft:".length()))) return null;
         return id;
     }
+
+    private static final Map<String, String> OLD = RENAMED.entrySet().stream()
+            .collect(java.util.stream.Collectors.toUnmodifiableMap(Map.Entry::getValue, Map.Entry::getKey));
+
+    /**
+     * The name a vanilla biome had before 1.18 ({@code "minecraft:windswept_hills"} was {@code "minecraft:mountains"}), the id itself for any other.
+     * The Nether's biome was renamed earlier, by 1.16: {@code nether} asks for the name of 1.14 and 1.15.
+     */
+    public static String old(String id, boolean nether) {
+        if (id == null || !nether && id.equals("minecraft:nether_wastes")) return id;
+        return OLD.getOrDefault(id, id);
+    }
 }

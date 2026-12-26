@@ -1,0 +1,18 @@
+# see forward/1.16.5/forge-call-rewrites.tsv
+# what Forge for 1.17.1 still had, whose rows stood in an older stage only (tools/dev/audit_forge_rows.py)
+net/neoforged/neoforge/client/gui/ScreenUtils.drawHoveringText(Lcom/mojang/blaze3d/vertex/PoseStack;Ljava/util/List;IIIIILnet/minecraft/client/gui/Font;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/Render1165.drawHoveringText
+legacyconnector/v1_20_1/net/minecraftforge/client/MinecraftForgeClient.getRenderLayer()Lnet/minecraft/client/renderer/RenderType;	org/kylebeep/legacyconnector/v1_16_5/migrate/Render1165.getRenderLayer
+net/neoforged/neoforge/client/ClientHooks.setRenderLayer(Lnet/minecraft/client/renderer/RenderType;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/Render1165.setRenderLayer
+legacyconnector/v1_20_1/net/minecraftforge/registries/RegistryBuilder.create()Llegacyconnector/v1_20_1/net/minecraftforge/registries/IForgeRegistry;	org/kylebeep/legacyconnector/v1_16_5/migrate/Registry1165.create
+net/neoforged/neoforge/client/gui/ScreenUtils.preItemToolTip(Lnet/minecraft/world/item/ItemStack;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/Render1165.preItemToolTip
+net/neoforged/neoforge/client/gui/ScreenUtils.postItemToolTip()V	org/kylebeep/legacyconnector/v1_16_5/migrate/Render1165.postItemToolTip
+net/neoforged/neoforge/client/ClientHooks.bossBarRenderPre(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/platform/Window;Lnet/minecraft/client/gui/components/LerpingBossEvent;III)Lorg/kylebeep/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$BossInfo;	org/kylebeep/legacyconnector/v1_16_5/client/BossBar1165.bossBarRenderPre
+net/neoforged/neoforge/client/ClientHooks.bossBarRenderPost(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/platform/Window;)V	org/kylebeep/legacyconnector/v1_16_5/client/BossBar1165.bossBarRenderPost
+net/neoforged/neoforge/client/ClientHooks.getWorldRenderPass()I	org/kylebeep/legacyconnector/v1_16_5/migrate/Forge1165.worldRenderPass
+# what Forge for 1.17.1 still had, whose rows stood in an older stage only (tools/dev/audit_forge_rows.py)
+net/neoforged/neoforge/event/AddReloadListenerEvent.getDataPackRegistries()Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ServerResources1165;	org/kylebeep/legacyconnector/v1_16_5/migrate/Misc1165.serverResources
+net/neoforged/neoforge/client/ForgeWorldTypeScreens.registerFactory(Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ForgeWorldType1165;Lorg/kylebeep/legacyconnector/v1_16_5/client/PresetEditor1165;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/ForgeWorldType1165.registerEditor
+# up to 1.17.1 a chunk's data had everything in a Level tag, where mods read its position and put their own
+net/neoforged/neoforge/event/level/ChunkDataEvent.getData()Lnet/minecraft/nbt/CompoundTag;	org/kylebeep/legacyconnector/core/ChunkLevelTag.data
+net/neoforged/neoforge/event/level/ChunkDataEvent$Load.getData()Lnet/minecraft/nbt/CompoundTag;	org/kylebeep/legacyconnector/core/ChunkLevelTag.data
+net/neoforged/neoforge/event/level/ChunkDataEvent$Save.getData()Lnet/minecraft/nbt/CompoundTag;	org/kylebeep/legacyconnector/core/ChunkLevelTag.data

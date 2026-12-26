@@ -39,12 +39,27 @@ public final class HostedVanillaDraw {
         pose.popPose();
     }
 
+    /** A hosted item entity as the modern renderer draws any other; false when {@code entity} is not one. (x, y, z) is its legacy position. */
+    @SuppressWarnings("unchecked")
+    static boolean item(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityItem entity, double x, double y, double z, float partialTicks) {
+        if (!applies(entity) || !(entity.mcc$entity instanceof net.minecraft.world.entity.item.ItemEntity item)) return false;
+        var renderer = (net.minecraft.client.renderer.entity.EntityRenderer<net.minecraft.world.entity.item.ItemEntity>)
+                Minecraft.getInstance().getEntityRenderDispatcher().renderers.get(EntityType.ITEM);
+        if (renderer == null) return false;
+        var pose = RenderContext.pose();
+        pose.pushPose();
+        pose.translate(x, y - entity.mcc$yShift(), z);
+        renderer.render(item, 0.0F, partialTicks, pose, RenderContext.buffers(), RenderContext.light());
+        pose.popPose();
+        return true;
+    }
+
     /** A block as a falling block shows it. (x, y, z) is the bottom centre. */
     static void block(BlockState state, double x, double y, double z) {
         var pose = RenderContext.pose();
         pose.pushPose();
         pose.translate(x - 0.5D, y, z - 0.5D);
-        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(state, pose, RenderContext.buffers(), RenderContext.light(),
+        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(state, pose, RenderContext.legacyLitBuffers(), RenderContext.light(),
                 net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
         pose.popPose();
     }

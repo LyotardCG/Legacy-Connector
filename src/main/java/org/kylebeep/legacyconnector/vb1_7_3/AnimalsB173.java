@@ -12,6 +12,7 @@ import net.minecraft.world.level.Level;
 import net.minecraftforge.eventbus.api.IEventBus;
 import org.kylebeep.legacyconnector.core.LegacyLifecycle;
 import org.kylebeep.legacyconnector.core.registry.LegacyRegistrar;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /** Bounded original animal lifecycle admission. Client models remain a separate acceptance gate. */
 public final class AnimalsB173 {
@@ -19,7 +20,7 @@ public final class AnimalsB173 {
     public record Info(ContentB173.Registration registration,EntityType<LegacyB173Animal> type){}
     private static final Map<Class<?>,Info> BY_CLASS=new LinkedHashMap<>();
     private static final Map<EntityType<?>,Info> BY_TYPE=new LinkedHashMap<>();
-    private static final Set<String> SUPPORTED=Set.of("isTouchingLava","isSubmergedInWater","setFuseSpeed","getFuseSpeed","isCharged","getScale","lookAt","onKilledOther","tick","tickMovement","tickLiving","interact","damage","attack","getTargetInRange","getPathfindingFavor","applyKnockback","onLanding","markDead","writeNbt","readNbt","write","read","canSpawn","canDespawn","getStandingEyeHeight","getPassengerRidingHeight","updatePassengerPosition","getRandomSound","getHurtSound","getDeathSound","onKilledBy","getLimitPerChunk","travel","move","checkWaterCollisions","isOnLadder","isMovementBlocked","isImmobile","isPushable","onCollision","isCollidable","dropItems","getDroppedItemId","getSoundVolume","getTexture","getShadowRadius","canBreatheInWater","processServerEntityStatus","onPlayerInteraction","initDataTracker","canSee","pathingUpdate","resetAttack","getHeldItem","isInsideWall","fall","applyDamage","setOnFire","scheduleVelocityUpdate","getEyeHeight","setPosition","setPositionAndAngles","setPositionAndAnglesAvoidEntities","setRotation","onStruckByLightning","animateSpawn","jump","getMinAmbientSoundDelay","bypassesSteppingEffects","toNbtList","tickRiding","addVelocity","shouldRender");
+    private static final Set<String> SUPPORTED=Set.of("isTouchingLava","isSubmergedInWater","setFuseSpeed","getFuseSpeed","isCharged","getScale","lookAt","onKilledOther","tick","tickMovement","tickLiving","interact","damage","attack","getTargetInRange","getPathfindingFavor","applyKnockback","onLanding","markDead","writeNbt","readNbt","write","read","canSpawn","canDespawn","getStandingEyeHeight","getPassengerRidingHeight","updatePassengerPosition","getRandomSound","getHurtSound","getDeathSound","onKilledBy","getLimitPerChunk","travel","move","checkWaterCollisions","isOnLadder","isMovementBlocked","isImmobile","isPushable","onCollision","isCollidable","dropItems","getDroppedItemId","getSoundVolume","getTexture","getShadowRadius","canBreatheInWater","processServerEntityStatus","onPlayerInteraction","initDataTracker","canSee","pathingUpdate","resetAttack","getHeldItem","isInsideWall","fall","applyDamage","setOnFire","scheduleVelocityUpdate","getEyeHeight","setPosition","setPositionAndAngles","setPositionAndAnglesAvoidEntities","setRotation","onStruckByLightning","animateSpawn","jump","getMinAmbientSoundDelay","bypassesSteppingEffects","toNbtList","tickRiding","addVelocity","shouldRender","getMaxLookPitchChange","getFlag","setFlag");
     private AnimalsB173(){}
     private static boolean api(Class<?> c){return c.getName().startsWith("legacyconnector.")||c.getName().startsWith("legacyconnector_synth.");}
     public static boolean supports(Class<?> c){return LivingEntity.class.isAssignableFrom(c)&&!nativeCow(c)&&unsupportedBehaviour(c)==null;}
@@ -70,7 +71,7 @@ public final class AnimalsB173 {
         String key=owner.substring(prefix.length(),owner.length()-"$$Missing".length()).replace('/','.')+"."+method.substring(5);
         try{
             Class<?> accessor=Class.forName(owner.replace('/','.'),false,original.getClassLoader());
-            Method getter=accessor.getDeclaredMethod(method);
+            Method getter=Declared.method(accessor, method);
             if(!Modifier.isStatic(getter.getModifiers())||!org.objectweb.asm.Type.getMethodDescriptor(getter).equals(descriptor))return false;
             Object value=VanillaB173.resolveStatic(key,accessor);
             return value!=null&&getter.getReturnType().isInstance(value);
@@ -93,12 +94,12 @@ public final class AnimalsB173 {
             String why=unsupportedBehaviour(c);if(why!=null){LOG.warn("Beta animal {} not hosted: {}",c.getName(),why);continue;}
             why=AnimalRenderStateB173.unsupportedReason(c);
             if(why!=null||!RenderersB173.supports(c)){LOG.warn("Beta animal {} not hosted: {}",c.getName(),why!=null?why:"no supported original renderer");continue;}
-            try{c.getConstructor(legacyconnector.vb1_7_3.net.minecraft.world.World.class);}catch(NoSuchMethodException e){LOG.warn("Beta animal {} has no public World constructor",c.getName());continue;}
+            try{Declared.publicConstructor(c, legacyconnector.vb1_7_3.net.minecraft.world.World.class);}catch(NoSuchMethodException e){LOG.warn("Beta animal {} has no public World constructor",c.getName());continue;}
             String path=r.name().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9/._-]+","_");if(path.isEmpty())path="entity_"+r.id();
             var id=ResourceLocation.fromNamespaceAndPath(r.mod().modernId,path);if(BuiltInRegistries.ENTITY_TYPE.containsKey(id))continue;
             EntityType<LegacyB173Animal> type=EntityType.Builder.<LegacyB173Animal>of((t,l)->new LegacyB173Animal(t,l,null),category(c)).sized(.6F,1.8F).clientTrackingRange(10).build(id.toString());
             LegacyRegistrar.register(BuiltInRegistries.ENTITY_TYPE,id,type);BridgeB173.entityName(id,r.name());Info info=new Info(r,type);BY_CLASS.put(c,info);BY_TYPE.put(type,info);
-            LOG.info("Hosted original Beta animal {} as {} with its original renderer",c.getName(),id);
+            LOG.info("Hosted original Beta animal {} as {} with {}",c.getName(),id,RenderersB173.registered(c)?"its original renderer":"the renderer of its base-game class");
         }
     }
     public static MobCategory category(Class<?> type){

@@ -3,6 +3,7 @@ package org.kylebeep.legacyconnector.vb1_7_3;
 import legacyconnector.vb1_7_3.net.minecraft.entity.Entity;
 import legacyconnector.vb1_7_3.net.minecraft.entity.PathAwareEntity;
 import legacyconnector.vb1_7_3.net.minecraft.world.World;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /** Stable entity identities within callbacks, with weakly held ordinary views between callbacks. */
 public final class EntityViewsB173 {
@@ -120,7 +121,7 @@ public final class EntityViewsB173 {
             var fields=new java.util.ArrayList<java.lang.reflect.Field>();
             try{
                 for(Class<?> c=type;c!=null&&Entity.class.isAssignableFrom(c);c=c.getSuperclass()){
-                    for(var field:c.getDeclaredFields())if(!java.lang.reflect.Modifier.isStatic(field.getModifiers())&&Entity.class.isAssignableFrom(field.getType())){field.setAccessible(true);fields.add(field);}
+                    for(var field:Declared.fields(c))if(!java.lang.reflect.Modifier.isStatic(field.getModifiers())&&Entity.class.isAssignableFrom(field.getType())){field.setAccessible(true);fields.add(field);}
                 }
                 return java.util.List.copyOf(fields);
             }catch(RuntimeException|LinkageError error){throw new IllegalStateException("Cannot inspect retained Beta entity references of "+type.getName(),error);}
@@ -159,6 +160,7 @@ public final class EntityViewsB173 {
     public static Entity wrap(net.minecraft.world.entity.Entity modern) {
         if (modern == null) return null;
         if (modern instanceof B173EntityHost host && host.legacy()!=null) {
+            host.legacy().id=modern.getId(); // the id both sides of a connection know the entity by, as Beta's was
             VIEWS.put(modern,host.legacy());
             if (host.callbackActive()) return host.legacy();
             if (!TOUCHED.get().containsKey(modern)) host.syncView();
@@ -228,6 +230,9 @@ public final class EntityViewsB173 {
         if(modern instanceof net.minecraft.world.entity.item.PrimedTnt)return new legacyconnector.vb1_7_3.net.minecraft.entity.TntEntity(world);
         if(modern instanceof net.minecraft.world.entity.item.FallingBlockEntity)return new legacyconnector.vb1_7_3.net.minecraft.entity.FallingBlockEntity(world);
         if(modern instanceof net.minecraft.world.entity.monster.Creeper)return new legacyconnector.vb1_7_3.net.minecraft.entity.mob.CreeperEntity(world);
+        if(modern instanceof net.minecraft.world.entity.monster.Ghast)return new legacyconnector.vb1_7_3.net.minecraft.entity.mob.GhastEntity(world);
+        // a magma cube extends the slime but is no Beta mob
+        if(modern instanceof net.minecraft.world.entity.monster.Slime&&!(modern instanceof net.minecraft.world.entity.monster.MagmaCube))return new legacyconnector.vb1_7_3.net.minecraft.entity.mob.SlimeEntity(world);
         if(modern instanceof net.minecraft.world.entity.monster.ZombifiedPiglin)return new legacyconnector.vb1_7_3.net.minecraft.entity.mob.PigZombieEntity(world);
         if(modern instanceof net.minecraft.world.entity.monster.Zombie)return new legacyconnector.vb1_7_3.net.minecraft.entity.mob.ZombieEntity(world);
         if(modern instanceof net.minecraft.world.entity.monster.AbstractSkeleton)return new legacyconnector.vb1_7_3.net.minecraft.entity.mob.SkeletonEntity(world);
@@ -242,6 +247,7 @@ public final class EntityViewsB173 {
         return new Entity(world) {};
     }
     private static Entity touch(net.minecraft.world.entity.Entity modern,Entity view) {
+        view.id=modern.getId();
         TOUCHED.get().putIfAbsent(modern,new Touched(view,view.velocityX,view.velocityY,view.velocityZ,view.onGround,view instanceof PathAwareEntity p?p.target:null,
                 modern instanceof B173LivingHost host?HostState.of(host.legacy()):null,
                 modern instanceof B173EntityHost&&!(modern instanceof B173LivingHost)?NeutralState.of(view):null,extra(view),

@@ -1,6 +1,7 @@
 package org.kylebeep.legacyconnector.v1_12_2.entity;
 
 import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
+import legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122;
 
 /**
@@ -28,6 +29,31 @@ public final class HostForwards1122 {
         }
     }
 
+    /** {@code doBlockCollisions}: true when the mod's method ran in place of the modern one. */
+    public static boolean blockCollisions(Entity legacy) {
+        return declares(legacy, "doBlockCollisions") && run(legacy, "doBlockCollisions", () -> {
+            legacy.mcc$doBlockCollisions();
+            return Boolean.TRUE;
+        }) != null;
+    }
+
+    /** {@code onInsideBlock}, asked for each block the entity stands in, after the block's own answer. */
+    public static void insideBlock(Entity legacy, net.minecraft.world.level.block.state.BlockState state) {
+        if (declares(legacy, "onInsideBlock", legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState.class)) run(legacy, "onInsideBlock", () -> {
+            legacy.mcc$onInsideBlock(org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(state));
+            return Boolean.TRUE;
+        });
+    }
+
+    /** {@code applyOrientationToEntity}: true when the vehicle took the rider's turn (a boat's own keeps the rider within 105 degrees of the bow). */
+    public static boolean riderTurned(Entity legacy, net.minecraft.world.entity.Entity passenger) {
+        Entity rider = legacy == null ? null : EntityBridge1122.wrap(passenger);
+        return rider != null && run(legacy, "applyOrientationToEntity", () -> {
+            legacy.applyOrientationToEntity(rider);
+            return Boolean.TRUE;
+        }) != null;
+    }
+
     /** Forge 1.12.2's {@code onAddedToWorld}, after the modern entity joined its level. */
     public static void added(Entity legacy) {
         if (declares(legacy, "onAddedToWorld")) run(legacy, "onAddedToWorld", () -> {
@@ -53,18 +79,22 @@ public final class HostForwards1122 {
 
     /** {@code canBeRidden(vehicle)}, asked of the rider when it mounts: whether it may ride that vehicle (the modern {@code canRide}). */
     public static Boolean canRide(Entity legacy, net.minecraft.world.entity.Entity vehicle) {
-        if (!declares(legacy, "canBeRidden", Entity.class)) return null;
+        if (!declares(legacy, "canBeRidden", Entity.class)) {
+            // the wither and the dragon ride nothing, and neither does a mod's mob built on them
+            return legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.boss.EntityWither
+                    || legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.boss.EntityDragon ? Boolean.FALSE : null;
+        }
         Entity mount = vehicle == null ? null : EntityBridge1122.wrap(vehicle);
         return (Boolean) run(legacy, "canBeRidden", () -> legacy.mcc$canBeRidden(mount));
     }
 
     /**
-     * {@code EntityLiving.canBeLeashedTo(player)}, asked when a player uses a lead on the entity; null when the class does not override it
+     * {@code EntityLiving.canBeLeashedTo(player)}, asked when a player uses a lead on the entity; null when neither the class nor the mob it extends overrides it
      * (the modern check then stands).
      */
     public static Boolean leashableBy(Entity legacy, net.minecraft.world.entity.player.Player player) {
         if (!(legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving living)
-                || !declares(legacy, "canBeLeashedTo", legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.class)) return null;
+                || !Hosts1122.answers(legacy.getClass(), "canBeLeashedTo", legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.class)) return null;
         if (!(EntityBridge1122.wrap(player) instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer holder)) return null;
         return (Boolean) run(legacy, "canBeLeashedTo", () -> living.canBeLeashedTo(holder));
     }
@@ -101,9 +131,35 @@ public final class HostForwards1122 {
         }
     }
 
+    /**
+     * A rider that no longer rides {@code host} but is still among its riders after the mod's {@code removePassenger} ran (an override that does not call
+     * the default). The game follows both directions; such a rider that is mounted later makes an endless circle.
+     */
+    public static boolean leftOver(net.minecraft.world.entity.Entity host, net.minecraft.world.entity.Entity passenger) {
+        return passenger.getVehicle() != host && host.hasPassenger(passenger);
+    }
+
+    /**
+     * Where a rider that answers {@code getYOffset} itself sits on {@code vehicle}: 1.12.2 put its feet at the vehicle's y plus the vehicle's mounted offset
+     * plus the rider's own offset, whatever the vehicle was (a kite worn by a player sits at the player's feet). The game takes this point off the seat.
+     */
+    public static net.minecraft.world.phys.Vec3 seat(Entity legacy, net.minecraft.world.entity.Entity host, net.minecraft.world.entity.Entity vehicle,
+            net.minecraft.world.phys.Vec3 modern) {
+        if (vehicle == null || !declares(legacy, "getYOffset")) return modern;
+        Entity mount = EntityBridge1122.wrap(vehicle);
+        if (mount == null) return modern;
+        Object y = run(legacy, "getYOffset", () -> mount.getMountedYOffset() + legacy.getYOffset());
+        return y == null ? modern : new net.minecraft.world.phys.Vec3(modern.x, vehicle.getPassengerRidingPosition(host).y - vehicle.getY() - (Double) y, modern.z);
+    }
+
     /** Whether the modern removePassenger runs because the mod's own method called its default. */
     public static boolean removing() {
         return IN_REMOVE.get();
+    }
+
+    /** {@code shouldSetPosAfterLoading}: true but for the hanging entities, which place themselves while they read their data; null leaves it to the game. */
+    public static Boolean setsPosAfterLoading(Entity legacy) {
+        return legacy == null ? null : (Boolean) run(legacy, "shouldSetPosAfterLoading", legacy::mcc$setsPosAfterLoading);
     }
 
     /** Forge's {@code canRiderInteract}: a rider may hit and use things around it. */
@@ -113,7 +169,9 @@ public final class HostForwards1122 {
 
     /** {@code shouldDismountInWater(rider)}: whether the rider is thrown off under water. */
     public static Boolean dismountsUnderwater(Entity legacy, net.minecraft.world.entity.Entity passenger) {
-        if (!declares(legacy, "shouldDismountInWater", Entity.class)) return null;
+        if (legacy == null) return null;
+        // the default: living mounts let the rider go
+        if (!declares(legacy, "shouldDismountInWater", Entity.class)) return legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase;
         Entity rider = passenger == null ? null : EntityBridge1122.wrap(passenger);
         return (Boolean) run(legacy, "shouldDismountInWater", () -> legacy.mcc$shouldDismountInWater(rider));
     }
@@ -148,6 +206,34 @@ public final class HostForwards1122 {
             active.remove(active.size() - 1);
             active.remove(active.size() - 1);
         }
+    }
+
+    /** {@code isInLava}: whether the entity is in lava. */
+    public static Boolean inLava(Entity legacy) {
+        return declares(legacy, "isInLava") ? (Boolean) guarded(legacy, "isInLava", legacy::isInLava) : null;
+    }
+
+    /** The shim's classes that light themselves (magma cube, blaze, wither, fireball, orb...): what a mod's subclass inherits. */
+    private static final ClassValue<Boolean> LIT = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            Class<?> c = type;
+            while (c != null && !c.getName().startsWith("legacyconnector.")) c = c.getSuperclass();
+            try {
+                return c != null && c.getMethod("getBrightnessForRender").getDeclaringClass() != Entity.class;
+            } catch (NoSuchMethodException | LinkageError e) {
+                return false;
+            }
+        }
+    };
+
+    /**
+     * {@code getBrightnessForRender} of an entity whose class (the mod's, or the old game's below it) lights itself: the light the old render manager drew it
+     * with, full when it burns. The packing (sky &lt;&lt; 20 | block &lt;&lt; 4) is the modern one. Null: the light where it stands.
+     */
+    public static Integer brightness(Entity legacy) {
+        if (legacy == null || !declares(legacy, "getBrightnessForRender") && !LIT.get(legacy.getClass())) return null;
+        return (Integer) guarded(legacy, "getBrightnessForRender", () -> legacy.isBurning() ? 15728880 : legacy.getBrightnessForRender());
     }
 
     /** {@code canBeAttackedWithItem}: whether a player's hit reaches the entity (the modern {@code isAttackable}). */
@@ -187,6 +273,20 @@ public final class HostForwards1122 {
                 () -> legacy.getExplosionResistance(view, legacy.getEntityWorld(), legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.mcc$of(pos), old));
     }
 
+    /** Whether the legacy class answers {@code canPassengerSteer} itself (1.12.2's travel ran on the server whatever it answered). */
+    public static boolean ownSteering(Entity legacy) {
+        return declares(legacy, "canPassengerSteer");
+    }
+
+    /**
+     * Whether a rider named by {@code getControllingPassenger} moves the mount. 1.12.2 let a player do that only while the mob's {@code canBeSteered} said yes (a mount
+     * that follows food on a stick, a saddle, a tame animal); the mob walked by itself otherwise. The game's own mounts name no controlling rider then.
+     */
+    public static boolean steers(Entity legacy, net.minecraft.world.entity.LivingEntity rider) {
+        if (!(rider instanceof net.minecraft.world.entity.player.Player) || !(legacy instanceof EntityLiving mob) || ownSteering(legacy)) return true;
+        return !Boolean.FALSE.equals(guarded(legacy, "canBeSteered", mob::canBeSteered));
+    }
+
     /** {@code canPassengerSteer}: this side moves the entity (its rider steers it here); the modern {@code isControlledByLocalInstance}. */
     public static Boolean steeredHere(Entity legacy) {
         return declares(legacy, "canPassengerSteer") ? (Boolean) guarded(legacy, "canPassengerSteer", legacy::canPassengerSteer) : null;
@@ -221,7 +321,10 @@ public final class HostForwards1122 {
      * and carts against pushable entities); the modern {@code canCollideWith}.
      */
     public static boolean collidesWith(Entity legacy, net.minecraft.world.entity.Entity other) {
-        if (other == null || !declares(legacy, "getCollisionBox", Entity.class)) return false;
+        // the layer's own boats and carts answer as the game's did; the rest of its classes have no such box
+        boolean vehicle = legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityMinecart
+                || legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityBoat;
+        if (other == null || !vehicle && !declares(legacy, "getCollisionBox", Entity.class)) return false;
         Entity view = EntityBridge1122.wrap(other);
         return view != null && guarded(legacy, "getCollisionBox", () -> legacy.getCollisionBox(view)) != null;
     }
@@ -232,8 +335,17 @@ public final class HostForwards1122 {
         return (Boolean) guarded(legacy, "canDropLoot", living::mcc$canDropLoot);
     }
 
-    /** {@code canBeHitWithPotion} of a living entity (the modern {@code isAffectedByPotions}). */
+    /** {@code isPreventingPlayerRest} of a hostile mob: yes unless the mod's class says otherwise, a zombie pigman only while it is angry. */
+    public static boolean keepsAwake(Entity legacy, legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer sleeper) {
+        if (!(legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityMob mob)) return false;
+        if (mob instanceof legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityPigZombie pigman
+                && !declares(legacy, "isPreventingPlayerRest", legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.class)) return pigman.isAngry();
+        return !Boolean.FALSE.equals(guarded(legacy, "isPreventingPlayerRest", () -> mob.isPreventingPlayerRest(sleeper)));
+    }
+
+    /** {@code canBeHitWithPotion} of a living entity (the modern {@code isAffectedByPotions}); no armour stand is, a mod's neither. */
     public static Boolean hitByPotions(Entity legacy) {
+        if (legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityArmorStand && !declares(legacy, "canBeHitWithPotion")) return false;
         if (!(legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase living) || !declares(legacy, "canBeHitWithPotion")) return null;
         return (Boolean) guarded(legacy, "canBeHitWithPotion", living::canBeHitWithPotion);
     }
@@ -252,5 +364,39 @@ public final class HostForwards1122 {
         if (!declares(legacy, "getControllingPassenger")) return fallback;
         Object rider = run(legacy, "getControllingPassenger", legacy::getControllingPassenger);
         return rider instanceof Entity r && r.mcc$entity instanceof net.minecraft.world.entity.LivingEntity living ? living : null;
+    }
+
+    /** {@code canRenderOnFire}: whether flames are drawn on the entity. */
+    public static Boolean rendersOnFire(Entity legacy) {
+        return declares(legacy, "canRenderOnFire") ? (Boolean) guarded(legacy, "canRenderOnFire", legacy::canRenderOnFire) : null;
+    }
+
+    /** {@code getSplashSound}: the sound of falling into water. */
+    public static net.minecraft.sounds.SoundEvent splashSound(Entity legacy) {
+        if (!declares(legacy, "getSplashSound")) return null;
+        return guarded(legacy, "getSplashSound", legacy::mcc$splashSound) instanceof legacyconnector.v1_12_2.net.minecraft.util.SoundEvent s ? Sounds1122.modern(s) : null;
+    }
+
+    /** {@code handleWaterMovement}: whether the entity is in water after it; the splash runs when the game's own method finds the entity falling in. */
+    public static Boolean inWater(Entity legacy, Runnable splash) {
+        return declares(legacy, "handleWaterMovement") ? (Boolean) guarded(legacy, "handleWaterMovement", () -> legacy.mcc$handleWater(splash)) : null;
+    }
+
+    /** {@code getMaxFallHeight}: how deep a drop the mob's paths take. */
+    public static Integer maxFall(Entity legacy) {
+        return declares(legacy, "getMaxFallHeight") ? (Integer) guarded(legacy, "getMaxFallHeight", legacy::getMaxFallHeight) : null;
+    }
+
+    private static final Class<?>[] LIVING = {legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase.class};
+
+    /** {@code setRevengeTarget}: true when the mod's method took the attacker (null: forgotten). */
+    public static boolean revenge(Entity legacy, net.minecraft.world.entity.LivingEntity attacker) {
+        if (!(legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase living) || !Hosts1122.answers(legacy.getClass(), "setRevengeTarget", LIVING)) return false;
+        var view = attacker == null ? null : EntityBridge1122.wrap(attacker) instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase l ? l : null;
+        if (attacker != null && view == null) return false;
+        return guarded(legacy, "setRevengeTarget", () -> {
+            living.setRevengeTarget(view);
+            return Boolean.TRUE;
+        }) != null;
     }
 }

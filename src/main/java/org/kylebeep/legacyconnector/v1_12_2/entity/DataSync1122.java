@@ -64,10 +64,14 @@ final class DataSync1122 {
             for (var e : entries) {
                 try {
                     legacy.notifyDataManagerChange(e.getKey());
+                    int old = e.getKey().getId() - legacyconnector.v1_12_2.net.minecraft.entity.DataWatcher.BASE;
+                    if (old >= 0) legacy.onDataWatcherUpdate(old);
                 } catch (RuntimeException | LinkageError ex) {
                     // a mod reacting to a value it cannot handle yet
                 }
             }
+            var watcher = legacy.mcc$dataWatcher;
+            if (watcher != null && !entries.isEmpty()) watcher.mcc$received();
         } catch (Exception | LinkageError e) {
             if (FAILED.add(legacy.getClass())) {
                 LoggerFactory.getLogger("LegacyConnector/Entities").warn("Cannot read the data of {} from the server: {}", legacy.getClass().getName(), e.toString());

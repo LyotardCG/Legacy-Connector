@@ -11,8 +11,8 @@ import net.neoforged.neoforge.event.entity.EntityEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
-import net.neoforged.neoforge.event.entity.player.BonemealEvent;
 import net.neoforged.neoforge.event.entity.player.CriticalHitEvent;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * The long tail of small Forge 1.20.1 event and hook methods whose NeoForge 1.21.1 form changed shape (a float became a
@@ -90,7 +90,8 @@ public final class ForgeApiTail1201 {
         return event.getEffect().value();
     }
 
-    public static BlockState bonemealBlock(BonemealEvent event) {
+    /** Of NeoForge's event; translated mods get the layer's {@code BonemealEvent}, which has {@code getBlock()} itself. */
+    public static BlockState bonemealBlock(net.neoforged.neoforge.event.entity.player.BonemealEvent event) {
         return event.getState();
     }
 
@@ -125,6 +126,13 @@ public final class ForgeApiTail1201 {
 
     public static net.minecraft.world.level.material.Fluid fluidGetRawFluid(net.neoforged.neoforge.fluids.FluidStack stack) {
         return stack.getFluid();
+    }
+
+    /**
+     * Forge's protected {@code FluidStack.updateEmpty()}, which a subclass called after changing its fluid or amount to refresh Forge's cached (private)
+     * empty flag. NeoForge's stack works out {@code isEmpty()} from its fluid and amount on every call, so there is nothing to refresh.
+     */
+    public static void fluidUpdateEmpty(net.neoforged.neoforge.fluids.FluidStack stack) {
     }
 
     // ---- interaction events
@@ -271,7 +279,7 @@ public final class ForgeApiTail1201 {
         if (receiver instanceof net.neoforged.neoforge.network.handling.IPayloadContext context)
             return taskType == Runnable.class ? context.enqueueWork((Runnable) work) : context.enqueueWork((java.util.function.Supplier<?>) work);
         try {
-            java.lang.reflect.Method m = receiver.getClass().getMethod("enqueueWork", taskType);
+            java.lang.reflect.Method m = Declared.publicMethod(receiver.getClass(), "enqueueWork", taskType);
             return (java.util.concurrent.CompletableFuture<?>) m.invoke(receiver, work);
         } catch (java.lang.reflect.InvocationTargetException e) {
             if (e.getCause() instanceof RuntimeException r) throw r;
@@ -452,12 +460,9 @@ public final class ForgeApiTail1201 {
     public static int onApplyBonemeal(net.minecraft.world.entity.player.Player player, net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos,
             net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.item.ItemStack stack) {
         var event = net.neoforged.neoforge.event.EventHooks.fireBonemealEvent(player, level, pos, state, stack);
-        if (event.isCanceled()) return -1;
-        if (event.isSuccessful()) {
-            stack.shrink(1);
-            return 1;
-        }
-        return 0;
+        // NeoForge's setSuccessful cancels the event as well; the bone meal is used up by the handler that set it (PlayerItemEvents1201 for a legacy ALLOW)
+        if (event.isSuccessful()) return 1;
+        return event.isCanceled() ? -1 : 0;
     }
 
     /**
@@ -503,12 +508,16 @@ public final class ForgeApiTail1201 {
 
     public static void firePlayerItemPickupEvent(net.minecraft.world.entity.player.Player player, net.minecraft.world.entity.item.ItemEntity item,
             net.minecraft.world.item.ItemStack copy) {
-        net.neoforged.neoforge.event.EventHooks.fireItemPickupPost(item, player, copy);
+        org.kylebeep.legacyconnector.v1_20_1.PlayerItemEvents1201.firePickup(player, item, copy);
     }
 
-    /** Forge's sleeping time check: an event could allow or deny; without one sleeping is possible at night. 1.21.1 has no such event, so the vanilla rule decides. */
+    /** Forge's sleeping time check: a handler of the event allows or denies; when none answers, sleeping is possible by night. */
     public static boolean fireSleepingTimeCheck(net.minecraft.world.entity.player.Player player, java.util.Optional<net.minecraft.core.BlockPos> sleepingLocation) {
-        return !player.level().isDay();
+        var event = new legacyconnector.v1_20_1.net.minecraftforge.event.entity.player.SleepingTimeCheckEvent(player, sleepingLocation);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
+        var result = event.getResult();
+        return result == legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result.DEFAULT ? !player.level().isDay()
+                : result == legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result.ALLOW;
     }
 
     /** Forge's sleep-in-bed event: a problem that stops the sleep, or null. NeoForge's {@code CanPlayerSleepEvent} answers it. */
@@ -521,12 +530,14 @@ public final class ForgeApiTail1201 {
         return null;
     }
 
-    /** Forge's sapling growth event, fired through NeoForge's block grow feature event; a cancellation shows as the DENY result the old API had. */
+    /** Forge's sapling growth event, fired through NeoForge's block grow feature event; a cancellation shows as the DENY result the old API had, and the
+     * event carries the feature as the handlers left it: Forge's {@code blockGrowFeature} (40 to 47) returned the event it had posted with the caller's feature, and
+     * callers place {@code event.getFeature()}. */
     public static legacyconnector.v1_20_1.net.minecraftforge.event.level.SaplingGrowTreeEvent fireBlockGrowFeature(net.minecraft.world.level.LevelAccessor level,
             net.minecraft.util.RandomSource random, net.minecraft.core.BlockPos pos, net.minecraft.core.Holder<?> feature) {
         @SuppressWarnings({"unchecked", "rawtypes"})
         var real = net.neoforged.neoforge.event.EventHooks.fireBlockGrowFeature(level, random, pos, (net.minecraft.core.Holder) feature);
-        var event = new legacyconnector.v1_20_1.net.minecraftforge.event.level.SaplingGrowTreeEvent(level, random, pos);
+        var event = new legacyconnector.v1_20_1.net.minecraftforge.event.level.SaplingGrowTreeEvent(level, random, pos, real.getFeature());
         if (real.isCanceled()) ForgeApi1201.eventSetResult(event, legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result.DENY);
         return event;
     }
@@ -553,198 +564,98 @@ public final class ForgeApiTail1201 {
 
     /** {@code Ingredient.Value.serialize()} (an item or tag entry as JSON; 1.21.1 describes them through the value codec). */
     public static com.google.gson.JsonObject ingredientValueSerialize(net.minecraft.world.item.crafting.Ingredient.Value value) {
+        // a mod's own value class implemented 1.20.1's abstract serialize(): it still has it, and only it knows its own fields (a counted tag value's
+        // count); the game's value codec knows the item and tag values only and failed on any other
+        java.lang.reflect.Method own = value == null ? null : OWN_VALUE_SERIALIZE.get(value.getClass());
+        if (own != null) {
+            try {
+                return (com.google.gson.JsonObject) own.invoke(value);
+            } catch (ReflectiveOperationException e) {
+                Throwable cause = e instanceof java.lang.reflect.InvocationTargetException ite && ite.getCause() != null ? ite.getCause() : e;
+                if (cause instanceof RuntimeException re) throw re;
+                if (cause instanceof Error er) throw er;
+                throw new IllegalStateException(cause);
+            }
+        }
         com.google.gson.JsonElement json = net.minecraft.world.item.crafting.Ingredient.Value.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE, value)
                 .getOrThrow(msg -> new IllegalStateException(msg));
         return json.getAsJsonObject();
     }
 
-    // ---- mod list
-
-    /**
-     * {@code ModList.get().isLoaded(id)} before FML has built the mod list (a mixin reaching a mod class initializer during the vanilla registry bootstrap, which 1.21.1
-     * runs before any mod loads): the loading list answers, as Forge's mod list was complete from the start.
-     */
-    public static boolean modListIsLoaded(net.neoforged.fml.ModList list, String modId) {
-        if (list != null) {
-            return list.isLoaded(modId) || (!fmlId(modId).equals(modId) && list.isLoaded(fmlId(modId))) || (reservedHostId(modId) != null && list.isLoaded(reservedHostId(modId)));
-        }
-        var loading = net.neoforged.fml.loading.FMLLoader.getLoadingModList();
-        return loading != null && (loading.getModFileById(modId) != null || loading.getModFileById(fmlId(modId)) != null
-                || (reservedHostId(modId) != null && loading.getModFileById(reservedHostId(modId)) != null));
-    }
-
-    /**
-     * The FML id a hosted 1.20.1 mod with a reserved id loads under ({@code computercraft} -> {@code computercraft_legacy}, the loader's reserved id
-     * units), or null for any other id. Native mods do not see that copy; legacy code does, also when the id reaches {@code ModList} as a value (a mod's
-     * own {@code isModLoaded(String)} helper), which the loader's constant rewrite cannot follow.
-     */
-    static String reservedHostId(String modId) {
-        if (modId == null) return null;
-        String id = modId.toLowerCase(java.util.Locale.ROOT);
-        return org.kylebeep.legacyconnector.core.Ids.reserved(id) ? org.kylebeep.legacyconnector.core.Ids.modernModId(id) : null;
-    }
-
-    private static final java.util.regex.Pattern VALID_MOD_ID = java.util.regex.Pattern.compile("^[a-z][a-z0-9_]{1,63}$");
-
-    /**
-     * The id a mod declared with {@code -} or {@code .} (Forge 1.16 allowed them) loads under: lower case, {@code -} and {@code .} as {@code _} (the
-     * loader's ModIdChars1201 makes the same change in mods.toml; the original stays the mod's namespace). Legacy code still asks for the original id.
-     */
-    public static String fmlId(String modId) {
-        if (modId == null || VALID_MOD_ID.matcher(modId).matches()) return modId;
-        String fixed = modId.toLowerCase(java.util.Locale.ROOT).replace('-', '_').replace('.', '_');
-        return VALID_MOD_ID.matcher(fixed).matches() ? fixed : modId;
-    }
-
-    /** {@code ModList.getModContainerById(id)}, also for an id Forge 1.16 allowed and NeoForge loads under its valid form ({@link #fmlId}). */
-    public static java.util.Optional<? extends net.neoforged.fml.ModContainer> modContainerById(net.neoforged.fml.ModList list, String modId) {
-        var c = list.getModContainerById(modId);
-        if (c.isEmpty() && !fmlId(modId).equals(modId)) c = list.getModContainerById(fmlId(modId));
-        String hosted = c.isEmpty() ? reservedHostId(modId) : null;
-        return hosted == null ? c : list.getModContainerById(hosted);
-    }
-
-    /**
-     * {@code LoadingModList.getModFileById("forge")}: Forge's own mod file (a mixin config plugin reading the Forge version before deciding which compatibility mixins
-     * apply). NeoForge's file is the same thing under the id {@code neoforge}; its version is answered as the Forge 1.20.1 build ({@link #modFileVersionString}).
-     */
-    public static net.neoforged.fml.loading.moddiscovery.ModFileInfo loadingFileById(net.neoforged.fml.loading.LoadingModList list, String modId) {
-        if ("forge".equals(modId)) return list.getModFileById("neoforge");
-        var f = list.getModFileById(modId);
-        return f != null || fmlId(modId).equals(modId) ? f : list.getModFileById(fmlId(modId));
-    }
-
-    /** {@code ModFileInfo.versionString()}: NeoForge's own file reports the Forge 1.20.1 version (mods gate on "47.x or higher"), any other file its own. */
-    public static String modFileVersionString(net.neoforged.fml.loading.moddiscovery.ModFileInfo file) {
-        for (var mod : file.getMods()) {
-            if ("neoforge".equals(mod.getModId())) return legacyconnector.v1_20_1.net.minecraftforge.versions.forge.ForgeVersion.FORGE_VERSION;
-        }
-        return file.versionString();
-    }
-
-    /**
-     * Forge 1.20.1's {@code ModFileScanData.getTargets()}: the mods of the scanned file by id (Forge mapped each to its language loader). NeoForge has no
-     * such map; mods use it to ask whether a scan belongs to a mod ({@code getTargets().get(modId) != null}, Titanium's plugin and annotation lookup), so
-     * the file's own mods answer, each with its mod info as the non-null value.
-     */
-    public static java.util.Map<String, Object> scanDataTargets(net.neoforged.neoforgespi.language.ModFileScanData data) {
-        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
-        for (net.neoforged.neoforgespi.language.IModFileInfo file : data.getIModInfoData()) {
-            for (net.neoforged.neoforgespi.language.IModInfo mod : file.getMods()) out.putIfAbsent(mod.getModId(), mod);
-        }
-        return java.util.Collections.unmodifiableMap(out);
-    }
-
-    /** The layer's own mod id: its annotated classes (plugins of native mods' APIs) are never a legacy mod's to load. */
-    static final String LAYER_MOD_ID = "legacyconnector";
-
-    /**
-     * {@code ModList.get().getAllScanData()} for a 1.20.1 mod: every mod file's scan data but the layer's own. A legacy library that loads the classes
-     * carrying its annotation (a tooltip library's plugin annotation, say) otherwise finds the layer's plugins for the NATIVE build of that library,
-     * written against its newer API, and fails to load them ("Error loading plugin ... NoClassDefFoundError" for a class the legacy API lacks).
-     */
-    public static java.util.List<net.neoforged.neoforgespi.language.ModFileScanData> allScanData(net.neoforged.fml.ModList list) {
-        return withoutMod(list.getAllScanData(), LAYER_MOD_ID);
-    }
-
-    static java.util.List<net.neoforged.neoforgespi.language.ModFileScanData> withoutMod(
-            java.util.List<net.neoforged.neoforgespi.language.ModFileScanData> all, String modId) {
-        java.util.List<net.neoforged.neoforgespi.language.ModFileScanData> out = new java.util.ArrayList<>(all.size());
-        for (net.neoforged.neoforgespi.language.ModFileScanData data : all) {
-            if (!scanDataTargets(data).containsKey(modId)) out.add(data);
-        }
-        return out.size() == all.size() ? all : java.util.Collections.unmodifiableList(out);
-    }
-
-    /** {@code ModList.get().getModFileById(id)}, with the same early fallback as {@link #modListIsLoaded}. */
-    public static net.neoforged.neoforgespi.language.IModFileInfo modListFileById(net.neoforged.fml.ModList list, String modId) {
-        if (list != null) {
-            var f = list.getModFileById(modId);
-            return f != null || fmlId(modId).equals(modId) ? f : list.getModFileById(fmlId(modId));
-        }
-        var loading = net.neoforged.fml.loading.FMLLoader.getLoadingModList();
-        if (loading == null) return null;
-        var f = loading.getModFileById(modId);
-        return f != null || fmlId(modId).equals(modId) ? f : loading.getModFileById(fmlId(modId));
-    }
-
-
-    /** {@code ModList.getModContainerByObject(mod)} (removed in NeoForge): the container whose jar holds the class of the mod instance. */
-    public static java.util.Optional<? extends net.neoforged.fml.ModContainer> modContainerByObject(net.neoforged.fml.ModList list, Object mod) {
-        if (mod == null) return java.util.Optional.empty();
-        String name = mod.getClass().getName();
-        for (net.neoforged.fml.ModContainer c : list.getSortedMods()) {
-            var scan = c.getModInfo().getOwningFile().getFile().getScanResult();
-            if (scan == null) continue;
-            for (var data : scan.getClasses()) {
-                if (data.clazz().getClassName().equals(name)) return java.util.Optional.of(c);
+    /** The {@code serialize()} a value class of a mod declares (1.20.1's abstract method of {@code Ingredient.Value}), or null for the game's own values. */
+    private static final ClassValue<java.lang.reflect.Method> OWN_VALUE_SERIALIZE = new ClassValue<>() {
+        @Override
+        protected java.lang.reflect.Method computeValue(Class<?> type) {
+            for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+                if (c.getName().startsWith("net.minecraft.") || c.getName().startsWith("net.neoforged.")) return null;
+                try {
+                    java.lang.reflect.Method m = Declared.method(c, "serialize");
+                    if (!com.google.gson.JsonObject.class.isAssignableFrom(m.getReturnType()) || java.lang.reflect.Modifier.isAbstract(m.getModifiers())) continue;
+                    org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat.setAccessible(m, true);
+                    return m;
+                } catch (NoSuchMethodException ignored) {
+                    // look in the superclass
+                }
             }
+            return null;
         }
-        return java.util.Optional.empty();
+    };
+
+    // ---- mod list: in Early1201, which loads no game class; these keep the old names
+
+    /** {@link Early1201#modListIsLoaded}. */
+    public static boolean modListIsLoaded(net.neoforged.fml.ModList list, String modId) {
+        return Early1201.modListIsLoaded(list, modId);
     }
 
-    // ---- the mods folder
-
-    /**
-     * Forge 1.20.1 loaded every mod from {@code mods/}; Legacy Connector takes 1.20.1 jars from {@code mods/1.20.1/}. A mod that finds its own jar (or
-     * its add-ons' jars) by listing the mods folder ({@code new File("./mods").listFiles()}, {@code Files.list}) sees the jars of that subfolder too,
-     * after the folder's own entries, as it did on Forge. Any other folder lists as before.
-     */
-    public static java.io.File[] fileListFiles(java.io.File dir) {
-        return withLegacyJars(dir, dir.listFiles(), f -> true, modsDir());
+    /** {@link Early1201#fmlId}. */
+    public static String fmlId(String modId) {
+        return Early1201.fmlId(modId);
     }
 
-    public static java.io.File[] fileListFiles(java.io.File dir, java.io.FileFilter filter) {
-        return withLegacyJars(dir, dir.listFiles(filter), f -> filter == null || filter.accept(f), modsDir());
+    /** {@link Early1201#modInfoDisplayName}. */
+    public static String modInfoDisplayName(net.neoforged.neoforgespi.language.IModInfo info) {
+        return Early1201.modInfoDisplayName(info);
     }
 
-    public static java.io.File[] fileListFiles(java.io.File dir, java.io.FilenameFilter filter) {
-        return withLegacyJars(dir, dir.listFiles(filter), f -> filter == null || filter.accept(f.getParentFile(), f.getName()), modsDir());
+    /** {@link Early1201#modInfoVersion}. */
+    public static org.apache.maven.artifact.versioning.ArtifactVersion modInfoVersion(net.neoforged.neoforgespi.language.IModInfo info) {
+        return Early1201.modInfoVersion(info);
     }
 
-    public static java.util.stream.Stream<java.nio.file.Path> filesList(java.nio.file.Path dir) throws java.io.IOException {
-        return filesList(dir, modsDir());
+    /** {@link Early1201#modContainerById}. */
+    public static java.util.Optional<? extends net.neoforged.fml.ModContainer> modContainerById(net.neoforged.fml.ModList list, String modId) {
+        return Early1201.modContainerById(list, modId);
     }
 
-    static java.util.stream.Stream<java.nio.file.Path> filesList(java.nio.file.Path dir, java.nio.file.Path mods) throws java.io.IOException {
-        java.util.stream.Stream<java.nio.file.Path> own = java.nio.file.Files.list(dir);
-        // a folder inside a jar (a mod listing its own bundled packs) is never the mods folder, and has no File to compare
-        if (mods == null || dir.getFileSystem() != java.nio.file.FileSystems.getDefault() || !sameDir(dir.toFile(), mods)) return own;
-        java.nio.file.Path legacy = mods.resolve(LEGACY_FOLDER);
-        if (!java.nio.file.Files.isDirectory(legacy)) return own;
-        // the subfolder's paths under the caller's own spelling of the mods folder (a relative "./mods" stays relative)
-        java.util.List<java.nio.file.Path> extra = new java.util.ArrayList<>();
-        try (java.util.stream.Stream<java.nio.file.Path> s = java.nio.file.Files.list(legacy)) {
-            s.filter(java.nio.file.Files::isRegularFile).forEach(f -> extra.add(dir.resolve(LEGACY_FOLDER).resolve(f.getFileName().toString())));
-        }
-        return java.util.stream.Stream.concat(own, extra.stream()).onClose(own::close);
+    /** {@link Early1201#loadingFileById}. */
+    public static net.neoforged.fml.loading.moddiscovery.ModFileInfo loadingFileById(net.neoforged.fml.loading.LoadingModList list, String modId) {
+        return Early1201.loadingFileById(list, modId);
     }
 
-    static final String LEGACY_FOLDER = "1.20.1";
-
-    static java.io.File[] withLegacyJars(java.io.File dir, java.io.File[] listed, java.util.function.Predicate<java.io.File> accept, java.nio.file.Path mods) {
-        if (listed == null || mods == null || !sameDir(dir, mods)) return listed;
-        java.io.File[] legacy = new java.io.File(dir, LEGACY_FOLDER).listFiles(java.io.File::isFile);
-        if (legacy == null || legacy.length == 0) return listed;
-        java.util.List<java.io.File> all = new java.util.ArrayList<>(java.util.Arrays.asList(listed));
-        for (java.io.File f : legacy) if (accept.test(f)) all.add(f);
-        return all.toArray(new java.io.File[0]);
+    /** {@link Early1201#scanDataTargets}. */
+    public static java.util.Map<String, Object> scanDataTargets(net.neoforged.neoforgespi.language.ModFileScanData data) {
+        return Early1201.scanDataTargets(data);
     }
 
-    private static boolean sameDir(java.io.File dir, java.nio.file.Path mods) {
-        try {
-            return dir.toPath().toAbsolutePath().normalize().equals(mods);
-        } catch (RuntimeException e) {
-            return false;
-        }
+    /** {@link Early1201#allScanData}. */
+    public static java.util.List<net.neoforged.neoforgespi.language.ModFileScanData> allScanData(net.neoforged.fml.ModList list) {
+        return Early1201.allScanData(list);
     }
 
-    private static java.nio.file.Path modsDir() {
-        try {
-            return net.neoforged.fml.loading.FMLPaths.MODSDIR.get().toAbsolutePath().normalize();
-        } catch (RuntimeException | LinkageError e) {
-            return null;   // FML paths not set up (a test, a tool run outside the game): nothing to add
-        }
+    /** {@link Early1201#modListFileById}. */
+    public static net.neoforged.neoforgespi.language.IModFileInfo modListFileById(net.neoforged.fml.ModList list, String modId) {
+        return Early1201.modListFileById(list, modId);
+    }
+
+    /** {@link Early1201#modContainerByObject}. */
+    public static java.util.Optional<? extends net.neoforged.fml.ModContainer> modContainerByObject(net.neoforged.fml.ModList list, Object mod) {
+        return Early1201.modContainerByObject(list, mod);
+    }
+
+    /** {@link Early1201#modFileVersionString}. */
+    public static String modFileVersionString(net.neoforged.fml.loading.moddiscovery.ModFileInfo file) {
+        return Early1201.modFileVersionString(file);
     }
 
     /**
@@ -805,5 +716,33 @@ public final class ForgeApiTail1201 {
      */
     public static boolean onLivingTick(net.minecraft.world.entity.LivingEntity entity) {
         return false;
+    }
+
+    // Kept for translations made before these helpers moved to Early1201 (the shim-member snapshot): each forwards there.
+    // New translations call Early1201 directly, so loading this class is no longer needed to list the mods folder.
+    static final String LEGACY_FOLDER = Early1201.LEGACY_FOLDER;
+
+    public static java.io.File[] fileListFiles(java.io.File dir) {
+        return Early1201.fileListFiles(dir);
+    }
+
+    public static java.io.File[] fileListFiles(java.io.File dir, java.io.FileFilter filter) {
+        return Early1201.fileListFiles(dir, filter);
+    }
+
+    public static java.io.File[] fileListFiles(java.io.File dir, java.io.FilenameFilter filter) {
+        return Early1201.fileListFiles(dir, filter);
+    }
+
+    public static java.util.stream.Stream<java.nio.file.Path> filesList(java.nio.file.Path dir) throws java.io.IOException {
+        return Early1201.filesList(dir);
+    }
+
+    static java.util.stream.Stream<java.nio.file.Path> filesList(java.nio.file.Path dir, java.nio.file.Path mods) throws java.io.IOException {
+        return Early1201.filesList(dir, mods);
+    }
+
+    static java.io.File[] withLegacyJars(java.io.File dir, java.io.File[] listed, java.util.function.Predicate<java.io.File> accept, java.nio.file.Path mods) {
+        return Early1201.withLegacyJars(dir, listed, accept, mods);
     }
 }

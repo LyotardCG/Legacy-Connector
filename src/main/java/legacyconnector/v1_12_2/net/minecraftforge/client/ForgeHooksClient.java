@@ -1,13 +1,23 @@
 package legacyconnector.v1_12_2.net.minecraftforge.client;
 
 import java.nio.FloatBuffer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.vecmath.Matrix4f;
 import javax.vecmath.Vector3f;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.BufferBuilder;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.GLAllocation;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.OpenGlHelper;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.Tessellator;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.BakedQuad;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.IBakedModel;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ItemCameraTransforms;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.VertexFormat;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.VertexFormatElement;
 import legacyconnector.v1_12_2.net.minecraft.item.Item;
 import legacyconnector.v1_12_2.net.minecraft.util.BlockRenderLayer;
 import legacyconnector.v1_12_2.net.minecraft.util.EnumFacing;
@@ -43,6 +53,43 @@ public class ForgeHooksClient {
                 new legacyconnector.v1_12_2.net.minecraftforge.client.event.EntityViewRenderEvent.FOVModifier(renderer, entity, state, renderPartialTicks, fov);
         legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
         return event.getFOV();
+    }
+
+    /** Posts FogDensity; the density a handler that cancelled it chose, else -1. */
+    public static float getFogDensity(legacyconnector.v1_12_2.net.minecraft.client.renderer.EntityRenderer renderer,
+            legacyconnector.v1_12_2.net.minecraft.entity.Entity entity, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, float partial, float density) {
+        var event = new legacyconnector.v1_12_2.net.minecraftforge.client.event.EntityViewRenderEvent.FogDensity(renderer, entity, state, partial, density);
+        return legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event) ? event.getDensity() : -1.0F;
+    }
+
+    /** Posts RenderFogEvent after the fog was set up. */
+    public static void onFogRender(legacyconnector.v1_12_2.net.minecraft.client.renderer.EntityRenderer renderer, legacyconnector.v1_12_2.net.minecraft.entity.Entity entity,
+            legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, float partial, int mode, float distance) {
+        legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
+                new legacyconnector.v1_12_2.net.minecraftforge.client.event.EntityViewRenderEvent.RenderFogEvent(renderer, entity, state, partial, mode, distance));
+    }
+
+    /** Loads the post shader registered for the class of the entity being viewed through. */
+    public static void loadEntityShader(legacyconnector.v1_12_2.net.minecraft.entity.Entity entity,
+            legacyconnector.v1_12_2.net.minecraft.client.renderer.EntityRenderer entityRenderer) {
+        var shader = entity == null ? null : legacyconnector.v1_12_2.net.minecraftforge.fml.client.registry.ClientRegistry.getEntityShader(entity.getClass());
+        if (shader != null) entityRenderer.loadShader(shader);
+    }
+
+    /** Posts DrawBlockHighlightEvent; true when a handler cancelled the outline. */
+    public static boolean onDrawBlockHighlight(legacyconnector.v1_12_2.net.minecraft.client.renderer.RenderGlobal context,
+            legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult target, int subID,
+            float partialTicks) {
+        return legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
+                new legacyconnector.v1_12_2.net.minecraftforge.client.event.DrawBlockHighlightEvent(context, player, target, subID, partialTicks));
+    }
+
+    /** A block's model with every face showing the crack texture, for drawing the block being broken. */
+    public static IBakedModel getDamageModel(IBakedModel model, legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureAtlasSprite cracks,
+            legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        var extended = state.getBlock().getExtendedState(state, world, pos);
+        return new legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.SimpleBakedModel.Builder(extended, model, cracks, pos).makeBakedModel();
     }
 
     public static void setRenderLayer(BlockRenderLayer layer) {
@@ -89,6 +136,220 @@ public class ForgeHooksClient {
             }
             MATRIX_BUF.flip();
             legacyconnector.v1_12_2.org.lwjgl.opengl.GL11.glMultMatrix(MATRIX_BUF);
+        }
+    }
+
+    /** 1.8: the matrix of an item transform. The three turns are taken as radians, although a model file gives degrees: that is how Forge had it. */
+    public static Matrix4f getMatrix(legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ItemTransformVec3f transform) {
+        Matrix4f out = new Matrix4f();
+        out.setIdentity();
+        out.setTranslation(new Vector3f(transform.translation.x, transform.translation.y, transform.translation.z));
+        Matrix4f step = new Matrix4f();
+        step.rotY(transform.rotation.y);
+        out.mul(step);
+        step.rotX(transform.rotation.x);
+        out.mul(step);
+        step.rotZ(transform.rotation.z);
+        out.mul(step);
+        step.setIdentity();
+        step.m00 = transform.scale.x;
+        step.m11 = transform.scale.y;
+        step.m22 = transform.scale.z;
+        out.mul(step);
+        return out;
+    }
+
+    /** 1.8: a model rotation's matrix, about the middle of the block. */
+    public static Matrix4f getMatrix(legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelRotation modelRotation) {
+        return modelRotation.getMatrix();
+    }
+
+    /** 1.8: asks the handlers of the block outline; true when one of them took it over. */
+    public static boolean onDrawBlockHighlight(legacyconnector.v1_12_2.net.minecraft.client.renderer.RenderGlobal context,
+            legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult target,
+            int subID, legacyconnector.v1_12_2.net.minecraft.item.ItemStack currentItem, float partialTicks) {
+        return legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
+                new legacyconnector.v1_12_2.net.minecraftforge.client.event.DrawBlockHighlightEvent(context, player, target, subID, currentItem, partialTicks));
+    }
+
+    /** Points the fixed-function array of one vertex element at the buffer and switches it on (what drawing a vertex buffer did for each element). */
+    public static void preDraw(VertexFormatElement.EnumUsage attrType, VertexFormat format, int element, int stride, java.nio.ByteBuffer buffer) {
+        VertexFormatElement attr = format.getElement(element);
+        int count = attr.getElementCount();
+        int constant = attr.getType().getGlConstant();
+        buffer.position(format.getOffset(element));
+        switch (attrType) {
+            case POSITION -> {
+                GlStateManager.glVertexPointer(count, constant, stride, buffer);
+                GlStateManager.glEnableClientState(0x8074);
+            }
+            case NORMAL -> {
+                if (count != 3) throw new IllegalArgumentException("Normal attribute should have the size 3: " + attr);
+                GlStateManager.glNormalPointer(constant, stride, buffer);
+                GlStateManager.glEnableClientState(0x8075);
+            }
+            case COLOR -> {
+                GlStateManager.glColorPointer(count, constant, stride, buffer);
+                GlStateManager.glEnableClientState(0x8076);
+            }
+            case UV -> {
+                OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit + attr.getIndex());
+                GlStateManager.glTexCoordPointer(count, constant, stride, buffer);
+                GlStateManager.glEnableClientState(0x8078);
+                OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+            }
+            case GENERIC -> {
+                org.lwjgl.opengl.GL20.glEnableVertexAttribArray(attr.getIndex());
+                org.lwjgl.opengl.GL20.glVertexAttribPointer(attr.getIndex(), count, constant, false, stride, buffer);
+            }
+            default -> {
+            }
+        }
+    }
+
+    /** Switches the array of {@link #preDraw} off again. */
+    public static void postDraw(VertexFormatElement.EnumUsage attrType, VertexFormat format, int element, int stride, java.nio.ByteBuffer buffer) {
+        VertexFormatElement attr = format.getElement(element);
+        switch (attrType) {
+            case POSITION -> GlStateManager.glDisableClientState(0x8074);
+            case NORMAL -> GlStateManager.glDisableClientState(0x8075);
+            case COLOR -> {
+                GlStateManager.glDisableClientState(0x8076);
+                GlStateManager.resetColor();
+            }
+            case UV -> {
+                OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit + attr.getIndex());
+                GlStateManager.glDisableClientState(0x8078);
+                OpenGlHelper.setClientActiveTexture(OpenGlHelper.defaultTexUnit);
+            }
+            case GENERIC -> org.lwjgl.opengl.GL20.glDisableVertexAttribArray(attr.getIndex());
+            default -> {
+            }
+        }
+    }
+
+    /** Colours the quad added last: its own vertex colours times the ARGB colour. */
+    public static void putQuadColor(BufferBuilder renderer, BakedQuad quad, int color) {
+        VertexFormat format = quad.getFormat();
+        int size = format.getIntegerSize();
+        int offset = format.hasColor() ? format.getColorOffset() / 4 : -1;
+        for (int i = 0; i < 4; i++) {
+            int own = offset < 0 ? -1 : quad.getVertexData()[offset + size * i]; // ABGR
+            renderer.putColorRGBA(renderer.getColorIndex(4 - i), times(color >>> 16, own), times(color >>> 8, own >>> 8), times(color, own >>> 16),
+                    times(color >>> 24, own >>> 24));
+        }
+    }
+
+    private static int times(int a, int b) {
+        return Math.min(255, (int) ((float) (a & 255) * (float) (b & 255) / 255.0F));
+    }
+
+    /**
+     * Draws an item model whose quads carry light of their own or are not shaded: runs of quads alike in both are drawn together, each with the lightmap
+     * raised to its light and the lighting on or off.
+     */
+    public static void renderLitItem(legacyconnector.v1_12_2.net.minecraft.client.renderer.RenderItem ri, IBakedModel model, int color,
+            legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
+        List<BakedQuad> quads = new ArrayList<>();
+        for (EnumFacing side : EnumFacing.values()) quads.addAll(model.getQuads(null, side, 0L));
+        quads.addAll(model.getQuads(null, null, 0L));
+        if (quads.isEmpty()) return;
+        List<BakedQuad> run = new ArrayList<>();
+        int block = 0, sky = 0;
+        boolean shade = true;
+        boolean newLight = false, newShade = false; // what changed where the run began
+        boolean special = false; // the run has light of its own or is not shaded
+        for (int i = 0; i < quads.size(); i++) {
+            BakedQuad quad = quads.get(i);
+            int ownBlock = 0, ownSky = 0;
+            if (quad.getFormat() != DefaultVertexFormats.ITEM && quad.getFormat().hasUvOffset(1)) {
+                LightGatherer light = LightGatherer.INSTANCE;
+                light.reset();
+                quad.pipe(light);
+                ownBlock = light.block;
+                ownSky = light.sky;
+            }
+            boolean ownShade = quad.shouldApplyDiffuseLighting();
+            boolean otherLight = ownBlock != block || ownSky != sky;
+            boolean otherShade = ownShade != shade;
+            if (otherLight || otherShade) {
+                // plain quads before the first special one keep the light the caller set
+                if (i > 0) drawRun(ri, color, stack, run, block, sky, shade, newLight && (special || run.size() < i), newShade);
+                block = ownBlock;
+                sky = ownSky;
+                shade = ownShade;
+                newLight = otherLight;
+                newShade = otherShade;
+                special = block > 0 || sky > 0 || !shade;
+            }
+            run.add(quad);
+        }
+        drawRun(ri, color, stack, run, block, sky, shade, newLight && (special || run.size() < quads.size()), newShade);
+        if (special) {
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, OpenGlHelper.lastBrightnessX, OpenGlHelper.lastBrightnessY);
+            GlStateManager.enableLighting();
+        }
+    }
+
+    /** Draws and empties the run, after setting the lighting and the light where they changed. */
+    private static void drawRun(legacyconnector.v1_12_2.net.minecraft.client.renderer.RenderItem ri, int color, legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack,
+            List<BakedQuad> run, int block, int sky, boolean shade, boolean setLight, boolean setShade) {
+        BufferBuilder buffer = Tessellator.getInstance().getBuffer();
+        buffer.begin(7, DefaultVertexFormats.ITEM);
+        float lastBlock = OpenGlHelper.lastBrightnessX, lastSky = OpenGlHelper.lastBrightnessY;
+        if (setShade) {
+            if (shade) GlStateManager.enableLighting();
+            else GlStateManager.disableLighting();
+        }
+        if (setLight) OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, Math.max(block, lastBlock), Math.max(sky, lastSky));
+        ri.renderQuads(buffer, run, color, stack);
+        Tessellator.getInstance().draw();
+        OpenGlHelper.lastBrightnessX = lastBlock;
+        OpenGlHelper.lastBrightnessY = lastSky;
+        run.clear();
+    }
+
+    /** The light a quad's second texture coordinates hold, in lightmap units (16 a level): the mean of its corners. */
+    private static final class LightGatherer extends legacyconnector.v1_12_2.net.minecraftforge.client.model.pipeline.QuadGatheringTransformer {
+        private static final VertexFormat FORMAT = new VertexFormat().addElement(DefaultVertexFormats.TEX_2F).addElement(DefaultVertexFormats.TEX_2S);
+        static final LightGatherer INSTANCE = new LightGatherer();
+        int block;
+        int sky;
+
+        LightGatherer() {
+            setVertexFormat(FORMAT);
+        }
+
+        /** Forgets the last quad: one without the second coordinates has no light. */
+        void reset() {
+            block = 0;
+            sky = 0;
+            java.util.Arrays.fill(dataLength, (byte) 0);
+        }
+
+        @Override
+        protected void processQuad() {
+            if (dataLength[1] < 2) return;
+            for (int i = 0; i < 4; i++) {
+                block += (int) (quadData[1][i][0] * 0xFFFF / 0x20) * 4;
+                sky += (int) (quadData[1][i][1] * 0xFFFF / 0x20) * 4;
+            }
+        }
+
+        @Override
+        public void setQuadTint(int tint) {
+        }
+
+        @Override
+        public void setQuadOrientation(EnumFacing orientation) {
+        }
+
+        @Override
+        public void setApplyDiffuseLighting(boolean diffuse) {
+        }
+
+        @Override
+        public void setTexture(legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureAtlasSprite texture) {
         }
     }
 
@@ -227,6 +488,27 @@ public class ForgeHooksClient {
         } catch (ReflectiveOperationException | RuntimeException e) {
             return _default;
         }
+    }
+
+    /** 1.8's form: the equipment number (1 feet to 4 head) in place of the slot. */
+    public static legacyconnector.v1_12_2.net.minecraft.client.model.ModelBiped getArmorModel(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase entityLiving,
+            legacyconnector.v1_12_2.net.minecraft.item.ItemStack itemStack, int slot, legacyconnector.v1_12_2.net.minecraft.client.model.ModelBiped _default) {
+        return getArmorModel(entityLiving, itemStack, mcc$slot(slot), _default);
+    }
+
+    /** 1.8's form: the equipment number (1 feet to 4 head) in place of the slot. */
+    public static String getArmorTexture(legacyconnector.v1_12_2.net.minecraft.entity.Entity entity, legacyconnector.v1_12_2.net.minecraft.item.ItemStack armor,
+            String _default, int slot, String type) {
+        return getArmorTexture(entity, armor, _default, mcc$slot(slot), type);
+    }
+
+    private static legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot mcc$slot(int slot) {
+        return (legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot) org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.slotOfIndex(slot);
+    }
+
+    /** 1.8 to 1.10's form, without the off hand's mirroring. */
+    public static IBakedModel handleCameraTransforms(IBakedModel model, ItemCameraTransforms.TransformType cameraTransformType) {
+        return handleCameraTransforms(model, cameraTransformType, false);
     }
 
     /** The item's armour texture ({@code Item.getArmorTexture}), or the default. */

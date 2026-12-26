@@ -23,6 +23,7 @@ public class FurnaceRecipes {
     }
 
     public void addSmeltingRecipe(ItemStack input, ItemStack stack, float experience) {
+        input = org.kylebeep.legacyconnector.v1_10_2.bridge.ZeroSizeStacks1102.ingredient(input);
         smeltingList.put(input, stack);
         experienceList.put(stack, experience);
         RecipeBridge1122.addSmelting(input, stack, experience);

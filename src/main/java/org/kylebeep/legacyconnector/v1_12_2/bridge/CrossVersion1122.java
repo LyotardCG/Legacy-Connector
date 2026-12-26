@@ -69,6 +69,8 @@ public final class CrossVersion1122 {
                 o -> ((legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity) o).mcc$host,
                 o -> {
                     var be = (net.minecraft.world.level.block.entity.BlockEntity) o;
+                    // a block entity hosting a 1.12.2 mod's tile is that tile, with the interfaces another version's code asks it for
+                    if (be instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity own && own.legacy() != null) return own.legacy();
                     return TileViews1122.view(be.getLevel() == null ? null : WorldBridge1122.wrap(be.getLevel()), be);
                 });
         CrossVersion.registerStates(F, new CrossVersion.States() {
@@ -169,6 +171,26 @@ public final class CrossVersion1122 {
             if (e.wildcard()) s = new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(s.getItem(), 1, WILDCARD);
             if (have.add(java.util.List.of(s.getItem(), s.getMetadata()))) out.add(s);
         }
+    }
+
+    private record Foreign(java.util.List<CrossOreDict.Entry> of, java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> stacks) {}
+
+    /** The stacks of {@link #addForeignOres} by name, for {@link #matchesForeign} only: nobody else gets these objects. */
+    private static final java.util.Map<String, Foreign> FOREIGN = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Whether another version registered the stack's item under {@code name}. */
+    public static boolean matchesForeign(String name, legacyconnector.v1_12_2.net.minecraft.item.ItemStack input) {
+        if (name == null || !CrossOreDict.shared(F)) return false;
+        var entries = CrossOreDict.foreign(F, name);
+        if (entries.isEmpty()) return false;
+        Foreign known = FOREIGN.get(name);
+        if (known == null || !known.of().equals(entries)) {
+            java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> stacks = new java.util.ArrayList<>();
+            addForeignOres(name, stacks);
+            FOREIGN.put(name, known = new Foreign(entries, stacks));
+        }
+        for (var s : known.stacks()) if (legacyconnector.v1_12_2.net.minecraftforge.oredict.OreDictionary.itemMatches(s, input, false)) return true;
+        return false;
     }
 
     /** The names other versions registered the item of a 1.12.2 stack under. */
@@ -298,6 +320,31 @@ public final class CrossVersion1122 {
         if (variants != null && !variants.isEmpty()) return variants.get(meta);
         return meta == 0 ? ItemBridge1122.modern(item, 0) : null;
     }
+
+    /**
+     * The first variant of a 1.12.2 item whose subtypes do not list {@code meta}: such a stack is that variant with the value as its legacy
+     * meta ({@code Stacks1122.toModern}); null for an item without subtypes or with durability.
+     */
+    private static net.minecraft.world.item.Item bridgeCarrier(String namespace, String path, int meta) {
+        var item = Registries1122.ITEMS.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(namespace, path));
+        if (item == null || meta <= 0 || !item.getHasSubtypes() || item.isDamageable() || item.getMaxDamage() > 0) return null;
+        java.util.Map<Integer, net.minecraft.world.item.Item> variants = ItemBridge1122.variants(item);
+        return variants == null || variants.isEmpty() || variants.containsKey(meta) ? null : ItemBridge1122.modern(item, meta);
+    }
+
+    /** 1.12.2's items for declared version bridges. */
+    public static final org.kylebeep.legacyconnector.core.crossversion.VersionBridges.Items BRIDGE_ITEMS =
+            new org.kylebeep.legacyconnector.core.crossversion.VersionBridges.Items() {
+                @Override
+                public net.minecraft.world.item.Item item(String namespace, String path, int meta) {
+                    return bridgeItem(namespace, path, meta);
+                }
+
+                @Override
+                public net.minecraft.world.item.Item carrier(String namespace, String path, int meta) {
+                    return bridgeCarrier(namespace, path, meta);
+                }
+            };
 
     /**
      * A modern stack's 1.12.2 {@code namespace:path:meta}, the name 1.12.2 mods' data look it up by, or null. Another version's item gets its

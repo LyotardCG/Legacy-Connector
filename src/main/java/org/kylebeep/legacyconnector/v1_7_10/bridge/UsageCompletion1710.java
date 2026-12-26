@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import legacyconnector.v1_7_10.net.minecraft.command.ICommand;
 import legacyconnector.v1_7_10.net.minecraft.command.ICommandSender;
+import org.kylebeep.legacyconnector.core.commands.CommandWords;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.MethodVisitor;
@@ -23,7 +24,7 @@ import org.objectweb.asm.Opcodes;
  * online players' names, other slots ({@code <amount>}) offer nothing. A typed word must match a line's literal at its position for that
  * line to count.
  */
-final class UsageCompletion1710 {
+public final class UsageCompletion1710 {
     private static final Map<Class<?>, List<List<List<String>>>> GRAMMARS = new ConcurrentHashMap<>();
     private static final String PLAYER = "\u0000player";
     private static final List<String> SELECTORS = List.of("@p", "@a", "@r", "@s");
@@ -58,6 +59,17 @@ final class UsageCompletion1710 {
             }
         }
         return new ArrayList<>(out);
+    }
+
+    /** The words the command's own code compares the last of {@code args} with ({@link CommandWords}), the players' names in place of the player mark. */
+    public static List<String> words(Class<?> command, String method, String[] args) {
+        List<String> players = playerNames();
+        List<String> out = new ArrayList<>();
+        for (String word : CommandWords.of(command, method, args, w -> w.startsWith("@") || players.stream().anyMatch(w::equalsIgnoreCase))) {
+            if (word.equals(CommandWords.PLAYER)) out.addAll(players);
+            else out.add(word);
+        }
+        return out;
     }
 
     private static List<String> playerNames() {

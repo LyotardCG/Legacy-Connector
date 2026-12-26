@@ -7,6 +7,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Calls of a 1.20.1 mod to a method that 1.21.1 made protected, on an object that is not the caller's own class ({@code state.getBlock().onRemove(...)}): the
@@ -34,7 +35,7 @@ public final class ProtectedAccess1201 {
     }
 
     private static MethodHandle findConstructor(Class<?> owner, String desc) {
-        for (Constructor<?> c : owner.getDeclaredConstructors()) {
+        for (Constructor<?> c : Declared.constructors(owner)) {
             StringBuilder sb = new StringBuilder("(");
             for (Class<?> p : c.getParameterTypes()) sb.append(p.descriptorString());
             if (!sb.append(")V").toString().equals(desc)) continue;
@@ -49,7 +50,7 @@ public final class ProtectedAccess1201 {
     }
 
     private static MethodHandle find(Class<?> declaring, String name, String desc) {
-        for (Method m : declaring.getDeclaredMethods()) {
+        for (Method m : Declared.methods(declaring)) {
             if (!m.getName().equals(name) || !descriptor(m).equals(desc)) continue;
             try {
                 m.setAccessible(true);

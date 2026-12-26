@@ -8,6 +8,8 @@ public class ColorizerGrass {
 
     public static int getGrassColor(double temperature, double humidity) {
         int c = net.minecraft.world.level.GrassColor.get(temperature, humidity);
-        return c == -65281 ? 0x91BD59 : c;
+        if (c == -65281) return 0x91BD59;
+        // no map is loaded (a dedicated server): the game's array is all zero, which is no colour of the map
+        return c != 0 ? c : org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.unloadedGrass(temperature, humidity);
     }
 }

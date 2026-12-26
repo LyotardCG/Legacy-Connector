@@ -22,6 +22,7 @@ public class BlockRedstoneWire extends legacyconnector.v1_7_10.net.minecraft.blo
 
     public BlockRedstoneWire() {
         this(legacyconnector.v1_7_10.net.minecraft.block.material.Material.circuits);
+        setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 0.0625F, 1.0F);
     }
 
     public legacyconnector.v1_7_10.net.minecraft.util.IIcon redstoneCrossIcon, redstoneLineIcon, redstoneCrossOverlayIcon, redstoneLineOverlayIcon;
@@ -66,5 +67,24 @@ public class BlockRedstoneWire extends legacyconnector.v1_7_10.net.minecraft.blo
             return direction == (meta & 3) || direction == legacyconnector.v1_7_10.net.minecraft.util.Direction.rotateOpposite[meta & 3];
         }
         return block.canProvidePower() && direction != -1;
+    }
+
+    /** Dust in the colour of the wire while it carries power. */
+    @Override
+    public void randomDisplayTick(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, java.util.Random random) {
+        if (mcc$vanilla != null) {
+            super.randomDisplayTick(world, x, y, z, random); // the game's own block shows its own
+            return;
+        }
+        int power = world.getBlockMetadata(x, y, z);
+        if (power <= 0) return;
+        double px = x + 0.5D + (random.nextFloat() - 0.5D) * 0.2D;
+        double py = y + 0.0625F;
+        double pz = z + 0.5D + (random.nextFloat() - 0.5D) * 0.2D;
+        float f = power / 15.0F;
+        float red = f * 0.6F + 0.4F;
+        float green = Math.max(0.0F, f * f * 0.7F - 0.5F);
+        float blue = Math.max(0.0F, f * f * 0.6F - 0.7F);
+        world.spawnParticle("reddust", px, py, pz, red, green, blue);
     }
 }

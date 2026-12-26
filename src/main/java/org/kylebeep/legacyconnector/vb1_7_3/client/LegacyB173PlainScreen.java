@@ -65,7 +65,7 @@ public class LegacyB173PlainScreen extends Screen {
     public void tick() {
         if (failed) return;
         try {
-            gui.tick();
+            gui.mcc$tick(() -> net.minecraft.client.Minecraft.getInstance().screen);
         } catch (RuntimeException | LinkageError e) {
             fail("updateScreen", e);
         }
@@ -74,7 +74,7 @@ public class LegacyB173PlainScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         try {
-            gui.mcc$mouseClicked((int) mouseX, (int) mouseY, button);
+            gui.mcc$input.event(() -> gui.mcc$mouseClicked((int) mouseX, (int) mouseY, button));
         } catch (RuntimeException | LinkageError e) {
             fail("mouseClicked", e);
         }
@@ -84,14 +84,14 @@ public class LegacyB173PlainScreen extends Screen {
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         try {
-            gui.mcc$mouseReleased((int) mouseX, (int) mouseY, button);
+            gui.mcc$input.event(() -> gui.mcc$mouseReleased((int) mouseX, (int) mouseY, button));
         } catch (RuntimeException | LinkageError e) {
             fail("mouseMovedOrUp", e);
         }
         return true;
     }
-    @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){try{gui.mcc$mouseDragged((int)x,(int)y,button);}catch(RuntimeException|LinkageError e){fail("mouseDragged",e);}return true;}
-    @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){try{gui.mcc$mouseScrolled(vertical);}catch(RuntimeException|LinkageError e){fail("mouseScrolled",e);}return true;}
+    @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){try{gui.mcc$input.event(() -> gui.mcc$mouseDragged((int)x,(int)y,button));}catch(RuntimeException|LinkageError e){fail("mouseDragged",e);}return true;}
+    @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){try{gui.mcc$input.event(() -> gui.mcc$mouseScrolled(vertical));}catch(RuntimeException|LinkageError e){fail("mouseScrolled",e);}return true;}
 
     @Override
     public boolean keyPressed(int key, int scanCode, int modifiers) {

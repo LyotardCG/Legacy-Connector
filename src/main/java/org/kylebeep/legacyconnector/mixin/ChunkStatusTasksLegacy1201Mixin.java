@@ -1,5 +1,7 @@
 package org.kylebeep.legacyconnector.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.util.StaticCache2D;
 import net.minecraft.server.level.GenerationChunkHolder;
@@ -20,6 +22,15 @@ public abstract class ChunkStatusTasksLegacy1201Mixin {
             "generateFeatures", "initializeLight", "light", "generateSpawn"}, at = @At("HEAD"), require = 0)
     private static void legacyconnector$enterStage(WorldGenContext context, ChunkStep step, StaticCache2D<GenerationChunkHolder> cache, ChunkAccess chunk,
                                                    CallbackInfoReturnable<CompletableFuture<ChunkAccess>> cir) {
-        LegacyChunkStatus1201.enter(step.targetStatus(), context);
+        LegacyChunkStatus1201.enter(step, context, cache, chunk);
+    }
+
+    /** A stage whose old lambda a mod hooks runs through the put-back of it: the hook may leave the stage out. */
+    @WrapMethod(method = {"generateStructureStarts", "generateStructureReferences", "generateBiomes", "generateNoise", "generateSurface", "generateCarvers",
+            "generateFeatures", "initializeLight", "light", "generateSpawn"}, require = 0)
+    private static CompletableFuture<ChunkAccess> legacyconnector$stage(WorldGenContext context, ChunkStep step, StaticCache2D<GenerationChunkHolder> cache, ChunkAccess chunk,
+                                                                         Operation<CompletableFuture<ChunkAccess>> original) {
+        if (!LegacyChunkStatus1201.stagesHooked()) return original.call(context, step, cache, chunk);
+        return LegacyChunkStatus1201.stage(step, context, cache, chunk, () -> original.call(context, step, cache, chunk));
     }
 }

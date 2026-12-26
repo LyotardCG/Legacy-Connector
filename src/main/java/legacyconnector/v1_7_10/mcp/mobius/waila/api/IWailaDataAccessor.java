@@ -8,7 +8,7 @@ import legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 import legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection;
 
-/** What the player looks at. Position/rendering-position accessors are not provided by the Jade bridge. */
+/** What the player looks at. */
 public interface IWailaDataAccessor {
     World getWorld();
 
@@ -36,4 +36,7 @@ public interface IWailaDataAccessor {
 
     /** The looked-at position (1.6.4 and 1.7.10 Waila). */
     legacyconnector.v1_7_10.net.minecraft.util.MovingObjectPosition getPosition();
+
+    /** The block's corner relative to the camera, for providers that draw at the block. */
+    legacyconnector.v1_7_10.net.minecraft.util.Vec3 getRenderingPosition();
 }

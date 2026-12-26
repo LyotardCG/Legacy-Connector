@@ -1,8 +1,10 @@
 package org.kylebeep.legacyconnector.v1_20_1.migrate;
 
+import java.lang.invoke.MethodType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import org.kylebeep.legacyconnector.util.OwnMethods;
 import org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201;
 
 /**
@@ -21,14 +23,21 @@ public final class LegacyDurability1201 {
     private static final ClassValue<Boolean> DECLARES = new ClassValue<>() {
         @Override
         protected Boolean computeValue(Class<?> type) {
-            try {
-                Class<?> owner = type.getMethod("isDamageable", ItemStack.class).getDeclaringClass();
-                return owner != Item.class && !owner.isInterface() && LoadGuard1201.translatedModOf(owner) != null;
-            } catch (NoSuchMethodException | RuntimeException | LinkageError e) {
-                return false;
-            }
+            Class<?> owner = declaredBy(type);
+            return owner != null && LoadGuard1201.translatedModOf(owner) != null;
         }
     };
+
+    /**
+     * The item class {@code type} or a super class of it below {@code Item} whose {@code isDamageable(ItemStack)} answers for {@code type}, or null. Only that
+     * method is resolved: {@code getMethod} loads the types of every public method, and an armor class whose {@code getArmorModel} names the client's
+     * {@code HumanoidModel} then answered "none" on a dedicated server (Redstone Arsenal's flux armor, which takes no damage, wore down there).
+     */
+    static Class<?> declaredBy(Class<?> type) {
+        OwnMethods.Found found = OwnMethods.find(type, "isDamageable", MethodType.methodType(boolean.class, ItemStack.class));
+        Class<?> owner = found == null ? null : found.declaredBy();
+        return owner == null || owner == Item.class || owner.isInterface() ? null : owner;
+    }
 
     /** Whether the item's class is a translated 1.20.1 mod's that declares {@code isDamageable(ItemStack)} (its durability comes from the item). */
     public static boolean declares(Item item) {

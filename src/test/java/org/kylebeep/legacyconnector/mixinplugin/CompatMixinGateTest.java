@@ -68,6 +68,31 @@ class CompatMixinGateTest {
         }
     }
 
+    /** The two mixins on the face culling of chunk meshing are off until a coremod's hook list names their site, by its key or its earlier key. */
+    @Test
+    void faceCullingMixinsNeedACoremodThatHooksThem(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        String site = "net/minecraft/block/Block.func_149646_a(Lnet/minecraft/world/IBlockAccess;IIII)Z#tail";
+        Path other = Files.writeString(dir.resolve("a.txt"), "net/minecraft/world/World.func_72835_b()V#head-cancel\tm/Hooks\tweather\t()Z\n");
+        Path hooking = Files.writeString(dir.resolve("b.txt"), site + "\tm/Hooks\tside\t(Z)Z\n");
+        Path earlier = Files.writeString(dir.resolve("c.txt"), "net/minecraft/block/Block.other()V#tail\tm/Hooks\tside\t(Z)Z\t\t\t" + site + "\n");
+        String key = LegacyMixinPlugin.COREMOD_HOOKS_PROPERTY, before = System.getProperty(key);
+        try {
+            for (String name : List.of("mixin/BlockFaceCoremodHookMixin", "mixin/compat/SodiumOcclusionSideMixin")) {
+                org.objectweb.asm.tree.ClassNode mixin = node("org/kylebeep/legacyconnector/" + name);
+                System.clearProperty(key);
+                assertTrue(LegacyMixinPlugin.gatedOff(mixin), name + " without coremods");
+                System.setProperty(key, other.toString());
+                assertTrue(LegacyMixinPlugin.gatedOff(mixin), name + " with another hook");
+                System.setProperty(key, other + java.io.File.pathSeparator + hooking);
+                assertFalse(LegacyMixinPlugin.gatedOff(mixin), name);
+                System.setProperty(key, earlier.toString());
+                assertFalse(LegacyMixinPlugin.gatedOff(mixin), name + " by the earlier key");
+            }
+        } finally {
+            if (before == null) System.clearProperty(key); else System.setProperty(key, before);
+        }
+    }
+
     private static org.objectweb.asm.tree.ClassNode node(String internal) throws Exception {
         try (var in = CompatMixinGateTest.class.getClassLoader().getResourceAsStream(internal + ".class")) {
             assertNotNull(in, internal);

@@ -40,9 +40,16 @@ public class BlockFence extends Block {
         super.registerBlockIcons(register);
     }
 
+    /**
+     * As in 1.7.10: itself, the game's fence gate, and solid cubes but pumpkins and melons; no other fence. The game has a fence and a gate of each wood
+     * now where 1.7.10 had one: a fence of the game joins those of its material, and every gate of the game stands for the old one.
+     */
     public boolean canConnectFenceTo(IBlockAccess world, int x, int y, int z) {
         Block other = world.getBlock(x, y, z);
-        return other instanceof BlockFence || other instanceof BlockFenceGate || other.isOpaqueCube();
+        if (other == this || other.mcc$vanilla != null && (other instanceof BlockFenceGate
+                || mcc$vanilla != null && other instanceof BlockFence && other.getMaterial() == getMaterial())) return true;
+        var material = other.getMaterial();
+        return material.isOpaque() && other.renderAsNormalBlock() && material != legacyconnector.v1_7_10.net.minecraft.block.material.Material.gourd;
     }
 
     /*
@@ -113,6 +120,13 @@ public class BlockFence extends Block {
         if (mcc$vanilla != null) return super.getCollisionBoundingBoxFromPool(world, x, y, z);
         setBlockBoundsBasedOnState(world, x, y, z);
         return AxisAlignedBB.getBoundingBox(x + minX, y, z + minZ, x + maxX, y + 1.5D, z + maxZ);
+    }
+
+    /** A click ties the mobs the player leads to the fence, whatever is held; the client always answers yes (1.6.4 on: older versions have no leads). */
+    @Override
+    public boolean onBlockActivated(World world, int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player, int side, float hitX, float hitY, float hitZ) {
+        if (legacyconnector.v1_6_4.net.minecraft.util.Ids.before16(getClass())) return false;
+        return world.isRemote || legacyconnector.v1_7_10.net.minecraft.item.ItemLead.func_150909_a(player, world, x, y, z);
     }
 
     public static boolean func_149825_a(Block block) {

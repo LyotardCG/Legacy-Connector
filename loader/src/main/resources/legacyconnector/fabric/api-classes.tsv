@@ -1,0 +1,11 @@
+# Types of Fabric API 0.92 (1.20.1) that Forgified Fabric API for 1.21.1 no longer has, and the layer's stand-in of the same shape. Renamed before the 1.20.1
+# pipeline reads the mod, which puts java/lang/Object where a type is gone. The rows of forward/fabric-1.20.1/mc-classes.tsv come after the pipeline.
+net/fabricmc/fabric/api/client/model/ModelResourceProvider	org/kylebeep/legacyconnector/fabric/v1_20_1/LegacyModelResourceProvider
+net/fabricmc/fabric/api/client/model/ModelVariantProvider	org/kylebeep/legacyconnector/fabric/v1_20_1/LegacyModelVariantProvider
+net/fabricmc/fabric/api/client/model/ModelProviderContext	org/kylebeep/legacyconnector/fabric/v1_20_1/LegacyModelProviderContext
+net/fabricmc/fabric/api/client/model/ModelProviderException	org/kylebeep/legacyconnector/fabric/v1_20_1/LegacyModelProviderException
+net/fabricmc/fabric/api/client/screenhandler/v1/ScreenRegistry	org/kylebeep/legacyconnector/fabric/v1_20_1/LegacyScreenRegistry
+net/fabricmc/fabric/api/client/screenhandler/v1/ScreenRegistry$Factory	net/minecraft/client/gui/screens/MenuScreens$ScreenConstructor
+# Mod Menu until 1.16.5 had another package; the two interfaces a mod uses are the same. Mod Menu itself is the 1.21.1 build.
+io/github/prospector/modmenu/api/ModMenuApi	com/terraformersmc/modmenu/api/ModMenuApi
+io/github/prospector/modmenu/api/ConfigScreenFactory	com/terraformersmc/modmenu/api/ConfigScreenFactory

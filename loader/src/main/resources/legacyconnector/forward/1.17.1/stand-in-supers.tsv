@@ -4,6 +4,8 @@ org/kylebeep/legacyconnector/v1_17_1/migrate/Tag1171	java/lang/Object
 org/kylebeep/legacyconnector/v1_17_1/migrate/TagCollection1171	java/lang/Object
 org/kylebeep/legacyconnector/v1_17_1/migrate/TagContainer1171	java/lang/Object
 org/kylebeep/legacyconnector/v1_17_1/migrate/SerializationTags1171	java/lang/Object
+# the level tick of the server's levels
+org/kylebeep/legacyconnector/v1_17_1/migrate/WorldTick1171	legacyconnector/v1_20_1/net/minecraftforge/event/TickEvent$LevelTickEvent
 # tick lists (Ticks1171)
 org/kylebeep/legacyconnector/v1_17_1/migrate/TickList1171	java/lang/Object
 org/kylebeep/legacyconnector/v1_17_1/world/Decoratable1171	java/lang/Object
@@ -67,3 +69,8 @@ org/kylebeep/legacyconnector/v1_17_1/world/NearestNeighborBiomeZoomer1171	java/l
 org/kylebeep/legacyconnector/v1_17_1/world/CarvingMaskDecoratorConfiguration1171	java/lang/Object
 # static tag helpers (round 10, fork A)
 org/kylebeep/legacyconnector/v1_17_1/migrate/StaticTagHelper1171	java/lang/Object
+# an interface over the tick list
+org/kylebeep/legacyconnector/v1_17_1/migrate/ProtoTickList1171	java/lang/Object
+org/kylebeep/legacyconnector/v1_17_1/world/BaseStoneSource1171	java/lang/Object
+org/kylebeep/legacyconnector/v1_16_5/world/ForestFlowers1165	net/minecraft/world/level/levelgen/feature/stateproviders/BlockStateProvider
+org/kylebeep/legacyconnector/v1_16_5/world/PlainFlowers1165	net/minecraft/world/level/levelgen/feature/stateproviders/BlockStateProvider

@@ -12,12 +12,17 @@ technical documentation; the [README](../../README.md) has installation and the 
 | [Coremods](Coremods.md) | Legacy coremods that patch Minecraft itself: how their hooks are recorded and replayed, what works, what cannot, how to add a place |
 | [Cache and Redistribution](Cache-and-Redistribution.md) | What the translation cache contains, the provenance watermark, why translated jars are not loaded from mods/ |
 | [Bridges](Bridges.md) | Outdated dependencies replaced by modern mods, and every engine bridge with its state |
-| [Library candidates](Library-Candidates.md) | Modern libraries that could replace hand-rolled code (Pehkui adopted for entity size) |
+| [Library candidates](Library-Candidates.md) | Modern libraries that could replace hand-rolled code |
 | [World generation](World-Generation.md) | Biomes, world types, structures, fluids and input |
 | [Mod dimensions](Mod-Dimensions.md) | Dimensions registered by legacy mods, runtime dimensions, mixed 1.7.10/1.12.2 packs |
 | [Name mappings](Name-Mappings.md) | Readable names for numbered dimensions, biomes and unreadable block/item ids; the resolved table |
 | [Entities](Entities.md) | Entity hosts, AI, attributes, renderers and models |
 | [Rendering](Rendering.md) | Textures, block models, tile entity renderers, item renderers |
+| [Resource packs](Resource-Packs.md) | Which namespace, folders and blockstate names a resource pack for a legacy mod uses |
+| [Fabric 1.20.1](Fabric-1.20.1.md) | Fabric mods of 1.20.1, translated for Sinytra Connector (off by default; about 30 mods start in automatic tests, nobody has played with them yet) |
+| [Fabric 1.19.2](Fabric-1.19.2-Estimate.md) | The same for Fabric mods of 1.19.2: design and first tables (off by default, one server start) |
+| [Fabric 1.18.2](Fabric-1.18.2.md) | The same for Fabric mods of 1.18.2 (off by default; a first small set loads on a test server) |
+| [Fabric 1.16.5](Fabric-1.16.5.md) | The same for Fabric mods of 1.16.5 (on by default; a first set of six mods loads on a test server and in a test client) |
 | [Create and Sable](Create-and-Sable.md) | Legacy blocks on Create contraptions and Aeronautics/Sable ships |
 | [Recipes](Recipes.md) | Changing legacy recipes with data packs, KubeJS and MineTweaker |
 | [Configuration](Configuration.md) | `config/legacyconnector.properties` |

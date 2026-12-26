@@ -24,7 +24,8 @@ public abstract class ItemStackShareTag1122Mixin {
     private DataComponentPatch legacyconnector$shareTag(PatchedDataComponentMap components, Operation<DataComponentPatch> original,
             RegistryFriendlyByteBuf buffer, ItemStack stack) {
         DataComponentPatch sent = org.kylebeep.legacyconnector.v1_12_2.bridge.ShareTags1122.outgoing(stack, original.call(components));
-        return org.kylebeep.legacyconnector.v1_7_10.bridge.ShareTags1710.outgoing(stack, sent);
+        sent = org.kylebeep.legacyconnector.v1_7_10.bridge.ShareTags1710.outgoing(stack, sent);
+        return org.kylebeep.legacyconnector.core.LegacyStackData.withoutCaps(sent); // PacketBuffer.writeItemStack sent the item, count, damage and share tag
     }
 
     @ModifyReturnValue(method = "decode(Lnet/minecraft/network/RegistryFriendlyByteBuf;)Lnet/minecraft/world/item/ItemStack;", at = @At("RETURN"))

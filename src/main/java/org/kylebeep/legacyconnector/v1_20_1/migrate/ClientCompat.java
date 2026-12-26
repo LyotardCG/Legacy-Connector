@@ -152,6 +152,11 @@ public final class ClientCompat {
         model.setColor(net.minecraft.util.FastColor.ARGB32.colorFromFloat(1.0F, r, g, b));
     }
 
+    /** {@code ColorableHierarchicalModel.setColor(r, g, b)} (the tadpole's and tropical fish's kind of model), as {@link #modelColor}. */
+    public static void hierarchicalModelColor(net.minecraft.client.model.ColorableHierarchicalModel<?> model, float r, float g, float b) {
+        model.setColor(net.minecraft.util.FastColor.ARGB32.colorFromFloat(1.0F, r, g, b));
+    }
+
     private static java.lang.reflect.Method pingInfo;
     private static boolean pingInfoFailed;
 
@@ -217,18 +222,36 @@ public final class ClientCompat {
 
     /** {@code MultiBufferSource.immediate(BufferBuilder)}: the fixed builder is a byte buffer now (the old builder object only supplied memory). */
     public static net.minecraft.client.renderer.MultiBufferSource.BufferSource immediate(CompatBufferBuilder ignored) {
-        return net.minecraft.client.renderer.MultiBufferSource.immediate(new com.mojang.blaze3d.vertex.ByteBufferBuilder(256));
+        return net.minecraft.client.renderer.MultiBufferSource.immediate(new CollectedBuffer(256));
     }
 
-    /** {@code MultiBufferSource.immediateWithBuffers(Map, BufferBuilder)}: the per-layer builders and the fallback are byte buffers now (the old builders only supplied memory, layers get theirs on demand). */
+    /**
+     * {@code MultiBufferSource.immediateWithBuffers(Map, BufferBuilder)}: each render type of the map keeps a buffer of its own, in the map's order, as in
+     * 1.20.1. A mod may hold the consumer of such a type while it asks for others (a label's background, then its text, then the next background), and the
+     * batches are drawn in that order. The builders' own memory is used, as it was then.
+     */
     public static net.minecraft.client.renderer.MultiBufferSource.BufferSource immediateWithBuffers(
-            java.util.Map<net.minecraft.client.renderer.RenderType, CompatBufferBuilder> ignoredMap, CompatBufferBuilder ignored) {
-        return net.minecraft.client.renderer.MultiBufferSource.immediateWithBuffers(new java.util.LinkedHashMap<>(), new com.mojang.blaze3d.vertex.ByteBufferBuilder(256));
+            java.util.Map<net.minecraft.client.renderer.RenderType, CompatBufferBuilder> layers, CompatBufferBuilder fallback) {
+        java.util.SequencedMap<net.minecraft.client.renderer.RenderType, com.mojang.blaze3d.vertex.ByteBufferBuilder> fixed = new java.util.LinkedHashMap<>();
+        layers.forEach((type, builder) -> fixed.put(type, memory(builder, type.bufferSize())));
+        return net.minecraft.client.renderer.MultiBufferSource.immediateWithBuffers(fixed, memory(fallback, 256));
+    }
+
+    /** The builder's own memory; new memory for one that has none (the tesselator's). */
+    private static com.mojang.blaze3d.vertex.ByteBufferBuilder memory(CompatBufferBuilder builder, int size) {
+        com.mojang.blaze3d.vertex.ByteBufferBuilder own = builder == null ? null : builder.memory();
+        return own != null ? own : new CollectedBuffer(size);
     }
 
     /** {@code DefaultPlayerSkin.getDefaultSkin(UUID)}: the skin texture of the default skin for that id. */
     public static net.minecraft.resources.ResourceLocation getDefaultSkin(java.util.UUID id) {
         return net.minecraft.client.resources.DefaultPlayerSkin.get(id).texture();
+    }
+
+    /** {@code new DefaultPlayerSkin.SkinType(texture, model)}: the record is {@code PlayerSkin} now; the default skins have no url, cape or elytra and count as secure. */
+    public static net.minecraft.client.resources.PlayerSkin newDefaultSkin(net.minecraft.resources.ResourceLocation texture,
+            net.minecraft.client.resources.PlayerSkin.Model model) {
+        return new net.minecraft.client.resources.PlayerSkin(texture, null, null, null, model, true);
     }
 
     private static volatile ModelViewStack modelView;
@@ -310,19 +333,35 @@ public final class ClientCompat {
         }
     }
 
+    /** The pose 1.20.1 handed a dimension's sky and cloud drawing, without the part RenderSystem holds (the clouds: {@link LevelPose1201}). */
     public static PoseStack poseFromModelView(Matrix4f modelView) {
-        var pose = new PoseStack();
-        pose.mulPose(modelView);
-        return pose;
+        return LevelPose1201.pose(modelView);
     }
 
-    public static void renderDirtBackground(net.minecraft.client.gui.screens.Screen screen, net.minecraft.client.gui.GuiGraphics graphics) {
-        net.minecraft.client.gui.screens.Screen.renderMenuBackgroundTexture(graphics,
-                net.minecraft.client.gui.screens.Screen.MENU_BACKGROUND, 0, 0, 0, 0, screen.width, screen.height);
+    /** 1.20.1 {@code LevelRenderer.renderChunkLayer}: it gave the shader the top pose of the stack as model view matrix, which 1.21.1 takes itself. */
+    public static void renderChunkLayer(net.minecraft.client.renderer.LevelRenderer renderer, net.minecraft.client.renderer.RenderType type, PoseStack pose,
+            double x, double y, double z, Matrix4f projection) {
+        renderer.renderSectionLayer(type, x, y, z, pose.last().pose(), projection);
     }
 
-    /** {@code Screen.renderBackground(GuiGraphics)}: 1.21.1's screens draw their background themselves before {@code render}. */
+    /** Per class: the {@code renderBackground(GuiGraphics)} a mod's screen class declares (a menu that fades its background in), or empty. */
+    private static final ClassValue<java.util.Optional<java.lang.invoke.MethodHandle>> OWN_BACKGROUND = new ClassValue<>() {
+        @Override
+        protected java.util.Optional<java.lang.invoke.MethodHandle> computeValue(Class<?> type) {
+            var own = OwnMethods1201.nearest(type, OwnMethods1201::belowTheGame, "renderBackground", void.class, net.minecraft.client.gui.GuiGraphics.class);
+            return own == null ? java.util.Optional.empty() : java.util.Optional.of(own.handle());
+        }
+    };
+
+    /** {@code screen.renderBackground(GuiGraphics)}, called on a type above the screen's own class: the screen's own method, else the game's. */
     public static void renderBackground(net.minecraft.client.gui.screens.Screen screen, net.minecraft.client.gui.GuiGraphics graphics) {
+        var own = OWN_BACKGROUND.get(screen.getClass());
+        if (own.isEmpty()) background(screen, graphics);
+        else OwnMethods1201.invoke(own.get(), screen, graphics);
+    }
+
+    /** {@code super.renderBackground(GuiGraphics)}: 1.21.1's screens draw their background themselves before {@code render}. */
+    public static void background(net.minecraft.client.gui.screens.Screen screen, net.minecraft.client.gui.GuiGraphics graphics) {
         if (gated(screen.getClass())) {
             // 1.20.1 drew the background right here: a mod that draws its panel after this call and then calls super.render (which only drew the widgets)
             // would get 1.21.1's blur laid over its own panel if the background came at the start of Screen.render instead
@@ -448,16 +487,10 @@ public final class ClientCompat {
     public static net.minecraft.client.renderer.entity.LivingEntityRenderer getSkin(net.neoforged.neoforge.client.event.EntityRenderersEvent.AddLayers event, String name) {
         if (!"default".equals(name) && !"slim".equals(name)) {
             // a name a 1.20.1 mod's own mixin added to the player renderers (createPlayerRenderers was keyed by name): that renderer
-            Object r = rawSkinMap(Minecraft.getInstance().getEntityRenderDispatcher()).get(name);
+            Object r = NamedPlayerRenderers.all().get(name);
             if (r instanceof net.minecraft.client.renderer.entity.LivingEntityRenderer<?, ?> living) return living;
         }
         return (net.minecraft.client.renderer.entity.LivingEntityRenderer) event.getSkin(skinModel(name));
-    }
-
-    /** The player renderers keyed as they are: {@code PlayerSkin.Model}, and the names 1.20.1 mods' mixins put into {@code createPlayerRenderers}. */
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    private static java.util.Map<Object, Object> rawSkinMap(net.minecraft.client.renderer.entity.EntityRenderDispatcher dispatcher) {
-        return dispatcher == null ? java.util.Map.of() : (java.util.Map) dispatcher.getSkinMap();
     }
 
     /** A player renderer key in 1.20.1's terms: the model's name, or the name itself when a mod added it by name. */
@@ -472,9 +505,8 @@ public final class ClientCompat {
         // before the first resource reload built the player renderers (a 1.16 mod adding its layers in a setup event): stand-ins that keep them
         if (dispatcher.getSkinMap().isEmpty()) return PendingSkinRenderersClient.skinMap();
         java.util.Map<String, net.minecraft.client.renderer.entity.EntityRenderer<? extends net.minecraft.world.entity.player.Player>> out = new java.util.LinkedHashMap<>();
-        for (var e : rawSkinMap(dispatcher).entrySet()) {
-            out.put(skinName(e.getKey()), (net.minecraft.client.renderer.entity.EntityRenderer<? extends net.minecraft.world.entity.player.Player>) e.getValue());
-        }
+        for (var e : dispatcher.getSkinMap().entrySet()) out.put(skinName(e.getKey()), e.getValue());
+        NamedPlayerRenderers.all().forEach((name, r) -> out.put(name, (net.minecraft.client.renderer.entity.EntityRenderer<? extends net.minecraft.world.entity.player.Player>) r));
         return out;
     }
 
@@ -488,21 +520,23 @@ public final class ClientCompat {
      * a translated mod's own mixin added to the player renderers stay names (the cast to Model threw for them, and the mod's AddLayers handler stopped).
      */
     public static java.util.Set<String> getSkins(net.neoforged.neoforge.client.event.EntityRenderersEvent.AddLayers event) {
+        return skinNames(event.getSkins());
+    }
+
+    static java.util.Set<String> skinNames(java.util.Set<?> models) {
         java.util.Set<String> out = new java.util.LinkedHashSet<>();
-        // a 1.20.1 mod's mixin into createPlayerRenderers puts its own renderer in under a name: that key is a String, kept as it is
-        for (Object key : (java.util.Set<?>) event.getSkins()) out.add(skinName(key));
+        for (Object key : models) out.add(skinName(key));
+        out.addAll(NamedPlayerRenderers.all().keySet());
         return out;
     }
 
     /** {@code Options.renderDebug} (F3 overlay shown): the debug overlay keeps the flag now. */
     public static boolean getRenderDebug(net.minecraft.client.Options options) {
-        Minecraft mc = Minecraft.getInstance();
-        return mc != null && mc.getDebugOverlay() != null && mc.getDebugOverlay().showDebugScreen();
+        return org.kylebeep.legacyconnector.core.client.DebugScreen.shown();
     }
 
     public static void setRenderDebug(net.minecraft.client.Options options, boolean show) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc != null && mc.getDebugOverlay() != null && mc.getDebugOverlay().showDebugScreen() != show) mc.getDebugOverlay().toggleOverlay();
+        org.kylebeep.legacyconnector.core.client.DebugScreen.show(show);
     }
 
     // ---- AbstractSelectionList: the x0/x1/y0/y1 bounds are the widget's position and size now
@@ -514,6 +548,27 @@ public final class ClientCompat {
     public static int listY0(net.minecraft.client.gui.components.AbstractSelectionList<?> list) { return list.getY(); }
 
     public static int listY1(net.minecraft.client.gui.components.AbstractSelectionList<?> list) { return list.getBottom(); }
+
+    /**
+     * {@code AbstractSelectionList.width} and {@code height} (1.14.4 to 1.20.1): what the constructor or {@code updateSize} was given, the screen's height
+     * included; x0, x1, y0 and y1 bounded the list. 1.21.1's fields of these names are the list's own size.
+     */
+    public static int listWidth(net.minecraft.client.gui.components.AbstractSelectionList<?> list) { return ((LegacyListLook) list).legacyconnector$oldWidth(); }
+
+    public static int listScreenHeight(net.minecraft.client.gui.components.AbstractSelectionList<?> list) { return ((LegacyListLook) list).legacyconnector$oldHeight(); }
+
+    /** Written: the edges stayed where they were. A list no old code sized takes it as its own width. */
+    public static void setListWidth(net.minecraft.client.gui.components.AbstractSelectionList<?> list, int width) {
+        LegacyListLook look = (LegacyListLook) list;
+        if (look.legacyconnector$hasOldSize()) look.legacyconnector$size(width, look.legacyconnector$oldHeight());
+        else list.setWidth(width);
+    }
+
+    public static void setListScreenHeight(net.minecraft.client.gui.components.AbstractSelectionList<?> list, int height) {
+        LegacyListLook look = (LegacyListLook) list;
+        if (look.legacyconnector$hasOldSize()) look.legacyconnector$size(look.legacyconnector$oldWidth(), height);
+        else list.setHeight(height);
+    }
 
     public static void setListX0(net.minecraft.client.gui.components.AbstractSelectionList<?> list, int x0) {
         int right = list.getRight();
@@ -554,5 +609,57 @@ public final class ClientCompat {
     public static net.minecraft.client.model.geom.builders.LayerDefinition wolfBodyLayer() {
         return net.minecraft.client.model.geom.builders.LayerDefinition.create(
                 net.minecraft.client.model.WolfModel.createMeshDefinition(net.minecraft.client.model.geom.builders.CubeDeformation.NONE), 64, 32);
+    }
+
+    /**
+     * 1.20.1's {@code Minecraft.addCustomNbtData(stack, blockEntity)} (a block-picking tooltip mod copies a block entity's data onto the picked stack): 1.21.1
+     * keeps it private with the registries as a third argument; the same steps with the client level's registries.
+     */
+    public static void addCustomNbtData(net.minecraft.client.Minecraft mc, net.minecraft.world.item.ItemStack stack, net.minecraft.world.level.block.entity.BlockEntity blockEntity) {
+        net.minecraft.core.HolderLookup.Provider registries = mc.level != null ? mc.level.registryAccess() : blockEntity.getLevel() != null ? blockEntity.getLevel().registryAccess() : null;
+        if (registries == null) return;
+        net.minecraft.nbt.CompoundTag tag = blockEntity.saveCustomAndMetadata(registries);
+        blockEntity.removeComponentsFromTag(tag);
+        net.minecraft.world.item.BlockItem.setBlockEntityData(stack, blockEntity.getType(), tag);
+        stack.applyComponents(blockEntity.collectComponents());
+    }
+
+    private static volatile java.lang.reflect.Field realmsServerList;
+
+    /**
+     * 1.20.1's {@code RealmsMainScreen.realmsServers} list (a map mod names its folder after the realm the player joined): 1.21.1 keeps the realms in the
+     * private {@code serverList}, a {@code RealmsServerList}; its servers as a list. Empty when the field cannot be read (the mod then names the world
+     * by the server data, as for any other server).
+     */
+    public static java.util.List<com.mojang.realmsclient.dto.RealmsServer> realmsServers(com.mojang.realmsclient.RealmsMainScreen screen) {
+        java.util.List<com.mojang.realmsclient.dto.RealmsServer> out = new java.util.ArrayList<>();
+        try {
+            java.lang.reflect.Field f = realmsServerList;
+            if (f == null) {
+                f = com.mojang.realmsclient.RealmsMainScreen.class.getDeclaredField("serverList");
+                f.setAccessible(true);
+                realmsServerList = f;
+            }
+            Object list = f.get(screen);
+            if (list instanceof Iterable<?> servers) {
+                for (Object s : servers) if (s instanceof com.mojang.realmsclient.dto.RealmsServer server) out.add(server);
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return out;
+        }
+        return out;
+    }
+
+    /**
+     * {@code Screen.width} as a tooltip hook of up to 1.19.2 reads it, whose method moved to {@code GuiGraphics}: the game gave each screen the window's
+     * scaled size when it was opened and resized.
+     */
+    public static int guiWidth(net.minecraft.client.gui.GuiGraphics graphics) {
+        return graphics.guiWidth();
+    }
+
+    /** {@code Screen.height}, see {@link #guiWidth}. */
+    public static int guiHeight(net.minecraft.client.gui.GuiGraphics graphics) {
+        return graphics.guiHeight();
     }
 }

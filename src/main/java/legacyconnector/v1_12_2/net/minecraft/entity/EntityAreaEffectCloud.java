@@ -79,25 +79,30 @@ public class EntityAreaEffectCloud extends Entity {
 
     public void setWaitTime(int ticks) {
         var c = mcc$cloud();
+        waitTime = ticks;
         if (c != null) c.setWaitTime(ticks);
     }
 
     public void setRadiusOnUse(float radius) {
         var c = mcc$cloud();
+        radiusOnUse = radius;
         if (c != null) c.setRadiusOnUse(radius);
     }
 
     public void setRadiusPerTick(float radius) {
         var c = mcc$cloud();
+        radiusPerTick = radius;
         if (c != null) c.setRadiusPerTick(radius);
     }
 
     public void setDurationOnUse(int duration) {
         var c = mcc$cloud();
+        durationOnUse = duration;
         if (c != null) c.setDurationOnUse(duration);
     }
 
     public void setParticle(EnumParticleTypes particle) {
+        if (particle != null) mcc$particle = particle;
         var c = mcc$cloud();
         if (c == null || particle == null) return;
         var options = particle.mcc$modern(0.0D, 0.0D, 0.0D);
@@ -105,7 +110,7 @@ public class EntityAreaEffectCloud extends Entity {
     }
 
     public EnumParticleTypes getParticle() {
-        return EnumParticleTypes.SPELL_MOB;
+        return mcc$particle;
     }
 
     public void setPotion(PotionType potion) {
@@ -201,6 +206,7 @@ public class EntityAreaEffectCloud extends Entity {
     }
 
     public void setOwner(EntityLivingBase owner) {
+        ownerUniqueId = owner == null ? null : owner.getUniqueID();
         var c = mcc$cloud();
         if (c != null) c.setOwner(owner != null && owner.mcc$entity instanceof net.minecraft.world.entity.LivingEntity l ? l : null);
     }
@@ -210,11 +216,109 @@ public class EntityAreaEffectCloud extends Entity {
         return c == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(c.getOwner()) instanceof EntityLivingBase l ? l : null;
     }
 
-    @Override
-    protected void readEntityFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+    private int waitTime = 20;
+    private int reapplicationDelay = 20;
+    private int durationOnUse;
+    private float radiusOnUse;
+    private float radiusPerTick;
+    private java.util.UUID ownerUniqueId;
+    private EnumParticleTypes mcc$particle = EnumParticleTypes.SPELL_MOB;
+    private int mcc$param1;
+    private int mcc$param2;
+
+    public int getParticleParam1() {
+        return mcc$param1;
+    }
+
+    public void setParticleParam1(int value) {
+        mcc$param1 = value;
+    }
+
+    public int getParticleParam2() {
+        return mcc$param2;
+    }
+
+    public void setParticleParam2(int value) {
+        mcc$param2 = value;
+    }
+
+    private net.minecraft.world.item.alchemy.PotionContents mcc$contents() {
+        return net.minecraft.world.item.alchemy.PotionContents.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, mcc$saved().get("potion_contents")).result()
+                .orElse(net.minecraft.world.item.alchemy.PotionContents.EMPTY);
     }
 
     @Override
     protected void writeEntityToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        if (mcc$cloud() != null && mcc$ownTag(tag)) return;
+        if (mcc$cloud() != null) {
+            var saved = mcc$saved();
+            mcc$writeKept(tag, "Age", "Duration", "WaitTime", "ReapplicationDelay", "DurationOnUse", "RadiusOnUse", "RadiusPerTick", "Radius");
+            ownerUniqueId = saved.hasUUID("Owner") ? saved.getUUID("Owner") : null;
+            if (mcc$potionType == null) mcc$potionType = PotionType.mcc$of(mcc$contents().potion().orElse(null));
+        } else {
+            tag.setInteger("Age", mcc$get$ticksExisted(this));
+            tag.setInteger("Duration", mcc$duration);
+            tag.setInteger("WaitTime", waitTime);
+            tag.setInteger("ReapplicationDelay", reapplicationDelay);
+            tag.setInteger("DurationOnUse", durationOnUse);
+            tag.setFloat("RadiusOnUse", radiusOnUse);
+            tag.setFloat("RadiusPerTick", radiusPerTick);
+            tag.setFloat("Radius", getRadius());
+        }
+        tag.setString("Particle", getParticle().getParticleName());
+        tag.setInteger("ParticleParam1", mcc$param1);
+        tag.setInteger("ParticleParam2", mcc$param2);
+        if (ownerUniqueId != null) tag.setUniqueId("OwnerUUID", ownerUniqueId);
+        if (mcc$colorExplicit) tag.setInteger("Color", getColor());
+        var id = mcc$potionType == null || mcc$potionType == legacyconnector.v1_12_2.net.minecraft.init.PotionTypes.EMPTY ? null : PotionType.REGISTRY.getNameForObject(mcc$potionType);
+        if (id != null) tag.setString("Potion", id.toString());
+        var own = mcc$get$effects(this);
+        if (own.isEmpty()) return;
+        var list = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagList();
+        for (PotionEffect e : own) list.appendTag(e.writeCustomPotionEffectToNBT(new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound()));
+        tag.setTag("Effects", list);
+    }
+
+    @Override
+    protected void readEntityFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        if (mcc$cloud() != null && mcc$ownTag(tag)) return;
+        // a save of the layer's own from before had none of this
+        if (mcc$ownTag(tag) && !tag.hasKey("Duration")) return;
+        ownerUniqueId = tag.hasUniqueId("OwnerUUID") ? tag.getUniqueId("OwnerUUID") : null;
+        if (mcc$cloud() != null) {
+            mcc$reload(saved -> {
+                for (String key : new String[] {"Age", "Duration", "WaitTime", "ReapplicationDelay", "DurationOnUse"}) saved.putInt(key, tag.getInteger(key));
+                for (String key : new String[] {"RadiusOnUse", "RadiusPerTick", "Radius"}) saved.putFloat(key, tag.getFloat(key));
+                if (ownerUniqueId == null) saved.remove("Owner");
+                else saved.putUUID("Owner", ownerUniqueId);
+            });
+        } else {
+            mcc$set$ticksExisted(this, tag.getInteger("Age"));
+            waitTime = tag.getInteger("WaitTime");
+            reapplicationDelay = tag.getInteger("ReapplicationDelay");
+            durationOnUse = tag.getInteger("DurationOnUse");
+            radiusOnUse = tag.getFloat("RadiusOnUse");
+            radiusPerTick = tag.getFloat("RadiusPerTick");
+        }
+        mcc$duration = tag.getInteger("Duration");
+        mcc$radius = tag.getFloat("Radius");
+        if (tag.hasKey("Particle", 8)) {
+            var particle = EnumParticleTypes.getByName(tag.getString("Particle"));
+            if (particle != null) {
+                setParticle(particle);
+                setParticleParam1(tag.getInteger("ParticleParam1"));
+                setParticleParam2(tag.getInteger("ParticleParam2"));
+            }
+        }
+        if (tag.hasKey("Color", 99)) setColor(tag.getInteger("Color"));
+        if (tag.hasKey("Potion", 8)) setPotion(legacyconnector.v1_12_2.net.minecraft.potion.PotionUtils.getPotionTypeFromNBT(tag));
+        if (!tag.hasKey("Effects", 9)) return;
+        var list = tag.getTagList("Effects", 10);
+        java.util.List<PotionEffect> own = new java.util.ArrayList<>();
+        for (int i = 0; i < list.tagCount(); i++) {
+            var e = PotionEffect.readCustomPotionEffectFromNBT(list.getCompoundTagAt(i));
+            if (e != null) own.add(e);
+        }
+        mcc$set$effects(this, own);
     }
 }

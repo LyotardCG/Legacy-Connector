@@ -15,12 +15,10 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 public class RayTracer {
     private static final ThreadLocal<RayTracer> INSTANCE = ThreadLocal.withInitial(RayTracer::new);
 
-    private Vector3 vec = new Vector3();
-    private Vector3 vec2 = new Vector3();
-
     private double s_dist;
     private int s_side;
     private Vector3 s_vec = new Vector3();
+    private IndexedCuboid6 c_cuboid;
 
     public static RayTracer instance() {
         return INSTANCE.get();
@@ -40,7 +38,7 @@ public class RayTracer {
         double a = axis == 0 ? y : axis == 1 ? x : x;
         double b = axis == 0 ? z : axis == 1 ? z : y;
         if (a < a0 - 1E-9 || a > a1 + 1E-9 || b < b0 - 1E-9 || b > b1 + 1E-9) return;
-        double dist = t * start.copy().sub(end).mag();
+        double dist = t * t * start.copy().sub(end).magSquared();
         if (dist < s_dist) {
             s_dist = dist;
             s_side = side;
@@ -48,8 +46,8 @@ public class RayTracer {
         }
     }
 
-    /** Traces the segment against the box; null when it misses. The hit carries the box's side and the distance from start. */
-    public ExtendedMOP rayTraceCuboid(Vector3 start, Vector3 end, Cuboid6 cuboid) {
+    /** Where the segment enters the box, without a kind or block position; null when it misses. */
+    public MovingObjectPosition rayTraceCuboid(Vector3 start, Vector3 end, Cuboid6 cuboid) {
         s_dist = Double.MAX_VALUE;
         s_side = -1;
         Vector3 min = cuboid.min;
@@ -61,65 +59,67 @@ public class RayTracer {
         traceSide(4, start, end, min.y, max.y, min.z, max.z, min.x, 0);
         traceSide(5, start, end, min.y, max.y, min.z, max.z, max.x, 0);
         if (s_side < 0) return null;
-        Vec3 hit = Vec3.createVectorHelper(s_vec.x, s_vec.y, s_vec.z);
-        ExtendedMOP mop = new ExtendedMOP(0, 0, 0, s_side, hit, null);
-        mop.dist = s_dist;
-        return mop;
+        MovingObjectPosition hit = new MovingObjectPosition(0, 0, 0, s_side, s_vec.toVec3D());
+        hit.typeOfHit = null;
+        return hit;
     }
 
-    /** As {@link #rayTraceCuboid(Vector3, Vector3, Cuboid6)} with the block position and data filled in. */
-    public ExtendedMOP rayTraceCuboid(Vector3 start, Vector3 end, Cuboid6 cuboid, BlockCoord pos, Object data) {
-        ExtendedMOP mop = rayTraceCuboid(start, end, cuboid);
-        if (mop != null) {
-            mop.blockX = pos.x;
-            mop.blockY = pos.y;
-            mop.blockZ = pos.z;
-            mop.setData(data);
-        }
-        return mop;
-    }
-
-    /** Traces all the boxes (positions relative to the block) and returns the nearest hit, whose data is the box's data. */
-    public ExtendedMOP rayTraceCuboids(Vector3 start, Vector3 end, List<IndexedCuboid6> cuboids, BlockCoord pos, Block block) {
+    /** The nearest hit of the boxes, an {@link ExtendedMOP} with the box's data and the square of the distance. */
+    public MovingObjectPosition rayTraceCuboids(Vector3 start, Vector3 end, List<IndexedCuboid6> cuboids) {
+        c_cuboid = null;
         ExtendedMOP closest = null;
         for (IndexedCuboid6 cuboid : cuboids) {
-            Cuboid6 shifted = cuboid.copy().add(Vector3.fromBlockCoord(pos));
-            ExtendedMOP mop = rayTraceCuboid(start, end, shifted, pos, cuboid.data);
-            if (mop != null && (closest == null || mop.dist < closest.dist)) closest = mop;
+            MovingObjectPosition hit = rayTraceCuboid(start, end, cuboid);
+            if (hit == null || closest != null && s_dist >= closest.dist) continue;
+            closest = new ExtendedMOP(hit, cuboid.data, s_dist);
+            c_cuboid = cuboid;
         }
         return closest;
     }
 
-    /** The point a player's eyes are at. */
-    public static Vector3 getCorrectedHeadVec(EntityPlayer player) {
-        Vector3 v = Vector3.fromEntity(player);
-        v.y += player.getEyeHeight();
-        return v;
+    /**
+     * The same for the boxes of a block, which are given at their place in the world: the hit names the block, and the block's bounds become those of
+     * the box that was hit (the outline is drawn from them).
+     */
+    public MovingObjectPosition rayTraceCuboids(Vector3 start, Vector3 end, List<IndexedCuboid6> cuboids, BlockCoord pos, Block block) {
+        MovingObjectPosition hit = rayTraceCuboids(start, end, cuboids);
+        if (hit == null) return null;
+        hit.typeOfHit = MovingObjectPosition.MovingObjectType.BLOCK;
+        hit.blockX = pos.x;
+        hit.blockY = pos.y;
+        hit.blockZ = pos.z;
+        if (block != null) c_cuboid.sub(new Vector3(pos)).setBlockBounds(block);
+        return hit;
     }
 
-    public static Vector3 getStartVec(EntityPlayer player) {
+    /** The point a player's eyes are at. */
+    public static Vec3 getCorrectedHeadVec(EntityPlayer player) {
+        Vector3 v = Vector3.fromEntity(player);
+        v.y += player.getEyeHeight();
+        return v.toVec3D();
+    }
+
+    public static Vec3 getStartVec(EntityPlayer player) {
         return getCorrectedHeadVec(player);
+    }
+
+    public static Vec3 getEndVec(EntityPlayer player) {
+        return endVec(player, getBlockReachDistance(player));
+    }
+
+    private static Vec3 endVec(EntityPlayer player, double reach) {
+        Vec3 look = player.getLook(1.0F);
+        return getCorrectedHeadVec(player).addVector(look.xCoord * reach, look.yCoord * reach, look.zCoord * reach);
     }
 
     public static double getBlockReachDistance(EntityPlayer player) {
         return PlayerCapabilities.mcc$get$isCreativeMode(player.capabilities) ? 5.0 : 4.5;
     }
 
-    public static Vector3 getEndVec(EntityPlayer player) {
-        Vector3 head = getCorrectedHeadVec(player);
-        Vec3 look = player.getLookVec();
-        double reach = getBlockReachDistance(player);
-        return head.add(look.xCoord * reach, look.yCoord * reach, look.zCoord * reach);
-    }
-
     /** The block at (x, y, z) traced from the player's eyes along the look, with the block's own ray trace (its parts, its bounds). */
     public static MovingObjectPosition retraceBlock(World world, EntityPlayer player, int x, int y, int z) {
         Block block = world.getBlock(x, y, z);
-        Vec3 head = getCorrectedHeadVec(player).toVec3D();
-        Vec3 look = player.getLook(1.0F);
-        double reach = getBlockReachDistance(player);
-        Vec3 end = head.addVector(look.xCoord * reach, look.yCoord * reach, look.zCoord * reach);
-        return block.collisionRayTrace(world, x, y, z, head, end);
+        return block.collisionRayTrace(world, x, y, z, getStartVec(player), getEndVec(player));
     }
 
     /** What the player is looking at, in the world (liquids included), as the block the cursor points to. */
@@ -128,10 +128,6 @@ public class RayTracer {
     }
 
     public static MovingObjectPosition reTrace(World world, EntityPlayer player, double reach) {
-        Vector3 head = getCorrectedHeadVec(player);
-        Vec3 look = player.getLookVec();
-        Vec3 start = head.toVec3D();
-        Vec3 end = Vec3.createVectorHelper(head.x + look.xCoord * reach, head.y + look.yCoord * reach, head.z + look.zCoord * reach);
-        return world.rayTraceBlocks(start, end, true, false, true);
+        return world.rayTraceBlocks(getStartVec(player), endVec(player, reach), true, false, true);
     }
 }

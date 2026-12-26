@@ -10,6 +10,7 @@ public class BlockColored extends Block {
 
     public BlockColored(Material material) {
         super(material);
+        setCreativeTab(legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs.tabBlock);
     }
 
     /** Block metadata to dye metadata (and back): the two are mirrored. */

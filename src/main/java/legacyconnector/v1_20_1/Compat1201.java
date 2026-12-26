@@ -25,13 +25,30 @@ public final class Compat1201 {
             "net.minecraft.world.entity.ai.attributes.AttributeModifier$Operation.MULTIPLY_BASE", "ADD_MULTIPLIED_BASE",
             "net.minecraft.world.entity.ai.attributes.AttributeModifier$Operation.MULTIPLY_TOTAL", "ADD_MULTIPLIED_TOTAL",
             "net.minecraft.world.entity.EquipmentSlot$Type.ARMOR", "HUMANOID_ARMOR",
-            "net.minecraft.world.level.storage.loot.LootContext$EntityTarget.KILLER", "ATTACKER");
+            "net.minecraft.world.level.storage.loot.LootContext$EntityTarget.KILLER", "ATTACKER",
+            "net.minecraft.world.level.storage.loot.LootContext$EntityTarget.DIRECT_KILLER", "DIRECT_ATTACKER",
+            "net.minecraft.world.level.storage.loot.LootContext$EntityTarget.KILLER_PLAYER", "ATTACKING_PLAYER");
 
     /** {@code Enum.valueOf(Class, name)} for reflective 1.20.1 mods: follows enum constants renamed in 1.21.1. */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static Enum enumValueOf(Class cls, String name) {
         String renamed = name == null ? null : ENUM_RENAMES.get(cls.getName() + "." + name);
         return Enum.valueOf(cls, renamed != null ? renamed : name);
+    }
+
+    /** {@code AttributeModifier.Operation::valueOf} as a method reference. */
+    public static net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation operationValueOf(String name) {
+        return (net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation) enumValueOf(net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.class, name);
+    }
+
+    /** {@code EquipmentSlot.Type::valueOf} as a method reference. */
+    public static net.minecraft.world.entity.EquipmentSlot.Type slotTypeValueOf(String name) {
+        return (net.minecraft.world.entity.EquipmentSlot.Type) enumValueOf(net.minecraft.world.entity.EquipmentSlot.Type.class, name);
+    }
+
+    /** {@code LootContext.EntityTarget::valueOf} as a method reference. */
+    public static net.minecraft.world.level.storage.loot.LootContext.EntityTarget entityTargetValueOf(String name) {
+        return (net.minecraft.world.level.storage.loot.LootContext.EntityTarget) enumValueOf(net.minecraft.world.level.storage.loot.LootContext.EntityTarget.class, name);
     }
 
     /*
@@ -81,6 +98,8 @@ public final class Compat1201 {
         }
         if (value == net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR) return "ARMOR";
         if (value == net.minecraft.world.level.storage.loot.LootContext.EntityTarget.ATTACKER) return "KILLER";
+        if (value == net.minecraft.world.level.storage.loot.LootContext.EntityTarget.DIRECT_ATTACKER) return "DIRECT_KILLER";
+        if (value == net.minecraft.world.level.storage.loot.LootContext.EntityTarget.ATTACKING_PLAYER) return "KILLER_PLAYER";
         return value.name();
     }
 
@@ -102,6 +121,11 @@ public final class Compat1201 {
     /** {@code new CompoundIngredient(list) {}} (an anonymous subclass that opened the constructor): NeoForge's final class through its factory. */
     public static net.minecraft.world.item.crafting.Ingredient compoundIngredient(java.util.List<net.minecraft.world.item.crafting.Ingredient> children) {
         return net.neoforged.neoforge.common.crafting.CompoundIngredient.of(children.toArray(new net.minecraft.world.item.crafting.Ingredient[0]));
+    }
+
+    /** {@code getChildren()} of a mod's own subclass of the compound ingredient, which {@link #compoundIngredient} builds as a plain ingredient. */
+    public static java.util.List<net.minecraft.world.item.crafting.Ingredient> compoundChildren(net.minecraft.world.item.crafting.Ingredient ingredient) {
+        return ingredient.getCustomIngredient() instanceof net.neoforged.neoforge.common.crafting.CompoundIngredient compound ? compound.children() : java.util.List.of(ingredient);
     }
 
     /**

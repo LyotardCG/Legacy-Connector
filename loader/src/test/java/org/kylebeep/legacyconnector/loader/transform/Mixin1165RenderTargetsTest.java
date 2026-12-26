@@ -147,6 +147,31 @@ class Mixin1165RenderTargetsTest implements Opcodes {
         }
     }
 
+    /** Forge's variant with the angles (1.19.2 name and arguments, 1.20.1 name with the graphics first): begin and end follow it, the angles stay the angles. */
+    @Test
+    void renderEntityInInventoryByAngleKeepsTheOldArguments() {
+        String graphics = "Lnet/minecraft/client/gui/GuiGraphics;", raw = "(IIIFF" + ENTITY, angle = "(" + graphics + "IIIFF" + ENTITY;
+        for (String[] c : new String[][] {{"renderEntityInInventoryRaw", raw}, {"renderEntityInInventoryFollowsAngle", angle}}) {
+            ClassNode n = mixin("m/InventoryMixin", "net/minecraft/client/gui/screens/inventory/InventoryScreen");
+            handler(n, ACC_PRIVATE | ACC_STATIC, "pre", c[1] + CI + ")V", c[0] + c[1] + ")V", "HEAD", null);
+            handler(n, ACC_PRIVATE | ACC_STATIC, "post", c[1] + CI + ")V", c[0] + c[1] + ")V", "TAIL", null);
+            Mixin1201.Stats st = run(n);
+            assertEquals(0, st.repair.dropped, c[0] + ": both injects stay");
+            for (String h : new String[] {"pre", "post"}) {
+                MethodNode w = find(n, h + "$mcc1201");
+                assertNotNull(w, c[0] + " " + h + ": a 1.21.1-shaped wrapper");
+                assertEquals("renderEntityInInventoryFollowsAngle(" + graphics + "IIIIIFFF" + ENTITY + ")V", selector(w));
+                assertEquals(1, calls(w, "centre"));
+                assertEquals(1, calls(w, "feet"));
+                assertEquals(0, calls(w, "towards"));
+                List<Integer> floats = new ArrayList<>();
+                for (AbstractInsnNode i : w.instructions)
+                    if (i instanceof org.objectweb.asm.tree.VarInsnNode v && v.getOpcode() == FLOAD) floats.add(v.var);
+                assertEquals(List.of(6, 7, 8), floats, "the y offset for the feet, then both angles");
+            }
+        }
+    }
+
     @Test
     void itemGetItemStackTileEntityRendererIsPutBack() {
         ClassNode n = mixin("m/ItemMixin", "net/minecraft/world/item/Item");

@@ -84,6 +84,15 @@ public final class GameRegistry {
         org.kylebeep.legacyconnector.v1_6_4.bridge.Crafting164.registerPickupHandler(handler);
     }
 
+    /** 1.3.2 and 1.4.7: the handler is asked for every item a dispenser is about to throw. */
+    public static void registerDispenserHandler(legacyconnector.v1_6_4.cpw.mods.fml.common.IDispenserHandler handler) {
+        org.kylebeep.legacyconnector.v1_6_4.bridge.Dispense164.register(handler);
+    }
+
+    public static void registerDispenserHandler(legacyconnector.v1_6_4.cpw.mods.fml.common.IDispenseHandler handler) {
+        org.kylebeep.legacyconnector.v1_6_4.bridge.Dispense164.register(handler);
+    }
+
     /** Mods call these when they craft, smelt or pick up outside the vanilla paths: the crafting handlers hear it through the event. */
     public static void onItemCrafted(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player, legacyconnector.v1_7_10.net.minecraft.item.ItemStack item,
             legacyconnector.v1_7_10.net.minecraft.inventory.IInventory craftMatrix) {

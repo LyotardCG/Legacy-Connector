@@ -62,7 +62,10 @@ public class TileEntityNote extends TileEntity {
 
     /** One step up in pitch (wrapping after 24). */
     public void changePitch() {
+        byte old = note;
         note = (byte) ((note + 1) % 25);
+        // Forge: a mod may keep the old note or name another
+        if (getWorldObj() != null && !legacyconnector.v1_7_10.net.minecraftforge.common.ForgeHooks.onNoteChange(this, old)) return;
         markDirty();
     }
 

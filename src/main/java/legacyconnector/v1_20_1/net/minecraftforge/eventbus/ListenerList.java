@@ -25,6 +25,7 @@ public class ListenerList {
     }
 
     public void register(int busId, EventPriority priority, IEventListener listener) {
+        org.kylebeep.legacyconnector.v1_20_1.migrate.Stubs1201.hit("ListenerList.register");
     }
 
     public void unregister(int busId, IEventListener listener) {

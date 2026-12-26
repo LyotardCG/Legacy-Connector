@@ -65,7 +65,7 @@ public final class VanillaIcons {
                 return side <= 1 ? "planks_oak" : "bookshelf";
             }
             case "crafting_table" -> {
-                return side == 1 ? "crafting_table_top" : side == 0 ? "planks_oak" : side == 2 || side == 3 ? "crafting_table_front" : "crafting_table_side";
+                return side == 1 ? "crafting_table_top" : side == 0 ? "planks_oak" : side == 2 || side == 4 ? "crafting_table_front" : "crafting_table_side";
             }
             case "wool" -> {
                 return "wool_colored_" + COLORS[meta & 15];
@@ -77,21 +77,27 @@ public final class VanillaIcons {
                 return STONEBRICK[meta & 3];
             }
             case "sandstone" -> {
-                return side == 1 ? "sandstone_top" : side == 0 ? "sandstone_bottom" : meta == 1 ? "sandstone_carved" : meta == 2 ? "sandstone_smooth" : "sandstone_normal";
+                return side == 1 || side == 0 && (meta == 1 || meta == 2) ? "sandstone_top" : side == 0 ? "sandstone_bottom" : meta == 1 ? "sandstone_carved" : meta == 2 ? "sandstone_smooth" : "sandstone_normal";
             }
             case "furnace", "lit_furnace" -> {
-                return side <= 1 ? "furnace_top" : side == 3 ? "furnace_front_off" : "furnace_side";
+                return side <= 1 ? "furnace_top" : side != meta ? "furnace_side" : legacyName.equals("furnace") ? "furnace_front_off" : "furnace_front_on";
             }
             case "tnt" -> {
                 return side == 1 ? "tnt_top" : side == 0 ? "tnt_bottom" : "tnt_side";
             }
             case "pumpkin", "lit_pumpkin" -> {
-                return side <= 1 ? "pumpkin_top" : "pumpkin_side";
+                boolean face = meta == 2 && side == 2 || meta == 3 && side == 5 || meta == 0 && side == 3 || meta == 1 && side == 4;
+                return side <= 1 ? "pumpkin_top" : !face ? "pumpkin_side" : legacyName.equals("pumpkin") ? "pumpkin_face_off" : "pumpkin_face_on";
             }
             case "melon_block" -> {
                 return side <= 1 ? "melon_top" : "melon_side";
             }
             case "quartz_block" -> {
+                if (meta >= 2 && meta <= 4) {
+                    boolean end = meta == 2 ? side <= 1 : meta == 3 ? side >= 4 : side == 2 || side == 3;
+                    return end ? "quartz_block_lines_top" : "quartz_block_lines";
+                }
+                if (meta == 1) return side <= 1 ? "quartz_block_chiseled_top" : "quartz_block_chiseled";
                 return side == 1 ? "quartz_block_top" : side == 0 ? "quartz_block_bottom" : "quartz_block_side";
             }
             case "glass", "stone", "cobblestone", "dirt", "sand", "gravel", "iron_block", "gold_block", "diamond_block", "emerald_block",

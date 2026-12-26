@@ -119,3 +119,13 @@ net/minecraft/world/level/chunk/ChunkAccess	getEventDispatcher	(I)Lnet/minecraft
 net/minecraft/world/level/chunk/LevelChunk	getEventDispatcher	(I)Lnet/minecraft/world/level/gameevent/GameEventListenerRegistry;	getListenerRegistry	hand
 # ClientPacketListener.handleAddMob(packet): 1.19 merged mobs into handleAddEntity (Botania's Gaia Guardian spawn packet)
 net/minecraft/client/multiplayer/ClientPacketListener	handleAddMob	(Lnet/minecraft/network/protocol/game/ClientboundAddEntityPacket;)V	handleAddEntity	hand
+# --- member rows are looked up by the source name of their class: the same members under the name this version had
+net/minecraft/server/packs/resources/SimpleResource	getInputStream	()Ljava/io/InputStream;	open	hand
+net/minecraft/server/packs/resources/SimpleResource	getSourceName	()Ljava/lang/String;	sourcePackId	hand
+net/minecraft/world/level/levelgen/NoiseRouterWithOnlyNoises	humidity	()Lnet/minecraft/world/level/levelgen/DensityFunction;	vegetation	hand
+# 1.19 renamed the carpets block tag and the item tag of what muffles vibrations
+net/minecraft/tags/BlockTags	CARPETS	:Lnet/minecraft/tags/TagKey;	WOOL_CARPETS	hand
+net/minecraft/tags/ItemTags	OCCLUDES_VIBRATION_SIGNALS	:Lnet/minecraft/tags/TagKey;	DAMPENS_VIBRATIONS	hand
+net/minecraft/world/entity/Entity	getBrightness	()F	getLightLevelDependentMagicValue	hand
+net/minecraft/world/entity/Entity	occludesVibrations	()Z	dampensVibrations	hand
+net/minecraft/world/entity/Entity	getOnPos	()Lnet/minecraft/core/BlockPos;	getOnPosLegacy	hand

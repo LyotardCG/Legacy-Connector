@@ -18,10 +18,98 @@ public final class BiomeSources1192 {
         if (streamOrList instanceof Stream<?> s) raw = s.filter(java.util.Objects::nonNull).distinct().toList();
         else if (streamOrList instanceof List<?> l) raw = l.stream().filter(java.util.Objects::nonNull).toList();
         else return List.of();
-        if (raw.stream().allMatch(e -> e instanceof net.minecraft.core.Holder<?>)) return raw;
+        // (an empty one may be 1.16's, filled by the source's own constructor afterwards)
+        if (!raw.isEmpty() && raw.stream().allMatch(e -> e instanceof net.minecraft.core.Holder<?>)) return raw;
         // 1.16's sources handed biomes or Supplier<Biome>s: holders of the world's registry, made on first use (the source may be decoded before
         // the server has its registries)
-        return new LazyBiomes(() -> raw.stream().map(BiomeSources1192::holder).filter(java.util.Objects::nonNull).distinct().toList());
+        return new OwnBiomes(raw);
+    }
+
+    /** The lists of the sources made with 1.16's biomes, by source (the sources live as long as their generators). */
+    private static final java.util.Map<Object, OwnBiomes> OWN = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+
+    /** Called by a source's constructor once its superclass is made: {@code biomes} is what {@link #biomes} answered for it. */
+    public static void made(Object source, List<?> biomes) {
+        if (biomes instanceof OwnBiomes own) OWN.put(source, own);
+    }
+
+    /**
+     * 1.16's {@code possibleBiomes} field of {@code source}: the list itself, so a constructor that fills it (BYG's nether and end sources hand an empty list
+     * up and add the biomes of their config) fills the source's. Null for a source of another kind. The source's {@code possibleBiomes()} is not asked: 1.21.1 keeps its first
+     * answer.
+     */
+    public static List<net.minecraft.world.level.biome.Biome> ownList(Object source) {
+        OwnBiomes own = OWN.get(source);
+        return own == null ? null : own.biomes();
+    }
+
+    /** What a 1.16 source holds (biomes, suppliers of one, or holders), growing as the mod adds to it; read as holders of the world's registry. */
+    private static final class OwnBiomes extends java.util.AbstractList<Object> {
+        private final List<Object> raw;
+        private List<Object> holders;
+
+        OwnBiomes(List<?> raw) {
+            this.raw = new java.util.ArrayList<>(raw);
+        }
+
+        private synchronized List<Object> holders() {
+            if (holders == null) holders = raw.stream().<Object>map(BiomeSources1192::holder).filter(java.util.Objects::nonNull).distinct().toList();
+            return holders;
+        }
+
+        @Override
+        public Object get(int index) {
+            return holders().get(index);
+        }
+
+        @Override
+        public int size() {
+            return holders().size();
+        }
+
+        List<net.minecraft.world.level.biome.Biome> biomes() {
+            return new java.util.AbstractList<>() {
+                @Override
+                public net.minecraft.world.level.biome.Biome get(int index) {
+                    Object e = raw.get(index);
+                    if (!(e instanceof net.minecraft.core.Holder<?>) && e instanceof java.util.function.Supplier<?> s) e = s.get();
+                    return (net.minecraft.world.level.biome.Biome) (e instanceof net.minecraft.core.Holder<?> h ? h.value() : e);
+                }
+
+                @Override
+                public int size() {
+                    return raw.size();
+                }
+
+                @Override
+                public void add(int index, net.minecraft.world.level.biome.Biome biome) {
+                    synchronized (OwnBiomes.this) {
+                        raw.add(index, biome);
+                        holders = null;
+                    }
+                }
+
+                @Override
+                public net.minecraft.world.level.biome.Biome set(int index, net.minecraft.world.level.biome.Biome biome) {
+                    synchronized (OwnBiomes.this) {
+                        var before = get(index);
+                        raw.set(index, biome);
+                        holders = null;
+                        return before;
+                    }
+                }
+
+                @Override
+                public net.minecraft.world.level.biome.Biome remove(int index) {
+                    synchronized (OwnBiomes.this) {
+                        var before = get(index);
+                        raw.remove(index);
+                        holders = null;
+                        return before;
+                    }
+                }
+            };
+        }
     }
 
     /** A 1.16 biome entry (a biome, a supplier of one, or a holder) as a holder of the server's biome registry when it has the biome. */

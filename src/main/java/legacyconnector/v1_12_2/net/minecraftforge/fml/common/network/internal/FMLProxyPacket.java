@@ -18,6 +18,16 @@ public class FMLProxyPacket implements Packet<INetHandler> {
     private INetHandler netHandler;
     private legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.handshake.NetworkDispatcher dispatcher;
 
+    public FMLProxyPacket(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketCustomPayload original) {
+        this(original.getBufferData(), original.getChannelName());
+        this.target = Side.CLIENT;
+    }
+
+    public FMLProxyPacket(legacyconnector.v1_12_2.net.minecraft.network.play.client.CPacketCustomPayload original) {
+        this(original.getBufferData(), original.getChannelName());
+        this.target = Side.SERVER;
+    }
+
     public FMLProxyPacket(PacketBuffer payload, String channel) {
         this.channel = channel;
         this.payload = payload;

@@ -71,9 +71,18 @@ public class S28PacketEffect extends Packet {
 
     @Override
     public void mcc$send(net.minecraft.server.level.ServerPlayer player) {
-        int[] modern = org.kylebeep.legacyconnector.v1_7_10.bridge.LevelEvents1710.toModern(player.serverLevel(), soundType, soundData);
+        if (serverWide) { // the client plays such a packet as a broadcast, which knows other numbers
+            int all = org.kylebeep.legacyconnector.v1_7_10.bridge.LevelEvents1710.broadcast(soundType);
+            if (all >= 0) {
+                player.connection.send(new net.minecraft.network.protocol.game.ClientboundLevelEventPacket(all,
+                        new net.minecraft.core.BlockPos(xPos, yPos, zPos), soundData, true));
+            }
+            return;
+        }
+        int[] modern = org.kylebeep.legacyconnector.v1_7_10.bridge.LevelEvents1710.toModern(player.serverLevel(),
+                new net.minecraft.core.BlockPos(xPos, yPos, zPos), soundType, soundData);
         if (modern == null) return;
         player.connection.send(new net.minecraft.network.protocol.game.ClientboundLevelEventPacket(modern[0],
-                new net.minecraft.core.BlockPos(xPos, yPos, zPos), modern[1], serverWide));
+                new net.minecraft.core.BlockPos(xPos, yPos, zPos), modern[1], false));
     }
 }

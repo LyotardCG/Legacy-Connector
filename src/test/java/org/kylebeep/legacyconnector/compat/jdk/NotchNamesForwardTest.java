@@ -50,6 +50,23 @@ class NotchNamesForwardTest {
         });
     }
 
+    /** NEI 1.6's {@code API.hideItem(int)} (static) and 1.6.4's {@code World.toggleRain()}: only the version's facades have them. */
+    @Test
+    void aPre17ModFindsMethodsOnlyTheFacadesHave() throws Exception {
+        Class<?> api = legacyconnector.v1_7_10.codechicken.nei.api.API.class;
+        Class<?> world = legacyconnector.v1_7_10.net.minecraft.world.World.class;
+        withA164Mod(() -> {
+            assertEquals(1, ReflectionCompat.getMethod(api, "hideItem", int.class).getParameterCount());
+            var toggle = ReflectionCompat.getMethod(world, "toggleRain");
+            assertEquals(List.of(world), List.of(toggle.getParameterTypes()));
+            var id = ReflectionCompat.getMethod(world, "getBlockId", int.class, int.class, int.class);
+            assertEquals(int.class, id.getReturnType(), "declared by the facade of an interface of World");
+            org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> ReflectionCompat.invoke(id, null, 1, 2, 3));
+            org.junit.jupiter.api.Assertions.assertThrows(NoSuchMethodException.class, () -> ReflectionCompat.getMethod(world, "getBlockId", String.class));
+        });
+        withMods(List.of(), () -> org.junit.jupiter.api.Assertions.assertThrows(NoSuchMethodException.class, () -> ReflectionCompat.getMethod(world, "toggleRain")));
+    }
+
     @Test
     void withoutAPre17ModNothingIsTranslated() throws Exception {
         withMods(List.of(), () -> assertNull(NotchNames.forwardField(HANDLER, "ticksForFloatKick")));

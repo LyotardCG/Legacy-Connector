@@ -29,6 +29,9 @@ public abstract class PlayerListRuntimeDimensionMixin {
         if (made != null) return made;
         // 1.12.2 dimensions registered when the server starts (Galacticraft's planets): their named key, or the shared dim_<id>
         Integer id1122 = org.kylebeep.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location());
+        // or the key it had in a world of an older version
+        ResourceKey<Level> now = id1122 != null ? null : org.kylebeep.legacyconnector.v1_12_2.dimension.Dimensions1122.alias(key);
+        if (now != null) id1122 = org.kylebeep.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(now.location());
         return id1122 == null ? null : org.kylebeep.legacyconnector.v1_12_2.dimension.RuntimeDimensions1122.getOrCreate(server, id1122);
     }
 }

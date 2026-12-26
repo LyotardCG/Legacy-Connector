@@ -35,6 +35,11 @@ public class SplashProgress {
     public static void start() {
     }
 
+    /** 1.8: the Mojang screen vanilla showed while loading, when the splash is off. The modern loading overlay is on the screen all that time. */
+    public static void drawVanillaScreen(legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureManager renderEngine)
+            throws legacyconnector.v1_12_2.org.lwjgl.LWJGLException {
+    }
+
     public static void finish() {
     }
 }

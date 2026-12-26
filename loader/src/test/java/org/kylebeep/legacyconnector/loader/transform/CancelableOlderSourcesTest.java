@@ -1,5 +1,6 @@
 package org.kylebeep.legacyconnector.loader.transform;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -76,6 +77,11 @@ class CancelableOlderSourcesTest {
         h.instructions.add(new InsnNode(Opcodes.RETURN));
         handler.methods.add(h);
         Map<String, byte[]> classes = new LinkedHashMap<>();
+        // a game annotation names its elements by SRG id in a mod's jar (1.17 on; 1.16.5 ids are others)
+        MethodNode tests = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "before", "()V", null, null);
+        tests.instructions.add(new InsnNode(Opcodes.RETURN));
+        tests.visitAnnotation("Lnet/minecraft/gametest/framework/BeforeBatch;", true).visit("m_177037_", "batch1");
+        handler.methods.add(tests);
         classes.put(event.name, bytes(event));
         classes.put(handler.name, bytes(handler));
         Path input = dir.resolve("in.jar");
@@ -96,6 +102,8 @@ class CancelableOlderSourcesTest {
             ClassNode e = read(jar, "x/CapeEvent");
             assertTrue(e.interfaces.contains(CANCELLABLE_EVENT), source + ": " + e.interfaces + " " + result.notes);
             MethodNode m = read(jar, "x/Handler").methods.stream().filter(x -> x.name.equals("onCape")).findFirst().orElseThrow();
+            if (source != LegacyVersion.V1_16_5) assertEquals(java.util.List.of("batch", "batch1"), read(jar, "x/Handler").methods.stream().filter(x -> x.name.equals("before")).findFirst().orElseThrow()
+                    .visibleAnnotations.get(0).values, String.valueOf(source));
             boolean cancels = false;
             for (var in : m.instructions) {
                 if (!(in instanceof MethodInsnNode c)) continue;

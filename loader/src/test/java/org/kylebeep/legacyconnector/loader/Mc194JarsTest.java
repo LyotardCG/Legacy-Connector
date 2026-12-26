@@ -52,4 +52,12 @@ class Mc194JarsTest {
         assertFalse(LegacyVersion.V1_9_4.numericIds());
         assertEquals(java.util.List.of("1.11.2", "1.9-1.10", "1.10.2", "1.9.4"), LegacyVersion.V1_9_4.forwardTableIds());
     }
+
+    @Test
+    void theNumberTagBaseWasNestedUpTo194() {
+        String nested = "net/minecraft/nbt/NBTBase$NBTPrimitive", top = "net/minecraft/nbt/NBTPrimitive";
+        assertEquals(top, org.kylebeep.legacyconnector.loader.mapping.ForwardRenames.map(LegacyVersion.V1_9_4, nested));
+        assertEquals(top, org.kylebeep.legacyconnector.loader.mapping.ForwardRenames.map(LegacyVersion.V1_8_9, nested));
+        assertFalse(org.kylebeep.legacyconnector.loader.mapping.ForwardRenames.forVersion(LegacyVersion.V1_10_2).containsKey(nested));
+    }
 }

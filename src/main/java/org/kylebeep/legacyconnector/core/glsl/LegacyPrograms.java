@@ -103,6 +103,10 @@ public final class LegacyPrograms {
         final List<String> locationNames = new ArrayList<>();
         final Map<String, GlslTranslator.UniformDecl> declared = new HashMap<>();
         final Map<Integer, Val> values = new ConcurrentHashMap<>();
+        /** Counts changes of {@link #values}, raised after the change: a shader that sent this version has nothing new to send. */
+        final java.util.concurrent.atomic.AtomicInteger valuesVersion = new java.util.concurrent.atomic.AtomicInteger();
+        /** Answers of {@link #uniformLocation} since the last link, -1 included: mods ask by name before every draw. */
+        final Map<String, Integer> asked = new ConcurrentHashMap<>();
         final Map<String, Integer> attribBindings = new HashMap<>();
         final Map<String, Integer> userAttribLocations = new HashMap<>();
         final Map<VertexFormat, LegacyProgramShader> instances = new HashMap<>();
@@ -123,7 +127,9 @@ public final class LegacyPrograms {
             return usable && !failedLater;
         }
 
-        synchronized int locationFor(String name) {
+        synchronized int locationFor(String asked) {
+            // GL gives an array and its first element one location
+            String name = asked.endsWith("[0]") ? asked.substring(0, asked.length() - 3) : asked;
             Integer l = locations.get(name);
             if (l != null) return l;
             int loc = locationNames.size();
@@ -204,8 +210,19 @@ public final class LegacyPrograms {
         Shader s = SHADERS.get(id);
         if (s != null) {
             s.deleted = true;
-            // a shader still attached stays until the program is deleted: keep the record (sources are small)
+            dropDeleted(s); // a shader still attached stays until the last program lets go of it, as in GL
         }
+    }
+
+    /** Forgets a shader (its source and log) that is deleted and attached to no program. */
+    private static void dropDeleted(Shader s) {
+        if (!s.deleted) return;
+        for (Program p : PROGRAMS.values()) {
+            synchronized (p) {
+                if (p.attached.contains(s)) return;
+            }
+        }
+        SHADERS.remove(s.id);
     }
 
     // ------------------------------------------------------------------ programs
@@ -282,6 +299,7 @@ public final class LegacyPrograms {
         synchronized (p) {
             p.attached.remove(s);
         }
+        dropDeleted(s);
     }
 
     public static void link(int program) {
@@ -297,6 +315,8 @@ public final class LegacyPrograms {
             p.locationNames.clear();
             p.declared.clear();
             p.values.clear();
+            p.valuesVersion.incrementAndGet();
+            p.asked.clear();
             p.userAttribLocations.clear();
             closeInstances(p);
             if (!enabled()) {
@@ -413,6 +433,11 @@ public final class LegacyPrograms {
         if (current == p) current = null;
         closeInstances(p);
         PROGRAMS.remove(id);
+        List<Shader> held;
+        synchronized (p) {
+            held = new ArrayList<>(p.attached);
+        }
+        held.forEach(LegacyPrograms::dropDeleted);
     }
 
     private static void closeInstances(Program p) {
@@ -445,6 +470,7 @@ public final class LegacyPrograms {
         // a legacy draw is immediate: geometry drawn with the program bound so far is drawn before another program (or none) is bound,
         // while its uniforms and texture units still hold what the draw saw
         Program old = current;
+        if (old != p) org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle(); // drawn without a program, or with the one before
         if (old != null && old != p) beforeStateChange(old);
         current = p;
     }
@@ -461,6 +487,23 @@ public final class LegacyPrograms {
     public static void drawsThroughBufferUploader(int id) {
         Program p = PROGRAMS.get(id);
         if (p != null) p.drawsThroughUploader = true;
+    }
+
+    /**
+     * Whether the vertex stage of program {@code id} reads its vertices only through attributes the mod declared (and points itself), not GL's own
+     * ({@code gl_Vertex}, {@code ftransform()}): such a program draws a kept buffer as it is, no vertex format of the game fits it. Also true for a
+     * program the translator could not read, which only the driver knows.
+     */
+    public static boolean readsOwnVertices(int id) {
+        Program p = PROGRAMS.get(id);
+        if (p == null) return true;
+        return readsOwnVertices(p.translated);
+    }
+
+    static boolean readsOwnVertices(GlslTranslator.Linked l) {
+        if (l == null) return true;
+        if (l.fixedVertex()) return false;
+        return l.userAttributes().contains("Position") || !l.vertex().contains("in vec3 Position;");
     }
 
     /** The shader a {@code BufferUploader} draw of {@code format} uses because such a program is bound now (render thread), or null. */
@@ -520,6 +563,16 @@ public final class LegacyPrograms {
         Program p = PROGRAMS.get(program);
         if (p == null || nameSeq == null || !p.linked || !enabled()) return -1;
         String name = nameSeq.toString();
+        Integer known = p.asked.get(name);
+        if (known != null) return known;
+        synchronized (p) { // not while link() replaces the answers
+            int location = findLocation(p, name);
+            p.asked.put(name, location);
+            return location;
+        }
+    }
+
+    private static int findLocation(Program p, String name) {
         if (name.startsWith("gl_") || name.startsWith("lc_")) return -1;
         int end = name.length();
         for (int k = 0; k < name.length(); k++) {
@@ -599,6 +652,8 @@ public final class LegacyPrograms {
     private static void setValue(int location, Val template, int count, int stride) {
         Program p = current;
         if (p == null || template == null) return;
+        // most calls repeat the value of the frame before
+        if (count == 1 && template.same(p.values.get(location))) return;
         String name;
         synchronized (p) {
             if (location < 0 || location >= p.locationNames.size()) return;
@@ -630,6 +685,7 @@ public final class LegacyPrograms {
             if (v.same(old)) continue;
             beforeStateChange(p);
             p.values.put(loc, v);
+            p.valuesVersion.incrementAndGet();
         }
     }
 
@@ -715,7 +771,7 @@ public final class LegacyPrograms {
     public static void bindUnit(int unit, Object texture) {
         if (unit < 0 || unit >= UNIT_TEXTURES.length) return;
         Program p = current;
-        if (p != null && UNIT_TEXTURES[unit] != texture) beforeStateChange(p);
+        if (p != null && !java.util.Objects.equals(UNIT_TEXTURES[unit], texture)) beforeStateChange(p);
         UNIT_TEXTURES[unit] = texture;
     }
 

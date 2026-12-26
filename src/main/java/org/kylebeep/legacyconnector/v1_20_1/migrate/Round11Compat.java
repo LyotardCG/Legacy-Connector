@@ -131,17 +131,14 @@ public final class Round11Compat {
         return BonusLevelTableCondition.bonusLevelFlatChance(e.holder(), chances);
     }
 
-    /** {@code EnchantWithLevelsFunction.enchantWithLevels(levels)} needs the registries in 1.21.1. */
+    /** {@code EnchantWithLevelsFunction.enchantWithLevels(levels)}: without {@code allowTreasure()} what an enchanting table offers. */
     public static EnchantWithLevelsFunction.Builder enchantWithLevels(NumberProvider levels) {
-        return EnchantWithLevelsFunction.enchantWithLevels(MigrateContext.provider(), levels);
+        return new RollTimeEnchantWithLevels1201.Builder(levels);
     }
 
-    /**
-     * {@code EnchantWithLevelsFunction.Builder.allowTreasure()}. APPROXIMATION: 1.21.1 has no treasure switch (the options set decides: none = every enchantment, treasure
-     * ones included), so the builder is returned unchanged; without {@code allowTreasure()} a 1.20.1 function excluded treasure enchantments.
-     */
+    /** {@code EnchantWithLevelsFunction.Builder.allowTreasure()}; a builder 1.21.1's own method made takes treasure already. */
     public static EnchantWithLevelsFunction.Builder allowTreasure(EnchantWithLevelsFunction.Builder b) {
-        return b;
+        return b instanceof RollTimeEnchantWithLevels1201.Builder old ? old.allowTreasure() : b;
     }
 
     // ---- loot: reads of fields whose type changed ---------------------------------------------------------------------------------------------
@@ -265,6 +262,16 @@ public final class Round11Compat {
     /** {@code TagManager.getTagDir(registryKey)}: {@code Registries.tagsDirPath}. */
     public static String tagDir(ResourceKey<? extends Registry<?>> key) {
         return net.minecraft.core.registries.Registries.tagsDirPath(key);
+    }
+
+    /** The tag folders of vanilla registries that 1.21 renamed ({@code TagManager.CUSTOM_REGISTRY_DIRECTORIES} of 1.18.2 to 1.20.1). */
+    private static final java.util.Map<String, String> PLURAL_TAG_FOLDERS = java.util.Map.of("tags/block", "tags/blocks", "tags/entity_type", "tags/entity_types",
+            "tags/fluid", "tags/fluids", "tags/game_event", "tags/game_events", "tags/item", "tags/items");
+
+    /** {@code TagLoader.directory} as 1.17 to 1.20.6 named it ({@code tags/items}). */
+    public static String tagLoaderDirectory(net.minecraft.tags.TagLoader<?> loader) {
+        String now = org.kylebeep.legacyconnector.v1_16_5.migrate.TagFolders1165.directory(loader);
+        return PLURAL_TAG_FOLDERS.getOrDefault(now, now);
     }
 
     // ---- blocks and portals ------------------------------------------------------------------------------------------------------------------
@@ -488,15 +495,6 @@ public final class Round11Compat {
         return b;
     }
 
-    /**
-     * {@code MobEffectInstance.setCurativeItems(items)}. APPROXIMATION: effect cures are {@code EffectCure} objects now; a milk bucket among the items keeps the
-     * milk cure and every other item list removes the cures (an item that cures an effect cannot be expressed as a cure).
-     */
-    public static void setCurativeItems(net.minecraft.world.effect.MobEffectInstance effect, List<net.minecraft.world.item.ItemStack> items) {
-        boolean milk = items != null && items.stream().anyMatch(i -> i.is(net.minecraft.world.item.Items.MILK_BUCKET));
-        effect.getCures().clear();
-        if (milk) effect.getCures().add(net.neoforged.neoforge.common.EffectCures.MILK);
-    }
 
     /** {@code RandomizableContainerBlockEntity.lootTable} was a resource location. */
     public static ResourceLocation containerLootTable(net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity be) {

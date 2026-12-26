@@ -115,6 +115,39 @@ public abstract class FluidRegistry {
         return at < 0 ? new String[] {"minecraft", uniqueName} : new String[] {uniqueName.substring(0, at), uniqueName.substring(at + 1)};
     }
 
+    /** Phantom, 1.8: the numeric id of each fluid; a live view. */
+    @Deprecated private static com.google.common.collect.BiMap<Fluid, Integer> fluidIDs;
+    /** Phantom, 1.8: the name of each numeric id. Forge only wrote it; a live view of the names, writes are not kept. */
+    @Deprecated private static com.google.common.collect.BiMap<Integer, String> fluidNames;
+
+    private static synchronized com.google.common.collect.BiMap<Fluid, Integer> mcc$idTable() {
+        com.google.common.collect.BiMap<Fluid, Integer> out = com.google.common.collect.HashBiMap.create();
+        IDS.forEach(out::forcePut);
+        return out;
+    }
+
+    private static synchronized com.google.common.collect.BiMap<Integer, String> mcc$nameTable() {
+        com.google.common.collect.BiMap<Integer, String> out = com.google.common.collect.HashBiMap.create();
+        IDS.forEach((fluid, id) -> out.forcePut(id, fluid.getName()));
+        return out;
+    }
+
+    public static com.google.common.collect.BiMap<Fluid, Integer> mcc$get$fluidIDs() {
+        return org.kylebeep.legacyconnector.core.LiveMaps.biMap(FluidRegistry::mcc$idTable, (fluid, id) -> {
+            synchronized (FluidRegistry.class) {
+                IDS.put(fluid, id);
+            }
+        }, fluid -> {
+            synchronized (FluidRegistry.class) {
+                IDS.remove(fluid);
+            }
+        });
+    }
+
+    public static com.google.common.collect.BiMap<Integer, String> mcc$get$fluidNames() {
+        return org.kylebeep.legacyconnector.core.LiveMaps.biMap(FluidRegistry::mcc$nameTable, (id, name) -> {}, id -> {});
+    }
+
     // Live views: putting "modid:name" -> fluid registers the fluid and makes that mod its default; putting name -> "modid:name" makes that
     // mod's fluid the default; removing takes the fluid out of the tables (Forge's own tables, which mods edit by reflection)
     public static com.google.common.collect.BiMap<String, Fluid> mcc$get$masterFluidReference() {
@@ -169,6 +202,12 @@ public abstract class FluidRegistry {
         int max = 0;
         for (Integer id : IDS.values()) if (id != null && id > max) max = id;
         return max;
+    }
+
+    /** 1.8: the fluid of a numeric id, or null. */
+    public static synchronized Fluid getFluid(int id) {
+        for (var entry : IDS.entrySet()) if (entry.getValue() != null && entry.getValue() == id) return entry.getKey();
+        return null;
     }
 
     public static synchronized int getFluidID(Fluid fluid) {

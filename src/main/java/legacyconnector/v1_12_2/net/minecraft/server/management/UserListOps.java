@@ -38,6 +38,10 @@ public class UserListOps extends UserList<GameProfile, UserListOpsEntry> {
         return profile.getId().toString();
     }
 
+    protected boolean isEmpty() {
+        return getKeys().length == 0;
+    }
+
     public int getPermissionLevel(GameProfile profile) {
         UserListOpsEntry e = getEntry(profile);
         return e == null ? 0 : e.getPermissionLevel();

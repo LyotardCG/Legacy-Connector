@@ -52,7 +52,8 @@ public class ItemShears extends Item {
             int y = (int) Math.floor(legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$posY(entity));
             int z = (int) Math.floor(legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$posZ(entity));
             if (target.isShearable(stack, entity.mcc$world(), x, y, z)) {
-                java.util.ArrayList<ItemStack> drops = target.onSheared(stack, entity.mcc$world(), x, y, z, 0);
+                java.util.ArrayList<ItemStack> drops = target.onSheared(stack, entity.mcc$world(), x, y, z, legacyconnector.v1_7_10.net.minecraft.enchantment.EnchantmentHelper.getEnchantmentLevel(
+                        legacyconnector.v1_7_10.net.minecraft.enchantment.Enchantment.fortune.effectId, stack));
                 if (drops != null) for (ItemStack drop : drops) entity.entityDropItem(drop, 1.0F);
                 stack.damageItem(1, entity);
             }

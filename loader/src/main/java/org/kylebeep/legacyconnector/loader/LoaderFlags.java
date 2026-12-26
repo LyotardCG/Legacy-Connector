@@ -12,7 +12,7 @@ public enum LoaderFlags {
     /** Compiled shim index a Beta provenance unit test needs. */
     BETA_COMBAT_SHIM_INDEX("legacyconnector.beta.combatShimIndex", Type.PATH, "unset", Category.TEST, "Compiled shim index a Beta provenance unit test needs."),
     /** Set by the loader: legacy libraries replaced by a modern mod (they count as loaded). */
-    BRIDGED_MODS("legacyconnector.bridgedMods", Type.STRING, "", Category.INTERNAL, "Set by the loader: legacy libraries replaced by a modern mod (they count as loaded)."),
+    BRIDGED_MODS("legacyconnector.bridgedMods", Type.STRING, "", Category.INTERNAL, "Set by the loader: legacy libraries replaced by a modern mod (they count as loaded), as family:id when the bridge is for one version family."),
     /** Set by the loader: ids of the legacy mods and APIs present in the pack. */
     LEGACY_SPLASH("legacyconnector.legacySplash", Type.FLAG, "false", Category.INTERNAL, "Set by the loader: the legacy-style early loading screen is showing (the runtime's model loading progress follows it)."),
     SPLASH_SHOTS("legacyconnector.splashShots", Type.PATH, "unset", Category.TEST, "Directory the legacy-style early loading screen saves its frames to (screenshots of the splash)."),
@@ -21,6 +21,7 @@ public enum LoaderFlags {
     CROSS_VERSION("legacyconnector.crossVersion", Type.TOGGLE, "true", Category.COMPAT, "false turns off the bridge between legacy versions: calls from one version's mods into another version's classes (game objects converted), the shared ore dictionary and inter-mod messages, and other-version mods whose API links counting as loaded."),
     CROSS_FIT_EVERY_GAP("legacyconnector.crossFitEveryGap", Type.FLAG, "false", Category.DEBUG, "true: the cross-version fit lists every reference that keeps a mod from counting as loaded for another version's mods (load report notes), not only the first, and skips its cache."),
     NATIVE_CROSS_CALLS("legacyconnector.nativeCrossCalls", Type.TOGGLE, "true", Category.COMPAT, "false: native 1.21.1 mods' calls into classes of hosted 1.12.2 and 1.7.10 jars are left as they are (they fail where the two releases' game types differ); true converts the game objects at those calls."),
+    BACKPORT_COPIES("legacyconnector.backportCopies", Type.STRING, "", Category.INTERNAL, "Set by the loader: legacy mods whose copies of Minecraft 1.21.1 content are switched off, as id or id:kept,switches, separated by semicolons (mods.disableBackportCopies)."),
     PRESENT_LEGACY_MODS("legacyconnector.presentLegacyMods", Type.STRING, "", Category.INTERNAL, "Set by the loader: ids of the legacy mods and APIs present in the pack."),
     /** Set by the loader: packages of the legacy APIs found in the jars. */
     LEGACY_API_PACKAGES("legacyconnector.legacyApiPackages", Type.STRING, "", Category.INTERNAL, "Set by the loader: packages of the legacy APIs found in the jars."),
@@ -33,6 +34,7 @@ public enum LoaderFlags {
     /** Set by the loader: ids of the 1.20.1 mods translated in place. */
     FORGE1201_MODS("legacyconnector.forge1201.mods", Type.STRING, "", Category.INTERNAL, "Set by the loader: ids of the 1.20.1 mods translated in place."),
     /** Set by the loader: id=version of the translated mods of an older version hosted through the 1.20.1 pipeline (1.16.5 to 1.19.2). */
+    FABRIC1201_MODS("legacyconnector.fabric1201.mods", Type.STRING, "", Category.INTERNAL, "Set by the loader: ids of the Fabric 1.20.1, 1.19.2, 1.18.2 and 1.16.5 mods translated for Sinytra Connector (they start the 1.20.1 runtime, but are no Forge mods)."),
     FORGE1201_SOURCES("legacyconnector.forge1201.sources", Type.STRING, "", Category.INTERNAL, "Set by the loader: id=version of the translated mods of an older version hosted through the 1.20.1 pipeline (1.16.5 to 1.19.2)."),
     FORGE1201_SERVICES("legacyconnector.forge1201.services", Type.STRING, "", Category.INTERNAL, "Set by the loader: ModLauncher transformation service classes of 1.20.1 service jars, run by the runtime before the game reads its options."),
     NATIVE_CALLED("legacyconnector.nativeCalled", Type.STRING, "", Category.INTERNAL, "Set by the loader: the legacy ids of hosted mods whose classes native 1.21.1 mods call; their postInit and loadComplete run after the native mods' common setup."),
@@ -46,6 +48,10 @@ public enum LoaderFlags {
     RENDER_LOCK("legacyconnector.renderLock", Type.FLAG, "unset", Category.WORKAROUND, "true: legacy renderers take the capture lock (the loader sets it when a jar has a render library with static state)."),
     /** Comma list of library bridges to force on (replacement mod does not have to be present). */
     BRIDGES("legacyconnector.bridges", Type.STRING, "", Category.COMPAT, "Comma list of library bridges to force on (replacement mod does not have to be present)."),
+    /** true, false or a comma list of a mod's own switches to keep: wins over the config key mods.disableBackportCopies. */
+    DISABLE_BACKPORT_COPIES("legacyconnector.disableBackportCopies", Type.STRING, "unset", Category.COMPAT, "true, false or a comma list of a mod's own switches to keep on: whether legacy mods' copies of Minecraft 1.21.1 content are switched off, wins over the config key mods.disableBackportCopies."),
+    /** true or a comma list of legacy mod ids: loads these back-ports of features 1.21.1 has, wins over the config key mods.loadBackports. */
+    LOAD_BACKPORTS("legacyconnector.loadBackports", Type.STRING, "unset", Category.COMPAT, "true or a comma list of legacy mod ids: loads these back-ports of features 1.21.1 has, wins over the config key mods.loadBackports."),
     /** true or false: 1.20.1 hosting on or off, wins over the config key. */
     FORGE1201("legacyconnector.forge1201", Type.STRING, "unset", Category.COMPAT, "true or false: 1.20.1 hosting on or off, wins over the config key."),
     /** false: references to missing 1.21.1 symbols fail at link time instead of becoming stand-ins (wins over the config key). */
@@ -56,15 +62,23 @@ public enum LoaderFlags {
     MC1112("legacyconnector.mc1112", Type.STRING, "unset", Category.COMPAT, "true or false: 1.11.2 source-version handling on or off (off: such jars are translated as plain 1.12.2), wins over the config key."),
     MC194("legacyconnector.mc194", Type.STRING, "unset", Category.COMPAT, "true or false: 1.9.4 source-version handling on or off (off: such jars are translated as plain 1.12.2), wins over the config key."),
     /** true or false: 1.19.2 source-version handling on or off, wins over the config key. */
+    MC1144("legacyconnector.mc1144", Type.STRING, "unset", Category.COMPAT, "true or false: 1.14.4 source-version handling on or off (off: Forge 1.14 jars are hosted as 1.16.5 jars again), wins over the config key."),
+    MC1132("legacyconnector.mc1132", Type.STRING, "unset", Category.COMPAT, "true or false: 1.13.2 source-version handling on or off (off: Forge 25 jars go to the later versions' rules again), wins over the config key."),
     MC1165("legacyconnector.mc1165", Type.STRING, "unset", Category.COMPAT, "true or false: 1.16.5 source-version handling on or off (off: Forge 1.16.5 jars are not taken), wins over the config key."),
     MC1152("legacyconnector.mc1152", Type.STRING, "unset", Category.COMPAT, "true or false: 1.15.2 source-version handling on or off (off: Forge 1.15.2 jars are not taken as 1.15.2; those with MCP names fall to 1.16.5), wins over the config key."),
     MC1171("legacyconnector.mc1171", Type.STRING, "unset", Category.COMPAT, "true or false: 1.17.1 source-version handling on or off (off: such jars are translated as if they were 1.18.2 jars), wins over the config key."),
     MC1182("legacyconnector.mc1182", Type.STRING, "unset", Category.COMPAT, "true or false: 1.18.2 source-version handling on or off (off: such jars are translated as if they were 1.20.1 or 1.19.2 jars), wins over the config key."),
     MC1192("legacyconnector.mc1192", Type.STRING, "unset", Category.COMPAT, "true or false: 1.19.2 source-version handling on or off (off: such jars are translated as if they were 1.20.1 jars), wins over the config key."),
+    FABRIC1201("legacyconnector.fabric1201", Type.STRING, "unset", Category.COMPAT, "true or false: translation of Fabric 1.20.1 mods for Sinytra Connector on or off, wins over the config key."),
+    FABRIC1192("legacyconnector.fabric1192", Type.STRING, "unset", Category.COMPAT, "true or false: translation of Fabric 1.19.2 mods for Sinytra Connector on or off, wins over the config key."),
+    FABRIC1182("legacyconnector.fabric1182", Type.STRING, "unset", Category.COMPAT, "true or false: translation of Fabric 1.18.2 mods for Sinytra Connector on or off, wins over the config key."),
+    FABRIC1165("legacyconnector.fabric1165", Type.STRING, "unset", Category.COMPAT, "true or false: translation of Fabric 1.16.5 mods for Sinytra Connector on or off (on unless said otherwise), wins over the config key."),
     /** true or false: 1.7.2 hosting on or off, wins over the config key. */
     MC172("legacyconnector.mc172", Type.STRING, "unset", Category.COMPAT, "true or false: 1.7.2 hosting on or off, wins over the config key."),
     MC125("legacyconnector.mc125", Type.STRING, "unset", Category.COMPAT, "true or false: 1.2.5 hosting on or off, wins over the config key."),
     MC132("legacyconnector.mc132", Type.STRING, "unset", Category.COMPAT, "true or false: 1.3.2 hosting on or off, wins over the config key."),
+    MC11("legacyconnector.mc11", Type.STRING, "unset", Category.COMPAT, "true or false: 1.1 hosting on or off, wins over the config key."),
+    MC10("legacyconnector.mc10", Type.STRING, "unset", Category.COMPAT, "true or false: 1.0 hosting on or off, wins over the config key."),
     /** false: reads of the literal height 0 are not turned into reads of the world's bottom layer (loader pass WorldFloorReadRewriter). */
     FLOOR_READS("legacyconnector.floorReads", Type.STRING, "unset", Category.WORKAROUND, "false: 1.7.10 reads of the block at the literal height 0 stay at y=0 instead of reading the world's bottom layer (diagnostic switch)."),
     /** true or false: side-by-side library versions on or off, wins over the config key. */
@@ -110,6 +124,8 @@ public enum LoaderFlags {
     CHECK_KEEP("legacyconnector.check.keep", Type.PATH, "unset", Category.TOOL, "Directory the offline check keeps the translated jars in."),
     /** Compiled runtime classes the offline check indexes the layer's own classes from (members a stand-in lacks are reported as missing). */
     CHECK_LAYER_CLASSES("legacyconnector.check.layerClasses", Type.PATH, "unset", Category.TOOL, "Compiled runtime classes the offline check indexes the layer's own classes from."),
+    /** File with one jar path per line: the offline check translates and rates only these jars of its set. */
+    CHECK_RATE("legacyconnector.check.rate", Type.PATH, "unset", Category.TOOL, "File with one jar path per line: the offline check translates and rates only these jars of its set."),
     /** -q: the offline check does not print the link report. */
     CHECK_QUIET("legacyconnector.check.quiet", Type.STRING, "", Category.TOOL, "-q: the offline check does not print the link report."),
     /** Vanilla jar of the offline check. */
@@ -191,8 +207,8 @@ public enum LoaderFlags {
     public Category category() { return category; }
     public String description() { return description; }
 
-    /** {@code Boolean.getBoolean}: true only when the property is the text "true". */
-    public boolean on() { return Boolean.getBoolean(property); }
+    /** Whether the feature is on, as {@link Type} says: a FLAG only for the text "true", a TOGGLE unless the text is "false". */
+    public boolean on() { return type == Type.TOGGLE ? !"false".equals(get()) : Boolean.getBoolean(property); }
 
     /** {@code System.getProperty}: the value, or null when unset. */
     public String get() { return System.getProperty(property); }

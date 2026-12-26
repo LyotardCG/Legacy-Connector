@@ -113,7 +113,7 @@ class ReflectionTargets1122Test {
 
     @Test
     void sleepCounterIsReachable() throws Exception {
-        var f = type("entity.player.EntityPlayer").getDeclaredField("SLEEP_COUNTER");
+        var f = Class.forName("org.kylebeep.legacyconnector.core.InPlaceSleep").getDeclaredField("COUNTER");
         f.setAccessible(true);
         org.junit.jupiter.api.Assertions.assertNotNull(f.get(null));
     }

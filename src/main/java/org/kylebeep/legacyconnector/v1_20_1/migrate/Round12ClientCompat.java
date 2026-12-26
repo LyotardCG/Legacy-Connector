@@ -201,20 +201,40 @@ public final class Round12ClientCompat {
         return ItemRenderer.getCompassFoilBuffer(source, type, pose);
     }
 
-    // ---- selection lists: the list draws its own background now -----------------------------------------------------------------------------
+    // ---- selection lists: what a list leaves out (AbstractSelectionListLookLegacy1201Mixin) --------------------------------------------------
 
-    /** {@code AbstractSelectionList.setRenderBackground(boolean)} (1.20.1): 1.21.1 lists always draw their own menu background. No-op: APPROXIMATION. */
-    public static void setRenderBackground(AbstractSelectionList<?> list, boolean render) {}
+    /** {@code AbstractSelectionList.setRenderBackground(boolean)} (1.20.1): the dirt behind the rows. */
+    public static void setRenderBackground(AbstractSelectionList<?> list, boolean render) {
+        ((LegacyListLook) list).legacyconnector$renderBackground(render);
+    }
 
-    /** {@code AbstractSelectionList.setRenderSelection(boolean)} (1.20.1): 1.21.1 lists always draw the selection box. No-op: APPROXIMATION. */
-    public static void setRenderSelection(AbstractSelectionList<?> list, boolean render) {}
+    /** {@code AbstractSelectionList.renderBackground(graphics)} (1.20.1): empty, a place for a list's own drawing before the dirt ({@link LegacyListBackground1201}). */
+    public static void listBackgroundHook(AbstractSelectionList<?> list, net.minecraft.client.gui.GuiGraphics graphics) {}
 
-    /** {@code AbstractSelectionList.setRenderTopAndBottom(boolean)} (1.20.1): 1.21.1 lists have header and footer separators of their own. No-op: APPROXIMATION. */
-    public static void setRenderTopAndBottom(AbstractSelectionList<?> list, boolean render) {}
+    /** {@code AbstractSelectionList.setRenderSelection(boolean)} (1.20.1): the box around the chosen row. */
+    public static void setRenderSelection(AbstractSelectionList<?> list, boolean render) {
+        ((LegacyListLook) list).legacyconnector$renderSelection(render);
+    }
+
+    /** {@code AbstractSelectionList.setRenderTopAndBottom(boolean)} (1.20.1): the dirt and the shades above and below. */
+    public static void setRenderTopAndBottom(AbstractSelectionList<?> list, boolean render) {
+        ((LegacyListLook) list).legacyconnector$renderTopAndBottom(render);
+    }
+
+    /**
+     * The height of a list built with {@code (minecraft, width, height, top, bottom, itemHeight)} (1.20.1). Its {@code height} was the screen's and only
+     * {@code top} and {@code bottom} bounded the list; 1.21.1 takes the list's own height, so the screen's let it run on below {@code bottom}. The
+     * screen's is kept for the strip below the list ({@link LegacyListDirt1201#below}).
+     */
+    public static int listHeight(int height, int top, int bottom) {
+        LegacyListDirt1201.nextHeight(height);
+        return bottom - top;
+    }
 
     /** {@code AbstractSelectionList.updateSize(width, height, top, bottom)} (1.20.1): the list is as wide as the screen, {@code bottom - top} high, starting at {@code top}. */
     public static void updateSize(AbstractSelectionList<?> list, int width, int height, int top, int bottom) {
         list.updateSizeAndPosition(width, bottom - top, top);
+        ((LegacyListLook) list).legacyconnector$size(width, height);
     }
 
     /** The three colour floats of 1.20.1's layer renderers as the opaque ARGB int 1.21.1's take. */

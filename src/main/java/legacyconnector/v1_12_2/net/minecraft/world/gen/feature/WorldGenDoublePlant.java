@@ -45,6 +45,7 @@ public class WorldGenDoublePlant extends WorldGenerator {
         for (int i = 0; i < 64; ++i) {
             var p = new net.minecraft.core.BlockPos(position.getX() + rand.nextInt(8) - rand.nextInt(8), position.getY() + rand.nextInt(4) - rand.nextInt(4),
                     position.getZ() + rand.nextInt(8) - rand.nextInt(8));
+            if (org.kylebeep.legacyconnector.core.worldgen.RegionChunks.outOfReach(access, p.getX(), p.getZ())) continue;
             try {
                 if (access.isEmptyBlock(p) && access.isEmptyBlock(p.above()) && p.getY() < access.getMaxBuildHeight() - 2 && state.canSurvive(access, p)) {
                     net.minecraft.world.level.block.DoublePlantBlock.placeAt(access, state, p, 2);

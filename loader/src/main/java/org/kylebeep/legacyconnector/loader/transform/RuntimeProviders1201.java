@@ -34,9 +34,15 @@ public final class RuntimeProviders1201 {
 
     /**
      * Whether a class of another jar is a shell in its own translation: a data generation class there that the mod set does not keep. For the kept-code
-     * report only ({@link KeptCheck1201}), not recorded as a dependency.
+     * report only ({@link KeptCheck1201}); recorded all the same, the report is kept with the cached translation.
      */
     static boolean shellElsewhere(String name) {
+        boolean shell = shell(name);
+        if (TranslationDeps.active()) TranslationDeps.record("runtime-shell", name, () -> String.valueOf(shell));
+        return shell;
+    }
+
+    private static boolean shell(String name) {
         Supplier<Index> s = index;
         if (s == null) return false;
         Index i = s.get();
@@ -60,6 +66,11 @@ public final class RuntimeProviders1201 {
     /** The current answer to a recorded {@code runtime-provider} question. */
     public static String answer(String name) {
         return String.valueOf(known(name));
+    }
+
+    /** The current answer to a recorded {@code runtime-shell} question. */
+    public static String shellAnswer(String name) {
+        return String.valueOf(shell(name));
     }
 
     /** The data generation classes of the set (the {@code S} facts). */

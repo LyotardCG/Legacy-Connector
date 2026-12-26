@@ -103,7 +103,9 @@ public final class PackResources1192 {
                 org.kylebeep.legacyconnector.v1_20_1.migrate.PackPaths1201.path(type, path), Integer.MAX_VALUE, name -> true);
         if (ids == null) return;
         for (ResourceLocation id : ids) {
-            if (self instanceof Open open) listed(type, path, id, () -> open.getResource(type, id), out);
+            // a pack on the game's base class has no getResource(type, id) of its own (LegacyAbstractPackResources1192 answers the 1.21.1 one)
+            IoSupplier<InputStream> in = self instanceof Open open ? () -> open.getResource(type, id) : ((PackResources) self).getResource(type, id);
+            if (in != null) listed(type, path, id, in, out);
         }
     }
 
@@ -112,7 +114,7 @@ public final class PackResources1192 {
      * which the loader's converter never saw). A pack that matches by prefix lists a neighbouring folder too ({@code recipe} finds {@code recipes/...}):
      * only files inside the folder asked for are handed over (Selene's generated packs: ids {@code /name} and unread {@code result.item} before).
      */
-    static void listed(PackType type, String path, ResourceLocation id, IoSupplier<InputStream> in, PackResources.ResourceOutput out) {
+    public static void listed(PackType type, String path, ResourceLocation id, IoSupplier<InputStream> in, PackResources.ResourceOutput out) {
         ResourceLocation modern = org.kylebeep.legacyconnector.v1_20_1.migrate.PackPaths1201.modernLocation(type, id);
         if (!path.isEmpty() && !modern.getPath().equals(path) && !modern.getPath().startsWith(path.endsWith("/") ? path : path + "/")) return;
         out.accept(modern, org.kylebeep.legacyconnector.v1_20_1.migrate.PackPaths1201.content(in, type, modern));

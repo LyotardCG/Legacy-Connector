@@ -12,6 +12,8 @@ public class BlockGrass extends legacyconnector.v1_7_10.net.minecraft.block.Bloc
 
     protected BlockGrass(legacyconnector.v1_7_10.net.minecraft.block.material.Material material) {
         super(material);
+        setCreativeTab(legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs.tabBlock);
+        setTickRandomly(true);
     }
 
     protected BlockGrass() {

@@ -12,6 +12,20 @@ public class DimensionManager {
     private static final Map<Integer, DimensionType> DIMENSIONS = new TreeMap<>();
     private static final java.util.Set<Integer> KEEP_LOADED = new java.util.HashSet<>();
 
+    /** Every number used in this world, of dimensions that are gone too: {@link #getNextFreeDimId} never gives one twice. */
+    private static final java.util.Set<Integer> USED = new java.util.TreeSet<>();
+
+    /** The numbers this world used so far (null: only the registered ones); Forge read them from {@code level.dat} before it made the worlds. */
+    public static synchronized void mcc$used(int[] ids) {
+        USED.clear();
+        for (int id : DIMENSIONS.keySet()) if (id >= 0) USED.add(id);
+        if (ids != null) for (int id : ids) USED.add(id);
+    }
+
+    public static synchronized int[] mcc$used() {
+        return USED.stream().mapToInt(Integer::intValue).toArray();
+    }
+
     static {
         DIMENSIONS.put(0, DimensionType.OVERWORLD);
         DIMENSIONS.put(-1, DimensionType.NETHER);
@@ -25,9 +39,14 @@ public class DimensionManager {
             // their configs (AE2's storageDimensionID=0): keep the first registration rather than disable the mod.
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/1.12.2").warn("Dimension id {} is already registered ({}); ignoring {} (fix the id in the mod's config)",
                     id, DIMENSIONS.get(id).getName(), type.getName());
+            org.kylebeep.legacyconnector.v1_12_2.dimension.Dimensions1122.registeredAgain(id);
             return;
         }
         DIMENSIONS.put(id, type);
+        if (id >= 0) USED.add(id);
+        // a modern dimension that was numbered with this id gets another number the next time it is asked for
+        MODERN_IDS.values().remove(id);
+        org.kylebeep.legacyconnector.v1_12_2.dimension.Dimensions1122.registered(id, type.getId());
     }
 
     public static synchronized void unregisterDimension(int id) {
@@ -71,15 +90,20 @@ public class DimensionManager {
     }
 
     public static synchronized int getNextFreeDimId() {
+        // the modern mods' dimensions have numbers too (mcc$idOf): a mod that got one of them would be sent to that dimension instead of its own
+        numberServerLevels();
+        java.util.Set<Integer> modern = new java.util.HashSet<>();
+        MODERN_IDS.forEach((key, number) -> {
+            // (the numbering counts the levels of 1.12.2 mods too, which are known by their own id)
+            if (org.kylebeep.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location()) == null) modern.add(number);
+        });
         int next = 0;
-        while (DIMENSIONS.containsKey(next)) next++;
+        while (DIMENSIONS.containsKey(next) || USED.contains(next) || modern.contains(next)) next++;
         return next;
     }
 
     public static synchronized boolean keepDimensionLoaded(int dim, boolean keep) {
-        if (keep) KEEP_LOADED.add(dim);
-        else KEEP_LOADED.remove(dim);
-        return true;
+        return keep ? KEEP_LOADED.add(dim) : KEEP_LOADED.remove(dim);
     }
 
     public static synchronized boolean shouldLoadSpawn(int dim) {
@@ -110,22 +134,25 @@ public class DimensionManager {
         if (modId != null) return modId;
         Integer known = MODERN_IDS.get(key);
         if (known != null) return known;
-        // a stable id across restarts when possible: the levels the server has, in key order
-        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-        if (server != null) {
-            java.util.List<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>> keys = new java.util.ArrayList<>(server.levelKeys());
-            keys.sort(java.util.Comparator.comparing(k -> k.location().toString()));
-            for (var k : keys) {
-                if (k == net.minecraft.world.level.Level.OVERWORLD || k == net.minecraft.world.level.Level.NETHER || k == net.minecraft.world.level.Level.END
-                        || MODERN_IDS.containsKey(k)) continue;
-                MODERN_IDS.put(k, nextModernId());
-            }
-            known = MODERN_IDS.get(key);
-            if (known != null) return known;
-        }
+        numberServerLevels();
+        known = MODERN_IDS.get(key);
+        if (known != null) return known;
         int id = nextModernId();
         MODERN_IDS.put(key, id);
         return id;
+    }
+
+    /** A stable id across restarts when possible: the levels the server has, in key order. */
+    private static void numberServerLevels() {
+        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
+        java.util.List<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>> keys = new java.util.ArrayList<>(server.levelKeys());
+        keys.sort(java.util.Comparator.comparing(k -> k.location().toString()));
+        for (var k : keys) {
+            if (k == net.minecraft.world.level.Level.OVERWORLD || k == net.minecraft.world.level.Level.NETHER || k == net.minecraft.world.level.Level.END
+                    || MODERN_IDS.containsKey(k)) continue;
+            MODERN_IDS.put(k, nextModernId());
+        }
     }
 
     private static int nextModernId() {
@@ -175,8 +202,13 @@ public class DimensionManager {
         return level == null ? null : (legacyconnector.v1_12_2.net.minecraft.world.WorldServer) org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
     }
 
-    /** Forge's reset-unload-delay overload also only returns an already loaded world. */
+    /** Forge's reset-unload-delay overload also only returns an already loaded world; a world waiting to be unloaded waits from the start again. */
     public static legacyconnector.v1_12_2.net.minecraft.world.WorldServer getWorld(int id, boolean resetUnloadDelay) {
+        if (resetUnloadDelay) {
+            synchronized (unloadQueue) {
+                if (unloadQueue.contains(id)) TICKS_WAITED.remove(id);
+            }
+        }
         return getWorld(id);
     }
 
@@ -220,7 +252,64 @@ public class DimensionManager {
         mcc$level(dim);
     }
 
+    private static final it.unimi.dsi.fastutil.ints.IntSet unloadQueue = new it.unimi.dsi.fastutil.ints.IntLinkedOpenHashSet();
+    /** Forge's {@code Dimension.ticksWaited} of each queued dimension. */
+    private static final Map<Integer, Integer> TICKS_WAITED = new java.util.HashMap<>();
+    private static boolean mcc$unloads;
+
+    private static org.slf4j.Logger mcc$log() {
+        return org.slf4j.LoggerFactory.getLogger("LegacyConnector/1.12.2");
+    }
+
+    /** Forge's rule, and the chunks modern mods or the game's command keep loaded. */
+    private static boolean canUnloadWorld(legacyconnector.v1_12_2.net.minecraft.world.WorldServer world, net.minecraft.server.level.ServerLevel level, int id) {
+        return ForgeChunkManager.getPersistentChunksFor(world).isEmpty()
+                && level.players().isEmpty()
+                && !world.getProvider().getDimensionType().shouldLoadSpawn()
+                && !KEEP_LOADED.contains(id)
+                && !org.kylebeep.legacyconnector.core.LevelUnloads.hasTickets(level);
+    }
+
+    /** Forge's: puts a world nobody needs on the list {@code unloadWorlds} works off at the end of the server tick. */
     public static void unloadWorld(int id) {
+        var level = mcc$loadedLevel(id);
+        if (level == null || !org.kylebeep.legacyconnector.core.LevelUnloads.unloadable(level)) return;
+        var world = (legacyconnector.v1_12_2.net.minecraft.world.WorldServer) org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
+        synchronized (unloadQueue) {
+            if (!canUnloadWorld(world, level, id)) return;
+            if (unloadQueue.add(id)) mcc$log().debug("Queueing dimension {} to unload", id);
+            if (mcc$unloads) return;
+            mcc$unloads = true;
+        }
+        org.kylebeep.legacyconnector.core.LevelUnloads.queue(server -> mcc$unloadWorlds(), () -> {
+            synchronized (unloadQueue) {
+                unloadQueue.clear();
+                TICKS_WAITED.clear();
+            }
+        });
+    }
+
+    private static void mcc$unloadWorlds() {
+        java.util.List<net.minecraft.server.level.ServerLevel> ready = new java.util.ArrayList<>();
+        synchronized (unloadQueue) {
+            for (var it = unloadQueue.iterator(); it.hasNext();) {
+                int id = it.nextInt();
+                int waited = TICKS_WAITED.getOrDefault(id, 0);
+                if (waited < ForgeModContainer.dimensionUnloadQueueDelay) {
+                    TICKS_WAITED.put(id, waited + 1);
+                    continue;
+                }
+                it.remove();
+                TICKS_WAITED.remove(id);
+                var level = mcc$loadedLevel(id);
+                if (level == null || !canUnloadWorld((legacyconnector.v1_12_2.net.minecraft.world.WorldServer) org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level), level, id)) {
+                    mcc$log().debug("Aborting unload for dimension {} as status changed", id);
+                    continue;
+                }
+                ready.add(level);
+            }
+        }
+        for (var level : ready) org.kylebeep.legacyconnector.core.LevelUnloads.unload(level, false);
     }
 
     public static java.io.File getCurrentSaveRootDirectory() {

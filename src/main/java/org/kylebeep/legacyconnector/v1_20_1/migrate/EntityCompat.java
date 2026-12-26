@@ -17,7 +17,6 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeMap;
@@ -31,7 +30,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.storage.LevelData;
-import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
 /** Entity, item and block signature changes of 1.21.1 that need a helper (called by code the loader rewrote, see {@code mc-calls.tsv}). */
@@ -45,6 +43,11 @@ public final class EntityCompat {
         return entity.maxUpStep();
     }
 
+    /** Forge's {@code entity.getStepHeight()}. */
+    public static float stepHeight(Entity entity) {
+        return ForgeStepHeight1201.of(entity);
+    }
+
     /** {@code Entity.setMaxUpStep(float)}: the step height is an attribute of living entities now; other entities keep it in the layer. */
     public static void setMaxUpStep(Entity entity, float height) {
         if (entity instanceof LivingEntity living) {
@@ -55,9 +58,25 @@ public final class EntityCompat {
         }
     }
 
-    /** {@code LivingEntity.dropExperience()}: the orbs a death drops. */
+    /** {@code LivingEntity.dropExperience()}: 1.21.1 takes the killer, for its enchantments; the rules around it (who hit it, the game rule) are the game's. */
     public static void dropExperience(LivingEntity entity) {
-        if (entity.level() instanceof ServerLevel level) ExperienceOrb.award(level, entity.position(), entity.getExperienceReward(level, null));
+        entity.dropExperience(null);
+    }
+
+    /** The killer 1.20.1's {@code super.dropExperience()} did not name. */
+    @javax.annotation.Nullable
+    public static Entity noKiller() {
+        return null;
+    }
+
+    /** What 1.20.1's {@code Mob.populateDefaultEquipmentEnchantments} passed as the chance. */
+    public static float specialMultiplier(net.minecraft.world.DifficultyInstance difficulty) {
+        return difficulty.getSpecialMultiplier();
+    }
+
+    /** The random 1.20.1's {@code SpawnerRenderer} and {@code BaseSpawner} passed: the level's. */
+    public static net.minecraft.util.RandomSource levelRandom(net.minecraft.world.level.Level level) {
+        return level.getRandom();
     }
 
     /** {@code LivingEntity.getExperienceReward()}. */
@@ -75,24 +94,19 @@ public final class EntityCompat {
         return entity.getBbHeight() * 0.75D;
     }
 
-    /**
-     * 1.20.1 arrows carried their own knockback strength (Punch, or a mod's value); 1.21.1 takes it from the weapon's enchantments. A mod
-     * that sets it and reads it back in its own hit code ({@code getKnockback()}) keeps its value here, per arrow (identity keys: entity
-     * equality is by id, shared by the client and server twins).
-     */
-    private static final java.util.Map<AbstractArrow, Integer> ARROW_KNOCKBACK = new com.google.common.collect.MapMaker().weakKeys().makeMap();
-
+    /** {@code arrow.setKnockback(n)} ({@link ArrowKnockback1201}). */
     public static void arrowSetKnockback(AbstractArrow arrow, int knockback) {
-        if (arrow == null) return;
-        if (knockback == 0) ARROW_KNOCKBACK.remove(arrow);
-        else ARROW_KNOCKBACK.put(arrow, knockback);
+        ArrowKnockback1201.set(arrow, knockback);
     }
 
-    /** {@code AbstractArrow.getKnockback()}: what the mod set (0 when it never did). */
+    /** {@code super.setKnockback(n)} of an arrow's own setter, and a write of the field. */
+    public static void arrowStoreKnockback(AbstractArrow arrow, int knockback) {
+        ArrowKnockback1201.store(arrow, knockback);
+    }
+
+    /** {@code arrow.getKnockback()}. */
     public static int arrowGetKnockback(AbstractArrow arrow) {
-        if (arrow == null) return 0;
-        Integer k = ARROW_KNOCKBACK.get(arrow);
-        return k == null ? 0 : k;
+        return ArrowKnockback1201.get(arrow);
     }
 
     public static ItemStack noStack(EntityType<?> type) {
@@ -127,6 +141,14 @@ public final class EntityCompat {
     public static ImmutableMap<net.minecraft.world.level.block.state.properties.Property<?>, Comparable<?>> holderValues(
             net.minecraft.world.level.block.state.StateHolder<?, ?> state) {
         return ImmutableMap.copyOf(state.getValues());
+    }
+
+    /** A mod's mixin that writes {@code StateHolder.values}: the state keeps its (now final) map, which gets the new content. */
+    public static void setHolderValues(net.minecraft.world.level.block.state.StateHolder<?, ?> state,
+            ImmutableMap<net.minecraft.world.level.block.state.properties.Property<?>, Comparable<?>> values) {
+        java.util.Map<net.minecraft.world.level.block.state.properties.Property<?>, Comparable<?>> own = state.getValues();
+        own.keySet().retainAll(values.keySet());
+        own.putAll(values);
     }
 
     public static UUID uuidFromString(String s) {
@@ -185,37 +207,6 @@ public final class EntityCompat {
         ItemStackNbt.setTag(stack, tag);
     }
 
-    /** {@code ItemAttributeModifierEvent.addModifier(Attribute, AttributeModifier)} (the event is per stack now, the modifier goes to the main hand). */
-    public static boolean attrEventAdd(ItemAttributeModifierEvent event, Attribute attribute, AttributeModifier modifier) {
-        event.addModifier(HolderCompat.holder(attribute), modifier, net.minecraft.world.entity.EquipmentSlotGroup.MAINHAND);
-        return true;
-    }
-
-    /** {@code ItemAttributeModifierEvent.getModifiers()}: the modifiers that apply in the event's slot (the main hand, see {@link #attrEventSlot}), read-only as in 1.20.1. */
-    public static com.google.common.collect.Multimap<Attribute, AttributeModifier> attrEventModifiers(ItemAttributeModifierEvent event) {
-        com.google.common.collect.ImmutableMultimap.Builder<Attribute, AttributeModifier> out = com.google.common.collect.ImmutableMultimap.builder();
-        for (var entry : event.getModifiers()) {
-            if (entry.slot().test(attrEventSlot(event))) out.put(entry.attribute().value(), entry.modifier());
-        }
-        return out.build();
-    }
-
-    /** {@code ItemAttributeModifierEvent.removeModifier(Attribute, AttributeModifier)}: modifiers are keyed by their id now. */
-    public static boolean attrEventRemove(ItemAttributeModifierEvent event, Attribute attribute, AttributeModifier modifier) {
-        return modifier != null && event.removeModifier(HolderCompat.holder(attribute), modifier.id());
-    }
-
-    /** {@code ItemAttributeModifierEvent.removeAttribute(Attribute)}: answers the removed modifiers of the event's slot, as 1.20.1 did. */
-    public static java.util.Collection<AttributeModifier> attrEventRemoveAll(ItemAttributeModifierEvent event, Attribute attribute) {
-        java.util.Collection<AttributeModifier> removed = java.util.List.copyOf(attrEventModifiers(event).get(attribute));
-        event.removeAllModifiersFor(HolderCompat.holder(attribute));
-        return removed;
-    }
-
-    public static EquipmentSlot attrEventSlot(ItemAttributeModifierEvent event) {
-        return EquipmentSlot.MAINHAND;
-    }
-
     public static boolean addBrewingRecipe(Object recipe) {
         return LegacyBrewing.addRecipe(recipe); // replayed into RegisterBrewingRecipesEvent
     }
@@ -241,11 +232,15 @@ public final class EntityCompat {
         return fluid.get();
     }
 
-    /** The effect of a {@code FlowerBlock}: a registry object is already a holder and stays lazy. */
+    /**
+     * The effect of a {@code FlowerBlock}: a registry object is already a holder and stays lazy. A plain supplier may still answer null here (blocks are
+     * registered before effects, and Forge 1.20.1 asked it only when a stew was made): that one is asked again at each use.
+     */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static Holder<MobEffect> effectHolder(Supplier<MobEffect> effect) {
         if (effect instanceof Holder holder) return holder;
-        return HolderCompat.holder(effect.get());
+        MobEffect now = effect.get();
+        return now == null ? new LateHolder<>(net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT, effect) : HolderCompat.holder(now);
     }
 
     // ------------------------------------------------------------------ attributes that moved from NeoForge to vanilla
@@ -266,8 +261,9 @@ public final class EntityCompat {
         return attribute(Attributes.GRAVITY);
     }
 
+    /** Forge's own attribute ({@link StepHeightAddition1201}): 0 and added to the step height, which the game's is the whole of. */
     public static DeferredHolder<Attribute, Attribute> stepHeightAddition() {
-        return attribute(Attributes.STEP_HEIGHT);
+        return StepHeightAddition1201.holder();
     }
 
     public static DeferredHolder<Attribute, Attribute> nametagDistance() {
@@ -346,7 +342,7 @@ public final class EntityCompat {
         net.minecraft.world.entity.EquipmentSlot slot = stack.getEquipmentSlot();
         if (slot != null) return slot;
         net.minecraft.world.item.Equipable equipable = net.minecraft.world.item.Equipable.get(stack);
-        return equipable != null ? equipable.getEquipmentSlot() : net.minecraft.world.entity.EquipmentSlot.MAINHAND;
+        return equipable != null ? Round6Compat.legacyEquipmentSlot(equipable) : net.minecraft.world.entity.EquipmentSlot.MAINHAND;
     }
 
     /**
@@ -368,6 +364,14 @@ public final class EntityCompat {
      */
     private static final java.util.Map<com.mojang.serialization.MapCodec<?>, com.mojang.serialization.Codec<?>> CODECS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.Map<com.mojang.serialization.Codec<?>, com.mojang.serialization.MapCodec<?>> MAP_CODECS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * {@code (Codec) SERIALIZER.get()}: registries that held codecs in 1.20.1 hold map codecs in 1.21.1, so a mod's own {@code codec()} (biome modifiers)
+     * failed on the cast as soon as something wrote the object. The map codec as a codec; {@link #toMapCodec} leads back to the registered one.
+     */
+    public static com.mojang.serialization.Codec<?> asCodec(Object value) {
+        return value instanceof com.mojang.serialization.MapCodec<?> m ? codecOf(m) : (com.mojang.serialization.Codec<?>) value;
+    }
 
     private static com.mojang.serialization.Codec<?> codecOf(com.mojang.serialization.MapCodec<?> mapCodec) {
         return CODECS.computeIfAbsent(mapCodec, m -> {

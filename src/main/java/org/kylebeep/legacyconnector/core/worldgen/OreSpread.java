@@ -27,8 +27,28 @@ public final class OreSpread {
     private static volatile int enabled = -1;
     private static volatile int copies = -1;
 
+    /** Set while a generator runs on this thread whose ores move as one piece ({@code deepLayer.unspreadMods}). */
+    private static final ThreadLocal<Boolean> UNSPREAD = new ThreadLocal<>();
+
+    /**
+     * Runs a generator with the pure shift of its ores (all at legacy y - 64, from the one pass at the world bottom) when {@code unspread}, else as
+     * {@code deepLayer.spread} says. The normal pass and the deep pass of a generator must be told the same.
+     */
+    public static void running(boolean unspread, Runnable generator) {
+        Boolean before = UNSPREAD.get();
+        if (unspread) UNSPREAD.set(true);
+        else UNSPREAD.remove();
+        try {
+            generator.run();
+        } finally {
+            if (before == null) UNSPREAD.remove();
+            else UNSPREAD.set(before);
+        }
+    }
+
     /** {@code deepLayer.spread} (on): off keeps the pure shift of every ore (all ores at legacy y - 64). */
     public static boolean enabled() {
+        if (UNSPREAD.get() != null) return false;
         int e = enabled;
         if (e < 0) enabled = e = org.kylebeep.legacyconnector.core.LegacyConfig.deepSpread() ? 1 : 0;
         return e == 1;
@@ -63,8 +83,8 @@ public final class OreSpread {
     }
 
     /** How many deep passes the data of a generator holds (one per shift; a pass whose bottom is at or above y=0 does nothing). */
-    public static int featureCount() {
-        return enabled() ? copies() - 1 : 1;
+    public static int featureCount(boolean unspread) {
+        return enabled() && !unspread ? copies() - 1 : 1;
     }
 
     /** The modern y where legacy y=0 is during the deep pass number {@code k} (0 = at the bottom of the world). */
@@ -127,6 +147,12 @@ public final class OreSpread {
         if (bedrockOre) return !bottomPass;
         if (!ore) return pass != 0;
         return pass != vein;
+    }
+
+    /** Whether an ore written past the generation region (legacy coordinates) belongs to another pass than the one with legacy y=0 at {@code shift} (0: the normal pass). */
+    public static boolean farOreOfOtherPass(int x, int y, int z, int shift, int min) {
+        int passes = deepPasses(min);
+        return refuse(true, false, passIndex(shift, min, passes), shift != 0 && shift == min, veinPass(x, y, z, passes));
     }
 
     /** Forgets the vein being tracked on this thread (start of a pass, tests). */

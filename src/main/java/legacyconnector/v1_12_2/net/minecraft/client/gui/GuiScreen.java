@@ -97,8 +97,9 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
         var gui = RenderContext.gui();
         if (gui == null || textLines == null || textLines.isEmpty()) return;
         List<net.minecraft.network.chat.Component> lines = new ArrayList<>();
-        for (Object o : textLines) lines.add(net.minecraft.network.chat.Component.literal(String.valueOf(o)));
-        gui.renderComponentTooltip(net.minecraft.client.Minecraft.getInstance().font, lines, x, y);
+        for (Object o : textLines) lines.add(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.legacyText(String.valueOf(o)));
+        var own = org.kylebeep.legacyconnector.v1_12_2.client.LegacyFont1122.of(font);
+        gui.renderComponentTooltip(own != null ? own : net.minecraft.client.Minecraft.getInstance().font, lines, x, y);
     }
 
     /** Draws the hover of a chat component (its text, item or entity tooltip) at the mouse, as a modern screen does. */
@@ -123,9 +124,7 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
     public void sendChatMessage(String msg, boolean addToChat) {
         var mcm = net.minecraft.client.Minecraft.getInstance();
         if (addToChat) mcm.gui.getChat().addRecentChat(msg);
-        if (mcm.player == null) return;
-        if (msg.startsWith("/")) mcm.player.connection.sendCommand(msg.substring(1));
-        else mcm.player.connection.sendChat(msg);
+        org.kylebeep.legacyconnector.v1_12_2.client.ChatLines1122.send(msg, this instanceof GuiChat);
     }
 
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
@@ -195,8 +194,36 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
     public void initGui() {
     }
 
-    /** The hosting screen hands each event to the handlers itself; this is what a mod's own call does. */
+    /**
+     * 1.12 called this every tick before {@link #updateScreen} to take the waiting mouse and key events. The hosting screen dispatches the
+     * events; it makes this call too, because a mod's override does its own work in it.
+     */
     public void handleInput() throws IOException {
+        org.kylebeep.legacyconnector.core.client.MouseQueue.GAME.deliver();
+        mcc$input.take();
+    }
+
+    /** Mouse events the hosting screen passes on; a screen with its own {@code handleInput} gets them inside it, as in the original game. */
+    public final org.kylebeep.legacyconnector.core.client.TickInput mcc$input = new org.kylebeep.legacyconnector.core.client.TickInput(this, GuiScreen.class, "handleInput");
+
+    /**
+     * One tick of the screen: {@link #handleInput}, then {@link #updateScreen} unless the input handling opened or closed a screen ({@code current}:
+     * the game's screen now).
+     */
+    public void mcc$tick(java.util.function.Supplier<Object> current) {
+        Object before = current.get();
+        try {
+            org.kylebeep.legacyconnector.core.client.MouseQueue.GAME.beginHandling(before);
+            try {
+                handleInput();
+            } finally {
+                org.kylebeep.legacyconnector.core.client.MouseQueue.GAME.endHandling();
+            }
+            mcc$input.take(); // an override that does not call this class
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        if (current.get() == before) updateScreen();
     }
 
     /** Turns the mouse event being dispatched into a click, release or drag, as 1.12 did (mods override this to read the wheel). */
@@ -204,7 +231,22 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
         int i = InputEvent1122.guiX;
         int j = InputEvent1122.guiY;
         int k = InputEvent1122.eventButton;
-        if (InputEvent1122.eventButtonState) {
+        boolean pressed = InputEvent1122.eventButtonState;
+        var taken = InputEvent1122.mouseDispatching ? null : org.kylebeep.legacyconnector.core.client.MouseQueue.GAME.taken();
+        if (taken != null) {
+            // a mod passes on an event it took from the queue: the screen has it once, a screen of the game in the game's own way
+            if (taken.seen()) return;
+            if (this instanceof org.kylebeep.legacyconnector.v1_12_2.client.ScreenEvents1122.Modern) {
+                org.kylebeep.legacyconnector.core.client.MouseQueue.GAME.deliverTaken();
+                return;
+            }
+            var window = net.minecraft.client.Minecraft.getInstance().getWindow();
+            i = taken.x * width / Math.max(1, window.getWidth());
+            j = height - taken.y * height / Math.max(1, window.getHeight()) - 1;
+            k = taken.button;
+            pressed = taken.pressed;
+        }
+        if (pressed) {
             eventButton = k;
             lastMouseEvent = Minecraft.getSystemTime();
             mouseClicked(i, j, eventButton);
@@ -232,6 +274,7 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
     public void drawDefaultBackground() {
         drawWorldBackground(0);
         mcc$post(new legacyconnector.v1_12_2.net.minecraftforge.client.event.GuiScreenEvent.BackgroundDrawnEvent(this));
+        org.kylebeep.legacyconnector.v1_7_10.client.LegacyBackgrounds.drawn(this); // mods of the other versions
     }
 
     public void drawWorldBackground(int tint) {

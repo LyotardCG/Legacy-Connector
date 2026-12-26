@@ -22,6 +22,7 @@ import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * A 1.6.4 mod's own subclass of the player's connection handler ({@code NetServerHandler}, installed through {@code NetworkListenThread} or
@@ -40,8 +41,8 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 public final class HandlerOverrides164 {
     private HandlerOverrides164() {}
 
-    /** Server players whose legacy handler overrides a dispatched packet method. */
-    private static final Map<ServerPlayer, NetHandlerPlayServer> TRACKED = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    /** Server players whose legacy handler overrides a dispatched packet method. By identity: a respawned player equals the dead one (same id), whose object would stay the weak key. */
+    private static final Map<ServerPlayer, NetHandlerPlayServer> TRACKED = new com.google.common.collect.MapMaker().weakKeys().makeMap();
     private static volatile boolean any;
 
     /** The 1.6.4 handler methods the host dispatches (1.6.4 MCP names; the riding input kept its SRG name). */
@@ -75,7 +76,7 @@ public final class HandlerOverrides164 {
             var out = java.util.EnumSet.noneOf(Method.class);
             for (Method m : Method.values()) {
                 try {
-                    if (type.getMethod(m.name, m.packet).getDeclaringClass() != NetHandlerPlayServer.class) out.add(m);
+                    if (Declared.publicMethod(type, m.name, m.packet).getDeclaringClass() != NetHandlerPlayServer.class) out.add(m);
                 } catch (NoSuchMethodException | LinkageError e) {
                     // not there: not overridden
                 }

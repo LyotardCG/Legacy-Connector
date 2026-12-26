@@ -111,6 +111,11 @@ class LegacyMixinPluginTest {
         assertTrue(LegacyMixinPlugin.declaresDependency(Set.of("addon"), LegacyMixinPlugin.shippedWith(nested, ids), dependencies));
         assertTrue(LegacyMixinPlugin.declaresDependency(Set.of("addon"), LegacyMixinPlugin.shippedWith(deeper, ids), dependencies));
         assertEquals(Set.of("lib", "host"), LegacyMixinPlugin.shippedWith(nested, ids));
+        // an add-on's library names only the add-on; a cycle ends
+        Map<String, Set<String>> chain = Map.of("fix", Set.of("addon"), "addon", Set.of("host", "fix"), "host", Set.of("minecraft"));
+        assertTrue(LegacyMixinPlugin.declaresDependency(Set.of("fix"), Set.of("host"), chain));
+        assertFalse(LegacyMixinPlugin.declaresDependency(Set.of("host"), Set.of("addon"), chain));
+        assertFalse(LegacyMixinPlugin.declaresDependency(Set.of("fix"), Set.of("other"), chain));
         // a jar of its own is not covered by another mod's dependency, nor is the outer jar by a dependency on its library
         assertFalse(LegacyMixinPlugin.declaresDependency(Set.of("addon"),
                 LegacyMixinPlugin.shippedWith("union:/cache/other-1.0.jar%23217!/", Map.of("union:/cache/other-1.0.jar%23217!/", Set.of("other"))), dependencies));

@@ -27,6 +27,7 @@ public final class GsonTags1201 {
             }
             return out;
         }
+        if (src instanceof net.minecraft.nbt.ListTag list && LiveItemTag.isView(list)) return list.copy();
         return src;
     }
 
@@ -36,7 +37,7 @@ public final class GsonTags1201 {
 
     public static JsonElement serialize(JsonSerializationContext context, Object src, Type type) {
         Object p = plain(src);
-        return context.serialize(p, p != src && type == src.getClass() ? CompoundTag.class : type);
+        return context.serialize(p, p != src && type == src.getClass() ? p.getClass() : type);
     }
 
     public static JsonElement toJsonTree(Gson gson, Object src) {

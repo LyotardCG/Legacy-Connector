@@ -16,7 +16,7 @@ import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** {@code Files.list} through the mods-folder bridge ({@code ForgeApiTail1201.filesList}). */
+/** {@code Files.list} through the mods-folder bridge ({@code Early1201.filesList}). */
 class FilesListInJar1201Test {
     /** Structurize lists the blueprint packs inside its own jar with {@code Files.list}: a path of a zip file system lists as before. */
     @Test
@@ -32,12 +32,12 @@ class FilesListInJar1201Test {
         Files.createDirectories(mods.resolve("1.20.1"));
         Files.createFile(mods.resolve("1.20.1").resolve("legacy.jar"));
         try (FileSystem fs = FileSystems.newFileSystem(URI.create("jar:" + jar.toUri()), Map.of())) {
-            try (var s = ForgeApiTail1201.filesList(fs.getPath("/blueprints"), mods.toAbsolutePath().normalize())) {
+            try (var s = Early1201.filesList(fs.getPath("/blueprints"), mods.toAbsolutePath().normalize())) {
                 assertEquals(List.of("a.blueprint", "b.blueprint"), s.map(p -> p.getFileName().toString()).sorted().toList());
             }
         }
         // the mods folder itself still shows the legacy subfolder's jars
-        try (var s = ForgeApiTail1201.filesList(mods, mods.toAbsolutePath().normalize())) {
+        try (var s = Early1201.filesList(mods, mods.toAbsolutePath().normalize())) {
             assertTrue(s.anyMatch(p -> p.getFileName().toString().equals("legacy.jar")));
         }
     }

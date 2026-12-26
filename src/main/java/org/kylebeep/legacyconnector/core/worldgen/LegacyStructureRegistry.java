@@ -35,14 +35,14 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Legacy structure generators as modern structures. Each {@link LegacyStructureSource} gets three generated data files, under the
- * legacy mod's namespace ({@code <mod>:legacy/<structure name>}, stable across sessions so saved starts load back):
+ * legacy mod's namespace ({@code <mod>:<structure name>}, stable across sessions so saved starts load back):
  * <ul>
  * <li>{@code worldgen/structure}: a {@link LegacyStructure} in the {@code top_layer_modification} step (1.7.10 ran mod generators after
  * the chunk was decorated), no terrain adaptation (legacy pieces find their ground themselves);</li>
  * <li>{@code worldgen/structure_set}: random spread with spacing 1 and separation 0: every chunk is a candidate and the legacy
  * {@code canSpawnStructureAtCoords} (with the mod's own spacing, chance and config) decides, so starts are exactly as frequent and
  * where they were in 1.7.10 for the same seed;</li>
- * <li>{@code tags/worldgen/biome/has_structure/legacy/...}: {@code #minecraft:is_overworld} plus the generator's legacy spawn biomes
+ * <li>{@code tags/worldgen/biome/has_structure/...}: {@code #minecraft:is_overworld} plus the generator's legacy spawn biomes
  * mapped to modern ones (a pack can edit the tag like any structure's).</li>
  * </ul>
  * <p>A legacy structure was only built where the mod called its generator (its world generator checks the dimension and the mod's
@@ -132,6 +132,12 @@ public final class LegacyStructureRegistry {
         return key == null ? null : SOURCES.get(key);
     }
 
+    /** The namespace of the structures of a mod's generator class: its mod's, else the layer's. */
+    public static String namespaceOf(Class<?> generator) {
+        var owner = org.kylebeep.legacyconnector.core.degraded.DegradedOwners.recordOf(generator);
+        return owner != null && owner.modernId != null ? owner.modernId : "legacyconnector";
+    }
+
     // ------------------------------------------------------------------ generated data
 
     private static void contribute(PackType type, Map<String, Supplier<byte[]>> out) {
@@ -140,14 +146,14 @@ public final class LegacyStructureRegistry {
         for (LegacyStructureSource s : sources()) {
             ResourceLocation id = s.id();
             String ns = id.getNamespace(), path = id.getPath();
-            String tag = ns + ":has_structure/" + path;
+            ResourceLocation tag = LegacyStructureNames.biomes(id);
 
             JsonObject structure = new JsonObject();
             structure.addProperty("type", "legacyconnector:legacy_structure");
             structure.addProperty("generator", s.key());
             structure.addProperty("biomes", "#" + tag);
             structure.add("spawn_overrides", new JsonObject());
-            structure.addProperty("step", "top_layer_modification");
+            structure.addProperty("step", s.ofTheGame() ? "surface_structures" : "top_layer_modification");
             structure.addProperty("terrain_adaptation", "none");
             put(out, "data/" + ns + "/worldgen/structure/" + path + ".json", structure);
 
@@ -182,7 +188,8 @@ public final class LegacyStructureRegistry {
             values.add(optional("#minecraft:is_overworld"));
             if (listed != null) for (ResourceLocation b : listed) values.add(optional(b.toString()));
             biomes.add("values", values);
-            put(out, "data/" + ns + "/tags/worldgen/biome/has_structure/" + path + ".json", biomes);
+            put(out, "data/" + ns + "/tags/worldgen/biome/" + tag.getPath() + ".json", biomes);
+            LegacyStructureNames.tags(Map.of(id, id), out);
             ids.add(id.toString());
         }
         if (!ids.isEmpty() && !announced) {
@@ -297,6 +304,11 @@ public final class LegacyStructureRegistry {
 
     /** The game places a piece in a chunk: now if the mod asked for its structures in this chunk, else when it does. */
     static void place(LegacyStructurePiece piece, WorldGenLevel level, BoundingBox box, long seed) {
+        LegacyStructureSource source = source(piece.generator());
+        if (source != null && source.ofTheGame()) {
+            piece.placeNow(level, box, seed);
+            return;
+        }
         Decoration d = decoration(level);
         if (d.active.contains(piece.generator())) piece.placeNow(level, box, seed);
         else if (d.pending.size() < 4096) d.pending.add(new Pending(piece, box, seed));

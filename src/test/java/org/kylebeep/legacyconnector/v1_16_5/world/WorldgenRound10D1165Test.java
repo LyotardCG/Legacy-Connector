@@ -201,6 +201,12 @@ class WorldgenRound10D1165Test {
         DiskConfiguration other = org.kylebeep.legacyconnector.v1_19_2.migrate.Worldgen1192.diskConfiguration(Blocks.CLAY.defaultBlockState(), ConstantInt.of(2), 1, List.of());
         assertSame(Blocks.CLAY.defaultBlockState(), FeatureConfigs1165.diskState(other));
         assertTrue(FeatureConfigs1165.diskTargets(other).isEmpty());
+        // read from data, a disk names its blocks (Twilight Forest's soil patches ask for them)
+        DiskConfiguration read = new DiskConfiguration(other.stateProvider(), net.minecraft.world.level.levelgen.blockpredicates.BlockPredicate.matchesBlocks(Blocks.DIRT, Blocks.PODZOL),
+                ConstantInt.of(2), 1);
+        assertEquals(List.of(Blocks.DIRT.defaultBlockState(), Blocks.PODZOL.defaultBlockState()), FeatureConfigs1165.diskTargets(read));
+        assertTrue(FeatureConfigs1165.diskTargets(new DiskConfiguration(other.stateProvider(), net.minecraft.world.level.levelgen.blockpredicates.BlockPredicate.alwaysTrue(),
+                ConstantInt.of(2), 1)).isEmpty());
     }
 
     @Test

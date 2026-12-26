@@ -35,6 +35,13 @@ public class BiomeGenBase {
     public static final Height height_RockyWaters = new Height(0.1F, 0.8F);
     public static final Height height_LowIslands = new Height(0.2F, 0.3F);
     public static final Height height_PartiallySubmerged = new Height(-0.2F, 0.1F);
+    /**
+     * While this class initialises: the biomes made are the game's (no owning mod), also when a mod's own init is what first touches the class. They were
+     * filed under that mod, so what it wrote into them was not seen as an edit of a vanilla biome. Declared before the biomes; the static block after
+     * them ends it.
+     */
+    private static boolean mcc$vanillaInit = true;
+
     public static final BiomeGenBase ocean = new BiomeGenBase(0).setHeight(height_Oceans).setBiomeName("Ocean").setTemperatureRainfall(0.5F, 0.5F).setColor(112);
     public static final BiomeGenBase plains = new BiomeGenBase(1).setHeight(height_LowPlains).setBiomeName("Plains").setTemperatureRainfall(0.8F, 0.4F).setColor(9286496);
     public static final BiomeGenBase desert = new BiomeGenBase(2).setHeight(height_LowPlains).setBiomeName("Desert").setTemperatureRainfall(2.0F, 0.0F).setDisableRain().setColor(16421912);
@@ -44,7 +51,7 @@ public class BiomeGenBase {
     public static final BiomeGenBase swampland = new BiomeGenBase(6).setHeight(height_PartiallySubmerged).setBiomeName("Swampland").setTemperatureRainfall(0.8F, 0.9F).setColor(522674);
     public static final BiomeGenBase river = new BiomeGenBase(7).setHeight(height_ShallowWaters).setBiomeName("River").setTemperatureRainfall(0.5F, 0.5F).setColor(255);
     public static final BiomeGenBase hell = new BiomeGenBase(8).setBiomeName("Hell").setTemperatureRainfall(2.0F, 0.0F).setDisableRain().setColor(16711680);
-    public static final BiomeGenBase sky = new BiomeGenBase(9).setBiomeName("The End").setTemperatureRainfall(0.5F, 0.5F).setDisableRain().setColor(8421631);
+    public static final BiomeGenBase sky = new BiomeGenBase(9).setBiomeName("Sky").setTemperatureRainfall(0.5F, 0.5F).setDisableRain().setColor(8421631);
     public static final BiomeGenBase frozenOcean = new BiomeGenBase(10).setHeight(height_Oceans).setBiomeName("FrozenOcean").setTemperatureRainfall(0.0F, 0.5F).setEnableSnow().setColor(9474208);
     public static final BiomeGenBase frozenRiver = new BiomeGenBase(11).setHeight(height_ShallowWaters).setBiomeName("FrozenRiver").setTemperatureRainfall(0.0F, 0.5F).setEnableSnow().setColor(10526975);
     public static final BiomeGenBase icePlains = new BiomeGenBase(12).setHeight(height_LowPlains).setBiomeName("Ice Plains").setTemperatureRainfall(0.0F, 0.5F).setEnableSnow().setColor(16777215);
@@ -76,11 +83,34 @@ public class BiomeGenBase {
     public static final BiomeGenBase mesaPlateau_F = new BiomeGenBase(38).setHeight(height_HighPlateaus).setBiomeName("Mesa Plateau F").setTemperatureRainfall(2.0F, 0.0F).setDisableRain().setColor(11573093);
     public static final BiomeGenBase mesaPlateau = new BiomeGenBase(39).setHeight(height_HighPlateaus).setBiomeName("Mesa Plateau").setTemperatureRainfall(2.0F, 0.0F).setDisableRain().setColor(13274213);
 
-    /** While {@link #mcc$addVanillaMutations} runs: the biomes made are vanilla's (no owning mod). No initializer: it must not be reset after the block below. */
-    private static boolean mcc$vanillaMutations;
-
     static {
         mcc$addVanillaMutations();
+        mcc$vanillaInit = false;
+    }
+
+    /** The climate of each vanilla biome as the game made it, to tell what a mod changed later (see {@link #mcc$climateChanges}). */
+    private static final org.kylebeep.legacyconnector.core.worldgen.LegacyClimate[] MCC_CLIMATE_BASE =
+            new org.kylebeep.legacyconnector.core.worldgen.LegacyClimate[256];
+
+    static {
+        for (int i = 0; i < biomeList.length; i++) if (biomeList[i] != null) MCC_CLIMATE_BASE[i] = biomeList[i].mcc$climate();
+    }
+
+    private org.kylebeep.legacyconnector.core.worldgen.LegacyClimate mcc$climate() {
+        return new org.kylebeep.legacyconnector.core.worldgen.LegacyClimate(temperature, rainfall, enableSnow, enableRain, waterColorMultiplier);
+    }
+
+    /** What mods wrote into the climate fields of the game's own biomes ({@code temperature}, {@code setEnableSnow()}, ...), by biome. */
+    public static java.util.Map<BiomeGenBase, org.kylebeep.legacyconnector.core.worldgen.LegacyClimate.Change> mcc$climateChanges() {
+        var out = new java.util.LinkedHashMap<BiomeGenBase, org.kylebeep.legacyconnector.core.worldgen.LegacyClimate.Change>();
+        for (int i = 0; i < biomeList.length; i++) {
+            BiomeGenBase b = biomeList[i];
+            // a mod's own biome in the place of the game's: its climate is the vanilla biome's now
+            if (MCC_CLIMATE_BASE[i] == null || b == null || b.mcc$owner != null && !b.mcc$replacesVanilla()) continue;
+            var change = MCC_CLIMATE_BASE[i].changeTo(b.mcc$climate());
+            if (change != null) out.put(b, change);
+        }
+        return out;
     }
 
     /**
@@ -89,32 +119,27 @@ public class BiomeGenBase {
      * built on one of them takes it over as in 1.7.10. Each generates as the 1.21 biome its id maps to.
      */
     private static void mcc$addVanillaMutations() {
-        mcc$vanillaMutations = true;
-        try {
-            mcc$mutation(plains, "Sunflower Plains");
-            mcc$mutation(desert, null);
-            mcc$mutation(forest, "Flower Forest");
-            mcc$mutation(taiga, null);
-            mcc$mutation(swampland, null);
-            mcc$mutation(icePlains, "Ice Plains Spikes");
-            mcc$mutation(jungle, null);
-            mcc$mutation(jungleEdge, null);
-            mcc$mutation(coldTaiga, null);
-            mcc$mutation(savanna, null);
-            mcc$mutation(savannaPlateau, null);
-            mcc$mutation(mesa, "Mesa (Bryce)");
-            mcc$mutation(mesaPlateau_F, null);
-            mcc$mutation(mesaPlateau, null);
-            mcc$mutation(birchForest, null);
-            mcc$mutation(birchForestHills, null);
-            mcc$mutation(roofedForest, null);
-            mcc$mutation(megaTaiga, "Mega Spruce Taiga");
-            mcc$mutation(extremeHills, null);
-            mcc$mutation(extremeHillsPlus, null);
-            mcc$mutation(megaTaigaHills, "Redwood Taiga Hills M");
-        } finally {
-            mcc$vanillaMutations = false;
-        }
+        mcc$mutation(plains, "Sunflower Plains");
+        mcc$mutation(desert, null);
+        mcc$mutation(forest, "Flower Forest");
+        mcc$mutation(taiga, null);
+        mcc$mutation(swampland, null);
+        mcc$mutation(icePlains, "Ice Plains Spikes");
+        mcc$mutation(jungle, null);
+        mcc$mutation(jungleEdge, null);
+        mcc$mutation(coldTaiga, null);
+        mcc$mutation(savanna, null);
+        mcc$mutation(savannaPlateau, null);
+        mcc$mutation(mesa, "Mesa (Bryce)");
+        mcc$mutation(mesaPlateau_F, null);
+        mcc$mutation(mesaPlateau, null);
+        mcc$mutation(birchForest, null);
+        mcc$mutation(birchForestHills, null);
+        mcc$mutation(roofedForest, null);
+        mcc$mutation(megaTaiga, "Mega Spruce Taiga");
+        mcc$mutation(extremeHills, null);
+        mcc$mutation(extremeHillsPlus, null);
+        mcc$mutation(megaTaigaHills, "Redwood Taiga Hills M");
     }
 
     private static void mcc$mutation(BiomeGenBase base, String name) {
@@ -133,7 +158,9 @@ public class BiomeGenBase {
             try {
                 f.setAccessible(true);
                 BiomeGenBase value = (BiomeGenBase) f.get(null);
-                if (value != null) VANILLA.put(f, value);
+                if (value == null) continue;
+                VANILLA.put(f, value);
+                value.mcc$ofGame = true;
             } catch (ReflectiveOperationException | RuntimeException e) {
                 // not readable: not restored
             }
@@ -215,7 +242,7 @@ public class BiomeGenBase {
 
     public BiomeGenBase(int id, boolean register) {
         var owner = org.kylebeep.legacyconnector.v1_7_10.LegacyModContainer1710.active();
-        this.mcc$owner = mcc$vanillaMutations ? null : owner == null ? mcc$ownerByCaller() : owner.record().modernId;
+        this.mcc$owner = mcc$vanillaInit ? null : owner == null ? mcc$ownerByCaller() : owner.record().modernId;
         if (register) id = mcc$resolveIdConflict(id, mcc$owner, getClass());
         this.biomeID = id;
         this.rootHeight = height_Default.rootHeight;
@@ -427,6 +454,7 @@ public class BiomeGenBase {
 
     /** Forge: the grass colour after {@code BiomeEvent.GetGrassColor} handlers. */
     public int getModdedBiomeGrassColor(int original) {
+        if (org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.probing()) return original;
         var event = new legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.BiomeEvent.GetGrassColor(this, original);
         legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
         return event.newColor;
@@ -434,6 +462,7 @@ public class BiomeGenBase {
 
     /** Forge: the foliage colour after {@code BiomeEvent.GetFoliageColor} handlers. */
     public int getModdedBiomeFoliageColor(int original) {
+        if (org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.probing()) return original;
         var event = new legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.BiomeEvent.GetFoliageColor(this, original);
         legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
         return event.newColor;
@@ -441,6 +470,7 @@ public class BiomeGenBase {
 
     /** Forge: the water tint after {@code BiomeEvent.GetWaterColor} handlers. */
     public int getWaterColorMultiplier() {
+        if (org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.probing()) return waterColorMultiplier;
         var event = new legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.BiomeEvent.GetWaterColor(this, waterColorMultiplier);
         legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
         return event.newColor;
@@ -472,7 +502,9 @@ public class BiomeGenBase {
     }
 
     public final float getFloatTemperature(int x, int y, int z) {
-        return y > 64 ? temperature - (y - 64) * 0.05F / 30.0F : temperature;
+        if (y <= 64) return temperature;
+        float noise = (float) temperatureNoise.func_151601_a(x * 1.0D / 8.0D, z * 1.0D / 8.0D) * 4.0F;
+        return temperature - (noise + y - 64.0F) * 0.05F / 30.0F;
     }
 
     /** Vanilla's surface pass for one column of freshly generated terrain (mods override it for their own layering). */
@@ -552,6 +584,8 @@ public class BiomeGenBase {
 
     /** The tree generator for one tree of this biome (mods override this to grow their own trees). */
     public legacyconnector.v1_7_10.net.minecraft.world.gen.feature.WorldGenAbstractTree func_150567_a(Random rand) {
+        // the game's own biomes are plain objects of this class: each grows what its 1.7.10 class did
+        if (mcc$ofGame) return org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaTrees1710.ofGame(biomeID, rand, worldGeneratorTrees, worldGeneratorBigTree, worldGeneratorSwamp);
         return rand.nextInt(10) == 0 ? worldGeneratorBigTree : worldGeneratorTrees;
     }
 
@@ -570,12 +604,59 @@ public class BiomeGenBase {
                 legacyconnector.v1_7_10.net.minecraft.init.Blocks.tallgrass, 1);
     }
 
-    public int getBiomeGrassColor(int x, int y, int z) {
-        return 0x91BD59;
+    /** One of the game's own biomes, which are plain objects of this class here (1.7.10 had a class of its own for most of them). */
+    private boolean mcc$ofGame;
+
+    /** The game's own swamp (6), roofed forest (29) and mesas (37 to 39), whose 1.7.10 classes had their own colours; 0 for every other biome. */
+    private int mcc$ownColours() {
+        if (!mcc$ofGame) return 0;
+        return switch (biomeID) {
+            case 6 -> 6;
+            case 29 -> 29;
+            case 37, 38, 39 -> 37;
+            default -> 0;
+        };
     }
 
+    /** The colour map's grass for the climate at the position. */
+    public int getBiomeGrassColor(int x, int y, int z) {
+        int own = mcc$ownColours();
+        if (own == 6) return BiomeGenSwamp.mcc$grass(x, z);
+        if (own == 37) return BiomeGenMesa.mcc$GRASS;
+        int color = getModdedBiomeGrassColor(mcc$mapGrass(x, y, z));
+        return own == 29 ? BiomeGenForest.mcc$roofed(color) : color;
+    }
+
+    /** The leaves of this climate, as the game's colour map has them. */
     public int getBiomeFoliageColor(int x, int y, int z) {
-        return 0x77AB2F;
+        int own = mcc$ownColours();
+        if (own == 6) return BiomeGenSwamp.mcc$FOLIAGE;
+        if (own == 37) return BiomeGenMesa.mcc$FOLIAGE;
+        return getModdedBiomeFoliageColor(mcc$mapFoliage(x, y, z));
+    }
+
+    /** {@code ColorizerGrass} for the climate at the position, before the event and before a biome's own colour. */
+    public final int mcc$mapGrass(int x, int y, int z) {
+        return legacyconnector.v1_7_10.net.minecraft.world.ColorizerGrass.getGrassColor(mcc$unit(getFloatTemperature(x, y, z)), mcc$unit(getFloatRainfall()));
+    }
+
+    /** {@code ColorizerFoliage} for the climate at the position. */
+    public final int mcc$mapFoliage(int x, int y, int z) {
+        return legacyconnector.v1_7_10.net.minecraft.world.ColorizerFoliage.getFoliageColor(mcc$unit(getFloatTemperature(x, y, z)), mcc$unit(getFloatRainfall()));
+    }
+
+    private static float mcc$unit(float value) {
+        return Math.max(0.0F, Math.min(1.0F, value));
+    }
+
+    /**
+     * The modern grass modifier that does per block what this biome's 1.7.10 class did, or null: {@code swamp}, {@code dark_forest}. Only when the
+     * colour is that class's and not the mod's own ({@code own}: a class of the mod declares {@code getBiomeGrassColor}).
+     */
+    public String mcc$grassModifier(java.util.function.Predicate<BiomeGenBase> own) {
+        if (own.test(this)) return null;
+        int game = mcc$ownColours();
+        return game == 6 ? "swamp" : game == 29 ? "dark_forest" : null;
     }
 
     public int getSkyColorByTemp(float temp) {
@@ -620,6 +701,33 @@ public class BiomeGenBase {
         if (mcc$owner == null) return false;
         if (mcc$isUnlisted() || !org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyEntitySpawns.isVanillaBiomeId(biomeID)) return true;
         return biomeID >= 128 && !getClass().getName().startsWith("legacyconnector.");
+    }
+
+    /**
+     * Whether a mod put this biome of its own in the place of one of the game's ({@code getBiomeGenArray()[forest.biomeID] = mine}). It generates as that
+     * vanilla biome, which keeps its modern id; what the mod's biome adds comes on top (LegacyBiomes).
+     */
+    public boolean mcc$replacesVanilla() {
+        return mcc$owner != null && biomeID >= 0 && biomeID < biomeList.length && biomeList[biomeID] == this && !mcc$isModBiome();
+    }
+
+    /** The game's own biome this one was built around (a field of the mod's class holds it, and the mod decorates with it first), or null. */
+    public BiomeGenBase mcc$gameBiomeWithin() {
+        for (Class<?> c = getClass(); c != null && c != BiomeGenBase.class && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
+            for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || !BiomeGenBase.class.isAssignableFrom(f.getType())) continue;
+                try {
+                    f.setAccessible(true);
+                    if (!(f.get(this) instanceof BiomeGenBase held) || held == this) continue;
+                    // around another mod's replacement, which is around the game's
+                    BiomeGenBase game = held.mcc$owner == null ? held : held.mcc$gameBiomeWithin();
+                    if (game != null) return game;
+                } catch (ReflectiveOperationException | RuntimeException e) {
+                    // not readable: as if it were not there
+                }
+            }
+        }
+        return null;
     }
 
     private final boolean mcc$offList;

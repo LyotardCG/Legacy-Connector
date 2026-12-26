@@ -22,4 +22,10 @@ public class ItemLeaves extends ItemBlock {
     protected String defaultKey(ItemStack stack) {
         return super.getUnlocalizedName() + "." + leaves.getWoodType(stack.getMetadata()).getUnlocalizedName();
     }
+
+    /** 1.8: the item of a tinted block takes the block's own tint ({@code Block.getRenderColor}); from 1.9 on colour handlers do that. */
+    @Override
+    public int getColorFromItemStack(ItemStack stack, int renderPass) {
+        return leaves.getRenderColor(leaves.getStateFromMeta(stack.getMetadata()));
+    }
 }

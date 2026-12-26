@@ -82,4 +82,82 @@ class AttributeSlots1201Test {
         assertTrue(event.getModifiers().stream().noneMatch(e -> e.attribute().is(Attributes.ATTACK_SPEED)));
         assertTrue(event.getModifiers().stream().anyMatch(e -> e.attribute().is(Attributes.ATTACK_DAMAGE)));
     }
+
+    private static void withForge(java.util.function.Consumer<legacyconnector.v1_20_1.net.minecraftforge.event.ItemAttributeModifierEvent> handler,
+            ItemAttributeModifierEvent event) {
+        var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        bus.start();
+        bus.addListener(legacyconnector.v1_20_1.net.minecraftforge.event.ItemAttributeModifierEvent.class, handler);
+        try {
+            AttributeSlots1201.postForge(event);
+        } finally {
+            bus.unregister(handler);
+        }
+    }
+
+    /** Forge 1.20.1's own event: asked for each slot, and armour bonuses count where the handler asked for them. */
+    @Test
+    void forgesEventIsPostedForEachSlot() {
+        ItemAttributeModifierEvent event = new ItemAttributeModifierEvent(new ItemStack(Items.IRON_SWORD), swordDefaults());
+        AttributeModifier boots = mod("boots", 2);
+        List<EquipmentSlot> asked = new java.util.ArrayList<>();
+        withForge(e -> {
+            asked.add(e.getSlotType());
+            assertEquals(e.getSlotType() == EquipmentSlot.MAINHAND ? 2 : 0, e.getModifiers().size());
+            if (e.getSlotType() == EquipmentSlot.FEET) assertTrue(e.addModifier(Attributes.ARMOR.value(), boots));
+            if (e.getSlotType() == EquipmentSlot.MAINHAND) assertEquals(1, e.removeAttribute(Attributes.ATTACK_SPEED.value()).size());
+        }, event);
+        assertEquals(List.of(AttributeSlots1201.LEGACY_SLOTS), asked);
+        assertEquals(List.of(boots), List.copyOf(AttributeSlots1201.forSlot(event.getModifiers(), EquipmentSlot.FEET).values()));
+        assertTrue(AttributeSlots1201.forSlot(event.getModifiers(), EquipmentSlot.CHEST).isEmpty());
+        assertEquals(1, AttributeSlots1201.forSlot(event.getModifiers(), EquipmentSlot.MAINHAND).size());
+    }
+
+    /** A handler that never looks at the slot gave its modifier to all of them; the event of 1.21.1 takes an id once. */
+    @Test
+    void oneModifierForEverySlotCountsInEach() {
+        ItemAttributeModifierEvent event = new ItemAttributeModifierEvent(new ItemStack(Items.IRON_SWORD), swordDefaults());
+        AttributeModifier bonus = mod("everywhere", 3);
+        withForge(e -> e.addModifier(Attributes.ARMOR.value(), bonus), event);
+        for (EquipmentSlot slot : AttributeSlots1201.LEGACY_SLOTS) {
+            var there = AttributeSlots1201.forSlot(event.getModifiers(), slot).get(Attributes.ARMOR.value());
+            assertEquals(1, there.size(), slot.getName());
+            assertEquals(bonus, there.iterator().next()); // with its own id: equipping two such pieces puts one in the other's place
+        }
+        assertEquals(8, event.build().modifiers().size());
+    }
+
+    /** 1.20.1's modifiers were equal by their id alone (read in {@code AttributeModifier.equals}). */
+    @Test
+    void anIdCountsOnceInASlot() {
+        ItemAttributeModifierEvent event = new ItemAttributeModifierEvent(new ItemStack(Items.IRON_SWORD), swordDefaults());
+        withForge(e -> {
+            if (e.getSlotType() != EquipmentSlot.HEAD) return;
+            assertTrue(e.addModifier(Attributes.ARMOR.value(), mod("same", 1)));
+            assertFalse(e.addModifier(Attributes.ARMOR.value(), mod("same", 2)));
+            assertTrue(e.addModifier(Attributes.ARMOR.value(), mod("other", 4)));
+            assertTrue(e.removeModifier(Attributes.ARMOR.value(), mod("other", 9)));
+        }, event);
+        assertEquals(List.of(mod("same", 1)), List.copyOf(AttributeSlots1201.forSlot(event.getModifiers(), EquipmentSlot.HEAD).values()));
+    }
+
+    /** Fabric API's per-slot callback: what it does to the slot's map is done to the event, the other slots keep theirs. */
+    @Test
+    void aPerSlotCallbackChangesTheEvent() {
+        ItemAttributeModifierEvent event = new ItemAttributeModifierEvent(new ItemStack(Items.IRON_SWORD), swordDefaults());
+        AttributeModifier bonus = mod("callback", 3);
+        List<EquipmentSlot> asked = new java.util.ArrayList<>();
+        AttributeSlots1201.modify(event, (slot, modifiers) -> {
+            asked.add(slot);
+            if (slot != EquipmentSlot.MAINHAND) return;
+            modifiers.removeAll(Attributes.ATTACK_SPEED.value());
+            modifiers.put(Attributes.ARMOR.value(), bonus);
+        });
+        assertEquals(List.of(AttributeSlots1201.LEGACY_SLOTS), asked);
+        Multimap<Attribute, AttributeModifier> main = AttributeSlots1201.forSlot(event.getModifiers(), EquipmentSlot.MAINHAND);
+        assertEquals(List.of(bonus), List.copyOf(main.get(Attributes.ARMOR.value())));
+        assertTrue(main.get(Attributes.ATTACK_SPEED.value()).isEmpty());
+        assertEquals(1, main.get(Attributes.ATTACK_DAMAGE.value()).size());
+        assertTrue(AttributeSlots1201.forSlot(event.getModifiers(), EquipmentSlot.HEAD).isEmpty());
+    }
 }

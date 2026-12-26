@@ -41,13 +41,13 @@ public class EntitySpider extends EntityMob {
     protected void initEntityAI() {
         tasks.addTask(1, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAISwimming(this));
         tasks.addTask(3, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAILeapAtTarget(this, 0.4F));
-        tasks.addTask(4, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAttackMelee(this, 1.0D, true));
+        tasks.addTask(4, new AISpiderAttack(this));
         tasks.addTask(5, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWanderAvoidWater(this, 0.8D));
         tasks.addTask(6, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
         tasks.addTask(6, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAILookIdle(this));
         targetTasks.addTask(1, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIHurtByTarget(this, false));
-        targetTasks.addTask(2, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAINearestAttackableTarget<>(this, EntityPlayer.class, true));
-        targetTasks.addTask(3, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAINearestAttackableTarget<>(this, EntityIronGolem.class, true));
+        targetTasks.addTask(2, new AISpiderTarget<>(this, EntityPlayer.class));
+        targetTasks.addTask(3, new AISpiderTarget<>(this, EntityIronGolem.class));
     }
 
     @Override
@@ -92,7 +92,12 @@ public class EntitySpider extends EntityMob {
 
     @Override
     public boolean isPotionApplicable(legacyconnector.v1_12_2.net.minecraft.potion.PotionEffect effect) {
-        return effect.getPotion() != legacyconnector.v1_12_2.net.minecraft.init.MobEffects.POISON && super.isPotionApplicable(effect);
+        if (effect != null && effect.getPotion() == legacyconnector.v1_12_2.net.minecraft.init.MobEffects.POISON) {
+            var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.PotionEvent.PotionApplicableEvent(this, effect);
+            legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
+            return event.getResult() == legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.ALLOW;
+        }
+        return super.isPotionApplicable(effect);
     }
 
     @Override
@@ -145,6 +150,75 @@ public class EntitySpider extends EntityMob {
             else if (i <= 2) effect = legacyconnector.v1_12_2.net.minecraft.init.MobEffects.STRENGTH;
             else if (i <= 3) effect = legacyconnector.v1_12_2.net.minecraft.init.MobEffects.REGENERATION;
             else effect = legacyconnector.v1_12_2.net.minecraft.init.MobEffects.INVISIBILITY;
+        }
+    }
+
+    @Override
+    protected legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigate createNavigator(World world) {
+        return new legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateClimber(this, world);
+    }
+
+    @Override
+    protected void playStepSound(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.Block block) {
+        playSound(getStepSound(), 0.15F, 1.0F);
+    }
+
+    /** One in a hundred carries a skeleton; on hard difficulty a group may share an effect that never ends. */
+    @Override
+    public legacyconnector.v1_12_2.net.minecraft.entity.IEntityLivingData onInitialSpawn(legacyconnector.v1_12_2.net.minecraft.world.DifficultyInstance difficulty,
+            legacyconnector.v1_12_2.net.minecraft.entity.IEntityLivingData data) {
+        data = super.onInitialSpawn(difficulty, data);
+        if (!mcc$hosted()) return data;
+        World world = mcc$get$world(this);
+        if (world.rand.nextInt(100) == 0) {
+            var rider = new EntitySkeleton(world);
+            rider.setLocationAndAngles(mcc$get$posX(this), mcc$get$posY(this), mcc$get$posZ(this), mcc$get$rotationYaw(this), 0.0F);
+            rider.onInitialSpawn(difficulty, null);
+            mcc$addRider(rider);
+        }
+        if (data == null) {
+            var group = new GroupData();
+            data = group;
+            if (world.getDifficulty() == legacyconnector.v1_12_2.net.minecraft.world.EnumDifficulty.HARD && difficulty != null
+                    && world.rand.nextFloat() < 0.1F * difficulty.getClampedAdditionalDifficulty()) group.setRandomEffect(world.rand);
+        }
+        if (data instanceof GroupData group && group.effect != null) {
+            addPotionEffect(new legacyconnector.v1_12_2.net.minecraft.potion.PotionEffect(group.effect, Integer.MAX_VALUE));
+        }
+        return data;
+    }
+
+    /** Lets go of its target in the light, by and by. */
+    static class AISpiderAttack extends legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAttackMelee {
+        public AISpiderAttack(EntitySpider spider) {
+            super(spider, 1.0D, true);
+        }
+
+        @Override
+        public boolean shouldContinueExecuting() {
+            if (attacker.getBrightness() >= 0.5F && attacker.getRNG().nextInt(100) == 0) {
+                attacker.setAttackTarget(null);
+                return false;
+            }
+            return super.shouldContinueExecuting();
+        }
+
+        @Override
+        protected double getAttackReachSqr(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase target) {
+            return 4.0F + mcc$get$width(target);
+        }
+    }
+
+    /** Looks for prey in the dark only. */
+    static class AISpiderTarget<T extends legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase>
+            extends legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAINearestAttackableTarget<T> {
+        public AISpiderTarget(EntitySpider spider, Class<T> target) {
+            super(spider, target, true);
+        }
+
+        @Override
+        public boolean shouldExecute() {
+            return taskOwner.getBrightness() < 0.5F && super.shouldExecute();
         }
     }
 }

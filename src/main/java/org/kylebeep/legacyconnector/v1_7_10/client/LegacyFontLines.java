@@ -1,17 +1,19 @@
 package org.kylebeep.legacyconnector.v1_7_10.client;
 
 import com.mojang.datafixers.util.Either;
-import java.util.Optional;
+import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.network.chat.FormattedText;
-import net.minecraft.network.chat.Style;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.minecraftforge.client.event.RenderTooltipEvent;
+import org.joml.Matrix4f;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.FontKeyPieces;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyText;
 
 /**
@@ -19,7 +21,7 @@ import org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyText;
  * draws text holding a font key with the font registered for it: ChromatiCraft's rune fonts) had its tooltip lines drawn by that font in
  * 1.7.10 ({@code GuiScreen.drawHoveringText}). The modern font cannot draw such fonts. A tooltip line whose legacy text has a font key
  * ({@link LegacyText#literal} tags it with the original text) is drawn by the legacy {@code mc.fontRenderer} instead, with that text, as
- * 1.7.10 drew it. Without a replaced font renderer the line stays modern text (the key dropped).
+ * 1.7.10 drew it. Any other text the game draws (over the hotbar, a block tooltip, chat) comes through {@link #draw}. Without a replaced font renderer the line stays modern text (the key dropped).
  */
 public final class LegacyFontLines {
     private LegacyFontLines() {}
@@ -48,18 +50,44 @@ public final class LegacyFontLines {
         for (int i = 0; i < elements.size(); i++) {
             var left = elements.get(i).left();
             if (left.isEmpty()) continue;
-            String original = original(left.get());
+            String original = LegacyText.fontKeyText(left.get());
             if (original != null) elements.set(i, Either.right(new Line(original)));
         }
     }
 
-    /** The legacy text a line was made from, when it holds a font key. */
-    private static String original(FormattedText text) {
-        Optional<String> found = text.visit((style, part) -> {
-            String tagged = LegacyText.fontKeyText(style);
-            return tagged == null ? Optional.empty() : Optional.of(tagged);
-        }, Style.EMPTY);
-        return found.orElse(null);
+    /** Draws a text with a font key in it, that part by the legacy font renderer; null when it has none or the legacy renderer is the game's or failed. */
+    public static Integer draw(Font game, FormattedCharSequence text, float x, float y, int color, boolean shadow, Matrix4f matrix, MultiBufferSource buffer,
+            Font.DisplayMode mode, int background, int light) {
+        List<FontKeyPieces> pieces = FontKeyPieces.of(text);
+        LegacyFont1710 keyed = pieces == null ? null : keyedFont();
+        if (keyed == null) return null;
+        float pen = x;
+        for (FontKeyPieces piece : pieces) {
+            if (piece.key() == null || keyed.draw(piece.runs(), pen, y, color, shadow, matrix, buffer, light) == null) {
+                game.drawInBatch(untagged(piece.text()), pen, y, color, shadow, matrix, buffer, mode, background, light);
+                pen += game.width(untagged(piece.text()));
+            } else pen += keyed.measure(piece.runs());
+        }
+        return (int) pen + (shadow ? 1 : 0);
+    }
+
+    /** The width {@link #draw} takes, or null as there. */
+    public static Integer width(Font game, FormattedCharSequence text) {
+        List<FontKeyPieces> pieces = FontKeyPieces.of(text);
+        LegacyFont1710 keyed = pieces == null ? null : keyedFont();
+        if (keyed == null) return null;
+        int width = 0;
+        for (FontKeyPieces piece : pieces) width += piece.key() == null ? game.width(piece.text()) : keyed.measure(piece.runs());
+        return width;
+    }
+
+    /** The text without the font key's tag, so that drawing it does not come back here. */
+    private static FormattedCharSequence untagged(FormattedCharSequence text) {
+        return sink -> text.accept((index, style, codePoint) -> sink.accept(index, style.withInsertion(null), codePoint));
+    }
+
+    private static LegacyFont1710 keyedFont() {
+        return LegacyFont1710.of(legacyFont()) instanceof LegacyFont1710 font ? font : null;
     }
 
     private static final class ClientLine implements ClientTooltipComponent {

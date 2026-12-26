@@ -6,7 +6,6 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.MapLike;
 import com.mojang.serialization.RecordBuilder;
 import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.util.List;
 import java.util.Map;
@@ -157,12 +156,7 @@ public final class NoiseGenerator1165 extends ChunkGenerator {
     /** Whether {@code c} (a subclass of the noise generator) declares {@code name(params)} itself. */
     static boolean overrides(Class<?> c, String name, Class<?>... params) {
         for (Class<?> k = c; k != null && k != NoiseBasedChunkGenerator.class && k != ChunkGenerator.class; k = k.getSuperclass()) {
-            try {
-                k.getDeclaredMethod(name, params);
-                return true;
-            } catch (NoSuchMethodException e) {
-                // the superclass then
-            }
+            if (org.kylebeep.legacyconnector.util.OwnMethods.declares(k, name, params)) return true;
         }
         return false;
     }
@@ -172,17 +166,9 @@ public final class NoiseGenerator1165 extends ChunkGenerator {
         @Override
         protected Optional<MethodHandle> computeValue(Class<?> c) {
             for (Class<?> k = c; k != null && k != NoiseBasedChunkGenerator.class && k != ChunkGenerator.class; k = k.getSuperclass()) {
-                try {
-                    java.lang.reflect.Method m = k.getDeclaredMethod("fillNoiseColumn", double[].class, int.class, int.class);
-                    if (java.lang.reflect.Modifier.isStatic(m.getModifiers()) || m.getReturnType() != void.class) continue;
-                    m.setAccessible(true);
-                    return Optional.of(MethodHandles.lookup().unreflect(m)
-                            .asType(MethodType.methodType(void.class, Object.class, double[].class, int.class, int.class)));
-                } catch (NoSuchMethodException e) {
-                    // the superclass then
-                } catch (ReflectiveOperationException | RuntimeException e) {
-                    LOG.warn("The 1.16 column method of {} cannot be called ({}); its terrain is 1.16's own", c.getName(), e.toString());
-                    return Optional.empty();
+                MethodHandle m = org.kylebeep.legacyconnector.util.OwnMethods.own(k, "fillNoiseColumn", double[].class, int.class, int.class);
+                if (m != null && m.type().returnType() == void.class) {
+                    return Optional.of(m.asType(MethodType.methodType(void.class, Object.class, double[].class, int.class, int.class)));
                 }
             }
             return Optional.empty();

@@ -14,8 +14,8 @@ import net.minecraft.world.level.block.state.properties.ChestType;
  * into that shape. Pure geometry over a block reader, shared by the 1.7.10 and 1.12.2 worlds (and so by every older layer riding them).
  *
  * <p>Never pairs with a chest that is already part of a pair and never makes three in a row: the new chest must have exactly one chest of
- * its block next to it, and that one must have no other chest next to it. The existing chest's facing wins (1.7.10's
- * {@code BlockChest.onBlockAdded} copied the neighbour's orientation) when it is perpendicular to the join, else the new chest's.
+ * its block next to it, and that one must have no other chest next to it. The pair faces the way {@code BlockChest.onBlockAdded} turned it
+ * ({@link LegacyFrontFacing#ofPair}); the facing the new chest was written with never counted.
  */
 public final class LegacyChestJoin {
     private LegacyChestJoin() {}
@@ -34,6 +34,11 @@ public final class LegacyChestJoin {
      * @return the joined pair, or null when {@code state} is not a lone chest or has no partner to take
      */
     public static Joined join(BlockPos p, BlockState state, Function<BlockPos, BlockState> read) {
+        return join(p, state, read, at -> false);
+    }
+
+    /** @param solid whether a solid block stands at a position: the pair turns away from a wall behind either half ({@link LegacyFrontFacing#ofPair}) */
+    public static Joined join(BlockPos p, BlockState state, Function<BlockPos, BlockState> read, java.util.function.Predicate<BlockPos> solid) {
         if (state == null || !(state.getBlock() instanceof ChestBlock) || !state.hasProperty(ChestBlock.TYPE)
                 || state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
             return null;
@@ -55,9 +60,7 @@ public final class LegacyChestJoin {
             BlockState o = read.apply(other);
             if (o != null && o.getBlock() == state.getBlock()) return null;
         }
-        Direction facing = n.getValue(ChestBlock.FACING);
-        if (facing.getAxis() == side.getAxis()) facing = state.getValue(ChestBlock.FACING);
-        if (facing.getAxis() == side.getAxis()) facing = side.getAxis() == Direction.Axis.X ? Direction.NORTH : Direction.WEST;
+        Direction facing = LegacyFrontFacing.ofPair(side, n.getValue(ChestBlock.FACING), d -> solid.test(p.relative(d)) || solid.test(np.relative(d)));
         // LEFT: the partner stands at the facing's clockwise side (ChestBlock.getConnectedDirection)
         ChestType mine = side == facing.getClockWise() ? ChestType.LEFT : ChestType.RIGHT;
         return new Joined(state.setValue(ChestBlock.FACING, facing).setValue(ChestBlock.TYPE, mine), np,

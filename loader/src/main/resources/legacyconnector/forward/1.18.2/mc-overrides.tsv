@@ -1,0 +1,6 @@
+# 1.18.2 -> 1.19.2 (forward stage B). Columns as in forward/1.20.1/mc-overrides.tsv; the methods of mc-members.tsv that mods override.
+net/minecraft/world/entity/Entity	getBrightness	()F	getLightLevelDependentMagicValue
+net/minecraft/world/entity/Entity	occludesVibrations	()Z	dampensVibrations
+net/minecraft/world/entity/animal/horse/AbstractHorse	openInventory	(Lnet/minecraft/world/entity/player/Player;)V	openCustomInventoryScreen
+# a container minecart that keeps its loot for each player had it rolled into its slots by anything that looked inside (a hopper)
+net/minecraft/world/entity/vehicle/AbstractMinecartContainer	unpackLootTable	(Lnet/minecraft/world/entity/player/Player;)V	unpackChestVehicleLootTable

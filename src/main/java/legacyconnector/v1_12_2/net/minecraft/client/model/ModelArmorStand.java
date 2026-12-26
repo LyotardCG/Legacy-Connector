@@ -2,10 +2,11 @@ package legacyconnector.v1_12_2.net.minecraft.client.model;
 
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager;
 import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
+import legacyconnector.v1_12_2.net.minecraft.entity.item.EntityArmorStand;
 import legacyconnector.v1_12_2.net.minecraft.util.EnumHandSide;
 
 /** 1.12.2 armour stand model (64x64 texture), boxes as vanilla's: the stand's poses come from the entity's rotations. */
-public class ModelArmorStand extends ModelBiped {
+public class ModelArmorStand extends ModelArmorStandArmor {
     public ModelRenderer standRightSide;
     public ModelRenderer standLeftSide;
     public ModelRenderer standWaist;
@@ -16,7 +17,7 @@ public class ModelArmorStand extends ModelBiped {
     }
 
     public ModelArmorStand(float modelSize) {
-        super(modelSize, 0.0F, 64, 64);
+        super(modelSize, 64, 64);
         bipedHead = new ModelRenderer(this, 0, 0);
         bipedHead.addBox(-1.0F, -7.0F, -1.0F, 2, 7, 2, modelSize);
         bipedHead.setRotationPoint(0.0F, 0.0F, 0.0F);
@@ -53,32 +54,18 @@ public class ModelArmorStand extends ModelBiped {
         bipedHeadwear.showModel = false;
     }
 
-    private static void pose(ModelRenderer part, net.minecraft.core.Rotations r) {
-        part.rotateAngleX = 0.017453292F * r.getX();
-        part.rotateAngleY = 0.017453292F * r.getY();
-        part.rotateAngleZ = 0.017453292F * r.getZ();
-    }
-
     @Override
     public void setRotationAngles(float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch, float scaleFactor, Entity entityIn) {
-        if (!(entityIn != null && entityIn.mcc$entity instanceof net.minecraft.world.entity.decoration.ArmorStand stand)) {
-            super.setRotationAngles(limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, scaleFactor, entityIn);
-            return;
-        }
-        pose(bipedHead, stand.getHeadPose());
-        pose(bipedBody, stand.getBodyPose());
-        pose(bipedLeftArm, stand.getLeftArmPose());
-        pose(bipedRightArm, stand.getRightArmPose());
-        pose(bipedLeftLeg, stand.getLeftLegPose());
-        pose(bipedRightLeg, stand.getRightLegPose());
-        bipedLeftArm.showModel = stand.isShowArms();
-        bipedRightArm.showModel = stand.isShowArms();
-        standBase.showModel = !stand.isNoBasePlate();
+        super.setRotationAngles(limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, scaleFactor, entityIn);
+        if (!(entityIn instanceof EntityArmorStand stand)) return;
+        bipedLeftArm.showModel = stand.getShowArms();
+        bipedRightArm.showModel = stand.getShowArms();
+        standBase.showModel = !stand.hasNoBasePlate();
         bipedLeftLeg.setRotationPoint(1.9F, 12.0F, 0.0F);
         bipedRightLeg.setRotationPoint(-1.9F, 12.0F, 0.0F);
-        pose(standRightSide, stand.getBodyPose());
-        pose(standLeftSide, stand.getBodyPose());
-        pose(standWaist, stand.getBodyPose());
+        mcc$pose(standRightSide, stand.getBodyRotation());
+        mcc$pose(standLeftSide, stand.getBodyRotation());
+        mcc$pose(standWaist, stand.getBodyRotation());
         standBase.rotateAngleX = 0.0F;
         standBase.rotateAngleY = 0.017453292F * -Entity.mcc$get$rotationYaw(entityIn);
         standBase.rotateAngleZ = 0.0F;

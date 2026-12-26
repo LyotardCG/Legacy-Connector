@@ -24,6 +24,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.Vec3;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_16_5.migrate.Render1165;
 
 /**
@@ -75,17 +76,7 @@ public final class Renderers1165 {
 
     // ------------------------------------------------------------------ EntityRenderDispatcher
 
-    private static final Field RENDERERS = field(EntityRenderDispatcher.class, "renderers");
-
-    private static Field field(Class<?> owner, String name) {
-        try {
-            Field f = owner.getDeclaredField(name);
-            f.setAccessible(true);
-            return f;
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            return null;
-        }
-    }
+    private static final Field RENDERERS = Declared.openField(EntityRenderDispatcher.class, "renderers");
 
     /**
      * 1.16 {@code EntityRendererManager.register(type, renderer)}: the renderer instance. It becomes the type's provider in vanilla's
@@ -172,5 +163,4 @@ public final class Renderers1165 {
         g.renderTooltip(font, (List<FormattedCharSequence>) lines, x, y);
         g.flush();
     }
-
 }

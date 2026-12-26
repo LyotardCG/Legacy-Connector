@@ -28,6 +28,22 @@ class ArmorMetadataB173Test {
         assertEquals(ArmorMaterialsB173.texture(asset,2),layer.texture(true));
         assertNotEquals(asset,ArmorMaterialsB173.asset("fixture","casesensitiveprefix"));
     }
+    static class Provider extends ArmorItem implements legacyconnector.vb1_7_3.net.minecraft.src.forge.IArmorTextureProvider {
+        String file;
+        Provider(int id){super(id,2,2,1);}
+        @Override public String getArmorTextureFile(){if(file==null)throw new IllegalStateException("fixture callback failure");return file;}
+    }
+    @Test void wornArmorAsksTheProviderEachTimeAndFallsBackToTheMaterial(){
+        int[] mark=ContentB173.mark();
+        try{
+            var armor=new Provider(30060);
+            assertNull(ArmorMaterialsB173.ownTexture(armor));
+            armor.file="/mob/saddle.png";assertEquals("minecraft:textures/entity/pig/pig_saddle.png",String.valueOf(ArmorMaterialsB173.ownTexture(armor)));
+            armor.file="/armor/no_mod_has_this.png";assertNull(ArmorMaterialsB173.ownTexture(armor));
+            armor.file="";assertNull(ArmorMaterialsB173.ownTexture(armor));
+            assertNull(ArmorMaterialsB173.ownTexture(new ArmorItem(30061,2,2,1)));
+        }finally{ContentB173.release(mark);}
+    }
     @Test void everySlotAndTierRetainsBetaConstructorState() {
         int[] mark = ContentB173.mark();
         try {

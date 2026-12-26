@@ -60,10 +60,9 @@ public final class Round2Compat {
         widget.setTooltipDelay(Duration.ofMillis(milliseconds));
     }
 
-    /** {@code Screen.renderDirtBackground(GuiGraphics)}: the tiled menu background (1.21.1 draws it with {@code renderMenuBackgroundTexture}). */
+    /** {@code Screen.renderDirtBackground(GuiGraphics)}: the dirt over the whole screen. */
     public static void renderDirtBackground(net.minecraft.client.gui.screens.Screen screen, net.minecraft.client.gui.GuiGraphics graphics) {
-        net.minecraft.client.gui.screens.Screen.renderMenuBackgroundTexture(graphics, net.minecraft.client.gui.screens.Screen.MENU_BACKGROUND, 0, 0, 0.0F, 0.0F, screen.width,
-                screen.height);
+        MenuBackgrounds1201.drawDirt(graphics, screen.width, screen.height, 0, 0.25F);
     }
 
     /** {@code SharedConstants.filterText(String)} moved to {@code StringUtil}. */

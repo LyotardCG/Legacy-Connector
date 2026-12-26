@@ -146,7 +146,7 @@ public class CompatClassWriter extends ClassWriter {
         if (type.equals("java/lang/Object")) return new Supertype(null, false);
         // Minecraft, FML and Forge names: the legacy hierarchy (the loader's parents could answer with a host class of the same name)
         LegacyHierarchyData.Entry legacy = LegacyHierarchyData.forVersion(frames.hierarchy).get(type);
-        if (legacy != null && LegacyVersion.isRelocatedRoot(type)) return new Supertype(legacy.superName(), (legacy.access() & Opcodes.ACC_INTERFACE) != 0);
+        if (legacy != null && frames.hierarchy.relocatesRoot(type)) return new Supertype(legacy.superName(), (legacy.access() & Opcodes.ACC_INTERFACE) != 0);
         if (!type.startsWith("java/")) {
             for (ClassLoader loader : frames.loaders) {
                 try (InputStream in = loader.getResourceAsStream(type + ".class")) {

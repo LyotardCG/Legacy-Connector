@@ -18,6 +18,7 @@ import net.minecraft.world.level.chunk.UpgradeData;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+@org.junit.jupiter.api.extension.ExtendWith(org.kylebeep.legacyconnector.NumberTablesReset.class)
 class ChunkOreView1122Test {
     @BeforeAll static void bootstrap() throws Exception {
         var dist = net.neoforged.fml.loading.FMLLoader.class.getDeclaredField("dist");

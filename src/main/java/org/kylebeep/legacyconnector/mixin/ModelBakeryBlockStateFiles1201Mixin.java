@@ -1,0 +1,39 @@
+package org.kylebeep.legacyconnector.mixin;
+
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.resources.model.BlockStateModelLoader;
+import net.minecraft.client.resources.model.ModelBakery;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.client.resources.model.UnbakedModel;
+import net.minecraft.resources.ResourceLocation;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.ModelBakeryCompat;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+
+/**
+ * 1.20.1's bakery kept the block state files in a field ({@code blockStateResources}), which hooks at its first model read (a connected-textures library
+ * finds its own entries in them). 1.21.1 only passes them through the constructor: they are kept before the first model, the missing one, is registered.
+ */
+@Mixin(ModelBakery.class)
+public abstract class ModelBakeryBlockStateFiles1201Mixin implements ModelBakeryCompat.BlockStateFiles {
+    @Unique
+    private Map<ResourceLocation, List<BlockStateModelLoader.LoadedJson>> legacyconnector$blockStateFiles = Map.of();
+
+    @WrapOperation(method = "<init>", require = 0, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/resources/model/ModelBakery;registerModel(Lnet/minecraft/client/resources/model/ModelResourceLocation;Lnet/minecraft/client/resources/model/UnbakedModel;)V"))
+    private void legacyconnector$keepBlockStateFiles(ModelBakery bakery, ModelResourceLocation location, UnbakedModel model, Operation<Void> original,
+            @Local(argsOnly = true, ordinal = 1) Map<ResourceLocation, List<BlockStateModelLoader.LoadedJson>> files) {
+        this.legacyconnector$blockStateFiles = files;
+        original.call(bakery, location, model);
+    }
+
+    @Override
+    public Map<ResourceLocation, List<BlockStateModelLoader.LoadedJson>> legacyconnector$blockStateResources() {
+        return this.legacyconnector$blockStateFiles;
+    }
+}

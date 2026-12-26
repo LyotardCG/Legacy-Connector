@@ -120,13 +120,15 @@ public class VertexFormatElement {
         }
 
         /**
-         * Forge: binds the element as a fixed-function client array before a draw. Legacy geometry is decoded and drawn by the
-         * render context instead (see Tessellator), so there is no client state to set up.
+         * Forge: binds the element as a fixed-function client array before a draw. The layer's own Tessellator does not ask (it decodes and draws
+         * the geometry itself), but a mod that uploads a buffer with a loop of its own does, before its {@code glDrawArrays}.
          */
         public void preDraw(VertexFormat format, int element, int stride, ByteBuffer buffer) {
+            legacyconnector.v1_12_2.net.minecraftforge.client.ForgeHooksClient.preDraw(this, format, element, stride, buffer);
         }
 
         public void postDraw(VertexFormat format, int element, int stride, ByteBuffer buffer) {
+            legacyconnector.v1_12_2.net.minecraftforge.client.ForgeHooksClient.postDraw(this, format, element, stride, buffer);
         }
     }
 }

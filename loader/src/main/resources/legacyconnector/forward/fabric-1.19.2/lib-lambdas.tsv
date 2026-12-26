@@ -1,0 +1,7 @@
+# Fabric API 1.19.2 -> 1.21.1: lambdas for callbacks whose parameters changed, columns as in forward/1.20.1/lib-lambdas.tsv.
+# drawing: the matrices became the GuiGraphics around them in 1.20
+net/fabricmc/fabric/api/client/rendering/v1/HudRenderCallback	onHudRender	(Lcom/mojang/blaze3d/vertex/PoseStack;F)V	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V	org/kylebeep/legacyconnector/v1_19_2/migrate/Gui1192.pose,ApiCompatClient.deltaPartial
+net/fabricmc/fabric/api/client/screen/v1/ScreenEvents$BeforeRender	beforeRender	(Lnet/minecraft/client/gui/screens/Screen;Lcom/mojang/blaze3d/vertex/PoseStack;IIF)V	(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/gui/GuiGraphics;IIF)V	-,org/kylebeep/legacyconnector/v1_19_2/migrate/Gui1192.pose,-,-,-
+net/fabricmc/fabric/api/client/screen/v1/ScreenEvents$AfterRender	afterRender	(Lnet/minecraft/client/gui/screens/Screen;Lcom/mojang/blaze3d/vertex/PoseStack;IIF)V	(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/gui/GuiGraphics;IIF)V	-,org/kylebeep/legacyconnector/v1_19_2/migrate/Gui1192.pose,-,-,-
+# the registries come inside a view since 1.19.3
+net/fabricmc/fabric/api/event/registry/DynamicRegistrySetupCallback	onRegistrySetup	(Lnet/minecraft/core/RegistryAccess;)V	(Lnet/fabricmc/fabric/api/event/registry/DynamicRegistryView;)V	org/kylebeep/legacyconnector/fabric/v1_19_2/FabricObjects1192.registries

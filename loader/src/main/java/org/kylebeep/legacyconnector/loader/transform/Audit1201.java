@@ -326,7 +326,7 @@ public final class Audit1201 {
                 for (String d : mem.methods()) if (d.startsWith(name + "(") && sameNameOtherDesc == null) sameNameOtherDesc = ancestor + "." + d;
             }
             for (String[] row : t.overrides) if (row[0].equals(a) && row[1].equals(moj) && (row[2].equals(m.desc) || row[2].equals(newDesc))) return;
-            for (Mc1201Tables.Bridge b : t.bridges) if (b.owner().equals(a) && b.oldName().equals(moj) && (b.oldDesc().equals(m.desc) || b.oldDesc().equals(newDesc))) return;
+            for (Mc1201Tables.Bridge b : t.bridges) if (b.owner().equals(a) && (b.oldName().equals(moj) || b.oldName().equals(t.renamedMember(a, moj, m.desc))) && (b.oldDesc().equals(m.desc) || b.oldDesc().equals(newDesc))) return;
         }
         if (ch.unknown() && sameNameOtherDesc == null) return;   // a class of another mod may declare it (its own jar's audit sees that)
         // the owner the member is filed under: the farthest Minecraft ancestor that still declares the name in 1.21.1 (so Item and TieredItem are one row), else the nearest one
@@ -346,6 +346,7 @@ public final class Audit1201 {
         Map<String, ClassNode> nodes = new HashMap<>();
         Map<String, Integer> data = new HashMap<>();
         String mixinText = null;
+        List<byte[]> mixinConfigs = new ArrayList<>();
         try (ZipFile zip = new ZipFile(jar.toFile())) {
             for (var en = zip.entries(); en.hasMoreElements();) {
                 ZipEntry e = en.nextElement();
@@ -358,6 +359,11 @@ public final class Audit1201 {
                         nodes.put(n.name, n);
                     } catch (RuntimeException ignored) {
                         // unreadable class
+                    }
+                } else if (name.indexOf('/') < 0 && name.endsWith(".json")) {
+                    try (InputStream in = zip.getInputStream(e)) {
+                        byte[] text = in.readAllBytes();
+                        if (Forge1201Transformer.looksLikeMixinConfig(text)) mixinConfigs.add(text);
                     }
                 } else if (name.equals("META-INF/legacyconnector/mixin-dropped.txt")) {
                     try (InputStream in = zip.getInputStream(e)) {
@@ -384,7 +390,9 @@ public final class Audit1201 {
         for (ClassNode n : nodes.values()) h.add(n);
         Set<String> facades = new HashSet<>();
         if (live != null) for (String k : live.methodTier.keySet()) if (k.startsWith(FACADE)) facades.add(k.substring(0, k.indexOf('.')));
+        Set<String> unlisted = UnlistedMixins.of(mixinConfigs, nodes.values());
         for (ClassNode c : nodes.values()) {
+            if (unlisted.contains(c.name)) continue;   // never applied: its code does not run
             boolean hotClass = false;
             for (String s : HOT_SUPERS) if (h.isSubclassOf(c.name, s)) hotClass = true;
             for (MethodNode m : c.methods) {

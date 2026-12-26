@@ -78,7 +78,20 @@ public final class LegacyText {
     public static Component literal(String text) {
         var out = Component.literal(strip(text));
         if (text == null || text.indexOf(FONT_KEY) < 0) return out;
+        fontKeysMade = true;
         return out.withStyle(s -> s.withInsertion(FONT_KEY_TAG + text));
+    }
+
+    private static volatile boolean fontKeysMade;
+
+    /** Whether any text with a font key was made yet; until then no drawn text has to be looked at. */
+    public static boolean fontKeysMade() {
+        return fontKeysMade;
+    }
+
+    /** The original legacy text of the first part of {@code text} that holds a font key, or null. */
+    public static String fontKeyText(net.minecraft.network.chat.FormattedText text) {
+        return text.visit((style, part) -> java.util.Optional.ofNullable(fontKeyText(style)), net.minecraft.network.chat.Style.EMPTY).orElse(null);
     }
 
     /** The original legacy text a {@link #literal} component holding a font key was made from, or null. */

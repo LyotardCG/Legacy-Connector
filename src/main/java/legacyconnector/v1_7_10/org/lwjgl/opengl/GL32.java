@@ -94,6 +94,10 @@ public class GL32 {
     }
 
     // LWJGL 2 names and shapes
+    public static int glGetSynci(GLSync sync, int pname) {
+        return glGetSync(sync, pname);
+    }
+
     public static int glGetSync(GLSync sync, int pname) {
         return org.lwjgl.opengl.GL32.glGetSynci(sync.getPointer(), pname, null);
     }

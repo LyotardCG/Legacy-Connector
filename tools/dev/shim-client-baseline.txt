@@ -48,15 +48,12 @@ legacyconnector/v1_12_2/net/minecraft/client/settings/GameSettings$Opt	net/minec
 legacyconnector/v1_12_2/net/minecraft/client/settings/GameSettings$Opt	net/minecraft/client/Options
 legacyconnector/v1_12_2/net/minecraft/client/settings/KeyBinding	net/minecraft/client/Options
 legacyconnector/v1_12_2/net/minecraft/client/shader/Framebuffer	com/mojang/blaze3d/pipeline/RenderTarget
-legacyconnector/v1_12_2/net/minecraft/client/shader/ShaderManager	com/mojang/blaze3d/shaders/AbstractUniform
 legacyconnector/v1_12_2/net/minecraftforge/client/settings/IKeyConflictContext	net/neoforged/neoforge/client/settings/IKeyConflictContext
 legacyconnector/v1_12_2/net/minecraftforge/client/settings/KeyConflictContext	net/neoforged/neoforge/client/settings/IKeyConflictContext
 legacyconnector/v1_12_2/net/minecraftforge/fml/common/FMLCommonHandler$ClientThread	net/minecraft/client/Minecraft
 legacyconnector/v1_7_10/cpw/mods/fml/client/FMLClientHandler	net/minecraft/client/gui/screens/Screen
 legacyconnector/v1_7_10/cpw/mods/fml/client/FMLClientHandler	net/minecraft/client/gui/screens/TitleScreen
 legacyconnector/v1_7_10/cpw/mods/fml/client/FMLClientHandler	net/minecraft/client/server/IntegratedServer
-legacyconnector/v1_7_10/net/minecraft/client/Minecraft	net/minecraft/client/gui/screens/Screen
-legacyconnector/v1_7_10/net/minecraft/client/Minecraft	net/minecraft/client/server/IntegratedServer
 legacyconnector/v1_7_10/net/minecraft/client/audio/SoundHandler	net/minecraft/client/resources/sounds/AbstractSoundInstance
 legacyconnector/v1_7_10/net/minecraft/client/audio/SoundHandler	net/minecraft/client/resources/sounds/SimpleSoundInstance
 legacyconnector/v1_7_10/net/minecraft/client/audio/SoundHandler	net/minecraft/client/resources/sounds/SoundInstance
@@ -75,7 +72,6 @@ legacyconnector/v1_7_10/net/minecraft/client/renderer/entity/RenderBiped	net/min
 legacyconnector/v1_7_10/net/minecraft/client/renderer/entity/RenderPlayer	net/minecraft/client/player/AbstractClientPlayer
 legacyconnector/v1_7_10/net/minecraft/client/renderer/entity/RenderPlayer	net/minecraft/client/renderer/entity/player/PlayerRenderer
 legacyconnector/v1_7_10/net/minecraft/client/renderer/texture/DynamicTexture	net/minecraft/client/renderer/texture/DynamicTexture
-legacyconnector/v1_7_10/net/minecraft/client/renderer/texture/DynamicTexture$Modern	net/minecraft/client/renderer/texture/DynamicTexture
 legacyconnector/v1_7_10/net/minecraft/client/renderer/texture/TextureManager	net/minecraft/client/renderer/texture/AbstractTexture
 legacyconnector/v1_7_10/net/minecraft/client/shader/ShaderGroup	com/mojang/blaze3d/pipeline/RenderTarget
 legacyconnector/v1_7_10/net/minecraft/item/crafting/CraftingManager$ClientAccess	net/minecraft/client/multiplayer/ClientLevel

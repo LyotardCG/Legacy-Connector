@@ -10,6 +10,8 @@ public class EntityEntry extends IForgeRegistryEntry.Impl<EntityEntry> {
     private final String name;
     /** True only when this vanilla entry names its own concrete 1.12 class. */
     private boolean mcc$concreteVanillaClass;
+    /** A mob of the game without a class in the shim, registered under the class it extends (EntityLiving, Entity), which it does not own. */
+    private boolean mcc$standInClass;
     private legacyconnector.v1_12_2.net.minecraft.entity.EntityList.EntityEggInfo egg;
     /** The builder's factory ({@code EntityEntryBuilder.factory}); null makes instances through the World constructor. */
     public java.util.function.Function<World, ? extends Entity> mcc$factory;
@@ -31,10 +33,15 @@ public class EntityEntry extends IForgeRegistryEntry.Impl<EntityEntry> {
 
     public void mcc$setConcreteVanillaClass(boolean concrete) {
         mcc$concreteVanillaClass = concrete;
+        mcc$standInClass = !concrete;
     }
 
     public boolean mcc$hasConcreteVanillaClass() {
         return mcc$concreteVanillaClass;
+    }
+
+    public boolean mcc$hasStandInClass() {
+        return mcc$standInClass;
     }
 
     public Class<? extends Entity> getEntityClass() {

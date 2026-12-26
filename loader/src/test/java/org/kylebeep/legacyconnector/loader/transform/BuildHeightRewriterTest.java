@@ -451,6 +451,26 @@ class BuildHeightRewriterTest implements Opcodes {
                 String.valueOf(DCMPG), String.valueOf(IFGE), String.valueOf(RETURN)), ops(m));
     }
 
+    /** The 1.12.2 family and the in-place versions up to 1.17.1 have the same entity checks (#336). */
+    @Test
+    void voidThresholdOfAnEntityIsShiftedInTheOtherVersions() {
+        for (boolean modern : new boolean[] {false, true}) {
+            ClassNode n = node();
+            MethodNode m = method(n, ACC_PUBLIC, "()V");
+            Label out = new Label();
+            m.visitVarInsn(ALOAD, 0);
+            if (modern) m.visitMethodInsn(org.objectweb.asm.Opcodes.INVOKEVIRTUAL, "mod/Placer", "getY", "()D", false);
+            else m.visitFieldInsn(GETFIELD, "mod/Placer", "posY", "D");
+            m.visitInsn(DCONST_0);
+            m.visitInsn(DCMPG);
+            m.visitJumpInsn(IFGE, out);
+            m.visitLabel(out);
+            m.visitInsn(RETURN);
+            assertEquals(1, modern ? BuildHeightRewriter.voidHeightsModern(n) : BuildHeightRewriter.apply(n, hierarchy(), LegacyVersion.V1_12_2));
+            assertEquals(true, ops(m).contains(INVOKESTATIC + " shiftBottom(Ljava/lang/Object;D)D"), ops(m).toString());
+        }
+    }
+
     /** Starminer's burning screen: {@code double y = player.getPosition(f).yCoord; if (y < -20.0D) draw red}: the threshold counts from the bottom of the viewed world. */
     @Test
     void voidThresholdOnTheCameraPositionHeightIsShifted() {

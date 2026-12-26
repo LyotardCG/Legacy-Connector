@@ -14,3 +14,5 @@ net/neoforged/neoforge/client/IItemDecorator	render	(Lnet/minecraft/client/gui/F
 # (seen in a 1.16.5 furniture mod), keeps its six parameters and skips the category.
 # Keyed by the final name of the interface (stage D hosts CookieBaker as the layer's LegacyCookieBaker, which takes the category).
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyCookieBaker	create	(Lnet/minecraft/resources/ResourceLocation;Ljava/lang/String;Lnet/minecraft/world/item/crafting/Ingredient;Lnet/minecraft/world/item/ItemStack;FI)Lnet/minecraft/world/item/crafting/AbstractCookingRecipe;	(Lnet/minecraft/resources/ResourceLocation;Ljava/lang/String;Lnet/minecraft/world/item/crafting/CookingBookCategory;Lnet/minecraft/world/item/crafting/Ingredient;Lnet/minecraft/world/item/ItemStack;FI)Lnet/minecraft/world/item/crafting/AbstractCookingRecipe;	-	0,1,3,4,5,6
+# a source of packs (name -> decorated name): 1.19.3 gave the interface a second method
+net/minecraft/server/packs/repository/PackSource	decorate	(Lnet/minecraft/network/chat/Component;)Lnet/minecraft/network/chat/Component;	interface:org/kylebeep/legacyconnector/v1_19_2/migrate/OldPackSource1192

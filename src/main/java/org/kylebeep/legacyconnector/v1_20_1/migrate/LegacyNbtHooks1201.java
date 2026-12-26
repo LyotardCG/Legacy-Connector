@@ -14,8 +14,18 @@ public final class LegacyNbtHooks1201 {
         void lc$loaded(CompoundTag tag);
     }
 
+    /** The dragon fight's old {@code <init>(ServerLevel, long, CompoundTag)}: called with the old saved form when the fight was made. */
+    public interface FightLoaded {
+        void lc$loaded(net.minecraft.server.level.ServerLevel level, long seed, CompoundTag tag);
+    }
+
     /** The old {@code createTag()}: what legacy code adds to it is merged into the tag the codec wrote. */
     public interface Saved {
         CompoundTag createTag();
+    }
+
+    /** The old {@code writeToStream(buf)} of a list the merchant offers packet sends: legacy code may append to what it writes. */
+    public interface Streamed {
+        void writeToStream(net.minecraft.network.FriendlyByteBuf buf);
     }
 }

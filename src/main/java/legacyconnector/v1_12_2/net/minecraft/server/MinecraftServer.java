@@ -31,6 +31,19 @@ public class MinecraftServer implements legacyconnector.v1_12_2.net.minecraft.co
     public static final java.io.File USER_CACHE_FILE = new java.io.File("usercache.json");
     @Deprecated
     public java.util.Hashtable<Integer, long[]> worldTickTimes;
+    private static final org.apache.logging.log4j.Logger LOGGER = org.apache.logging.log4j.LogManager.getLogger();
+    /** Phantom field: the thread the modern server runs on ({@link #mcc$get$serverThread}); the game starts it, so writes have no effect. */
+    @Deprecated
+    private Thread serverThread;
+    /** Phantom field: the save format of the server's worlds ({@link #getActiveAnvilConverter}). */
+    @Deprecated
+    private legacyconnector.v1_12_2.net.minecraft.world.storage.ISaveFormat anvilConverterForAnvilFile;
+    /** Phantom field: whether the world was made with a bonus chest. */
+    @Deprecated
+    private boolean enableBonusChest;
+    /** Phantom field: how far the task shown while the server starts is (0 to 100, 0 without one). */
+    @Deprecated
+    public int percentDone;
 
     public MinecraftServer() {
     }
@@ -197,6 +210,62 @@ public class MinecraftServer implements legacyconnector.v1_12_2.net.minecraft.co
         return m != null && m.isRunning();
     }
 
+    /** 1.8: whether the server has begun to tick. */
+    public boolean serverIsInRunLoop() {
+        var m = modern();
+        return m != null && m.isReady();
+    }
+
+    /** 1.8: writes a warning to the log. */
+    public void logWarning(String msg) {
+        org.slf4j.LoggerFactory.getLogger("net.minecraft.server.MinecraftServer").warn(msg);
+    }
+
+    private legacyconnector.v1_12_2.net.minecraft.network.NetworkSystem mcc$network;
+
+    /** The server's listening ports; null without a running server. */
+    public synchronized legacyconnector.v1_12_2.net.minecraft.network.NetworkSystem getNetworkSystem() {
+        var m = modern();
+        if (m == null) return null;
+        if (mcc$network == null || mcc$network.mcc$server() != m) mcc$network = new legacyconnector.v1_12_2.net.minecraft.network.NetworkSystem(this, m);
+        return mcc$network;
+    }
+
+    /** Phantom (private in the game): what the server updates at the end of each tick; redirected to {@link #mcc$get$tickables}. */
+    @Deprecated
+    public java.util.List<legacyconnector.v1_12_2.net.minecraft.util.ITickable> tickables;
+    private java.util.List<legacyconnector.v1_12_2.net.minecraft.util.ITickable> mcc$tickables;
+    private net.minecraft.server.MinecraftServer mcc$ticking;
+
+    /** One list for each running server, ticked by it. What a mod puts in before a server runs waits for the first one. */
+    public static synchronized java.util.List<legacyconnector.v1_12_2.net.minecraft.util.ITickable> mcc$get$tickables(MinecraftServer s) {
+        var m = modern();
+        if (s.mcc$tickables == null || s.mcc$ticking != null && m != null && s.mcc$ticking != m) {
+            s.mcc$tickables = new java.util.concurrent.CopyOnWriteArrayList<>();
+            s.mcc$ticking = null;
+        }
+        if (s.mcc$ticking == null && m != null) {
+            s.mcc$ticking = m;
+            var list = s.mcc$tickables;
+            m.addTickable(() -> {
+                for (var t : list) t.update();
+            });
+        }
+        return s.mcc$tickables;
+    }
+
+    /** The server that ran has stopped: nothing of it is held until the next. */
+    public static synchronized void mcc$stopped() {
+        INSTANCE.mcc$forget();
+    }
+
+    private synchronized void mcc$forget() {
+        mcc$network = null;
+        if (mcc$ticking == null) return; // what waits for the first server stays
+        mcc$tickables = null;
+        mcc$ticking = null;
+    }
+
     public int getTickCounter() {
         var m = modern();
         return m == null ? 0 : m.getTickCount();
@@ -326,7 +395,7 @@ public class MinecraftServer implements legacyconnector.v1_12_2.net.minecraft.co
 
     public boolean getAllowNether() {
         var server = mcc$modern();
-        return server == null || server.getLevel(net.minecraft.world.level.Level.NETHER) != null;
+        return server == null || org.kylebeep.legacyconnector.core.LevelUnloads.exists(server, net.minecraft.world.level.Level.NETHER);
     }
 
     public boolean isFlightAllowed() {
@@ -339,6 +408,152 @@ public class MinecraftServer implements legacyconnector.v1_12_2.net.minecraft.co
 
     public legacyconnector.v1_12_2.net.minecraft.advancements.AdvancementManager getAdvancementManager() {
         return legacyconnector.v1_12_2.net.minecraft.advancements.AdvancementManager.INSTANCE;
+    }
+
+    // ------------------------------------------------------------------ the start of the server
+
+    public static Thread mcc$get$serverThread(MinecraftServer s) {
+        var m = modern();
+        return m == null ? null : m.getRunningThread();
+    }
+
+    public static void mcc$set$serverThread(MinecraftServer s, Thread thread) {
+    }
+
+    public static legacyconnector.v1_12_2.net.minecraft.world.storage.ISaveFormat mcc$get$anvilConverterForAnvilFile(MinecraftServer s) {
+        return s.getActiveAnvilConverter();
+    }
+
+    public static void mcc$set$anvilConverterForAnvilFile(MinecraftServer s, legacyconnector.v1_12_2.net.minecraft.world.storage.ISaveFormat format) {
+    }
+
+    public static boolean mcc$get$enableBonusChest(MinecraftServer s) {
+        var m = modern();
+        return m != null && m.getWorldData().worldGenOptions().generateBonusChest();
+    }
+
+    /** The chest is placed while the game makes the world, before a mod can ask for one here. */
+    public static void mcc$set$enableBonusChest(MinecraftServer s, boolean value) {
+    }
+
+    private String mcc$userMessage;
+    private int mcc$percentDone;
+
+    public static int mcc$get$percentDone(MinecraftServer s) {
+        return s.mcc$percentDone();
+    }
+
+    public static void mcc$set$percentDone(MinecraftServer s, int value) {
+        s.mcc$percentDone = value;
+    }
+
+    /** The integrated server adds what the game's own loading screen shows. */
+    protected int mcc$percentDone() {
+        return mcc$percentDone;
+    }
+
+    /** The translation key of what the server does while it starts. */
+    protected synchronized void setUserMessage(String message) {
+        mcc$userMessage = message;
+    }
+
+    public synchronized String getUserMessage() {
+        return mcc$userMessage;
+    }
+
+    /** Whether new worlds get structures (server.properties or the world's creation screen). */
+    public boolean canStructuresSpawn() {
+        var m = modern();
+        return m == null || m.getWorldData().worldGenOptions().generateStructures();
+    }
+
+    public boolean isDemo() {
+        var m = modern();
+        return m != null && m.isDemo();
+    }
+
+    /** The game mode of every world of the server (what new players start in). */
+    public void setGameType(legacyconnector.v1_12_2.net.minecraft.world.GameType type) {
+        var m = modern();
+        var mode = type == null ? null : type.mcc$modern();
+        if (m != null && mode != null) m.setDefaultGameType(mode);
+    }
+
+    /** Converts a world folder of the old format; the game's own worlds never are ({@code isOldMapFormat}). */
+    public void convertMapIfNeeded(String worldName) {
+        if (!getActiveAnvilConverter().isOldMapFormat(worldName)) return;
+        LOGGER.info("Converting map!");
+        setUserMessage("menu.convertingLevel");
+        getActiveAnvilConverter().convertMapFormat(worldName, new ConversionLog());
+    }
+
+    /** Says once a second how far a conversion is. */
+    private static final class ConversionLog implements legacyconnector.v1_12_2.net.minecraft.util.IProgressUpdate {
+        private long last = System.currentTimeMillis();
+
+        @Override
+        public void setLoadingProgress(int progress) {
+            long now = System.currentTimeMillis();
+            if (now - last < 1000L) return;
+            last = now;
+            LOGGER.info("Converting... {}%", progress);
+        }
+
+        @Override
+        public void displaySavingString(String message) {
+        }
+
+        @Override
+        public void resetProgressAndMessage(String message) {
+        }
+
+        @Override
+        public void displayLoadingString(String message) {
+        }
+
+        @Override
+        public void setDoneWorking() {
+        }
+    }
+
+    /** Offers the world's own resources.zip to its players, as {@link #setResourcePack} takes it. */
+    public void setResourcePackFromWorld(String worldName, legacyconnector.v1_12_2.net.minecraft.world.storage.ISaveHandler saveHandler) {
+        if (!new java.io.File(saveHandler.getWorldDirectory(), "resources.zip").isFile()) return;
+        setResourcePack("level://" + java.net.URLEncoder.encode(worldName, java.nio.charset.StandardCharsets.UTF_8) + "/resources.zip", "");
+    }
+
+    /**
+     * Loads the 25 by 25 chunks around the overworld's spawn point. The game does this itself when it starts ({@code prepareLevels}); a mod that calls it
+     * gets chunks that are mostly there already.
+     */
+    public void initialWorldChunkLoad() {
+        setUserMessage("menu.generatingTerrain");
+        LOGGER.info("Preparing start region for level 0");
+        var world = legacyconnector.v1_12_2.net.minecraftforge.common.DimensionManager.getWorld(0);
+        var spawn = world.getSpawnPoint();
+        long last = getCurrentTimeMillis();
+        int done = 0;
+        for (int x = -192; x <= 192 && isServerRunning(); x += 16) {
+            for (int z = -192; z <= 192 && isServerRunning(); z += 16) {
+                long now = getCurrentTimeMillis();
+                if (now - last > 1000L) {
+                    outputPercentRemaining("Preparing spawn area", done * 100 / 625);
+                    last = now;
+                }
+                done++;
+                world.getChunkProvider().provideChunk(spawn.getX() + x >> 4, spawn.getZ() + z >> 4);
+            }
+        }
+        clearCurrentTask();
+    }
+
+    protected void outputPercentRemaining(String message, int percent) {
+        mcc$percentDone = percent;
+        LOGGER.info("{}: {}%", message, percent);
+    }
+
+    protected void clearCurrentTask() {
+        mcc$percentDone = 0;
     }
 
     /** Phantom field: accesses are redirected to {@code mcc$get$worlds} (the loaded levels, overworld first, as 1.12's array). */
@@ -543,34 +758,68 @@ public class MinecraftServer implements legacyconnector.v1_12_2.net.minecraft.co
     }
 
     private int mcc$buildLimit = 256;
-    private static boolean mcc$spawnAnimals = true;
 
-    /** Spawning of animals and npcs: the modern level's spawn settings (monsters keep the difficulty's setting). */
+    /** Whether animals may live in the server's levels. */
     public void setCanSpawnAnimals(boolean spawnAnimals) {
-        mcc$spawnAnimals = spawnAnimals;
         var server = mcc$modern();
-        if (server == null) return;
-        for (var level : server.getAllLevels()) {
-            level.setSpawnSettings(level.getDifficulty() != net.minecraft.world.Difficulty.PEACEFUL, spawnAnimals);
-        }
+        if (server != null) org.kylebeep.legacyconnector.core.ServerSpawnSwitches.setAnimals(server, spawnAnimals);
     }
 
     public boolean getCanSpawnAnimals() {
-        return mcc$spawnAnimals;
+        var server = mcc$modern();
+        return server == null || server.isSpawningAnimals();
     }
 
-    /** Villagers (npcs) spawn with the animals in the modern level's settings. */
+    /** Whether villagers (npcs) may live in the server's levels. */
     public void setCanSpawnNPCs(boolean spawnNpcs) {
-        setCanSpawnAnimals(spawnNpcs);
+        var server = mcc$modern();
+        if (server != null) org.kylebeep.legacyconnector.core.ServerSpawnSwitches.setNpcs(server, spawnNpcs);
     }
 
     public boolean getCanSpawnNPCs() {
-        return mcc$spawnAnimals;
+        var server = mcc$modern();
+        return server == null || server.areNpcsEnabled();
     }
 
     public legacyconnector.v1_12_2.net.minecraft.world.GameType getGameType() {
         var server = mcc$modern();
         return server == null ? legacyconnector.v1_12_2.net.minecraft.world.GameType.SURVIVAL
                 : legacyconnector.v1_12_2.net.minecraft.world.GameType.mcc$of(server.getDefaultGameType());
+    }
+
+    /** Whether hostile mobs may spawn: not on peaceful. */
+    public boolean allowSpawnMonsters() {
+        var server = mcc$modern();
+        return server == null || server.isSpawningMonsters();
+    }
+
+    public legacyconnector.v1_12_2.net.minecraft.world.EnumDifficulty getDifficulty() {
+        var server = mcc$modern();
+        return server == null ? legacyconnector.v1_12_2.net.minecraft.world.EnumDifficulty.NORMAL
+                : legacyconnector.v1_12_2.net.minecraft.world.EnumDifficulty.mcc$of(server.getWorldData().getDifficulty());
+    }
+
+    /** One difficulty for every dimension, which is how the game keeps it now; a hardcore world stays on hard. */
+    public void setDifficultyForAllWorlds(legacyconnector.v1_12_2.net.minecraft.world.EnumDifficulty difficulty) {
+        var server = mcc$modern();
+        if (server != null && difficulty != null) server.setDifficulty(difficulty.mcc$modern(), true);
+    }
+
+    /** Whether players get the default game mode each time they join. */
+    public boolean getForceGamemode() {
+        var server = mcc$modern();
+        return server != null && server.getForcedGameType() != null;
+    }
+
+    /** The world's display name; its folder is {@link #getFolderName}. */
+    public String getWorldName() {
+        var server = mcc$modern();
+        return server == null ? "" : server.getWorldData().getLevelName();
+    }
+
+    public com.mojang.authlib.GameProfile[] getOnlinePlayerProfiles() {
+        var server = mcc$modern();
+        if (server == null) return new com.mojang.authlib.GameProfile[0];
+        return server.getPlayerList().getPlayers().stream().map(net.minecraft.world.entity.player.Player::getGameProfile).toArray(com.mojang.authlib.GameProfile[]::new);
     }
 }

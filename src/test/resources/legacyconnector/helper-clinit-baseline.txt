@@ -24,7 +24,6 @@ org/kylebeep/legacyconnector/v1_16_5/migrate/RenderTypes1165
 org/kylebeep/legacyconnector/v1_16_5/migrate/ServerLevels1165
 org/kylebeep/legacyconnector/v1_16_5/migrate/Spawner1165
 org/kylebeep/legacyconnector/v1_16_5/migrate/SurfaceBuilder1165
-org/kylebeep/legacyconnector/v1_16_5/migrate/Variants1165
 org/kylebeep/legacyconnector/v1_16_5/permission/context/ContextKeys
 org/kylebeep/legacyconnector/v1_16_5/world/Carvers1165
 org/kylebeep/legacyconnector/v1_16_5/world/Features1165
@@ -39,7 +38,6 @@ org/kylebeep/legacyconnector/v1_17_1/world/OrePredicates1171
 org/kylebeep/legacyconnector/v1_17_1/world/RangeDecoratorConfiguration1171
 org/kylebeep/legacyconnector/v1_18_2/migrate/Arguments1182
 org/kylebeep/legacyconnector/v1_18_2/migrate/ItemParser1182
-org/kylebeep/legacyconnector/v1_18_2/migrate/Members1182
 org/kylebeep/legacyconnector/v1_18_2/migrate/Villagers1182
 org/kylebeep/legacyconnector/v1_18_2/migrate/WorldMembers1182
 org/kylebeep/legacyconnector/v1_18_2/world/Noise1182

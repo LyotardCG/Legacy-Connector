@@ -98,6 +98,45 @@ final class ForgeEvents {
                 handler.onChunkUnload(e.world, e.getChunk());
             }
         });
+        // a listener of the modern chunk data events makes C2ME drop optimizations: only for a handler that does something there (the interface has no default
+        // methods, so every handler has these, and those of Forestry and BuildCraft are empty)
+        if (hasBody(handler.getClass(), "onChunkLoadData")) {
+            MinecraftForge.EVENT_BUS.register(new Object() {
+                @SubscribeEvent
+                public void onChunkLoadData(legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkDataEvent.Load e) {
+                    handler.onChunkLoadData(e.world, e.getChunk(), e.getData());
+                }
+            });
+        }
+        if (hasBody(handler.getClass(), "onChunkSaveData")) {
+            MinecraftForge.EVENT_BUS.register(new Object() {
+                @SubscribeEvent
+                public void onChunkSaveData(legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkDataEvent.Save e) {
+                    handler.onChunkSaveData(e.world, e.getChunk(), e.getData());
+                }
+            });
+        }
+    }
+
+    /** False when the method the class runs under that name does nothing but return; true also when its class file cannot be read. */
+    static boolean hasBody(Class<?> type, String method) {
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+            boolean[] found = new boolean[2]; // declared here, does something
+            try (var in = c.getResourceAsStream("/" + c.getName().replace('.', '/') + ".class")) {
+                if (in == null) return true;
+                var node = new org.objectweb.asm.tree.ClassNode();
+                new org.objectweb.asm.ClassReader(in).accept(node, org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+                for (var m : node.methods) {
+                    if (!m.name.equals(method)) continue;
+                    found[0] = true;
+                    for (var insn : m.instructions) if (insn.getOpcode() >= 0 && insn.getOpcode() != org.objectweb.asm.Opcodes.RETURN) found[1] = true;
+                }
+            } catch (java.io.IOException | RuntimeException e) {
+                return true;
+            }
+            if (found[0]) return found[1];
+        }
+        return true;
     }
 
     static void ore(IOreHandler handler) {
@@ -187,10 +226,11 @@ final class ForgeEvents {
             public void onChat(legacyconnector.v1_7_10.net.minecraftforge.event.ServerChatEvent e) {
                 // handlers chain: each gets the text the previous one returned (ForgeHooks.onServerChat), null cancels
                 String prefix = "<" + e.username + "> ";
-                String current = e.line != null && e.line.startsWith(prefix) ? e.line.substring(prefix.length()) : e.message;
+                String line = e.mcc$line(false);
+                String current = line != null && line.startsWith(prefix) ? line.substring(prefix.length()) : e.message;
                 String result = handler.onServerChat(e.player, current);
                 if (result == null) e.setCanceled(true);
-                else if (!result.equals(current)) e.line = prefix + result;
+                else if (!result.equals(current)) e.mcc$line(prefix + result);
             }
 
             @SubscribeEvent

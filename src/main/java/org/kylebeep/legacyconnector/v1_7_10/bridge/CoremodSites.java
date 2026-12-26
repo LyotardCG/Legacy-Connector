@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import org.kylebeep.legacyconnector.core.LegacyModRecord;
 import org.kylebeep.legacyconnector.core.LegacyMods;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -55,6 +56,19 @@ public final class CoremodSites {
      * reaches lists {@code SWAPPED + key} too.
      */
     public static final String SWAPPED = "swapped:";
+
+    /**
+     * The keys, each followed by its {@link #SWAPPED} form: for a place in the modern game (outside the shim's method) whose legacy method consists of
+     * what the hook replaces, or does nothing. A coremod's change there leaves none of the method's own calls, so the loader swaps it in place.
+     */
+    public static String[] withSwapped(String... keys) {
+        String[] out = new String[keys.length * 2];
+        for (int i = 0; i < keys.length; i++) {
+            out[2 * i] = keys[i];
+            out[2 * i + 1] = SWAPPED + keys[i];
+        }
+        return out;
+    }
 
     /** The hook lists the loader wrote, by place key, and which place takes which hook ({@link CoremodHookIndex}). */
     private static final CoremodHookIndex INDEX = new CoremodHookIndex();
@@ -190,7 +204,7 @@ public final class CoremodSites {
     /** Block.onBlockDestroyedByExplosion, last thing (blocks that keep the base method). Values: block, world, x, y, z. */
     public static final Site BLOCK_EXPLODED = site("block destroyed by an explosion",
             new Class<?>[] {legacyconnector.v1_7_10.net.minecraft.block.Block.class, legacyconnector.v1_7_10.net.minecraft.world.World.class, int.class, int.class, int.class},
-            "net/minecraft/block/Block.func_149723_a(Lnet/minecraft/world/World;IIILnet/minecraft/world/Explosion;)V#tail");
+            withSwapped("net/minecraft/block/Block.func_149723_a(Lnet/minecraft/world/World;IIILnet/minecraft/world/Explosion;)V#tail"));
 
     /** EntityXPOrb.onUpdate, last thing. Values: the orb. */
     public static final Site XP_ORB_TICK = site("experience orb tick", new Class<?>[] {legacyconnector.v1_7_10.net.minecraft.entity.item.EntityXPOrb.class},
@@ -203,7 +217,7 @@ public final class CoremodSites {
 
     /** EntityLiving.canDespawn: a hook that answers instead of the base "yes". Values: the mob. */
     public static final Site FAR_DESPAWN = site("mob despawns far from players", new Class<?>[] {legacyconnector.v1_7_10.net.minecraft.entity.EntityLiving.class},
-            "net/minecraft/entity/EntityLiving.func_70692_ba()Z#const:1").returns(boolean.class);
+            withSwapped("net/minecraft/entity/EntityLiving.func_70692_ba()Z#const:1")).returns(boolean.class);
 
     /** ItemStack.updateAnimation (the inventory tick of a stack), last thing. Values: stack, entity, slot, held. */
     public static final Site ITEM_TICK = site("item stack inventory tick",
@@ -336,7 +350,7 @@ public final class CoremodSites {
 
     /** EntityPlayer.getHurtSound: the name of the sound ("game.player.hurt"). Values: player, name. */
     public static final Site PLAYER_HURT_SOUND = site("player hurt sound", new Class<?>[] {PLAYER, String.class},
-            "net/minecraft/entity/player/EntityPlayer.func_70621_aR()Ljava/lang/String;#const:\"game.player.hurt\"").returns(String.class);
+            withSwapped("net/minecraft/entity/player/EntityPlayer.func_70621_aR()Ljava/lang/String;#const:\"game.player.hurt\"")).returns(String.class);
 
     /** BlockLiquid.onBlockAdded, first thing: true skips the method (the liquid is not scheduled to flow). Values: block, world, x, y, z. */
     public static final Site LIQUID_ADDED = site("liquid block added",
@@ -926,12 +940,15 @@ public final class CoremodSites {
          * RenderPlayer.renderLivingAt: the translation to the player (and, for a mod's giant or small characters, the scale of the model) that replaced the
          * call of {@code RenderPlayer.renderPlayerAt}. 1.7.10 drew relative to the camera, here the pose is already at the player: the hook is given zeros.
          * Values: the render (null here), the player, x, y, z.
+         * The replaced call is all that method does, so the loader counts it as swapped in place on the shim's RenderPlayer; the modern player renderer never
+         * calls that method, so this place takes the hook under its swapped key as well.
          */
+        private static final String PLAYER_TRANSLATION_KEY = "net/minecraft/client/renderer/entity/RenderPlayer.func_77039_a(Lnet/minecraft/entity/EntityLivingBase;DDD)V"
+                + "#replace:func_77039_a(Lnet/minecraft/client/entity/AbstractClientPlayer;DDD)V";
         public static final Site PLAYER_TRANSLATION = site("player render translation",
                 new Class<?>[] {legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.class,
                         legacyconnector.v1_7_10.net.minecraft.client.entity.AbstractClientPlayer.class, double.class, double.class, double.class},
-                "net/minecraft/client/renderer/entity/RenderPlayer.func_77039_a(Lnet/minecraft/entity/EntityLivingBase;DDD)V"
-                        + "#replace:func_77039_a(Lnet/minecraft/client/entity/AbstractClientPlayer;DDD)V");
+                PLAYER_TRANSLATION_KEY, SWAPPED + PLAYER_TRANSLATION_KEY);
 
         /**
          * RenderPlayer.renderFirstPersonArm, first thing: a hook that answers true has drawn the arm itself and the game's own is left out (Legends swaps in its
@@ -2137,7 +2154,7 @@ public final class CoremodSites {
             boolean instance = l.op.startsWith(INSTANCE);
             String[] params = parameters(l.desc);
             Method method = null;
-            for (Method m : owner.getDeclaredMethods()) {
+            for (Method m : Declared.methods(owner)) {
                 if (Modifier.isStatic(m.getModifiers()) == instance || !m.getName().equals(l.name) || m.getParameterCount() != params.length) continue;
                 boolean same = true;
                 for (int i = 0; i < params.length && same; i++) same = legacyName(m.getParameterTypes()[i]).equals(params[i]);
@@ -2149,7 +2166,7 @@ public final class CoremodSites {
             if (method == null) {
                 // older versions: a parameter class the forward layer renamed; the only static method of that name and size is the hook
                 int n = 0;
-                for (Method m : owner.getDeclaredMethods()) {
+                for (Method m : Declared.methods(owner)) {
                     if (Modifier.isStatic(m.getModifiers()) != instance && m.getName().equals(l.name) && m.getParameterCount() == params.length && n++ == 0) method = m;
                 }
                 if (n != 1) method = null;
@@ -2227,7 +2244,7 @@ public final class CoremodSites {
             return null;
         }
         String name = spec.substring(dot + 1, paren);
-        for (Method m : owner.getDeclaredMethods()) {
+        for (Method m : Declared.methods(owner)) {
             if (Modifier.isStatic(m.getModifiers()) && m.getName().equals(name) && m.getParameterCount() == 0 && receiver.isAssignableFrom(m.getReturnType())) {
                 m.setAccessible(true);
                 return MethodHandles.lookup().unreflect(m);

@@ -24,6 +24,11 @@ public final class PostShaders1122 {
 
     private PostShaders1122() {}
 
+    /** A resource reload: the packs' shader chains and programs may be others now. */
+    public static void clear() {
+        CACHE.clear();
+    }
+
     /** Whether the chain (a {@code shaders/post/*.json} location) can run: false when it uses a mod program written for an old GLSL. */
     public static boolean usable(ResourceLocation chain) {
         if (chain == null) return false;
@@ -41,10 +46,10 @@ public final class PostShaders1122 {
         if (now == null || !now.getName().equals(chain.toString())) failed(chain);
     }
 
-    /** A chain the game could not load (a missing program, a compile error): not tried again, so it is not loaded and logged every tick. */
+    /** A chain the game could not load (a missing program, a compile error): not tried again, so it is not loaded and logged every tick (until the resources are reloaded). */
     public static void failed(ResourceLocation chain) {
         if (chain != null && !Boolean.FALSE.equals(CACHE.put(chain.toString(), Boolean.FALSE)))
-            LOG.warn("The post shader {} could not be loaded and is not tried again this session (the game logged why above)", chain);
+            LOG.warn("The post shader {} could not be loaded and is not tried again until the resources are reloaded (the game logged why above)", chain);
     }
 
     private static boolean check(ResourceLocation chain) {

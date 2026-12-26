@@ -41,6 +41,15 @@ public abstract class PlayerEntity extends LivingEntity {
     public SleepAttemptResult trySleep(int x,int y,int z){return org.kylebeep.legacyconnector.vb1_7_3.BedsB173.trySleep(this,x,y,z);}
     public void wakeUp(boolean immediately,boolean updateWorld,boolean setSpawn){org.kylebeep.legacyconnector.vb1_7_3.BedsB173.wake(this,immediately,updateWorld,setSpawn);}
 
+    /** The player's {@code preparePlayerToSpawn}: as every entity's, with its health back. */
+    @Override public void teleportTop() {
+        standingEyeHeight = 1.62F;
+        setBoundingBoxSpacing(0.6F, 1.8F);
+        super.teleportTop();
+        health = maxHealth;
+        deathTime = 0;
+    }
+
     public PlayerEntity(World world) {
         super(world);
         this.standingEyeHeight = 1.62F;
@@ -105,6 +114,24 @@ public abstract class PlayerEntity extends LivingEntity {
     /** MCP {@code displayGUIChest}: a chest screen over the inventory (a modern chest menu). */
     public void openChestScreen(Inventory inventory) {
         MenusB173.openChest(this, inventory);
+    }
+
+    /**
+     * Beta's {@code displayWorkbenchGUI}, {@code displayGUIDispenser}, {@code displayGUIFurnace} and {@code displayGUIEditSign}. Beta declared
+     * them empty here and opened its own screens in the client's player; the view of a native player opens the game's own menu of that block,
+     * with the pack's recipes and fuels, and a player without a native one opens nothing.
+     */
+    public void openCraftingScreen(int x, int y, int z) {
+        MenusB173.openCrafting(this, x, y, z);
+    }
+    public void openDispenserScreen(legacyconnector.vb1_7_3.net.minecraft.block.entity.DispenserBlockEntity dispenser) {
+        MenusB173.openDispenser(this, dispenser);
+    }
+    public void openFurnaceScreen(legacyconnector.vb1_7_3.net.minecraft.block.entity.FurnaceBlockEntity furnace) {
+        MenusB173.openFurnace(this, furnace);
+    }
+    public void openEditSignScreen(legacyconnector.vb1_7_3.net.minecraft.block.entity.SignBlockEntity sign) {
+        MenusB173.openSign(this, sign);
     }
 
     /** MCP {@code closeScreen}. */

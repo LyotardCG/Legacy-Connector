@@ -43,7 +43,7 @@ public abstract class TemplateStructurePiece1165 extends StructurePiece {
 
     /** 1.16's {@code super(type, tag)}: a saved piece; the piece loads its template and calls {@link #setup} itself. */
     public TemplateStructurePiece1165(StructurePieceType type, CompoundTag tag) {
-        super(type, tag);
+        super(type, Structures1165.withBox(tag));
         this.templatePosition = new BlockPos(tag.getInt("TPX"), tag.getInt("TPY"), tag.getInt("TPZ"));
     }
 
@@ -70,7 +70,17 @@ public abstract class TemplateStructurePiece1165 extends StructurePiece {
     /** 1.16's placement (a mod's piece overrides it and may call it as {@code super.postProcess}: {@link #superPostProcess}). */
     public boolean postProcess(WorldGenLevel level, StructureManager structures, ChunkGenerator generator, Random random, BoundingBox box, ChunkPos chunk,
             BlockPos reference) {
-        return place1165(level, structures, generator, random, box, chunk, reference);
+        return postProcess(level, generator, random, box, chunk);
+    }
+
+    /** 1.15's placement (a 1.15 piece overrides it, and its super call comes here). */
+    public boolean postProcess(net.minecraft.world.level.LevelAccessor level, ChunkGenerator generator, Random random, BoundingBox box, ChunkPos chunk) {
+        return postProcess(level, random, box, chunk);
+    }
+
+    /** 1.14's placement (as above): the template was placed around its own position then. */
+    public boolean postProcess(net.minecraft.world.level.LevelAccessor level, Random random, BoundingBox box, ChunkPos chunk) {
+        return place1165(org.kylebeep.legacyconnector.v1_15_2.migrate.Misc1152.genLevel(level), random, box, templatePosition);
     }
 
     /**
@@ -80,12 +90,11 @@ public abstract class TemplateStructurePiece1165 extends StructurePiece {
      */
     public static boolean superPostProcess(TemplateStructurePiece1165 piece, WorldGenLevel level, StructureManager structures, ChunkGenerator generator,
             Random random, BoundingBox box, ChunkPos chunk, BlockPos reference) {
-        return piece.place1165(level, structures, generator, random, box, chunk, reference);
+        return piece.place1165(level, random, box, reference);
     }
 
     /** 1.16's placement: the template inside {@code box}, then the data markers and jigsaw blocks it placed. */
-    private boolean place1165(WorldGenLevel level, StructureManager structures, ChunkGenerator generator, Random random, BoundingBox box, ChunkPos chunk,
-            BlockPos reference) {
+    private boolean place1165(WorldGenLevel level, Random random, BoundingBox box, BlockPos reference) {
         if (template == null || placeSettings == null) return false;
         RandomSource source = Random1182.source(random);
         placeSettings.setBoundingBox(box);
@@ -122,7 +131,13 @@ public abstract class TemplateStructurePiece1165 extends StructurePiece {
     }
 
     /** A data marker the template placed ({@code metadata} of a structure block in data mode). */
-    protected abstract void handleDataMarker(String marker, BlockPos pos, ServerLevelAccessor level, Random random, BoundingBox box);
+    protected void handleDataMarker(String marker, BlockPos pos, ServerLevelAccessor level, Random random, BoundingBox box) {
+        handleDataMarker(marker, pos, (net.minecraft.world.level.LevelAccessor) level, random, box);
+    }
+
+    /** 1.14 and 1.15's form. */
+    protected void handleDataMarker(String marker, BlockPos pos, net.minecraft.world.level.LevelAccessor level, Random random, BoundingBox box) {
+    }
 
     @Override
     public void move(int x, int y, int z) {

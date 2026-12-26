@@ -26,6 +26,24 @@ final class Forge1201Client {
     private Forge1201Client() {
     }
 
+    /** The Forge result of a name tag event's current value; null for any other event. */
+    static legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result readResult(Object event) {
+        if (!(event instanceof net.neoforged.neoforge.client.event.RenderNameTagEvent e)) return null;
+        return switch (e.canRender()) {
+            case TRUE -> legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result.ALLOW;
+            case FALSE -> legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result.DENY;
+            default -> legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result.DEFAULT;
+        };
+    }
+
+    /** After the mods' handlers: the result one stored decides, as in Forge's renderer (not DENY, and ALLOW or the game's own rule). */
+    static void onNameTag(net.neoforged.neoforge.client.event.RenderNameTagEvent e) {
+        var result = legacyconnector.v1_20_1.ForgeApi1201.storedResult(e);
+        if (result == null || result == legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result.DEFAULT) return;
+        e.setCanRender(result == legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result.ALLOW
+                ? net.neoforged.neoforge.common.util.TriState.TRUE : net.neoforged.neoforge.common.util.TriState.FALSE);
+    }
+
     static void init(IEventBus modBus) {
         modBus.addListener(org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyMapDecorationRenderers::register);
         // the client's tags arrive before login since 1.20.2; legacy mods waiting for login plus tags (JEI) get them again after it
@@ -39,6 +57,8 @@ final class Forge1201Client {
         PalladiumFlightDebugCompat.logClientBootstrap(flightDiagnosticsEnabled);
 
         NeoForge.EVENT_BUS.addListener(Forge1201Client::onClientTickPre);
+        NativeResults1201.clientRead = Forge1201Client::readResult;
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, Forge1201Client::onNameTag);
         NeoForge.EVENT_BUS.addListener(Forge1201Client::onClientTickPost);
         // Forge's per-frame RenderTickEvent (START before the frame is drawn, END after) is NeoForge's RenderFrameEvent.Pre/Post
         NeoForge.EVENT_BUS.addListener(Forge1201Client::onRenderFramePre);
@@ -64,8 +84,14 @@ final class Forge1201Client {
         org.kylebeep.legacyconnector.v1_18_2.client.Client1182.install(modBus, Forge1201Runtime.modIds());
         // Forge 1.16.5 item renderers given with the item properties (forward stage A1)
         org.kylebeep.legacyconnector.v1_16_5.migrate.Client1165.install(modBus);
+        // Forge 28's event before a living entity's name (forward stage Z0)
+        org.kylebeep.legacyconnector.v1_14_4.migrate.Specials1144.install();
+        // before every handler: 1.18.2 and 1.19.2 mods draw their own hearts from the sheet Forge left bound
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RenderGuiLayerEvent.Pre e) -> org.kylebeep.legacyconnector.core.client.LegacyHudIcons.bind(e.getName()));
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RenderGuiLayerEvent.Post e) -> org.kylebeep.legacyconnector.core.client.LegacyHudIcons.bind(e.getName()));
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, Forge1201Client::onLayerPre);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOW, Forge1201Client::onLayerPost);
+        org.kylebeep.legacyconnector.v1_20_1.client.OverlayEvents1201.register(NeoForge.EVENT_BUS);
     }
 
     private static void onKeyInput(InputEvent.Key event) {
@@ -84,11 +110,32 @@ final class Forge1201Client {
 
     private static void onRenderFramePre(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre e) {
         org.kylebeep.legacyconnector.v1_16_5.client.AlphaTest1165.frameStart(); // the 1.16 alpha test's frame-start state
-        NeoForge.EVENT_BUS.post(new TickEvent.RenderTickEvent(TickEvent.Phase.START, e.getPartialTick().getGameTimeDeltaPartialTick(true)));
+        postRenderTick(new TickEvent.RenderTickEvent(TickEvent.Phase.START, e.getPartialTick().getGameTimeDeltaPartialTick(true)));
     }
 
     private static void onRenderFramePost(net.neoforged.neoforge.client.event.RenderFrameEvent.Post e) {
-        NeoForge.EVENT_BUS.post(new TickEvent.RenderTickEvent(TickEvent.Phase.END, e.getPartialTick().getGameTimeDeltaPartialTick(true)));
+        postRenderTick(new TickEvent.RenderTickEvent(TickEvent.Phase.END, e.getPartialTick().getGameTimeDeltaPartialTick(true)));
+    }
+
+    /** The event with the screen that 1.14 to 1.20.1 showed in that frame; a screen a listener opens stays. */
+    private static void postRenderTick(TickEvent.RenderTickEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.client.gui.screens.Screen shown = mc.screen;
+        net.minecraft.client.gui.screens.Screen then = screenThen(shown, mc.level != null);
+        mc.screen = then;
+        try {
+            NeoForge.EVENT_BUS.post(event);
+        } finally {
+            if (mc.screen == then) mc.screen = shown;
+        }
+    }
+
+    /**
+     * {@code Minecraft.setLevel} draws one frame before the level is set. Until 1.20.1 that frame showed a {@code ProgressScreen}, and "loading terrain" was
+     * opened once there was a level; 1.21.1 shows "loading terrain" in it already. Mods that see that screen use the level.
+     */
+    static net.minecraft.client.gui.screens.Screen screenThen(net.minecraft.client.gui.screens.Screen shown, boolean level) {
+        return !level && shown instanceof net.minecraft.client.gui.screens.ReceivingLevelScreen ? new net.minecraft.client.gui.screens.ProgressScreen(true) : shown;
     }
 
     /** Forge's overlay registration event goes to the mods that listen to it, on their own mod buses. */
@@ -125,6 +172,8 @@ final class Forge1201Client {
     private static void onClientSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
         // sign materials of wood types a mod added before the registries were loaded (Sheets1201)
         event.enqueueWork(org.kylebeep.legacyconnector.v1_20_1.migrate.Sheets1201::flush);
+        // 1.14.4 blocks and fluids that answer their render layer from getRenderLayer() (Layers1144 marks)
+        event.enqueueWork(org.kylebeep.legacyconnector.v1_14_4.migrate.LayersClient1144::apply);
         for (String id : Forge1201Runtime.modIds()) {
             ModList.get().getModContainerById(id).ifPresent(c -> c.getCustomExtension(ConfigScreenHandler$ConfigScreenFactory.class).ifPresent(f ->
                     c.registerExtensionPoint(IConfigScreenFactory.class, (container, parent) -> f.screenFunction().apply(Minecraft.getInstance(), parent))));
@@ -132,8 +181,8 @@ final class Forge1201Client {
     }
 
     private static void onLayerPre(RenderGuiLayerEvent.Pre e) {
-        VanillaGuiOverlay overlay = VanillaGuiOverlay.byLayer(e.getName());
-        if (overlay == null) return;
+        VanillaGuiOverlay overlay = VanillaGuiOverlay.mcc$byEvent(e.getName());
+        if (overlay == null || !org.kylebeep.legacyconnector.core.client.HudShown.now()) return;
         var window = Minecraft.getInstance().getWindow();
         var old = new RenderGuiOverlayEvent.Pre(window, e.getGuiGraphics(), e.getPartialTick().getGameTimeDeltaPartialTick(false), overlay.type());
         if (NeoForge.EVENT_BUS.post(old).isCanceled()) e.setCanceled(true);
@@ -143,8 +192,8 @@ final class Forge1201Client {
     }
 
     private static void onLayerPost(RenderGuiLayerEvent.Post e) {
-        VanillaGuiOverlay overlay = VanillaGuiOverlay.byLayer(e.getName());
-        if (overlay == null) return;
+        VanillaGuiOverlay overlay = VanillaGuiOverlay.mcc$byEvent(e.getName());
+        if (overlay == null || !org.kylebeep.legacyconnector.core.client.HudShown.now()) return;
         NeoForge.EVENT_BUS.post(new RenderGuiOverlayEvent.Post(Minecraft.getInstance().getWindow(), e.getGuiGraphics(), e.getPartialTick().getGameTimeDeltaPartialTick(false), overlay.type()));
         legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.ForgeGui.mcc$flush();
         restoreBlendFunc();

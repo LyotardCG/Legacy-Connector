@@ -2,3 +2,5 @@
 # attributes: 1.15's IAttribute and IAttributeInstance were interfaces over BaseAttribute/ModifiableAttributeInstance (1.16: the classes)
 net/minecraft/world/entity/ai/attributes/Attribute
 net/minecraft/world/entity/ai/attributes/AttributeInstance
+# Tag.Entry: other methods than 1.16's to 1.18's (canBuild, build(collection), serializeTo with an id function)
+net/minecraft/tags/TagEntry	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyTagEntry1152

@@ -30,6 +30,13 @@ public class ForgeTier implements Tier {
         this.repairIngredient = repairIngredient;
     }
 
+    /** Forge 37 (1.17.1): the tag was a {@code Tag}; a named one is the tag key of its name. */
+    public ForgeTier(int level, int uses, float speed, float damage, int enchantmentValue, org.kylebeep.legacyconnector.v1_17_1.migrate.Tag1171<Block> tag,
+            Supplier<Ingredient> repairIngredient) {
+        this(level, uses, speed, damage, enchantmentValue, tag instanceof org.kylebeep.legacyconnector.v1_17_1.migrate.Tag1171.Named<Block> named
+                ? TagKey.create(net.minecraft.core.registries.Registries.BLOCK, named.getName()) : null, repairIngredient);
+    }
+
     @Override
     public int getUses() {
         return uses;

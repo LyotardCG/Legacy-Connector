@@ -117,11 +117,6 @@ public final class ClientCalls1165 {
         return 0;
     }
 
-    /** {@code =args} token: a 1.16 {@code double} parameter that 1.17 made a {@code float} (the ash particle's gravity). */
-    public static float narrow(double value) {
-        return (float) value;
-    }
-
     // ---- ClientLevel, LanguageInfo
 
     /** {@code ClientLevel.onChunkLoaded(x, z)}: 1.17 takes a {@code ChunkPos}. */
@@ -136,6 +131,9 @@ public final class ClientCalls1165 {
      */
     @SuppressWarnings("deprecation")
     public static Locale javaLocale(LanguageInfo info) {
+        if (org.kylebeep.legacyconnector.v1_19_2.migrate.ClientMisc1192.ownCode(info) != null) {
+            return org.kylebeep.legacyconnector.v1_19_2.migrate.ClientMisc1192.javaLocale(info);   // one a mod made
+        }
         LanguageManager languages = Minecraft.getInstance().getLanguageManager();
         for (Map.Entry<String, LanguageInfo> e : languages.getLanguages().entrySet()) {
             if (e.getValue().equals(info)) {
@@ -178,6 +176,16 @@ public final class ClientCalls1165 {
     /** {@code new PigModel()} (1.16's {@code PigModel(0.0F)}). */
     public static ModelPart pigRoot() {
         return Parts1165.bake(PigModel.createBodyLayer(CubeDeformation.NONE));
+    }
+
+    /** {@code new BeeModel()}. */
+    public static ModelPart beeRoot() {
+        return Parts1165.bake(net.minecraft.client.model.BeeModel.createBodyLayer());
+    }
+
+    /** {@code new ShulkerBulletModel()}. */
+    public static ModelPart shulkerBulletRoot() {
+        return Parts1165.bake(net.minecraft.client.model.ShulkerBulletModel.createBodyLayer());
     }
 
     /** {@code new CowModel()}. */
@@ -259,6 +267,11 @@ public final class ClientCalls1165 {
     /** 1.16's {@code VillagerModel.leg0}: the right leg (1.16 placed it at x -2, as 1.21.1's {@code right_leg}). */
     public static ModelPart villagerLeg0(VillagerModel<?> model) {
         return model.root().getChild("right_leg");
+    }
+
+    /** 1.16's {@code VillagerModel.arms}: the crossed arms, the root's child {@code arms} since 1.17. */
+    public static ModelPart villagerArms(VillagerModel<?> model) {
+        return model.root().getChild("arms");
     }
 
     /** 1.16's {@code SquidModel.body}: the body part, since 1.17 the root's child {@code body} (the tentacles are its siblings, as before). */
@@ -604,7 +617,8 @@ public final class ClientCalls1165 {
 
     /**
      * Forge 36's {@code RenderTypeLookup.setRenderLayer(block, predicate)}: the chunk layers the predicate accepts become the block's render type set, as
-     * NeoForge's own setter does, but at any time (Forge 36 had no loading-phase check; mods reset layers in resource reload listeners).
+     * NeoForge's own setter does, but at any time (Forge 36 had no loading-phase check; mods reset layers in resource reload listeners). A block no chunk layer
+     * takes ({@code translucentNoCrumbling()}) is not drawn with the chunk, but still by itself: see {@link #drawnAlone}.
      */
     public static void setBlockRenderLayer(net.minecraft.world.level.block.Block block, java.util.function.Predicate<net.minecraft.client.renderer.RenderType> predicate) {
         net.minecraft.client.renderer.RenderType[] types = net.minecraft.client.renderer.RenderType.chunkBufferLayers().stream().filter(predicate)
@@ -612,7 +626,19 @@ public final class ClientCalls1165 {
         net.neoforged.neoforge.client.ChunkRenderTypeSet set = net.neoforged.neoforge.client.ChunkRenderTypeSet.of(types);
         synchronized (net.minecraft.client.renderer.ItemBlockRenderTypes.class) {
             net.minecraft.client.renderer.ItemBlockRenderTypes.BLOCK_RENDER_TYPES.put(block, set);
+            if (types.length == 0) NO_CHUNK_LAYER.add(block);
+            else NO_CHUNK_LAYER.remove(block);
         }
+    }
+
+    private static final java.util.Set<net.minecraft.world.level.block.Block> NO_CHUNK_LAYER = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * Whether a mod's render layer left the block without a chunk layer. {@code BlockRenderDispatcher.renderSingleBlock} (a block an enderman or a minecart
+     * carries) drew any block once up to 1.19.2, on the cutout sheet unless it was translucent; 1.21.1 draws it once per chunk layer, so never.
+     */
+    public static boolean drawnAlone(net.minecraft.world.level.block.state.BlockState state) {
+        return !NO_CHUNK_LAYER.isEmpty() && NO_CHUNK_LAYER.contains(state.getBlock());
     }
 
     /** Forge 36's {@code RenderTypeLookup.setRenderLayer(block, type)}, at any time. */
@@ -621,14 +647,14 @@ public final class ClientCalls1165 {
     }
 
     /**
-     * Forge 36 to 40's {@code setRenderLayer(fluid, type)}, at any time like the block setters (NeoForge's own refuses after client loading). Only a
-     * chunk layer, as NeoForge's setter requires.
+     * Forge 36 to 40's {@code setRenderLayer(fluid, type)}, at any time like the block setters (NeoForge's own refuses after client loading). Those took any
+     * type and drew a fluid of one that is no chunk layer ({@code translucentNoCrumbling()}) not at all. The section compiler of 1.21.1 needs a chunk layer,
+     * so such a fluid is drawn as a translucent one here; no known mod has one.
      */
     public static void setFluidRenderLayer(net.minecraft.world.level.material.Fluid fluid, net.minecraft.client.renderer.RenderType type) {
-        com.google.common.base.Preconditions.checkArgument(type.getChunkLayerId() >= 0,
-                "The argument must be a valid chunk render type returned by RenderType#chunkBufferLayers().");
+        net.minecraft.client.renderer.RenderType layer = type.getChunkLayerId() >= 0 ? type : net.minecraft.client.renderer.RenderType.translucent();
         synchronized (net.minecraft.client.renderer.ItemBlockRenderTypes.class) {
-            net.minecraft.client.renderer.ItemBlockRenderTypes.TYPE_BY_FLUID.put(fluid, type);
+            net.minecraft.client.renderer.ItemBlockRenderTypes.TYPE_BY_FLUID.put(fluid, layer);
         }
     }
 
@@ -875,5 +901,20 @@ public final class ClientCalls1165 {
      */
     public static net.minecraft.client.renderer.RenderType.CompositeState renderTypeState(net.minecraft.client.renderer.RenderType type) {
         return type instanceof net.minecraft.client.renderer.RenderType.CompositeRenderType composite ? composite.state() : null;
+    }
+
+    /**
+     * 1.16 {@code TextureManager.getTexture(id)}: the texture registered under the id, or null (Forge 36 read its map and nothing else). 1.17+
+     * creates and loads a {@code SimpleTexture} reading the id itself as a file when nothing is registered, so a mod that registers its own texture
+     * under a made-up key when the lookup answers null (the usual 1.16 lazy-load) had its key loaded as a missing file and drew with an empty texture.
+     */
+    public static net.minecraft.client.renderer.texture.AbstractTexture getTexture(net.minecraft.client.renderer.texture.TextureManager manager,
+            net.minecraft.resources.ResourceLocation id) {
+        return manager.getTexture(id, null);
+    }
+
+    /** {@code Matrix4f.orthographic(width, height, near, far)}: up to 1.16.5 the vertical shift was -1 (y grows upwards), since 1.17 it is +1. */
+    public static org.joml.Matrix4f orthographic(float width, float height, float near, float far) {
+        return org.kylebeep.legacyconnector.v1_19_2.migrate.MathFacade1192.orthographic(width, height, near, far).m31(-1.0F);
     }
 }

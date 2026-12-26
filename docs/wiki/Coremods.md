@@ -15,7 +15,9 @@ replays what the patch did instead. State: experimental; it is keyed by Minecraf
    from a launcher's libraries or downloads it once from Forge's Maven (same `coremods.downloadVanilla` switch, only the exact file by SHA-1), and
    `ForgeBinPatches` applies its `binpatches.pack.lzma` (LZMA, Pack200 through the game's Commons Compress, GDiff per class) to the client classes
    before the scan; the result is cached in `.legacyconnector/vanilla/forge-<version>-binpatches.jar`. Without that jar the classes are scanned
-   unpatched, as before. The loader diffs
+   unpatched. A scan that lacked one of the two jars (no internet at the first start) is noted in the cache (`coremod-scan-missed.txt`,
+   `CoremodScanNotes`): the game shows a loading warning (only a log line when `coremods.downloadVanilla` is off), the translations are not published to a shared cache, and the first start that finds or
+   downloads the jar translates the mods of that Minecraft version again, because what the scan finds is part of each of them. A start waits at most 2 seconds to learn that the download host does not answer. The loader diffs
    every method before and after and records each static hook call the transformer inserted, with a **site key**
    (`<class>.<method><desc>#head-cancel | tail | const:<v> | replace:<call> | after:<insn> | cancel-after:<insn>`), in
    `.legacyconnector/cache/coremod-hooks-<mc>.txt`. Classes, fields and methods a transformer *adds* are recorded in `coremod-structure-<mc>.txt`.
@@ -132,7 +134,7 @@ replays what the patch did instead. State: experimental; it is keyed by Minecraf
      `World` one. Client scenario `fisk1710-shadow-dome` (with and without Sodium).
    - The base `Block.shouldSideBeRendered` (tail), answered by hooks (Fisk's Superheroes shows the faces a phasing player looks through) ->
      `SIDE_RENDERED`, in the shim's `Block.shouldSideBeRendered` and in 1.21's face culling (`Block.shouldRenderFace`, `BlockFaceCoremodHookMixin`;
-     Sodium's `BlockOcclusionCache.shouldDrawSide`, compat `SodiumOcclusionSideMixin`) for blocks whose legacy class keeps the base method. Client
+     Sodium's `BlockOcclusionCache.shouldDrawSide`, compat `SodiumOcclusionSideMixin`; both applied only when a coremod hooks the site, `LegacyMixinPlugin.ONLY_WITH_HOOK`) for blocks whose legacy class keeps the base method. Client
      scenario `fisk1710-side-rendered`.
    - `GuiInventory.drawEntityOnScreen`, right after the scale: a hook's model lift (Fisk's Superheroes answers `yOffset - 1.62`; only the local client
      player had yOffset 1.62 in 1.7.10, and its legacy view keeps it) -> `INVENTORY_ENTITY_LIFT`, added to the post-scale model translation of
@@ -168,14 +170,17 @@ replays what the patch did instead. State: experimental; it is keyed by Minecraf
    ([Architecture](Architecture.md), `CoreModContainers`): a game library has no `neoforge.mods.toml` to register them in. Not applied: static members, added constructors, and methods another jar's transformer adds without an interface
    (`tools/dev/agent-tasks/coremod-structural-additions.md` has the table).
    **Constructor insertions** (`CoremodConstructorTails`): code a transformer inserted right after the super constructor call and right before the
-   one return of a constructor of a class the shim has runs at the end of every constructor of the shim class (a TAIL injection in the same mixin;
-   the head part first). Shim objects are built through the shim's own constructors (a player view: `EntityPlayerSP(Player)`), so the legacy
-   constructor itself never runs; Player API creates its per-player object (`clientPlayerAPI = ClientPlayerAPI.create(this)`) and calls
-   `before/afterLocalConstructing` there, and every Player API mod hangs on that object. The legacy constructor's arguments come from the shim object
-   (`Entity.mcc$takeLegacyConstructorArgs()`, once per object, so a constructor that delegates to another runs the code once; `EntityPlayerSP`:
-   game, world, session, dimension; `EntityPlayerMP`: server, world, profile, interaction manager; a class that gives none skips it). Fail closed:
-   straight-line code only, reading nothing but `this` and the parameters, one changed constructor per class, and the handler checks the arguments'
-   count and types; anything else is named in the log ("added code at the end of N constructor(s) of ...; left alone: ..."). Unit test:
+   one return of a constructor of a class the shim has runs in the same mixin, the head part first. When the shim class has a constructor with the same
+   parameters (`DamageSource(String)`, `PotionEffect(int, int, int, boolean)`, most classes, 1.7.10 and 1.12.2 alike), the code runs at the end of that
+   one, with the arguments it was called with. The players are different: their shim objects are views built through the shim's own constructors
+   (`EntityPlayerSP(Player)`), so the legacy constructor may never run; the code then runs at the end of every constructor, and the shim object gives the
+   legacy arguments (an override of `mcc$legacyConstructorArgs`, asked once per object through `Entity.mcc$takeLegacyConstructorArgs`;
+   `EntityPlayerSP`: game, world, session, dimension; `EntityPlayerMP`: server, world, profile, interaction manager). Player API creates its per-player
+   object (`clientPlayerAPI = ClientPlayerAPI.create(this)`) there, and every Player API mod hangs on that object. A hook that a place of the runtime
+   calls already (`CoremodSites.site` keys of a `<init>`, e.g. `EntityDamageSource`) is left to that place, so it never runs twice:
+   `CoremodConstructorTails.REPLAYED` lists these keys, and the test fails when a new place is missing there. Fail closed: straight-line code only,
+   reading nothing but `this` and the parameters; for the players one changed constructor per class, with the arguments' count and types checked.
+   Anything else is named in the log with its reason ("added code at the end of N constructor(s) of ...; left alone: ..."). Unit test:
    `CoremodConstructorTailsTest`.
    **ASM4 visitors** (`LegacyAsmVisitorApi`): coremod visitors are raised to the host's ASM9 so they pass newer class features on. A method visitor
    written for ASM4 that overrides the old 4-argument `visitMethodInsn` would then never see a method call (ASM5+ calls the 5-argument form); it gets
@@ -238,6 +243,34 @@ one place without equivalent. Every hook of a 70-jar 1.12.2 set, checked offline
 103 bridged (Fluidlogged API, see `Bridges`), none left documented, one row each in `tools/dev/agent-tasks/coremod-hooks-1122-triage.tsv`. 1.6.4 re-scan (OpenBlocks, OpenModsLib, NEI, Tinkers' Construct;
 2026-12-10): 1 hook key, replayed (OpenBlocks' in-bed check); 1.5.2 and 1.4.7 are counted from earlier records (no official jars to re-scan), 1.2.5 and
 Beta 1.7.3 have none. Counts of the other sets are in `coremod-sites-1710.md` and `coremod-sites-pre17.md`.
+
+## Coremods of 1.8.9 to 1.11.2 jars
+
+These jars are hosted as 1.12.2, so their coremods are run against 1.12.2's classes. SRG ids (`func_78087_a`) are the same in every version that has the
+method; obfuscated names are not. `SourceCoremodNames` reads the string constants of a coremod's patching code (nothing is run) and sorts it:
+
+- **Names its targets by SRG id** (Quark, Tough As Nails, Lucraft Core): it is told `runtimeDeobfuscationEnabled = true` and is shown 1.12.2's classes in SRG
+  names only, never the obfuscated ones, where a name of its own version would match another member. Its hooks go to the same places as a 1.12.2
+  coremod's; class names in the hook descriptors are brought to 1.12.2's (`VertexBuffer` to `BufferBuilder`). A patch that still writes its own
+  version's obfuscated names is left out and logged; names it got from FML's remapper (`unmap`) are the hosting version's and are read back.
+- **Names them otherwise** (Render Player API, issue 704; also a coremod with more than twice as many obfuscated descriptors as SRG ids, Customizable Player
+  Models): told `false`, as in a development environment, and shown 1.12.2's classes under its version's MCP names (since batch 21). Patches that only add code are
+  taken; from one that renames or replaces methods only the members it adds are, as before.
+
+Both kinds see the class names of their own version (`VertexBuffer`, `ServerConfigurationManager`) and the old SRG id of a method that only got a new one
+(`forward/1.11.2/coremod-methods.tsv`); the result is read back into 1.12.2's names (`SourceCoremodView`).
+
+A method 1.12 dropped and code 1.12 changed inside a method are not found. Suite: `tools/dev/verify.sh coremods1102`.
+Not yet run in a game (2026-12-22): checked with made-up coremods in `SourceCoremodSrgNamesTest`.
+
+**1.7.2** jars are hosted as 1.7.10 and sorted the same way, with one difference: only a coremod that writes obfuscated names is told `false`; one that names
+members neither way (it patches mod classes) is told the truth as before.
+
+**1.3.2** jars are hosted as 1.4.7, and their coremods know obfuscated names only (`agu` is BlockMobSpawner in 1.3.2, IntCache in 1.4.7). `Notch132View` shows
+them 1.4.7's classes under 1.3.2's names, from the join table that also renames the jars, and renames the result back. What the table does not have carries the
+prefix `mcc147$`. In a set with jars of both versions the mods' classes are shown the same way (2026-12-22): a 1.4.7 mod's class to a 1.3.2 coremod in 1.3.2's names, a
+1.3.2 mod's class to a 1.4.7 coremod in 1.4.7's, and back. Not covered: classes of 1.2.5 and older mods are shown to both as they are. 1.2.5 and older had
+no coremods (FML brought them with 1.3). Checked with made-up coremods only.
 
 ## What cannot be replayed
 

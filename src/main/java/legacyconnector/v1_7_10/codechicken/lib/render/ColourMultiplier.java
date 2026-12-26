@@ -19,8 +19,11 @@ public class ColourMultiplier implements CCRenderState.IVertexOperation {
     }
 
     public boolean load() {
-        if (colour == -1) return false;
-        CCRenderState.hasColour = true;
+        if (colour == -1) {
+            CCRenderState.setColour(-1);
+            return false;
+        }
+        CCRenderState.pipeline.addDependency(CCRenderState.colourAttrib);
         return true;
     }
 

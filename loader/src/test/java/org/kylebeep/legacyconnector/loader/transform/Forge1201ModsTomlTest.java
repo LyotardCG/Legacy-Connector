@@ -44,6 +44,20 @@ class Forge1201ModsTomlTest {
         assertTrue(migrated.contains("modId=\"palladium\""), migrated);
     }
 
+    /** {@code mods.alias.<id>}: NeoForge itself checks the dependency table, so the installed mod's id has to stand in it. */
+    @Test
+    void anAliasedDependencyNamesTheInstalledMod() {
+        org.kylebeep.legacyconnector.loader.LibraryBridges.addDefaultAlias("aliased_library_of_this_test", "installed_library");
+        String input = "modLoader=\"javafml\"\nloaderVersion=\"[47,)\"\n[[mods]]\nmodId=\"m\"\nversion=\"1.0\"\n"
+                + "[[dependencies.m]]\nmodId=\"aliased_library_of_this_test\"\nmandatory=true\nversionRange=\"[0.3.31,)\"\n"
+                + "[[dependencies.m]]\nmodId=\"other\"\nmandatory=true\nversionRange=\"[1,)\"\n";
+        String migrated = Forge1201Transformer.modsToml(input);
+        assertTrue(migrated.contains("modId=\"installed_library\""), migrated);
+        assertFalse(migrated.contains("aliased_library_of_this_test"), migrated);
+        assertTrue(migrated.contains("modId=\"other\""), migrated);
+        assertFalse(migrated.contains("0.3.31"), migrated);
+    }
+
     /** "[0,)" rejected a library at 0.0.0-beta.1.4 (a Maven pre-release sorts below 0) and stopped the whole pack in FML's dependency check. */
     @Test
     void opensOtherModsRangesToEveryVersionIncludingPreReleases() throws Exception {
@@ -139,5 +153,15 @@ class Forge1201ModsTomlTest {
         // the mod's code still reads the version it declared (Forge's IModInfo.getVersion(): "v1.1" parsed as a qualifier)
         assertTrue(migrated.contains(Forge1201Transformer.LEGACY_VERSION_KEY + "=\"v1.1\""), migrated);
         assertTrue(migrated.contains("versionRange="), migrated);
+    }
+
+    /** #726: SoniCraft Demons X-Tras names itself in styled letters, each written as two escapes, which NeoForge's TOML reader refuses. */
+    @org.junit.jupiter.api.Test
+    void styledLettersWrittenAsTwoEscapesAreReadable() {
+        String toml = "[[mods]]\nmodId=\"a\"\ndescription=\"\\u0372\\uD835\\uDC21\\uD835\\uDE26 x \\uD835 y \\\\uD835\"\n";
+        String out = Forge1201Transformer.modsToml(toml);
+        String letters = new String(Character.toChars(0x1D421)) + new String(Character.toChars(0x1D626));
+        org.junit.jupiter.api.Assertions.assertTrue(out.contains("description=\"\\u0372" + letters + " x \uFFFD y \\\\uD835\""), out);
+        org.junit.jupiter.api.Assertions.assertEquals("no escape", Forge1201Transformer.surrogateEscapes("no escape"));
     }
 }

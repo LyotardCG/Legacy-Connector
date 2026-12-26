@@ -17,7 +17,7 @@ public final class MoCreaturesNaturalSpawnSelfTestB173 {
     public static void register(IEventBus bus){if(Flags.ENTITY_SELF_TEST.on())bus.addListener((ServerStartedEvent event)->{
         try{run(event.getServer().overworld());}catch(RuntimeException|LinkageError error){LOG.error("B1.7.3 MOC NATURAL SPAWN TEST failed",error);}
     });}
-    private static net.minecraft.server.level.ServerPlayer actor(ServerLevel level){
+    static net.minecraft.server.level.ServerPlayer actor(ServerLevel level){
         var profile=new com.mojang.authlib.GameProfile(UUID.nameUUIDFromBytes("legacyconnector:natural-spawn".getBytes(java.nio.charset.StandardCharsets.UTF_8)),"B173Spawn");
         var player=new net.minecraft.server.level.ServerPlayer(level.getServer(),level,profile,net.minecraft.server.level.ClientInformation.createDefault());
         var connection=new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);

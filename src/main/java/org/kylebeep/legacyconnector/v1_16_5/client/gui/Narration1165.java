@@ -15,4 +15,18 @@ public final class Narration1165 {
     public static void updateWidgetNarration(Object self, NarrationElementOutput output) {
         if (self instanceof AbstractWidget w && w.getMessage() != null) output.add(NarratedElementType.TITLE, w.getMessage());
     }
+
+    /** {@code ObjectSelectionList.Entry.getNarration()} (1.17): a 1.16 list entry told the narrator nothing. */
+    public static net.minecraft.network.chat.Component entryNarration(Object entry) {
+        return net.minecraft.network.chat.CommonComponents.EMPTY;
+    }
+
+    /** {@code ContainerObjectSelectionList.Entry.narratables()} (1.17): the entry's children that can tell what they are. */
+    public static java.util.List<net.minecraft.client.gui.narration.NarratableEntry> narratables(Object entry) {
+        java.util.List<net.minecraft.client.gui.narration.NarratableEntry> out = new java.util.ArrayList<>();
+        for (Object child : ((net.minecraft.client.gui.components.events.ContainerEventHandler) entry).children()) {
+            if (child instanceof net.minecraft.client.gui.narration.NarratableEntry narratable) out.add(narratable);
+        }
+        return out;
+    }
 }

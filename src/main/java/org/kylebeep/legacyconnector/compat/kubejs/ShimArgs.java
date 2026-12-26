@@ -147,6 +147,19 @@ final class ShimArgs {
                 return entry;
             }
             if (v instanceof ZOr or && or.options().size() == 1) return to(z, or.options().get(0), to);
+            if (v instanceof ZOr or && !or.options().isEmpty() && type.isAssignableFrom(legacyconnector.v1_12_2.crafttweaker.api.item.IngredientOr.class)) {
+                var elements = new legacyconnector.v1_12_2.crafttweaker.api.item.IIngredient[or.options().size()];
+                for (int i = 0; i < elements.length; i++) {
+                    Object x = to(z, or.options().get(i), legacyconnector.v1_12_2.crafttweaker.api.item.IIngredient.class);
+                    if (x == JavaMembers.FAIL) return JavaMembers.FAIL;
+                    elements[i] = (legacyconnector.v1_12_2.crafttweaker.api.item.IIngredient) x;
+                }
+                return new legacyconnector.v1_12_2.crafttweaker.api.item.IngredientOr(elements);
+            }
+            if (v instanceof ZLiquid l && type.isAssignableFrom(legacyconnector.v1_12_2.crafttweaker.api.liquid.ILiquidStack.class)) {
+                var fluid = legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidRegistry.getFluidStack(l.name(), l.amount());
+                return fluid == null ? JavaMembers.FAIL : legacyconnector.v1_12_2.crafttweaker.api.minecraft.CraftTweakerMC.getILiquidStack(fluid);
+            }
             return JavaMembers.FAIL;
         }
 
@@ -166,6 +179,7 @@ final class ShimArgs {
                 return fromModern(z, legacyconnector.v1_12_2.crafttweaker.api.minecraft.CraftTweakerMC.toModern(s));
             }
             if (r instanceof legacyconnector.v1_12_2.crafttweaker.api.oredict.IOreDictEntry e) return new ZOre(e.getName(), Math.max(1, e.getAmount()));
+            if (r instanceof legacyconnector.v1_12_2.crafttweaker.api.liquid.ILiquidStack l) return new ZLiquid(l.getName(), l.getAmount());
             return r;
         }
     }

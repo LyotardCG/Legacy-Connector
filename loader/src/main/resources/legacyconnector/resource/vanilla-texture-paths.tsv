@@ -43,3 +43,10 @@ entity/iron_golem.png	entity/iron_golem/iron_golem.png
 entity/sign.png	entity/signs/oak.png
 entity/squid.png	entity/squid/squid.png
 misc/enchanted_item_glint.png	misc/enchanted_glint_item.png
+#
+# Found by tools/compat/vanilla_texture_names.py. The 1.8.9 boat is another model: the oak boat's picture is only the nearest one.
+entity/boat.png	entity/boat/oak.png
+entity/cow/mooshroom.png	entity/cow/red_mooshroom.png
+entity/llama/llama.png	entity/llama/creamy.png
+entity/shulker/endergolem.png	entity/shulker/shulker.png
+entity/zombie/zombie_villager.png	entity/zombie_villager/zombie_villager.png

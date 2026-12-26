@@ -39,18 +39,18 @@ public abstract class EntityTameable extends EntityAnimal implements IEntityOwna
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound tag) {
+    public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
-        if (mcc$tamable() != null) return;
+        if (mcc$tamable() != null && mcc$ownTag(tag)) return;
         tag.setString("OwnerUUID", getOwnerId() == null ? "" : getOwnerId().toString());
         tag.setBoolean("Sitting", isSitting());
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
+    public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
-        if (mcc$tamable() != null) return;
-        String owner = tag.getString("OwnerUUID");
+        if (mcc$tamable() != null && mcc$ownTag(tag)) return;
+        String owner = mcc$ownerId(tag);
         if (!owner.isEmpty()) {
             try {
                 setOwnerId(UUID.fromString(owner));
@@ -67,10 +67,19 @@ public abstract class EntityTameable extends EntityAnimal implements IEntityOwna
         return !getLeashed();
     }
 
+    /** Seven hearts, or seven puffs of smoke when it was not tamed (seen by the client whose world it is called in: status 7 and 6). */
     protected void playTameEffect(boolean play) {
-        if (mcc$entity == null || !(mcc$entity.level() instanceof net.minecraft.server.level.ServerLevel sl)) return;
-        var particle = play ? net.minecraft.core.particles.ParticleTypes.HEART : net.minecraft.core.particles.ParticleTypes.SMOKE;
-        sl.sendParticles(particle, mcc$entity.getRandomX(1.0D), mcc$entity.getRandomY() + 0.5D, mcc$entity.getRandomZ(1.0D), 7, 0.2D, 0.2D, 0.2D, 0.02D);
+        World world = mcc$get$world(this);
+        if (world == null) return;
+        var particle = play ? legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.HEART : legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.SMOKE_NORMAL;
+        float width = mcc$get$width(this), height = mcc$get$height(this);
+        for (int i = 0; i < 7; ++i) {
+            double vx = rand.nextGaussian() * 0.02D;
+            double vy = rand.nextGaussian() * 0.02D;
+            double vz = rand.nextGaussian() * 0.02D;
+            world.spawnParticle(particle, mcc$get$posX(this) + rand.nextFloat() * width * 2.0F - width, mcc$get$posY(this) + 0.5D + rand.nextFloat() * height,
+                    mcc$get$posZ(this) + rand.nextFloat() * width * 2.0F - width, vx, vy, vz);
+        }
     }
 
     @Override
@@ -188,10 +197,21 @@ public abstract class EntityTameable extends EntityAnimal implements IEntityOwna
 
     @Override
     public void onDeath(legacyconnector.v1_12_2.net.minecraft.util.DamageSource cause) {
-        if (mcc$hosted() && mcc$entity != null && !mcc$entity.level().isClientSide() && getOwner() instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP owner
+        if (mcc$hosted() && mcc$entity != null && !mcc$entity.level().isClientSide()
+                && mcc$entity.level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_SHOWDEATHMESSAGES) && getOwner() instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP owner
                 && mcc$entity instanceof net.minecraft.world.entity.LivingEntity l) {
             owner.mcc$serverPlayer().sendSystemMessage(l.getCombatTracker().getDeathMessage());
         }
         super.onDeath(cause);
+    }
+
+    /** A tamed animal is of its owner's team. */
+    @Override
+    public legacyconnector.v1_12_2.net.minecraft.scoreboard.Team getTeam() {
+        if (mcc$hosted() && isTamed()) {
+            EntityLivingBase owner = getOwner();
+            if (owner != null) return owner.getTeam();
+        }
+        return super.getTeam();
     }
 }

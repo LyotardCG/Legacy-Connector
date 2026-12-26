@@ -10,6 +10,7 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Recipe calls of 1.20.1 code: recipes are matched against a {@code Container} there and against a {@code RecipeInput} here, and the recipe manager hands out
@@ -45,7 +46,7 @@ public final class RecipeCompat {
 
     public static List getRecipesFor(RecipeManager manager, RecipeType type, Container container, Level level) {
         List<RecipeHolder> found = manager.getRecipesFor(type, BridgeHelpers.input(type, container), level);
-        return found.stream().map(RecipeCompat::unwrap).toList();
+        return found.stream().map(RecipeCompat::unwrap).collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
     }
 
     /**
@@ -61,15 +62,19 @@ public final class RecipeCompat {
         return (R) recipe;
     }
 
-    /** {@code getAllRecipesFor(type)}: 1.21.1 lists {@code RecipeHolder}s, 1.20.1 listed the recipes (the erased list type is the same: a cast failed in the mod). */
+    /**
+     * {@code getAllRecipesFor(type)}: 1.21.1 lists {@code RecipeHolder}s, 1.20.1 listed the recipes (the erased list type is the same: a cast failed in the mod).
+     * Like the lists of {@code getRecipesFor} and {@code getRecipes}, a new mutable list, as 1.18.2-1.20.1 collected it: mods sort it in place
+     * (an immutable list threw UnsupportedOperationException in a JEI plugin's registerRecipes).
+     */
     public static List getAllRecipesFor(RecipeManager manager, RecipeType type) {
         List<RecipeHolder> found = manager.getAllRecipesFor(type);
-        return found.stream().map(RecipeCompat::unwrap).toList();
+        return found.stream().map(RecipeCompat::unwrap).collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
     }
 
     /** {@code getRecipes()}: 1.20.1 listed the recipes, 1.21.1 lists {@code RecipeHolder}s (same erased type: the cast fails in the mod). */
     public static java.util.Collection<Recipe<?>> getRecipes(RecipeManager manager) {
-        return manager.getRecipes().stream().<Recipe<?>>map(RecipeCompat::unwrap).toList();
+        return manager.getRecipes().stream().<Recipe<?>>map(RecipeCompat::unwrap).collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
     }
 
     /** {@code byKey(id)}: the recipe, not its holder. */
@@ -101,11 +106,13 @@ public final class RecipeCompat {
 
     /** The id a 1.20.1 recipe class reports itself (its own {@code getId()} method, which 1.21.1's {@code Recipe} no longer declares). */
     private static net.minecraft.resources.ResourceLocation ownId(Recipe<?> recipe) {
-        java.lang.reflect.Method m = OWN_ID.get(recipe.getClass()).orElse(null);
+        java.lang.invoke.MethodHandle m = OWN_ID.get(recipe.getClass()).orElse(null);
         if (m == null) return null;
         try {
             return (net.minecraft.resources.ResourceLocation) m.invoke(recipe);
-        } catch (ReflectiveOperationException | RuntimeException e) {
+        } catch (VirtualMachineError e) {
+            throw e;
+        } catch (Throwable e) {
             return null;
         }
     }
@@ -114,22 +121,11 @@ public final class RecipeCompat {
      * The {@code getId()} a recipe class declares or inherits, looked up once per class: logging in asks for the ids of every recipe the player knows, and a
      * reflective search per call made that take seconds with a large pack.
      */
-    private static final ClassValue<java.util.Optional<java.lang.reflect.Method>> OWN_ID = new ClassValue<>() {
+    private static final ClassValue<java.util.Optional<java.lang.invoke.MethodHandle>> OWN_ID = new ClassValue<>() {
         @Override
-        protected java.util.Optional<java.lang.reflect.Method> computeValue(Class<?> type) {
-            for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
-                try {
-                    java.lang.reflect.Method m = c.getDeclaredMethod("getId");
-                    if (!net.minecraft.resources.ResourceLocation.class.isAssignableFrom(m.getReturnType())) return java.util.Optional.empty();
-                    m.setAccessible(true);
-                    return java.util.Optional.of(m);
-                } catch (NoSuchMethodException e) {
-                    // look in the superclass
-                } catch (RuntimeException e) {
-                    return java.util.Optional.empty();
-                }
-            }
-            return java.util.Optional.empty();
+        protected java.util.Optional<java.lang.invoke.MethodHandle> computeValue(Class<?> type) {
+            return java.util.Optional.ofNullable(OwnMethods1201.nearest(type, c -> true, "getId", net.minecraft.resources.ResourceLocation.class))
+                    .map(OwnMethods1201.Own::handle);
         }
     };
 
@@ -147,6 +143,32 @@ public final class RecipeCompat {
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static int resetRecipes(net.minecraft.world.entity.player.Player player, java.util.Collection recipes) {
         return player.resetRecipes(holders(player, recipes));
+    }
+
+    /** {@code ServerRecipeBook.addRecipes(Collection<Recipe>, player)}: the same conversion as {@link #awardRecipes}. */
+    @SuppressWarnings("rawtypes")
+    public static int addRecipes(net.minecraft.stats.ServerRecipeBook book, java.util.Collection recipes, net.minecraft.server.level.ServerPlayer player) {
+        return book.addRecipes(holders(player, recipes), player);
+    }
+
+    /** {@code ServerRecipeBook.removeRecipes(Collection<Recipe>, player)}. */
+    @SuppressWarnings("rawtypes")
+    public static int removeRecipes(net.minecraft.stats.ServerRecipeBook book, java.util.Collection recipes, net.minecraft.server.level.ServerPlayer player) {
+        return book.removeRecipes(holders(player, recipes), player);
+    }
+
+    /** {@code StonecutterMenu.getRecipes()}: the recipes, not their holders. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static List stonecutterRecipes(net.minecraft.world.inventory.StonecutterMenu menu) {
+        List out = new java.util.ArrayList();
+        for (Object o : (List) menu.getRecipes()) out.add(o instanceof RecipeHolder holder ? unwrap(holder) : o);
+        return out;
+    }
+
+    /** {@code CampfireBlockEntity.getCookableRecipe(stack)}: the recipe, not its holder. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static Optional campfireRecipe(net.minecraft.world.level.block.entity.CampfireBlockEntity campfire, net.minecraft.world.item.ItemStack stack) {
+        return ((Optional) campfire.getCookableRecipe(stack)).map(o -> o instanceof RecipeHolder holder ? unwrap(holder) : o);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -291,6 +313,24 @@ public final class RecipeCompat {
         }
     }
 
+    /**
+     * {@link #parsingRecipe} for a recipe file's codec. A legacy serializer that reaches a missing API ({@code SoftLinkException}), or lacks a method the
+     * installed version of its library asks of it (a linkage error), fails only its recipe, as a malformed one does. So does a legacy mod's recipe that makes
+     * the installed library's own serializer throw: a list whose entry names an unregistered item is still handed on, empty, by the codec, and the reader's
+     * index error is none of the exceptions the recipe manager expects. Another mod's recipe keeps the game's own handling.
+     */
+    public static com.mojang.serialization.DataResult<?> parsingRecipeFile(net.minecraft.resources.ResourceLocation id,
+            java.util.function.Supplier<com.mojang.serialization.DataResult<?>> parse) {
+        try {
+            return parsingRecipe(id, parse);
+        } catch (SoftLinkException | LinkageError e) {
+            return com.mojang.serialization.DataResult.error(e::toString);
+        } catch (RuntimeException e) {
+            if (!org.kylebeep.legacyconnector.core.problems.LegacyProblems.isLegacyNamespace(id.getNamespace())) throw e;
+            return com.mojang.serialization.DataResult.error(e::toString);
+        }
+    }
+
     private static net.minecraft.resources.ResourceLocation idForSerializer() {
         net.minecraft.resources.ResourceLocation id = PARSING_ID.get();
         return id != null ? id : UNKNOWN_ID;
@@ -308,7 +348,7 @@ public final class RecipeCompat {
 
     private static java.lang.reflect.Method legacy(Object serializer, String name, Class<?>... params) {
         try {
-            var m = serializer.getClass().getMethod(name, params);
+            var m = Declared.publicMethod(serializer.getClass(), name, params);
             // a default method of a mod's own interface (Mantle's LoggingRecipeSerializer.fromNetwork) is the mod's legacy method too; one of the game's interfaces is not
             Class<?> owner = m.getDeclaringClass();
             if (owner.isInterface() && (owner.getName().startsWith("net.minecraft.") || owner.getName().startsWith("net.neoforged."))) return null;
@@ -458,7 +498,7 @@ public final class RecipeCompat {
         if (m != null) return (Recipe) inLegacyCall(serializer, buf, () -> invoke(m, serializer, id, buf));
         Recipe vanilla = VanillaWire.read(serializer, buf, callerWithCategory());
         if (vanilla != null) return vanilla;
-        return (Recipe) serializer.streamCodec().decode((net.minecraft.network.RegistryFriendlyByteBuf) buf);
+        return (Recipe) serializer.streamCodec().decode(MigrateContext.registryBuf(buf));
     }
 
     /** {@code RecipeSerializer.toNetwork(buf, recipe)}. */
@@ -473,7 +513,7 @@ public final class RecipeCompat {
             return;
         }
         if (VanillaWire.write(serializer, buf, recipe, callerWithCategory())) return;
-        serializer.streamCodec().encode((net.minecraft.network.RegistryFriendlyByteBuf) buf, recipe);
+        serializer.streamCodec().encode(MigrateContext.registryBuf(buf), recipe);
     }
 
     /**
@@ -602,7 +642,7 @@ public final class RecipeCompat {
 
     /** Hosted 1.20.1 mods are present (only they read recipe files in 1.20.1's shape). */
     public static boolean legacyReadersPresent() {
-        return !org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.modIds().isEmpty();
+        return org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.needed();
     }
 
     /**
@@ -976,7 +1016,7 @@ public final class RecipeCompat {
     }
 
     private static <T> T declaredField(Object serializer, Class<?> c, Class<T> type, boolean statics) {
-        for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+        for (java.lang.reflect.Field f : Declared.fields(c)) {
             if (!type.isAssignableFrom(f.getType()) || java.lang.reflect.Modifier.isStatic(f.getModifiers()) != statics) continue;
             try {
                 f.setAccessible(true);

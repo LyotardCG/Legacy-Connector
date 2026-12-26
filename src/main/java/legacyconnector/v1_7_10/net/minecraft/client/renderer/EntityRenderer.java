@@ -1,5 +1,7 @@
 package legacyconnector.v1_7_10.net.minecraft.client.renderer;
 
+import legacyconnector.v1_7_10.org.lwjgl.opengl.GL11;
+
 /** 1.7.10's world renderer object: mods set a couple of its debug fields; rendering itself is the modern game's. */
 public class EntityRenderer implements legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManagerReloadListener {
     /** 3D anaglyph mode (gone from the modern game: always off). */
@@ -40,7 +42,7 @@ public class EntityRenderer implements legacyconnector.v1_7_10.net.minecraft.cli
 
     public void getMouseOver(float partialTicks) {
         var mc = net.minecraft.client.Minecraft.getInstance();
-        if (mc.gameRenderer != null && mc.level != null && mc.getCameraEntity() != null) mc.gameRenderer.pick(partialTicks);
+        if (mc.gameRenderer != null && mc.level != null && mc.getCameraEntity() != null) org.kylebeep.legacyconnector.v1_7_10.client.LegacyRendererOverrides.modernPick(partialTicks);
     }
 
     /**
@@ -143,16 +145,73 @@ public class EntityRenderer implements legacyconnector.v1_7_10.net.minecraft.cli
         if (pose != null && mc.options.bobView().get()) mc.gameRenderer.bobView(pose, partialTicks);
     }
 
+    /** The lightmap unit's GL_TEXTURE_2D off, the default unit selected again: what is drawn next takes no light (full bright). The same calls from 1.2.5 to 1.7.10. */
     public void disableLightmap(double partialTicks) {
+        OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
     }
 
+    /**
+     * The lightmap on the second texture unit, switched on: what is drawn next takes its brightness again. As 1.7.10's, it leaves the current colour white,
+     * the model-view matrix selected and the default unit active. Two of its calls are the emulation's own: the unit's texture matrix (scale 1/256, translate 8)
+     * is built into how lightmap coordinates are packed and read ({@code OpenGlHelper.setLightmapTextureCoords}, {@code GlslTranslator}), and the lightmap is the
+     * modern game's, which sets the linear filter itself whenever it binds it. Binding 0 stands for it: a texture a mod left on the unit is dropped.
+     */
     public void enableLightmap(double partialTicks) {
+        OpenGlHelper.setActiveTexture(OpenGlHelper.lightmapTexUnit);
+        GL11.glMatrixMode(5888); // GL_MODELVIEW
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
+        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+        GL11.glEnable(GL11.GL_TEXTURE_2D);
+        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit);
     }
 
+    /** {@link #disableLightmap} by its SRG name. */
     public void func_78483_a(double partialTicks) {
+        disableLightmap(partialTicks);
     }
 
+    /** {@link #enableLightmap} by its SRG name. */
     public void func_78463_b(double partialTicks) {
+        enableLightmap(partialTicks);
+    }
+
+    /** The offsets of the rain and snow curtains around the camera, 32 x 32 columns ({@code z << 5 | x}, 16 is the camera's own); null until it rains the first time. */
+    public float[] rainXCoords;
+    public float[] rainYCoords;
+
+    /**
+     * Draws the rain and snow around the camera. A mod's subclass overrides this to draw rain of its own or adds to it; the call to here is the point where the modern game
+     * draws its weather (see {@code LegacyRendererOverrides.rain}).
+     */
+    protected void renderRainSnow(float partialTicks) {
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level != null && level.getRainLevel(partialTicks) > 0.0F && (rainXCoords == null || rainYCoords == null)) {
+            float[][] offsets = mcc$rainOffsetTable();
+            rainXCoords = offsets[0];
+            rainYCoords = offsets[1];
+        }
+        org.kylebeep.legacyconnector.v1_7_10.client.LegacyRendererOverrides.yieldToModernRain();
+    }
+
+    /** The layer's way in to the overridable {@link #renderRainSnow}. */
+    public final void mcc$renderRainSnow(float partialTicks) {
+        renderRainSnow(partialTicks);
+    }
+
+    /** 1.7.10's table: each column's distance from the camera turned by a quarter and brought to length 1 (the camera's own column divides 0 by 0, as it did). */
+    static float[][] mcc$rainOffsetTable() {
+        float[] xs = new float[1024], ys = new float[1024];
+        for (int row = 0; row < 32; row++) {
+            for (int column = 0; column < 32; column++) {
+                float x = column - 16, z = row - 16;
+                float length = legacyconnector.v1_7_10.net.minecraft.util.MathHelper.sqrt_float(x * x + z * z);
+                xs[row << 5 | column] = -z / length;
+                ys[row << 5 | column] = x / length;
+            }
+        }
+        return new float[][] {xs, ys};
     }
 
     public void setupOverlayRendering() {

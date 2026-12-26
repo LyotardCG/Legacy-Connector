@@ -41,6 +41,9 @@ public class SoundEvent extends IForgeRegistryEntry.Impl<SoundEvent> {
     public net.minecraft.sounds.SoundEvent mcc$event() {
         var m = mcc$modern;
         if (m != null) return m;
+        // a mod's own event over the name of a game sound, which may have another name today (entity.endermen.teleport)
+        m = org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.vanillaSound(soundName);
+        if (m != null) return mcc$modern = m;
         ResourceLocation name = getRegistryName() != null ? getRegistryName() : soundName;
         if (name == null) return null;
         var id = net.minecraft.resources.ResourceLocation.tryBuild(org.kylebeep.legacyconnector.core.Ids.modernModId(name.getNamespace()),

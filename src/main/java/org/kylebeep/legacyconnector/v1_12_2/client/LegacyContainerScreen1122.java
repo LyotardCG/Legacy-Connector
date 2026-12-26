@@ -17,7 +17,7 @@ import org.kylebeep.legacyconnector.v1_7_10.client.ScreenGuard;
  * rendering ({@link #mcc$renderContainer}), which draws the legacy background (and buttons), the slots and items, the legacy foreground and
  * the carried stack. Clicking and dragging slots is modern; screens that handle keys themselves get every key through their keyTyped.
  */
-public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMenu1122> implements GuiContainer.Host {
+public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMenu1122> implements GuiContainer.Host, org.kylebeep.legacyconnector.v1_7_10.client.ScreenGuard.Host {
     private final GuiContainer legacy;
     private final boolean customKeys;
     private final KeyRouter1122 keys = new KeyRouter1122();
@@ -38,6 +38,11 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
         if (legacy != null) legacy.mcc$attach(this);
     }
 
+    @Override
+    public Object mcc$hosted() {
+        return legacy;
+    }
+
     public GuiContainer legacy() {
         return legacy;
     }
@@ -56,7 +61,8 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
         if (legacy != null && !initGuard.running()) {
             failed = false;
             initGuard.run(() -> guard(() -> {
-                legacy.setWorldAndResolution(Minecraft.getMinecraft(), width, height);
+                if (resizing) legacy.onResize(Minecraft.getMinecraft(), width, height);
+                else legacy.setWorldAndResolution(Minecraft.getMinecraft(), width, height);
                 // a mod's initGui may change the size: follow it
                 imageWidth = legacy.mcc$xSize();
                 imageHeight = legacy.mcc$ySize();
@@ -68,8 +74,24 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
         }
     }
 
+    /** The window changed its size: 1.12 called {@code onResize} then, whose base sets the screen up again. */
+    private boolean resizing;
+
+    @Override
+    public void resize(net.minecraft.client.Minecraft minecraft, int width, int height) {
+        resizing = true;
+        try {
+            super.resize(minecraft, width, height);
+        } finally {
+            resizing = false;
+        }
+    }
+
     /** initGui is not entered again from inside itself (a resize the init caused rebuilds the screen, #470). */
     private final ReentryGuard initGuard = new ReentryGuard();
+
+    /** The kind of drag split a held button starts: 0 even shares, 1 one each, 2 full stacks (creative). */
+    private int dragKind;
 
     private void syncSlots() {
         for (var slot : menu.slots) if (slot instanceof LegacySlot1122 ls) ls.syncPosition();
@@ -84,7 +106,7 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
         }
         java.util.List<legacyconnector.v1_12_2.net.minecraft.inventory.Slot> dragged = new java.util.ArrayList<>();
         for (var slot : quickCraftSlots) if (slot instanceof LegacySlot1122 ls) dragged.add(ls.legacy());
-        legacy.mcc$setDragSplitting(isQuickCrafting, dragged);
+        legacy.mcc$setDragSplitting(isQuickCrafting, dragged, dragKind);
         this.graphics = graphics;
         RenderContext.beginGui(graphics);
         try {
@@ -144,7 +166,7 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
     @Override
     public void renderSlot(GuiGraphics graphics, net.minecraft.world.inventory.Slot slot) {
         if (!customSlotDraw || slotDrawFailed || failed || drawingSlot != null || !(slot instanceof LegacySlot1122 ls)) {
-            super.renderSlot(graphics, slot);
+            renderWithBackground(graphics, slot);
             return;
         }
         drawingSlot = slot;
@@ -165,6 +187,30 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
         }
     }
 
+    /**
+     * The game's drawing of a slot, and before it what Forge's drawSlot drew into an empty one: the slot's background sprite with the slot's own texture
+     * bound. The game does the same for its blocks atlas ({@code getNoItemIcon}).
+     */
+    private void renderWithBackground(GuiGraphics graphics, net.minecraft.world.inventory.Slot slot) {
+        if (legacy != null && slot instanceof LegacySlot1122 ls && slot.isActive() && slot.getItem().isEmpty() && !quickCraftSlots.contains(slot)) {
+            var sheet = ls.mcc$ownSheet();
+            var sprite = sheet == null ? null : ls.legacy().getBackgroundSprite();
+            if (sprite != null) {
+                graphics.pose().pushPose();
+                graphics.pose().translate(0.0F, 0.0F, 100.0F);
+                RenderContext.beginGui(graphics);
+                try {
+                    legacy.mc.getTextureManager().bindTexture(sheet);
+                    legacy.drawTexturedModalRect(slot.x, slot.y, sprite, 16, 16);
+                } finally {
+                    RenderContext.end();
+                    graphics.pose().popPose();
+                }
+            }
+        }
+        super.renderSlot(graphics, slot);
+    }
+
     /** The base drawSlot, called from a GUI's override: the modern drawing of that slot (or of another slot the GUI passes). */
     private void renderModernSlot(legacyconnector.v1_12_2.net.minecraft.inventory.Slot legacySlot) {
         net.minecraft.world.inventory.Slot target = drawingSlot;
@@ -177,7 +223,7 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
         // a GUI may move the slot for this one draw (drawn scaled about its own corner, at 0,0): draw it where the slot is now
         if (target instanceof LegacySlot1122 ls) ls.syncPosition();
         try {
-            super.renderSlot(slotGraphics, target);
+            renderWithBackground(slotGraphics, target);
         } finally {
             drawingSlot = saved;
         }
@@ -196,6 +242,7 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
+        if (!isQuickCrafting) dragKind = button == 0 ? 0 : button == 1 ? 1 : 2;
         syncSlots();
         if (legacy != null && !failed) {
             keys.flush(legacy);
@@ -218,6 +265,14 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
         syncSlots();
         if (legacy != null) guard(() -> legacy.mcc$mouseReleased((int) x, (int) y, button));
         return super.mouseReleased(x, y, button);
+    }
+
+    /** 1.12.2's GuiContainer asked itself: a screen with side panels says a click on them is not outside, so the carried stack is not thrown. */
+    @Override
+    protected boolean hasClickedOutside(double x, double y, int left, int top, int button) {
+        boolean[] outside = {super.hasClickedOutside(x, y, left, top, button)};
+        if (legacy != null && !failed) guard(() -> outside[0] = legacy.mcc$clickedOutside((int) x, (int) y));
+        return outside[0];
     }
 
     @Override
@@ -269,7 +324,7 @@ public class LegacyContainerScreen1122 extends AbstractContainerScreen<LegacyMen
         super.containerTick();
         if (legacy != null) guard(() -> {
             keys.flush(legacy);
-            legacy.updateScreen();
+            legacy.mcc$tick(() -> net.minecraft.client.Minecraft.getInstance().screen);
         });
     }
 

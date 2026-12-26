@@ -15,7 +15,6 @@ import legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType;
 import legacyconnector.v1_12_2.net.minecraft.util.EnumFacing;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.BlockModelShaper;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
@@ -186,7 +185,7 @@ final class CustomRenderTypeModels1122 {
                 u += Float.intBitsToFloat(data[base + uv / 4]) / 4;
                 v += Float.intBitsToFloat(data[base + uv / 4 + 1]) / 4;
             }
-            TextureAtlasSprite sprite = spriteAt(u, v);
+            TextureAtlasSprite sprite = org.kylebeep.legacyconnector.core.client.AtlasSprites.blockSpriteAt(u, v);
             var legacyQuad = new legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.BakedQuad(data, -1, face(x, y, z),
                     Quads1122.legacySprite(sprite), false, format);
             out.add(Quads1122.toModern(legacyQuad));
@@ -202,45 +201,5 @@ final class CustomRenderTypeModels1122 {
         float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
         if (len == 0) return EnumFacing.UP;
         return EnumFacing.getFacingFromVector(nx / len, ny / len, nz / len);
-    }
-
-    private static volatile TextureAtlas indexedAtlas;
-    private static volatile TextureAtlasSprite lastHit;
-    private static volatile TextureAtlasSprite[] indexed = new TextureAtlasSprite[0];
-
-    /** The block atlas sprite that contains a uv (the centre of the quad; strictly inside, a sprite's edge texel may belong to its neighbour). */
-    private static TextureAtlasSprite spriteAt(float u, float v) {
-        TextureAtlas atlas = Sprites1122.blockAtlas();
-        if (atlas == null) return null;
-        TextureAtlasSprite[] all = indexed;
-        if (atlas != indexedAtlas) {
-            synchronized (CustomRenderTypeModels1122.class) {
-                if (atlas != indexedAtlas) {
-                    try {
-                        java.lang.reflect.Field f = TextureAtlas.class.getDeclaredField("texturesByName");
-                        f.setAccessible(true);
-                        @SuppressWarnings("unchecked")
-                        Map<net.minecraft.resources.ResourceLocation, TextureAtlasSprite> sprites =
-                                (Map<net.minecraft.resources.ResourceLocation, TextureAtlasSprite>) f.get(atlas);
-                        indexed = sprites.values().toArray(new TextureAtlasSprite[0]);
-                    } catch (ReflectiveOperationException | RuntimeException e) {
-                        indexed = new TextureAtlasSprite[0];
-                    }
-                    indexedAtlas = atlas;
-                }
-                all = indexed;
-            }
-        }
-        TextureAtlasSprite last = lastHit;
-        if (last != null && u > last.getU0() && u < last.getU1() && v > last.getV0() && v < last.getV1()) return last;
-        TextureAtlasSprite edge = null;
-        for (TextureAtlasSprite s : all) {
-            if (u > s.getU0() && u < s.getU1() && v > s.getV0() && v < s.getV1()) {
-                lastHit = s;
-                return s;
-            }
-            if (edge == null && u >= s.getU0() && u <= s.getU1() && v >= s.getV0() && v <= s.getV1()) edge = s;
-        }
-        return edge;
     }
 }

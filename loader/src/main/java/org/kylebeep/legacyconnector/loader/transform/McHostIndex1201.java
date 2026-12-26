@@ -99,6 +99,27 @@ final class McHostIndex1201 implements HostIndex {
     }
 
     @Override
+    public String overridableFrom(String owner, String name, String desc) {
+        McMembers1201.Members own = McMembers1201.get(owner);
+        if (own == null || own.methods().contains(name + desc) || Boolean.TRUE.equals(Mc1201Hierarchy.minecraftIsInterface(owner))) return null;
+        // up the superclass chain only: the JVM resolves a superclass's method before an interface's default one, and a default is left alone here
+        Set<String> seen = new HashSet<>();
+        for (List<String> up = h.supers(owner); !up.isEmpty() && seen.add(up.get(0)); up = h.supers(up.get(0))) {
+            String c = up.get(0);
+            if (c.equals("java/lang/Object")) return null;
+            McMembers1201.Members mm = McMembers1201.get(c);
+            // a library class above (not in the index): what it declares is unknown, so is the nearest declarer
+            if (mm == null) return null;
+            if (!mm.methods().contains(name + desc)) continue;
+            McMembers1201.Members hidden = McMembers1201.hidden(c);
+            if (hidden != null && hidden.methods().contains(name + desc)) return null;
+            if (!Boolean.FALSE.equals(McMembers1201.isStatic(c, name + desc)) || !Boolean.FALSE.equals(McMembers1201.isFinal(c, name + desc))) return null;
+            return c;
+        }
+        return null;
+    }
+
+    @Override
     public Boolean hasField(String owner, String name) {
         return field(owner, name, new HashSet<>());
     }

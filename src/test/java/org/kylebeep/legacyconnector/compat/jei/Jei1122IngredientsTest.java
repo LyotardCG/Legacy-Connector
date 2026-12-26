@@ -44,6 +44,21 @@ class Jei1122IngredientsTest {
         assertNull(ingredients.getOutputs(fluid).get(0).get(0));
     }
 
+    /** A slot's list inside another list: the slot stayed empty (LucraftCore's extractor). */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    @Test
+    void aListInsideASlotsListIsUnpacked() {
+        var ingredients = new Jei1122Bridge.Ingredients();
+        var stick = new ItemStack(Items.STICK);
+        var apple = new ItemStack(Items.APPLE);
+        ingredients.setInputLists(ItemStack.class, (List) List.of(List.of(List.of(stick, apple)), List.of(apple), List.of(Ingredient.fromStacks(stick))));
+        var in = ingredients.getInputs(ItemStack.class);
+        assertEquals(List.of(stick, apple), in.get(0));
+        assertEquals(List.of(apple), in.get(1));
+        assertEquals(1, in.get(2).size());
+        assertSame(Items.STICK, in.get(2).get(0).getItem());
+    }
+
     /** A mod's ingredient: a gas. */
     record Gas(String name) {}
 

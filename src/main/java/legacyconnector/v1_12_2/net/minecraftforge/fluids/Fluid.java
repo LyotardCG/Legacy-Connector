@@ -266,8 +266,10 @@ public class Fluid {
         return getEmptySound();
     }
 
+    /** Fluids whose block is of the water material evaporate where water does. */
     public boolean doesVaporize(FluidStack stack) {
-        return false;
+        Block placed = getBlock();
+        return placed != null && placed.getDefaultState().getMaterial() == legacyconnector.v1_12_2.net.minecraft.block.material.Material.WATER;
     }
 
     @Override
@@ -332,5 +334,10 @@ public class Fluid {
     public legacyconnector.v1_12_2.net.minecraft.util.SoundEvent getEmptySound(legacyconnector.v1_12_2.net.minecraft.world.World world,
             legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
         return getEmptySound();
+    }
+
+    /** 1.8: the numeric id, -1 when not registered. */
+    public final int getID() {
+        return FluidRegistry.getFluidID(this);
     }
 }

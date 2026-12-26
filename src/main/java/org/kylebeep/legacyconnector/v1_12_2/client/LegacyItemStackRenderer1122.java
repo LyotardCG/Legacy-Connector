@@ -43,6 +43,12 @@ public final class LegacyItemStackRenderer1122 extends BlockEntityWithoutLevelRe
         return true;
     }
 
+    /** 1.12's setupGuiTransform: lighting on for a gui3d model, off for others. A model that is only {@code builtin/entity} was gui3d. */
+    private static boolean gui3d(net.minecraft.world.item.ItemStack stack) {
+        var model = Minecraft.getInstance().getItemRenderer().getModel(stack, null, null, 0);
+        return !(model instanceof Models1122.ModernView) || model.isGui3d();
+    }
+
     private static final java.util.Map<Class<?>, java.util.Optional<java.lang.reflect.Method>> ITEM_RENDERERS = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** The {@code renderItem(ItemStack, TransformType)} of a class implementing an interface called IItemRenderer, or null. */
@@ -84,15 +90,13 @@ public final class LegacyItemStackRenderer1122 extends BlockEntityWithoutLevelRe
             int light, int overlay) {
         ItemStack view = Stacks1122.fromModern(stack);
         if (view == null || view.isEmpty()) return;
+        boolean lit = context != ItemDisplayContext.GUI || gui3d(stack);
+        boolean outerCull = RenderContext.cull();
         RenderContext.beginWorld(pose, buffers, light, overlay);
+        Object slot = context == ItemDisplayContext.GUI ? RenderContext.beginSlotItem(lit) : null;
         try {
             Tessellator.mcc$reset();
-            // 1.12's RenderItem.renderItemModel enabled alpha blending (SRC_ALPHA, ONE_MINUS_SRC_ALPHA, alpha func 0.1) before it drew any item
-            // model, built-in ones included, and item renderers rely on it for translucent layers (glass drawn from a texture with alpha 26/255:
-            // without it the pass draws opaque)
-            legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager.enableBlend();
-            legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager.blendFunc(770, 771);
-            legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager.alphaFunc(516, 0.1F);
+            startState(context, outerCull);
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, light & 0xFFFF, light >>> 16);
             var item = view.getItem();
             // 1.12's RenderItem bound the block atlas before every item model, so renderers that never bind a texture draw on it; without this
@@ -112,8 +116,33 @@ public final class LegacyItemStackRenderer1122 extends BlockEntityWithoutLevelRe
             RenderErrors1122.report("drawing a built-in item model", e);
         } finally {
             Tessellator.mcc$reset();
+            if (context == ItemDisplayContext.GUI) RenderContext.endSlotItem(slot);
             RenderContext.end();
         }
+    }
+
+    /**
+     * The state 1.12's RenderItem.renderItemModel left to every item model it drew, built-in ones included. Alpha blending (SRC_ALPHA,
+     * ONE_MINUS_SRC_ALPHA, alpha func 0.1): item renderers rely on it for translucent layers (glass drawn from a texture with alpha 26/255:
+     * without it the pass draws opaque). GL_CULL_FACE: see {@link #culls}; without it a pane was blended twice, once for each of its faces.
+     */
+    static void startState(ItemDisplayContext context, boolean outerCull) {
+        RenderContext.setCull(culls(context, outerCull));
+        legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager.enableBlend();
+        legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager.blendFunc(770, 771);
+        legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager.alphaFunc(516, 0.1F);
+    }
+
+    /**
+     * Whether 1.12.2 had GL_CULL_FACE on when it drew an item: always, but for what a living entity holds or wears ({@code RenderLivingBase.doRender}
+     * switched it off around the entity and its layers). NONE is legacy code drawing an item itself: the caller's state.
+     */
+    static boolean culls(ItemDisplayContext context, boolean outer) {
+        return switch (context) {
+            case THIRD_PERSON_LEFT_HAND, THIRD_PERSON_RIGHT_HAND, HEAD -> false;
+            case NONE -> outer;
+            default -> true;
+        };
     }
 
     /** The tile entity renderer of the class the mod gave ForgeHooksClient.registerTESRItemStack for this item and metadata, if any. */

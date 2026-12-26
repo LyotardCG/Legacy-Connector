@@ -13,6 +13,7 @@ import legacyconnector.vb1_7_3.net.minecraft.src.PlayerBase;
 import net.minecraft.nbt.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /** Server snapshots of inventories owned by registered PlayerAPI bases; application only updates a client's existing mirrors. */
 public final class PlayerInventoryStateB173 {
@@ -27,7 +28,7 @@ public final class PlayerInventoryStateB173 {
         int slots = 0;
         for (PlayerBase base : bases) {
             for (Class<?> type = base.getClass(); type != null && PlayerBase.class.isAssignableFrom(type); type = type.getSuperclass()) {
-                Field[] fields = type.getDeclaredFields();
+                Field[] fields = Declared.fields(type);
                 Arrays.sort(fields, Comparator.comparing(Field::getName));
                 for (Field field : fields) {
                     if (Modifier.isStatic(field.getModifiers()) || !Inventory.class.isAssignableFrom(field.getType())) continue;

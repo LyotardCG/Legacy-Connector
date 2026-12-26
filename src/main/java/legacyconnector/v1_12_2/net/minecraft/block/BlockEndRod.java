@@ -25,7 +25,6 @@ public class BlockEndRod extends BlockDirectional {
         super(Material.CIRCUITS);
         setDefaultState(blockState.getBaseState().withProperty(FACING, EnumFacing.UP));
         setCreativeTab(CreativeTabs.DECORATIONS);
-        setLightLevel(0.9375F);
     }
 
     @Override
@@ -94,5 +93,21 @@ public class BlockEndRod extends BlockDirectional {
     @Override
     public BlockFaceShape getBlockFaceShape(IBlockAccess worldIn, IBlockState state, BlockPos pos, EnumFacing face) {
         return BlockFaceShape.UNDEFINED;
+    }
+
+    /** White sparks at the lit end. */
+    @Override
+    public void randomDisplayTick(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState stateIn, legacyconnector.v1_12_2.net.minecraft.world.World worldIn,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, java.util.Random rand) {
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaSwap1122.superToVanilla(this)) return; // a swapped vanilla block's super call
+        var facing = stateIn.getValue(FACING);
+        double px = pos.getX() + 0.55D - rand.nextFloat() * 0.1F;
+        double py = pos.getY() + 0.55D - rand.nextFloat() * 0.1F;
+        double pz = pos.getZ() + 0.55D - rand.nextFloat() * 0.1F;
+        double out = 0.4F - (rand.nextFloat() + rand.nextFloat()) * 0.4F;
+        if (rand.nextInt(5) == 0) {
+            worldIn.spawnParticle(legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.END_ROD, px + facing.getXOffset() * out, py + facing.getYOffset() * out, pz + facing.getZOffset() * out,
+                    rand.nextGaussian() * 0.005D, rand.nextGaussian() * 0.005D, rand.nextGaussian() * 0.005D);
+        }
     }
 }

@@ -172,4 +172,34 @@ class RecipeCompatTest {
         assertTrue(notEmpty.test(early), "a context read before the reload tests against the tags injected later");
         assertEquals(1, early.getTag(dirt).size());
     }
+
+    /** A serializer whose library calls a method it does not have (a 1.20.1 mod beside a newer build of its library): its recipe fails, the data load goes on. */
+    @Test
+    void aSerializerWithALinkageErrorFailsOnlyItsRecipe() {
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("test", "tank");
+        var broken = RecipeCompat.parsingRecipeFile(id, () -> {
+            throw new AbstractMethodError("createInstance");
+        });
+        assertTrue(broken.isError());
+        assertTrue(broken.error().orElseThrow().message().contains("createInstance"));
+        var fine = com.mojang.serialization.DataResult.success(1);
+        assertSame(fine, RecipeCompat.parsingRecipeFile(id, () -> fine));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> RecipeCompat.parsingRecipeFile(id, () -> {
+            throw new IllegalStateException();
+        }), "the recipe manager handles the others itself");
+    }
+
+    /** A legacy mod's recipe that makes the library's serializer throw (a sequenced step naming an unregistered item leaves it an empty list) fails alone. */
+    @Test
+    void aLegacyRecipeTheLibrarysReaderThrowsOnFailsAlone() {
+        org.kylebeep.legacyconnector.core.problems.LegacyProblems.markLegacyNamespace("oldtrains");
+        java.util.function.Supplier<com.mojang.serialization.DataResult<?>> reader = () -> {
+            net.minecraft.core.NonNullList.create().set(0, "step");
+            return com.mojang.serialization.DataResult.success(1);
+        };
+        var skipped = RecipeCompat.parsingRecipeFile(ResourceLocation.fromNamespaceAndPath("oldtrains", "track"), reader);
+        assertTrue(skipped.error().orElseThrow().message().contains("IndexOutOfBounds"));
+        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class,
+                () -> RecipeCompat.parsingRecipeFile(ResourceLocation.fromNamespaceAndPath("newtrains", "track"), reader), "another mod's recipe keeps the game's handling");
+    }
 }

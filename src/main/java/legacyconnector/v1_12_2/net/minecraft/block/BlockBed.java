@@ -1,5 +1,7 @@
 package legacyconnector.v1_12_2.net.minecraft.block;
 
+import legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase;
+import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
 import java.util.Random;
 import legacyconnector.v1_12_2.net.minecraft.block.material.MapColor;
 import legacyconnector.v1_12_2.net.minecraft.block.material.Material;
@@ -271,5 +273,25 @@ public class BlockBed extends BlockHorizontal implements ITileEntityProvider {
         public String getName() {
             return name;
         }
+    }
+
+    /** Half the fall counts. */
+    @Override
+    public void onFallenUpon(World worldIn, BlockPos pos, Entity entityIn, float fallDistance) {
+        super.onFallenUpon(worldIn, pos, entityIn, fallDistance * 0.5F);
+    }
+
+    /** Bounces what lands on it, unless it sneaks. */
+    @Override
+    public void onLanded(World worldIn, Entity entityIn) {
+        if (entityIn.isSneaking()) {
+            super.onLanded(worldIn, entityIn);
+            return;
+        }
+        double motion = Entity.mcc$get$motionY(entityIn);
+        if (motion >= 0.0D) return;
+        motion = -motion * 0.6600000262260437D;
+        if (!(entityIn instanceof EntityLivingBase)) motion *= 0.8D;
+        Entity.mcc$set$motionY(entityIn, motion);
     }
 }

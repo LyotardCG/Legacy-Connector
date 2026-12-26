@@ -21,7 +21,7 @@ public final class BlockReadAs {
         if (from == null || to == null || version == null) throw new IllegalArgumentException("from, to and version are required");
         if (from == to) return;
         switch (version) {
-            case V1_7_10, V1_7_2, V1_6_4, V1_5_2, V1_4_7, V1_2_5, V1_3_2 -> {
+            case V1_7_10, V1_7_2, V1_6_4, V1_5_2, V1_4_7, V1_2_5, V1_3_2, V1_1, V1_0 -> {
                 V1710.putIfAbsent(from, to);
                 any1710 = true;
             }

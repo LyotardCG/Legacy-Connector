@@ -30,6 +30,14 @@ public class GameRules {
     private GameRules(net.minecraft.world.level.GameRules modern, net.minecraft.server.MinecraftServer server) {
         this.modern = modern;
         this.server = server;
+        // rules of mods that were saved with the world: their type is not saved, addGameRule gives it again
+        if (server != null) org.kylebeep.legacyconnector.core.WorldNotes.rules().forEach((name, value) -> {
+            if (modernRule(name) == null) rules.put(name, new Value(value, ValueType.ANY_VALUE));
+        });
+    }
+
+    private void mcc$save(String key, String value) {
+        if (server != null) org.kylebeep.legacyconnector.core.WorldNotes.rule(key, value);
     }
 
     private static final Map<net.minecraft.world.level.GameRules, GameRules> VIEWS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
@@ -72,6 +80,7 @@ public class GameRules {
         synchronized (rules) {
             rules.put(key, new Value(value, type));
         }
+        mcc$save(key, value);
     }
 
     public void setOrCreateGameRule(String key, String value) {
@@ -93,6 +102,7 @@ public class GameRules {
             if (v != null) v.setValue(value);
             else rules.put(key, new Value(value, ValueType.ANY_VALUE));
         }
+        mcc$save(key, value);
     }
 
     public String getString(String name) {

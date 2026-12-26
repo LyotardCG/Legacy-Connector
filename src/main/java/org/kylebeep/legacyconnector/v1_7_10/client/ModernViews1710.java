@@ -178,12 +178,40 @@ public final class ModernViews1710 {
             this.guiTop = modern.getGuiTop();
         }
 
-        /** {@code getSelectedTabIndex}: the 1.7.10 tab of the modern tab selected now (asked each frame by the buttons that show only on one tab). */
+        /** {@code getSelectedTabIndex}: the 1.7.10 tab of the modern tab selected now, or an index of its own for a tab 1.7.10 has none for (asked each frame by the buttons that show only on one tab). */
         @Override
         public int func_147056_g() {
-            int index = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesClientGui.legacyTabIndex(
+            org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesClientGui.syncShownTab(
                     org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesClientGui.selectedCreativeTab());
-            return index >= 0 ? index : super.func_147056_g();
+            return super.func_147056_g();
+        }
+
+        /** Before a hook of the mouse wheel runs: the slot under the pointer and the scroll position, which such hooks read from the private fields. */
+        public void mcc$syncPointer() {
+            var slot = modern.getSlotUnderMouse();
+            legacyconnector.v1_7_10.net.minecraft.inventory.Slot legacy = null;
+            if (slot != null) {
+                var player = Minecraft.mcc$get$thePlayer(Minecraft.getMinecraft());
+                if (slot.container instanceof net.minecraft.world.entity.player.Inventory && player != null) {
+                    legacy = new legacyconnector.v1_7_10.net.minecraft.inventory.Slot(player.inventory, slot.getContainerSlot(), slot.x, slot.y);
+                } else {
+                    // the item list: a copy of the one stack, as nothing a mod puts there may reach the game's list
+                    var list = new legacyconnector.v1_7_10.net.minecraft.inventory.InventoryBasic("tmp", true, 1);
+                    if (slot.hasItem()) list.setInventorySlotContents(0, legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(slot.getItem().copy()));
+                    legacy = new legacyconnector.v1_7_10.net.minecraft.inventory.Slot(list, 0, slot.x, slot.y);
+                }
+            }
+            mcc$pointAt(legacy);
+            mcc$setScroll(org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesClientGui.creativeScrollPosition(modern));
+        }
+
+        /**
+         * {@code setCurrentCreativeTab}, which mods call by reflection to have a tab listed again after their own state changed. A tab that is already
+         * shown keeps its scroll position: 1.7.10 went to the top, but a mod that lists its open tab again patched exactly that away.
+         */
+        @Override
+        protected void mcc$select(legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs tab) {
+            org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesClientGui.selectCreativeTab(modern, tab);
         }
 
         @Override
@@ -206,8 +234,160 @@ public final class ModernViews1710 {
         }
     }
 
+    /** The 1.7.10 screens {@link #opening} named, with the modern one each stands for. */
+    private static final java.util.Map<GuiScreen, Screen> OPENED = new java.util.WeakHashMap<>();
+
+    /**
+     * A screen that is about to open, as the 1.7.10 screen it was, for GuiOpenEvent. An object of just that class, not of a stand-in's: handlers also compare
+     * the class (Aether's tabs). Shown by a mod later, it is the modern screen again.
+     */
+    static GuiScreen opening(Screen s) {
+        GuiScreen named = null;
+        try {
+            boolean running = net.minecraft.client.Minecraft.getInstance() != null; // not in a unit test
+            var player = running ? Minecraft.mcc$get$thePlayer(Minecraft.getMinecraft()) : null;
+            var settings = running ? Minecraft.mcc$get$gameSettings(Minecraft.getMinecraft()) : null;
+            if (s instanceof net.minecraft.client.gui.screens.TitleScreen) named = new GuiMainMenu();
+            else if (s instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen && player != null) named = new legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainerCreative(player);
+            else if (s instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen && player != null) named = new legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiInventory(player);
+            else if (s instanceof net.minecraft.client.gui.screens.InBedChatScreen) named = new legacyconnector.v1_7_10.net.minecraft.client.gui.GuiSleepMP();
+            else if (s instanceof net.minecraft.client.gui.screens.ChatScreen chat) named = new legacyconnector.v1_7_10.net.minecraft.client.gui.GuiChat(typed(chat));
+            else if (s instanceof net.minecraft.client.gui.screens.DeathScreen) named = new legacyconnector.v1_7_10.net.minecraft.client.gui.GuiGameOver();
+            else if (s instanceof net.minecraft.client.gui.screens.PauseScreen) named = new GuiIngameMenu();
+            else if (s instanceof net.minecraft.client.gui.screens.OptionsScreen) named = new GuiOptions(null, settings);
+            else if (s instanceof net.minecraft.client.gui.screens.VideoSettingsScreen) named = new GuiVideoSettings(null, settings);
+            else if (s instanceof net.minecraft.client.gui.screens.controls.ControlsScreen) named = new GuiControls(null, settings);
+            // IC2 puts a chooser for its own volume sliders in front of it and goes on to it from there
+            else if (s instanceof net.minecraft.client.gui.screens.SoundOptionsScreen) named = new GuiScreenOptionsSounds(null, settings);
+            else if (s instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen) named = new legacyconnector.v1_7_10.net.minecraft.client.gui.GuiSelectWorld(null);
+            else if (s instanceof net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen) named = new legacyconnector.v1_7_10.net.minecraft.client.gui.GuiMultiplayer(null);
+        } catch (RuntimeException | LinkageError e) {
+            LoggerFactory.getLogger("LegacyConnector/Gui").debug("No 1.7.10 screen for {}: {}", s.getClass().getName(), e.toString());
+        }
+        if (named == null) return new Plain(s);
+        synchronized (OPENED) {
+            OPENED.put(named, s);
+        }
+        return named;
+    }
+
+    /** What the player finds in the line of a chat window that is opening ("/" after that key). */
+    private static String typed(net.minecraft.client.gui.screens.ChatScreen chat) {
+        try {
+            var f = net.minecraft.client.gui.screens.ChatScreen.class.getDeclaredField("initial");
+            f.setAccessible(true);
+            return String.valueOf(f.get(chat));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return "";
+        }
+    }
+
+    /**
+     * Whether a mod's screen is one of the game's own with something added (Xaero's Minimap's options screen: 1.7.10's plus a button). The shim's own have
+     * no contents, so the modern screen stays, gets what the mod's adds ({@link #placeButtons}) and is drawn where the mod's {@code drawScreen} calls the
+     * game's ({@link #drawDressed}). One that never calls it drew nothing of the game's in 1.7.10 either and is a screen of its own.
+     */
+    static boolean dresses(GuiScreen screen, GuiScreen original, Screen modern) {
+        if (original instanceof View || original instanceof GuiMainMenu || original instanceof legacyconnector.v1_7_10.net.minecraft.client.gui.GuiChat || !original.getClass().isInstance(screen)) return false;
+        boolean container = original instanceof legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainer;
+        if (container ? ClientGui.overrides(screen, "drawGuiContainerBackgroundLayer", float.class, int.class, int.class)
+                : !SuperCalls.made(screen.getClass(), "drawScreen", "(IIF)V")) return false;
+        synchronized (OPENED) {
+            OPENED.put(screen, modern);
+        }
+        synchronized (ModernViews1710.class) {
+            slotScreen = modern;
+            slotView = screen;
+            slotDraws = !container && ClientGui.overrides(screen, "drawScreen", int.class, int.class, float.class);
+        }
+        return true;
+    }
+
+    /** The mod's version of a game screen that is being drawn, and what draws the game's part of it; both null outside {@link #compose}. */
+    private static GuiScreen composing;
+    private static Runnable gamePart;
+    /** What the game's own part threw: no fault of the mod's, it goes on out. */
+    private static Throwable gameFault;
+
+    /** {@code GuiScreen.drawScreen}: true when the game's screen was drawn here, in the middle of a mod's version of it. */
+    public static boolean drawGame(GuiScreen screen) {
+        if (composing != screen || screen == null) return false;
+        Runnable game = gamePart;
+        gamePart = null; // once a frame
+        try {
+            if (game != null) game.run();
+        } catch (RuntimeException | Error ex) {
+            gameFault = ex;
+            throw ex;
+        }
+        return true;
+    }
+
+    /** Draws a mod's version of a game screen; {@code game} draws the game's where the mod calls it. False when the mod failed before that. */
+    static boolean compose(GuiScreen view, Runnable game, int mouseX, int mouseY, float partialTick) {
+        composing = view;
+        gamePart = game;
+        try {
+            view.drawScreen(mouseX, mouseY, partialTick);
+            return true;
+        } catch (RuntimeException | LinkageError ex) {
+            if (ex == gameFault) throw ex;
+            LoggerFactory.getLogger("LegacyConnector/Gui").warn("{} failed to draw, the game's own screen is shown: {}", view.getClass().getName(), ex.toString());
+            synchronized (ModernViews1710.class) {
+                if (slotView == view) slotDraws = false;
+            }
+            return gamePart == null;
+        } finally {
+            composing = null;
+            gamePart = null;
+            gameFault = null;
+        }
+    }
+
+    private static synchronized GuiScreen drawnByMod(Screen modern) {
+        return slotDraws && dressed(modern) ? slotView : null;
+    }
+
+    /** A modern screen a mod's version stands on: the mod's {@code drawScreen} draws, and the modern screen in it. The last listener, as the others may cancel. */
+    static void drawDressed(ScreenEvent.Render.Pre e) {
+        Screen modern = e.getScreen();
+        GuiScreen view = drawnByMod(modern);
+        if (view == null) return;
+        GuiGraphics graphics = e.getGuiGraphics();
+        RenderContext.beginGui(graphics);
+        try {
+            boolean drawn = compose(view, () -> {
+                RenderContext.flushPending(); // what the mod drew before lies under it
+                com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1, 1, 1, 1);
+                com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+                com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
+                com.mojang.blaze3d.systems.RenderSystem.depthMask(true);
+                modern.renderWithTooltip(graphics, e.getMouseX(), e.getMouseY(), e.getPartialTick());
+                graphics.flush();
+            }, e.getMouseX(), e.getMouseY(), e.getPartialTick());
+            if (drawn) e.setCanceled(true);
+        } finally {
+            RenderContext.end();
+        }
+    }
+
+    private static synchronized boolean dressed(Screen modern) {
+        return slotScreen == modern && slotView != null && !(slotView instanceof View);
+    }
+
+    /** The modern screen a 1.7.10 one stands for, null when it is a screen of its own. */
+    static Screen modernOf(GuiScreen screen) {
+        if (screen instanceof View view) return view.modern();
+        if (screen instanceof LegacyConfigScreens.ModernParent parent) return parent.modern();
+        synchronized (OPENED) {
+            return OPENED.get(screen);
+        }
+    }
+
     private static Screen slotScreen;
     private static GuiScreen slotView;
+    /** The mod's version in {@link #slotView} has a {@code drawScreen} of its own. */
+    private static boolean slotDraws;
 
     /** {@link #of} for code outside this package (coremod places that offer the screen's legacy view). */
     public static GuiScreen openView(Screen s) {
@@ -254,7 +434,7 @@ public final class ModernViews1710 {
     static void onInit(ScreenEvent.Init.Post e) {
         Screen screen = e.getScreen();
         if (screen instanceof LegacyScreen || screen instanceof LegacyContainerScreen) return;
-        if (!ScreenEvents1710.wants(GuiScreenEvent.InitGuiEvent.Post.class) && !ScreenEvents1710.wants(GuiScreenEvent.InitGuiEvent.Pre.class)) return;
+        if (!dressed(screen) && !ScreenEvents1710.wants(GuiScreenEvent.InitGuiEvent.Post.class) && !ScreenEvents1710.wants(GuiScreenEvent.InitGuiEvent.Pre.class)) return;
         List<ButtonWidget> widgets = new ArrayList<>();
         Placed placed = placeButtons(screen);
         for (GuiButton b : placed.added()) {
@@ -271,6 +451,8 @@ public final class ModernViews1710 {
     private static Placed placeButtons(Screen screen) {
         GuiScreen view = of(screen);
         int dx = view instanceof View v ? v.mcc$offsetX() : 0;
+        // the game's initGui added its buttons: a mod's version that does not call it had only its own
+        boolean gameButtons = view instanceof View || SuperCalls.made(view.getClass(), "initGui", "()V");
         var buttons = view.mcc$buttons();
         buttons.clear();
         // the screen's own buttons, as GuiButtons, so handlers can find "Mods", place theirs beside it, move or remove vanilla ones
@@ -289,11 +471,17 @@ public final class ModernViews1710 {
             // subscribe to the base InitGuiEvent add theirs in both phases and would show twice), the screen's own come back
             if (!MinecraftForge.EVENT_BUS.post(new GuiScreenEvent.InitGuiEvent.Pre(view, buttons))) {
                 buttons.clear();
-                buttons.addAll(mirrors);
+                if (!(view instanceof View)) view.initGui(); // a mod's own version of this screen
+                if (gameButtons) buttons.addAll(0, mirrors);
             }
             MinecraftForge.EVENT_BUS.post(new GuiScreenEvent.InitGuiEvent.Post(view, buttons));
         } catch (RuntimeException | LinkageError ex) {
             LoggerFactory.getLogger("LegacyConnector/Gui").warn("A legacy InitGuiEvent handler failed on {}: {}", screen.getClass().getSimpleName(), ex.toString());
+        }
+        if (!gameButtons) {
+            for (GuiEventListener child : screen.children()) {
+                if (child instanceof AbstractWidget w && !(w instanceof ButtonWidget)) w.visible = w.active = false;
+            }
         }
         List<int[]> taken = new ArrayList<>();
         for (Mirror m : mirrors) {
@@ -475,6 +663,10 @@ public final class ModernViews1710 {
                 // Forge posted Post only while the screen was still open: a handler of the base event that opened another screen in Pre
                 // (an inventory tab) would otherwise run again and reopen it
                 if (net.minecraft.client.Minecraft.getInstance().screen != screen) return;
+                if (!(view instanceof View)) {
+                    view.mcc$actionPerformed(pre.button); // a mod's own version of this screen
+                    if (net.minecraft.client.Minecraft.getInstance().screen != screen) return;
+                }
                 MinecraftForge.EVENT_BUS.post(new GuiScreenEvent.ActionPerformedEvent.Post(view, pre.button, view.mcc$buttons()));
             } catch (RuntimeException | LinkageError ex) {
                 LoggerFactory.getLogger("LegacyConnector/Gui").warn("A legacy button action failed: {}", ex.toString());

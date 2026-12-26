@@ -51,14 +51,62 @@ public final class ChatHud1182 {
     public static Object getMessage(Object line) {
         if (line instanceof GuiMessage m) {
             // a message of the trimmed-lines view answers its line's text, as 1.16-1.18 GuiMessage<FormattedCharSequence> did
-            GuiMessage.Line of = LINE_OF.get(m);
+            GuiMessage.Line of = lineOf(m);
             return of != null ? of.content() : m.content();
         }
         if (line instanceof GuiMessage.Line l) return l.content();
         return null;
     }
 
-    /** Line -> the message standing for it in the view, and back (weak: lines leave the chat as it trims). */
+    /** What the layer's mixin adds to a message: the work point of 1.16-1.18.2's constructor {@code GuiMessage(addedTime, text, id)} (K row). */
+    public interface Constructed {
+        void lc$constructed(int addedTime, Object text, int id);
+    }
+
+    /** A message that stands for a line of the chat knows it (GuiMessageLegacy1182Mixin). */
+    public interface OwnLine {
+        GuiMessage.Line lc$line();
+
+        void lc$line(GuiMessage.Line line);
+    }
+
+    /** A line knows the one message that stands for it (GuiMessageLineLegacy1182Mixin). */
+    public interface OwnMessage {
+        GuiMessage lc$message();
+
+        void lc$message(GuiMessage message);
+    }
+
+    /** A translated mixin hooks the old constructor: without one no message is made for a line. */
+    public static boolean constructorHooked() {
+        return org.kylebeep.legacyconnector.mixinplugin.LegacyHookTargets.hooked("net/minecraft/client/GuiMessage", "lc$constructed", "(ILjava/lang/Object;I)V");
+    }
+
+    /** A line was made: 1.18.2 made one {@code GuiMessage} for each, before the one of the whole text. 1.21.1 has no message id (0: none). */
+    public static void constructedLine(GuiMessage.Line line) {
+        ((Constructed) (Object) messageFor(line)).lc$constructed(line.addedTime(), line.content(), 0);
+    }
+
+    public static void constructedMessage(GuiMessage message) {
+        ((Constructed) (Object) message).lc$constructed(message.addedTime(), message.content(), 0);
+    }
+
+    /** V rows: the line a hook takes as a message, and back (a hook that answers another message has the line used that message stands for). */
+    public static Object localMessage(Object line) {
+        return line == null ? null : messageFor((GuiMessage.Line) line);
+    }
+
+    public static Object localLine(Object message, Object line) {
+        if (message == null) return null;
+        GuiMessage.Line own = message instanceof GuiMessage m ? lineOf(m) : null;
+        return own != null ? own : line;
+    }
+
+    private static GuiMessage.Line lineOf(GuiMessage message) {
+        return (Object) message instanceof OwnLine own ? own.lc$line() : LINE_OF.get(message);
+    }
+
+    /** Line -> the message standing for it and back, where the layer's mixins are absent (unit tests); weak, and equal lines share a message there. */
     private static final Map<GuiMessage.Line, GuiMessage> MESSAGE_FOR = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<GuiMessage, GuiMessage.Line> LINE_OF = Collections.synchronizedMap(new WeakHashMap<>());
 
@@ -77,6 +125,15 @@ public final class ChatHud1182 {
 
     /** The message standing for {@code line} (the same object each time while the line lives). */
     static GuiMessage messageFor(GuiMessage.Line line) {
+        if ((Object) line instanceof OwnMessage own) {
+            GuiMessage m = own.lc$message();
+            if (m == null) {
+                m = new GuiMessage(line.addedTime(), text(line.content()), null, line.tag());
+                own.lc$message(m);
+                ((OwnLine) (Object) m).lc$line(line);
+            }
+            return m;
+        }
         synchronized (MESSAGE_FOR) {
             GuiMessage m = MESSAGE_FOR.get(line);
             if (m == null) {

@@ -10,6 +10,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.server.ServerLifecycleHooks;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Forge 1.18.2's registry entry names ({@code IForgeRegistryEntry}: {@code Block}, {@code Item}, ... extended {@code ForgeRegistryEntry} and carried
@@ -38,7 +39,7 @@ public final class RegistryNames1182 {
         @Override
         protected Optional<Method> computeValue(Class<?> type) {
             try {
-                Method m = type.getMethod("getRegistryName");
+                Method m = Declared.publicMethod(type, "getRegistryName");
                 if (Modifier.isStatic(m.getModifiers()) || m.getReturnType() != ResourceLocation.class) return Optional.empty();
                 // the layer's own method of a former ForgeRegistryEntry subclass calls back here; an interface default never answered for an entry
                 // on Forge 40 (the entry's inherited method won) and may ask another object of the mod, which asks the entry: neither is the class's own
@@ -60,7 +61,7 @@ public final class RegistryNames1182 {
         @Override
         protected Optional<Method> computeValue(Class<?> type) {
             try {
-                for (Method m : type.getMethods()) {
+                for (Method m : Declared.publicMethods(type)) {
                     if (!m.getName().equals("setRegistryName") || m.getParameterCount() != 1 || m.getParameterTypes()[0] != ResourceLocation.class) continue;
                     if (Modifier.isStatic(m.getModifiers()) || m.isSynthetic() || m.isBridge() || m.getDeclaringClass().isInterface()) continue;
                     String owner = m.getDeclaringClass().getName();
@@ -164,7 +165,11 @@ public final class RegistryNames1182 {
                 if (key.isPresent()) return key.get().location();
             }
         }
-        return null;
+        // a biome (or another data entry) of the game handed out before any world, as ForgeRegistries.BIOMES gives them to a mod's common setup
+        ResourceLocation vanilla = org.kylebeep.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.vanillaName(entry);
+        // a mod's biome registered under a name it never set on the object: the biome list walked before a world has it under that name
+        return vanilla == null && entry instanceof net.minecraft.world.level.biome.Biome biome
+                ? org.kylebeep.legacyconnector.v1_15_2.migrate.Biomes1152.nameBeforeWorld(biome) : vanilla;
     }
 
     /** {@code entry.setRegistryName(name)}: Forge's answer was the entry itself. */
@@ -231,7 +236,7 @@ public final class RegistryNames1182 {
     static Class<?> recordedType(Class<?> type) {
         for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
             try {
-                java.lang.reflect.Method m = c.getDeclaredMethod("mcc$registryType");
+                java.lang.reflect.Method m = Declared.method(c, "mcc$registryType");
                 if (m.isSynthetic() && java.lang.reflect.Modifier.isStatic(m.getModifiers()) && m.getReturnType() == Class.class) {
                     m.setAccessible(true);
                     return (Class<?>) m.invoke(null);

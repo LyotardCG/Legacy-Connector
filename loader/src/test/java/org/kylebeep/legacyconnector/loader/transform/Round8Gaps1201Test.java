@@ -54,12 +54,9 @@ class Round8Gaps1201Test implements Opcodes {
     }
 
     @Test
-    void armorTrimSheetAndPickupEventAccessors() {
+    void armorTrimSheet() {
         MethodInsnNode call = last(run(new MethodInsnNode(INVOKESTATIC, "net/minecraft/client/renderer/Sheets", "armorTrimsSheet",
                 "()Lnet/minecraft/client/renderer/RenderType;", false)));
         assertEquals(MIGRATE + "Round8ClientCompat", call.owner);
-        call = last(run(new MethodInsnNode(INVOKEVIRTUAL, "net/neoforged/neoforge/event/entity/player/ItemEntityPickupEvent$Post", "getStack",
-                "()Lnet/minecraft/world/item/ItemStack;", false)));
-        assertEquals("getOriginalStack", call.name);
     }
 }

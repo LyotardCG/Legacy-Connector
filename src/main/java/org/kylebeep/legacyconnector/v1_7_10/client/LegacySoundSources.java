@@ -17,13 +17,14 @@ import net.minecraft.client.sounds.ChannelAccess;
 import com.mojang.blaze3d.audio.OggAudioStream;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.world.phys.Vec3;
+import org.kylebeep.legacyconnector.core.client.SourceFalloff;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * The named sources of 1.7.10's paulscode {@code SoundSystem} (IC2's machine sounds) on the modern sound engine: each
  * source plays an OGG file by URL on a channel of the engine's static pool (so the engine's limits, pausing and listener
- * apply), with paulscode's linear or roll-off attenuation, looping, volume and pitch. Decoded files are cached; the
+ * apply), with paulscode's linear or roll-off attenuation ({@link SourceFalloff}), looping, volume and pitch. Decoded files are cached; the
  * OpenAL buffers are rebuilt after the engine reloads.
  */
 public final class LegacySoundSources {
@@ -37,6 +38,10 @@ public final class LegacySoundSources {
     private static Field loadedField;
     private static boolean reflectionFailed;
     private static volatile SoundEngine lastEngine;
+    /** The sources with a channel, whose loudness goes with the listener's distance. */
+    private static final java.util.Set<Source> SOUNDING = ConcurrentHashMap.newKeySet();
+    /** Where the listener was at the last frame; null before the first. */
+    private static volatile Vec3 listener;
 
     private LegacySoundSources() {}
 
@@ -46,6 +51,22 @@ public final class LegacySoundSources {
     public static void engineReloaded(SoundEngine engine) {
         lastEngine = engine;
         BUFFERS.clear();
+    }
+
+    /** Every frame: the original worked out each source's loudness again whenever the listener was moved, once a frame. */
+    public static void frame() {
+        if (SOUNDING.isEmpty()) return;
+        listener = camera();
+        for (Source source : SOUNDING) {
+            if (source.finished()) SOUNDING.remove(source);
+            else source.listenerMoved();
+        }
+    }
+
+    private static Vec3 camera() {
+        Minecraft mc = Minecraft.getInstance();
+        var camera = mc == null || mc.gameRenderer == null ? null : mc.gameRenderer.getMainCamera();
+        return camera == null || !camera.isInitialized() ? null : camera.getPosition();
     }
 
     private static SoundEngine engine() {
@@ -128,6 +149,10 @@ public final class LegacySoundSources {
         public volatile float volume = 1.0F;
         public volatile float pitch = 1.0F;
         private CompletableFuture<ChannelAccess.ChannelHandle> handle;
+        /** Whether the file has one channel; known once it is decoded. */
+        private volatile boolean mono = true;
+        private volatile float masterGain = 1.0F;
+        private volatile float heard = -1.0F;
         private boolean culled;
         private boolean resumeOnActivate;
 
@@ -165,17 +190,24 @@ public final class LegacySoundSources {
             return Math.max(0.0F, volume * master);
         }
 
+        private float falloff() {
+            Vec3 at = listener;
+            return at == null ? 1.0F : SourceFalloff.gain(attenuation, distOrRoll, at.distanceTo(new Vec3(x, y, z)), mono);
+        }
+
+        void listenerMoved() {
+            if (attenuation != SourceFalloff.LINEAR && attenuation != SourceFalloff.ROLLOFF || falloff() == heard) return;
+            onChannel(ch -> ch.setVolume(gain(masterGain) * (heard = falloff())));
+        }
+
         private void apply(Channel ch, float master) {
             ch.setRelative(false);
             ch.setSelfPosition(new Vec3(x, y, z));
             ch.setLooping(loop);
             ch.setPitch(pitch);
-            ch.setVolume(gain(master));
-            switch (attenuation) {
-                case 2 -> ch.linearAttenuation(Math.max(1.0F, distOrRoll));
-                case 1 -> ch.linearAttenuation(Math.max(1.0F, Math.min(256.0F, distOrRoll > 0 ? 1.0F / distOrRoll : 16.0F)));
-                default -> ch.disableAttenuation();
-            }
+            masterGain = master;
+            ch.setVolume(gain(master) * (heard = falloff()));
+            ch.disableAttenuation(); // worked out here: OpenAL has no linear fade for a stereo file
         }
 
         public synchronized void play(float master) {
@@ -193,7 +225,9 @@ public final class LegacySoundSources {
             }
             ChannelAccess access = access();
             if (access == null) return;
+            if (listener == null || SOUNDING.isEmpty()) listener = camera(); // frames without a source leave it alone
             handle = access.createHandle(Library.Pool.STATIC);
+            SOUNDING.add(this);
             URL u = url;
             String id = identifier;
             onChannel(ch -> {
@@ -202,6 +236,8 @@ public final class LegacySoundSources {
                     ch.stop();
                     return;
                 }
+                Decoded decoded = DECODED.get(u.toString());
+                mono = decoded == null || decoded.format().getChannels() == 1;
                 ch.attachStaticBuffer(buffer);
                 apply(ch, master);
                 ch.play();
@@ -216,6 +252,7 @@ public final class LegacySoundSources {
         public synchronized void stop() {
             onChannel(Channel::stop);
             handle = null;
+            SOUNDING.remove(this);
         }
 
         public synchronized void cull() {

@@ -1,37 +1,26 @@
 package legacyconnector.v1_12_2.net.minecraft.command;
 
-import java.util.Collections;
-import java.util.List;
-import legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer;
-import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
-import legacyconnector.v1_12_2.net.minecraft.world.GameRules;
+import legacyconnector.v1_12_2.net.minecraft.command.server.ServerCommandDelegate;
 
 /** {@code /gamerule}: run as the modern command; {@link #notifyGameRuleChange} tells clients about rules they display. */
-public class CommandGameRule extends CommandBase {
-    @Override
-    public String getName() {
-        return "gamerule";
+public class CommandGameRule extends ServerCommandDelegate {
+    public CommandGameRule() {
+        super("gamerule", 2);
     }
 
-    @Override
-    public int getRequiredPermissionLevel() {
-        return 2;
+    /** Forge: {@code GameRuleChangeEvent}, also for the modern command (the game itself tells the players about {@code reducedDebugInfo} there). */
+    public static void mcc$changed(legacyconnector.v1_12_2.net.minecraft.world.GameRules rules, String rule, legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer server) {
+        legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
+                new legacyconnector.v1_12_2.net.minecraftforge.event.GameRuleChangeEvent(rules, rule, server));
     }
 
-    @Override
-    public String getUsage(ICommandSender sender) {
-        return "commands.gamerule.usage";
+    /** After a rule changed: {@code reducedDebugInfo} is sent to every player (their debug screen shows less or more), then Forge's event. */
+    public static void notifyGameRuleChange(legacyconnector.v1_12_2.net.minecraft.world.GameRules rules, String rule, legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer server) {
+        mcc$sendReducedDebugInfo(rules, rule);
+        mcc$changed(rules, rule, server);
     }
 
-    @Override
-    public void execute(MinecraftServer server, ICommandSender sender, String[] args) throws CommandException {
-        var m = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-        if (m == null) return;
-        m.getCommands().performPrefixedCommand(m.createCommandSourceStack(), "gamerule " + String.join(" ", args));
-    }
-
-    /** After a rule changed: {@code reducedDebugInfo} is sent to every player (their debug screen shows less or more). */
-    public static void notifyGameRuleChange(GameRules rules, String rule, MinecraftServer server) {
+    private static void mcc$sendReducedDebugInfo(legacyconnector.v1_12_2.net.minecraft.world.GameRules rules, String rule) {
         if (!"reducedDebugInfo".equals(rule) || rules == null) return;
         var m = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (m == null) return;
@@ -42,13 +31,12 @@ public class CommandGameRule extends CommandBase {
     }
 
     @Override
-    public List<String> getTabCompletions(MinecraftServer server, ICommandSender sender, String[] args, BlockPos targetPos) {
-        if (args.length == 1) {
-            var m = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-            if (m == null) return Collections.emptyList();
-            return getListOfStringsMatchingLastWord(args, GameRules.mcc$of(m.getGameRules(), m).getRules());
-        }
+    public java.util.List<String> getTabCompletions(legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer server, ICommandSender sender, String[] args,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos targetPos) {
+        var m = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (args.length == 1) return m == null ? java.util.Collections.emptyList()
+                : getListOfStringsMatchingLastWord(args, legacyconnector.v1_12_2.net.minecraft.world.GameRules.mcc$of(m.getGameRules(), m).getRules());
         if (args.length == 2) return getListOfStringsMatchingLastWord(args, "true", "false");
-        return Collections.emptyList();
+        return super.getTabCompletions(server, sender, args, targetPos);
     }
 }

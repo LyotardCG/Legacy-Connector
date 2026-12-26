@@ -20,23 +20,6 @@ public final class Round16Compat {
 
     static final ResourceLocation UNKNOWN_RECIPE_ID = ResourceLocation.withDefaultNamespace("legacy_unknown_recipe");
 
-    // ------------------------------------------------------------------ entity size
-
-    /** {@code Entity.getStandingEyeHeight(pose, dimensions)} (call): 1.21.1 keeps the eye height in the dimensions. */
-    public static float standingEyeHeight(Entity entity, net.minecraft.world.entity.Pose pose, net.minecraft.world.entity.EntityDimensions dimensions) {
-        return dimensions.eyeHeight();
-    }
-
-    /** The dimensions a living entity has before the mod's eye height override is applied (the type's own, as {@code LivingEntity.getDefaultDimensions}). */
-    public static net.minecraft.world.entity.EntityDimensions baseDimensions(Object entity) {
-        return ((Entity) entity).getType().getDimensions();
-    }
-
-    /** The result of a bridged {@code getStandingEyeHeight(pose, dimensions)} override as the dimensions 1.21.1 asks for: the type's size with the mod's eye height. */
-    public static net.minecraft.world.entity.EntityDimensions withEyeHeight(float eyeHeight, Object entity) {
-        return baseDimensions(entity).withEyeHeight(eyeHeight);
-    }
-
     // ------------------------------------------------------------------ portals
 
     /** {@code Entity.isInsidePortal} (field read, 1.20.1): the entity stands in a portal this tick. */
@@ -205,17 +188,18 @@ public final class Round16Compat {
     }
 
     /**
-     * {@code DispenseItemBehavior.setEntityPokingOutOfBlock(source, entity, direction)} (removed in 1.21.1): puts a spawned entity just outside the dispenser
-     * face it was dispensed from. APPROXIMATION of the removed vanilla helper (centre of the face, pushed out by half the entity's size).
+     * {@code DispenseItemBehavior.setEntityPokingOutOfBlock(source, entity, direction)} (removed in 1.21.1): puts a spawned entity into the dispenser with
+     * its front in the face it is dispensed from.
      */
     public static void setEntityPokingOutOfBlock(net.minecraft.core.dispenser.BlockSource source, Entity entity, net.minecraft.core.Direction direction) {
-        BlockPos pos = source.pos();
-        double halfWidth = entity.getBbWidth() / 2.0;
-        double halfHeight = entity.getBbHeight() / 2.0;
-        double x = pos.getX() + 0.5 + direction.getStepX() * (0.5000099999997474 + (direction.getStepX() != 0 ? halfWidth : 0));
-        double y = pos.getY() + 0.5 + direction.getStepY() * (0.5000099999997474 + (direction.getStepY() != 0 ? halfHeight : 0)) - halfHeight;
-        double z = pos.getZ() + 0.5 + direction.getStepZ() * (0.5000099999997474 + (direction.getStepZ() != 0 ? halfWidth : 0));
-        entity.setPos(x, y, z);
+        entity.setPos(pokingOut(source.center(), direction, entity.getBbWidth(), entity.getBbHeight()));
+    }
+
+    /** The place 1.20.1 worked out: {@code 0.5000099999997474 - size / 2} of the way out of the block's centre. */
+    static net.minecraft.world.phys.Vec3 pokingOut(net.minecraft.world.phys.Vec3 center, net.minecraft.core.Direction direction, float width, float height) {
+        return new net.minecraft.world.phys.Vec3(center.x + direction.getStepX() * (0.5000099999997474 - width / 2.0),
+                center.y + direction.getStepY() * (0.5000099999997474 - height / 2.0) - height / 2.0,
+                center.z + direction.getStepZ() * (0.5000099999997474 - width / 2.0));
     }
 
     // ------------------------------------------------------------------ trading, spiders, arrows, crossbows, armor wear
@@ -240,12 +224,31 @@ public final class Round16Compat {
         data.effect = effect == null ? null : net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect);
     }
 
-    /**
-     * {@code AbstractArrow.setEnchantmentEffectsFromEntity(shooter, velocity)}: 1.21.1 applies the shooter's enchantments when the weapon creates the arrow.
-     * APPROXIMATION: only the velocity-based base damage ({@code setBaseDamageFromMob}) of the removed method is applied.
-     */
+    /** {@code AbstractArrow.setEnchantmentEffectsFromEntity(shooter, velocity)}: the damage of the shot (as 1.21.1 still rolls it), then the shooter's bow. */
     public static void arrowEnchantmentEffects(net.minecraft.world.entity.projectile.AbstractArrow arrow, net.minecraft.world.entity.LivingEntity shooter, float velocity) {
         arrow.setBaseDamageFromMob(velocity);
+        shootersEnchantments(arrow, shooter);
+    }
+
+    /**
+     * What the removed method took from the shooter's equipment: Power, Punch and Flame. 1.21.1 reads them from the weapon the arrow carries; an arrow that
+     * carries one with the enchantment gets it from there, not twice.
+     */
+    public static void shootersEnchantments(net.minecraft.world.entity.projectile.AbstractArrow arrow, net.minecraft.world.entity.LivingEntity shooter) {
+        int power = shootersLevel(net.minecraft.world.item.enchantment.Enchantments.POWER, arrow, shooter);
+        int punch = shootersLevel(net.minecraft.world.item.enchantment.Enchantments.PUNCH, arrow, shooter);
+        if (power > 0) arrow.setBaseDamage(arrow.getBaseDamage() + power * 0.5 + 0.5);
+        if (punch > 0) ArrowKnockback1201.set(arrow, punch);
+        if (shootersLevel(net.minecraft.world.item.enchantment.Enchantments.FLAME, arrow, shooter) > 0) arrow.igniteForSeconds(100);
+    }
+
+    private static int shootersLevel(net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment> key,
+            net.minecraft.world.entity.projectile.AbstractArrow arrow, net.minecraft.world.entity.LivingEntity shooter) {
+        var enchantment = arrow.level().registryAccess().lookup(net.minecraft.core.registries.Registries.ENCHANTMENT).flatMap(all -> all.get(key)).orElse(null);
+        if (enchantment == null) return 0;
+        net.minecraft.world.item.ItemStack weapon = arrow.getWeaponItem();
+        if (weapon != null && net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(enchantment, weapon) > 0) return 0;
+        return net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantmentLevel(enchantment, shooter);
     }
 
     /** {@code CrossbowItem.getStartSound(quickCharge)} (private in 1.20.1, gone in 1.21.1). */

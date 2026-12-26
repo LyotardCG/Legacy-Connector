@@ -80,4 +80,40 @@ class RegistryRows1201Test implements Opcodes {
         assertEquals(INVOKESTATIC, call.getOpcode());
         assertEquals("lifecycle", call.name);
     }
+
+    /** A particle's name asked of the game's own registry: the layer's effect swirls answer their old names (EffectParticles1201). A super call stays. */
+    @Test
+    void namesAreAskedThroughTheHelper() {
+        String helper = "org/kylebeep/legacyconnector/v1_20_1/migrate/EffectParticles1201", id = "Lnet/minecraft/resources/ResourceLocation;";
+        String[][] calls = {{"getKey", "(Ljava/lang/Object;)" + id, "registryKey"}, {"getResourceKey", "(Ljava/lang/Object;)Ljava/util/Optional;", "registryResourceKey"},
+                {"getOptional", "(" + id + ")Ljava/util/Optional;", "registryGetOptional"}};
+        for (String owner : new String[] {"net/minecraft/core/Registry", "net/minecraft/core/DefaultedRegistry", "net/minecraft/core/MappedRegistry"}) {
+            boolean itf = !owner.endsWith("MappedRegistry");
+            for (String[] row : calls) {
+                MethodInsnNode call = call(owner, itf ? INVOKEINTERFACE : INVOKEVIRTUAL, itf, row[0], row[1]);
+                assertEquals(helper + "." + row[2] + "(Lnet/minecraft/core/Registry;" + row[1].substring(1), call.owner + "." + call.name + call.desc, owner);
+                assertEquals(INVOKESTATIC, call.getOpcode());
+            }
+        }
+        assertEquals("net/minecraft/core/MappedRegistry", call("net/minecraft/core/MappedRegistry", INVOKESPECIAL, false, "getKey", calls[0][1]).owner);
+    }
+
+    private static MethodInsnNode call(String owner, int opcode, boolean itf, String name, String desc) {
+        ClassNode c = new ClassNode();
+        c.version = V17;
+        c.access = ACC_PUBLIC;
+        c.name = "test/Mod";
+        c.superName = opcode == INVOKESPECIAL ? owner : "java/lang/Object";
+        MethodNode m = new MethodNode(ACC_PUBLIC, "ask", "(L" + owner + ";" + desc.substring(1), null, null);
+        m.instructions.add(new VarInsnNode(ALOAD, opcode == INVOKESPECIAL ? 0 : 1));
+        m.instructions.add(new VarInsnNode(ALOAD, 2));
+        m.instructions.add(new MethodInsnNode(opcode, owner, name, desc, itf));
+        m.instructions.add(new InsnNode(ARETURN));
+        c.methods.add(m);
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(c);
+        Mc1201Migration.apply(c, h);
+        for (var insn : m.instructions) if (insn instanceof MethodInsnNode call) return call;
+        throw new AssertionError("no call left");
+    }
 }

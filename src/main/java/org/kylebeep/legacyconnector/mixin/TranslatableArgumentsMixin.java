@@ -18,7 +18,7 @@ public abstract class TranslatableArgumentsMixin {
         for (int i = 0; i < args.length; i++) {
             Object a = args[i];
             if (a != null && !TranslatableContents.isAllowedPrimitiveArgument(a) && !(a instanceof net.minecraft.network.chat.Component)) {
-                if (out == null) out = args.clone();
+                if (out == null) out = java.util.Arrays.copyOf(args, args.length, Object[].class); // not the array's own type: a String goes in
                 out[i] = String.valueOf(a);
             }
         }

@@ -17,7 +17,7 @@ import org.objectweb.asm.tree.TypeInsnNode;
  * {@code VanillaGuiLayers}, an interface of {@code ResourceLocation} constants. Code that only compares overlays ({@code event.getOverlay() ==
  * VanillaGuiOverlay.HOTBAR.type()}, {@code .id()}) keeps the enum's shape after the rename and references members the native class does not have (the
  * constants typed as the enum, {@code id()}, {@code type()}). What is still typed as the enum after the dedicated adapters ran is pointed back at the shim's
- * enum, whose constants carry the NeoForge layer ids and whose {@code type()} is what {@code RenderGuiLayerEvent.getOverlay()} answers (see
+ * enum, whose constants carry Forge's ids and whose {@code type()} is what {@code RenderGuiLayerEvent.getOverlay()} answers (see
  * {@code ForgeApiTailClient1201.layerOverlay}). Uses the adapters already turned into {@code ResourceLocation} layer ids are untouched.
  *
  * <p>Of the five Forge names that are both a shim class and a curated rename, this is the only one a pass points back after the class mapping chose the

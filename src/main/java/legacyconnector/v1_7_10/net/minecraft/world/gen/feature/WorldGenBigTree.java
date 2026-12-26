@@ -11,6 +11,8 @@ public class WorldGenBigTree extends WorldGenAbstractTree {
 
     @Override
     public boolean generate(World world, Random random, int x, int y, int z) {
-        return ModernFeature.tree(world, "fancy_oak", random, x, y, z);
+        // as 1.7.10: one number of the mod's random, also when the tree finds no place; the shape comes from a random of the tree's own
+        Random own = new Random(random.nextLong());
+        return ModernFeature.tree(world, "fancy_oak", own, x, y, z);
     }
 }

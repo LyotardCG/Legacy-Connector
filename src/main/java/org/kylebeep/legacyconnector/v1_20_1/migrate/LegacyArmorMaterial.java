@@ -23,5 +23,8 @@ public interface LegacyArmorMaterial {
 
     float getToughness();
 
-    float getKnockbackResistance();
+    /** New in 1.16: a 1.14 or 1.15 material does not have it and resists nothing. */
+    default float getKnockbackResistance() {
+        return 0.0F;
+    }
 }

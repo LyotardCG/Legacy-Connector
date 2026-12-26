@@ -14,6 +14,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import javax.annotation.Nullable;
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.Stitcher;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -24,6 +25,7 @@ import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.kylebeep.legacyconnector.v1_16_5.client.SpriteInfo1165;
 import org.kylebeep.legacyconnector.v1_16_5.migrate.PngInfo1165;
+import org.kylebeep.legacyconnector.v1_19_2.migrate.Atlases1192;
 import org.kylebeep.legacyconnector.v1_19_2.migrate.LegacyAtlasPoints1192;
 import org.kylebeep.legacyconnector.v1_19_2.migrate.LegacySpriteInfo1192;
 import org.kylebeep.legacyconnector.v1_19_2.migrate.TextureResources1192;
@@ -46,6 +48,11 @@ import org.spongepowered.asm.mixin.Unique;
  * (Fusion's for ModernFix). The loader reaches the per-texture step through the loop, one texture at a time, with the atlas load's resource manager
  * answering the texture's 1.19.2 file with the resource the 1.21.1 source found ({@code TextureResources1192}: a sprite name need not be a file now);
  * the calls are serialized per atlas (mixins keep what they gather in plain maps of the atlas).</li>
+ * <li>{@code lambda$getLoadedSprites$4(mipLevel, queue, futures, resourceManager, info, atlasWidth, atlasHeight, x, y)}, 1.18.2's and 1.19.2's step for
+ * each stitched sprite, called from {@code getLoadedSprites} with the info the per-texture step queued. A mod's texture type queues infos of its own
+ * class instead of the texture's, one for each sprite it makes of the texture; they are stitched in the texture's place, and a sprite the mod queues in
+ * this step takes the place of the one the loader made. 1.18.2 read the PNG header with the resource itself in hand, before 1.19's {@code Optional}:
+ * both points are in the copy of the per-texture step.</li>
  * </ul>
  * The same two points in 1.16.5's shape (1.16 mods' mixins; the queue is a {@code ConcurrentLinkedQueue}, the info 1.16's {@link SpriteInfo1165}):
  * <ul>
@@ -70,9 +77,26 @@ public abstract class TextureAtlasLegacy1192Mixin implements LegacyAtlasPoints11
     /** The 1.16 infos the 1.16 per-texture step queued during this load, by their names, for the 1.16 stitched-sprite step. */
     @Unique
     private final Map<ResourceLocation, SpriteInfo1165> lc$infos1165 = new ConcurrentHashMap<>();
+    /** 1.18.2's and 1.19.2's, for their stitched-sprite step. */
+    @Unique
+    private final Map<ResourceLocation, LegacySpriteInfo1192> lc$infos1192 = new ConcurrentHashMap<>();
     /** The infos queued for a texture when they are not just the texture's own (the atlas stitches them in its place, {@link #legacyconnector$entries}). */
     @Unique
-    private final Map<ResourceLocation, List<SpriteInfo1165>> lc$queued1165 = new ConcurrentHashMap<>();
+    private final Map<ResourceLocation, List<Stitcher.Entry>> lc$queued = new ConcurrentHashMap<>();
+    /** The resource manager this load reads from, for the stitched-sprite steps. */
+    @Unique
+    private ResourceManager lc$resources;
+    /** The size of the atlas being filled. */
+    @Unique
+    private int lc$width;
+    @Unique
+    private int lc$height;
+    /** Set by the bodies of the stitched-sprite steps: no mixin cancelled them. */
+    @Unique
+    private boolean lc$stepRan;
+    /** The PNG header 1.18.2's place in the per-texture step read, for the rest of the step (the calls are serialized). */
+    @Unique
+    private PngInfo1165 lc$header;
 
     @Override
     @Nullable
@@ -90,28 +114,40 @@ public abstract class TextureAtlasLegacy1192Mixin implements LegacyAtlasPoints11
         } finally {
             LC$RESOURCE.remove();
         }
-        // what the 1.19.2 step queued: the texture's own info, or what a mod's handler put there instead (a mod's 1.16 infos, a modern SpriteContents)
+        if (resourceManager != null) lc$resources = resourceManager;
+        // what the 1.19.2 step queued: the texture's own info, or what a mod's handler put there instead (infos of a class of its own or of other names,
+        // 1.16 infos, a modern SpriteContents)
         LegacySpriteInfo1192 info = null;
-        List<SpriteInfo1165> foreign = new java.util.ArrayList<>();
+        List<Stitcher.Entry> queued = new java.util.ArrayList<>();
+        boolean pieces = false;
         for (Object each : infos == null ? List.of() : (Collection<?>) infos) {
             if (each instanceof LegacySpriteInfo1192 own) {
-                if (info == null) info = own;
+                lc$infos1192.put(own.name(), own);
+                queued.add(own);
+                if (own.getClass() != LegacySpriteInfo1192.class || !own.name().equals(name)) pieces = true;
+                else if (info == null) info = own;
             } else if (each instanceof SpriteInfo1165 piece) {
-                foreign.add(piece);
+                queued.add(piece);
+                pieces = true;
             } else if (each instanceof net.minecraft.client.renderer.texture.SpriteContents contents) {
                 if (info == null) info = new LegacySpriteInfo1192(name, contents.width(), contents.height(), null);
             }
         }
         List<SpriteInfo1165> queued1165 = new java.util.ArrayList<>(queue1165);
-        if (!foreign.isEmpty()) {
-            // 1.16 infos in the 1.19.2 queue: pieces a mod queued in the texture's place, as in the 1.16 step
-            queued1165 = foreign;
-            if (info == null) info = new LegacySpriteInfo1192(name, -1, -1, null);
+        if (pieces) {
+            // the 1.16 step queued the texture's own info beside them, which the pieces replace
+            queued1165.clear();
+            for (Stitcher.Entry each : queued) if (each instanceof SpriteInfo1165 piece) queued1165.add(piece);
         }
         for (SpriteInfo1165 each : queued1165) lc$infos1165.put(each.name(), each);
+        if (pieces) {
+            // stitched in the texture's place; -1: the texture itself is only read, whole
+            lc$queued.put(name, queued);
+            return info != null ? info : new LegacySpriteInfo1192(name, -1, -1, null);
+        }
         if (queued1165.size() != 1 || !queued1165.get(0).name().equals(name)) {
             // a mixin queued its own pieces instead of the texture (or nothing): stitched in its place; the texture itself loads as it is
-            lc$queued1165.put(name, queued1165);
+            lc$queued.put(name, List.copyOf(queued1165));
             return info;
         }
         if (info == null) return null;
@@ -126,63 +162,94 @@ public abstract class TextureAtlasLegacy1192Mixin implements LegacyAtlasPoints11
 
     @Override
     public List<net.minecraft.client.renderer.texture.SpriteContents> legacyconnector$entries(List<net.minecraft.client.renderer.texture.SpriteContents> contents) {
-        if (lc$queued1165.isEmpty()) return contents;
+        if (lc$queued.isEmpty()) return contents;
         List<net.minecraft.client.renderer.texture.SpriteContents> out = new java.util.ArrayList<>(contents.size());
         for (net.minecraft.client.renderer.texture.SpriteContents each : contents) {
-            List<SpriteInfo1165> pieces = lc$queued1165.remove(each.name());
+            List<Stitcher.Entry> pieces = lc$queued.remove(each.name());
             if (pieces == null) {
                 out.add(each);
                 continue;
             }
-            each.close();
-            for (SpriteInfo1165 piece : pieces) out.add(lc$placeholder(piece));
+            boolean kept = false;
+            for (Stitcher.Entry piece : pieces) {
+                // the texture's own info among them: the texture
+                if (!kept && piece.getClass() == LegacySpriteInfo1192.class && piece.name().equals(each.name())) {
+                    kept = true;
+                    out.add(each);
+                } else {
+                    out.add(lc$placeholder(piece));
+                }
+            }
+            if (!kept) each.close();
         }
         return out;
     }
 
-    /** An entry of a 1.16 info's size, blank: the 1.16 stitched-sprite step puts the mod's sprite in its place. */
+    /** An entry of an info's size, blank: the stitched-sprite step puts the mod's sprite in its place. */
     @Unique
-    private static net.minecraft.client.renderer.texture.SpriteContents lc$placeholder(SpriteInfo1165 info) {
+    private static net.minecraft.client.renderer.texture.SpriteContents lc$placeholder(Stitcher.Entry info) {
         return new net.minecraft.client.renderer.texture.SpriteContents(info.name(), new FrameSize(info.width(), info.height()),
                 new com.mojang.blaze3d.platform.NativeImage(info.width(), info.height(), true), net.minecraft.server.packs.resources.ResourceMetadata.EMPTY);
     }
 
     @Override
-    public List<TextureAtlasSprite> legacyconnector$loadedSprites(List<TextureAtlasSprite> stitched, Stitcher<?> stitcher, int mipLevel) {
+    public List<TextureAtlasSprite> legacyconnector$loadedSprites(List<TextureAtlasSprite> stitched, Stitcher<?> stitcher, int width, int height, int mipLevel) {
         lc$stitched = stitched;
+        lc$width = width;
+        lc$height = height;
         try {
-            List<TextureAtlasSprite> sprites = getLoadedSprites(null, stitcher, mipLevel);
-            if (sprites != null) lc$loaded1165(sprites, stitcher, mipLevel);
-            return sprites;
+            return getLoadedSprites(lc$resources, stitcher, mipLevel);
         } finally {
             lc$stitched = null;
+            lc$resources = null;
             lc$infos1165.clear();
-            lc$queued1165.clear();
+            lc$infos1192.clear();
+            lc$queued.clear();
         }
     }
 
     /**
-     * 1.16's stitched-sprite step for each sprite whose 1.16 info was kept, into one queue as 1.16's atlas collected them (a mod may queue the sprites
-     * of several places from one call, once all of them are placed); after the futures the calls added are done, each queued sprite takes the place
-     * of the sprite of the same name.
+     * The stitched-sprite steps for each sprite whose info was kept, into one queue as the old atlas collected them (a mod may queue the sprites of
+     * several places from one call, once all of them are placed); after the futures the calls added are done, each queued sprite takes the place of the
+     * sprite of the same name. A sprite whose step a mixin cancelled without queueing one was not in the atlas: the missing sprite answers for it.
      */
     @Unique
-    private void lc$loaded1165(List<TextureAtlasSprite> sprites, Stitcher<?> stitcher, int mipLevel) {
+    private void lc$loadSprites(List<TextureAtlasSprite> sprites, ResourceManager resourceManager, int mipLevel) {
         ConcurrentLinkedQueue<TextureAtlasSprite> queue = new ConcurrentLinkedQueue<>();
         List<CompletableFuture<?>> futures = new java.util.ArrayList<>();
         Map<ResourceLocation, Integer> places = new java.util.HashMap<>();
+        java.util.Set<ResourceLocation> dropped = new java.util.HashSet<>();
+        TextureAtlasSprite missing = null;
         for (int i = 0; i < sprites.size(); i++) {
             TextureAtlasSprite sprite = sprites.get(i);
-            SpriteInfo1165 info = sprite == null ? null : lc$infos1165.get(sprite.contents().name());
-            if (info == null) continue;
-            places.put(sprite.contents().name(), i);
-            lambda$getLoadedSprites$4(mipLevel, queue, futures, null, info, stitcher.getWidth(), stitcher.getHeight(), sprite.getX(), sprite.getY());
+            if (sprite == null) continue;
+            ResourceLocation name = sprite.contents().name();
+            boolean isMissing = name.equals(MissingTextureAtlasSprite.getLocation());
+            if (isMissing) missing = sprite;
+            places.put(name, i);
+            SpriteInfo1165 info1165 = lc$infos1165.get(name);
+            LegacySpriteInfo1192 info1192 = isMissing ? Atlases1192.missingInfo() : lc$infos1192.get(name);
+            boolean kept = true;
+            if (info1165 != null) {
+                lc$stepRan = false;
+                lambda$getLoadedSprites$4(mipLevel, queue, futures, resourceManager, info1165, lc$width, lc$height, sprite.getX(), sprite.getY());
+                kept = lc$stepRan;
+            }
+            if (info1192 != null) {
+                lc$stepRan = false;
+                lambda$getLoadedSprites$4(mipLevel, (Queue<TextureAtlasSprite>) queue, futures, resourceManager, info1192, lc$width, lc$height, sprite.getX(), sprite.getY());
+                kept &= lc$stepRan;
+            }
+            if (!kept) dropped.add(name);
         }
         CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).join();
         for (TextureAtlasSprite own : queue) {
             Integer place = places.get(own.contents().name());
-            if (place != null) sprites.set(place, own);
+            if (place == null) continue;
+            sprites.set(place, own);
+            dropped.remove(own.contents().name());
         }
+        if (missing != null) for (ResourceLocation name : dropped) sprites.set(places.get(name), missing);
     }
 
     /** 1.16.5 {@code getBasicSpriteInfos}' per-texture step: see the class comment (locals: file, resource, as 1.16's at the PNG header). */
@@ -209,6 +276,13 @@ public abstract class TextureAtlasLegacy1192Mixin implements LegacyAtlasPoints11
     /** 1.16.5 {@code getLoadedSprites}' per-sprite step: 1.21.1's loader made the sprite already, so the copy itself adds nothing (see the class comment). */
     private void lambda$getLoadedSprites$4(int mipLevel, ConcurrentLinkedQueue<TextureAtlasSprite> queue, List<CompletableFuture<?>> futures,
             ResourceManager resourceManager, SpriteInfo1165 info, int atlasWidth, int atlasHeight, int x, int y) {
+        lc$stepRan = true;
+    }
+
+    /** 1.18.2's and 1.19.2's, with their queue and info. */
+    private void lambda$getLoadedSprites$4(int mipLevel, Queue<TextureAtlasSprite> queue, List<CompletableFuture<?>> futures,
+            ResourceManager resourceManager, LegacySpriteInfo1192 info, int atlasWidth, int atlasHeight, int x, int y) {
+        lc$stepRan = true;
     }
 
     /** 1.19.2 {@code getBasicSpriteInfos}: each texture's info through the per-texture step (see the class comment). */
@@ -226,13 +300,26 @@ public abstract class TextureAtlasLegacy1192Mixin implements LegacyAtlasPoints11
     /** 1.19.2 {@code getBasicSpriteInfos}' per-texture step: see the class comment. */
     private void lambda$getBasicSpriteInfos$2(ResourceLocation name, ResourceManager resourceManager, Queue<LegacySpriteInfo1192> queue) {
         ResourceLocation file = getResourceLocation(name);
+        lc$header = null;
+        {
+            // 1.18.2's place: the header read with the resource in hand (locals: file, resource)
+            Resource resource = lc$resource(resourceManager, file).orElse(null);
+            if (resource != null) {
+                try {
+                    lc$header = new PngInfo1165(resource.toString(), lc$bytes(resource));
+                } catch (IOException ioexception) {
+                    LC$LOGGER.error("Using missing texture, unable to load {} : {}", file, ioexception);
+                    return;
+                }
+            }
+        }
         Optional<Resource> optional = lc$resource(resourceManager, file);
         if (optional.isEmpty()) {
             LC$LOGGER.error("Using missing texture, file {} not found", file);
             return;
         }
         Resource resource = optional.get();
-        PngInfo1165 pnginfo = lc$png(file, resource);
+        PngInfo1165 pnginfo = lc$header;
         if (pnginfo == null) return;
         AnimationMetadataSection animationmetadatasection = lc$animation(file, resource);
         if (animationmetadatasection == null) return;
@@ -243,7 +330,17 @@ public abstract class TextureAtlasLegacy1192Mixin implements LegacyAtlasPoints11
 
     /** 1.19.2 {@code getLoadedSprites}: the atlas's stitched sprites (a list mixins may change). */
     private List<TextureAtlasSprite> getLoadedSprites(ResourceManager resourceManager, Stitcher<?> stitcher, int mipLevel) {
-        return lc$stitched;
+        List<TextureAtlasSprite> sprites = lc$stitched;
+        lc$loadSprites(sprites, resourceManager, mipLevel);
+        return sprites;
+    }
+
+    /** The start of the file, which holds the header, so that no stream stays open when a mixin leaves the step there. */
+    @Unique
+    private static InputStream lc$bytes(Resource resource) throws IOException {
+        try (InputStream inputstream = resource.open()) {
+            return new java.io.ByteArrayInputStream(inputstream.readNBytes(64));
+        }
     }
 
     @Unique
@@ -251,17 +348,6 @@ public abstract class TextureAtlasLegacy1192Mixin implements LegacyAtlasPoints11
         Resource found = LC$RESOURCE.get();
         if (found != null) return Optional.of(found);
         return resourceManager == null ? Optional.empty() : resourceManager.getResource(file);
-    }
-
-    @Unique
-    @Nullable
-    private static PngInfo1165 lc$png(ResourceLocation file, Resource resource) {
-        try (InputStream inputstream = resource.open()) {
-            return new PngInfo1165(file.toString(), inputstream);
-        } catch (IOException ioexception) {
-            LC$LOGGER.error("Using missing texture, unable to load {} : {}", file, ioexception);
-            return null;
-        }
     }
 
     @Unique

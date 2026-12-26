@@ -18,6 +18,7 @@ public class SimpleTexture extends AbstractTexture {
     @Override
     public int getGlTextureId() {
         if (pendingLoad && com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
+            pendingLoad = false; // first: a mod's loadTexture may ask for the id itself
             try {
                 loadTexture(null);
             } catch (IOException e) {

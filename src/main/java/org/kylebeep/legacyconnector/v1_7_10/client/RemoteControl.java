@@ -21,11 +21,13 @@ import net.minecraft.world.phys.HitResult;
  * <pre>
  * cmd &lt;slash command&gt;   shot &lt;name&gt;   wait &lt;ticks&gt;   look &lt;yaw&gt; &lt;pitch&gt;   use   forcekey &lt;lwjgl code&gt; [on|off]   useat &lt;x&gt; &lt;y&gt; &lt;z&gt;   mouse &lt;x&gt; &lt;y&gt;   click &lt;x&gt; &lt;y&gt; [button]
  * key &lt;glfw code&gt;   type &lt;text&gt;   close   title   info   quit        (x, y are GUI-scaled coordinates)
+ * newworld [type]   (leave the world and create a new one through the create-world screen; answers "world ready" once the player is in it)
+ * button &lt;0|1|2&gt; [ticks]   (a mouse button through the game's mouse handler, input events included)
  * js &lt;JavaScript&gt;   (the rest of the file, several lines allowed; see DevScript)
  * walk forward|back|left|right [ticks] [sprint]   jump [ticks]   sneak [ticks]   attack [ticks]   slot &lt;0-8&gt;   (play like a player)
  * </pre>
  */
-public final class RemoteControl {
+public final class RemoteControl implements java.util.function.Consumer<Minecraft> {
     private final File in;
     private final File out;
     private String current;      // id of the command in progress
@@ -40,6 +42,11 @@ public final class RemoteControl {
         out.mkdirs();
     }
 
+    @Override
+    public void accept(Minecraft mc) {
+        tick(mc);
+    }
+
     /** Called every client tick. */
     public void tick(Minecraft mc) {
         if (connecting) {
@@ -47,19 +54,34 @@ public final class RemoteControl {
             if (mc.level != null && mc.player != null && mc.getSingleplayerServer() == null && mc.getConnection() != null) {
                 if (++connectTicks > 60) {
                     connecting = false;
-                    switchingServer = false;
+                    WorldScreenshotTest.switchingServer = false;
                     finish("connected " + connectAddress);
                 }
             } else if (mc.screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen screen) {
                 connecting = false;
-                switchingServer = false;
+                WorldScreenshotTest.switchingServer = false;
                 String reason = screen.getTitle().getString();
                 mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
                 finish("connect failed: " + reason);
             } else if (++connectWaited > 20 * 60) {
                 connecting = false;
-                switchingServer = false;
+                WorldScreenshotTest.switchingServer = false;
                 finish("connect failed: not in the server's world after 60 s");
+            }
+            return;
+        }
+        if (newWorld != null) {
+            // after "newworld": the create-world screen is driven, then the player is in the new world
+            if (!newWorldCreated) {
+                newWorldCreated = newWorld.test(mc);
+            } else if (mc.level != null && mc.player != null && mc.screen == null && mc.getSingleplayerServer() != null && ++newWorldTicks > 40) {
+                newWorld = null;
+                finish("world ready");
+                return;
+            }
+            if (++newWorldWaited > 20 * 300) {
+                newWorld = null;
+                finish("error: no new world after 300 s (screen: " + (mc.screen == null ? "none" : mc.screen.getClass().getName()) + ")");
             }
             return;
         }
@@ -128,12 +150,40 @@ public final class RemoteControl {
         waitTicks = Math.max(waitTicks, ticks);
     }
 
+    /** Mouse buttons pressed through the mouse handler; released when done. */
+    private final java.util.List<Integer> heldButtons = new java.util.ArrayList<>();
+
+    /**
+     * A mouse button through the game's mouse handler, as the player's hand presses it: input events first (a gun that fires on the event never sees the
+     * attack and use keys), then the key bound to the button. The unattended client never grabs the mouse ({@link TestWindow}), and the handler and
+     * mods take a click without the grab for the one that grabs it: it counts as grabbed for the call.
+     */
+    private static void mouseButton(Minecraft mc, int button, boolean down) {
+        try {
+            var grabbed = net.minecraft.client.MouseHandler.class.getDeclaredField("mouseGrabbed");
+            grabbed.setAccessible(true);
+            boolean was = grabbed.getBoolean(mc.mouseHandler);
+            var press = net.minecraft.client.MouseHandler.class.getDeclaredMethod("onPress", long.class, int.class, int.class, int.class);
+            press.setAccessible(true);
+            if (mc.screen == null) grabbed.setBoolean(mc.mouseHandler, true);
+            try {
+                press.invoke(mc.mouseHandler, mc.getWindow().getWindow(), button, down ? 1 : 0, 0);
+            } finally {
+                if (mc.screen == null) grabbed.setBoolean(mc.mouseHandler, was);
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("mouse button " + button + ": " + (e.getCause() != null ? e.getCause() : e), e);
+        }
+    }
+
     private void finish(String text) {
         for (var key : held) key.setDown(false);
         held.clear();
         var mc = Minecraft.getInstance();
         for (int key : heldKeys) mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), key, 0, org.lwjgl.glfw.GLFW.GLFW_RELEASE, 0);
         heldKeys.clear();
+        for (int button : heldButtons) mouseButton(mc, button, false);
+        heldButtons.clear();
         try {
             Files.writeString(new File(out, current + ".txt").toPath(), text + "\n");
         } catch (IOException ignored) {
@@ -153,7 +203,7 @@ public final class RemoteControl {
             }
             case "wait" -> waitTicks = Integer.parseInt(a[0]);
             case "shot" -> {
-                mc.gui.getChat().clearMessages(false);
+                if (a.length < 2 || !a[1].equals("chat")) mc.gui.getChat().clearMessages(false); // "shot <name> chat" leaves the chat in the picture
                 pendingShot = a.length > 0 ? a[0] : "shot";
                 shotDelay = 6;
             }
@@ -227,6 +277,13 @@ public final class RemoteControl {
                 if (mc.screen != null) click(mc.screen, x, y, button);
                 waitTicks = 5;
             }
+            // presses a mouse button (0 left, 1 right, 2 middle) in the world as the player's hand does, for a number of ticks: "button 1 3"
+            case "button" -> {
+                int button = Integer.parseInt(a[0]);
+                mouseButton(mc, button, true);
+                heldButtons.add(button);
+                waitTicks = a.length > 1 ? Integer.parseInt(a[1]) : 2;
+            }
             // holds a mouse button (0 left, 1 right, 2 middle) for legacy mods that poll Mouse.isButtonDown: "forcebutton 2 on", "forcebutton 2 off"
             case "forcebutton" -> {
                 org.kylebeep.legacyconnector.core.input.MouseButtons.force(Integer.parseInt(a[0]), !"off".equals(a.length > 1 ? a[1] : "on"));
@@ -241,7 +298,7 @@ public final class RemoteControl {
                 if (mc.screen != null) {
                     int key = Integer.parseInt(a[0]);
                     mc.screen.keyPressed(key, 0, 0);
-                    mc.screen.keyReleased(key, 0, 0);
+                    if (mc.screen != null) mc.screen.keyReleased(key, 0, 0);   // Escape has closed it
                 }
                 waitTicks = 3;
             }
@@ -310,6 +367,20 @@ public final class RemoteControl {
                 }
                 waitTicks = 1;
             }
+            case "newworld" -> {
+                // leaves the world and creates a new one of the given type (default: the test's world type) through the create-world screen,
+                // like the test's first world; finishes once the player is in it. The scenario runner sets the world up afterwards.
+                String type = a.length > 0 ? a[0] : org.kylebeep.legacyconnector.core.flags.Flags.SHOT_WORLD_TYPE.get("minecraft:flat");
+                if (mc.level != null) {
+                    mc.level.disconnect();
+                    mc.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(net.minecraft.network.chat.Component.literal("newworld")));
+                }
+                net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.openFresh(mc, new net.minecraft.client.gui.screens.TitleScreen());
+                newWorld = WorldScreenshotTest.createWorldDriver(type);
+                newWorldCreated = false;
+                newWorldTicks = 0;
+                newWorldWaited = 0;
+            }
             case "reload" -> {
                 // saves and closes the singleplayer world and opens it again (what a player's quit and rejoin does: chunks, entities and
                 // block entities go through their saved form)
@@ -335,7 +406,7 @@ public final class RemoteControl {
                         new net.minecraft.client.multiplayer.ServerData("test server", connectAddress, net.minecraft.client.multiplayer.ServerData.Type.OTHER),
                         false, null);
                 connecting = true;
-                switchingServer = true;
+                WorldScreenshotTest.switchingServer = true;
                 connectTicks = 0;
                 connectWaited = 0;
             }
@@ -348,13 +419,11 @@ public final class RemoteControl {
     }
 
     private boolean reloading;
+    private java.util.function.Predicate<Minecraft> newWorld;   // "newworld" in progress: drives the create-world screen
+    private boolean newWorldCreated;
+    private int newWorldTicks;
+    private int newWorldWaited;
     private boolean connecting;
-    /** True while a "connect" step leaves one world for a server's: the screenshot test must not end the game on that disconnect. */
-    private static volatile boolean switchingServer;
-
-    public static boolean switchingServer() {
-        return switchingServer;
-    }
     private int connectTicks, connectWaited;
     private String connectAddress;
     private int reloadTicks;

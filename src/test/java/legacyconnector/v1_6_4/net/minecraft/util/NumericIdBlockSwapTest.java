@@ -12,6 +12,7 @@ import legacyconnector.v1_7_10.net.minecraft.block.Block;
 import legacyconnector.v1_7_10.net.minecraft.block.material.Material;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemBlock;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,7 @@ import org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge;
  * taken id without clearing it is no replacement (1.6.4 threw; here it moves to a free id). Once registered, the replacement runs in the replaced
  * block's modern hosts and its item block.
  */
+@org.junit.jupiter.api.extension.ExtendWith(org.kylebeep.legacyconnector.NumberTablesReset.class)
 class NumericIdBlockSwapTest {
     private static final IdRegistry.Resolver NO_OBJECTS = new IdRegistry.Resolver() {
         public Object block(String n) { return null; }
@@ -46,6 +48,11 @@ class NumericIdBlockSwapTest {
         Replacement() {
             setHardness(7.0F);
         }
+    }
+
+    @AfterAll
+    static void leaveNoTables() {
+        Ids.forgetForTest();
     }
 
     @BeforeAll

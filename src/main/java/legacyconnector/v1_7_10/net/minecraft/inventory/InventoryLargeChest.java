@@ -15,6 +15,14 @@ public class InventoryLargeChest implements IInventory {
         this.lower = lower == null ? upper : lower;
     }
 
+    public IInventory mcc$upper() {
+        return upper;
+    }
+
+    public IInventory mcc$lower() {
+        return lower;
+    }
+
     @Override
     public int getSizeInventory() {
         return upper.getSizeInventory() + lower.getSizeInventory();

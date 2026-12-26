@@ -326,7 +326,7 @@ public final class LoginExchange {
         @Override
         public void run(java.util.function.Consumer<CustomPacketPayload> sender) {
             Connection connection = listener.getConnection();
-            begin(connection, connection.isMemoryConnection(), id -> net.neoforged.neoforge.network.registration.NetworkRegistry.hasChannel(connection, null, id),
+            begin(connection, connection.isMemoryConnection(), id -> net.neoforged.neoforge.network.registration.NetworkRegistry.hasChannel(connection, null, ChannelIds.payloadId(id)),
                     sender, () -> listener.finishCurrentTask(TASK), afterTicks(TIMEOUT_TICKS), reason -> {
                         // the listener sends the reason to the client before closing, as Forge's login listener did
                         if (listener instanceof net.minecraft.server.network.ServerCommonPacketListenerImpl common) common.disconnect(reason);

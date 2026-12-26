@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -138,7 +139,7 @@ public final class ConfigManager {
     }
 
     private static void sync(Configuration cfg, Class<?> cls, String category) {
-        for (Field f : cls.getDeclaredFields()) {
+        for (Field f : Declared.fields(cls)) {
             int mod = f.getModifiers();
             // an enum's own constants are no options (a config class nests the enum its option fields take)
             if (!Modifier.isPublic(mod) || !Modifier.isStatic(mod) || f.isEnumConstant() || f.isSynthetic() || f.isAnnotationPresent(Config.Ignore.class)) continue;
@@ -205,7 +206,7 @@ public final class ConfigManager {
 
     private static void syncInstance(Configuration cfg, Object holder, String category) throws ReflectiveOperationException {
         cfg.getCategory(category); // the category exists even when it only holds sub-objects (EpicFight's custom_weaponry)
-        for (Field f : holder.getClass().getDeclaredFields()) {
+        for (Field f : Declared.fields(holder.getClass())) {
             int mod = f.getModifiers();
             if (!Modifier.isPublic(mod) || Modifier.isStatic(mod) || f.isAnnotationPresent(Config.Ignore.class)) continue;
             f.setAccessible(true);

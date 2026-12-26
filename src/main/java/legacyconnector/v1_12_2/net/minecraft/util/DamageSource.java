@@ -191,12 +191,7 @@ public class DamageSource {
         protected Boolean computeValue(Class<?> type) {
             // a mod class only: the shim's own sources (EntityDamageSource...) keep the modern message
             for (Class<?> c = type; c != null && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
-                try {
-                    c.getDeclaredMethod("getDeathMessage", EntityLivingBase.class);
-                    return true;
-                } catch (NoSuchMethodException | LinkageError ignored) {
-                    // not declared here
-                }
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declares(c, "getDeathMessage", EntityLivingBase.class)) return true;
             }
             return false;
         }

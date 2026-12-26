@@ -54,7 +54,7 @@ public class EntityPainting extends EntityHanging {
         var p = e.mcc$painting();
         if (p != null) {
             String path = p.getVariant().unwrapKey().map(k -> k.location().getPath()).orElse("");
-            for (EnumArt a : EnumArt.values()) if (a.name().toLowerCase(java.util.Locale.ROOT).equals(path)) return a;
+            for (EnumArt a : EnumArt.values()) if (a.mcc$variant().getPath().equals(path)) return a;
         }
         return e.mcc$art;
     }
@@ -64,7 +64,7 @@ public class EntityPainting extends EntityHanging {
         e.mcc$art = v;
         var p = e.mcc$painting();
         if (p != null) {
-            var id = new net.minecraft.resources.ResourceLocation(v.name().toLowerCase(java.util.Locale.ROOT));
+            var id = v.mcc$variant();
             p.level().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.PAINTING_VARIANT).getHolder(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.PAINTING_VARIANT, id)).ifPresent(h -> {
                 var tag = new net.minecraft.nbt.CompoundTag();
                 p.saveWithoutId(tag);
@@ -134,6 +134,11 @@ public class EntityPainting extends EntityHanging {
             this.sizeY = sizeY;
             this.offsetX = offsetX;
             this.offsetY = offsetY;
+        }
+
+        /** The modern variant of this art. */
+        public net.minecraft.resources.ResourceLocation mcc$variant() {
+            return new net.minecraft.resources.ResourceLocation(this == AZTEC_2 ? "aztec2" : name().toLowerCase(java.util.Locale.ROOT));
         }
     }
 }

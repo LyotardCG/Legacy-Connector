@@ -44,6 +44,24 @@ public class BlockPane extends legacyconnector.v1_7_10.net.minecraft.block.Block
         this.setCreativeTab(legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs.tabDecorations);
     }
 
+    /** 1.4.7: the edge tile in the block's sprite sheet; -1 for panes with named textures. */
+    private int mcc$sideTextureIndex = -1;
+
+    /** 1.2.5-1.4.7 {@code BlockPane(id, texture, sideTexture, material, dropsItself)} (the id is claimed by the caller): both textures are tiles of the block's sheet. */
+    protected BlockPane(int texture, int sideTexture, Material material, boolean dropsItself) {
+        this(material);
+        this.blockIndexInTexture = texture;
+        this.mcc$sideTextureIndex = sideTexture;
+        this.field_150099_b = dropsItself;
+        this.setCreativeTab(legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs.tabDecorations);
+    }
+
+    /** 1.4.7 {@code getSideTextureIndex()}: the edge tile the constructor was given; vanilla's panes answer their tile of terrain.png. */
+    public int mcc$sideTextureIndex() {
+        if (mcc$sideTextureIndex >= 0) return mcc$sideTextureIndex;
+        return Math.max(org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.indexOf(func_150097_e(), true), 0);
+    }
+
     @Override
     public Item getItemDropped(int meta, Random random, int fortune) {
         return !field_150099_b ? null : super.getItemDropped(meta, random, fortune);
@@ -135,7 +153,9 @@ public class BlockPane extends legacyconnector.v1_7_10.net.minecraft.block.Block
 
     /** The edge texture (the top, bottom and ends of the pane). */
     public IIcon func_150097_e() {
-        return field_150102_N != null ? field_150102_N : blockIcon;
+        if (field_150102_N != null) return field_150102_N;
+        if (mcc$sideTextureIndex >= 0) return org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.mcc$icon(this, mcc$sideTextureIndex);
+        return blockIcon;
     }
 
     /** Whether a pane connects to this kind of block: full blocks, glass and other panes. */

@@ -1,0 +1,7 @@
+# see forward/1.16.5/forge-call-rewrites.tsv
+# what Forge for 1.18.2 still had, whose rows stood in an older stage only (tools/dev/audit_forge_rows.py)
+net/neoforged/neoforge/event/EventHooks.onClientSendMessage(Ljava/lang/String;)Ljava/lang/String;	org/kylebeep/legacyconnector/v1_16_5/migrate/Forge1165.onClientSendMessage
+# screen overlay hooks, moved to the client hooks
+net/neoforged/neoforge/event/EventHooks.renderFireOverlay(Lnet/minecraft/world/entity/player/Player;Lcom/mojang/blaze3d/vertex/PoseStack;)Z	org/kylebeep/legacyconnector/v1_20_1/migrate/MemberGapsClient1201.renderFireOverlay
+net/neoforged/neoforge/event/EventHooks.renderWaterOverlay(Lnet/minecraft/world/entity/player/Player;Lcom/mojang/blaze3d/vertex/PoseStack;)Z	org/kylebeep/legacyconnector/v1_20_1/migrate/MemberGapsClient1201.renderWaterOverlay
+net/neoforged/neoforge/event/EventHooks.renderBlockOverlay(Lnet/minecraft/world/entity/player/Player;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/neoforged/neoforge/client/event/RenderBlockScreenEffectEvent$OverlayType;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;)Z	org/kylebeep/legacyconnector/v1_20_1/migrate/MemberGapsClient1201.renderBlockOverlay

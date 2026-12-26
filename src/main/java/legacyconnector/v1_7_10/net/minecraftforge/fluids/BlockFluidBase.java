@@ -196,8 +196,14 @@ public abstract class BlockFluidBase extends Block implements IFluidBlock {
         return tickRate;
     }
 
+    /**
+     * Forge's class had no getIcon: the block's own icon, the one a mod's registerBlockIcons keeps, is what it drew on every side. Only a block that
+     * registered none (1.7.10 drew the missing texture) shows its fluid's icons here.
+     */
     @Override
     public IIcon getIcon(int side, int meta) {
+        IIcon own = super.getIcon(side, meta);
+        if (own != null && !mcc$placeholder(own.getIconName())) return own;
         Fluid fluid = FluidRegistry.getFluid(fluidName);
         if (fluid == null || mcc$inIcon.get()) return null;
         // A fluid whose getStillIcon() asks its own block for the icon (1.6.4 mods did, the block held the icon there) would recurse for ever
@@ -207,6 +213,13 @@ public abstract class BlockFluidBase extends Block implements IFluidBlock {
         } finally {
             mcc$inIcon.set(Boolean.FALSE);
         }
+    }
+
+    /** Vanilla's name for a block that was given no texture ({@code MISSING_ICON_BLOCK_<id>_<name>}), or no name at all. */
+    static boolean mcc$placeholder(String icon) {
+        if (icon == null) return true;
+        String name = icon.toLowerCase(java.util.Locale.ROOT);
+        return name.contains("missing_icon_block_") || name.endsWith("missingno");
     }
 
     private static final ThreadLocal<Boolean> mcc$inIcon = ThreadLocal.withInitial(() -> Boolean.FALSE);
@@ -223,7 +236,14 @@ public abstract class BlockFluidBase extends Block implements IFluidBlock {
 
     @Override
     public int getLightValue(IBlockAccess world, int x, int y, int z) {
-        return maxScaledLight;
+        if (maxScaledLight == 0) return super.getLightValue(world, x, y, z);
+        int meta = world.getBlockMetadata(x, y, z);
+        return (int) (meta / quantaPerBlockFloat * maxScaledLight);
+    }
+
+    /** Whether the light depends on the fluid's level ({@link #getLightValue}). */
+    public boolean mcc$scalesLight() {
+        return maxScaledLight != 0;
     }
 
     @Override

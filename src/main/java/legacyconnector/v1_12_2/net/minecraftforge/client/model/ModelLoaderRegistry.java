@@ -189,6 +189,20 @@ public class ModelLoaderRegistry {
         return java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(REQUESTED)); // not Set.copyOf: see ModelLoader.mcc$itemVariants
     }
 
+    /**
+     * Those of {@link #mcc$requested} that have a model file. A mod's model may name a blockstate file as its dependency without a variant (a wizard's
+     * bookshelves): Forge answered the missing model without a word, the game would report the missing file.
+     */
+    public static Set<ResourceLocation> mcc$requestedFiles(net.minecraft.server.packs.resources.ResourceManager resources) {
+        Set<ResourceLocation> out = new java.util.LinkedHashSet<>();
+        for (ResourceLocation location : mcc$requested()) {
+            String path = location.getPath();
+            if (path.startsWith("builtin/") || resources.getResource(location.mcc$modern().withPath("models/" + path + ".json")).isPresent()) out.add(location);
+            else LOG.debug("No model file for {}, which a mod's model names", location);
+        }
+        return out;
+    }
+
     public static Set<ModelResourceLocation> mcc$requestedVariants() {
         return java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(REQUESTED_VARIANTS)); // not Set.copyOf: see ModelLoader.mcc$itemVariants
     }
@@ -437,7 +451,7 @@ public class ModelLoaderRegistry {
                 int[] xy = rotation == null ? new int[2] : mcc$degrees(rotation);
                 java.util.function.Supplier<IBakedModel> custom = () -> {
                     IBakedModel own = org.kylebeep.legacyconnector.v1_12_2.client.JsonBake1122.bake(location.mcc$modern(), textures, xy[0], xy[1], uvlock, getter);
-                    return own != null ? own : bakeNow();
+                    return withViews(own != null ? own : bakeNow(), state);
                 };
                 if (mc == null || mc.getModelManager() == null) return new LazyBaked(custom);
                 return custom.get();
@@ -446,7 +460,7 @@ public class ModelLoaderRegistry {
                 var getter = bakedTextureGetter;
                 java.util.function.Supplier<IBakedModel> retextured = () -> {
                     IBakedModel own = org.kylebeep.legacyconnector.v1_12_2.client.OrphanVariants1122.bakeRetextured(mrl, textures, uvlock, getter);
-                    return own != null ? own : bakeVariant(state, format, getter);
+                    return own != null ? withViews(own, state) : bakeVariant(state, format, getter);
                 };
                 if (mc == null || mc.getModelManager() == null) return new LazyBaked(retextured);
                 return retextured.get();
@@ -456,7 +470,7 @@ public class ModelLoaderRegistry {
             // baked model has the textures of its json, so the json is baked again with the getter's sprites
             if (location != null && !(location instanceof ModelResourceLocation) && bakedTextureGetter != null && !(bakedTextureGetter instanceof ModelLoader.DefaultTextureGetter)) {
                 IBakedModel own = org.kylebeep.legacyconnector.v1_12_2.client.JsonBake1122.bake(location.mcc$modern(), bakedTextureGetter);
-                if (own != null) return own;
+                if (own != null) return withViews(own, state);
             }
             return bakeVariant(state, format, bakedTextureGetter);
         }
@@ -472,16 +486,25 @@ public class ModelLoaderRegistry {
                 IBakedModel obj = org.kylebeep.legacyconnector.v1_12_2.client.OrphanVariants1122.bakeObj(mrl, state, format, getter);
                 if (obj != null) return obj;
             }
-            return now;
+            return withViews(now, state);
+        }
+
+        /**
+         * The model with the views of the model state it was baked with ({@code new SimpleModelState(transforms)}), as Forge's wrapper of a vanilla model
+         * baked it: a view the state has replaces the model's own, the others stay.
+         */
+        private static IBakedModel withViews(IBakedModel baked, IModelState state) {
+            if (baked == null || state == null) return baked;
+            var views = PerspectiveMapWrapper.getTransforms(state);
+            return views.isEmpty() ? baked : new StateViews(baked, views);
         }
 
         private IBakedModel bakeNow() {
             if (location == null) return mcc$missingBaked();
             if (location instanceof ModelResourceLocation mrl) {
-                var baking = org.kylebeep.legacyconnector.v1_12_2.client.CustomModels1122.baking();
-                if (baking != null) {
+                if (org.kylebeep.legacyconnector.v1_12_2.client.CustomModels1122.baking() != null) {
                     for (var modern : org.kylebeep.legacyconnector.v1_12_2.client.Models1122.modernLocations(mrl)) {
-                        var found = baking.get(modern);
+                        var found = org.kylebeep.legacyconnector.v1_12_2.client.CustomModels1122.bakingModel(modern);
                         if (found != null) return org.kylebeep.legacyconnector.v1_12_2.client.Models1122.legacy(found);
                     }
                 }
@@ -494,11 +517,29 @@ public class ModelLoaderRegistry {
                 return game;
             }
             var key = (location.mcc$modern());
-            var baking = org.kylebeep.legacyconnector.v1_12_2.client.CustomModels1122.baking();
-            var modern = baking != null ? baking.get(key) : null;
+            var modern = org.kylebeep.legacyconnector.v1_12_2.client.CustomModels1122.bakingModel(key);
             if (modern == null) modern = net.minecraft.client.Minecraft.getInstance().getModelManager().getModel(key);
             if (modern == null) modern = org.kylebeep.legacyconnector.v1_12_2.client.Models1122.missingModern();
             return org.kylebeep.legacyconnector.v1_12_2.client.Models1122.legacy(modern);
+        }
+    }
+
+    /** A baked model whose model state has transforms for some display types. */
+    static final class StateViews extends BakedModelWrapper<IBakedModel> {
+        private final com.google.common.collect.ImmutableMap<legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ItemCameraTransforms.TransformType,
+                legacyconnector.v1_12_2.net.minecraftforge.common.model.TRSRTransformation> views;
+
+        StateViews(IBakedModel baked,
+                com.google.common.collect.ImmutableMap<legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ItemCameraTransforms.TransformType,
+                        legacyconnector.v1_12_2.net.minecraftforge.common.model.TRSRTransformation> views) {
+            super(baked);
+            this.views = views;
+        }
+
+        @Override
+        public org.apache.commons.lang3.tuple.Pair<? extends IBakedModel, javax.vecmath.Matrix4f> handlePerspective(
+                legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ItemCameraTransforms.TransformType type) {
+            return views.containsKey(type) ? PerspectiveMapWrapper.handlePerspective(this, views, type) : super.handlePerspective(type);
         }
     }
 
@@ -550,6 +591,18 @@ public class ModelLoaderRegistry {
         @Override
         public legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ItemCameraTransforms getItemCameraTransforms() {
             return get().getItemCameraTransforms();
+        }
+
+        @Override
+        public boolean isAmbientOcclusion(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+            return get().isAmbientOcclusion(state);
+        }
+
+        /** The model's own handler: a mod loader's model answers its transforms here only. */
+        @Override
+        public org.apache.commons.lang3.tuple.Pair<? extends IBakedModel, javax.vecmath.Matrix4f> handlePerspective(
+                legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ItemCameraTransforms.TransformType type) {
+            return get().handlePerspective(type);
         }
     }
 

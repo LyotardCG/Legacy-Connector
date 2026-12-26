@@ -38,6 +38,7 @@ public final class MixinSelfCheck {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Mixins");
     static final List<String> CONFIGS = List.of("legacyconnector.mixins.json", "legacyconnector.compat.mixins.json", "legacyconnector.mixinextras.mixins.json");
     private static final String HOOK_DESC = Type.getDescriptor(CoremodHook.class);
+    private static final String REPORT_DESC = Type.getDescriptor(ReportUnapplied.class);
     private static final Set<String> INJECTORS = Set.of("Inject", "Redirect", "ModifyArg", "ModifyArgs", "ModifyConstant", "ModifyVariable", "WrapOperation", "WrapMethod",
             "ModifyExpressionValue", "ModifyReturnValue", "WrapWithCondition", "ModifyReceiver");
     /** {@code inject$zzz000$name}, {@code wrapOperation$zzz001$legacyconnector$name}: prefix, 3 letters of the class id, 3 hex digits of the method id. */
@@ -195,8 +196,10 @@ public final class MixinSelfCheck {
     static MixinDesc describe(ClassNode mixin, boolean clientOnly, boolean serverOnly) {
         List<String> targets = new ArrayList<>();
         boolean hook = false;
+        boolean report = false;
         for (AnnotationNode a : annotations(mixin)) {
             if (HOOK_DESC.equals(a.desc)) hook = true;
+            if (REPORT_DESC.equals(a.desc)) report = true;
             if (!"Lorg/spongepowered/asm/mixin/Mixin;".equals(a.desc) || a.values == null) continue;
             for (int i = 0; i + 1 < a.values.size(); i += 2) {
                 String key = (String) a.values.get(i);
@@ -223,7 +226,7 @@ public final class MixinSelfCheck {
                     for (int i = 0; i + 1 < a.values.size(); i += 2) {
                         Object key = a.values.get(i), val = a.values.get(i + 1);
                         if ("method".equals(key) && val instanceof List<?> l) for (Object o : l) methods.add(String.valueOf(o));
-                        if ("require".equals(key) && val instanceof Integer r && r == 0) optional = true;
+                        if ("require".equals(key) && val instanceof Integer r && r == 0) optional = !report;
                         if ("at".equals(key)) atOwners(val, atOwners);
                     }
                 }

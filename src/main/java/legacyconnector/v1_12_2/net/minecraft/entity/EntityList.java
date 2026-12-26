@@ -3,6 +3,7 @@ package legacyconnector.v1_12_2.net.minecraft.entity;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.EntityEntry;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.ForgeRegistries;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /** Entity names: registered entries by class, vanilla entity classes by their class name ("EntityCow" is "minecraft:cow"). */
 public class EntityList {
@@ -140,6 +141,8 @@ public class EntityList {
     /** A spawn egg's entity and colours. */
     public static class EntityEggInfo {
         public final ResourceLocation spawnedID;
+        /** 1.8 Forge: the entity's name, whether it was given by name or by id (null when nothing has the id). */
+        public final String name;
         public final int primaryColor;
         public final int secondaryColor;
         /** The statistics of killing this kind of entity and of being killed by it. */
@@ -159,15 +162,45 @@ public class EntityList {
 
         public EntityEggInfo(ResourceLocation id, int primaryColor, int secondaryColor) {
             this.spawnedID = id;
+            this.name = id == null ? null : mcc$eggName(id);
             this.primaryColor = primaryColor;
             this.secondaryColor = secondaryColor;
-            String name = id == null ? "unknown" : id.getPath();
-            var entityName = new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentTranslation("entity." + name + ".name");
-            this.killEntityStat = new legacyconnector.v1_12_2.net.minecraft.stats.StatBase("stat.killEntity." + name,
+            String path = id == null ? "unknown" : id.getPath();
+            var entityName = new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentTranslation("entity." + path + ".name");
+            this.killEntityStat = new legacyconnector.v1_12_2.net.minecraft.stats.StatBase("stat.killEntity." + path,
                     new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentTranslation("stat.entityKill", entityName));
-            this.entityKilledByStat = new legacyconnector.v1_12_2.net.minecraft.stats.StatBase("stat.entityKilledBy." + name,
+            this.entityKilledByStat = new legacyconnector.v1_12_2.net.minecraft.stats.StatBase("stat.entityKilledBy." + path,
                     new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentTranslation("stat.entityKilledBy", entityName));
         }
+    }
+
+    private static String mcc$eggName(ResourceLocation id) {
+        String old = null;
+        try {
+            Class<? extends Entity> cls = getClass(id);
+            old = cls == null ? null : org.kylebeep.legacyconnector.v1_9_4.bridge.Redirects194.CLASS_TO_NAME.get(cls);
+        } catch (RuntimeException | LinkageError e) {
+            // eggs are made while the registry still fills
+        }
+        return old != null ? old : id.getPath();
+    }
+
+    /** 1.8's {@code idToClassMapping}: the entity classes by numeric id ({@code EntityIds189}); putting a class links it to the id. */
+    @Deprecated
+    public static java.util.Map<Integer, Class<?>> ID_TO_CLASS;
+
+    public static java.util.Map<Integer, Class<?>> mcc$get$ID_TO_CLASS() {
+        return org.kylebeep.legacyconnector.v1_8_9.bridge.EntityIds189.ID_TO_CLASS;
+    }
+
+    /** 1.8: links the class to the numeric id and the name, with the colours of its spawn egg; refuses what is taken, as 1.8 did. */
+    public static void addMapping(Class<? extends Entity> cls, String name, int id, int primary, int secondary) {
+        addMapping(cls, name, id);
+        ((java.util.Map) ENTITY_EGGS).put(id, new EntityEggInfo(id, primary, secondary));
+    }
+
+    public static void addMapping(Class<? extends Entity> cls, String name, int id) {
+        org.kylebeep.legacyconnector.v1_8_9.bridge.EntityIds189.add(cls, name, id);
     }
 
     /** Answers of {@link #getKey(Class)} for the registry state they were computed from (its snapshot list changes with every registration). */
@@ -214,9 +247,14 @@ public class EntityList {
         return getKey(entity.getClass());
     }
 
+    /** The name of the entity's registry entry ("Zombie", a mod's own), not its id; null for a player and what is not registered. */
     public static String getEntityString(Entity entity) {
-        ResourceLocation key = getKey(entity);
-        return key == null ? null : key.toString();
+        if (entity == null || entity instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer) return null;
+        var modern = entity.mcc$entity;
+        // a view of a game's entity: by its type, as several types can share a view's class
+        ResourceLocation key = modern != null && !(modern instanceof org.kylebeep.legacyconnector.v1_12_2.entity.Host1122)
+                ? org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.legacyEntityKey(modern.getType()) : getKey(entity);
+        return key == null ? null : getTranslationName(key);
     }
 
     public static Class<? extends Entity> getClass(ResourceLocation name) {
@@ -288,7 +326,7 @@ public class EntityList {
             if (e.getEntityClass() == clazz && !"minecraft".equals(e.getRegistryName().getNamespace())) return createEntityByIDFromName(e.getRegistryName(), world);
         }
         try {
-            var ctor = clazz.getConstructor(legacyconnector.v1_12_2.net.minecraft.world.World.class);
+            var ctor = Declared.publicConstructor(clazz, legacyconnector.v1_12_2.net.minecraft.world.World.class);
             return ctor.newInstance(world);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             return null;
@@ -345,5 +383,33 @@ public class EntityList {
     /** Forge: whether the entity is registered under that name. */
     public static boolean isMatchingName(Entity entity, ResourceLocation name) {
         return entity != null && name != null && name.equals(getKey(entity));
+    }
+
+    /** 1.8: the name of a numeric entity id. */
+    public static String getStringFromID(int id) {
+        Class<? extends Entity> cls = getClassFromID(id);
+        ResourceLocation key = cls == null ? null : getKey(cls);
+        return key == null ? null : getTranslationName(key);
+    }
+
+    // ------------------------------------------------------------------ by old name (1.8 to 1.10)
+
+    /** The numeric id of an old name; an unknown one gave the pig's. */
+    public static int getIDFromString(String name) {
+        Class<?> cls = org.kylebeep.legacyconnector.v1_9_4.bridge.Redirects194.NAME_TO_CLASS.get(name);
+        int id = cls == null ? -1 : getID(cls.asSubclass(Entity.class));
+        return id < 0 ? 90 : id;
+    }
+
+    public static int getEntityID(Entity entity) {
+        return entity == null ? 0 : Math.max(0, getID(entity.getClass()));
+    }
+
+    public static boolean isRegistered(String name) {
+        return "LightningBolt".equals(name) || org.kylebeep.legacyconnector.v1_9_4.bridge.Redirects194.NAME_TO_CLASS.containsKey(name);
+    }
+
+    public static Entity createEntityByIDFromName(String name, legacyconnector.v1_12_2.net.minecraft.world.World world) {
+        return org.kylebeep.legacyconnector.v1_9_4.bridge.Redirects194.createEntityByName(name, world);
     }
 }

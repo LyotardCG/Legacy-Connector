@@ -126,7 +126,6 @@ v1_7_10.bridge.GenerationFarReads	TABLES	ok	2026-12-12 thread check: created und
 v1_7_10.adapter.GenerationTiles	KEPT	ok	2026-12-12 thread check: synchronized methods
 v1_7_10.bridge.RawStorageWrites	*	ok	2026-12-12 thread check: writes are refused off the server thread; the maps are the server thread's
 v1_7_10.bridge.CoremodSitesRender	TILE_VIEWS	ok	2026-12-12 thread check: block entity renderer hooks, render thread only
-core.flatten.VanillaFlattening	FIXED_IDS	ok	2026-12-12 thread check: read and written inside synchronized item()/saveFixedItems()
 core.NameMappings	SUBTYPES	ok	2026-12-12 thread check: under the ALIASES lock
 v1_12_2.bridge.Vanilla1122	CONCRETE	ok	2026-12-12 thread check: synchronized concreteSubclass
 v1_7_10.net.minecraft.world.gen.layer.IntCache	*	ok	2026-12-12 thread check: fresh arrays per request (no shared pool)

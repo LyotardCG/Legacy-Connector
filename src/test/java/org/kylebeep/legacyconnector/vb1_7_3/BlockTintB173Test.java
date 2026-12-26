@@ -41,6 +41,8 @@ class BlockTintB173Test {
         block.setBoundingBox(.25F,0,0,.75F,.5F,1);var inset=model(block);tintedFaces(inset);
         assertEquals(4,inset.getAsJsonArray("elements").get(0).getAsJsonObject().getAsJsonArray("from").get(0).getAsInt());
         assertEquals(8,inset.getAsJsonArray("elements").get(0).getAsJsonObject().getAsJsonArray("to").get(1).getAsInt());
-        var plain=model(block(Block.class));assertEquals("minecraft:block/cube",plain.get("parent").getAsString());assertFalse(plain.has("elements"));
+        // a full cube has its textures laid as Beta laid them: the modern cube turns the bottom
+        var plain=model(block(Block.class));assertEquals("minecraft:block/block",plain.get("parent").getAsString());
+        assertEquals("[0.0,16.0,16.0,0.0]",plain.getAsJsonArray("elements").get(0).getAsJsonObject().getAsJsonObject("faces").getAsJsonObject("down").getAsJsonArray("uv").toString());
     }
 }

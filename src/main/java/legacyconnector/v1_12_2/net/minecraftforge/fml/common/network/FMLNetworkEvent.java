@@ -49,6 +49,35 @@ public class FMLNetworkEvent<T extends INetHandler> extends Event {
         }
     }
 
+    /**
+     * The other end named channels it listens to ("REGISTER") or no longer does ("UNREGISTER"). FML sent its own list while connecting; the layer's
+     * connections have no such list, so the event comes for the packets mods and server plugins send themselves.
+     */
+    public static class CustomPacketRegistrationEvent<S extends INetHandler> extends FMLNetworkEvent<S> {
+        private final com.google.common.collect.ImmutableSet<String> registrations;
+        private final String operation;
+        private final Side side;
+
+        public CustomPacketRegistrationEvent(NetworkManager manager, java.util.Set<String> registrations, String operation, Side side, Class<S> type) {
+            super(type.cast(manager.getNetHandler()), type, manager);
+            this.registrations = com.google.common.collect.ImmutableSet.copyOf(registrations);
+            this.side = side;
+            this.operation = operation;
+        }
+
+        public com.google.common.collect.ImmutableSet<String> getRegistrations() {
+            return registrations;
+        }
+
+        public String getOperation() {
+            return operation;
+        }
+
+        public Side getSide() {
+            return side;
+        }
+    }
+
     public static class ServerConnectionFromClientEvent extends FMLNetworkEvent<INetHandler> {
         private final boolean isLocal;
 

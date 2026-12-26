@@ -15,7 +15,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
  * Cactus (1.7.10 {@code BlockCactus}): grows up to three high on sand, hurts what touches it, breaks when a neighbour is solid.
  * The vanilla wrapper keeps the modern cactus' own behaviour; this logic runs for a mod's cactus subclass.
  */
-public class BlockCactus extends Block {
+public class BlockCactus extends Block implements legacyconnector.v1_7_10.net.minecraftforge.common.IPlantable {
     private IIcon field_150041_a;
     private IIcon field_150040_b;
 
@@ -127,5 +127,20 @@ public class BlockCactus extends Block {
             return;
         }
         entity.attackEntityFrom(DamageSource.cactus, 1.0F);
+    }
+
+    @Override
+    public legacyconnector.v1_7_10.net.minecraftforge.common.EnumPlantType getPlantType(legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess world, int x, int y, int z) {
+        return legacyconnector.v1_7_10.net.minecraftforge.common.EnumPlantType.Desert;
+    }
+
+    @Override
+    public Block getPlant(legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess world, int x, int y, int z) {
+        return this;
+    }
+
+    @Override
+    public int getPlantMetadata(legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess world, int x, int y, int z) {
+        return -1;
     }
 }

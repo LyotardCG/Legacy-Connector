@@ -1,10 +1,11 @@
 package org.kylebeep.legacyconnector.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.util.Map;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -35,9 +36,9 @@ public abstract class ClientExtensionsDuplicateMixin {
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    @Redirect(method = "register", at = @At(value = "INVOKE", target = "Ljava/util/Map;put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"), require = 0)
-    private static Object legacyconnector$keepLegacy(Map target, Object object, Object extensions) {
-        Object old = target.put(object, extensions);
+    @WrapOperation(method = "register", at = @At(value = "INVOKE", target = "Ljava/util/Map;put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"), require = 0)
+    private static Object legacyconnector$keepLegacy(Map target, Object object, Object extensions, Operation<Object> original) {
+        Object old = original.call(target, object, extensions);
         if (old == null || old == extensions) return null;
         if (legacyconnector$early) return null; // one object's own initializeClient accepted twice: the last wins, as on Forge
         boolean oldOurs = legacyconnector$ours(old), newOurs = legacyconnector$ours(extensions);

@@ -122,6 +122,13 @@ public class Mouse {
         return getDY();
     }
 
+    /** LWJGL 2's {@code setGrabbed} dropped the movement and wheel counted so far, which happened whenever a screen opened over the game. */
+    public static void mcc$resetMotion() {
+        wheel = 0;
+        lastX = Double.NaN;
+        lastY = Double.NaN;
+    }
+
     public static int getDWheel() {
         int w = wheel;
         wheel = 0;

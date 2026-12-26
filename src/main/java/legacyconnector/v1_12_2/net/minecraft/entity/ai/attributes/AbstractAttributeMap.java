@@ -80,6 +80,11 @@ public abstract class AbstractAttributeMap {
             IAttributeInstance modern = mcc$modernInstance(local.getAttribute());
             out.add(modern != null ? modern : local);
         }
+        // a view of a vanilla mob registered none itself: those its modern entity has
+        for (IAttribute vanilla : legacyconnector.v1_12_2.net.minecraft.entity.SharedMonsterAttributes.mcc$vanilla()) {
+            IAttributeInstance modern = attributesByName.containsKey(vanilla.getName()) ? null : mcc$modernInstance(vanilla);
+            if (modern != null) out.add(modern);
+        }
         return out;
     }
 

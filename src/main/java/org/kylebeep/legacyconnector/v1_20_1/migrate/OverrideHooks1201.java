@@ -18,7 +18,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
 
 /**
@@ -55,9 +54,10 @@ public final class OverrideHooks1201 {
         for (EquipmentSlot slot : Slots.SLOTS) {
             Multimap<Attribute, AttributeModifier> map = source.apply(slot);
             if (map == null) continue;
-            for (Map.Entry<Attribute, AttributeModifier> e : map.entries()) {
-                if (e.getKey() == null || e.getValue() == null) continue;
-                slots.computeIfAbsent(List.of(e.getKey(), e.getValue()), k -> EnumSet.noneOf(EquipmentSlot.class)).add(slot);
+            for (Map.Entry<?, AttributeModifier> e : map.entries()) {
+                Object key = attribute(e.getKey());
+                if (key == null || e.getValue() == null) continue;
+                slots.computeIfAbsent(List.of(key, e.getValue()), k -> EnumSet.noneOf(EquipmentSlot.class)).add(slot);
             }
         }
         ItemAttributeModifiers.Builder out = ItemAttributeModifiers.builder();
@@ -73,6 +73,13 @@ public final class OverrideHooks1201 {
         return out.build();
     }
 
+    /** The attribute of a modifier map's key: itself, or up to 1.15.2 its name (null when nothing has that name). */
+    static Object attribute(Object key) {
+        if (!(key instanceof String name)) return key;
+        var found = org.kylebeep.legacyconnector.v1_15_2.migrate.AttributeNames1152.find(name);
+        return found == null ? null : found.value();
+    }
+
     private static final java.util.Set<Class<?>> FAILED_ATTRIBUTES = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /**
@@ -85,7 +92,7 @@ public final class OverrideHooks1201 {
         ItemStack stack = event.getItemStack();
         var item = stack.getItem();
         if (!(item instanceof LegacyStackAttributeSource) && !(item instanceof LegacyAttributeSource)) return;
-        if (stack.getComponentsPatch().get(DataComponents.ATTRIBUTE_MODIFIERS) != null) return;
+        if (ItemTagKeys.ownModifiers(stack)) return; // a component that only hides the default ones is not the stack's own
         if (FAILED_ATTRIBUTES.contains(item.getClass())) return;
         try {
             ItemAttributeModifiers modifiers;
@@ -126,23 +133,38 @@ public final class OverrideHooks1201 {
         }
     }
 
+    /** The body of {@code Item.getRarity(ItemStack)}: the item's rarity, a step higher when the stack is enchanted. */
+    public static Rarity stackRarity(ItemStack stack) {
+        return enchantedRarity(stack.getOrDefault(net.minecraft.core.component.DataComponents.RARITY, Rarity.COMMON), stack.isEnchanted());
+    }
+
+    static Rarity enchantedRarity(Rarity rarity, boolean enchanted) {
+        if (!enchanted) return rarity;
+        return switch (rarity) {
+            case COMMON, UNCOMMON -> Rarity.RARE;
+            case RARE -> Rarity.EPIC;
+            default -> rarity;
+        };
+    }
+
+    /**
+     * {@code ItemStack.getRarity} after legacy hooks of {@code Item.getRarity(stack)}: the item's put-back method answers, {@code rarity} stays when no hook
+     * changed its answer (so what 1.21.1 mods made of it is kept). An item with its own override never ran the base method, unless the override called it.
+     */
+    public static Rarity hookedRarity(ItemStack stack, Rarity rarity) {
+        if (stack.isEmpty() || stack.getItem() instanceof LegacyRaritySource && IN_RARITY.get() != stack) return rarity;
+        return stack.getItem() instanceof LegacyRarityPoint point ? changed(rarity, stackRarity(stack), point.lc$getRarity(stack)) : rarity;
+    }
+
+    static Rarity changed(Rarity now, Rarity plain, Rarity hooked) {
+        return hooked == null || hooked == plain ? now : hooked;
+    }
+
     // ------------------------------------------------------------------ LivingEntity.getMobType()
 
     /** The result adapter of the {@code getMobType} to {@code isInvertedHealAndHarm} bridge: only undead mobs were healed by harming and harmed by healing. */
     public static boolean invertsHealAndHarm(LegacyMobType type) {
         return type == LegacyMobType.UNDEAD;
-    }
-
-    // ------------------------------------------------------------------ riding offsets
-
-    /** The passenger attachment point 1.21.1 asks for: where the mod's {@code getPassengersRidingOffset()} put the seat above the vehicle's position. */
-    public static Vec3 seatAbove(double offset) {
-        return new Vec3(0.0D, offset, 0.0D);
-    }
-
-    /** The vehicle attachment point 1.21.1 asks of a passenger: the mod's {@code getMyRidingOffset()} moved the rider's feet by that much (positive = up). */
-    public static Vec3 vehiclePointBelow(double offset) {
-        return new Vec3(0.0D, -offset, 0.0D);
     }
 
     // ------------------------------------------------------------------ Entity.lerpTo, Mob.canBeLeashed

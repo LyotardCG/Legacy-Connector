@@ -40,11 +40,19 @@ public class SlotFurnaceOutput extends Slot {
     /** The experience of the smelted items (fractions by chance) as orbs at the player, and the smelted event. */
     @Override
     protected void onCrafting(ItemStack stack) {
+        stack.onCrafting(player.getEntityWorld(), player, removeCount);
+        mcc$experience(player, stack, removeCount);
+        removeCount = 0;
+        var modern = player.mcc$player();
+        if (modern != null) net.minecraftforge.event.EventHooks.firePlayerSmeltedEvent(modern, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack));
+    }
+
+    /** The experience of {@code taken} smelted items, as orbs at the player. */
+    public static void mcc$experience(EntityPlayer player, ItemStack stack, int taken) {
         var world = player.getEntityWorld();
-        stack.onCrafting(world, player, removeCount);
         var modern = player.mcc$player();
         if (world != null && !world.isRemote && modern != null && modern.level() instanceof net.minecraft.server.level.ServerLevel level) {
-            int i = removeCount;
+            int i = taken;
             float f = legacyconnector.v1_12_2.net.minecraft.item.crafting.FurnaceRecipes.instance().getSmeltingExperience(stack);
             if (f == 0.0F) {
                 i = 0;
@@ -55,7 +63,5 @@ public class SlotFurnaceOutput extends Slot {
             }
             if (i > 0) net.minecraft.world.entity.ExperienceOrb.award(level, modern.position(), i);
         }
-        removeCount = 0;
-        if (modern != null) net.minecraftforge.event.ForgeEventFactory.firePlayerSmeltedEvent(modern, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack));
     }
 }

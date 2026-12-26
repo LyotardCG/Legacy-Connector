@@ -43,9 +43,10 @@ public abstract class LegacyTagWrapper1152<T> implements Tag1171.Named<T> {
         return tag.getValues();
     }
 
-    /** 1.15's {@code getSource()}: the entries the tag was built from; the values stand in for them. */
+    /** 1.15's {@code getSource()}: the entries the tag was built from ({@link TagSources1152}). */
+    @SuppressWarnings("unchecked")
     public Collection<T> getSource() {
-        return tag.getValues();
+        return (Collection<T>) TagSources1152.of(tag);
     }
 
     @Override
@@ -63,12 +64,22 @@ public abstract class LegacyTagWrapper1152<T> implements Tag1171.Named<T> {
         public Items(ResourceLocation id) {
             super(Tags1171.itemOptional(id));
         }
+
+        @Override
+        public boolean contains(Item value) {
+            return super.contains(value);
+        }
     }
 
     /** 1.15's {@code BlockTags.Wrapper}. */
     public static class Blocks extends LegacyTagWrapper1152<Block> {
         public Blocks(ResourceLocation id) {
             super(Tags1171.blockOptional(id));
+        }
+
+        @Override
+        public boolean contains(Block value) {
+            return super.contains(value);
         }
     }
 
@@ -77,12 +88,22 @@ public abstract class LegacyTagWrapper1152<T> implements Tag1171.Named<T> {
         public Fluids(ResourceLocation id) {
             super(Tags1171.fluidOptional(id));
         }
+
+        @Override
+        public boolean contains(Fluid value) {
+            return super.contains(value);
+        }
     }
 
     /** 1.15's {@code EntityTypeTags.Wrapper}. */
     public static class EntityTypes extends LegacyTagWrapper1152<EntityType<?>> {
         public EntityTypes(ResourceLocation id) {
             super(Tags1171.entityTypeOptional(id));
+        }
+
+        @Override
+        public boolean contains(EntityType<?> value) {
+            return super.contains(value);
         }
     }
 
@@ -93,7 +114,7 @@ public abstract class LegacyTagWrapper1152<T> implements Tag1171.Named<T> {
 
     /** 1.15's {@code Tag.getSource()} on any tag. */
     public static Collection<?> source(Tag1171<?> tag) {
-        return tag.getValues();
+        return TagSources1152.of(tag);
     }
 
     // 1.15's tag constants (BlockTags.LEAVES, Tags.Items.INGOTS ...) were typed Tag; the 1.17.1 stage's helpers answer them by name (gen_tag_fields_1152.py)
@@ -124,5 +145,23 @@ public abstract class LegacyTagWrapper1152<T> implements Tag1171.Named<T> {
 
     public static Tag1171<?> forgeFluidField(String name) {
         return org.kylebeep.legacyconnector.v1_17_1.migrate.Tags1171.forgeFluidField(name);
+    }
+
+    // BlockTags.bind(name) and its siblings
+
+    public static Tag1171<?> blockBind(String id) {
+        return org.kylebeep.legacyconnector.v1_17_1.migrate.Tags1171.blockBind(id);
+    }
+
+    public static Tag1171<?> itemBind(String id) {
+        return org.kylebeep.legacyconnector.v1_17_1.migrate.Tags1171.itemBind(id);
+    }
+
+    public static Tag1171<?> fluidBind(String id) {
+        return org.kylebeep.legacyconnector.v1_17_1.migrate.Tags1171.fluidBind(id);
+    }
+
+    public static Tag1171<?> entityTypeBind(String id) {
+        return org.kylebeep.legacyconnector.v1_17_1.migrate.Tags1171.entityTypeBind(id);
     }
 }

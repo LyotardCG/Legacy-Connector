@@ -2,6 +2,7 @@ package org.kylebeep.legacyconnector.v1_12_2;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonArray;
@@ -117,5 +118,36 @@ class ForgeItemTransform1122Test {
         // a block state of the same file never takes the inventory variant
         JsonObject oven = Assets1122.itemModelOfVariant(file, "test:device", "type=furnace");
         assertFalse(oven.getAsJsonObject("textures").has("front"));
+    }
+
+    @Test
+    void aVariantNamingOnlyAModelDrawsThatModel() {
+        // IC2's ic2:te: each type names a model whose file holds the textures; its items' mesh definition names these variants (#504)
+        JsonObject file = JsonParser.parseString("{\"forge_marker\":1,\"variants\":{\"type\":{\"itnt\":{\"model\":\"test:explosive/itnt\"},"
+                + "\"flat\":{\"model\":\"forge:item-layer\"}},\"facing\":{\"north\":{},\"south\":{\"y\":180}}}}").getAsJsonObject();
+        JsonObject model = Assets1122.itemModelOfVariant(file, "test:te", "facing=north,type=itnt");
+        assertEquals("test:block/explosive/itnt", model.get("parent").getAsString());
+        assertFalse(model.has("textures"));
+        // a layered item still needs the sprites its variant names
+        assertNull(Assets1122.itemModelOfVariant(file, "test:te", "facing=north,type=flat"));
+    }
+
+    @Test
+    void aVariantNamingALoadersModelIsLeftToTheLoader() {
+        // The Betweenlands' barrel: "internal/" models have no file, the mod's model loader makes them (#316)
+        JsonObject file = JsonParser.parseString("{\"forge_marker\":1,\"defaults\":{\"model\":\"test:internal/barrel\"},\"variants\":{\"facing\":{\"north\":{}},"
+                + "\"inventory\":{\"model\":\"test:internal/barrel\",\"transform\":{\"scale\":0.5}}}}").getAsJsonObject();
+        assertNull(Assets1122.itemModelOfVariant(file, "test:barrel", "inventory"));
+    }
+
+    @Test
+    void aFluidVariantNamesItsFluid() {
+        // IC2's fluid.json: defaults forge:fluid, each type names its fluid in "custom" (#504)
+        JsonObject file = JsonParser.parseString("{\"forge_marker\":1,\"defaults\":{\"model\":\"forge:fluid\",\"transform\":\"forge:default-item\"},"
+                + "\"variants\":{\"type\":{\"coolant\":{\"custom\":{\"fluid\":\"ic2coolant\"}},\"air\":{\"custom\":{\"fluid\":\"ic2air\"}}}}}").getAsJsonObject();
+        assertEquals("ic2coolant", Assets1122.fluidOfVariant(file, "type=coolant"));
+        assertEquals("ic2air", Assets1122.fluidOfVariant(file, "type=air"));
+        JsonObject cube = JsonParser.parseString("{\"variants\":{\"normal\":{\"model\":\"test:cube\"}}}").getAsJsonObject();
+        assertNull(Assets1122.fluidOfVariant(cube, "normal"));
     }
 }

@@ -50,6 +50,41 @@ public final class CoremodHookScan {
      * patch of that class.
      */
     public static List<Change> changes(LegacyCoreModTransformers transformers, Path vanillaJar, String mc, ForgeBinPatches forge) throws IOException {
+        OldClasses old = oldClasses(vanillaJar, mc, forge);
+        Map<String, byte[]> vanilla = old.classes();
+        Remapper srg = old.srg();
+        List<Change> out = new ArrayList<>();
+        for (var e : vanilla.entrySet()) {
+            String obf = e.getKey();
+            String deobf = srg.map(obf);
+            byte[] original = e.getValue();
+            byte[] originalSrg = remap(original, srg);
+            Map<String, Boolean> seen = new HashMap<>();
+            transformers.applyToVanilla(obf.replace('/', '.'), deobf.replace('/', '.'), original, false, mc, true, (name, result) -> {
+                seen.put(name, true);
+                out.add(new Change(name, deobf, true, node(originalSrg), node(remap(result, srg))));
+            });
+            transformers.applyToVanilla(deobf.replace('/', '.'), deobf.replace('/', '.'), originalSrg, false, mc, false, (name, result) -> {
+                if (seen.put(name, true) == null) out.add(new Change(name, deobf, false, node(originalSrg), node(result)));
+            });
+            // a plugin without a sorting index whose transformer still expects the deobfuscated class under its obfuscated name
+            if (!obf.equals(deobf)) transformers.applyToVanilla(obf.replace('/', '.'), deobf.replace('/', '.'), originalSrg, false, mc, false, (name, result) -> {
+                if (seen.put(name, true) == null) out.add(new Change(name, deobf, false, node(originalSrg), node(result)));
+            });
+            // sorted after the deobfuscation: once, the class in SRG names under the name it has in the jar (some run only once per class)
+            byte[] forgeSrg = Forge1122ScanOverlay.apply(mc, deobf, originalSrg);
+            transformers.applyToVanilla(obf.replace('/', '.'), deobf.replace('/', '.'), forgeSrg, true, mc, false, (name, result) -> {
+                out.add(new Change(name, deobf, false, node(forgeSrg), node(result)));
+            });
+        }
+        return out;
+    }
+
+    /** The classes of an old client jar as Forge patched them ({@code obfuscated name -> bytes}) and the names FML's deobfuscation gave them. */
+    public record OldClasses(Map<String, byte[]> classes, Remapper srg) {}
+
+    /** Reads {@code vanillaJar} with the patches of {@code forge} applied; also what the offline copy survey ({@code tools/copysurvey}) reads. */
+    public static OldClasses oldClasses(Path vanillaJar, String mc, ForgeBinPatches forge) throws IOException {
         NotchNames notch = NotchNames.get(mc);
         Map<String, byte[]> vanilla = new TreeMap<>();
         Map<String, String[]> supers = new HashMap<>();
@@ -88,7 +123,7 @@ public final class CoremodHookScan {
 
             @Override
             public String mapFieldName(String owner, String name, String desc) {
-                String s = notch.field(owner, name, supers);
+                String s = notch.field(owner, name, desc, supers);
                 return s != null ? s : name;
             }
 
@@ -98,31 +133,7 @@ public final class CoremodHookScan {
                 return s != null ? s : name;
             }
         };
-        List<Change> out = new ArrayList<>();
-        for (var e : vanilla.entrySet()) {
-            String obf = e.getKey();
-            String deobf = srg.map(obf);
-            byte[] original = e.getValue();
-            byte[] originalSrg = remap(original, srg);
-            Map<String, Boolean> seen = new HashMap<>();
-            transformers.applyToVanilla(obf.replace('/', '.'), deobf.replace('/', '.'), original, false, mc, (name, result) -> {
-                seen.put(name, true);
-                out.add(new Change(name, deobf, true, node(originalSrg), node(remap(result, srg))));
-            });
-            transformers.applyToVanilla(deobf.replace('/', '.'), deobf.replace('/', '.'), originalSrg, false, mc, (name, result) -> {
-                if (seen.put(name, true) == null) out.add(new Change(name, deobf, false, node(originalSrg), node(result)));
-            });
-            // a plugin without a sorting index whose transformer still expects the deobfuscated class under its obfuscated name
-            if (!obf.equals(deobf)) transformers.applyToVanilla(obf.replace('/', '.'), deobf.replace('/', '.'), originalSrg, false, mc, (name, result) -> {
-                if (seen.put(name, true) == null) out.add(new Change(name, deobf, false, node(originalSrg), node(result)));
-            });
-            // sorted after the deobfuscation: once, the class in SRG names under the name it has in the jar (some run only once per class)
-            byte[] forgeSrg = Forge1122ScanOverlay.apply(mc, deobf, originalSrg);
-            transformers.applyToVanilla(obf.replace('/', '.'), deobf.replace('/', '.'), forgeSrg, true, mc, (name, result) -> {
-                out.add(new Change(name, deobf, false, node(forgeSrg), node(result)));
-            });
-        }
-        return out;
+        return new OldClasses(vanilla, srg);
     }
 
     /** The hooks of every change, each once. */
@@ -152,6 +163,16 @@ public final class CoremodHookScan {
             List<Change> changes = changes(transformers, vanillaJar, mc, forge);
             // a method a coremod replaced and the shim class declares is swapped in place (CoremodInPlaceSwaps): its hooks would run the dispatch twice at
             // the places keyed by that method, so they are keyed apart (only a place outside the shim method asks for them)
+            transformers.srgSources(mc).forEach((name, source) -> {
+                List<Change> own = changes.stream().filter(c -> c.transformer().equals(name)).toList();
+                LOG.info("Legacy Connector: {} (a Minecraft {} coremod, targets named by SRG id) was shown Minecraft {}'s classes: {} class(es) patched {}, {} hook call(s)",
+                        name, source, mc, own.size(), own.stream().map(Change::className).sorted().toList(), hooks(own).size());
+            });
+            transformers.mcpSources(mc).forEach((name, source) -> {
+                List<Change> own = changes.stream().filter(c -> c.transformer().equals(name)).toList();
+                if (!own.isEmpty()) LOG.info("Legacy Connector: {} (a Minecraft {} coremod) was shown Minecraft {}'s classes under the MCP names of its version: {} class(es) patched {}, {} hook call(s)",
+                        name, source, mc, own.size(), own.stream().map(Change::className).sorted().toList(), hooks(own).size());
+            });
             List<CoremodHookDiscovery.Hook> hooks = CoremodInPlaceSwaps.markSwapped(hooks(changes), changes, mc);
             CoremodAdditionMixins.record(mc, changes);
             CoremodClassSwaps.write(changes, file.resolveSibling(file.getFileName().toString().replace("coremod-hooks-", "coremod-swaps-")), mc);

@@ -72,6 +72,7 @@ public interface IForgeRegistry<V extends IForgeRegistryEntry<V>> extends Iterab
         V createDummy(ResourceLocation key);
     }
 
+    /** Makes the entry of a name a world was saved with that no mod registers ({@code core/MissingContent}); null for none. */
     interface MissingFactory<V extends IForgeRegistryEntry<V>> {
         V createMissing(ResourceLocation key, boolean isNetwork);
     }

@@ -2,6 +2,6 @@ package legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay;
 
 import net.minecraft.resources.ResourceLocation;
 
-/** An overlay with its id. {@code id} is the NeoForge 1.21.1 layer id the overlay is registered under. */
+/** An overlay with its id: Forge's for a vanilla overlay ({@code VanillaGuiOverlay.id()}), the NeoForge layer it is registered under for a mod's. */
 public record NamedGuiOverlay(ResourceLocation id, IGuiOverlay overlay) {
 }

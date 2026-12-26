@@ -94,7 +94,6 @@ public class EnumEnchantmentType {
     }
 
     public static EnumEnchantmentType valueOf(String name) {
-        for (EnumEnchantmentType v : values()) if (v.name().equals(name)) return v;
-        throw new IllegalArgumentException("No enum constant " + name);
+        return org.kylebeep.legacyconnector.core.LegacyEnums.valueOf(EnumEnchantmentType.class, values(), EnumEnchantmentType::name, name);
     }
 }

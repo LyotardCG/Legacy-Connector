@@ -63,6 +63,42 @@ public abstract class EntityMob extends EntityCreature implements IMob {
         return fallDistance > 4 ? "game.hostile.hurt.fall.big" : "game.hostile.hurt.fall.small";
     }
 
+    /** The melee damage a mob of 1.5.2 or older has: the {@code attackStrength} field of 1.0 to 1.2.5, else the attack damage it was made with. */
+    private int mcc$attackStrength = -1;
+    private boolean mcc$attackStrengthSet;
+    private boolean mcc$attackStrengthAsked;
+
+    public final int mcc$attackStrength() {
+        if (mcc$attackStrength < 0) {
+            var damage = getEntityAttribute(SharedMonsterAttributes.attackDamage);
+            mcc$attackStrength = damage == null ? 2 : (int) damage.getBaseValue();
+        }
+        return mcc$attackStrength;
+    }
+
+    public final void mcc$setAttackStrength(int strength) {
+        mcc$attackStrength = strength;
+        mcc$attackStrengthSet = true;
+    }
+
+    /** {@code getAttackStrength(Entity)} of 1.3.2 to 1.5.2: the forward layer gives a mod's override this name. 1.6 made it the attack damage attribute. */
+    public int mcc$legacyAttackStrength(Entity target) {
+        mcc$attackStrengthAsked = true;
+        return mcc$attackStrength();
+    }
+
+    /** The mob's own strength of the old kind goes into the attribute the hit reads; a mob that states none keeps its attribute as it is. */
+    @Override
+    public boolean attackEntityAsMob(Entity target) {
+        mcc$attackStrengthAsked = false;
+        int strength = mcc$legacyAttackStrength(target);
+        if (mcc$attackStrengthSet || !mcc$attackStrengthAsked || strength != mcc$attackStrength()) {
+            var damage = getEntityAttribute(SharedMonsterAttributes.attackDamage);
+            if (damage != null && damage.getBaseValue() != strength) damage.setBaseValue(strength);
+        }
+        return super.attackEntityAsMob(target);
+    }
+
     /** Melee when in reach (vanilla: within 2 blocks and overlapping vertically), once per attack cooldown. */
     @Override
     protected void attackEntity(Entity target, float distance) {
@@ -101,5 +137,32 @@ public abstract class EntityMob extends EntityCreature implements IMob {
 
     protected boolean func_146066_aG() {
         return true;
+    }
+
+    /** Swings its arm on, and grows old twice as fast again in the light, so that it despawns there sooner. */
+    @Override
+    public void onLivingUpdate() {
+        updateArmSwingProgress();
+        if (getBrightness(1.0F) > 0.5F) mcc$set$entityAge(this, mcc$get$entityAge(this) + 2);
+        super.onLivingUpdate();
+    }
+
+    /** By day under the open sky the mob catches fire at times; a helmet keeps it from that and wears out if it can. */
+    protected final void mcc$burnInDaylight() {
+        World world = mcc$world();
+        if (!world.isDaytime() || world.isRemote) return;
+        float light = getBrightness(1.0F);
+        if (light <= 0.5F || rand.nextFloat() * 30.0F >= (light - 0.4F) * 2.0F || !world.canBlockSeeTheSky(net.minecraft.util.Mth.floor(mcc$get$posX(this)),
+                net.minecraft.util.Mth.floor(mcc$get$posY(this)), net.minecraft.util.Mth.floor(mcc$get$posZ(this)))) return;
+        var helmet = getEquipmentInSlot(4);
+        if (helmet == null) {
+            setFire(8);
+        } else if (helmet.isItemStackDamageable()) {
+            helmet.setItemDamage(helmet.getItemDamageForDisplay() + rand.nextInt(2));
+            if (helmet.getItemDamageForDisplay() >= helmet.getMaxDamage()) {
+                renderBrokenItemStack(helmet);
+                setCurrentItemOrArmor(4, null);
+            }
+        }
     }
 }

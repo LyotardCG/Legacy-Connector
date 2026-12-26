@@ -26,6 +26,38 @@ import org.slf4j.LoggerFactory;
 public final class EntitySelfTest {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/EntityTest");
     private static final List<Entity> SPAWNED = new ArrayList<>();
+    /** {@link #SPAWNED} by identity: the test spawns, which cannot hurt each other (see {@link #fromAnother}). */
+    private static final java.util.Set<Entity> SHIELDED = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    private static final java.util.concurrent.atomic.AtomicInteger BLOCKED = new java.util.concurrent.atomic.AtomicInteger();
+
+    /**
+     * Damage to a test spawn that something else dealt while the test runs: another spawn, what it threw or fired, or an explosion (the test area
+     * holds nothing else). Which neighbour a mob reaches or an explosive projectile hits differs between identical runs, so the number alive did.
+     * Damage without another entity behind it (the entity's own code, falling, suffocating) still counts.
+     */
+    private static boolean fromAnother(Entity victim, net.minecraft.world.damagesource.DamageSource source) {
+        return ticks >= 0 && ticks < 100 && SHIELDED.contains(victim) && dealtByAnother(victim, source);
+    }
+
+    /**
+     * What falls on an entity is never the entity itself, also when the source names nobody: old mods hurt with the bare falling block source (a
+     * meteor that touches a neighbour hurts every living thing within 110 blocks that way).
+     */
+    static boolean dealtByAnother(Entity victim, net.minecraft.world.damagesource.DamageSource source) {
+        return source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION) || source.getEntity() != null && source.getEntity() != victim
+                || source.getDirectEntity() != null && source.getDirectEntity() != victim
+                || source.is(net.minecraft.world.damagesource.DamageTypes.FALLING_BLOCK) || source.is(net.minecraft.world.damagesource.DamageTypes.FALLING_ANVIL);
+    }
+    /**
+     * An effect of a mod the entity is not from came from another spawn: an entity gives itself its own mod's effects or the game's. An infection
+     * that spreads to everything within 800 blocks takes the entities it reaches out of the world, without any damage, and puts its own in their place.
+     */
+    static boolean ofAnotherMod(net.minecraft.resources.ResourceLocation entity, @org.jetbrains.annotations.Nullable net.minecraft.resources.ResourceKey<net.minecraft.world.effect.MobEffect> effect) {
+        if (effect == null) return false;
+        String mod = effect.location().getNamespace();
+        return !mod.equals("minecraft") && !mod.equals(entity.getNamespace());
+    }
+
     /** Where each test entity started: after 100 ticks the distance walked shows mobs that move far too fast. */
     private static final Map<Entity, net.minecraft.world.phys.Vec3> START = new java.util.IdentityHashMap<>();
     private static final Map<String, String> RESULT = new TreeMap<>();
@@ -58,6 +90,7 @@ public final class EntitySelfTest {
                 }
             }
             e.getAffectedBlocks().clear();
+            if (ticks >= 0 && ticks < 100 && e.getAffectedEntities().removeIf(SHIELDED::contains)) BLOCKED.incrementAndGet();
         });
         // Mods' bosses act on the world far from where the test spawns them: Alfheim's Flugel clears its arena around its summoning
         // point every tick and spawns the blocks as items itself (no gamerule stops that); spawned bare, the point is 0,0,0, under spawn.
@@ -191,6 +224,7 @@ public final class EntitySelfTest {
                     continue;
                 }
                 SPAWNED.add(copy);
+                SHIELDED.add(copy);
                 START.put(copy, copy.position());
                 RESULT.put(name, "spawned");
             } catch (RuntimeException | LinkageError ex) {
@@ -271,6 +305,14 @@ public final class EntitySelfTest {
         LOG.info("Mob walking distance in 100 ticks (blocks), fastest first: {}", fast.subList(0, Math.min(12, fast.size())));
         StringBuilder sb = new StringBuilder();
         RESULT.forEach((k, v) -> sb.append("\n  ").append(k).append(": ").append(v));
+        // what is no entity now was never spawned: on a line of its own, since a shortened log keeps only the first line of the list below
+        List<String> notSpawned = new ArrayList<>();
+        java.util.Set<String> spawned = new java.util.HashSet<>();
+        for (Entity e : SPAWNED) spawned.add(EntityType.getKey(e.getType()).toString());
+        RESULT.forEach((k, v) -> {
+            if (!spawned.contains(k)) notSpawned.add(k + " (" + v.lines().findFirst().orElse("") + ")");
+        });
+        if (!notSpawned.isEmpty()) LOG.info("ENTITY SELF TEST NOT SPAWNED: {}", String.join("; ", notSpawned));
         if (!SPAWNED.isEmpty()) {
             var level = SPAWNED.get(0).level();
             if (level instanceof ServerLevel server) {
@@ -289,6 +331,7 @@ public final class EntitySelfTest {
             if (!EXPLOSIONS.isEmpty()) LOG.info("Explosions during the self test (blocks kept): {}", EXPLOSIONS);
             if (KEPT_OUT.get() > 0) LOG.info("Kept {} item entit(ies) spawned outside the test areas out of the world (a boss's arena clearing)", KEPT_OUT.get());
         }
+        LOG.info("ENTITY SELF TEST SHIELD: {} hits between test spawns blocked", BLOCKED.get());
         LOG.info("ENTITY SELF TEST: {} alive, {} removed, {} failed, {} not spawned of {} types{}", alive, gone, failed,
                 TYPES - SPAWNED.size(), TYPES, sb);
         lifecycleProbe(a);

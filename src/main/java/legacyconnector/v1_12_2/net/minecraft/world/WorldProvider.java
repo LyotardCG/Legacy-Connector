@@ -123,8 +123,9 @@ public abstract class WorldProvider {
         return true;
     }
 
+    /** Forge: the world type's. */
     public float getCloudHeight() {
-        return 128.0F;
+        return terrainType == null ? 128.0F : terrainType.getCloudHeight();
     }
 
     public boolean isSkyColored() {
@@ -136,7 +137,7 @@ public abstract class WorldProvider {
     }
 
     public int getAverageGroundLevel() {
-        return terrainType == WorldType.FLAT ? 4 : world.getSeaLevel() + 1;
+        return terrainType != null ? terrainType.getMinimumSpawnHeight(world) : world.getSeaLevel() + 1;
     }
 
     public double getVoidFogYFactor() {
@@ -149,6 +150,15 @@ public abstract class WorldProvider {
 
     public BiomeProvider getBiomeProvider() {
         return biomeProvider;
+    }
+
+    /** Whether water evaporates in the world, as its provider says (a world without one: as its dimension type says). */
+    public static boolean mcc$waterVaporizes(World world) {
+        if (world == null) return false;
+        WorldProvider provider = World.mcc$get$provider(world);
+        if (provider != null) return provider.doesWaterVaporize();
+        var level = world.mcc$level();
+        return level != null && level.dimensionType().ultraWarm();
     }
 
     public boolean doesWaterVaporize() {
@@ -196,7 +206,29 @@ public abstract class WorldProvider {
         return getDimensionType().getName();
     }
 
-    public abstract DimensionType getDimensionType();
+    /** 1.8, client only: the line of the loading screen on the way in; null for none. */
+    public String getWelcomeMessage() {
+        if (this instanceof WorldProviderEnd) return "Entering the End";
+        return this instanceof WorldProviderHell ? "Entering the Nether" : null;
+    }
+
+    /** 1.8, client only: the line of the loading screen on the way out; null for none. */
+    public String getDepartMessage() {
+        if (this instanceof WorldProviderEnd) return "Leaving the End";
+        return this instanceof WorldProviderHell ? "Leaving the Nether" : null;
+    }
+
+    /** The dimension's type. Abstract in 1.12; 1.8's providers have none (their dimension is registered with a provider id), so they get the registered one. */
+    public DimensionType getDimensionType() {
+        return legacyconnector.v1_12_2.net.minecraftforge.common.DimensionManager.isDimensionRegistered(dimensionId)
+                ? legacyconnector.v1_12_2.net.minecraftforge.common.DimensionManager.getProviderType(dimensionId) : DimensionType.OVERWORLD;
+    }
+
+    /** 1.10 and older: the write of {@code hasNoSky}, which 1.11 split into {@code nether} and {@code hasSkyLight}. */
+    public final void mcc$setNoSky(boolean noSky) {
+        this.nether = noSky;
+        this.hasSkyLight = !noSky;
+    }
 
     /** Pre-1.11 name of {@code !hasSkyLight()}, still called by some 1.12 mods. */
     public boolean hasNoSky() {
@@ -231,12 +263,18 @@ public abstract class WorldProvider {
         return this instanceof WorldProviderHell ? 8.0D : 1.0D;
     }
 
+    /** A place near the spawn point, as far away as the world type spreads players. */
     public BlockPos getRandomizedSpawnPoint() {
-        return world.getSpawnPoint();
+        BlockPos spawn = world.getSpawnPoint();
+        if (terrainType == null || isNether() || !(world instanceof WorldServer server)) return spawn;
+        int fuzz = terrainType.getSpawnFuzz(server, server.getMinecraftServer());
+        if (fuzz < 1) return spawn;
+        fuzz = Math.max(2, fuzz);
+        return world.getTopSolidOrLiquidBlock(spawn.add(world.rand.nextInt(fuzz) - fuzz / 2, 0, world.rand.nextInt(fuzz) - fuzz / 2));
     }
 
     public boolean shouldMapSpin(String entity, double x, double z, double rotation) {
-        return dimensionId < 0 || dimensionId > 1;
+        return dimensionId < 0;
     }
 
     public int getRespawnDimension(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player) {
@@ -256,6 +294,7 @@ public abstract class WorldProvider {
     }
 
     public void setAllowedSpawnTypes(boolean allowHostile, boolean allowPeaceful) {
+        if (world != null) world.mcc$applySpawnTypes(allowHostile, allowPeaceful);
     }
 
     public void calculateInitialWeather() {

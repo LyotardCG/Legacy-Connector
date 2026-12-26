@@ -1,0 +1,111 @@
+# 1.14.4 -> 1.15.2 (forward stage Z0): class renames and moves (old TAB new TAB provenance). Keys are Mojang 1.14.4 names (Mcp1165Names.get("1.14.4") put them there), values Mojang 1.15.2
+# names; the later stages' tables move them on. Provenance: gen = tools/gen_forward_1144.py (replaced on every run), hand = curated; a hand row wins.
+# 1.14's block render layer enum (1.15: RenderType); the stand-in keeps the constants, Layers1144/LayersClient1144 turn a block's answer into its chunk render type
+net/minecraft/world/level/BlockLayer	org/kylebeep/legacyconnector/v1_14_4/migrate/BlockLayer1144	hand
+# 1.14 IEnviromentBlockReader became 1.15 ILightReader (getBiome and getLightColor: Env1144)
+net/minecraft/world/level/BlockAndBiomeGetter	net/minecraft/world/level/BlockAndTintGetter	hand
+# GlStateManager enums 1.15 removed (Gl1144)
+com/mojang/blaze3d/platform/GlStateManager$CullFace	org/kylebeep/legacyconnector/v1_14_4/migrate/CullFace1144	hand
+com/mojang/blaze3d/platform/GlStateManager$Profile	org/kylebeep/legacyconnector/v1_14_4/migrate/Profile1144	hand
+# 1.14 ITextureObject became 1.15 AbstractTexture (InterfaceFlags turns the interface calls into virtual ones)
+net/minecraft/client/renderer/texture/TextureObject	net/minecraft/client/renderer/texture/AbstractTexture	hand
+com/mojang/blaze3d/vertex/VertexBufferUploader	com/mojang/blaze3d/vertex/BufferUploader	gen
+net/minecraft/client/gui/screens/inventory/CartographyScreen	net/minecraft/client/gui/screens/inventory/CartographyTableScreen	gen
+net/minecraft/client/model/Polygon	net/minecraft/client/model/geom/ModelPart$Polygon	gen
+net/minecraft/client/model/Vertex	net/minecraft/client/model/geom/ModelPart$Vertex	gen
+net/minecraft/client/model/geom/Cube	net/minecraft/client/model/geom/ModelPart$Cube	gen
+net/minecraft/client/multiplayer/MultiPlayerLevel	net/minecraft/client/multiplayer/ClientLevel	gen
+net/minecraft/client/renderer/EntityBlockRenderer	net/minecraft/client/renderer/BlockEntityWithoutLevelRenderer	gen
+net/minecraft/client/renderer/chunk/ChunkCompileTask	net/minecraft/client/renderer/chunk/ChunkRenderDispatcher$RenderChunk$ChunkCompileTask	gen
+net/minecraft/client/renderer/chunk/CompiledChunk	net/minecraft/client/renderer/chunk/ChunkRenderDispatcher$CompiledChunk	gen
+net/minecraft/client/renderer/chunk/CompiledChunk$1	net/minecraft/client/renderer/chunk/ChunkRenderDispatcher$CompiledChunk$1	gen
+net/minecraft/client/renderer/chunk/RenderChunk	net/minecraft/client/renderer/chunk/ChunkRenderDispatcher$RenderChunk	gen
+net/minecraft/client/renderer/entity/ArmedModel	net/minecraft/client/model/ArmedModel	gen
+net/minecraft/client/renderer/entity/DolphinModel	net/minecraft/client/model/DolphinModel	gen
+net/minecraft/client/renderer/entity/LavaSlimeRenderer	net/minecraft/client/renderer/entity/MagmaCubeRenderer	gen
+net/minecraft/client/renderer/entity/VillagerProfessionLayer	net/minecraft/client/renderer/entity/layers/VillagerProfessionLayer	gen
+net/minecraft/network/protocol/game/DebugVillagerNameGenerator	net/minecraft/network/protocol/game/DebugMobNameGenerator	gen
+net/minecraft/world/inventory/CartographyMenu	net/minecraft/world/inventory/CartographyTableMenu	gen
+net/minecraft/world/inventory/CartographyMenu$1	net/minecraft/world/inventory/CartographyTableMenu$1	gen
+net/minecraft/world/inventory/CartographyMenu$2	net/minecraft/world/inventory/CartographyTableMenu$2	gen
+net/minecraft/world/inventory/CartographyMenu$3	net/minecraft/world/inventory/CartographyTableMenu$3	gen
+net/minecraft/world/inventory/CartographyMenu$4	net/minecraft/world/inventory/CartographyTableMenu$4	gen
+net/minecraft/world/inventory/CartographyMenu$5	net/minecraft/world/inventory/CartographyTableMenu$5	gen
+net/minecraft/world/level/biome/CheckerboardBiomeSource	net/minecraft/world/level/biome/CheckerboardColumnBiomeSource	gen
+net/minecraft/world/level/levelgen/feature/BlockBlobConfiguration	net/minecraft/world/level/levelgen/feature/configurations/BlockBlobConfiguration	gen
+net/minecraft/world/level/levelgen/feature/BuriedTreasureConfiguration	net/minecraft/world/level/levelgen/feature/configurations/BuriedTreasureConfiguration	gen
+net/minecraft/world/level/levelgen/feature/CountFeatureConfiguration	net/minecraft/world/level/levelgen/feature/configurations/CountFeatureConfiguration	gen
+net/minecraft/world/level/levelgen/feature/DecoratedFeatureConfiguration	net/minecraft/world/level/levelgen/feature/configurations/DecoratedFeatureConfiguration	gen
+net/minecraft/world/level/levelgen/feature/DecoratorChanceRange	net/minecraft/world/level/levelgen/feature/configurations/ChanceRangeDecoratorConfiguration	gen
+net/minecraft/world/level/levelgen/feature/DecoratorConfiguration	net/minecraft/world/level/levelgen/feature/configurations/DecoratorConfiguration	gen
+net/minecraft/world/level/levelgen/feature/DecoratorCountRange	net/minecraft/world/level/levelgen/feature/configurations/CountRangeDecoratorConfiguration	gen
+net/minecraft/world/level/levelgen/feature/DecoratorNoiseDependant	net/minecraft/world/level/levelgen/feature/configurations/NoiseDependantDecoratorConfiguration	gen
+net/minecraft/world/level/levelgen/feature/DiskConfiguration	net/minecraft/world/level/levelgen/feature/configurations/DiskConfiguration	gen
+net/minecraft/world/level/levelgen/feature/EndGatewayConfiguration	net/minecraft/world/level/levelgen/feature/configurations/EndGatewayConfiguration	gen
+net/minecraft/world/level/levelgen/feature/FeatureConfiguration	net/minecraft/world/level/levelgen/feature/configurations/FeatureConfiguration	gen
+net/minecraft/world/level/levelgen/feature/HugeMushroomFeatureConfig	org/kylebeep/legacyconnector/v1_14_4/migrate/HugeMushroomConfiguration1144	hand
+net/minecraft/world/level/levelgen/feature/LayerConfiguration	net/minecraft/world/level/levelgen/feature/configurations/LayerConfiguration	gen
+net/minecraft/world/level/levelgen/feature/MineshaftConfiguration	net/minecraft/world/level/levelgen/feature/configurations/MineshaftConfiguration	gen
+net/minecraft/world/level/levelgen/feature/NoneDecoratorConfiguration	net/minecraft/world/level/levelgen/feature/configurations/NoneDecoratorConfiguration	gen
+net/minecraft/world/level/levelgen/feature/NoneFeatureConfiguration	net/minecraft/world/level/levelgen/feature/configurations/NoneFeatureConfiguration	gen
+net/minecraft/world/level/levelgen/feature/OceanRuinConfiguration	net/minecraft/world/level/levelgen/feature/configurations/OceanRuinConfiguration	gen
+net/minecraft/world/level/levelgen/feature/OreConfiguration	net/minecraft/world/level/levelgen/feature/configurations/OreConfiguration	gen
+net/minecraft/world/level/levelgen/feature/OreConfiguration$Predicates	net/minecraft/world/level/levelgen/feature/configurations/OreConfiguration$Predicates	gen
+net/minecraft/world/level/levelgen/feature/ProbabilityFeatureConfiguration	net/minecraft/world/level/levelgen/feature/configurations/ProbabilityFeatureConfiguration	gen
+net/minecraft/world/level/levelgen/feature/RandomBooleanFeatureConfig	net/minecraft/world/level/levelgen/feature/configurations/RandomBooleanFeatureConfiguration	gen
+net/minecraft/world/level/levelgen/feature/RandomFeatureConfig	net/minecraft/world/level/levelgen/feature/configurations/RandomFeatureConfiguration	gen
+net/minecraft/world/level/levelgen/feature/RandomRandomFeatureConfig	net/minecraft/world/level/levelgen/feature/configurations/RandomRandomFeatureConfiguration	gen
+net/minecraft/world/level/levelgen/feature/ReplaceBlockConfiguration	net/minecraft/world/level/levelgen/feature/configurations/ReplaceBlockConfiguration	gen
+net/minecraft/world/level/levelgen/feature/SeagrassFeatureConfiguration	net/minecraft/world/level/levelgen/feature/configurations/SeagrassFeatureConfiguration	gen
+net/minecraft/world/level/levelgen/feature/ShipwreckConfiguration	net/minecraft/world/level/levelgen/feature/configurations/ShipwreckConfiguration	gen
+net/minecraft/world/level/levelgen/feature/SimpleBlockConfiguration	net/minecraft/world/level/levelgen/feature/configurations/SimpleBlockConfiguration	gen
+net/minecraft/world/level/levelgen/feature/SimpleRandomFeatureConfig	net/minecraft/world/level/levelgen/feature/configurations/SimpleRandomFeatureConfiguration	gen
+net/minecraft/world/level/levelgen/feature/SpikeConfiguration	net/minecraft/world/level/levelgen/feature/configurations/SpikeConfiguration	gen
+net/minecraft/world/level/levelgen/feature/SpringConfiguration	net/minecraft/world/level/levelgen/feature/configurations/SpringConfiguration	gen
+net/minecraft/world/level/levelgen/feature/VillageConfiguration	net/minecraft/world/level/levelgen/feature/configurations/VillageConfiguration	gen
+net/minecraft/world/level/levelgen/placement/DecoratorCarvingMaskConfig	net/minecraft/world/level/levelgen/placement/CarvingMaskDecoratorConfiguration	gen
+net/minecraft/world/level/levelgen/placement/DecoratorChance	net/minecraft/world/level/levelgen/placement/ChanceDecoratorConfiguration	gen
+net/minecraft/world/level/levelgen/placement/DecoratorFrequency	net/minecraft/world/level/levelgen/placement/FrequencyDecoratorConfiguration	gen
+net/minecraft/world/level/levelgen/placement/DecoratorFrequencyChance	net/minecraft/world/level/levelgen/placement/FrequencyChanceDecoratorConfiguration	gen
+net/minecraft/world/level/levelgen/placement/DecoratorFrequencyWithExtraChance	net/minecraft/world/level/levelgen/placement/FrequencyWithExtraChanceDecoratorConfiguration	gen
+net/minecraft/world/level/levelgen/placement/DecoratorNoiseCountFactor	net/minecraft/world/level/levelgen/placement/NoiseCountFactorDecoratorConfiguration	gen
+net/minecraft/world/level/levelgen/placement/DecoratorRange	net/minecraft/world/level/levelgen/placement/RangeDecoratorConfiguration	gen
+net/minecraft/world/level/levelgen/placement/MonsterRoomPlacementConfiguration	net/minecraft/world/level/levelgen/placement/ChanceDecoratorConfiguration	hand
+net/minecraft/world/level/levelgen/placement/LakeChanceDecoratorConfig	net/minecraft/world/level/levelgen/placement/ChanceDecoratorConfiguration	hand
+# 1.14's culling camera (interface Culler, class FrustumCuller) is 1.15's Frustum: shouldRender overrides and isVisible calls keep their shape
+net/minecraft/client/renderer/culling/Culler	net/minecraft/client/renderer/culling/Frustum	hand
+net/minecraft/client/renderer/culling/FrustumCuller	net/minecraft/client/renderer/culling/Frustum	hand
+# trees written in code, and the chest and bed models renderers drew themselves
+net/minecraft/world/level/levelgen/feature/AbstractTreeFeature	org/kylebeep/legacyconnector/v1_14_4/migrate/TreeFeature1144	hand
+net/minecraft/client/model/ChestModel	org/kylebeep/legacyconnector/v1_14_4/migrate/ChestModel1144	hand
+net/minecraft/client/model/LargeChestModel	org/kylebeep/legacyconnector/v1_14_4/migrate/LargeChestModel1144	hand
+net/minecraft/client/model/BedModel	org/kylebeep/legacyconnector/v1_14_4/migrate/BedModel1144	hand
+# plants: configurations of one state, and the classes 1.15 dropped (Plants1144)
+net/minecraft/world/level/levelgen/feature/BushConfiguration	net/minecraft/world/level/levelgen/feature/configurations/BlockStateConfiguration	hand
+net/minecraft/world/level/levelgen/feature/GrassConfiguration	net/minecraft/world/level/levelgen/feature/configurations/BlockStateConfiguration	hand
+net/minecraft/world/level/levelgen/feature/DoublePlantConfiguration	net/minecraft/world/level/levelgen/feature/configurations/BlockStateConfiguration	hand
+net/minecraft/world/level/levelgen/feature/LakeConfiguration	net/minecraft/world/level/levelgen/feature/configurations/BlockStateConfiguration	hand
+net/minecraft/world/level/levelgen/feature/IcebergConfiguration	net/minecraft/world/level/levelgen/feature/configurations/BlockStateConfiguration	hand
+net/minecraft/world/level/levelgen/feature/FlowerFeature	org/kylebeep/legacyconnector/v1_14_4/migrate/FlowerFeature1144	hand
+net/minecraft/world/level/levelgen/feature/HellSpringConfiguration	org/kylebeep/legacyconnector/v1_14_4/migrate/HellSpringConfiguration1144	hand
+net/minecraft/world/level/levelgen/feature/PillagerOutpostConfiguration	org/kylebeep/legacyconnector/v1_14_4/migrate/PillagerOutpostConfiguration1144	hand
+net/minecraft/world/level/levelgen/feature/TreeFeature	org/kylebeep/legacyconnector/v1_14_4/migrate/RoundTree1144	hand
+# the frustum's planes (FrustumData, and Frustum, which held the game's own); heads and the dragon model moved
+net/minecraft/client/renderer/culling/FrustumData	org/kylebeep/legacyconnector/v1_14_4/migrate/FrustumData1144	hand
+net/minecraft/client/renderer/culling/Frustum	org/kylebeep/legacyconnector/v1_14_4/migrate/Frustum1144	hand
+net/minecraft/client/renderer/entity/HeadedModel	net/minecraft/client/model/HeadedModel	hand
+net/minecraft/client/model/dragon/DragonModel	net/minecraft/client/renderer/entity/EnderDragonRenderer$DragonModel	hand
+net/minecraft/world/level/newbiome/layer/VoronoiZoom	org/kylebeep/legacyconnector/v1_14_4/world/VoronoiZoom1144	hand
+net/minecraft/world/level/levelgen/feature/FeatureRadius	org/kylebeep/legacyconnector/v1_15_2/migrate/FeatureRadiusConfiguration1152	hand
+# the composed banner textures (1.15 draws the layers one by one)
+net/minecraft/client/renderer/banner/BannerTextures	org/kylebeep/legacyconnector/v1_14_4/client/BannerTextures1144	hand
+net/minecraft/client/renderer/banner/BannerTextures$TextureCache	org/kylebeep/legacyconnector/v1_14_4/client/BannerTextures1144$TextureCache	hand
+net/minecraft/world/level/block/ChestBlock$ChestSearchCallback	org/kylebeep/legacyconnector/v1_14_4/migrate/ChestSearch1144	hand
+# what a villager holds
+net/minecraft/client/renderer/entity/layers/VillagerTradeItemLayer	net/minecraft/client/renderer/entity/layers/CrossedArmsItemLayer	hand
+# client classes 1.15 dropped
+net/minecraft/client/renderer/BiomeColors$ColorResolver	org/kylebeep/legacyconnector/v1_14_4/client/OldColorResolver1144	hand
+net/minecraft/client/model/dragon/EndCrystalModel	org/kylebeep/legacyconnector/v1_14_4/client/EndCrystalModel1144	hand
+net/minecraft/client/renderer/entity/DefaultRenderer	org/kylebeep/legacyconnector/v1_14_4/client/DefaultRenderer1144	hand
+# a quad with another sprite
+net/minecraft/client/renderer/block/model/BreakingQuad	org/kylebeep/legacyconnector/v1_14_4/client/BreakingQuad1144	hand

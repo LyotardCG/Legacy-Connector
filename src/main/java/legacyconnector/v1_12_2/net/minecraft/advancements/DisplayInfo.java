@@ -40,6 +40,36 @@ public class DisplayInfo {
         return out;
     }
 
+    /** The modern display info with the same texts, icon and place (not a 1.12 method). */
+    public net.minecraft.advancements.DisplayInfo mcc$modern() {
+        var type = switch (frame) {
+            case CHALLENGE -> net.minecraft.advancements.AdvancementType.CHALLENGE;
+            case GOAL -> net.minecraft.advancements.AdvancementType.GOAL;
+            default -> net.minecraft.advancements.AdvancementType.TASK;
+        };
+        var out = new net.minecraft.advancements.DisplayInfo(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(icon), title.mcc$modern(),
+                description.mcc$modern(), java.util.Optional.ofNullable(background == null ? null : background.mcc$modern()), type, showToast, announceToChat, hidden);
+        out.setLocation(x, y);
+        return out;
+    }
+
+    /** Reads the "display" part of a 1.12 advancement file. */
+    public static DisplayInfo deserialize(com.google.gson.JsonObject json, com.google.gson.JsonDeserializationContext context) {
+        if (!json.has("title") || !json.has("description")) throw new com.google.gson.JsonSyntaxException("Both title and description must be set");
+        ITextComponent title = ITextComponent.Serializer.jsonToComponent(json.get("title").toString());
+        ITextComponent description = ITextComponent.Serializer.jsonToComponent(json.get("description").toString());
+        var iconJson = legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getJsonObject(json, "icon");
+        if (!iconJson.has("item")) throw new com.google.gson.JsonSyntaxException("Unsupported icon type, currently only items are supported (add 'item' key)");
+        ItemStack icon = new ItemStack(legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getItem(iconJson, "item"), 1,
+                legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getInt(iconJson, "data", 0));
+        icon.setTagCompound(legacyconnector.v1_12_2.net.minecraftforge.common.util.JsonUtils.readNBT(iconJson, "nbt"));
+        ResourceLocation background = json.has("background") ? new ResourceLocation(legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getString(json, "background")) : null;
+        FrameType frame = json.has("frame") ? FrameType.byName(legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getString(json, "frame")) : FrameType.TASK;
+        return new DisplayInfo(icon, title, description, background, frame, legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getBoolean(json, "show_toast", true),
+                legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getBoolean(json, "announce_to_chat", true),
+                legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getBoolean(json, "hidden", false));
+    }
+
     private static ITextComponent text(net.minecraft.network.chat.Component c) {
         return new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString(c == null ? "" : c.getString());
     }

@@ -11,4 +11,10 @@ public final class MinecraftForgeClient {
         Item item = Ids.item(itemId);
         if (item != null) legacyconnector.v1_7_10.net.minecraftforge.client.MinecraftForgeClient.registerItemRenderer(item, renderer);
     }
+
+    /** Forge 1.4.7: the handler of a sheet and sub id ({@code ForgeHooksClient.bindTexture(sheet, id)}); see {@code ForgeHooksClient.mcc$renderContext}. */
+    public static void registerRenderContextHandler(String texture, int subId, legacyconnector.v1_6_4.net.minecraftforge.client.IRenderContextHandler handler) {
+        legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient.mcc$renderContext(texture, subId,
+                handler == null ? null : handler::beforeRenderContext, handler == null ? null : handler::afterRenderContext);
+    }
 }

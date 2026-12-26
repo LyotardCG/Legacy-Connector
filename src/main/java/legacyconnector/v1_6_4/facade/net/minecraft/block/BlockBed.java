@@ -10,4 +10,9 @@ public final class BlockBed {
     public static int[][] mcc$get$footBlockToHeadBlockMap() {
         return FOOT_TO_HEAD;
     }
+
+    /** 1.0 and 1.1 {@code getDirectionFromMetadata} (the loader names it {@code mcc125$<Feather name>}). */
+    public static int mcc125$getFacing(int metadata) {
+        return metadata & 3;
+    }
 }

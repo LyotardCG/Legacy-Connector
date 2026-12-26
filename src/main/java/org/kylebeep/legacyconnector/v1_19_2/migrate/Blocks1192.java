@@ -60,6 +60,38 @@ public final class Blocks1192 {
         return new WoodType(name, BlockSetType.OAK);
     }
 
+    /** The block set of {@code new WoodType(String)}, also as the super call of a mod's own wood type class. */
+    public static BlockSetType woodSet(String name) {
+        return BlockSetType.OAK;
+    }
+
+    /** {@code WoodType.VALUES}, the set of all wood types: 1.19.3 keeps them in a map by name. What a mod adds is registered. */
+    public static java.util.Set<WoodType> woodTypes() {
+        return new java.util.AbstractSet<>() {
+            @Override
+            public boolean add(WoodType type) {
+                if (contains(type)) return false;
+                WoodType.register(type);
+                return true;
+            }
+
+            @Override
+            public boolean contains(Object type) {
+                return WoodType.values().anyMatch(t -> t.equals(type));
+            }
+
+            @Override
+            public java.util.Iterator<WoodType> iterator() {
+                return WoodType.values().iterator();
+            }
+
+            @Override
+            public int size() {
+                return (int) WoodType.values().count();
+            }
+        };
+    }
+
     /** {@code WeightedPressurePlateBlock(int maxWeight, Properties)}: the light (gold, 15) and heavy (iron, 150) plates; 1.19.3 named their set. */
     public static BlockSetType weightedSet(int maxWeight) {
         return maxWeight <= 15 ? BlockSetType.GOLD : BlockSetType.IRON;
@@ -67,7 +99,7 @@ public final class Blocks1192 {
 
     /**
      * {@code BasePressurePlateBlock(Properties)}: a mod's own plate. In 1.19.2 the subclass played its own click sounds ({@code playOnSound}/{@code playOffSound});
-     * 1.19.3 took them from the block set, so the stone set's clicks stand in for them.
+     * 1.19.3 takes them from the block set (the stone set's here); a plate that plays its own is asked by {@code PlateSounds1192Mixin}.
      */
     public static BlockSetType basePlateSet(BlockBehaviour.Properties properties) {
         return BlockSetType.STONE;

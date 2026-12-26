@@ -71,6 +71,46 @@ public final class LegacyJarInspector {
                 && (zip.getEntry("cpw/mods/fml/common/Loader.class") != null || zip.getEntry("net/minecraftforge/fml/common/Loader.class") != null);
     }
 
+    /**
+     * A jar nested in a Forge 1.20.1 jar. One whose {@code mods.toml} names no Minecraft version, no Forge version and no data pack format
+     * ({@code loaderVersion = "*"}, no dependencies: Dynamic Crosshair's API) says nothing about its version by itself, but it was built with the jar
+     * around it. Left as it was, FML took it for a library below the game's layer, and its first use of a Minecraft class failed with an
+     * IllegalAccessError. A jar that names an {@code FMLModType} of its own (MixinSquared) keeps it.
+     */
+    public static LegacyJar inspectNested(Path path) throws IOException {
+        LegacyJar jar = inspect(path);
+        if (jar != null) return jar;
+        try (ZipFile zip = new ZipFile(path.toFile())) {
+            ZipEntry toml = zip.getEntry("META-INF/mods.toml");
+            if (toml == null || zip.getEntry("META-INF/neoforge.mods.toml") != null) return null;
+            ZipEntry manifest = zip.getEntry("META-INF/MANIFEST.MF");
+            if (manifest != null) {
+                try (InputStream in = zip.getInputStream(manifest)) {
+                    if (new java.util.jar.Manifest(in).getMainAttributes().getValue("FMLModType") != null) return null;
+                }
+            }
+            String text;
+            try (InputStream in = zip.getInputStream(toml)) {
+                text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            String mc = dependencyRange(text, "minecraft");
+            if (mc != null && !mc.contains("${") && !namesNoVersion(mc) || forgeMajor(text) >= 0 || dependencyRange(text, "neoforge") != null) return null;
+            if (!namesForge(zip)) return null;
+            return inspectForge1201(zip, path, "META-INF/mods.toml", "nested in a Forge 1.20.1 jar; its mods.toml names no version and its classes name Forge classes");
+        }
+    }
+
+    private static boolean namesForge(ZipFile zip) throws IOException {
+        for (var entries = zip.entries(); entries.hasMoreElements(); ) {
+            ZipEntry entry = entries.nextElement();
+            if (!entry.getName().endsWith(".class")) continue;
+            try (InputStream in = zip.getInputStream(entry)) {
+                if (new String(in.readAllBytes(), StandardCharsets.ISO_8859_1).contains("net/minecraftforge/")) return true;
+            }
+        }
+        return false;
+    }
+
     public static LegacyJar inspect(Path path) throws IOException {
         try (ZipFile zip = new ZipFile(path.toFile())) {
             // Legacy Connector itself, whatever the file is called (a second copy of the jar in mods/ is not a legacy mod:
@@ -148,6 +188,7 @@ public final class LegacyJarInspector {
             Map<String, String> supers = new java.util.HashMap<>();
             List<String> modClassCandidates = new ArrayList<>();
             String mc125Evidence = null;
+            McEarlyJars.Found mcEarly = null;
 
             Enumeration<? extends ZipEntry> entries = zip.entries();
             while (entries.hasMoreElements()) {
@@ -226,21 +267,66 @@ public final class LegacyJarInspector {
                 // ModLoader mod (BaseMod subclasses: decided below) or not a legacy mod; mods/1.4.7/ never holds b1.7.3 jars
                 Path folder = path.getParent() == null ? null : path.getParent().getFileName();
                 // Minecraft 1.2.5 (names of its own obfuscation): recognised and reported as not supported yet, never hosted as 1.4.7 or Beta
+                // Minecraft 1.1 and 1.0 (ModLoader era, same route as 1.2.5 with a table of their own): asked first, their obfuscation resembles 1.2.5's only a little
+                McEarlyJars.Era folderEra = folder == null ? null : McEarlyJars.ofFolder(folder.toString());
+                McEarlyJars.Found early = null;
+                // the folder decides, unless the jar's own names say plainly that it is another release's (a Beta 1.7.3 zip sorted into mods/1.0/)
+                if (folderEra != null && McEarlyJars.misfiled(zip, folderEra.version)) {
+                    jar.notes.add("In mods/" + folderEra.folder + ", but its obfuscated names are not Minecraft " + folderEra.folder + "'s: the version is taken from the names");
+                    folderEra = null;
+                }
+                if (folderEra != null) {
+                    early = new McEarlyJars.Found(folderEra, "in mods/" + folderEra.folder, McEarlyJars.sideOf(folderEra, zip));
+                } else if (!modLoaderMods.isEmpty() || bare) {
+                    if (folder == null || !folder.toString().equals(BetaJars.FOLDER)) early = McEarlyJars.detect(zip, () -> NotchFingerprint.scores(zip), folder != null && folder.toString().equals(Mc125Jars.FOLDER));
+                }
+                if (early != null) {
+                    McEarlyJars.Era era = early.era();
+                    if (Mc125Jars.isMcpNamedServerBuild(zip)) {
+                        McEarlyJars.record(path, era, "CraftBukkit/MCPC build (game classes named by MCP names in net/minecraft/server); use the client or server build of the mod");
+                        return null;
+                    }
+                    String apiDist = Mc125Jars.apiDistribution(zip);
+                    if (apiDist != null) {
+                        Mc125Jars.recordApiDistribution(path, apiDist + " for Minecraft " + era.folder);
+                        return null;
+                    }
+                    if (!era.enabled()) {
+                        McEarlyJars.record(path, era, early.evidence());
+                        return null;
+                    }
+                    if (!org.kylebeep.legacyconnector.loader.transform.Notch125To147.available(era.version)) {
+                        McEarlyJars.record(path, era, early.evidence() + "; this build has no " + era.folder + " name table");
+                        return null;
+                    }
+                    mcEarly = early;
+                    Mc125Jars.markHosting();
+                    jar.notchSide = early.side();
+                }
                 String ev125 = null;
-                if (folder != null && folder.toString().equals(Mc125Jars.FOLDER)) {
+                if (early != null) {
+                    // decided above
+                } else if (folder != null && folder.toString().equals(Mc125Jars.FOLDER) && !McEarlyJars.misfiled(zip, LegacyVersion.V1_2_5)) {
                     ev125 = "in mods/" + Mc125Jars.FOLDER;
                 } else if (folder == null || !folder.toString().equals(BetaJars.FOLDER)) {
                     // by content, also in mods/1.4.7/ (an older build sorted 1.2.5 jars into that folder: the folder says nothing about the Minecraft version)
                     ev125 = Mc125Jars.detect(zip, () -> NotchFingerprint.scores(zip));
                 }
-                if (ev125 == null && Mc125Jars.enabled() && !modLoaderMods.isEmpty() && !(folder != null && folder.toString().equals(BetaJars.FOLDER))) {
+                if (early == null && ev125 == null && !modLoaderMods.isEmpty() && !(folder != null && folder.toString().equals(BetaJars.FOLDER))) {
+                    McEarlyJars.Found nearEarly = McEarlyJars.detectNear(zip, () -> NotchFingerprint.scores(zip));
+                    if (nearEarly != null) {
+                        McEarlyJars.record(path, nearEarly.era(), nearEarly.evidence());
+                        return null;
+                    }
+                }
+                if (mcEarly == null && ev125 == null && Mc125Jars.enabled() && !modLoaderMods.isEmpty() && !(folder != null && folder.toString().equals(BetaJars.FOLDER))) {
                     String near = Mc125Jars.detectNear(zip, () -> NotchFingerprint.scores(zip));
                     if (near != null) {
                         Mc125Jars.record(path, near);
                         return null;
                     }
                 }
-                if ((ev125 != null || (Mc125Jars.enabled() && !modLoaderMods.isEmpty())) && Mc125Jars.isMcpNamedServerBuild(zip)) {
+                if (mcEarly == null && (ev125 != null || (Mc125Jars.enabled() && !modLoaderMods.isEmpty())) && Mc125Jars.isMcpNamedServerBuild(zip)) {
                     // a CraftBukkit / MCPC build of a 1.2.x mod: MCP names, neither 1.2.5's obfuscation nor a version this layer has names for
                     Mc125Jars.record(path, "CraftBukkit/MCPC build (game classes named by MCP names in net/minecraft/server); use the client or server build of the mod");
                     return null;
@@ -264,7 +350,7 @@ public final class LegacyJarInspector {
                     Mc125Jars.markHosting();
                     jar.notchSide = Mc125Jars.sideOf(zip);
                 }
-                if (bare && mc125Evidence == null && (folder == null || !folder.toString().equals("1.4.7"))) {
+                if (bare && mc125Evidence == null && mcEarly == null && (folder == null || !folder.toString().equals("1.4.7"))) {
                     LegacyJar beta = BetaJars.inspect(zip, path, jar);
                     if (beta != null) return beta;
                 }
@@ -313,12 +399,26 @@ public final class LegacyJarInspector {
                 jar.versionEvidence = "Minecraft 1.2.5, " + mc125Evidence + " (hosted as 1.4.7 after the 1.2.5 to 1.4.7 name rewrite; " + (jar.notchSide == 's' ? "server" : "client") + " names)";
                 return jar.mods.isEmpty() ? null : jar;
             }
+            if (mcEarly != null) {
+                // Minecraft 1.1 / 1.0: hosted as 1.4.7 once Notch125To147 has renamed it with the table of its release
+                jar.version = LegacyVersion.V1_4_7;
+                jar.sourceVersion = mcEarly.era().version;
+                jar.versionEvidence = "Minecraft " + mcEarly.era().folder + ", " + mcEarly.evidence() + " (hosted as 1.4.7 after the " + mcEarly.era().folder + " to 1.4.7 name rewrite; " + (jar.notchSide == 's' ? "server" : "client") + " names)";
+                return jar.mods.isEmpty() ? null : jar;
+            }
             jar.version = chooseVersion(zip, jar, infoById, refs17, refs112, markers, !modLoaderMods.isEmpty());
+            if (jar.version == LegacyVersion.V1_4_7 || jar.version == LegacyVersion.V1_5_2) {
+                jar.neighbour = org.kylebeep.legacyconnector.loader.transform.NeighbourNames.pick(zip, jar.version.id());
+                if (jar.neighbour != null) jar.versionEvidence = "Minecraft " + jar.neighbour + " names (read as " + jar.version.id() + " after a name rewrite; " + jar.versionEvidence + ")";
+            }
             if (jar.version == LegacyVersion.V1_12_2) {
                 // a Minecraft 1.9.x jar says so (mods/1.9.4/ or a declared 1.9 version, Mc194Jars); the folder beats a declared newer version
                 String evidence194 = Mc194Jars.evidence(zip, jar, infoById);
+                // a jar that declares nothing: the SRG ids it uses tell 1.9.4 and 1.10.2 apart from the later versions
+                var byIds = evidence194 != null ? null : SrgIdVersion1122.find(zip, jar, infoById);
+                if (byIds != null && byIds.version() == LegacyVersion.V1_9_4) evidence194 = byIds.evidence();
                 // a Minecraft 1.10.2 jar: hosted as 1.12.2, with the 1.11.2 and 1.10.2 tables on top (Mc1102Jars; asked before 1.11.2, whose class evidence matches 1.10.2 jars too)
-                String evidence1102 = evidence194 != null ? null : Mc1102Jars.evidence(zip, jar, infoById);
+                String evidence1102 = evidence194 != null ? null : byIds != null ? byIds.evidence() : Mc1102Jars.evidence(zip, jar, infoById);
                 // a Minecraft 1.11.2 jar: hosted as 1.12.2, with the 1.11.2 tables on top (Mc1112Jars)
                 String evidence1112 = evidence194 != null || evidence1102 != null ? null : Mc1112Jars.evidence(zip, jar, infoById);
                 if (evidence194 != null) {
@@ -482,7 +582,23 @@ public final class LegacyJarInspector {
         }
         String mc = dependencyRange(neo, "minecraft");
         // no Minecraft pin at all (a multi-loader jar whose NeoForge file is a template): decided by the code like the 1.21.1 case, see below
-        if (mc == null || mc.isBlank()) return zip.getEntry("META-INF/mods.toml") == null ? null : inspectMislabelledForgeJar(zip, path, "(no minecraft pin)");
+        if (mc == null || mc.isBlank()) {
+            if (DataPackJars.nativePack(zip)) return null;
+            boolean forgeFile = zip.getEntry("META-INF/mods.toml") != null;
+            // a data pack a converter wrapped for every loader: the pack format says which version its files are for. As a native mod the game would not
+            // read its folders (recipes/, loot_tables/: 1.21 renamed them)
+            // (a dependency on NeoForge 21 is a native mod's, whatever its pack format says)
+            String neoForge = dependencyRange(neo, "neoforge");
+            boolean native21 = neoForge != null && neoForge.strip().matches("[\\[(]?\\s*2[1-9]\\b.*");
+            if (!native21 && !DataPackJars.forHost(zip) && DataPackJars.version(zip) != null) {
+                LegacyJar jar = inspectForge1201(zip, path, forgeFile ? "META-INF/mods.toml" : "META-INF/neoforge.mods.toml");
+                if (jar != null) {
+                    jar.versionEvidence = "neoforge.mods.toml names no Minecraft version; " + jar.versionEvidence;
+                    return jar;
+                }
+            }
+            return forgeFile ? inspectMislabelledForgeJar(zip, path, "(no minecraft pin)") : null;
+        }
         if (rangeContains(mc, new int[] {1, 21, 1})) return inspectMislabelledForgeJar(zip, path, mc);
         if (!rangeContains(mc, new int[] {1, 20, 1}) && !rangeContains(mc, new int[] {1, 20})) {
             // a Forge 1.16 to 1.19 jar that ships its mods.toml a second time as neoforge.mods.toml (same text, an old Minecraft pin): NeoForge rejects
@@ -633,16 +749,47 @@ public final class LegacyJarInspector {
         // 1.17.1 (Forge 37, forward stage A2 in front of B) before both: its jars also carry the 1.18.2 markers of API 1.19 removed
         // 1.16.5 (Forge 36, MCP names; forward stage A1 in front of A2) first of all: asked before 1.17.1, whose markers it does not carry
         // 1.15.2 (Forge 29 to 31, MCP names; forward stage A0 in front of A1) before all of them: its MCP names look like 1.16.5's to Mc1165Jars
-        String evidence1152 = Mc1152Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
-        String evidence1165 = evidence1152 != null ? null : Mc1165Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
-        String evidence1171 = evidence1152 != null || evidence1165 != null ? null : Mc1171Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
-        String evidence1182 = evidence1152 != null || evidence1165 != null || evidence1171 != null ? null : Mc1182Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
-        String evidence1192 = evidence1152 != null || evidence1165 != null || evidence1171 != null || evidence1182 != null ? null : Mc1192Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
-        String evidence = evidence1152 != null ? "Minecraft 1.15.2, " + evidence1152 + " (hosted through the 1.20.1 chain after forward stages A0, A1, A2, B and C)"
+        // 1.13.2 (Forge 25, MCP names; forward stage Y0 in front of Z0) before all of them: its names look like 1.14.4's to Mc1144Jars
+        // 1.14.4 (Forge 26 to 28, MCP names; forward stage Z0 in front of A0) before all of them: Mc1165Jars takes every MCP-named jar of an open range
+        String evidence1132 = Mc1132Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
+        String evidence1144 = evidence1132 != null ? null : Mc1144Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
+        String evidence1152 = evidence1132 != null || evidence1144 != null ? null : Mc1152Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
+        String evidence1165 = evidence1132 != null || evidence1144 != null || evidence1152 != null ? null : Mc1165Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
+        String evidence1171 = evidence1132 != null || evidence1144 != null || evidence1152 != null || evidence1165 != null ? null : Mc1171Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
+        String evidence1182 = evidence1132 != null || evidence1144 != null || evidence1152 != null || evidence1165 != null || evidence1171 != null ? null : Mc1182Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
+        String evidence1192 = evidence1132 != null || evidence1144 != null || evidence1152 != null || evidence1165 != null || evidence1171 != null || evidence1182 != null ? null : Mc1192Jars.evidence(zip, path, dependencyRange(text, "minecraft"), forgeMajor(text));
+        // last word: the SRG ids in the classes, which the version the jar was compiled against has all of (SrgIdVersion)
+        String evidence1201 = null;
+        if (evidence1132 == null && evidence1144 == null && evidence1152 == null) {
+            LegacyVersion chosen = evidence1165 != null ? LegacyVersion.V1_16_5 : evidence1171 != null ? LegacyVersion.V1_17_1
+                    : evidence1182 != null ? LegacyVersion.V1_18_2 : evidence1192 != null ? LegacyVersion.V1_19_2 : LegacyVersion.V1_20_1;
+            SrgIdVersion.Found better = SrgIdVersion.better(zip, path, chosen, dependencyRange(text, "minecraft"), forgeMajor(text));
+            if (better != null) {
+                evidence1165 = null;
+                evidence1171 = better.version() == LegacyVersion.V1_17_1 ? better.evidence() : null;
+                evidence1182 = better.version() == LegacyVersion.V1_18_2 ? better.evidence() : null;
+                evidence1192 = better.version() == LegacyVersion.V1_19_2 ? better.evidence() : null;
+                evidence1201 = better.version() == LegacyVersion.V1_20_1 ? better.evidence() : null;
+            }
+        }
+        // a data pack in a jar has no code to go by: its pack format names the version its files are written for. It also corrects a loaderVersion with no
+        // dependency beside it, which is only a lower bound there (converters write [40,) into every jar)
+        LegacyVersion packed = dependencyRange(text, "minecraft") != null ? null : DataPackJars.version(zip);
+        if (packed != null && dependencyRange(text, "forge") == null && (evidence1171 != null && packed != LegacyVersion.V1_17_1 || evidence1182 != null || evidence1192 != null)) {
+            List<LegacyVersion> newer = evidence1192 != null ? List.of(LegacyVersion.V1_20_1) : evidence1182 != null ? List.of(LegacyVersion.V1_19_2, LegacyVersion.V1_20_1)
+                    : List.of(LegacyVersion.V1_18_2, LegacyVersion.V1_19_2, LegacyVersion.V1_20_1);
+            if (newer.contains(packed)) evidence1171 = evidence1182 = evidence1192 = null;
+        }
+        LegacyVersion dataPack = evidence1132 != null || evidence1144 != null || evidence1152 != null || evidence1165 != null || evidence1171 != null || evidence1182 != null || evidence1192 != null ? null : packed;
+        String evidence = dataPack != null ? "Minecraft " + dataPack.id() + ", a data pack without code whose pack.mcmeta has that version's format" + (dataPack == LegacyVersion.V1_20_1 ? "" : " (hosted through the 1.20.1 chain)")
+                : evidence1132 != null ? "Minecraft 1.13.2, " + evidence1132 + " (hosted through the 1.20.1 chain after forward stages Y0, Z0, A0, A1, A2, B and C)"
+                : evidence1144 != null ? "Minecraft 1.14.4, " + evidence1144 + " (hosted through the 1.20.1 chain after forward stages Z0, A0, A1, A2, B and C)"
+                : evidence1152 != null ? "Minecraft 1.15.2, " + evidence1152 + " (hosted through the 1.20.1 chain after forward stages A0, A1, A2, B and C)"
                 : evidence1165 != null ? "Minecraft 1.16.5, " + evidence1165 + " (hosted through the 1.20.1 chain after forward stages A1, A2, B and C)"
                 : evidence1171 != null ? "Minecraft 1.17.1, " + evidence1171 + " (hosted through the 1.20.1 chain after forward stages A2, B and C)"
                 : evidence1182 != null ? "Minecraft 1.18.2, " + evidence1182 + " (hosted through the 1.20.1 chain after forward stages B and C)"
                 : evidence1192 != null ? "Minecraft 1.19.2, " + evidence1192 + " (hosted through the 1.20.1 chain after forward stage C)"
+                : evidence1201 != null ? "Minecraft 1.20.1, " + evidence1201
                 : forge1201Evidence(zip, text, loader);
         if (evidence == null) evidence = fallbackEvidence;
         if (evidence == null) return null;
@@ -656,6 +803,7 @@ public final class LegacyJarInspector {
             jar.mods.add(d);
         }
         jar.version = LegacyVersion.V1_20_1;
+        if (dataPack != null && dataPack != LegacyVersion.V1_20_1) jar.sourceVersion = dataPack;
         if (evidence1192 != null) jar.sourceVersion = LegacyVersion.V1_19_2;
         if (evidence1182 != null) jar.sourceVersion = LegacyVersion.V1_18_2;
         if (evidence1182 != null) {
@@ -665,6 +813,8 @@ public final class LegacyJarInspector {
         if (evidence1171 != null) jar.sourceVersion = LegacyVersion.V1_17_1;
         if (evidence1165 != null) jar.sourceVersion = LegacyVersion.V1_16_5;
         if (evidence1152 != null) jar.sourceVersion = LegacyVersion.V1_15_2;
+        if (evidence1144 != null) jar.sourceVersion = LegacyVersion.V1_14_4;
+        if (evidence1132 != null) jar.sourceVersion = LegacyVersion.V1_13_2;
         jar.versionEvidence = evidence;
         return jar;
     }
@@ -776,7 +926,7 @@ public final class LegacyJarInspector {
     }
 
     /** The version range a {@code [[dependencies.X]]} table gives for {@code modId}, or null. */
-    private static String dependencyRange(String text, String modId) {
+    static String dependencyRange(String text, String modId) {
         var sections = java.util.regex.Pattern.compile("(?ms)^\\s*\\[\\[([^]]+)]]\\s*(.*?)(?=^\\s*\\[|\\z)").matcher(text);
         while (sections.find()) {
             if (!sections.group(1).startsWith("dependencies.")) continue;
@@ -896,6 +1046,17 @@ public final class LegacyJarInspector {
 
         int v164, v17, v152, v16, v147, v152only, flat;
         String example164, example17, example152, example16, example147, example152only, exampleFlat;
+        private double[] fingerprint;
+        private boolean fingerprintRead;
+
+        /** {@link NotchFingerprint#scores} of the jar, read once (it reads every class of the jar). */
+        double[] fingerprint(ZipFile zip) {
+            if (!fingerprintRead) {
+                fingerprint = NotchFingerprint.scores(zip);
+                fingerprintRead = true;
+            }
+            return fingerprint;
+        }
 
         /** True when {@code pool} references a vanilla class by its flat MCP 6.x name {@code net/minecraft/src/<Name>} (1.4.7). */
         private static String flatVanilla(String pool) {
@@ -989,6 +1150,18 @@ public final class LegacyJarInspector {
 
     /** The family of a jar that links against {@code cpw.mods.fml}: 1.5.2, 1.6.4 or 1.7.x (1.7.10 shim). */
     private static LegacyVersion chooseCpw(ZipFile zip, LegacyJar jar, Map<String, JsonObject> infos, int refs17, Markers markers) {
+        // the obfuscated names of the jar's own references outweigh a marker class and the file name: most markers of 1.6.4 (@PreInit, Icon) exist in 1.5.x too.
+        // 1.4.7 was asked before (choose147); a jar with 1.7 API is not read for it, as there
+        if (markers.v17 == 0) {
+            double[] score = markers.fingerprint(zip);
+            int clear = clearMatch(score);
+            if (clear > 0) {
+                jar.versionEvidence = "links against cpw.mods.fml (" + refs17 + " classes), obfuscated names match Minecraft " + (clear == 1 ? "1.5.2" : "1.6.4") + " ("
+                        + Math.round(score[clear] * 100) + "% of the member references; 1.4.7 " + Math.round(score[0] * 100) + "%, "
+                        + (clear == 1 ? "1.6.4 " : "1.5.2 ") + Math.round(score[3 - clear] * 100) + "%)";
+                return clear == 1 ? LegacyVersion.V1_5_2 : LegacyVersion.V1_6_4;
+            }
+        }
         if (markers.v164 > 0 && markers.v17 == 0 && markers.v152 > 0 && markers.v16 == 0) {
             jar.versionEvidence = "links against cpw.mods.fml (" + refs17 + " classes) and uses 1.5.2-only API (" + markers.v152 + " classes, e.g. " + markers.example152 + ")";
             return LegacyVersion.V1_5_2;
@@ -1031,7 +1204,7 @@ public final class LegacyJarInspector {
                 }
             }
             // a jar that names Minecraft by obfuscated (notch) names cannot be 1.7.x: the obfuscation that fits is the version (Advanced Survival declares nothing)
-            double[] fp = NotchFingerprint.scores(zip);
+            double[] fp = markers.fingerprint(zip);
             if (fp != null && fp[2] >= 0.6 && fp[2] > fp[1] + 0.15) {
                 jar.versionEvidence = "links against cpw.mods.fml (" + refs17 + " classes), obfuscated names match Minecraft 1.6.4 (" + Math.round(fp[2] * 100) + "% of the member references)";
                 return LegacyVersion.V1_6_4;
@@ -1055,12 +1228,23 @@ public final class LegacyJarInspector {
         return score != null && score[0] < 0.5 && score[1] < 0.5 && score[2] < 0.5;
     }
 
+    /** The index in {@link NotchFingerprint#scores} of the version the references clearly match (60 % or more, 15 points ahead of both others), or -1. */
+    static int clearMatch(double[] score) {
+        if (score == null) return -1;
+        for (int v = 0; v < score.length; v++) {
+            boolean clear = score[v] >= 0.6;
+            for (int o = 0; o < score.length; o++) clear &= o == v || score[v] > score[o] + 0.15;
+            if (clear) return v;
+        }
+        return -1;
+    }
+
     private static LegacyVersion choose147(ZipFile zip, LegacyJar jar, Map<String, JsonObject> infos, int refs17, Markers markers, boolean modLoader) {
         if (markers.v17 > 0) return null;
         // the notch fingerprint is the strongest evidence, so it comes first and overrides the 1.5.2/1.6 markers (1.4.7 jars use @PreInit, ISidedInventory...)
         boolean candidate = refs17 > 0 || modLoader;
-        double[] score = candidate ? NotchFingerprint.scores(zip) : null;
-        if (score != null && score[0] >= 0.6 && score[0] > score[1] + 0.15 && score[0] > score[2] + 0.15) {
+        double[] score = candidate ? markers.fingerprint(zip) : null;
+        if (clearMatch(score) == 0) {
             jar.versionEvidence = "obfuscated names match Minecraft 1.4.7 (" + Math.round(score[0] * 100) + "% of the member references; 1.5.2 " + Math.round(score[1] * 100)
                     + "%, 1.6.4 " + Math.round(score[2] * 100) + "%)";
             return LegacyVersion.V1_4_7;
@@ -1199,7 +1383,7 @@ public final class LegacyJarInspector {
         }
         if (modLoader && refs17 == 0 && refs112 == 0) {
             // a bare ModLoader mod (BaseMod subclass, no FML, no mcmod.info) that choose147 rejected because another version's notch names fit better
-            double[] fp = NotchFingerprint.scores(zip);
+            double[] fp = markers.fingerprint(zip);
             if (fp != null && fp[1] >= 0.6 && fp[1] > fp[2] + 0.15) {
                 jar.versionEvidence = "ModLoader mod, obfuscated names match Minecraft 1.5.2 (" + Math.round(fp[1] * 100) + "% of the member references)";
                 return LegacyVersion.V1_5_2;
@@ -1302,6 +1486,7 @@ public final class LegacyJarInspector {
         String tomlId = null;
         var idPattern = java.util.regex.Pattern.compile("(?m)^\\s*modId\\s*=\\s*[\"']([^\"']+)[\"']");
         int minecraftDeps = 0;
+        boolean otherOwner = false, removedApi = false;
         for (String block : text.split("(?m)^\\s*\\[\\[")) {
             if (block.startsWith("mods]]")) {
                 var id = idPattern.matcher(block);
@@ -1312,8 +1497,10 @@ public final class LegacyJarInspector {
                 if (end < 0) return false;
                 var id = idPattern.matcher(block);
                 if (!id.find() || !"minecraft".equals(id.group(1))) continue;
-                // the minecraft dependency must be the one mod's own, and there must be one
-                if (++minecraftDeps > 1 || tomlId == null || !tomlId.equals(block.substring("dependencies.".length(), end))) return false;
+                // there must be one minecraft dependency, of the one mod; under another id (a renamed mod whose template was not: "geckolib" beside the mod
+                // "geckolib3" of the 1.12.2 build) only with code that no Forge from 1.13 on can run
+                if (++minecraftDeps > 1 || tomlId == null) return false;
+                otherOwner = !tomlId.equals(block.substring("dependencies.".length(), end));
             }
         }
         if (tomlId == null) return false;
@@ -1329,6 +1516,8 @@ public final class LegacyJarInspector {
                 String pool = constantPoolText(reader);
                 if (pool.contains("net/minecraftforge/fml/javafmlmod/") || pool.contains("net/minecraftforge/fml/event/lifecycle/")
                         || pool.contains("net/minecraftforge/fml/ModLoadingContext")) return false;
+                removedApi |= pool.contains("net/minecraftforge/fml/common/event/FML") || pool.contains("net/minecraftforge/fml/relauncher/")
+                        || pool.contains("net/minecraftforge/fml/common/registry/");
                 if (!pool.contains(MOD_1_12)) continue;
                 boolean[] keys = {false, false}; // modid, value
                 reader.accept(new ClassVisitor(Opcodes.ASM9) {
@@ -1354,7 +1543,7 @@ public final class LegacyJarInspector {
                 return false;
             }
         }
-        if (!legacyMod) return false;
+        if (!legacyMod || otherOwner && !removedApi) return false;
         // the mod's mcmod.info entry, if any, must be for 1.12.2
         if (zip.getEntry("mcmod.info") != null) {
             Map<String, JsonObject> info = readMcModInfo(zip, new LegacyJar(path != null ? path : Path.of(zip.getName())));
@@ -1531,7 +1720,7 @@ public final class LegacyJarInspector {
         ZipEntry entry = zip.getEntry("mcmod.info");
         if (entry == null) return out;
         try (InputStream in = zip.getInputStream(entry)) {
-            String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            String text = OldText.decode(in.readAllBytes());
             JsonReader reader = new JsonReader(new StringReader(text));
             reader.setLenient(true); // plenty of legacy files have trailing commas or comments
             JsonElement root = JsonParser.parseReader(reader);

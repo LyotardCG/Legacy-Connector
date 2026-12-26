@@ -1,16 +1,39 @@
 package legacyconnector.v1_7_10.net.minecraft.client.renderer;
 
 /** The world renderer; mods only ask it to redraw blocks after their tile entities changed. */
-public class RenderGlobal {
+public class RenderGlobal implements legacyconnector.v1_7_10.net.minecraft.world.IWorldAccess {
+    /** The sky's stars, the plane above and the plane below ({@link org.kylebeep.legacyconnector.client.LegacySkyParts}), compiled as 1.7.10's constructor did. */
+    private int starGLCallList;
+    private int glSkyList;
+    private int glSkyList2;
+
     public RenderGlobal() {
+        starGLCallList = GLAllocation.generateDisplayLists(3);
+        glSkyList = starGLCallList + 1;
+        glSkyList2 = starGLCallList + 2;
+        mcc$compile(starGLCallList, org.kylebeep.legacyconnector.client.LegacySkyParts::stars);
+        mcc$compile(glSkyList, v -> org.kylebeep.legacyconnector.client.LegacySkyParts.plane(16.0F, false, v));
+        mcc$compile(glSkyList2, v -> org.kylebeep.legacyconnector.client.LegacySkyParts.plane(-16.0F, true, v));
+    }
+
+    /** With a tessellator of its own: the shared one may be drawing. A list that is being compiled at the moment goes on afterwards. */
+    private static void mcc$compile(int list, java.util.function.Consumer<org.kylebeep.legacyconnector.client.LegacySkyParts.Vertices> part) {
+        org.kylebeep.legacyconnector.v1_7_10.client.DisplayLists.compile(list, () -> {
+            Tessellator tessellator = new Tessellator();
+            tessellator.startDrawingQuads();
+            part.accept(tessellator::addVertex);
+            tessellator.draw();
+        });
     }
 
     /** 1.6.4 shape {@code new RenderGlobal(mc)}: the modern renderer is the game's own. */
     public RenderGlobal(legacyconnector.v1_7_10.net.minecraft.client.Minecraft mc) {
+        this();
     }
 
     /** 1.5.2 shape {@code new RenderGlobal(mc, textureManager)}. */
     public RenderGlobal(legacyconnector.v1_7_10.net.minecraft.client.Minecraft mc, legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureManager textures) {
+        this();
     }
 
     /**
@@ -25,6 +48,22 @@ public class RenderGlobal {
     public java.util.Map mapSoundPositions = new java.util.HashMap();
     /** The block renderer of the world renderer (1.4.7 {@code globalRenderBlocks}): tile entity renderers draw whole blocks with it (Xycraft's iron plate); its world is the tile entity's. */
     public RenderBlocks renderBlocksRg = new RenderBlocks();
+    /**
+     * Phantom field: the renderer's age in ticks (cloud drift; mods' sky and cloud renderers read it by reflection or an access transformer). It is the
+     * modern renderer's own counter.
+     */
+    @Deprecated
+    private int cloudTickCounter;
+
+    public static int mcc$get$cloudTickCounter(RenderGlobal self) {
+        var renderer = net.minecraft.client.Minecraft.getInstance().levelRenderer;
+        return renderer == null ? 0 : renderer.getTicks();
+    }
+
+    public static void mcc$set$cloudTickCounter(RenderGlobal self, int value) {
+        Clouds.set(value);
+    }
+
     /** 1.7.10's chunk section renderers: the modern renderer has its own, so this is empty. */
     private WorldRenderer[] worldRenderers = new WorldRenderer[0];
     private java.util.List worldRenderersToUpdate = new java.util.ArrayList();
@@ -78,6 +117,31 @@ public class RenderGlobal {
         // the game's instance draws the current level; a mod's own instance remembers its world (see sortAndRender)
         var mc = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft();
         if (mc == null || self != mc.renderGlobal) self.mcc$boundWorld = world;
+    }
+
+    /**
+     * Phantom field: {@code renderEntitiesStartupCounter}, 2 when the renderer got a world, one less per frame of entity rendering, then 0 (mods read
+     * it by field position to do a step during a world's first frames). Counted in ticks of the client player, which the game makes anew for every
+     * level it loads: 2 for a new player, 0 two ticks later. A write sets the counter for the current player.
+     */
+    @Deprecated
+    private int renderEntitiesStartupCounter;
+
+    private static java.lang.ref.WeakReference<net.minecraft.client.player.LocalPlayer> mcc$startupPlayer = new java.lang.ref.WeakReference<>(null);
+    private static int mcc$startupTick;
+
+    public static int mcc$get$renderEntitiesStartupCounter(RenderGlobal self) {
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player == null) return 0;
+        int start = mcc$startupPlayer.get() == player ? mcc$startupTick : 0;
+        return Math.max(0, Math.min(2, 2 - (player.tickCount - start)));
+    }
+
+    public static void mcc$set$renderEntitiesStartupCounter(RenderGlobal self, int value) {
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player == null) return;
+        mcc$startupPlayer = new java.lang.ref.WeakReference<>(player);
+        mcc$startupTick = player.tickCount - (2 - Math.max(0, Math.min(2, value)));
     }
 
     public static legacyconnector.v1_7_10.net.minecraft.client.Minecraft mcc$get$mc(RenderGlobal self) {
@@ -145,8 +209,25 @@ public class RenderGlobal {
         if (renderer != null) renderer.allChanged();
     }
 
+    /**
+     * Makes the 1.7.10 particle of that name, hands it to the effect renderer and returns it (mods colour or resize it). Null, as in 1.7.10, for
+     * an unknown name, more than 16 blocks from the viewer (explosions and firework sparks excepted) or with the particle setting turned down.
+     */
     public legacyconnector.v1_7_10.net.minecraft.client.particle.EntityFX doSpawnParticle(String name, double x, double y, double z, double vx, double vy, double vz) {
-        return null;
+        var modern = net.minecraft.client.Minecraft.getInstance();
+        var mc = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft();
+        var world = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.mcc$get$theWorld(mc);
+        var viewer = modern.getCameraEntity();
+        if (name == null || world == null || viewer == null || mc.effectRenderer == null) return null;
+        var fx = org.kylebeep.legacyconnector.v1_7_10.client.Particles1710.far(name, world, mc.effectRenderer, x, y, z, vx, vy, vz);
+        if (fx == null) {
+            int setting = modern.options.particles().get().getId();
+            if (setting == 1 && modern.level.random.nextInt(3) == 0) setting = 2;
+            if (viewer.distanceToSqr(x, y, z) > 256.0D || setting > 1) return null;
+            fx = org.kylebeep.legacyconnector.v1_7_10.client.Particles1710.near(name, world, x, y, z, vx, vy, vz);
+        }
+        if (fx != null) mc.effectRenderer.addEffect(fx);
+        return fx;
     }
 
     public void spawnParticle(String name, double x, double y, double z, double vx, double vy, double vz) {
@@ -180,9 +261,14 @@ public class RenderGlobal {
 
         static void advance() {
             var renderer = net.minecraft.client.Minecraft.getInstance().levelRenderer;
+            if (renderer != null) set(renderer.getTicks() + 1);
+        }
+
+        static void set(int value) {
+            var renderer = net.minecraft.client.Minecraft.getInstance().levelRenderer;
             if (renderer == null || TICKS == null) return;
             try {
-                TICKS.setInt(renderer, TICKS.getInt(renderer) + 1);
+                TICKS.setInt(renderer, value);
             } catch (IllegalAccessException ignored) {
                 // the cloud drift stays as it was
             }
@@ -190,6 +276,7 @@ public class RenderGlobal {
     }
 
     /** The modern renderer tracks block entities and entities itself. */
+    @Override
     public void onStaticEntitiesChanged() {
     }
 

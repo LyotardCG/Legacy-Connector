@@ -8,7 +8,7 @@ public class GuiUsageRecipe {
     public static ArrayList<IUsageHandler> serialUsageHandlers = new ArrayList<>();
 
     public static boolean openRecipeGui(String inputId, Object... ingredients) {
-        return org.kylebeep.legacyconnector.compat.nei.NeiBridge.openLookup(true, ingredients);
+        return org.kylebeep.legacyconnector.compat.nei.NeiBridge.openLookup(true, inputId, ingredients);
     }
 
     public static void registerUsageHandler(IUsageHandler handler) {

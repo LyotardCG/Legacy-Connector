@@ -25,6 +25,13 @@ public class ContainerMerchant extends Container {
         for (int col = 0; col < 9; col++) addSlotToContainer(new Slot(playerInventory, col, 8 + col * 18, 142));
     }
 
+    /** For a view of a modern menu ({@code ModernContainers1710}): no slots of its own. After the public one: a mixin that names only {@code <init>} means the first. */
+    protected ContainerMerchant(IMerchant merchant, InventoryMerchant inventory, World world) {
+        this.theMerchant = merchant;
+        this.theWorld = world;
+        this.merchantInventory = inventory;
+    }
+
     public InventoryMerchant getMerchantInventory() {
         return merchantInventory;
     }

@@ -6,6 +6,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.BlockItemStateProperties;
 import net.minecraft.world.level.block.Block;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * The modern item of a b1.7.3 {@code ItemBlock}. The legacy damage of a stack is the metadata in its {@code block_state} component; an
@@ -30,7 +31,7 @@ public class LegacyB173BlockItem extends BlockItem {
         legacy = item;
         callbacks = new ItemCallbacksB173(item);
         try {
-            Class<?> owner = item.getClass().getMethod("useOnBlock", legacyconnector.vb1_7_3.net.minecraft.item.ItemStack.class,
+            Class<?> owner = Declared.publicMethod(item.getClass(), "useOnBlock", legacyconnector.vb1_7_3.net.minecraft.item.ItemStack.class,
                     legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerEntity.class, legacyconnector.vb1_7_3.net.minecraft.world.World.class,
                     int.class, int.class, int.class, int.class).getDeclaringClass();
             ownUse = owner != legacyconnector.vb1_7_3.net.minecraft.item.Item.class && owner != legacyconnector.vb1_7_3.net.minecraft.item.BlockItem.class;

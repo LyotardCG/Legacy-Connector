@@ -328,7 +328,7 @@ public final class Common1192 {
     @SuppressWarnings({"rawtypes", "unchecked"})
     static java.util.List smithingAsIn1192(net.minecraft.world.item.crafting.RecipeType type, java.util.List all) {
         if (type != net.minecraft.world.item.crafting.RecipeType.SMITHING) return all;
-        return (java.util.List) all.stream().filter(r -> r instanceof net.minecraft.world.item.crafting.SmithingTransformRecipe).toList();
+        return (java.util.List) all.stream().filter(r -> r instanceof net.minecraft.world.item.crafting.SmithingTransformRecipe).collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
     }
     // --- END ATM8 client gaps
 }

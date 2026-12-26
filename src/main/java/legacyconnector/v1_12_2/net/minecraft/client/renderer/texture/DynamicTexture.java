@@ -33,7 +33,7 @@ public class DynamicTexture extends AbstractTexture {
 
     /** The modern texture, created on first use. */
     public synchronized net.minecraft.client.renderer.texture.DynamicTexture mcc$modern() {
-        if (modern == null) modern = new net.minecraft.client.renderer.texture.DynamicTexture(new NativeImage(width, height, true));
+        if (modern == null) modern = org.kylebeep.legacyconnector.core.client.PatientDynamicTexture.of(width, height);
         return modern;
     }
 
@@ -70,9 +70,7 @@ public class DynamicTexture extends AbstractTexture {
             m = modern;
             modern = null;
         }
-        if (m != null) {
-            if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) m.close();
-            else com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(m::close);
-        }
+        // always through the render queue: whatever was queued for the texture before still finds it
+        if (m != null) com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(m::close);
     }
 }

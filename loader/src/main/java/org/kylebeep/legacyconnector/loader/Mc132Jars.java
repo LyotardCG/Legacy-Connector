@@ -115,21 +115,79 @@ public final class Mc132Jars {
         return false;
     }
 
+    /** Versions after 1.3.2 whose mods name the game's classes with their packages and its members by SRG id. */
+    private static final java.util.List<String> PACKAGED = java.util.List.of("1.5.2", "1.6.4", "1.7.10");
+
+    /**
+     * Do the jar's own references prove a later version than 1.3.2? Mods of 1.3.2 name the game by its obfuscation, so they never refer to
+     * {@code net/minecraft/item/ItemStack.func_77973_b}; mods made since 1.5 do. Asked of the name tables of {@link #PACKAGED}: at least {@link #MIN_REFS} references must have
+     * both the class and the member there, and they must be {@link #MIN_SHARE} of all references of that form. Flat names ({@code net/minecraft/src/}) prove nothing.
+     */
+    static boolean namesOfLaterVersion(ZipFile zip) {
+        java.util.List<org.kylebeep.legacyconnector.loader.mapping.NotchNames> tables = PACKAGED.stream()
+                .map(org.kylebeep.legacyconnector.loader.mapping.NotchNames::get).toList();
+        int[] hits = new int[tables.size()];
+        int[] total = {0};
+        Enumeration<? extends ZipEntry> en = zip.entries();
+        while (en.hasMoreElements()) {
+            ZipEntry entry = en.nextElement();
+            if (entry.isDirectory() || !entry.getName().endsWith(".class")) continue;
+            try (InputStream in = zip.getInputStream(entry)) {
+                new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) {
+                    @Override
+                    public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                        return new MethodVisitor(Opcodes.ASM9) {
+                            @Override
+                            public void visitMethodInsn(int opcode, String owner, String mname, String mdesc, boolean itf) {
+                                count(owner, mname);
+                            }
+
+                            @Override
+                            public void visitFieldInsn(int opcode, String owner, String fname, String fdesc) {
+                                count(owner, fname);
+                            }
+
+                            private void count(String owner, String member) {
+                                if (!owner.startsWith("net/minecraft/") || owner.startsWith("net/minecraft/src/")) return;
+                                if (!member.startsWith("func_") && !member.startsWith("field_")) return;
+                                total[0]++;
+                                for (int i = 0; i < hits.length; i++) {
+                                    String notch = tables.get(i).notchClass(owner);
+                                    // Minecraft and MinecraftServer have their full names in 1.3.2 already
+                                    if (notch != null && !notch.equals(owner) && tables.get(i).hasSrgName(member)) hits[i]++;
+                                }
+                            }
+                        };
+                    }
+                }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            } catch (IOException | RuntimeException e) {
+                // an unreadable class does not count
+            }
+        }
+        for (int h : hits) if (h >= MIN_REFS && h >= MIN_SHARE * total[0]) return true;
+        return false;
+    }
+
     /**
      * Evidence text when the jar is a 1.3.2 jar, else null. {@code others} are the shares of the 1.4.7, 1.5.2 and 1.6.4 tables ({@code NotchFingerprint.scores}, or null)
-     * and the 1.2.5 share ({@link Mc125Jars#score}): a jar needs {@link #MIN_SHARE} here and a {@link #LEAD} over each of them. A jar with too few references to count is
-     * taken when it sits in {@code mods/1.3.2/} or declares 1.3 / 1.3.2 (mcmod.info, {@code @Mod}) or says 1.3.2 in its file name, and no other table fits it clearly.
+     * and the 1.2.5, 1.1 and 1.0 shares ({@link Mc125Jars#score}, {@link McEarlyJars#measure}): a jar needs {@link #MIN_SHARE} here and a {@link #LEAD} over each of them. A jar with too few references to count is
+     * taken when it sits in {@code mods/1.3.2/} or declares 1.3 / 1.3.2 (mcmod.info, {@code @Mod}) or says 1.3.2 in its file name, no other table fits it clearly and its own
+     * references do not prove a later version ({@link #namesOfLaterVersion}).
      */
     static String evidence(ZipFile zip, LegacyJar jar, java.util.List<LegacyModDecl> decls, Path path, Map<String, JsonObject> infos, java.util.function.Supplier<double[]> others) {
-        if (!Notch125To147.available132()) return null;
+        if (!Notch125To147.available(LegacyVersion.V1_3_2)) return null;
         Path folder = path.getParent() == null ? null : path.getParent().getFileName();
-        if (folder != null && folder.toString().equals(FOLDER)) return "in mods/" + FOLDER;
+        if (folder != null && folder.toString().equals(FOLDER) && !McEarlyJars.misfiled(zip, LegacyVersion.V1_3_2)) return "in mods/" + FOLDER;
+        McEarlyJars.Era era = folder == null ? null : McEarlyJars.ofFolder(folder.toString());
+        if (era != null && !McEarlyJars.misfiled(zip, era.version)) return null; // mods/1.1 and mods/1.0: the folder decides
         double share = score(zip);
         // cheap exits before the other versions' tables are consulted (every FML jar of a pack passes here): nothing of 1.3.2 in it, and no declared version or file name hint
         if (share >= 0 && share < 0.25) return null;
         if (share < 0 && !declared(decls, infos) && !FILE_NAME.matcher(jar.fileName().toLowerCase()).find()) return null;
         double[] o = others.get();
         double best = Math.max(o == null ? -1 : java.util.Arrays.stream(o).max().orElse(-1), Mc125Jars.score(zip));
+        // 1.1 and 1.0 are asked after this one, so a jar that fits them as well must not be claimed here
+        for (McEarlyJars.Era e : McEarlyJars.Era.values()) best = Math.max(best, McEarlyJars.measure(e, zip)[0]);
         if (share >= MIN_SHARE) {
             if (best + LEAD >= share) return null;
             return "obfuscated names match Minecraft 1.3.2 (" + Math.round(share * 100) + "% of the member references)";
@@ -137,6 +195,7 @@ public final class Mc132Jars {
         if (share < 0 || share >= 0.25) {
             // too few references to say (or a partial fit): a declared version or the file name decides when no other release fits better
             if (best >= MIN_SHARE || (share >= 0 && best >= share)) return null;
+            if (namesOfLaterVersion(zip)) return null; // a declaration nobody updated
             if (declared(decls, infos)) return "declares Minecraft 1.3" + (share >= 0 ? " (" + Math.round(share * 100) + "% of the member references match)" : "");
             if (FILE_NAME.matcher(jar.fileName().toLowerCase()).find()) return "file name says Minecraft 1.3.2" + (share >= 0 ? " (" + Math.round(share * 100) + "% of the member references match)" : "");
         }

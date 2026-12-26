@@ -54,6 +54,23 @@ public final class LegacyGeneration {
         return MONITORS.computeIfAbsent(key, k -> new Object());
     }
 
+    /**
+     * 1.7.10's world tick called {@code WorldChunkManager.cleanupCache()}, where a mod's manager drops the biomes nobody asked for in a while (vanilla's cache
+     * and its copies look at the clock themselves). Here the generator's threads fill that cache under the manager's monitor, so its upkeep runs there as
+     * well, by the caller who holds it: the server's tick would have to wait for a chunk. A failure is the mod's and costs nothing but the memory.
+     */
+    public static void tidy(legacyconnector.v1_7_10.net.minecraft.world.biome.WorldChunkManager manager) {
+        try {
+            manager.cleanupCache();
+        } catch (RuntimeException | LinkageError e) {
+            if (TIDY_FAILURES.add(manager.getClass())) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Dimensions").warn("cleanupCache of {} failed (logged once)", manager.getClass().getName(), e);
+            }
+        }
+    }
+
+    private static final java.util.Set<Class<?>> TIDY_FAILURES = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     // ------------------------------------------------------------------ turn order
 
     /**

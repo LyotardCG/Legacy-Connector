@@ -1,5 +1,7 @@
 package org.kylebeep.legacyconnector.loader.transform;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -281,6 +283,35 @@ class Mixin1201InvokerTypeMapTest {
         org.junit.jupiter.api.Assertions.assertTrue(stand.startsWith("org/kylebeep/legacyconnector/v1_20_1/migrate/ReshapedInvokers1201|beginLayer|"), stand);
     }
 
+    /** The host has {@code GameRules.register} too, but refuses a name the game took since: a mod's invoker asks the helper. */
+    @Test
+    void gameRuleInvokerAsksTheHelperFirst() {
+        String desc = "(Ljava/lang/String;Lnet/minecraft/world/level/GameRules$Category;Lnet/minecraft/world/level/GameRules$Type;)Lnet/minecraft/world/level/GameRules$Key;";
+        var m = invoker(org.objectweb.asm.Opcodes.ACC_PUBLIC | org.objectweb.asm.Opcodes.ACC_STATIC, "callRegister", desc, null);
+        org.junit.jupiter.api.Assertions.assertTrue(Mixin1201.standInRemovedStaticMember(m, "net/minecraft/world/level/GameRules", "m/GameRulesAccessor", new Mixin1201.Stats(),
+                Mc1201Tables.forSource("1.18.2")));
+        java.util.List<String> calls = new java.util.ArrayList<>();
+        for (var in : m.instructions) if (in instanceof org.objectweb.asm.tree.MethodInsnNode mi) calls.add(mi.owner + "." + mi.name + mi.desc);
+        assertEquals(java.util.List.of("org/kylebeep/legacyconnector/v1_20_1/migrate/LaterNames1201.gameRule" + desc), calls);
+    }
+
+    /** The codec types' {@code register(name, codec)} (1.20.5: a map codec): a mod's invoker of a private one asks the helper, in every stage. */
+    @Test
+    void codecTypeRegisterInvokersCallTheHelper() {
+        String[][] types = {{"feature/trunkplacers/TrunkPlacerType", "trunkPlacer"}, {"feature/foliageplacers/FoliagePlacerType", "foliagePlacer"},
+                {"feature/treedecorators/TreeDecoratorType", "treeDecorator"}, {"placement/PlacementModifierType", "placementModifier"}};
+        for (String source : new String[] {"1.16.5", "1.18.2", "1.19.2", "1.20.1"}) for (String[] t : types) {
+            String owner = "net/minecraft/world/level/levelgen/" + t[0];
+            String desc = "(Ljava/lang/String;Lcom/mojang/serialization/Codec;)L" + owner + ";";
+            var m = invoker(org.objectweb.asm.Opcodes.ACC_PUBLIC | org.objectweb.asm.Opcodes.ACC_STATIC, "register", desc, "register");
+            org.junit.jupiter.api.Assertions.assertTrue(Mixin1201.standInRemovedStaticMember(m, owner, "m/TypeMixin", new Mixin1201.Stats(),
+                    source.equals("1.20.1") ? Mc1201Tables.get() : Mc1201Tables.forSource(source)), source + " " + owner);
+            java.util.List<String> calls = new java.util.ArrayList<>();
+            for (var in : m.instructions) if (in instanceof org.objectweb.asm.tree.MethodInsnNode mi) calls.add(mi.owner + "." + mi.name + mi.desc);
+            assertEquals(java.util.List.of("org/kylebeep/legacyconnector/v1_20_1/migrate/CodecTypes1201." + t[1] + desc), calls);
+        }
+    }
+
     /** 1.20.1's static {@code MapItem.createAndStoreSavedData}: the static invoker's body calls the helper, which stores the map and names it on the stack. */
     @Test
     void createAndStoreSavedDataInvokerCallsTheHelper() {
@@ -323,5 +354,64 @@ class Mixin1201InvokerTypeMapTest {
         // the method is there as it is: nothing to do
         assertNull(Mixin1201.graphicsInvoker("net/minecraft/client/gui/components/EditBox", "renderWidget", "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V",
                 new Mc1201Hierarchy()));
+    }
+
+    /** Werewolves' (1.16.5) invoker of the protected {@code Screen.addButton}: its plain row renames calls in place, the invoker has its own. */
+    @Test
+    void addButtonInvokerTakesTheRowForInvokers() {
+        String widget = "Lnet/minecraft/client/gui/components/AbstractWidget;", desc = "(" + widget + ")" + widget;
+        var m = invoker(org.objectweb.asm.Opcodes.ACC_PUBLIC | org.objectweb.asm.Opcodes.ACC_ABSTRACT, "invokeAddButton_mod", desc, "addButton");
+        Mixin1201.Stats st = new Mixin1201.Stats();
+        org.junit.jupiter.api.Assertions.assertTrue(Mixin1201.standInRemovedInstanceInvoker(m, "net/minecraft/client/gui/screens/Screen", "m/ScreenAccessor", st,
+                Mc1201Tables.forSource("1.16.5"), new Mc1201Hierarchy()));
+        assertEquals("org/kylebeep/legacyconnector/v1_16_5/client/gui/Gui1165|addButton|(Lnet/minecraft/client/gui/screens/Screen;" + widget + ")" + widget,
+                st.instanceStandIns.get("m/ScreenAccessor.invokeAddButton_mod" + desc));
+    }
+
+    /** {@code ((Invoker) bakery)::callX} handed on as a function: the reference must reach the same helper as a plain call of the invoker. */
+    @Test
+    void aMethodReferenceToAStoodInInvokerReachesTheHelper() {
+        String bakery = "net/minecraft/client/resources/model/ModelBakery";
+        String args = "(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/client/resources/model/UnbakedModel;)V";
+        org.objectweb.asm.tree.ClassNode itf = new org.objectweb.asm.tree.ClassNode();
+        itf.access = org.objectweb.asm.Opcodes.ACC_PUBLIC | org.objectweb.asm.Opcodes.ACC_INTERFACE | org.objectweb.asm.Opcodes.ACC_ABSTRACT;
+        itf.name = "test/BakeryAccess";
+        org.objectweb.asm.tree.MethodNode m = new org.objectweb.asm.tree.MethodNode(org.objectweb.asm.Opcodes.ACC_PUBLIC | org.objectweb.asm.Opcodes.ACC_ABSTRACT, "mod$callCache", args, null, null);
+        org.objectweb.asm.tree.AnnotationNode a = new org.objectweb.asm.tree.AnnotationNode("Lorg/spongepowered/asm/mixin/gen/Invoker;");
+        a.values = new java.util.ArrayList<>(java.util.List.of("value", "cacheAndQueueDependencies"));
+        m.visibleAnnotations = new java.util.ArrayList<>(java.util.List.of(a));
+        itf.methods.add(m);
+        Mixin1201.Stats st = new Mixin1201.Stats();
+        assertTrue(Mixin1201.standInRemovedInstanceInvoker(m, bakery, itf.name, st, Mc1201Tables.forSource("1.18.2"), new Mc1201Hierarchy()));
+
+        org.objectweb.asm.tree.ClassNode user = new org.objectweb.asm.tree.ClassNode();
+        user.name = "test/User";
+        org.objectweb.asm.tree.MethodNode run = new org.objectweb.asm.tree.MethodNode(org.objectweb.asm.Opcodes.ACC_PUBLIC, "run", "()V", null, null);
+        var indy = new org.objectweb.asm.tree.InvokeDynamicInsnNode("accept", "(Ltest/BakeryAccess;)Ljava/util/function/BiConsumer;",
+                new org.objectweb.asm.Handle(org.objectweb.asm.Opcodes.H_INVOKESTATIC, "java/lang/invoke/LambdaMetafactory", "metafactory", "()V", false),
+                new org.objectweb.asm.Handle(org.objectweb.asm.Opcodes.H_INVOKEINTERFACE, itf.name, m.name, args, true));
+        run.instructions.add(indy);
+        user.methods.add(run);
+        assertTrue(Mixin1201.redirectStandIns(java.util.List.of(itf, user), st) > 0);
+        var now = (org.objectweb.asm.Handle) indy.bsmArgs[0];
+        assertEquals("test/User", now.getOwner());
+        assertEquals(org.objectweb.asm.Opcodes.H_INVOKESTATIC, now.getTag());
+        boolean helper = false;
+        for (var each : user.methods) for (var in : each.instructions) if (in instanceof org.objectweb.asm.tree.MethodInsnNode call) {
+            assertNotEquals(itf.name, call.owner, "a call of the interface method that is gone");
+            helper |= call.owner.endsWith("/ModelBakeryCompat") && call.name.equals("cacheAndQueueDependencies");
+        }
+        assertTrue(helper);
+    }
+
+    /** The packets of a use click in the constructor forms up to 1.18.2 and up to 1.20.1. */
+    @Test
+    void thePacketsOfAUseClickKeepTheirOldConstructors() {
+        String p = "net/minecraft/network/protocol/game/ServerboundUseItem", hand = "Lnet/minecraft/world/InteractionHand;";
+        for (String source : java.util.List.of("1.16.5", "1.18.2")) {
+            assertEquals("useItemOn", Mc1201Tables.forSource(source).calls.get(p + "OnPacket.<init>(" + hand + "Lnet/minecraft/world/phys/BlockHitResult;)V").helperName());
+            assertEquals("useItem", Mc1201Tables.forSource(source).calls.get(p + "Packet.<init>(" + hand + ")V").helperName());
+        }
+        assertEquals("useItem", Mc1201Tables.get().calls.get(p + "Packet.<init>(" + hand + "I)V").helperName());
     }
 }

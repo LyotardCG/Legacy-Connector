@@ -43,6 +43,15 @@ public interface HostIndex {
     /** True when {@code owner} declares {@code name+desc} as a static method, false when as an instance method, null when not known. */
     Boolean isStatic(String owner, String name, String desc);
 
+    /**
+     * The class {@code owner} inherits {@code name+desc} from, when a subclass may override it there (the nearest class above that declares it, and
+     * declares it as an instance method that is neither final, private nor package-private), else null; null too when anything on the way is unknown.
+     * Lets an injection into a method the class only inherits land in an override that calls the inherited one ({@code InjectionRepair}).
+     */
+    default String overridableFrom(String owner, String name, String desc) {
+        return null;
+    }
+
     /** True/false when the field's presence on {@code owner} or above is known, null when not. */
     Boolean hasField(String owner, String name);
 }

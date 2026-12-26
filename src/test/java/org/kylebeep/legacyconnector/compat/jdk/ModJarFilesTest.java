@@ -222,6 +222,47 @@ class ModJarFilesTest {
         }
     }
 
+    /**
+     * {@code Class.getResource} of a file the installed jar serves: that jar's URL, which can be opened and whose filesystem lists the folders
+     * beside it (Lycanites Mobs takes {@code file:} and {@code jar:} only, and found none of its spawners with a union URL).
+     */
+    @Test
+    void aFileOfTheInstalledJarHasThatJarsUrl(@TempDir Path dir) throws Exception {
+        Path b = modB(dir);
+        java.net.URLStreamHandler none = new java.net.URLStreamHandler() {
+            @Override
+            protected java.net.URLConnection openConnection(java.net.URL u) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        String prefix = "union:" + b.toUri().getRawPath() + "%23155!/";
+        String installed = "jar:" + dir.resolve("mods/modb.jar").toUri().toURL() + "!/";
+        java.net.URL book = ResourceCompat.legacy(new java.net.URL(null, prefix + BOOK, none));
+        assertEquals(installed + BOOK, book.toString());
+        var connection = book.openConnection();
+        connection.setUseCaches(false);
+        try (InputStream in = connection.getInputStream()) {
+            assertArrayEquals(bytes("{\"name\":\"guide\"}"), in.readAllBytes());
+        }
+        try (FileSystem fs = ModJarFiles.newFileSystem(book.toURI(), Map.of())) {
+            assertTrue(Files.isRegularFile(fs.getPath("/" + ENTRY)), "the folders beside the file are listed");
+        }
+        assertEquals(installed + RENAMED_FROM, ResourceCompat.legacy(new java.net.URL(null, prefix + RENAMED, none)).toString());
+        // a file neither jar serves to the game keeps its union URL
+        assertEquals("union", ResourceCompat.legacy(new java.net.URL(null, prefix + "data/modb/not_listed.json", none)).getProtocol());
+    }
+
+    @Test
+    void theConnectionOfAModsOwnFolderListsItsUnchangedFiles(@TempDir Path dir) throws Exception {
+        Path b = modB(dir);
+        var connection = (java.net.JarURLConnection) new java.net.URL("jar:" + b.toUri() + "!/").openConnection();
+        connection.setUseCaches(false);
+        try (JarFile plain = connection.getJarFile(); JarFile jar = ModJarFiles.getJarFile(connection)) {
+            assertNotNull(jar.getEntry(BOOK));
+            assertNotNull(jar.getEntry(CLASS));
+        }
+    }
+
     @Test
     void jarUrisNameTheirFile() {
         Path p = Path.of("some dir", "mod b.jar").toAbsolutePath();

@@ -46,6 +46,16 @@ public final class EntityBridge {
 
     /** Saves the extended properties of every vanilla entity view (world saves, logouts, server stop). */
     public static void registerSaving() {
+        org.kylebeep.legacyconnector.core.EntityLegacyData.keep(EntityBridge::saveExtended, modern -> {
+            // the view was made before the entity's data was read
+            Entity view = VIEWS.get(modern);
+            if (view != null && !view.mcc$hosted()) readSaved(view, modern);
+        });
+        // only one that a mod knows has anything to take along
+        org.kylebeep.legacyconnector.core.EntityLegacyData.keepTravelling((old, copy) -> {
+            Entity view = existing(old);
+            if (view != null && wrap(copy) instanceof Entity arrived) arrived.mcc$copyPortal(view);
+        });
         var bus = net.minecraftforge.common.MinecraftForge.EVENT_BUS;
         bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) -> saveExtended(e.getEntity()));
         bus.addListener((net.minecraftforge.event.server.ServerStoppingEvent e) -> saveAllExtended());
@@ -112,6 +122,41 @@ public final class EntityBridge {
     private static final ThreadLocal<java.util.Set<net.minecraft.world.entity.Entity>> CREATING =
             ThreadLocal.withInitial(() -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
 
+    /** The mod classes among the views of entities that host nothing (see {@link #wanted}). */
+    private static final org.kylebeep.legacyconnector.core.EntityViewSearch.OwnViews OWN_VIEWS = new org.kylebeep.legacyconnector.core.EntityViewSearch.OwnViews();
+
+    private static void record(net.minecraft.world.entity.Entity modern, Entity view) {
+        if (!(modern instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost)) OWN_VIEWS.note(view.getClass());
+        VIEWS.put(modern, view);
+    }
+
+    /** Hosts and views for {@link org.kylebeep.legacyconnector.core.EntityViewSearch}. */
+    public static final org.kylebeep.legacyconnector.core.EntityViewSearch.Views<net.minecraft.world.entity.Entity, Entity> SEARCH =
+            new org.kylebeep.legacyconnector.core.EntityViewSearch.Views<>() {
+                @Override
+                public Entity hosted(net.minecraft.world.entity.Entity modern) {
+                    return modern instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost h ? h.mcc$legacy() : null;
+                }
+
+                @Override
+                public Entity view(net.minecraft.world.entity.Entity modern) {
+                    return wrap(modern);
+                }
+            };
+
+    /** Which entities that host nothing can have a view of the legacy class {@code type}. */
+    public static org.kylebeep.legacyconnector.core.EntityViewSearch.Wanted wanted(Class<?> type) {
+        boolean player = legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class.isAssignableFrom(type);
+        // a swapped class is only known once its view is made: players always, other entities when a coremod swapped one
+        boolean hostsOnly = !player && !org.kylebeep.legacyconnector.core.swap.ClassSwaps.NON_PLAYER && OWN_VIEWS.none(type);
+        return new org.kylebeep.legacyconnector.core.EntityViewSearch.Wanted(player ? Player.class : modernBase(type), hostsOnly);
+    }
+
+    /** The modern class every entity has that is, or whose view is, of the legacy class {@code type} (living entities are hosted by mobs). */
+    public static Class<? extends net.minecraft.world.entity.Entity> modernBase(Class<?> type) {
+        return legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase.class.isAssignableFrom(type) ? LivingEntity.class : net.minecraft.world.entity.Entity.class;
+    }
+
     public static Entity wrap(net.minecraft.world.entity.Entity modern) {
         if (modern == null) return null;
         if (modern instanceof org.kylebeep.legacyconnector.core.host.LegacyPartEntity part && part.legacy() instanceof Entity legacy) return legacy;
@@ -136,15 +181,18 @@ public final class EntityBridge {
         } finally {
             creating.remove(modern);
         }
-        VIEWS.put(modern, view);
+        record(modern, view);
         remember(modern, view);
         // Legacy fired EntityConstructing for every entity; mods attach attributes and extended properties here.
         view.mcc$fireConstructing();
-        if (view.mcc$hasExtended()) {
-            var saved = modern.getPersistentData().getCompound(EXTENDED_KEY);
-            if (!saved.isEmpty()) view.mcc$loadExtended(new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound(saved));
-        }
+        readSaved(view, modern);
         return view;
+    }
+
+    /** Gives a view the extended properties kept in the persistent data; asked also when they saved nothing (mods set their defaults there). */
+    private static void readSaved(Entity view, net.minecraft.world.entity.Entity modern) {
+        if (!view.mcc$hasExtended() || !modern.getPersistentData().contains(EXTENDED_KEY, 10)) return;
+        view.mcc$loadExtended(new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound(modern.getPersistentData().getCompound(EXTENDED_KEY)));
     }
 
     /** The view already made for a modern entity, or null (no view is created). */
@@ -201,7 +249,7 @@ public final class EntityBridge {
     /** Registers an existing legacy object as the view of a freshly created modern entity. */
     public static void bind(Entity legacy, net.minecraft.world.entity.Entity modern) {
         legacy.mcc$entity = modern;
-        VIEWS.put(modern, legacy);
+        record(modern, legacy);
         remember(modern, legacy);
     }
 
@@ -213,6 +261,11 @@ public final class EntityBridge {
     }
 
     public static boolean spawn(World world, Entity entity) {
+        return spawn(world, entity, true);
+    }
+
+    /** {@code event}: whether a server level posts the join event for it ({@code Chunk.addEntity} had none, {@code spawnEntityInWorld} posted it). */
+    public static boolean spawn(World world, Entity entity, boolean event) {
         // the level object only (entity lookup, host creation); the entity is added through world.mcc$level(), the generation region while generating
         Level level = world.mcc$levelObject();
         if (level == null) return false;
@@ -228,10 +281,11 @@ public final class EntityBridge {
                 }
                 return false;
             }
-            entity.mcc$entity = host.mcc$self();
+            entity.mcc$hosted(host.mcc$self());
         }
-        VIEWS.put(entity.mcc$entity, entity);
+        record(entity.mcc$entity, entity);
         remember(entity.mcc$entity, entity);
+        org.kylebeep.legacyconnector.core.EntityKinds.spawning(entity.mcc$entity);
         // 1.7.10 added a dead entity and dropped it on the next tick; the modern level refuses it (and logs every attempt).
         if (entity.mcc$entity.isRemoved()) return false;
         if (level instanceof net.minecraft.server.level.ServerLevel sl && sl.getEntity(entity.mcc$entity.getUUID()) == entity.mcc$entity) return true;
@@ -258,6 +312,7 @@ public final class EntityBridge {
         if (target instanceof net.minecraft.world.level.WorldGenLevel region && !(target instanceof ServerLevel) && level instanceof ServerLevel sl
                 && !org.kylebeep.legacyconnector.core.worldgen.RegionChunks.readable(region, net.minecraft.core.SectionPos.blockToSectionCoord(entity.mcc$entity.getBlockX()),
                         net.minecraft.core.SectionPos.blockToSectionCoord(entity.mcc$entity.getBlockZ()))) {
+            if (GeneratedEntities1710.spawnedFar(sl, entity)) return true; // the generator looked for one there first
             var e = entity.mcc$entity;
             sl.getServer().execute(() -> {
                 if (!e.isRemoved() && sl.getEntity(e.getUUID()) == null) sl.addFreshEntity(e);
@@ -271,24 +326,82 @@ public final class EntityBridge {
             if (same != null && same != entity.mcc$entity && !same.isRemoved()) entity.mcc$entity.setUUID(java.util.UUID.randomUUID());
         }
         org.kylebeep.legacyconnector.core.worldgen.GenerationTraders.deferTrades(target, entity.mcc$entity);
-        boolean added = target.addFreshEntity(entity.mcc$entity);
+        boolean added = event || !(target instanceof ServerLevel server) ? target.addFreshEntity(entity.mcc$entity) : addWithoutEvent(server, entity.mcc$entity);
+        if (added && target instanceof ServerLevel server) {
+            // riders the mob got while it was not in the level yet (EntityLiving.mcc$addRider) come with it, as with the game's own spawning
+            for (var rider : java.util.List.copyOf(entity.mcc$entity.getPassengers())) if (!rider.isAddedToWorld() && !rider.isRemoved()) server.addFreshEntityWithPassengers(rider);
+        }
         if (added && target instanceof net.minecraft.world.level.WorldGenLevel region && !(target instanceof ServerLevel)) {
             DeferredGenWrites.entityAdded(region, entity.mcc$entity);
+            GeneratedEntities1710.spawned(region.getLevel(), entity);
         }
         return added;
     }
 
+    private static boolean addWithoutEvent(ServerLevel level, net.minecraft.world.entity.Entity modern) {
+        if (!level.entityManager.addNewEntityWithoutEvent(modern)) return false;
+        modern.onAddedToLevel();
+        // what the layer itself does on the join event
+        DimensionPhysics1710.joined(modern, level);
+        CoremodSitesMobs.joined(modern);
+        return true;
+    }
+
+    /** Where the End's provider puts who comes from another world ({@code getEntrancePortalLocation}); null for any other journey. */
+    public static net.minecraft.core.BlockPos endEntrance(net.minecraft.world.level.Level from, net.minecraft.world.level.Level target) {
+        if (!org.kylebeep.legacyconnector.core.LegacyTravel.entersEnd(from, target)) return null;
+        var provider = legacyconnector.v1_7_10.net.minecraft.world.World.mcc$get$provider(legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(target));
+        var place = provider == null ? null : provider.getEntrancePortalLocation();
+        return place == null ? null : new net.minecraft.core.BlockPos(place.posX, place.posY, place.posZ);
+    }
+
+    /** {@code Entity.travelToDimension}: the target world's own teleporter places the traveller, at a nether portal it finds or builds. */
     public static void travelToDimension(Entity entity, int dimension) {
         if (entity.mcc$entity == null || !(entity.mcc$entity.level() instanceof ServerLevel current)) return;
-        ServerLevel target = DimensionBridge.level(current.getServer(), dimension);
-        if (target == null) return;
-        var m = entity.mcc$entity;
-        if (m instanceof ServerPlayer sp) {
-            // 1.7.10's default teleporter found or built a portal at a safe spot; the coordinates are kept, out of the rock
-            net.minecraft.core.BlockPos safe = safeSpot(target, sp.blockPosition());
-            sp.teleportTo(target, safe.getX() + 0.5D, safe.getY(), safe.getZ() + 0.5D, sp.getYRot(), sp.getXRot());
+        var target = DimensionBridge.level(current.getServer(), dimension);
+        if (target == null || target == current || current.dimension() == net.minecraft.world.level.Level.END || target.dimension() == net.minecraft.world.level.Level.END
+                || !(legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(target) instanceof legacyconnector.v1_7_10.net.minecraft.world.WorldServer world)) {
+            moveToDimension(entity, dimension);
+            return;
+        }
+        var travel = legacyconnector.v1_7_10.net.minecraft.server.MinecraftServer.mcc$wrap(current.getServer()).getConfigurationManager();
+        if (entity.mcc$entity instanceof ServerPlayer player && entity instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP legacy) {
+            travel.transferPlayerToDimension(legacy, dimension, world.getDefaultTeleporter());
+            // no portal could be built (outside the world's border): not left in the rock
+            if (player.serverLevel() == target && !target.noCollision(player)) {
+                var spot = safeSpot(target, player.blockPosition());
+                player.teleportTo(target, spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, player.getYRot(), player.getXRot());
+            }
         } else {
-            m.changeDimension(target, org.kylebeep.legacyconnector.core.SameSpotTeleporter.of(m, m.getYRot(), m.getXRot()));
+            travel.transferEntityToWorld(entity, 0, null, world, world.getDefaultTeleporter());
+        }
+    }
+
+    /** The journey without a nether portal: to the End's entrance, else to the same place in the other world, a player out of the rock. */
+    public static void moveToDimension(Entity entity, int dimension) {
+        if (entity.mcc$entity == null || !(entity.mcc$entity.level() instanceof ServerLevel current)) return;
+        ServerLevel target = DimensionBridge.level(current.getServer(), dimension);
+        var m = entity.mcc$entity;
+        if (target == null) {
+            org.kylebeep.legacyconnector.core.LegacyTravel.failed(m, dimension, "there is no such dimension");
+            return;
+        }
+        var entrance = endEntrance(current, target);
+        if (entrance != null) {
+            var at = entrance.getBottomCenter();
+            var there = m instanceof ServerPlayer sp ? org.kylebeep.legacyconnector.core.LegacyTravel.move(sp, target, at.x, at.y, at.z)
+                    : m.changeDimension(new net.minecraft.world.level.portal.DimensionTransition(target, at, m.getDeltaMovement(), m.getYRot(),
+                            m.getXRot(), net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING));
+            if (there != null) org.kylebeep.legacyconnector.core.LegacyTravel.onEndPlatform(target, there, entrance);
+            return;
+        }
+        // by the two worlds' movement factors, as every transfer of 1.7.10
+        var at = legacyconnector.v1_7_10.net.minecraft.server.management.ServerConfigurationManager.mcc$arrival(current, target, m.position());
+        if (m instanceof ServerPlayer sp) {
+            net.minecraft.core.BlockPos safe = safeSpot(target, net.minecraft.core.BlockPos.containing(at));
+            org.kylebeep.legacyconnector.core.LegacyTravel.move(sp, target, safe.getX() + 0.5D, safe.getY(), safe.getZ() + 0.5D);
+        } else {
+            m.changeDimension(target, org.kylebeep.legacyconnector.core.SameSpotTeleporter.of(m, at, m.getYRot(), m.getXRot()));
         }
     }
 
@@ -307,7 +420,7 @@ public final class EntityBridge {
      * {@code pos} if a player fits there, else the nearest place in its column with two free blocks over solid ground
      * (above first, then below), else the top of the column.
      */
-    static net.minecraft.core.BlockPos safeSpot(ServerLevel level, net.minecraft.core.BlockPos pos) {
+    public static net.minecraft.core.BlockPos safeSpot(ServerLevel level, net.minecraft.core.BlockPos pos) {
         level.getChunk(pos);
         if (fits(level, pos)) return pos;
         for (int y = pos.getY() + 1; y < level.getMaxBuildHeight() - 1; y++) {

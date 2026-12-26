@@ -31,6 +31,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /** Small signature changes of Minecraft 1.20.1 to 1.21.1 that need a line or two of code (see {@code mc-calls.tsv}). */
 public final class MiscCompat {
@@ -248,11 +249,26 @@ public final class MiscCompat {
 
     public static net.minecraft.world.food.FoodProperties getFoodProperties(Item item) {
         // the item's own components: a stack of it cannot be built while its constructor runs (Item.foodProperties read in a subclass constructor)
-        return item.components().get(net.minecraft.core.component.DataComponents.FOOD);
+        return FoodMeat1201.ofItem(item);
     }
 
     public static boolean stackIsEdible(ItemStack stack) {
         return stack.has(net.minecraft.core.component.DataComponents.FOOD);
+    }
+
+    /**
+     * {@code define} of a mod's replacement of {@code defineSynchedData()}, which runs after 1.21.1's own method: an id that one defined takes the mod's
+     * default, the mod's own ids are new.
+     */
+    public static <T> void defineOver(net.minecraft.network.syncher.SynchedEntityData data, net.minecraft.network.syncher.EntityDataAccessor<T> accessor, T value) {
+        var builder = data == null ? null : MigrateContext.builderForView(data);
+        if (builder == null) builder = MigrateContext.builder();
+        try {
+            builder.define(accessor, value);
+        } catch (IllegalArgumentException e) {
+            if (e.getMessage() == null || !e.getMessage().startsWith("Duplicate id")) throw e;
+            ((OverridableBuilder) (Object) builder).legacyconnector$overrideDefault(accessor, value);
+        }
     }
 
     /** {@code SynchedEntityData.define} inside {@code defineSynchedData}: the 1.21.1 builder of the call in progress (remembered by the generated bridge). */
@@ -304,7 +320,7 @@ public final class MiscCompat {
     public static net.minecraft.network.codec.StreamCodec serializerCodec(Object serializer) {
         java.lang.reflect.Method write = null;
         java.lang.reflect.Method read = null;
-        for (java.lang.reflect.Method m : serializer.getClass().getDeclaredMethods()) {
+        for (java.lang.reflect.Method m : Declared.methods(serializer.getClass())) {
             if (m.isBridge() || m.isSynthetic()) continue;
             if (m.getName().equals("write") && m.getParameterCount() == 2 && net.minecraft.network.FriendlyByteBuf.class.isAssignableFrom(m.getParameterTypes()[0])) write = m;
             if (m.getName().equals("read") && m.getParameterCount() == 1 && net.minecraft.network.FriendlyByteBuf.class.isAssignableFrom(m.getParameterTypes()[0])) read = m;
@@ -423,9 +439,10 @@ public final class MiscCompat {
     }
 
     /**
-     * 1.20.1's {@code Component.Serializer} read any JSON primitive as literal text (a number or boolean at the top, in an array, as "text", in "extra");
-     * 1.21.1's codec takes strings only ("Not a string: 1"), so a book page or tooltip written with a bare number failed to load. Primitives become
-     * their string form there.
+     * A component's JSON as 1.16.5 to 1.20.1 read it ({@code Component.Serializer}, {@code Style.Serializer}), in the form 1.21.1's codec takes. Those read
+     * any JSON primitive as literal text (a number or boolean at the top, in an array, as "text", in "extra"), where the codec takes strings only ("Not a
+     * string: 1"). They passed over what a style could not use, where the codec refuses the whole component: a colour nobody knows ("none"), a click or
+     * hover event without a known action or without its value. The rest is left as it is, a hover event's item and entity too.
      */
     static JsonElement legacyText(JsonElement j) {
         if (j.isJsonPrimitive() && !j.getAsJsonPrimitive().isString()) return new com.google.gson.JsonPrimitive(j.getAsString());
@@ -434,26 +451,70 @@ public final class MiscCompat {
             for (JsonElement e : j.getAsJsonArray()) out.add(legacyText(e));
             return out;
         }
-        if (j.isJsonObject()) {
-            com.google.gson.JsonObject in = j.getAsJsonObject();
-            if (!needsLegacyText(in)) return j;
-            com.google.gson.JsonObject o = in.deepCopy();
-            if (o.has("text")) o.add("text", legacyText(o.get("text")));
-            if (o.has("separator")) o.add("separator", legacyText(o.get("separator")));
-            if (o.has("extra") && o.get("extra").isJsonArray()) o.add("extra", legacyText(o.get("extra")));
-            return o;
+        if (!j.isJsonObject()) return j;
+        com.google.gson.JsonObject out = new com.google.gson.JsonObject();
+        for (var e : j.getAsJsonObject().entrySet()) {
+            JsonElement value = legacyMember(e.getKey(), e.getValue());
+            if (value != null) out.add(e.getKey(), value);
         }
-        return j;
+        return out.equals(j) ? j : out;
     }
 
-    private static boolean needsLegacyText(com.google.gson.JsonObject o) {
-        for (String k : new String[]{"text", "separator", "extra"}) {
-            JsonElement e = o.get(k);
-            if (e == null) continue;
-            if (e.isJsonPrimitive() && !e.getAsJsonPrimitive().isString()) return true;
-            if (e.isJsonArray() || e.isJsonObject()) return true;
+    /** One member of a component or style object; null for one the old reader passed over. */
+    private static JsonElement legacyMember(String key, JsonElement value) {
+        return switch (key) {
+            case "text", "separator" -> legacyText(value);
+            case "extra", "with" -> value.isJsonArray() ? legacyText(value) : value;
+            case "color" -> value.isJsonPrimitive() ? legacyColor(value.getAsString()) : value;
+            // JsonElement.getAsBoolean: true for true and "true", false for any other primitive
+            case "bold", "italic", "underlined", "strikethrough", "obfuscated" ->
+                    value.isJsonPrimitive() ? new com.google.gson.JsonPrimitive(value.getAsBoolean()) : value;
+            case "insertion" -> value.isJsonPrimitive() ? new com.google.gson.JsonPrimitive(value.getAsString()) : value;
+            case "clickEvent" -> value.isJsonObject() ? legacyClick(value.getAsJsonObject()) : value;
+            case "hoverEvent" -> value.isJsonObject() ? legacyHover(value.getAsJsonObject()) : value;
+            default -> value;
+        };
+    }
+
+    /** {@code TextColor.parseColor}: null for a name nobody knows; a number beyond 24 bits was taken, and drawn with its lower 24. */
+    private static JsonElement legacyColor(String color) {
+        if (color.startsWith("#")) {
+            try {
+                return new com.google.gson.JsonPrimitive(String.format(java.util.Locale.ROOT, "#%06X", Integer.parseInt(color.substring(1), 16) & 0xFFFFFF));
+            } catch (NumberFormatException e) {
+                return null;
+            }
         }
-        return false;
+        return net.minecraft.network.chat.TextColor.parseColor(color).isSuccess() ? new com.google.gson.JsonPrimitive(color) : null;
+    }
+
+    private static JsonElement legacyClick(com.google.gson.JsonObject event) {
+        JsonElement action = event.get("action"), value = event.get("value");
+        if (action == null || value == null) return null;
+        if (!action.isJsonPrimitive() || !value.isJsonPrimitive()) return event;
+        for (var known : net.minecraft.network.chat.ClickEvent.Action.values()) {
+            if (!known.getSerializedName().equals(action.getAsString()) || !known.isAllowedFromServer()) continue;
+            com.google.gson.JsonObject out = new com.google.gson.JsonObject();
+            out.addProperty("action", action.getAsString());
+            out.addProperty("value", value.getAsString());
+            return out;
+        }
+        return null;
+    }
+
+    private static JsonElement legacyHover(com.google.gson.JsonObject event) {
+        JsonElement action = event.get("action");
+        if (action == null) return null;
+        String name = action.isJsonPrimitive() ? action.getAsString() : "";
+        if (!java.util.Set.of("show_text", "show_item", "show_entity").contains(name)) return action.isJsonPrimitive() ? null : event;
+        String key = event.has("contents") ? "contents" : "value";
+        JsonElement shown = event.get(key);
+        if (shown == null || shown.isJsonNull()) return null;
+        if (!name.equals("show_text")) return event;
+        com.google.gson.JsonObject out = new com.google.gson.JsonObject();
+        out.addProperty("action", name);
+        out.add("contents", legacyText(shown));
+        return out;
     }
 
     /** The 1.20.1 wire form of a stack: present flag, item registry id, count, NBT. Independent of the registry access, so it works on any buffer. */
@@ -698,7 +759,7 @@ public final class MiscCompat {
     public static Ingredient ingredientFromNetwork(FriendlyByteBuf buf) {
         int n = buf.readVarInt();
         if (n == -1) return legacyconnector.v1_20_1.net.minecraftforge.common.crafting.CraftingHelper.getIngredient(buf.readResourceLocation(), buf);
-        if (n == CUSTOM_FORM) return Ingredient.CONTENTS_STREAM_CODEC.decode((net.minecraft.network.RegistryFriendlyByteBuf) buf);
+        if (n == CUSTOM_FORM) return Ingredient.CONTENTS_STREAM_CODEC.decode(registryBuf(buf));
         List<ItemStack> stacks = new ArrayList<>(n);
         for (int i = 0; i < n; i++) stacks.add(readItem(buf));
         // one item value per stack read, an empty one included, as Forge 1.20.1's fromNetwork built it: a mod reading values[0] of what it sent (Alchemistry's
@@ -816,14 +877,18 @@ public final class MiscCompat {
         return asked != null ? asked : superMobType(entity);
     }
 
-    /** {@code super.getMobType()} in a mod override: the tags only (the override itself must not run again). */
+    /**
+     * {@code super.getMobType()} in a mod override, and what a mob without one answers (the override itself must not run again): the tags, which hold the
+     * game's mobs, then for a legacy mod's mob the game's class it extends, whose {@code getMobType()} it inherited.
+     */
     public static LegacyMobType superMobType(LivingEntity entity) {
         net.minecraft.world.entity.EntityType<?> type = entity.getType();
         if (type.is(net.minecraft.tags.EntityTypeTags.UNDEAD)) return LegacyMobType.UNDEAD;
         if (type.is(net.minecraft.tags.EntityTypeTags.ARTHROPOD)) return LegacyMobType.ARTHROPOD;
         if (type.is(net.minecraft.tags.EntityTypeTags.ILLAGER)) return LegacyMobType.ILLAGER;
         if (type.is(net.minecraft.tags.EntityTypeTags.AQUATIC)) return LegacyMobType.WATER;
-        return LegacyMobType.UNDEFINED;
+        return DamageRules1201.inPlace(org.kylebeep.legacyconnector.util.LegacyCallers.writtenFor(entity.getClass())) ? MobTypes1201.inherited(entity)
+                : LegacyMobType.UNDEFINED;
     }
 
     /** {@code MinecraftServer.getLootData()}. */
@@ -840,6 +905,14 @@ public final class MiscCompat {
     public static <V, T extends V> T registerLate(net.minecraft.core.Registry<V> registry, ResourceLocation id, T value) {
         // the deferred register whose supplier this is registers the value right after (a second registration fails on 1.21.1)
         if (legacyconnector.v1_20_1.ForgeApi1201.suppliedByDeferredRegister(registry, id)) return value;
+        if (registry != null && !(registry instanceof net.minecraft.core.WritableRegistry)) {
+            net.minecraft.core.Registry<V> real = writableOf(registry, value);
+            if (real == null) {   // data-driven in 1.21.1: the entry becomes a file of the generated data pack
+                DataDrivenEntries1201.record(registry.key(), id, () -> value);
+                return value;
+            }
+            registry = real;
+        }
         // a legacy Codec registered into a host registry that holds MapCodecs since 1.20.5 (biome sources, chunk generators): the map codec is
         // registered, as on the DeferredRegister path (ForgeApi1201.legacyCodecValue); the caller gets back what it passed
         Object stored = registry == null ? value : legacyconnector.v1_20_1.ForgeApi1201.legacyCodecValue(registry.key(), value);
@@ -850,15 +923,26 @@ public final class MiscCompat {
         return registerLateValue(registry, id, value);
     }
 
+    /**
+     * The registry behind a view the layer hands out for a {@code BuiltInRegistries} field whose type or kind changed (potions, enchantments, painting
+     * variants: {@code RoundCompat.defaulted}, {@code HolderCompat.enchantmentRegistry}): a view answers questions, it cannot be registered into. Null when
+     * 1.21.1 has no built-in registry of that key.
+     */
+    @SuppressWarnings("unchecked")
+    private static <V> net.minecraft.core.Registry<V> writableOf(net.minecraft.core.Registry<V> view, Object value) {
+        if (value instanceof LegacyEnchantment) return (net.minecraft.core.Registry<V>) (net.minecraft.core.Registry<?>) LegacyEnchantments.REGISTRY;
+        return (net.minecraft.core.Registry<V>) net.minecraft.core.registries.BuiltInRegistries.REGISTRY.get(view.key().location());
+    }
+
     private static <V, T extends V> T registerLateValue(net.minecraft.core.Registry<V> registry, ResourceLocation id, T value) {
         synchronized (LATE_REGISTRATION) {
             if (legacyconnector.v1_20_1.ForgeApi1201.copyDuplicate(registry, id)) return value;
             // up to 1.20.4 a second registration of an id was logged ("Adding duplicate key") and loading went on; 1.21.1 throws. The first entry stays
-            // registered, the caller gets its own value back
+            // registered, the caller gets its own value back. A block or item built for the refused entry is left out at the freeze, as 1.20.1 allowed (a mod
+            // with its own minecraft:crafter)
             if (registry != null && id != null && registry.containsKey(id)) {
-                if (DUPLICATES_LOGGED.add(registry.key().location() + " " + id))
-                    org.slf4j.LoggerFactory.getLogger("LegacyConnector/Registries").warn("Adding duplicate key {} to registry {}: kept the first entry, as Minecraft 1.20.1 went on",
-                            id, registry.key().location());
+                logDuplicate(registry, id);
+                org.kylebeep.legacyconnector.core.ReplacedRegistrations.note(value, registry.get(id));
                 return value;
             }
             if (registry instanceof net.minecraft.core.MappedRegistry<V> mapped && mapped.frozen) {
@@ -873,7 +957,13 @@ public final class MiscCompat {
         }
     }
 
-    private static final Object LATE_REGISTRATION = new Object();
+    static void logDuplicate(net.minecraft.core.Registry<?> registry, ResourceLocation id) {
+        if (DUPLICATES_LOGGED.add(registry.key().location() + " " + id))
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Registries").warn("Adding duplicate key {} to registry {}: kept the first entry, as Minecraft 1.20.1 went on",
+                    id, registry.key().location());
+    }
+
+    static final Object LATE_REGISTRATION = new Object();
     private static final java.util.Set<String> DUPLICATES_LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /**
@@ -901,6 +991,35 @@ public final class MiscCompat {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap stateValueMap(com.google.common.collect.ImmutableMap values) {
         return values == null ? null : new it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap(values);
+    }
+
+    private record StateTable(java.lang.ref.WeakReference<java.util.Map<?, ?>> old, int size, java.util.Map<?, ?> table) {}
+
+    private static volatile StateTable lastStateTable;
+
+    /**
+     * {@code StateHolder.populateNeighbours(table)} called by a mod that builds states itself, with a table keyed by 1.20.1's {@code ImmutableMap}s. A 1.21.1
+     * state looks its neighbours up by a {@code Reference2ObjectArrayMap}, whose hash code is another one (keys by identity): none was found and the
+     * state's own table refused the null. A mod calls this once per state with the same table, so the last converted one is kept.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void populateNeighbours(net.minecraft.world.level.block.state.StateHolder state, java.util.Map table) {
+        state.populateNeighbours(stateTable(table));
+    }
+
+    static java.util.Map<?, ?> stateTable(java.util.Map<?, ?> table) {
+        boolean old = false;
+        for (Object key : table.keySet()) {
+            old = key instanceof com.google.common.collect.ImmutableMap;
+            break;
+        }
+        if (!old) return table;
+        StateTable last = lastStateTable;
+        if (last != null && last.old.get() == table && last.size == table.size()) return last.table;
+        java.util.Map<Object, Object> out = new java.util.HashMap<>();
+        table.forEach((key, state) -> out.put(key instanceof com.google.common.collect.ImmutableMap<?, ?> values ? stateValueMap(values) : key, state));
+        lastStateTable = new StateTable(new java.lang.ref.WeakReference<>(table), table.size(), out);
+        return out;
     }
 
     /** The values a 1.21.1 {@code StateDefinition.Factory} is called with, as the {@code ImmutableMap} a 1.20.1 state constructor takes. */
@@ -1317,16 +1436,8 @@ public final class MiscCompat {
 
     /** {@code EnchantedBookItem.getEnchantments(stack)}: the stored enchantments as the list of {@code {id, lvl}} compounds. */
     public static net.minecraft.nbt.ListTag getBookEnchantments(ItemStack stack) {
-        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
-        net.minecraft.world.item.enchantment.ItemEnchantments stored = stack.getOrDefault(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS,
-                net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
-        for (var e : stored.entrySet()) {
-            CompoundTag tag = new CompoundTag();
-            e.getKey().unwrapKey().ifPresent(k -> tag.putString("id", k.location().toString()));
-            tag.putShort("lvl", (short) e.getIntValue());
-            list.add(tag);
-        }
-        return list;
+        CompoundTag tag = ItemStackNbt.getTag(stack); // the stack's own list, as in 1.20.1
+        return tag == null ? new net.minecraft.nbt.ListTag() : tag.getList("StoredEnchantments", net.minecraft.nbt.Tag.TAG_COMPOUND);
     }
 
     public static net.minecraft.world.scores.Team getTeam(Entity entity) {
@@ -1404,7 +1515,7 @@ public final class MiscCompat {
         ResourceLocation kept = Round19Compat.TRIGGER_IDS.remove(trigger);   // a vanilla trigger built with its 1.20.1 id
         if (kept != null) name = kept.toString();
         else try {
-            name = String.valueOf(trigger.getClass().getMethod("getId").invoke(trigger));
+            name = String.valueOf(Declared.publicMethod(trigger.getClass(), "getId").invoke(trigger));
         } catch (ReflectiveOperationException | RuntimeException e) {
             name = trigger.getClass().getName().toLowerCase(java.util.Locale.ROOT).replace('.', '_').replace('$', '_');
         }
@@ -1476,7 +1587,7 @@ public final class MiscCompat {
         if (trigger instanceof LegacySimpleCriterionTrigger) return own;
         java.lang.reflect.Method create = null;
         for (Class<?> c = trigger.getClass(); c != null && !c.getName().startsWith("net.minecraft."); c = c.getSuperclass()) {
-            for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+            for (java.lang.reflect.Method m : Declared.methods(c)) {
                 Class<?>[] p = m.getParameterTypes();
                 if (m.getName().equals("createInstance") && !m.isBridge() && p.length == 3 && p[0] == com.google.gson.JsonObject.class
                         && p[1] == net.minecraft.advancements.critereon.ContextAwarePredicate.class && p[2] == LegacyDeserializationContext.class) {
@@ -1619,8 +1730,17 @@ public final class MiscCompat {
     public static CompoundTag saveEffect(net.minecraft.world.effect.MobEffectInstance effect, CompoundTag tag) {
         // the base class's own save(): its codec (a call to effect.save() would reach a subclass bridge for the mod's save(CompoundTag), which calls super.save)
         Tag saved = net.minecraft.world.effect.MobEffectInstance.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, effect).getOrThrow();
-        if (saved instanceof CompoundTag c) tag.merge(c);
+        if (saved instanceof CompoundTag c) {
+            if ((Object) effect instanceof EffectNbt1201.Details details) details.legacyconnector$written(c);
+            tag.merge(c);
+        }
         return tag;
+    }
+
+    /** {@code MobEffectInstance.load(CompoundTag)}: the 1.20.1 form (numbered from 1, as items and saves hold it) or the one {@link #saveEffect} writes. */
+    public static net.minecraft.world.effect.MobEffectInstance loadEffect(CompoundTag tag) {
+        net.minecraft.world.effect.MobEffectInstance effect = ItemTagKeys.effect(tag, MigrateContext.provider());
+        return (Object) effect instanceof EffectNbt1201.Details details ? details.legacyconnector$read(tag) : effect;
     }
 
     private static int cauldronMaps;
@@ -1657,16 +1777,6 @@ public final class MiscCompat {
         return entity.canChangeDimensions(entity.level(), entity.level());
     }
 
-    /** {@code Entity.getMyRidingOffset()}: a mod entity's override (it feeds the vehicle attachment point), else none (the attachment points replaced it). */
-    public static double myRidingOffset(Entity entity) {
-        return entity instanceof LegacyMyRidingOffsetSource source ? source.getMyRidingOffset() : 0.0D;
-    }
-
-    /** {@code super.getMyRidingOffset()} in a mod override. */
-    public static double superMyRidingOffset(Entity entity) {
-        return 0.0D;
-    }
-
     /** {@code EnchantmentHelper.enchantItem(random, stack, level, allowTreasure)}: the enchantments come from the server's registry now. */
     public static ItemStack enchantItem(net.minecraft.util.RandomSource random, ItemStack stack, int level, boolean allowTreasure) {
         net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
@@ -1675,11 +1785,6 @@ public final class MiscCompat {
                 .<net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment>>map(h -> h)
                 .filter(h -> allowTreasure || !h.is(net.minecraft.tags.EnchantmentTags.TREASURE));
         return net.minecraft.world.item.enchantment.EnchantmentHelper.enchantItem(random, stack, level, holders);
-    }
-
-    /** {@code ParticleTypes.ENTITY_EFFECT} is a colour particle option now; the closest plain particle is the witch swirl. */
-    public static net.minecraft.core.particles.SimpleParticleType entityEffectParticle() {
-        return net.minecraft.core.particles.ParticleTypes.WITCH;
     }
 
     /**
@@ -1755,7 +1860,7 @@ public final class MiscCompat {
         for (int i = 0; i < args.length; i++) {
             Object a = args[i];
             if (a instanceof net.minecraft.network.chat.Component || a instanceof Number || a instanceof Boolean || a instanceof String) continue;
-            if (out == null) out = args.clone();
+            if (out == null) out = java.util.Arrays.copyOf(args, args.length, Object[].class); // not the array's own type: a String goes in
             out[i] = String.valueOf(a);
         }
         return out == null ? args : out;

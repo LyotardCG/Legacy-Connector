@@ -10,8 +10,9 @@ import org.kylebeep.legacyconnector.v1_12_2.entity.LiveStacks1122;
 
 /**
  * A dropped item: a view of a modern item entity (an exact EntityItem a mod constructs is a new modern item entity). Its stack is live:
- * {@code entityItem.getItem().shrink(1)} changes the item on the ground. A mod's subclass is a hosted entity of its own: it falls, merges,
- * expires and is picked up by 1.12.2's rules here, and its stack travels to clients as vanilla's synced {@link #ITEM} value.
+ * {@code entityItem.getItem().shrink(1)} changes the item on the ground. A mod's subclass is an entity of its own, hosted by
+ * {@link org.kylebeep.legacyconnector.v1_12_2.entity.ItemHost1122}: it falls, merges, expires, is picked up and is saved by 1.12.2's rules here,
+ * while the modern item entity under it holds and syncs the stack, the age, the lifespan and the pickup delay.
  */
 public class EntityItem extends Entity {
     /** Vanilla's item key: the modern item entity's stack. */
@@ -36,6 +37,8 @@ public class EntityItem extends Entity {
     private int mcc$localLifespan = 6000;
     private String mcc$thrower;
     private String mcc$owner;
+    /** Something was put in while there was no modern item entity to hold it (no initializer: the superclass's constructor runs mods' code first). */
+    private boolean mcc$loose;
 
     public EntityItem(World world, double x, double y, double z) {
         super(world);
@@ -54,6 +57,7 @@ public class EntityItem extends Entity {
     public EntityItem(World world, double x, double y, double z, ItemStack stack) {
         this(world, x, y, z);
         setItem(stack);
+        mcc$set$lifespan(this, stack == null || stack.getItem() == null ? 6000 : stack.getItem().getEntityLifespan(stack, world));
     }
 
     public EntityItem(World world) {
@@ -67,7 +71,35 @@ public class EntityItem extends Entity {
     }
 
     private ItemEntity mcc$item() {
-        return mcc$entity instanceof ItemEntity i ? i : null;
+        if (!(mcc$entity instanceof ItemEntity i)) return null;
+        if (mcc$loose) {
+            mcc$loose = false;
+            ItemStack stack = dataManager.mcc$take(ITEM);
+            if (stack != null) i.setItem(Stacks1122.toModern(stack));
+            i.lifespan = mcc$localLifespan;
+            i.bobOffs = mcc$localHover;
+            i.setPickUpDelay(mcc$localPickupDelay);
+            org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(i, mcc$localAge);
+        }
+        return i;
+    }
+
+    /** Whether this stands for a modern item entity, which does everything itself. */
+    private boolean mcc$view() {
+        return mcc$entity instanceof ItemEntity && !mcc$hosted();
+    }
+
+    @Override
+    protected void mcc$hostBound() {
+        mcc$item();
+    }
+
+    /** Sends the stack again, also when it only changed in place. */
+    public void mcc$resend() {
+        var i = mcc$item();
+        if (i == null) return;
+        getItem(); // writes back what a mod changed in the stack it was handed
+        org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.resend(i);
     }
 
     // ------------------------------------------------------------------ phantom fields
@@ -81,7 +113,10 @@ public class EntityItem extends Entity {
     public static void mcc$set$hoverStart(EntityItem e, float v) {
         var i = e.mcc$item();
         if (i != null) i.bobOffs = v;
-        else e.mcc$localHover = v;
+        else {
+            e.mcc$localHover = v;
+            e.mcc$loose = true;
+        }
     }
 
     public static int mcc$get$age(EntityItem e) {
@@ -92,7 +127,10 @@ public class EntityItem extends Entity {
     public static void mcc$set$age(EntityItem e, int v) {
         var i = e.mcc$item();
         if (i != null) org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(i, v);
-        else e.mcc$localAge = v;
+        else {
+            e.mcc$localAge = v;
+            e.mcc$loose = true;
+        }
     }
 
     public static int mcc$get$lifespan(EntityItem e) {
@@ -103,6 +141,7 @@ public class EntityItem extends Entity {
     public static void mcc$set$lifespan(EntityItem e, int v) {
         var i = e.mcc$item();
         if (i != null) i.lifespan = v;
+        else e.mcc$loose = true;
         e.mcc$localLifespan = v;
     }
 
@@ -117,44 +156,51 @@ public class EntityItem extends Entity {
 
     // ------------------------------------------------------------------ the stack
 
+    private GroundStack mcc$slot;
+
+    private GroundStack mcc$slot(ItemEntity i) {
+        return mcc$slot != null && mcc$slot.item() == i ? mcc$slot : (mcc$slot = new GroundStack(i));
+    }
+
+    /** The item entity's stack; a change in place is sent to the clients, which vanilla does only for another stack. */
+    private record GroundStack(ItemEntity item) implements LiveStacks1122.Slot {
+        @Override
+        public net.minecraft.world.item.ItemStack get() {
+            return item.getItem();
+        }
+
+        @Override
+        public void set(net.minecraft.world.item.ItemStack stack) {
+            item.setItem(stack);
+        }
+
+        @Override
+        public void changed() {
+            if (!item.level().isClientSide()) org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.resend(item);
+        }
+    }
+
     public ItemStack getItem() {
         var i = mcc$item();
         if (i == null) {
             ItemStack local = dataManager.get(ITEM);
             return local == null ? ItemStack.EMPTY : local;
         }
-        return LiveStacks1122.view(i, "item", new LiveStacks1122.Slot() {
-            @Override
-            public net.minecraft.world.item.ItemStack get() {
-                return i.getItem();
-            }
-
-            @Override
-            public void set(net.minecraft.world.item.ItemStack stack) {
-                i.setItem(stack);
-            }
-        });
+        return LiveStacks1122.view(i, "item", mcc$slot(i));
     }
 
     // Vanilla keeps an empty stack until the entity ticks; constructors and mods can fill it before spawning.
     public void setItem(ItemStack stack) {
+        if (stack != null && stack.mcc$shownAsOre) stack = Stacks1122.fromModern(Stacks1122.dropped(stack));
         var i = mcc$item();
         if (i == null) {
             dataManager.set(ITEM, stack == null ? ItemStack.EMPTY : stack);
             dataManager.setDirty(ITEM); // also for a stack changed in place (its count)
+            mcc$loose = true;
             return;
         }
-        LiveStacks1122.put(i, "item", new LiveStacks1122.Slot() {
-            @Override
-            public net.minecraft.world.item.ItemStack get() {
-                return i.getItem();
-            }
-
-            @Override
-            public void set(net.minecraft.world.item.ItemStack s) {
-                i.setItem(s);
-            }
-        }, stack == null ? ItemStack.EMPTY : stack);
+        LiveStacks1122.put(i, "item", mcc$slot(i), stack == null ? ItemStack.EMPTY : stack);
+        if (mcc$hosted()) org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.resend(i);
     }
 
     // ------------------------------------------------------------------ pickup, despawn, owners
@@ -169,9 +215,8 @@ public class EntityItem extends Entity {
 
     /** Merges with the item entities around (the modern merge). */
     public void searchForOtherItemsNearby() {
-        var i = mcc$item();
-        if (i != null) {
-            org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.mergeWithNeighbours(i);
+        if (mcc$view()) {
+            org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.mergeWithNeighbours(mcc$item());
             return;
         }
         World world = mcc$get$world(this);
@@ -184,10 +229,11 @@ public class EntityItem extends Entity {
      * (the smaller stack always goes into the larger one). Returns whether this entity was merged away.
      */
     public boolean combineItems(EntityItem other) {
+        if (other == null || other == this) return false;
+        if (!mcc$view() || !other.mcc$view()) return mcc$combineHosted(other);
         var a = mcc$item();
-        var b = other == null ? null : other.mcc$item();
-        if (other != null && other != this && (a == null || b == null)) return mcc$combineHosted(other);
-        if (a == null || b == null || a == b || !a.isAlive() || !b.isAlive()) return false;
+        var b = other.mcc$item();
+        if (a == b || !a.isAlive() || !b.isAlive()) return false;
         int delayA = mcc$get$pickupDelay(this), delayB = mcc$get$pickupDelay(other);
         int ageA = mcc$get$age(this), ageB = mcc$get$age(other);
         if (delayA == 32767 || delayB == 32767 || ageA == -32768 || ageB == -32768) return false;
@@ -227,8 +273,8 @@ public class EntityItem extends Entity {
     public void makeFakeItem() {
         setInfinitePickupDelay();
         var i = mcc$item();
-        if (i != null) org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(i, i.lifespan - 1);
-        else mcc$localAge = getItem().getItem().getEntityLifespan(getItem(), mcc$get$world(this)) - 1;
+        if (mcc$view()) org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(i, i.lifespan - 1);
+        else mcc$set$age(this, getItem().getItem().getEntityLifespan(getItem(), mcc$get$world(this)) - 1);
     }
 
     public void setInfinitePickupDelay() {
@@ -238,7 +284,10 @@ public class EntityItem extends Entity {
     public void setPickupDelay(int ticks) {
         var i = mcc$item();
         if (i != null) i.setPickUpDelay(ticks);
-        else mcc$localPickupDelay = ticks;
+        else {
+            mcc$localPickupDelay = ticks;
+            mcc$loose = true;
+        }
     }
 
     public boolean cannotPickup() {
@@ -246,15 +295,12 @@ public class EntityItem extends Entity {
     }
 
     public void setNoDespawn() {
-        var i = mcc$item();
-        if (i != null) i.setUnlimitedLifetime();
-        else mcc$localAge = -6000;
+        if (mcc$view()) mcc$item().setUnlimitedLifetime();
+        else mcc$set$age(this, -6000);
     }
 
     public void setAgeToCreativeDespawnTime() {
-        var i = mcc$item();
-        if (i != null) org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(i, 4800);
-        else mcc$localAge = 4800;
+        mcc$set$age(this, 4800);
     }
 
     public int getAge() {
@@ -263,7 +309,7 @@ public class EntityItem extends Entity {
 
     public String getOwner() {
         var i = mcc$item();
-        if (i != null && i.target != null) {
+        if (mcc$view() && i.target != null) {
             var level = i.level();
             var p = level.getPlayerByUUID(i.target);
             return p == null ? i.target.toString() : p.getGameProfile().getName();
@@ -273,14 +319,14 @@ public class EntityItem extends Entity {
 
     public void setOwner(String owner) {
         mcc$owner = owner;
-        var i = mcc$item();
+        var i = mcc$view() ? mcc$item() : null; // a mod's own item keeps the names
         var id = owner == null ? null : mcc$uuidOf(i, owner);
         if (i != null) i.setTarget(id);
     }
 
     public String getThrower() {
         var i = mcc$item();
-        if (i != null && i.getOwner() != null) {
+        if (mcc$view() && i.getOwner() != null) {
             var owner = i.getOwner();
             return owner instanceof net.minecraft.world.entity.player.Player p ? p.getGameProfile().getName() : owner.getUUID().toString();
         }
@@ -289,7 +335,7 @@ public class EntityItem extends Entity {
 
     public void setThrower(String thrower) {
         mcc$thrower = thrower;
-        var i = mcc$item();
+        var i = mcc$view() ? mcc$item() : null;
         var id = thrower == null ? null : mcc$uuidOf(i, thrower);
         if (i != null && id != null) i.setThrower(id);
     }
@@ -307,7 +353,7 @@ public class EntityItem extends Entity {
 
     @Override
     public boolean attackEntityFrom(legacyconnector.v1_12_2.net.minecraft.util.DamageSource source, float amount) {
-        if (mcc$item() != null || !mcc$hosted()) return super.attackEntityFrom(source, amount);
+        if (!mcc$hosted()) return super.attackEntityFrom(source, amount);
         if (mcc$entity.level().isClientSide() || mcc$get$isDead(this) || source == null || isEntityInvulnerable(source)) return false;
         if (!getItem().isEmpty() && getItem().getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.NETHER_STAR && source.isExplosion()) return false;
         markVelocityChanged();
@@ -330,7 +376,7 @@ public class EntityItem extends Entity {
 
     @Override
     public void onUpdate() {
-        if (!mcc$hosted() || mcc$item() != null) {
+        if (!mcc$hosted()) {
             super.onUpdate();
             return;
         }
@@ -344,7 +390,8 @@ public class EntityItem extends Entity {
         }
         if (stack.getItem().onEntityItemUpdate(this)) return;
         super.onUpdate();
-        if (mcc$localPickupDelay > 0 && mcc$localPickupDelay != 32767) --mcc$localPickupDelay;
+        int delay = mcc$get$pickupDelay(this);
+        if (delay > 0 && delay != 32767) mcc$set$pickupDelay(this, delay - 1);
         double x0 = mcc$x(), y0 = mcc$y(), z0 = mcc$z();
         mcc$set$prevPosX(this, x0);
         mcc$set$prevPosY(this, y0);
@@ -376,42 +423,51 @@ public class EntityItem extends Entity {
         mcc$set$motionY(this, mcc$get$motionY(this) * 0.9800000190734863D);
         mcc$set$motionZ(this, mcc$get$motionZ(this) * f);
         if (mcc$get$onGround(this)) mcc$set$motionY(this, mcc$get$motionY(this) * -0.5D);
-        if (mcc$localAge != -32768) ++mcc$localAge;
+        if (mcc$get$age(this) != -32768) mcc$set$age(this, mcc$get$age(this) + 1);
         handleWaterMovement();
         if (client) return;
         double dx = mcc$get$motionX(this) - mx, dy = mcc$get$motionY(this) - my, dz = mcc$get$motionZ(this) - mz;
         if (dx * dx + dy * dy + dz * dz > 0.01D) mcc$set$isAirBorne(this, true);
         stack = getItem();
-        if (mcc$localAge >= mcc$localLifespan) {
+        if (mcc$get$age(this) >= mcc$get$lifespan(this)) {
             int extra = legacyconnector.v1_12_2.net.minecraftforge.event.ForgeEventFactory.onItemExpire(this, stack);
             if (extra < 0) setDead();
-            else mcc$localLifespan += extra;
+            else mcc$set$lifespan(this, mcc$get$lifespan(this) + extra);
         }
         if (stack.isEmpty()) setDead();
     }
 
     @Override
     public void onCollideWithPlayer(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player) {
-        if (!mcc$hosted() || mcc$item() != null) {
+        if (!mcc$hosted()) {
             super.onCollideWithPlayer(player);
             return;
         }
-        if (mcc$entity.level().isClientSide() || mcc$localPickupDelay > 0 || mcc$get$isDead(this)) return;
+        if (mcc$entity.level().isClientSide() || mcc$get$pickupDelay(this) > 0 || mcc$get$isDead(this)) return;
         ItemStack stack = getItem();
+        var item = stack.getItem();
         int before = stack.getCount();
+        var whole = Stacks1122.toModern(stack).copy();
         int hook = legacyconnector.v1_12_2.net.minecraftforge.event.ForgeEventFactory.onItemPickup(this, player);
         if (hook < 0) return;
         ItemStack clone = stack.copy();
-        if (mcc$owner != null && mcc$localLifespan - mcc$localAge > 200 && !mcc$owner.equals(player.getName())) return;
+        if (mcc$get$pickupDelay(this) > 0) return; // a listener may have set one
+        if (mcc$owner != null && mcc$get$lifespan(this) - mcc$get$age(this) > 200 && !mcc$owner.equals(player.getName())) return;
         if (hook != 1 && before > 0 && !legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.mcc$get$inventory(player).addItemStackToInventory(stack) && clone.getCount() <= getItem().getCount()) return;
         clone.setCount(clone.getCount() - getItem().getCount());
         legacyconnector.v1_12_2.net.minecraftforge.fml.common.FMLCommonHandler.instance().firePlayerItemPickupEvent(player, this, clone);
+        // modern mods listen to NeoForge's event of the same pickup
+        if (mcc$item() != null && player.mcc$entity instanceof net.minecraft.world.entity.player.Player taker) {
+            net.minecraftforge.event.EventHooks.fireItemPickupPost(mcc$item(), taker, whole);
+        }
         if (stack.isEmpty()) {
             player.onItemPickup(this, before);
             setDead();
+            if (stack != ItemStack.EMPTY) stack.setCount(before);
         } else if (stack.getCount() != before) {
             setItem(stack); // sends the new count
         }
+        player.addStat(legacyconnector.v1_12_2.net.minecraft.stats.StatList.getObjectsPickedUpStats(item), before);
     }
 
     @Override
@@ -432,11 +488,11 @@ public class EntityItem extends Entity {
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound tag) {
-        if (mcc$item() != null) return;
+        if (mcc$view()) return;
         if (tag.hasKey("Health")) mcc$localHealth = tag.getShort("Health");
-        mcc$localAge = tag.getShort("Age");
-        if (tag.hasKey("PickupDelay")) mcc$localPickupDelay = tag.getShort("PickupDelay");
-        if (tag.hasKey("Lifespan")) mcc$localLifespan = tag.getInteger("Lifespan");
+        mcc$set$age(this, tag.getShort("Age"));
+        if (tag.hasKey("PickupDelay")) mcc$set$pickupDelay(this, tag.getShort("PickupDelay"));
+        if (tag.hasKey("Lifespan")) mcc$set$lifespan(this, tag.getInteger("Lifespan"));
         if (tag.hasKey("Owner", 8)) mcc$owner = tag.getString("Owner");
         if (tag.hasKey("Thrower", 8)) mcc$thrower = tag.getString("Thrower");
         setItem(new ItemStack(tag.getCompoundTag("Item")));
@@ -450,7 +506,7 @@ public class EntityItem extends Entity {
         tag.setShort("Age", (short) mcc$get$age(this));
         tag.setShort("PickupDelay", (short) mcc$get$pickupDelay(this));
         tag.setInteger("Lifespan", mcc$get$lifespan(this));
-        if (mcc$item() == null) {
+        if (!mcc$view()) {
             if (mcc$thrower != null) tag.setString("Thrower", mcc$thrower);
             if (mcc$owner != null) tag.setString("Owner", mcc$owner);
         }

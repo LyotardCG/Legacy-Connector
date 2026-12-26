@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Damage bonus, damage protection and the post-attack hooks ask the legacy view of an enchantment a 1.19.2/1.20.1 mixin changed (1.20.1 asked
- * {@code getDamageBonus}, {@code getDamageProtection}, {@code doPostAttack}, {@code doPostHurt}). Entries without such a mixin are not touched.
+ * {@code getDamageBonus}, {@code getDamageProtection}, {@code doPostAttack}, {@code doPostHurt}). A mod's own enchantment is asked for its {@code getDamageBonus}. Other entries are not touched.
  */
 // priority above mods': Mixin refuses an injection into a method another mixin merged (a legacy mod's @Overwrite) unless the injecting mixin's
 // priority is higher, and fails the whole class; applied after, the require = 0 injectors go into the mod's method where their point exists
@@ -33,7 +33,7 @@ public abstract class EnchantmentViewsCombat1201Mixin {
 
     @Inject(method = "modifyDamage", at = @At("TAIL"), require = 0)
     private void legacyconnector$damage(ServerLevel level, int enchantmentLevel, ItemStack tool, Entity entity, DamageSource source, MutableFloat damage, CallbackInfo ci) {
-        LegacyEnchantmentViews.damage((Enchantment) (Object) this, enchantmentLevel, tool, entity, damage, legacyconnector$before.get()[0]);
+        LegacyEnchantmentViews.damage((Enchantment) (Object) this, enchantmentLevel, tool, entity, source, damage, legacyconnector$before.get()[0]);
     }
 
     @Inject(method = "modifyDamageProtection", at = @At("HEAD"), require = 0)

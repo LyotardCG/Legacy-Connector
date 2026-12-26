@@ -56,12 +56,22 @@ public class StatBase {
         return type.format(value);
     }
 
+    /** A copy of the name, grey and with the stat's tooltip. */
     public IChatComponent getStatName() {
-        return statName;
+        if (statName == null) return null;
+        IChatComponent name = statName.createCopy();
+        name.getChatStyle().setColor(legacyconnector.v1_7_10.net.minecraft.util.EnumChatFormatting.GRAY);
+        name.getChatStyle().setChatHoverEvent(new legacyconnector.v1_7_10.net.minecraft.event.HoverEvent(
+                legacyconnector.v1_7_10.net.minecraft.event.HoverEvent.Action.SHOW_ACHIEVEMENT, new legacyconnector.v1_7_10.net.minecraft.util.ChatComponentText(statId)));
+        return name;
     }
 
+    /** "[name]" in the name's style, as the line of an earned achievement had it. */
     public IChatComponent func_150955_j() {
-        return statName.createCopy();
+        IChatComponent name = getStatName();
+        IChatComponent out = new legacyconnector.v1_7_10.net.minecraft.util.ChatComponentText("[").appendSibling(name).appendText("]");
+        out.setChatStyle(name.getChatStyle());
+        return out;
     }
 
     /** The scoreboard criteria of this stat (1.7.10 made one per stat; the shim's is a plain dummy named after the stat). */

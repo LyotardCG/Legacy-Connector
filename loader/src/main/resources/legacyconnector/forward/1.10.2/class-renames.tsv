@@ -2,3 +2,5 @@
 # Targets are checked against legacy/1.12.2/hierarchy.txt by Forward1102Test. Classes later versions removed are not listed (they are synthesized).
 # 1.11 made the nested banner pattern enum a top-level class
 net/minecraft/tileentity/TileEntityBanner$EnumBannerPattern	net/minecraft/tileentity/BannerPattern
+# 1.11 renamed the horse's inventory; 1.9.4 and 1.8.9 jars read this table too
+net/minecraft/inventory/AnimalChest	net/minecraft/inventory/ContainerHorseChest

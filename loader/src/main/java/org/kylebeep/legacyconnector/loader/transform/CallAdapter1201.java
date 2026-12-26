@@ -43,6 +43,7 @@ final class CallAdapter1201 implements Opcodes {
     static final String HOLDER = "net/minecraft/core/Holder";
     static final String HOLDERS = Mc1201Tables.HELPER_PACKAGE + "HolderCompat";
     static final String BUF = "net/minecraft/network/FriendlyByteBuf";
+    private static final String TAG_MODIFIER = "net/minecraft/world/level/levelgen/structure/templatesystem/rule/blockentity/RuleBlockEntityModifier";
     static final String REGISTRY_BUF = "net/minecraft/network/RegistryFriendlyByteBuf";
 
     /** What the adapter needs to know about the 1.21.1 side. */
@@ -62,7 +63,7 @@ final class CallAdapter1201 implements Opcodes {
     enum Conv {
         SAME(0), CAST(2), WRAP_OPTIONAL(1), UNWRAP_OPTIONAL(2), WRAP_LAZY(1), UNWRAP_LAZY(2), LAZY_FROM_OPTIONAL(2), OPTIONAL_FROM_LAZY(2),
         I2L(1), I2F(1), I2D(1), L2F(1), L2D(1), F2D(1), DISCARD(1), FLUENT(2), PROVIDER(1), NARROW(3), UNWRAP_SUPPLIER(2),
-        TO_HOLDER(2), UNWRAP_HOLDER(2), REGISTRY_BUF(1), FALSE_RESULT(4);
+        TO_HOLDER(2), UNWRAP_HOLDER(2), HOLDER_SUPPLIER(2), REGISTRY_BUF(1), FALSE_RESULT(4), TAG_MODIFIER(2);
 
         final int cost;
 
@@ -184,12 +185,16 @@ final class CallAdapter1201 implements Opcodes {
         if (t.equals(LAZY) && f.equals(OPTIONAL)) return Conv.LAZY_FROM_OPTIONAL;
         if (t.equals(OPTIONAL)) return Conv.WRAP_OPTIONAL;
         if (t.equals(LAZY)) return Conv.WRAP_LAZY;
+        // the block entity tag of a processor rule became an object that changes the tag (1.20): the optional held the tag, not that object
+        if (f.equals(OPTIONAL) && t.equals(TAG_MODIFIER)) return Conv.TAG_MODIFIER;
         if (f.equals(OPTIONAL)) return Conv.UNWRAP_OPTIONAL;
         if (f.equals(LAZY)) return Conv.UNWRAP_LAZY;
         // the buffer became registry-aware (1.20.5 stream codecs): the same bytes, seen with the registries
         if (t.equals(REGISTRY_BUF) && f.equals(BUF)) return Conv.REGISTRY_BUF;
         // a registry value became its Holder (effects, attributes, enchantments, potions: 1.20.5), or the reverse
         if (t.equals(HOLDER) && registryValue(f) && !lookup.assignable(f, HOLDER)) return Conv.TO_HOLDER;
+        // a supplier of a registry value became the value's holder: a supplier of it again, not the value
+        if (f.equals(HOLDER) && t.equals(SUPPLIER)) return Conv.HOLDER_SUPPLIER;
         if (f.equals(HOLDER) && !standIn(t)) return Conv.UNWRAP_HOLDER;
         if (f.equals("java/lang/Object") || lookup.assignable(t, f)) return Conv.NARROW; // the new parameter is a subtype of what the mod passes
         return null;
@@ -217,6 +222,8 @@ final class CallAdapter1201 implements Opcodes {
         if (f.equals(OPTIONAL)) return Conv.UNWRAP_OPTIONAL;
         if (f.equals(LAZY)) return Conv.UNWRAP_LAZY;
         if (lookup.assignable(t, f)) return Conv.CAST; // the new method answers a supertype: the old call's type is cast back
+        // a supplier of a registry value became the value's holder: a supplier of it again, not the value
+        if (f.equals(HOLDER) && t.equals(SUPPLIER)) return Conv.HOLDER_SUPPLIER;
         if (f.equals(HOLDER) && !standIn(t)) return Conv.UNWRAP_HOLDER;
         if (t.equals(HOLDER) && registryValue(f)) return Conv.TO_HOLDER;
         // the value became a holder of it (a registry entry is a DeferredHolder in 1.21.1): the holder's get() is the old value
@@ -338,7 +345,10 @@ final class CallAdapter1201 implements Opcodes {
                 out.add(new MethodInsnNode(INVOKESTATIC, HOLDERS, "valueOf", "(L" + HOLDER + ";)Ljava/lang/Object;", false));
                 out.add(new TypeInsnNode(CHECKCAST, target.getSort() == Type.ARRAY ? target.getDescriptor() : target.getInternalName()));
             }
+            case HOLDER_SUPPLIER -> out.add(new MethodInsnNode(INVOKESTATIC, HOLDERS, "supplier", "(Ljava/lang/Object;)L" + SUPPLIER + ";", false));
             case REGISTRY_BUF -> out.add(new MethodInsnNode(INVOKESTATIC, CONTEXT, "registryBuf", "(L" + BUF + ";)L" + REGISTRY_BUF + ";", false));
+            case TAG_MODIFIER -> out.add(new MethodInsnNode(INVOKESTATIC, "org/kylebeep/legacyconnector/v1_16_5/world/Processors1165", "tagModifier",
+                    "(L" + OPTIONAL + ";)L" + TAG_MODIFIER + ";", false));
             case FALSE_RESULT -> out.add(new InsnNode(ICONST_0));
             case DISCARD -> throw new IllegalStateException("a discarded result is handled by apply");
         }

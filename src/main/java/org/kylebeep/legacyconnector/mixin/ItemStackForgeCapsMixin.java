@@ -35,14 +35,20 @@ public abstract class ItemStackForgeCapsMixin implements Caps1201.Holder1201, IC
         Caps1201.writeBack((ItemStack) (Object) this);
     }
 
-    /** Forge 1.20.1's game objects were capability providers: this one is one again, answering through the layer (see {@link Caps1201#objectGetCapability}). */
+    /** Forge compared the stacks' providers as they are now (see {@link Caps1201#sameStack}). */
+    @Inject(method = "isSameItemSameComponents", at = @At("HEAD"), cancellable = true)
+    private static void legacyconnector$compareCaps(ItemStack stack, ItemStack other, CallbackInfoReturnable<Boolean> cir) {
+        if (!stack.is(other.getItem())) return;
+        Boolean same = Caps1201.sameStack(stack, other);
+        if (same != null) cir.setReturnValue(same);
+    }
+
+    /**
+     * Forge 1.20.1's game objects were capability providers: this one is one again, answering through the layer (see {@link Caps1201#objectGetCapability}).
+     * The form without a side stays the interface's, which asks this one: a class's own override answers it too.
+     */
     @Override
     public <T> LazyOptional<T> getCapability(Capability<T> cap, Direction side) {
         return Caps1201.objectGetCapability(this, cap, side);
-    }
-
-    @Override
-    public <T> LazyOptional<T> getCapability(Capability<T> cap) {
-        return Caps1201.objectGetCapability(this, cap, null);
     }
 }

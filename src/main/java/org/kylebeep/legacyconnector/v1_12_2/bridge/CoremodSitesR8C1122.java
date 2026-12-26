@@ -13,6 +13,7 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.phys.Vec3;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Site;
 
@@ -143,7 +144,7 @@ public final class CoremodSitesR8C1122 {
         protected MoveFields computeValue(Class<?> event) {
             Field type = null, x = null, y = null, z = null;
             for (Class<?> c = event; c != null && c != Object.class; c = c.getSuperclass()) {
-                for (Field f : c.getDeclaredFields()) {
+                for (Field f : Declared.fields(c)) {
                     int m = f.getModifiers();
                     if (!Modifier.isPublic(m) || Modifier.isStatic(m)) continue;
                     if (type == null && f.getType() == MOVER_TYPE) type = f;

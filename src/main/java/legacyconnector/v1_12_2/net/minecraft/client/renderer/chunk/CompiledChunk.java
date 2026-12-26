@@ -42,6 +42,8 @@ public class CompiledChunk {
     private volatile BufferBuilder.State mcc$state;
     /** The compiled 1.21 section this is a view of, or null. */
     private volatile ChunkRenderDispatcher.CompiledChunk mcc$modern;
+    /** Which faces see each other, as legacy code that compiled the chunk itself found; a view's section knows it itself. */
+    private volatile SetVisibility mcc$visibility;
 
     public CompiledChunk() {
     }
@@ -121,9 +123,17 @@ public class CompiledChunk {
         mcc$tileEntities.add(tileEntity);
     }
 
+    /** What legacy code found out about the chunk's sides ({@link VisGraph}); without it the 1.21 section's own answer counts. */
+    public void setVisibility(SetVisibility visibility) {
+        mcc$visibility = visibility;
+    }
+
     public boolean isVisible(EnumFacing facing, EnumFacing facing2) {
+        SetVisibility own = mcc$visibility;
+        if (own != null && facing != null && facing2 != null) return own.isVisible(facing, facing2);
         ChunkRenderDispatcher.CompiledChunk m = mcc$modern;
-        if (m == null || facing == null || facing2 == null) return false;
+        if (facing == null || facing2 == null) return false;
+        if (m == null) return false; // nothing found out yet: no side sees another
         return m.facesCanSeeEachother(net.minecraft.core.Direction.from3DDataValue(facing.getIndex()),
                 net.minecraft.core.Direction.from3DDataValue(facing2.getIndex()));
     }

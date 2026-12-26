@@ -19,7 +19,8 @@ import net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvi
 public final class ForestFlowerProvider1165 {
     private ForestFlowerProvider1165() {}
 
-    public static final BlockStateProviderType<BlockStateProvider> TYPE = new BlockStateProviderType<>(MapCodec.unit(ForestFlowerProvider1165::provider));
+    public static final BlockStateProviderType<BlockStateProvider> TYPE =
+            org.kylebeep.legacyconnector.v1_20_1.migrate.StandInNames.named(new BlockStateProviderType<BlockStateProvider>(MapCodec.unit(ForestFlowerProvider1165::provider)), "forest_flower_provider");
 
     private static volatile BlockStateProvider provider;
 

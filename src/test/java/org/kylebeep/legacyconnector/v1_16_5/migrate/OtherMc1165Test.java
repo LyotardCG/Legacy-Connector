@@ -120,7 +120,7 @@ class OtherMc1165Test {
     void shapelessBuilderTakesTagsAndCounts() {
         var builder = RecipeBuilders1165.newShapeless(net.minecraft.world.item.Items.STICK, 4);
         assertSame(builder, RecipeBuilders1165.requires(builder,
-                new org.kylebeep.legacyconnector.v1_17_1.migrate.NamedTag1171<>(net.minecraft.tags.ItemTags.PLANKS)));
+                org.kylebeep.legacyconnector.v1_17_1.migrate.NamedTag1171.of(net.minecraft.tags.ItemTags.PLANKS)));
         assertEquals(net.minecraft.world.item.Items.STICK, builder.getResult());
     }
 }

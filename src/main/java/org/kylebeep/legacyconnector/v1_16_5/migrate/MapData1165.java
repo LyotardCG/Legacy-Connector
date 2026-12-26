@@ -102,4 +102,9 @@ public final class MapData1165 {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         return server != null ? server.registryAccess() : RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
     }
+
+    /** {@code level.setMapData(data)}: under the name the data has. */
+    public static void setMapData(net.minecraft.world.level.Level level, MapItemSavedData data) {
+        org.kylebeep.legacyconnector.v1_20_1.migrate.Round10Compat.setMapData(level, Saved1165.getId(data), data);
+    }
 }

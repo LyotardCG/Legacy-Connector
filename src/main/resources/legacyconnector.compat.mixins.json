@@ -24,12 +24,18 @@
     "KubeJSBlockEntityTickLegacyViewMixin",
     "KubeJSConsoleExecutorShutdownRaceMixin",
     "UniDictIeIntegrationGuardMixin",
+    "UniDictVillagerTradeGuardMixin",
     "UniversalTweaksDimensionUnloadMixin",
     "AstralCollision1165Mixin",
-    "AstralCollisionLithium1165Mixin"
+    "AstralCollisionLithium1165Mixin",
+    "FabricTagsLoadedOnceMixin",
+    "PlayerAddedReachFabricMixin",
+    "LivingEntityAddedStepHeightFabricMixin",
+    "ReiFabricPluginsMixin"
   ],
   "client": [
     "BetterQuestingStencilBootstrapMixin",
+    "CitadelDisplayItemMixin",
     "DataComponentHolderGuardMixin",
     "RocketnauticsStarPlasmaMixin",
     "AurorasIrisStateMixin",
@@ -41,8 +47,19 @@
     "SodiumSliceSkyLightMixin",
     "SodiumOcclusionSideMixin",
     "SodiumSectionDirtyMixin",
+    "SodiumSectionRevisitMixin",
+    "SodiumDistanceRangeMixin",
     "SodiumExpFogMixin",
-    "IrisExpFogMixin"
+    "SodiumQuadTintMixin",
+    "SodiumModelPartsMixin",
+    "FusionLevelConditionsMixin",
+    "FusionInterpolationUploadMixin",
+    "SodiumReplacedPolygonsMixin",
+    "IrisExpFogMixin",
+    "IrisSecondViewCameraMixin",
+    "IrisSecondViewMatrixMixin",
+    "JeiFabricPluginsMixin",
+    "EmiFabricPluginsMixin"
   ],
   "injectors": {
     "defaultRequire": 0

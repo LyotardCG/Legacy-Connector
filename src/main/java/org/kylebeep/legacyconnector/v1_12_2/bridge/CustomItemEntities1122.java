@@ -28,14 +28,7 @@ public final class CustomItemEntities1122 {
         @Override
         protected Boolean computeValue(Class<?> type) {
             for (Class<?> k = type; k != null && !k.getName().startsWith("legacyconnector."); k = k.getSuperclass()) {
-                try {
-                    k.getDeclaredMethod("hasCustomEntity", ItemStack.class);
-                    return true;
-                } catch (NoSuchMethodException ignored) {
-                    // keep looking up
-                } catch (LinkageError e) {
-                    return false;
-                }
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declares(k, "hasCustomEntity", ItemStack.class)) return true;
             }
             return false;
         }

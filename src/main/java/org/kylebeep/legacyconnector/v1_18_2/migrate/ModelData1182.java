@@ -29,6 +29,11 @@ public final class ModelData1182 {
         return value;
     }
 
+    /** {@code ModelDataMap.backingMap} (a mod's accessor): the data's own map. */
+    public static java.util.Map<?, ?> backingMap(ModelData data) {
+        return (java.util.Map<?, ?>) PROPERTIES.get(data);
+    }
+
     /** ModelData's private property map (a NeoForge class: the access transformer reaches only Minecraft's). */
     private static final java.lang.invoke.VarHandle PROPERTIES;
 

@@ -52,6 +52,7 @@ public final class WorldGenBridge {
         if (!hooked) {
             hooked = true;
             LegacyWorldGenFeature.addDecorator(WorldGenBridge::decorate);
+            org.kylebeep.legacyconnector.core.worldgen.DeniedKinds.addSource(TerrainEvents1710.KINDS);
             // the 1.7.10 world reports every write to InPlaceStructureGuard: what the generators build becomes locatable
             org.kylebeep.legacyconnector.core.worldgen.LegacyGenerators.addObservableSource(WorldGenBridge::features);
             // the structure classes inside those generators are structures of their own (/locate tells them apart, /place builds them)
@@ -106,18 +107,19 @@ public final class WorldGenBridge {
         // ---- InPlaceStructureGuard: a call that builds into a modern structure is undone (see the class)
         World.mcc$setOreMode(oreMode(level, e));
         try {
-            org.kylebeep.legacyconnector.core.worldgen.InPlaceStructureGuard.run(level, e.generator,
-                    () -> org.kylebeep.legacyconnector.core.LegacyModLocks.generation(e.lock, level.getLevel(), chunkX, chunkZ, () -> e.generator.generate(fmlRandom, chunkX, chunkZ, world, GeneratorProviders1710.forLevel(level, DUMMY), world.getChunkProvider())));
+            org.kylebeep.legacyconnector.core.worldgen.OreSpread.running(DeepLayer1710.unspread(e.generator), () ->
+                    org.kylebeep.legacyconnector.core.worldgen.InPlaceStructureGuard.run(level, e.generator,
+                    () -> org.kylebeep.legacyconnector.core.LegacyModLocks.generation(e.lock, level.getLevel(), chunkX, chunkZ,
+                            () -> org.kylebeep.legacyconnector.core.worldgen.InPlaceStructureGuard.generating(e.generator, () -> world.mcc$reading(() -> world.mcc$building(e.generator.getClass().getName(), () -> e.generator.generate(fmlRandom, chunkX, chunkZ, world, GeneratorProviders1710.forLevel(level, DUMMY), world.getChunkProvider())))))));
         } finally {
             World.mcc$setOreSplit(false);
         }
     }
 
     /** Whether the generator's deep layer runs here, so its ores in legacy y 0-63 are shared with it (World.mcc$splitDrops). */
-    /** 0: the generator has no deep layer here, 1: split by cell, 2: shifted (its ores come from the shifted pass, the normal pass refuses them). */
+    /** 0: the generator has no deep layer here (or it does not run, or is not known to keep ores), 1: split by cell, 2: shifted (its ores come from the shifted pass, the normal pass refuses them). */
     private static int oreMode(WorldGenLevel level, Entry e) {
-        if (level.getMinBuildHeight() >= 0) return 0;
-        return switch (DeepLayer1710.mode(e.generator)) {
+        return switch (DeepLayer1710.shared(e.generator, level.getMinBuildHeight())) {
             case OFF -> 0;
             case SPLIT -> 1;
             case SHIFTED -> 2;
@@ -176,7 +178,7 @@ public final class WorldGenBridge {
         try {
             EventBridge1710.earlyLoad(level, chunkX, chunkZ);
         } catch (RuntimeException | LinkageError ex) {
-            LOG.warn("1.7.10 chunk load events failed before decorating chunk {},{}: {}", chunkX, chunkZ, ex.toString());
+            org.kylebeep.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "1.7.10 chunk load events", null, "chunk " + chunkX + "," + chunkZ, ex);
         }
         Random fmlRandom = new Random(worldSeed);
         long chunkSeed = chunkSeed(worldSeed, chunkX, chunkZ);
@@ -195,23 +197,22 @@ public final class WorldGenBridge {
             IChunkProvider provider = modDimension ? chunkGenerator : ordinary;
             var audit = org.kylebeep.legacyconnector.core.worldgen.GenAudit.begin(e.modId(), e.generator, org.kylebeep.legacyconnector.core.worldgen.GenAudit.dimensionOf(level));
             try {
-                Runnable call = () -> org.kylebeep.legacyconnector.core.LegacyModLocks.generation(e.lock, level.getLevel(), chunkX, chunkZ, () -> e.generator.generate(fmlRandom, chunkX, chunkZ, world, provider, chunkProvider));
+                Runnable call = () -> org.kylebeep.legacyconnector.core.LegacyModLocks.generation(e.lock, level.getLevel(), chunkX, chunkZ,
+                        () -> org.kylebeep.legacyconnector.core.worldgen.InPlaceStructureGuard.generating(e.generator, () -> world.mcc$reading(() -> world.mcc$building(e.generator.getClass().getName(), () -> e.generator.generate(fmlRandom, chunkX, chunkZ, world, provider, chunkProvider)))));
                 if (modDimension) call.run();
                 else {
                     World.mcc$setOreMode(oreMode(level, e));
                     try {
-                        org.kylebeep.legacyconnector.core.worldgen.InPlaceStructureGuard.run(level, e.generator, call); // InPlaceStructureGuard
+                        // its deep pass (DeepLayer1710.runUncovered) is told the same
+                        org.kylebeep.legacyconnector.core.worldgen.OreSpread.running(DeepLayer1710.unspread(e.generator), () ->
+                                org.kylebeep.legacyconnector.core.worldgen.InPlaceStructureGuard.run(level, e.generator, call)); // InPlaceStructureGuard
                     } finally {
                         World.mcc$setOreSplit(false);
                     }
                 }
             } catch (RuntimeException | LinkageError ex) {
-                org.kylebeep.legacyconnector.core.degraded.Ledgers.swallowed("1.7.10 world generator", e.generator, ex);
-                int n = DIMENSION_FAILURES.incrementAndGet();
-                if (n <= 3 || n % 200 == 0) {
-                    LOG.error("Legacy world generator {} failed in chunk {},{}{} ({} failures so far)", e.generator.getClass().getName(),
-                            chunkX, chunkZ, modDimension ? " of a mod dimension" : "", n, ex);
-                }
+                org.kylebeep.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "1.7.10 world generator", e.generator,
+                        "chunk " + chunkX + "," + chunkZ + " of " + level.getLevel().dimension().location(), ex);
             } finally {
                 org.kylebeep.legacyconnector.core.worldgen.GenAudit.end(audit);
             }
@@ -220,7 +221,6 @@ public final class WorldGenBridge {
         DeepLayer1710.runUncovered(level, world, chunkX, chunkZ, chunkSeed, modDimension);
     }
 
-    private static final java.util.concurrent.atomic.AtomicInteger DIMENSION_FAILURES = new java.util.concurrent.atomic.AtomicInteger();
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/WorldGen");
 
     private static final IChunkProvider DUMMY = new IChunkProvider() {

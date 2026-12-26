@@ -55,7 +55,8 @@ public final class PlayerRendererClientB173 {
                     (part,texture,style,color)->{
                         NativeRendererExtrasB173.applyStyle(style);
                         RenderContext.color(((color>>16)&255)/255F,((color>>8)&255)/255F,(color&255)/255F,((color>>>24)&255)/255F);
-                        RenderContext.bindTexture(texture);ModelPartsB173.draw(part);
+                        // the game's skin is 64x64 with Beta's 64x32 layout in its upper half
+                        RenderContext.bindTexture(texture);ModelPartsB173.draw(part,texture.equals(player.getSkin().texture())?0.5F:1F);
                     },NativeRendererExtrasB173.create(player,pose,buffers));
             });
           }

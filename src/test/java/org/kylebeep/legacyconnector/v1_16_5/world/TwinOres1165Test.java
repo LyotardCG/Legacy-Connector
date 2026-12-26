@@ -16,6 +16,15 @@ import net.minecraft.world.level.levelgen.placement.PlacementModifier;
 import org.junit.jupiter.api.Test;
 
 class TwinOres1165Test {
+    @org.junit.jupiter.api.BeforeAll
+    static void bootstrap() throws Exception {
+        var dist = net.neoforged.fml.loading.FMLLoader.class.getDeclaredField("dist");
+        dist.setAccessible(true);
+        dist.set(null, net.neoforged.api.distmarker.Dist.CLIENT);
+        net.neoforged.fml.loading.LoadingModList.of(List.of(), List.of(), List.of(), List.of(), java.util.Map.of());
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+    }
 
     @Test
     void classifiesStoneOresAndExcludesNonStoneVariants() {
@@ -34,6 +43,30 @@ class TwinOres1165Test {
         assertFalse(TwinOres1165.isStoneOrePath("raw_copper_block"));
         assertFalse(TwinOres1165.isStoneOrePath("copper_ingot"));
         assertFalse(TwinOres1165.isStoneOrePath("stone_bricks"));
+
+        assertTrue(TwinOres1165.isStoneOrePath("heart_crystal_ore"));
+        assertFalse(TwinOres1165.isStoneOrePath("ore_crystal_cluster"));
+        assertFalse(TwinOres1165.isStoneOrePath("nether_crystal_ore"));
+        assertFalse(TwinOres1165.isStoneOrePath("ore_cleanser"));
+        assertFalse(TwinOres1165.isStoneOrePath("autunite_ore_sample"));
+    }
+
+    @Test
+    void theStoneOreIsTaggedToo() {
+        var blocks = new java.util.HashMap<String, java.util.Set<String>>();
+        var items = new java.util.HashMap<String, java.util.Set<String>>();
+        TwinOres1165.tagBase("somemod:tin_ore", true, blocks, items);
+        TwinOres1165.tagBase("somemod:odd_ore", false, blocks, items);
+        assertEquals(java.util.Set.of("somemod:tin_ore", "somemod:odd_ore"), blocks.get("data/c/tags/block/ores.json"));
+        assertEquals(java.util.Set.of("somemod:tin_ore"), items.get("data/c/tags/item/ores.json"));
+        assertEquals(java.util.Set.of("somemod:tin_ore"), items.get("data/c/tags/item/ores_in_ground/stone.json"));
+    }
+
+    @Test
+    void onlyACubeCanBeAnOreInTheGround() {
+        assertTrue(TwinOres1165.isCube(net.minecraft.world.level.block.Blocks.IRON_ORE));
+        assertFalse(TwinOres1165.isCube(net.minecraft.world.level.block.Blocks.SUGAR_CANE));
+        assertFalse(TwinOres1165.isCube(net.minecraft.world.level.block.Blocks.FURNACE));
     }
 
     @Test

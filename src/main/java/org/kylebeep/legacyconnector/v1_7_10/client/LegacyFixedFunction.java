@@ -202,9 +202,18 @@ final class LegacyFixedFunction {
     }
 
     /**
+     * Whether the sky's textured types cut faint pixels as the legacy alpha test did. Their shader drops all below 0.1 alpha; a sky renderer
+     * turns the test off for what fades out softly (The Betweenlands' fog domes, black at 0.25 and 0.15, ended in a hard ring).
+     */
+    static boolean skyCutoffSame(int func, float ref) {
+        return FixedFunctionPrograms.sameAlphaTest(Kind.TEX.cutoff, func, ref);
+    }
+
+    /**
      * A sky renderer's textured geometry (position / texture / colour). It keeps its sky type unless it has projective texture coordinates
      * ({@code tex}) or GL_FOG is on with fog parameters the legacy code set itself (glFog start, end or density): GL 1.x fogged it then
-     * (The Betweenlands' rift projection and overlay, drawn with the fog it set for them). Drawn by the fixed-function program with the
+     * (The Betweenlands' rift projection and overlay, drawn with the fog it set for them), or the legacy alpha test is not the shader's own
+     * cutoff ({@link #skyCutoffSame}). Drawn by the fixed-function program with the
      * legacy alpha test and that fog (none otherwise, as the sky's textured types).
      */
     static RenderType applySky(RenderType type, boolean alphaTest, int alphaFunc, float alphaRef, boolean fog, TexProj tex) {
@@ -215,9 +224,9 @@ final class LegacyFixedFunction {
         if (!ENABLED || program(Kind.TEX) == null || IrisState.overridingShaders()) return type;
         LegacyFog.WorldFog own = fog ? LegacyFog.worldFog() : null;
         if (own != null && Float.isNaN(own.start()) && Float.isNaN(own.end()) && Float.isNaN(own.density())) own = null;
-        if (own == null && tex == null && clip == null) return type;
         int func = alphaTest && alphaFunc >= 512 && alphaFunc <= 519 ? alphaFunc : 519;
         float ref = Math.max(0.0F, Math.min(1.0F, alphaRef));
+        if (own == null && tex == null && clip == null && skyCutoffSame(func, ref)) return type;
         Key key = new Key(type, new Ff(Kind.TEX, func, Math.round(ref * 1024.0F), own == null ? FOG_NONE : own.mode(), own, tex, clip));
         RenderType known = TYPES.get(key);
         if (known != null) return known;

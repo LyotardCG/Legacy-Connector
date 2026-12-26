@@ -52,4 +52,21 @@ class LibraryBridgesCclTest {
         jar(mods.resolve("ccl.jar"), "codechicken/lib/CodeChickenLib.class", "META-INF/neoforge.mods.toml");
         assertFalse(LibraryBridges.realCodeChickenLib(mods));
     }
+
+    private static final String[] LIBRARY = {"codechicken/lib/render/CCRenderState.class", "codechicken/lib/config/ConfigFile.class", "codechicken/lib/vec/Vector3.class"};
+
+    /** CodeChickenCore 1.5.2 holds the library: with half of it replaced its coremod plugin failed on ConfigTag.removeTag. */
+    @Test
+    void codeChickenCoreWithTheLibraryInsideIsReal(@TempDir Path mods) throws IOException {
+        jar(mods.resolve("core.jar"), "codechicken/core/launch/CodeChickenCorePlugin.class", LIBRARY[0], LIBRARY[1], LIBRARY[2], "mcmod.info");
+        assertTrue(LibraryBridges.realCodeChickenLib(mods));
+    }
+
+    /** The older CodeChickenCore expects the library in a jar of its own; a mod's shaded copy is not the library either. */
+    @Test
+    void theCoreAloneOrACopyInAnotherModIsNotReal(@TempDir Path mods) throws IOException {
+        jar(mods.resolve("core.jar"), "codechicken/core/launch/CodeChickenCorePlugin.class", "mcmod.info");
+        jar(mods.resolve("backpack.jar"), LIBRARY[0], LIBRARY[1], LIBRARY[2], "mcmod.info");
+        assertFalse(LibraryBridges.realCodeChickenLib(mods));
+    }
 }

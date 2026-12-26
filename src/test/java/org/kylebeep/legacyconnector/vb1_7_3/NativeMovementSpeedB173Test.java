@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeAll;
 
 class NativeMovementSpeedB173Test {
-    @BeforeAll static void bootstrap(){net.minecraft.SharedConstants.tryDetectVersion();net.minecraft.server.Bootstrap.bootStrap();}
+    @BeforeAll static void bootstrap(){org.kylebeep.legacyconnector.GameForTests.boot();}
     private static AttributeInstance attribute(){return new AttributeInstance(Holder.direct(new RangedAttribute("fixture",.2,0,1024)),ignored->{});}
     private static AttributeModifier foreign(String name,double amount,AttributeModifier.Operation operation){return new AttributeModifier(ResourceLocation.fromNamespaceAndPath("fixture",name),amount,operation);}
     @Test void fieldStunAndRestorationPreserveForeignAttributeState(){

@@ -18,7 +18,7 @@ public class ForgeIngameGui1182 extends legacyconnector.v1_20_1.net.minecraftfor
 
     public static double rayTraceDistance = 20.0D;
 
-    public static final IIngameOverlay1182 VIGNETTE_ELEMENT = vanilla(VanillaGuiLayers.CAMERA_OVERLAYS, true);
+    public static final IIngameOverlay1182 VIGNETTE_ELEMENT = vanilla(VanillaGuiLayers.CAMERA_OVERLAYS, false);
     public static final IIngameOverlay1182 SPYGLASS_ELEMENT = vanilla(VanillaGuiLayers.CAMERA_OVERLAYS, false);
     public static final IIngameOverlay1182 HELMET_ELEMENT = vanilla(VanillaGuiLayers.CAMERA_OVERLAYS, false);
     public static final IIngameOverlay1182 FROSTBITE_ELEMENT = vanilla(VanillaGuiLayers.CAMERA_OVERLAYS, false);
@@ -45,6 +45,22 @@ public class ForgeIngameGui1182 extends legacyconnector.v1_20_1.net.minecraftfor
     public static final IIngameOverlay1182 CHAT_PANEL_ELEMENT = vanilla(VanillaGuiLayers.CHAT, true);
     public static final IIngameOverlay1182 PLAYER_LIST_ELEMENT = vanilla(VanillaGuiLayers.TAB_LIST, true);
 
+    private static final class VanillaElement implements IIngameOverlay1182 {
+        private final ResourceLocation layer;
+
+        VanillaElement(ResourceLocation layer) {
+            this.layer = layer;
+        }
+
+        @Override
+        public void render(ForgeIngameGui1182 gui, com.mojang.blaze3d.vertex.PoseStack pose, float partialTicks, int width, int height) {}
+
+        @Override
+        public String toString() {
+            return "vanilla element " + layer;
+        }
+    }
+
     private static ForgeIngameGui1182 instance;
 
     public ForgeIngameGui1182(Minecraft mc) {
@@ -53,7 +69,9 @@ public class ForgeIngameGui1182 extends legacyconnector.v1_20_1.net.minecraftfor
 
     /** A vanilla element: drawn by the game itself (its own render does nothing). {@code primary}: the element the layer's events name. */
     private static IIngameOverlay1182 vanilla(ResourceLocation layer, boolean primary) {
-        IIngameOverlay1182 element = (gui, pose, partialTicks, width, height) -> {};
+        // one object per element: mods compare them (event.getOverlay() == HOTBAR_ELEMENT) and LAYERS is keyed by them; a lambda that captures
+        // nothing is one shared object however often it is evaluated
+        IIngameOverlay1182 element = new VanillaElement(layer);
         LAYERS.put(element, layer);
         if (primary) BY_LAYER.put(layer, element);
         return element;
@@ -64,7 +82,7 @@ public class ForgeIngameGui1182 extends legacyconnector.v1_20_1.net.minecraftfor
         return LAYERS.get(element);
     }
 
-    /** The vanilla element of a NeoForge layer, or null. */
+    /** The vanilla element of a NeoForge layer, or null; also null for the camera layer, which five of them share ({@link CameraEvents1182}). */
     static IIngameOverlay1182 elementOf(ResourceLocation layer) {
         return BY_LAYER.get(layer);
     }

@@ -69,7 +69,7 @@ class DeepslateOre1710Test {
     void isOreAcceptsOpaqueCustomRendererOreAndRejectsNonCube() {
         assertTrue(BlockBridge.isOre(new CustomRenderOreBlock(true, true), "tiered_ore"));
         assertFalse(BlockBridge.isOre(new CustomRenderOreBlock(false, true), "tiered_ore"));
-        assertFalse(BlockBridge.isOre(new CustomRenderOreBlock(true, false), "tiered_ore"));
+        assertTrue(BlockBridge.isOre(new CustomRenderOreBlock(true, false), "tiered_ore"), "a full cube drawn by the mod's own renderer (#721)");
     }
 
     @Test

@@ -7,14 +7,12 @@ import com.mojang.blaze3d.preprocessor.GlslPreprocessor;
 import com.mojang.blaze3d.shaders.Program;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceProvider;
-import org.kylebeep.legacyconnector.core.flags.Flags;
 import org.kylebeep.legacyconnector.core.problems.LegacyProblems;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -73,7 +71,7 @@ public abstract class ShaderContainmentMixin {
     private static boolean legacy(String namespace) {
         Set<String> ids = legacyNamespaces;
         if (ids == null) {
-            ids = Arrays.stream(Flags.FORGE1201_MODS.get("").split(",")).map(s -> s.strip().toLowerCase(Locale.ROOT)).filter(s -> !s.isEmpty()).collect(Collectors.toSet());
+            ids = org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.contentModIds().stream().map(s -> s.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
             legacyNamespaces = ids;
         }
         return !namespace.equals("minecraft") && ids.contains(namespace.toLowerCase(Locale.ROOT));

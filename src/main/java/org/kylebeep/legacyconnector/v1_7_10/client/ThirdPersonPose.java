@@ -14,12 +14,12 @@ import legacyconnector.v1_7_10.net.minecraft.item.ItemBlock;
  * 1.7.10's third-person item matrix, for {@code IItemRenderer}s drawing {@code EQUIPPED}: they are tuned to it, and from the
  * modern item display transform a held gun floated beside the hand, turned and sized wrongly (#338). The modern pose is
  * walked back to the arm bone ({@code ItemInHandLayer} and the item model's display transform undone), then placed as
- * {@code RenderPlayer.renderEquippedItems} and {@code ForgeHooksClient.renderEquippedItem} did.
+ * {@code RenderPlayer.renderEquippedItems} did; {@code ForgeHooksClient.renderEquippedItem} adds the rest on a matrix of its own.
  */
 final class ThirdPersonPose {
     private ThirdPersonPose() {}
 
-    static void apply(PoseStack pose, net.minecraft.world.item.ItemStack stack, Item item, boolean block3d, boolean equippedBlock) {
+    static void apply(PoseStack pose, net.minecraft.world.item.ItemStack stack, Item item, boolean block3d) {
         var mc = net.minecraft.client.Minecraft.getInstance();
         var applied = new PoseStack();
         // ItemInHandLayer, from the arm bone to the item
@@ -56,16 +56,6 @@ final class ThirdPersonPose {
             pose.mulPose(Axis.ZP.rotationDegrees(60.0F));
             pose.mulPose(Axis.XP.rotationDegrees(-90.0F));
             pose.mulPose(Axis.ZP.rotationDegrees(20.0F));
-        }
-        // ForgeHooksClient.renderEquippedItem
-        if (equippedBlock) {
-            pose.translate(-0.5F, -0.5F, -0.5F);
-        } else {
-            pose.translate(0.0F, -0.3F, 0.0F);
-            pose.scale(1.5F, 1.5F, 1.5F);
-            pose.mulPose(Axis.YP.rotationDegrees(50.0F));
-            pose.mulPose(Axis.ZP.rotationDegrees(335.0F));
-            pose.translate(-0.9375F, -0.0625F, 0.0F);
         }
     }
 

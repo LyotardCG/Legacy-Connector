@@ -1,14 +1,43 @@
 package legacyconnector.v1_12_2.net.minecraftforge.client.settings;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import legacyconnector.v1_12_2.net.minecraft.client.settings.KeyBinding;
+import legacyconnector.v1_12_2.net.minecraft.util.IntHashMap;
 
 /**
  * Forge's key code to bindings index ({@code KeyBinding.HASH}). Answered live from the mods' bindings and the game's own key mappings,
  * so adding or removing entries by hand changes nothing (the game keeps its own index).
  */
 public class KeyBindingMap {
+    /** Forge's table: the bindings of a key code by modifier. Read live as the lookups below are, so what is put into it is not kept. */
+    private static final java.util.EnumMap<KeyModifier, IntHashMap<Collection<KeyBinding>>> map = new java.util.EnumMap<>(KeyModifier.class);
+
+    static {
+        for (KeyModifier modifier : KeyModifier.values()) map.put(modifier, new LiveBindings(modifier));
+    }
+
+    private static final class LiveBindings extends IntHashMap<Collection<KeyBinding>> {
+        private final KeyModifier modifier;
+
+        LiveBindings(KeyModifier modifier) {
+            this.modifier = modifier;
+        }
+
+        @Override
+        public Collection<KeyBinding> lookup(int keyCode) {
+            List<KeyBinding> found = new KeyBindingMap().lookupAll(keyCode);
+            found.removeIf(k -> k.getKeyModifier() != modifier);
+            return found.isEmpty() ? null : found;
+        }
+
+        @Override
+        public boolean containsItem(int keyCode) {
+            return lookup(keyCode) != null;
+        }
+    }
+
     /** The binding of a key code that is active now (its conflict context and modifier hold), or null. */
     public KeyBinding lookupActive(int keyCode) {
         if (keyCode == 0) return null;

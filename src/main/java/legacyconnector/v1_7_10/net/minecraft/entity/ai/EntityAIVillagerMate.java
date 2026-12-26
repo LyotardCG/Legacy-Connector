@@ -7,7 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.village.Village;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /**
- * Villagers breed: a willing adult in a village with fewer villagers than 35 percent of its doors walks to a willing neighbour and,
+ * Villagers breed: a grown one in a village with fewer villagers than 35 percent of its doors walks to a neighbour and,
  * after a short while together, a child is born.
  */
 public class EntityAIVillagerMate extends EntityAIBase {
@@ -32,12 +32,12 @@ public class EntityAIVillagerMate extends EntityAIBase {
         villageObj = villages.findNearestVillage(MathHelper.floor_double(villagerObj.mcc$x()), MathHelper.floor_double(villagerObj.mcc$y()),
                 MathHelper.floor_double(villagerObj.mcc$z()), 0);
         if (villageObj == null) return false;
-        if (!checkSufficientDoorsPresentForNewVillager() || !villagerObj.getIsWillingToMate(true)) return false;
+        if (!checkSufficientDoorsPresentForNewVillager()) return false;
         Entity entity = worldObj.findNearestEntityWithinAABB(EntityVillager.class, Entity.mcc$get$boundingBox(villagerObj).expand(8.0D, 3.0D, 8.0D),
                 villagerObj);
         if (entity == null) return false;
         mate = (EntityVillager) entity;
-        return mate.getGrowingAge() == 0 && mate.getIsWillingToMate(true);
+        return mate.getGrowingAge() == 0;
     }
 
     @Override
@@ -55,8 +55,7 @@ public class EntityAIVillagerMate extends EntityAIBase {
 
     @Override
     public boolean continueExecuting() {
-        return matingTimeout >= 0 && villageObj != null && checkSufficientDoorsPresentForNewVillager() && villagerObj.getGrowingAge() == 0
-                && villagerObj.getIsWillingToMate(false);
+        return matingTimeout >= 0 && villageObj != null && checkSufficientDoorsPresentForNewVillager() && villagerObj.getGrowingAge() == 0;
     }
 
     @Override

@@ -40,7 +40,7 @@ public final class OrphanVariants1122 {
         if (generated != null) {
             var key = (generated);
             var baking = CustomModels1122.baking();
-            var modern = baking != null ? baking.get(key) : Minecraft.getInstance().getModelManager().getModel(key);
+            var modern = baking != null ? CustomModels1122.bakingModel(key) : Minecraft.getInstance().getModelManager().getModel(key);
             if (modern != null && modern != Models1122.missingModern()) return Models1122.legacy(modern);
         }
         try {
@@ -61,6 +61,8 @@ public final class OrphanVariants1122 {
                 }
             }
             if (textures.size() > 0) json.add("textures", textures);
+            JsonObject display = display(parent, variant);
+            if (display != null) json.add("display", display);
             int x = variant.has("x") && variant.get("x").isJsonPrimitive() ? variant.get("x").getAsInt() : 0;
             int y = variant.has("y") && variant.get("y").isJsonPrimitive() ? variant.get("y").getAsInt() : 0;
             return JsonBake1122.bakeVariant(json.toString(), x, y);
@@ -224,7 +226,9 @@ public final class OrphanVariants1122 {
     /**
      * A blockstate variant retextured by the mod ({@code getModel(mod:file#variant).retexture({...}).bake(...)}), as Forge's variant loader baked it:
      * the variant's model with the variant's textures, then the mod's, and the variant's rotation. Electroblob's Wizardry bakes each book of its
-     * bookshelves so from {@code bookshelf_parts/booksN#facing=...} with a texture per book. Null when the file, the variant or its model does not
+     * bookshelves so from {@code bookshelf_parts/booksN#facing=...} with a texture per book. The variant's {@code "transform"} gives the model its
+     * display views: an item's override list answers such models (one per block a table was made from), and without the views they were drawn face on
+     * in a slot and at full size in the hand. Null when the file, the variant or its model does not
      * exist.
      */
     public static IBakedModel bakeRetextured(ModelResourceLocation location, Map<String, String> textures, boolean uvlock,
@@ -247,11 +251,20 @@ public final class OrphanVariants1122 {
             int x = variant.has("x") && variant.get("x").isJsonPrimitive() ? variant.get("x").getAsInt() : 0;
             int y = variant.has("y") && variant.get("y").isJsonPrimitive() ? variant.get("y").getAsInt() : 0;
             boolean lock = uvlock || variant.has("uvlock") && variant.get("uvlock").isJsonPrimitive() && variant.get("uvlock").getAsBoolean();
-            return JsonBake1122.bake(parent, merged, x, y, lock, getter != null ? getter : legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.defaultTextureGetter());
+            return JsonBake1122.bake(parent, merged, x, y, lock, display(parent, variant), getter != null ? getter : legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.defaultTextureGetter());
         } catch (RuntimeException e) {
             RenderErrors1122.report("baking the retextured blockstate variant " + location, e);
             return null;
         }
+    }
+
+    /** The display views of the variant's Forge {@code "transform"} on a model, as a model file's {@code "display"}; null when it has none. */
+    static JsonObject display(ResourceLocation parent, JsonObject variant) {
+        if (!variant.has("transform")) return null;
+        JsonObject model = new JsonObject();
+        model.addProperty("parent", parent.toString());
+        org.kylebeep.legacyconnector.v1_12_2.Assets1122.addVariantDisplay(model, variant);
+        return model.has("display") ? model.getAsJsonObject("display") : null;
     }
 
     /** The modern model location of a legacy variant's model name, or null for the ones code draws. */

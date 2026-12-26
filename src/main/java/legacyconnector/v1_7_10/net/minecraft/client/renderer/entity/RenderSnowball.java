@@ -1,12 +1,20 @@
 package legacyconnector.v1_7_10.net.minecraft.client.renderer.entity;
 
+import legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator;
+import legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap;
 import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
+import legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityPotion;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
+import legacyconnector.v1_7_10.net.minecraft.item.ItemPotion;
+import legacyconnector.v1_7_10.net.minecraft.potion.PotionHelper;
+import legacyconnector.v1_7_10.net.minecraft.util.IIcon;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
+import legacyconnector.v1_7_10.org.lwjgl.opengl.GL11;
 
 /**
- * Renderer of thrown items (snowballs, eggs, mod grenades): draws the item's icon as a billboard. Constructed by mods when they
- * register their projectile renderers. The item is drawn through the modern item renderer, turned to face the camera.
+ * Renderer of thrown items (snowballs, eggs, potions, mod grenades), as 1.7.10 had it: the item's icon as one flat face half a block wide, turned to the
+ * viewer; a splash potion's liquid in its colour behind the bottle. Drawn from the icon and not from the item's model, so an item without a model of
+ * its own is seen too.
  */
 public class RenderSnowball extends Render {
     private final Item field_94151_a;
@@ -23,23 +31,44 @@ public class RenderSnowball extends Render {
 
     @Override
     public void doRender(Entity entity, double x, double y, double z, float yaw, float partialTicks) {
-        var pose = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.pose();
-        if (pose == null || field_94151_a == null) return;
-        var mc = net.minecraft.client.Minecraft.getInstance();
-        legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack = new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(field_94151_a, 1, field_94150_f);
-        pose.pushPose();
-        pose.translate(x, y, z);
-        pose.mulPose(mc.gameRenderer.getMainCamera().rotation());
-        pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180.0F));
-        pose.scale(2.0F, 2.0F, 2.0F);
-        mc.getItemRenderer().renderStatic(stack.mcc$modern(), net.minecraft.world.item.ItemDisplayContext.GROUND,
-                org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.light(), org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.overlay(), pose,
-                org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.buffers(), (net.minecraft.world.level.Level) (Object) mc.level, 0);
-        pose.popPose();
+        IIcon icon = field_94151_a == null ? null : field_94151_a.getIconFromDamage(field_94150_f);
+        if (icon == null) return;
+        GL11.glPushMatrix();
+        GL11.glTranslatef((float) x, (float) y, (float) z);
+        GL11.glEnable(0x803A); // GL_RESCALE_NORMAL
+        GL11.glScalef(0.5F, 0.5F, 0.5F);
+        bindEntityTexture(entity);
+        Tessellator t = Tessellator.mcc$get$instance();
+        if (icon == ItemPotion.func_94589_d("bottle_splash") && entity instanceof EntityPotion potion) {
+            int color = PotionHelper.func_77915_a(potion.getPotionDamage(), false);
+            GL11.glColor3f((color >> 16 & 255) / 255.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F);
+            GL11.glPushMatrix();
+            mcc$face(this, t, ItemPotion.func_94589_d("overlay"));
+            GL11.glPopMatrix();
+            GL11.glColor3f(1.0F, 1.0F, 1.0F);
+        }
+        mcc$face(this, t, icon);
+        GL11.glDisable(0x803A);
+        GL11.glPopMatrix();
+    }
+
+    /** The icon as a face one unit wide, a quarter of it below the origin, turned to the viewer (also the fireballs'). */
+    static void mcc$face(Render renderer, Tessellator t, IIcon icon) {
+        RenderManager manager = renderer.renderManager != null ? renderer.renderManager : RenderManager.instance;
+        float u0 = icon.getMinU(), u1 = icon.getMaxU(), v0 = icon.getMinV(), v1 = icon.getMaxV();
+        GL11.glRotatef(180.0F - manager.playerViewY, 0.0F, 1.0F, 0.0F);
+        GL11.glRotatef(-manager.playerViewX, 1.0F, 0.0F, 0.0F);
+        t.startDrawingQuads();
+        t.setNormal(0.0F, 1.0F, 0.0F);
+        t.addVertexWithUV(-0.5D, -0.25D, 0.0D, u0, v1);
+        t.addVertexWithUV(0.5D, -0.25D, 0.0D, u1, v1);
+        t.addVertexWithUV(0.5D, 0.75D, 0.0D, u1, v0);
+        t.addVertexWithUV(-0.5D, 0.75D, 0.0D, u0, v0);
+        t.draw();
     }
 
     @Override
     protected ResourceLocation getEntityTexture(Entity entity) {
-        return null;
+        return TextureMap.locationItemsTexture;
     }
 }

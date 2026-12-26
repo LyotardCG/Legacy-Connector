@@ -36,6 +36,9 @@ class ModJarFileRows1201Test {
             m.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, type, "<init>", "(Ljava/io/File;)V", false));
             m.instructions.add(new InsnNode(Opcodes.POP));
         }
+        m.instructions.add(new InsnNode(Opcodes.ACONST_NULL));
+        m.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "java/net/JarURLConnection", "getJarFile", "()Ljava/util/jar/JarFile;", false));
+        m.instructions.add(new InsnNode(Opcodes.POP));
         m.instructions.add(new InsnNode(Opcodes.RETURN));
         m.maxStack = 3;
         m.maxLocals = 2;
@@ -59,7 +62,8 @@ class ModJarFileRows1201Test {
             List<String> calls = Arrays.stream(m.instructions.toArray()).filter(i -> i instanceof MethodInsnNode).map(i -> (MethodInsnNode) i)
                     .map(c -> (c.getOpcode() == Opcodes.INVOKESTATIC ? "" : "!") + c.owner + "." + c.name + c.desc).toList();
             assertEquals(List.of(HELPER + ".newFileSystem(Ljava/nio/file/Path;Ljava/lang/ClassLoader;)Ljava/nio/file/FileSystem;",
-                    HELPER + ".zipFile(Ljava/io/File;)Ljava/util/zip/ZipFile;", HELPER + ".jarFile(Ljava/io/File;)Ljava/util/jar/JarFile;"), calls, source);
+                    HELPER + ".zipFile(Ljava/io/File;)Ljava/util/zip/ZipFile;", HELPER + ".jarFile(Ljava/io/File;)Ljava/util/jar/JarFile;",
+                    HELPER + ".getJarFile(Ljava/net/JarURLConnection;)Ljava/util/jar/JarFile;"), calls, source);
         }
     }
 

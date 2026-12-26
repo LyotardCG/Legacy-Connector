@@ -20,7 +20,8 @@ import org.slf4j.LoggerFactory;
  * (painting variants, banner patterns...). On 1.20.1 the deferred register put them into the game; in 1.21.1 such a registry is filled from data packs
  * only, so the entries never existed in a world (a mod's own tags naming them were "missing references", its paintings could never be placed). Each
  * entry is written the way a native mod ships it: a generated data pack file {@code data/<ns>/<registry dir>/<path>.json}, encoded with the registry's
- * own element codec from the value the mod's supplier makes.
+ * own element codec from the value the mod's supplier makes. Entries registered through Forge's {@code RegisterEvent} take the same way: NeoForge posts no
+ * such event for these registries, so {@code RegisterOrder1201} hands translated handlers one ({@link #EVENT_KEYS}).
  */
 public final class DataDrivenEntries1201 {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/DataEntries1201");
@@ -29,12 +30,39 @@ public final class DataDrivenEntries1201 {
 
     private static final Map<String, Recorded> RECORDED = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /** The registries Forge 1.19.2/1.20.1 posted a {@code RegisterEvent} for that are data in 1.21.1 (enchantments have their own way, LegacyEnchantments). */
+    public static final java.util.List<ResourceKey<? extends Registry<?>>> EVENT_KEYS = java.util.List.of(Registries.PAINTING_VARIANT, Registries.BANNER_PATTERN);
+
     private DataDrivenEntries1201() {}
 
     /** A deferred registration into {@code registry}: kept when that registry is data-driven in 1.21.1 (no built-in registry of that key). */
     public static void record(ResourceKey<? extends Registry<?>> registry, ResourceLocation id, Supplier<?> value) {
         if (net.minecraft.core.registries.BuiltInRegistries.REGISTRY.containsKey(registry.location())) return;
         RECORDED.putIfAbsent(registry.location() + "|" + id, new Recorded(registry, id, value));
+    }
+
+    /** The names recorded for {@code registry}. */
+    static java.util.Set<ResourceLocation> names(ResourceKey<?> registry) {
+        java.util.Set<ResourceLocation> out = new java.util.TreeSet<>();
+        for (Recorded r : RECORDED.values()) if (r.registry().equals(registry)) out.add(r.id());
+        return out;
+    }
+
+    static boolean has(ResourceKey<?> registry, ResourceLocation id) {
+        return RECORDED.containsKey(registry.location() + "|" + id);
+    }
+
+    /** The name {@code value} was recorded under (by identity), or null. */
+    static ResourceLocation nameOf(ResourceKey<?> registry, Object value) {
+        for (Recorded r : RECORDED.values()) {
+            if (!r.registry().equals(registry)) continue;
+            try {
+                if (r.value().get() == value) return r.id();
+            } catch (RuntimeException | LinkageError e) {
+                LOG.debug("{} entry {} cannot be made", registry.location(), r.id(), e);
+            }
+        }
+        return null;
     }
 
     /** {@code GeneratedPack.Contributor}: one data file per recorded entry whose registry has an element codec. */
@@ -65,12 +93,17 @@ public final class DataDrivenEntries1201 {
     /**
      * The value as 1.20.1 used it under its registry id. A banner pattern made by the legacy constructor ({@code new BannerPattern(hashname)}) only
      * knew its hash name; 1.20.1 drew {@code <ns>:textures/entity/banner/<path>.png} and named it {@code block.minecraft.banner.<ns>.<path>.<color>}
-     * from the registry id, which 1.21.1 keeps in the pattern as its asset id and translation key.
+     * from the registry id, which 1.21.1 keeps in the pattern as its asset id and translation key. A painting variant made outside a deferred register's
+     * supplier has the placeholder asset id of {@code RoundCompat.newPaintingVariant}: its picture is the registry id's too.
      */
-    static Object adapt(ResourceKey<? extends Registry<?>> registry, ResourceLocation id, Object value) {
+    public static Object adapt(ResourceKey<? extends Registry<?>> registry, ResourceLocation id, Object value) {
         if (value instanceof net.minecraft.world.level.block.entity.BannerPattern pattern && Registries.BANNER_PATTERN.equals(registry)
                 && "legacyconnector".equals(pattern.assetId().getNamespace())) {
             return new net.minecraft.world.level.block.entity.BannerPattern(id, "block.minecraft.banner." + id.toShortLanguageKey());
+        }
+        if (value instanceof net.minecraft.world.entity.decoration.PaintingVariant painting && Registries.PAINTING_VARIANT.equals(registry)
+                && painting.assetId().equals(ResourceLocation.withDefaultNamespace("kebab"))) {
+            return new net.minecraft.world.entity.decoration.PaintingVariant(painting.width(), painting.height(), id);
         }
         return value;
     }
@@ -78,6 +111,11 @@ public final class DataDrivenEntries1201 {
     @SuppressWarnings("unchecked")
     static <T> JsonElement encode(Codec<T> codec, Object value, DynamicOps<JsonElement> ops) {
         return codec.encodeStart(ops, (T) value).getOrThrow(message -> new IllegalStateException(message));
+    }
+
+    /** The ids recorded for a registry. */
+    public static java.util.List<ResourceLocation> ids(ResourceKey<? extends Registry<?>> registry) {
+        return RECORDED.values().stream().filter(r -> r.registry().equals(registry)).map(Recorded::id).toList();
     }
 
     /** The entries recorded so far (tests). */

@@ -1,7 +1,6 @@
 package org.kylebeep.legacyconnector.v1_7_10.compat.dragonapi;
 
 import legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event;
-import legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderManager;
 import legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
@@ -68,9 +67,7 @@ public final class DragonApiClientEvents {
         var cam = e.getCamera().getPosition();
         // 1.7.10's origin: the viewing player, also in third person (see RenderEvents1710.legacyOrigin)
         var origin = org.kylebeep.legacyconnector.v1_7_10.client.RenderEvents1710.legacyOrigin(e.getCamera(), e.getPartialTick());
-        RenderManager.renderPosX = origin.x;
-        RenderManager.renderPosY = origin.y;
-        RenderManager.renderPosZ = origin.z;
+        org.kylebeep.legacyconnector.v1_7_10.client.RenderEvents1710.renderPosition(origin);
         var buffers = mc.renderBuffers().bufferSource();
         var pose = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.stagePose(e.getPoseStack().last().pose());
         if (origin != cam) pose.translate(origin.x - cam.x, origin.y - cam.y, origin.z - cam.z);
@@ -82,6 +79,7 @@ public final class DragonApiClientEvents {
             RenderContext.end();
             ForgeHooksClient.mcc$set$renderPass(previousPass);
             buffers.endBatch();
+            org.kylebeep.legacyconnector.v1_7_10.client.RenderEvents1710.renderPosition(cam);
         }
     }
 

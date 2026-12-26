@@ -24,6 +24,23 @@ import net.minecraft.world.level.pathfinder.PathType;
 public final class WorldMembers1182 {
     private WorldMembers1182() {}
 
+    /**
+     * {@code setBlock(pos, state, flags)} of a mod made before 1.19. Without flag 2 the server tells no client; the clicking player's client had run the same
+     * code and kept its block. Since 1.19 the client takes back what the server does not confirm, so such a write is sent when a click makes it.
+     */
+    public static boolean setBlock(net.minecraft.world.level.LevelWriter level, BlockPos pos, BlockState state, int flags) {
+        boolean placed = level.setBlock(pos, state, flags);
+        if (placed && level instanceof net.minecraft.world.level.LevelAccessor written) org.kylebeep.legacyconnector.core.ClickAim.wrote(written, pos, flags);
+        return placed;
+    }
+
+    /** 1.16-1.18 {@code setBlock(pos, state, flags, recursionLeft)}: as {@link #setBlock(net.minecraft.world.level.LevelWriter, BlockPos, BlockState, int)}. */
+    public static boolean setBlock(net.minecraft.world.level.LevelWriter level, BlockPos pos, BlockState state, int flags, int recursionLeft) {
+        boolean placed = level.setBlock(pos, state, flags, recursionLeft);
+        if (placed && level instanceof net.minecraft.world.level.LevelAccessor written) org.kylebeep.legacyconnector.core.ClickAim.wrote(written, pos, flags);
+        return placed;
+    }
+
     /** 1.17-1.18 {@code Mob.getMeleeAttackRangeSqr(target)}: twice the mob's width, squared, plus the target's width (1.20 checks boxes instead). */
     public static double meleeAttackRangeSqr(Mob mob, LivingEntity target) {
         float reach = mob.getBbWidth() * 2.0F;
@@ -85,15 +102,10 @@ public final class WorldMembers1182 {
     }
 
     /** A mod mob class's own 1.18.2 {@code canBeControlledByRider()} override, if it has one (public, so by its name; 1.21.1's classes have none). */
-    private static final ClassValue<java.util.Optional<java.lang.reflect.Method>> RIDER_CONTROL = new ClassValue<>() {
+    private static final ClassValue<java.util.Optional<java.lang.invoke.MethodHandle>> RIDER_CONTROL = new ClassValue<>() {
         @Override
-        protected java.util.Optional<java.lang.reflect.Method> computeValue(Class<?> type) {
-            try {
-                java.lang.reflect.Method m = type.getMethod("canBeControlledByRider");
-                return m.getReturnType() == boolean.class ? java.util.Optional.of(m) : java.util.Optional.empty();
-            } catch (NoSuchMethodException | SecurityException e) {
-                return java.util.Optional.empty();
-            }
+        protected java.util.Optional<java.lang.invoke.MethodHandle> computeValue(Class<?> type) {
+            return java.util.Optional.ofNullable(org.kylebeep.legacyconnector.util.OwnMethods.find(type, "canBeControlledByRider", java.lang.invoke.MethodType.methodType(boolean.class))).map(org.kylebeep.legacyconnector.util.OwnMethods.Found::handle);
         }
     };
 
@@ -101,11 +113,11 @@ public final class WorldMembers1182 {
     private static final ClassValue<Boolean> OWN_CONTROLLER = new ClassValue<>() {
         @Override
         protected Boolean computeValue(Class<?> type) {
-            try {
-                return !type.getMethod("getControllingPassenger").getDeclaringClass().getName().startsWith("net.minecraft.");
-            } catch (NoSuchMethodException | SecurityException e) {
-                return false;
+            for (Class<?> answer : new Class<?>[] {net.minecraft.world.entity.LivingEntity.class, net.minecraft.world.entity.Entity.class}) {
+                org.kylebeep.legacyconnector.util.OwnMethods.Found found = org.kylebeep.legacyconnector.util.OwnMethods.find(type, "getControllingPassenger", java.lang.invoke.MethodType.methodType(answer));
+                if (found != null && !found.declaredBy().getName().startsWith("net.minecraft.")) return true;
             }
+            return false;
         }
     };
 
@@ -114,19 +126,8 @@ public final class WorldMembers1182 {
      * wrote one (Productive Bees' bumble bee), else what 1.18.2's own classes answered ({@link #vanillaRiderControl}).
      */
     public static boolean canBeControlledByRider(net.minecraft.world.entity.Mob mob) {
-        java.util.Optional<java.lang.reflect.Method> own = RIDER_CONTROL.get(mob.getClass());
-        if (own.isPresent()) {
-            try {
-                return (boolean) own.get().invoke(mob);
-            } catch (java.lang.reflect.InvocationTargetException e) {
-                if (e.getCause() instanceof RuntimeException r) throw r;
-                if (e.getCause() instanceof Error r) throw r;
-                throw new IllegalStateException(e.getCause());
-            } catch (IllegalAccessException e) {
-                throw new IllegalStateException(e);
-            }
-        }
-        return vanillaRiderControl(mob);
+        java.lang.invoke.MethodHandle own = RIDER_CONTROL.get(mob.getClass()).orElse(null);
+        return own != null ? (boolean) org.kylebeep.legacyconnector.util.OwnMethods.invoke(own, mob) : vanillaRiderControl(mob);
     }
 
     /** {@code super.canBeControlledByRider()} from a mod's override: what the nearest 1.18.2 class above it answered. */
@@ -191,7 +192,13 @@ public final class WorldMembers1182 {
      * 1.18 (1.21.1 takes the random; a mod's dispenser that is not placed, such as one riding a minecart, has no level to draw from).
      */
     public static int randomSlot(net.minecraft.world.level.block.entity.DispenserBlockEntity dispenser) {
+        // a dispenser's own getRandomSlot() is reached through this one (mc-bridges.tsv)
         return dispenser.getRandomSlot(DISPENSER_RANDOM);
+    }
+
+    /** The random of {@code super.getRandomSlot()}. */
+    public static net.minecraft.util.RandomSource dispenserRandom() {
+        return DISPENSER_RANDOM;
     }
 
     /**
@@ -301,5 +308,32 @@ public final class WorldMembers1182 {
     public static net.minecraft.server.packs.VanillaPackResources vanillaPack(net.minecraft.server.packs.metadata.pack.PackMetadataSection metadata,
             String[] namespaces) {
         return net.minecraft.server.packs.repository.ServerPacksSource.createVanillaPackSource();
+    }
+
+    /** 1.18's {@code Entity.getPacketCoordinates()}: the position the movement packets count from (1.19: the position codec's base). */
+    public static net.minecraft.world.phys.Vec3 packetCoordinates(net.minecraft.world.entity.Entity entity) {
+        return entity.getPositionCodec().getBase();
+    }
+
+    public static void setPacketCoordinates(net.minecraft.world.entity.Entity entity, net.minecraft.world.phys.Vec3 position) {
+        entity.getPositionCodec().setBase(position);
+    }
+
+    /** {@code MultifaceBlock.canSpread(state, level, pos, face)} (glow lichen): 1.19 asks the block's spreader. */
+    public static boolean multifaceCanSpread(net.minecraft.world.level.block.MultifaceBlock block, BlockState state, BlockGetter level, BlockPos pos,
+            net.minecraft.core.Direction face) {
+        return block.getSpreader().canSpreadInAnyDirection(state, level, pos, face);
+    }
+
+    /** {@code MultifaceBlock.spreadFromFaceTowardRandomDirection(...)}: whether it spread. */
+    public static boolean multifaceSpread(net.minecraft.world.level.block.MultifaceBlock block, BlockState state, net.minecraft.world.level.LevelAccessor level,
+            BlockPos pos, net.minecraft.core.Direction face, java.util.Random random, boolean postProcess) {
+        return block.getSpreader().spreadFromFaceTowardRandomDirection(state, level, pos, face, Random1182.source(random), postProcess).isPresent();
+    }
+
+    /** {@code MultifaceBlock.spreadFromRandomFaceTowardRandomDirection(...)}, what bone meal does to glow lichen: whether it spread. */
+    public static boolean multifaceSpreadAnyFace(net.minecraft.world.level.block.MultifaceBlock block, BlockState state,
+            net.minecraft.server.level.ServerLevel level, BlockPos pos, java.util.Random random) {
+        return block.getSpreader().spreadFromRandomFaceTowardRandomDirection(state, level, pos, Random1182.source(random)).isPresent();
     }
 }

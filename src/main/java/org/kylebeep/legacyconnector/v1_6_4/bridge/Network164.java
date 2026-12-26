@@ -143,6 +143,13 @@ public final class Network164 {
         return record == null ? null : TINY.get(record.legacyId);
     }
 
+    /** The {@code @NetworkMod} of a mod's main class (its instance or id), or null. */
+    public static legacyconnector.v1_6_4.cpw.mods.fml.common.network.NetworkMod annotation(Object mod) {
+        LegacyModRecord record = record(mod);
+        return record == null || record.mainClass == null ? null
+                : record.mainClass.getAnnotation(legacyconnector.v1_6_4.cpw.mods.fml.common.network.NetworkMod.class);
+    }
+
     // ------------------------------------------------------------------ receiving
 
     private static void receive(String channel, byte[] data, Side side, Object netHandler) {

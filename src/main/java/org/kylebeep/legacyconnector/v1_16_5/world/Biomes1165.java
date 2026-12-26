@@ -12,6 +12,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeGenerationSettings;
@@ -48,6 +49,8 @@ public final class Biomes1165 {
         var id = server == null ? null : server.registryAccess().registryOrThrow(Registries.BIOME).getKey(biome);
         // before a world: a game biome read by id is the layer's copy of its data (a mod copying a vanilla biome while registering its own)
         if (id == null) id = org.kylebeep.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.vanillaName(biome);
+        // a mod's own object of a biome it registered: the world's registry holds the copy read from its data
+        if (id == null) id = org.kylebeep.legacyconnector.v1_19_2.migrate.WorldgenData1192.idOf(Registries.BIOME, biome);
         return id == null ? null : id.toString();
     }
 
@@ -137,23 +140,23 @@ public final class Biomes1165 {
      * game's own sources take no seed since 1.18 (the random state does), so the source itself.
      */
     public static BiomeSource withSeed(BiomeSource source, long seed) {
-        java.lang.reflect.Method own = source == null ? null : SOURCE_WITH_SEED.get(source.getClass()).orElse(null);
+        java.lang.invoke.MethodHandle own = source == null ? null : SOURCE_WITH_SEED.get(source.getClass()).orElse(null);
         if (own == null) return source;
         try {
-            BiomeSource seeded = (BiomeSource) own.invoke(source, seed);
+            BiomeSource seeded = (BiomeSource) org.kylebeep.legacyconnector.util.OwnMethods.invoke(own, source, seed);
             return seeded != null ? seeded : source;
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+        } catch (RuntimeException | LinkageError e) {
             if (SOURCE_WITH_SEED_FAILED.add(source.getClass()))
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/1.16.5").warn("Legacy Connector: {}.withSeed failed; the biome source keeps the seed it was made with",
-                        source.getClass().getName(), e instanceof java.lang.reflect.InvocationTargetException ite && ite.getCause() != null ? ite.getCause() : e);
+                        source.getClass().getName(), e);
             return source;
         }
     }
 
     private static final java.util.Set<Class<?>> SOURCE_WITH_SEED_FAILED = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private static final ClassValue<java.util.Optional<java.lang.reflect.Method>> SOURCE_WITH_SEED = new ClassValue<>() {
+    private static final ClassValue<java.util.Optional<java.lang.invoke.MethodHandle>> SOURCE_WITH_SEED = new ClassValue<>() {
         @Override
-        protected java.util.Optional<java.lang.reflect.Method> computeValue(Class<?> type) {
+        protected java.util.Optional<java.lang.invoke.MethodHandle> computeValue(Class<?> type) {
             return java.util.Optional.ofNullable(Levels1165.ownWithSeed(type, BiomeSource.class));
         }
     };
@@ -171,6 +174,34 @@ public final class Biomes1165 {
     /** 1.16 {@code builder.setPlayerCanSpawn()}: gone in 1.18 (players spawn where the climate's spawn target says); remembered for 1.16's question. */
     public static MobSpawnSettings.Builder setPlayerCanSpawn(MobSpawnSettings.Builder builder) {
         return BiomeMembers1165.setPlayerCanSpawn(builder);
+    }
+
+    /**
+     * 1.16 and 1.17 {@code VillagerType.byBiome(Optional<key>)}: the clothes of villagers in the biome of that name, plains for none. 1.18.2 takes the biome's
+     * holder, so the name is looked up in the loaded world (a biome the world does not have: plains, as the old map answered for a name it did not hold).
+     */
+    public static VillagerType villagerType(Optional<ResourceKey<Biome>> biome) {
+        return villagerType(biome, Biomes1165::named);
+    }
+
+    /** 1.16 and 1.17 {@code Fox.Type.byBiome(Optional<key>)}: red for no biome, else what the game says of that biome. */
+    public static net.minecraft.world.entity.animal.Fox.Type foxType(Optional<ResourceKey<Biome>> biome) {
+        return biome.map(Biomes1165::named).map(net.minecraft.world.entity.animal.Fox.Type::byBiome)
+                .orElse(net.minecraft.world.entity.animal.Fox.Type.RED);
+    }
+
+    /** The world's biome of a name a mod may have built itself: a renamed game biome is found by its old name too ({@code minecraft:snowy_tundra}). */
+    private static Holder<Biome> named(ResourceKey<Biome> key) {
+        return org.kylebeep.legacyconnector.v1_18_2.world.Biomes1182.holder(currentKey(key));
+    }
+
+    static ResourceKey<Biome> currentKey(ResourceKey<Biome> key) {
+        var now = BiomeNames1165.currentName(key.location());
+        return now == null ? key : ResourceKey.create(Registries.BIOME, now);
+    }
+
+    static VillagerType villagerType(Optional<ResourceKey<Biome>> biome, java.util.function.Function<ResourceKey<Biome>, Holder<Biome>> world) {
+        return biome.map(world).map(VillagerType::byBiome).orElse(VillagerType.PLAINS);
     }
 
     /** 1.16 {@code level.getBiomeName(pos)}: the key of the biome there. */
@@ -207,6 +238,8 @@ public final class Biomes1165 {
 
     /** 1.16 {@code source.possibleBiomes()} (a list of biomes; a set of holders since 1.18). */
     public static List<Biome> possibleBiomes(BiomeSource source) {
+        List<Biome> own = org.kylebeep.legacyconnector.v1_19_2.migrate.BiomeSources1192.ownList(source);
+        if (own != null) return own;
         return source.possibleBiomes().stream().map(Holder::value).toList();
     }
 

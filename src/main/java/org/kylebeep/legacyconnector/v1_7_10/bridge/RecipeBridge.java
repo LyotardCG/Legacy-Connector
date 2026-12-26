@@ -26,12 +26,12 @@ import legacyconnector.v1_7_10.net.minecraft.item.crafting.ShapelessRecipes;
 import legacyconnector.v1_7_10.net.minecraftforge.oredict.OreDictionary;
 import legacyconnector.v1_7_10.net.minecraftforge.oredict.ShapedOreRecipe;
 import legacyconnector.v1_7_10.net.minecraftforge.oredict.ShapelessOreRecipe;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
+import org.kylebeep.legacyconnector.core.pack.SmeltingContent;
 import org.kylebeep.legacyconnector.core.data.CompatComponents;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_7_10.LegacyModContainer1710;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -80,6 +80,25 @@ public final class RecipeBridge {
     public static boolean isBridged(ResourceLocation id) {
         return bridgedIds.contains(id);
     }
+
+    /** The id a legacy recipe object got in the last generated pack, or null. */
+    public static ResourceLocation idOf(Object source) {
+        return idOf.get(source);
+    }
+
+    /** The position of every translated crafting recipe in the legacy recipe list, by id. */
+    public static Map<ResourceLocation, Integer> listOrder() {
+        Map<ResourceLocation, Integer> out = new java.util.HashMap<>();
+        Map<Object, ResourceLocation> ids = idOf;
+        int n = 0;
+        for (Object recipe : CraftingManager.getInstance().mcc$snapshot()) {
+            n++;
+            ResourceLocation id = ids.get(recipe);
+            if (id != null) out.putIfAbsent(id, n);
+        }
+        return out;
+    }
+
     /** The JSON generated for each id in the last pack, to tell a recipe a data pack or KubeJS changed from the translation. */
     private static volatile Map<ResourceLocation, JsonObject> jsonOf = Map.of();
     /** {@link #state()} as the last generation saw it. */
@@ -231,7 +250,7 @@ public final class RecipeBridge {
     private static boolean addDescribedGrid(IRecipe recipe) {
         try {
             Class<?> c = recipe.getClass();
-            java.lang.reflect.Method w = c.getMethod("getWidth"), h = c.getMethod("getHeight"), g = c.getMethod("getIngredients");
+            java.lang.reflect.Method w = Declared.publicMethod(c, "getWidth"), h = Declared.publicMethod(c, "getHeight"), g = Declared.publicMethod(c, "getIngredients");
             if (w.getReturnType() != int.class || h.getReturnType() != int.class || g.getReturnType() != Object[].class) return false;
             int width = (Integer) w.invoke(recipe), height = (Integer) h.invoke(recipe);
             Object[] cells = (Object[]) g.invoke(recipe);
@@ -267,8 +286,8 @@ public final class RecipeBridge {
     private static boolean overridesLogic(IRecipe recipe, Class<?> base) {
         if (recipe.getClass() == base) return false;
         try {
-            return recipe.getClass().getMethod("getCraftingResult", legacyconnector.v1_7_10.net.minecraft.inventory.InventoryCrafting.class).getDeclaringClass() != base
-                    || recipe.getClass().getMethod("matches", legacyconnector.v1_7_10.net.minecraft.inventory.InventoryCrafting.class,
+            return Declared.publicMethod(recipe.getClass(), "getCraftingResult", legacyconnector.v1_7_10.net.minecraft.inventory.InventoryCrafting.class).getDeclaringClass() != base
+                    || Declared.publicMethod(recipe.getClass(), "matches", legacyconnector.v1_7_10.net.minecraft.inventory.InventoryCrafting.class,
                             legacyconnector.v1_7_10.net.minecraft.world.World.class).getDeclaringClass() != base;
         } catch (ReflectiveOperationException | LinkageError e) {
             return false;
@@ -278,7 +297,7 @@ public final class RecipeBridge {
     /** The recipe a recipe-viewer wrapper delegates to ({@code getWrappedRecipe()}), or null. */
     private static IRecipe wrapped(IRecipe wrapper) {
         try {
-            return wrapper.getClass().getMethod("getWrappedRecipe").invoke(wrapper) instanceof IRecipe r ? r : null;
+            return Declared.publicMethod(wrapper.getClass(), "getWrappedRecipe").invoke(wrapper) instanceof IRecipe r ? r : null;
         } catch (ReflectiveOperationException | LinkageError e) {
             return null;
         }
@@ -313,14 +332,17 @@ public final class RecipeBridge {
         TAG_NAMES.clear();
         generatedState = state();
         Set<Object> crafting = liveCrafting();
+        Map<?, ?> smelting = FurnaceRecipes.smelting().getSmeltingList();
+        Set<SmeltingContent.Entry> smelts = SmeltingContent.set(smeltingEntries(smelting));
         Map<Object, ResourceLocation> ids = new IdentityHashMap<>();
         Map<ResourceLocation, JsonObject> jsons = new java.util.HashMap<>();
         Set<String> used = new HashSet<>();
         int removed = 0;
+        var cooking = org.kylebeep.legacyconnector.compat.backport.BackportCooking.open(); // null without a back-port mod's smoker and blast furnace
         for (Spec spec : RECIPES) {
             try {
                 Object source = spec instanceof Shaped s ? s.source : spec instanceof Shapeless s ? s.source : spec instanceof Smelting s ? s.source : spec instanceof Custom c ? c.source : null;
-                if (spec instanceof Smelting ? !FurnaceRecipes.smelting().getSmeltingList().containsKey(source) : !crafting.contains(source)) {
+                if (spec instanceof Smelting s ? !smelting.containsKey(source) && !smelts.contains(entry(s.input, s.output)) : !crafting.contains(source)) {
                     removed++;
                     continue;
                 }
@@ -338,6 +360,7 @@ public final class RecipeBridge {
                 byte[] bytes = GSON.toJson(withTagConditions(json)).getBytes(StandardCharsets.UTF_8);
                 out.put("data/" + ns + "/recipe/" + path + ".json", () -> bytes);
                 if (spec instanceof Smelting) keepModernSmelt(out, json);
+                if (cooking != null && spec instanceof Smelting s) cooking.furnace(out, ns, path, s.input, s.output, s.xp, json, RecipeBridge::cooked);
                 ResourceLocation id = new ResourceLocation(ns, path);
                 ids.put(source, id);
                 jsons.put(id, json);
@@ -347,6 +370,7 @@ public final class RecipeBridge {
                 dropRecorded(spec, e.toString());
             }
         }
+        if (cooking != null) cooking.listed(out, RecipeBridge::cooked);
         idOf = ids;
         bridgedIds = Set.copyOf(ids.values());
         jsonOf = jsons;
@@ -379,20 +403,31 @@ public final class RecipeBridge {
         return live;
     }
 
+    /** The furnace list by content (see {@link SmeltingContent}: a mod's list may hand out copies). */
+    static List<SmeltingContent.Entry> smeltingEntries(Map<?, ?> list) {
+        List<SmeltingContent.Entry> out = new ArrayList<>();
+        for (Object o : new ArrayList<>(list.entrySet())) {
+            Map.Entry<?, ?> e = (Map.Entry<?, ?>) o;
+            if (e.getKey() instanceof ItemStack in && e.getValue() instanceof ItemStack result) out.add(entry(in, result));
+        }
+        return out;
+    }
+
+    static SmeltingContent.Entry entry(ItemStack in, ItemStack result) {
+        return new SmeltingContent.Entry(new SmeltingContent.Side(in.getItem(), in.getItemDamage(), 1, in.getTagCompound()),
+                new SmeltingContent.Side(result.getItem(), result.getItemDamage(), result.mcc$count(), result.getTagCompound()));
+    }
+
     /**
-     * A digest of the legacy crafting and smelting lists (which recipe objects they hold). It differs from the one the last
+     * A digest of the legacy crafting list (which recipe objects it holds) and the smelting list (what its entries are). It differs from the one the last
      * generation saw when recipes were added or removed since, e.g. by MineTweaker scripts that run when the server starts.
      */
     private static synchronized long state() {
         try {
             long h = RECIPES.size();
             for (Object o : CraftingManager.getInstance().mcc$snapshot()) h = h * 31 + System.identityHashCode(o);
-            long smelting = 0;
-            for (Object o : new ArrayList<>(FurnaceRecipes.smelting().getSmeltingList().entrySet())) {
-                Map.Entry<?, ?> e = (Map.Entry<?, ?>) o;
-                smelting += System.identityHashCode(e.getKey()) * 31L + System.identityHashCode(e.getValue());
-            }
-            return h * 31 + smelting;
+            h = h * 31 + SmeltingContent.digest(smeltingEntries(FurnaceRecipes.smelting().getSmeltingList()));
+            return h * 31 + org.kylebeep.legacyconnector.compat.backport.BackportCooking.digest() + org.kylebeep.legacyconnector.compat.backport.BackportLists.digest();
         } catch (java.util.ConcurrentModificationException e) {
             return generatedState; // being edited: looked at again on the next check
         }
@@ -601,6 +636,10 @@ public final class RecipeBridge {
         out.put("data/legacyconnector/recipe/stonecutting/" + modern.substring(modern.indexOf(':') + 1) + "_for_taken_smelt.json", () -> bytes);
     }
 
+    private static JsonObject cooked(ItemStack input, ItemStack output, float xp) {
+        return smelting(new Smelting("", input, input, output, xp));
+    }
+
     private static JsonObject smelting(Smelting s) {
         JsonObject o = new JsonObject();
         o.addProperty("type", "minecraft:smelting");
@@ -671,6 +710,8 @@ public final class RecipeBridge {
             int meta = stack.getItemDamage();
             Item item = stack.getItem();
             if (item == null) return null;
+            // the size of an ingredient never counted, and mods wrote 0 ("new ItemStack(Item.dyePowder, 0, 0)"): a modern stack of 0 is air
+            if (stack.mcc$count() <= 0) stack = new ItemStack(item, 1, meta);
             if (meta == OreDictionary.WILDCARD_VALUE) {
                 for (int m : metasOf(item)) ids.add(itemId(new ItemStack(item, 1, m).mcc$modern()));
             } else {
@@ -731,9 +772,10 @@ public final class RecipeBridge {
         net.minecraft.world.item.ItemStack modern = output.mcc$modern().copy();
         if (modern.isEmpty()) throw new IllegalArgumentException("empty result");
         modern = org.kylebeep.legacyconnector.v1_6_4.bridge.VanillaReplacements.result(modern);
+        modern = org.kylebeep.legacyconnector.compat.backport.BackportBoxes.result(modern);
         // 1.7.10 allowed a recipe to make several of an item that does not stack; the modern recipe loader rejects the whole recipe then.
         if (modern.getCount() > modern.getMaxStackSize()) modern.setCount(modern.getMaxStackSize());
-        return org.kylebeep.legacyconnector.forge.compat.data.DataFormat120.result(modern);
+        return org.kylebeep.legacyconnector.core.pack.RecipeStacks.encode(modern);
     }
 
     /** One item tag per ore dictionary name used by legacy registrations or recipes. */
@@ -805,6 +847,16 @@ public final class RecipeBridge {
      * of its own ({@link BlockFlattening1710}), so every one is asked.
      */
     private static void oreGroundTags(CommonTags items, CommonTags blockTags, Set<String> oreItems, Map<String, Set<String>> oreNamesOf) {
+        // ores their mod never named in the ore dictionary: a deepslate item is only made for ores, so they are ores all the same (no metal is known)
+        Set<String> unnamed = new LinkedHashSet<>();
+        for (var t : TwinOreItems1710.all()) {
+            String base = BuiltInRegistries.ITEM.getKey(t.base()).toString();
+            if (oreItems.contains(base)) continue;
+            unnamed.add(base);
+            unnamed.add(BuiltInRegistries.ITEM.getKey(t.item()).toString());
+        }
+        items.add("c:ores", unnamed);
+        oreItems.addAll(unnamed);
         blockTags.add("c:ores", BlockTagMirror.blocksOf(oreItems));
         Set<String> stone = new LinkedHashSet<>();
         Set<String> deepslate = new LinkedHashSet<>();

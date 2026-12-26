@@ -7,18 +7,41 @@ public class UVTransformationList extends UVTransformation {
     private final ArrayList<UVTransformation> list = new ArrayList<>();
 
     public UVTransformationList(UVTransformation... transforms) {
-        for (UVTransformation t : transforms) {
-            if (t instanceof UVTransformationList l) list.addAll(l.list);
-            else if (!t.isRedundant()) list.add(t);
+        for (UVTransformation t : transforms) append(t);
+    }
+
+    /** Adds at the end, joined with the last one where the two make a single transformation. */
+    private void append(UVTransformation t) {
+        if (t instanceof UVTransformationList l) {
+            for (UVTransformation part : new ArrayList<>(l.list)) append(part);
+            return;
         }
+        if (t.isRedundant()) return;
+        int last = list.size() - 1;
+        UVTransformation merged = last < 0 ? null : list.get(last).merge(t);
+        if (merged == null) list.add(t);
+        else if (merged.isRedundant()) list.remove(last);
+        else list.set(last, merged);
     }
 
     public void apply(UV uv) {
         for (UVTransformation t : list) t.apply(uv);
     }
 
-    public UVTransformation with(UVTransformation t) {
-        return new UVTransformationList(this, t);
+    /** Adds the transformation to the end of this list, which is returned. */
+    @Override
+    public UVTransformationList with(UVTransformation t) {
+        append(t);
+        return this;
+    }
+
+    /** Puts the transformation in front of this list, which is returned. */
+    public UVTransformationList prepend(UVTransformation t) {
+        ArrayList<UVTransformation> rest = new ArrayList<>(list);
+        list.clear();
+        append(t);
+        for (UVTransformation r : rest) append(r);
+        return this;
     }
 
     public UVTransformation inverse() {

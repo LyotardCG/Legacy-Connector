@@ -89,4 +89,9 @@ public abstract class PositionedSound implements ISound {
     public ISound.AttenuationType getAttenuationType() {
         return attenuationType;
     }
+
+    /** 1.8: a sound by the event name. */
+    protected PositionedSound(ResourceLocation sound) {
+        this(org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.soundId(sound), SoundCategory.NEUTRAL);
+    }
 }

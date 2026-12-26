@@ -28,7 +28,7 @@ class StructureNbtConverter1201Test {
         // Four nested metadata values and the unrelated-list attribute ID must remain untouched.
         assertEquals(5, occurrences(nbt, "forge:step_height_addition"), nbt);
         assertEquals(1, occurrences(nbt, "minecraft:generic.gravity"), nbt);
-        assertEquals(1, occurrences(nbt, "minecraft:generic.step_height"), nbt);
+        assertEquals(1, occurrences(nbt, "legacyconnector:step_height_addition"), nbt);
         assertEquals(1, occurrences(nbt, "generic.movement_speed"), nbt);
 
         StructureNbtConverter1201.Result secondPass = StructureNbtConverter1201.convert(converted.data());

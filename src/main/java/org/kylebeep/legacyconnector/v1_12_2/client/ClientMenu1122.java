@@ -55,6 +55,12 @@ public final class ClientMenu1122 extends LegacyMenu1122 {
         else open().setCarried(stack);
     }
 
+    /** The title of the open window of {@code menu}, or null: 1.12.2's client gave the chest inventory of a window that name. */
+    public static String title(net.minecraft.world.inventory.AbstractContainerMenu menu) {
+        return Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> s && s.getMenu() == menu
+                ? s.getTitle().getString() : null;
+    }
+
     /** A click on the player's open menu, sent to the server as the game's own screens send them. */
     public static void click(int containerId, int slotId, int button, net.minecraft.world.inventory.ClickType type) {
         var mc = Minecraft.getInstance();

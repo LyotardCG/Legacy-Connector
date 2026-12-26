@@ -29,6 +29,8 @@ class ArchiveAuditTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        if not (audit.REPO / 'build/devtools/b1.7.3/client.jar').is_file():
+            raise unittest.SkipTest('no Beta 1.7.3 client jar (test_b173_one.py fetches it)')
         with zipfile.ZipFile(audit.REPO / 'build/devtools/b1.7.3/client.jar') as z:
             cls.data = z.read('net/minecraft/client/Minecraft.class')
 

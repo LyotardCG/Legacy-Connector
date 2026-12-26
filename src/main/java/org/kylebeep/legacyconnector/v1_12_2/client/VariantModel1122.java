@@ -39,7 +39,14 @@ public record VariantModel1122(ResourceLocation model, int x, int y, boolean uvl
         bakingSprites = spriteGetter;
         BlockModelRotation rotation = BlockModelRotation.by(x, y);
         if (rotation == null) rotation = BlockModelRotation.X0_Y0;
-        BakedModel baked = baker.bake(model, new Variant(model, rotation.getRotation(), uvlock, 1), spriteGetter);
+        ModelState state = new Variant(model, rotation.getRotation(), uvlock, 1);
+        // a Forge transform of the variant (Assets1122.transformedModel) and the state it is itself drawn in
+        com.mojang.math.Transformation root = context.getRootTransform();
+        if (!root.isIdentity()) {
+            state = new net.minecraftforge.client.model.SimpleModelState(modelState.getRotation().compose(state.getRotation()), uvlock || modelState.isUvLocked());
+            state = net.minecraftforge.client.model.geometry.UnbakedGeometryHelper.composeRootTransformIntoModelState(state, root);
+        }
+        BakedModel baked = baker.bake(model, state, spriteGetter);
         // The child's own "render_type" (the layer a 1.12 block's multi-layer model draws this part in) is the geometry context's hint: the
         // referenced model has none, so its baked quads advertised the solid layer and a composite parent dropped them from the translucent pass.
         ResourceLocation hint = context.getRenderTypeHint();

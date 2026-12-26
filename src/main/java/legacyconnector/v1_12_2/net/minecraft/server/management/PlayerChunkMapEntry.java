@@ -75,8 +75,26 @@ public class PlayerChunkMapEntry {
         return false;
     }
 
+    /** Phantom field: {@link #isSentToPlayers()}; a mod that writes it decides for its entry object. */
+    @Deprecated
+    private boolean sentToPlayers;
+    private Boolean mcc$sent;
+
+    public static boolean mcc$get$sentToPlayers(PlayerChunkMapEntry e) {
+        return e.mcc$base$sent();
+    }
+
+    public static void mcc$set$sentToPlayers(PlayerChunkMapEntry e, boolean value) {
+        e.mcc$sent = value;
+    }
+
     /** The chunk was sent to its watchers (here: it is loaded and someone watches it). */
     public boolean isSentToPlayers() {
+        return mcc$base$sent();
+    }
+
+    private boolean mcc$base$sent() {
+        if (mcc$sent != null) return mcc$sent;
         return playerChunkMap.contains(pos.x, pos.z) && !getWatchingPlayers().isEmpty();
     }
 
@@ -93,11 +111,21 @@ public class PlayerChunkMapEntry {
         playerChunkMap.markBlockForUpdate(new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos((pos.x << 4) + x, y, (pos.z << 4) + z));
     }
 
-    /** The modern chunk map tracks watchers itself. */
+    /** Sends the chunk to a player whose own view does not hold it and keeps it up to date there (a camera far away); the view's own chunks are the game's. */
     public void addPlayer(EntityPlayerMP player) {
+        var sp = mcc$here(player);
+        if (sp != null) org.kylebeep.legacyconnector.core.ExtraChunkTracking.watch(playerChunkMap.mcc$level().getChunkSource().chunkMap, sp, pos.mcc$modern());
     }
 
+    /** Takes a chunk of {@link #addPlayer} back; a chunk of the player's own view stays. */
     public void removePlayer(EntityPlayerMP player) {
+        var sp = mcc$here(player);
+        if (sp != null) org.kylebeep.legacyconnector.core.ExtraChunkTracking.unwatch(playerChunkMap.mcc$level().getChunkSource().chunkMap, sp, pos.mcc$modern());
+    }
+
+    private net.minecraft.server.level.ServerPlayer mcc$here(EntityPlayerMP player) {
+        var sp = player == null ? null : player.mcc$serverPlayer();
+        return sp != null && sp.connection != null && playerChunkMap.mcc$level() != null && sp.level() == playerChunkMap.mcc$level() ? sp : null;
     }
 
     public void update() {

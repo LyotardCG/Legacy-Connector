@@ -24,6 +24,15 @@ public class PlacementSettings {
     public PlacementSettings() {
     }
 
+    /** Up to 1.9.4 (1.10 made the parts settable one by one only): the five parts at once; no chunk, structure blocks ignored. */
+    public PlacementSettings(Mirror mirrorIn, Rotation rotationIn, boolean ignoreEntitiesIn, Block replacedBlockIn, StructureBoundingBox boundingBoxIn) {
+        this.mirror = mirrorIn;
+        this.rotation = rotationIn;
+        this.ignoreEntities = ignoreEntitiesIn;
+        this.replacedBlock = replacedBlockIn;
+        this.boundingBox = boundingBoxIn;
+    }
+
     public PlacementSettings copy() {
         PlacementSettings p = new PlacementSettings();
         p.mirror = mirror;

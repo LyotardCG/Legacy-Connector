@@ -41,14 +41,15 @@ public class ItemFood extends Item {
         stack.mcc$setCount(stack.mcc$count() - 1);
         player.getFoodStats().addStats(this, stack);
         world.playSoundAtEntity(player, "random.burp", 0.5F, world.rand.nextFloat() * 0.1F + 0.9F);
-        if (potionId > 0 && !world.isRemote && world.rand.nextFloat() < potionEffectProbability) {
-            player.addPotionEffect(new legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect(potionId, potionDuration * 20, potionAmplifier));
-        }
         onFoodEaten(stack, world, player);
         return stack;
     }
 
+    /** Gives the food's potion effect; an override that does not call super takes it away. */
     protected void onFoodEaten(ItemStack stack, World world, EntityPlayer player) {
+        if (!world.isRemote && potionId > 0 && world.rand.nextFloat() < potionEffectProbability) {
+            player.addPotionEffect(new legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect(potionId, potionDuration * 20, potionAmplifier));
+        }
     }
 
     @Override

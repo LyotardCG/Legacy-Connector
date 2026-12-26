@@ -33,6 +33,8 @@ public final class LegacyIcons {
         found = 0;
         try {
             NativeImage sheet = new NativeImage(NativeImage.Format.RGBA, 256, 256, true);
+            // every cell of the sheet up to 1.20.1 (absorption, frozen and mount hearts, ping bars, ...)
+            for (var cell : org.kylebeep.legacyconnector.core.client.LegacyGuiIcons.layout()) putSprite(sheet, cell.sprite(), cell.x(), cell.y());
             // crosshair, health containers and hearts (normal, blinking, poisoned, withered), hardcore row
             put(sheet, "crosshair", 0, 0);
             put(sheet, "heart/container", 16, 0);
@@ -90,7 +92,11 @@ public final class LegacyIcons {
     }
 
     private static void put(NativeImage sheet, String hudSprite, int x, int y) {
-        ResourceLocation file = new ResourceLocation("textures/gui/sprites/hud/" + hudSprite + ".png");
+        putSprite(sheet, "hud/" + hudSprite, x, y);
+    }
+
+    private static void putSprite(NativeImage sheet, String name, int x, int y) {
+        ResourceLocation file = new ResourceLocation("textures/gui/sprites/" + name + ".png");
         var resource = Minecraft.getInstance().getResourceManager().getResource(file);
         if (resource.isEmpty()) return;
         try (InputStream in = resource.get().open(); NativeImage sprite = NativeImage.read(in)) {

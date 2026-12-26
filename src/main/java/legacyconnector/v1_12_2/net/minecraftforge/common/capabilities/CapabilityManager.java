@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /** Registered capability types and the {@link CapabilityInject} members waiting for them. */
 public enum CapabilityManager {
@@ -24,7 +25,7 @@ public enum CapabilityManager {
 
     public synchronized <T> void register(Class<T> type, Capability.IStorage<T> storage, Class<? extends T> implementation) {
         register(type, storage, () -> {
-            var c = implementation.getDeclaredConstructor();
+            var c = Declared.constructor(implementation);
             c.setAccessible(true);
             return c.newInstance();
         });

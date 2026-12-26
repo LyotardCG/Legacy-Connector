@@ -8,4 +8,9 @@ public final class StringTranslate {
     public static String mcc$get$currentLanguage(legacyconnector.v1_7_10.net.minecraft.util.StringTranslate self) {
         return self.getCurrentLanguage();
     }
+
+    /** 1.2.5 to 1.5.2 {@code StringTranslate.translateTable}: every translation; what a mod puts in becomes one. */
+    public static java.util.Properties mcc$get$translateTable(legacyconnector.v1_7_10.net.minecraft.util.StringTranslate self) {
+        return self.mcc$translateTable();
+    }
 }

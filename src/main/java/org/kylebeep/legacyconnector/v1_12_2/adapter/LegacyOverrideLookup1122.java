@@ -53,6 +53,15 @@ public final class LegacyOverrideLookup1122 {
         return resolve(type, signature(name, params), LOOKUP, true);
     }
 
+    /** Whether a class from {@code type} up to, but not including, the first of {@code bases} declares the method; the shim's own classes count. */
+    public static boolean declaredBelow(Class<?> type, java.util.Set<Class<?>> bases, String name, Class<?>... params) {
+        Signature key = signature(name, params);
+        for (Class<?> c = type; c != null && c != Object.class && !bases.contains(c); c = c.getSuperclass()) {
+            if (INDEX.get(c).methods().containsKey(key)) return true;
+        }
+        return false;
+    }
+
     private static Signature signature(String name, Class<?>... params) {
         Type[] arguments = new Type[params.length];
         for (int i = 0; i < params.length; i++) arguments[i] = Type.getType(params[i]);

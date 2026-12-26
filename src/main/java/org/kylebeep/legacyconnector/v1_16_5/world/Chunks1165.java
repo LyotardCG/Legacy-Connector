@@ -134,4 +134,14 @@ public final class Chunks1165 {
         // a biome a mod built in code is found by the id it registered it under: a direct holder in a chunk fails its save ("Unregistered holder")
         return org.kylebeep.legacyconnector.v1_19_2.migrate.BiomeSources1192.resolve(registry, biome);
     }
+
+    /** 1.16's {@code protoChunk.getCarvingMask(step)}: null while nothing asked for the mask, as in 1.16. */
+    public static BitSet getCarvingMask(ProtoChunk chunk, GenerationStep.Carving step) {
+        return chunk.getCarvingMask(step) == null ? null : getOrCreateCarvingMask(chunk, step);
+    }
+
+    /** 1.15's {@code chunk.getCarvingMask(step)} of any chunk, made when missing; a finished chunk has none (1.15 threw there). */
+    public static BitSet carvingMask(net.minecraft.world.level.chunk.ChunkAccess chunk, GenerationStep.Carving step) {
+        return chunk instanceof ProtoChunk proto ? getOrCreateCarvingMask(proto, step) : new BitSet(65536);
+    }
 }

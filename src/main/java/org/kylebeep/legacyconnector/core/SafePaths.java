@@ -36,9 +36,12 @@ public final class SafePaths {
         }
     }
 
-    /** {@link #inside(Path, String)} for the legacy API's {@link File}s; only the name decides, so what a system's file names allow stays as it was. */
+    /**
+     * {@link #inside(Path, String)} for the legacy API's {@link File}s: {@code new File(folder, relative)}, where a leading slash still means the folder.
+     * Only the name decides, so what a system's file names allow stays as it was.
+     */
     public static File inside(File folder, String relative) {
-        return staysInside(relative) ? new File(folder, relative) : null;
+        return relative != null && staysInside(relative.replaceFirst("^[/\\\\]+", "")) ? new File(folder, relative) : null;
     }
 
     /** {@code folder/name} when that stays below the folder, else the name as one file of the folder with every unusual character replaced. */

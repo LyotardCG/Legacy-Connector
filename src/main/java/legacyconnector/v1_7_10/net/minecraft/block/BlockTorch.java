@@ -166,4 +166,28 @@ public class BlockTorch extends Block {
         if (mcc$vanilla == null) mcc$setTorchBounds(world.getBlockMetadata(x, y, z));
         return super.collisionRayTrace(world, x, y, z, start, end);
     }
+
+    /** Smoke and a flame at the tip, which leans out from the wall the torch is stuck on. */
+    @Override
+    public void randomDisplayTick(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, java.util.Random random) {
+        if (mcc$vanilla != null) {
+            super.randomDisplayTick(world, x, y, z, random); // the game's own block shows its own
+            return;
+        }
+        double[] tip = mcc$tip(world.getBlockMetadata(x, y, z), x + 0.5F, y + 0.7F, z + 0.5F);
+        world.spawnParticle("smoke", tip[0], tip[1], tip[2], 0.0D, 0.0D, 0.0D);
+        world.spawnParticle("flame", tip[0], tip[1], tip[2], 0.0D, 0.0D, 0.0D);
+    }
+
+    /** The tip of a torch: a wall torch (metadata 1 to 4) carries it 0.27 out of the middle and 0.22 higher than one on the floor. */
+    static double[] mcc$tip(int meta, double x, double y, double z) {
+        double up = 0.2199999988079071D, out = 0.27000001072883606D;
+        return switch (meta) {
+            case 1 -> new double[] {x - out, y + up, z};
+            case 2 -> new double[] {x + out, y + up, z};
+            case 3 -> new double[] {x, y + up, z - out};
+            case 4 -> new double[] {x, y + up, z + out};
+            default -> new double[] {x, y, z};
+        };
+    }
 }

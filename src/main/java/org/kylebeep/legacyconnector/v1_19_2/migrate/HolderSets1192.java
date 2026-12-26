@@ -84,6 +84,9 @@ public final class HolderSets1192 {
                     if (e.value().holderOwner() == owner) return e.value();
                 }
             }
+            // what mods registered in code, written as data again while a world is open (the connection's packs): a mod's own holder (Mythic Botany's)
+            // was not valid there, and its biomes were reported as left out
+            return BuiltinRegistries1192.registeredWith(owner);
         } catch (RuntimeException ignored) {
             // no world registries yet
         }

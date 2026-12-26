@@ -22,6 +22,21 @@ public class ItemStackHandler implements IItemHandler, IItemHandlerModifiable, I
         this.stacks = stacks;
     }
 
+    /** 1.9 and 1.10's form: null is an empty slot. */
+    public ItemStackHandler(ItemStack[] stacks) {
+        this(stacks.length);
+        for (int i = 0; i < stacks.length; i++) if (stacks[i] != null) this.stacks.set(i, stacks[i]);
+    }
+
+    /** The slots' list, for the array the field was up to 1.10.2 ({@code Redirects1102.handlerStacks}). */
+    public NonNullList<ItemStack> mcc$stacks() {
+        return stacks;
+    }
+
+    public void mcc$stacks(NonNullList<ItemStack> list) {
+        this.stacks = list;
+    }
+
     public void setSize(int size) {
         stacks = NonNullList.withSize(size, ItemStack.EMPTY);
     }
@@ -46,13 +61,13 @@ public class ItemStackHandler implements IItemHandler, IItemHandlerModifiable, I
 
     @Override
     public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+        // isItemValid is not asked: Forge left it to the slots of a GUI and to whoever inserts (mods' handlers fill their own output slots through here)
         if (stack.isEmpty()) return ItemStack.EMPTY;
-        if (!isItemValid(slot, stack)) return stack;
         validateSlotIndex(slot);
         ItemStack existing = stacks.get(slot);
         int limit = getStackLimit(slot, stack);
         if (!existing.isEmpty()) {
-            if (!ItemStack.areItemsEqual(stack, existing) || !ItemStack.areItemStackTagsEqual(stack, existing)) return stack;
+            if (!ItemHandlerHelper.canItemStacksStack(stack, existing)) return stack;
             limit -= existing.getCount();
         }
         if (limit <= 0) return stack;
@@ -61,7 +76,7 @@ public class ItemStackHandler implements IItemHandler, IItemHandlerModifiable, I
             if (existing.isEmpty()) {
                 ItemStack put = reachedLimit ? stack.copy() : stack;
                 if (reachedLimit) put.setCount(limit);
-                stacks.set(slot, put.copy());
+                stacks.set(slot, put.copy()); // Forge kept the given stack itself: here that can be the live view of a slot of the modern game
             } else {
                 existing.grow(reachedLimit ? limit : stack.getCount());
             }

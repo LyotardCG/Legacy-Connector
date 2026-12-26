@@ -11,6 +11,18 @@ import java.util.Set;
  * {@code Loader.modController} to register their own lifecycle handlers for a mod (SuperMartijn642's Core Lib).
  */
 public class LoadController {
+    /** FML's field for the loader it belongs to (mods' mixins read it). */
+    private final Loader loader;
+
+    /** For a controller without a loader of its own (tests): the game's is asked when needed. */
+    public LoadController() {
+        this(null);
+    }
+
+    public LoadController(Loader loader) {
+        this.loader = loader;
+    }
+
     /** Forge's package-to-container index, also read reflectively by legacy libraries. */
     private final com.google.common.collect.ListMultimap<String, ModContainer> packageOwners =
             com.google.common.collect.ArrayListMultimap.create();

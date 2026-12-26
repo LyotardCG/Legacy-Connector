@@ -55,8 +55,7 @@ public class LegacyEnchantmentCategory {
     }
 
     public static LegacyEnchantmentCategory valueOf(String name) {
-        for (LegacyEnchantmentCategory c : values()) if (c.name.equals(name)) return c;
-        throw new IllegalArgumentException("No enchantment category " + name);
+        return org.kylebeep.legacyconnector.core.LegacyEnums.valueOf(LegacyEnchantmentCategory.class, values(), LegacyEnchantmentCategory::name, name);
     }
 
     private static boolean damageable(Item i) {
@@ -67,8 +66,9 @@ public class LegacyEnchantmentCategory {
         return i instanceof Equipable || (i instanceof BlockItem b && b.getBlock() instanceof Equipable);
     }
 
-    /** Forge's enum extension. */
+    /** Forge's enum extension: a name that is there already, in any case, answers its category. */
     public static LegacyEnchantmentCategory create(String name, Predicate<Item> delegate) {
+        for (LegacyEnchantmentCategory c : values()) if (c.name.equalsIgnoreCase(name)) return c;
         return new LegacyEnchantmentCategory(name, delegate);
     }
 

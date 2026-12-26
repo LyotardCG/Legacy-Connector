@@ -18,6 +18,38 @@ public class NEIClientUtils {
         return player == null ? null : player.getHeldItem();
     }
 
+    /** The open container GUI of a legacy mod, null for any other screen. */
+    public static legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainer getGuiContainer() {
+        if (net.minecraft.client.Minecraft.getInstance() == null) return null;
+        var screen = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.mcc$get$currentScreen(legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft());
+        return screen instanceof legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainer gui ? gui : null;
+    }
+
+    /** Sets the quantity and shows it in {@link LayoutManager#quantity}. */
+    public static void setItemQuantity(int i) {
+        NEIClientConfig.mcc$itemQuantity(i);
+        if (LayoutManager.quantity != null) LayoutManager.quantity.setText(Integer.toString(i));
+    }
+
+    /** A line in the player's own chat. */
+    public static void printChatMessage(legacyconnector.v1_7_10.net.minecraft.util.IChatComponent msg) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc != null && mc.gui != null) mc.gui.getChat().addMessage(msg.mcc$toModern());
+    }
+
+    public static void playClickSound() {
+        if (net.minecraft.client.Minecraft.getInstance() != null) ClickSound.play();
+    }
+
+    /** Apart from the rest: the sound's type would have to load when a server verifies the class. */
+    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
+    private static final class ClickSound {
+        static void play() {
+            net.minecraft.client.Minecraft.getInstance().getSoundManager().play(
+                    net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        }
+    }
+
     /** Whether the stack is a real item (not null, with an item): NEI's item list only holds those. */
     public static boolean isValidItem(ItemStack stack) {
         return stack != null && stack.getItem() != null;

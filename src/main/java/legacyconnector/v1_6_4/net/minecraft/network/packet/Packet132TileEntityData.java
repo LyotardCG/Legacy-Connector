@@ -17,6 +17,11 @@ public class Packet132TileEntityData extends S35PacketUpdateTileEntity {
     /** 1.5.2's name of {@link #data} (kept equal by the constructor; the getter reads either). */
     public NBTTagCompound customParam1;
 
+    /** 1.2.5: the three numbers the packet carried instead of a tag. With action type 1 the first one is the mob id of a spawner. */
+    public int mcc125$data1;
+    public int mcc125$data2;
+    public int mcc125$data3;
+
     public Packet132TileEntityData() {}
 
     public Packet132TileEntityData(int x, int y, int z, int actionType, NBTTagCompound tag) {

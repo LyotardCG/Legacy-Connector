@@ -60,6 +60,12 @@ public class Layers {
     /** 1.16's stack, step for step (salts and order as 1.16.5's {@code LayerUtil}). */
     public static <T extends Area, C extends BigContext<T>> AreaFactory<T> getDefaultLayer(boolean legacyBiomeInitLayer, int biomeSize, int riverSize,
             LongFunction<C> context) {
+        return getDefaultLayer(legacyBiomeInitLayer, -1, biomeSize, riverSize, context);
+    }
+
+    /** The same with 1.14's and 1.15's fixed biome of the world settings (every pixel of the biome layer is that one, before rivers and oceans are mixed in; -1: none). */
+    private static <T extends Area, C extends BigContext<T>> AreaFactory<T> getDefaultLayer(boolean legacyBiomeInitLayer, int fixedBiome, int biomeSize,
+            int riverSize, LongFunction<C> context) {
         AreaFactory<T> land = IslandLayer.INSTANCE.run(context.apply(1L));
         land = ZoomLayer.FUZZY.run(context.apply(2000L), land);
         land = AddIslandLayer.INSTANCE.run(context.apply(1L), land);
@@ -83,7 +89,7 @@ public class Layers {
         land = zoom(1000L, ZoomLayer.NORMAL, land, 0, context);
         AreaFactory<T> river = zoom(1000L, ZoomLayer.NORMAL, land, 0, context);
         river = RiverInitLayer.INSTANCE.run(context.apply(100L), river);
-        AreaFactory<T> biomes = new BiomeInitLayer(legacyBiomeInitLayer).run(context.apply(200L), land);
+        AreaFactory<T> biomes = new BiomeInitLayer(legacyBiomeInitLayer, fixedBiome).run(context.apply(200L), land);
         biomes = RareBiomeLargeLayer.INSTANCE.run(context.apply(1001L), biomes);
         biomes = zoom(1000L, ZoomLayer.NORMAL, biomes, 2, context);
         biomes = BiomeEdgeLayer.INSTANCE.run(context.apply(1000L), biomes);
@@ -102,6 +108,27 @@ public class Layers {
         biomes = SmoothLayer.INSTANCE.run(context.apply(1000L), biomes);
         biomes = RiverMixerLayer.INSTANCE.run(context.apply(100L), biomes, river);
         return OceanMixerLayer.INSTANCE.run(context.apply(100L), biomes, ocean);
+    }
+
+    /**
+     * 1.14's {@code getDefaultLayers(seed, type, settings)}: the biomes at a quarter of the scale, the biomes per block ({@code VoronoiZoom}, which 1.15 took out
+     * of the stack) and the first again. The stack below is 1.15's and 1.16's; 1.14's large biomes are of size 6, and only the old world type
+     * has the old biomes.
+     */
+    public static Layer[] getDefaultLayers(long seed, org.kylebeep.legacyconnector.v1_15_2.migrate.LegacyLevelType1152 type,
+            org.kylebeep.legacyconnector.v1_15_2.world.LegacyOverworldSettings1152 settings) {
+        LongFunction<LazyAreaContext> context = salt -> new LazyAreaContext(25, seed, salt);
+        int biomeSize = settings == null ? 4 : settings.getBiomeSize(), riverSize = settings == null ? 4 : settings.getRiverSize();
+        if (type == org.kylebeep.legacyconnector.v1_15_2.migrate.LegacyLevelType1152.LARGE_BIOMES) biomeSize = 6;
+        boolean oldBiomes = type == org.kylebeep.legacyconnector.v1_15_2.migrate.LegacyLevelType1152.NORMAL_1_1;
+        AreaFactory<LazyArea> biomes = getDefaultLayer(oldBiomes, oldBiomes || settings == null ? -1 : settings.getFixedBiome(), biomeSize, riverSize, context);
+        AreaFactory<LazyArea> blocks = org.kylebeep.legacyconnector.v1_14_4.world.VoronoiZoom1144.INSTANCE.run(context.apply(10L), biomes);
+        return new Layer[] {new Layer(biomes), new Layer(blocks), new Layer(biomes)};
+    }
+
+    /** Forge 25 to 31's hook (it posted a world type event, which no hosted mod can listen to here): the size as it is. */
+    public static int getModdedBiomeSize(org.kylebeep.legacyconnector.v1_15_2.migrate.LegacyLevelType1152 type, int size) {
+        return size;
     }
 
     public static boolean isSame(int a, int b) {

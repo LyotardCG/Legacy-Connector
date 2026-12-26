@@ -83,6 +83,11 @@ final class RecordStandIns1165 {
             "net/minecraft/advancements/critereon/EntityTypePredicate", new Host("EntityTypePredicate",
                     List.<String[]>of(new String[] {"types", "Lnet/minecraft/core/HolderSet;"}),
                     List.of(new Legacy("()V", REC, "entityTypes")),
+                    null, null),
+            // a mod's own tooltip data on the bundle's (a key ring's contents), which keeps the tooltip factories apart by its class
+            "net/minecraft/world/inventory/tooltip/BundleTooltip", new Host("BundleTooltip",
+                    List.<String[]>of(new String[] {"contents", "Lnet/minecraft/world/item/component/BundleContents;"}),
+                    List.of(new Legacy("(Lnet/minecraft/core/NonNullList;I)V", "org/kylebeep/legacyconnector/v1_20_1/migrate/Round19Compat", "newBundleTooltip")),
                     null, null));
 
     /**

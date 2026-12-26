@@ -4,12 +4,11 @@ import legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import org.kylebeep.legacyconnector.core.EnchantmentLists;
 
 /**
  * Translates 1.12 enchantment NBT through the current world's enchantment registry: an enchanted book's {@code StoredEnchantments} and any other
@@ -61,31 +60,37 @@ public final class StoredEnchantments1122 {
         return stack.is(net.minecraft.world.item.Items.ENCHANTED_BOOK) ? KEY : ENCH;
     }
 
-    private static boolean toModern(CompoundTag tag, net.minecraft.world.item.ItemStack stack, String KEY,
+    static final EnchantmentLists.Names NAMES = new EnchantmentLists.Names() {
+        @Override
+        public ResourceLocation modern(int id) {
+            return modernId(Enchantment.getEnchantmentByID(id));
+        }
+
+        @Override
+        public int legacy(ResourceLocation id) {
+            Enchantment e = StoredEnchantments1122.legacy(id);
+            return e == null ? -1 : Enchantment.getEnchantmentID(e);
+        }
+    };
+
+    static {
+        EnchantmentLists.host(NAMES, java.util.Map.of(ENCH, DataComponents.ENCHANTMENTS, KEY, DataComponents.STORED_ENCHANTMENTS));
+    }
+
+    private static boolean toModern(CompoundTag tag, net.minecraft.world.item.ItemStack stack, String key,
             net.minecraft.core.component.DataComponentType<ItemEnchantments> type) {
-        if (tag == null || !tag.contains(KEY, 9)) return true;
-        var registry = org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext.registries().registry(Registries.ENCHANTMENT).orElse(null);
-        if (registry == null) return false; // the data-driven registry does not exist before a world or connection
-        var old = stack.getOrDefault(type, ItemEnchantments.EMPTY);
-        var result = new ItemEnchantments.Mutable(old);
-        // Replace representable entries; keep newer enchantments that 1.12 cannot name.
-        for (var entry : old.entrySet()) {
-            var id = entry.getKey().unwrapKey().map(ResourceKey::location).orElse(null);
-            if (legacy(id) != null && registry.getHolder(ResourceKey.create(Registries.ENCHANTMENT, id)).isPresent())
-                result.set(entry.getKey(), 0);
-        }
-        ListTag list = tag.getList(KEY, 10);
-        for (int i = 0; i < list.size(); i++) {
-            CompoundTag entry = list.getCompound(i);
-            if (!entry.contains("id", 99) || !entry.contains("lvl", 99)) continue;
-            var id = modernId(Enchantment.getEnchantmentByID(entry.getShort("id")));
-            if (id == null) continue;
-            var holder = registry.getHolder(ResourceKey.create(Registries.ENCHANTMENT, id));
-            int level = entry.getShort("lvl");
-            if (holder.isPresent() && level > 0) result.set(holder.get(), level);
-        }
-        stack.set(type, result.toImmutable());
-        return true;
+        if (tag == null || !tag.contains(key, 9)) return true;
+        return EnchantmentLists.toModern(tag.getList(key, 10), stack, type, NAMES);
+    }
+
+    /**
+     * Leaves in the stack's custom data only those entries of its list that its component does not express. A copy of the whole list there showed a mod
+     * the enchantments again after the game had taken them away (a grindstone).
+     */
+    public static void dropExpressed(net.minecraft.world.item.ItemStack stack) {
+        String key = keyFor(stack);
+        var data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data != null && data.getUnsafe().get(key) instanceof ListTag list) EnchantmentLists.store(stack, key, EnchantmentLists.unexpressed(list, NAMES));
     }
 
     /** Adds representable native entries to the old tag while retaining unrecognized legacy entries. */
@@ -110,59 +115,14 @@ public final class StoredEnchantments1122 {
                 : merge(stack, existing, ENCH, DataComponents.ENCHANTMENTS);
     }
 
-    private static CompoundTag merge(net.minecraft.world.item.ItemStack stack, CompoundTag existing, String KEY,
+    private static CompoundTag merge(net.minecraft.world.item.ItemStack stack, CompoundTag existing, String key,
             net.minecraft.core.component.DataComponentType<ItemEnchantments> type) {
-        ItemEnchantments component = stack.get(type);
-        var patch = stack.getComponentsPatch().get(type);
-        if ((component == null || component.isEmpty()) && patch == null)
-            return existing == null ? null : existing.copy();
-        boolean removed = component == null && patch != null && patch.isEmpty();
-        if (component == null) component = ItemEnchantments.EMPTY;
+        ListTag old = existing != null && existing.contains(key, 9) ? existing.getList(key, 10) : null;
+        ListTag list = EnchantmentLists.merge(stack, old, type, NAMES);
+        if (existing == null && list == null) return null;
         CompoundTag data = existing == null ? new CompoundTag() : existing.copy();
-        ListTag result = new ListTag();
-        java.util.Map<Integer, Integer> nativeLevels = new java.util.HashMap<>();
-        for (var entry : component.entrySet()) {
-            var id = entry.getKey().unwrapKey().map(ResourceKey::location).orElse(null);
-            Enchantment enchantment = legacy(id);
-            int numeric = enchantment == null ? -1 : Enchantment.getEnchantmentID(enchantment);
-            if (numeric >= 0 && numeric <= Short.MAX_VALUE && entry.getIntValue() <= Short.MAX_VALUE)
-                nativeLevels.put(numeric, entry.getIntValue());
-        }
-        java.util.Set<Integer> emitted = new java.util.HashSet<>();
-        var registry = org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext.registries().registry(Registries.ENCHANTMENT).orElse(null);
-        if (data.contains(KEY, 9)) {
-            ListTag old = data.getList(KEY, 10);
-            java.util.Map<Integer, Integer> lastLevels = new java.util.HashMap<>();
-            for (int i = 0; i < old.size(); i++) {
-                CompoundTag entry = old.getCompound(i);
-                if (entry.contains("id", 99)) lastLevels.put((int) entry.getShort("id"), (int) entry.getShort("lvl"));
-            }
-            for (int i = 0; i < old.size(); i++) {
-                CompoundTag entry = old.getCompound(i);
-                int numeric = entry.getShort("id");
-                var oldEnchant = entry.contains("id", 99) ? Enchantment.getEnchantmentByID(numeric) : null;
-                var oldId = modernId(oldEnchant);
-                Integer level = oldId == null ? null : nativeLevels.get(numeric);
-                if (level != null) {
-                    CompoundTag copy = entry.copy();
-                    if (!level.equals(lastLevels.get(numeric))) copy.putShort("lvl", level.shortValue());
-                    result.add(copy);
-                    emitted.add(numeric);
-                } else if (oldId == null || !removed && (registry == null
-                        || registry.getHolder(ResourceKey.create(Registries.ENCHANTMENT, oldId)).isEmpty())) {
-                    result.add(entry.copy());
-                }
-            }
-        }
-        for (var entry : nativeLevels.entrySet()) {
-            if (emitted.contains(entry.getKey())) continue;
-            CompoundTag e = new CompoundTag();
-            e.putShort("id", entry.getKey().shortValue());
-            e.putShort("lvl", entry.getValue().shortValue());
-            result.add(e);
-        }
-        if (!result.isEmpty()) data.put(KEY, result);
-        else data.remove(KEY);
+        if (list != null) data.put(key, list.copy());
+        else if (old != null) data.remove(key);
         return data;
     }
 }

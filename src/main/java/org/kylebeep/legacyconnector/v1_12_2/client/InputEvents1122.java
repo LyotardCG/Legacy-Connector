@@ -146,17 +146,20 @@ final class InputEvents1122 {
 
     private static void onChatReceived(net.minecraftforge.client.event.ClientChatReceivedEvent e) {
         if (!ScreenEvents1122.wants(ClientChatReceivedEvent.class)) return;
-        // a component with its translation key, as handlers compare; an unchanged message keeps its modern form, click events included
-        legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent original =
-                Fields1122.legacy(e.getMessage());
+        // an unchanged message keeps its modern form
+        legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent original = org.kylebeep.legacyconnector.v1_12_2.bridge.Texts1122.legacy(
+                org.kylebeep.legacyconnector.core.ChatLines.received(e.getBoundChatType(), e.getMessage()));
+        var before = original.mcc$modern();
         var type = e instanceof net.minecraftforge.client.event.ClientChatReceivedEvent.System sys
                 ? (sys.isOverlay() ? legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.GAME_INFO : legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.SYSTEM)
-                : e.isSystem() ? legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.SYSTEM : legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.CHAT;
+                : e.isSystem() && !org.kylebeep.legacyconnector.core.ChatLines.isLine(e.getBoundChatType()) ? legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.SYSTEM : legacyconnector.v1_12_2.net.minecraft.util.text.ChatType.CHAT;
         ClientChatReceivedEvent legacy = new ClientChatReceivedEvent(type, original);
         if (ScreenEvents1122.post(legacy) || legacy.getMessage() == null) {
             e.setCanceled(true);
-        } else if (legacy.getMessage() != original) {
-            e.setMessage(legacy.getMessage().mcc$modern());
+        } else {
+            // another message, or the same one changed in place (appendText, a new style)
+            var after = legacy.getMessage().mcc$modern();
+            if (!after.equals(before)) e.setMessage(after);
         }
     }
 
@@ -172,7 +175,7 @@ final class InputEvents1122 {
         if (!(EntityBridge1122.wrap(e.getPlayer()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player)) return;
         FOVUpdateEvent legacy = new FOVUpdateEvent(player, e.getNewFovModifier());
         ScreenEvents1122.post(legacy);
-        e.setNewFovModifier(legacy.getNewfov());
+        if (Float.isFinite(legacy.getNewfov())) e.setNewFovModifier(legacy.getNewfov());
     }
 
     private static void onSound(net.minecraftforge.client.event.sound.PlaySoundEvent e) {

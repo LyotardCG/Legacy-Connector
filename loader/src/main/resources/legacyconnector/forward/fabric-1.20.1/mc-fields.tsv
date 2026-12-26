@@ -1,0 +1,4 @@
+# Static fields of Fabric API that are gone; same format as 1.20.1/mc-fields.tsv.
+net/fabricmc/fabric/api/event/registry/RegistryAttribute	PERSISTED	Lnet/fabricmc/fabric/api/event/registry/RegistryAttribute;	-	none	org/kylebeep/legacyconnector/fabric/v1_20_1/FabricRemoved.persisted
+net/fabricmc/fabric/api/mininglevel/v1/FabricMineableTags	SWORD_MINEABLE	Lnet/minecraft/tags/TagKey;	-	none	org/kylebeep/legacyconnector/fabric/v1_20_1/FabricRemoved.swordMineable
+net/fabricmc/fabric/api/mininglevel/v1/FabricMineableTags	SHEARS_MINEABLE	Lnet/minecraft/tags/TagKey;	-	none	org/kylebeep/legacyconnector/fabric/v1_20_1/FabricRemoved.shearsMineable

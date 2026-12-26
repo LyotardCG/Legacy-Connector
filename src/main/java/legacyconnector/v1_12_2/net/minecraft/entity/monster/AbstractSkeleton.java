@@ -83,7 +83,10 @@ public abstract class AbstractSkeleton extends EntityMob implements legacyconnec
         if (aiAttackOnCollide == null) return; // called by a superclass constructor, before this class's fields exist; the constructor calls it again
         tasks.removeTask(aiAttackOnCollide);
         tasks.removeTask(aiArrowAttack);
-        if (getHeldItemMainhand().getItem() == legacyconnector.v1_12_2.net.minecraft.item.Item.getByNameOrId("minecraft:bow")) tasks.addTask(4, aiArrowAttack);
+        if (getHeldItemMainhand().getItem() instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemBow) {
+            aiArrowAttack.setAttackCooldown(mcc$get$world(this).getDifficulty() != legacyconnector.v1_12_2.net.minecraft.world.EnumDifficulty.HARD ? 40 : 20);
+            tasks.addTask(4, aiArrowAttack);
+        }
         else tasks.addTask(4, aiAttackOnCollide);
     }
 
@@ -92,6 +95,7 @@ public abstract class AbstractSkeleton extends EntityMob implements legacyconnec
         var m = mcc$entity;
         if (m == null || target == null || target.mcc$entity == null) return;
         var arrow = getArrow(distanceFactor);
+        if (getHeldItemMainhand().getItem() instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemBow bow) arrow = bow.customizeArrow(arrow);
         double dx = target.mcc$x() - mcc$x();
         double dy = target.getEntityBoundingBox().minY + target.mcc$get$height(target) / 3.0F - arrow.mcc$y();
         double dz = target.mcc$z() - mcc$z();
@@ -128,7 +132,7 @@ public abstract class AbstractSkeleton extends EntityMob implements legacyconnec
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
+    public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
         setCombatTask();
     }
@@ -148,6 +152,7 @@ public abstract class AbstractSkeleton extends EntityMob implements legacyconnec
             setEnchantmentBasedOnDifficulty(difficulty);
             setCombatTask();
             setCanPickUpLoot(rand.nextFloat() < 0.55F * difficulty.getClampedAdditionalDifficulty());
+            mcc$wearPumpkin();
         }
         return data;
     }
@@ -164,13 +169,10 @@ public abstract class AbstractSkeleton extends EntityMob implements legacyconnec
 
     @Override
     public void onLivingUpdate() {
-        if (mcc$hosted() && mcc$entity != null && !mcc$entity.level().isClientSide() && mcc$entity.level().isDay()) {
-            float brightness = mcc$entity.getLightLevelDependentMagicValue();
-            var pos = net.minecraft.core.BlockPos.containing(mcc$entity.getX(), mcc$entity.getEyeY(), mcc$entity.getZ());
-            if (brightness > 0.5F && rand.nextFloat() * 30.0F < (brightness - 0.4F) * 2.0F && mcc$entity.level().canSeeSky(pos)
-                    && getItemStackFromSlot(legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.HEAD).isEmpty()) {
-                setFire(8);
-            }
+        World world = mcc$get$world(this);
+        if (mcc$hosted() && world != null && !world.isRemote && world.isDaytime()) {
+            var at = new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(mcc$get$posX(this), (double) Math.round(mcc$get$posY(this)), mcc$get$posZ(this));
+            mcc$burnInSun(getRidingEntity() instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityBoat ? at.up() : at);
         }
         super.onLivingUpdate();
     }
@@ -178,5 +180,19 @@ public abstract class AbstractSkeleton extends EntityMob implements legacyconnec
     @Override
     public legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureAttribute getCreatureAttribute() {
         return legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureAttribute.UNDEAD;
+    }
+
+    /** Its body turns with what it rides. */
+    @Override
+    public void updateRidden() {
+        super.updateRidden();
+        if (mcc$hosted() && getRidingEntity() instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityCreature creature) {
+            mcc$set$renderYawOffset(this, mcc$get$renderYawOffset(creature));
+        }
+    }
+
+    @Override
+    protected void playStepSound(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.Block block) {
+        playSound(getStepSound(), 0.15F, 1.0F);
     }
 }

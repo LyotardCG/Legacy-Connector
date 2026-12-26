@@ -8,7 +8,8 @@ public class ColorizerFoliage {
 
     public static int getFoliageColor(double temperature, double humidity) {
         int c = net.minecraft.world.level.FoliageColor.get(temperature, humidity);
-        return c == -65281 ? getFoliageColorBasic() : c;
+        if (c == -65281) return getFoliageColorBasic();
+        return c != 0 ? c : org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.unloadedFoliage(temperature, humidity); // as for grass
     }
 
     public static int getFoliageColorPine() {

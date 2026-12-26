@@ -115,6 +115,56 @@ public abstract class BlockLiquid extends Block {
         return state.getMaterial() == material ? state.getValue(LEVEL) : -1;
     }
 
+    /** {@link #getDepth} with falling liquid as full; a block that merely holds the material (a waterlogged one) has the level of the fluid in it. */
+    protected int getRenderedDepth(IBlockState state) {
+        if (state.getMaterial() != material) return -1;
+        int depth;
+        if (state.getPropertyKeys().contains(LEVEL)) {
+            depth = getDepth(state);
+        } else {
+            var fluid = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state).getFluidState();
+            depth = fluid.isEmpty() || fluid.isSource() ? 0 : 8 - fluid.getAmount();
+        }
+        return depth >= 8 ? 0 : depth;
+    }
+
+    /**
+     * The direction of the flow at a position, of length 1 (zero where the liquid stands still): towards the sides where it is lower, looking one block
+     * down over an edge, and mostly downwards where falling liquid runs along a wall. Worked out from the block view that is given, as 1.12.2 did, so it
+     * answers for a chunk cache too.
+     */
+    protected legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d getFlow(IBlockAccess worldIn, BlockPos pos, IBlockState state) {
+        int own = getRenderedDepth(state);
+        double x = 0.0D;
+        double z = 0.0D;
+        for (EnumFacing side : EnumFacing.Plane.HORIZONTAL) {
+            BlockPos at = pos.offset(side);
+            IBlockState beside = worldIn.getBlockState(at);
+            int depth = getRenderedDepth(beside);
+            int fall;
+            if (depth >= 0) {
+                fall = depth - own;
+            } else {
+                int below = beside.getMaterial().blocksMovement() ? -1 : getRenderedDepth(worldIn.getBlockState(at.down()));
+                if (below < 0) continue;
+                fall = below - (own - 8);
+            }
+            x += side.getXOffset() * fall;
+            z += side.getZOffset() * fall;
+        }
+        var flow = new legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d(x, 0.0D, z);
+        if (state.getPropertyKeys().contains(LEVEL) && state.getValue(LEVEL) >= 8) {
+            for (EnumFacing side : EnumFacing.Plane.HORIZONTAL) {
+                BlockPos at = pos.offset(side);
+                if (causesDownwardCurrent(worldIn, at, side) || causesDownwardCurrent(worldIn, at.up(), side)) {
+                    flow = flow.normalize().add(0.0D, -6.0D, 0.0D);
+                    break;
+                }
+            }
+        }
+        return flow.normalize();
+    }
+
     /** Whether the flow is pushed down at this side (a solid face that is not ice, or the same liquid flowing). */
     public boolean causesDownwardCurrent(IBlockAccess worldIn, BlockPos pos, EnumFacing side) {
         IBlockState state = worldIn.getBlockState(pos);
@@ -122,6 +172,9 @@ public abstract class BlockLiquid extends Block {
         if (m == material) return false;
         if (side == EnumFacing.UP) return true;
         if (m == Material.ICE) return false;
+        // 1.12.2's own exceptions: glass, pistons, leaves... and stairs
+        Block block = state.getBlock();
+        if (isExceptionBlockForAttaching(block) || mcc$named(block, "piston", "sticky_piston", "piston_head") || block instanceof BlockStairs) return false;
         return state.getBlockFaceShape(worldIn, pos, side) == BlockFaceShape.SOLID;
     }
 
@@ -196,5 +249,49 @@ public abstract class BlockLiquid extends Block {
         if (materialIn == Material.WATER) return legacyconnector.v1_12_2.net.minecraft.init.Blocks.WATER;
         if (materialIn == Material.LAVA) return legacyconnector.v1_12_2.net.minecraft.init.Blocks.LAVA;
         throw new IllegalArgumentException("Invalid material");
+    }
+
+    /** Motes in still water, the murmur of flowing water, sparks and pops over lava, and drops through the block below. */
+    @Override
+    public void randomDisplayTick(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState stateIn, legacyconnector.v1_12_2.net.minecraft.world.World worldIn,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, java.util.Random rand) {
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaSwap1122.superToVanilla(this)) return; // a swapped vanilla block's super call
+        double x = pos.getX();
+        double y = pos.getY();
+        double z = pos.getZ();
+        boolean water = material == Material.WATER;
+        if (water) {
+            int level = stateIn.getValue(LEVEL);
+            if (level > 0 && level < 8) {
+                if (rand.nextInt(64) == 0) {
+                    worldIn.playSound(x + 0.5D, y + 0.5D, z + 0.5D, legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.BLOCK_WATER_AMBIENT, legacyconnector.v1_12_2.net.minecraft.util.SoundCategory.BLOCKS,
+                            rand.nextFloat() * 0.25F + 0.75F, rand.nextFloat() + 0.5F, false);
+                }
+            } else if (rand.nextInt(10) == 0) {
+                worldIn.spawnParticle(legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.SUSPENDED, x + rand.nextFloat(), y + rand.nextFloat(), z + rand.nextFloat(), 0.0D, 0.0D, 0.0D);
+            }
+        }
+        IBlockState above = worldIn.getBlockState(pos.up());
+        if (material == Material.LAVA && above.getMaterial() == Material.AIR && !above.isOpaqueCube()) {
+            if (rand.nextInt(100) == 0) {
+                double px = x + rand.nextFloat();
+                double py = y + stateIn.getBoundingBox(worldIn, pos).maxY;
+                double pz = z + rand.nextFloat();
+                worldIn.spawnParticle(legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.LAVA, px, py, pz, 0.0D, 0.0D, 0.0D);
+                worldIn.playSound(px, py, pz, legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.BLOCK_LAVA_POP, legacyconnector.v1_12_2.net.minecraft.util.SoundCategory.BLOCKS, 0.2F + rand.nextFloat() * 0.2F,
+                        0.9F + rand.nextFloat() * 0.15F, false);
+            }
+            if (rand.nextInt(200) == 0) {
+                worldIn.playSound(x, y, z, legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.BLOCK_LAVA_AMBIENT, legacyconnector.v1_12_2.net.minecraft.util.SoundCategory.BLOCKS, 0.2F + rand.nextFloat() * 0.2F,
+                        0.9F + rand.nextFloat() * 0.15F, false);
+            }
+        }
+        if (rand.nextInt(10) == 0 && worldIn.getBlockState(pos.down()).isTopSolid()) {
+            Material below = worldIn.getBlockState(pos.down(2)).getMaterial();
+            if (!below.blocksMovement() && !below.isLiquid()) {
+                worldIn.spawnParticle(water ? legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.DRIP_WATER : legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.DRIP_LAVA, x + rand.nextFloat(), y - 1.05D,
+                        z + rand.nextFloat(), 0.0D, 0.0D, 0.0D);
+            }
+        }
     }
 }

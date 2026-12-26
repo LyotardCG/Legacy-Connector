@@ -22,6 +22,26 @@ public final class LegacyInventoryContainer implements net.minecraft.world.World
         this.inv = inv;
     }
 
+    /**
+     * What a chest window shows: a chest of the game itself, also a double one a mod put together, where there is one. Such a chest counts who looks in and
+     * asks the windows for it, which it finds by its own container: over a view of it the lid stayed shut.
+     */
+    public static net.minecraft.world.Container shown(IInventory inv) {
+        var single = gameChest(inv);
+        if (single != null) return single;
+        if (inv instanceof legacyconnector.v1_7_10.net.minecraft.inventory.InventoryLargeChest large) {
+            var first = gameChest(large.mcc$upper());
+            var second = gameChest(large.mcc$lower());
+            if (first != null && second != null) return new net.minecraft.world.CompoundContainer(first, second);
+        }
+        return of(inv);
+    }
+
+    private static net.minecraft.world.level.block.entity.ChestBlockEntity gameChest(IInventory inv) {
+        return inv instanceof legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityChest chest
+                && chest.mcc$container() instanceof net.minecraft.world.level.block.entity.ChestBlockEntity game ? game : null;
+    }
+
     public static LegacyInventoryContainer of(IInventory inv) {
         synchronized (VIEWS) { // the map's own lock: the view sweeper takes it too
             return VIEWS.computeIfAbsent(inv, LegacyInventoryContainer::new);

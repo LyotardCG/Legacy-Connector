@@ -140,8 +140,29 @@ public final class ItemComponentFields1201 {
         }
     }
 
+    /**
+     * An item class that overrides {@code Item.isFireResistant()} (1.16 to 1.20.1; marked by forward/1.20.1/mc-bridges.tsv). 1.21.1 reads a component, so
+     * such an item burned in lava; its own answer becomes the component.
+     */
+    public interface FireResistance {
+        boolean isFireResistant();
+    }
+
+    static void askFireResistance(Iterable<Item> items) {
+        for (Item item : items) {
+            if (!(item instanceof FireResistance own)) continue;
+            try {
+                PENDING_COMPONENTS.computeIfAbsent(item, k -> new ConcurrentHashMap<>()).put(DataComponents.FIRE_RESISTANT,
+                        own.isFireResistant() ? java.util.Optional.of(net.minecraft.util.Unit.INSTANCE) : java.util.Optional.empty());
+            } catch (RuntimeException | LinkageError e) {
+                LOG.warn("Fire resistance of {} could not be read: {}", item, e.toString());
+            }
+        }
+    }
+
     /** Mod bus listener of the runtime: every recorded write becomes the item's default components. */
     public static void onModifyDefaultComponents(ModifyDefaultComponentsEvent event) {
+        askFireResistance(net.minecraft.core.registries.BuiltInRegistries.ITEM);
         applied = true;
         int n = 0;
         for (Map.Entry<Item, Map<String, Integer>> e : PENDING.entrySet()) {
@@ -163,7 +184,7 @@ public final class ItemComponentFields1201 {
             m++;
         }
         PENDING_COMPONENTS.clear();
-        if (m > 0) LOG.info("{} item(s) took fire resistance, rarity or food written by legacy code", m);
+        if (m > 0) LOG.info("{} item(s) took fire resistance, rarity or food from legacy code", m);
     }
 
     private static DataComponentPatch patch(Item item, Integer newDamage, Integer newStack) {

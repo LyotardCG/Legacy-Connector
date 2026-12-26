@@ -35,7 +35,7 @@ public final class Mc125Builds {
         char running = "SERVER".equals(runningSide) ? 's' : 'c';
         Map<String, List<LegacyJar>> byId = new LinkedHashMap<>();
         for (LegacyJar jar : jars) {
-            if (jar.sourceVersion != LegacyVersion.V1_2_5) continue;
+            if (jar.sourceVersion == null || !jar.sourceVersion.isPre13()) continue;
             for (LegacyModDecl mod : jar.mods) byId.computeIfAbsent(mod.legacyId, k -> new ArrayList<>()).add(jar);
         }
         Map<String, LegacyJar> preferred = new LinkedHashMap<>();
@@ -52,7 +52,7 @@ public final class Mc125Builds {
         }
         Map<LegacyJar, String> dropped = new LinkedHashMap<>();
         for (LegacyJar jar : jars) {
-            if (jar.sourceVersion != LegacyVersion.V1_2_5 || jar.mods.isEmpty()) continue;
+            if (jar.sourceVersion == null || !jar.sourceVersion.isPre13() || jar.mods.isEmpty()) continue;
             LegacyJar other = null;
             boolean covered = true, any = false;
             for (LegacyModDecl mod : jar.mods) {

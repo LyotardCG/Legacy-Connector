@@ -30,6 +30,7 @@ public abstract class BlockLog extends BlockRotatedPillar {
         super(Material.wood);
         this.setHardness(2.0F);
         this.setStepSound(soundTypeWood);
+        setCreativeTab(legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs.tabBlock);
     }
 
     @Override

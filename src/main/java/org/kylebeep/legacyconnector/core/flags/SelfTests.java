@@ -21,6 +21,12 @@ public final class SelfTests {
         return parts == null || parts.isBlank() || selected(parts, part);
     }
 
+    /** Whether {@code -Dlegacyconnector.selfTestSkip} leaves the block {@code id} out. */
+    public static boolean skips(String id) {
+        String skip = Flags.SELF_TEST_SKIP.get();
+        return skip != null && java.util.List.of(skip.trim().split("\\s*,\\s*")).contains(id);
+    }
+
     /** Whether a comma list names {@code part} ("all" names every part). Unknown names are ignored. */
     static boolean selected(String parts, String part) {
         for (String p : parts.split(",")) {

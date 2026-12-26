@@ -55,6 +55,15 @@ public final class TagEntries1182 {
             super(id, true, true);
             this.id = id;
         }
+
+        private Object tag;
+
+        /** 1.14 and 1.15's {@code canBuild(tagLookup)}: whether the tag is there; the first one found is kept, the lookup is not asked again. */
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        public boolean canBuild(Function tags) {
+            if (tag == null) tag = tags.apply(id);
+            return tag != null;
+        }
     }
 
     public static class OptionalTagEntry extends TagEntry {
@@ -80,6 +89,31 @@ public final class TagEntries1182 {
     public static TagBuilder1182 add(TagBuilder1182 builder, TagLoader.EntryWithSource entry) {
         builder.add(entry);
         return builder;
+    }
+
+    /**
+     * 1.16.5-1.18.2's {@code new TagAppender(builder, registry, source)} (a furniture mod makes one through a constructor invoker for the tags it generates at
+     * startup): 1.21.1's appender writes to its own {@code TagBuilder}, this one's entries go into the mod's builder under the source given.
+     */
+    public static <T> net.minecraft.data.tags.TagsProvider.TagAppender<T> appender(TagBuilder1182 builder, net.minecraft.core.Registry<T> registry, String source) {
+        return new BuilderAppender<>(new net.minecraft.tags.TagBuilder() {
+            @Override
+            public net.minecraft.tags.TagBuilder add(TagEntry entry) {
+                builder.add(entry, source);
+                return this;
+            }
+        }, source);
+    }
+
+    /** 1.19-1.19.2's {@code new TagAppender(builder, registry, source)}: the builder is the game's own already, only the registry went. */
+    public static <T> net.minecraft.data.tags.TagsProvider.TagAppender<T> appender(net.minecraft.tags.TagBuilder builder, net.minecraft.core.Registry<T> registry, String source) {
+        return new BuilderAppender<>(builder, source);
+    }
+
+    private static final class BuilderAppender<T> extends net.minecraft.data.tags.TagsProvider.TagAppender<T> {
+        BuilderAppender(net.minecraft.tags.TagBuilder builder, String source) {
+            super(builder, source);
+        }
     }
 
     private static <T> TagEntry.Lookup<T> lookup(Function<ResourceLocation, Tag1171<T>> tags, Function<ResourceLocation, T> elements) {

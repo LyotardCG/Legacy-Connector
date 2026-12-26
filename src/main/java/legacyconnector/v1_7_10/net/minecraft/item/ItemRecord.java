@@ -41,6 +41,12 @@ public class ItemRecord extends Item {
         return java.util.List.copyOf(records.values());
     }
 
+    /** 1.5.2 named the icon after the song, not after the item. */
+    @Override
+    public void registerIcons(legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.IIconRegister register) {
+        itemIcon = register.registerIcon(org.kylebeep.legacyconnector.v1_7_10.Assets1710.partIcon(this, getIconString(), "", "record_" + recordName));
+    }
+
     /** The translated song title ({@code item.record.<name>.desc}). */
     public String getRecordNameLocal() {
         return StatCollector.translateToLocal("item.record." + recordName + ".desc");

@@ -39,6 +39,14 @@ public class CompoundIngredient extends Ingredient {
         return true;
     }
 
+    @Override
+    public it.unimi.dsi.fastutil.ints.IntList getValidItemStacksPacked() {
+        var packed = new it.unimi.dsi.fastutil.ints.IntArrayList();
+        for (Ingredient child : children) packed.addAll(child.getValidItemStacksPacked());
+        packed.sort(it.unimi.dsi.fastutil.ints.IntComparators.NATURAL_COMPARATOR);
+        return packed;
+    }
+
     public Collection<Ingredient> getChildren() {
         return children;
     }

@@ -12,7 +12,7 @@ import legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event;
 /** A player uses an empty or filled bucket: cancel to do nothing, or set the result to ALLOW with a filled bucket to hand that back. */
 @Cancelable
 @Event.HasResult
-public class FillBucketEvent extends PlayerEvent {
+public class FillBucketEvent extends PlayerEvent implements org.kylebeep.legacyconnector.core.event.SomeListeners {
     private final ItemStack current;
     private final World world;
     private final legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult target;
@@ -43,5 +43,15 @@ public class FillBucketEvent extends PlayerEvent {
 
     public void setFilledBucket(ItemStack bucket) {
         this.result = bucket;
+    }
+
+    /** A bucket aimed at nothing: 1.12.2's sends the event before it looks at the target, 1.8.9's returned first, and its mods read the target unasked. */
+    @Override
+    public boolean mcc$reaches(Class<?> listener) {
+        return target != null || mcc$sentWithoutTarget(org.kylebeep.legacyconnector.util.LegacyCallers.sourceVersion(listener));
+    }
+
+    static boolean mcc$sentWithoutTarget(String sourceVersion) {
+        return !sourceVersion.equals("1.8") && !sourceVersion.startsWith("1.8.");
     }
 }

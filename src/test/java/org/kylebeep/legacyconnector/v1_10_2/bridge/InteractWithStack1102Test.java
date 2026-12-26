@@ -1,0 +1,219 @@
+package org.kylebeep.legacyconnector.v1_10_2.bridge;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import legacyconnector.v1_12_2.net.minecraft.item.Item;
+import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
+import legacyconnector.v1_12_2.net.minecraft.util.EnumHand;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Items;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.kylebeep.legacyconnector.Allocated;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.entity.LiveStacks1122;
+import testmod1122.HandedPlayer;
+
+/** {@code EntityPlayer.interact(entity, stack, hand)} up to 1.10.2: the click is made with the stack passed. The player's hand is a real slot of the game. */
+class InteractWithStack1102Test {
+    private ServerPlayer game;
+    private HandedPlayer player;
+    private net.minecraft.world.item.ItemStack held;
+
+    @BeforeAll
+    static void boot() {
+        org.kylebeep.legacyconnector.GameForTests.boot();
+    }
+
+    @BeforeEach
+    void aPlayerWithFourSticks() throws Exception {
+        game = Allocated.of(ServerPlayer.class);
+        var level = Allocated.of(net.minecraft.server.level.ServerLevel.class);
+        Allocated.set(game, net.minecraft.world.entity.Entity.class, "level", level);
+        Allocated.set(game, net.minecraft.world.entity.player.Player.class, "inventory", new Inventory(game));
+        var firstTick = net.minecraft.world.entity.Entity.class.getDeclaredField("firstTick"); // changes of the hand make no sound yet
+        firstTick.setAccessible(true);
+        firstTick.setBoolean(game, true);
+        held = new net.minecraft.world.item.ItemStack(Items.STICK, 4);
+        game.getInventory().items.set(0, held);
+        player = Allocated.of(HandedPlayer.class);
+        player.mcc$entity = game;
+    }
+
+    private net.minecraft.world.item.ItemStack inHand() {
+        return game.getItemInHand(InteractionHand.MAIN_HAND);
+    }
+
+    private void click(ItemStack stack) {
+        // on a thread of the server, as in the game: the stacks handed out are written back by side
+        java.util.concurrent.FutureTask<Object> click = new java.util.concurrent.FutureTask<>(() -> Redirects1102.interact(player, null, stack, EnumHand.MAIN_HAND));
+        net.neoforged.fml.util.thread.SidedThreadGroups.SERVER.newThread(click).start();
+        try {
+            click.get();
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw new AssertionError(e.getCause());
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static ItemStack apples(int count) {
+        return new ItemStack(Item.getByNameOrId("minecraft:apple"), count);
+    }
+
+    @Test
+    void theHeldStackIsClickedWithAsItIs() {
+        player.click = () -> inHand().shrink(1);
+        click(player.getHeldItem(EnumHand.MAIN_HAND));
+        assertSame(held, inHand());
+        assertEquals(3, held.getCount());
+    }
+
+    /** An item hook hands the mod another object for the held stack than the slot does; what the click used up stays used up. */
+    @Test
+    void anotherObjectOfTheHeldStackIsTheHeldStack() {
+        ItemStack hooks = Stacks1122.view(held);
+        player.click = () -> inHand().shrink(1);
+        click(hooks);
+        assertSame(held, inHand());
+        assertEquals(3, held.getCount());
+        assertEquals(3, hooks.getCount());
+    }
+
+    @Test
+    void anotherStackIsInTheHandForTheClickOnly() {
+        ItemStack passed = apples(2);
+        player.click = () -> {
+            assertSame(Items.APPLE, inHand().getItem());
+            inHand().shrink(1);
+        };
+        click(passed);
+        assertSame(held, inHand());
+        assertEquals(4, held.getCount());
+        assertEquals(1, passed.getCount(), "the click took one of it");
+    }
+
+    /** A hosted mob writes the slots back when it was clicked: the hand answers a new object after that. */
+    @Test
+    void theHeldStackSurvivesAWriteBack() {
+        ItemStack passed = apples(2);
+        player.click = () -> {
+            player.getHeldItem(EnumHand.MAIN_HAND).shrink(1);
+            LiveStacks1122.flushAll();
+        };
+        click(passed);
+        assertSame(held, inHand());
+        assertEquals(1, passed.getCount());
+    }
+
+    @Test
+    void aStackThatIsUsedUpLeavesTheHeldOne() {
+        ItemStack passed = apples(1);
+        player.click = () -> inHand().shrink(1);
+        click(passed);
+        assertSame(held, inHand());
+        assertTrue(passed.isEmpty());
+    }
+
+    @Test
+    void whatTheEntityPutInTheHandStays() {
+        var given = new net.minecraft.world.item.ItemStack(Items.MILK_BUCKET);
+        player.click = () -> game.setItemInHand(InteractionHand.MAIN_HAND, given);
+        click(apples(1));
+        assertSame(given, inHand());
+    }
+
+    private boolean give(int apples) {
+        return legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.mcc$get$inventory(player).addItemStackToInventory(apples(apples));
+    }
+
+    private int inventoryApples() {
+        int n = 0;
+        for (int i = 1; i < game.getInventory().items.size(); i++) if (game.getInventory().items.get(i).is(Items.APPLE)) n += game.getInventory().items.get(i).getCount();
+        return n;
+    }
+
+    /** The stack passed was used up and the reward goes to the inventory: the held stack is still in its slot, as it was in 1.10.2. */
+    @Test
+    void aRewardGoesBesideTheHeldStack() {
+        player.click = () -> {
+            inHand().shrink(1);
+            assertTrue(give(5));
+        };
+        click(new ItemStack(Item.getByNameOrId("minecraft:bucket"), 1));
+        assertSame(held, inHand());
+        assertEquals(4, held.getCount());
+        assertEquals(5, inventoryApples());
+    }
+
+    @Test
+    void aRewardForAnEmptyHandGoesBesideTheHeldStack() {
+        player.click = () -> assertTrue(give(5));
+        click(null);
+        assertSame(held, inHand());
+        assertEquals(5, inventoryApples());
+    }
+
+    /** One like the stack passed is the player's, not the caller's. */
+    @Test
+    void aRewardLikeThePassedStackIsNoPartOfIt() {
+        ItemStack passed = apples(2);
+        player.click = () -> assertTrue(give(5));
+        click(passed);
+        assertSame(held, inHand());
+        assertEquals(2, passed.getCount());
+        assertEquals(5, inventoryApples());
+    }
+
+    /** An empty hand is the first free slot: the reward is held after the click. */
+    @Test
+    void aRewardFillsAHandThatWasEmpty() {
+        game.getInventory().items.set(0, net.minecraft.world.item.ItemStack.EMPTY);
+        ItemStack passed = new ItemStack(Item.getByNameOrId("minecraft:bucket"), 2);
+        player.click = () -> assertTrue(give(5));
+        click(passed);
+        assertSame(Items.APPLE, inHand().getItem());
+        assertEquals(5, inHand().getCount());
+        assertEquals(2, passed.getCount());
+    }
+
+    @Test
+    void noStackIsAnEmptyHand() {
+        player.click = () -> assertTrue(inHand().isEmpty());
+        click(null);
+        assertSame(held, inHand());
+    }
+
+    /** What the entity does to the stack through the player's hand: the stack passed takes it, the held one stays. */
+    private void changed(Runnable change, java.util.function.Consumer<ItemStack> check) {
+        ItemStack passed = new ItemStack(Item.getByNameOrId("minecraft:iron_sword"), 1);
+        player.click = () -> {
+            change.run();
+            LiveStacks1122.flushAll();
+        };
+        click(passed);
+        assertSame(held, inHand());
+        assertEquals(4, held.getCount());
+        assertTrue(held.getComponentsPatch().isEmpty(), "the held stack is as it was");
+        check.accept(passed);
+    }
+
+    @Test
+    void aWornStackIsThePassedOne() {
+        changed(() -> player.getHeldItem(EnumHand.MAIN_HAND).setItemDamage(3), passed -> assertEquals(3, passed.getItemDamage()));
+    }
+
+    @Test
+    void aTaggedStackIsThePassedOne() {
+        changed(() -> {
+            var tag = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound();
+            tag.setInteger("milked", 1);
+            player.getHeldItem(EnumHand.MAIN_HAND).setTagCompound(tag);
+        }, passed -> assertEquals(1, passed.getTagCompound().getInteger("milked")));
+    }
+}

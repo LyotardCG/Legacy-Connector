@@ -21,12 +21,25 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 public abstract class LevelRendererSecondViewMixin {
     @Inject(method = "setupRender", at = @At("HEAD"), cancellable = true, require = 0)
     private void legacyconnector$keepMainSetup(Camera camera, Frustum frustum, boolean captured, boolean spectator, CallbackInfo ci) {
-        if (SecondWorldView.drawingWholeView()) ci.cancel();
+        if (!SecondWorldView.drawingWholeView()) return;
+        org.kylebeep.legacyconnector.compat.SodiumSecondView.shadowPass(camera, frustum);
+        ci.cancel();
     }
 
     @Inject(method = "compileSections", at = @At("HEAD"), cancellable = true, require = 0)
     private void legacyconnector$keepMainQueue(Camera camera, CallbackInfo ci) {
         if (SecondWorldView.drawingWholeView()) ci.cancel();
+        else org.kylebeep.legacyconnector.client.NestedLevelRender.beforeSections(camera, ((LevelRenderer) (Object) this).cullingFrustum);
+    }
+
+    /**
+     * The depth legacy RenderWorldLastEvent handlers are drawn against ({@link org.kylebeep.legacyconnector.client.WorldLastDepth}). After the call: Iris
+     * draws the solid hand before it.
+     */
+    @Inject(method = "renderLevel", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiling/ProfilerFiller;popPush(Ljava/lang/String;)V",
+            args = "ldc=translucent", shift = At.Shift.AFTER), require = 0)
+    private void legacyconnector$depthBeforeTranslucent(CallbackInfo ci) {
+        org.kylebeep.legacyconnector.client.WorldLastDepth.beforeTranslucent();
     }
 
     /** Every changed section reaches the legacy renderers that keep render chunks of their own ({@link SecondWorldView#sectionDirty}). */

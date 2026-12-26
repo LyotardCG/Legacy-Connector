@@ -11,14 +11,23 @@ import legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper;
  * cart (hosted) keeps its damage and NBT and runs 1.12.2's (Forge-patched) rail physics: {@link #onUpdate}, {@link #moveAlongTrack},
  * {@link #moveMinecartOnRail}, {@link #applyDrag} and the cart collisions, with the mod's overrides of each.
  */
-public abstract class EntityMinecart extends Entity {
+public abstract class EntityMinecart extends Entity implements legacyconnector.v1_12_2.net.minecraft.world.IWorldNameable {
     private static final class MH {
         static double clamp(double v, double lo, double hi) {
             return MathHelper.clamp(v, lo, hi);
         }
     }
-    private float mcc$damage;
-    private int mcc$rollingAmplitude;
+    // 1.12.2's synced data: a hosted cart's wobble, damage and shown block reach the clients through them (a game cart has the modern ones)
+    private static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Integer> ROLLING_AMPLITUDE = mcc$key(legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.VARINT);
+    private static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Integer> ROLLING_DIRECTION = mcc$key(legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.VARINT);
+    private static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Float> DAMAGE = mcc$key(legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.FLOAT);
+    private static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Integer> DISPLAY_TILE = mcc$key(legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.VARINT);
+    private static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Integer> DISPLAY_TILE_OFFSET = mcc$key(legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.VARINT);
+    private static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Boolean> SHOW_BLOCK = mcc$key(legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.BOOLEAN);
+
+    private static <T> legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<T> mcc$key(legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializer<T> kind) {
+        return legacyconnector.v1_12_2.net.minecraft.network.datasync.EntityDataManager.createKey(EntityMinecart.class, kind);
+    }
 
     public EntityMinecart(World world) {
         super(world);
@@ -46,6 +55,13 @@ public abstract class EntityMinecart extends Entity {
 
     @Override
     protected void entityInit() {
+        var data = getDataManager();
+        data.register(ROLLING_AMPLITUDE, 0);
+        data.register(ROLLING_DIRECTION, 1);
+        data.register(DAMAGE, 0.0F);
+        data.register(DISPLAY_TILE, 0);
+        data.register(DISPLAY_TILE_OFFSET, 6);
+        data.register(SHOW_BLOCK, false);
     }
 
     @Override
@@ -91,23 +107,62 @@ public abstract class EntityMinecart extends Entity {
     public void setDamage(float damage) {
         var c = mcc$cart();
         if (c != null) c.setDamage(damage);
-        mcc$damage = damage;
+        else getDataManager().set(DAMAGE, damage);
     }
 
     public float getDamage() {
         var c = mcc$cart();
-        return c != null ? c.getDamage() : mcc$damage;
+        return c != null ? c.getDamage() : getDataManager().get(DAMAGE);
     }
 
     public void setRollingAmplitude(int amplitude) {
         var c = mcc$cart();
         if (c != null) c.setHurtTime(amplitude);
-        mcc$rollingAmplitude = amplitude;
+        else getDataManager().set(ROLLING_AMPLITUDE, amplitude);
     }
 
     public int getRollingAmplitude() {
         var c = mcc$cart();
-        return c != null ? c.getHurtTime() : mcc$rollingAmplitude;
+        return c != null ? c.getHurtTime() : getDataManager().get(ROLLING_AMPLITUDE);
+    }
+
+    /** The client's part of a hit: the cart rocks to the other side and its damage grows elevenfold. */
+    @Override
+    public void performHurtAnimation() {
+        if (mcc$cart() != null) {
+            super.performHurtAnimation();
+            return;
+        }
+        setRollingDirection(-getRollingDirection());
+        setRollingAmplitude(10);
+        setDamage(getDamage() + getDamage() * 10.0F);
+    }
+
+    /** Pushable things stop the cart although they are not solid by themselves. */
+    @Override
+    public legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB getCollisionBox(Entity other) {
+        return other.canBePushed() ? other.getEntityBoundingBox() : null;
+    }
+
+    /**
+     * A hit on a mod's cart: it rocks to the other side and takes ten times the damage; past 40 (at once for a creative player) the riders get
+     * off and the cart breaks ({@link #killMinecart}), or just disappears for a creative player when it has no name. A game cart takes the hit itself.
+     */
+    @Override
+    public boolean attackEntityFrom(DamageSource source, float amount) {
+        if (!mcc$hosted() || mcc$cart() != null) return super.attackEntityFrom(source, amount);
+        if (mcc$entity.level().isClientSide || mcc$get$isDead(this)) return true;
+        if (isEntityInvulnerable(source)) return false;
+        setRollingDirection(-getRollingDirection());
+        setRollingAmplitude(10);
+        markVelocityChanged();
+        setDamage(getDamage() + amount * 10.0F);
+        boolean creative = source != null && source.getTrueSource() instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer p && p.isCreative();
+        if (!creative && getDamage() <= 40.0F) return true;
+        removePassengers();
+        if (creative && !hasCustomName()) setDead();
+        else killMinecart(source);
+        return true;
     }
 
     /** Breaks the cart and drops it (and its contents). */
@@ -121,11 +176,11 @@ public abstract class EntityMinecart extends Entity {
         }
         setDead();
         if (mcc$entity != null && mcc$entity.level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOENTITYDROPS)) {
-            entityDropItem(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(legacyconnector.v1_12_2.net.minecraft.item.Item.getByNameOrId("minecraft:minecart")), 0.0F);
+            var stack = new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(legacyconnector.v1_12_2.net.minecraft.item.Item.getByNameOrId("minecraft:minecart"));
+            if (hasCustomName()) stack.setStackDisplayName(getCustomNameTag());
+            entityDropItem(stack, 0.0F);
         }
     }
-
-    private boolean mcc$hasDisplayTile;
 
     /** Forge: the item this cart drops and is picked as (a plain minecart for spawner carts and mods' own kinds). */
     public legacyconnector.v1_12_2.net.minecraft.item.ItemStack getCartItem() {
@@ -152,16 +207,14 @@ public abstract class EntityMinecart extends Entity {
     public void setHasDisplayTile(boolean showBlock) {
         var c = mcc$cart();
         if (c != null) c.setCustomDisplay(showBlock);
-        mcc$hasDisplayTile = showBlock;
+        else getDataManager().set(SHOW_BLOCK, showBlock);
     }
 
     public boolean hasDisplayTile() {
         var c = mcc$cart();
-        return c != null ? c.hasCustomDisplay() : mcc$hasDisplayTile;
+        return c != null ? c.hasCustomDisplay() : getDataManager().get(SHOW_BLOCK);
     }
 
-    private legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState mcc$displayTile;
-    private int mcc$displayTileOffset = -1;
     private boolean mcc$canUseRail = true;
     private float mcc$maxSpeedOnRail = 1.2F;
     private float mcc$maxSpeedAirLateral = 0.4F;
@@ -170,37 +223,48 @@ public abstract class EntityMinecart extends Entity {
     /** 1.12: the cart faces backwards along its travel. */
     protected boolean isInReverse;
 
-    /** The block the cart shows (air when none was set; a game cart reads its own). */
+    /** The block the cart shows: the one a mod gave it, else the kind's own ({@link #getDefaultDisplayTile}); a game cart reads its own. */
     public legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState getDisplayTile() {
         var c = mcc$cart();
         if (c != null) {
             var s = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(c.getDisplayBlockState());
             if (s != null) return s;
+        } else if (hasDisplayTile()) {
+            var set = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(net.minecraft.world.level.block.Block.stateById(getDataManager().get(DISPLAY_TILE)));
+            return set != null ? set : legacyconnector.v1_12_2.net.minecraft.init.Blocks.AIR.getDefaultState();
         }
-        return mcc$displayTile != null ? mcc$displayTile : legacyconnector.v1_12_2.net.minecraft.init.Blocks.AIR.getDefaultState();
+        return getDefaultDisplayTile();
+    }
+
+    /** The block this kind of cart shows when no other was set: none. */
+    public legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState getDefaultDisplayTile() {
+        return legacyconnector.v1_12_2.net.minecraft.init.Blocks.AIR.getDefaultState();
     }
 
     public void setDisplayTile(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState displayTile) {
-        mcc$displayTile = displayTile;
         var c = mcc$cart();
-        if (c != null && displayTile != null) {
+        if (c == null) {
+            // as the game's own number of the state, which server and client agree on; 0 is air in both versions
+            getDataManager().set(DISPLAY_TILE, net.minecraft.world.level.block.Block.getId(org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(displayTile)));
+        } else if (displayTile != null) {
             var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(displayTile);
             if (modern != null) c.setDisplayBlockState(modern);
         }
         setHasDisplayTile(true);
     }
 
-    /** How far (in sixteenths) the shown block sits above the cart's floor; -1 follows the default. */
+    /** How far (in sixteenths) the shown block sits above the cart's floor: the set one, else the kind's own. */
     public int getDisplayTileOffset() {
-        if (mcc$displayTileOffset != -1) return mcc$displayTileOffset;
         var c = mcc$cart();
-        return c != null && hasDisplayTile() ? c.getDisplayOffset() : getDefaultDisplayTileOffset();
+        if (!hasDisplayTile()) return getDefaultDisplayTileOffset();
+        return c != null ? c.getDisplayOffset() : getDataManager().get(DISPLAY_TILE_OFFSET);
     }
 
     public void setDisplayTileOffset(int displayTileOffset) {
-        mcc$displayTileOffset = displayTileOffset;
         var c = mcc$cart();
         if (c != null) c.setDisplayOffset(displayTileOffset);
+        else getDataManager().set(DISPLAY_TILE_OFFSET, displayTileOffset);
+        setHasDisplayTile(true);
     }
 
     public int getDefaultDisplayTileOffset() {
@@ -700,16 +764,16 @@ public abstract class EntityMinecart extends Entity {
         move(legacyconnector.v1_12_2.net.minecraft.entity.MoverType.SELF, mx, 0.0D, mz);
     }
 
-    private int mcc$rollingDirection = 1;
-
     public void setRollingDirection(int direction) {
-        mcc$rollingDirection = direction;
+        var c = mcc$cart();
+        if (c != null) c.setHurtDir(direction);
+        else getDataManager().set(ROLLING_DIRECTION, direction);
     }
 
     /** The side the cart rocks to when hit (1 or -1). */
     public int getRollingDirection() {
         var c = mcc$cart();
-        return c != null ? c.getHurtDir() : mcc$rollingDirection;
+        return c != null ? c.getHurtDir() : getDataManager().get(ROLLING_DIRECTION);
     }
 
     /** The rail shapes' end points ({@code MATRIX} of 1.12's minecart, public: mods' own moveAlongTrack reads it: two block offsets per shape, by metadata). */
@@ -785,10 +849,22 @@ public abstract class EntityMinecart extends Entity {
 
     @Override
     protected void writeEntityToNBT(NBTTagCompound tag) {
+        if (mcc$cart() != null && mcc$ownTag(tag) || !hasDisplayTile()) return;
+        tag.setBoolean("CustomDisplayTile", true);
+        var state = getDisplayTile();
+        var id = legacyconnector.v1_12_2.net.minecraft.block.Block.REGISTRY.getNameForObject(state.getBlock());
+        tag.setString("DisplayTile", id == null ? "" : id.toString());
+        tag.setInteger("DisplayData", state.getBlock().getMetaFromState(state));
+        tag.setInteger("DisplayOffset", getDisplayTileOffset());
     }
 
     @Override
     protected void readEntityFromNBT(NBTTagCompound tag) {
+        if (mcc$cart() != null && mcc$ownTag(tag) || !tag.getBoolean("CustomDisplayTile")) return;
+        var block = tag.hasKey("DisplayTile", 8) ? legacyconnector.v1_12_2.net.minecraft.block.Block.getBlockFromName(tag.getString("DisplayTile"))
+                : legacyconnector.v1_12_2.net.minecraft.block.Block.getBlockById(tag.getInteger("DisplayTile"));
+        setDisplayTile(block == null ? legacyconnector.v1_12_2.net.minecraft.init.Blocks.AIR.getDefaultState() : block.getStateFromMeta(tag.getInteger("DisplayData")));
+        setDisplayTileOffset(tag.getInteger("DisplayOffset"));
     }
 
     /** The 1.12 cart kinds (Forge's getType). */
@@ -820,5 +896,10 @@ public abstract class EntityMinecart extends Entity {
     /** Forge: the speed cap on rails the cart currently runs with. */
     public float getCurrentCartSpeedCapOnRail() {
         return mcc$maxSpeedOnRail;
+    }
+
+    /** Forge: the signal a comparator behind a detector rail reads from this cart, -1 when the cart has none of its own (a view asks the modern cart). */
+    public int getComparatorLevel() {
+        return mcc$entity instanceof net.minecraft.world.entity.vehicle.AbstractMinecart cart ? cart.getComparatorLevel() : -1;
     }
 }

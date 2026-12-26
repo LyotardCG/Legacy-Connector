@@ -65,10 +65,14 @@ public final class ProbeClientGaps1192 {
         com.mojang.blaze3d.platform.Lighting.setupNetherLevel();
     }
 
-    /** {@code ClientChatReceivedEvent.getPlayerChatMessage()}: NeoForge keeps it on the player-chat event only; other chat answers null. */
+    /**
+     * {@code ClientChatReceivedEvent.getPlayerChatMessage()}: NeoForge keeps it on the player-chat event only. 1.19.2 gave every other line (a system
+     * message, disguised chat) an unsigned message from the system with the line as its content, never null.
+     */
     @Nullable
     public static PlayerChatMessage playerChatMessage(ClientChatReceivedEvent event) {
-        return event instanceof ClientChatReceivedEvent.Player player ? player.getPlayerChatMessage() : null;
+        if (event instanceof ClientChatReceivedEvent.Player player) return player.getPlayerChatMessage();
+        return PlayerChatMessage.system(event.getMessage().getString()).withUnsignedContent(event.getMessage());
     }
 
     /** {@code FontManager.reloadListener} (1.19.2 kept a separate listener; since 1.19.3 the font manager is the reload listener itself). */

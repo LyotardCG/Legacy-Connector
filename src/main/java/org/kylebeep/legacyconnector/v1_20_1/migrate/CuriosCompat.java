@@ -142,20 +142,17 @@ public final class CuriosCompat {
 
     /** A modifier id as the UUID the legacy code expects (and gets back from {@link #id}). */
     public static UUID uuid(ResourceLocation id) {
-        String path = id.getPath();
-        if (path.startsWith("modifier/")) {
-            try {
-                return UUID.fromString(path.substring("modifier/".length()));
-            } catch (IllegalArgumentException e) {
-                // not one of ours
-            }
-        }
-        return UUID.nameUUIDFromBytes(id.toString().getBytes(StandardCharsets.UTF_8));
+        return AccessoryModifiers.uuid(id);
     }
 
     /** The modifier id for a legacy UUID: the one {@code new AttributeModifier(uuid, ...)} gets, so a modifier added as an object is found again by its UUID. */
     public static ResourceLocation id(UUID uuid) {
         return HolderCompat.modifierId(uuid);
+    }
+
+    /** The tooltip lines a curio may add to: 1.20.1 handed over a list that takes more, Curios 9 one that may not. */
+    public static List<?> mutable(List<?> lines) {
+        return new java.util.ArrayList<>(lines);
     }
 
     /** Multimap keys to {@code Holder<Attribute>} (the legacy code put raw attributes in; Curios' own entries already are holders). */

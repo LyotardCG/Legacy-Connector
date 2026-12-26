@@ -59,9 +59,10 @@ In the order of how many reports depend on them:
 ### 4. Releases and data
 
 - Nightly builds carry fixes; stable releases are cut from the Actions tab when a verified batch is ready ([Development](Development.md)).
-- The jobs that commit generated data to master (compatibility reports, the weekly probe, the store description) have failed since the
-  branch was protected against pushes without a reviewed pull request. Until the maintainer decides how they may write (an exemption for
-  the Actions bot, or a separate data branch), the compatibility site shows the data of 2026-11-08.
+- Generated compatibility data goes to `site-data`, not `master`. The site reads `site-data` first and falls back to `master`.
+  `site-data-sync.yml` publishes maintainer changes when they are newer; the store-description workflow publishes rendered pages separately.
+  If data looks stale, check the producing workflow, the published file's history on `site-data`, and which branch the site read.
+  See [the current workflow](../../CLAUDE.md#generated-site-data-and-the-protected-branch).
 
 ## Who does what
 

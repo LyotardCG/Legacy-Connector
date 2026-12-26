@@ -8,7 +8,10 @@ Minecraft version: from a version token in its file name (`1.12.2`, `1.7.10`, `b
 unlabelled folder (`1.21.1`, `mc1.17`: such a jar is never picked for a legacy line), else none (an unlabelled folder such as test-mods-issues).
 
 Pick for a line with version V: jars labelled V win (search-folder order), then unlabelled jars; jars labelled with ANOTHER version are never
-picked (a 1.4.7 Thermal Expansion for a 1.12.2 line). Status per line:
+picked (a 1.4.7 Thermal Expansion for a 1.12.2 line). Among the jars of one tier, those whose name STARTS with the fragment (a leading tag or Minecraft
+version aside) win over those that only hold it inside; the latter stay the fallback and are named in the note.
+
+Status per line:
   ok       a jar was picked (a note lists other candidates when the pick was not unique: look at it)
   missing  no jar of that version matches (note lists jars of other versions that matched)
   setup    the pick is ambiguous in a way the picker cannot resolve: a line without a version (lib) matches jars of more than one Minecraft
@@ -25,8 +28,8 @@ prints TSV lines `suite<TAB>status<TAB>ver<TAB>fragment<TAB>path<TAB>note`.
 """
 import os, re, sys, zipfile
 
-VERSIONS = ["1.12.2", "1.11.2", "1.10.2", "1.9.4", "1.7.10", "1.7.2", "1.6.4", "1.5.2", "1.4.7", "1.2.5", "1.20.1", "1.19.2", "1.18.2", "1.16.5", "b1.7.3"]
-NAME_TOKEN = re.compile(r"(?<![\d.])(1\.(?:12\.2|11\.2|7\.10|6\.4|5\.2|4\.7|2\.5|20\.1|19\.2|18\.2|16\.5)|b1\.7\.3)(?![\d])")
+VERSIONS = ["1.12.2", "1.11.2", "1.10.2", "1.9.4", "1.7.10", "1.7.2", "1.6.4", "1.5.2", "1.4.7", "1.3.2", "1.2.5", "1.1", "1.0", "1.20.1", "1.19.2", "1.18.2", "1.16.5", "1.15.2", "1.14.4", "1.13.2", "b1.7.3"]
+NAME_TOKEN = re.compile(r"(?<![\d.])(1\.(?:12\.2|11\.2|7\.10|6\.4|5\.2|4\.7|2\.5|20\.1|19\.2|18\.2|16\.5|15\.2|14\.4)|b1\.7\.3)(?![\d])")
 # a Minecraft version the layer does not host (1.21.1 native libraries, 1.17.1 jars, ...) in the name of a jar of an unlabelled folder:
 # the jar is labelled with it, so a loose fragment of a legacy line never picks it (three-part versions 1.13.x to 1.29.x, or mc1.21 / mc.1.21.1)
 OTHER_TOKEN = re.compile(r"(?<!\d)(?<!\d\.)(1\.(?:1[3-9]|2\d)\.\d+)(?![\d])|mc[.-]?(1\.(?:1[3-9]|2\d))(?![\d.])", re.I)
@@ -34,8 +37,8 @@ OTHER_TOKEN = re.compile(r"(?<!\d)(?<!\d\.)(1\.(?:1[3-9]|2\d)\.\d+)(?![\d])|mc[.
 FOLDER = {
     "test-mods-1122": "1.12.2", "1.12.2 test mods": "1.12.2", "1.12.2": "1.12.2", "1.12.2-content": "1.12.2", "test-mods-1122-fetched": "1.12.2", "mods-1122": "1.12.2",
     "test-mods-164": "1.6.4", "1.6.4": "1.6.4", "test-mods-152": "1.5.2", "1.5.2": "1.5.2", "test-mods-147": "1.4.7", "1.4.7": "1.4.7",
-    "test-mods-1112": "1.11.2", "1.11.2": "1.11.2", "test-mods-194": "1.9.4", "1.9.4": "1.9.4", "test-mods-189": "1.8.9", "1.8.9": "1.8.9", "test-mods-1102": "1.10.2", "1.10.2": "1.10.2", "1.2.5": "1.2.5", "test-mods-172": "1.7.2", "1.7.2": "1.7.2", "test-mods-1201": "1.20.1", "test-mods-1201-corpus": "1.20.1", "test-mods-1201-a": "1.20.1", "test-mods-1201-terramity": "1.20.1", "1.20.1": "1.20.1",
-    "test-mods-1165": "1.16.5", "1.16.5": "1.16.5", "test-mods-b173": "b1.7.3", "b1.7.3": "b1.7.3", "test-mods-1710-extra": "1.7.10", "1.7.10": "1.7.10", "mods-1710": "1.7.10",
+    "test-mods-1112": "1.11.2", "1.11.2": "1.11.2", "test-mods-194": "1.9.4", "1.9.4": "1.9.4", "test-mods-189": "1.8.9", "1.8.9": "1.8.9", "test-mods-1102": "1.10.2", "1.10.2": "1.10.2", "1.3.2": "1.3.2", "1.2.5": "1.2.5", "1.1": "1.1", "1.0": "1.0", "test-mods-172": "1.7.2", "1.7.2": "1.7.2", "test-mods-1201": "1.20.1", "test-mods-1201-corpus": "1.20.1", "test-mods-1201-a": "1.20.1", "test-mods-1201-terramity": "1.20.1", "1.20.1": "1.20.1",
+    "test-mods-1165": "1.16.5", "1.16.5": "1.16.5", "test-mods-1152": "1.15.2", "1.15.2": "1.15.2", "test-mods-1144": "1.14.4", "1.14.4": "1.14.4", "test-mods-1132": "1.13.2", "1.13.2": "1.13.2", "test-mods-b173": "b1.7.3", "b1.7.3": "b1.7.3", "test-mods-1710-extra": "1.7.10", "1.7.10": "1.7.10", "mods-1710": "1.7.10",
 }
 
 
@@ -134,6 +137,29 @@ def listing(root):
     return sorted(out, key=str.lower)
 
 
+# tags a file name may carry before the mod's name: "[1.7.10] ", "(Forge) ", "1.12.2-", "mc1.12-"
+NAME_PREFIX = re.compile(r"^(?:\[[^\]]*\]|\([^)]*\)|(?:mc)?\d+(?:\.\d+)+|[\s_+-])+", re.I)
+
+
+def starts_name(rx, path):
+    """Whether the fragment matches at the start of the file name (a leading tag or Minecraft version aside)."""
+    base = os.path.basename(path)
+    return bool(rx.match(base) or rx.match(NAME_PREFIX.sub("", base)))
+
+
+def prefer_start(rx, cands):
+    """(preferred, passed over): the candidates that match at the start of their name when there are such, else all of them. A fragment
+    otherwise matches anywhere: "Baubles-1.12" picked ActuallyBaubles-1.12-1.1.jar."""
+    start = [c for c in cands if starts_name(rx, c[0])]
+    if not start:
+        return cands, []
+    return start, [c for c in cands if not starts_name(rx, c[0])]
+
+
+def inside_note(passed):
+    return ("passed over (the fragment matches inside the name only): " + "; ".join(p for p, _ in passed[:3])) if passed else ""
+
+
 PINNED = (".jar", ".zip", ".litemod")
 # the name stem of a jar: everything before the first version number ("CodeChickenCore-1.7.10-1.0.7.48-universal.jar" -> "codechickencore")
 STEM = re.compile(r"^(.*?)[-_ +]*(?:v|mc|r)?\d", re.I)
@@ -167,35 +193,43 @@ def pick(ver, frag, roots, lib_root=None):
                 frag, "; ".join(os.path.basename(p) for p in near[:4]))
         return "missing", "", ""
     real = ver in VERSIONS
+
+    def notes(*parts):
+        return "; ".join(x for x in parts if x)
+
     if not real:
         versions = {v for _, v in cands if v}
-        names = {os.path.basename(p).lower() for p, _ in cands}
         if len(versions) > 1:
             return "setup", cands[0][0], "fragment matches jars of %d Minecraft versions (%s) and the line gives none: %s" % (
                 len(versions), ", ".join(sorted(versions)), "; ".join(p for p, _ in cands[:4]))
-        return "ok", cands[0][0], ("also matches " + "; ".join(p for p, _ in cands[1:4])) if len(names) > 1 else ""
+        cands, passed = prefer_start(rx, cands)
+        names = {os.path.basename(p).lower() for p, _ in cands}
+        return "ok", cands[0][0], notes(("also matches " + "; ".join(p for p, _ in cands[1:4])) if len(names) > 1 else "", inside_note(passed))
     exact = [c for c in cands if c[1] == ver]
     other = [c for c in cands if c[1] and c[1] != ver]
     unknown = [c for c in cands if not c[1]]
     if exact:
-        chosen = exact[0]
+        exact, passed = prefer_start(rx, exact)
         names = {os.path.basename(p).lower() for p, _ in exact}
         note = ("also matches " + "; ".join(p for p, _ in exact[1:4])) if len(names) > 1 else ""
-        return "ok", chosen[0], note
+        return "ok", exact[0][0], notes(note, inside_note(passed))
     if unknown:
+        unknown, passed = prefer_start(rx, unknown)
         names = {os.path.basename(p).lower() for p, _ in unknown}
-        note = ""
         if len(names) > 1:
             return "setup", unknown[0][0], "%d differently named jars of no known Minecraft version match (first wins, may be wrong): %s" % (
                 len(names), "; ".join(p for p, _ in unknown[:4]))
+        note = ""
         if other:
             note = "unlabelled pick; jars of other versions also match and were ignored: " + "; ".join(p for p, _ in other[:3])
-        return "ok", unknown[0][0], note
+        return "ok", unknown[0][0], notes(note, inside_note(passed))
     return "missing", "", "only jars of other Minecraft versions match: " + "; ".join("%s (%s)" % (p, v) for p, v in other[:4])
 
 
 def parse_suite(path):
-    for line in open(path, encoding="utf-8", errors="replace").read().splitlines():
+    with open(path, encoding="utf-8", errors="replace") as f:
+        lines = f.read().splitlines()
+    for line in lines:
         # the fragment is the rest of the line: jar names may hold spaces ("Botania r1.10-363.jar" read as "Botania" matched another jar)
         p = line.strip().split(None, 1)
         if len(p) < 2 or p[0].startswith("#"):

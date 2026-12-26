@@ -85,6 +85,21 @@ public class GameRegistry {
         return name == null ? null : new UniqueIdentifier(name.getNamespace(), name.getPath());
     }
 
+    /**
+     * 1.8 to 1.11: puts the mod's block or item in the place of a vanilla one. A block whose states do not fit the vanilla block is registered under the
+     * mod's own name instead, as with 1.12's registry overrides (the log says so).
+     */
+    public static void addSubstitutionAlias(String nameToSubstitute, Type type, Object object) throws ExistingSubstitutionException {
+        var name = new ResourceLocation(nameToSubstitute);
+        if (type == Type.BLOCK) GameData.getBlockRegistry().mcc$substitute(name, (Block) object);
+        else if (type == Type.ITEM) GameData.getItemRegistry().mcc$substitute(name, (Item) object);
+    }
+
+    /** 1.8 to 1.11: what a missing mapping or a substitution is about. */
+    public enum Type {
+        BLOCK, ITEM
+    }
+
     /** 1.8 to 1.10: {@code modId:name} of a registered object. */
     public static final class UniqueIdentifier {
         public final String modId;
@@ -93,6 +108,13 @@ public class GameRegistry {
         public UniqueIdentifier(String modId, String name) {
             this.modId = modId;
             this.name = name;
+        }
+
+        /** {@code modId:name}; without a colon it failed with this exception too. */
+        public UniqueIdentifier(String string) {
+            String[] parts = string.split(":");
+            this.modId = parts[0];
+            this.name = parts[1];
         }
 
         @Override
@@ -157,6 +179,8 @@ public class GameRegistry {
     private static final java.util.List<legacyconnector.v1_12_2.net.minecraftforge.fml.common.IFuelHandler> FUEL_HANDLERS = new java.util.concurrent.CopyOnWriteArrayList<>();
     private static final java.util.List<legacyconnector.v1_12_2.net.minecraftforge.fml.common.IWorldGenerator> WORLD_GENERATORS = new java.util.ArrayList<>();
     private static final java.util.Map<legacyconnector.v1_12_2.net.minecraftforge.fml.common.IWorldGenerator, Integer> WORLD_GENERATOR_WEIGHTS = new java.util.IdentityHashMap<>();
+    /** Forge's name of the list in the order they run: mods read it by reflection. */
+    private static java.util.List<legacyconnector.v1_12_2.net.minecraftforge.fml.common.IWorldGenerator> sortedGeneratorList = WORLD_GENERATORS;
 
     /** The handler is asked for every fuel the modern furnaces look up (see {@code Fuel1122}). */
     public static void registerFuelHandler(legacyconnector.v1_12_2.net.minecraftforge.fml.common.IFuelHandler handler) {

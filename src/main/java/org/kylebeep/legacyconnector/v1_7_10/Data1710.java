@@ -30,6 +30,8 @@ public final class Data1710 implements GeneratedPack.Contributor {
         org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyBiomes.contribute(out);
         org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyWorldPresets.contributeData(out);
         org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyEntitySpawns.contribute(out);
+        org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyBiomes.contributeReplaced(out);
+        org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyBiomes.contributeClimates(out);
         org.kylebeep.legacyconnector.v1_7_10.bridge.Records1710.contribute(out);
         org.kylebeep.legacyconnector.v1_7_10.bridge.Enchantments1710.contribute(out);
         org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyDimensions.contribute(out);
@@ -45,11 +47,15 @@ public final class Data1710 implements GeneratedPack.Contributor {
             // mods' tracks are modern rails (LegacyRailBlockAdapter): in minecraft:rails, which minecarts, dispensers and other mods look for
             boolean track = b.mcc$modern instanceof net.minecraft.world.level.block.BaseRailBlock;
             if (track) tags.computeIfAbsent("minecraft:rails", k -> new LinkedHashSet<>()).add(BuiltInRegistries.BLOCK.getKey(b.mcc$modern).toString());
+            // blocks drawn as fences are fences for leads and their knots, which asked for that render type (1.7.10 ItemLead, EntityLeashKnot)
+            boolean fence = isFence(b);
+            if (fence) tags.computeIfAbsent("minecraft:fences", k -> new LinkedHashSet<>()).add(BuiltInRegistries.BLOCK.getKey(b.mcc$modern).toString());
             // flattened subtype blocks (BlockFlattening1710): the harvest tool of their own metadata
             if (b.mcc$modern instanceof org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter a) {
                 for (var member : a.members()) {
                     if (leaves) tags.computeIfAbsent("minecraft:leaves", k -> new LinkedHashSet<>()).add(BuiltInRegistries.BLOCK.getKey(member.block()).toString());
                     if (track) tags.computeIfAbsent("minecraft:rails", k -> new LinkedHashSet<>()).add(BuiltInRegistries.BLOCK.getKey(member.block()).toString());
+                    if (fence) tags.computeIfAbsent("minecraft:fences", k -> new LinkedHashSet<>()).add(BuiltInRegistries.BLOCK.getKey(member.block()).toString());
                     try {
                         tagBlock(b, BuiltInRegistries.BLOCK.getKey(member.block()).toString(), null, member.keyMeta(), tags);
                     } catch (RuntimeException | LinkageError e) {
@@ -79,6 +85,7 @@ public final class Data1710 implements GeneratedPack.Contributor {
         }
         itemTags(out);
         org.kylebeep.legacyconnector.v1_7_10.bridge.CommonTags1710.contribute(out);
+        org.kylebeep.legacyconnector.compat.backport.BackportLists.data(out);
         org.kylebeep.legacyconnector.compat.bettercombat.BetterCombatWeapons1710.contribute(out);
     }
 
@@ -102,6 +109,7 @@ public final class Data1710 implements GeneratedPack.Contributor {
             }
             String id = BuiltInRegistries.ITEM.getKey(modern).toString();
             for (String g : groups) tags.computeIfAbsent(g, k -> new LinkedHashSet<>()).add(id);
+            if (beaconPayment(item, modern)) tags.computeIfAbsent("minecraft:beacon_payment_items", k -> new LinkedHashSet<>()).add(id);
         }
         // the items of mods' tracks, as vanilla's rails are in the item tag minecraft:rails
         for (net.minecraft.world.item.Item modern : BuiltInRegistries.ITEM) {
@@ -119,6 +127,15 @@ public final class Data1710 implements GeneratedPack.Contributor {
             json.add("values", values);
             byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
             out.put("data/" + rl[0] + "/tags/item/" + rl[1] + ".json", () -> bytes);
+        }
+    }
+
+    /** The beacon's payment slot asked the item (Forge); the modern one asks a tag. */
+    static boolean beaconPayment(legacyconnector.v1_7_10.net.minecraft.item.Item item, net.minecraft.world.item.Item modern) {
+        try {
+            return item.isBeaconPayment(legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(new net.minecraft.world.item.ItemStack(modern)));
+        } catch (RuntimeException | LinkageError e) {
+            return false; // an item that needs a world or stack data to say so
         }
     }
 
@@ -176,6 +193,15 @@ public final class Data1710 implements GeneratedPack.Contributor {
         }
         if (item.isDamageable() && (!g.isEmpty() || item.getItemEnchantability() > 0)) g.add("minecraft:enchantable/durability");
         return g;
+    }
+
+    /** Whether 1.7.10 took the block for a fence where leads are concerned: render type 11. */
+    static boolean isFence(Block b) {
+        try {
+            return b.getRenderType() == 11;
+        } catch (RuntimeException | LinkageError e) {
+            return false; // a render id the mod only knows on a client
+        }
     }
 
     /** The mineable and tool tier tags of one modern block of a legacy block, from the legacy harvest rule of {@code meta}. */

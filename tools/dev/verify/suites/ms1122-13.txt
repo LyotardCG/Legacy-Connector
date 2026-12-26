@@ -2,7 +2,7 @@
 1.12.2 Mantle-1.12-1.3.3.49.jar
 1.12.2 TConstruct-1.12.2-2.12.0.135.jar
 1.12.2 Tinkers' Addons-1.12.1-1.0.7.jar
-1.12.2 tinkersarsenal-0.5.jar
+1.12.2 tinkersarsenal-0.7.2.jar
 1.12.2 TinkersComplement-1.12.2-0.3.2.jar
 1.12.2 tinkersjei-1.2.jar
 1.12.2 TinkerSkyblock-1.12.2-1.2.jar

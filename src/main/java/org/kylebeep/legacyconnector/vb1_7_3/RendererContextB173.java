@@ -43,8 +43,9 @@ public final class RendererContextB173 {
     }
     public static final class Scope implements AutoCloseable {
         private final State previous;private boolean closed;
+        private final double[] offset=legacyconnector.vb1_7_3.net.minecraft.client.render.Tessellator.mcc$offset(null);
         private Scope(State previous){this.previous=previous;}
-        @Override public void close(){if(!closed){closed=true;if(previous==null)CURRENT.remove();else CURRENT.set(previous);}}
+        @Override public void close(){if(!closed){closed=true;legacyconnector.vb1_7_3.net.minecraft.client.render.Tessellator.mcc$offset(offset);if(previous==null)CURRENT.remove();else CURRENT.set(previous);}}
     }
     private RendererContextB173(){}
     public static Scope open(Function<String,ResourceLocation> textures,BiConsumer<ModelGeometryB173.Draw,ResourceLocation> sink){return open(textures,sink,EMPTY);}

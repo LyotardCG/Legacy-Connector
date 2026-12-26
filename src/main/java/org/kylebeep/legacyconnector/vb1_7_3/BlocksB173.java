@@ -29,10 +29,9 @@ public final class BlocksB173 {
             return state.getValue(net.minecraft.world.level.block.RedstoneTorchBlock.LIT)?76:75;
         var fluid = state.getFluidState();
         if (!fluid.isEmpty() && state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) {
-            if (fluid.getType() == Fluids.WATER) return 9;
-            if (fluid.getType() == Fluids.FLOWING_WATER) return 8;
-            if (fluid.getType() == Fluids.LAVA) return 11;
-            if (fluid.getType() == Fluids.FLOWING_LAVA) return 10;
+            // Beta had the flowing blocks (8, 10) only while a liquid moved; settled it was the still block at every level, with the same metadata
+            if (fluid.getType() == Fluids.WATER || fluid.getType() == Fluids.FLOWING_WATER) return 9;
+            if (fluid.getType() == Fluids.LAVA || fluid.getType() == Fluids.FLOWING_LAVA) return 11;
         }
         // native buttons and pressure plates of every material are Beta's button and its stone (mobs and players) or wooden (everything) plate,
         // so original redstone code (RedPower's wires) connects to them
@@ -47,6 +46,8 @@ public final class BlocksB173 {
         return state.canOcclude() ? 1 : 0;
     }
 
+    private static boolean isLiquid(BlockState state) { return state.is(Blocks.WATER) || state.is(Blocks.LAVA); }
+
     static boolean hasVanillaId(BlockState state){return reverse().containsKey(state.getBlock());}
 
     public static int legacyMeta(BlockState state) {
@@ -54,8 +55,7 @@ public final class BlocksB173 {
         Integer placed = VanillaBlockStatesB173.legacyMeta(state);
         if (placed != null) return placed;
         if (state.getBlock() instanceof CropBlock crop) return crop.getAge(state);
-        var fluid = state.getFluidState();
-        if (!fluid.isEmpty() && !fluid.isSource()) return Math.max(0, 8 - fluid.getAmount());
+        if (isLiquid(state)) return state.getValue(net.minecraft.world.level.block.LiquidBlock.LEVEL); // 0 source, 1-7 thinner, 8 and more falling, as in Beta
         int[] hit = reverse().get(state.getBlock());
         return hit != null ? hit[1] : 0;
     }
@@ -78,6 +78,7 @@ public final class BlocksB173 {
         BlockState state = block.defaultBlockState();
         BlockState placed = VanillaBlockStatesB173.modernState(id, meta, state);
         if (placed != null) return placed;
+        if (isLiquid(state)) return state.setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, meta & 15);
         if (block instanceof CropBlock crop) state = crop.getStateForAge(Math.min(meta, crop.getMaxAge()));
         return state;
     }

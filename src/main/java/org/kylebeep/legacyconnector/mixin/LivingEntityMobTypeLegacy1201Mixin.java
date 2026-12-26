@@ -6,6 +6,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.kylebeep.legacyconnector.v1_20_1.LegacyQueries1201;
 import org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyMobType;
 import org.kylebeep.legacyconnector.v1_20_1.migrate.MiscCompat;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.MobTypes1201;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -32,5 +33,11 @@ public abstract class LivingEntityMobTypeLegacy1201Mixin {
     private void legacyconnector$legacyUndeadEffects(MobEffectInstance effect, CallbackInfoReturnable<Boolean> cir) {
         if (cir.getReturnValueZ() && (effect.is(MobEffects.REGENERATION) || effect.is(MobEffects.POISON))
                 && LegacyQueries1201.legacyUndead((LivingEntity) (Object) this)) cir.setReturnValue(false);
+    }
+
+    /** Undead breathed under water, and so did the classes of the game that said so ({@code canBreatheUnderwater()} of 1.20.1); 1.21.1 asks a type tag. */
+    @Inject(method = "canBreatheUnderwater", at = @At("RETURN"), cancellable = true)
+    private void legacyconnector$legacyBreathing(CallbackInfoReturnable<Boolean> cir) {
+        if (!cir.getReturnValueZ() && MobTypes1201.breathesUnderwater((LivingEntity) (Object) this)) cir.setReturnValue(true);
     }
 }

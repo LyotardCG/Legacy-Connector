@@ -167,14 +167,21 @@ public class ItemMap extends legacyconnector.v1_7_10.net.minecraft.item.ItemMapB
     @Override
     public void onUpdate(ItemStack stack, World world, Entity entity, int slot, boolean isCurrentItem) {
         super.onUpdate(stack, world, entity, slot, isCurrentItem);
-        if (mcc$vanilla != null || world == null || world.isRemote || !isCurrentItem) return;
+        if (mcc$vanilla != null || world == null || world.isRemote) return;
         MapData data = getMapData(stack, world);
-        if (data != null) updateMapData(world, entity, data);
+        if (data == null) return;
+        if (entity instanceof EntityPlayer player) data.updateVisiblePlayers(player, stack);
+        if (isCurrentItem) updateMapData(world, entity, data);
     }
 
-    /** The packet that sends a vanilla map's contents to the player (null when the player is up to date or it is a mod's map). */
+    /** The packet that sends the player what it does not know of the map yet (null when it is up to date). A mod's map puts it into its own message. */
     @Override
     public Packet createMapDataPacket(ItemStack stack, World world, EntityPlayer player) {
+        if (mcc$vanilla == null && stack != null && player != null && world != null) {
+            MapData own = getMapData(stack, world);
+            byte[] update = own == null ? null : own.getUpdatePacketData(stack, world, player);
+            return update == null ? null : new legacyconnector.v1_7_10.net.minecraft.network.play.server.S34PacketMaps(stack.getItemDamage(), update);
+        }
         if (mcc$vanilla == null || stack == null || player == null || !(player.mcc$entity instanceof net.minecraft.world.entity.player.Player p)) return null;
         Level level = world == null ? null : world.mcc$fullLevel();
         if (level == null) return null;

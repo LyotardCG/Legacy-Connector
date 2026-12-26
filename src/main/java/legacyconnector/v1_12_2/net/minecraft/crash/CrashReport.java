@@ -40,6 +40,38 @@ public class CrashReport {
         return categories.isEmpty() ? makeCategory("Details") : categories.get(0);
     }
 
+    /** The cause's stack trace; a cause without a message of the kinds that rarely have one is printed with the report's description. */
+    public String getCauseStackTraceOrString() {
+        // the original failed here for a report without a cause; none is a plain "null"
+        if (cause == null) return "null";
+        Throwable shown = cause;
+        if (cause.getMessage() == null) {
+            if (cause instanceof NullPointerException) shown = new NullPointerException(description);
+            else if (cause instanceof StackOverflowError) shown = new StackOverflowError(description);
+            else if (cause instanceof OutOfMemoryError) shown = new OutOfMemoryError(description);
+            shown.setStackTrace(cause.getStackTrace());
+        }
+        java.io.StringWriter out = new java.io.StringWriter();
+        shown.printStackTrace(new java.io.PrintWriter(out, true));
+        return out.toString();
+    }
+
+    /**
+     * Appends the stack head, the categories and the system details. The head is the first line of the cause's trace, as the categories of this
+     * layer keep no trace of their own (the original took the first line of the first category's); the details are the running game's.
+     */
+    public void getSectionsInStringBuilder(StringBuilder builder) {
+        StackTraceElement[] trace = cause == null ? new StackTraceElement[0] : cause.getStackTrace();
+        if (!categories.isEmpty() && trace.length > 0) {
+            builder.append("-- Head --\nStacktrace:\n\tat ").append(trace[0]).append("\n\n");
+        }
+        for (CrashReportCategory c : categories) {
+            c.appendToStringBuilder(builder);
+            builder.append("\n\n");
+        }
+        new net.minecraft.SystemReport().appendToCrashReportString(builder);
+    }
+
     public String getCompleteReport() {
         StringBuilder b = new StringBuilder("---- Minecraft Crash Report ----\n\nDescription: ").append(description).append("\n\n");
         for (CrashReportCategory c : categories) c.appendToStringBuilder(b);

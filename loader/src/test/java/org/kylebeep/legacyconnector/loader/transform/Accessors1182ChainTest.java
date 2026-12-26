@@ -76,6 +76,19 @@ class Accessors1182ChainTest {
         assertTrue(helper.contains("RecipeCompat") && helper.contains("recipeManagerContext"), helper);
     }
 
+    /** Copycats+ copies a block's model data key by key; with an empty map its blocks drew nothing. */
+    @Test
+    void theModelDataMapAccessorReadsTheDatasOwnMap() {
+        ClassNode c = iface("test/ModelDataMapAccessor");
+        MethodNode m = accessor(c, "getBackingMap", "()Ljava/util/Map;", "backingMap");
+        m.visibleAnnotations.get(0).values = null;
+        Mixin1201.Stats st = new Mixin1201.Stats();
+        assertTrue(Mixin1201.standInRemovedInstanceAccessor(m, "net/neoforged/neoforge/client/model/data/ModelData", c.name, st, T));
+        String helper = st.instanceStandIns.get(c.name + "." + m.name + m.desc);
+        assertNotNull(helper);
+        assertTrue(helper.contains("ModelData1182") && helper.contains("backingMap"), helper);
+    }
+
     @Test
     void theSurfaceSystemRandomFactoryIsNoiseRandom() {
         String key = T.members.keySet().stream()

@@ -35,6 +35,15 @@ public final class Redirects125 {
     }
 
     /** {@code Container.a(slot)}: adds a slot to the container's slot list. */
+    /** {@code EntityMob.attackStrength} (1.0 to 1.2.5), a field mobs set in their constructor. */
+    public static int attackStrength(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityMob mob) {
+        return mob.mcc$attackStrength();
+    }
+
+    public static void setAttackStrength(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityMob mob, int strength) {
+        mob.mcc$setAttackStrength(strength);
+    }
+
     public static void addSlot(Container container, Slot slot) {
         container.mcc$addSlot(slot);
     }
@@ -211,5 +220,24 @@ public final class Redirects125 {
     /** Forge 3.x {@code Block.setTextureFile(file)}, void like the item's. */
     public static void setBlockTextureFile(Block block, String file) {
         block.setTextureFile(file);
+    }
+
+    /** 1.2.5 {@code MapData.playersVisibleOnMap}: the markers as a list; changes go through to the map the later versions keep them in. */
+    public static java.util.List mapMarkers(legacyconnector.v1_7_10.net.minecraft.world.storage.MapData data) {
+        java.util.Map<Object, Object> markers = data.playersVisibleOnMap;
+        return new java.util.AbstractList<Object>() {
+            @Override public int size() { return markers.size(); }
+            @Override public Object get(int index) { return new java.util.ArrayList<>(markers.values()).get(index); }
+            @Override public java.util.Iterator<Object> iterator() { return markers.values().iterator(); }
+            @Override public void clear() { markers.clear(); }
+            @Override public boolean add(Object marker) {
+                markers.put("mcc$marker" + markers.size() + "_" + System.identityHashCode(marker), marker);
+                return true;
+            }
+            @Override public Object remove(int index) {
+                Object key = new java.util.ArrayList<>(markers.keySet()).get(index);
+                return markers.remove(key);
+            }
+        };
     }
 }

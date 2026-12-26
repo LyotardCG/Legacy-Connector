@@ -58,21 +58,39 @@ public final class ProbeGaps1192 {
         return packet.shouldKeep(ClientboundRespawnPacket.KEEP_ATTRIBUTE_MODIFIERS);
     }
 
-    /** The public no-argument {@code getConnection()} of a listener class (both 1.21.1 base classes declare one), or null. */
+    /**
+     * The public no-argument {@code getConnection()} of a listener class (both 1.21.1 base classes declare one), else its field of that type: the
+     * handshake, login and status listeners keep theirs private. Null without either.
+     */
     private static final ClassValue<MethodHandle> CONNECTION = new ClassValue<>() {
         @Override
         protected MethodHandle computeValue(Class<?> type) {
             try {
                 return MethodHandles.publicLookup().findVirtual(type, "getConnection", MethodType.methodType(Connection.class));
             } catch (ReflectiveOperationException | RuntimeException e) {
-                return null;
+                return field(type);
             }
+        }
+
+        private static MethodHandle field(Class<?> type) {
+            for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+                for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                    if (f.getType() != Connection.class || java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                    try {
+                        f.setAccessible(true);
+                        return MethodHandles.lookup().unreflectGetter(f);
+                    } catch (ReflectiveOperationException | RuntimeException e) {
+                        return null;
+                    }
+                }
+            }
+            return null;
         }
     };
 
     /**
-     * {@code PacketListener.getConnection()}: 1.20.2 moved it from the interface to the client and server base classes; a listener without one answers
-     * null.
+     * {@code PacketListener.getConnection()}: 1.20.2 moved it from the interface to the client and server base classes; the other listeners' own
+     * connection is read (a hook on every received packet asks the handshake's too, and null would end the connection).
      */
     @Nullable
     public static Connection connection(PacketListener listener) {
@@ -162,5 +180,45 @@ public final class ProbeGaps1192 {
             goatHornSounds = out = b.build();
         }
         return out;
+    }
+
+    /** {@code TreeFeature.isBlockWater(level, pos)} (to 1.19.2; private in the game, opened by mods' own trees). */
+    public static boolean isBlockWater(net.minecraft.world.level.LevelSimulatedReader level, net.minecraft.core.BlockPos pos) {
+        return level.isStateAtPosition(pos, state -> state.is(net.minecraft.world.level.block.Blocks.WATER));
+    }
+
+    /** {@code LivingEntity.getJumpBoostPower()}: a double up to 1.19.2. */
+    public static double jumpBoostPower(net.minecraft.world.entity.LivingEntity entity) {
+        return entity.getJumpBoostPower();
+    }
+
+    /** {@code HugeFungusFeature.placeStem}/{@code placeHat} (opened by a mod's access transformer): 1.20 narrowed the level's type. */
+    public static void fungusPlaceStem(net.minecraft.world.level.levelgen.feature.HugeFungusFeature feature, net.minecraft.world.level.LevelAccessor level,
+            net.minecraft.util.RandomSource random, net.minecraft.world.level.levelgen.feature.HugeFungusConfiguration config, net.minecraft.core.BlockPos pos, int height,
+            boolean planted) {
+        feature.placeStem((net.minecraft.world.level.WorldGenLevel) level, random, config, pos, height, planted);
+    }
+
+    public static void fungusPlaceHat(net.minecraft.world.level.levelgen.feature.HugeFungusFeature feature, net.minecraft.world.level.LevelAccessor level,
+            net.minecraft.util.RandomSource random, net.minecraft.world.level.levelgen.feature.HugeFungusConfiguration config, net.minecraft.core.BlockPos pos, int height,
+            boolean planted) {
+        feature.placeHat((net.minecraft.world.level.WorldGenLevel) level, random, config, pos, height, planted);
+    }
+
+    /** Forge 43's {@code FMLConfig.runVersionCheck()}. */
+    public static boolean runVersionCheck() {
+        return net.neoforged.fml.loading.FMLConfig.getBoolConfigValue(net.neoforged.fml.loading.FMLConfig.ConfigValue.VERSION_CHECK);
+    }
+
+    /** Forge 41 to 43 {@code pack.init(type)}: the pack listed its namespaces ahead of time; 1.21.1's packs do so themselves. */
+    public static void initPack(net.minecraft.server.packs.PackResources pack, net.minecraft.server.packs.PackType type) {
+    }
+
+    public static void initPackNamespace(net.minecraft.server.packs.PackResources pack, String namespace) {
+    }
+
+    /** Forge 41 to 43 {@code IGlobalLootModifier.getJson(dynamic)}: the value as JSON, whatever form it is read from. */
+    public static com.google.gson.JsonElement dynamicJson(com.mojang.serialization.Dynamic<?> input) {
+        return input.convert(com.mojang.serialization.JsonOps.INSTANCE).getValue();
     }
 }

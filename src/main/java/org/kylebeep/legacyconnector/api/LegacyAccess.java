@@ -11,6 +11,7 @@ import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Reflection helpers for calling legacy mod APIs from an addon, which cannot name the legacy classes at compile time (their
@@ -83,9 +84,9 @@ public final class LegacyAccess {
     /** True if {@code cls} (or a superclass) has a method of this name taking this many arguments. */
     public static boolean hasMethod(Class<?> cls, String name, int argCount) {
         for (Class<?> c = cls; c != null; c = c.getSuperclass()) {
-            for (Method m : c.getDeclaredMethods()) if (m.getName().equals(name) && m.getParameterCount() == argCount) return true;
+            for (Method m : Declared.methods(c)) if (m.getName().equals(name) && m.getParameterCount() == argCount) return true;
         }
-        for (Method m : cls.getMethods()) if (m.getName().equals(name) && m.getParameterCount() == argCount) return true;
+        for (Method m : Declared.publicMethods(cls)) if (m.getName().equals(name) && m.getParameterCount() == argCount) return true;
         return false;
     }
 
@@ -94,7 +95,7 @@ public final class LegacyAccess {
         try {
             CallKey key = key("<init>", args, false);
             MethodHandle handle = HANDLES.get(cls).computeIfAbsent(key, ignored -> {
-                Constructor<?> best = pick(cls.getDeclaredConstructors(), args);
+                Constructor<?> best = pick(Declared.constructors(cls), args);
                 if (best == null) throw new LegacyAccessException("No constructor of " + cls.getName() + " accepts " + signature(args));
                 try {
                     best.setAccessible(true);
@@ -213,7 +214,7 @@ public final class LegacyAccess {
 
     /** Methods of this class (declared; or all public ones incl. interface defaults when {@code publicOnes}) with the name. */
     private static Method[] candidates(Class<?> c, String name, boolean isStatic, boolean publicOnes) {
-        return Arrays.stream(publicOnes ? c.getMethods() : c.getDeclaredMethods())
+        return Arrays.stream(publicOnes ? Declared.publicMethods(c) : Declared.methods(c))
                 .filter(m -> m.getName().equals(name) && Modifier.isStatic(m.getModifiers()) == isStatic && !m.isBridge())
                 .toArray(Method[]::new);
     }
@@ -244,21 +245,12 @@ public final class LegacyAccess {
             }
             Class<?> boxed = p.isPrimitive() ? box(p) : p;
             if (!boxed.isInstance(a)) {
-                if (!(p.isPrimitive() && widens(boxed, a))) return -1;
+                if (!(p.isPrimitive() && org.kylebeep.legacyconnector.core.ReflectiveArguments.widening(a.getClass(), p) > 0)) return -1;
             } else if (boxed == a.getClass()) {
                 exact++;
             }
         }
         return exact;
-    }
-
-    /** Integer arguments for long/float/double parameters and the like. */
-    private static boolean widens(Class<?> target, Object a) {
-        if (!(a instanceof Number) && !(a instanceof Character)) return false;
-        List<Class<?>> order = List.of(Byte.class, Short.class, Integer.class, Long.class, Float.class, Double.class);
-        int from = order.indexOf(a.getClass());
-        int to = order.indexOf(target);
-        return from >= 0 && to > from;
     }
 
     private static Class<?> box(Class<?> p) {

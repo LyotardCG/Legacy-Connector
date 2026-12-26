@@ -38,6 +38,8 @@ public final class CrossMaterials {
 
     /** Original to its counterpart per family. */
     private static final Map<Object, Map<String, Object>> MADE = Collections.synchronizedMap(new WeakHashMap<>());
+    /** The counterparts made here (not the constants found by name). */
+    private static final java.util.Set<Object> CREATED = Collections.newSetFromMap(Collections.synchronizedMap(new WeakHashMap<>()));
     /** Counterpart to the original it was made for. */
     private static final Map<Object, Object> ORIGIN = Collections.synchronizedMap(new WeakHashMap<>());
 
@@ -58,13 +60,27 @@ public final class CrossMaterials {
             Object out = per.get(family);
             if (out != null) return out;
             out = find.get();
-            if (out == null) out = make.get();
+            if (out != null && standsForAnother(out, origin)) out = null;
+            if (out == null) {
+                out = make.get();
+                if (out != null) CREATED.add(out);
+            }
             if (out != null) {
                 per.put(family, out);
                 ORIGIN.putIfAbsent(out, origin);
             }
             return out;
         }
+    }
+
+    /**
+     * Whether {@code found} was made here for another constant of {@code origin}'s own version: two constants of one version that share a name (two mods'
+     * STEEL) are two materials, so each gets its own counterpart.
+     */
+    private static boolean standsForAnother(Object found, Object origin) {
+        if (origin == null || !CREATED.contains(found)) return false;
+        Object first = ORIGIN.get(found);
+        return first != null && first != origin && java.util.Objects.equals(CrossVersion.familyOf(first.getClass()), CrossVersion.familyOf(origin.getClass()));
     }
 
     /**
@@ -81,9 +97,10 @@ public final class CrossMaterials {
         };
     }
 
-    /** The constant among {@code values} whose canonical name is {@code name}'s, or null. */
+    /** The constant among {@code values} whose canonical name is {@code name}'s, or null (also for a blank name, which identifies nothing). */
     public static <T> T byName(T[] values, java.util.function.Function<T, String> nameOf, String name) {
         String want = canonical(name);
+        if (want.isBlank()) return null;
         for (T v : values) if (canonical(nameOf.apply(v)).equals(want)) return v;
         return null;
     }

@@ -62,10 +62,8 @@ public final class LegacyModelMap extends AbstractMap<ResourceLocation, BakedMod
 
     @Override
     public BakedModel put(ResourceLocation key, BakedModel value) {
-        ModelResourceLocation m = ModelLocationCompat.modern(key);
+        ModelResourceLocation m = ModelLocationCompat.written(real, key);
         if (m == null) throw new NullPointerException("model location");
-        ModelResourceLocation side = ModelLocationCompat.sideLoaded(m);
-        if (side != null && !real.containsKey(m)) m = side; // a model the mod side-loaded under this name lives under its standalone record
         written();
         return real.put(m, value);
     }

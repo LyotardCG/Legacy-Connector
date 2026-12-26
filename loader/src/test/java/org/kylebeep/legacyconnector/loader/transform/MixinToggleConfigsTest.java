@@ -143,6 +143,64 @@ class MixinToggleConfigsTest implements Opcodes {
         assertArrayEquals(MessageDigest.getInstance("SHA-256").digest(), digest(plain), "jars without toggles add nothing");
     }
 
+    /** Booter 1.7: {@code mixinJson} names the config, {@code condition} may ask for false, repeated compat handlings lie in another container. */
+    @Test
+    void mixinJsonNamesTheConfig() throws Exception {
+        ClassNode c = configClass();
+        c.fields.clear();
+        c.fields.add(json("on", "mixins.mod.on.json", true, null));
+        c.fields.add(json("off", "mixins.mod.off.json", false, null));
+        c.fields.add(json("inverted", "mixins.mod.inverted.json", true, "FALSE"));
+        c.fields.add(json("number", "mixins.mod.number.json", true, "GREATER"));
+        FieldNode two = json("twoMods", "mixins.mod.two.json", true, null);
+        AnnotationNode container = new AnnotationNode("Lfermiumbooter/annotations/MixinConfig$CompatHandlingContainer;");
+        List<AnnotationNode> handlings = new java.util.ArrayList<>();
+        for (String mod : List.of("one", "other")) {
+            AnnotationNode h = new AnnotationNode(COMPAT);
+            h.values = new java.util.ArrayList<>(List.of("modid", mod, "desired", true));
+            handlings.add(h);
+        }
+        container.values = new java.util.ArrayList<>(List.of("value", handlings));
+        two.visibleAnnotations.add(container);
+        c.fields.add(two);
+        // through bytes, as from a jar
+        ClassWriter w = new ClassWriter(0);
+        c.accept(w);
+        Path jar = dir.resolve("json.jar");
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(jar))) {
+            zip.putNextEntry(new ZipEntry("mixins.mod.on.json"));
+            zip.write("{\"package\":\"mod.mixin\"}".getBytes(StandardCharsets.UTF_8));
+            zip.putNextEntry(new ZipEntry("mod/config/ModConfig.class"));
+            zip.write(w.toByteArray());
+        }
+        ClassNode read = new ClassNode();
+        new org.objectweb.asm.ClassReader(w.toByteArray()).accept(read, 0);
+        List<MixinToggleConfigs.Group> groups = MixinToggleConfigs.scan(List.of(read));
+
+        MixinToggleConfigs.configure(dir);
+        assertEquals(Map.of("mixins.mod.on.json", true, "mixins.mod.off.json", false, "mixins.mod.inverted.json", true, "mixins.mod.number.json", true,
+                "mixins.mod.two.json", false), MixinToggleConfigs.decide(groups, id -> id.equals("one")), "defaults; the second wanted mod is missing");
+        byte[] defaults = digest(jar);
+
+        Files.createDirectories(dir.resolve("config"));
+        Files.writeString(dir.resolve("config/examplemod.cfg"), "B:on=false\nB:off=true\nB:inverted=true\n", StandardCharsets.UTF_8);
+        MixinToggleConfigs.configure(dir);
+        assertEquals(Map.of("mixins.mod.on.json", false, "mixins.mod.off.json", true, "mixins.mod.inverted.json", false, "mixins.mod.number.json", true,
+                "mixins.mod.two.json", true), MixinToggleConfigs.decide(groups, id -> true));
+        assertFalse(java.util.Arrays.equals(defaults, digest(jar)), "the values are part of the translation key");
+    }
+
+    private static FieldNode json(String name, String config, boolean def, String condition) {
+        FieldNode f = field(name, null, null, null, def, null);
+        List<Object> values = f.visibleAnnotations.get(0).values;
+        values.addAll(List.of("mixinJson", config, "earlyMixin", ""));
+        if (condition != null) {
+            values.add("condition");
+            values.add(new String[] {"Lfermiumbooter/annotations/MixinConfig$Condition;", condition});
+        }
+        return f;
+    }
+
     private static byte[] digest(Path jar) throws Exception {
         MessageDigest md = MessageDigest.getInstance("SHA-256");
         MixinToggleConfigs.updateDigest(md, jar);

@@ -11,14 +11,18 @@ import java.util.List;
 import legacyconnector.v1_7_10.net.minecraft.block.Block;
 import legacyconnector.v1_7_10.net.minecraft.block.material.Material;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.kylebeep.legacyconnector.GameForTests;
 
 /**
- * The 1.6.4 id tables over a registry without the game ({@link Ids#useForTest}): claims by constructor id, the mirrored
+ * The 1.6.4 id tables over a registry of their own ({@link Ids#useForTest}): claims by constructor id, the mirrored
  * {@code blocksList}/{@code itemsList} arrays, ids of unclaimed objects, nulling an entry to replace a vanilla block, and the
  * "is this config id free" checks mods make before choosing an id.
  */
+@org.junit.jupiter.api.extension.ExtendWith(org.kylebeep.legacyconnector.NumberTablesReset.class)
 class IdsTest {
     private static final IdRegistry.Resolver NO_OBJECTS = new IdRegistry.Resolver() {
         public Object block(String n) { return null; }
@@ -35,6 +39,17 @@ class IdsTest {
     }
 
     private List<String> log;
+
+    /** Items and blocks need the game's registries: without them this class fails when it runs first, and every later test that needs a block with it. */
+    @AfterAll
+    static void leaveNoTables() {
+        Ids.forgetForTest();
+    }
+
+    @BeforeAll
+    static void boot() {
+        GameForTests.boot();
+    }
 
     @BeforeEach
     void freshTables() {

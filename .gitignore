@@ -50,6 +50,9 @@ Thumbs.db
 /1.12.2 test mods/
 /test-mods-147/
 /test-mods-125/
+/test-mods-11/
+/test-mods-10/
+/test-mods-1x-cache/
 /test-mods-1201/
 /test-mods-1201-libs/
 /test-mods-1201-terramity/
@@ -85,5 +88,6 @@ test-mods-audit/
 /test-mods-tic/
 /test-mods-1171/
 /test-mods-atm6/
-/test-mods-1152/
 /test-mods-1144/
+/test-mods-1152/
+/test-mods-fabric-1201/

@@ -224,6 +224,18 @@ class UnpackedArchivesTest {
     }
 
     @Test
+    void entriesReadIntoMemoryCountToo() throws IOException {
+        ArchiveBudget budget = new ArchiveBudget(100, 250);
+        assertEquals(100, budget.read(new ByteArrayInputStream(new byte[100])).length);
+        assertEquals(100, budget.read(new ByteArrayInputStream(new byte[100])).length);
+        assertEquals(50, budget.read(new ByteArrayInputStream(new byte[50])).length, "exactly what is left");
+        assertEquals(0, budget.read(new ByteArrayInputStream(new byte[0])).length);
+        assertThrows(ArchiveBudget.LimitException.class, () -> budget.read(new ByteArrayInputStream(new byte[1])), "archive total");
+        assertThrows(ArchiveBudget.LimitException.class, () -> budget.read(new ByteArrayInputStream(new byte[1])), "and it stays used up");
+        assertThrows(ArchiveBudget.LimitException.class, () -> new ArchiveBudget(100, 250).read(new ByteArrayInputStream(new byte[101])), "one entry");
+    }
+
+    @Test
     void theLimitsLeaveRoomForTheLargestRealMods() {
         assertTrue(ArchiveBudget.MAX_ENTRY >= 2L * 385_736_381L, "Pixelmon 1.12.2 8.4.3");
         assertTrue(ArchiveBudget.MAX_ARCHIVE >= ArchiveBudget.MAX_ENTRY);

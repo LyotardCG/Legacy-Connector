@@ -123,7 +123,7 @@ public abstract class SpriteLoaderLegacy1201Mixin {
         NativeImage nativeimage = lc$image(location, resource);
         if (nativeimage == null) return null;
         FrameSize framesize = animationmetadatasection.calculateFrameSize(nativeimage.getWidth(), nativeimage.getHeight());
-        framesize = lc$legacyFrameSize(location, resource, framesize);
+        framesize = lc$legacyFrameSize(location, resource, framesize, nativeimage);
         if (framesize == null) {
             nativeimage.close();
             return null;
@@ -142,7 +142,7 @@ public abstract class SpriteLoaderLegacy1201Mixin {
      */
     @Unique
     @Nullable
-    private static FrameSize lc$legacyFrameSize(ResourceLocation location, Resource resource, FrameSize framesize) {
+    private static FrameSize lc$legacyFrameSize(ResourceLocation location, Resource resource, FrameSize framesize, NativeImage image) {
         Object[] sprite = LC$SPRITE.get();
         if (sprite == null || !(sprite[2] instanceof LegacyAtlasPoints1192 atlas)) return framesize;
         LegacySpriteInfo1192 info;
@@ -155,8 +155,9 @@ public abstract class SpriteLoaderLegacy1201Mixin {
             }
             return framesize;
         }
-        // a size of -1: pieces a mod queued in the texture's place; the texture itself keeps its own frame size
-        return info == null ? null : info.width <= 0 || info.height <= 0 ? framesize : new FrameSize(info.width, info.height);
+        // a size of -1: pieces a mod queued take the texture's place (LegacyAtlasPoints1192.legacyconnector$entries); its image, which may fit no frame size, is
+        // read whole
+        return info == null ? null : info.width <= 0 || info.height <= 0 ? new FrameSize(image.getWidth(), image.getHeight()) : new FrameSize(info.width, info.height);
     }
 
     /**
@@ -172,7 +173,7 @@ public abstract class SpriteLoaderLegacy1201Mixin {
         LegacyAtlasPoints1192 atlas = lc$legacyAtlas();
         if (atlas == null) return stitched;
         List<TextureAtlasSprite> before = new ArrayList<>(stitched.values());
-        List<TextureAtlasSprite> after = atlas.legacyconnector$loadedSprites(new ArrayList<>(before), stitcher, mipLevel);
+        List<TextureAtlasSprite> after = atlas.legacyconnector$loadedSprites(new ArrayList<>(before), stitcher, width, height, mipLevel);
         if (after == null || after.size() != before.size()) return stitched;
         Map<ResourceLocation, TextureAtlasSprite> out = new HashMap<>(stitched);
         for (int i = 0; i < before.size(); i++) {

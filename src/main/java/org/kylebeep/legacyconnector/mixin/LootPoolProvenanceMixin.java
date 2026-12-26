@@ -25,4 +25,11 @@ public abstract class LootPoolProvenanceMixin {
             LootPoolProvenance1122.exit();
         }
     }
+
+    /** The same call in the older 21.1 builds, whose event has no registries yet (read from 21.1.127 and 21.1.172). */
+    @WrapOperation(method = "lambda$deserialize$3", at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/event/EventHooks;loadLootTable(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/world/level/storage/loot/LootTable;)Lnet/minecraft/world/level/storage/loot/LootTable;", remap = false), require = 0)
+    private LootTable legacyconnector$captureLootSourceOldBuild(ResourceLocation id, LootTable table, Operation<LootTable> original) {
+        LootPoolProvenance1122.capture(table);
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.LootNullEntries1201.dropNullEntries(id, original.call(id, table));
+    }
 }

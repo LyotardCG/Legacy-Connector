@@ -13,6 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Static replacements for Forge 1.20.1 methods that NeoForge 1.21.1's classes do not have. The translator
@@ -253,7 +254,7 @@ public final class ForgeApi1201 {
         }
         java.util.function.Consumer<T> guarded = org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.guard(org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.activeMod(), listener);
         if (type == net.neoforged.bus.api.Event.class || !java.lang.reflect.Modifier.isAbstract(type.getModifiers())) {
-            bus.addListener(priority, receiveCanceled, (Class<T>) type, guarded);
+            org.kylebeep.legacyconnector.v1_20_1.ScreenBackgrounds1201.addListener(bus, priority, receiveCanceled, (Class<T>) type, guarded, listener);
             return;
         }
         java.util.List<Class<? extends net.neoforged.bus.api.Event>> types = concreteEvents((Class<? extends net.neoforged.bus.api.Event>) type);
@@ -261,7 +262,7 @@ public final class ForgeApi1201 {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Events").debug("Listener for {} not added: no concrete subclass of it on this side", type.getName());
             return;
         }
-        for (Class<? extends net.neoforged.bus.api.Event> t : types) bus.addListener(priority, receiveCanceled, (Class) t, (java.util.function.Consumer) guarded);
+        for (Class<? extends net.neoforged.bus.api.Event> t : types) org.kylebeep.legacyconnector.v1_20_1.ScreenBackgrounds1201.addListener(bus, priority, receiveCanceled, t, guarded, listener);
     }
 
     /** The event class a listener lambda or method reference takes (the way NeoForge's own {@code addListener(Consumer)} finds it), or null when it cannot be read. */
@@ -306,13 +307,13 @@ public final class ForgeApi1201 {
         try {
             if (java.lang.reflect.Modifier.isAbstract(type.getModifiers())) {
                 for (Class<? extends net.neoforged.bus.api.Event> concrete : concreteEvents(type.asSubclass(net.neoforged.bus.api.Event.class))) {
-                    bus.addListener(priority, receiveCanceled, (Class) concrete,
+                    org.kylebeep.legacyconnector.v1_20_1.ScreenBackgrounds1201.addListener(bus, priority, receiveCanceled, concrete,
                             (java.util.function.Consumer) org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.guard(
-                                    org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.activeMod(), (java.util.function.Consumer) listener));
+                                    org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.activeMod(), (java.util.function.Consumer) listener), listener);
                 }
             } else {
-                bus.addListener(priority, receiveCanceled, (Class) type, (java.util.function.Consumer) org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.guard(
-                        org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.activeMod(), (java.util.function.Consumer) listener));
+                org.kylebeep.legacyconnector.v1_20_1.ScreenBackgrounds1201.addListener(bus, priority, receiveCanceled, (Class) type, (java.util.function.Consumer) org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.guard(
+                        org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.activeMod(), (java.util.function.Consumer) listener), listener);
             }
         } catch (IllegalArgumentException e) {
             if (!wrongBus(e)) throw e;
@@ -468,7 +469,7 @@ public final class ForgeApi1201 {
     /** A register event handler goes through the guarded path, which keeps Forge 1.20.1's register event order (RegisterOrder1201). */
     private static boolean hasRegisterEventSubscriber(Class<?> type) {
         for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
-            for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+            for (java.lang.reflect.Method m : Declared.methods(c)) {
                 if (m.getParameterCount() == 1 && m.getParameterTypes()[0] == net.neoforged.neoforge.registries.RegisterEvent.class
                         && m.isAnnotationPresent(net.neoforged.bus.api.SubscribeEvent.class)) return true;
             }
@@ -478,7 +479,7 @@ public final class ForgeApi1201 {
 
     private static boolean hasSubscriber(Class<?> type) {
         for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
-            for (java.lang.reflect.Method m : c.getDeclaredMethods()) if (m.isAnnotationPresent(net.neoforged.bus.api.SubscribeEvent.class)) return true;
+            for (java.lang.reflect.Method m : Declared.methods(c)) if (m.isAnnotationPresent(net.neoforged.bus.api.SubscribeEvent.class)) return true;
         }
         return false;
     }
@@ -517,6 +518,7 @@ public final class ForgeApi1201 {
     /** {@code IEventBus.unregister(target)} of a translated mod: the target may be registered again afterwards, as in Forge. */
     public static void busUnregister(net.neoforged.bus.api.IEventBus bus, Object target) {
         org.kylebeep.legacyconnector.v1_20_1.Subscriptions1201.release(bus, target);
+        org.kylebeep.legacyconnector.v1_20_1.ScreenBackgrounds1201.unregistered(target);
         bus.unregister(target);
     }
 
@@ -556,7 +558,7 @@ public final class ForgeApi1201 {
                             ? concreteEvents((Class<? extends net.neoforged.bus.api.Event>) eventType) : java.util.List.of((Class<? extends net.neoforged.bus.api.Event>) eventType);
                     for (Class<? extends net.neoforged.bus.api.Event> t : types) {
                         try {
-                            bus.addListener(priority, receiveCanceled, (Class) t, (java.util.function.Consumer) org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.guard(
+                            org.kylebeep.legacyconnector.v1_20_1.ScreenBackgrounds1201.addListener(bus, priority, receiveCanceled, t, (java.util.function.Consumer) org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.guard(
                                     org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.activeMod(), (java.util.function.Consumer) event -> {
                                 try {
                                     mh.invoke(event);
@@ -565,7 +567,7 @@ public final class ForgeApi1201 {
                                 } catch (Throwable ex) {
                                     throw new RuntimeException(ex);
                                 }
-                            }));
+                            }), target);
                             bound++;
                         } catch (IllegalArgumentException ignored) {
                             // an event of the other bus: Forge never delivered it here either
@@ -584,7 +586,7 @@ public final class ForgeApi1201 {
     private static void busRegister0(net.neoforged.bus.api.IEventBus bus, Object target) {
         if (copyOnGameBus(bus, target)) return;
         // a config event handler goes through the per-method wrapper (it tolerates the config read at the unload, see registerEachMethod)
-        for (java.lang.reflect.Method m : target.getClass().getMethods()) {
+        for (java.lang.reflect.Method m : Declared.publicMethods(target.getClass())) {
             if (m.getParameterCount() == 1 && m.getAnnotation(net.neoforged.bus.api.SubscribeEvent.class) != null
                     && m.getParameterTypes()[0] == net.neoforged.fml.event.config.ModConfigEvent.class) {
                 registerEachMethod(bus, target);
@@ -614,8 +616,18 @@ public final class ForgeApi1201 {
             onModBus(bus, target);
             return;
         }
+        // a handler of the HUD's events is wrapped (none comes while the HUD is hidden); the bus itself would call it always
+        for (java.lang.reflect.Method m : listenerCandidates(listenerType, target instanceof Class<?>)) {
+            if (m.getParameterCount() == 1 && m.getAnnotation(net.neoforged.bus.api.SubscribeEvent.class) != null
+                    && org.kylebeep.legacyconnector.core.client.HudShown.isHudEvent(m.getParameterTypes()[0])) {
+                registerEachMethod(bus, target);
+                onModBus(bus, target);
+                return;
+            }
+        }
         try {
             bus.register(target);
+            org.kylebeep.legacyconnector.v1_20_1.ScreenBackgrounds1201.registered(bus, target);
             onModBus(bus, target);
         } catch (IllegalArgumentException e) {
             String message = e.getCause() != null && e.getCause().getMessage() != null ? e.getCause().getMessage() : e.getMessage();
@@ -710,14 +722,14 @@ public final class ForgeApi1201 {
      * of the class and its supertypes.
      */
     static java.util.List<java.lang.reflect.Method> listenerCandidates(Class<?> type, boolean isClass) {
-        if (isClass) return java.util.Arrays.asList(type.getMethods());
+        if (isClass) return java.util.Arrays.asList(Declared.publicMethods(type));
         // one method per signature, as Forge's getMethods() gave: a subclass that overrides an @SubscribeEvent method of its parent (Apotheosis's
         // ModularDeferredHelper.register over Placebo's DeferredHelper.register) had a listener for each declaration, and the parent's Method, invoked on the
         // instance, dispatched to the override again: every RegisterEvent reached it twice ("Adding duplicate key"). The most derived declaration is kept, or
         // the parent's when only the parent carries the annotation (invoking it still reaches the override, as on Forge). Private methods override nothing.
         java.util.Map<String, java.lang.reflect.Method> bySignature = new java.util.LinkedHashMap<>();
         for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
-            for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+            for (java.lang.reflect.Method m : Declared.methods(c)) {
                 if (m.isBridge() || m.isSynthetic()) continue;
                 String key = (java.lang.reflect.Modifier.isPrivate(m.getModifiers()) ? c.getName() + "#" : "") + m.getName()
                         + java.util.Arrays.toString(m.getParameterTypes());
@@ -761,7 +773,7 @@ public final class ForgeApi1201 {
                     java.util.function.Consumer guarded = (java.util.function.Consumer) (bus == net.neoforged.neoforge.common.NeoForge.EVENT_BUS
                             ? org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.guardGame(mod, callback)
                             : org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.guard(mod, callback));
-                    bus.addListener(sub.priority(), sub.receiveCanceled(), (Class) t, guarded);
+                    org.kylebeep.legacyconnector.v1_20_1.ScreenBackgrounds1201.addListener(bus, sub.priority(), sub.receiveCanceled(), t, guarded, target);
                 } catch (IllegalArgumentException ignored) {
                     // an event of the other bus: Forge never delivered it here either
                 }
@@ -803,7 +815,14 @@ public final class ForgeApi1201 {
         }
         java.net.URL where = base.getProtectionDomain().getCodeSource() == null ? null : base.getProtectionDomain().getCodeSource().getLocation();
         if (where != null) {
-            try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(java.nio.file.Path.of(where.toURI()).toFile())) {
+            java.nio.file.Path path = java.nio.file.Path.of(where.toURI());
+            if (java.nio.file.Files.isDirectory(path)) {
+                try (var walk = java.nio.file.Files.walk(path)) {
+                    walk.filter(p -> p.toString().endsWith(".class")).forEach(p -> names.add(path.relativize(p).toString().replace(java.io.File.separatorChar, '/')));
+                }
+                return names;
+            }
+            try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(path.toFile())) {
                 var entries = zip.entries();
                 while (entries.hasMoreElements()) names.add(entries.nextElement().getName());
             }
@@ -815,7 +834,8 @@ public final class ForgeApi1201 {
 
     /**
      * Forge let a handler listen to an abstract event class (every subclass is delivered: {@code ExplosionEvent}, {@code PlayerEvent}, {@code AdvancementEvent});
-     * NeoForge refuses it. The concrete subclasses in the jar the class comes from are found once and the handler is registered for each.
+     * NeoForge refuses it. The concrete subclasses of all loaded mods are found once and the handler is registered for each
+     * ({@link org.kylebeep.legacyconnector.v1_20_1.ParentEvents1201}).
      */
     /**
      * Whether a class file of the base's jar may hold a concrete subclass worth loading: NeoForge's event packages and the base's own. On a dedicated server
@@ -828,21 +848,26 @@ public final class ForgeApi1201 {
         return !dedicatedServer || !(entry.startsWith("net/neoforged/neoforge/client/") || entry.contains("/client/"));
     }
 
-    @SuppressWarnings("unchecked")
     public static java.util.List<Class<? extends net.neoforged.bus.api.Event>> concreteEvents(Class<? extends net.neoforged.bus.api.Event> abstractType) {
         return CONCRETE.computeIfAbsent(abstractType, base -> {
-            java.util.List<Class<? extends net.neoforged.bus.api.Event>> out = new java.util.ArrayList<>();
-            // the base's own package too: the layer's abstract facade events (TickEvent, RenderGuiOverlayEvent) keep their subclasses beside them
-            String own = base.getPackageName().replace('.', '/') + "/";
+            java.util.List<Class<?>> found = new java.util.ArrayList<>();
             net.neoforged.api.distmarker.Dist dist = net.neoforged.fml.loading.FMLEnvironment.dist;
             boolean server = dist != null && !dist.isClient();
             try {
-                for (String n : classNames(base)) {
-                    if (!subclassCandidate(n, own, server)) continue;
-                    String cn = n.substring(0, n.length() - 6).replace('/', '.');
+                java.util.Collection<String> below = org.kylebeep.legacyconnector.v1_20_1.ParentEvents1201.below(base);
+                java.util.Collection<String> names = below;
+                if (below == null) {
+                    // not in a scanned mod: the entries of the class's own jar and the layer's Forge events
+                    names = new java.util.ArrayList<>();
+                    // the base's own package too: the layer's abstract facade events (TickEvent, RenderGuiOverlayEvent) keep their subclasses beside them
+                    String own = base.getPackageName().replace('.', '/') + "/";
+                    for (String n : classNames(base)) if (subclassCandidate(n, own, server)) names.add(n.substring(0, n.length() - 6));
+                    for (String n : classNames(ForgeApi1201.class)) if (subclassCandidate(n, LAYER_EVENTS, server)) names.add(n.substring(0, n.length() - 6));
+                }
+                for (String n : names) {
+                    if (below != null && server && !subclassCandidate(n + ".class", "", true)) continue;
                     try {
-                        Class<?> c = Class.forName(cn, false, base.getClassLoader());
-                        if (base.isAssignableFrom(c) && c != base && !java.lang.reflect.Modifier.isAbstract(c.getModifiers()) && !c.isInterface()) out.add((Class<? extends net.neoforged.bus.api.Event>) c);
+                        found.add(Class.forName(n.replace('/', '.'), false, base.getClassLoader()));
                     } catch (Throwable ignored) {
                         // a client class on a server and the like: not an event this side can get
                     }
@@ -850,9 +875,11 @@ public final class ForgeApi1201 {
             } catch (Exception e) {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Events").warn("Could not list the subclasses of {}: {}", base.getName(), e.toString());
             }
-            return out;
+            return org.kylebeep.legacyconnector.v1_20_1.ParentEvents1201.registered(abstractType, found);
         });
     }
+
+    private static final String LAYER_EVENTS = "legacyconnector/v1_20_1/net/minecraftforge/";
 
     /**
      * Forge 1.20.1 let an object on the Forge bus hold handlers of mod bus events (Twigs' {@code BuildCreativeModeTabContentsEvent} listener); NeoForge
@@ -900,7 +927,7 @@ public final class ForgeApi1201 {
         net.neoforged.bus.api.IEventBus modBus = legacyconnector.v1_20_1.net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.activeContainer(net.neoforged.fml.ModLoadingContext.get()).getEventBus();
         boolean isClass = target instanceof Class<?>;
         Class<?> type = isClass ? (Class<?>) target : target.getClass();
-        for (java.lang.reflect.Method method : isClass ? type.getMethods() : type.getDeclaredMethods()) { // a Class: public only, as Forge (listenerCandidates)
+        for (java.lang.reflect.Method method : isClass ? Declared.publicMethods(type) : Declared.methods(type)) { // a Class: public only, as Forge (listenerCandidates)
             net.neoforged.bus.api.SubscribeEvent sub = method.getAnnotation(net.neoforged.bus.api.SubscribeEvent.class);
             if (sub == null || method.getParameterCount() != 1 || !net.neoforged.bus.api.Event.class.isAssignableFrom(method.getParameterTypes()[0])) continue;
             boolean isStatic = java.lang.reflect.Modifier.isStatic(method.getModifiers());
@@ -931,7 +958,7 @@ public final class ForgeApi1201 {
             // Forge delivered every subclass's event to a listener of an abstract one (BlockUI's RenderGuiOverlayEvent handler); NeoForge refuses the type
             java.util.List<Class<? extends net.neoforged.bus.api.Event>> types = java.lang.reflect.Modifier.isAbstract(eventType.getModifiers())
                     ? concreteEvents(eventType) : java.util.List.of(eventType);
-            for (Class<? extends net.neoforged.bus.api.Event> t : types) where.addListener(sub.priority(), sub.receiveCanceled(), (Class) t, (java.util.function.Consumer) listener);
+            for (Class<? extends net.neoforged.bus.api.Event> t : types) org.kylebeep.legacyconnector.v1_20_1.ScreenBackgrounds1201.addListener(where, sub.priority(), sub.receiveCanceled(), t, listener, target);
             if (modEvent) ROUTED.computeIfAbsent(target, k -> new java.util.ArrayList<>()).add(listener);
         }
     }
@@ -1033,6 +1060,7 @@ public final class ForgeApi1201 {
     /** The value a deferred register's entry supplied, as the 1.21.1 registry holds it (see {@link #drRegister}). */
     @SuppressWarnings({"unchecked", "rawtypes"})
     static Object deferredValue(net.minecraft.resources.ResourceKey registryKey, Object value) {
+        value = org.kylebeep.legacyconnector.v1_15_2.migrate.LegacyStructures1152.entry(registryKey, value);
         if (value instanceof String texture && registryKey.equals(net.minecraft.core.registries.Registries.DECORATED_POT_PATTERN)) return legacyCodecValue(registryKey, texture);
         // a Forge 1.18.2 loot modifier serializer (JSON read/write) is registered as its map codec, as on the registry's own register path
         if (net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS.equals(registryKey)) {
@@ -1067,7 +1095,7 @@ public final class ForgeApi1201 {
             throw new IllegalStateException(why);
         }
         org.slf4j.LoggerFactory.getLogger("LegacyConnector/Registry").error(
-                "Legacy Connector: {} entry {} could not be created on 1.21.1, a plain stand-in keeps its id so the rest of the mod loads: {}",
+                "Legacy Connector: {} entry {} " + org.kylebeep.legacyconnector.v1_20_1.migrate.FailureAttribution1201.STAND_IN + ": {}",
                 registry.location(), id, why.toString(), why);
         // the player sees missing content, not an error: the report lists every id that is only a stand-in
         ResourceLocation rl = ResourceLocation.tryParse(id);
@@ -1138,6 +1166,7 @@ public final class ForgeApi1201 {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static Object legacyCodecValue(net.minecraft.resources.ResourceKey key, Object value) {
+        value = org.kylebeep.legacyconnector.v1_15_2.migrate.LegacyStructures1152.entry(key, value);
         // 1.20.1's decorated pot pattern registry held the texture name (a String); 1.21.1 holds DecoratedPotPattern(assetId)
         if (value instanceof String texture && net.minecraft.core.registries.Registries.DECORATED_POT_PATTERN.equals(key)) {
             return new net.minecraft.world.level.block.entity.DecoratedPotPattern(ResourceLocation.parse(texture));
@@ -1244,6 +1273,10 @@ public final class ForgeApi1201 {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void registerEventValue(RegisterEvent event, net.minecraft.resources.ResourceKey key, ResourceLocation id, Supplier supplier) {
         if (!event.getRegistryKey().equals(key)) return; // NeoForge's register does nothing for the other registries either (the supplier is not called)
+        if (org.kylebeep.legacyconnector.v1_20_1.migrate.DataDrivenEntries1201.EVENT_KEYS.contains(key)) {
+            org.kylebeep.legacyconnector.v1_20_1.migrate.DataDrivenEntries1201.record(key, id, supplier);
+            return;
+        }
         Object value;
         try {
             value = legacyCodecValue(key, supplier.get());
@@ -1264,6 +1297,11 @@ public final class ForgeApi1201 {
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void registerEventHelper(RegisterEvent event, net.minecraft.resources.ResourceKey key, java.util.function.Consumer consumer) {
+        if (org.kylebeep.legacyconnector.v1_20_1.migrate.DataDrivenEntries1201.EVENT_KEYS.contains(key)) {
+            RegisterEvent.RegisterHelper recording = (id, value) -> org.kylebeep.legacyconnector.v1_20_1.migrate.DataDrivenEntries1201.record(key, (ResourceLocation) id, () -> value);
+            if (event.getRegistryKey().equals(key)) consumer.accept(recording);
+            return;
+        }
         java.util.function.Consumer<RegisterEvent.RegisterHelper> wrapped = helper -> {
             int[] calls = {0};
             RegisterEvent.RegisterHelper converting = (id, value) -> {
@@ -1325,7 +1363,7 @@ public final class ForgeApi1201 {
     private static Class<?> genericListenerType(Consumer<?> handler) {
         try {
             Class<?> resolver = Class.forName("net.jodah.typetools.TypeResolver", false, net.neoforged.bus.api.IEventBus.class.getClassLoader());
-            Object type = resolver.getMethod("resolveRawArgument", Class.class, Class.class).invoke(null, Consumer.class, handler.getClass());
+            Object type = Declared.publicMethod(resolver, "resolveRawArgument", Class.class, Class.class).invoke(null, Consumer.class, handler.getClass());
             if (type instanceof Class<?> c && net.neoforged.bus.api.Event.class.isAssignableFrom(c) && c != net.neoforged.bus.api.Event.class) return c;
         } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
             // no resolver or an unresolvable lambda: the attach event, as before
@@ -1351,7 +1389,7 @@ public final class ForgeApi1201 {
         // never called it (Titanium subscribes its registry handlers on either bus); NeoForge's game bus refuses it
         if (net.neoforged.fml.event.IModBusEvent.class.isAssignableFrom(type) && bus == net.neoforged.neoforge.common.NeoForge.EVENT_BUS) return;
         bus.addListener(priority, receiveCancelled, type, (Consumer) (Object event) -> {
-            // the attach event is generic too, but its type is the object's own class: filtered by the object, as Forge's type hierarchy did
+            // the attach event is generic too, but filtered by the object: a mod may name a class below the event's type
             if (event instanceof legacyconnector.v1_20_1.net.minecraftforge.event.AttachCapabilitiesEvent<?> attach) {
                 if (!filter.isInstance(attach.getObject())) return;
             } else if (event instanceof legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.IGenericEvent<?> generic && generic.getGenericType() != filter
@@ -1367,7 +1405,7 @@ public final class ForgeApi1201 {
      */
     public static boolean genericMismatch(Object event, String typeName) {
         if (!(event instanceof legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.IGenericEvent<?> generic)) return false;
-        // the attach event's type is the object's own class, not the declared one: its handlers have their own guard (AttachGuards1201)
+        // the attach event is for a base class, not always the declared one: its handlers have their own guard (AttachGuards1201)
         if (event instanceof legacyconnector.v1_20_1.net.minecraftforge.event.AttachCapabilitiesEvent<?>) return false;
         return !(generic.getGenericType() instanceof Class<?> c && c.getName().equals(typeName)) && !sameGenericType(generic.getGenericType(), typeName);
     }
@@ -1543,6 +1581,10 @@ public final class ForgeApi1201 {
     /** Forge's {@code Event.setResult}: kept per event object; the events the layer posts itself read it, NeoForge's own events have their own result types. */
     public static void eventSetResult(Object event, legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result result) {
         RESULTS.put(event, result);
+        if (event instanceof legacyconnector.v1_20_1.net.minecraftforge.event.entity.player.EntityItemPickupEvent pickup) {
+            // ALLOW on an item meant for another player followed the rule of the mod's own Minecraft version (PlayerItemEvents1201.mayTake)
+            pickup.lc$resultFrom = org.kylebeep.legacyconnector.util.LegacyCallers.callerWrittenFor();
+        }
     }
 
     public static legacyconnector.v1_20_1.net.minecraftforge.eventbus.api.Event$Result eventGetResult(Object event) {
@@ -1978,60 +2020,46 @@ public final class ForgeApi1201 {
     }
 
     public static net.neoforged.neoforge.fluids.capability.templates.FluidTank tankRead(net.neoforged.neoforge.fluids.capability.templates.FluidTank tank, net.minecraft.nbt.CompoundTag tag) {
-        return tank.readFromNBT(registries(), tag);
+        return !org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyFluidTag.plainRead(tank) ? tank.readFromNBT(registries(), tag) : superTankRead(tank, tag);
     }
 
     public static net.minecraft.nbt.CompoundTag tankWrite(net.neoforged.neoforge.fluids.capability.templates.FluidTank tank, net.minecraft.nbt.CompoundTag tag) {
-        return tank.writeToNBT(registries(), tag);
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyFluidTag.plainWrite(tank) ? superTankWrite(tank, tag) : tank.writeToNBT(registries(), tag);
     }
 
     /** {@code super.readFromNBT(tag)} of a mod's FluidTank subclass: Forge's base read the stack from the tag itself (1.20.1 keys), never virtually. */
     public static net.neoforged.neoforge.fluids.capability.templates.FluidTank superTankRead(net.neoforged.neoforge.fluids.capability.templates.FluidTank tank, net.minecraft.nbt.CompoundTag tag) {
-        tank.setFluid(fluidLoad(tag));
+        tank.setFluid(org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyFluidTag.readTank(tag, registries()));
         return tank;
     }
 
     /** {@code super.writeToNBT(tag)} of a mod's FluidTank subclass: the stack written into the given tag (1.20.1 keys), the tag returned. */
     public static net.minecraft.nbt.CompoundTag superTankWrite(net.neoforged.neoforge.fluids.capability.templates.FluidTank tank, net.minecraft.nbt.CompoundTag tag) {
-        return fluidWriteToNBT(tank.getFluid(), tag);
+        return fluidWriteToNBT(org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyFluidTag.stored(tank), tag);
     }
 
+    /** Forge's {@code FluidStack.writeToNBT(tag)}, see {@code LegacyFluidTag}. */
     public static net.minecraft.nbt.CompoundTag fluidWriteToNBT(net.neoforged.neoforge.fluids.FluidStack stack, net.minecraft.nbt.CompoundTag tag) {
-        if (stack.isEmpty()) return tag; // 1.21.1 refuses to encode an empty stack; 1.20.1 wrote an empty tag
-        net.minecraft.nbt.Tag saved = stack.save(registries(), tag);
-        // CoFH (and other Forge callers) pass a tag to fill and ignore the return value.
-        // NeoForge's codec returns a new tag, so preserve the old in-place contract.
-        if (saved instanceof net.minecraft.nbt.CompoundTag compound && compound != tag) tag.merge(compound);
-        return tag;
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyFluidTag.write(stack, tag, registries());
     }
 
+    /** Forge's {@code FluidStack.loadFluidStackFromNBT(tag)}, see {@code LegacyFluidTag}. */
     public static net.neoforged.neoforge.fluids.FluidStack fluidLoad(net.minecraft.nbt.CompoundTag tag) {
-        // 1.20.1 loadFluidStackFromNBT answered EMPTY, silently, for a tag without a fluid (a tank's own tag with only capacity/slot keys: CoFH Core's FluidStorageCoFH.read);
-        // 1.21.1 logs "Tried to load invalid fluid" on every such read, per tank per packet
-        if (tag == null || !tag.contains("id")) {
-            if (tag != null && tag.contains("FluidName", 8)) { // a 1.20.1 world's own format: FluidName + Amount
-                net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.tryParse(tag.getString("FluidName"));
-                var fluid = id == null ? null : net.minecraft.core.registries.BuiltInRegistries.FLUID.getOptional(id).orElse(null);
-                if (fluid == null || fluid == net.minecraft.world.level.material.Fluids.EMPTY) return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-                return new net.neoforged.neoforge.fluids.FluidStack(fluid, tag.getInt("Amount"));
-            }
-            return net.neoforged.neoforge.fluids.FluidStack.EMPTY;
-        }
-        return net.neoforged.neoforge.fluids.FluidStack.parseOptional(registries(), tag);
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyFluidTag.read(tag, registries());
     }
 
+    /** {@code stack.writeToPacket(buf)}: mods also write into a plain buffer of their own (Ender IO's synced slots), which gets the current registries. */
     public static void fluidWriteToPacket(net.neoforged.neoforge.fluids.FluidStack stack, net.minecraft.network.FriendlyByteBuf buf) {
-        net.neoforged.neoforge.fluids.FluidStack.OPTIONAL_STREAM_CODEC.encode((net.minecraft.network.RegistryFriendlyByteBuf) buf, stack);
+        net.neoforged.neoforge.fluids.FluidStack.OPTIONAL_STREAM_CODEC.encode(org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext.registryBuf(buf), stack);
     }
 
     public static net.neoforged.neoforge.fluids.FluidStack fluidReadFromPacket(net.minecraft.network.FriendlyByteBuf buf) {
-        return net.neoforged.neoforge.fluids.FluidStack.OPTIONAL_STREAM_CODEC.decode((net.minecraft.network.RegistryFriendlyByteBuf) buf);
+        return net.neoforged.neoforge.fluids.FluidStack.OPTIONAL_STREAM_CODEC.decode(org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext.registryBuf(buf));
     }
 
-    /** A fluid stack's NBT is its {@code CUSTOM_DATA} component; the compound handed out is a copy (changes need {@code setTag}). */
+    /** A fluid stack's NBT is its {@code CUSTOM_DATA} component; the compound handed out writes through to it ({@code LiveFluidTag}). */
     public static net.minecraft.nbt.CompoundTag fluidGetTag(net.neoforged.neoforge.fluids.FluidStack stack) {
-        var data = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
-        return data == null ? null : data.copyTag();
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.LiveFluidTag.getTag(stack);
     }
 
     public static boolean fluidHasTag(net.neoforged.neoforge.fluids.FluidStack stack) {
@@ -2039,8 +2067,7 @@ public final class ForgeApi1201 {
     }
 
     public static net.minecraft.nbt.CompoundTag fluidGetOrCreateTag(net.neoforged.neoforge.fluids.FluidStack stack) {
-        net.minecraft.nbt.CompoundTag tag = fluidGetTag(stack);
-        return tag != null ? tag : new net.minecraft.nbt.CompoundTag();
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.LiveFluidTag.getOrCreateTag(stack);
     }
 
     public static void fluidSetTag(net.neoforged.neoforge.fluids.FluidStack stack, net.minecraft.nbt.CompoundTag tag) {
@@ -2098,7 +2125,7 @@ public final class ForgeApi1201 {
 
     /** Forge's {@code RecipeBookType.create(name)} (a mod adds its own recipe book tab). */
     public static net.minecraft.world.inventory.RecipeBookType recipeBookTypeCreate(String name) {
-        net.minecraft.world.inventory.RecipeBookType type = org.kylebeep.legacyconnector.core.LegacyEnums.add(net.minecraft.world.inventory.RecipeBookType.class, name,
+        net.minecraft.world.inventory.RecipeBookType type = org.kylebeep.legacyconnector.core.LegacyEnums.create(net.minecraft.world.inventory.RecipeBookType.class, name,
                 new Class<?>[0], new Object[0]);
         org.kylebeep.legacyconnector.v1_20_1.migrate.RecipeBookTypes1201.addTagFields(type);
         refreshClientRecipeBookTypes();
@@ -2131,9 +2158,9 @@ public final class ForgeApi1201 {
         return ForgeApiClient1201.categoriesCreate(name, icons);
     }
 
-    /** Forge 1.20.1's MavenVersionStringHelper implementation; the NeoForge 1.21.1 class no longer exposes this helper. */
+    /** Moved to {@link Early1201#artifactVersionToString}; kept for jars translated before. */
     public static String artifactVersionToString(org.apache.maven.artifact.versioning.ArtifactVersion artifactVersion) {
-        return artifactVersion.toString();
+        return Early1201.artifactVersionToString(artifactVersion);
     }
 
     // ---- Forge 1.20.1 ResourcePackLoader -------------------------------------------------------------------------------

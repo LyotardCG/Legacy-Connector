@@ -386,4 +386,19 @@ public final class BiomeMembers1165 {
         BiomeTerrain1165.surfaceBuilder(builder, surface);
         return builder;
     }
+
+    private static final java.util.Map<Object, java.util.Map<Object, Object>> SUPPORTED = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+    private static final java.util.Map<Object, java.util.Set<Object>> SURFACES = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+
+    /** {@code BiomeSource.supportedStructures} of 1.14 to 1.17: the answers a source's {@code canGenerateStructure} remembers. A mod's own source fills it. */
+    @SuppressWarnings("rawtypes")
+    public static java.util.Map supportedStructures(net.minecraft.world.level.biome.BiomeSource source) {
+        return SUPPORTED.computeIfAbsent(source, s -> new java.util.concurrent.ConcurrentHashMap<>());
+    }
+
+    /** {@code BiomeSource.surfaceBlocks} of 1.14 to 1.17: what a source's {@code getSurfaceBlocks} collected; empty until a mod's own source fills it. */
+    @SuppressWarnings("rawtypes")
+    public static java.util.Set surfaceBlocks(net.minecraft.world.level.biome.BiomeSource source) {
+        return SURFACES.computeIfAbsent(source, s -> java.util.Collections.synchronizedSet(new HashSet<>()));
+    }
 }

@@ -2,6 +2,10 @@
 static	net/minecraft/item/ItemStack	loadItemStackFromNBT	(L{S}net/minecraft/nbt/NBTTagCompound;)L{S}net/minecraft/item/ItemStack;	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	loadItemStackFromNBT
 static	net/minecraft/util/math/AxisAlignedBB	fromBounds	(DDDDDD)L{S}net/minecraft/util/math/AxisAlignedBB;	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	fromBounds
 virtual	*	playSoundAtEntity	(L{S}net/minecraft/entity/Entity;Ljava/lang/String;FF)V	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	playSoundAtEntity
+# 1.9 renumbered the level events (playAuxSFX is playEvent under the 1.12.2 names)
+virtual	*	playEvent	(IL{S}net/minecraft/util/math/BlockPos;I)V	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	playAuxSFX
+virtual	*	playEvent	(L{S}net/minecraft/entity/player/EntityPlayer;IL{S}net/minecraft/util/math/BlockPos;I)V	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	playAuxSFXAtEntity
+virtual	*	playBroadcastSound	(IL{S}net/minecraft/util/math/BlockPos;I)V	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	playBroadcastSound
 virtual	*	playSoundEffect	(DDDLjava/lang/String;FF)V	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	playSoundEffect
 virtual	*	playSound	(Ljava/lang/String;FF)V	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	playSound
 virtual	*	markBlockForUpdate	(L{S}net/minecraft/util/math/BlockPos;)V	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	markBlockForUpdate
@@ -14,5 +18,36 @@ virtual	*	getSubBlocks	(L{S}net/minecraft/item/Item;L{S}net/minecraft/creativeta
 static	net/minecraft/world/biome/Biome	getBiomeGenArray	()[L{S}net/minecraft/world/biome/Biome;	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	getBiomeGenArray
 virtual	*	getRegistryName	()Ljava/lang/String;	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	registryName
 static	net/minecraft/potion/PotionHelper	getPotionEffects	(IZ)Ljava/util/List;	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	potionEffects
-virtual	*	getMetadata	()I	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	itemMeta
-virtual	*	getItemDamage	()I	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	itemDamage
+# many blocks' EnumType have a getMetadata of their own
+virtual	=net/minecraft/item/ItemStack	getMetadata	()I	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	itemMeta
+virtual	=net/minecraft/item/ItemStack	getItemDamage	()I	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	itemMeta
+# --- dimensions: a provider id before 1.9's DimensionType; the noise generators were offered as an array
+static	net/minecraftforge/common/DimensionManager	registerProviderType	(ILjava/lang/Class;Z)Z	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	registerProviderType
+static	net/minecraftforge/common/DimensionManager	unregisterProviderType	(I)[I	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	unregisterProviderType
+static	net/minecraftforge/common/DimensionManager	registerDimension	(II)V	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	registerDimension
+static	net/minecraftforge/common/DimensionManager	getProviderType	(I)I	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	getProviderType
+static	net/minecraftforge/event/terraingen/TerrainGen	getModdedNoiseGenerators	(L{S}net/minecraft/world/World;Ljava/util/Random;[L{S}net/minecraft/world/gen/NoiseGenerator;)[L{S}net/minecraft/world/gen/NoiseGenerator;	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	moddedNoiseGenerators
+static	net/minecraftforge/event/terraingen/TerrainGen	populate	(L{S}net/minecraft/world/chunk/IChunkProvider;L{S}net/minecraft/world/World;Ljava/util/Random;IIZL{S}net/minecraftforge/event/terraingen/PopulateChunkEvent$Populate$EventType;)Z	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	terrainPopulate
+static	net/minecraft/world/gen/layer/GenLayer	initializeAllBiomeGenerators	(JL{S}net/minecraft/world/WorldType;Ljava/lang/String;)[L{S}net/minecraft/world/gen/layer/GenLayer;	org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189	biomeLayers
+static	net/minecraftforge/event/ForgeEventFactory	onBucketUse	(L{S}net/minecraft/entity/player/EntityPlayer;L{S}net/minecraft/world/World;L{S}net/minecraft/item/ItemStack;L{S}net/minecraft/util/math/RayTraceResult;)L{S}net/minecraft/item/ItemStack;	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	onBucketUse
+static	net/minecraftforge/fml/common/registry/GameRegistry	registerItem	(L{S}net/minecraft/item/Item;Ljava/lang/String;Ljava/lang/String;)L{S}net/minecraft/item/Item;	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	registerItem
+# --- FluidUtil: 1.8.9's one helper worked on the tank interface that names a side
+static	net/minecraftforge/fluids/FluidUtil	interactWithTank	(L{S}net/minecraft/item/ItemStack;L{S}net/minecraft/entity/player/EntityPlayer;L{S}net/minecraftforge/fluids/IFluidHandler;L{S}net/minecraft/util/EnumFacing;)Z	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	interactWithTank
+virtual	*	doRenderEntity	(L{S}net/minecraft/entity/Entity;DDDFFZ)Z	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	doRenderEntity
+virtual	*	windowClick	(IIIIL{S}net/minecraft/entity/player/EntityPlayer;)L{S}net/minecraft/item/ItemStack;	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	windowClick
+virtual	*	renderSkull	(FFFL{S}net/minecraft/util/EnumFacing;FILcom/mojang/authlib/GameProfile;I)V	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	renderSkull
+virtual	*	colorMultiplier	(L{S}net/minecraft/world/IBlockAccess;L{S}net/minecraft/util/math/BlockPos;)I	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	colorMultiplier
+virtual	*	addCrashSectionCallable	(Ljava/lang/String;Ljava/util/concurrent/Callable;)V	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	addCrashSectionCallable
+# members 1.9 replaced by a form with a hand, a result or another owner
+virtual	=net/minecraft/item/ItemPotion	getEffects	(L{S}net/minecraft/item/ItemStack;)Ljava/util/List;	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	potionEffectsOf
+virtual	=net/minecraft/item/ItemPotion	getEffects	(I)Ljava/util/List;	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	potionEffectsOfMeta
+static	net/minecraft/potion/PotionHelper	calcPotionLiquidColor	(Ljava/util/Collection;)I	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	potionColor
+virtual	=net/minecraft/item/ItemStack	useItemRightClick	(L{S}net/minecraft/world/World;L{S}net/minecraft/entity/player/EntityPlayer;)L{S}net/minecraft/item/ItemStack;	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	useItemRightClick
+virtual	=net/minecraft/entity/Entity	interactAt	(L{S}net/minecraft/entity/player/EntityPlayer;L{S}net/minecraft/util/math/Vec3d;)Z	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	interactAt
+static	net/minecraftforge/common/ForgeHooks	onLivingAttack	(L{S}net/minecraft/entity/EntityLivingBase;L{S}net/minecraft/util/DamageSource;F)Z	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	onLivingAttack
+virtual	=net/minecraft/client/renderer/entity/RenderManager	renderEntityStatic	(L{S}net/minecraft/entity/Entity;FZ)Z	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	renderEntityStatic
+virtual	=net/minecraft/client/renderer/ItemRenderer	resetEquippedProgress	()V	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	resetEquippedProgress
+virtual	=net/minecraft/client/multiplayer/PlayerControllerMP	onPlayerRightClick	(L{S}net/minecraft/client/entity/EntityPlayerSP;L{S}net/minecraft/client/multiplayer/WorldClient;L{S}net/minecraft/item/ItemStack;L{S}net/minecraft/util/math/BlockPos;L{S}net/minecraft/util/EnumFacing;L{S}net/minecraft/util/math/Vec3d;)Z	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	onPlayerRightClick
+# leaves grow into everything that is not a full block (Forge for 1.10 and later: only air and leaves)
+virtual	*	canBeReplacedByLeaves	(L{S}net/minecraft/world/IBlockAccess;L{S}net/minecraft/util/math/BlockPos;)Z	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	canBeReplacedByLeaves
+special	*	canBeReplacedByLeaves	(L{S}net/minecraft/world/IBlockAccess;L{S}net/minecraft/util/math/BlockPos;)Z	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	superCanBeReplacedByLeaves

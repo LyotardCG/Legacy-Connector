@@ -16,7 +16,8 @@ import org.slf4j.LoggerFactory;
 
 /** Modern block entity hosting a 1.12.2 tile entity; the legacy NBT is stored verbatim under "legacy". */
 public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entity.BlockEntity
-        implements org.kylebeep.legacyconnector.core.perf.StaticTickers.Host, org.kylebeep.legacyconnector.core.crossversion.Hybrid.Outer {
+        implements org.kylebeep.legacyconnector.core.perf.StaticTickers.Host, org.kylebeep.legacyconnector.core.crossversion.Hybrid.Outer,
+        org.kylebeep.legacyconnector.core.BlockEntityJoins.HostsOnLoad {
     @Override
     public net.minecraft.world.phys.AABB getRenderBoundingBox() {
         return org.kylebeep.legacyconnector.v1_12_2.client.LegacyBlockEntityRenderer1122.renderBox(this);
@@ -55,6 +56,8 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
     }
     private CompoundTag pending;
     private boolean failed;
+    /** The chunk unloads: 1.12.2 told the tile entity only {@code onChunkUnload}, {@code invalidate} meant that it left the world for good. */
+    private boolean chunkUnloading;
 
     public Legacy1122BlockEntity(BlockPos pos, BlockState state) {
         super(TileEntityBridge1122.type(), pos, state);
@@ -93,7 +96,10 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
 
     /** The legacy tile entity, created on first use (its creation may need the world). */
     public TileEntity legacy() {
-        if (legacy == null && !failed && level != null) create(WorldBridge1122.wrap(level));
+        if (legacy == null && !failed && !creating && level != null) {
+            create(WorldBridge1122.wrap(level));
+            tellLoaded(legacy);
+        }
         return legacy;
     }
 
@@ -104,15 +110,61 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
      */
     public TileEntity mcc$legacyForGeneration(legacyconnector.v1_12_2.net.minecraft.world.World world) {
         if (level != null) return legacy();
-        if (legacy == null && !failed && world != null) create(world);
+        if (legacy == null && !failed && !creating && world != null) create(world);
         return legacy;
+    }
+
+    /**
+     * Whether a block's change from {@code old} to {@code now} takes the tile entity away. Forge's chunks asked {@code shouldRefresh} at every state change,
+     * also one of the same block, on both sides. Within one block the tile is only replaced by one of another class (or none): where the block would make
+     * the same class again, the old game's new tile got its state back from a description packet, which a mod may not send here.
+     */
+    static boolean replaces(TileEntity tile, legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos,
+            IBlockState old, IBlockState now) {
+        if (old == now || !tile.shouldRefresh(world, pos, old, now)) return false;
+        var block = now.getBlock();
+        if (old.getBlock() != block) return true;
+        if (!block.hasTileEntity(now)) return true;
+        TileEntity next = block.createTileEntity(world, now);
+        return next == null || next.getClass() != tile.getClass();
+    }
+
+    /** The same legacy block got another state: its tile entity goes when that state has another kind, and the new one is made at once, as in 1.12. */
+    private void refreshFor(BlockState before, BlockState after) {
+        if (legacy == null || hosted != null || level == null || before == after) return;
+        var block = StatesBridge1122.legacyBlock(after);
+        if (block == null || block != StatesBridge1122.legacyBlock(before)) return;
+        boolean refresh;
+        try {
+            IBlockState placing = mcc$placingOf(block);
+            refresh = replaces(legacy, WorldBridge1122.wrap(level), legacy.getPos(), StatesBridge1122.toLegacy(before),
+                    placing != null ? placing : StatesBridge1122.toLegacy(after));
+        } catch (RuntimeException | LinkageError e) {
+            org.kylebeep.legacyconnector.core.degraded.LegacyCall.failed("shouldRefresh", legacy, e, null);
+            return;
+        }
+        if (!refresh) return;
+        try {
+            legacy.invalidate();
+        } catch (RuntimeException | LinkageError e) {
+            // replaced regardless
+        }
+        legacy = null;
+        failed = false;
+        pending = null;
+        mcc$adoptPlacing();
+        legacy();
+        setChanged();
+        tickerMayChange();
     }
 
     /** The state changed under a kept tile entity: 1.12 called updateContainingBlockInfo for that too. */
     @Override
     @SuppressWarnings("deprecation")
     public void setBlockState(net.minecraft.world.level.block.state.BlockState state) {
+        BlockState before = getBlockState();
         super.setBlockState(state);
+        refreshFor(before, state);
         if (legacy == null) return;
         try {
             legacy.updateContainingBlockInfo();
@@ -123,13 +175,23 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
 
     @Override
     public void setLevel(net.minecraft.world.level.Level level) {
+        if (this.level != null && this.level != level) CLIENT_HOSTS.remove(this.level, this);
         super.setLevel(level);
+        if (level != null && level.isClientSide) CLIENT_HOSTS.add(level, this);
         if (legacy != null) legacy.setWorld(WorldBridge1122.wrap(level));
         if (hosted != null) hosted.setLevel(level);
     }
 
+    /**
+     * Set while {@link #create} runs. A tile entity's readFromNBT may ask a neighbour, whose own creation asks back (IC2's Matter
+     * Fabricators read their redstone input while loading): in 1.12 a tile entity being read was not in its chunk yet, so the neighbour
+     * found none there; here it gets null too instead of starting a second creation, which recursed until the stack overflowed.
+     */
+    private boolean creating;
+
     private void create(legacyconnector.v1_12_2.net.minecraft.world.World world) {
-        {
+        creating = true;
+        try {
             try {
                 var block = StatesBridge1122.legacyBlock(getBlockState());
                 var state = StatesBridge1122.toLegacy(getBlockState());
@@ -160,6 +222,8 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
                     LOG.error("Legacy tile entity at {} could not be created", getBlockPos(), e);
                 }
             }
+        } finally {
+            creating = false;
         }
     }
 
@@ -182,6 +246,7 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
         pending = null;
         bind(te, level == null ? null : WorldBridge1122.wrap(level));
         adoptHybrid();
+        tellLoaded(te);
         setChanged();
         tickerMayChange();
     }
@@ -192,9 +257,11 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
         tag.putInt("x", worldPosition.getX());
         tag.putInt("y", worldPosition.getY());
         tag.putInt("z", worldPosition.getZ());
-        legacy = null;
-        failed = false;
-        pending = tag;
+        if (!readInPlace(tag)) {
+            legacy = null;
+            failed = false;
+            pending = tag;
+        }
         setChanged();
         tickerMayChange();
     }
@@ -206,23 +273,70 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
         te.validate();
     }
 
+    /** This block entity is in the world and was told so; from then on every tile entity it takes over is told too. */
+    private boolean joined;
+    /** The tile entity that was told {@code onLoad} last. */
+    private TileEntity told;
+
+    /** As Forge did, at once when it joins the world ({@link org.kylebeep.legacyconnector.core.BlockEntityJoins}), not in the next tick. */
     @Override
     public void onLoad() {
         super.onLoad();
-        TileEntity te = legacy();
-        if (te != null) {
-            try {
-                te.onLoad();
-            } catch (RuntimeException | LinkageError e) {
-                LOG.warn("Legacy tile entity {} failed in onLoad: {}", te.getClass().getName(), e.toString());
-            }
+        joined = true;
+        told = null;
+        tellLoaded(legacy());
+    }
+
+    /** {@code onLoad}, once per tile entity: Forge called it for each one the world was given, also for one set in another's place later. */
+    private void tellLoaded(TileEntity te) {
+        if (!joined || te == null || te == told) return;
+        told = te;
+        try {
+            te.onLoad();
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("Legacy tile entity {} failed in onLoad: {}", te.getClass().getName(), e.toString());
         }
+    }
+
+    /**
+     * Data for a tile entity that was told {@code onLoad} already (a structure or a command places the block, then gives it its data): 1.12 read it into
+     * that tile entity. A new one in its place would leave the first behind in whatever it joined. False when there is no such tile entity.
+     */
+    private boolean readInPlace(CompoundTag tag) {
+        TileEntity te = legacy;
+        if (te == null || te != told || !joined || hosted != null) return false;
+        CompoundTag data = tag.copy();
+        data.putInt("x", worldPosition.getX());
+        data.putInt("y", worldPosition.getY());
+        data.putInt("z", worldPosition.getZ());
+        try {
+            te.readFromNBT(new NBTTagCompound(data));
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("Legacy tile entity {} at {} failed to read its data: {}", te.getClass().getName(), worldPosition, e.toString());
+        }
+        return true;
+    }
+
+    /** The hosts of client levels, whose chunks cannot be walked as the server's can (see {@code World.loadedTileEntityList}). */
+    private static final org.kylebeep.legacyconnector.core.HostedTiles<Legacy1122BlockEntity> CLIENT_HOSTS = new org.kylebeep.legacyconnector.core.HostedTiles<>();
+
+    /** The legacy tile entities in the loaded chunks of a client level, on the client's own thread. */
+    public static java.util.List<TileEntity> mcc$loadedOnClient(net.minecraft.world.level.Level level) {
+        java.util.List<TileEntity> out = new java.util.ArrayList<>();
+        for (Legacy1122BlockEntity host : CLIENT_HOSTS.hosts(level)) {
+            if (!org.kylebeep.legacyconnector.core.HostedTiles.inChunk(level, host)) continue;
+            TileEntity te = host.legacy();
+            if (te != null) out.add(te);
+        }
+        return out;
     }
 
     @Override
     public void setRemoved() {
+        joined = false;
+        CLIENT_HOSTS.remove(level, this);
         if (hosted != null) hosted.removed();
-        if (legacy != null) {
+        if (legacy != null && !chunkUnloading) {
             try {
                 legacy.invalidate();
             } catch (RuntimeException | LinkageError e) {
@@ -249,6 +363,8 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
 
     @Override
     public void onChunkUnloaded() {
+        chunkUnloading = true;
+        CLIENT_HOSTS.remove(level, this);
         super.onChunkUnloaded();
         if (hosted != null) hosted.chunkUnloaded();
         TileEntity te = legacy;
@@ -357,15 +473,21 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
 
     /**
      * The tile entity's own update packet when it makes one (its data and type travel in the modern block entity packet and reach
-     * its {@code onDataPacket} on the client), else the update tag.
+     * its {@code onDataPacket} on the client), else the update tag. A 1.8 tile entity may answer another packet (its mod's channel): that one is sent as it is.
      */
     @Override
+    @SuppressWarnings("unchecked")
     public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
         TileEntity te = legacy();
         if (te != null) {
             try {
-                var packet = te.getUpdatePacket();
-                if (packet != null) {
+                var description = te.mcc$getDescriptionPacket();
+                if (description != null && !(description instanceof legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketUpdateTileEntity)) {
+                    // the connection takes any clientbound packet, the type only names the usual listener
+                    var modern = description.mcc$modern();
+                    if (modern != null) return (net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener>) modern;
+                }
+                if (description instanceof legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketUpdateTileEntity packet) {
                     CompoundTag tag = new CompoundTag();
                     tag.putInt("mcc$type", packet.getTileEntityType());
                     if (packet.getNbtCompound() != null) tag.put("mcc$packet", packet.getNbtCompound().mcc$modern().copy());
@@ -469,6 +591,10 @@ public class Legacy1122BlockEntity extends net.minecraft.world.level.block.entit
                 pending.putInt("z", worldPosition.getZ());
             }
             lastGood = pending;
+            if (readInPlace(pending)) {
+                pending = null;
+                return;
+            }
             legacy = null;
             failed = false;
         }

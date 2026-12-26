@@ -8,6 +8,14 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
  * nearest/inside queries answer from the modern structures (see {@code Structures1122}).
  */
 public class StructureOceanMonument extends MapGenStructure {
+    /** The biomes that must be all round a monument, and those its middle may be in. */
+    public static final java.util.List<legacyconnector.v1_12_2.net.minecraft.world.biome.Biome> WATER_BIOMES = java.util.Arrays.asList(
+            legacyconnector.v1_12_2.net.minecraft.init.Biomes.OCEAN, legacyconnector.v1_12_2.net.minecraft.init.Biomes.DEEP_OCEAN,
+            legacyconnector.v1_12_2.net.minecraft.init.Biomes.RIVER, legacyconnector.v1_12_2.net.minecraft.init.Biomes.FROZEN_OCEAN,
+            legacyconnector.v1_12_2.net.minecraft.init.Biomes.FROZEN_RIVER);
+    public static final java.util.List<legacyconnector.v1_12_2.net.minecraft.world.biome.Biome> SPAWN_BIOMES = java.util.Arrays.asList(
+            legacyconnector.v1_12_2.net.minecraft.init.Biomes.DEEP_OCEAN);
+
     public StructureOceanMonument() {
     }
 

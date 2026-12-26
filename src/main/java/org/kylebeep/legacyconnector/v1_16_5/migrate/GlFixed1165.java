@@ -254,6 +254,15 @@ public final class GlFixed1165 {
         return lastBrightnessY;
     }
 
+    /** A mod writes {@code GLX.lastBrightnessX/Y} (1.14) back after it changed the light. */
+    public static void lastBrightnessX(float value) {
+        lastBrightnessX = value;
+    }
+
+    public static void lastBrightnessY(float value) {
+        lastBrightnessY = value;
+    }
+
     // ------------------------------------------------------------------ clip planes
 
     /** User clip planes ({@code glClipPlane}) in eye space, and which of {@code GL_CLIP_PLANE0..5} are on. */

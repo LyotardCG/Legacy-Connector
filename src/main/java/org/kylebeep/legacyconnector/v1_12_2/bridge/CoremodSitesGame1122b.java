@@ -15,6 +15,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Site;
 
@@ -155,7 +156,7 @@ public final class CoremodSitesGame1122b {
 
     /** EntityMinecartChest.getSizeInventory: the hook answers the size (27). */
     public static final Site MINECART_CHEST_SIZE = CoremodSites.site("chest minecart size", new Class<?>[0],
-            MC + "entity/item/EntityMinecartChest.func_70302_i_()I#const:27").returns(int.class).plain();
+            CoremodSites.withSwapped(MC + "entity/item/EntityMinecartChest.func_70302_i_()I#const:27")).returns(int.class).plain();
     /** InventoryEnderChest's constructor: the hook answers the size (27). */
     public static final Site ENDER_CHEST_SIZE = CoremodSites.site("ender chest size", new Class<?>[0],
             MC + "inventory/InventoryEnderChest.<init>()V#const:27").returns(int.class).plain();
@@ -202,7 +203,8 @@ public final class CoremodSitesGame1122b {
     // ---- stack limits of containers: the hook answers the limit (64); the most a 1.21 stack may hold is 99
 
     private static Site stackLimit(String owner) {
-        return CoremodSites.site("stack limit of " + owner.substring(owner.lastIndexOf('/') + 1), new Class<?>[0], MC + owner + ".func_70297_j_()I#const:64")
+        return CoremodSites.site("stack limit of " + owner.substring(owner.lastIndexOf('/') + 1), new Class<?>[0],
+                CoremodSites.withSwapped(MC + owner + ".func_70297_j_()I#const:64"))
                 .returns(int.class).plain();
     }
 
@@ -738,7 +740,7 @@ public final class CoremodSitesGame1122b {
     /** The JSON an answer holds: what its public no-argument method answering JSON returns (an event that carries the file). */
     private static com.google.gson.JsonElement jsonOf(Object answer) {
         if (answer instanceof com.google.gson.JsonElement j) return j;
-        for (var m : answer.getClass().getMethods()) {
+        for (var m : Declared.publicMethods(answer.getClass())) {
             if (m.getParameterCount() == 0 && com.google.gson.JsonElement.class.isAssignableFrom(m.getReturnType())) {
                 try {
                     return (com.google.gson.JsonElement) m.invoke(answer);

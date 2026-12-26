@@ -60,8 +60,8 @@ public class EmptyChunk extends Chunk {
         if (worldObj == null || y < worldObj.mcc$buildBottom() || y >= worldObj.mcc$buildTop()) return;
         try {
             int wx = (xPosition << 4) + (x & 15), wz = (zPosition << 4) + (z & 15);
-            if (block != null) worldObj.setBlock(wx, y, wz, block, meta < 0 ? 0 : meta, 2);
-            else if (meta >= 0) worldObj.setBlockMetadataWithNotify(wx, y, wz, meta, 2);
+            if (block != null) World.mcc$ownSetBlock(worldObj, wx, y, wz, block, meta < 0 ? 0 : meta, 2);
+            else if (meta >= 0) World.mcc$ownSetMetadata(worldObj, wx, y, wz, meta, 2);
         } catch (RuntimeException e) {
             // never break a generator over a write that has no place to go
         }

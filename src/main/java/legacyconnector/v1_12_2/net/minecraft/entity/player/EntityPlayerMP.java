@@ -41,16 +41,193 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_1
         if (player != null && type != null) player.setGameMode(type.mcc$modern());
     }
 
+    /** Tells the client the command block's data; the game's command block sends its own, a mod's tile entity its update packet. */
+    @Override
+    public void displayGuiCommandBlock(legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityCommandBlock commandBlock) {
+        if (commandBlock == null) return;
+        commandBlock.setSendToClient(true);
+        if (commandBlock.mcc$commandBlock() != null) {
+            super.displayGuiCommandBlock(commandBlock);
+            commandBlock.setSendToClient(false);
+            return;
+        }
+        var packet = commandBlock.getUpdatePacket();
+        var net = mcc$get$connection(this);
+        if (packet != null && net != null) net.sendPacket(packet);
+    }
+
+    /**
+     * Opens the horse's inventory window. The game's window works on the horse's own inventory and closes itself over any other, so the inventory that is
+     * given only says that one is wanted. Whether the horse is tamed or ridden is the caller's question, as in 1.12.2 ({@code AbstractHorse.openGUI} asks
+     * it). A mod's own horse opens 1.12's.
+     */
+    @Override
+    public void openGuiHorseInventory(legacyconnector.v1_12_2.net.minecraft.entity.passive.AbstractHorse horse,
+            legacyconnector.v1_12_2.net.minecraft.inventory.IInventory inventoryIn) {
+        var p = mcc$serverPlayer();
+        if (p != null && horse != null && horse.mcc$modern() instanceof net.minecraft.world.entity.animal.horse.AbstractHorse h) p.openHorseInventory(h, h.getInventory());
+        else if (p != null && horse != null && inventoryIn != null) org.kylebeep.legacyconnector.v1_12_2.gui.HorseWindow1122.open(p, this, horse, inventoryIn);
+    }
+
+    /** The settings a client sent: language, chat, skin parts and main hand. */
+    public void handleClientSettings(legacyconnector.v1_12_2.net.minecraft.network.play.client.CPacketClientSettings packetIn) {
+        var p = mcc$serverPlayer();
+        if (p != null && packetIn != null && packetIn.getLang() != null) p.updateOptions(packetIn.mcc$settings(p.clientInformation()));
+    }
+
     /** The chat messages the player's client wants (its chat visibility setting). */
     public EntityPlayer.EnumChatVisibility getChatVisibility() {
         var p = mcc$serverPlayer();
         return p == null ? EntityPlayer.EnumChatVisibility.FULL : EntityPlayer.EnumChatVisibility.getEnumChatVisibility(p.getChatVisibility().getId());
     }
 
-    /** Game time (ms) of the player's last action, for the idle kick. */
+    /** Clock time (ms, like {@code MinecraftServer.getCurrentTimeMillis()}) of the player's last action, for the idle kick. */
     public long getLastActiveTime() {
-        var p = mcc$serverPlayer();
-        return p == null ? 0L : p.getLastActionTime();
+        return mcc$get$playerLastActiveTime(this);
+    }
+
+    /** What the clock time is ahead of the timer the game measures a player's last action with. */
+    private static long mcc$clockOffset() {
+        return System.currentTimeMillis() - net.minecraft.Util.getMillis();
+    }
+
+    /** Phantom: {@link #getLastActiveTime}. */
+    @Deprecated
+    public long playerLastActiveTime;
+    private long mcc$local_playerLastActiveTime = System.currentTimeMillis();
+
+    public static long mcc$get$playerLastActiveTime(EntityPlayerMP e) {
+        var m = e.mcc$serverPlayer();
+        return m != null ? m.getLastActionTime() + mcc$clockOffset() : e.mcc$local_playerLastActiveTime;
+    }
+
+    public static void mcc$set$playerLastActiveTime(EntityPlayerMP e, long v) {
+        var m = e.mcc$serverPlayer();
+        if (m != null) org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.PLAYER_MP_LAST_ACTIVE.set(m, v - mcc$clockOffset());
+        else e.mcc$local_playerLastActiveTime = v;
+    }
+
+    /** Phantom: the ticks a player who just joined or respawned cannot be hurt. */
+    @Deprecated
+    public int respawnInvulnerabilityTicks;
+    private int mcc$local_respawnInvulnerabilityTicks = 60;
+
+    public static int mcc$get$respawnInvulnerabilityTicks(EntityPlayerMP e) {
+        var m = e.mcc$serverPlayer();
+        return m != null ? org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.PLAYER_MP_RESPAWN_INVULNERABILITY.getInt(m) : e.mcc$local_respawnInvulnerabilityTicks;
+    }
+
+    public static void mcc$set$respawnInvulnerabilityTicks(EntityPlayerMP e, int v) {
+        var m = e.mcc$serverPlayer();
+        if (m != null) org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.PLAYER_MP_RESPAWN_INVULNERABILITY.set(m, v);
+        else e.mcc$local_respawnInvulnerabilityTicks = v;
+    }
+
+    /** Phantom: the values the scoreboard last heard of. */
+    @Deprecated
+    public float lastHealthScore;
+    private float mcc$local_lastHealthScore = Float.MIN_VALUE;
+
+    public static float mcc$get$lastHealthScore(EntityPlayerMP e) {
+        var m = e.mcc$serverPlayer();
+        return m != null ? org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.PLAYER_MP_HEALTH_SCORE.getFloat(m) : e.mcc$local_lastHealthScore;
+    }
+
+    public static void mcc$set$lastHealthScore(EntityPlayerMP e, float v) {
+        var m = e.mcc$serverPlayer();
+        if (m != null) org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.PLAYER_MP_HEALTH_SCORE.set(m, v);
+        else e.mcc$local_lastHealthScore = v;
+    }
+
+    @Deprecated
+    public int lastFoodScore;
+    private int mcc$local_lastFoodScore = Integer.MIN_VALUE;
+
+    public static int mcc$get$lastFoodScore(EntityPlayerMP e) {
+        var m = e.mcc$serverPlayer();
+        return m != null ? org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.PLAYER_MP_FOOD_SCORE.getInt(m) : e.mcc$local_lastFoodScore;
+    }
+
+    public static void mcc$set$lastFoodScore(EntityPlayerMP e, int v) {
+        var m = e.mcc$serverPlayer();
+        if (m != null) org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.PLAYER_MP_FOOD_SCORE.set(m, v);
+        else e.mcc$local_lastFoodScore = v;
+    }
+
+    @Deprecated
+    public int lastAirScore;
+    private int mcc$local_lastAirScore = Integer.MIN_VALUE;
+
+    public static int mcc$get$lastAirScore(EntityPlayerMP e) {
+        var m = e.mcc$serverPlayer();
+        return m != null ? org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.PLAYER_MP_AIR_SCORE.getInt(m) : e.mcc$local_lastAirScore;
+    }
+
+    public static void mcc$set$lastAirScore(EntityPlayerMP e, int v) {
+        var m = e.mcc$serverPlayer();
+        if (m != null) org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.PLAYER_MP_AIR_SCORE.set(m, v);
+        else e.mcc$local_lastAirScore = v;
+    }
+
+    @Deprecated
+    public int lastArmorScore;
+    private int mcc$local_lastArmorScore = Integer.MIN_VALUE;
+
+    public static int mcc$get$lastArmorScore(EntityPlayerMP e) {
+        var m = e.mcc$serverPlayer();
+        return m != null ? org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.PLAYER_MP_ARMOR_SCORE.getInt(m) : e.mcc$local_lastArmorScore;
+    }
+
+    public static void mcc$set$lastArmorScore(EntityPlayerMP e, int v) {
+        var m = e.mcc$serverPlayer();
+        if (m != null) org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.PLAYER_MP_ARMOR_SCORE.set(m, v);
+        else e.mcc$local_lastArmorScore = v;
+    }
+
+    @Deprecated
+    public int lastLevelScore;
+    private int mcc$local_lastLevelScore = Integer.MIN_VALUE;
+
+    public static int mcc$get$lastLevelScore(EntityPlayerMP e) {
+        var m = e.mcc$serverPlayer();
+        return m != null ? org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.PLAYER_MP_LEVEL_SCORE.getInt(m) : e.mcc$local_lastLevelScore;
+    }
+
+    public static void mcc$set$lastLevelScore(EntityPlayerMP e, int v) {
+        var m = e.mcc$serverPlayer();
+        if (m != null) org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.PLAYER_MP_LEVEL_SCORE.set(m, v);
+        else e.mcc$local_lastLevelScore = v;
+    }
+
+    @Deprecated
+    public int lastExperienceScore;
+    private int mcc$local_lastExperienceScore = Integer.MIN_VALUE;
+
+    public static int mcc$get$lastExperienceScore(EntityPlayerMP e) {
+        var m = e.mcc$serverPlayer();
+        return m != null ? org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.PLAYER_MP_EXPERIENCE_SCORE.getInt(m) : e.mcc$local_lastExperienceScore;
+    }
+
+    public static void mcc$set$lastExperienceScore(EntityPlayerMP e, int v) {
+        var m = e.mcc$serverPlayer();
+        if (m != null) org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.PLAYER_MP_EXPERIENCE_SCORE.set(m, v);
+        else e.mcc$local_lastExperienceScore = v;
+    }
+
+    /** Phantom: the tick the levitation effect began. */
+    @Deprecated
+    public int levitatingSince;
+    private int mcc$local_levitatingSince;
+
+    public static int mcc$get$levitatingSince(EntityPlayerMP e) {
+        var m = e.mcc$serverPlayer();
+        return m != null ? org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.PLAYER_MP_LEVITATING_SINCE.getInt(m) : e.mcc$local_levitatingSince;
+    }
+
+    public static void mcc$set$levitatingSince(EntityPlayerMP e, int v) {
+        var m = e.mcc$serverPlayer();
+        if (m != null) org.kylebeep.legacyconnector.v1_12_2.entity.VanillaFields1122.PLAYER_MP_LEVITATING_SINCE.set(m, v);
+        else e.mcc$local_levitatingSince = v;
     }
 
     /** 1.12 tells the client an entity started being tracked; the game's own tracker does that, so there is nothing to do. */
@@ -68,7 +245,7 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_1
 
     /** The server's fall bookkeeping for a move the client reported (landing hands the fall to the block below). */
     public void handleFalling(double y, boolean onGroundIn) {
-        legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos below = getPosition().down();
+        legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos below = new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(this).down();
         legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state = mcc$world() == null ? null : mcc$world().getBlockState(below);
         updateFallState(y, onGroundIn, state, below);
     }
@@ -283,10 +460,6 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_1
         mcc$serverPlayer().resetLastActionTime();
     }
 
-    public boolean hasSpawnDimension() {
-        return true;
-    }
-
     /** Forge: moves the player to another dimension; the teleporter places it (or the same position when it is a vanilla teleporter). */
     @Override
     public legacyconnector.v1_12_2.net.minecraft.entity.Entity changeDimension(int dimension,
@@ -403,5 +576,47 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_1
     public void addSelfToInternalCraftingInventory() {
         var sp = mcc$serverPlayer();
         if (sp != null) sp.initInventoryMenu();
+    }
+
+    private static final org.kylebeep.legacyconnector.v1_12_2.entity.ModernField1122 mcc$SEEN_CREDITS =
+            new org.kylebeep.legacyconnector.v1_12_2.entity.ModernField1122(net.minecraft.server.level.ServerPlayer.class, "seenCredits");
+
+    /**
+     * The server player's own keys beside those of every player; the layer's own save leaves them to the modern player. {@code RootVehicle}, which only
+     * the login read, is not among them.
+     */
+    @Override
+    public void writeEntityToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        super.writeEntityToNBT(tag);
+        var sp = mcc$serverPlayer();
+        if (sp == null || mcc$ownTag(tag)) return;
+        tag.setInteger("playerGameType", sp.gameMode.getGameModeForPlayer().getId());
+        tag.setBoolean("seenCredits", mcc$SEEN_CREDITS.getBoolean(sp));
+        var entered = getEnteredNetherPosition();
+        if (entered != null) {
+            var at = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound();
+            at.setDouble("x", entered.x);
+            at.setDouble("y", entered.y);
+            at.setDouble("z", entered.z);
+            tag.setTag("enteredNetherPosition", at);
+        }
+        var book = getRecipeBook();
+        if (book != null) tag.setTag("recipeBook", book.write());
+    }
+
+    @Override
+    public void readEntityFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        super.readEntityFromNBT(tag);
+        var sp = mcc$serverPlayer();
+        if (sp == null || mcc$ownTag(tag)) return; // the layer's own load applies the game mode itself
+        org.kylebeep.legacyconnector.core.LegacyPlayerGameType.apply(sp, tag.mcc$modern());
+        if (tag.hasKey("enteredNetherPosition", 10)) {
+            var at = tag.getCompoundTag("enteredNetherPosition");
+            net.minecraftforge.fml.util.ObfuscationReflectionHelper.setPrivateValue(net.minecraft.server.level.ServerPlayer.class, sp,
+                    new net.minecraft.world.phys.Vec3(at.getDouble("x"), at.getDouble("y"), at.getDouble("z")), "enteredNetherPosition");
+        }
+        mcc$SEEN_CREDITS.setBoolean(sp, tag.getBoolean("seenCredits"));
+        var book = getRecipeBook();
+        if (book != null && tag.hasKey("recipeBook", 10)) book.read(tag.getCompoundTag("recipeBook"));
     }
 }

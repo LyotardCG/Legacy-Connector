@@ -1,0 +1,19 @@
+package legacyconnector.v1_7_10.baubles.common.network;
+
+import legacyconnector.v1_7_10.cpw.mods.fml.common.network.NetworkRegistry;
+import legacyconnector.v1_7_10.cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
+import legacyconnector.v1_7_10.cpw.mods.fml.relauncher.Side;
+
+/**
+ * Baubles' network channel, which mods that change a bauble themselves send its messages through. The layer calls {@link #init} on both sides
+ * while the mods load (as Baubles did in its preInit), so a message a mod sends is known where it arrives.
+ */
+public class PacketHandler {
+    public static final SimpleNetworkWrapper INSTANCE = NetworkRegistry.INSTANCE.newSimpleChannel("baubles");
+
+    public static void init() {
+        INSTANCE.registerMessage(PacketOpenBaublesInventory.class, PacketOpenBaublesInventory.class, 0, Side.SERVER);
+        INSTANCE.registerMessage(PacketOpenNormalInventory.class, PacketOpenNormalInventory.class, 1, Side.SERVER);
+        INSTANCE.registerMessage(PacketSyncBauble.class, PacketSyncBauble.class, 2, Side.CLIENT);
+    }
+}

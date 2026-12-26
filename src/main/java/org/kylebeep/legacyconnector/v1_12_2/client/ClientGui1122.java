@@ -35,6 +35,7 @@ public final class ClientGui1122 {
     }
 
     private static LegacyContainerScreen1122 screenFor(LegacyMenu1122 menu, Inventory inv, net.minecraft.network.chat.Component title) {
+        if (menu.clientGui() instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiEnchantment table) table.mcc$title(title.getString());
         var screen = new LegacyContainerScreen1122(menu, inv, title);
         GuiScreen plain = PLAIN.remove(menu);
         if (plain != null) {
@@ -52,6 +53,33 @@ public final class ClientGui1122 {
 
     private static EntityPlayer player(net.minecraft.world.entity.player.Player p) {
         return EntityBridge1122.wrap(p) instanceof EntityPlayer ep ? ep : null;
+    }
+
+    /** The game's enchanting table opened with 1.12.2's container (see {@code EnchantingTable1122}). */
+    public static LegacyMenu1122 enchantingTable(MenuType<LegacyMenu1122> type, int windowId, Inventory inv) {
+        try {
+            var gui = new legacyconnector.v1_12_2.net.minecraft.client.gui.GuiEnchantment(EntityPlayer.mcc$get$inventory(player(inv.player)),
+                    WorldBridge1122.wrap(inv.player.level()), null);
+            return new LegacyMenu1122(type, windowId, inv, gui.inventorySlots, gui);
+        } catch (RuntimeException | LinkageError e) {
+            LoggerFactory.getLogger("LegacyConnector/Gui").error("The 1.12.2 enchanting table screen failed to construct", e);
+            return new LegacyMenu1122(type, windowId, inv, new Empty(), null);
+        }
+    }
+
+    /** The inventory of a mod's own horse (see {@code HorseWindow1122}), over an empty chest of the server's size. */
+    public static LegacyMenu1122 horse(MenuType<LegacyMenu1122> type, int windowId, Inventory inv, int entity, int slots, String title) {
+        try {
+            var modern = inv.player.level().getEntity(entity);
+            if (modern != null && EntityBridge1122.wrap(modern) instanceof legacyconnector.v1_12_2.net.minecraft.entity.passive.AbstractHorse horse) {
+                var gui = new legacyconnector.v1_12_2.net.minecraft.client.gui.inventory.GuiScreenHorseInventory(EntityPlayer.mcc$get$inventory(player(inv.player)),
+                        new legacyconnector.v1_12_2.net.minecraft.inventory.ContainerHorseChest(title, slots), horse);
+                return new LegacyMenu1122(type, windowId, inv, gui.inventorySlots, gui);
+            }
+        } catch (RuntimeException | LinkageError e) {
+            LoggerFactory.getLogger("LegacyConnector/Gui").error("The 1.12.2 horse screen failed to construct", e);
+        }
+        return new LegacyMenu1122(type, windowId, inv, new Empty(), null);
     }
 
     public static LegacyMenu1122 createMenu(MenuType<LegacyMenu1122> type, IGuiHandler handler, int windowId, Inventory inv, int id, int x, int y, int z) {
@@ -86,6 +114,7 @@ public final class ClientGui1122 {
         // a mod that swaps the title screen from its tick would put a broken screen back every time
         if (mc.screen instanceof net.minecraft.client.gui.screens.TitleScreen && org.kylebeep.legacyconnector.v1_7_10.client.ScreenGuard.broken(replace[0])) return;
         mc.setScreen(host(replace[0]));
+        tickManual();
     }
 
     /**
@@ -164,6 +193,7 @@ public final class ClientGui1122 {
             case "GuiMainMenu" -> new net.minecraft.client.gui.screens.TitleScreen();
             case "GuiWorldSelection" -> new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(parent);
             case "GuiMultiplayer" -> new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(parent);
+            case "GuiShareToLan" -> new net.minecraft.client.gui.screens.ShareToLanScreen(parent);
             case "GuiScreenAddServer" -> screen instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiScreenAddServer add ? add.mcc$modern(parent) : null;
             case "GuiScreenResourcePacks" -> screen instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiScreenResourcePacks packs ? packs.mcc$modern(parent) : null;
             case "GuiOptions" -> new net.minecraft.client.gui.screens.OptionsScreen(parent, mc.options);
@@ -175,6 +205,9 @@ public final class ClientGui1122 {
             case "ScreenChatOptions" -> new net.minecraft.client.gui.screens.ChatOptionsScreen(parent, mc.options);
             // the snooper (usage data) became telemetry
             case "GuiSnooper" -> new net.minecraft.client.gui.screens.telemetry.TelemetryInfoScreen(parent, mc.options);
+            case "GuiDownloadTerrain" -> new net.minecraft.client.gui.screens.ReceivingLevelScreen(
+                    () -> mc.player == null || mc.level == null || mc.level.getChunkSource().hasChunk(mc.player.chunkPosition().x, mc.player.chunkPosition().z),
+                    net.minecraft.client.gui.screens.ReceivingLevelScreen.Reason.OTHER);
             case "GuiIngameMenu" -> new net.minecraft.client.gui.screens.PauseScreen(true);
             case "GuiStats" -> mc.player == null ? null : new net.minecraft.client.gui.screens.achievement.StatsScreen(parent, mc.player.getStats());
             case "GuiModList" -> new net.minecraftforge.client.gui.ModListScreen(parent);
@@ -193,10 +226,12 @@ public final class ClientGui1122 {
                     && edit.mcc$sign().mcc$modern() != null
                     ? new net.minecraft.client.gui.screens.inventory.SignEditScreen(edit.mcc$sign().mcc$modern(), true, mc.isTextFilteringEnabled())
                     : null;
-            case "GuiScreenAdvancements" -> mc.player == null ? null
+            case "GuiScreenAdvancements", "GuiAchievements" -> mc.player == null ? null
                     : new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(mc.player.connection.getAdvancements());
             case "GuiWinGame" -> screen instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiWinGame win ? win.mcc$modern() : null;
-            case "GuiScreenBook" -> screen instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiScreenBook book ? book.mcc$modern() : null;
+            // with a mod's mixin in it the book is drawn and used by 1.12.2's own screen, which the mixin changes
+            case "GuiScreenBook" -> screen instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiScreenBook book
+                    && !org.kylebeep.legacyconnector.v1_12_2.entity.MixedViews1122.isMixed(book.getClass()) ? book.mcc$modern() : null;
             case "GuiChat" -> new net.minecraft.client.gui.screens.ChatScreen(
                     screen instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiChat chat ? chat.mcc$defaultText() : "");
             default -> null;
@@ -227,10 +262,82 @@ public final class ClientGui1122 {
      * clicks and closing find it.
      */
     public static void manualOpen(int windowId) {
+        MANUAL.opened(windowId, MANUAL_HOST);
+    }
+
+    /** A manually opened container waiting for the screen the mod's own packet builds (IC2 builds it a client tick later). */
+    private static final org.kylebeep.legacyconnector.core.client.ManualOpenWait MANUAL = new org.kylebeep.legacyconnector.core.client.ManualOpenWait();
+
+    private static final org.kylebeep.legacyconnector.core.client.ManualOpenWait.Host MANUAL_HOST = new org.kylebeep.legacyconnector.core.client.ManualOpenWait.Host() {
+        @Override
+        public boolean adopt(int windowId) {
+            Minecraft mc = Minecraft.getInstance();
+            return mc.player != null && mc.screen instanceof LegacyContainerScreen1122 cs && cs.getMenu() instanceof ClientMenu1122 menu && menu.mcc$adopt(windowId)
+                    || mc.player != null && assigned != null && mc.player.containerMenu == assigned && assigned.mcc$setWindowId(windowId);
+        }
+
+        @Override
+        public void resync(int windowId) {
+            var buf = org.kylebeep.legacyconnector.core.network.LegacyBuffers.buffer().writeInt(windowId);
+            byte[] data = new byte[buf.readableBytes()];
+            buf.readBytes(data);
+            net.minecraftforge.network.PacketDistributor.sendToServer(new org.kylebeep.legacyconnector.core.network.LegacyPayload("1.12.2-gui", "resync", 0, data));
+        }
+
+        @Override
+        public void close(int windowId) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.getConnection() != null) mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundContainerClosePacket(windowId));
+        }
+    };
+
+    /** Each client tick and after a legacy screen opens: see {@link org.kylebeep.legacyconnector.core.client.ManualOpenWait}. */
+    public static void tickManual() {
+        var player = Minecraft.getInstance().player;
+        if (assigned != null && (player == null || player.containerMenu != assigned)) assigned = null; // closed, or another menu opened
+        MANUAL.tick(MANUAL_HOST);
+    }
+
+    /**
+     * The container a mod made the client player's open one by hand ({@code player.openContainer = container}, a plain field in 1.12): a screen of the
+     * mod's own that is no GuiContainer has nothing else that names it. Null when none is.
+     */
+    private static LegacyMenu1122 assigned;
+
+    /**
+     * {@code player.openContainer = container} on the client ({@code container} null: back to the player's own). It becomes the player's open menu, so
+     * the mod reads it back with its window id, which its messages to the server carry; the server's id for it (see {@link #manualOpen}) is taken when
+     * it comes or when it came first.
+     */
+    public static void assignContainer(net.minecraft.world.entity.player.Player player, Container container) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && mc.screen instanceof LegacyContainerScreen1122 cs && cs.getMenu() instanceof ClientMenu1122 menu && menu.mcc$adopt(windowId)) return;
-        // no screen to take the menu (the mod's packet failed): tell the server so that its menu does not swallow the inventory clicks
-        if (mc.getConnection() != null) mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundContainerClosePacket(windowId));
+        if (player == null || player != mc.player || GuiBridge1122.menuType() == null) return;
+        if (container == null) {
+            if (assigned != null && player.containerMenu == assigned) player.containerMenu = player.inventoryMenu;
+            assigned = null;
+            return;
+        }
+        if (player.containerMenu instanceof LegacyMenu1122 open && open.legacy() == container) return;
+        if (mc.screen instanceof LegacyContainerScreen1122 cs && cs.getMenu().legacy() == container) return; // its menu takes the server's id
+        // id 0 is the inventory's: a container only the client knows must not take the inventory's slot updates
+        int id = container.windowId;
+        LegacyMenu1122 menu = new LegacyMenu1122(GuiBridge1122.menuType(), id == 0 ? CLIENT_ONLY : id, player.getInventory(), container, null);
+        container.windowId = id;
+        assigned = menu;
+        player.containerMenu = menu;
+        tickManual();
+    }
+
+    private static final int CLIENT_ONLY = -3;
+
+    /**
+     * Another container screen opens ({@code next}): the player's inventory clicks go to its own menu again, and the server closes the mod's container that
+     * was open (by hand and its screen closed without {@code closeScreen}, or its screen gives way to the inventory: {@code LeftWindow}).
+     */
+    static void leaveAssigned(net.minecraft.client.gui.screens.Screen next) {
+        if (!org.kylebeep.legacyconnector.core.client.LeftWindow.showsInventory(next)) return;
+        assigned = null;
+        if (Minecraft.getInstance().player.containerMenu instanceof LegacyMenu1122 left) org.kylebeep.legacyconnector.core.client.LeftWindow.leave(left);
     }
 
     public static void openFromServer(IGuiHandler handler, int id, int x, int y, int z) {
@@ -242,29 +349,43 @@ public final class ClientGui1122 {
 
     /** A stack's tooltip lines with formatting codes, as 1.12's {@code getTooltip} gave them (advanced lines when F3+H is on). */
     public static List<String> tooltipLines(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return new ArrayList<>();
+        return tooltipLines(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack));
+    }
+
+    static List<String> tooltipLines(net.minecraft.world.item.ItemStack modern) {
         List<String> out = new ArrayList<>();
-        if (stack == null || stack.isEmpty()) return out;
         var mc = Minecraft.getInstance();
-        var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
         var flag = mc.options.advancedItemTooltips ? net.minecraft.world.item.TooltipFlag.Default.ADVANCED : net.minecraft.world.item.TooltipFlag.Default.NORMAL;
-        for (var line : modern.getTooltipLines(mc.player, flag)) out.add(legacyText(line));
+        // an item of a 1.12 mod wrote its own colours as marker characters (PrivateUseColors): they go back into the string as it wrote them
+        boolean own = modern.getItem() instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Item
+                || modern.getItem() instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122BlockItem;
+        for (var line : modern.getTooltipLines(mc.player, flag)) out.add(legacyText(line, own));
         return out;
     }
 
     /** A component as a string with {@code §} formatting codes. */
     public static String legacyText(net.minecraft.network.chat.Component component) {
+        return legacyText(component, false);
+    }
+
+    /** {@link #legacyText(net.minecraft.network.chat.Component)}; with {@code markers} a colour that has no code is written as three marker characters. */
+    private static String legacyText(net.minecraft.network.chat.Component component, boolean markers) {
         StringBuilder sb = new StringBuilder();
         component.visit((style, text) -> {
             if (text.isEmpty()) return java.util.Optional.empty();
             sb.append('§').append('r');
             if (style.getColor() != null) {
                 int rgb = style.getColor().getValue();
+                boolean named = false;
                 for (var f : net.minecraft.ChatFormatting.values()) {
                     if (f.isColor() && f.getColor() != null && f.getColor() == rgb) {
                         sb.append('§').append(f.getChar());
+                        named = true;
                         break;
                     }
                 }
+                if (markers && !named) sb.append(org.kylebeep.legacyconnector.core.PrivateUseColors.encode(rgb));
             }
             if (style.isObfuscated()) sb.append("§k");
             if (style.isBold()) sb.append("§l");

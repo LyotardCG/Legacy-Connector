@@ -18,5 +18,18 @@ net/minecraft/world/entity/OwnableEntity	level	()Lnet/minecraft/world/level/Enti
 net/minecraft/client/gui/components/events/GuiEventListener	isFocused	()Z	org/kylebeep/legacyconnector/v1_19_2/migrate/ClientGaps1192.isFocused	-
 net/minecraft/client/gui/components/events/GuiEventListener	setFocused	(Z)V	org/kylebeep/legacyconnector/v1_19_2/migrate/ClientGaps1192.setFocused	-
 # 1.19.4 made renderWidget abstract; a 1.19.2 AbstractWidget subclass without render/renderButton drew 1.19.2's default button
-net/minecraft/client/gui/components/AbstractWidget	renderWidget	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	org/kylebeep/legacyconnector/v1_19_2/migrate/ClientGaps1192.renderWidget	-
+net/minecraft/client/gui/components/AbstractWidget	renderWidget	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	org/kylebeep/legacyconnector/v1_19_2/migrate/ClientGaps1192.renderWidget	-	-	org/kylebeep/legacyconnector/v1_19_2/migrate/ClientGaps1192.drawDefault
 # --- END ATM8 client gaps
+# --- client classes (tools/compat/abstract_gaps.py): 1.19.4 has every key binding entry update its buttons after a change (an older entry did while
+# drawing; widened to protected in META-INF/accesstransformer.cfg so an entry in another package can implement it), gave the two-slot screens their error
+# arrow as a method (an older screen drew it in renderBg), and took the default texture from the humanoid renderer
+net/minecraft/client/gui/screens/options/controls/KeyBindsList$Entry	refreshEntry	()V	org/kylebeep/legacyconnector/v1_16_5/client/Controls1165.refreshEntry	-
+net/minecraft/client/gui/screens/inventory/ItemCombinerScreen	renderErrorIcon	(Lnet/minecraft/client/gui/GuiGraphics;II)V	org/kylebeep/legacyconnector/v1_19_2/migrate/ClientGaps1192.renderErrorIcon	-
+net/minecraft/client/renderer/entity/HumanoidMobRenderer	getTextureLocation	(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/resources/ResourceLocation;	org/kylebeep/legacyconnector/v1_19_2/migrate/ClientGaps1192.humanoidTexture	-
+# --- a mod's own command block logic; a sign block of its own shape
+net/minecraft/world/level/BaseCommandBlock	isValid	()Z	org/kylebeep/legacyconnector/v1_19_2/migrate/AbstractGaps1192.yes	-
+net/minecraft/world/level/block/SignBlock	getYRotationDegrees	(Lnet/minecraft/world/level/block/state/BlockState;)F	org/kylebeep/legacyconnector/v1_19_2/migrate/AbstractGaps1192.signRotation	-
+# --- a pack source class of a mod: its packs were on in a new world
+net/minecraft/server/packs/repository/PackSource	shouldAddAutomatically	()Z	org/kylebeep/legacyconnector/v1_19_2/migrate/AbstractGaps1192.yes	-
+# --- a flower with its own stew effect
+net/minecraft/world/level/block/FlowerBlock	getSuspiciousEffects	()Lnet/minecraft/world/item/component/SuspiciousStewEffects;	org/kylebeep/legacyconnector/v1_20_1/migrate/FlowerEffects1201.effects	getSuspiciousStewEffect()Lnet/minecraft/world/effect/MobEffect;

@@ -37,7 +37,11 @@ public class ListenerList {
     public IEventListener[] getListeners(int id) {
         var bus = EventBus.mcc$byId(id);
         if (bus == null) return new IEventListener[0];
-        return bus.delegate.listenersFor(eventType).stream()
+        return mcc$listeners(bus.delegate.listenersFor(eventType));
+    }
+
+    static IEventListener[] mcc$listeners(java.util.List<org.kylebeep.legacyconnector.core.event.ReflectiveEventBus.ListenerView> views) {
+        return views.stream()
                 .map(view -> view.owner() instanceof IEventListener listener ? listener : (IEventListener) view.invoker()::accept)
                 .toArray(IEventListener[]::new);
     }

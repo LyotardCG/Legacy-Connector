@@ -28,12 +28,14 @@ public class BlockFalling extends Block {
 
     @Override
     public void onBlockAdded(World world, int x, int y, int z) {
-        if (mcc$vanilla == null) world.scheduleBlockUpdate(x, y, z, this, tickRate(world));
+        if (mcc$vanilla != null) super.onBlockAdded(world, x, y, z);
+        else world.scheduleBlockUpdate(x, y, z, this, tickRate(world));
     }
 
     @Override
     public void onNeighborBlockChange(World world, int x, int y, int z, Block neighbor) {
-        if (mcc$vanilla == null) world.scheduleBlockUpdate(x, y, z, this, tickRate(world));
+        if (mcc$vanilla != null) super.onNeighborBlockChange(world, x, y, z, neighbor);
+        else world.scheduleBlockUpdate(x, y, z, this, tickRate(world));
     }
 
     @Override
@@ -42,37 +44,38 @@ public class BlockFalling extends Block {
             super.updateTick(world, x, y, z, random);
             return;
         }
-        if (!world.isRemote) mcc$tryToFall(world, x, y, z);
+        if (!world.isRemote) mcc$tryToFall(this, world, x, y, z);
     }
 
     /** {@code func_149830_m}: starts falling (or, in generation, drops straight to the ground) when the block below is free. */
-    private void mcc$tryToFall(World world, int x, int y, int z) {
+    static void mcc$tryToFall(Block self, World world, int x, int y, int z) {
         if (!canFallBelow(world, x, y - 1, z) || y < world.mcc$buildBottom()) return;
         var level = VanillaOps.server(world);
         if (!fallInstantly && level != null) {
             var pos = VanillaOps.pos(x, y, z);
             var state = level.getBlockState(pos);
-            if (org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.sameFamily(state.getBlock(), org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.modernBlock(this))) {
+            if (org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.sameFamily(state.getBlock(), org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.modernBlock(self))) {
                 // 1.7.10 let the block's onStartFalling copy its tile entity into the falling block (removed only on the entity's first
                 // tick); the modern fall() removes it at once, so its data is carried here and lands with the block
                 var be = level.getBlockEntity(pos);
                 var data = be != null ? be.saveWithoutMetadata() : null;
                 var falling = net.minecraft.world.entity.item.FallingBlockEntity.fall(level, pos, state);
                 if (data != null && falling.blockData == null) falling.blockData = data;
-                if (org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(falling) instanceof legacyconnector.v1_7_10.net.minecraft.entity.item.EntityFallingBlock legacy) {
+                if (self instanceof BlockFalling own && org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(falling) instanceof legacyconnector.v1_7_10.net.minecraft.entity.item.EntityFallingBlock legacy) {
                     try {
-                        onStartFalling(legacy);
+                        own.onStartFalling(legacy);
                     } catch (RuntimeException | LinkageError e) {
-                        org.kylebeep.legacyconnector.core.degraded.LegacyCall.failed("onStartFalling", this, e, null);
+                        org.kylebeep.legacyconnector.core.degraded.LegacyCall.failed("onStartFalling", self, e, null);
                     }
                 }
             }
             return;
         }
-        int meta = world.getBlockMetadata(x, y, z);
+        boolean egg = self instanceof BlockDragonEgg; // set down without its metadata, and without telling its neighbours
+        int meta = egg ? 0 : world.getBlockMetadata(x, y, z);
         world.setBlockToAir(x, y, z);
         while (canFallBelow(world, x, y - 1, z) && y > 0) --y;
-        if (y > 0) world.setBlock(x, y, z, this, meta, 3);
+        if (y > 0) world.setBlock(x, y, z, self, meta, egg ? 2 : 3);
     }
 
     /** {@code func_149829_a}: called with the falling entity before it spawns (anvils make it hurt what it lands on). */

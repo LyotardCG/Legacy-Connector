@@ -37,7 +37,8 @@ public final class Features1165 {
      * 1.16's {@code Feature.NO_SURFACE_ORE}: an ore never exposed to air. 1.18 made that the ore feature with a discard chance of 1 on air exposure;
      * this marker is turned into that when it is configured ({@link #configured}).
      */
-    public static final Feature<OreConfiguration> NO_SURFACE_ORE = new OreFeature(OreConfiguration.CODEC);
+    public static final Feature<OreConfiguration> NO_SURFACE_ORE =
+            org.kylebeep.legacyconnector.v1_20_1.migrate.StandInNames.named(new OreFeature(OreConfiguration.CODEC), "no_surface_ore");
 
     public static Feature<OreConfiguration> noSurfaceOre(String field) {
         return NO_SURFACE_ORE;
@@ -62,9 +63,18 @@ public final class Features1165 {
         return null;
     }
 
-    /** 1.16's {@code Feature.isDirt(Block)}: dirt, grass, podzol, coarse dirt or mycelium (1.18: the dirt tag). */
+    /** Forge's {@code forge:dirt} as the layer renames it ({@code DataConverter1201.mapTag}): what mods added to it. 1.21.1 puts nothing of its own there. */
+    private static final net.minecraft.tags.TagKey<Block> FORGE_DIRT = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK,
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("c", "dirt"));
+
+    /**
+     * 1.16's {@code Feature.isDirt(Block)}: dirt, grass, podzol, coarse dirt or mycelium (1.18: the dirt tag). Forge 31 to 36 asked its own dirt tag
+     * instead, those five and what mods add to it (a mod's own soil, which its trees grow on).
+     */
+    @SuppressWarnings("deprecation")
     public static boolean isDirt(Block block) {
-        return block == Blocks.DIRT || block == Blocks.GRASS_BLOCK || block == Blocks.PODZOL || block == Blocks.COARSE_DIRT || block == Blocks.MYCELIUM;
+        return block == Blocks.DIRT || block == Blocks.GRASS_BLOCK || block == Blocks.PODZOL || block == Blocks.COARSE_DIRT || block == Blocks.MYCELIUM
+                || block.builtInRegistryHolder().is(FORGE_DIRT);
     }
 
     /** 1.16's {@code Feature.isStone(Block)}: stone, granite, diorite or andesite (1.18: a state and the base stone tag). */

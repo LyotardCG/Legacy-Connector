@@ -29,7 +29,27 @@ class ForgeIds1201Test {
         ForgeIds1201.aliasAttributes();
         var reach = BuiltInRegistries.ATTRIBUTE.holderByNameCodec().parse(JsonOps.INSTANCE, JsonParser.parseString("\"forge:entity_reach\"")).getOrThrow();
         assertTrue(reach.is(Attributes.ENTITY_INTERACTION_RANGE.unwrapKey().orElseThrow()));
-        assertEquals(Attributes.STEP_HEIGHT.value(), BuiltInRegistries.ATTRIBUTE.get(net.minecraft.resources.ResourceLocation.parse("forge:step_height_addition")));
+        assertEquals(Attributes.BLOCK_INTERACTION_RANGE.value(), BuiltInRegistries.ATTRIBUTE.get(net.minecraft.resources.ResourceLocation.parse("forge:reach_distance")));
+        assertEquals(Attributes.ENTITY_INTERACTION_RANGE.value(), BuiltInRegistries.ATTRIBUTE.get(net.minecraft.resources.ResourceLocation.parse("forge:attack_range")));
+        // registered by the layer in the game only
+        assertEquals("legacyconnector:step_height_addition", BuiltInRegistries.ATTRIBUTE.resolve(net.minecraft.resources.ResourceLocation.parse("forge:step_height_addition")).toString());
+    }
+
+    @Test
+    void vanillaIdsOfOlderVersionsResolve() {
+        for (var registry : ForgeIds1201.VANILLA.entrySet()) {
+            ForgeIds1201.aliasVanilla(registry.getKey());
+            var reg = BuiltInRegistries.REGISTRY.get(registry.getKey().location());
+            for (var e : registry.getValue().entrySet()) {
+                var from = net.minecraft.resources.ResourceLocation.withDefaultNamespace(e.getKey());
+                var to = net.minecraft.resources.ResourceLocation.withDefaultNamespace(e.getValue());
+                assertTrue(!reg.containsKey(from), "1.21.1 has no " + from);
+                assertTrue(reg.containsKey(to), "1.21.1 has " + to);
+                assertEquals(reg.getOptional(to), reg.getOptional(from), from.toString());
+            }
+        }
+        var dye = BuiltInRegistries.ITEM.byNameCodec().parse(JsonOps.INSTANCE, JsonParser.parseString("\"minecraft:rose_red\"")).getOrThrow();
+        assertEquals(Items.RED_DYE, dye);
     }
 
     @Test

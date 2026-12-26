@@ -5,7 +5,7 @@ import legacyconnector.v1_7_10.net.minecraft.client.entity.EntityClientPlayerMP;
 import legacyconnector.v1_7_10.net.minecraft.client.gui.GuiScreen;
 import legacyconnector.v1_7_10.net.minecraft.client.multiplayer.WorldClient;
 
-public class FMLClientHandler {
+public class FMLClientHandler implements legacyconnector.v1_7_10.cpw.mods.fml.common.IFMLSidedHandler {
     private static final FMLClientHandler INSTANCE = new FMLClientHandler();
 
     public static FMLClientHandler instance() {
@@ -21,8 +21,8 @@ public class FMLClientHandler {
         org.slf4j.LoggerFactory.getLogger("LegacyConnector/Textures").warn("Missing texture {}", location);
     }
 
-    /** The resource packs mods contributed (FML kept them here; mods read it by reflection to add their own). */
-    private final java.util.List resourcePackList = new java.util.ArrayList();
+    /** FML's reference to the game's list of default packs, the same list as {@code Minecraft.defaultResourcePacks} (mods add to either by reflection). */
+    private final java.util.List resourcePackList = org.kylebeep.legacyconnector.v1_7_10.client.LegacyResourcePacks.DEFAULT_PACKS;
     private final java.util.Map resourcePackMap = new java.util.HashMap();
 
     public Minecraft getClient() {
@@ -37,6 +37,7 @@ public class FMLClientHandler {
         return Minecraft.mcc$get$theWorld(getClient());
     }
 
+    @Override
     public void showGuiScreen(Object screen) {
         if (screen instanceof GuiScreen s || screen == null) getClient().displayGuiScreen((GuiScreen) screen);
     }
@@ -85,6 +86,17 @@ public class FMLClientHandler {
         return (legacyconnector.v1_7_10.net.minecraft.client.resources.IResourcePack) pack;
     }
 
+    /** Lists the pack of every loaded mod, as FML did: mods read {@link #resourcePackList} by reflection to search the other mods' files. */
+    public static void mcc$addModPacks() {
+        for (Object modId : legacyconnector.v1_7_10.cpw.mods.fml.common.Loader.instance().getIndexedModList().keySet().toArray()) {
+            try {
+                INSTANCE.getResourcePackFor((String) modId);
+            } catch (RuntimeException | LinkageError e) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/ModPacks").warn("No resource pack for {}: {}", modId, e.toString());
+            }
+        }
+    }
+
     /**
      * Adds a mod container's pack to the game's resources (Carpenter's Blocks registers a container over the textures it
      * generates). Packs of loaded legacy mods are already served (translated); others are served as they are by LegacyModPacks.
@@ -108,7 +120,9 @@ public class FMLClientHandler {
                 if (container.getSource() == null) return null;
                 cls = container.getSource().isDirectory() ? FMLFolderResourcePack.class : FMLFileResourcePack.class;
             }
-            return cls.getConstructor(legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer.class).newInstance(container);
+            Object pack = cls.getConstructor(legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer.class).newInstance(container);
+            org.kylebeep.legacyconnector.v1_7_10.client.LegacyResourcePacks.container(pack);
+            return pack;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/ModPacks").warn("No resource pack for {}: {}", container.getModId(), e.toString());
             return null;
@@ -143,6 +157,7 @@ public class FMLClientHandler {
     }
 
     /** The integrated server (single player and LAN), or null when connected to a remote server. */
+    @Override
     public legacyconnector.v1_7_10.net.minecraft.server.MinecraftServer getServer() {
         var server = net.minecraft.client.Minecraft.getInstance().getSingleplayerServer();
         return server == null ? null : legacyconnector.v1_7_10.net.minecraft.server.MinecraftServer.mcc$wrap(server);

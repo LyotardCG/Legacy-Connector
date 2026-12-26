@@ -24,6 +24,8 @@ public final class McMembers1201 {
     private static SoftReference<Map<String, String>> lines = new SoftReference<>(null);
     private static final Map<String, Members> PARSED = new HashMap<>();
     private static Map<String, Members> testOverride;
+    /** With {@link #testOverride}: the final methods ("owner.name+desc"), or null for unknown. */
+    private static Set<String> testFinals;
 
     private McMembers1201() {}
 
@@ -118,6 +120,35 @@ public final class McMembers1201 {
         return s != null && s.contains(nameAndDesc);
     }
 
+    private static SoftReference<Map<String, Set<String>>> finals = new SoftReference<>(null);
+
+    /**
+     * True/false when {@code owner} declares the method {@code name+desc} final / not final; null when the class or method is not in the index (or the
+     * index is replaced for a test). The final methods come from {@code mc-final.index.gz}, made by the same tool.
+     */
+    public static synchronized Boolean isFinal(String owner, String nameAndDesc) {
+        if (testOverride != null) return testFinals == null ? null : testFinals.contains(owner + "." + nameAndDesc);
+        Members mm = get(owner);
+        if (mm == null || !mm.methods().contains(nameAndDesc)) return null;
+        Map<String, Set<String>> m = finals.get();
+        if (m == null) {
+            m = new HashMap<>();
+            try (InputStream raw = ForwardStage.D_1201.open("mc-final.index.gz")) {
+                if (raw == null) return null;
+                BufferedReader r = new BufferedReader(new InputStreamReader(new GZIPInputStream(raw), StandardCharsets.UTF_8));
+                for (String l = r.readLine(); l != null; l = r.readLine()) {
+                    int tab = l.indexOf('\t');
+                    if (tab > 0) m.put(l.substring(0, tab), split(l.substring(tab + 1)));
+                }
+            } catch (IOException e) {
+                throw new IllegalStateException("Corrupt mc-final.index.gz", e);
+            }
+            finals = new SoftReference<>(m);
+        }
+        Set<String> s = m.get(owner);
+        return s != null && s.contains(nameAndDesc);
+    }
+
     private static SoftReference<Map<String, Members>> hiddenIndex = new SoftReference<>(null);
 
     /** The private and package-private members of a game class (methods {@code name+desc}; fields {@code name:desc}, {@code #f} suffix when final); null when it has none. */
@@ -172,5 +203,11 @@ public final class McMembers1201 {
     /** Test hook: replaces the index (class to members); null restores the real one. */
     static synchronized void setForTests(Map<String, Members> classes) {
         testOverride = classes;
+        if (classes == null) testFinals = null;
+    }
+
+    /** Test hook beside {@link #setForTests}: the final methods ("owner.name+desc"). */
+    static synchronized void setFinalsForTests(Set<String> finalMethods) {
+        testFinals = finalMethods;
     }
 }

@@ -47,11 +47,14 @@ public final class Mc1201Hierarchy {
      * rideable mod entity that got {@code LegacyPassengerOffsetSource} was taken for a class of an absent library and lost its interface defaults
      * ({@code OwnableEntity.level()} of an owned dolphin).
      */
-    private static final Set<String> LAYER_MARKERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final class Markers {
+        /** Those of every stage's table: filled as rows were used, a jar's translation depended on which jars the same launch had translated before it. */
+        static final Set<String> ALL = Mc1201Tables.markerInterfaces();
+    }
 
-    /** Records an interface the migration adds to a class as a known leaf (see {@link #LAYER_MARKERS}). */
-    public static void layerMarker(String name) {
-        LAYER_MARKERS.add(name);
+    /** Whether {@code name} is an interface the migration itself adds to classes (see {@link Markers}). */
+    static boolean isLayerMarker(String name) {
+        return Markers.ALL.contains(name);
     }
 
     /**
@@ -202,6 +205,31 @@ public final class Mc1201Hierarchy {
         return false;
     }
 
+    /**
+     * Whether the nearest class of the mod set (this jar or a peer) from {@code owner} upwards that declares {@code key} (name and descriptor) does not
+     * declare {@code other} as well. False when no class of the set declares it.
+     */
+    boolean nearestDeclares(String owner, String key, String other) {
+        java.util.ArrayDeque<String> todo = new java.util.ArrayDeque<>(List.of(owner));
+        Set<String> seen = new HashSet<>();
+        while (!todo.isEmpty()) {
+            String c = todo.poll();
+            if (!seen.add(c)) continue;
+            Set<String> declared = new HashSet<>();
+            ClassNode n = mod.get(c);
+            if (n != null) {
+                for (MethodNode m : n.methods) if ((m.access & Opcodes.ACC_STATIC) == 0) declared.add(m.name + m.desc);
+            } else if (peers.containsKey(c) && !mc().containsKey(c)) {
+                declared.addAll(peers.get(c).methods.keySet());
+            } else {
+                continue;
+            }
+            if (declared.contains(key)) return !declared.contains(other);
+            todo.addAll(supers(c));
+        }
+        return false;
+    }
+
     /** A non-final class of another mod jar (a peer, not a game class): a class of this jar may keep it as its super class. */
     /**
      * True when {@code name} is a class of another jar of the set whose super classes are all classes of the set up to {@code Object} or {@code Record},
@@ -310,7 +338,23 @@ public final class Mc1201Hierarchy {
         return mod.get(name);
     }
 
+    /** Direct supertypes of a 1.21.1 game class (super class first, the NeoForge extension interfaces included); empty for any other class. */
+    static List<String> gameSupers(String name) {
+        McClass c = name == null ? null : mc().get(name);
+        if (c == null) return List.of();
+        List<String> out = new ArrayList<>(1 + c.interfaces().length);
+        if (c.superName() != null) out.add(c.superName());
+        out.addAll(List.of(c.interfaces()));
+        return out;
+    }
+
     /** Direct supertypes (super class first). */
+    /** True/false when the Minecraft/NeoForge class {@code name} is known to be an interface / a class, null when not known. */
+    public static Boolean minecraftIsInterface(String name) {
+        McClass c = mc().get(name);
+        return c == null ? null : c.isInterface();
+    }
+
     public List<String> supers(String name) {
         List<String> out = new ArrayList<>(3);
         ClassNode n = mod.get(name);
@@ -372,12 +416,15 @@ public final class Mc1201Hierarchy {
             Map.entry(MIG + "LegacyPropertyMatcher1201$Exact", MIG + "LegacyPropertyMatcher1201"),
             Map.entry(MIG + "LegacyPropertyMatcher1201$Ranged", MIG + "LegacyPropertyMatcher1201"),
             Map.entry(MIG + "LegacyMeleeAttackGoal", "net/minecraft/world/entity/ai/goal/MeleeAttackGoal"),
+            Map.entry(MIG + "LegacySpiderAttackGoal", MIG + "LegacyMeleeAttackGoal"),
+            Map.entry(MIG + "LegacyZombieAttackGoal", "net/minecraft/world/entity/ai/goal/ZombieAttackGoal"),
             Map.entry(MIG + "LegacyUserMigratedException", "com/mojang/authlib/exceptions/InvalidCredentialsException"),
             // the supplier mob bucket (a 1.20.1 MobBucketItem subclass, 1.16's FishBucketItem1165): calls on a mod's bucket reach the rules of BucketItem/Item
             Map.entry(MIG + "LegacyMobBucketItem", "net/minecraft/world/item/MobBucketItem"),
             // item and block stand-ins: calls on a mod subclass (this.isEdible()) must reach the rules of Item/Block
             Map.entry(MIG + "LegacyBowlFoodItem", "net/minecraft/world/item/Item"),
             Map.entry(MIG + "LegacyRecordItem", "net/minecraft/world/item/Item"),
+            Map.entry(MIG + "LegacyEnchantedGoldenAppleItem", "net/minecraft/world/item/Item"),
             Map.entry(MIG + "LegacyDyeableArmorItem", "net/minecraft/world/item/ArmorItem"),
             Map.entry(MIG + "LegacyHorseArmorItem", "net/minecraft/world/item/AnimalArmorItem"),
             Map.entry(MIG + "LegacyDyeableHorseArmorItem", MIG + "LegacyHorseArmorItem"),
@@ -534,6 +581,77 @@ public final class Mc1201Hierarchy {
         return false;
     }
 
+    /** Whether the class is one of the layer's stand-ins whose super class is known. They are not in the shim index, which holds {@code legacyconnector/} only. */
+    private static boolean isStandIn(String name) {
+        return STAND_IN_SUPERS.containsKey(name) || standInSupers().containsKey(name);
+    }
+
+    /** Every stand-in whose super class is known (the completeness test of {@code stand-in-implements.tsv} reads it). */
+    static Set<String> standInNames() {
+        Set<String> out = new java.util.TreeSet<>(STAND_IN_SUPERS.keySet());
+        out.addAll(standInSupers().keySet());
+        return out;
+    }
+
+    private static volatile Set<String> standInMethods;
+
+    /**
+     * Whether a stand-in itself has a body for a method of an {@code mc-defaults.tsv} row ({@code stand-in-implements.tsv}, kept equal to the compiled classes
+     * by {@code StandInImplements1201Test}: the loader cannot read the layer's classes while it translates).
+     */
+    static boolean standInImplements(String name, String key) {
+        Set<String> m = standInMethods;
+        if (m == null) {
+            m = new HashSet<>();
+            try (InputStream in = ForwardStage.D_1201.open("stand-in-implements.tsv")) {
+                if (in == null) throw new IllegalStateException("stand-in-implements.tsv is missing");
+                for (String l : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\R")) {
+                    if (!l.isBlank() && !l.startsWith("#")) m.add(l.strip());
+                }
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException(e);
+            }
+            standInMethods = m;
+        }
+        return m.contains(name + "\t" + key);
+    }
+
+    /**
+     * Whether a class above {@code name} is known to declare {@code key} final: a mod class, one of another jar (methods with a watched name only), or a game
+     * class. Such a method must not be added to {@code name}: the JVM refuses a class that overrides a final method.
+     */
+    public boolean finalAbove(String name, String key) {
+        List<String> above = chain(name);
+        if (above == null) {   // the chain leaves what is known: the part that is known still counts
+            above = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
+            for (String c = name; c != null && seen.add(c); ) {
+                above.add(c);
+                ClassNode n = mod.get(c);
+                c = n != null ? n.superName : mc().containsKey(c) ? mc().get(c).superName() : peers.containsKey(c) ? peers.get(c).superName : superOfStandIn(c);
+            }
+        }
+        for (int i = 1; i < above.size(); i++) {
+            String c = above.get(i);
+            Integer access = null;
+            ClassNode n = mod.get(c);
+            if (n != null) {
+                for (MethodNode m : n.methods) if ((m.name + m.desc).equals(key)) access = m.access;
+            } else if (mc().containsKey(c)) {
+                if (Boolean.TRUE.equals(McMembers1201.isFinal(c, key))) return true;
+            } else if (peers.containsKey(c)) {
+                access = peers.get(c).methods.get(key);
+            }
+            if (access != null && (access & Opcodes.ACC_FINAL) != 0 && (access & (Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC)) == 0) return true;
+        }
+        return false;
+    }
+
+    private static String superOfStandIn(String name) {
+        String s = STAND_IN_SUPERS.get(name);
+        return s != null ? s : standInSupers().get(name);
+    }
+
     /** {@code stand-in-supers.tsv} of every forward stage: the super class of each stand-in class of the stages' helper packages, as its source declares it. */
     static Map<String, String> standInSupers() {
         Map<String, String> m = standInSupers;
@@ -594,7 +712,7 @@ public final class Mc1201Hierarchy {
     private int walk(String name, String ancestor, Set<String> seen) {
         if (name == null || !seen.add(name)) return 0;
         if (name.equals(ancestor)) return 1;
-        if (name.equals("java/lang/Object") || LAYER_MARKERS.contains(name)) return 0;
+        if (name.equals("java/lang/Object") || isLayerMarker(name)) return 0;
         // the layer's own classes (shim index) are known: a recipe implementing the layer's IShapedRecipe reaches Recipe through it, and was taken for a class
         // of an absent library, so it got none of the defaults its 1.21.1 interfaces need (CraftingRecipe.category)
         if (!mod.containsKey(name) && !mc().containsKey(name) && !peers.containsKey(name) && !STAND_IN_SUPERS.containsKey(name)
@@ -646,6 +764,14 @@ public final class Mc1201Hierarchy {
      * abstract: AbstractMethodError on the first tick). Null when the superclass chain is not fully known.
      */
     public Boolean implementedBelowInClasses(String name, String owner, String key) {
+        return implementedBelowInClasses(name, owner, key, true);
+    }
+
+    /** The methods the migration added from {@code mc-defaults.tsv} so far. */
+    final java.util.Set<MethodNode> layerDefaults = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /** @param defaults whether a method of {@link #layerDefaults} counts */
+    Boolean implementedBelowInClasses(String name, String owner, String key, boolean defaults) {
         List<String> chain = chain(name);
         if (chain == null) return null;
         for (int k = 1; k < chain.size(); k++) {
@@ -653,7 +779,7 @@ public final class Mc1201Hierarchy {
             if (c.equals(owner) || c.equals("java/lang/Object")) return false;
             ClassNode n = mod.get(c);
             if (n != null) {
-                for (MethodNode m : n.methods) if ((m.name + m.desc).equals(key) && (m.access & Opcodes.ACC_ABSTRACT) == 0) return true;
+                for (MethodNode m : n.methods) if ((m.name + m.desc).equals(key) && (m.access & Opcodes.ACC_ABSTRACT) == 0 && (defaults || !layerDefaults.contains(m))) return true;
             } else if (peers.containsKey(c) && !mc().containsKey(c)) {
                 Integer access = peers.get(c).methods.get(key);
                 if (access != null && (access & Opcodes.ACC_ABSTRACT) == 0) return true;
@@ -661,6 +787,8 @@ public final class Mc1201Hierarchy {
                 if (!isSubclassOf(c, owner)) return false;
                 McMembers1201.Members members = McMembers1201.get(c);
                 if (members != null && members.methods().contains(key)) return true;
+            } else if (isStandIn(c)) {
+                if (standInImplements(c, key)) return true;
             } else {
                 var library = NativeClasses1201.info(c);
                 if (library != null && library.methods().contains(key)) return true;
@@ -677,7 +805,16 @@ public final class Mc1201Hierarchy {
      */
     /** True when a supertype of {@code name} that is a class of the jar or of the set (not Minecraft's, not a library's) declares {@code key} abstract. */
     public boolean modSuperDeclaresAbstract(String name, String key) {
-        java.util.ArrayDeque<String> todo = new java.util.ArrayDeque<>(supers(name));
+        return modDeclaresAbstract(supers(name), key);
+    }
+
+    /** {@link #modSuperDeclaresAbstract}, {@code name} itself included. */
+    public boolean modDeclaresAbstract(String name, String key) {
+        return modDeclaresAbstract(List.of(name), key);
+    }
+
+    private boolean modDeclaresAbstract(java.util.Collection<String> from, String key) {
+        java.util.ArrayDeque<String> todo = new java.util.ArrayDeque<>(from);
         Set<String> seen = new HashSet<>();
         while (!todo.isEmpty()) {
             String s = todo.pop();
@@ -701,7 +838,7 @@ public final class Mc1201Hierarchy {
     }
 
     private boolean implementedBelow(String name, String owner, String key, Set<String> seen) {
-        if (name == null || !seen.add(name) || name.equals(owner) || name.equals("java/lang/Object") || LAYER_MARKERS.contains(name)) return false;
+        if (name == null || !seen.add(name) || name.equals(owner) || name.equals("java/lang/Object") || isLayerMarker(name)) return false;
         ClassNode n = mod.get(name);
         if (n != null) {
             for (MethodNode m : n.methods) if ((m.name + m.desc).equals(key) && (m.access & Opcodes.ACC_ABSTRACT) == 0) return true;
@@ -715,7 +852,10 @@ public final class Mc1201Hierarchy {
             if (members != null && members.methods().contains(key)) return true;
         } else if (name.startsWith("java/")) {
             return false;
-        } else if (shim != null && shim.contains(name) && !STAND_IN_SUPERS.containsKey(name)) {
+        } else if (isStandIn(name)) {
+            // LegacyCheckbox: what it has itself is listed, what it inherits (AbstractWidget.isFocused) is found above it
+            if (standInImplements(name, key)) return true;
+        } else if (shim != null && shim.contains(name)) {
             // a class of the layer (IShapedRecipe): the index says what it implements; its supertypes are walked below
             Integer access = shim.get(name).methods.get(key);
             if (access != null && (access & Opcodes.ACC_ABSTRACT) == 0) return true;
@@ -723,7 +863,7 @@ public final class Mc1201Hierarchy {
             // a generated record base declares constructors only: what is implemented is decided above it (supers names the record)
         } else {
             var library = NativeClasses1201.info(name);
-            if (library == null) return !STAND_IN_SUPERS.containsKey(name);
+            if (library == null) return true;
             if (library.methods().contains(key)) return true;
             for (String s : library.supers()) if (implementedBelow(s, owner, key, seen)) return true;
             return false;
@@ -748,6 +888,11 @@ public final class Mc1201Hierarchy {
      */
     public Origin declaredInLegacyJars(String owner, String name, String desc) {
         return declaredIn(owner, name, desc, new HashSet<>(), false);
+    }
+
+    /** Like {@link #declaredIn(String, String, String)}, without what {@code base} itself declares: whether a class below it does. */
+    Origin declaredBelow(String owner, String base, String name, String desc) {
+        return declaredIn(owner, name, desc, new HashSet<>(Set.of(base)), true);
     }
 
     private Origin declaredIn(String owner, String name, String desc, Set<String> seen) {

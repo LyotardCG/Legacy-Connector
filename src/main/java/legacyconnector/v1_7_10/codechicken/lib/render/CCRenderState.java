@@ -1,6 +1,10 @@
 package legacyconnector.v1_7_10.codechicken.lib.render;
 
+import legacyconnector.v1_7_10.codechicken.lib.colour.ColourRGBA;
 import legacyconnector.v1_7_10.codechicken.lib.lighting.LC;
+import legacyconnector.v1_7_10.codechicken.lib.lighting.LightMatrix;
+import legacyconnector.v1_7_10.codechicken.lib.vec.Rotation;
+import legacyconnector.v1_7_10.codechicken.lib.vec.Transformation;
 import legacyconnector.v1_7_10.codechicken.lib.vec.Vector3;
 import legacyconnector.v1_7_10.net.minecraft.client.Minecraft;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.OpenGlHelper;
@@ -62,7 +66,10 @@ public class CCRenderState {
 
     /** A per-vertex data channel of a model (colours, normals, light coordinates, sides) and the operation that applies it. */
     public abstract static class VertexAttribute<T> implements IVertexOperation {
-        public final int operationIndex = registerOperation();
+        /** The place of the data in {@link CCModel#attributes}. */
+        public final int attributeIndex = registerVertexAttribute(this);
+        private final int operationIndex = registerOperation();
+        /** Whether the pipeline that runs applies it. */
         public boolean active;
 
         public abstract T newArray(int length);
@@ -72,6 +79,7 @@ public class CCRenderState {
         }
     }
 
+    private static final java.util.List<VertexAttribute<?>> ATTRIBUTES = new java.util.ArrayList<>();
     private static int operationCount;
 
     public static synchronized int registerOperation() {
@@ -80,6 +88,31 @@ public class CCRenderState {
 
     public static int operationCount() {
         return operationCount;
+    }
+
+    private static synchronized int registerVertexAttribute(VertexAttribute<?> attribute) {
+        ATTRIBUTES.add(attribute);
+        return ATTRIBUTES.size() - 1;
+    }
+
+    public static VertexAttribute<?> getAttribute(int index) {
+        return ATTRIBUTES.get(index);
+    }
+
+    /** Copies a stretch of an attribute's array; vectors and light coordinates are copied themselves. */
+    public static void arrayCopy(Object src, int srcPos, Object dst, int destPos, int length) {
+        System.arraycopy(src, srcPos, dst, destPos, length);
+        for (int i = destPos; i < destPos + length; i++) {
+            if (dst instanceof Vector3[] v && v[i] != null) v[i] = v[i].copy();
+            else if (dst instanceof LC[] l && l[i] != null) l[i] = l[i].copy();
+        }
+    }
+
+    /** The array with another length. */
+    public static <T> T copyOf(VertexAttribute<T> attribute, T src, int length) {
+        T dst = attribute.newArray(length);
+        arrayCopy(src, 0, dst, 0, Math.min(length, java.lang.reflect.Array.getLength(src)));
+        return dst;
     }
 
     public static IVertexSource model;
@@ -115,78 +148,117 @@ public class CCRenderState {
     public static void useModelColours(boolean b) {
         useColour = b;
     }
+
     public static boolean useColour = true;
 
-    public static final VertexAttribute<Vector3[]> normalAttrib = new VertexAttribute<>() {
+    /** The model's normals, or the direction of its sides. */
+    public static VertexAttribute<Vector3[]> normalAttrib = new VertexAttribute<>() {
+        private Vector3[] normals;
+
         public Vector3[] newArray(int length) {
             return new Vector3[length];
         }
 
         public boolean load() {
-            if (!model.hasAttribute(this)) {
-                active = false;
-                return false;
-            }
-            active = true;
-            hasNormal = true;
+            normals = model.getAttributes(this);
+            if (model.hasAttribute(this)) return normals != null;
+            if (!model.hasAttribute(sideAttrib)) throw new IllegalStateException("Normals requested but the model provides neither normals nor sides");
+            pipeline.addDependency(sideAttrib);
             return true;
         }
 
         public void operate() {
-            Vector3[] n = model.getAttributes(this);
-            if (n != null && n[vertexIndex] != null) normal.set(n[vertexIndex]);
+            setNormal(normals != null ? normals[vertexIndex] : Rotation.axes[side]);
         }
     };
 
-    public static final VertexAttribute<int[]> colourAttrib = new VertexAttribute<>() {
+    /** The base colour, times the colours of the model if it has any. */
+    public static VertexAttribute<int[]> colourAttrib = new VertexAttribute<>() {
+        private int[] colours;
+
         public int[] newArray(int length) {
             return new int[length];
         }
 
         public boolean load() {
-            active = model.hasAttribute(this);
-            if (!active) return false;
-            hasColour = true;
+            colours = model.getAttributes(this);
+            return colours != null || !model.hasAttribute(this);
+        }
+
+        public void operate() {
+            setColour(colours == null ? baseColour : ColourRGBA.multiply(baseColour, colours[vertexIndex]));
+        }
+    };
+
+    /** The shading {@link CCModel#computeLighting} stored in the model. */
+    public static VertexAttribute<int[]> lightingAttrib = new VertexAttribute<>() {
+        private int[] shades;
+
+        public int[] newArray(int length) {
+            return new int[length];
+        }
+
+        public boolean load() {
+            shades = computeLighting && useColour && model.hasAttribute(this) ? model.getAttributes(this) : null;
+            if (shades == null) return false;
+            pipeline.addDependency(colourAttrib);
             return true;
         }
 
         public void operate() {
-            int[] c = model.getAttributes(this);
-            if (c != null) colour = legacyconnector.v1_7_10.codechicken.lib.colour.ColourRGBA.multiply(baseColour, c[vertexIndex]);
+            setColour(ColourRGBA.multiply(colour, shades[vertexIndex]));
         }
     };
 
-    public static final VertexAttribute<LC[]> lightCoordAttrib = new VertexAttribute<>() {
+    /** The side of the block a vertex belongs to: the model's (or one it sets itself), or the one its normal points to. */
+    public static VertexAttribute<int[]> sideAttrib = new VertexAttribute<>() {
+        private int[] sides;
+
+        public int[] newArray(int length) {
+            return new int[length];
+        }
+
+        public boolean load() {
+            sides = model.getAttributes(this);
+            if (model.hasAttribute(this)) return sides != null;
+            pipeline.addDependency(normalAttrib);
+            return true;
+        }
+
+        public void operate() {
+            side = sides != null ? sides[vertexIndex] : CCModel.findSide(normal);
+        }
+    };
+
+    /** The model's light coordinates, or those of the vertices where they are in the block {@link #lightMatrix} looks at. */
+    public static VertexAttribute<LC[]> lightCoordAttrib = new VertexAttribute<>() {
+        private LC[] coords;
+
         public LC[] newArray(int length) {
             return new LC[length];
         }
 
         public boolean load() {
-            active = model.hasAttribute(this);
-            return active;
+            coords = model.getAttributes(this);
+            if (model.hasAttribute(this)) return coords != null;
+            pipeline.addDependency(sideAttrib);
+            pipeline.addRequirement(Transformation.operationIndex);
+            return true;
         }
 
         public void operate() {
-            LC[] l = model.getAttributes(this);
-            if (l != null && l[vertexIndex] != null) lc.set(l[vertexIndex]);
+            if (coords != null) {
+                lc.set(coords[vertexIndex]);
+            } else if (side < 0) {
+                lc.set(12, 1, 0, 0, 0); // a slanted face
+            } else {
+                lc.compute(new Vector3(vert.vec.x - lightMatrix.pos.x, vert.vec.y - lightMatrix.pos.y, vert.vec.z - lightMatrix.pos.z), side);
+            }
         }
     };
 
-    public static final VertexAttribute<int[]> sideAttrib = new VertexAttribute<>() {
-        public int[] newArray(int length) {
-            return new int[length];
-        }
-
-        public boolean load() {
-            active = model.hasAttribute(this);
-            return active;
-        }
-
-        public void operate() {
-            int[] s = model.getAttributes(this);
-            if (s != null) side = s[vertexIndex];
-        }
-    };
+    /** The light around a block, for operations and faces drawn in the world ({@code lightMatrix.locate(world, x, y, z)} first). */
+    public static LightMatrix lightMatrix = new LightMatrix();
 
     /** Back to the defaults: no model, an empty pipeline, white, no overrides. */
     public static void reset() {
@@ -199,9 +271,16 @@ public class CCRenderState {
         useColour = true;
         computeLighting = true;
         baseColour = 0xFFFFFFFF;
-        colour = 0xFFFFFFFF;
         alphaOverride = -1;
-        side = 0;
+    }
+
+    public static void setNormal(double x, double y, double z) {
+        normal.set(x, y, z);
+        hasNormal = true;
+    }
+
+    public static void setNormal(Vector3 n) {
+        setNormal(n.x, n.y, n.z);
     }
 
     public static void setColour(int c) {
@@ -235,8 +314,15 @@ public class CCRenderState {
         setBrightness((int) OpenGlHelper.lastBrightnessY << 16 | (int) OpenGlHelper.lastBrightnessX);
     }
 
+    /** The light map coordinates of what is drawn next without a brightness of its own. */
+    public static void pushLightmap() {
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, brightness & 0xFFFF, brightness >>> 16);
+    }
+
+    /** For models in motion: OpenGL lights them by their normals, not by the shading stored in the model. */
     public static void setDynamic() {
-        // the layer draws every vertex as it comes; there are no cached display lists to opt out of
+        useNormals = true;
+        computeLighting = false;
     }
 
     public static void setModel(IVertexSource source) {
@@ -244,23 +330,30 @@ public class CCRenderState {
     }
 
     public static void setModel(IVertexSource source, int start, int end) {
+        bindModel(source);
+        setVertexRange(start, end);
+    }
+
+    /** Draws from this model from now on, with the operations already set. */
+    public static void bindModel(IVertexSource source) {
+        if (model == source) return;
         model = source;
+        pipeline.rebuild();
+    }
+
+    public static void setVertexRange(int start, int end) {
         firstVertexIndex = start;
         lastVertexIndex = end;
     }
 
-    public static void bindModel(IVertexSource source) {
-        setModel(source);
-    }
-
     public static void setPipeline(IVertexOperation... ops) {
-        pipeline.reset();
         pipeline.setPipeline(ops);
     }
 
     public static void setPipeline(IVertexSource source, int start, int end, IVertexOperation... ops) {
+        pipeline.reset();
         setModel(source, start, end);
-        setPipeline(ops);
+        pipeline.setPipeline(ops);
     }
 
     /** Runs the operations on every vertex of the model, drawing into the started Tessellator. */
@@ -270,31 +363,31 @@ public class CCRenderState {
     }
 
     public static void render() {
-        runPipeline();
-    }
-
-    public static void runPipeline() {
-        if (model == null) return;
         Vertex5[] verts = model.getVertices();
-        pipeline.rebuild();
         for (vertexIndex = firstVertexIndex; vertexIndex < lastVertexIndex; vertexIndex++) {
             model.prepareVertex();
             vert.set(verts[vertexIndex]);
-            if (!hasColour) colour = baseColour;
-            pipeline.operate();
+            runPipeline();
             writeVert();
         }
     }
 
+    /** Runs the operations on the current vertex. */
+    public static void runPipeline() {
+        pipeline.operate();
+    }
+
+    /** Adds the current vertex to the Tessellator. */
     public static void writeVert() {
         Tessellator tess = Tessellator.mcc$get$instance();
-        if (hasNormal && useNormals) tess.setNormal((float) normal.x, (float) normal.y, (float) normal.z);
-        if (hasBrightness) tess.setBrightness(brightness);
-        if (hasColour || alphaOverride >= 0) {
-            int a = alphaOverride >= 0 ? alphaOverride : colour & 0xFF;
-            tess.setColorRGBA(colour >>> 24, colour >> 16 & 0xFF, colour >> 8 & 0xFF, a);
-        }
+        if (hasNormal) tess.setNormal((float) normal.x, (float) normal.y, (float) normal.z);
+        writeState(tess);
         tess.addVertexWithUV(vert.vec.x, vert.vec.y, vert.vec.z, vert.uv.u, vert.uv.v);
+    }
+
+    private static void writeState(Tessellator tess) {
+        if (hasColour) tess.setColorRGBA(colour >>> 24, colour >> 16 & 0xFF, colour >> 8 & 0xFF, alphaOverride >= 0 ? alphaOverride : colour & 0xFF);
+        if (hasBrightness) tess.setBrightness(brightness);
     }
 
     public static void startDrawing() {
@@ -302,7 +395,9 @@ public class CCRenderState {
     }
 
     public static void startDrawing(int mode) {
-        Tessellator.mcc$get$instance().startDrawing(mode);
+        Tessellator tess = Tessellator.mcc$get$instance();
+        tess.startDrawing(mode);
+        writeState(tess);
     }
 
     public static void draw() {

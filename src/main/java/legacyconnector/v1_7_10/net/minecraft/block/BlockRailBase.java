@@ -109,14 +109,22 @@ public class BlockRailBase extends Block {
 
     @Override
     public void onBlockAdded(World world, int x, int y, int z) {
-        if (mcc$vanilla != null || world.isRemote) return;
+        if (mcc$vanilla != null) {
+            super.onBlockAdded(world, x, y, z);
+            return;
+        }
+        if (world.isRemote) return;
         refreshTrackShape(world, x, y, z, true);
         if (isPowered) onNeighborBlockChange(world, x, y, z, this);
     }
 
     @Override
     public void onNeighborBlockChange(World world, int x, int y, int z, Block neighbor) {
-        if (mcc$vanilla != null || world.isRemote) return;
+        if (mcc$vanilla != null) {
+            super.onNeighborBlockChange(world, x, y, z, neighbor);
+            return;
+        }
+        if (world.isRemote) return;
         int meta = world.getBlockMetadata(x, y, z);
         int shape = isPowered ? meta & 7 : meta;
         boolean unsupported = !World.doesBlockHaveSolidTopSurface(world, x, y - 1, z)

@@ -21,7 +21,7 @@ public class ColorizerFoliage {
     private static int mcc$gameColor(double temperature, double humidity) {
         double t = Math.max(0.0, Math.min(1.0, temperature)), h = Math.max(0.0, Math.min(1.0, humidity));
         int loaded = net.minecraft.world.level.FoliageColor.get(t, h) & 0xFFFFFF;
-        return loaded != 0 ? loaded : ColorizerGrass.mcc$gradient(t, h, 0x1ABF00, 0xAEA42A, 0x60A17B);
+        return loaded != 0 ? loaded : org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.unloadedFoliage(t, h);
     }
 
     public static int getFoliageColorPine() {

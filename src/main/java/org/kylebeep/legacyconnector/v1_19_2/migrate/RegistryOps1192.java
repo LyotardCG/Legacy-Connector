@@ -57,6 +57,12 @@ public final class RegistryOps1192 {
         return a != null ? a : BuiltinRegistries1192.access();
     }
 
+    /** 1.19.2's {@code RegistryOps.registry(key)}. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static <E> Optional<Registry<E>> registry(net.minecraft.resources.RegistryOps<?> ops, ResourceKey<? extends Registry<? extends E>> key) {
+        return (Optional) registryAccess(ops).registry((ResourceKey) key);
+    }
+
     /** Registry infos of a registry access whose tag lookups create a tag the registry does not hold yet (1.19.2's {@code getOrCreateTag}). */
     static final class TagCreatingLookup implements net.minecraft.resources.RegistryOps.RegistryInfoLookup {
         private final net.minecraft.core.RegistryAccess access;

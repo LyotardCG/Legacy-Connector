@@ -68,6 +68,11 @@ public final class ShimLinker {
             return false;
         };
         report.ownClassChain = owner -> ownChain(hierarchy, owner, 0);
+        report.ownClass = hierarchy::isLocal;
+        // a class that extends or implements a removed LWJGL class does not load at all
+        for (String parent : superTypes(node)) {
+            if (parent.startsWith("org/lwjgl/") && hierarchy.find(parent) == null) report.absentClass(hierarchy, parent, node.name);
+        }
         for (MethodNode method : node.methods) {
             InsnList insns = method.instructions;
             // a synthesized class caught by a handler must be a Throwable, or the method fails verification ("Catch type is not a subclass of Throwable")
@@ -121,6 +126,11 @@ public final class ShimLinker {
                         // Local owners matter too: `this.blockHardness` in a mod block resolves into the shim.
                         Hierarchy.Lookup l = hierarchy.resolveField(f.owner, f.name, f.desc);
                         if (l == Hierarchy.Lookup.MISSING_MEMBER && narrowerField(insns, f, hierarchy, report, node.name)) l = Hierarchy.Lookup.FOUND;
+                        AbstractInsnNode twin = l == Hierarchy.Lookup.MISSING_MEMBER ? LibraryTwinLink.field(method, f, hierarchy, report, node.name) : null;
+                        if (twin != null) {
+                            insn = twin;
+                            continue;
+                        }
                         AbstractInsnNode fixed = demand == null ? null : missingField(f, l, hierarchy, demand, report, node.name);
                         if (fixed == null) {
                             record(report, l, node.name, f.owner, f.name + ":" + f.desc, true);
@@ -404,6 +414,8 @@ public final class ShimLinker {
                 return m;
             }
         }
+        AbstractInsnNode twin = LibraryTwinLink.method(method, m, h, report, from);
+        if (twin != null) return twin;
 
         boolean itf = m.itf || m.getOpcode() == Opcodes.INVOKEINTERFACE;
         String anchor = anchor(m.owner, h, itf);
@@ -533,7 +545,7 @@ public final class ShimLinker {
             AbstractInsnNode viaId = IdConstructors.adapt(method, m, args, h, report, from);
             if (viaId != null) return viaId;
         }
-        CtorChooser.Choice choice = CtorChooser.choose(h.find(m.owner), args, (arg, param) -> isSubtype(h, param.getInternalName(), arg.getInternalName(), 0));
+        CtorChooser.Choice choice = CtorChooser.choose(h.find(m.owner), args, (arg, param) -> isSubtype(h, param.getInternalName(), arg.getInternalName(), 0) || referenceNarrower(arg, param, h));
         if (choice == null) {
             report.missingMember(m.owner, m.name + m.desc, from, true);
             return null;
@@ -671,6 +683,12 @@ public final class ShimLinker {
     }
 
     /** True when {@code owner} and all its ancestors are classes of the jar being linked (or java.*): a member missing from it is the mod's own defect, not a shim gap. */
+    private static java.util.List<String> superTypes(ClassNode node) {
+        java.util.List<String> out = new java.util.ArrayList<>(node.interfaces);
+        if (node.superName != null) out.add(node.superName);
+        return out;
+    }
+
     private static boolean ownChain(Hierarchy h, String owner, int depth) {
         if (owner == null || depth > 40) return false;
         if (owner.startsWith("java/")) return true;

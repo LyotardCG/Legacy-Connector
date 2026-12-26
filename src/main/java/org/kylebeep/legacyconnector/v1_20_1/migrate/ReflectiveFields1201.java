@@ -2,6 +2,7 @@ package org.kylebeep.legacyconnector.v1_20_1.migrate;
 
 import java.util.Map;
 import net.minecraft.world.item.crafting.RecipeManager;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * {@code ObfuscationReflectionHelper.getPrivateValue/setPrivateValue} of a translated mod (stage D rows, 1.20.1 and older) on a game field that 1.21.1
@@ -15,6 +16,7 @@ import net.minecraft.world.item.crafting.RecipeManager;
  *   <li>{@code PoiType.TYPE_BY_STATE} (1.16-1.18): a live view of the state-to-POI map in the old value type ({@link PoiStates1201}).</li>
  *   <li>{@code holders} of a registry (Forge 1.18.2's wrapper, then its holder helper): the registry's unregistered intrusive holders
  *   ({@link org.kylebeep.legacyconnector.v1_18_2.migrate.RegistryHolders1182}).</li>
+ *   <li>{@code ModContainer.configs} (Forge): the mod's configs by type, from FML's config tracker.</li>
  *   <li>Any other field 1.21.1 lacks that an access row answers: that row's helper ({@link FieldAccessRows1201}).</li>
  * </ul>
  */
@@ -38,6 +40,8 @@ public final class ReflectiveFields1201 {
             FieldAccessRows1201.Accessor accessor = FieldAccessRows1201.find(cls, name);
             if (accessor != null) return accessor.get(instance);
         }
+        FieldAccessRows1201.Accessor retyped = retyped(cls, name);
+        if (retyped != null) return retyped.get(instance);
         try {
             return net.neoforged.fml.util.ObfuscationReflectionHelper.getPrivateValue(cls, instance, name);
         } catch (net.neoforged.fml.util.ObfuscationReflectionHelper.UnableToFindFieldException e) {
@@ -52,10 +56,17 @@ public final class ReflectiveFields1201 {
         }
     }
 
+    /** The access row of a field 1.21.1 kept by name but not by type ({@link FieldAccessRows1201#retyped}), or null. */
+    private static FieldAccessRows1201.Accessor retyped(Class<?> cls, String name) {
+        if (cls == null || name == null) return null;
+        for (java.lang.reflect.Field f : Declared.fields(cls)) if (f.getName().equals(name)) return FieldAccessRows1201.retyped(f);
+        return null;
+    }
+
     /** Whether {@code cls} or a super class declares a field {@code name}. */
     static boolean hasField(Class<?> cls, String name) {
         for (Class<?> c = cls; c != null; c = c.getSuperclass()) {
-            for (java.lang.reflect.Field f : c.getDeclaredFields()) if (f.getName().equals(name)) return true;
+            for (java.lang.reflect.Field f : Declared.fields(c)) if (f.getName().equals(name)) return true;
         }
         return false;
     }
@@ -85,7 +96,20 @@ public final class ReflectiveFields1201 {
             Round6Compat.setRecipes(manager, map);
             return true;
         }
+        // a retyped field with a setter row: the write in the old type goes through it, as a direct one does
+        FieldAccessRows1201.Accessor retyped = retyped(cls, name);
+        if (retyped != null && retyped.setter() != null) {
+            retyped.set(instance, value);
+            return true;
+        }
         return false;
+    }
+
+    /** The mod's configs by type, the last registered of a type as in Forge's {@code ModContainer.addConfig}. */
+    static java.util.EnumMap<net.neoforged.fml.config.ModConfig.Type, net.neoforged.fml.config.ModConfig> byType(Iterable<net.neoforged.fml.config.ModConfig> configs) {
+        java.util.EnumMap<net.neoforged.fml.config.ModConfig.Type, net.neoforged.fml.config.ModConfig> out = new java.util.EnumMap<>(net.neoforged.fml.config.ModConfig.Type.class);
+        for (net.neoforged.fml.config.ModConfig config : configs) out.put(config.getType(), config);
+        return out;
     }
 
     private static Object view(Class<?> cls, Object instance, String name) {
@@ -100,6 +124,10 @@ public final class ReflectiveFields1201 {
         if ("value".equals(name) && instance instanceof net.neoforged.neoforge.registries.DeferredHolder<?, ?> holder && cls != null
                 && cls.isAssignableFrom(net.neoforged.neoforge.registries.DeferredHolder.class)) {
             return holder.isBound() ? holder.get() : null;
+        }
+        // Forge's ModContainer.configs (type -> config): FML's tracker keeps them by mod id now; config screens list every mod's configs from it
+        if ("configs".equals(name) && instance instanceof net.neoforged.fml.ModContainer container && !hasField(instance.getClass(), name)) {
+            return byType(net.neoforged.fml.config.ModConfigs.getModConfigs(container.getModId()));
         }
         // Forge 1.18.2's registry wrapper field holders (a helper whose own holders field mapped objects to their holders)
         if ("holders".equals(name) && instance instanceof net.minecraft.core.MappedRegistry<?> registry && !hasField(instance.getClass(), name)) {

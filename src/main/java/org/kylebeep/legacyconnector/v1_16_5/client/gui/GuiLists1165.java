@@ -22,7 +22,8 @@ public final class GuiLists1165 {
      * mod asked: the list spans {@code top} to {@code bottom} of a {@code width} by {@code height} screen. Rows are 25 high, as 1.16's options rows were.
      */
     public static OptionsList newOptionsList(Minecraft minecraft, int width, int height, int top, int bottom, int itemHeight) {
-        return new OptionsList(minecraft, width, new ListFrame(minecraft.screen, minecraft.options, width, height, top, bottom));
+        OptionsList list = new OptionsList(minecraft, width, new ListFrame(minecraft.screen, minecraft.options, width, height, top, bottom));
+        return org.kylebeep.legacyconnector.v1_19_2.migrate.OptionsLists1192.look(list, width, height);
     }
 
     /** The options screen an {@link OptionsList} is laid out by: only its size and layout are read. */
@@ -219,5 +220,10 @@ public final class GuiLists1165 {
     public static int listTop(Object list) {
         AbstractSelectionList<?> l = (AbstractSelectionList<?>) list;
         return l.getY() + 4 - (int) l.getScrollAmount();
+    }
+
+    /** The same call in 1.15, which drew without a matrix stack: in the frame's own drawing. */
+    public static void renderList(AbstractSelectionList<?> list, int x, int y, int mouseX, int mouseY, float partialTick) {
+        renderRows(list, org.kylebeep.legacyconnector.v1_15_2.migrate.Gui1152.graphics(), mouseX, mouseY, partialTick);
     }
 }

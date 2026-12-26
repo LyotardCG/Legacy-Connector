@@ -53,6 +53,55 @@ class LegacyItemStackNbt1201Test {
     }
 
     @Test
+    void anEmptyStackKeepsTheTagAModWritesToIt() {
+        // 1.20.1's tag was a field no reader but hasTag guarded with isEmpty(), and EMPTY.copy() is EMPTY: a spell book mod counts slots on such a copy
+        ItemStack copy = ItemStack.EMPTY.copy();
+        assertNull(ItemStackNbt.getTag(copy));
+        try {
+            CompoundTag slots = new CompoundTag();
+            slots.putInt("maxSpells", 10);
+            ItemStackNbt.addTagElement(copy, "ISB_Spells", slots);
+            assertEquals(10, ItemStackNbt.getTagElement(ItemStack.EMPTY, "ISB_Spells").getInt("maxSpells"));
+            ItemStackNbt.getOrCreateTagElement(copy, "other").putInt("a", 1);
+            assertEquals(1, ItemStackNbt.getTag(copy).getCompound("other").getInt("a"));
+            assertFalse(ItemStackNbt.hasTag(copy));
+            assertTrue(copy.getComponents().isEmpty());
+            ItemStackNbt.removeTagKey(copy, "other");
+            ItemStackNbt.removeTagKey(copy, "ISB_Spells");
+            assertNull(ItemStackNbt.getTag(copy)); // the last key takes the tag with it
+        } finally {
+            ItemStackNbt.setTag(ItemStack.EMPTY, null);
+        }
+        assertNull(ItemStackNbt.getTag(new ItemStack(Items.AIR)));
+    }
+
+    @Test
+    void aStackUsedUpStillShowsItsTag() {
+        ItemStack stack = new ItemStack(Items.STICK);
+        ItemStackNbt.getOrCreateTag(stack).putInt("charge", 3);
+        stack.shrink(1);
+        assertTrue(stack.isEmpty());
+        assertFalse(ItemStackNbt.hasTag(stack));
+        assertEquals(3, ItemStackNbt.getTag(stack).getInt("charge"));
+        ItemStackNbt.getOrCreateTag(stack).putInt("charge", 4);
+        assertEquals(4, ItemStackNbt.getTag(stack).getInt("charge"));
+        stack.setCount(1);
+        assertEquals(4, ItemStackNbt.getTag(stack).getInt("charge"));
+    }
+
+    @Test
+    void hasTagIsFalseForAnEmptyTag() {
+        ItemStack stack = new ItemStack(Items.STICK);
+        ItemStackNbt.setTag(stack, new CompoundTag());
+        assertNotNull(ItemStackNbt.getOrCreateTag(stack));
+        assertFalse(ItemStackNbt.hasTag(stack));
+        ItemStackNbt.getOrCreateTag(stack).putInt("a", 1);
+        assertTrue(ItemStackNbt.hasTag(stack));
+        // the constructor of 1.20.1 wrote {Damage:0} for a damageable item
+        assertTrue(ItemStackNbt.hasTag(new ItemStack(Items.IRON_PICKAXE)));
+    }
+
+    @Test
     void absentCustomDataMatchesLegacyNullTagBehavior() {
         ItemStack stack = new ItemStack(Items.STONE);
 
@@ -163,6 +212,7 @@ class LegacyItemStackNbt1201Test {
     void spawnTagRetainsNullSemanticsWhenNoLegacyRootDataExists() {
         ItemStack plain = new ItemStack(Items.STONE);
         assertNull(ItemStackNbt.getSpawnTag(plain, RegistryAccess.EMPTY));
+        assertNull(ItemStackNbt.getSpawnTag(null, RegistryAccess.EMPTY), "EntityType.spawn(level, null, player, ...): a mob spawned without an item");
 
         ItemStack ordinaryName = new ItemStack(Items.STONE);
         ordinaryName.set(DataComponents.ITEM_NAME, Component.literal("not a legacy custom name"));

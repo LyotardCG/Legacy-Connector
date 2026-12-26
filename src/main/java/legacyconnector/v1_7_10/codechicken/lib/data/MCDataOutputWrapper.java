@@ -91,4 +91,46 @@ public class MCDataOutputWrapper implements MCDataOutput {
         }
         return this;
     }
+
+    @Override
+    public MCDataOutputWrapper writeCoord(int x, int y, int z) {
+        MCDataOutput.super.writeCoord(x, y, z);
+        return this;
+    }
+
+    @Override
+    public MCDataOutputWrapper writeCoord(legacyconnector.v1_7_10.codechicken.lib.vec.BlockCoord c) {
+        MCDataOutput.super.writeCoord(c);
+        return this;
+    }
+
+    @Override
+    public MCDataOutputWrapper writeString(String s) {
+        MCDataOutput.super.writeString(s);
+        return this;
+    }
+
+    @Override
+    public MCDataOutputWrapper writeNBTTagCompound(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        MCDataOutput.super.writeNBTTagCompound(tag);
+        return this;
+    }
+
+    @Override
+    public MCDataOutputWrapper writeItemStack(legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack) {
+        MCDataOutput.super.writeItemStack(stack);
+        return this;
+    }
+
+    @Override
+    public MCDataOutputWrapper writeItemStack(legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack, boolean large) {
+        MCDataOutput.super.writeItemStack(stack, large);
+        return this;
+    }
+
+    @Override
+    public MCDataOutputWrapper writeFluidStack(legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidStack fluid) {
+        MCDataOutput.super.writeFluidStack(fluid);
+        return this;
+    }
 }

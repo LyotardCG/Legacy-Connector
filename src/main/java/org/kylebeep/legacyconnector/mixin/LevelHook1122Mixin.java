@@ -13,9 +13,10 @@ import org.spongepowered.asm.mixin.Mixin;
 
 /**
  * Coremod hook sites (generic, {@code CoremodSitesMore1122.RAINS}, {@code BLOCK_CHANGED}): 1.12.2 coremods answer the biome part of {@code World.isRainingAt} (after the sky and height checks) and call a hook last thing in {@code World.setBlockState}. A no-op without such a hook.
+ * <p>Priority 1100: a legacy mod overwrites {@code isRainingAt} (priority 1000), and Mixin refuses an injector of the same priority into it, which stops the game.
  */
 @CoremodHook
-@Mixin(Level.class)
+@Mixin(value = Level.class, priority = 1100)
 public abstract class LevelHook1122Mixin {
     @Inject(method = "isRainingAt", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getBiome(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/Holder;"),
             cancellable = true, require = 0)

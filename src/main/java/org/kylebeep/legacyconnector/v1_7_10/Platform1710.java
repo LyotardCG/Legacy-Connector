@@ -19,6 +19,7 @@ import net.minecraftforge.forgespi.language.ModFileScanData;
 import org.kylebeep.legacyconnector.core.LegacyModRecord;
 import org.kylebeep.legacyconnector.core.LegacyMods;
 import org.kylebeep.legacyconnector.core.LegacyPlatform;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.CreativeTabBridge;
@@ -75,7 +76,7 @@ public final class Platform1710 implements LegacyPlatform {
             } else if (scalaModule != null) {
                 mod.instance = scalaModule.getField("MODULE$").get(null);
             } else {
-                var ctor = mod.mainClass.getDeclaredConstructor();
+                var ctor = Declared.constructor(mod.mainClass);
                 ctor.setAccessible(true);
                 mod.instance = ctor.newInstance();
             }
@@ -113,7 +114,7 @@ public final class Platform1710 implements LegacyPlatform {
     }
 
     private static void injectInstanceAndMetadata(LegacyModRecord mod, LegacyModContainer1710 container) throws IllegalAccessException {
-        for (Field f : mod.mainClass.getDeclaredFields()) {
+        for (Field f : Declared.fields(mod.mainClass)) {
             Mod.Instance inst = f.getAnnotation(Mod.Instance.class);
             Mod.Metadata meta = f.getAnnotation(Mod.Metadata.class);
             if (inst == null && meta == null) continue;
@@ -168,17 +169,15 @@ public final class Platform1710 implements LegacyPlatform {
                 }
                 for (var e : classHolders.entrySet()) {
                     Class<?> owner = Class.forName(e.getKey(), false, loader);
-                    for (Field f : owner.getDeclaredFields()) {
-                        if (!Modifier.isStatic(f.getModifiers()) || f.getType().isPrimitive()) continue;
-                        var own = f.getAnnotation(legacyconnector.v1_7_10.cpw.mods.fml.common.registry.GameRegistry.ObjectHolder.class);
-                        applyHolder(f, own != null ? own.value() : e.getValue() + ":" + f.getName(), e.getValue());
+                    for (Field f : org.kylebeep.legacyconnector.core.HolderFields.ofClass(owner,
+                            legacyconnector.v1_7_10.cpw.mods.fml.common.registry.GameRegistry.ObjectHolder.class)) {
+                        if (!f.getType().isPrimitive()) applyHolder(f, e.getValue() + ":" + f.getName(), e.getValue());
                     }
                 }
                 for (var a : fieldHolders) {
                     Class<?> owner = Class.forName(a.clazz().getClassName(), false, loader);
                     Field f = owner.getDeclaredField(a.memberName());
-                    if (classHolders.containsKey(owner.getName())) continue;
-                    applyHolder(f, String.valueOf(a.annotationData().get("value")), mod.legacyId);
+                    applyHolder(f, String.valueOf(a.annotationData().get("value")), classHolders.getOrDefault(owner.getName(), mod.legacyId));
                 }
             } catch (Throwable t) {
                 LOG.warn("{}: could not inject @ObjectHolder fields: {}", mod.legacyId, t.toString());
@@ -213,7 +212,7 @@ public final class Platform1710 implements LegacyPlatform {
         }
         if (annotation == null || annotation.modLanguageAdapter().isEmpty()) return null;
         try {
-            var ctor = Class.forName(annotation.modLanguageAdapter(), true, loader).getDeclaredConstructor();
+            var ctor = Declared.constructor(Class.forName(annotation.modLanguageAdapter(), true, loader));
             ctor.setAccessible(true);
             return (legacyconnector.v1_7_10.cpw.mods.fml.common.ILanguageAdapter) ctor.newInstance();
         } catch (ReflectiveOperationException | LinkageError | ClassCastException e) {
@@ -255,7 +254,7 @@ public final class Platform1710 implements LegacyPlatform {
             if (cls.isEmpty()) cls = f.getType().getName();
             Object proxy;
             try {
-                var c = Class.forName(cls, true, loader).getDeclaredConstructor();
+                var c = Declared.constructor(Class.forName(cls, true, loader));
                 c.setAccessible(true);
                 proxy = c.newInstance();
             } catch (ClassNotFoundException e) {
@@ -311,6 +310,14 @@ public final class Platform1710 implements LegacyPlatform {
                 }
             }
             legacyconnector.v1_7_10.cpw.mods.fml.common.LoadController.mcc$postToChannel(mod.legacyId, event);
+            if (event instanceof legacyconnector.v1_7_10.cpw.mods.fml.common.event.FMLStateEvent state) {
+                legacyconnector.v1_7_10.cpw.mods.fml.common.LoadController.mcc$modState(mod.legacyId, state.getModState());
+            }
+        } catch (Exception | LinkageError e) {
+            if (event instanceof legacyconnector.v1_7_10.cpw.mods.fml.common.event.FMLStateEvent) {
+                legacyconnector.v1_7_10.cpw.mods.fml.common.LoadController.mcc$modState(mod.legacyId, legacyconnector.v1_7_10.cpw.mods.fml.common.LoaderState.ModState.ERRORED);
+            }
+            throw e;
         } finally {
             LegacyModContainer1710.setActive(null);
         }
@@ -324,18 +331,15 @@ public final class Platform1710 implements LegacyPlatform {
                 || m.isAnnotationPresent(Mod.ServerStopping.class) || m.isAnnotationPresent(Mod.ServerStopped.class);
     }
 
-    private static List<Method> handlers(Class<?> cls) {
-        List<Method> out = new ArrayList<>();
-        // An override of an annotated superclass method is the same handler: invoking both would run it twice.
-        java.util.Set<String> seen = new java.util.HashSet<>();
-        for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
-            for (Method m : c.getDeclaredMethods()) {
-                // Forge 1.5/1.6 only looked at the mod class's own methods for @PreInit/@Init/...: Immibis' ModBase annotates its
-                // base _preinit too and every mod calls it from its own handler, so inheriting it would run it twice.
-                if (isLifecycleHandler(m) && m.getParameterCount() == 1
-                        && (c == cls || m.isAnnotationPresent(Mod.EventHandler.class))
-                        && seen.add(m.getName() + ":" + m.getParameterTypes()[0].getName())) out.add(m);
-            }
+    /**
+     * The mod's own handlers ({@link org.kylebeep.legacyconnector.core.LifecycleHandlers}), not those of its superclasses. The layer's own base
+     * classes are the exception: {@code BaseMod} runs ModLoader's phases through annotated methods no mod calls.
+     */
+    static List<Method> handlers(Class<?> cls) {
+        List<Method> out = org.kylebeep.legacyconnector.core.LifecycleHandlers.of(cls, Platform1710::isLifecycleHandler);
+        for (Class<?> c = cls.getSuperclass(); c != null; c = c.getSuperclass()) {
+            if (!c.getName().startsWith("legacyconnector.")) continue;
+            for (Method m : Declared.methods(c)) if (isLifecycleHandler(m) && m.getParameterCount() == 1) out.add(m);
         }
         return out;
     }
@@ -354,18 +358,43 @@ public final class Platform1710 implements LegacyPlatform {
     }
 
     @Override
+    public java.util.List<? extends org.kylebeep.legacyconnector.core.numbers.SavedNumbers.Lane> savedNumbers() {
+        java.util.List<org.kylebeep.legacyconnector.core.numbers.SavedNumbers.Lane> out = new java.util.ArrayList<>();
+        out.add(new org.kylebeep.legacyconnector.v1_7_10.bridge.Numbers1710(event -> dispatchAll(mod -> event)));
+        // the older versions' mods have number tables of their own
+        for (String version : legacyconnector.v1_6_4.net.minecraft.util.Ids.versions()) out.add(new org.kylebeep.legacyconnector.v1_7_10.bridge.NumbersIdEra(version));
+        return out;
+    }
+
+    @Override
+    public org.kylebeep.legacyconnector.core.MissingContent.Lane missingContent() {
+        return new org.kylebeep.legacyconnector.v1_7_10.bridge.MissingContent1710(event -> dispatchAll(mod -> {
+            event.applyModContainer((LegacyModContainer1710) mod.platformData);
+            return event;
+        }));
+    }
+
+    @Override
     public void beforePreInit() {
+        if (FMLEnvironment.dist.isClient()) legacyconnector.v1_7_10.cpw.mods.fml.client.FMLClientHandler.mcc$addModPacks();
         // content holders of libraries a native successor replaces, read by add-ons in their preInit
         org.kylebeep.legacyconnector.compat.Compat1710.beforePreInit();
+        org.kylebeep.legacyconnector.v1_7_10.bridge.MapGenStructures1710.provide();
         org.kylebeep.legacyconnector.v1_7_10.bridge.VersionBridges1710.beforePreInit(); // declared bridges' old names (findItem/findBlock)
     }
 
     @Override
     public void coreModPhase(String phase) {
+        // FML put the coremods' containers first in its mod list: a mod's init uses what a container's init did (Immibis Core hands out the ids
+        // that the container of Immibis's Microblocks asks for). FML's own bus passed the event on to the mods, so what listens there comes after them.
+        if (phase.equals("init") || phase.equals("initDone")) {
+            if (phase.equals("init")) legacyconnector.v1_7_10.cpw.mods.fml.common.Loader.mcc$setState(legacyconnector.v1_7_10.cpw.mods.fml.common.LoaderState.INITIALIZATION);
+            legacyconnector.v1_7_10.cpw.mods.fml.common.Loader.mcc$postToCoreModBuses(new FMLInitializationEvent(), phase.equals("initDone"));
+            return;
+        }
         legacyconnector.v1_7_10.cpw.mods.fml.common.Loader.mcc$postToCoreModBuses(switch (phase) {
             case "construct" -> new legacyconnector.v1_7_10.cpw.mods.fml.common.event.FMLConstructionEvent();
             case "preInit" -> new FMLPreInitializationEvent(null);
-            case "init" -> new FMLInitializationEvent();
             default -> new FMLPostInitializationEvent();
         });
         // every mod's init is done: the blocks whose mods gave them an item but never registered them become real now (see registerImplicitDeclared)
@@ -455,10 +484,15 @@ public final class Platform1710 implements LegacyPlatform {
         org.kylebeep.legacyconnector.v1_7_10.bridge.FluidBridge.register();
         org.kylebeep.legacyconnector.core.registry.LegacyRegistrar.dumpLegacyKeys();
         TileEntityBridge.registerType(adapters);
+        org.kylebeep.legacyconnector.v1_7_10.adapter.AirWithMetadata.register();
         org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesMobs.afterPostInit(); // coremod hooks that add eggs or change effect amounts
         org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHosts.registerMapped();
         CreativeTabBridge.registerTabs();
-        if (org.kylebeep.legacyconnector.core.NativeMods.isLoaded("curios")) org.kylebeep.legacyconnector.compat.curios.CuriosBaubles.registerItems();
+        if (org.kylebeep.legacyconnector.core.NativeMods.isLoaded("curios")) {
+            org.kylebeep.legacyconnector.compat.curios.CuriosBaubles.registerItems();
+            // not with the bridge switched off: the real Baubles has the same channel and numbers
+            if (org.kylebeep.legacyconnector.core.LegacyMods.isBridged("Baubles", "1.7.10")) legacyconnector.v1_7_10.baubles.common.network.PacketHandler.init();
+        }
         org.kylebeep.legacyconnector.compat.waila.WailaBridge.processRegistrations();
         // Mods (Biomes O' Plenty) replace the vanilla biome statics by reflection and can leave them null: put the vanilla ones back,
         // and initialise the class on this thread so no generation worker is the first to touch it.
@@ -481,7 +515,9 @@ public final class Platform1710 implements LegacyPlatform {
         org.kylebeep.legacyconnector.core.RecipeSyncGuard.register();
         // shortcut: JoinPayloadSizeTest (1.21 packet size diagnostic) is not ported to Forge 1.20.1
         org.kylebeep.legacyconnector.core.ArrivalUnstick.register();
+        org.kylebeep.legacyconnector.core.FarChunks.install();
         org.kylebeep.legacyconnector.v1_7_10.bridge.SneakUse1710.register();
+        org.kylebeep.legacyconnector.compat.backport.BackportBoxes.register();
         org.kylebeep.legacyconnector.v1_7_10.bridge.ImcHooks.runAfterLoad();
         LOG.info("1.7.10: {} block(s), {} item(s), {} recipe(s) translated", adapters.size(),
                 org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge.modItems().size(), org.kylebeep.legacyconnector.v1_7_10.bridge.RecipeBridge.count());

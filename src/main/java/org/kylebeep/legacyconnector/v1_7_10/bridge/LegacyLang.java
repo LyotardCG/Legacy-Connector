@@ -86,6 +86,8 @@ public final class LegacyLang {
         String modern = legacyconnector.v1_7_10.net.minecraft.util.StatCollector.mcc$modernKey(key);
         if (modern != null && !modern.equals(key) && lang.has(modern)) return lang.getOrDefault(modern, key);
         String vanilla = org.kylebeep.legacyconnector.core.VanillaLangKeys.text(lang, key);
-        return vanilla != null ? vanilla : FALLBACK_TEXT.get(key);
+        if (vanilla != null) return vanilla;
+        String code = org.kylebeep.legacyconnector.core.CodeNames.text(key);
+        return code != null ? code : FALLBACK_TEXT.get(key);
     }
 }

@@ -102,14 +102,14 @@ public class RenderManager {
                     () -> new RenderMooshroom(new legacyconnector.v1_7_10.net.minecraft.client.model.ModelCow(), 0.7F)),
             java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityXPOrb.class, RenderXPOrb::new),
             java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityPainting.class, RenderPainting::new),
-            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityItemFrame.class, RenderItemFrame::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityItemFrame.class, legacyconnector.v1_7_10.net.minecraft.client.renderer.tileentity.RenderItemFrame::new),
             java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.EntityLeashKnot.class, RenderLeashKnot::new),
             java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityTNTPrimed.class, RenderTNTPrimed::new),
             java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityFallingBlock.class, RenderFallingBlock::new),
             java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.effect.EntityLightningBolt.class, RenderLightningBolt::new),
             java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityFishHook.class, RenderFish::new),
             java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow.class, RenderArrow::new),
-            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityWitherSkull.class, RenderWitherSkull::new),
+            java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityWitherSkull.class, legacyconnector.v1_7_10.net.minecraft.client.renderer.tileentity.RenderWitherSkull::new),
             java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityLargeFireball.class, () -> new RenderFireball(2.0F)),
             java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntitySmallFireball.class, () -> new RenderFireball(0.5F)),
             java.util.Map.entry(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntitySnowball.class,
@@ -189,6 +189,10 @@ public class RenderManager {
     public Render getEntityRenderObject(legacyconnector.v1_7_10.net.minecraft.entity.Entity entity) {
         if (entity == null) return null;
         Render r = getEntityClassRenderObject(entity.getClass());
+        // a painting with no modern one behind it (made without a world only to draw it): the port of 1.7.10's renderer draws it
+        if (r == RenderModernEntity.INSTANCE && entity instanceof legacyconnector.v1_7_10.net.minecraft.entity.item.EntityPainting && RenderPainting.mcc$drawsItself(entity)) {
+            return entityRenderMap.get(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityPainting.class);
+        }
         // a hosted legacy projectile without a renderer of its own (a mod's subclass, or the vanilla class a client builds for an
         // unregistered one) draws with its vanilla superclass's 1.7.10 renderer, as 1.7.10's class walk found it; views of modern
         // entities keep their modern renderer
@@ -197,8 +201,17 @@ public class RenderManager {
             if (projectile != null) return projectile;
             // a class the mod never registered was not sent to clients at all in 1.7.10 (OreSpawn's ThunderBolt: only its particles show)
             if (mcc$plainThrowable(entity.getClass()) && !org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHosts.isFallback(entity.mcc$entity.getType())) return mcc$box();
+            // so does a mod's mob that extends a vanilla one: the class walk found the vanilla renderer, which draws the skin the mob names
+            Class<?> vanilla = mcc$vanillaClass(entity.getClass());
+            if (vanilla != null) return entityRenderMap.get(vanilla);
         }
         return r;
+    }
+
+    /** The closest superclass (or the class itself) 1.7.10 mapped a renderer of its own for; null for the player and classes it had none for. */
+    public static Class<?> mcc$vanillaClass(Class<?> cls) {
+        for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) if (VANILLA.containsKey(c)) return c;
+        return null;
     }
 
     private RenderEntity mcc$box;

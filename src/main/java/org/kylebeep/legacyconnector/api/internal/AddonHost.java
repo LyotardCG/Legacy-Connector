@@ -20,6 +20,7 @@ import org.kylebeep.legacyconnector.api.event.LegacyLoadCompleteEvent;
 import org.kylebeep.legacyconnector.api.event.LegacyModFailedEvent;
 import org.kylebeep.legacyconnector.api.event.LegacyModsDiscoveredEvent;
 import org.kylebeep.legacyconnector.api.event.LegacyRegistrationFinishedEvent;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -161,7 +162,7 @@ public final class AddonHost {
             if (loader == null) continue;
             try {
                 Class<?> cls = Class.forName(className, true, loader);
-                return (LegacyAddon) cls.getDeclaredConstructor().newInstance();
+                return (LegacyAddon) Declared.constructor(cls).newInstance();
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                 last = e;
             }

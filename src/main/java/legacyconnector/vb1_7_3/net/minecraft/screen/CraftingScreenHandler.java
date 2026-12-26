@@ -40,6 +40,16 @@ public class CraftingScreenHandler extends ScreenHandler {
         onSlotUpdate(input);
     }
 
+    /** For a view of a modern crafting table: grid and result are the open menu's. */
+    protected CraftingScreenHandler(PlayerInventory inventory, CraftingInventory grid, Inventory result) {
+        this.input = grid;
+        this.result = result;
+        addSlot(new CraftingResultSlot(inventory.player, grid, result, 0, 124, 35));
+        for (int row = 0; row < 3; row++) for (int col = 0; col < 3; col++) addSlot(new Slot(grid, col + row * 3, 30 + col * 18, 17 + row * 18));
+        for (int row = 0; row < 3; row++) for (int col = 0; col < 9; col++) addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 84 + row * 18));
+        for (int col = 0; col < 9; col++) addSlot(new Slot(inventory, col, 8 + col * 18, 142));
+    }
+
     @Override public void onSlotUpdate(Inventory inventory) {
         result.setStack(0, CraftingRecipeManager.getInstance().craft(input));
     }

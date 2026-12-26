@@ -145,9 +145,65 @@ class Mc1152JarsTest {
     }
 
     @Test
+    void aFireworkMadeInAnyWorldIsEvidence() throws IOException {
+        for (String world : new String[] {"net/minecraft/world/World", "net/minecraft/client/world/ClientWorld"}) {
+            Path p = dir.resolve(world.substring(world.lastIndexOf('/') + 1) + ".jar");
+            try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(p))) {
+                out.putNextEntry(new ZipEntry("META-INF/mods.toml"));
+                out.write(toml("[31,)", null, null).getBytes(StandardCharsets.UTF_8));
+                out.closeEntry();
+                org.objectweb.asm.ClassWriter cw = new org.objectweb.asm.ClassWriter(0);
+                cw.visit(org.objectweb.asm.Opcodes.V1_8, org.objectweb.asm.Opcodes.ACC_PUBLIC, "example/Confetti", null, "java/lang/Object", null);
+                org.objectweb.asm.MethodVisitor mv = cw.visitMethod(org.objectweb.asm.Opcodes.ACC_STATIC, "f", "()V", null, null);
+                mv.visitCode();
+                mv.visitMethodInsn(org.objectweb.asm.Opcodes.INVOKESPECIAL, "net/minecraft/client/particle/FireworkParticle$Starter", "<init>",
+                        "(L" + world + ";DDDDDDLnet/minecraft/client/particle/ParticleManager;Lnet/minecraft/nbt/CompoundNBT;)V", false);
+                mv.visitInsn(org.objectweb.asm.Opcodes.RETURN);
+                mv.visitMaxs(20, 0);
+                mv.visitEnd();
+                cw.visitEnd();
+                out.putNextEntry(new ZipEntry("example/Confetti.class"));
+                out.write(cw.toByteArray());
+                out.closeEntry();
+            }
+            assertEquals(world.endsWith("/World"), inspect(p).sourceVersion == LegacyVersion.V1_15_2, world);
+        }
+    }
+
+    @Test
     void switchedOffHandsTheJarToThe1165Rule() throws IOException {
         System.setProperty(LoaderFlags.MC1152.property(), "false");
         LegacyJar j = inspect(jar("w.jar", toml("[31,)", "[31,)", "[1.15.2,1.16)"), "net/minecraft/item/Item"));
         assertTrue(j == null || j.sourceVersion != LegacyVersion.V1_15_2);
+    }
+
+    /** A range open to 1.16 and classes 1.16 kept: asking the server starting event for the commands is Forge 31 and older. */
+    @Test
+    void theOldCommandDispatcherIsEvidence() throws IOException {
+        for (boolean own : new boolean[] {false, true}) {
+            Path p = dir.resolve(own + ".jar");
+            try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(p))) {
+                out.putNextEntry(new ZipEntry("META-INF/mods.toml"));
+                out.write(toml("[29,)", null, "[1.15,)").getBytes(StandardCharsets.UTF_8));
+                out.closeEntry();
+                org.objectweb.asm.ClassWriter cw = new org.objectweb.asm.ClassWriter(0);
+                cw.visit(org.objectweb.asm.Opcodes.V1_8, org.objectweb.asm.Opcodes.ACC_PUBLIC, "example/Own", null, "java/lang/Object", null);
+                org.objectweb.asm.MethodVisitor mv = cw.visitMethod(org.objectweb.asm.Opcodes.ACC_STATIC, "f", "()V", null, null);
+                mv.visitCode();
+                mv.visitInsn(org.objectweb.asm.Opcodes.ACONST_NULL);
+                mv.visitMethodInsn(org.objectweb.asm.Opcodes.INVOKEVIRTUAL, own ? "example/Commands" : "net/minecraftforge/fml/event/server/FMLServerStartingEvent",
+                        "getCommandDispatcher", "()Lcom/mojang/brigadier/CommandDispatcher;", false);
+                mv.visitInsn(org.objectweb.asm.Opcodes.POP);
+                mv.visitInsn(org.objectweb.asm.Opcodes.RETURN);
+                mv.visitMaxs(1, 0);
+                mv.visitEnd();
+                cw.visitEnd();
+                out.putNextEntry(new ZipEntry("example/Own.class"));
+                out.write(cw.toByteArray());
+                out.closeEntry();
+            }
+            if (own) assertNotEquals(LegacyVersion.V1_15_2, inspect(p).sourceVersion);
+            else assertEquals(LegacyVersion.V1_15_2, inspect(p).sourceVersion);
+        }
     }
 }

@@ -26,6 +26,13 @@ public class GameRegistry {
     }
 
     /** Forge's private registry of generators; DragonAPI's retrogen settings read it reflectively. */
+    /** FML's list of fuel handlers, the one the furnaces ask: a mod may put its own list here by reflection (to override other mods' fuel values). */
+    private static java.util.List<legacyconnector.v1_7_10.cpw.mods.fml.common.IFuelHandler> fuelHandlers = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static java.util.List<legacyconnector.v1_7_10.cpw.mods.fml.common.IFuelHandler> mcc$fuelHandlers() {
+        return fuelHandlers;
+    }
+
     private static final java.util.Set<IWorldGenerator> worldGenerators = new java.util.LinkedHashSet<>();
     /** Forge's generator list sorted by weight (read reflectively like {@code worldGenerators}). */
     private static final java.util.List<IWorldGenerator> sortedGeneratorList = new java.util.ArrayList<>();
@@ -67,8 +74,38 @@ public class GameRegistry {
         }
     }
 
-    /** Lets a mod's saved ids of a renamed block or item resolve to the new one; the layer keys saved data by name, so there is nothing to remap. */
-    public static void addSubstitutionAlias(String modId, Type type, Object toReplace) {
+    /** FML 1.7.2's announced but never written id alias: the method was empty there too. */
+    public static void addAlias(String alias, String forName, Type type) {
+    }
+
+    /** What each registry has a substitute for already (FML's persistent substitutions), by type and name. */
+    private static final java.util.Map<Type, java.util.Map<String, Object>> SUBSTITUTIONS = new java.util.EnumMap<>(Type.class);
+
+    /**
+     * Puts {@code object}, a block or item of a subclass of the one it replaces and not registered itself, in place of the block or item named
+     * {@code nameToSubstitute}: the same swap as writing the registry's tables, with FML's checks and exceptions.
+     */
+    public static synchronized void addSubstitutionAlias(String nameToSubstitute, Type type, Object object) throws ExistingSubstitutionException {
+        var substitutions = SUBSTITUTIONS.computeIfAbsent(type, t -> new java.util.HashMap<>());
+        var log = org.slf4j.LoggerFactory.getLogger("LegacyConnector/Registry");
+        if (substitutions.containsKey(nameToSubstitute) || substitutions.containsValue(object)) {
+            log.error("The substitution of {} has already occured. You cannot duplicate substitutions", nameToSubstitute);
+            throw new ExistingSubstitutionException(nameToSubstitute, object);
+        }
+        var registry = type == Type.BLOCK ? Block.blockRegistry : Item.itemRegistry;
+        Object original = registry.getObject(nameToSubstitute);
+        if (original == null) throw new NullPointerException("The replacement target is not present. This won't work");
+        if (!original.getClass().isAssignableFrom(object.getClass())) {
+            log.error("The substitute {} for {} (type {}) is type incompatible. This won't work", object.getClass().getName(), nameToSubstitute,
+                    original.getClass().getName());
+            throw new IncompatibleSubstitutionException(nameToSubstitute, object, original);
+        }
+        if (registry.getIDForObject(object) != -1) {
+            log.error("The substitute {} for {} is registered into the game independently. This won't work", object.getClass().getName(), nameToSubstitute);
+            throw new IllegalArgumentException("The object substitution is already registered. This won't work");
+        }
+        substitutions.put(nameToSubstitute, object);
+        registry.putObject(nameToSubstitute, object);
     }
 
     public static void registerFuelHandler(IFuelHandler handler) {

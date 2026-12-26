@@ -6,6 +6,8 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,19 +15,22 @@ import legacyconnector.v1_7_10.codechicken.lib.lighting.LC;
 import legacyconnector.v1_7_10.codechicken.lib.lighting.LightModel;
 import legacyconnector.v1_7_10.codechicken.lib.render.uv.UV;
 import legacyconnector.v1_7_10.codechicken.lib.render.uv.UVTransformation;
+import legacyconnector.v1_7_10.codechicken.lib.render.uv.UVTranslation;
 import legacyconnector.v1_7_10.codechicken.lib.vec.Cuboid6;
+import legacyconnector.v1_7_10.codechicken.lib.vec.Rotation;
 import legacyconnector.v1_7_10.codechicken.lib.vec.Transformation;
+import legacyconnector.v1_7_10.codechicken.lib.vec.TransformationList;
 import legacyconnector.v1_7_10.codechicken.lib.vec.Vector3;
+import legacyconnector.v1_7_10.net.minecraft.client.Minecraft;
+import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
 
 /** A model: vertices drawn as quads (vertexMode 7) or triangles (4), with optional normals, light coordinates and colours. */
 public class CCModel implements CCRenderState.IVertexSource {
     public int vertexMode;
     public int vp;
     public Vertex5[] verts;
-    private Vector3[] normals;
-    private int[] colours;
-    private LC[] lightCoords;
-    private int[] sides;
+    /** The per-vertex data, by {@link CCRenderState.VertexAttribute#attributeIndex} (null or missing: the model has none). */
+    public ArrayList<Object> attributes = new ArrayList<>();
 
     public CCModel(int vertexMode) {
         this.vertexMode = vertexMode;
@@ -57,28 +62,34 @@ public class CCModel implements CCRenderState.IVertexSource {
 
     @SuppressWarnings("unchecked")
     public <T> T getAttributes(CCRenderState.VertexAttribute<T> attr) {
-        if (attr == CCRenderState.normalAttrib) return (T) normals;
-        if (attr == CCRenderState.colourAttrib) return (T) colours;
-        if (attr == CCRenderState.lightCoordAttrib) return (T) lightCoords;
-        if (attr == CCRenderState.sideAttrib) return (T) sides;
-        return null;
+        return attr.attributeIndex < attributes.size() ? (T) attributes.get(attr.attributeIndex) : null;
     }
 
     public boolean hasAttribute(CCRenderState.VertexAttribute<?> attr) {
         return getAttributes(attr) != null;
     }
 
+    /** The data for the attribute, new and empty if the model has none yet. */
+    public <T> T getOrAllocate(CCRenderState.VertexAttribute<T> attr) {
+        T data = getAttributes(attr);
+        if (data != null) return data;
+        while (attributes.size() <= attr.attributeIndex) attributes.add(null);
+        data = attr.newArray(verts.length);
+        attributes.set(attr.attributeIndex, data);
+        return data;
+    }
+
     public void prepareVertex() {
     }
 
+    /** The normals, or null before {@link #computeNormals()}. */
     public Vector3[] normals() {
-        if (normals == null) normals = new Vector3[verts.length];
-        return normals;
+        return getAttributes(CCRenderState.normalAttrib);
     }
 
     public CCModel setVertex(int i, Vector3 vec, UV uv, Vector3 normal) {
         verts[i] = new Vertex5(vec.copy(), uv.copy());
-        if (normal != null) normals()[i] = normal.copy();
+        if (normal != null) getOrAllocate(CCRenderState.normalAttrib)[i] = normal.copy();
         return this;
     }
 
@@ -90,37 +101,170 @@ public class CCModel implements CCRenderState.IVertexSource {
     // ---- copies and transformations
 
     public CCModel copy() {
-        CCModel m = new CCModel(vertexMode);
-        m.verts = new Vertex5[verts.length];
-        for (int i = 0; i < verts.length; i++) m.verts[i] = verts[i].copy();
-        if (normals != null) {
-            m.normals = new Vector3[normals.length];
-            for (int i = 0; i < normals.length; i++) m.normals[i] = normals[i] == null ? null : normals[i].copy();
-        }
-        if (colours != null) m.colours = colours.clone();
-        if (sides != null) m.sides = sides.clone();
-        if (lightCoords != null) {
-            m.lightCoords = new LC[lightCoords.length];
-            for (int i = 0; i < lightCoords.length; i++) m.lightCoords[i] = lightCoords[i] == null ? null : lightCoords[i].copy();
-        }
+        CCModel m = newModel(vertexMode, verts.length);
+        copy(this, 0, m, 0, verts.length);
         return m;
+    }
+
+    /** Copies a stretch of vertices with their data. */
+    public static void copy(CCModel src, int srcpos, CCModel dst, int destpos, int length) {
+        for (int i = 0; i < length; i++) dst.verts[destpos + i] = src.verts[srcpos + i].copy();
+        copyAttributes(src, srcpos, dst, destpos, length);
+    }
+
+    private static void copyAttributes(CCModel src, int srcpos, CCModel dst, int destpos, int length) {
+        for (int a = 0; a < src.attributes.size(); a++) {
+            Object data = src.attributes.get(a);
+            if (data != null) CCRenderState.arrayCopy(data, srcpos, dst.getOrAllocate(CCRenderState.getAttribute(a)), destpos, length);
+        }
     }
 
     /** The model seen from behind: the order of each primitive's vertices reversed and the normals flipped. */
     public CCModel backfacedCopy() {
-        CCModel m = copy();
-        for (int p = 0; p + vp <= verts.length; p += vp) {
-            for (int j = 0; j < vp; j++) {
-                m.verts[p + j] = verts[p + vp - 1 - j].copy();
-                if (normals != null) m.normals()[p + j] = normals[p + vp - 1 - j] == null ? null : normals[p + vp - 1 - j].copy().negate();
+        return generateBackface(this, 0, copy(), 0, verts.length);
+    }
+
+    /** The model with its back. */
+    public CCModel twoFacedCopy() {
+        CCModel m = newModel(vertexMode, verts.length * 2);
+        copy(this, 0, m, 0, verts.length);
+        return generateBackface(m, 0, m, verts.length, verts.length);
+    }
+
+    /** Writes the back of a stretch of vertices: each primitive keeps its first vertex and goes around the other way. */
+    public static CCModel generateBackface(CCModel src, int srcpos, CCModel dst, int destpos, int length) {
+        int vp = src.vp;
+        if (srcpos % vp != 0 || destpos % vp != 0 || length % vp != 0) throw new IllegalArgumentException("Vertices do not align with polygons");
+        for (int i = 0; i < length; i++) {
+            int corner = i % vp;
+            int to = destpos + i - corner + (vp - corner) % vp;
+            dst.verts[to] = src.verts[srcpos + i].copy();
+            copyAttributes(src, srcpos + i, dst, to, 1);
+            Vector3[] n = dst.normals();
+            if (n != null && n[to] != null) n[to].negate();
+        }
+        return dst;
+    }
+
+    /** A copy turned from one side of the block to another around the point. */
+    public CCModel sidedCopy(int side1, int side2, Vector3 point) {
+        return copy().apply(sideToSide(side1, side2, point));
+    }
+
+    private static Transformation sideToSide(int side1, int side2, Vector3 point) {
+        return new TransformationList(Rotation.sideRotations[side1].inverse(), Rotation.sideRotations[side2]).at(point);
+    }
+
+    /** Fills an array of six models with copies of the one for {@code side}, turned to the other sides. */
+    public static void generateSidedModels(CCModel[] models, int side, Vector3 point) {
+        for (int s = 0; s < 6; s++) if (s != side) models[s] = models[side].sidedCopy(side, s, point);
+    }
+
+    /** The same for the horizontal sides only (2 to 5). */
+    public static void generateSidedModelsH(CCModel[] models, int side, Vector3 point) {
+        for (int s = 2; s < 6; s++) if (s != side) models[s] = models[side].sidedCopy(side, s, point);
+    }
+
+    /** For a model with a sixth of its vertices per side: fills in the sides other than the given one by turning that. */
+    public CCModel generateSidedParts(int side, Vector3 point) {
+        if (verts.length % (6 * vp) != 0) throw new IllegalArgumentException("Invalid number of vertices for sided part generation");
+        int length = verts.length / 6;
+        for (int s = 0; s < 6; s++) if (s != side) generateSidedPart(side, s, point, length * side, length * s, length);
+        return this;
+    }
+
+    /** The same for the horizontal sides only, a quarter of the vertices each. */
+    public CCModel generateSidedPartsH(int side, Vector3 point) {
+        if (verts.length % (4 * vp) != 0) throw new IllegalArgumentException("Invalid number of vertices for sided part generation");
+        int length = verts.length / 4;
+        for (int s = 2; s < 6; s++) if (s != side) generateSidedPart(side, s, point, length * (side - 2), length * (s - 2), length);
+        return this;
+    }
+
+    /** Writes a stretch of vertices turned from one side to another. */
+    public CCModel generateSidedPart(int side1, int side2, Vector3 point, int srcpos, int destpos, int length) {
+        return apply(sideToSide(side1, side2, point), srcpos, destpos, length);
+    }
+
+    /** Writes the transformed vertices (and normals) of a stretch to another place of the model. */
+    public CCModel apply(Transformation t, int srcpos, int destpos, int length) {
+        Vector3[] n = normals();
+        for (int i = 0; i < length; i++) {
+            verts[destpos + i] = verts[srcpos + i].copy();
+            verts[destpos + i].vec.apply(t);
+            if (n == null) continue;
+            n[destpos + i] = n[srcpos + i].copy();
+            t.applyN(n[destpos + i]);
+        }
+        return this;
+    }
+
+    /** One model with the vertices of all of them, or null for none. */
+    public static CCModel combine(Collection<CCModel> models) {
+        if (models.isEmpty()) return null;
+        int mode = models.iterator().next().vertexMode;
+        int length = 0;
+        for (CCModel m : models) {
+            if (m.vertexMode != mode) throw new IllegalArgumentException("Cannot combine models with different vertex modes");
+            length += m.verts.length;
+        }
+        CCModel out = newModel(mode, length);
+        int at = 0;
+        for (CCModel m : models) {
+            copy(m, 0, out, at, m.verts.length);
+            at += m.verts.length;
+        }
+        return out;
+    }
+
+    /** Adds empty places for more vertices at the end. */
+    public CCModel expand(int extraVerts) {
+        int length = verts.length + extraVerts;
+        verts = Arrays.copyOf(verts, length);
+        for (int a = 0; a < attributes.size(); a++) if (attributes.get(a) != null) attributes.set(a, resized(CCRenderState.getAttribute(a), length));
+        return this;
+    }
+
+    private <T> T resized(CCRenderState.VertexAttribute<T> attr, int length) {
+        return CCRenderState.copyOf(attr, getAttributes(attr), length);
+    }
+
+    /** Moves the texture coordinates of each primitive towards its middle, so neighbours on the atlas do not bleed in. */
+    public CCModel shrinkUVs(double d) {
+        for (int p = 0; p < verts.length; p += vp) {
+            UV middle = new UV();
+            for (int i = 0; i < vp; i++) middle.add(verts[p + i].uv);
+            middle.multiply(1.0 / vp);
+            for (int i = 0; i < vp; i++) {
+                UV uv = verts[p + i].uv;
+                uv.u += uv.u < middle.u ? d : -d;
+                uv.v += uv.v < middle.v ? d : -d;
             }
         }
-        return m;
+        return this;
+    }
+
+    /** The middle of all the vertices. */
+    public Vector3 collapse() {
+        Vector3 v = new Vector3();
+        for (Vertex5 vert : verts) v.add(vert.vec);
+        return v.multiply(1.0 / verts.length);
+    }
+
+    /** Moves the vertices of each side outwards by the offset for that side (min: the negative directions). */
+    public CCModel zOffset(Cuboid6 offsets) {
+        for (int i = 0; i < verts.length; i++) {
+            int side = findSide(normals()[i]);
+            if (side < 0) continue;
+            Vector3 v = verts[i].vec;
+            v.setSide(side, v.getSide(side) + (side % 2 == 0 ? offsets.min : offsets.max).getSide(side));
+        }
+        return this;
     }
 
     public CCModel apply(Transformation t) {
         for (Vertex5 v : verts) v.vec.apply(t);
-        if (normals != null) for (Vector3 n : normals) if (n != null) t.applyN(n);
+        if (normals() != null) for (Vector3 n : normals()) if (n != null) t.applyN(n);
         return this;
     }
 
@@ -143,42 +287,54 @@ public class CCModel implements CCRenderState.IVertexSource {
     }
 
     public CCModel computeNormals(int start, int length) {
-        Vector3[] n = normals();
-        for (int p = start; p + vp <= start + length; p += vp) {
-            Vector3 normal = verts[p + 1].vec.copy().sub(verts[p].vec).crossProduct(verts[p + 2].vec.copy().sub(verts[p + 1].vec)).normalize();
+        if (length % vp != 0 || start % vp != 0) throw new IllegalArgumentException("Cannot generate normals across polygons");
+        Vector3[] n = getOrAllocate(CCRenderState.normalAttrib);
+        for (int p = start; p < start + length; p += vp) {
+            Vector3 origin = verts[p].vec;
+            Vector3 normal = verts[p + 1].vec.copy().subtract(origin).crossProduct(verts[p + vp - 1].vec.copy().subtract(origin)).normalize();
             for (int j = 0; j < vp; j++) n[p + j] = normal.copy();
         }
         return this;
     }
 
-    /** Per-vertex colours from a light model applied to the normals (computes the normals when missing). */
+    /** Gives the vertices at one place the average of their normals. */
+    public CCModel smoothNormals() {
+        Map<Vector3, Vector3> sums = new HashMap<>();
+        Vector3[] n = normals();
+        // adding 0 makes -0 and 0 the same place
+        for (int i = 0; i < verts.length; i++) sums.computeIfAbsent(verts[i].vec.copy().add(0), v -> new Vector3()).add(n[i]);
+        for (Vector3 sum : sums.values()) sum.normalize();
+        for (int i = 0; i < verts.length; i++) n[i].set(sums.get(verts[i].vec.copy().add(0)));
+        return this;
+    }
+
+    /** Stores the shading of a light model for the normals in the model (computes the normals when missing). */
     public CCModel computeLighting(LightModel light) {
-        if (normals == null) computeNormals();
-        colours = new int[verts.length];
-        for (int i = 0; i < verts.length; i++) colours[i] = light.apply(0xFFFFFFFF, normals[i]);
+        if (normals() == null) computeNormals();
+        boolean fresh = !hasAttribute(CCRenderState.lightingAttrib);
+        int[] shades = getOrAllocate(CCRenderState.lightingAttrib);
+        for (int i = 0; i < verts.length; i++) shades[i] = light.apply(fresh ? -1 : shades[i], normals()[i]);
         return this;
     }
 
-    /** Light coordinates for the vertices, taking each primitive's side from its normal. */
+    /** Colours the whole model (0xRRGGBBAA). */
+    public CCModel setColour(int c) {
+        Arrays.fill(getOrAllocate(CCRenderState.colourAttrib), c);
+        return this;
+    }
+
+    /** Light coordinates for the vertices, taking each one's side from its normal. */
     public CCModel computeLightCoords() {
-        if (normals == null) computeNormals();
-        lightCoords = new LC[verts.length];
-        sides = new int[verts.length];
-        for (int i = 0; i < verts.length; i++) {
-            int side = sideOf(normals[i]);
-            sides[i] = side;
-            lightCoords[i] = new LC().compute(verts[i].vec, side);
-        }
+        if (normals() == null) computeNormals();
+        LC[] coords = getOrAllocate(CCRenderState.lightCoordAttrib);
+        for (int i = 0; i < verts.length; i++) coords[i] = new LC().compute(verts[i].vec, normals()[i]);
         return this;
     }
 
-    private static int sideOf(Vector3 n) {
-        double ax = Math.abs(n.x);
-        double ay = Math.abs(n.y);
-        double az = Math.abs(n.z);
-        if (ay >= ax && ay >= az) return n.y < 0 ? 0 : 1;
-        if (az >= ax) return n.z < 0 ? 2 : 3;
-        return n.x < 0 ? 4 : 5;
+    /** The side of a block the normal points to, or -1 for a slanted one. */
+    public static int findSide(Vector3 normal) {
+        for (int s = 0; s < 6; s++) if (normal.getSide(s) * (s % 2 == 0 ? -1 : 1) >= 0.99) return s;
+        return -1;
     }
 
     // ---- rendering
@@ -189,9 +345,21 @@ public class CCModel implements CCRenderState.IVertexSource {
     }
 
     public void render(int start, int end, CCRenderState.IVertexOperation... ops) {
-        CCRenderState.setModel(this, start, end);
-        CCRenderState.setPipeline(ops);
+        CCRenderState.setPipeline(this, start, end, ops);
         CCRenderState.render();
+    }
+
+    /** Moved to the position, with the texture coordinates moved too. */
+    public void render(double x, double y, double z, double u, double v) {
+        render(new Vector3(x, y, z).translation(), new UVTranslation(u, v));
+    }
+
+    public void render(double x, double y, double z, UVTransformation u) {
+        render(new Vector3(x, y, z).translation(), u);
+    }
+
+    public void render(Transformation t, double u, double v) {
+        render(t, new UVTranslation(u, v));
     }
 
     // ---- blocks
@@ -230,108 +398,146 @@ public class CCModel implements CCRenderState.IVertexSource {
         return quadModel(faces * 4).generateBlock(0, bounds, mask);
     }
 
-    /** The four vertices of a cuboid's face, counterclockwise seen from outside, written at offset. */
+    private static final String[][] BOX_CORNERS = {{"00101", "00000", "10010", "10111"}, {"11111", "11010", "01000", "01101"},
+        {"01010", "11000", "10001", "00011"}, {"01100", "00101", "10111", "11110"}, {"01110", "01000", "00001", "00111"},
+        {"10101", "10011", "11010", "11100"}};
+
+    /**
+     * A box as 1.7.10's entity models have them, 24 vertices from {@code i} on: a corner, a size and the place of its unfolded texture (all in texture pixels),
+     * the size of the texture, and the number of pixels to a block.
+     */
+    public CCModel generateBox(int i, double x1, double y1, double z1, double w, double h, double d, double tx, double ty, double tw, double th, double f) {
+        double x = x1 / f, y = y1 / f, z = z1 / f, ex = (x1 + w) / f, ey = (y1 + h) / f, ez = (z1 + d) / f;
+        // each side: its stretch of the texture (left, right, top, bottom), then for each corner x, y, z (0: the near end, 1: the far one) and the end of u and v
+        double low = ty + d, foot = ty + d + h;
+        double[][] texture = {{tx + d + w, tx + d * 2 + w, low, ty}, {tx + d, tx + d + w, low, ty}, {tx + d + w, tx + d, low, foot},
+            {tx + d * 2 + w * 2, tx + d * 2 + w, low, foot}, {tx + d, tx, low, foot}, {tx + d * 2 + w, tx + d + w, low, foot}};
+        for (int side = 0; side < 6; side++) {
+            double[] t = texture[side];
+            for (int c = 0; c < 4; c++) {
+                String p = BOX_CORNERS[side][c];
+                verts[i++] = new Vertex5(p.charAt(0) == '0' ? x : ex, p.charAt(1) == '0' ? y : ey, p.charAt(2) == '0' ? z : ez,
+                        t[p.charAt(3) - '0'] / tw, t[p.charAt(4) - '0' + 2] / th);
+            }
+        }
+        return this;
+    }
+
+    /** The four vertices of a cuboid's face, clockwise seen from inside, written at offset; texture coordinates as a block's side shows them. */
     public static void face(Vertex5[] out, int offset, Cuboid6 c, int side) {
         double x1 = c.min.x, y1 = c.min.y, z1 = c.min.z, x2 = c.max.x, y2 = c.max.y, z2 = c.max.z;
-        double[][] p;
-        switch (side) {
-            case 0 -> p = new double[][] {{x1, y1, z2}, {x1, y1, z1}, {x2, y1, z1}, {x2, y1, z2}};
-            case 1 -> p = new double[][] {{x2, y2, z2}, {x2, y2, z1}, {x1, y2, z1}, {x1, y2, z2}};
-            case 2 -> p = new double[][] {{x1, y2, z1}, {x2, y2, z1}, {x2, y1, z1}, {x1, y1, z1}};
-            case 3 -> p = new double[][] {{x1, y2, z2}, {x1, y1, z2}, {x2, y1, z2}, {x2, y2, z2}};
-            case 4 -> p = new double[][] {{x1, y2, z2}, {x1, y2, z1}, {x1, y1, z1}, {x1, y1, z2}};
-            default -> p = new double[][] {{x2, y1, z2}, {x2, y1, z1}, {x2, y2, z1}, {x2, y2, z2}};
-        }
+        double[][] p = switch (side) {
+            case 0 -> new double[][] {{x1, y1, z2}, {x1, y1, z1}, {x2, y1, z1}, {x2, y1, z2}};
+            case 1 -> new double[][] {{x2, y2, z2}, {x2, y2, z1}, {x1, y2, z1}, {x1, y2, z2}};
+            case 2 -> new double[][] {{x1, y1, z1}, {x1, y2, z1}, {x2, y2, z1}, {x2, y1, z1}};
+            case 3 -> new double[][] {{x2, y1, z2}, {x2, y2, z2}, {x1, y2, z2}, {x1, y1, z2}};
+            case 4 -> new double[][] {{x1, y1, z2}, {x1, y2, z2}, {x1, y2, z1}, {x1, y1, z1}};
+            default -> new double[][] {{x2, y1, z1}, {x2, y2, z1}, {x2, y2, z2}, {x2, y1, z2}};
+        };
         for (int j = 0; j < 4; j++) {
             double x = p[j][0], y = p[j][1], z = p[j][2];
-            double u;
-            double v;
-            switch (side) {
-                case 0, 1 -> { u = x; v = z; }
-                case 2, 3 -> { u = x; v = 1 - y; }
-                default -> { u = z; v = 1 - y; }
-            }
-            out[offset + j] = new Vertex5(x, y, z, u, v, side);
+            double u = switch (side) {
+                case 2 -> 1 - x;
+                case 4 -> z;
+                case 5 -> 1 - z;
+                default -> x;
+            };
+            out[offset + j] = new Vertex5(x, y, z, u, side < 2 ? z : 1 - y, side);
         }
     }
 
     // ---- OBJ files
 
-    /** Reads the groups of a Wavefront OBJ file as models (quads or triangles per vertexMode), transformed by the given transformation. */
+    public static Map<String, CCModel> parseObjModels(ResourceLocation res) {
+        return parseObjModels(res, 4, null);
+    }
+
+    public static Map<String, CCModel> parseObjModels(ResourceLocation res, Transformation coordSystem) {
+        return parseObjModels(res, 4, coordSystem);
+    }
+
+    public static Map<String, CCModel> parseObjModels(ResourceLocation res, int vertexMode, Transformation coordSystem) {
+        try {
+            return parseObjModels(Minecraft.getMinecraft().getResourceManager().getResource(res).getInputStream(), vertexMode, coordSystem);
+        } catch (IOException | RuntimeException e) {
+            throw new RuntimeException("failed to load model: " + res, e);
+        }
+    }
+
+    /** Reads the groups ("g") of a Wavefront OBJ file as models (quads or triangles per vertexMode), transformed by the given transformation. */
     public static Map<String, CCModel> parseObjModels(InputStream input, int vertexMode, Transformation coordSystem) throws IOException {
         List<Vector3> positions = new ArrayList<>();
-        List<double[]> uvs = new ArrayList<>();
+        List<Vector3> uvs = new ArrayList<>();
         List<Vector3> norms = new ArrayList<>();
-        Map<String, List<int[]>> groups = new HashMap<>();
-        java.util.LinkedHashMap<String, List<int[]>> ordered = new java.util.LinkedHashMap<>();
-        String group = "default";
+        Map<String, List<int[]>> groups = new java.util.LinkedHashMap<>();
+        String group = "unnamed";
         try (BufferedReader r = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = r.readLine()) != null) {
-                line = line.trim();
-                if (line.isEmpty() || line.startsWith("#")) continue;
-                String[] t = line.split("\\s+");
+            for (String line = r.readLine(); line != null; line = r.readLine()) {
+                String[] t = line.trim().split("\\s+");
                 switch (t[0]) {
                     case "v" -> {
-                        Vector3 v = new Vector3(Double.parseDouble(t[1]), Double.parseDouble(t[2]), Double.parseDouble(t[3]));
-                        if (coordSystem != null) v.apply(coordSystem);
+                        Vector3 v = vector(t);
+                        if (coordSystem != null) coordSystem.apply(v);
                         positions.add(v);
                     }
-                    case "vt" -> uvs.add(new double[] {Double.parseDouble(t[1]), 1 - Double.parseDouble(t[2])});
+                    case "vt" -> uvs.add(new Vector3(Double.parseDouble(t[1]), 1 - Double.parseDouble(t[2]), 0));
                     case "vn" -> {
-                        Vector3 n = new Vector3(Double.parseDouble(t[1]), Double.parseDouble(t[2]), Double.parseDouble(t[3]));
+                        Vector3 n = vector(t).normalize();
                         if (coordSystem != null) coordSystem.applyN(n);
                         norms.add(n);
                     }
-                    case "g", "o" -> group = t.length > 1 ? t[1] : "default";
+                    case "g" -> group = String.join(" ", Arrays.asList(t).subList(1, t.length));
                     case "f" -> {
-                        List<int[]> faces = ordered.computeIfAbsent(group, g -> new ArrayList<>());
                         int[][] corners = new int[t.length - 1][3];
                         for (int i = 1; i < t.length; i++) {
-                            String[] idx = t[i].split("/", -1);
-                            corners[i - 1][0] = Integer.parseInt(idx[0]) - 1;
-                            corners[i - 1][1] = idx.length > 1 && !idx[1].isEmpty() ? Integer.parseInt(idx[1]) - 1 : -1;
-                            corners[i - 1][2] = idx.length > 2 && !idx[2].isEmpty() ? Integer.parseInt(idx[2]) - 1 : -1;
+                            String[] idx = t[i].split("/");
+                            for (int p = 0; p < idx.length; p++) if (!idx[p].isEmpty()) corners[i - 1][p] = Integer.parseInt(idx[p]);
                         }
-                        int per = vertexMode == 7 ? 4 : 3;
-                        if (corners.length == per) {
-                            for (int[] c : corners) faces.add(c);
-                        } else if (per == 3) {
-                            for (int i = 1; i + 1 < corners.length; i++) {
-                                faces.add(corners[0]);
-                                faces.add(corners[i]);
-                                faces.add(corners[i + 1]);
-                            }
-                        } else if (corners.length == 3) {
-                            faces.add(corners[0]);
-                            faces.add(corners[1]);
-                            faces.add(corners[2]);
-                            faces.add(corners[2]);
-                        }
+                        List<int[]> polys = groups.computeIfAbsent(group, g -> new ArrayList<>());
+                        if (vertexMode == 7) quadulate(polys, corners);
+                        else triangulate(polys, corners);
                     }
                     default -> {
                     }
                 }
             }
         }
-        Map<String, CCModel> models = new java.util.LinkedHashMap<>();
-        for (Map.Entry<String, List<int[]>> e : ordered.entrySet()) {
-            List<int[]> list = e.getValue();
-            CCModel m = newModel(vertexMode, list.size());
-            boolean hasNormals = false;
-            for (int i = 0; i < list.size(); i++) {
-                int[] c = list.get(i);
-                double[] uv = c[1] >= 0 ? uvs.get(c[1]) : new double[] {0, 0};
-                m.verts[i] = new Vertex5(positions.get(c[0]).copy(), new UV(uv[0], uv[1]));
-                if (c[2] >= 0) {
-                    m.normals()[i] = norms.get(c[2]).copy();
-                    hasNormals = true;
-                }
-            }
-            if (!hasNormals) m.normals = null;
-            models.put(e.getKey(), m);
-        }
-        groups.clear();
+        Map<String, CCModel> models = new HashMap<>();
+        groups.forEach((name, polys) -> models.put(name, createModel(positions, uvs, norms, vertexMode, polys)));
         return models;
+    }
+
+    private static Vector3 vector(String[] line) {
+        return new Vector3(Double.parseDouble(line[1]), Double.parseDouble(line[2]), Double.parseDouble(line[3]));
+    }
+
+    /** Adds a polygon as triangles, turned around: OBJ files count the corners the other way than the game draws them. */
+    public static void triangulate(List<int[]> polys, int[][] corners) {
+        for (int i = 2; i < corners.length; i++) polys.addAll(List.of(corners[0], corners[i], corners[i - 1]));
+    }
+
+    /** As {@link #triangulate} with quads; other polygons than those become triangles whose last corner counts twice. */
+    public static void quadulate(List<int[]> polys, int[][] corners) {
+        if (corners.length == 4) {
+            polys.addAll(List.of(corners[0], corners[3], corners[2], corners[1]));
+            return;
+        }
+        for (int i = 2; i < corners.length; i++) polys.addAll(List.of(corners[0], corners[i], corners[i - 1], corners[i - 1]));
+    }
+
+    /** A model from corners that name a position, a texture coordinate and a normal, counted from 1 (0: none). */
+    public static CCModel createModel(List<Vector3> verts, List<Vector3> uvs, List<Vector3> normals, int vertexMode, List<int[]> polys) {
+        int vp = vertexMode == 7 ? 4 : 3;
+        if (polys.isEmpty() || polys.size() % vp != 0) throw new IllegalArgumentException("Invalid number of vertices for model: " + polys.size());
+        boolean hasNormals = polys.get(0)[2] > 0;
+        CCModel m = newModel(vertexMode, polys.size());
+        for (int i = 0; i < polys.size(); i++) {
+            int[] c = polys.get(i);
+            if (c[2] > 0 != hasNormals) throw new IllegalArgumentException("Normals are an all or nothing deal here.");
+            Vector3 uv = c[1] > 0 ? uvs.get(c[1] - 1) : new Vector3();
+            m.verts[i] = new Vertex5(verts.get(c[0] - 1).copy(), uv.x, uv.y);
+            if (hasNormals) m.getOrAllocate(CCRenderState.normalAttrib)[i] = normals.get(c[2] - 1).copy();
+        }
+        return m;
     }
 }

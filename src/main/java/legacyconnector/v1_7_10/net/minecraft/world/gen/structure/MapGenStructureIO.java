@@ -13,6 +13,11 @@ public class MapGenStructureIO {
     private static final Map<String, Class> field_143039_c = new HashMap<>();
     private static final Map<Class, String> field_143037_d = new HashMap<>();
 
+    static {
+        // vanilla registered its own pieces here; the stronghold's are the ones a mod's structure can hold and save
+        StructureStrongholdPieces.registerStrongholdPieces();
+    }
+
     public static synchronized void registerStructure(Class cls, String name) {
         field_143040_a.put(name, cls);
         field_143038_b.put(cls, name);

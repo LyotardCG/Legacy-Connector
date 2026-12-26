@@ -38,7 +38,10 @@ public final class HolderCompat {
     }
 
     public static Holder<Attribute> holder(Attribute a) {
-        return BuiltInRegistries.ATTRIBUTE.wrapAsHolder(a);
+        Holder<Attribute> registered = BuiltInRegistries.ATTRIBUTE.wrapAsHolder(a);
+        if (registered.kind() == Holder.Kind.REFERENCE) return registered;
+        Holder<Attribute> early = EarlyAttributes.holder(a);   // a direct holder is found in no entity's attribute map
+        return early == null ? registered : early;
     }
 
     public static Holder<GameEvent> holder(GameEvent g) {
@@ -360,7 +363,7 @@ public final class HolderCompat {
     }
 
     public static double getAttributeValue(LivingEntity e, Attribute a) {
-        return e.getAttributeValue(holder(a));
+        return ForgeReach1201.valueWithoutCreative(e, holder(a));
     }
 
     public static double getAttributeBaseValue(LivingEntity e, Attribute a) {
@@ -388,7 +391,9 @@ public final class HolderCompat {
     }
 
     public static AttributeSupplier.Builder add(AttributeSupplier.Builder b, Attribute a) {
-        return b.add(holder(a));
+        Holder<Attribute> holder = holder(a);
+        // the horse's jump, 0.7 where a mod names no value; it became every mob's in 1.20.5 and starts at 0.42
+        return holder.is(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH) ? b.add(holder, OldAttributes1201.HORSE_JUMP) : b.add(holder);
     }
 
     public static AttributeSupplier.Builder add(AttributeSupplier.Builder b, Attribute a, double value) {
@@ -671,14 +676,30 @@ public final class HolderCompat {
             Object own = registry.get(key);
             return own != null ? own : enchantmentRegistry();
         }
-        return registry.get(key);
+        Object particle = key == null ? null : EffectParticles1201.inRegistry(registry, key.location());
+        return particle != null ? particle : registry.get(key);
+    }
+
+    /** {@code Registry.get(name)}: as {@link #registryGet}; the root registry of 1.18.2 to 1.20.1 held the enchantments' registry under its name. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static Object registryGet(net.minecraft.core.Registry registry, net.minecraft.resources.ResourceLocation name) {
+        Object particle = EffectParticles1201.inRegistry(registry, name);
+        if (particle != null) return particle;
+        Object own = registry.get(name);
+        return own == null && registry == BuiltInRegistries.REGISTRY && Registries.ENCHANTMENT.location().equals(name) ? enchantmentRegistry() : own;
+    }
+
+    /** {@code Registry.containsKey(name)}: as {@link #registryGet}. */
+    public static boolean registryContainsKey(net.minecraft.core.Registry<?> registry, net.minecraft.resources.ResourceLocation name) {
+        return registry.containsKey(name) || EffectParticles1201.inRegistry(registry, name) != null || registry == BuiltInRegistries.REGISTRY && Registries.ENCHANTMENT.location().equals(name);
     }
 
     /** {@code Registry.getOptional(key)}: as {@link #registryGet}. */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static java.util.Optional registryGetOptional(net.minecraft.core.Registry registry, ResourceKey key) {
         if (registry == BuiltInRegistries.REGISTRY && Registries.ENCHANTMENT.equals(key)) return java.util.Optional.ofNullable(registryGet(registry, key));
-        return registry.getOptional(key);
+        Object particle = key == null ? null : EffectParticles1201.inRegistry(registry, key.location());
+        return particle != null ? java.util.Optional.of(particle) : registry.getOptional(key);
     }
 
     /**

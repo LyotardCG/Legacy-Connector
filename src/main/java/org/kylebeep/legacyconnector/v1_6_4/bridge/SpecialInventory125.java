@@ -67,12 +67,19 @@ public final class SpecialInventory125 {
             return Orientations125.of(api.orientation, side);
         }
 
+        /** A machine that throws gives and takes nothing, and the log says which one (once for each class). */
+        private void failed(String method, Exception e) {
+            org.kylebeep.legacyconnector.core.degraded.LegacyCall.failed("ISpecialInventory." + method, tile,
+                    e instanceof java.lang.reflect.InvocationTargetException && e.getCause() != null ? e.getCause() : e, null);
+        }
+
         /** The next product, without taking it. */
         private net.minecraft.world.item.ItemStack peek() {
             try {
                 Object r = api.extract.invoke(tile, false, from());
                 return r instanceof ItemStack s ? ItemStack.mcc$toModern(s).copy() : net.minecraft.world.item.ItemStack.EMPTY;
             } catch (ReflectiveOperationException | RuntimeException e) {
+                failed("extractItem", e);
                 return net.minecraft.world.item.ItemStack.EMPTY;
             }
         }
@@ -99,6 +106,7 @@ public final class SpecialInventory125 {
                 int left = simulate ? 0 : Math.max(0, offered.mcc$count());
                 return left > 0 && left < before ? stack.copyWithCount(left) : net.minecraft.world.item.ItemStack.EMPTY;
             } catch (ReflectiveOperationException | RuntimeException e) {
+                failed("addItem", e);
                 return stack;
             }
         }
@@ -112,6 +120,7 @@ public final class SpecialInventory125 {
                 Object r = api.extract.invoke(tile, true, from());
                 return r instanceof ItemStack s ? ItemStack.mcc$toModern(s) : net.minecraft.world.item.ItemStack.EMPTY;
             } catch (ReflectiveOperationException | RuntimeException e) {
+                failed("extractItem", e);
                 return net.minecraft.world.item.ItemStack.EMPTY;
             }
         }
@@ -126,6 +135,7 @@ public final class SpecialInventory125 {
             try {
                 return !stack.isEmpty() && (Boolean) api.add.invoke(tile, ItemStack.mcc$wrap(stack.copy()), false, from());
             } catch (ReflectiveOperationException | RuntimeException e) {
+                failed("addItem", e);
                 return false;
             }
         }

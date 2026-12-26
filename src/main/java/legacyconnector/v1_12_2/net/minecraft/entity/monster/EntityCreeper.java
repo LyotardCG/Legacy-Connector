@@ -236,22 +236,22 @@ public class EntityCreeper extends EntityMob {
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound tag) {
+    public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
-        if (mcc$self() != null) return;
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
         if (getPowered()) tag.setBoolean("powered", true);
-        tag.setShort("Fuse", (short) fuseTimeLocal);
-        tag.setByte("ExplosionRadius", (byte) explosionRadiusLocal);
+        tag.setShort("Fuse", (short) mcc$get$fuseTime(this));
+        tag.setByte("ExplosionRadius", (byte) mcc$get$explosionRadius(this));
         tag.setBoolean("ignited", hasIgnited());
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
+    public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
-        if (mcc$self() != null) return;
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
         dataManager.set(POWERED, tag.getBoolean("powered"));
-        if (tag.hasKey("Fuse", 99)) fuseTimeLocal = tag.getShort("Fuse");
-        if (tag.hasKey("ExplosionRadius", 99)) explosionRadiusLocal = tag.getByte("ExplosionRadius");
+        if (tag.hasKey("Fuse", 99)) mcc$set$fuseTime(this, tag.getShort("Fuse"));
+        if (tag.hasKey("ExplosionRadius", 99)) mcc$set$explosionRadius(this, tag.getByte("ExplosionRadius"));
         if (tag.getBoolean("ignited")) ignite();
     }
 
@@ -268,5 +268,48 @@ public class EntityCreeper extends EntityMob {
     @Override
     protected ResourceLocation getLootTable() {
         return new ResourceLocation("minecraft", "entities/creeper");
+    }
+
+    /** It only blows up. */
+    @Override
+    public boolean attackEntityAsMob(legacyconnector.v1_12_2.net.minecraft.entity.Entity target) {
+        return mcc$hosted() || super.attackEntityAsMob(target);
+    }
+
+    /** The records with the ids from RECORD_13 to RECORD_WAIT, which the old game drew one of. */
+    private static final legacyconnector.v1_12_2.net.minecraft.item.Item[] MCC_RECORDS = {
+        legacyconnector.v1_12_2.net.minecraft.init.Items.RECORD_13, legacyconnector.v1_12_2.net.minecraft.init.Items.RECORD_CAT,
+        legacyconnector.v1_12_2.net.minecraft.init.Items.RECORD_BLOCKS, legacyconnector.v1_12_2.net.minecraft.init.Items.RECORD_CHIRP,
+        legacyconnector.v1_12_2.net.minecraft.init.Items.RECORD_FAR, legacyconnector.v1_12_2.net.minecraft.init.Items.RECORD_MALL,
+        legacyconnector.v1_12_2.net.minecraft.init.Items.RECORD_MELLOHI, legacyconnector.v1_12_2.net.minecraft.init.Items.RECORD_STAL,
+        legacyconnector.v1_12_2.net.minecraft.init.Items.RECORD_STRAD, legacyconnector.v1_12_2.net.minecraft.init.Items.RECORD_WARD,
+        legacyconnector.v1_12_2.net.minecraft.init.Items.RECORD_11, legacyconnector.v1_12_2.net.minecraft.init.Items.RECORD_WAIT};
+
+    /** Flint and steel lights it. */
+    @Override
+    protected boolean processInteract(EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.util.EnumHand hand) {
+        var held = player.getHeldItem(hand);
+        if (!mcc$hosted() || held.getItem() != legacyconnector.v1_12_2.net.minecraft.init.Items.FLINT_AND_STEEL) return super.processInteract(player, hand);
+        World world = mcc$get$world(this);
+        world.playSound(player, mcc$get$posX(this), mcc$get$posY(this), mcc$get$posZ(this), legacy(SoundEvents.FLINTANDSTEEL_USE), getSoundCategory(), 1.0F,
+                rand.nextFloat() * 0.4F + 0.8F);
+        player.swingArm(hand);
+        if (world.isRemote) return true;
+        ignite();
+        held.damageItem(1, player);
+        return true;
+    }
+
+    /** Shot by a skeleton it leaves a record; blown up by another, charged one, its head. */
+    @Override
+    public void onDeath(DamageSource cause) {
+        super.onDeath(cause);
+        World world = mcc$get$world(this);
+        if (!mcc$hosted() || cause == null || world.isRemote || !world.getGameRules().getBoolean("doMobLoot")) return;
+        if (cause.getTrueSource() instanceof EntitySkeleton) {
+            dropItem(MCC_RECORDS[rand.nextInt(MCC_RECORDS.length)], 1);
+        } else {
+            mcc$leaveHead(cause, new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.SKULL, 1, 4));
+        }
     }
 }

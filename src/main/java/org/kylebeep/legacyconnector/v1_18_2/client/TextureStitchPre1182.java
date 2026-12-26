@@ -18,6 +18,16 @@ public class TextureStitchPre1182 extends Event implements IModBusEvent {
     public TextureStitchPre1182(TextureAtlas atlas, Set<ResourceLocation> sprites) {
         this.atlas = atlas;
         this.sprites = sprites;
+        STITCHING.put(atlas, sprites);
+    }
+
+    /** The sprite set of the last stitch event per atlas, for {@link #registerSprite}. */
+    private static final java.util.Map<TextureAtlas, Set<ResourceLocation>> STITCHING = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** 1.13's {@code textureMap.registerSprite(resourceManager, location)}, called in the stitch event's handler: the event's {@link #addSprite}. */
+    public static void registerSprite(TextureAtlas atlas, net.minecraft.server.packs.resources.ResourceManager manager, ResourceLocation sprite) {
+        Set<ResourceLocation> sprites = STITCHING.get(atlas);
+        if (sprites != null) sprites.add(sprite);
     }
 
     public TextureAtlas getAtlas() {

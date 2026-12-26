@@ -19,6 +19,7 @@ public abstract class StructureTemplateSpawnersMixin {
     @WrapOperation(method = "readStructure(Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate;",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/util/datafix/DataFixTypes;updateToCurrentVersion(Lcom/mojang/datafixers/DataFixer;Lnet/minecraft/nbt/CompoundTag;I)Lnet/minecraft/nbt/CompoundTag;"))
     private CompoundTag legacyconnector$spawners(DataFixTypes type, DataFixer fixer, CompoundTag tag, int version, Operation<CompoundTag> original) {
-        return LegacySpawnerData.completeTemplate(original.call(type, fixer, tag, version), version);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.StructurePalette1122.fixed(tag, version,
+                t -> LegacySpawnerData.completeTemplate(original.call(type, fixer, t, version), version));
     }
 }

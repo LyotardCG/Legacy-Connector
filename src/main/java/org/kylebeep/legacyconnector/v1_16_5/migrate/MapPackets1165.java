@@ -27,6 +27,24 @@ public final class MapPackets1165 {
     /** Placeholders made and not read yet (identity, weak). */
     private static final ConcurrentMap<ClientboundMapItemDataPacket, Boolean> EMPTY = new com.google.common.collect.MapMaker().weakKeys().makeMap();
 
+    /** The {@code decorations} arrays handed to mods, by packet (identity, weak). */
+    private static final ConcurrentMap<ClientboundMapItemDataPacket, MapDecoration[]> ICONS = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+
+    /**
+     * 1.16's {@code decorations} field, an array: always the same one for a packet, since a mod replaces its elements before {@code applyToMap} reads
+     * them ({@link #applied}). Empty when the packet carries no icons (1.16's was never null).
+     */
+    public static MapDecoration[] decorations(ClientboundMapItemDataPacket packet) {
+        return ICONS.computeIfAbsent(packet, p -> resolve(p).decorations().map(l -> l.toArray(new MapDecoration[0])).orElseGet(() -> new MapDecoration[0]));
+    }
+
+    /** What {@code applyToMap} gives the map: the array's elements when a mod asked for it, else the packet's own list. */
+    public static java.util.Optional<java.util.List<MapDecoration>> applied(ClientboundMapItemDataPacket packet, java.util.Optional<java.util.List<MapDecoration>> own) {
+        if (ICONS.isEmpty() || own.isEmpty()) return own;
+        MapDecoration[] icons = ICONS.get(packet);
+        return icons == null ? own : java.util.Optional.of(java.util.Arrays.asList(icons));
+    }
+
     /**
      * {@code new SMapDataPacket()}: a placeholder through the constructor the old server constructor's legacy injections run on (map 0, no
      * decorations, no pixels), so it is complete if it is ever written.

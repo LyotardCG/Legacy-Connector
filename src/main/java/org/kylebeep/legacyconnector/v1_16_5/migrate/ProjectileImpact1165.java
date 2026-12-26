@@ -47,6 +47,15 @@ public class ProjectileImpact1165 extends EntityEvent implements ICancellableEve
         if (legacy.isCanceled()) event.setCanceled(true);
     }
 
+    /**
+     * Forge 36's {@code ForgeEventFactory.onProjectileImpact(entity, ray)}, true when it was cancelled. Any entity could ask (a mod's own thrown thing that is no
+     * projectile of the game); NeoForge's event is only for a {@link Projectile}, so the others' impact is told to 1.16 and older mods alone.
+     */
+    public static boolean onProjectileImpact(Entity entity, HitResult ray) {
+        if (entity instanceof Projectile projectile) return net.neoforged.neoforge.event.EventHooks.onProjectileImpact(projectile, ray);
+        return NeoForge.EVENT_BUS.post(new ProjectileImpact1165(entity, ray)).isCanceled();
+    }
+
     public HitResult getRayTraceResult() {
         return ray;
     }

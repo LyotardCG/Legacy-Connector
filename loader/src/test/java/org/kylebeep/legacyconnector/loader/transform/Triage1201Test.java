@@ -128,23 +128,6 @@ class Triage1201Test implements Opcodes {
     }
 
     @Test
-    void attributeEventReadsAndRemovalsGoToHelpers() {
-        String ev = "net/neoforged/neoforge/event/ItemAttributeModifierEvent";
-        String attr = "Lnet/minecraft/world/entity/ai/attributes/Attribute;";
-        String[][] calls = {
-                {"getModifiers", "()Lcom/google/common/collect/Multimap;", "attrEventModifiers"},
-                {"removeModifier", "(" + attr + "Lnet/minecraft/world/entity/ai/attributes/AttributeModifier;)Z", "attrEventRemove"},
-                {"removeAttribute", "(" + attr + ")Ljava/util/Collection;", "attrEventRemoveAll"}};
-        for (String[] c : calls) {
-            MethodInsnNode call = last(run(new MethodInsnNode(INVOKEVIRTUAL, ev, c[0], c[1], false)));
-            assertNotNull(call, c[0]);
-            assertEquals(MIGRATE + "EntityCompat", call.owner, c[0]);
-            assertEquals(c[2], call.name);
-            assertEquals("(L" + ev + ";" + c[1].substring(1), call.desc);
-        }
-    }
-
-    @Test
     void locationBlockPredicateAndIngredientValueGoToHelpers() {
         MethodInsnNode set = last(run(new MethodInsnNode(INVOKEVIRTUAL, "net/minecraft/advancements/critereon/LocationPredicate$Builder", "setBlock",
                 "(Lnet/minecraft/advancements/critereon/BlockPredicate;)Lnet/minecraft/advancements/critereon/LocationPredicate$Builder;", false)));

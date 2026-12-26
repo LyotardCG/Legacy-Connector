@@ -38,7 +38,7 @@ import org.objectweb.asm.tree.VarInsnNode;
  * classes are left alone (they are applied by Mixin with the interface), and the accessor interfaces stay in the jar for other jars' use.
  */
 final class AccessorCalls {
-    private static final String MIXIN_DESC = "Lorg/spongepowered/asm/mixin/Mixin;";
+    static final String MIXIN_DESC = "Lorg/spongepowered/asm/mixin/Mixin;";
     private static final String ACCESSOR_DESC = "Lorg/spongepowered/asm/mixin/gen/Accessor;";
     private static final String INVOKER_DESC = "Lorg/spongepowered/asm/mixin/gen/Invoker;";
     private static final byte[] MIXIN_BYTES = MIXIN_DESC.getBytes(StandardCharsets.UTF_8);
@@ -62,6 +62,7 @@ final class AccessorCalls {
     static List<String> rewrite(Map<String, byte[]> classes, Map<String, byte[]> resources) {
         Map<String, String> targets = new HashMap<>(); // accessor interface -> target class
         Map<String, Map<String, Plan>> plans = new HashMap<>(); // accessor interface -> name+desc -> plan
+        Map<String, List<String>> supers = new HashMap<>(); // accessor interface -> the interfaces it extends
         Map<String, Map<String, String>> refmap = null;
         for (var e : classes.entrySet()) {
             byte[] b = e.getValue();
@@ -75,7 +76,9 @@ final class AccessorCalls {
             if (own == null || own.isEmpty()) continue;
             targets.put(n.name, target);
             plans.put(n.name, own);
+            supers.put(n.name, n.interfaces == null ? List.of() : List.copyOf(n.interfaces));
         }
+        dropUnplanned(targets, plans, supers, classes);
         if (targets.isEmpty()) return List.of();
         // a class with overloads for both an interface and its target (isPlayerSlot(Slot) next to isPlayerSlot(SlotAccessor)) would get one
         // member twice: such interfaces stay as written in the whole jar, so no caller is moved to the other overload
@@ -94,11 +97,13 @@ final class AccessorCalls {
                     targets.remove(a);
                     plans.remove(a);
                 }
+                dropUnplanned(targets, plans, supers, classes);
                 changed = true;
                 break;
             }
         }
         if (targets.isEmpty()) return List.of();
+        for (String a : targets.keySet()) inherit(plans.get(a), supers.get(a), plans, supers);
         List<byte[]> needles = new ArrayList<>();
         for (String a : targets.keySet()) needles.add(a.getBytes(StandardCharsets.UTF_8));
         SimpleRemapper rename = new SimpleRemapper(targets);
@@ -149,6 +154,31 @@ final class AccessorCalls {
                 + " class(es) access the vanilla class directly (translated like the mod's own code; the interfaces are not applied on legacy API classes)");
     }
 
+    /**
+     * An accessor interface that extends an interface of the jar without a plan (it has other methods, or it collides) stays as written too: a call of an
+     * inherited method through it could not be replaced, but would name the vanilla class.
+     */
+    private static void dropUnplanned(Map<String, String> targets, Map<String, Map<String, Plan>> plans, Map<String, List<String>> supers, Map<String, byte[]> classes) {
+        boolean changed = true;
+        while (changed) {
+            changed = targets.keySet().removeIf(a -> {
+                for (String s : supers.get(a)) if (classes.containsKey(s) && !targets.containsKey(s)) return true;
+                return false;
+            });
+        }
+        plans.keySet().retainAll(targets.keySet());
+    }
+
+    /** Adds the accessors of the interfaces above to {@code own}: a call names the interface it is made through, not the one that declares the method. */
+    private static void inherit(Map<String, Plan> own, List<String> up, Map<String, Map<String, Plan>> plans, Map<String, List<String>> supers) {
+        for (String s : up) {
+            Map<String, Plan> above = plans.get(s);
+            if (above == null) continue;
+            above.forEach(own::putIfAbsent);
+            inherit(own, supers.get(s), plans, supers);
+        }
+    }
+
     /** The helper's descriptor: the call's own, with the receiver first for an instance call (typed as the target class after renaming). */
     private static String helperDesc(MethodInsnNode call, Plan p) {
         if (call.getOpcode() == Opcodes.INVOKESTATIC) return call.desc;
@@ -159,7 +189,7 @@ final class AccessorCalls {
         return Type.getMethodDescriptor(Type.getReturnType(call.desc), withSelf);
     }
 
-    private static MethodNode helperMethod(String name, String desc, Plan p, boolean staticCall) {
+    static MethodNode helperMethod(String name, String desc, Plan p, boolean staticCall) {
         MethodNode m = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC, name, desc, null, null);
         Type[] args = Type.getArgumentTypes(desc);
         Type ret = Type.getReturnType(desc);
@@ -215,7 +245,7 @@ final class AccessorCalls {
     }
 
     /** The plans of an accessor-only interface mixin, or null when any method is not an accessor/invoker (then it is left alone). */
-    private static Map<String, Plan> plan(ClassNode n, String target, Map<String, String> refs) {
+    static Map<String, Plan> plan(ClassNode n, String target, Map<String, String> refs) {
         Map<String, Plan> out = new HashMap<>();
         for (MethodNode m : n.methods) {
             if (m.name.startsWith("<")) continue;
@@ -324,7 +354,7 @@ final class AccessorCalls {
     }
 
     /** Merged refmap "mappings": mixin class -> reference -> obfuscated (SRG) reference. */
-    private static Map<String, Map<String, String>> refmaps(Map<String, byte[]> resources) {
+    static Map<String, Map<String, String>> refmaps(Map<String, byte[]> resources) {
         Map<String, Map<String, String>> out = new HashMap<>();
         for (var e : resources.entrySet()) {
             String name = e.getKey();
@@ -348,6 +378,11 @@ final class AccessorCalls {
         return out;
     }
 
+    /** A quick look for the annotation in the class file, before it is read. */
+    static boolean mentionsMixin(byte[] classFile) {
+        return indexOf(classFile, MIXIN_BYTES) >= 0;
+    }
+
     private static boolean isMixin(ClassNode n) {
         return find(n.invisibleAnnotations, MIXIN_DESC) != null || find(n.visibleAnnotations, MIXIN_DESC) != null;
     }
@@ -369,7 +404,7 @@ final class AccessorCalls {
         return null;
     }
 
-    private static ClassNode read(byte[] b) {
+    static ClassNode read(byte[] b) {
         try {
             ClassNode n = new ClassNode();
             new ClassReader(b).accept(n, 0);

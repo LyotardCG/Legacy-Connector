@@ -38,6 +38,7 @@ public final class Data1182 {
 
     /** Converts a 1.18.2 jar's entries (others are kept as they are). */
     public static Map<String, byte[]> convertAll(Map<String, byte[]> entries, DataConverter1201.Stats stats) {
+        entries = OldStarts1171.apply(entries, stats);
         Map<String, byte[]> out = new LinkedHashMap<>();
         for (var e : entries.entrySet()) {
             String name = e.getKey();

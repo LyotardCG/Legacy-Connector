@@ -28,6 +28,12 @@ public final class RemovedFields1201 {
      * already run; the old list is answered as a fresh one whose additions change nothing.
      */
     public static List<Object> recentlyRegistered(net.minecraft.server.packs.resources.ReloadableResourceManager manager) {
-        return new ArrayList<>();
+        return new ArrayList<>() {
+            /** At a position among 1.16's own listeners, which are not in here. */
+            @Override
+            public void add(int index, Object listener) {
+                super.add(Math.min(index, size()), listener);
+            }
+        };
     }
 }

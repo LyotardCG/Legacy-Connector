@@ -4,9 +4,6 @@
 net/minecraftforge/registries/ForgeRegistries	TILE_ENTITIES	BLOCK_ENTITIES	hand
 net/minecraftforge/registries/ForgeRegistries	POTIONS	MOB_EFFECTS	hand
 net/minecraftforge/registries/ForgeRegistries	POTION_TYPES	POTIONS	hand
-net/minecraftforge/client/event/TextureStitchEvent	getMap	getAtlas	hand
-net/minecraftforge/client/event/TextureStitchEvent$Pre	getMap	getAtlas	hand
-net/minecraftforge/client/event/TextureStitchEvent$Post	getMap	getAtlas	hand
 net/minecraftforge/client/extensions/IForgeBakedModel	getParticleTexture(Lnet/minecraftforge/client/model/data/IModelData;)Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;	getParticleIcon	gen
 net/minecraftforge/client/model/BakedItemModel$BakedGuiItemModel	getParticleTexture(Lnet/minecraftforge/client/model/data/IModelData;)Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;	getParticleIcon	gen
 net/minecraftforge/client/model/BakedModelWrapper	getParticleTexture(Lnet/minecraftforge/client/model/data/IModelData;)Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;	getParticleIcon	gen
@@ -19,6 +16,11 @@ net/minecraftforge/forgespi/language/ModFileScanData$AnnotationData	getMemberNam
 net/minecraftforge/forgespi/language/ModFileScanData$AnnotationData	getAnnotationData()Ljava/util/Map;	annotationData	hand
 net/minecraftforge/forgespi/language/ModFileScanData$AnnotationData	getTargetType()Ljava/lang/annotation/ElementType;	targetType	hand
 # Forge 36 client and event members Forge 37 to 41 renamed (session mc1165-forge-client)
+# a sound source event's channel: getSource in Forge 36, getChannel from Forge 37/38 on (Forge 40.3.12 checked)
+# also in a later stage; kept here because a member row goes by the class name of its own stage, and this stage's forge-classes.tsv may rename the class
+net/minecraftforge/client/event/TextureStitchEvent	getMap	getAtlas	hand
+net/minecraftforge/client/event/TextureStitchEvent$Pre	getMap	getAtlas	hand
+net/minecraftforge/client/event/TextureStitchEvent$Post	getMap	getAtlas	hand
 net/minecraftforge/client/event/ModelBakeEvent	getModelRegistry()Ljava/util/Map;	getModels	hand
 net/minecraftforge/event/entity/player/AnvilRepairEvent	getItemResult()Lnet/minecraft/world/item/ItemStack;	getOutput	hand
 net/minecraftforge/event/entity/player/AnvilRepairEvent	getItemInput()Lnet/minecraft/world/item/ItemStack;	getLeft	hand
@@ -36,7 +38,6 @@ net/minecraftforge/client/event/sound/SoundSetupEvent	getManager	getEngine	hand
 net/minecraftforge/client/event/sound/PlaySoundEvent	getManager	getEngine	hand
 net/minecraftforge/client/event/sound/PlaySoundSourceEvent	getManager	getEngine	hand
 net/minecraftforge/client/event/sound/PlayStreamingSourceEvent	getManager	getEngine	hand
-# a sound source event's channel: getSource in Forge 36, getChannel from Forge 37/38 on (Forge 40.3.12 checked)
 net/minecraftforge/client/event/sound/SoundEvent$SoundSourceEvent	getSource	getChannel	hand
 net/minecraftforge/client/event/sound/PlaySoundSourceEvent	getSource	getChannel	hand
 net/minecraftforge/client/event/sound/PlayStreamingSourceEvent	getSource	getChannel	hand

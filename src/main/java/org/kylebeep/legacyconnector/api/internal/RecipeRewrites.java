@@ -1,7 +1,6 @@
 package org.kylebeep.legacyconnector.api.internal;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -21,6 +20,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.kylebeep.legacyconnector.core.pack.GeneratedPack;
+import org.kylebeep.legacyconnector.core.recipe.SameThings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -130,8 +130,8 @@ public final class RecipeRewrites {
                 if (BuiltInRegistries.ITEM.get(id) instanceof BlockItem bi) blocks.add(BuiltInRegistries.BLOCK.getKey(bi.getBlock()).toString());
             }
             if (items.isEmpty()) continue;
-            putTag(out, "item", g.getKey(), items);
-            if (!blocks.isEmpty()) putTag(out, "block", g.getKey(), blocks);
+            SameThings.putTag(out, "item", g.getKey(), items);
+            if (!blocks.isEmpty()) SameThings.putTag(out, "block", g.getKey(), blocks);
         }
         Map<String, String> results = new LinkedHashMap<>();
         for (var e : RESULTS.entrySet()) {
@@ -145,7 +145,7 @@ public final class RecipeRewrites {
                 JsonElement json = JsonParser.parseString(new String(out.get(path).get(), StandardCharsets.UTF_8));
                 if (!json.isJsonObject()) continue;
                 JsonObject recipe = json.getAsJsonObject();
-                boolean w = !tagOf.isEmpty() && widen(recipe, tagOf);
+                boolean w = !tagOf.isEmpty() && SameThings.widen(recipe, tagOf);
                 boolean s = !results.isEmpty() && swapResult(recipe, results);
                 if (!w && !s) continue;
                 byte[] bytes = GSON.toJson(recipe).getBytes(StandardCharsets.UTF_8);
@@ -160,70 +160,6 @@ public final class RecipeRewrites {
                 GROUPS.size(), tagOf.size(), widened, results.size(), swapped);
     }
 
-    /** Rewrites the ingredients (never the result): an ingredient naming a grouped item takes the group's tag. */
-    static boolean widen(JsonObject recipe, Map<String, String> tagOf) {
-        boolean changed = false;
-        if (recipe.has("key") && recipe.get("key").isJsonObject()) {
-            JsonObject key = recipe.getAsJsonObject("key");
-            for (String k : new ArrayList<>(key.keySet())) {
-                JsonElement w = widenIngredient(key.get(k), tagOf);
-                if (w != null) {
-                    key.add(k, w);
-                    changed = true;
-                }
-            }
-        }
-        if (recipe.has("ingredients") && recipe.get("ingredients").isJsonArray()) {
-            JsonArray list = recipe.getAsJsonArray("ingredients");
-            for (int i = 0; i < list.size(); i++) {
-                JsonElement w = widenIngredient(list.get(i), tagOf);
-                if (w != null) {
-                    list.set(i, w);
-                    changed = true;
-                }
-            }
-        }
-        if (recipe.has("ingredient")) {
-            JsonElement w = widenIngredient(recipe.get("ingredient"), tagOf);
-            if (w != null) {
-                recipe.add("ingredient", w);
-                changed = true;
-            }
-        }
-        return changed;
-    }
-
-    /** The widened ingredient, or null when nothing changes. Item ingredients with components (a legacy subtype) stay as they are. */
-    static JsonElement widenIngredient(JsonElement ing, Map<String, String> tagOf) {
-        if (ing == null) return null;
-        if (ing.isJsonArray()) {
-            JsonArray arr = ing.getAsJsonArray();
-            boolean changed = false;
-            JsonArray copy = new JsonArray();
-            for (JsonElement e : arr) {
-                JsonElement w = widenIngredient(e, tagOf);
-                copy.add(w != null ? w : e);
-                changed |= w != null;
-            }
-            return changed ? copy : null;
-        }
-        if (!ing.isJsonObject()) return null;
-        JsonObject o = ing.getAsJsonObject();
-        if (o.has("children")) {
-            JsonElement w = widenIngredient(o.get("children"), tagOf);
-            if (w == null) return null;
-            JsonObject copy = o.deepCopy();
-            copy.add("children", w);
-            return copy;
-        }
-        if (o.size() != 1 || !o.has("item") || !o.get("item").isJsonPrimitive()) return null;
-        String tag = tagOf.get(o.get("item").getAsString());
-        if (tag == null) return null;
-        JsonObject t = new JsonObject();
-        t.addProperty("tag", tag);
-        return t;
-    }
-
     /** Replaces the result's item ({@code result.id}) by its swap; the result's components are dropped. */
     static boolean swapResult(JsonObject recipe, Map<String, String> results) {
         if (!recipe.has("result") || !recipe.get("result").isJsonObject()) return false;
@@ -234,21 +170,6 @@ public final class RecipeRewrites {
         result.addProperty("id", to);
         result.remove("components");
         return true;
-    }
-
-    private static void putTag(Map<String, Supplier<byte[]>> out, String kind, ResourceLocation tag, Set<String> ids) {
-        JsonObject json = new JsonObject();
-        json.addProperty("replace", false);
-        JsonArray values = new JsonArray();
-        for (String id : ids) {
-            JsonObject v = new JsonObject();
-            v.addProperty("id", id);
-            v.addProperty("required", false);
-            values.add(v);
-        }
-        json.add("values", values);
-        byte[] bytes = GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
-        out.put("data/" + tag.getNamespace() + "/tags/" + kind + "/" + tag.getPath() + ".json", () -> bytes);
     }
 
     /** Tests: forget every declaration. */

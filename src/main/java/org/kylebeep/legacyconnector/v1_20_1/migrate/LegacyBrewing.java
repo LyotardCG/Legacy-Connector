@@ -11,6 +11,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionBrewing;
 import net.minecraft.world.item.alchemy.PotionContents;
@@ -32,7 +33,7 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
  * mixes mods added; a read before any world exists sees the added ones only. {@link Mix} stands in for the package-private
  * {@code PotionBrewing.Mix} record the old code constructed and read the fields of.
  *
- * <p>Approximations: a mod's potion mix works on any item carrying a potion of the "from" type (1.20.1 required one of its containers), the
+ * <p>A mix works in the containers only ({@code PotionBrewing.hasMix}: the game's potions and what any mod added), so a tipped arrow is no input. Approximation: the
  * container list view reports vanilla containers and added ones separately only through iteration order.
  */
 public final class LegacyBrewing {
@@ -146,9 +147,13 @@ public final class LegacyBrewing {
                 }
             }
         }
-        for (Mix<Potion> m : ADDED_POTION_MIXES) builder.addRecipe(new PotionMix(m));
+        for (Mix<Potion> m : ADDED_POTION_MIXES) builder.addRecipe(recipe(m));
         for (Mix<Item> m : ADDED_CONTAINER_MIXES) builder.addRecipe(new ContainerMix(m));
         for (IBrewingRecipe r : ADDED_RECIPES) builder.addRecipe(r);
+    }
+
+    static IBrewingRecipe recipe(Mix<Potion> mix) {
+        return new PotionMix(mix);
     }
 
     /** A potion mix as a recipe: an item holding the "from" potion plus the ingredient gives the same kind of item holding the "to" potion. */
@@ -156,7 +161,7 @@ public final class LegacyBrewing {
         @Override
         public boolean isInput(ItemStack input) {
             PotionContents contents = input.get(DataComponents.POTION_CONTENTS);
-            return contents != null && contents.potion().map(p -> p.is(mix.from.key())).orElse(false);
+            return contents != null && contents.potion().map(p -> p.is(mix.from.key())).orElse(false) && allowedContainer().test(input);
         }
 
         @Override
@@ -174,7 +179,7 @@ public final class LegacyBrewing {
     private record ContainerMix(Mix<Item> mix) implements IBrewingRecipe {
         @Override
         public boolean isInput(ItemStack input) {
-            return input.getItem() == mix.from.value();
+            return input.getItem() == mix.from.value() && allowedContainer().test(input);
         }
 
         @Override
@@ -200,8 +205,8 @@ public final class LegacyBrewing {
     /** Client-only lookup, kept out of the common class so a dedicated server never loads the client classes. */
     private static final class ClientBrewing {
         static PotionBrewing current() {
-            var level = net.minecraft.client.Minecraft.getInstance().level;
-            return level == null ? null : level.potionBrewing();
+            var game = net.minecraft.client.Minecraft.getInstance();   // null while the game starts
+            return game == null || game.level == null ? null : game.level.potionBrewing();
         }
     }
 
@@ -303,11 +308,16 @@ public final class LegacyBrewing {
         }
     };
 
+    /** The containers 1.20.1 had from its start on, for a read before there is a world. */
+    private static List<Ingredient> bottles() {
+        return List.of(Ingredient.of(Items.POTION), Ingredient.of(Items.SPLASH_POTION), Ingredient.of(Items.LINGERING_POTION));
+    }
+
     private static final List<Ingredient> ALLOWED_CONTAINERS = new ViewList<>() {
         @Override
         List<Ingredient> vanilla() {
             PotionBrewing b = current();
-            return b == null ? List.of() : b.containers;
+            return b == null ? bottles() : b.containers;
         }
 
         @Override
@@ -343,6 +353,48 @@ public final class LegacyBrewing {
     public static boolean isBrewablePotion(Potion potion) {
         PotionBrewing b = current();
         return b != null && b.isBrewablePotion(BuiltInRegistries.POTION.wrapAsHolder(potion));
+    }
+
+    /** {@code PotionBrewing.isIngredient(stack)} (static in 1.20.1). */
+    public static boolean isIngredient(ItemStack stack) {
+        PotionBrewing b = current();
+        return b != null && b.isIngredient(stack);
+    }
+
+    /** {@code PotionBrewing.isContainerIngredient(stack)} (static in 1.20.1). */
+    public static boolean isContainerIngredient(ItemStack stack) {
+        PotionBrewing b = current();
+        return b != null && b.isContainerIngredient(stack);
+    }
+
+    /** {@code PotionBrewing.isPotionIngredient(stack)} (static in 1.20.1). */
+    public static boolean isPotionIngredient(ItemStack stack) {
+        PotionBrewing b = current();
+        return b != null && b.isPotionIngredient(stack);
+    }
+
+    /** {@code PotionBrewing.hasMix(input, ingredient)} (static in 1.20.1). */
+    public static boolean hasMix(ItemStack input, ItemStack ingredient) {
+        PotionBrewing b = current();
+        return b != null && b.hasMix(input, ingredient);
+    }
+
+    /** {@code PotionBrewing.hasContainerMix(input, ingredient)} (static in 1.20.1). */
+    public static boolean hasContainerMix(ItemStack input, ItemStack ingredient) {
+        PotionBrewing b = current();
+        return b != null && b.hasContainerMix(input, ingredient);
+    }
+
+    /** {@code PotionBrewing.hasPotionMix(input, ingredient)} (static in 1.20.1). */
+    public static boolean hasPotionMix(ItemStack input, ItemStack ingredient) {
+        PotionBrewing b = current();
+        return b != null && b.hasPotionMix(input, ingredient);
+    }
+
+    /** {@code PotionBrewing.mix(ingredient, input)} (static in 1.20.1): the input itself when nothing brews. */
+    public static ItemStack mix(ItemStack ingredient, ItemStack input) {
+        PotionBrewing b = current();
+        return b == null ? input : b.mix(ingredient, input);
     }
 
     // ---- writes -----------------------------------------------------------------------------------------------------------------------------

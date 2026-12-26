@@ -29,6 +29,11 @@ public final class ClientTagsAfterLogin1201 {
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> pending = null);
     }
 
+    /** Whether the {@code TagsUpdatedEvent} being posted is the repeat for legacy mods (another API's event made from it must not fire again). */
+    public static boolean isRepeating() {
+        return reposting;
+    }
+
     static void repost() {
         RegistryAccess access = pending;
         pending = null;

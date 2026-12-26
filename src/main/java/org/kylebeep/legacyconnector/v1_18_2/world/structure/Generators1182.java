@@ -116,8 +116,89 @@ public final class Generators1182 {
         return generator.getBiomeSource().getNoiseBiome(x, y, z, randomState(generator).sampler());
     }
 
+    private static final ClassValue<Optional<java.lang.invoke.MethodHandle>> OWN_SAMPLER = new ClassValue<>() {
+        @Override
+        protected Optional<java.lang.invoke.MethodHandle> computeValue(Class<?> type) {
+            var own = org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201.nearest(type,
+                    org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201::belowTheGame, "climateSampler", Climate.Sampler.class);
+            return own == null ? Optional.empty() : Optional.of(own.handle());
+        }
+    };
+
+    /** What a generator asked for its sampler while its level is being made has to go by: no level can be asked yet. */
+    private record NewLevel(RandomState random, RegistryAccess registries, long seed) {}
+
+    private static final ThreadLocal<NewLevel> NEW_LEVEL = new ThreadLocal<>();
+
+    /**
+     * The generator's own {@code climateSampler()}, or null when it has none. 1.18.2 asked it wherever a biome was read outside the chunk (locating a biome,
+     * the first spawn, stronghold rings); 1.21.1 reads the level's {@code RandomState}, whose sampler is empty for a generator that is no noise generator.
+     */
+    public static Climate.Sampler ownSampler(ChunkGenerator generator, RandomState random, RegistryAccess registries, long seed) {
+        var own = OWN_SAMPLER.get(generator.getClass());
+        if (own.isEmpty()) return null;
+        NewLevel before = NEW_LEVEL.get();
+        NEW_LEVEL.set(new NewLevel(random, registries, seed));
+        try {
+            return (Climate.Sampler) org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201.invoke(own.get(), generator);
+        } finally {
+            if (before == null) NEW_LEVEL.remove();
+            else NEW_LEVEL.set(before);
+        }
+    }
+
+    private static final ClassValue<Optional<java.lang.invoke.MethodHandle>> OWN_SETS = new ClassValue<>() {
+        @Override
+        protected Optional<java.lang.invoke.MethodHandle> computeValue(Class<?> type) {
+            var own = org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201.nearest(type,
+                    org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201::belowTheGame, "possibleStructureSets", java.util.stream.Stream.class);
+            return own == null ? Optional.empty() : Optional.of(own.handle());
+        }
+    };
+
+    /**
+     * The generator's own {@code possibleStructureSets()}, which 1.18.2 and 1.19.2 placed its structures from (a dimension that allows only some structures),
+     * or null for the sets 1.21.1 finds by the biomes: when it has none, when it fails, and, unlike the old game, when it is empty although the biomes
+     * have structures. A mod may have filled its list before the structure sets were loaded here, and an empty list would take every structure away.
+     *
+     * @param placed the sets 1.21.1 places in the level
+     * @param byKey  the level's set of a key, or null
+     */
+    public static List<Holder<StructureSet>> ownStructureSets(ChunkGenerator generator, List<Holder<StructureSet>> placed,
+            java.util.function.Function<ResourceKey<StructureSet>, Holder<StructureSet>> byKey) {
+        var own = OWN_SETS.get(generator.getClass());
+        if (own.isEmpty()) return null;
+        try {
+            List<Holder<StructureSet>> sets = new java.util.ArrayList<>();
+            ((java.util.stream.Stream<?>) org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201.invoke(own.get(), generator)).forEach(o -> {
+                @SuppressWarnings("unchecked")
+                Holder<StructureSet> set = (Holder<StructureSet>) o;
+                Holder<StructureSet> level = set.unwrapKey().isPresent() ? byKey.apply(set.unwrapKey().get()) : set;
+                if (level != null) sets.add(level);
+            });
+            if (sets.isEmpty() && !placed.isEmpty()) {
+                SETS_LOG.warn("{} lists no structure sets; the {} sets of its biomes stay", generator.getClass().getName(), placed.size());
+                return null;
+            }
+            SETS_LOG.info("{} lists {} structure sets of its own, instead of the {} of its biomes", generator.getClass().getName(), sets.size(), placed.size());
+            return List.copyOf(sets);
+        } catch (RuntimeException | LinkageError e) {
+            SETS_LOG.warn("The structure sets of {} failed; the {} sets of its biomes stay", generator.getClass().getName(), placed.size(), e);
+            return null;
+        }
+    }
+
+    private static final org.slf4j.Logger SETS_LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/Generators1182");
+
     /** {@code ChunkGenerator.climateSampler()}. */
     public static Climate.Sampler climateSampler(ChunkGenerator generator) {
+        NewLevel made = NEW_LEVEL.get();
+        if (made != null) {
+            // the generator a wrapper passes the question on to: a noise generator answered with its own settings
+            return generator instanceof net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator noise
+                    ? RandomState.create(noise.generatorSettings().value(), made.registries().lookupOrThrow(Registries.NOISE), made.seed()).sampler()
+                    : made.random().sampler();
+        }
         return randomState(generator).sampler();
     }
 
@@ -243,5 +324,39 @@ public final class Generators1182 {
             long seed, int chunkX, int chunkZ) {
         net.minecraft.world.level.chunk.ChunkGeneratorStructureState state = stateOf(generator);
         return state != null && placement.isStructureChunk(state, chunkX, chunkZ);
+    }
+
+    private static volatile java.lang.invoke.MethodHandle iterateNoiseColumn;
+
+    /**
+     * 1.17/1.18.2's {@code iterateNoiseColumn(x, z, states, stopAt, minCellY, cellCount)}: fills {@code states} (when given) from the lowest block up, or
+     * answers the height above the highest state {@code stopAt} accepts. 1.21.1 takes the height range as an accessor and gives a column back.
+     */
+    public static java.util.OptionalInt iterateNoiseColumn(net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator generator, int x, int z,
+            net.minecraft.world.level.block.state.BlockState[] states, java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> stopAt,
+            int minCellY, int cellCount) {
+        int cellHeight = generator.generatorSettings().value().noiseSettings().getCellHeight();
+        int minY = minCellY * cellHeight;
+        LevelHeightAccessor range = LevelHeightAccessor.create(minY, cellCount * cellHeight);
+        var column = states == null ? null : new org.apache.commons.lang3.mutable.MutableObject<NoiseColumn>();
+        java.util.OptionalInt found;
+        try {
+            java.lang.invoke.MethodHandle h = iterateNoiseColumn;
+            if (h == null) {
+                var m = net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator.class.getDeclaredMethod("iterateNoiseColumn", LevelHeightAccessor.class,
+                        RandomState.class, int.class, int.class, org.apache.commons.lang3.mutable.MutableObject.class, java.util.function.Predicate.class);
+                m.setAccessible(true);
+                iterateNoiseColumn = h = java.lang.invoke.MethodHandles.lookup().unreflect(m);
+            }
+            found = (java.util.OptionalInt) h.invoke(generator, range, randomState(generator), x, z, column, stopAt);
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable e) {
+            throw new IllegalStateException(e);
+        }
+        if (column != null && column.getValue() != null) {
+            for (int i = 0; i < states.length; i++) states[i] = column.getValue().getBlock(minY + i);
+        }
+        return found;
     }
 }

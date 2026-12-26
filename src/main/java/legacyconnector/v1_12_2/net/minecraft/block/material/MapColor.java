@@ -68,6 +68,11 @@ public class MapColor {
         COLORS[index] = this;
     }
 
+    /** The modern colour: it has the same numbers. */
+    public net.minecraft.world.level.material.MapColor mcc$modern() {
+        return net.minecraft.world.level.material.MapColor.byId(colorIndex);
+    }
+
     public static MapColor getBlockColor(legacyconnector.v1_12_2.net.minecraft.item.EnumDyeColor dye) {
         return COLORS[Math.min(dye.getMetadata() + 1, 15)];
     }

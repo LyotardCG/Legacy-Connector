@@ -2,10 +2,14 @@ package legacyconnector.v1_7_10.codechicken.lib.lighting;
 
 import java.util.ArrayList;
 import java.util.List;
+import legacyconnector.v1_7_10.codechicken.lib.render.CCRenderState;
+import legacyconnector.v1_7_10.codechicken.lib.vec.Rotation;
 import legacyconnector.v1_7_10.codechicken.lib.vec.Vector3;
 
 /** Directional lighting for model faces: an ambient colour plus lights, applied to a vertex colour through its normal. */
-public class LightModel {
+public class LightModel implements CCRenderState.IVertexOperation {
+    public static final int operationIndex = CCRenderState.registerOperation();
+
     public static class Light {
         public final Vector3 ambient = new Vector3();
         public final Vector3 diffuse = new Vector3();
@@ -43,6 +47,31 @@ public class LightModel {
     public LightModel addLight(Light light) {
         lights.add(light);
         return this;
+    }
+
+    /** The model for faces along the axes, one colour per side. */
+    public PlanarLightModel reducePlanar() {
+        int[] colours = new int[6];
+        for (int s = 0; s < 6; s++) colours[s] = apply(-1, Rotation.axes[s]);
+        return new PlanarLightModel(colours);
+    }
+
+    @Override
+    public boolean load() {
+        if (!CCRenderState.computeLighting) return false;
+        CCRenderState.pipeline.addDependency(CCRenderState.normalAttrib);
+        CCRenderState.pipeline.addDependency(CCRenderState.colourAttrib);
+        return true;
+    }
+
+    @Override
+    public void operate() {
+        CCRenderState.setColour(apply(CCRenderState.colour, CCRenderState.normal));
+    }
+
+    @Override
+    public int operationID() {
+        return operationIndex;
     }
 
     /** The colour (0xRRGGBBAA) lit for a face with this normal. */

@@ -194,7 +194,8 @@ public final class DimensionsB173 {
             boolean ignoreBed=force||!previousDimension.equals(target.dimension());
             if(ignoreBed)player.setRespawnPosition(target.dimension(),target.getSharedSpawnPos(),target.getSharedSpawnAngle(),true,false);
             ServerPlayer replacement;
-            try{replacement=player.server.getPlayerList().respawn(player,false,net.minecraft.world.entity.Entity.RemovalReason.KILLED);}
+            try{replacement=player.server.getPlayerList().respawn(player,false,net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+                org.kylebeep.legacyconnector.core.AskedRespawn.takeOver(player,replacement);}
             finally{if(ignoreBed)player.setRespawnPosition(previousDimension,previousPosition,previousAngle,previousForced,false);}
             if(ignoreBed)replacement.setRespawnPosition(previousDimension,previousPosition,previousAngle,previousForced,false);
             if(replacement.serverLevel()!=target){
@@ -219,7 +220,7 @@ public final class DimensionsB173 {
                     new org.kylebeep.legacyconnector.core.network.LegacyPayload("b1.7.3-audio","play",0,AudioB173.encode(request)));
         }catch(RuntimeException|LinkageError error){fail("Portal "+(travel?"travel":"trigger")+" sound failed for "+target,error);}
     }
-    private static void sync(ServerPlayer player){if(player.connection!=null)player.connection.teleport(player.getX(),player.getY(),player.getZ(),player.getYRot(),player.getXRot());}
+    private static void sync(ServerPlayer player){org.kylebeep.legacyconnector.core.LegacyTravel.tellPlace(player);}
     private static void fail(String message,Throwable error){
         failures++;lastFailure=message;
         if(REPORTED.add(message))org.slf4j.LoggerFactory.getLogger("LegacyConnector/B173Dimensions").error(message,error);

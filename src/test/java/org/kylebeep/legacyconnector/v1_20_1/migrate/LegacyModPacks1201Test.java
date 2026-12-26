@@ -70,4 +70,23 @@ class LegacyModPacks1201Test {
         }
         assertNull(LegacyModPacks1201.opening());
     }
+
+    @Test
+    void aLocationWithEmptyPathPartsFindsItsFileAsForgesPackDid(@TempDir Path root) throws Exception {
+        Files.createDirectories(root.resolve("assets/crystal/icons"));
+        Files.writeString(root.resolve("assets/crystal/icons/back.png"), "icon");
+        PackLocationInfo where = new PackLocationInfo("mod/crystal", Component.literal("crystal"), PackSource.BUILT_IN, Optional.empty());
+        try (PathPackResources pack = new PathPackResources(where, true, root)) {
+            for (String path : List.of("icons/back.png", "/icons/back.png", "icons//back.png")) {
+                var found = pack.getResource(PackType.CLIENT_RESOURCES, ResourceLocation.fromNamespaceAndPath("crystal", path));
+                assertNotNull(found, path);
+                try (var in = found.get()) {
+                    assertEquals("icon", new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+                }
+            }
+            for (String path : List.of("/", "/icons/../icons/back.png", "/icons/none.png")) {
+                assertNull(pack.getResource(PackType.CLIENT_RESOURCES, ResourceLocation.fromNamespaceAndPath("crystal", path)), path);
+            }
+        }
+    }
 }

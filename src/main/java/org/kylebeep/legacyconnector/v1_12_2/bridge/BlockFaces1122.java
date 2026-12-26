@@ -43,6 +43,21 @@ public final class BlockFaces1122 {
         }
     }
 
+    /** Whether a vanilla block's top or bottom holds what stands in its middle (a torch, a lantern) in the modern game. */
+    public static boolean holdsInTheMiddle(IBlockState state, Object world, BlockPos pos, EnumFacing side) {
+        if (state == null || side == null || side.getAxis() != EnumFacing.Axis.Y || !(state.getBlock().mcc$modern instanceof net.minecraft.world.level.block.Block b)
+                || b instanceof Legacy1122Block) {
+            return false;
+        }
+        try {
+            net.minecraft.world.level.BlockGetter level = world instanceof World w && w.mcc$access() != null ? w.mcc$access() : EmptyBlockGetter.INSTANCE;
+            return StatesBridge1122.toModern(state).isFaceSturdy(level, new net.minecraft.core.BlockPos(pos.getX(), pos.getY(), pos.getZ()),
+                    side == EnumFacing.UP ? Direction.UP : Direction.DOWN, net.minecraft.world.level.block.SupportType.CENTER);
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
     /**
      * Forge 1.12.2's {@code Block.isSideSolid}: a solid top, then its cases for slabs, farmland, snow, hoppers and the redstone block, then a
      * normal cube. Stairs answer null: Forge's stair case (bottom or top half, the back and the full sides of the shape) is what the modern

@@ -54,3 +54,11 @@ org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyLastSeenUpdate1192	java/lang/
 org/kylebeep/legacyconnector/v1_16_5/client/AmbientOcclusionStatus1165	java/lang/Enum
 org/kylebeep/legacyconnector/v1_16_5/client/StatsUpdateListener1165	java/lang/Object
 org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyStitcherLoader1192	java/lang/Object
+org/kylebeep/legacyconnector/v1_19_2/migrate/RunIf1192	java/lang/Object
+org/kylebeep/legacyconnector/v1_19_2/migrate/PlayerUpdate1192	java/lang/Object
+org/kylebeep/legacyconnector/v1_19_2/migrate/PlayerInfoPacket1192	net/minecraft/network/protocol/game/ClientboundBundlePacket
+org/kylebeep/legacyconnector/v1_19_2/migrate/PlayerInfoPacket1192$Action	java/lang/Enum
+# a packet type only named
+org/kylebeep/legacyconnector/v1_19_2/migrate/CustomSoundPacket1192	java/lang/Object
+org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyDynamicDrop1192	java/lang/Object
+org/kylebeep/legacyconnector/v1_19_2/migrate/ServerChatPreview1192	net/neoforged/bus/api/Event

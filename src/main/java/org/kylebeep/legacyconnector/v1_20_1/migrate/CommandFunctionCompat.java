@@ -139,4 +139,13 @@ public final class CommandFunctionCompat {
             CommandSourceStack source) {
         manager.execute(function, source);
     }
+
+    /** {@code new CommandFunction(id, entries)}: each entry is one action of the function; the queue of further steps is the game's own now. */
+    public static CommandFunction<CommandSourceStack> function(ResourceLocation id, FunctionEntry1201[] entries) {
+        List<net.minecraft.commands.execution.UnboundEntryAction<CommandSourceStack>> actions = new java.util.ArrayList<>();
+        for (FunctionEntry1201 entry : entries) {
+            actions.add((source, context, frame) -> entry.execute(source.getServer().getFunctions(), source, new java.util.ArrayDeque<>(), context.forkLimit(), frame.depth(), null));
+        }
+        return new net.minecraft.commands.functions.PlainTextFunction<>(id, actions);
+    }
 }

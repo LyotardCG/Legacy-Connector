@@ -46,6 +46,7 @@ public class HoverEvent {
                 var tag = net.minecraft.nbt.TagParser.parseTag(text);
                 var legacy = new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound(tag));
                 var stack = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(legacy);
+                if (stack.isEmpty()) throw new IllegalArgumentException("no item"); // a message with an empty one could not be sent
                 return new net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_ITEM,
                         new net.minecraft.network.chat.HoverEvent.ItemStackInfo(stack));
             }
@@ -64,9 +65,39 @@ public class HoverEvent {
             }
         } catch (Exception | LinkageError e) {
             // shown as text below
+            if (action == Action.SHOW_ITEM) return new net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT,
+                    net.minecraft.network.chat.Component.literal("Invalid Item!").withStyle(net.minecraft.ChatFormatting.RED));
         }
         return new net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT,
                 value == null ? net.minecraft.network.chat.Component.empty() : value.mcc$modern());
+    }
+
+    /** The value of a hover text in the modern form, whose {@code contents} are no text for items and entities: 1.12 had their data as text. */
+    public static ITextComponent mcc$value(Action action, com.google.gson.JsonObject event) {
+        return mcc$value(action, event, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.registries()); // the world's: an enchanted item names enchantments, which are data
+    }
+
+    static ITextComponent mcc$value(Action action, com.google.gson.JsonObject event, net.minecraft.core.HolderLookup.Provider registries) {
+        if (action == Action.SHOW_TEXT) return ITextComponent.Serializer.mcc$fromTree(event.get("contents"));
+        try {
+            var ops = registries.createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
+            var modern = net.minecraft.network.chat.HoverEvent.CODEC.parse(ops, event).result().orElse(null);
+            if (modern == null) return null;
+            var item = modern.getValue(net.minecraft.network.chat.HoverEvent.Action.SHOW_ITEM);
+            if (item != null) {
+                return new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(item.getItemStack())
+                        .writeToNBT(new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound()).toString());
+            }
+            var entity = modern.getValue(net.minecraft.network.chat.HoverEvent.Action.SHOW_ENTITY);
+            if (entity == null) return null;
+            var tag = new net.minecraft.nbt.CompoundTag();
+            tag.putString("id", entity.id.toString());
+            tag.putString("type", net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.type).toString());
+            entity.name.ifPresent(name -> tag.putString("name", name.getString()));
+            return new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString(tag.toString());
+        } catch (RuntimeException | LinkageError e) {
+            return null; // no hover text
+        }
     }
 
     public enum Action {

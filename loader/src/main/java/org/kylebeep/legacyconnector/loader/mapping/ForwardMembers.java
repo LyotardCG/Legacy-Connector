@@ -25,7 +25,7 @@ import org.kylebeep.legacyconnector.loader.synth.LegacyHierarchyData;
  * forward/&lt;id&gt;/member-renames.tsv    same SRG id, other name (tools/gen_forward_164.py)
  * forward/&lt;id&gt;/member-manual.tsv     hand written
  * </pre>
- * Lines (tab separated, 1.6.4 names): {@code M owner name desc newName} and {@code F owner name newName}. The owner is the declaring
+ * Lines (tab separated, 1.6.4 names): {@code M owner name desc newName} and {@code F owner name newName}; {@code I srgId newName} names an SRG id in a string. The owner is the declaring
  * class; a call through any subtype matches, the lookup walks the 1.6.4 supertypes ({@code supers}), so a mod's own subclass of
  * {@code TileEntity} that declares or calls {@code onInventoryChanged()} is renamed as well.
  */
@@ -37,10 +37,15 @@ public final class ForwardMembers {
     private final Map<String, String> methods = new HashMap<>();
     /** {@code owner.name} to the new name. */
     private final Map<String, String> fields = new HashMap<>();
+    /** SRG ids whose meaning changed later, to the name the member they had then has now: for ids in strings, which name no owner. */
+    private final Map<String, String> ids = new HashMap<>();
     /** Call-site rewrites (the manual table's R, G and C lines) by {@code owner.name+desc}, {@code owner.field}, {@code owner.<init>+desc}. */
     private final Map<String, String[]> calls = new HashMap<>();
     private final Map<String, String[]> fieldCalls = new HashMap<>();
     private final Map<String, String[]> fieldSets = new HashMap<>();
+    /** The G and S rows by {@code owner.field:desc}: a later version may use an old name for a field of another type (1.8.9's list and map of loaded chunks). */
+    private final Map<String, String[]> typedFieldCalls = new HashMap<>();
+    private final Map<String, String[]> typedFieldSets = new HashMap<>();
     private final Map<String, String[]> ctors = new HashMap<>();
     private final LegacyVersion version;
 
@@ -87,12 +92,17 @@ public final class ForwardMembers {
         String[] p = line.stripTrailing().split("\t");
         if (p[0].equals("M") && p.length >= 5) methods.put(p[1] + "." + p[2] + p[3], p[4].strip());
         else if (p[0].equals("F") && p.length >= 4) fields.put(p[1] + "." + p[2], p[3].strip());
+        else if (p[0].equals("I") && p.length >= 3) ids.put(p[1], p[2].strip());
         else if (p[0].equals("R") && p.length >= 5) calls.put(p[1] + "." + p[2] + p[3], p);
-        else if (p[0].equals("G") && p.length >= 4) fieldCalls.put(p[1] + "." + p[2], p);
+        else if (p[0].equals("G") && p.length >= 4) {
+            fieldCalls.put(p[1] + "." + p[2], p);
+            typedFieldCalls.put(p[1] + "." + p[2] + ":" + p[3], p);
+        }
         else if (p[0].equals("S") && p.length >= 7) {
             // S owner field desc helperOwner helper helperDesc: a stray keyword column ("static", copied from a G row) made the helper owner "static"
             if (p[4].indexOf('/') < 0 || !p[6].startsWith("(")) throw new IllegalStateException("Corrupt S rule in a forward member table: " + line);
             fieldSets.put(p[1] + "." + p[2], p);
+            typedFieldSets.put(p[1] + "." + p[2] + ":" + p[3], p);
         }
         else if (p[0].equals("C") && p.length >= 4) ctors.put(p[1] + ".<init>" + p[2], p);
     }
@@ -111,6 +121,16 @@ public final class ForwardMembers {
         return fieldCalls;
     }
 
+    /** The G row for a read of {@code owner.field} as {@code desc}, or null. */
+    public String[] fieldCallRule(String owner, String field, String desc) {
+        return typedFieldCalls.get(owner + "." + field + ":" + desc);
+    }
+
+    /** The S row for a write of {@code owner.field} as {@code desc}, or null. */
+    public String[] fieldSetRule(String owner, String field, String desc) {
+        return typedFieldSets.get(owner + "." + field + ":" + desc);
+    }
+
     public Map<String, String[]> constructorRules() {
         return ctors;
     }
@@ -125,6 +145,11 @@ public final class ForwardMembers {
 
     public Map<String, String> methodRules() {
         return methods;
+    }
+
+    /** The name an SRG id in a string (reflection) stands for when a later version gave the id to another member, else null. */
+    public String reflectedId(String id) {
+        return ids.get(id);
     }
 
     public Map<String, String> fieldRules() {

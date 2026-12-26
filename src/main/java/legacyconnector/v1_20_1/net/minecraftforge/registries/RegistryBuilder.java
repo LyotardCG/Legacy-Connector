@@ -67,7 +67,11 @@ public class RegistryBuilder<T> {
         return this;
     }
 
+    /** Whether Forge kept the names of its entries in the world ({@link #disableSaving}). */
+    private boolean saved = true;
+
     public RegistryBuilder<T> disableSaving() {
+        this.saved = false;
         return this;
     }
 
@@ -117,6 +121,18 @@ public class RegistryBuilder<T> {
 
     public RegistryBuilder<T> onAdd(org.kylebeep.legacyconnector.v1_18_2.migrate.AddCallback1182<T> cb) {
         return add(cb);
+    }
+
+    /** Forge's {@code addCallback(Object)}: the object under each callback kind it implements. */
+    public RegistryBuilder<T> addCallback(Object cb) {
+        if (cb instanceof IForgeRegistry.AddCallback c) add(c);
+        if (cb instanceof org.kylebeep.legacyconnector.v1_18_2.migrate.AddCallback1182 c) add(c);
+        if (cb instanceof IForgeRegistry.ClearCallback c) add(c);
+        if (cb instanceof IForgeRegistry.CreateCallback c) add(c);
+        if (cb instanceof IForgeRegistry.ValidateCallback c) add(c);
+        if (cb instanceof IForgeRegistry.BakeCallback c) add(c);
+        if (cb instanceof IForgeRegistry.MissingFactory c) add(c);
+        return this;
     }
 
     public RegistryBuilder<T> add(IForgeRegistry.ClearCallback<T> cb) {
@@ -210,6 +226,7 @@ public class RegistryBuilder<T> {
     public synchronized void mcc$runCreate(ResourceKey<? extends net.minecraft.core.Registry<T>> key) {
         if (created || key == null) return;
         created = true;
+        if (saved && dataCodec == null) org.kylebeep.legacyconnector.v1_20_1.migrate.MissingMappings1201.made(key.location());
         org.kylebeep.legacyconnector.v1_16_5.migrate.TagFolders1165.register(key, tagFolder);
         ForgeRegistryWrapper<T> handle = new ForgeRegistryWrapper<>(key);
         for (var cb : create) cb.onCreate(handle, RegistryManager.ACTIVE);

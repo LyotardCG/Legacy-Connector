@@ -52,8 +52,8 @@ class LegacyRuntimeErrors1192Test implements Opcodes {
             assertTrue(!(in instanceof TypeInsnNode), "the cast and the instanceof are gone");
             if (in instanceof MethodInsnNode c) calls.add(c.owner + "." + c.name + c.desc);
         }
-        assertEquals(List.of("org/kylebeep/legacyconnector/v1_20_1/migrate/HolderCompat.supplier(Ljava/lang/Object;)Ljava/util/function/Supplier;",
-                "org/kylebeep/legacyconnector/v1_20_1/migrate/HolderCompat.isSupplier(Ljava/lang/Object;)Z"), calls);
+        assertEquals(List.of("org/kylebeep/legacyconnector/v1_20_1/migrate/EarlyCalls1201.supplier(Ljava/lang/Object;)Ljava/util/function/Supplier;",
+                "org/kylebeep/legacyconnector/v1_20_1/migrate/EarlyCalls1201.isSupplier(Ljava/lang/Object;)Z"), calls);
     }
 
     @Test

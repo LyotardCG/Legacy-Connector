@@ -31,16 +31,14 @@ public final class GuiOverlayManager {
     }
 
     /**
-     * Forge 1.20.1's lookup by id: a vanilla overlay by its 1.21.1 layer id ({@code VanillaGuiOverlay.X.id()}) or its Forge 1.20.1 name
-     * ({@code minecraft:player_health}), or an overlay a legacy mod registered; null for an unknown id, as Forge answered. The answer is the object
-     * {@code RenderGuiOverlayEvent.getOverlay()} carries for that overlay, so a mod comparing the two finds it.
+     * Forge 1.20.1's lookup by id: a vanilla overlay by its Forge id ({@code minecraft:player_health}) or its 1.21.1 layer id, or an
+     * overlay a legacy mod registered; null for an unknown id, as Forge answered. The answer is the object {@code RenderGuiOverlayEvent.getOverlay()}
+     * carries for that overlay, so a mod comparing the two finds it.
      */
     public static NamedGuiOverlay findOverlay(net.minecraft.resources.ResourceLocation id) {
         if (id == null) return null;
-        VanillaGuiOverlay vanilla = VanillaGuiOverlay.byLayer(id);
-        if (vanilla == null && id.getNamespace().equals("minecraft")) {
-            for (VanillaGuiOverlay v : VanillaGuiOverlay.values()) if (v.name().toLowerCase(java.util.Locale.ROOT).equals(id.getPath())) vanilla = v;
-        }
+        VanillaGuiOverlay vanilla = VanillaGuiOverlay.mcc$byId(id);
+        if (vanilla == null) vanilla = VanillaGuiOverlay.byLayer(id);
         return vanilla != null ? vanilla.type() : REGISTERED.get(id);
     }
 

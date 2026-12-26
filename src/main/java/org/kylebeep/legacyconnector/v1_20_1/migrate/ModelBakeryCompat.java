@@ -21,6 +21,16 @@ public final class ModelBakeryCompat {
                 textureGetter.get(ModelResourceLocation.standalone(location), material);
     }
 
+    /** 1.20.1's {@code ModelBakery.blockStateResources} (the block state files by their path), which 1.21.1 only hands to the bakery's constructor. */
+    public static Map<ResourceLocation, java.util.List<net.minecraft.client.resources.model.BlockStateModelLoader.LoadedJson>> blockStateResources(ModelBakery bakery) {
+        return ((BlockStateFiles) bakery).legacyconnector$blockStateResources();
+    }
+
+    /** The bakery with the block state files it was made with (its mixin). */
+    public interface BlockStateFiles {
+        Map<ResourceLocation, java.util.List<net.minecraft.client.resources.model.BlockStateModelLoader.LoadedJson>> legacyconnector$blockStateResources();
+    }
+
     /**
      * 1.20.1's {@code cacheAndQueueDependencies(location, model)}: the model is the one for that location, and its dependencies load. A mixin that
      * replaced a block's or item's model at the old {@code loadModel} (a library rendering those blocks itself: the hook moved to {@code registerModel},
@@ -61,6 +71,7 @@ public final class ModelBakeryCompat {
      * location) is the model that location bakes. 1.20.1's {@code topLevelModels} only listed the locations and baking read their models from
      * {@code unbakedCache}, so such a put replaced the item's or block state's model (a mod that points its items at models in sub-folders);
      * 1.21.1 bakes the models kept in {@code topLevelModels}, so they are moved there. Locations that are not top-level stay unbaked, as in 1.20.1.
+     * A bakery that loads models only when they are asked for lists no item and no block state here: those of the registries count too ({@link #bakes}).
      */
     public static void promoteLegacyLocations(ModelBakery bakery) {
         var access = (org.kylebeep.legacyconnector.mixin.ModelBakeryModelsAccess) bakery;
@@ -72,9 +83,22 @@ public final class ModelBakeryCompat {
         }
         for (Map.Entry<ResourceLocation, net.minecraft.client.resources.model.UnbakedModel> e : legacy) {
             ModelResourceLocation modern = ModelLocationCompat.modern(e.getKey());
-            if (modern == null || !top.containsKey(modern) || top.get(modern) == e.getValue()) continue;
+            if (modern == null) continue;
+            boolean listed = top.containsKey(modern);
+            if (listed ? top.get(modern) == e.getValue() : !bakes(modern)) continue;
             e.getValue().resolveParents(access::legacyconnector$getModel);
             top.put(modern, e.getValue());
         }
+    }
+
+    /** Whether the game bakes a model for this location: a registered item's inventory model or an existing state of a registered block. */
+    static boolean bakes(ModelResourceLocation location) {
+        if ("inventory".equals(location.variant())) return net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(location.id());
+        var block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(location.id()).orElse(null);
+        if (block == null) return false;
+        for (var state : block.getStateDefinition().getPossibleStates()) {
+            if (net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(location.id(), state).equals(location)) return true;
+        }
+        return false;
     }
 }

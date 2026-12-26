@@ -56,9 +56,30 @@ public final class CommandBridge1710 {
     }
 
     private static void addTo(com.mojang.brigadier.CommandDispatcher<CommandSourceStack> dispatcher, ICommand command) {
-        dispatcher.register(build(command.getCommandName(), command));
+        add(dispatcher, command.getCommandName(), command);
         List<?> aliases = command.getCommandAliases();
-        if (aliases != null) for (Object alias : aliases) dispatcher.register(build(String.valueOf(alias), command));
+        if (aliases != null) for (Object alias : aliases) add(dispatcher, String.valueOf(alias), command);
+    }
+
+    private static void add(com.mojang.brigadier.CommandDispatcher<CommandSourceStack> dispatcher, String name, ICommand command) {
+        dispatcher.register(build(name, command));
+        org.kylebeep.legacyconnector.core.OldCommandHelp.add(dispatcher, name, src -> usage(command, src));
+    }
+
+    /** The answer of 1.7.10's {@code /help <command>}: the command's {@code getCommandUsage} as a usage error. */
+    static Component usage(ICommand command, CommandSourceStack source) {
+        try {
+            return errorText(new legacyconnector.v1_7_10.net.minecraft.command.WrongUsageException(command.getCommandUsage(sender(source))));
+        } catch (RuntimeException | LinkageError e) {
+            LoggerFactory.getLogger("LegacyConnector/Commands").warn("Cannot read the usage of legacy command {}", command.getClass().getName(), e);
+            return Component.translatable("commands.generic.exception");
+        }
+    }
+
+    /** What 1.7.10's command handler told the sender: a wrong usage is introduced as such, any other error speaks for itself. */
+    static Component errorText(CommandException e) {
+        Component text = Component.translatable(String.valueOf(e.getMessage()), e.getErrorOjbects());
+        return e instanceof legacyconnector.v1_7_10.net.minecraft.command.WrongUsageException ? Component.translatable("commands.generic.usage", text) : text;
     }
 
     private static synchronized void ensureListener() {
@@ -118,7 +139,12 @@ public final class CommandBridge1710 {
             try {
                 completions = command.addTabCompletionOptions(sender, args);
                 // the command offers none (many 1.7.10 commands): complete from the usage lines of its own help text
-                if (completions == null || completions.isEmpty()) completions = UsageCompletion1710.complete(command, sender, args);
+                if (completions == null || completions.isEmpty()) {
+                    // ... and from the words its code compares the typed ones with (many usage texts name none of them)
+                    Set<String> words = new java.util.LinkedHashSet<>(UsageCompletion1710.complete(command, sender, args));
+                    words.addAll(UsageCompletion1710.words(command.getClass(), "processCommand", args));
+                    completions = List.copyOf(words);
+                }
             } finally {
                 lock.unlock();
             }
@@ -145,6 +171,7 @@ public final class CommandBridge1710 {
      */
     private static boolean canUse(CommandSourceStack src, ICommand command) {
         try {
+            if (org.kylebeep.legacyconnector.core.permission.SourceRights.lessThanPlayer(src)) return command.canCommandSenderUseCommand(new SourceSender(src));
             // a permission mod (LuckPerms, FTB Ranks) decides for real players; without one the node's default is this same legacy check
             if (src.getEntity() instanceof ServerPlayer player) {
                 Boolean native_ = org.kylebeep.legacyconnector.core.permission.NativePermissions.query(player, nodeOf(command));
@@ -183,19 +210,54 @@ public final class CommandBridge1710 {
             lock.lock();
             try {
                 // a command is one explicit action: its reads load chunks as in 1.7.10 (a /tp-like command reads the far surface)
-                legacyconnector.v1_7_10.net.minecraft.world.World.mcc$loadingReads(() -> command.processCommand(sender, args));
+                // (an operator's as many as it wants, another player's within what packets may)
+                var asker = org.kylebeep.legacyconnector.core.worldgen.LegacySearches.asker(ctx.getSource());
+                if (asker == null) legacyconnector.v1_7_10.net.minecraft.world.World.mcc$loadingReads(() -> process(ctx.getSource(), command, sender, args));
+                else legacyconnector.v1_7_10.net.minecraft.world.World.mcc$request(asker, () -> process(ctx.getSource(), command, sender, args));
             } finally {
                 lock.unlock();
             }
             return 1;
         } catch (CommandException e) {
-            ctx.getSource().sendFailure(Component.translatable(e.getMessage(), e.getErrorOjbects()));
+            ctx.getSource().sendFailure(errorText(e));
             return 0;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             LoggerFactory.getLogger("LegacyConnector/Commands").error("Legacy command /{} failed", command.getCommandName(), e);
             ctx.getSource().sendFailure(Component.literal("An error occurred while executing legacy command: " + e));
             return 0;
         }
+    }
+
+    /**
+     * 1.7.10's command handler: where the command takes a player's name, a selector for several players runs it once for each, with the name in the
+     * selector's place; a command error of one is told and the next one's turn comes.
+     */
+    static void process(CommandSourceStack source, ICommand command, ICommandSender sender, String[] args) {
+        int target = usernameIndex(command, args);
+        if (target < 0) {
+            command.processCommand(sender, args);
+            return;
+        }
+        String selector = args[target];
+        var players = legacyconnector.v1_7_10.net.minecraft.command.PlayerSelector.matchPlayers(sender, selector);
+        if (players == null) return;
+        for (var player : players) {
+            args[target] = player.getCommandSenderName();
+            try {
+                command.processCommand(sender, args);
+            } catch (CommandException e) {
+                source.sendFailure(errorText(e));
+            }
+        }
+        args[target] = selector;
+    }
+
+    /** 1.7.10's CommandHandler.getUsernameIndex: the first argument the command takes a name at that holds a selector for several players, or -1. */
+    static int usernameIndex(ICommand command, String[] args) {
+        for (int i = 0; i < args.length; i++) {
+            if (command.isUsernameIndex(args, i) && legacyconnector.v1_7_10.net.minecraft.command.PlayerSelector.matchesMultiplePlayers(args[i])) return i;
+        }
+        return -1;
     }
 
     /**
@@ -225,7 +287,43 @@ public final class CommandBridge1710 {
             var view = EntityBridge.wrap(source.getEntity());
             if ((Object) view instanceof ICommandSender s) return s;
         }
-        return MinecraftServer.mcc$wrap(source.getServer());
+        // the console; a command block or a function has less
+        if (source.hasPermission(4)) return MinecraftServer.mcc$wrap(source.getServer());
+        return new SourceSender(source);
+    }
+
+    /** A command block, a function or another source without an entity: permission questions are answered with the level the source has. */
+    private record SourceSender(CommandSourceStack source) implements ICommandSender {
+        @Override
+        public String getCommandSenderName() {
+            return source.getTextName();
+        }
+
+        @Override
+        public legacyconnector.v1_7_10.net.minecraft.util.IChatComponent getFormattedCommandSenderName() {
+            return new legacyconnector.v1_7_10.net.minecraft.util.ChatComponentText(getCommandSenderName());
+        }
+
+        @Override
+        public void addChatMessage(legacyconnector.v1_7_10.net.minecraft.util.IChatComponent message) {
+            if (message != null) source.sendSystemMessage(message.mcc$toModern());
+        }
+
+        @Override
+        public boolean canCommandSenderUseCommand(int permissionLevel, String command) {
+            return source.hasPermission(permissionLevel);
+        }
+
+        @Override
+        public legacyconnector.v1_7_10.net.minecraft.util.ChunkCoordinates getPlayerCoordinates() {
+            var at = net.minecraft.core.BlockPos.containing(source.getPosition());
+            return new legacyconnector.v1_7_10.net.minecraft.util.ChunkCoordinates(at.getX(), at.getY(), at.getZ());
+        }
+
+        @Override
+        public legacyconnector.v1_7_10.net.minecraft.world.World getEntityWorld() {
+            return legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(source.getLevel());
+        }
     }
 
     static boolean isPlayer(ICommandSender sender) {

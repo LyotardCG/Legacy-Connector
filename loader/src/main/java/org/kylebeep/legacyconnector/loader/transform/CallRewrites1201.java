@@ -472,6 +472,35 @@ public final class CallRewrites1201 {
         return n;
     }
 
+    /**
+     * The same two as method references ({@code Codec.STRING.xmap(Operation::valueOf, Operation::name)}, a codec of a mod's data files: every file with an old name
+     * was left out): the reference goes to a helper of the enum's own type, {@code name} to {@code enumName}.
+     */
+    private static int rewriteEnumReferences(ClassNode node) {
+        int n = 0;
+        for (MethodNode m : node.methods) {
+            if (m.instructions == null) continue;
+            for (AbstractInsnNode in : m.instructions) {
+                if (!(in instanceof org.objectweb.asm.tree.InvokeDynamicInsnNode indy) || !"java/lang/invoke/LambdaMetafactory".equals(indy.bsm.getOwner())) continue;
+                for (int i = 0; i < indy.bsmArgs.length; i++) {
+                    if (!(indy.bsmArgs[i] instanceof org.objectweb.asm.Handle h)) continue;
+                    if (h.getTag() == Opcodes.H_INVOKESTATIC && "valueOf".equals(h.getName()) && RENAMED_ENUMS.contains(h.getOwner())
+                            && ("(Ljava/lang/String;)L" + h.getOwner() + ";").equals(h.getDesc())) {
+                        String helper = ATTRIBUTE_MODIFIER_OPERATION.equals(h.getOwner()) ? "operationValueOf"
+                                : EQUIPMENT_SLOT_TYPE.equals(h.getOwner()) ? "slotTypeValueOf" : "entityTargetValueOf";
+                        indy.bsmArgs[i] = new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC, HELPERS, helper, h.getDesc(), false);
+                        n++;
+                    } else if (h.getTag() == Opcodes.H_INVOKEVIRTUAL && "name".equals(h.getName()) && "()Ljava/lang/String;".equals(h.getDesc())
+                            && ("java/lang/Enum".equals(h.getOwner()) || RENAMED_ENUMS.contains(h.getOwner()))) {
+                        indy.bsmArgs[i] = new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC, HELPERS, "enumName", "(Ljava/lang/Enum;)Ljava/lang/String;", false);
+                        n++;
+                    }
+                }
+            }
+        }
+        return n;
+    }
+
     /** The vanilla enums whose constants 1.21.1 renamed ({@code Compat1201.ENUM_RENAMES}). */
     private static final java.util.Set<String> RENAMED_ENUMS = java.util.Set.of(ATTRIBUTE_MODIFIER_OPERATION, EQUIPMENT_SLOT_TYPE,
             "net/minecraft/world/level/storage/loot/LootContext$EntityTarget");
@@ -526,24 +555,23 @@ public final class CallRewrites1201 {
 
     private static final java.util.regex.Pattern OBJECT_TYPE = java.util.regex.Pattern.compile("L([^;<]+)([;<])");
 
+    /** The descriptor or signature with every type {@code types} names replaced by {@code target}; {@code d} itself when it names none. */
+    static String retyped(String d, java.util.function.Predicate<String> types, String target) {
+        if (d == null || d.indexOf('L') < 0) return d;
+        java.util.regex.Matcher m = OBJECT_TYPE.matcher(d);
+        StringBuilder out = null;
+        int last = 0;
+        while (m.find()) {
+            if (!types.test(m.group(1))) continue;
+            if (out == null) out = new StringBuilder(d.length());
+            out.append(d, last, m.start()).append('L').append(target).append(m.group(2));
+            last = m.end();
+        }
+        return out == null ? d : out.append(d, last, d.length()).toString();
+    }
+
     static int retypeCompoundSubclasses(ClassNode node, java.util.function.Predicate<String> compoundSubclasses) {
         int[] n = {0};
-        java.util.function.UnaryOperator<String> desc = d -> {
-            if (d == null || d.indexOf('L') < 0) return d;
-            java.util.regex.Matcher m = OBJECT_TYPE.matcher(d);
-            StringBuilder out = null;
-            int last = 0;
-            while (m.find()) {
-                if (!compoundSubclasses.test(m.group(1))) continue;
-                if (out == null) out = new StringBuilder(d.length());
-                out.append(d, last, m.start()).append('L').append(INGREDIENT).append(m.group(2));
-                last = m.end();
-            }
-            if (out == null) return d;
-            n[0]++;
-            return out.append(d, last, d.length()).toString();
-        };
-        java.util.function.UnaryOperator<Object> frameType = t -> t instanceof String s && compoundSubclasses.test(s) ? INGREDIENT : t;
         if (COMPOUND.equals(node.superName)) {
             node.superName = "java/lang/Object";
             for (MethodNode m : node.methods) {
@@ -561,6 +589,18 @@ public final class CallRewrites1201 {
                 }
             }
         }
+        return n[0] + retype(node, compoundSubclasses, INGREDIENT);
+    }
+
+    /** Every place of the class that names one of {@code types} as a type names {@code target}; {@code new} and {@code instanceof} keep the class. */
+    static int retype(ClassNode node, java.util.function.Predicate<String> types, String target) {
+        int[] n = {0};
+        java.util.function.UnaryOperator<String> desc = d -> {
+            String now = retyped(d, types, target);
+            if (now != d) n[0]++;
+            return now;
+        };
+        java.util.function.UnaryOperator<Object> frameType = t -> t instanceof String s && types.test(s) ? target : t;
         for (org.objectweb.asm.tree.FieldNode f : node.fields) {
             f.desc = desc.apply(f.desc);
             f.signature = desc.apply(f.signature);
@@ -581,10 +621,10 @@ public final class CallRewrites1201 {
                 } else if (in instanceof org.objectweb.asm.tree.FieldInsnNode field) {
                     field.desc = desc.apply(field.desc);
                 } else if (in instanceof TypeInsnNode type && type.getOpcode() != Opcodes.NEW) {
-                    if (compoundSubclasses.test(type.desc)) {
-                        // instanceof Sub stays: nothing is a Sub any more, as nothing built through the factory was one
+                    if (types.test(type.desc)) {
+                        // instanceof Sub stays: no compound ingredient is a Sub any more, as nothing built through the factory was one
                         if (type.getOpcode() != Opcodes.INSTANCEOF) {
-                            type.desc = INGREDIENT;
+                            type.desc = target;
                             n[0]++;
                         }
                     } else {
@@ -659,6 +699,7 @@ public final class CallRewrites1201 {
                 + rewriteInventoryEntityPreview(node)
                 + rewriteProjectileImpactResult(node)
                 + rewriteEnumValueOf(node)
+                + rewriteEnumReferences(node)
                 + rewriteEnumName(node);
         for (MethodNode m : node.methods) {
             if (m.instructions == null || m.instructions.size() == 0) continue;
@@ -696,6 +737,13 @@ public final class CallRewrites1201 {
                     m.instructions.insert(field, unwrap);
                     n++;
                 } else if (in instanceof MethodInsnNode call) {
+                    if (call.getOpcode() == Opcodes.INVOKEVIRTUAL && compoundSubclasses.test(call.owner)
+                            && (call.name.equals("getChildren") && call.desc.equals("()Ljava/util/Collection;") || call.name.equals("children") && call.desc.equals("()Ljava/util/List;"))) {
+                        // the subclass's objects are plain ingredients: the parts are read from the compound ingredient they carry
+                        m.instructions.set(call, new MethodInsnNode(Opcodes.INVOKESTATIC, HELPERS, "compoundChildren", "(Lnet/minecraft/world/item/crafting/Ingredient;)Ljava/util/List;", false));
+                        n++;
+                        continue;
+                    }
                     if (call.getOpcode() == Opcodes.INVOKESPECIAL && call.name.equals("<init>")) {
                         TypeInsnNode made = news.isEmpty() ? null : news.peek();
                         if (made != null && made.desc.equals(call.owner)) {

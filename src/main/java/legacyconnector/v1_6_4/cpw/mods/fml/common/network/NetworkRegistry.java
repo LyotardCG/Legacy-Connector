@@ -39,6 +39,11 @@ public final class NetworkRegistry {
         Network164.registerConnectionHandler(handler);
     }
 
+    /** Registers a listener that sees and may change every chat packet, before the game and Forge's chat events do. */
+    public void registerChatListener(IChatListener listener) {
+        org.kylebeep.legacyconnector.v1_6_4.bridge.ChatListeners164.register(listener);
+    }
+
     public void registerGuiHandler(Object mod, IGuiHandler handler) {
         legacyconnector.v1_7_10.cpw.mods.fml.common.network.NetworkRegistry.INSTANCE.registerGuiHandler(mod, handler);
     }

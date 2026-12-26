@@ -27,6 +27,7 @@ public final class VanillaObjects1710 {
 
     private static final Map<String, BlockRow> BLOCKS = new HashMap<>();
     private static final Map<String, ItemRow> ITEMS = new HashMap<>();
+    private static final Map<String, String> TEXTURES = new HashMap<>();
 
     static {
         try (InputStream in = VanillaObjects1710.class.getResourceAsStream("/legacyconnector/v1_7_10/vanilla-objects.tsv")) {
@@ -48,6 +49,14 @@ public final class VanillaObjects1710 {
         } catch (java.io.IOException | RuntimeException e) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector").warn("1.7.10 vanilla object table not read: {}", e.toString());
         }
+        try (InputStream in = VanillaObjects1710.class.getResourceAsStream("/legacyconnector/v1_7_10/vanilla-block-textures.tsv")) {
+            for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\R")) {
+                String[] p = line.split("\t");
+                if (p.length == 2) TEXTURES.put("minecraft:" + p[0], p[1]);
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector").warn("1.7.10 vanilla texture names not read: {}", e.toString());
+        }
     }
 
     private VanillaObjects1710() {}
@@ -66,6 +75,12 @@ public final class VanillaObjects1710 {
     /** The row of a vanilla block ("stone" or "minecraft:stone"), or null for blocks 1.7.10 did not have. */
     public static BlockRow block(String legacyName) {
         return BLOCKS.get(key(legacyName));
+    }
+
+    /** The texture name a vanilla block was registered with; null where 1.7.10 set none, the block's own name for a block it did not have. */
+    public static String texture(String legacyName) {
+        String name = TEXTURES.get(key(legacyName));
+        return name == null ? legacyName : name.equals("-") ? null : name;
     }
 
     /** The row of a vanilla item, or null. */

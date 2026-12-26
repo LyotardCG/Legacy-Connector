@@ -40,6 +40,7 @@ public final class WorldSynth1122 {
             var p = pos.mcc$modern();
             if (!level.getWorldBorder().isWithinBounds(p)) return false;
             if (type instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving.SpawnPlacementType t && t.mcc$hasCustomRule()) return t.canSpawnAt(world, pos);
+            if (org.kylebeep.legacyconnector.core.worldgen.RegionChunks.outOfReach(level, p.getX(), p.getZ())) return false; // air: neither water nor a floor
             var state = level.getBlockState(p);
             if ("IN_WATER".equals(enumName(type))) {
                 return state.getFluidState().is(net.minecraft.tags.FluidTags.WATER) && level.getFluidState(p.below()).is(net.minecraft.tags.FluidTags.WATER)

@@ -37,17 +37,17 @@ public class NBTTagFloat extends NBTBase.NBTPrimitive {
 
     @Override
     public int getInt() {
-        return (int) data;
+        return legacyconnector.v1_7_10.net.minecraft.util.MathHelper.floor_float(data);
     }
 
     @Override
     public short getShort() {
-        return (short) data;
+        return (short) (legacyconnector.v1_7_10.net.minecraft.util.MathHelper.floor_float(data) & 65535);
     }
 
     @Override
     public byte getByte() {
-        return (byte) data;
+        return (byte) (legacyconnector.v1_7_10.net.minecraft.util.MathHelper.floor_float(data) & 255);
     }
 
     @Override

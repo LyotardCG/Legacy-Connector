@@ -15,6 +15,12 @@ public class FileResourcePack extends AbstractResourcePack implements java.io.Cl
     public static final Splitter ENTRY_NAME_SPLITTER = Splitter.on('/').omitEmptyStrings().limit(3);
     private ZipFile resourcePackZipFile;
 
+    /** The layer's state, kept out of the declared fields (mods find 1.12's by type). */
+    private static final class Mcc {
+        /** The domains of packs whose zip is open: lookups ask for them each time, and an open zip does not change. */
+        static final java.util.Map<FileResourcePack, Set<String>> DOMAINS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    }
+
     public FileResourcePack(File file) {
         super(file);
     }
@@ -43,6 +49,8 @@ public class FileResourcePack extends AbstractResourcePack implements java.io.Cl
 
     @Override
     public Set<String> getResourceDomains() {
+        Set<String> known = Mcc.DOMAINS.get(this);
+        if (known != null) return new HashSet<>(known);
         Set<String> out = new HashSet<>();
         try {
             var entries = zip().entries();
@@ -56,6 +64,7 @@ public class FileResourcePack extends AbstractResourcePack implements java.io.Cl
                     else logNameNotLowercase(domain);
                 }
             }
+            Mcc.DOMAINS.put(this, Set.copyOf(out));
         } catch (IOException e) {
             // an unreadable pack has no domains
         }
@@ -64,6 +73,7 @@ public class FileResourcePack extends AbstractResourcePack implements java.io.Cl
 
     @Override
     public synchronized void close() throws IOException {
+        Mcc.DOMAINS.remove(this);
         if (resourcePackZipFile != null) {
             resourcePackZipFile.close();
             resourcePackZipFile = null;

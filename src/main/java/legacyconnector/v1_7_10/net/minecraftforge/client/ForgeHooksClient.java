@@ -36,11 +36,37 @@ public class ForgeHooksClient {
         }
     }
 
-    public static void bindTexture(String texture, int unit) {
+    /** A handler of Forge 1.4.7 and older ({@code IRenderContextHandler}) for a sheet bound with a sub id. */
+    private record Context(Runnable before, Runnable after) {}
+
+    private static final java.util.Map<String, Context> CONTEXTS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The handler whose draws are under way (render thread). */
+    private static Context context;
+
+    /**
+     * Forge 1.4.7 {@code registerRenderContextHandler}: {@code before} runs when the sheet is bound with the sub id, {@code after} when another one is. Only where
+     * things are drawn at once (items, entities, tile entities): a block's quads are collected into the chunk's own layers by other threads, whose GL state is the
+     * game's, so there the sub id changes nothing.
+     */
+    public static void mcc$renderContext(String texture, int subId, Runnable before, Runnable after) {
+        if (texture == null) return;
+        if (before == null || after == null) CONTEXTS.remove(subId + ":" + texture);
+        else CONTEXTS.put(subId + ":" + texture, new Context(before, after));
+    }
+
+    private static void endContext() {
+        Context ending = context;
+        context = null;
+        if (ending != null) ending.after.run();
+    }
+
+    public static void bindTexture(String texture, int subId) {
         // Forge 1.4.7 drew the vertices collected so far with the old texture before the new one was bound: a renderer that draws a part per image
         // (CoFH's changeTexture: Thermal Expansion's energy cell frame then its liquid, a tesseract's frame then its core) in one Tessellator draw. Without
         // this every quad took the image bound last (the liquid sheet's transparent tiles: cell and tesseract items drew nothing). The chunk capture does it in TextureManager.
-        if (!org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.capturing()) {
+        boolean direct = !org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.capturing();
+        if (direct) {
+            if (context != null) endContext();
             var t = legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator.mcc$get$instance();
             if (t.isDrawing) {
                 t.draw();
@@ -48,10 +74,25 @@ public class ForgeHooksClient {
             }
         }
         legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureManager.INSTANCE.bindTexture(texture);
+        if (direct && !CONTEXTS.isEmpty() && texture != null) {
+            context = CONTEXTS.get(subId + ":" + texture);
+            if (context != null) context.before.run();
+        }
     }
 
     /** Forge 1.4.7: back to the block sheet. */
     public static void unbindTexture() {
+        if (context != null && !org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.capturing()) {
+            // here the original draws first and ends the handler then (binding does it the other way round); with nothing collected it leaves it to the next bind
+            var t = legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator.mcc$get$instance();
+            if (t.isDrawing) {
+                t.draw();
+                endContext();
+                t.startDrawingQuads();
+            }
+            legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureManager.INSTANCE.bindTexture("/terrain.png");
+            return;
+        }
         bindTexture("/terrain.png", 0); // draws what was collected under the mod's sheet first, as binding does
     }
 
@@ -184,10 +225,18 @@ public class ForgeHooksClient {
         return renderEntityItem(entity, stack, bobing, rotation, random, textures, blocks, stack == null ? 1 : legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$get$stackSize(stack));
     }
 
-    /** Custom item-entity rendering is not available; false makes the caller draw the item normally. */
+    /** Draws an item with its own renderer for dropped items; false when it has none and the caller draws it. */
     public static boolean renderEntityItem(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityItem entity, legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack,
             float bobing, float rotation, java.util.Random random, legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureManager textures,
             legacyconnector.v1_7_10.net.minecraft.client.renderer.RenderBlocks blocks, int count) {
-        return false;
+        return stack != null && org.kylebeep.legacyconnector.v1_7_10.client.DroppedItemLook.custom(entity, stack, bobing, rotation, random, textures, blocks, count);
+    }
+
+    /** Asks the mods whether they draw the outline of the block looked at themselves: posts {@code DrawBlockHighlightEvent}, true when one cancelled it. */
+    public static boolean onDrawBlockHighlight(legacyconnector.v1_7_10.net.minecraft.client.renderer.RenderGlobal context,
+            legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player, legacyconnector.v1_7_10.net.minecraft.util.MovingObjectPosition target, int subID,
+            legacyconnector.v1_7_10.net.minecraft.item.ItemStack currentItem, float partialTicks) {
+        return legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
+                new legacyconnector.v1_7_10.net.minecraftforge.client.event.DrawBlockHighlightEvent(context, player, target, subID, currentItem, partialTicks));
     }
 }

@@ -10,9 +10,20 @@ import org.kylebeep.legacyconnector.v1_6_4.bridge.Ticks164;
 
 /** FML 1.6's key binding registry: a {@link KeyHandler} owns bindings and is called on key presses; registering it also lists the bindings in the controls screen. */
 public final class KeyBindingRegistry {
+    private static final KeyBindingRegistry INSTANCE = new KeyBindingRegistry();
+    /** The registered handlers (FML's field; key binding overviews read it by reflection to name the mod behind a binding). */
+    private final java.util.Set<KeyHandler> keyHandlers = new java.util.LinkedHashSet<>();
+
     private KeyBindingRegistry() {}
 
+    /** The registry's one instance (FML marked it as deprecated: registering is static). */
+    @Deprecated
+    public static KeyBindingRegistry instance() {
+        return INSTANCE;
+    }
+
     public static void registerKeyBinding(KeyHandler handler) {
+        INSTANCE.keyHandlers.add(handler);
         for (KeyBinding key : handler.getKeyBindings()) ClientRegistry.registerKeyBinding(key);
         Ticks164.register(handler, Side.CLIENT);
     }

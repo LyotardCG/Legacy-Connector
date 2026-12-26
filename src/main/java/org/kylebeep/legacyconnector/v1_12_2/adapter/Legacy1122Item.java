@@ -5,7 +5,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 /** The modern item for one metadata variant of a 1.12.2 item. */
-public class Legacy1122Item extends net.minecraft.world.item.Item implements CustomUseAction1122 {
+public class Legacy1122Item extends net.minecraft.world.item.Item implements CustomUseAction1122, org.kylebeep.legacyconnector.util.HeldStackSwap.Hosted, org.kylebeep.legacyconnector.core.CodeNames.Named {
     /** Volatile: a registry override rebinds it ({@link #mcc$rebind}). */
     private volatile Item legacy;
     private final int meta;
@@ -40,9 +40,15 @@ public class Legacy1122Item extends net.minecraft.world.item.Item implements Cus
      * ItemBlock that names itself after its block's namespaced key), so vanilla and native code translating the stack find the mod's text.
      */
     @Override
+    public net.minecraft.network.chat.Component mcc$codeName(ItemStack stack) {
+        return ItemNames1122.byCode(legacy, stack, meta);
+    }
+
+    @Override
     public String getDescriptionId(ItemStack stack) {
         String key = stackKey(legacy, stack);
-        return key != null ? key : getDescriptionId();
+        if (key != null) return org.kylebeep.legacyconnector.core.CodeNames.itemKey(this, stack, key);
+        return getDescriptionId();
     }
 
     /** The key 1.12 named a stack of {@code legacy} by ({@code getUnlocalizedNameInefficiently} + ".name"), or null when it gives none. */
@@ -216,6 +222,25 @@ public class Legacy1122Item extends net.minecraft.world.item.Item implements Cus
         return super.getEquipmentSlot(stack);
     }
 
+    /** 1.12's armor slots asked {@code Item.isValidArmor(stack, slot, entity)}: an item without an armor slot of its own may be worn, an armor piece may refuse. */
+    @Override
+    public boolean canEquip(ItemStack stack, net.minecraft.world.entity.EquipmentSlot armorType, net.minecraft.world.entity.LivingEntity entity) {
+        legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot slot = switch (armorType) {
+            case HEAD -> legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.HEAD;
+            case CHEST -> legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.CHEST;
+            case LEGS -> legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.LEGS;
+            case FEET -> legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.FEET;
+            default -> null;
+        };
+        if (slot == null) return super.canEquip(stack, armorType, entity);
+        try {
+            return legacy.isValidArmor(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(stack), slot,
+                    entity == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(entity));
+        } catch (RuntimeException | LinkageError e) {
+            return super.canEquip(stack, armorType, entity);
+        }
+    }
+
     /**
      * The item's attribute modifiers per slot (armor points and toughness of armor, attack damage and speed of weapons, mods' own
      * modifiers) from the legacy getAttributeModifiers(slot, stack). Without this every legacy armor gave 0 armor and every weapon
@@ -297,6 +322,12 @@ public class Legacy1122Item extends net.minecraft.world.item.Item implements Cus
     @Override
     public boolean onEntitySwing(ItemStack stack, net.minecraft.world.entity.LivingEntity entity) { net.minecraft.world.InteractionHand hand = net.minecraft.world.InteractionHand.MAIN_HAND;
         return cb().swing && cb().entitySwing(stack, entity);
+    }
+
+    /** Whether the hook is asked about every replaced stack (it may carry client state over), see HeldStackSwap. */
+    @Override
+    public boolean legacyconnector$ownReequipHook() {
+        return cb().reequip;
     }
 
     /** Forge's Item.shouldCauseReequipAnimation: whether a changed stack in hand lowers and raises the held item. */
@@ -492,7 +523,8 @@ public class Legacy1122Item extends net.minecraft.world.item.Item implements Cus
             int t = cb().burnTime(stack);
             if (t >= 0) return t;
         }
-        return super.getBurnTime(stack, recipeType);
+        int t = super.getBurnTime(stack, recipeType);
+        return t > 0 ? t : cb().classBurnTime();
     }
 
     @Override
@@ -501,8 +533,18 @@ public class Legacy1122Item extends net.minecraft.world.item.Item implements Cus
     }
 
     @Override
+    public boolean isRepairable(ItemStack stack) {
+        return super.isRepairable(stack) && cb().combinable();
+    }
+
+    @Override
     public boolean isValidRepairItem(ItemStack stack, ItemStack repairCandidate) {
         return cb().repair ? cb().repairable(stack, repairCandidate) : super.isValidRepairItem(stack, repairCandidate);
+    }
+
+    @Override
+    public boolean canDisableShield(ItemStack stack, ItemStack shield, net.minecraft.world.entity.LivingEntity entity, net.minecraft.world.entity.LivingEntity attacker) {
+        return cb().disablesShield(stack, shield, entity, attacker);
     }
 
     @Override

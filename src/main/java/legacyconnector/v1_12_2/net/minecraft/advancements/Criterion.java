@@ -26,4 +26,17 @@ public class Criterion {
     public ICriterionInstance getCriterionInstance() {
         return criterionInstance;
     }
+
+    /** 1.12's network form of one criterion is empty: the client only knows the names. */
+    public void serializeToNetwork(legacyconnector.v1_12_2.net.minecraft.network.PacketBuffer buf) {
+    }
+
+    /** Writes how many criteria there are and their names. */
+    public static void serializeToNetwork(java.util.Map<String, Criterion> criteria, legacyconnector.v1_12_2.net.minecraft.network.PacketBuffer buf) {
+        buf.writeVarInt(criteria.size());
+        for (var e : criteria.entrySet()) {
+            buf.writeString(e.getKey());
+            e.getValue().serializeToNetwork(buf);
+        }
+    }
 }

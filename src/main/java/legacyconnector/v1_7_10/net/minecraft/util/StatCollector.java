@@ -8,6 +8,10 @@ public class StatCollector {
     private static StringTranslate fallbackTranslator = StringTranslate.getInstance();
 
     public static String translateToLocal(String key) {
+        return org.kylebeep.legacyconnector.core.CodeNames.translated(key, mcc$translate(key));
+    }
+
+    private static String mcc$translate(String key) {
         Language lang = Language.getInstance();
         if (key == null || lang.has(key)) return lang.getOrDefault(key);
         // Code-registered translations (LanguageRegistry, StringTranslate) and the jars' own en_US lang files, which FML loaded

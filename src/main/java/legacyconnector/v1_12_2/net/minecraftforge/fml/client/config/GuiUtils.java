@@ -105,10 +105,11 @@ public class GuiUtils {
             int screenWidth, int screenHeight, int maxTextWidth, legacyconnector.v1_12_2.net.minecraft.client.gui.FontRenderer font) {
         var gui = RenderContext.gui();
         if (gui == null || textLines == null || textLines.isEmpty()) return;
-        var modernFont = net.minecraft.client.Minecraft.getInstance().font;
+        var own = org.kylebeep.legacyconnector.v1_12_2.client.LegacyFont1122.of(font);
+        var modernFont = own != null ? own : net.minecraft.client.Minecraft.getInstance().font;
         java.util.List<net.minecraft.util.FormattedCharSequence> lines = new java.util.ArrayList<>();
         for (Object o : textLines) {
-            var c = net.minecraft.network.chat.Component.literal(String.valueOf(o));
+            var c = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.legacyText(String.valueOf(o));
             if (maxTextWidth > 0) lines.addAll(modernFont.split(c, maxTextWidth));
             else lines.add(c.getVisualOrderText());
         }

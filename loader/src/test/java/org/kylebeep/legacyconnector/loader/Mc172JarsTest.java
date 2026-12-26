@@ -65,4 +65,24 @@ class Mc172JarsTest {
         assertEquals("(Ljava/util/UUID;Ljava/lang/String;)V", ctor.desc);
         assertEquals(0, Mc172Calls.apply(node), "already rewritten");
     }
+
+    /** Factorization's fake player calls the constructor at the method's deepest point; the class is written with the maxima as they are. */
+    @Test
+    void theRewrittenGameProfileCallFitsTheStack() throws Exception {
+        String profile = "com/mojang/authlib/GameProfile";
+        MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "make", "(Ljava/lang/String;)L" + profile + ";", null, null);
+        m.visitTypeInsn(Opcodes.NEW, profile);
+        m.visitInsn(Opcodes.DUP);
+        m.visitLdcInsn("id");
+        m.visitVarInsn(Opcodes.ALOAD, 0);
+        m.visitMethodInsn(Opcodes.INVOKESPECIAL, profile, "<init>", "(Ljava/lang/String;Ljava/lang/String;)V", false);
+        m.visitInsn(Opcodes.ARETURN);
+        m.visitMaxs(4, 1);
+        ClassNode node = new ClassNode();
+        node.name = "m/Fake";
+        node.methods.add(m);
+        assertEquals(1, Mc172Calls.apply(node));
+        new org.objectweb.asm.tree.analysis.Analyzer<>(new org.objectweb.asm.tree.analysis.BasicVerifier()).analyze(node.name, m);
+        assertEquals(6, m.maxStack);
+    }
 }

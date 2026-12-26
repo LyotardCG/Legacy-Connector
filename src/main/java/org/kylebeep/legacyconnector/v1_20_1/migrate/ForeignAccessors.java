@@ -9,6 +9,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * A call through a mixin accessor or invoker interface of a mod that is not installed (the loader's {@code ForeignMixinRef1201} turns
@@ -81,7 +82,7 @@ public final class ForeignAccessors {
 
     private static Method findMethod(Class<?> target, String name, Class<?>[] params) {
         for (Class<?> c = target; c != null; c = c.getSuperclass()) {
-            for (Method m : c.getDeclaredMethods()) {
+            for (Method m : Declared.methods(c)) {
                 if (m.getName().equals(name) && !Modifier.isStatic(m.getModifiers()) && Arrays.equals(m.getParameterTypes(), params)) {
                     m.setAccessible(true);
                     return m;
@@ -93,7 +94,7 @@ public final class ForeignAccessors {
 
     private static Field findField(Class<?> target, String name, Class<?> type, boolean reading) {
         for (Class<?> c = target; c != null; c = c.getSuperclass()) {
-            for (Field f : c.getDeclaredFields()) {
+            for (Field f : Declared.fields(c)) {
                 if (Modifier.isStatic(f.getModifiers()) || !f.getName().equals(name)) continue;
                 if (reading ? !type.isAssignableFrom(f.getType()) && !(type.isPrimitive() && type == f.getType()) : f.getType() != type) continue;
                 if (!reading && Modifier.isFinal(f.getModifiers())) continue;

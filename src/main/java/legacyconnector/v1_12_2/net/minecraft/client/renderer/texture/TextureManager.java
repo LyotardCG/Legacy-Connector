@@ -50,6 +50,9 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
         if (path.equals("textures/entity/zombie_pigman.png") && "minecraft".equals(location.getNamespace())) {
             return org.kylebeep.legacyconnector.v1_7_10.client.LegacyEntityTextures.pigman(64);
         }
+        if (path.equals("textures/map/map_icons.png") && "minecraft".equals(location.getNamespace())) {
+            return org.kylebeep.legacyconnector.v1_12_2.client.MapIcons1122.sheet();
+        }
         return TextureLocations.modern(location.getNamespace(), path);
     }
 

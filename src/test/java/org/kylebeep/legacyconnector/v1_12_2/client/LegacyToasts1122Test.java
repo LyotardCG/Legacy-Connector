@@ -17,6 +17,16 @@ import org.junit.jupiter.api.Test;
  * ({@code mc.toastGui = new MyGuiToast()}) runs 1.12.2's queue and takes the game's toasts in place of the modern stack.
  */
 class LegacyToasts1122Test {
+    @org.junit.jupiter.api.BeforeAll
+    static void bootstrap() throws Exception {
+        var dist = net.neoforged.fml.loading.FMLLoader.class.getDeclaredField("dist");
+        dist.setAccessible(true);
+        dist.set(null, net.neoforged.api.distmarker.Dist.CLIENT);
+        net.neoforged.fml.loading.LoadingModList.of(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.Map.of());
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+    }
+
     /** A mod's toast that keeps the vanilla drawing. */
     static class PlainHint extends SystemToast {
         PlainHint() {
@@ -112,6 +122,60 @@ class LegacyToasts1122Test {
         }
         assertSame(GuiToast.mcc$INSTANCE, GuiToast.mcc$current());
         assertFalse(LegacyToasts1122.addToInstalled(null));
+    }
+
+    /** A mod's stack around the one it replaced, every call handed back to that (Aether's): the calls went round until the stack overflowed. */
+    static class Wrapper extends GuiToast {
+        final GuiToast original;
+
+        Wrapper(GuiToast original) {
+            super(null);
+            this.original = original;
+        }
+
+        @Override
+        public void add(legacyconnector.v1_12_2.net.minecraft.client.gui.toasts.IToast t) {
+            original.add(t);
+        }
+
+        @Override
+        public <T extends legacyconnector.v1_12_2.net.minecraft.client.gui.toasts.IToast> T getToast(Class<? extends T> cls, Object type) {
+            return original.getToast(cls, type);
+        }
+
+        @Override
+        public void clear() {
+            original.clear();
+        }
+    }
+
+    @Test
+    void aStackAroundTheGamesOwnOneUsesItsSlots() {
+        var stack = new Wrapper(GuiToast.mcc$current());
+        try {
+            GuiToast.mcc$install(stack);
+            var hint = new PlainHint();
+            var modern = (net.minecraft.client.gui.components.toasts.Toast) hint.mcc$modern();
+            assertTrue(LegacyToasts1122.addToInstalled(modern));
+            assertEquals(1, GuiToast.mcc$INSTANCE.toastsQueue.size(), "queued once");
+            assertSame(hint, GuiToast.mcc$INSTANCE.toastsQueue.peekFirst());
+            assertSame(modern, LegacyToasts1122.findInInstalled(stack, modern.getClass(), SystemToast.Type.TUTORIAL_HINT));
+            stack.clear();
+            assertTrue(GuiToast.mcc$INSTANCE.toastsQueue.isEmpty());
+        } finally {
+            GuiToast.mcc$install(null);
+            GuiToast.mcc$INSTANCE.toastsQueue.clear();
+        }
+    }
+
+    /** A mod's stack reads the toast's advancement by reflection to give its own ones another frame (Aether's): it was null, and the player was disconnected. */
+    @Test
+    void anAdvancementToastOfTheGameNamesItsAdvancement() throws Exception {
+        var advancement = net.minecraft.advancements.Advancement.Builder.advancement().build(net.minecraft.resources.ResourceLocation.parse("somemod:first_steps"));
+        var toast = LegacyToasts1122.legacyOf(new net.minecraft.client.gui.components.toasts.AdvancementToast(advancement));
+        var field = AdvancementToast.class.getDeclaredField("advancement");
+        field.setAccessible(true);
+        assertEquals("somemod:first_steps", ((legacyconnector.v1_12_2.net.minecraft.advancements.Advancement) field.get(toast)).getId().toString());
     }
 
     /** A modern toast larger than 1.12.2's 160x32 slot is scaled into it, against the right edge; one that fits is drawn as it is. */

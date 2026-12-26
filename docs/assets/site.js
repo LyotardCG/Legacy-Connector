@@ -3,22 +3,30 @@
 (function () {
   "use strict";
   var REPO = "KyleBeep/Legacy-Connector";
-  var LABEL = { works: "Works", partial: "Partly working", loads: "Starts and loads", fails: "Does not start", crashes: "Crashes the game", untested: "Not tested",
-                 native: "Use the native 1.21.1 version", engine: "Engine mod: not needed" };
+  var LABEL = { works: "Works", partial: "Partly working", loads: "Starts and loads", fails: "Does not start", crashes_play: "Crashes while playing", crashes: "Crashes the game", crashes_start: "Crashes on startup", untested: "Not tested",
+                 native: "Use the native 1.21.1 version", engine: "Not needed on 1.21.1" };
   var TIER = ["community", "maintainer", "client", "corpus", "probe"];
   // "perfect" and "playable" (older data: the maintainer's survival verdicts) are shown as "works": see foldStatus
-  var ORDER = ["works", "partial", "loads", "fails", "crashes"];
-  function foldStatus(s) { return s === "perfect" || s === "playable" ? "works" : s; }
+  // A crash is shown by when it happens: the data keep status "crashes" and say it in `crash` ("startup": before the main menu, "gameplay": creating or
+  // loading a world, or later). Without that field it is not known: plain "crashes".
+  var ORDER = ["works", "partial", "loads", "fails", "crashes_play", "crashes", "crashes_start"];
+  function foldStatus(s, crash) {
+    if (s === "crashes") return crash === "startup" ? "crashes_start" : crash === "gameplay" ? "crashes_play" : s;
+    return s === "perfect" || s === "playable" ? "works" : s;
+  }
+  // the filter "crashes" (also in links from before the split) means every crash
+  function inStatus(status, filter) { return filter === "all" || status === filter || (filter === "crashes" && status.indexOf("crashes") === 0); }
   // Two statuses are not ratings: they are in no percentage and in no version card's "N mods". "native": a native NeoForge 1.21.1 version of the mod exists (1.20.1 jars).
-  // "engine": a renderer/performance/patch mod the layer never hosts by design (loader/.../engine-mods.tsv, every version). Both stay searchable.
+  // "engine": a renderer/performance/patch mod the layer never hosts by design (loader/.../engine-mods.tsv, every version), or a back-port of features 1.21.1 has (backport-mods.tsv). Both stay searchable.
   var EXTRA = ["native", "engine"];
   var HOSTED_OK = ["works", "partial"]; // a better-sourced result that says the mod really runs when hosted outranks "engine"/"native"
   function counted(s) { return EXTRA.indexOf(s) < 0; }
   // legacy Minecraft versions with a tab: supported ones first, planned ones greyed out until they have data
   var SUPPORTED = ["1.7.10", "1.12.2"];
-  var PLANNED = ["1.20.1", "1.19.2", "1.18.2", "1.17.1", "1.16.5", "1.15.2", "1.14.4", "1.13.2", "1.3.2", "1.1", "1.0", "1.11.2", "1.10.2", "1.9.4", "1.8.9", "1.6.4", "1.5.2", "1.4.7", "1.2.5", "b1.7.3"];
+  var PLANNED = ["1.20.1", "1.19.2", "1.18.2", "1.17.1", "1.16.5", "1.15.2", "1.14.4", "1.13.2", "1.3.2", "1.1", "1.0", "1.11.2", "1.10.2", "1.9.4", "1.8.9", "1.6.4", "1.5.2", "1.4.7", "1.2.5", "b1.7.3",
+                 "1.20.1 Fabric", "1.19.2 Fabric", "1.18.2 Fabric", "1.16.5 Fabric"];
   // display order everywhere: by version, newest first
-  var VERSION_ORDER = ["1.20.1", "1.19.2", "1.18.2", "1.17.1", "1.16.5", "1.15.2", "1.14.4", "1.13.2", "1.12.2", "1.11.2", "1.10.2", "1.9.4", "1.8.9", "1.7.10", "1.6.4", "1.5.2", "1.4.7", "1.3.2", "1.2.5", "1.1", "1.0", "b1.7.3"];
+  var VERSION_ORDER = ["1.20.1", "1.20.1 Fabric", "1.19.2", "1.19.2 Fabric", "1.18.2", "1.18.2 Fabric", "1.17.1", "1.16.5", "1.16.5 Fabric", "1.15.2", "1.14.4", "1.13.2", "1.12.2", "1.11.2", "1.10.2", "1.9.4", "1.8.9", "1.7.10", "1.6.4", "1.5.2", "1.4.7", "1.3.2", "1.2.5", "1.1", "1.0", "b1.7.3"];
   // Plain-language result categories of the automated check (probe.py "kind"). "unresolved" is the older, unsplit cause of runs made before the split.
   var KINDS = [
     { key: "links", label: "Ready to test", color: "var(--links)", hint: "translates, and nothing it needs is missing" },
@@ -29,14 +37,14 @@
     { key: "gap_lib", label: "Needs removed code", color: "var(--gap-lib)", hint: "uses old Java/library code that no longer exists" },
     { key: "gap_version", label: "Built for another Minecraft version", color: "var(--gap-version)", hint: "built for a Minecraft release the layer has no obfuscation table for (for example 1.6.2/1.6.3)" },
     { key: "unresolved", label: "Has missing pieces", color: "var(--unresolved)", hint: "something it needs is missing (older runs, cause not split)" },
-    { key: "obsolete", label: "Not needed", color: "var(--obsolete)", hint: "libraries replaced by their native 1.21.1 build (older runs) and Fabric/Quilt jars the layer never translates" }
+    { key: "obsolete", label: "Not needed", color: "var(--obsolete)", hint: "libraries replaced by their native 1.21.1 build (older runs) and jars the layer leaves to another build of the mod" }
   ];
   // not slices of the pie: in no percentage (shown under it, still filterable)
   var UNCOUNTED = [
     { key: "native", label: "Use the native 1.21.1 version", color: "var(--native)", hint: "a NeoForge 1.21.1 version of this mod exists (Modrinth)" },
-    { key: "engine", label: "Engine mod: not needed", color: "var(--engine)", hint: "performance, renderer and patch mods the layer never hosts by design" }
+    { key: "engine", label: "Not needed on 1.21.1", color: "var(--engine)", hint: "performance, renderer and patch mods the layer never hosts by design, and back-ports of features 1.21.1 has itself" }
   ];
-  var RESLABEL = { links: "Ready", soft: "Optional parts off", native: "Native 1.21.1", engine: "Engine mod", stubs: "Placeholder", gap_shim: "Game features", gap_mod: "Other mod", gap_lib: "Old code", gap_version: "Other version", unresolved: "Missing", obsolete: "Not needed" };
+  var RESLABEL = { links: "Ready", soft: "Optional parts off", native: "Native 1.21.1", engine: "Not needed", stubs: "Placeholder", gap_shim: "Game features", gap_mod: "Other mod", gap_lib: "Old code", gap_version: "Other version", unresolved: "Missing", obsolete: "Not needed" };
   // everything except "not needed" is a mod the layer has to handle; only "links" counts as ready
   function missingCount(c) { return (c.gap_shim || 0) + (c.gap_mod || 0) + (c.gap_lib || 0) + (c.gap_version || 0) + (c.unresolved || 0); }
   var PAGE_MODS = 80, PAGE_PROBE = 100, HISTORY_SHOWN = 8;
@@ -61,7 +69,8 @@
   function safeLink(url) { return /^https?:\/\//i.test(url || "") ? url : ""; }
   // option labels of the "legacy-version" dropdown of .github/ISSUE_TEMPLATE/compatibility_report.yml (GitHub prefills a dropdown from a matching label)
   // values are the exact option texts of .github/ISSUE_TEMPLATE/compatibility_report.yml (a different text does not preselect)
-  var FORM_VERSION = { "1.7.10": "1.7.10", "1.12.2": "1.12.2", "1.6.4": "1.6.4", "1.5.2": "1.5.2", "1.4.7": "1.4.7", "1.19.2": "1.19.2", "1.18.2": "1.18.2", "1.17.1": "1.17.1", "1.16.5": "1.16.5", "1.11.2": "1.11.2", "1.10.2": "1.10.2", "1.9.4": "1.9.4", "1.8.9": "1.8.9", "1.2.5": "1.2.5", "1.20.1": "1.20.1 (Forge)", "b1.7.3": "Beta 1.7.3" };
+  var FORM_VERSION = { "1.7.10": "1.7.10", "1.12.2": "1.12.2", "1.6.4": "1.6.4", "1.5.2": "1.5.2", "1.4.7": "1.4.7", "1.19.2": "1.19.2", "1.18.2": "1.18.2", "1.17.1": "1.17.1", "1.16.5": "1.16.5", "1.15.2": "1.15.2", "1.14.4": "1.14.4", "1.13.2": "1.13.2", "1.3.2": "1.3.2", "1.1": "1.1", "1.0": "1.0", "1.11.2": "1.11.2", "1.10.2": "1.10.2", "1.9.4": "1.9.4", "1.8.9": "1.8.9", "1.2.5": "1.2.5", "1.20.1": "1.20.1 (Forge)", "b1.7.3": "Beta 1.7.3",
+                       "1.20.1 Fabric": "1.20.1 (Fabric, via Sinytra Connector)", "1.19.2 Fabric": "1.19.2 (Fabric, via Sinytra Connector)", "1.18.2 Fabric": "1.18.2 (Fabric, via Sinytra Connector)", "1.16.5 Fabric": "1.16.5 (Fabric, via Sinytra Connector)" };
   function reportUrl(name, mc) {
     var u = "https://github.com/" + REPO + "/issues/new?template=compatibility_report.yml";
     if (name) u += "&mod=" + encodeURIComponent(name) + "&title=" + encodeURIComponent("[Compat] " + name + (mc ? " (" + mc + ")" : ""));
@@ -73,8 +82,9 @@
   function mcOf(s) {
     s = String(s || "");
     if (s.indexOf("1.7.2") >= 0) return "1.7.10";
-    var known = SUPPORTED.concat(PLANNED);
-    for (var i = 0; i < known.length; i++) { var at = s.indexOf(known[i]); if (at >= 0 && !/[0-9.]/.test(s.charAt(at - 1)) && !/^(\.?[0-9])/.test(s.substring(at + known[i].length))) return known[i]; }
+    var known = SUPPORTED.concat(PLANNED).filter(function (v) { return v.indexOf(" ") < 0; });
+    var fabric = /\bfabric\b/i.test(s) && !/\b(neo)?forge\b/i.test(s);
+    for (var i = 0; i < known.length; i++) { var at = s.indexOf(known[i]); if (at >= 0 && !/[0-9.]/.test(s.charAt(at - 1)) && !/^(\.?[0-9])/.test(s.substring(at + known[i].length))) return fabric && PLANNED.indexOf(known[i] + " Fabric") >= 0 ? known[i] + " Fabric" : known[i]; }
     return "";
   }
   function rank(status) { var i = ORDER.indexOf(status); return i < 0 ? ORDER.length : i; }
@@ -148,15 +158,16 @@
     maintainer.forEach(function (m) {
       var mc = mcOf(m.mc) || "1.7.10";
       withMc[norm(m.name) + "|" + mc] = true;
-      slot(m.name, mc).entries.push({ source: m.source || "maintainer", version: m.version, mc: mc, status: foldStatus(m.status), notes: m.notes || "", date: m.date, nativeUrl: safeLink(m.nativeUrl) });
+      slot(m.name, mc).entries.push({ source: m.source || "maintainer", version: m.version, mc: mc, status: foldStatus(m.status, m.crash), notes: m.notes || "", date: m.date, nativeUrl: safeLink(m.nativeUrl) });
     });
     community.forEach(function (r) {
       var mc = mcOf(r.mc);
       if (!mc) {
-        // no usable version in the report: file it where the mod already is, else under 1.7.10 (the first supported version)
-        mc = SUPPORTED.filter(function (v) { return withMc[norm(r.mod) + "|" + v]; })[0] || "1.7.10";
+        // no usable version in the report: file it where the mod already is, else leave it out (every table is one version's; a guess misleads)
+        mc = SUPPORTED.concat(PLANNED).filter(function (v) { return withMc[norm(r.mod) + "|" + v]; })[0];
+        if (!mc) return;
       }
-      slot(r.mod, mc).entries.push({ source: "community", version: "", mc: mc, status: r.status, notes: r.details, issue: r.issue,
+      slot(r.mod, mc).entries.push({ source: "community", version: "", mc: mc, status: foldStatus(r.status, r.crash), notes: r.details, issue: r.issue,
         date: r.date, lc: r.lc, link: safeLink(r.link), open: r.open, awaitingRetest: !!r.awaiting_retest, reportedAs: r.reported_as || "", note: r.note || "" });
     });
     return Object.keys(byKey).map(function (k) {
@@ -310,7 +321,7 @@
     Array.prototype.forEach.call(document.querySelectorAll("#mainnav a"), function (a) {
       if (a.dataset.route === navRoute) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
-    document.title = (state.route === "mod" && p.name ? p.name + " (MC " + p.mc + ")" : TITLES[state.route]) + " | Legacy Connector";
+    document.title = (state.route === "mod" && p.name ? p.name + " (" + p.mc + ")" : TITLES[state.route]) + " | Legacy Connector";
     if (state.loaded) { renderRoute(); window.scrollTo(0, 0); }
   }
 
@@ -381,20 +392,16 @@
      ["partial", "It loads and you can use part of it, but some features are known to be broken."],
      ["loads", "It starts without errors and its content passes the startup check. It has not been play-tested yet, so no problems are known."],
      ["fails", "The game starts but the mod is disabled because it failed while loading."],
-     ["crashes", "Using it takes the whole game down."],
+     ["crashes_play", "The game reaches the main menu, but crashes or hangs when you create or load a world, or later while you play."],
+     ["crashes_start", "The game crashes or hangs before the main menu, so you cannot play at all with this mod installed."],
+     ["crashes", "The game crashes or hangs, but the report does not say when."],
      ["native", "A native NeoForge 1.21.1 version of this mod exists (looked up on Modrinth), so install that instead of the old jar. Not rated and in no percentage."],
-     ["engine", "A renderer, performance or patch mod (OptiFine, FastCraft, Embeddium, FoamFix, mixin loaders...) that only made sense on its own Minecraft version. The layer never hosts it; use its modern replacement. Not rated and in no percentage."]].forEach(function (t) {
+     ["engine", "A renderer, performance or patch mod (OptiFine, FastCraft, Embeddium, FoamFix, mixin loaders...) that only made sense on its own Minecraft version. The layer never hosts it; use its modern replacement. Also a mod that only brings features of newer versions which 1.21.1 has itself: not loaded by default. Not rated and in no percentage."]].forEach(function (t) {
       var row = el("div", "tier");
       row.appendChild(el("span", "badge " + t[0], LABEL[t[0]]));
       row.appendChild(el("span", null, t[1]));
       tiers.appendChild(row);
     });
-    var f = el("div", "tier");
-    f.appendChild(el("span", "badge fails", "Fails"));
-    var fs = el("span"); fs.appendChild(document.createTextNode("Disabled at load. "));
-    fs.appendChild(el("b", null, "Crashes")); fs.appendChild(document.createTextNode(" takes the game down."));
-    f.appendChild(fs);
-    tiers.appendChild(f);
     d.appendChild(tiers);
     var note = el("p", "note");
     note.appendChild(el("b", null, "Most “Works” entries are simply not tested thoroughly yet"));
@@ -418,19 +425,25 @@
 
   // ---------- search view (the landing page) ----------
   var VERSION_STAGE = { "1.7.10": "Beta", "1.12.2": "Beta", "1.6.4": "Beta", "1.5.2": "Beta", "1.4.7": "Beta", "1.2.5": "Alpha", "1.11.2": "Alpha", "1.10.2": "Alpha", "1.9.4": "Alpha", "1.8.9": "Alpha", "b1.7.3": "Alpha", "1.20.1": "Alpha", "1.19.2": "Alpha", "1.18.2": "Alpha", "1.17.1": "Alpha", "1.16.5": "Alpha",
-                        "1.15.2": "Started", "1.14.4": "Started", "1.13.2": "Planned", "1.3.2": "Alpha", "1.1": "Started", "1.0": "Started" };
-  // Versions that are being built: in no release, nothing to install yet. The note says how far each one is.
+                        "1.15.2": "Alpha", "1.14.4": "Alpha", "1.13.2": "Alpha", "1.3.2": "Alpha", "1.1": "Alpha", "1.0": "Alpha",
+                        "1.20.1 Fabric": "Alpha", "1.19.2 Fabric": "Started", "1.18.2 Fabric": "Started", "1.16.5 Fabric": "Alpha" };
+  // Early versions. The note says how far each one is.
+  var FABRIC_HOW = " Needs Sinytra Connector and Forgified Fabric API for 1.21.1. Off by default: set ";
   var EARLY_NOTE = {
-    "1.15.2": "In development, in no release yet. Forge 1.15.2 mods will be remapped in place like 1.16.5 to 1.20.1, as one more stage in front of 1.16.5. The first slice is written; no mod loads yet.",
-    "1.14.4": "In development, in no release yet. Forge 1.14.4 mods will pass one stage in front of 1.15.2. The first slice is written; no mod loads yet.",
-    "1.13.2": "Estimated only; work starts once 1.14.4 mods load. It would be one more stage in front of 1.14.4.",
-    "1.1": "In development, in no release yet. ModLoader mods for 1.1 are renamed to 1.4.7 names like 1.2.5 ones. In an offline check 21 of 53 archive jars link; nothing has run in a game yet.",
-    "1.0": "In development, in no release yet. ModLoader mods for 1.0 are renamed to 1.4.7 names like 1.2.5 ones. In an offline check 22 of 59 archive jars link; nothing has run in a game yet."
+    "1.20.1 Fabric": "Old Fabric mods are translated to 1.21.1 and handed to Sinytra Connector, which loads them." + FABRIC_HOW + "versions.fabric1201=true and put jars in mods/fabric-1.20.1/. About 30 mods start in automatic server and client tests; nobody has played with them yet.",
+    "1.19.2 Fabric": "Groundwork. Works like Fabric 1.20.1, with one stage in front." + FABRIC_HOW + "versions.fabric1192=true and put jars in mods/fabric-1.19.2/. One server test so far: four of five mods loaded.",
+    "1.18.2 Fabric": "Groundwork. Works like Fabric 1.20.1, with two stages in front." + FABRIC_HOW + "versions.fabric1182=true and put jars in mods/fabric-1.18.2/. A first small set of mods loads on a test server; not tried in a game client yet.",
+    "1.16.5 Fabric": "Works like Fabric 1.20.1, with more stages in front. Needs Sinytra Connector and Forgified Fabric API for 1.21.1. On by default; put jars in mods/fabric-1.16.5/. A first set of six mods loads on a test server and in a test client; nobody has played with them yet.",
+    "1.15.2": "Forge 1.15.2 mods are remapped in place like 1.16.5 to 1.20.1, as one more stage in front of 1.16.5; put jars in mods/1.15.2/. Early alpha: the first mods load on a test server; not tried in a game client yet.",
+    "1.14.4": "Forge 1.14.4 mods pass one stage in front of 1.15.2; put jars in mods/1.14.4/. Early alpha: the first six mods load on a test server; not tried in a game client yet.",
+    "1.13.2": "Forge 1.13.2 mods pass one stage in front of 1.14.4; put jars in mods/1.13.2/. Early alpha: mostly checked offline, with a few looks in a game client. Many files offered for 1.13.2 are data packs or cover many versions and hold no 1.13.2 code, which lifts the percentage; of the mods with 1.13.2 code of their own, about half translate completely.",
+    "1.1": "Small ModLoader mods for 1.1 are renamed to 1.4.7 names like 1.2.5 ones; put jars in mods/1.1/. Early alpha: the first mods load on a test server; not tried in a game client yet.",
+    "1.0": "Small ModLoader mods for 1.0 are renamed to 1.4.7 names like 1.2.5 ones; put jars in mods/1.0/. Early alpha: the first mods load on a test server; not tried in a game client yet."
   };
 
   var WHO = { community: "Player report", maintainer: "Maintainer", client: "In-game test", corpus: "Startup test", probe: "Automated check" };
-  var STATUS_HINT = { works: "works in testing", partial: "some features broken", loads: "starts cleanly, play test pending", fails: "disabled at startup", crashes: "takes the game down",
-                      native: "a native NeoForge 1.21.1 version exists; not rated", engine: "never hosted by design; not rated" };
+  var STATUS_HINT = { works: "works in testing", partial: "some features broken", loads: "starts cleanly, play test pending", fails: "disabled at startup", crashes_play: "crashes in a world", crashes: "crashes, not known when", crashes_start: "crashes before the main menu",
+                      native: "a native NeoForge 1.21.1 version exists; not rated", engine: "engine mod or back-port of 1.21.1 features, not loaded; not rated" };
   function isGood(s) { return s === "works"; }
   function runs(s) { return isGood(s) || s === "partial" || s === "loads"; }
 
@@ -464,7 +477,7 @@
   function renderSearch() {
     var base = textMatches();
     var inMc = function (x) { return !state.mc || x.m.mc === state.mc; };
-    var inSt = function (x) { return state.status === "all" || x.m.status === state.status; };
+    var inSt = function (x) { return inStatus(x.m.status, state.status); };
     var shown = base.filter(function (x) { return inMc(x) && inSt(x); });
     renderVersionCards(base.filter(inSt));
     renderStatusChips(base.filter(inMc));
@@ -474,7 +487,7 @@
     shown.sort(sortFn ? function (a, b) { return sortFn(a.m, b.m); } : function (a, b) { return hasText ? a.sc - b.sc || a.m.name.length - b.m.name.length || a.m.name.localeCompare(b.m.name) || byVersion(b.m.mc, a.m.mc) : rank(a.m.status) - rank(b.m.status) || a.m.name.localeCompare(b.m.name) || byVersion(b.m.mc, a.m.mc); });
 
     var info = $("rcount");
-    var scope = (state.mc ? " on MC " + state.mc : " across all versions") + (state.status !== "all" ? " rated " + LABEL[state.status].toLowerCase() : "");
+    var scope = (state.mc ? " on " + state.mc : " across all versions") + (state.status !== "all" ? " rated " + LABEL[state.status].toLowerCase() : "");
     info.textContent = shown.length + (shown.length === 1 ? " result" : " results") + (state.q.trim() ? " for “" + state.q.trim() + "”" : "") + scope;
     $("clear").hidden = !(state.q || state.mc || state.status !== "all");
 
@@ -518,7 +531,7 @@
     a.href = modHref(m);
     a.appendChild(el("span", "badge " + m.status, LABEL[m.status]));
     a.appendChild(el("span", "name", m.name));
-    a.appendChild(el("span", "mcpill", "MC " + m.mc));
+    a.appendChild(el("span", "mcpill", m.mc));
     if (m.awaitingRetest) a.appendChild(el("span", "badge retest", "Fix released, awaiting retest"));
     a.appendChild(el("span", "meta", checkedText(m, true)));
     return a;
@@ -570,8 +583,8 @@
     var allBtn = card("", "All versions", "", allCount, "", statBar(all));
     box.appendChild(allBtn);
     versions.forEach(function (v) {
-      box.appendChild(card(v, "MC " + v, VERSION_STAGE[v] || "", byMc[v] || 0, (totalByMc[v] ? Math.round(100 * (runByMc[v] || 0) / totalByMc[v]) + "% start and run" : (nativeByMc[v] || engineByMc[v] ? "no rated mods" : "no reports yet")) + (goodByMc[v] ? " · " + goodByMc[v] + " confirmed working" : "") +
-        (nativeByMc[v] ? " · " + nativeByMc[v] + " have a native 1.21.1 version" : "") + (engineByMc[v] ? " · " + engineByMc[v] + " engine mods not needed" : ""), statBar(statByMc[v] || {})));
+      box.appendChild(card(v, v, VERSION_STAGE[v] || "", byMc[v] || 0, (totalByMc[v] ? Math.round(100 * (runByMc[v] || 0) / totalByMc[v]) + "% translate without missing parts" : (nativeByMc[v] || engineByMc[v] ? "no rated mods" : "no reports yet")) + (goodByMc[v] ? " · " + goodByMc[v] + " confirmed working" : "") +
+        (nativeByMc[v] ? " · " + nativeByMc[v] + " have a native 1.21.1 version" : "") + (engineByMc[v] ? " · " + engineByMc[v] + " mods not needed" : ""), statBar(statByMc[v] || {})));
     });
   }
 
@@ -580,11 +593,14 @@
     box.textContent = "";
     var counts = {};
     facet.forEach(function (x) { counts[x.m.status] = (counts[x.m.status] || 0) + 1; });
-    var items = [["all", "All ratings", facet.length]].concat(ORDER.concat(EXTRA).map(function (s) { return [s, LABEL[s], counts[s] || 0]; }));
+    // "crashes" finds every crash; it is only offered while some crash has no known moment (or a link asked for it)
+    var shownStatuses = ORDER.concat(EXTRA).filter(function (s) { return s !== "crashes" || counts.crashes || state.status === s; });
+    if (shownStatuses.indexOf("crashes") >= 0) counts.crashes = facet.filter(function (x) { return inStatus(x.m.status, "crashes"); }).length;
+    var items = [["all", "All ratings", facet.length]].concat(shownStatuses.map(function (s) { return [s, s === "crashes" ? "All crashes" : LABEL[s], counts[s] || 0]; }));
     items.forEach(function (c) {
       var b = el("button", "chip" + (c[0] !== "all" ? " st " + c[0] : ""));
       b.type = "button";
-      if (c[0] !== "all") { var d = el("span", "dot"); d.style.background = "var(--" + c[0] + ")"; b.appendChild(d); b.title = LABEL[c[0]] + ": " + STATUS_HINT[c[0]]; }
+      if (c[0] !== "all") { var d = el("span", "dot"); d.style.background = "var(--" + c[0] + ")"; b.appendChild(d); b.title = c[0] === "crashes" ? "Every crash, also when a report does not say when" : LABEL[c[0]] + ": " + STATUS_HINT[c[0]]; }
       b.appendChild(document.createTextNode(c[1] + " "));
       b.appendChild(el("small", null, String(c[2])));
       b.setAttribute("aria-pressed", String(state.status === c[0]));
@@ -602,6 +618,11 @@
       host.hidden = false;
       var early = el("p"); early.appendChild(el("b", null, VERSION_STAGE[mc] + ". ")); early.appendChild(document.createTextNode(EARLY_NOTE[mc]));
       host.appendChild(early);
+      if (/ Fabric$/.test(mc)) {
+        var check = el("p"); check.appendChild(el("b", null, "What the automated result means here. "));
+        check.appendChild(document.createTextNode("The mods of a run are Fabric mods without a Forge build for this version and without a build for 1.21.1. They are translated as one set and checked against Minecraft 1.21.1, NeoForge, Forgified Fabric API and Sinytra Connector. The game is not started, and changes to the game that the translation had to leave out are named in the mod's note. A mod that needs another mod which could not be found is left out of the chart."));
+        host.appendChild(check);
+      }
       return;
     }
     host.hidden = mc !== "1.20.1" && mc !== "1.19.2" && mc !== "1.18.2" && mc !== "1.17.1" && mc !== "1.16.5" && mc !== "1.11.2" && mc !== "1.10.2" && mc !== "1.9.4" && mc !== "1.8.9" && mc !== "b1.7.3" && mc !== "1.2.5";
@@ -645,7 +666,7 @@
       return;
     }
     host.appendChild(p([b("Alpha, on by default. "), "Forge 1.20.1 support is remapped in place onto NeoForge 1.21.1 (there is no old game to emulate) and is on by default (it only does something when a Forge 1.20.1 jar is installed); ", code("experimental.forge1201=false"), " in the Legacy Connector config turns it off. Early alpha: a first set of mods works (Terramity and Another Furniture run), most mods below do not link yet: the Minecraft 1.20.1 to 1.21.1 migration covers the common cases, not all of them."]));
-    host.appendChild(p([b("What the automated result means here. "), b("Ready to test"), " means every reference of the translated jar resolves against Minecraft 1.21.1, NeoForge and the other jars of the run, including the layer's Forge facades. It is a link check only. A server start that registers a mod's content is a higher rating (", b("Starts, untested"), " and up, from the in-game test). The check now tells which unresolved references can matter: a jar whose unresolved references all sit in code nothing runs at startup (optional integrations whose mod is not installed, classes no entry point reaches; the layer's stand-ins only throw if that code is used) is rated “Starts and loads” with a note naming the integrations that are off. A jar with an unresolved reference in code that does run is “Does not start” (on this version that means unresolved references, not a measured failed start). Mods with a native NeoForge 1.21.1 version and engine/performance mods are not rated at all and are left out of every percentage."]));
+    host.appendChild(p([b("What the automated result means here. "), b("Ready to test"), " means every reference of the translated jar resolves against Minecraft 1.21.1, NeoForge and the other jars of the run, including the layer's Forge facades. It is a link check only. A server start that registers a mod's content is a higher rating (", b("Starts, untested"), " and up, from the in-game test). The check now tells which unresolved references can matter: a jar whose unresolved references all sit in code nothing runs at startup (optional integrations whose mod is not installed, classes no entry point reaches; the layer's stand-ins only throw if that code is used) is rated “Starts and loads” with a note naming the integrations that are off. A jar with an unresolved reference in code that does run is “Does not start” (on this version that means unresolved references, not a measured failed start). Mods with a native NeoForge 1.21.1 version, engine/performance mods and back-ports of features 1.21.1 has are not rated at all and are left out of every percentage."]));
     host.appendChild(p([b("Libraries. "), "Architectury, Curios, Patchouli, GeckoLib, Cloth Config, Resourceful Lib/Config, Puzzles Lib, Citadel, Jade and a few more use the ", b("native NeoForge 1.21.1 build"), " (same mod id): install it in the mods folder and the 1.20.1 jar is skipped (shown as “Use the native 1.21.1 version”, in no percentage). Without the 1.21.1 build the pack's 1.20.1 jar is translated as a fallback; with neither, the log names the build to install. Rewrites exist for Architectury, Curios and Patchouli; GeckoLib content mods are not fully supported yet."]));
   }
 
@@ -673,7 +694,7 @@
       var e = el("div", "card empty");
       e.appendChild(el("h2", null, "No result for “" + (p.name || "?") + "” yet"));
       var pp = el("p"); pp.appendChild(document.createTextNode("This mod has no entry"));
-      pp.appendChild(document.createTextNode(p.mc ? " for MC " + p.mc : ""));
+      pp.appendChild(document.createTextNode(p.mc ? " for " + p.mc : ""));
       pp.appendChild(document.createTextNode(". "));
       var s = el("a", null, "Search for similar names"); s.href = "#/?q=" + enc(p.name || ""); pp.appendChild(s);
       pp.appendChild(document.createTextNode(" or "));
@@ -697,7 +718,7 @@
       var c = el("a", "chip");
       c.href = "#/mod/" + encodeURIComponent(m.mc) + "/" + encodeURIComponent(m.name);
       var d = el("span", "dot"); d.style.background = "var(--" + m.status + ")"; c.appendChild(d);
-      c.appendChild(document.createTextNode("MC " + m.mc + ": " + LABEL[m.status]));
+      c.appendChild(document.createTextNode(m.mc + ": " + LABEL[m.status]));
       if (m.mc === p.mc) c.setAttribute("aria-current", "true");
       sum.appendChild(c);
     });
@@ -724,7 +745,7 @@
         var na = ext(el("a", null, m.nativeUrl.replace(/^https?:\/\//, "")), m.nativeUrl); na.rel = "noopener nofollow"; nat.appendChild(na);
         sec.appendChild(nat);
       } else if (m.status === "native") sec.appendChild(el("p", "small native-hint", "Use the native 1.21.1 version of this mod instead of the old jar."));
-      var vn = el("div", "vnote"); versionNote(vn, m.mc); if (!vn.hidden) { var dd = el("details", "inline"); dd.appendChild(el("summary", null, "About MC " + m.mc + " support")); while (vn.firstChild) dd.appendChild(vn.firstChild); sec.appendChild(dd); }
+      var vn = el("div", "vnote"); versionNote(vn, m.mc); if (!vn.hidden) { var dd = el("details", "inline"); dd.appendChild(el("summary", null, "About " + m.mc + " support")); while (vn.firstChild) dd.appendChild(vn.firstChild); sec.appendChild(dd); }
       var seenEntry = {};
       m.entries.forEach(function (en) {
         var dk = [en.source, String(en.version || "").trim(), en.status, String(en.notes || "").replace(/\s+/g, " ").trim().toLowerCase()].join("|");
@@ -744,7 +765,7 @@
         if (en.reportedAs && norm(en.reportedAs) !== norm(m.name)) row.appendChild(el("p", "small", "Reported as: " + en.reportedAs));
         sec.appendChild(row);
       });
-      var r = ext(el("a", "btn", "Report your result on MC " + m.mc), reportUrl(m.name, m.mc));
+      var r = ext(el("a", "btn", "Report your result on " + m.mc), reportUrl(m.name, m.mc));
       r.style.marginTop = "12px";
       sec.appendChild(r);
       host.appendChild(sec);
@@ -768,12 +789,12 @@
     mcs.forEach(function (mc) {
       var runs = runsOf(mc), r = runs[0], c = r.counts, t = total(c);
       var card = el("div", "cmp");
-      card.appendChild(donut(c, { size: 120, R: 56, r: 36, big: 24, label: "MC " + mc + ": " + Math.round(rate(c)) + " percent of applicable mods are ready to test" }));
+      card.appendChild(donut(c, { size: 120, R: 56, r: 36, big: 24, label: mc + ": " + Math.round(rate(c)) + " percent of applicable mods are ready to test" }));
       card.appendChild(el("h3", null, "Minecraft " + mc));
       var ready = (c.links || 0) + (c.soft || 0);
       var big = el("div", "big", pct(ready, applicable(c)));
       card.appendChild(big);
-      var sub = el("div", "sub", ready + " of " + applicable(c) + " applicable mods ready to test · " + t + " checked" + ((c.native || c.engine) ? " (not counted: " + [c.native ? c.native + " native 1.21.1" : "", c.engine ? c.engine + " engine mods" : ""].filter(Boolean).join(", ") + ")" : ""));
+      var sub = el("div", "sub", ready + " of " + applicable(c) + " applicable mods ready to test · " + t + " checked" + ((c.native || c.engine) ? " (not counted: " + [c.native ? c.native + " native 1.21.1" : "", c.engine ? c.engine + " not needed" : ""].filter(Boolean).join(", ") + ")" : ""));
       card.appendChild(sub);
       var foot = el("div", "foot");
       foot.appendChild(stackBar(c));
@@ -1041,7 +1062,7 @@
     var has = state.runs.length > 0;
     $("pdetail").hidden = !has;
     if (!has) { $("ptabs").textContent = ""; return; }
-    makeTabs($("ptabs"), probeVersions().map(function (mc) { return { id: mc, label: "MC " + mc, count: runsOf(mc).length + (runsOf(mc).length === 1 ? " run" : " runs") }; }), state.pmc, selectProbe, "pdetail");
+    makeTabs($("ptabs"), probeVersions().map(function (mc) { return { id: mc, label: mc, count: runsOf(mc).length + (runsOf(mc).length === 1 ? " run" : " runs") }; }), state.pmc, selectProbe, "pdetail");
     versionNote($("vnote-auto"), state.pmc);
     renderRunSelect(); renderChart(); renderTrend(); renderPList();
   }
@@ -1063,7 +1084,7 @@
       return;
     }
     if (!state.res[state.rmc]) state.rmc = versions[0];
-    makeTabs($("rtabs"), versions.map(function (mc) { return { id: mc, label: "MC " + mc, count: state.res[mc].mods.length + " mods" }; }), state.rmc,
+    makeTabs($("rtabs"), versions.map(function (mc) { return { id: mc, label: mc, count: state.res[mc].mods.length + " mods" }; }), state.rmc,
       function (mc) { state.rmc = mc; state.rShown = 40; setHash("resources", mc); renderResources(); }, "rsummary");
     var run = state.res[state.rmc];
     var lostMods = run.mods.filter(function (m) { return m.layer > 0; });

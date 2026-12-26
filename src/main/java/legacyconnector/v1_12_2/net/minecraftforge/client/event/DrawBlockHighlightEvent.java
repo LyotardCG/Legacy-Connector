@@ -12,13 +12,22 @@ public class DrawBlockHighlightEvent extends legacyconnector.v1_12_2.net.minecra
     private final RayTraceResult target;
     private final int subID;
     private final float partialTicks;
+    /** 1.8: what the player holds. */
+    public final legacyconnector.v1_12_2.net.minecraft.item.ItemStack currentItem;
 
     public DrawBlockHighlightEvent(RenderGlobal context, EntityPlayer player, RayTraceResult target, int subID, float partialTicks) {
+        this(context, player, target, subID, player == null ? legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY : player.getHeldItemMainhand(),
+                partialTicks);
+    }
+
+    public DrawBlockHighlightEvent(RenderGlobal context, EntityPlayer player, RayTraceResult target, int subID,
+            legacyconnector.v1_12_2.net.minecraft.item.ItemStack currentItem, float partialTicks) {
         this.context = context;
         this.player = player;
         this.target = target;
         this.subID = subID;
         this.partialTicks = partialTicks;
+        this.currentItem = currentItem;
     }
 
     public RenderGlobal getContext() {

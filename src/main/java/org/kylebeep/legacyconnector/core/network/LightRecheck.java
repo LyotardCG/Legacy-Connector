@@ -56,6 +56,17 @@ public final class LightRecheck {
         }
     }
 
+    /**
+     * A legacy write of a block light value. The modern engine keeps no values of others, but mods write one when the light their block gives has changed (a
+     * tank filled with lava): when the block gives exactly that light and the engine does not have it yet, the position is checked. Anything else is dropped,
+     * so tools that write the light of whole chunks cost nothing.
+     */
+    public static void written(Level level, BlockPos pos, int value) {
+        if (level instanceof ServerLevel server && !server.getServer().isSameThread() || level.isOutsideBuildHeight(pos) || !level.isLoaded(pos)) return;
+        if (level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos) == value || level.getBlockState(pos).getLightEmission(level, pos) != value) return;
+        check(level, pos);
+    }
+
     private static void flush(ServerLevel level) {
         Map<BlockPos, Long> pending = PENDING.get(level);
         if (pending == null || pending.isEmpty()) return;

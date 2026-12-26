@@ -232,18 +232,49 @@ public class NetworkEvent extends Event {
             }
         }
 
+        /**
+         * Work for the main thread. A message's handler ran on the network thread in Forge (1.16.5 to 1.20.1), so this always was the event loop's
+         * {@code submitAsync}, which is {@code CompletableFuture.supplyAsync(work, loop)}: what the work throws stays in the returned future, the rest
+         * of the handler goes on and no error is logged. NeoForge calls the handler on the main thread and its context then runs the work inside this
+         * call, so the exception left the handler and was logged with every message. The failure is kept in the future again; the layer notes it once.
+         */
         public CompletableFuture<Void> enqueueWork(Runnable runnable) {
-            if (!legacyconnector.v1_20_1.net.minecraftforge.network.simple.SimpleChannel.netTraceOn()) return delegate.enqueueWork(runnable);
-            String queuedOn = Thread.currentThread().getName();
-            return delegate.enqueueWork(() -> {
-                org.slf4j.LoggerFactory.getLogger("LegacyConnector/NetTrace").info("work queued on {} runs on {}: {}", queuedOn, Thread.currentThread().getName(),
-                        runnable.getClass().getName());
-                runnable.run();
-            });
+            Runnable work = runnable;
+            if (legacyconnector.v1_20_1.net.minecraftforge.network.simple.SimpleChannel.netTraceOn()) {
+                String queuedOn = Thread.currentThread().getName();
+                work = () -> {
+                    org.slf4j.LoggerFactory.getLogger("LegacyConnector/NetTrace").info("work queued on {} runs on {}: {}", queuedOn, Thread.currentThread().getName(),
+                            runnable.getClass().getName());
+                    runnable.run();
+                };
+            }
+            Runnable queued = work;
+            return submit(() -> {
+                queued.run();
+                return null;
+            }, runnable);
         }
 
         public <T> CompletableFuture<T> enqueueWork(Supplier<T> supplier) {
-            return delegate.enqueueWork(supplier);
+            return submit(supplier, supplier);
+        }
+
+        private <T> CompletableFuture<T> submit(Supplier<T> work, Object legacy) {
+            return CompletableFuture.supplyAsync(() -> {
+                try {
+                    return work.get();
+                } catch (Throwable t) {
+                    noteFailure(legacy, t);
+                    throw t; // into the future, as supplyAsync did
+                }
+            }, delegate::enqueueWork);
+        }
+
+        private static void noteFailure(Object legacy, Throwable t) {
+            StackTraceElement[] at = t.getStackTrace();
+            org.kylebeep.legacyconnector.core.degraded.Degraded.note(org.kylebeep.legacyconnector.core.degraded.Degraded.Category.LEGACY_CALL,
+                    org.kylebeep.legacyconnector.core.degraded.DegradedOwners.of(legacy.getClass()), "packet work of " + legacy.getClass().getName(),
+                    () -> "packet work threw " + t + (at.length > 0 ? " at " + at[0] : "") + "; it stays in the returned future, as Forge kept it");
         }
 
         public void setPacketHandled(boolean handled) {

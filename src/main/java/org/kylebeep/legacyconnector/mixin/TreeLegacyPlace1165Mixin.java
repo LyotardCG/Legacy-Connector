@@ -1,6 +1,6 @@
 package org.kylebeep.legacyconnector.mixin;
 
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.TreeFeature;
 import net.minecraft.world.level.levelgen.feature.configurations.TreeConfiguration;
@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class TreeLegacyPlace1165Mixin {
     @Inject(method = "place", at = @At("HEAD"), cancellable = true, require = 0)
     private void legacyconnector$legacyDoPlace(FeaturePlaceContext<TreeConfiguration> context, CallbackInfoReturnable<Boolean> cir) {
-        Method doPlace = Trees1165.legacyDoPlace(getClass());
+        MethodHandle doPlace = Trees1165.legacyDoPlace(getClass());
         if (doPlace != null) cir.setReturnValue(Trees1165.placeLegacy((TreeFeature) (Object) this, doPlace, context));
     }
 }

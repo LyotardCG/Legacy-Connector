@@ -19,6 +19,11 @@ public class ContainerHorseInventory extends Container {
             public boolean isItemValid(ItemStack stack) {
                 return stack.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.SADDLE && !getHasStack() && horse.canBeSaddled();
             }
+
+            @Override
+            public boolean isEnabled() {
+                return horse.canBeSaddled();
+            }
         });
         addSlotToContainer(new Slot(horseInventoryIn, 1, 8, 36) {
             @Override
@@ -27,19 +32,31 @@ public class ContainerHorseInventory extends Container {
             }
 
             @Override
+            public boolean isEnabled() {
+                return horse.wearsArmor();
+            }
+
+            @Override
             public int getSlotStackLimit() {
                 return 1;
             }
         });
         if (horse instanceof AbstractChestHorse chested && chested.hasChest()) {
+            int columns = chested.getInventoryColumns();
             for (int j = 0; j < 3; ++j) {
-                for (int k = 0; k < 5; ++k) addSlotToContainer(new Slot(horseInventoryIn, 2 + k + j * 5, 80 + k * 18, 18 + j * 18));
+                for (int k = 0; k < columns; ++k) addSlotToContainer(new Slot(horseInventoryIn, 2 + k + j * columns, 80 + k * 18, 18 + j * 18));
             }
         }
         for (int l = 0; l < 3; ++l) {
             for (int j1 = 0; j1 < 9; ++j1) addSlotToContainer(new Slot(playerInventory, j1 + l * 9 + 9, 8 + j1 * 18, 84 + l * 18));
         }
         for (int i1 = 0; i1 < 9; ++i1) addSlotToContainer(new Slot(playerInventory, i1, 8 + i1 * 18, 142));
+    }
+
+    /** For a view of a modern menu ({@code Modern*Container1122}): no slots of its own. After the others: a mixin that names only {@code <init>} means the first. */
+    protected ContainerHorseInventory(IInventory view, AbstractHorse horse) {
+        this.horseInventory = view;
+        this.horse = horse;
     }
 
     @Override
@@ -62,16 +79,6 @@ public class ContainerHorseInventory extends Container {
             } else if (getSlot(0).isItemValid(itemstack1)) {
                 if (!mergeItemStack(itemstack1, 0, 1, false)) return ItemStack.EMPTY;
             } else if (own <= 2 || !mergeItemStack(itemstack1, 2, own, false)) {
-                int start = own;
-                int hotbarStart = start + 27;
-                int end = hotbarStart + 9;
-                if (index >= hotbarStart && index < end) {
-                    if (!mergeItemStack(itemstack1, start, hotbarStart, false)) return ItemStack.EMPTY;
-                } else if (index >= start && index < hotbarStart) {
-                    if (!mergeItemStack(itemstack1, hotbarStart, end, false)) return ItemStack.EMPTY;
-                } else if (!mergeItemStack(itemstack1, start, hotbarStart, false)) {
-                    return ItemStack.EMPTY;
-                }
                 return ItemStack.EMPTY;
             }
             if (itemstack1.isEmpty()) slot.putStack(ItemStack.EMPTY);

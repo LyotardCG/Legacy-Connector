@@ -13,6 +13,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraftforge.server.ServerLifecycleHooks;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Forge's dimension registry. Provider types and dimension ids that mods register are recorded (mods probe for free
@@ -31,9 +32,9 @@ public class DimensionManager {
     private static final java.util.BitSet dimensionMap = new java.util.BitSet();
 
     static {
-        providers.put(0, WorldProvider.class);
-        providers.put(-1, WorldProvider.class);
-        providers.put(1, WorldProvider.class);
+        providers.put(0, legacyconnector.v1_7_10.net.minecraft.world.WorldProviderSurface.class);
+        providers.put(-1, legacyconnector.v1_7_10.net.minecraft.world.WorldProviderHell.class);
+        providers.put(1, legacyconnector.v1_7_10.net.minecraft.world.WorldProviderEnd.class);
         DIMENSIONS.put(0, 0);
         DIMENSIONS.put(-1, -1);
         DIMENSIONS.put(1, 1);
@@ -148,7 +149,7 @@ public class DimensionManager {
         dimensionMap.clear();
         if (compound == null) {
             synchronized (DIMENSIONS) {
-                for (int id : DIMENSIONS.keySet()) if (id >= 0) dimensionMap.set(id);
+                for (int id : DIMENSIONS.keySet()) mcc$use(id);
             }
             return;
         }
@@ -158,6 +159,24 @@ public class DimensionManager {
                 if ((words[i] & 1 << j) != 0) dimensionMap.set(i * 32 + j);
             }
         }
+    }
+
+    /** The numbers this world used so far (null: only the registered ones); Forge read them from {@code level.dat} before it made the worlds. */
+    public static void mcc$used(int[] ids) {
+        synchronized (DIMENSIONS) {
+            loadDimensionDataMap(null);
+            if (ids != null) for (int id : ids) mcc$use(id);
+        }
+    }
+
+    public static int[] mcc$used() {
+        synchronized (DIMENSIONS) {
+            return dimensionMap.stream().toArray();
+        }
+    }
+
+    private static void mcc$use(int id) {
+        if (id >= 0 && id < org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.HIDDEN_BASE) dimensionMap.set(id);
     }
 
     public static void init() {
@@ -196,14 +215,7 @@ public class DimensionManager {
             provider = type == null ? null : providers.get(type);
         }
         for (Class<?> c = provider; c != null && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
-            try {
-                c.getDeclaredMethod("createChunkGenerator");
-                return provider;
-            } catch (NoSuchMethodException e) {
-                // inherited
-            } catch (LinkageError e) {
-                return null;
-            }
+            if (org.kylebeep.legacyconnector.util.OwnMethods.declares(c, "createChunkGenerator")) return provider;
         }
         return null;
     }
@@ -227,8 +239,10 @@ public class DimensionManager {
                 org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.DIMENSIONS.first(id, owner);
             }
             DIMENSIONS.put(internal, type);
+            mcc$use(internal);
         }
         if (owner != null) OWNERS.putIfAbsent(internal, owner);
+        org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyDimensions.registered(internal, type);
     }
 
     public static void unregisterDimension(int id) {
@@ -240,6 +254,8 @@ public class DimensionManager {
             }
             DIMENSIONS.remove(id);
         }
+        // the next world's dimension of this id may be another mod's (the owner of a provider type of the same id stays)
+        if (!providers.containsKey(id)) OWNERS.remove(id);
     }
 
     /**
@@ -319,7 +335,78 @@ public class DimensionManager {
         if (server != null) org.kylebeep.legacyconnector.v1_7_10.dimension.RuntimeDimensions.getOrCreate(server, mcc$resolve(dim));
     }
 
+    /** Dimensions to unload at the end of the tick, and whether chunk loading tickets do not hold them back. */
+    private static final Map<Integer, Boolean> unloadQueue = new java.util.LinkedHashMap<>();
+    private static boolean mcc$unloads;
+
+    /**
+     * Forge's: the world is only put on a list here; {@code unloadWorlds} works it off at the end of the server tick. Forge unloaded a world
+     * with players or chunk loading tickets inside too, which left them in a world the server no longer knew. Here the request waits for them,
+     * and is dropped when a player enters after it: in Forge that player got the world made again, and the old request did not reach it.
+     */
     public static void unloadWorld(int id) {
+        mcc$unloadWorld(id, false);
+    }
+
+    public static void mcc$unloadWorld(int id, boolean despiteTickets) {
+        int internal = mcc$resolve(id);
+        synchronized (unloadQueue) {
+            unloadQueue.merge(internal, despiteTickets, Boolean::logicalOr);
+            if (mcc$unloads) return;
+            mcc$unloads = true;
+        }
+        org.kylebeep.legacyconnector.core.LevelUnloads.queue(DimensionManager::mcc$unloadWorlds, () -> {
+            synchronized (unloadQueue) {
+                unloadQueue.clear();
+                WAITING_FOR.clear();
+            }
+        });
+    }
+
+    /** Who was inside at the last look at a request that waits. */
+    private static final Map<Integer, java.util.Set<java.util.UUID>> WAITING_FOR = new java.util.HashMap<>();
+
+    /** Whether somebody entered since the last look at the waiting request for the world {@code id}; the first look only notes who is inside. */
+    public static boolean mcc$enteredSince(int id, java.util.Set<java.util.UUID> inside) {
+        synchronized (unloadQueue) {
+            var before = WAITING_FOR.put(id, inside);
+            if (before == null || before.containsAll(inside)) return false;
+            WAITING_FOR.remove(id);
+            return true;
+        }
+    }
+
+    private static void mcc$unloadWorlds(MinecraftServer server) {
+        Map<Integer, Boolean> asked;
+        synchronized (unloadQueue) {
+            if (unloadQueue.isEmpty()) return;
+            asked = new java.util.LinkedHashMap<>(unloadQueue);
+            unloadQueue.clear();
+        }
+        for (var e : asked.entrySet()) {
+            int id = e.getKey();
+            ServerLevel level = org.kylebeep.legacyconnector.v1_7_10.bridge.DimensionBridge.loadedInternal(server, id);
+            if (level == null) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Dimensions").warn("Unexpected world unload - world {} is already unloaded", mcc$legacyId(id));
+                synchronized (unloadQueue) {
+                    WAITING_FOR.remove(id);
+                }
+                continue;
+            }
+            if (!org.kylebeep.legacyconnector.core.LevelUnloads.unloadable(level)) continue;
+            boolean held = !e.getValue() && !ForgeChunkManager.getPersistentChunksFor(World.mcc$wrap(level)).isEmpty();
+            if (held || org.kylebeep.legacyconnector.core.LevelUnloads.unload(level, e.getValue()) == org.kylebeep.legacyconnector.core.LevelUnloads.Result.IN_USE) {
+                // a mod that asks despite tickets waits for the unload itself and has no other way on: its request stays
+                if (!e.getValue() && mcc$enteredSince(id, org.kylebeep.legacyconnector.core.LevelUnloads.inside(level))) continue;
+                synchronized (unloadQueue) {
+                    unloadQueue.merge(id, e.getValue(), Boolean::logicalOr);
+                }
+            } else {
+                synchronized (unloadQueue) {
+                    WAITING_FOR.remove(id);
+                }
+            }
+        }
     }
 
     public static WorldProvider createProviderFor(int dim) {
@@ -334,7 +421,7 @@ public class DimensionManager {
         Class<?> cls = type == null ? null : providers.get(type);
         if (cls == null) return null;
         try {
-            WorldProvider provider = (WorldProvider) cls.getDeclaredConstructor().newInstance();
+            WorldProvider provider = (WorldProvider) Declared.constructor(cls).newInstance();
             provider.setDimension(dim);
             return provider;
         } catch (ReflectiveOperationException | RuntimeException e) {

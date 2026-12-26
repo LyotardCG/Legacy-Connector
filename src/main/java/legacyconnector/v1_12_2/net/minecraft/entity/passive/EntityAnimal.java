@@ -21,6 +21,7 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
 
     public EntityAnimal(World world) {
         super(world);
+        spawnableBlock = legacyconnector.v1_12_2.net.minecraft.init.Blocks.GRASS;
     }
 
     protected EntityAnimal(net.minecraft.world.entity.LivingEntity modern) {
@@ -72,16 +73,15 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
     @Override
     public float getBlockPathWeight(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
         if (mcc$entity == null || !mcc$hosted()) return super.getBlockPathWeight(pos);
-        var level = mcc$entity.level();
-        var below = level.getBlockState(pos.mcc$modern().below());
-        return below.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK) ? 10.0F : level.getPathfindingCostFromLightLevels(pos.mcc$modern());
+        World world = mcc$get$world(this);
+        return world.getBlockState(pos.down()).getBlock() == spawnableBlock ? 10.0F : world.getLightBrightness(pos) - 0.5F;
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound tag) {
+    public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
-        if (mcc$animal() != null) return;
-        tag.setInteger("InLove", mcc$inLove);
+        if (mcc$animal() != null && mcc$ownTag(tag)) return;
+        tag.setInteger("InLove", mcc$get$inLove(this));
         if (playerInLove != null) tag.setUniqueId("LoveCause", playerInLove);
     }
 
@@ -91,10 +91,10 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
+    public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
-        if (mcc$animal() != null) return;
-        mcc$inLove = tag.getInteger("InLove");
+        if (mcc$animal() != null && mcc$ownTag(tag)) return;
+        mcc$set$inLove(this, tag.getInteger("InLove"));
         playerInLove = tag.hasUniqueId("LoveCause") ? tag.getUniqueId("LoveCause") : null;
     }
 
@@ -108,7 +108,7 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
         boolean ground = spawnableBlock != null && spawnableBlock.mcc$modern instanceof net.minecraft.world.level.block.Block modern
                 && modern != net.minecraft.world.level.block.Blocks.GRASS_BLOCK
                 ? below.is(modern) : below.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK);
-        return ground && level.getRawBrightness(pos, 0) > 8;
+        return ground && level.getRawBrightness(pos, 0) > 8 && super.getCanSpawnHere();
     }
 
     @Override
@@ -208,5 +208,14 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
             return;
         }
         super.handleStatusUpdate(id);
+    }
+
+    /** The owner a tag names: by id, or by the name saves from before 1.7.6 had. */
+    protected final String mcc$ownerId(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        if (tag.hasKey("OwnerUUID", 8)) return tag.getString("OwnerUUID");
+        String name = tag.getString("Owner");
+        var server = name.isEmpty() || mcc$entity == null ? null : mcc$entity.getServer();
+        var id = server == null ? null : net.minecraft.server.players.OldUsersConverter.convertMobOwnerIfNecessary(server, name);
+        return id == null ? "" : id.toString();
     }
 }

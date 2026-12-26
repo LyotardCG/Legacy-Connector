@@ -171,11 +171,50 @@ final class BakedLists {
                 return false;
             }
             e.bakes++;
-            b = bake(e, now);
+            b = bake(e, now, false);
             if (b == null) return false;
         }
         if (!draw(b)) return false;
         if (b.setsColor != null) RenderContext.setColorAfterBake(b.setsColor); // what replaying the list would have left current
+        return true;
+    }
+
+    /** The copies of a {@link KeptDraw}: a list of its one action, per state. */
+    static KeptDraw.Copies<RenderContext.BakeState, DisplayLists.Entry> keeping(Runnable[] actions) {
+        return new KeptDraw.Copies<>() {
+            @Override
+            public boolean matches(DisplayLists.Entry copy, RenderContext.BakeState state) {
+                return copy.baked instanceof Baked b && b.matches(state); // none after a resource reload
+            }
+
+            @Override
+            public DisplayLists.Entry make(RenderContext.BakeState state) {
+                if (LIVE.size() >= MAX_LISTS) return null;
+                DisplayLists.Entry e = new DisplayLists.Entry(actions);
+                return bake(e, state, true) == null ? null : e;
+            }
+
+            @Override
+            public void release(DisplayLists.Entry copy) {
+                BakedLists.release(copy);
+            }
+        };
+    }
+
+    /**
+     * Draws a kept draw from the GPU. Not with a mod's own shader program, a clip plane or a shader pack: a copy's state does not hold the first two, and a
+     * pack has its own vertex formats. What was batched before is drawn first, as GL had drawn it by now.
+     */
+    static boolean drawKept(KeptDraw.Store<RenderContext.BakeState, DisplayLists.Entry> store) {
+        if (!DisplayLists.baking() || RenderContext.clipped() || org.kylebeep.legacyconnector.core.glsl.LegacyPrograms.anyCurrent()
+                || org.kylebeep.legacyconnector.compat.IrisState.overridingShaders()) return false;
+        RenderContext.BakeState now = RenderContext.bakeState();
+        if (now == null) return false;
+        DisplayLists.Entry e = store.get(now);
+        if (e == null || !(e.baked instanceof Baked b)) return false;
+        RenderContext.flushPending();
+        if (!draw(b)) return false;
+        if (b.setsColor != null) RenderContext.setColorAfterBake(b.setsColor);
         return true;
     }
 
@@ -185,10 +224,11 @@ final class BakedLists {
         release(e);
     }
 
-    private static Baked bake(DisplayLists.Entry e, RenderContext.BakeState now) {
+    /** {@code unsorted}: blended quads keep the order they were made in, whatever their texture. */
+    private static Baked bake(DisplayLists.Entry e, RenderContext.BakeState now, boolean unsorted) {
         // a texture a mod loaded through raw GL (legacyconnector:gl/<id>) cannot be scanned: legacy GL never sorted either, so full alpha is enough
         boolean rawGl = now.texture() != null && "legacyconnector".equals(now.texture().getNamespace()) && now.texture().getPath().startsWith("gl/");
-        Recorder rec = new Recorder(now.a() >= 0.999F && (rawGl || TextureAlpha.binary(now.texture())));
+        Recorder rec = new Recorder(unsorted || now.a() >= 0.999F && (rawGl || TextureAlpha.binary(now.texture())));
         RenderContext.BakeRun run = RenderContext.beginBake(rec);
         String why = null;
         long quads0 = RenderContext.quads();
@@ -351,7 +391,8 @@ final class BakedLists {
         return true;
     }
 
-    private static Vector3f[] lights() {
+    /** The light directions the lit shaders use now, or null when they cannot be read. */
+    static Vector3f[] lights() {
         if (LIGHTS == null) return null;
         try {
             Vector3f[] l = (Vector3f[]) LIGHTS.get(null);

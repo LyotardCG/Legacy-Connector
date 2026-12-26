@@ -13,6 +13,9 @@ public final class ExtensionPoint1165<T> {
     /** {@code Supplier<Pair<Supplier<String>, BiPredicate<String, Boolean>>>}: the version shown to servers (NeoForge negotiates by payloads). */
     public static final ExtensionPoint1165<?> DISPLAYTEST = new ExtensionPoint1165<>("DISPLAYTEST");
 
+    /** Forge 25 (1.13.2): {@code Supplier<Function<OpenContainer, GuiScreen>>}, the mod's screens for containers the server opened (v1_13_2 Menus1132). */
+    public static final ExtensionPoint1165<?> GUIFACTORY = new ExtensionPoint1165<>("GUIFACTORY");
+
     private final String name;
 
     private ExtensionPoint1165(String name) {

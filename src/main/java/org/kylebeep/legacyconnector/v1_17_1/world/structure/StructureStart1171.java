@@ -38,6 +38,10 @@ public abstract class StructureStart1171<C extends FeatureConfiguration> impleme
     private int references;
     /** 1.16's bounding box field (a start set it with {@link #calculateBoundingBox}; null until then). */
     protected BoundingBox boundingBox;
+    /** 1.14's biome field. */
+    protected Biome biome;
+    /** The pieces are placed already: this start is asked for what it does beside them ({@link #afterPlace}). */
+    private boolean placed;
 
     /** 1.16's {@code StructureStart.INVALID_START}: what the 1.16 queries answered when no start is there. */
     public static final StructureStart1171<?> INVALID_START = new StructureStart1171<FeatureConfiguration>(null, new ChunkPos(0, 0), 0, 0L) {
@@ -51,6 +55,12 @@ public abstract class StructureStart1171<C extends FeatureConfiguration> impleme
     public StructureStart1171(StructureFeature1171<C> feature, int chunkX, int chunkZ, BoundingBox box, int references, long seed) {
         this(feature, new ChunkPos(chunkX, chunkZ), references, seed);
         this.boundingBox = box;
+    }
+
+    /** 1.14's constructor, which also took the biome. */
+    public StructureStart1171(StructureFeature1171<C> feature, int chunkX, int chunkZ, Biome biome, BoundingBox box, int references, long seed) {
+        this(feature, chunkX, chunkZ, box, references, seed);
+        this.biome = biome;
     }
 
     public StructureStart1171(StructureFeature1171<C> feature, ChunkPos chunkPos, int references, long seed) {
@@ -70,6 +80,11 @@ public abstract class StructureStart1171<C extends FeatureConfiguration> impleme
     /** 1.16's piece generation (no level; the chunk as two coordinates). */
     public void generatePieces(RegistryAccess registries, ChunkGenerator generator, StructureTemplateManager templates, int chunkX, int chunkZ, Biome biome,
             C config) {
+        generatePieces(generator, templates, chunkX, chunkZ, biome);
+    }
+
+    /** 1.14 and 1.15's piece generation (no registries and no configuration). */
+    public void generatePieces(ChunkGenerator generator, StructureTemplateManager templates, int chunkX, int chunkZ, Biome biome) {
     }
 
     @Override
@@ -84,6 +99,11 @@ public abstract class StructureStart1171<C extends FeatureConfiguration> impleme
 
     public BoundingBox getBoundingBox() {
         if (pieces.isEmpty() && boundingBox != null) return boundingBox;
+        return createBoundingBox();
+    }
+
+    /** 1.17's hook for the box (a start with terrain adaption answers {@code super.createBoundingBox().inflate(12)}). */
+    protected BoundingBox createBoundingBox() {
         return BoundingBox.encapsulatingBoxes(pieces.stream().map(StructurePiece::getBoundingBox)::iterator)
                 .orElseGet(() -> new BoundingBox(chunkPos.getMinBlockX(), 0, chunkPos.getMinBlockZ(), chunkPos.getMaxBlockX(), 0, chunkPos.getMaxBlockZ()));
     }
@@ -119,7 +139,7 @@ public abstract class StructureStart1171<C extends FeatureConfiguration> impleme
      */
     public void placeInChunk(WorldGenLevel level, StructureManager structures, ChunkGenerator generator, Random random, BoundingBox box, ChunkPos chunk) {
         synchronized (pieces) {
-            if (pieces.isEmpty()) return;
+            if (placed || pieces.isEmpty()) return;
             BoundingBox first = pieces.get(0).getBoundingBox();
             BlockPos center = first.getCenter();
             BlockPos reference = new BlockPos(center.getX(), first.minY(), center.getZ());
@@ -128,6 +148,45 @@ public abstract class StructureStart1171<C extends FeatureConfiguration> impleme
                 if (piece.getBoundingBox().intersects(box)) piece.postProcess(level, structures, generator, source, box, chunk, reference);
             }
         }
+    }
+
+    /** 1.15's placement. */
+    public void postProcess(net.minecraft.world.level.LevelAccessor level, ChunkGenerator generator, Random random, BoundingBox box, ChunkPos chunk) {
+        if (placed) return;
+        placeInChunk(org.kylebeep.legacyconnector.v1_15_2.migrate.Misc1152.genLevel(level),
+                org.kylebeep.legacyconnector.v1_15_2.migrate.Structures1152.structures(level), generator, random, box, chunk);
+    }
+
+    /** 1.14's placement. */
+    public void postProcess(net.minecraft.world.level.LevelAccessor level, Random random, BoundingBox box, ChunkPos chunk) {
+        if (placed) return;
+        WorldGenLevel region = org.kylebeep.legacyconnector.v1_15_2.migrate.Misc1152.genLevel(level);
+        placeInChunk(region, org.kylebeep.legacyconnector.v1_15_2.migrate.Structures1152.structures(level),
+                region.getLevel().getChunkSource().getGenerator(), random, box, chunk);
+    }
+
+    /** Whether a start class places more than its pieces: it overrides one of the placement methods of 1.14 to 1.17. */
+    static boolean overridesPlacement(Class<?> type) {
+        for (Class<?> c = type; c != null && c != StructureStart1171.class; c = c.getSuperclass()) {
+            if (org.kylebeep.legacyconnector.util.OwnMethods.declaresAny(c, m -> m.returns(void.class)
+                    && (m.name().equals("placeInChunk") && m.count() == 6 && m.takes(0, WorldGenLevel.class)
+                    || m.name().equals("postProcess") && m.count() >= 4 && m.takes(0, net.minecraft.world.level.LevelAccessor.class)))) return true;
+        }
+        return false;
+    }
+
+    /** Asks a start that overrides a placement method, after the game placed its pieces in the chunk ({@link StructureFeature1171#getPostPlacementProcessor}). */
+    void afterPlace(WorldGenLevel level, StructureManager structures, ChunkGenerator generator, net.minecraft.util.RandomSource source, BoundingBox box,
+            ChunkPos chunk, List<StructurePiece> placedPieces) {
+        pieces.clear();
+        pieces.addAll(placedPieces);
+        calculateBoundingBox();
+        placed = true;
+        Random random = Random1182.random(source);
+        // one of the three is overridden; the others, and the super call of that one, do nothing
+        placeInChunk(level, structures, generator, random, box, chunk);
+        postProcess(level, generator, random, box, chunk);
+        postProcess(level, random, box, chunk);
     }
 
     /** 1.16's {@code moveBelowSeaLevel(seaLevel, random, offset)} (a world starting at y 0). */

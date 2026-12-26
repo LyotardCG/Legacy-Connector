@@ -27,19 +27,24 @@ public class ItemDye extends Item {
             stack.shrink(1);
             return true;
         }
-        var level = worldIn == null ? null : worldIn.mcc$level();
-        if (level == null || stack.isEmpty()) return false;
+        if (worldIn == null || !(worldIn.mcc$level() instanceof net.minecraft.server.level.ServerLevel level)) return false;
+        return grow(stack, level, target, net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level));
+    }
+
+    /** Without particles or a sound: 1.12.2's caller sent those (level event 2005). The bone meal event comes from the modern bone meal. */
+    private static boolean grow(ItemStack stack, net.minecraft.world.level.Level level, BlockPos target, net.minecraft.world.entity.player.Player player) {
+        if (stack.isEmpty()) return false;
         var modern = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BONE_MEAL, stack.getCount());
         int before = modern.getCount();
-        var pos = org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(target);
-        if (!net.minecraft.world.item.BoneMealItem.growCrop(modern, level, pos)) return false;
-        if (!level.isClientSide()) level.levelEvent(1505, pos, 15);
+        if (!net.minecraft.world.item.BoneMealItem.applyBonemeal(modern, level, target.mcc$modern(), player)) return false;
         stack.shrink(before - modern.getCount());
         return true;
     }
 
     public static boolean applyBonemeal(ItemStack stack, World worldIn, BlockPos target, EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.util.EnumHand hand) {
-        return applyBonemeal(stack, worldIn, target);
+        var level = worldIn == null ? null : worldIn.mcc$level();
+        if (level == null || player == null) return applyBonemeal(stack, worldIn, target);
+        return grow(stack, level, target, player.mcc$player());
     }
 
     /** 1.11's form (1.12 added the hand). */
@@ -47,11 +52,34 @@ public class ItemDye extends Item {
         return applyBonemeal(stack, worldIn, target, player, null);
     }
 
-    /** The bone meal particles at a position (client side). */
+    /** The bone meal particles at a position: 0 means 15, and over a whole block's height where there is only air. */
     public static void spawnBonemealParticles(World worldIn, BlockPos pos, int amount) {
-        var level = worldIn == null ? null : worldIn.mcc$level();
-        if (level != null && level.isClientSide()) {
-            net.minecraft.world.item.BoneMealItem.addGrowthParticles(level, org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos), amount);
+        if (amount == 0) amount = 15;
+        var state = worldIn.getBlockState(pos);
+        boolean air = state.getMaterial() == legacyconnector.v1_12_2.net.minecraft.block.material.Material.AIR;
+        for (int i = 0; i < amount; i++) {
+            double vx = itemRand.nextGaussian() * 0.02D;
+            double vy = itemRand.nextGaussian() * 0.02D;
+            double vz = itemRand.nextGaussian() * 0.02D;
+            worldIn.spawnParticle(legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.VILLAGER_HAPPY, pos.getX() + itemRand.nextFloat(),
+                    pos.getY() + itemRand.nextFloat() * (air ? 1.0D : state.getBoundingBox(worldIn, pos).maxY), pos.getZ() + itemRand.nextFloat(), vx, vy, vz);
         }
+    }
+
+    @Override
+    public boolean itemInteractionForEntity(ItemStack stack, EntityPlayer playerIn, legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase target,
+            legacyconnector.v1_12_2.net.minecraft.util.EnumHand hand) {
+        return mcc$dye(stack, target);
+    }
+
+    /** Dyes the fleece of an unshorn sheep; whether the target was a sheep at all (the click is used up then). */
+    public static boolean mcc$dye(ItemStack stack, legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase target) {
+        if (!(target instanceof legacyconnector.v1_12_2.net.minecraft.entity.passive.EntitySheep sheep)) return false;
+        var color = EnumDyeColor.byDyeDamage(stack.getMetadata());
+        if (!sheep.getSheared() && sheep.getFleeceColor() != color) {
+            sheep.setFleeceColor(color);
+            stack.shrink(1);
+        }
+        return true;
     }
 }

@@ -1,6 +1,7 @@
 package org.kylebeep.legacyconnector.v1_12_2.adapter;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -8,13 +9,19 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
+import org.kylebeep.legacyconnector.core.worldgen.InPlaceStructureGuard;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.TileEntityBridge1122;
 
 /**
  * A host of a 1.12.2 block that has a tile entity, plain ({@link Legacy1122EntityBlock}) or a track ({@link Legacy1122EntityRailBlock}): the
  * tile entity is hosted by {@link Legacy1122BlockEntity}.
  */
-public interface Legacy1122EntityHost extends Legacy1122Block, EntityBlock {
+public interface Legacy1122EntityHost extends Legacy1122Block, EntityBlock, InPlaceStructureGuard.TakenBack {
+    @Override
+    default void mcc$takenBack(WorldGenRegion region, BlockPos pos, BlockState state) {
+        mcc$core().takenBack(region, pos, state);
+    }
+
     @Nullable
     @Override
     default BlockEntity newBlockEntity(BlockPos pos, BlockState state) {

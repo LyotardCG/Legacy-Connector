@@ -1,5 +1,8 @@
 package legacyconnector.v1_7_10.net.minecraft.block;
 
+import legacyconnector.v1_7_10.net.minecraft.init.Blocks;
+import legacyconnector.v1_7_10.net.minecraftforge.common.EnumPlantType;
+
 /**
  * Generated shell of the 1.7.10 class {@code net.minecraft.block.BlockBush}: correct type hierarchy for {@code instanceof} checks and
  * subclassing, legacy constructors, inherited default behaviour. Vanilla-specific logic is not ported yet.
@@ -12,6 +15,7 @@ public class BlockBush extends legacyconnector.v1_7_10.net.minecraft.block.Block
 
     protected BlockBush(legacyconnector.v1_7_10.net.minecraft.block.material.Material material) {
         super(material);
+        setCreativeTab(legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs.tabDecorations);
     }
 
     protected BlockBush() {
@@ -111,7 +115,14 @@ public class BlockBush extends legacyconnector.v1_7_10.net.minecraft.block.Block
     @Override
     public legacyconnector.v1_7_10.net.minecraftforge.common.EnumPlantType getPlantType(legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess world, int x, int y,
             int z) {
-        return legacyconnector.v1_7_10.net.minecraftforge.common.EnumPlantType.Plains;
+        // Forge asked which of the game's plants this is; every other plant, a mod's as well, is one of the plains
+        if (this == Blocks.wheat || this == Blocks.carrots || this == Blocks.potatoes || this == Blocks.melon_stem || this == Blocks.pumpkin_stem) {
+            return EnumPlantType.Crop;
+        }
+        if (this == Blocks.deadbush) return EnumPlantType.Desert;
+        if (this == Blocks.waterlily) return EnumPlantType.Water;
+        if (this == Blocks.red_mushroom || this == Blocks.brown_mushroom) return EnumPlantType.Cave;
+        return this == Blocks.nether_wart ? EnumPlantType.Nether : EnumPlantType.Plains;
     }
 
     @Override

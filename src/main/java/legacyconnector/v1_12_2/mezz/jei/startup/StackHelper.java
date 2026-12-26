@@ -71,6 +71,24 @@ public class StackHelper implements legacyconnector.v1_12_2.mezz.jei.api.recipe.
         return null;
     }
 
+    /** The first of the stacks that is the same as {@code contains}, or null. */
+    public ItemStack containsStack(Iterable<ItemStack> stacks, ItemStack contains) {
+        return containsAnyStack(stacks, java.util.Collections.singletonList(contains));
+    }
+
+    /** The ore name whose stacks are exactly these, or null; a single stack has none. */
+    public String getOreDictEquivalent(java.util.Collection<ItemStack> itemStacks) {
+        if (itemStacks.size() < 2) return null;
+        ItemStack first = itemStacks.iterator().next();
+        if (first == null || first.isEmpty()) return null;
+        for (int id : legacyconnector.v1_12_2.net.minecraftforge.oredict.OreDictionary.getOreIDs(first)) {
+            String name = legacyconnector.v1_12_2.net.minecraftforge.oredict.OreDictionary.getOreName(id);
+            List<ItemStack> ores = getAllSubtypes(legacyconnector.v1_12_2.net.minecraftforge.oredict.OreDictionary.getOres(name));
+            if (ores.stream().allMatch(o -> containsStack(itemStacks, o) != null) && itemStacks.stream().allMatch(s -> containsStack(ores, s) != null)) return name;
+        }
+        return null;
+    }
+
     @Override
     public List<ItemStack> getSubtypes(ItemStack stack) {
         List<ItemStack> out = new ArrayList<>();
@@ -90,6 +108,11 @@ public class StackHelper implements legacyconnector.v1_12_2.mezz.jei.api.recipe.
         List<List<ItemStack>> out = new ArrayList<>();
         if (inputs != null) for (Object o : inputs) out.add(toItemStackList(o));
         return out;
+    }
+
+    /** The same, with or without the subtypes of wildcard stacks; the layer's lists hold the stacks as they are given either way. */
+    public List<List<ItemStack>> expandRecipeItemStackInputs(List<?> inputs, boolean expandSubtypes) {
+        return expandRecipeItemStackInputs(inputs);
     }
 
     @Override

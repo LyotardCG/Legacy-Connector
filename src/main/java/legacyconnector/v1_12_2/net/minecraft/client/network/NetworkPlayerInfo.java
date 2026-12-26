@@ -32,6 +32,14 @@ public class NetworkPlayerInfo {
         this.modern = modern;
     }
 
+    /** An entry as a player list packet names it. */
+    public NetworkPlayerInfo(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketPlayerListItem.AddPlayerData entry) {
+        this.gameProfile = entry.getProfile();
+        this.gameTypeOverride = entry.getGameMode();
+        this.responseTimeOverride = entry.getPing();
+        this.displayName = entry.getDisplayName();
+    }
+
     /** The view of the game's entry (one per entry). */
     public static NetworkPlayerInfo mcc$of(net.minecraft.client.multiplayer.PlayerInfo modern) {
         if (modern == null) return null;
@@ -91,6 +99,93 @@ public class NetworkPlayerInfo {
 
     public void setResponseTime(int responseTime) {
         this.responseTimeOverride = responseTime;
+    }
+
+    /** Phantom: the latency in milliseconds ({@link #getResponseTime}). */
+    @Deprecated
+    public int responseTime;
+
+    public static int mcc$get$responseTime(NetworkPlayerInfo info) {
+        return info.getResponseTime();
+    }
+
+    public static void mcc$set$responseTime(NetworkPlayerInfo info, int value) {
+        info.setResponseTime(value);
+    }
+
+    // the tab list's state of this player's hearts (a health objective); only who draws the list reads and writes it, and the modern list keeps its own
+    private int lastHealth;
+    private int displayHealth;
+    private long lastHealthTime;
+    private long healthBlinkTime;
+    private long renderVisibilityId;
+
+    public int getLastHealth() {
+        return lastHealth;
+    }
+
+    public void setLastHealth(int health) {
+        this.lastHealth = health;
+    }
+
+    public int getDisplayHealth() {
+        return displayHealth;
+    }
+
+    public void setDisplayHealth(int health) {
+        this.displayHealth = health;
+    }
+
+    public long getLastHealthTime() {
+        return lastHealthTime;
+    }
+
+    public void setLastHealthTime(long time) {
+        this.lastHealthTime = time;
+    }
+
+    public long getHealthBlinkTime() {
+        return healthBlinkTime;
+    }
+
+    public void setHealthBlinkTime(long time) {
+        this.healthBlinkTime = time;
+    }
+
+    public long getRenderVisibilityId() {
+        return renderVisibilityId;
+    }
+
+    public void setRenderVisibilityId(long id) {
+        this.renderVisibilityId = id;
+    }
+
+    /** Phantoms: 1.8.9's skin and cape fields, the entries of {@link #playerTextures}; null while there is none of the player's own. */
+    @Deprecated
+    public ResourceLocation locationSkin;
+    @Deprecated
+    public ResourceLocation locationCape;
+
+    public static ResourceLocation mcc$get$locationSkin(NetworkPlayerInfo info) {
+        return mcc$get$playerTextures(info).get(MinecraftProfileTexture.Type.SKIN);
+    }
+
+    public static void mcc$set$locationSkin(NetworkPlayerInfo info, ResourceLocation value) {
+        setTexture(info, MinecraftProfileTexture.Type.SKIN, value);
+    }
+
+    public static ResourceLocation mcc$get$locationCape(NetworkPlayerInfo info) {
+        return mcc$get$playerTextures(info).get(MinecraftProfileTexture.Type.CAPE);
+    }
+
+    public static void mcc$set$locationCape(NetworkPlayerInfo info, ResourceLocation value) {
+        setTexture(info, MinecraftProfileTexture.Type.CAPE, value);
+    }
+
+    private static void setTexture(NetworkPlayerInfo info, MinecraftProfileTexture.Type type, ResourceLocation value) {
+        var textures = mcc$get$playerTextures(info);
+        if (value == null) textures.remove(type);
+        else textures.put(type, value);
     }
 
     /** Phantom: "slim" or "default" (redirected to {@link #getSkinType()}). */

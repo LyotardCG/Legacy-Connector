@@ -21,6 +21,24 @@ class VanillaBlockProperties1122Test {
         net.minecraft.server.Bootstrap.bootStrap();
     }
 
+    /** 1.12.2 metadata of what hangs on a wall, there and back; a torch's 0 is a standing torch (nothing is turned as it is placed). */
+    @Test
+    void torchesLeversAndButtonsKeepTheWallOfTheirMetadata() {
+        var facing = net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+        net.minecraft.core.Direction[] sides = {net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.WEST, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.NORTH};
+        for (var modern : new net.minecraft.world.level.block.Block[] {Blocks.TORCH, Blocks.REDSTONE_TORCH, Blocks.LEVER, Blocks.STONE_BUTTON}) {
+            Block legacy = Vanilla1122.blockForModern(modern);
+            for (int meta = 1; meta <= 4; meta++) {
+                var state = StatesBridge1122.toModern(legacy.getStateFromMeta(meta));
+                assertEquals(sides[meta - 1], state.getValue(facing), modern + ":" + meta);
+                assertEquals(meta, legacy.getMetaFromState(StatesBridge1122.toLegacy(state)), modern + ":" + meta);
+            }
+        }
+        Block torch = Vanilla1122.blockForModern(Blocks.TORCH);
+        assertEquals(Blocks.TORCH.defaultBlockState(), StatesBridge1122.toModern(torch.getStateFromMeta(0)));
+        assertEquals(Blocks.TORCH.defaultBlockState(), StatesBridge1122.toModern(torch.getDefaultState()));
+    }
+
     @Test
     void plainVanillaBlocksHaveTheirRealHardnessAndResistance() {
         Block cobble = Vanilla1122.block("COBBLESTONE");

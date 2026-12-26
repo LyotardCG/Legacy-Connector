@@ -49,6 +49,8 @@ public class BlockStairs extends Block {
             this.setStepSound(model.stepSound);
         }
         this.setLightOpacity(255);
+        setCreativeTab(legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs.tabBlock);
+        // not in 1.7.10's constructor (mods wrote it themselves): the modern light needs it to light the steps
         this.useNeighborBrightness = true;
     }
 

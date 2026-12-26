@@ -37,7 +37,15 @@ public final class ForgeEvents1710 {
         return EntityBridge.wrap(p) instanceof EntityPlayer legacy ? legacy : null;
     }
 
+    /** 1.7.10 let nobody sleep near an EntityMob of any kind. */
+    static boolean keepsAwake(net.minecraft.world.entity.Entity mob) {
+        return mob instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost host
+                && host.mcc$legacy() instanceof legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityMob;
+    }
+
     public static void register(IEventBus game) {
+        org.kylebeep.legacyconnector.core.HostedBeds.install(game);
+        org.kylebeep.legacyconnector.core.HostedBeds.askMobs((mob, sleeper) -> keepsAwake(mob));
         game.addListener((net.minecraftforge.event.entity.item.ItemExpireEvent e) -> {
             if (!wants(legacyconnector.v1_7_10.net.minecraftforge.event.entity.item.ItemExpireEvent.class)) return;
             if (!(EntityBridge.wrap(e.getEntity()) instanceof EntityItem item)) return;
@@ -74,18 +82,8 @@ public final class ForgeEvents1710 {
             else if (legacy.getResult() == Event.Result.DENY) e.setBurnTime(0);
         });
 
-        game.addListener((net.minecraftforge.event.brewing.PotionBrewEvent.Post e) -> {
-            if (!wants(legacyconnector.v1_7_10.net.minecraftforge.event.brewing.PotionBrewedEvent.class)) return;
-            ItemStack[] stacks = new ItemStack[e.getLength()];
-            for (int i = 0; i < stacks.length; i++) stacks[i] = e.getItem(i).isEmpty() ? null : ItemStack.mcc$wrap(e.getItem(i));
-            var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.brewing.PotionBrewedEvent(stacks);
-            forge().post(legacy);
-            for (int i = 0; i < stacks.length && legacy.brewingStacks != null && i < legacy.brewingStacks.length; i++) {
-                if (legacy.brewingStacks[i] == stacks[i]) continue; // untouched slots keep their modern stack (and its components)
-                var back = ItemStack.mcc$toModern(legacy.brewingStacks[i]);
-                e.setItem(i, back == null ? net.minecraft.world.item.ItemStack.EMPTY : back);
-            }
-        });
+        game.addListener(BrewEvents1710::before);
+        game.addListener(BrewEvents1710::after);
 
         game.addListener((net.minecraftforge.event.PlayLevelSoundEvent.AtEntity e) -> {
             if (!wants(legacyconnector.v1_7_10.net.minecraftforge.event.entity.PlaySoundAtEntityEvent.class) || e.getSound() == null) return;
@@ -141,7 +139,7 @@ public final class ForgeEvents1710 {
             if (!wants(legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerEvent.NameFormat.class)) return;
             EntityPlayer p = player(e.getEntity());
             if (p == null) return;
-            String current = e.getDisplayname().getString();
+            String current = org.kylebeep.legacyconnector.core.LegacyText.of(e.getDisplayname());
             var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerEvent.NameFormat(p, e.getUsername().getString());
             legacy.displayname = current;
             forge().post(legacy);
@@ -156,7 +154,9 @@ public final class ForgeEvents1710 {
             var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerSleepInBedEvent(p, pos.getX(), pos.getY(), pos.getZ());
             forge().post(legacy);
             if (legacy.result == null) return;
-            e.setResult(switch (legacy.result) {
+            // a status a mod added (EnumHelper.addStatus): some other problem
+            e.setResult(legacy.result.ordinal() > legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.EnumStatus.NOT_SAFE.ordinal()
+                    ? Player.BedSleepingProblem.OTHER_PROBLEM : switch (legacy.result) {
                 case OK -> null;
                 case NOT_POSSIBLE_HERE -> Player.BedSleepingProblem.NOT_POSSIBLE_HERE;
                 case NOT_POSSIBLE_NOW -> Player.BedSleepingProblem.NOT_POSSIBLE_NOW;
@@ -228,6 +228,8 @@ public final class ForgeEvents1710 {
 
         // first, so legacy listeners see the dimension generator's entries too
         game.addListener(EventPriority.HIGH, ProviderSpawns1710::onPotentialSpawns);
+        LateSpawnEdits1710.register();
+        game.addListener(EventPriority.HIGH, LateSpawnEdits1710::onPotentialSpawns);
         org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.register(game);
         game.addListener((net.minecraftforge.event.level.LevelEvent.PotentialSpawns e) -> potentialSpawns(e));
 
@@ -240,7 +242,7 @@ public final class ForgeEvents1710 {
         });
 
         game.addListener((net.minecraftforge.event.entity.living.MobSpawnEvent.AllowDespawn e) -> {
-            if (!wants(legacyconnector.v1_7_10.net.minecraftforge.event.entity.living.LivingSpawnEvent.AllowDespawn.class)) return;
+            if (!org.kylebeep.legacyconnector.core.DespawnAsk.due(e.getEntity()) || !wants(legacyconnector.v1_7_10.net.minecraftforge.event.entity.living.LivingSpawnEvent.AllowDespawn.class)) return;
             // 1.7.10 asks only EntityLiving.despawnEntity: an EntityLivingBase subclass hosted as a modern mob never got this event, and handlers cast to EntityLiving
             if (!(EntityBridge.wrap(e.getEntity()) instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLiving living)) return;
             var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.entity.living.LivingSpawnEvent.AllowDespawn(living);
@@ -253,7 +255,9 @@ public final class ForgeEvents1710 {
             if (!wants(legacyconnector.v1_7_10.net.minecraftforge.event.entity.EntityStruckByLightningEvent.class)) return;
             var entity = EntityBridge.wrap(e.getEntity());
             if (entity == null || !(EntityBridge.wrap(e.getLightning()) instanceof legacyconnector.v1_7_10.net.minecraft.entity.effect.EntityLightningBolt bolt)) return;
-            if (forge().post(new legacyconnector.v1_7_10.net.minecraftforge.event.entity.EntityStruckByLightningEvent(entity, bolt))) e.setCanceled(true);
+            boolean goneBefore = e.getEntity().isRemoved();
+            if (forge().post(new legacyconnector.v1_7_10.net.minecraftforge.event.entity.EntityStruckByLightningEvent(entity, bolt)) || org.kylebeep.legacyconnector.core.StruckByLightning.leaveOut(e.getEntity(), goneBefore,
+                    e.getEntity() instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost, true)) e.setCanceled(true);
         });
 
         game.addListener((org.kylebeep.legacyconnector.forge.compat.event.TickEvents.EntityTickEvent.Post e) -> {

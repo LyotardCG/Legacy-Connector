@@ -109,15 +109,23 @@ public class LegacyB173Menu extends AbstractContainerMenu {
         var context=RemoteMenuContextB173.read(buf);
         var selected=RemoteMenuContextB173.select(handoff!=0?MenusB173.handedOff(handoff):null,
                 ()->guiClass.isEmpty()?null:MenusB173.pending(guiClass),
-                ()->guiClass.isEmpty()||context==null?null:RemoteMenuContextB173.reconstruct(guiClass,context,inventory,layout));
+                ()->context==null?null:guiClass.isEmpty()?context.contains(GUI_ID)?ModLoaderMpB173.screen(context.getInt(GUI_ID),inventory.player,layout.length):null
+                        :RemoteMenuContextB173.reconstruct(guiClass,context,inventory,layout));
         Object gui=selected.gui();boolean forward=selected.forward();
         MenusB173.trace("client menu {}: {} slots, drawn by {}", id, layout.length,
                 gui != null ? gui.getClass().getName() + (forward ? " (the client's own)" : " (handed over)") : "a plain panel (" + guiClass + " not found)");
+        // for a window id the server has no screen to take the size from
+        if (guiClass.isEmpty() && gui instanceof HandledScreen made) {width = made.mcc$backgroundWidth();height = made.mcc$backgroundHeight();}
         return new LegacyB173Menu(id, inventory, layout, gui, forward, width, height, context != null && context.getBoolean("player"));
     }
 
     /** Open-screen data: GUI identity, slots and finite registered-tile context for remote reconstruction. */
-    static void write(RegistryFriendlyByteBuf buf, ScreenHandler container, Object gui, int handoff) {
+    static void write(RegistryFriendlyByteBuf buf, ScreenHandler container, Object gui, int handoff) { write(buf, container, gui, handoff, null); }
+
+    /** The context's entry for ModLoaderMP's window id. */
+    private static final String GUI_ID = "gui";
+
+    static void write(RegistryFriendlyByteBuf buf, ScreenHandler container, Object gui, int handoff, Integer guiId) {
         buf.writeVarInt(handoff);
         buf.writeUtf(gui == null ? "" : gui.getClass().getName());
         buf.writeVarInt(gui instanceof HandledScreen hs ? hs.mcc$backgroundWidth() : 176);
@@ -132,6 +140,7 @@ public class LegacyB173Menu extends AbstractContainerMenu {
         }
         var context = handoff==0&&gui instanceof HandledScreen handled?RemoteMenuContextB173.capture(handled):new net.minecraft.nbt.CompoundTag();
         if (PlayerMenuContextB173.isPlayerMenu(container)) context.putBoolean("player", true);
+        if (guiId != null) context.putInt(GUI_ID, guiId);
         buf.writeNbt(context);
     }
 

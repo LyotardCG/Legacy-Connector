@@ -19,19 +19,42 @@ import org.kylebeep.legacyconnector.v1_12_2.bridge.WorldClient1122;
 
 /**
  * 1.12.2 {@code Minecraft.renderGlobal}. The world, sky and chunks are the modern level renderer's: block updates mark its sections
- * dirty, and the box helpers mods use for outlines draw lines through the emulated GL. Sky and chunk internals (display lists, VBOs)
- * have no modern counterpart and stay empty.
+ * dirty, and the box helpers mods use for outlines draw lines through the emulated GL. The meshes of vanilla's sky are built as 1.12.2 built them,
+ * for mods' own sky renderers. Chunk internals (display lists, VBOs) have no modern counterpart and stay empty.
  */
 public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManagerReloadListener,
         legacyconnector.v1_12_2.net.minecraft.world.IWorldEventListener {
+    private static final legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation MOON_PHASES_TEXTURES =
+            new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("textures/environment/moon_phases.png");
+    private static final legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation SUN_TEXTURES =
+            new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("textures/environment/sun.png");
     private static RenderGlobal instance;
     private final Minecraft mc;
+    /** The sky's stars, the plane above and the plane below ({@link org.kylebeep.legacyconnector.client.LegacySkyParts}): as buffers when {@link #vboEnabled}, else as lists. */
     public int starGLCallList = -1;
     public int glSkyList = -1;
     public int glSkyList2 = -1;
     public VertexBuffer starVBO;
     public VertexBuffer skyVBO;
     public VertexBuffer sky2VBO;
+    private final legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.VertexFormat vertexBufferFormat =
+            new legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.VertexFormat();
+    private boolean vboEnabled;
+    /** The renderer's age in ticks (cloud drift, animated skies). Brought up to date whenever the game's renderer is fetched, so reflective reads see it too. */
+    public int cloudTickCounter;
+
+    // Bookkeeping of 1.12's chunk search, with the values a renderer starts with. The modern renderer searches its sections itself and keeps
+    // books of its own, so these only say what a mod that searches in its place has written.
+    private double frustumUpdatePosX = Double.MIN_VALUE;
+    private double frustumUpdatePosY = Double.MIN_VALUE;
+    private double frustumUpdatePosZ = Double.MIN_VALUE;
+    private int frustumUpdatePosChunkX = Integer.MIN_VALUE;
+    private int frustumUpdatePosChunkY = Integer.MIN_VALUE;
+    private int frustumUpdatePosChunkZ = Integer.MIN_VALUE;
+    private int renderDistanceChunks = -1;
+    private legacyconnector.v1_12_2.net.minecraft.client.renderer.culling.ClippingHelper debugFixedClippingHelper;
+    private final Vector3d debugTerrainFrustumPosition = new Vector3d();
+
     public final Set<Object> chunksToUpdate = new java.util.LinkedHashSet<>();
     public final List<Object> renderInfos = new java.util.ArrayList<>();
     public final Map<BlockPos, Object> mapSoundPositions = new java.util.HashMap<>();
@@ -39,6 +62,9 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
     public ChunkRenderContainer renderContainer = new VboRenderList();
     /** The grid of render chunks (the game's: a view of its sections, see {@link ViewFrustum}). */
     public ViewFrustum viewFrustum;
+    /** The chunk builder (a view of the game's section dispatcher; mods build chunks at once through it). */
+    public legacyconnector.v1_12_2.net.minecraft.client.renderer.chunk.ChunkRenderDispatcher renderDispatcher =
+            new legacyconnector.v1_12_2.net.minecraft.client.renderer.chunk.ChunkRenderDispatcher();
 
     /**
      * 1.12.2's entry of the visible-chunk search ({@code renderInfos}): a chunk, the side it was reached from, the sides already crossed
@@ -72,6 +98,69 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
         return renderer != null && renderer.shouldShowEntityOutlines();
     }
 
+    /** Phantom: the target the outlines of glowing entities are drawn into (redirected to {@link #mcc$get$entityOutlineFramebuffer}). */
+    @Deprecated
+    public legacyconnector.v1_12_2.net.minecraft.client.shader.Framebuffer entityOutlineFramebuffer;
+    /** Phantom: the outline post shader (redirected to {@link #mcc$get$entityOutlineShader}). */
+    @Deprecated
+    public legacyconnector.v1_12_2.net.minecraft.client.shader.ShaderGroup entityOutlineShader;
+    /** Whether outlines were drawn last frame, so an empty frame clears them once; for legacy code that draws outlines (the modern renderer has its own). */
+    private boolean entityOutlinesRendered;
+    /** Frames 1.12 still waited before it drew entities after a renderer reload; nothing waits here, and what a mod writes changes nothing. */
+    private int renderEntitiesStartupCounter;
+
+    public static legacyconnector.v1_12_2.net.minecraft.client.shader.Framebuffer mcc$get$entityOutlineFramebuffer(RenderGlobal r) {
+        var renderer = net.minecraft.client.Minecraft.getInstance().levelRenderer;
+        return renderer == null ? null : legacyconnector.v1_12_2.net.minecraft.client.shader.Framebuffer.mcc$wrap(renderer.entityTarget());
+    }
+
+    /** The game keeps its own target. */
+    public static void mcc$set$entityOutlineFramebuffer(RenderGlobal r, legacyconnector.v1_12_2.net.minecraft.client.shader.Framebuffer value) {
+    }
+
+    public static legacyconnector.v1_12_2.net.minecraft.client.shader.ShaderGroup mcc$get$entityOutlineShader(RenderGlobal r) {
+        return Outlines.shader();
+    }
+
+    /** The game keeps its own shader. */
+    public static void mcc$set$entityOutlineShader(RenderGlobal r, legacyconnector.v1_12_2.net.minecraft.client.shader.ShaderGroup value) {
+    }
+
+    /** Client-only types, out of the renderer's own signatures. */
+    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
+    private static final class Outlines {
+        private static net.minecraft.client.renderer.PostChain chain;
+        private static legacyconnector.v1_12_2.net.minecraft.client.shader.ShaderGroup view;
+
+        /** The view of the outline chain, kept while the game keeps the chain ({@code ShaderGroup.mcc$of} remembers only the last one asked for). */
+        static synchronized legacyconnector.v1_12_2.net.minecraft.client.shader.ShaderGroup shader() {
+            var renderer = net.minecraft.client.Minecraft.getInstance().levelRenderer;
+            var now = renderer == null ? null : (net.minecraft.client.renderer.PostChain) org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.get(
+                    net.minecraft.client.renderer.LevelRenderer.class, renderer, "entityEffect");
+            if (now != chain) {
+                chain = now;
+                view = legacyconnector.v1_12_2.net.minecraft.client.shader.ShaderGroup.mcc$of(now);
+            }
+            return view;
+        }
+    }
+
+    /** Fits the outline targets to the size. */
+    public void createBindEntityOutlineFbs(int width, int height) {
+        var shader = Outlines.shader();
+        if (shader != null) shader.createBindFramebuffers(width, height);
+    }
+
+    /** Draws the outline target over the bound framebuffer. */
+    public void renderEntityOutlineFramebuffer() {
+        if (isRenderEntityOutlines() && com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) net.minecraft.client.Minecraft.getInstance().levelRenderer.doEntityOutline();
+    }
+
+    /** Whether every visible chunk is built. */
+    public boolean hasNoChunkUpdates() {
+        return chunksToUpdate.isEmpty() && (renderDispatcher == null || renderDispatcher.hasNoChunkUpdates());
+    }
+
     /** 1.12's entity and texture managers, as its constructor filled them: mods' own RenderGlobal subclasses (a second world view drawn
      * through a portal, a world drawn into a framebuffer) read them. A subclass that moves the camera or player for its pass and puts them
      * back afterwards must not throw in between (iChunUtil's world portals left the player at the portal's other end). */
@@ -84,6 +173,61 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
             this.renderManager = mcIn.getRenderManager();
             this.renderEngine = mcIn.getTextureManager();
         }
+        vboEnabled = OpenGlHelper.useVbo();
+        vertexBufferFormat.addElement(DefaultVertexFormats.POSITION_3F);
+        generateStars();
+        generateSky();
+        generateSky2();
+    }
+
+    private void generateStars() {
+        if (starVBO != null) starVBO.deleteGlBuffers();
+        if (starGLCallList >= 0) GLAllocation.deleteDisplayLists(starGLCallList);
+        starGLCallList = -1;
+        BufferBuilder buffer = mcc$skyPart(org.kylebeep.legacyconnector.client.LegacySkyParts::stars);
+        if (vboEnabled) starVBO = mcc$buffer(buffer);
+        else starGLCallList = mcc$list(buffer);
+    }
+
+    private void generateSky() {
+        if (skyVBO != null) skyVBO.deleteGlBuffers();
+        if (glSkyList >= 0) GLAllocation.deleteDisplayLists(glSkyList);
+        glSkyList = -1;
+        BufferBuilder buffer = mcc$skyPart(v -> org.kylebeep.legacyconnector.client.LegacySkyParts.plane(16.0F, false, v));
+        if (vboEnabled) skyVBO = mcc$buffer(buffer);
+        else glSkyList = mcc$list(buffer);
+    }
+
+    private void generateSky2() {
+        if (sky2VBO != null) sky2VBO.deleteGlBuffers();
+        if (glSkyList2 >= 0) GLAllocation.deleteDisplayLists(glSkyList2);
+        glSkyList2 = -1;
+        BufferBuilder buffer = mcc$skyPart(v -> org.kylebeep.legacyconnector.client.LegacySkyParts.plane(-16.0F, true, v));
+        if (vboEnabled) sky2VBO = mcc$buffer(buffer);
+        else glSkyList2 = mcc$list(buffer);
+    }
+
+    /** In a builder of its own: the renderer is made when a mod first asks for it, which may be in the middle of a draw with the shared one. */
+    private static BufferBuilder mcc$skyPart(java.util.function.Consumer<org.kylebeep.legacyconnector.client.LegacySkyParts.Vertices> part) {
+        BufferBuilder buffer = new BufferBuilder(16384);
+        buffer.begin(7, DefaultVertexFormats.POSITION);
+        part.accept((x, y, z) -> buffer.pos(x, y, z).endVertex());
+        buffer.finishDrawing();
+        return buffer;
+    }
+
+    private VertexBuffer mcc$buffer(BufferBuilder buffer) {
+        VertexBuffer vbo = new VertexBuffer(vertexBufferFormat);
+        vbo.bufferData(buffer.getByteBuffer());
+        return vbo;
+    }
+
+    private static int mcc$list(BufferBuilder buffer) {
+        int list = GLAllocation.generateDisplayLists(1);
+        GlStateManager.glNewList(list, 4864);
+        new WorldVertexBufferUploader().draw(buffer);
+        GlStateManager.glEndList();
+        return list;
     }
 
     // The pass entry points of 1.12's chunk renderer. The modern level renderer owns these passes. On the game's own instance they draw
@@ -154,6 +298,8 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
             org.kylebeep.legacyconnector.client.SecondWorldView.addSectionDirtyListener(frustum::mcc$gameMarked);
             instance = created;
         }
+        var renderer = net.minecraft.client.Minecraft.getInstance().levelRenderer;
+        if (renderer != null) instance.cloudTickCounter = renderer.getTicks();
         return instance;
     }
 
@@ -174,12 +320,18 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
         WorldClient1122.markRenderRange(x1 - 1, y1 - 1, z1 - 1, x2 + 1, y2 + 1, z2 + 1);
     }
 
+    /** Marks the chunks of a range of blocks for a rebuild; unlike {@link #markBlockRangeForRenderUpdate} the range is not widened. */
+    private void markBlocksForUpdate(int minX, int minY, int minZ, int maxX, int maxY, int maxZ, boolean updateImmediately) {
+        if (viewFrustum != null) viewFrustum.markBlocksForUpdate(minX, minY, minZ, maxX, maxY, maxZ, updateImmediately);
+    }
+
     public void notifyBlockUpdate(World worldIn, BlockPos pos, IBlockState oldState, IBlockState newState, int flags) {
         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
         WorldClient1122.markRenderRange(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
     }
 
     public void notifyLightSet(BlockPos pos) {
+        if (World.mcc$dispatching()) return;
         notifyBlockUpdate(null, pos, null, null, 0);
     }
 
@@ -189,6 +341,35 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
 
     public void spawnParticle(EnumParticleTypes particleIn, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, int... parameters) {
         if (particleIn != null) Minecraft.getMinecraft().effectRenderer.spawnEffectParticle(particleIn.getParticleID(), x, y, z, xSpeed, ySpeed, zSpeed, parameters);
+    }
+
+    private legacyconnector.v1_12_2.net.minecraft.client.particle.Particle spawnParticle0(int particleID, boolean ignoreRange, double x, double y,
+            double z, double xSpeed, double ySpeed, double zSpeed, int... parameters) {
+        return spawnParticle0(particleID, ignoreRange, false, x, y, z, xSpeed, ySpeed, zSpeed, parameters);
+    }
+
+    private legacyconnector.v1_12_2.net.minecraft.client.particle.Particle spawnParticle0(int particleID, boolean ignoreRange, boolean minParticles,
+            double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, int... parameters) {
+        return mcc$spawnWithin(1024.0D, particleID, ignoreRange, minParticles, x, y, z, xSpeed, ySpeed, zSpeed, parameters);
+    }
+
+    /**
+     * Spawns a particle under the particle setting and within a range of the viewer, given as its square (1.8 had a shorter one), and answers it.
+     * The game's own particles are made by the modern particle engine: they appear, but there is no legacy object for them and null is answered.
+     */
+    public legacyconnector.v1_12_2.net.minecraft.client.particle.Particle mcc$spawnWithin(double rangeSq, int particleID, boolean ignoreRange,
+            boolean minParticles, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, int... parameters) {
+        Entity viewer = mc == null ? null : mc.getRenderViewEntity();
+        if (viewer == null || mc.effectRenderer == null) return null;
+        var random = mcc$get$world(this).rand;
+        int setting = legacyconnector.v1_12_2.net.minecraft.client.settings.GameSettings.mcc$get$particleSetting(Minecraft.mcc$get$gameSettings(mc));
+        if (minParticles && setting == 2 && random.nextInt(10) == 0) setting = 1;
+        if (setting == 1 && random.nextInt(3) == 0) setting = 2;
+        if (!ignoreRange) {
+            double dx = Entity.mcc$get$posX(viewer) - x, dy = Entity.mcc$get$posY(viewer) - y, dz = Entity.mcc$get$posZ(viewer) - z;
+            if (dx * dx + dy * dy + dz * dz > rangeSq || setting > 1) return null;
+        }
+        return mc.effectRenderer.spawnEffectParticle(particleID, x, y, z, xSpeed, ySpeed, zSpeed, parameters);
     }
 
     // ------------------------------------------------------------------ 1.12's IWorldEventListener side of the renderer
@@ -209,6 +390,11 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
         if (pos != null) Records.play(mcc$records, sound, pos);
     }
 
+    /** Stops the record this renderer itself started there. */
+    public void mcc$stopRecord(BlockPos pos) {
+        if (!mcc$records.isEmpty()) Records.play(mcc$records, null, pos);
+    }
+
     /** The records this renderer started, by position (a new one or null stops the old one, as 1.12's mapSoundPositions did). */
     private final java.util.Map<net.minecraft.core.BlockPos, Object> mcc$records = new java.util.HashMap<>();
 
@@ -221,6 +407,8 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
             if (records.remove(at) instanceof net.minecraft.client.resources.sounds.SoundInstance playing) mc.getSoundManager().stop(playing);
             var modern = sound == null ? null : sound.mcc$event();
             if (modern == null) return;
+            var disc = legacyconnector.v1_12_2.net.minecraft.item.ItemRecord.getBySound(sound);
+            if (disc != null) mc.gui.setNowPlaying(net.minecraft.network.chat.Component.literal(disc.getRecordNameLocal()));
             var instance = net.minecraft.client.resources.sounds.SimpleSoundInstance.forRecord(modern, net.minecraft.world.phys.Vec3.atCenterOf(at));
             records.put(at, instance);
             mc.getSoundManager().play(instance);
@@ -331,6 +519,17 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
         }
     }
 
+    /** The corners of {@link #addChainedFilledBoxVertices} in order: 4 is the greater x, 2 the greater y, 1 the greater z. */
+    private static final int[] BOX_STRIP = {0, 0, 0, 1, 2, 3, 3, 1, 7, 5, 5, 4, 7, 6, 6, 4, 2, 0, 0, 4, 1, 5, 5, 2, 2, 3, 6, 7, 7, 7};
+
+    /** Adds a solid box to a buffer begun as a triangle strip; the doubled corners at both ends let boxes follow each other in one strip. */
+    public static void addChainedFilledBoxVertices(BufferBuilder builder, double minX, double minY, double minZ, double maxX, double maxY, double maxZ, float red,
+            float green, float blue, float alpha) {
+        for (int corner : BOX_STRIP) {
+            builder.pos((corner & 4) != 0 ? maxX : minX, (corner & 2) != 0 ? maxY : minY, (corner & 1) != 0 ? maxZ : minZ).color(red, green, blue, alpha).endVertex();
+        }
+    }
+
     public static void renderFilledBox(double minX, double minY, double minZ, double maxX, double maxY, double maxZ, float red, float green, float blue, float alpha) {
         renderFilledBox(new AxisAlignedBB(minX, minY, minZ, maxX, maxY, maxZ), red, green, blue, alpha);
     }
@@ -402,8 +601,85 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
     public void renderSkyEnd() {
     }
 
-    /** Vanilla clouds: drawn by the modern level renderer at the dimension's cloud height (see {@link #renderSky}). */
+    private static final legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation CLOUDS_TEXTURES =
+            new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("textures/environment/clouds.png");
+
+    /**
+     * 1.12.2's clouds, drawn where the caller is drawing. The game's own are the modern level renderer's, so only a mod asks for these: for a sky of its
+     * own seen through something. Like there, a dimension with a cloud renderer gets that one's and one that is no surface world none. {@code pass}: 2, or
+     * the half of a picture for red and cyan glasses.
+     */
     public void renderClouds(float partialTicks, int pass, double x, double y, double z) {
+        if (legacyconnector.v1_12_2.net.minecraftforge.fml.client.FMLClientHandler.instance().renderClouds(cloudTickCounter, partialTicks)) return;
+        World world = Minecraft.mcc$get$world(mc);
+        if (world == null || !World.mcc$get$provider(world).isSurfaceWorld()) return;
+        boolean fancy = Minecraft.mcc$get$gameSettings(mc).shouldRenderClouds() == 2;
+        GlStateManager.disableCull();
+        mc.getTextureManager().bindTexture(CLOUDS_TEXTURES);
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        var colour = world.getCloudColour(partialTicks);
+        float r = (float) colour.x, g = (float) colour.y, b = (float) colour.z;
+        if (pass != 2) {
+            float red = (r * 30.0F + g * 59.0F + b * 11.0F) / 100.0F, green = (r * 30.0F + g * 70.0F) / 100.0F, blue = (r * 30.0F + b * 70.0F) / 100.0F;
+            r = red;
+            g = green;
+            b = blue;
+        }
+        float height = World.mcc$get$provider(world).getCloudHeight() - (float) y + 0.33F;
+        double drift = (float) cloudTickCounter + partialTicks;
+        if (fancy) {
+            GlStateManager.scale(12.0F, 1.0F, 12.0F);
+            // their depth first: of clouds behind clouds only the nearest is mixed with the sky
+            GlStateManager.colorMask(false, false, false, false);
+            mcc$clouds(true, x, z, drift, height, r, g, b);
+            GlStateManager.colorMask(pass != 0, pass != 1, pass != 1, true);
+        }
+        mcc$clouds(fancy, x, z, drift, height, r, g, b);
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+        GlStateManager.disableBlend();
+        GlStateManager.enableCull();
+    }
+
+    private static void mcc$clouds(boolean fancy, double x, double z, double drift, float height, float r, float g, float b) {
+        Tessellator tessellator = Tessellator.getInstance();
+        BufferBuilder buffer = tessellator.getBuffer();
+        buffer.begin(7, DefaultVertexFormats.POSITION_TEX_COLOR);
+        org.kylebeep.legacyconnector.v1_12_2.client.CloudMesh1122.Corners out =
+                (px, py, pz, u, v, cr, cg, cb) -> buffer.pos(px, py, pz).tex(u, v).color(cr, cg, cb, 0.8F).endVertex();
+        if (fancy) org.kylebeep.legacyconnector.v1_12_2.client.CloudMesh1122.fancy(out, x, z, drift, height, r, g, b);
+        else org.kylebeep.legacyconnector.v1_12_2.client.CloudMesh1122.fast(out, x, z, drift, height, r, g, b);
+        tessellator.draw();
+    }
+
+    /**
+     * One tick of the renderer's age. 1.12 also dropped old entries of {@link #damagedBlocks} here; those are the modern renderer's own, and it
+     * drops them itself.
+     */
+    public void updateClouds() {
+        ++cloudTickCounter;
+    }
+
+    /** The direction the entity looks in, turned round for the view from the front. */
+    protected legacyconnector.v1_12_2.org.lwjgl.util.vector.Vector3f getViewVector(Entity entityIn, double partialTicks) {
+        float prevPitch = Entity.mcc$get$prevRotationPitch(entityIn), prevYaw = Entity.mcc$get$prevRotationYaw(entityIn);
+        float pitch = (float) (prevPitch + (Entity.mcc$get$rotationPitch(entityIn) - prevPitch) * partialTicks);
+        float yaw = (float) (prevYaw + (Entity.mcc$get$rotationYaw(entityIn) - prevYaw) * partialTicks);
+        if (legacyconnector.v1_12_2.net.minecraft.client.settings.GameSettings.mcc$get$thirdPersonView(
+                Minecraft.mcc$get$gameSettings(Minecraft.getMinecraft())) == 2) {
+            pitch += 180.0F;
+        }
+        return mcc$viewVector(pitch, yaw);
+    }
+
+    public static legacyconnector.v1_12_2.org.lwjgl.util.vector.Vector3f mcc$viewVector(float pitch, float yaw) {
+        float radians = (float) Math.PI / 180.0F;
+        float cosYaw = legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.cos(-yaw * radians - (float) Math.PI);
+        float sinYaw = legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.sin(-yaw * radians - (float) Math.PI);
+        float cosPitch = -legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.cos(-pitch * radians);
+        float sinPitch = legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.sin(-pitch * radians);
+        return new legacyconnector.v1_12_2.org.lwjgl.util.vector.Vector3f(sinYaw * cosPitch, sinPitch, cosYaw * cosPitch);
     }
 
     /** {@link #damagedBlocks}: the modern renderer's blocks being broken, as 1.12 progress entries. */

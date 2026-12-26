@@ -60,20 +60,36 @@ public final class VersionBridges1710 {
             Wrapped w = e.getValue();
             for (int meta = 0; meta < w.targets.length; meta++) {
                 total++;
-                var modern = VersionBridges.item(w.bridge, w.targets[meta]);
-                if (modern != null && ItemBridge.bindLate(e.getKey(), meta, modern)) bound++;
+                var modern = VersionBridges.bound(w.bridge, w.targets[meta]);
+                if (modern != null && ItemBridge.bindLate(e.getKey(), meta, modern.item(), modern.carriedMeta()) || w.block && VersionBridges.block(w.bridge, w.targets[meta]) != null) bound++;
                 else missing.add(w.bridge.legacyId() + ":" + w.name + ":" + meta);
             }
             ItemBridge.finishLate(e.getKey());
             if (!w.block) continue;
             var stack = ItemBridge.toModern(e.getKey(), 1, 0);
-            if (stack.isEmpty() || !(stack.getItem() instanceof net.minecraft.world.item.BlockItem blockItem)) continue;
-            Block real = BlockBridge.legacyBlock(blockItem.getBlock().defaultBlockState());
+            // a hosted block without an item (a fluid, the other half of a slab) is found by its own id
+            var modernBlock = !stack.isEmpty() && stack.getItem() instanceof net.minecraft.world.item.BlockItem blockItem
+                    && stack.getItem() != net.minecraft.world.item.Items.BARRIER ? blockItem.getBlock() : VersionBridges.block(w.bridge, w.targets[0]);
+            if (modernBlock == null) continue;
+            Block real = BlockBridge.legacyBlock(modernBlock.defaultBlockState());
             if (real == null) continue;
             BlockBridge.aliasName(w.bridge.legacyId() + ":" + w.name, real);
             ItemBridge.aliasBlockItem(real, e.getKey());
         }
         LOG.info("Bridged {} names: {} of {} subtypes bound to hosted items{}", FAMILY, bound, total, missing.isEmpty() ? "" : "; none for " + missing);
+    }
+
+    /**
+     * The item an old static field held (the loader puts this in place of a 1.7.10 add-on's read of the old release's own class,
+     * {@code static} rows of {@code cross-fills.tsv}), by its registered name; null while the bridge is not active, as before its preInit.
+     */
+    public static Item staticItem(String name) {
+        return ItemBridge.byName(name);
+    }
+
+    /** As {@link #staticItem}, for a block. */
+    public static Block staticBlock(String name) {
+        return BlockBridge.byName(name);
     }
 
     /** Whether {@code item} is a bridged name's wrapper. */

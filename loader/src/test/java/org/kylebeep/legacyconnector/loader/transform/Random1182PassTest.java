@@ -92,6 +92,21 @@ class Random1182PassTest {
     }
 
     @Test
+    void aRandomFromASupplierIsConverted() {
+        // FabricBakedModel.emitBlockQuads(.., Supplier<Random> random, ..): only the cast after get() names the type
+        ClassNode n = cls("x/Model", "java/lang/Object");
+        MethodNode m = new MethodNode(Opcodes.ACC_STATIC, "f", "(Ljava/util/function/Supplier;)" + R, null, null);
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        MethodInsnNode get = new MethodInsnNode(Opcodes.INVOKEINTERFACE, "java/util/function/Supplier", "get", "()Ljava/lang/Object;", true);
+        m.instructions.add(get);
+        m.instructions.add(new org.objectweb.asm.tree.TypeInsnNode(Opcodes.CHECKCAST, "java/util/Random"));
+        m.instructions.add(new InsnNode(Opcodes.ARETURN));
+        n.methods.add(m);
+        assertEquals(1, apply(n));
+        assertEquals("supplied", ((MethodInsnNode) get.getNext()).name);
+    }
+
+    @Test
     void injectHandlerIntoMinecraftTakesTheRandomSource() {
         needIndex();
         ClassNode n = cls("x/StructureTemplateMixin", "java/lang/Object");

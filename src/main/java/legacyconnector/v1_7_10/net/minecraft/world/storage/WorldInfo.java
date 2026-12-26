@@ -25,7 +25,7 @@ public class WorldInfo {
     /** A standalone info read from level.dat style data (seed, name, times, spawn, flags): what mods build to inspect a saved world. */
     public WorldInfo(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound nbt) {
         this.world = null;
-        this.mcc$nbt = nbt;
+        this.mcc$nbt = nbt == null ? null : (legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound) nbt.copy(); // 1.7.10 read it; its own changes never reached it
     }
 
     /** A standalone info for new world settings (what a mod's own save handler builds before the first save). */
@@ -41,6 +41,7 @@ public class WorldInfo {
         if (settings.getTerrainType() != null) tag.setString("generatorName", settings.getTerrainType().getWorldTypeName());
         tag.setString("generatorOptions", settings.field_82751_h == null ? "" : settings.field_82751_h);
         tag.setInteger("SpawnY", 64);
+        tag.setBoolean("initialized", false);
         this.mcc$nbt = tag;
     }
 
@@ -85,16 +86,26 @@ public class WorldInfo {
     }
 
     public WorldType getTerrainType() {
+        if (saved() != null) {
+            WorldType type = saved().hasKey("generatorName", 8) ? WorldType.parseWorldType(saved().getString("generatorName")) : null;
+            if (type == null) return WorldType.DEFAULT;
+            return type.isVersioned() ? type.getWorldTypeForGeneratorVersion(saved().hasKey("generatorVersion", 99) ? saved().getInteger("generatorVersion") : 0) : type;
+        }
         Level level = level();
         if (level == null || level.dimension() == Level.OVERWORLD) return mcc$overworldType;
         return WorldType.DEFAULT;
     }
 
     public void setTerrainType(WorldType type) {
-        if (type != null) mcc$overworldType = type;
+        if (type == null) return;
+        if (saved() != null) {
+            saved().setString("generatorName", type.getWorldTypeName());
+            saved().setInteger("generatorVersion", type.getGeneratorVersion());
+        } else mcc$overworldType = type;
     }
 
     public String getGeneratorOptions() {
+        if (saved() != null) return saved().getString("generatorOptions");
         return "";
     }
 
@@ -107,7 +118,8 @@ public class WorldInfo {
 
     /** Renames the world as legacy code sees it ({@link #getWorldName} and the saved {@code LevelName}); the modern level settings keep their own. */
     public void setWorldName(String name) {
-        this.mcc$worldNameOverride = name;
+        if (saved() != null) saved().setString("LevelName", name == null ? "" : name);
+        else this.mcc$worldNameOverride = name;
     }
 
     public String getWorldName() {
@@ -118,7 +130,7 @@ public class WorldInfo {
     }
 
     public long getWorldTime() {
-        if (saved() != null) return saved().getLong("DayTime");
+        if (saved() != null) return saved().hasKey("DayTime", 99) ? saved().getLong("DayTime") : saved().getLong("Time");
         Level level = level();
         return level == null ? 0L : level.getDayTime();
     }
@@ -131,15 +143,21 @@ public class WorldInfo {
 
     /** Sets the world's total tick count (1.7.10's {@code incrementTotalWorldTime}; the game time of the level). */
     public void incrementTotalWorldTime(long time) {
+        if (saved() != null) {
+            saved().setLong("Time", time);
+            return;
+        }
         data(d -> d.setGameTime(time));
     }
 
     public boolean isRaining() {
+        if (saved() != null) return saved().getBoolean("raining");
         Level level = level();
         return level != null && level.isRaining();
     }
 
     public boolean isThundering() {
+        if (saved() != null) return saved().getBoolean("thundering");
         Level level = level();
         return level != null && level.isThundering();
     }
@@ -163,6 +181,10 @@ public class WorldInfo {
     }
 
     public void setRaining(boolean raining) {
+        if (saved() != null) {
+            saved().setBoolean("raining", raining);
+            return;
+        }
         data(d -> {
             d.setRaining(raining);
             if (!raining) d.setClearWeatherTime(0);
@@ -170,10 +192,18 @@ public class WorldInfo {
     }
 
     public void setThundering(boolean thundering) {
+        if (saved() != null) {
+            saved().setBoolean("thundering", thundering);
+            return;
+        }
         data(d -> d.setThundering(thundering));
     }
 
     public void setRainTime(int ticks) {
+        if (saved() != null) {
+            saved().setInteger("rainTime", ticks);
+            return;
+        }
         data(d -> {
             d.setRainTime(ticks);
             if (ticks > 0) d.setClearWeatherTime(0);
@@ -181,20 +211,30 @@ public class WorldInfo {
     }
 
     public void setThunderTime(int ticks) {
+        if (saved() != null) {
+            saved().setInteger("thunderTime", ticks);
+            return;
+        }
         data(d -> d.setThunderTime(ticks));
     }
 
     public int getRainTime() {
+        if (saved() != null) return saved().getInteger("rainTime");
         Level level = level();
         return level instanceof net.minecraft.server.level.ServerLevel l && l.getLevelData() instanceof net.minecraft.world.level.storage.ServerLevelData own ? own.getRainTime() : 0;
     }
 
     public int getThunderTime() {
+        if (saved() != null) return saved().getInteger("thunderTime");
         Level level = level();
         return level instanceof net.minecraft.server.level.ServerLevel l && l.getLevelData() instanceof net.minecraft.world.level.storage.ServerLevelData own ? own.getThunderTime() : 0;
     }
 
     public void setWorldTime(long time) {
+        if (saved() != null) {
+            saved().setLong("DayTime", time);
+            return;
+        }
         weather(l -> l.setDayTime(time));
     }
 
@@ -205,7 +245,8 @@ public class WorldInfo {
     }
 
     public boolean areCommandsAllowed() {
-        if (saved() != null) return !saved().hasKey("allowCommands") || saved().getBoolean("allowCommands");
+        if (saved() != null) return saved().hasKey("allowCommands", 99) ? saved().getBoolean("allowCommands")
+                : getGameType() == legacyconnector.v1_7_10.net.minecraft.world.WorldSettings.GameType.CREATIVE;
         return true;
     }
 
@@ -250,20 +291,37 @@ public class WorldInfo {
 
     /** Whether the world finished its first setup (spawn chosen): a loaded level always has; a mod's own world once it says so. */
     public boolean isInitialized() {
-        if (saved() != null) return saved().getBoolean("initialized");
+        if (saved() != null) return !saved().hasKey("initialized", 99) || saved().getBoolean("initialized");
         return level() != null || mcc$initialized;
     }
 
     public void setServerInitialized(boolean initialized) {
+        if (saved() != null) saved().setBoolean("initialized", initialized);
         this.mcc$initialized = initialized;
     }
 
+    /** A detached info's own rules. */
+    private legacyconnector.v1_7_10.net.minecraft.world.GameRules mcc$rules;
+
     public legacyconnector.v1_7_10.net.minecraft.world.GameRules getGameRulesInstance() {
+        if (saved() != null) {
+            if (mcc$rules == null) {
+                mcc$rules = new legacyconnector.v1_7_10.net.minecraft.world.GameRules();
+                if (saved().hasKey("GameRules", 10)) mcc$rules.readGameRulesFromNBT(saved().getCompoundTag("GameRules"));
+            }
+            return mcc$rules;
+        }
         return legacyconnector.v1_7_10.net.minecraft.world.GameRules.mcc$of(level());
     }
 
     /** Moves the world spawn (the server's shared spawn point). */
     public void setSpawnPosition(int x, int y, int z) {
+        if (saved() != null) {
+            saved().setInteger("SpawnX", x);
+            saved().setInteger("SpawnY", y);
+            saved().setInteger("SpawnZ", z);
+            return;
+        }
         weather(l -> l.setDefaultSpawnPos(new net.minecraft.core.BlockPos(x, y, z), l.getSharedSpawnAngle()));
     }
 
@@ -279,7 +337,9 @@ public class WorldInfo {
         setSpawnPosition(getSpawnX(), getSpawnY(), z);
     }
 
-    /** Forge: extra level.dat compounds (FML's data); none are read from the modern save, mods may set their own. */
+    /** What the coremods' containers found in the level.dat of the running server's world ({@code WorldAccessContainer.readData}). */
+    public static volatile java.util.Map<String, legacyconnector.v1_7_10.net.minecraft.nbt.NBTBase> mcc$properties;
+
     private java.util.Map<String, legacyconnector.v1_7_10.net.minecraft.nbt.NBTBase> mcc$additional;
 
     public void setAdditionalProperties(java.util.Map<String, legacyconnector.v1_7_10.net.minecraft.nbt.NBTBase> properties) {
@@ -287,7 +347,8 @@ public class WorldInfo {
     }
 
     public legacyconnector.v1_7_10.net.minecraft.nbt.NBTBase getAdditionalProperty(String name) {
-        return mcc$additional == null ? null : mcc$additional.get(name);
+        var properties = mcc$additional == null && level() instanceof net.minecraft.server.level.ServerLevel ? mcc$properties : mcc$additional;
+        return properties == null ? null : properties.get(name);
     }
 
     private long mcc$sizeAt;
@@ -322,9 +383,16 @@ public class WorldInfo {
 
     /** The level data as 1.7.10 saved it ({@code level.dat}'s Data compound): a copy of the detached data, or the live world's values. */
     public legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound getNBTTagCompound() {
-        if (saved() != null) return (legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound) saved().copy();
         legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag = new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound();
         tag.setLong("RandomSeed", getSeed());
+        WorldType type = getTerrainType();
+        tag.setString("generatorName", type.getWorldTypeName());
+        tag.setInteger("generatorVersion", type.getGeneratorVersion());
+        tag.setString("generatorOptions", getGeneratorOptions());
+        tag.setInteger("GameType", getGameType().getID());
+        tag.setLong("SizeOnDisk", getSizeOnDisk());
+        tag.setLong("LastPlayed", System.currentTimeMillis());
+        tag.setInteger("version", getSaveVersion());
         tag.setString("LevelName", getWorldName());
         tag.setLong("Time", getWorldTotalTime());
         tag.setLong("DayTime", getWorldTime());
@@ -339,6 +407,8 @@ public class WorldInfo {
         tag.setBoolean("allowCommands", areCommandsAllowed());
         tag.setBoolean("MapFeatures", isMapFeaturesEnabled());
         tag.setBoolean("initialized", isInitialized());
+        tag.setTag("GameRules", getGameRulesInstance().writeGameRulesToNBT());
+        if (saved() != null && saved().hasKey("Player", 10)) tag.setTag("Player", saved().getCompoundTag("Player").copy());
         return tag;
     }
 

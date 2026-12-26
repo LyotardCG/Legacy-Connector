@@ -14,7 +14,8 @@ public class EntityAITradePlayer extends EntityAIBase {
 
     @Override
     public boolean shouldExecute() {
-        if (!villager.isEntityAlive() || villager.isInWater() || villager.mcc$entity == null || !villager.mcc$entity.onGround()) return false;
+        if (!villager.isEntityAlive() || villager.isInWater() || villager.mcc$entity == null || !villager.mcc$entity.onGround()
+                || legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$velocityChanged(villager)) return false;
         EntityPlayer customer = villager.getCustomer();
         return customer != null && villager.getDistanceSqToEntity(customer) <= 16.0D && EntityPlayer.mcc$get$openContainer(customer) != null;
     }

@@ -1,0 +1,55 @@
+# Forge 28 (1.14.4) -> Forge 31 (1.15.2) class renames and moves (old Forge name TAB newer Forge name TAB provenance), applied to a jar's Forge classes before
+# the later stages' Forge rows; composed over the stage chain like forward/1.16.5/forge-classes.tsv. Checked against the Forge 28.2.26 and 31.2.57 universal
+# jars (tools/compat/forge_delta_1144.py lists the Forge 28 classes 1.14.4 jars use that Forge 31 lacks). hand = curated.
+# config: the reloading event got its 1.15 name
+net/minecraftforge/fml/config/ModConfig$ConfigReloading	net/minecraftforge/fml/config/ModConfig$Reloading	hand
+# fml/client/config moved to fml/client/gui (and its widgets to gui/widget)
+net/minecraftforge/fml/client/config/GuiUtils	net/minecraftforge/fml/client/gui/GuiUtils	hand
+net/minecraftforge/fml/client/config/GuiButtonExt	net/minecraftforge/fml/client/gui/widget/ExtendedButton	hand
+net/minecraftforge/fml/client/config/GuiSlider	net/minecraftforge/fml/client/gui/widget/Slider	hand
+net/minecraftforge/fml/client/config/GuiSlider$ISlider	net/minecraftforge/fml/client/gui/widget/Slider$ISlider	hand
+net/minecraftforge/fml/client/config/HoverChecker	net/minecraftforge/fml/client/gui/HoverChecker	hand
+net/minecraftforge/fml/client/config/GuiUnicodeGlyphButton	net/minecraftforge/fml/client/gui/widget/UnicodeGlyphButton	hand
+# events renamed in Forge 29 to 31
+net/minecraftforge/client/event/DrawBlockHighlightEvent	net/minecraftforge/client/event/DrawHighlightEvent	hand
+net/minecraftforge/client/event/DrawBlockHighlightEvent$HighlightBlock	net/minecraftforge/client/event/DrawHighlightEvent$HighlightBlock	hand
+net/minecraftforge/client/event/DrawBlockHighlightEvent$HighlightEntity	net/minecraftforge/client/event/DrawHighlightEvent$HighlightEntity	hand
+# no pose: handlers drew in the GL model-view
+net/minecraftforge/client/event/RenderWorldLastEvent	org/kylebeep/legacyconnector/v1_14_4/client/RenderWorldLast1144	hand
+net/minecraftforge/client/event/RenderSpecificHandEvent	net/minecraftforge/client/event/RenderHandEvent	hand
+net/minecraftforge/event/entity/player/PlayerPickupXpEvent	net/minecraftforge/event/entity/player/PlayerXpEvent$PickupXp	hand
+# removed in Forge 29
+net/minecraftforge/fml/client/event/ConfigChangedEvent	org/kylebeep/legacyconnector/v1_14_4/migrate/ConfigChangedEvent1144	hand
+net/minecraftforge/fml/client/event/ConfigChangedEvent$OnConfigChangedEvent	org/kylebeep/legacyconnector/v1_14_4/migrate/ConfigChangedEvent1144$OnConfigChangedEvent	hand
+net/minecraftforge/fml/client/event/ConfigChangedEvent$PostConfigChangedEvent	org/kylebeep/legacyconnector/v1_14_4/migrate/ConfigChangedEvent1144$PostConfigChangedEvent	hand
+# moved
+net/minecraftforge/client/ForgeIngameGui	net/minecraftforge/client/gui/ForgeIngameGui	hand
+net/minecraftforge/common/crafting/IngredientNBT	net/minecraftforge/common/crafting/NBTIngredient	hand
+net/minecraftforge/common/crafting/IngredientNBT$Serializer	net/minecraftforge/common/crafting/NBTIngredient$Serializer	hand
+# the Forge 28 model system (Forge 31: Minecraft's Transformation, ModelState and geometries): stand-ins in v1_14_4/client/model. Forge patched IModel onto
+# IUnbakedModel, so they are one type; ModelLoaderRegistry2 (loaders a model file names) is Forge 31's ModelLoaderRegistry
+net/minecraftforge/common/model/TRSRTransformation	org/kylebeep/legacyconnector/v1_14_4/client/model/TRSRTransformation1144	hand
+net/minecraftforge/common/model/ITransformation	org/kylebeep/legacyconnector/v1_14_4/client/model/ITransformation1144	hand
+net/minecraftforge/common/model/IModelState	org/kylebeep/legacyconnector/v1_14_4/client/model/IModelState1144	hand
+net/minecraftforge/common/model/IModelPart	org/kylebeep/legacyconnector/v1_14_4/client/model/IModelPart1144	hand
+net/minecraftforge/client/model/BasicState	org/kylebeep/legacyconnector/v1_14_4/client/model/BasicState1144	hand
+net/minecraftforge/client/model/SimpleModelState	org/kylebeep/legacyconnector/v1_14_4/client/model/SimpleModelState1144	hand
+net/minecraftforge/client/model/ModelStateComposition	org/kylebeep/legacyconnector/v1_14_4/client/model/ModelStateComposition1144	hand
+net/minecraftforge/client/model/IModel	net/minecraft/client/resources/model/UnbakedModel	hand
+net/minecraftforge/client/model/IForgeUnbakedModel	net/minecraft/client/resources/model/UnbakedModel	hand
+net/minecraftforge/client/model/ICustomModelLoader	org/kylebeep/legacyconnector/v1_14_4/client/model/ICustomModelLoader1144	hand
+net/minecraftforge/client/model/ModelLoaderRegistry	org/kylebeep/legacyconnector/v1_14_4/client/model/ModelLoaderRegistry1144	hand
+net/minecraftforge/client/model/ModelLoaderRegistry2	org/kylebeep/legacyconnector/v1_18_2/client/model/ModelLoaderRegistry1182	hand
+net/minecraftforge/client/model/PerspectiveMapWrapper	org/kylebeep/legacyconnector/v1_14_4/client/model/PerspectiveMapWrapper1144	hand
+net/minecraftforge/client/model/BakedItemModel	org/kylebeep/legacyconnector/v1_14_4/client/model/BakedItemModel1144	hand
+net/minecraftforge/client/model/ItemLayerModel	org/kylebeep/legacyconnector/v1_14_4/client/model/ItemLayerModel1144	hand
+net/minecraftforge/client/model/pipeline/UnpackedBakedQuad	org/kylebeep/legacyconnector/v1_14_4/client/model/UnpackedBakedQuad1144	hand
+net/minecraftforge/client/model/pipeline/UnpackedBakedQuad$Builder	org/kylebeep/legacyconnector/v1_14_4/client/model/UnpackedBakedQuad1144$Builder	hand
+net/minecraftforge/client/model/animation/TileEntityRendererFast	org/kylebeep/legacyconnector/v1_14_4/client/FastRenderer1144	hand
+net/minecraftforge/client/event/RenderLivingEvent$Specials	org/kylebeep/legacyconnector/v1_14_4/migrate/Specials1144	hand
+net/minecraftforge/client/event/RenderLivingEvent$Specials$Pre	org/kylebeep/legacyconnector/v1_14_4/migrate/Specials1144$Pre	hand
+net/minecraftforge/client/model/ForgeBlockStateV1$Transforms	org/kylebeep/legacyconnector/v1_14_4/client/model/ForgeBlockStateV1144$Transforms	hand
+net/minecraftforge/client/model/ForgeBlockStateV1$TRSRDeserializer	org/kylebeep/legacyconnector/v1_14_4/client/model/ForgeBlockStateV1144$TRSRDeserializer	hand
+net/minecraftforge/client/model/ModelDynBucket	org/kylebeep/legacyconnector/v1_14_4/client/model/ModelDynBucket1144	hand
+# the vertex format Forge 28 baked item and block models in
+net/minecraftforge/client/model/Attributes	org/kylebeep/legacyconnector/v1_14_4/client/model/Attributes1144	hand

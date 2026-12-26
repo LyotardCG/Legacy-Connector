@@ -32,7 +32,54 @@ public final class BlockCalls1201 {
         static final MethodHandle PATHFINDABLE = handle("isPathfindable", boolean.class, BlockState.class, net.minecraft.world.level.pathfinder.PathComputationType.class);
     }
 
+    private static final class ServerHandles {
+        static final MethodHandle DROPS = handle("getDrops", java.util.List.class, BlockState.class, net.minecraft.world.level.storage.loot.LootParams.Builder.class);
+        static final MethodHandle TICK = handle("tick", void.class, BlockState.class, net.minecraft.server.level.ServerLevel.class, BlockPos.class,
+                net.minecraft.util.RandomSource.class);
+        static final MethodHandle RANDOM_TICK = handle("randomTick", void.class, BlockState.class, net.minecraft.server.level.ServerLevel.class, BlockPos.class,
+                net.minecraft.util.RandomSource.class);
+        static final MethodHandle AFTER_BREAK = handle("spawnAfterBreak", void.class, BlockState.class, net.minecraft.server.level.ServerLevel.class, BlockPos.class,
+                net.minecraft.world.item.ItemStack.class, boolean.class);
+    }
+
     private BlockCalls1201() {}
+
+    /** The drops by {@code self}, which need not be the state's block (a mod's ore answers with its base ore's drops for its own state). */
+    @SuppressWarnings("unchecked")
+    public static java.util.List<net.minecraft.world.item.ItemStack> getDrops(BlockBehaviour self, BlockState state,
+            net.minecraft.world.level.storage.loot.LootParams.Builder params) {
+        try {
+            return (java.util.List<net.minecraft.world.item.ItemStack>) (java.util.List<?>) (java.util.List) ServerHandles.DROPS.invokeExact(self, state, params);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    public static void tick(BlockBehaviour self, BlockState state, net.minecraft.server.level.ServerLevel level, BlockPos pos, net.minecraft.util.RandomSource random) {
+        try {
+            ServerHandles.TICK.invokeExact(self, state, level, pos, random);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    public static void randomTick(BlockBehaviour self, BlockState state, net.minecraft.server.level.ServerLevel level, BlockPos pos,
+            net.minecraft.util.RandomSource random) {
+        try {
+            ServerHandles.RANDOM_TICK.invokeExact(self, state, level, pos, random);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    public static void spawnAfterBreak(BlockBehaviour self, BlockState state, net.minecraft.server.level.ServerLevel level, BlockPos pos,
+            net.minecraft.world.item.ItemStack tool, boolean experience) {
+        try {
+            ServerHandles.AFTER_BREAK.invokeExact(self, state, level, pos, tool, experience);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
 
     private static MethodHandle handle(String name, Class<?> result, Class<?>... params) {
         try {

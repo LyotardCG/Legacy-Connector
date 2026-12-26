@@ -63,6 +63,26 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
         });
     }
 
+    /**
+     * Calls the renderer. In the hand it goes through Forge's {@code renderEquippedItem}, which gave it a matrix of its own above the hand's:
+     * bows with a hold of their own pop that one first and turn the hand's.
+     */
+    static void draw(IItemRenderer renderer, ItemRenderType type, ItemStack view, boolean inHand, Object... data) {
+        if (inHand) {
+            legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient.renderEquippedItem(type, renderer, (RenderBlocks) data[0],
+                    (legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase) data[1], view);
+        } else {
+            renderer.renderItem(type, view, data);
+        }
+    }
+
+    /** Whom an {@code EQUIPPED} renderer is told the item is held by: 1.7.10 passed the entity drawn, a mob too; the player when none is known. */
+    private static legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase holder() {
+        net.minecraft.world.entity.LivingEntity holder = HeldItemHolder.current();
+        if (holder == null) holder = Minecraft.getInstance().player;
+        return EntityBridge.wrap(holder) instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase living ? living : null;
+    }
+
     private void renderLegacy(net.minecraft.world.item.ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers,
             int light, int overlay) {
         ItemStack view = ItemStack.mcc$wrap(stack);
@@ -86,7 +106,17 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             renderer = MinecraftForgeClient.getItemRenderer(view, type);
         }
         if (renderer == null) {
-            renderIcon(view, pose, buffers, light, overlay);
+            if (context != ItemDisplayContext.GUI) {
+                renderIcon(view, pose, buffers, light, overlay);
+                return;
+            }
+            // RenderItem drew a slot's icon with lighting off; lit it took half the light
+            Object slot = RenderContext.beginSlotItem(false);
+            try {
+                renderIcon(view, pose, buffers, light, overlay);
+            } finally {
+                RenderContext.endSlotItem(slot);
+            }
             return;
         }
         if (context == ItemDisplayContext.GUI && LOGGED.add("gui-pose:" + renderer.getClass().getName())) {
@@ -102,8 +132,10 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
         try {
         synchronized (renderer) {
         pose.pushPose();
+        boolean outerCull = RenderContext.cull();
         RenderContext.beginItem(pose, buffers, light, overlay);
         try {
+            RenderContext.setCull(culls(context, view, outerCull));
             // 1.7.10's RenderItem / ItemRenderer bound the stack's sprite sheet (blocks or items atlas) before calling an IItemRenderer, so
             // renderers that never bind one (CoFH's cells, tesseracts: RenderUtils.preItemRender only sets blend and light) drew on it. Without
             // this they drew on whatever the thread's state still held: nothing at first, then the texture the previous item's renderer left
@@ -125,6 +157,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             }
             Object[] data;
             boolean flatInventory = false;
+            boolean inHand = false; // the pose is 1.7.10's hand: Forge's renderEquippedItem goes on from there
             switch (type) {
                 case INVENTORY -> {
                     if (helper(renderer, type, view, ItemRendererHelper.INVENTORY_BLOCK)) {
@@ -152,14 +185,14 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
                 }
                 default -> {
                     if (context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) {
-                        ThirdPersonPose.apply(pose, stack, view.getItem(), helper(renderer, type, view, ItemRendererHelper.BLOCK_3D),
-                                helper(renderer, type, view, ItemRendererHelper.EQUIPPED_BLOCK));
+                        ThirdPersonPose.apply(pose, stack, view.getItem(), helper(renderer, type, view, ItemRendererHelper.BLOCK_3D));
+                        inHand = true;
                     }
                     if (context == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND) {
-                        FirstPersonPose.apply(pose, helper(renderer, type, view, ItemRendererHelper.EQUIPPED_BLOCK));
+                        inHand = FirstPersonPose.apply(pose);
                         legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().entityRenderer.itemRenderer.mcc$setEquipped(FirstPersonPose.equipProgress());
                     }
-                    data = new Object[] {renderBlocks, Minecraft.getInstance().player == null ? null : EntityBridge.wrap(Minecraft.getInstance().player)};
+                    data = new Object[] {renderBlocks, holder()};
                 }
             }
             // a renderer that is also a block handler (CodeChickenLib models keep their draw state in statics: Thermal Dynamics' ducts) is not
@@ -168,7 +201,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             // sheets of Reika's items took only the ambient light of the slot's flat lighting and came out darker than in 1.7.10
             boolean lightingBefore = RenderContext.isLightingEnabled();
             if (flatInventory) RenderContext.setLighting(false);
-            if (context == ItemDisplayContext.GUI) RenderContext.beginSlotItem();
+            Object slot = context == ItemDisplayContext.GUI ? RenderContext.beginSlotItem(!flatInventory) : null;
             try {
                 ItemDrawHooks.before(view);
                 boolean audit = org.kylebeep.legacyconnector.core.degraded.RenderAudit.sampling(renderer.getClass());
@@ -176,20 +209,21 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
                 Object outerDrawing = DRAWING.get();
                 DRAWING.set(type == ItemRenderType.INVENTORY ? view.getItem() : outerDrawing);
                 try {
-                    renderer.renderItem(type, view, data);
+                    draw(renderer, type, view, inHand, data);
                 } finally {
                     DRAWING.set(outerDrawing);
                 }
                 if (audit) org.kylebeep.legacyconnector.core.degraded.RenderAudit.sampled("item", renderer.getClass(), RenderContext.quadCount() - quads0, RenderContext.texture());
             } finally {
+                if (context == ItemDisplayContext.GUI) RenderContext.endSlotItem(slot);
                 if (flatInventory) RenderContext.setLighting(lightingBefore);
-                if (context == ItemDisplayContext.GUI) RenderContext.endSlotItem();
             }
         } catch (RuntimeException | LinkageError e) {
             // a broken legacy renderer must not take the inventory down
             logOnce(renderer.getClass().getName(), e);
         } finally {
             RenderContext.setFlatSlot(null);
+            RenderContext.setCull(outerCull); // an item drawn inside a legacy screen or tile renderer leaves its state alone
             RenderContext.endItem();
             pose.popPose();
         }
@@ -239,7 +273,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
                 legacyHolder = (legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer) org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(holder);
                 if (holder.isUsingItem()) {
                     usingItem = ItemStack.mcc$wrap(holder.getUseItem());
-                    useRemaining = holder.getUseItemRemainingTicks();
+                    useRemaining = org.kylebeep.legacyconnector.client.ItemUseFrame.remaining(holder);
                 }
             }
             for (int pass = 0; pass < passes; pass++) {
@@ -260,6 +294,31 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
         }
     }
 
+    /**
+     * GL_CULL_FACE as 1.7.10 had it when an item renderer or a block handler started: on in slots, in the first-person hand, for dropped items and in
+     * item frames ({@code EntityRenderer.renderWorld} switched it on, nothing on those paths off). {@code RendererLivingEntity.doRender} switched it
+     * off around an entity and what it holds or wears; there {@code ItemRenderer.renderItem} switched it on again only for a block of a render
+     * pass other than 0. NONE is legacy code calling {@code ItemRenderer.renderItem} itself: the caller's state, with the same exception.
+     */
+    static boolean culls(ItemDisplayContext context, int blockRenderPass, boolean outer) {
+        return switch (context) {
+            case THIRD_PERSON_LEFT_HAND, THIRD_PERSON_RIGHT_HAND, HEAD -> blockRenderPass != 0;
+            case NONE -> outer || blockRenderPass != 0;
+            default -> true;
+        };
+    }
+
+    private static boolean culls(ItemDisplayContext context, ItemStack view, boolean outer) {
+        int pass = 0;
+        try {
+            var block = legacyconnector.v1_7_10.net.minecraft.block.Block.getBlockFromItem(view.getItem());
+            if (block != null) pass = block.getRenderBlockPass();
+        } catch (RuntimeException | LinkageError e) {
+            logOnce(view.getItem().getClass().getName() + "#pass", e);
+        }
+        return culls(context, pass, outer);
+    }
+
     /** A block drawn by an ISimpleBlockRenderingHandler, in inventories/hands/drops (3D handlers only). */
     private boolean renderIsbrhItem(legacyconnector.v1_7_10.net.minecraft.item.ItemBlock ib, ItemStack view, ItemDisplayContext context,
             PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
@@ -270,14 +329,17 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
         } catch (RuntimeException | LinkageError e) {
             return false;
         }
+        if (legacyconnector.v1_7_10.net.minecraft.client.renderer.RenderBlocks.mcc$hasItemShape(renderId)) return false; // the game's own shape, no handler was asked
         var handler = legacyconnector.v1_7_10.cpw.mods.fml.client.registry.RenderingRegistry.mcc$blockHandler(renderId);
         if (handler == null) return false;
         boolean itemLock = RenderContext.holdItemLock(); // capture lock first, then the renderer's monitor (RenderContext.holdItemLock)
         try {
         synchronized (handler) {
         pose.pushPose();
+        boolean outerCull = RenderContext.cull();
         RenderContext.beginItem(pose, buffers, light, overlay);
         try {
+            RenderContext.setCull(culls(context, view, outerCull));
             if (!handler.shouldRender3DInInventory(renderId)) return false;
             RenderContext.bindTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
             // 1.4.7/1.5.2: Forge bound the block's own sprite sheet before an inventory handler ran; one that draws raw sheet UVs itself (Applied
@@ -294,7 +356,12 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
             if (debug) RenderContext.setBounds(new double[] {1e9, 1e9, 1e9, -1e9, -1e9, -1e9});
             if (renderBlocks.useInventoryTint) legacyconnector.v1_7_10.net.minecraft.client.renderer.RenderBlocks.mcc$inventoryTint(block, view.getItemDamage(), 1.0F);
             itemBounds(block);
-            handler.renderInventoryBlock(block, view.getItemDamage(), renderId, renderBlocks); // RenderItem passed the damage, not getMetadata (Factorization's ItemBlock answers 15 for every subtype)
+            Object slot = context == ItemDisplayContext.GUI ? RenderContext.beginSlotItem(true) : null;
+            try {
+                handler.renderInventoryBlock(block, view.getItemDamage(), renderId, renderBlocks); // RenderItem passed the damage, not getMetadata (Factorization's ItemBlock answers 15 for every subtype)
+            } finally {
+                if (context == ItemDisplayContext.GUI) RenderContext.endSlotItem(slot);
+            }
             if (debug) {
                 var b = RenderContext.bounds();
                 RenderContext.setBounds(null);
@@ -309,6 +376,7 @@ public class LegacyItemRenderer extends BlockEntityWithoutLevelRenderer {
         } finally {
             RenderContext.setSheet(null);
             RenderContext.setFlatSlot(null);
+            RenderContext.setCull(outerCull); // an item drawn inside a legacy screen or tile renderer leaves its state alone
             RenderContext.endItem();
             pose.popPose();
         }

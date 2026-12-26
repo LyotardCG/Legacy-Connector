@@ -8,6 +8,7 @@ import java.util.function.Supplier;
 import legacyconnector.v1_7_10.net.minecraft.world.WorldType;
 import net.minecraft.resources.ResourceLocation;
 import org.kylebeep.legacyconnector.core.worldgen.LegacyWorldPresetPack;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Legacy mod world types (Biomes O' Plenty's "BIOMESOP", ...) as 1.21 world presets, listed on the Create World
@@ -33,7 +34,7 @@ public final class LegacyWorldPresets {
     /** True when the type brings its own terrain generator ({@code getChunkGenerator} overridden): worlds of the type generate with the mod's. */
     public static boolean hasOwnGenerator(WorldType t) {
         try {
-            return t.getClass().getMethod("getChunkGenerator", legacyconnector.v1_7_10.net.minecraft.world.World.class, String.class)
+            return Declared.publicMethod(t.getClass(), "getChunkGenerator", legacyconnector.v1_7_10.net.minecraft.world.World.class, String.class)
                     .getDeclaringClass() != WorldType.class;
         } catch (ReflectiveOperationException | LinkageError e) {
             return false;

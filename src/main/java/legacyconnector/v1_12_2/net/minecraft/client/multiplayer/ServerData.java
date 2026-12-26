@@ -19,6 +19,8 @@ public class ServerData {
     private ServerResourceMode resourceMode = ServerResourceMode.PROMPT;
     private String serverIcon;
     private boolean lanServer;
+    /** Whether {@link #version} is what the server said. */
+    public boolean mcc$answered;
 
     public ServerData(String name, String ip, boolean isLan) {
         this.serverName = name;
@@ -109,6 +111,8 @@ public class ServerData {
         populationInfo = modern.status == null ? null : org.kylebeep.legacyconnector.v1_12_2.client.ClientGui1122.legacyText(modern.status);
         pingToServer = modern.ping;
         version = modern.protocol;
+        mcc$answered = modern.state() == net.minecraft.client.multiplayer.ServerData.State.SUCCESSFUL
+                || modern.state() == net.minecraft.client.multiplayer.ServerData.State.INCOMPATIBLE;
         gameVersion = modern.version == null ? gameVersion : modern.version.getString();
         if (modern.playerList != null && !modern.playerList.isEmpty()) {
             StringBuilder sb = new StringBuilder();

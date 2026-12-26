@@ -134,6 +134,7 @@ public final class StructureSpacing1165 {
     /** The placement with the 1.16 grid, the rest of it kept; null when the grid is 1.21's already or does not fit the placement's kind. */
     static StructurePlacement placement(StructurePlacement placement, Parts a, JsonObject grid) {
         int salt = intOf(grid, "salt", a.salt());
+        if (placement instanceof org.kylebeep.legacyconnector.v1_15_2.migrate.FeatureChunkPlacement1152) return null;   // the structure's own cells
         if (placement instanceof RandomSpreadStructurePlacement r && grid.has("spacing")) {
             int spacing = Math.max(1, intOf(grid, "spacing", r.spacing()));
             int separation = Math.max(0, Math.min(intOf(grid, "separation", r.separation()), spacing - 1));

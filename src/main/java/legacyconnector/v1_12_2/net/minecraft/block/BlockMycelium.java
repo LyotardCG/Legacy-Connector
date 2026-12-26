@@ -62,4 +62,15 @@ public class BlockMycelium extends Block {
     protected BlockStateContainer createBlockState() {
         return new BlockStateContainer(this, SNOWY);
     }
+
+    /** Spores over the top. */
+    @Override
+    public void randomDisplayTick(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState stateIn, legacyconnector.v1_12_2.net.minecraft.world.World worldIn,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, java.util.Random rand) {
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaSwap1122.superToVanilla(this)) return; // a swapped vanilla block's super call
+        if (rand.nextInt(10) == 0) {
+            worldIn.spawnParticle(legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.TOWN_AURA, pos.getX() + rand.nextFloat(), pos.getY() + 1.1F, pos.getZ() + rand.nextFloat(),
+                    0.0D, 0.0D, 0.0D);
+        }
+    }
 }

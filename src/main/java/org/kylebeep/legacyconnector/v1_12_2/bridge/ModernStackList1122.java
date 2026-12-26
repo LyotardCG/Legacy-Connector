@@ -14,6 +14,18 @@ public final class ModernStackList1122 extends NonNullList<ItemStack> {
         super(new Slots(modern), ItemStack.EMPTY);
     }
 
+    /**
+     * Saved items into a tile entity's list. In 1.12.2 the list was a new one by then: the slots of a view that the data does not name are emptied,
+     * or what lay in the block before would stay beside what is loaded. Data without an item list leaves a view as it is.
+     */
+    public static void load(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag, NonNullList<ItemStack> list) {
+        if (list instanceof ModernStackList1122) {
+            if (!tag.hasKey("Items", 9)) return;
+            for (int i = 0; i < list.size(); i++) if (!list.get(i).isEmpty()) list.set(i, ItemStack.EMPTY);
+        }
+        legacyconnector.v1_12_2.net.minecraft.inventory.ItemStackHelper.loadAllItems(tag, list);
+    }
+
     private static final class Slots extends AbstractList<ItemStack> {
         private final net.minecraft.world.Container modern;
 

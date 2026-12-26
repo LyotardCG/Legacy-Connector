@@ -63,6 +63,7 @@ public final class ClientGuiB173 implements GuiDrawB173.Sink {
     /** Legacy drawing goes into {@code g} until {@link #end}. */
     public static void begin(GuiGraphics g) {
         graphics = g;
+        legacyconnector.vb1_7_3.net.minecraft.client.render.Tessellator.mcc$offset(null);
         red = green = blue = alpha = 1.0F;
         backgroundBounds=null;background=null;
         texture2d = true;depthOff = false;matrixMode = 5888;orthoSx = orthoSy = 1;orthoTx = orthoTy = 0;overlay = false;overlayStandard = java.util.Set.of();
@@ -422,6 +423,16 @@ public final class ClientGuiB173 implements GuiDrawB173.Sink {
         for (String path : new String[] {"/gui/icons.png", "/gui/gui.png", "/gui/container.png", "/gui/crafting.png", "/gui/trap.png", "/gui/inventory.png", "/gui/furnace.png"}) {
             BufferedImage image = vanillaSheet(path);
             if (image != null) sheets.put(path.substring("/gui/".length()), image);
+        }
+        return sheets;
+    }
+
+    /** The biped skins of {@code MobTexturesB173.MOB_SHEETS} in Beta's layout, by their b1.7.3 path. */
+    public static java.util.Map<String, BufferedImage> mobSheets() {
+        var sheets = new java.util.LinkedHashMap<String, BufferedImage>();
+        for (var sheet : org.kylebeep.legacyconnector.vb1_7_3.MobTexturesB173.MOB_SHEETS.entrySet()) {
+            BufferedImage image = vanilla(sheet.getValue());
+            if (image != null) sheets.put(sheet.getKey(), org.kylebeep.legacyconnector.vb1_7_3.MobTexturesB173.upperHalf(image));
         }
         return sheets;
     }

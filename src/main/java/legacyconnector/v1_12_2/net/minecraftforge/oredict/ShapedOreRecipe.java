@@ -114,7 +114,15 @@ public class ShapedOreRecipe extends ShapedRecipes {
 
     /** 1.11.2's grid: per slot the stack, the ore's stacks (a list) or null for an empty slot. */
     public Object[] getInput() {
-        var ings = getIngredients();
+        return mcc$objects(getIngredients());
+    }
+
+    /** The field {@code input} as it was up to 1.11.2, the same grid (a copy). Not through {@link #getInput}, which a recipe may answer with the field. */
+    public static Object[] mcc$legacyGrid(ShapedOreRecipe recipe) {
+        return mcc$objects(recipe.input);
+    }
+
+    private static Object[] mcc$objects(NonNullList<Ingredient> ings) {
         Object[] out = new Object[ings.size()];
         for (int i = 0; i < out.length; i++) out[i] = mcc$legacyInput(ings.get(i));
         return out;

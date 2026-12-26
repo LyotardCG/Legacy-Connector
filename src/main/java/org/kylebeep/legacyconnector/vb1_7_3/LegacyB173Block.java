@@ -16,6 +16,7 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * The modern block of a b1.7.3 mod block. The legacy 4-bit metadata is one property {@link #META} (as for 1.12.2); hardness, resistance,
@@ -38,6 +39,7 @@ public class LegacyB173Block extends net.minecraft.world.level.block.Block imple
         this.shape = shapeOf(legacy);
         this.ownHarvest = overrides(legacy, "afterBreak", World.class, legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerEntity.class,
                 int.class, int.class, int.class, int.class);
+        this.ownDrops = overrides(legacy, "dropStacks", World.class, int.class, int.class, int.class, int.class, float.class);
         registerDefaultState(stateDefinition.any().setValue(META, 0));
     }
 
@@ -90,10 +92,13 @@ public class LegacyB173Block extends net.minecraft.world.level.block.Block imple
         builder.add(META);
     }
 
-    /** Render type -1 is drawn by the tile entity renderer (signs), not as a block model. */
+    /**
+     * Render type -1 is drawn by the tile entity renderer (signs), not as a block model. Beta's renderer drew types 0 to 17 and asked ModLoader for the
+     * others, so any other number without a mod's renderer (-2, an unregistered id) draws nothing either.
+     */
     @Override public net.minecraft.world.level.block.RenderShape getRenderShape(BlockState state){
         int type=legacy.getRenderType();
-        return type==-1?net.minecraft.world.level.block.RenderShape.INVISIBLE:super.getRenderShape(state);
+        return type<0||type>17&&!BlockRenderB173.hasRenderer(type)?net.minecraft.world.level.block.RenderShape.INVISIBLE:super.getRenderShape(state);
     }
 
     @Override
@@ -101,7 +106,7 @@ public class LegacyB173Block extends net.minecraft.world.level.block.Block imple
         if (ownRaycast() && context instanceof net.minecraft.world.phys.shapes.EntityCollisionContext entityContext
                 && entityContext.getEntity() instanceof net.minecraft.world.entity.player.Player player && level instanceof net.minecraft.world.level.Level l) {
             VoxelShape part = targetedPart(l, pos, player);
-            if (part != null) return part;
+            if (part != null) return targeted(part, l, pos, context);
         }
         // Beta's empty bucket traced with liquids on (canCollideCheck(meta, true)): a mod fluid's source is hit, its flowing parts are not
         if (context instanceof net.minecraft.world.phys.shapes.EntityCollisionContext entityContext
@@ -112,7 +117,27 @@ public class LegacyB173Block extends net.minecraft.world.level.block.Block imple
             call("canCollideCheck", () -> liquid[0] = !legacy.hasCollision(meta, false) && legacy.hasCollision(meta, true));
             if (liquid[0]) return Shapes.block();
         }
-        return queryShape(state,level,pos,false);
+        VoxelShape shape = queryShape(state,level,pos,false);
+        return level instanceof net.minecraft.world.level.Level l ? targeted(shape, l, pos, context) : shape;
+    }
+
+    /**
+     * A selection box larger than the block's cell (each block of a multi-block answers the whole one) for a player's look: the click names the cell the
+     * look meets the box in, see {@link org.kylebeep.legacyconnector.core.WholeBox}.
+     */
+    private VoxelShape targeted(VoxelShape shape, net.minecraft.world.level.Level level, BlockPos pos, CollisionContext context) {
+        if (shape.isEmpty() || !selectedBoxOverridden() || !(context instanceof net.minecraft.world.phys.shapes.EntityCollisionContext entityContext)
+                || !(entityContext.getEntity() instanceof net.minecraft.world.entity.player.Player player)) return shape;
+        var box = shape.bounds().move(pos);
+        if (!org.kylebeep.legacyconnector.core.WholeBox.leaves(box, pos)) return shape;
+        var eye = player.getEyePosition();
+        var end = eye.add(player.getViewVector(1.0F).scale(player.blockInteractionRange() + 1.0));
+        return org.kylebeep.legacyconnector.core.WholeBox.target(box, pos, eye, end, met -> {
+            var other = level.getBlockState(met);
+            if (!other.is(this)) return false;
+            var its = queryShape(other, level, met, false);
+            return !its.isEmpty() && org.kylebeep.legacyconnector.core.WholeBox.same(its.bounds().move(met), box);
+        });
     }
 
     private Boolean selectedBoxOverridden;
@@ -162,6 +187,16 @@ public class LegacyB173Block extends net.minecraft.world.level.block.Block imple
                 legacy.minX = bounds[0]; legacy.minY = bounds[1]; legacy.minZ = bounds[2]; legacy.maxX = bounds[3]; legacy.maxY = bounds[4]; legacy.maxZ = bounds[5];
             }
         }
+    }
+    /**
+     * Beta's smooth light had no factor of its own: it averaged the brightness of the blocks around, read from the light inside each. A block that
+     * lets no light in (stairs of a mod too, whose opacity is 255) was black there, unless it shone; every other one was as bright as the air.
+     */
+    @Override protected float getShadeBrightness(BlockState state,BlockGetter level,BlockPos pos) {
+        return legacy==null?super.getShadeBrightness(state,level,pos):shade(Block.BLOCKS_LIGHT_OPACITY[legacy.id],Block.BLOCKS_LIGHT_LUMINANCE[legacy.id]);
+    }
+    static float shade(int opacity,int luminance) {
+        return opacity>=15&&luminance<=0?0.2F:1.0F;
     }
     @Override protected int getLightBlock(BlockState state,BlockGetter level,BlockPos pos) {
         // Beta's opacity table is independent of the opaque-cube flag (glass and leaves may absorb one level).
@@ -242,6 +277,7 @@ public class LegacyB173Block extends net.minecraft.world.level.block.Block imple
 
     private static final ThreadLocal<int[]> PLACED_SIDE = new ThreadLocal<>();
     private final boolean ownHarvest;
+    private final boolean ownDrops;
 
     private boolean ownHarvest() {
         return ownHarvest;
@@ -249,7 +285,7 @@ public class LegacyB173Block extends net.minecraft.world.level.block.Block imple
 
     private static boolean overrides(Block legacy, String name, Class<?>... params) {
         try {
-            return legacy.getClass().getMethod(name, params).getDeclaringClass() != Block.class;
+            return Declared.publicMethod(legacy.getClass(), name, params).getDeclaringClass() != Block.class;
         } catch (NoSuchMethodException | RuntimeException | LinkageError e) {
             return false;
         }
@@ -260,6 +296,19 @@ public class LegacyB173Block extends net.minecraft.world.level.block.Block imple
         World w = World.mcc$wrap(level);
         legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$use(w);
         return w;
+    }
+
+    /** The hosted block that a write of id and metadata removes and adds again: the same one with other metadata; else null. */
+    public static LegacyB173Block placedAgain(BlockState previous, BlockState next) {
+        return previous != next && next.getBlock() instanceof LegacyB173Block block && previous.is(block) && !previous.getValue(META).equals(next.getValue(META)) ? block : null;
+    }
+
+    public void mcc$removedFor(net.minecraft.world.level.Level level, BlockPos pos) {
+        call("onBlockRemoval", () -> legacy.onBreak(view(level), pos.getX(), pos.getY(), pos.getZ()));
+    }
+
+    public void mcc$addedFor(net.minecraft.world.level.Level level, BlockPos pos) {
+        call("onBlockAdded", () -> legacy.onPlaced(view(level), pos.getX(), pos.getY(), pos.getZ()));
     }
 
     /** Runs a legacy callback; failures are logged for the first few times per block and otherwise ignored, as a broken hook would be. */
@@ -321,7 +370,9 @@ public class LegacyB173Block extends net.minecraft.world.level.block.Block imple
     static int neighborId(net.minecraft.world.level.block.Block reportedSource,BlockState current) {
         // Modern setBlock reports the OLD block to its neighbours; Beta reported the newly placed id.
         // Keep explicit removal-source notifications (notably power sources) when the cell is now empty.
-        return BlocksB173.legacyId(current.isAir()?reportedSource.defaultBlockState():current);
+        int id=BlocksB173.legacyId(current.isAir()?reportedSource.defaultBlockState():current);
+        // a liquid that reaches a cell notified its neighbours as the flowing block; it became the still one without a word when it settled
+        return (id==9||id==11)&&!current.getFluidState().isEmpty()&&!current.getFluidState().isSource()?id-1:id;
     }
 
     @Override
@@ -469,6 +520,11 @@ public class LegacyB173Block extends net.minecraft.world.level.block.Block imple
             // flushed inside, while the server knows the player's client applies this motion itself
             try { call("onEntityCollidedWithBlock", () -> legacy.onEntityCollision(world, pos.getX(), pos.getY(), pos.getZ(), view)); }
             finally { EntityViewsB173.flush(); }
+            if (view != null && view.slowed) {
+                // Beta's web flag: the entity's next move is slowed, once
+                view.slowed = false;
+                entity.makeStuckInBlock(net.minecraft.world.level.block.Blocks.COBWEB.defaultBlockState(), new net.minecraft.world.phys.Vec3(0.25D, 0.05D, 0.25D));
+            }
         }
     }
 
@@ -590,13 +646,25 @@ public class LegacyB173Block extends net.minecraft.world.level.block.Block imple
         }
     }
 
+    /**
+     * What the block drops: b1.7.3's {@code dropBlockAsItemWithChance}, a mod's own when it has one (IndustrialCraft's resin beside the rubber wood, a
+     * plant that drops nothing). An explosion left each stack with a chance of 0.3.
+     */
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         int meta = state.getValue(META);
+        float chance = params.getOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.EXPLOSION_RADIUS) == null ? 1.0F : 0.3F;
+        var origin = params.getOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN);
+        if (ownDrops && origin != null) {
+            BlockPos pos = BlockPos.containing(origin);
+            World w = view(params.getLevel());
+            return World.mcc$collectDrops(() -> call("dropBlockAsItemWithChance", () -> legacy.dropStacks(w, pos.getX(), pos.getY(), pos.getZ(), meta, chance)));
+        }
         List<ItemStack> out = new ArrayList<>(1);
         try {
             int count = legacy.getDroppedItemCount(RANDOM);
             for (int i = 0; i < count; i++) {
+                if (chance < 1.0F && RANDOM.nextFloat() > chance) continue;
                 int id = legacy.getDroppedItemId(meta, RANDOM);
                 if (id <= 0) continue;
                 ItemStack stack = StacksB173.toModern(id, 1, legacy.getDroppedItemMeta(meta));

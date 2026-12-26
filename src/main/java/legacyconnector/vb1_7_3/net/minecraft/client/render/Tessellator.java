@@ -14,12 +14,16 @@ public class Tessellator {
     private static final class Capture {
         final List<Vertex> vertices=new ArrayList<>();
         final List<RendererContextB173.Normal> normals=new ArrayList<>();
-        int mode=7;double u,v,x,y,z;int color=-1;float nx,ny,nz;boolean hasNormals;String sheet;boolean untextured;
+        int mode=7;double u,v;int color=-1;float nx,ny,nz;boolean hasNormals;String sheet;boolean untextured;
     }
     private static final ThreadLocal<Capture> CAPTURE=new ThreadLocal<>();
     public Tessellator(){}
     public Tessellator(int size){}
-    public static void beginCapture(){CAPTURE.set(new Capture());}
+    /** {@code setOffset}: stays through start and draw, as the fields of Beta's one tessellator did. Each capture and each renderer scope starts without one. */
+    private static final ThreadLocal<double[]> OFFSET=ThreadLocal.withInitial(()->new double[3]);
+    /** Puts another offset in place (null: none) and returns the one before. */
+    public static double[] mcc$offset(double[] offset){var before=OFFSET.get();OFFSET.set(offset==null?new double[3]:offset);return before;}
+    public static void beginCapture(){mcc$offset(null);CAPTURE.set(new Capture());}
     /** The quads drawn while a display list compiles (glNewList ... glEndList); each start/draw pair inside adds its quads here instead of drawing. */
     private static final ThreadLocal<List<Vertex>> LIST=new ThreadLocal<>();
     public static void beginListCapture(){LIST.set(new ArrayList<>());CAPTURE.set(new Capture());}
@@ -80,7 +84,7 @@ public class Tessellator {
     }}
     public void texture(double u,double v){var c=CAPTURE.get();if(c!=null){c.u=u;c.v=v;}}
     public void vertex(double x,double y,double z,double u,double v){texture(u,v);vertex(x,y,z);}
-    public void vertex(double x,double y,double z){var c=CAPTURE.get();if(c!=null){c.vertices.add(new Vertex(x+c.x,y+c.y,z+c.z,c.u,c.v,c.color,c.untextured?UNTEXTURED:c.sheet));if(RendererContextB173.active())c.normals.add(new RendererContextB173.Normal(c.nx,c.ny,c.nz));}}
+    public void vertex(double x,double y,double z){var c=CAPTURE.get();if(c!=null){var o=OFFSET.get();c.vertices.add(new Vertex(x+o[0],y+o[1],z+o[2],c.u,c.v,c.color,c.untextured?UNTEXTURED:c.sheet));if(RendererContextB173.active())c.normals.add(new RendererContextB173.Normal(c.nx,c.ny,c.nz));}}
     public void color(float r,float g,float b){color(r,g,b,1);}
     public void color(float r,float g,float b,float a){color((int)(r*255),(int)(g*255),(int)(b*255),(int)(a*255));}
     public void color(int r,int g,int b){color(r,g,b,255);}
@@ -89,7 +93,10 @@ public class Tessellator {
     public void color(int rgb){color(rgb,255);}
     public void color(int rgb,int a){color((rgb>>16)&255,(rgb>>8)&255,rgb&255,a);}
     public void disableColor(){}
-    public void normal(float x,float y,float z){var c=CAPTURE.get();if(c!=null){c.hasNormals=true;c.nx=x;c.ny=y;c.nz=z;}}
-    public void setOffset(double x,double y,double z){var c=CAPTURE.get();if(c!=null){c.x=x;c.y=y;c.z=z;}}
-    public void translate(float x,float y,float z){var c=CAPTURE.get();if(c!=null){c.x+=x;c.y+=y;c.z+=z;}}
+    /** As Beta packed it into three bytes: x times 128, which turns exactly 1 into -1 (such a face is lit like the opposite one), and a negative x or y also sets the bits above it. */
+    public void normal(float x,float y,float z){var c=CAPTURE.get();if(c!=null){
+        int packed=(byte)(int)(x*128F)|(byte)(int)(y*127F)<<8|(byte)(int)(z*127F)<<16;
+        c.hasNormals=true;c.nx=(byte)packed/127F;c.ny=(byte)(packed>>8)/127F;c.nz=(byte)(packed>>16)/127F;}}
+    public void setOffset(double x,double y,double z){OFFSET.set(new double[]{x,y,z});}
+    public void translate(float x,float y,float z){var o=OFFSET.get();OFFSET.set(new double[]{o[0]+x,o[1]+y,o[2]+z});}
 }

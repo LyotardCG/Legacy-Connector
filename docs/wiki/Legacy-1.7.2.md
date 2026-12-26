@@ -1,7 +1,7 @@
 # Legacy 1.7.2 (Forge 10.12.x): design and results
 
 Minecraft 1.7.2 support, added on the maintainer's request on 2026-12-13 ("should be easy"; outside the order of the [Version roadmap](Version-Roadmap.md)). Back to [Home](Home.md).
-Status: **alpha, on by default (`versions.minecraft172=false` turns it off)**. Offline link checks only (the headless server run did not finish); nothing was played in a game client.
+Status: **alpha, on by default (`versions.minecraft172=false` turns it off)**. Checked offline and in one headless server run (below); nothing was played in a game client.
 
 ## What it is
 
@@ -83,7 +83,11 @@ Offline link check (`checkLegacyMod`, all 17 jars as one mod set), before and af
 - The translation check reports 0 findings in 2031 classes / 10714 methods; the asset check lost no reference.
 - Gate (`tools/dev/gate.sh`): compile, shim index and all tests pass, `Mc172JarsTest` included.
 
-**Headless server run: not completed.** `tools/dev/verify.sh mc172` (server on its own port, no lock slot) was started twice; the first time the jar picker could not find the jars (fixed: `test-mods-172` is now in its search list), the second time the system reported critically low memory and stopped the run before it had printed any number. So there are no self-test numbers (blocks, items, entities loaded) for 1.7.2 yet; run `tools/dev/verify.sh mc172` (set `JAR_ROOT` to the checkout) to get them and `--update` to store the baseline.
+**Headless server run (2026-12-22, `tools/dev/verify.sh mc172`, 15 suite lines, at 610ab0216).** Five of the mods still failed to load (AutoFood, Cloud Storage, InfiniTubes, Liquid XP, RedLogic: "GUI ID already used"); 156 blocks placed with 0 block problems, 2 item problems, 9 entities alive, 0 failed. Three load defects came up with this suite and Thermal Expansion 1.6.4, all in shared code:
+
+- Mods were ordered by a queue, FML orders them depth-first, so a library comes right before the first mod that requires it (Cloud Storage declares no dependency on Immibis Core and only works because AutoFood pulls the core forward). Fixed in 2ab582a3c; before it 8 mods failed.
+- `@EventHandler` methods of superclasses were called, FML asks the mod class only (Immibis' `ModBase` ran twice, the cause of the five failures above). Fixed in 044f92eb6, **not run on a server yet**.
+- The 2 item problems (`liquidxp:renamer`, `tubestuff:retrievulator`) are the mods' own: retired subtypes that are in no creative tab and have no tile entity.
 
 ## What was not tested
 

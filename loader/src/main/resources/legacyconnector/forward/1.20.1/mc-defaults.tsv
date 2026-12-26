@@ -1,6 +1,8 @@
 # Methods 1.21.1 declares abstract (or no longer implements in the game class a mod extends) that a 1.20.1 class never wrote (Mc1201Migration.addDefaults).
 # owner TAB name TAB descriptor TAB static helper (receiver as Object, then the parameters) TAB requires (name+desc the class must have, or -)
 #   [TAB also: a class the class must also extend, whose chain must not implement the method either (two inherited defaults; see the end)]
+#   [TAB super helper: answers a class's own super call when the first helper looks for the class's old form, which is what made the call, or is no old body;
+#   none: such a call stays as it is]
 # Applied to concrete classes only, when no ancestor below the owner implements the method. A class that has the method's 1.20.1 form gets an
 # mc-bridges.tsv bridge instead (getMapData(String), setRecipeUsed(Recipe), ...): never list the same method in both files.
 # --- fake levels (structure previews, ponder scenes, multiblock renderers): what a 1.20.1 world was like
@@ -41,3 +43,17 @@ net/minecraft/world/level/block/entity/BaseContainerBlockEntity	setCustomName	(L
 # getMaxStackSize(ItemStack) (1.20.5); an item that is also a Container (its own inventory) inherits that and NeoForge's IItemExtension one, which
 # was the only one in 1.20.1. ItemStack.getMaxStackSize() calls the item's, so the item's answer is kept (Container's would ask the stack again).
 net/minecraft/world/Container	getMaxStackSize	(Lnet/minecraft/world/item/ItemStack;)I	AbstractGaps1201.itemMaxStackSize	-	net/minecraft/world/item/Item
+# Forge asked the block entity for the box it is drawn in, NeoForge asks the renderer (RenderBox1201)
+net/minecraft/client/renderer/blockentity/BlockEntityRenderer	getRenderBoundingBox	(Lnet/minecraft/world/level/block/entity/BlockEntity;)Lnet/minecraft/world/phys/AABB;	RenderBox1201.ofRenderer	-
+# --- tools/compat/abstract_gaps.py: a hopper of a mod, a server of a mod; a mod's own options screen (1.21 builds title, list and footer in init(),
+# 1.20.1 left all of it to the screen: OptionsScreens1201, with the @special row of init() in mc-calls.tsv)
+net/minecraft/world/level/block/entity/Hopper	isGridAligned	()Z	AbstractGaps1201.isGridAligned	-
+net/minecraft/server/MinecraftServer	isTickTimeLoggingEnabled	()Z	AbstractGaps1201.tickTimeLogging	-
+net/minecraft/server/MinecraftServer	getTickTimeLogger	()Lnet/minecraft/util/debugchart/SampleLogger;	AbstractGaps1201.tickTimeLogger	-
+net/minecraft/client/gui/screens/options/OptionsSubScreen	addOptions	()V	OptionsScreens1201.addOptions	-
+net/minecraft/client/gui/screens/options/OptionsSubScreen	repositionElements	()V	OptionsScreens1201.repositionElements	init()V
+# --- flowers and other givers of stew effects with their own effect or duration (the marks are in mc-bridges.tsv)
+net/minecraft/world/level/block/FlowerBlock	getSuspiciousEffects	()Lnet/minecraft/world/item/component/SuspiciousStewEffects;	FlowerEffects1201.effects	getEffectDuration()I
+net/minecraft/world/level/block/FlowerBlock	getSuspiciousEffects	()Lnet/minecraft/world/item/component/SuspiciousStewEffects;	FlowerEffects1201.effects	getSuspiciousEffect()Lnet/minecraft/world/effect/MobEffect;
+net/minecraft/world/level/block/SuspiciousEffectHolder	getSuspiciousEffects	()Lnet/minecraft/world/item/component/SuspiciousStewEffects;	FlowerEffects1201.effects	getEffectDuration()I
+net/minecraft/world/level/block/SuspiciousEffectHolder	getSuspiciousEffects	()Lnet/minecraft/world/item/component/SuspiciousStewEffects;	FlowerEffects1201.effects	getSuspiciousEffect()Lnet/minecraft/world/effect/MobEffect;

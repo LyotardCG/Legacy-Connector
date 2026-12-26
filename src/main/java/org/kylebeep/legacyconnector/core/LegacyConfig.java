@@ -57,10 +57,17 @@ public final class LegacyConfig {
             # How many heights a vein can land at (2-9): 2 = its own height or the bottom of the world, more = evenly spaced heights between (each
             # one is another run of the mod's generator per chunk, which costs generation time; see World-Generation.md).
             deepLayer.spreadSteps = 5
+            # Comma separated mod ids (or generator class prefixes) whose ores are not spread: all of them move down by 64, whole. For a mod whose
+            # veins are far longer than ten blocks or whose heights you set yourself (Custom Ore Generation always moves this way).
+            deepLayer.unspreadMods =
 
             # What legacy world generators build in place (shrines, towers, huts) is recorded as a modern structure where it is
-            # built, so /locate structure <mod>:legacy/<name> finds the ones in chunks that have generated.
+            # built, so /locate structure <mod>:<name> finds the ones in chunks that have generated.
             structures.locatable = true
+
+            # A legacy mod that denies dungeons or ice for a chunk (Forge's PopulateChunkEvent.Populate, kinds DUNGEON and ICE) stops the game's
+            # monster rooms or snow and ice there; such mods mostly make their own instead. false: the game's are made as well.
+            worldgen.deniedKinds = true
 
             # Legacy block subtypes (metadata variants with an item of their own) become blocks of their own, as in the 1.13
             # flattening: the item mod:name_3 places and names the block mod:name_3, so modern mods that use an item's block
@@ -77,6 +84,11 @@ public final class LegacyConfig {
             # kind with the same English name share a tag (legacyconnector:same/<kind>/<name>), and legacy recipes that ask for one of them
             # take any of them. Tools, armor, machines, ores and materials are never joined. false (default): each mod's item stays its own.
             oreDictionary.sameThings = false
+
+            # A legacy recipe and another recipe with the same crafting grid: a fixed order decides what the grid makes (vanilla's recipe first,
+            # then the older mod's), one log line names each case, and an item that no grid makes any more is crafted from the item its grid
+            # makes now. false: the order is the game's, which is chance, and the other item cannot be crafted.
+            recipes.sameGrid = true
 
             # The same thing from different mods counts as one, as packs did with the ore dictionary: a legacy mod's plant, flower, sapling,
             # leaves, log, planks, food or seed and another mod's (or vanilla's) with the same English name share a tag
@@ -106,6 +118,10 @@ public final class LegacyConfig {
             # A mod that replaced the End's world provider (an End overhaul) generates the End: the central area is the mod's own,
             # the game's outer islands and end cities stay, and the vanilla dragon fight is off. false: the game's End.
             dimensions.replacedEnd = true
+
+            # The climate a mod of 1.12.2 or older writes into a vanilla biome (a mod that makes the forests snowy: temperature, rainfall, setEnableSnow) is applied to the
+            # game's biome (grass colour, snow and ice follow). Only biomes a mod changed are touched. false: vanilla biomes keep the game's climate.
+            legacy.biomeClimate = true
 
             # Legacy mod dimensions have weather of their own (their own rain and thunder cycle, saved with the dimension; /weather run
             # there sets it). false: they rain when the overworld does, as secondary dimensions do in vanilla.
@@ -191,11 +207,22 @@ public final class LegacyConfig {
             # Legacy mods (Minecraft 1.4.7 to 1.12.2 and Forge 1.20.1 jars) found directly in mods/ are moved into mods/<version>/ on
             # launch (read by the loader at startup).
             legacy.autoSortMods = true
+            # A 1.7.10 or 1.12.2 mod may unload the Nether and the End, as it could in those versions; they load again when somebody goes there.
+            # WARNING: a mod may then also DELETE EVERYTHING that is saved in that dimension, buildings of players and content of other mods
+            # included, when its original did so (e.g. a ritual that resets the End). Such chunks are gone for good. false: both dimensions stay
+            # loaded, and no legacy mod can delete them that way.
+            legacy.unloadGameDimensions = true
             # Forge 1.20.1 mods are remapped in place and loaded as NeoForge mods (alpha; read by the loader at startup).
             experimental.forge1201 = true
             # Minecraft 1.2.5 mods (mods/1.2.5/; ModLoader and early Forge, translated to the 1.4.7 layer; alpha). false leaves such jars alone
             # (read by the loader at startup; the older key experimental.minecraft125 is still read when this one is absent).
             versions.minecraft125 = true
+            # Minecraft 1.3.2 mods (mods/1.3.2/; ModLoader and Forge 4, translated to the 1.4.7 layer; alpha). false leaves such jars alone
+            # (read by the loader at startup).
+            versions.minecraft132 = true
+            # Minecraft 1.1 mods (mods/1.1/) and 1.0 mods (mods/1.0/; ModLoader and early Forge, renamed to 1.4.7 like 1.2.5; alpha). false leaves such jars alone (read by the loader at startup).
+            versions.minecraft11 = true
+            versions.minecraft10 = true
             # Minecraft 1.11.2 mods (mods/1.11.2/; translated as 1.12.2 with the 1.11.2 names and signatures; alpha). false runs such jars as plain
             # 1.12.2 (read by the loader at startup).
             versions.minecraft1112 = true
@@ -223,6 +250,28 @@ public final class LegacyConfig {
             # Minecraft 1.15.2 Forge mods (mods/1.15.2/; MCP names renamed to Mojang's, translated in place with the 1.15.2 to 1.16.5 tables, then
             # as Forge 1.16.5 mods; alpha). false hands such jars to the 1.16.5 rule (read by the loader at startup; needs experimental.forge1201).
             versions.minecraft1152 = true
+            # Minecraft 1.14.4 Forge mods (mods/1.14.4/; MCP names renamed to Mojang's, translated in place with the 1.14.4 to 1.15.2 tables, then
+            # as Forge 1.15.2 mods; alpha). false hands such jars to the 1.16.5 rule (read by the loader at startup; needs experimental.forge1201).
+            versions.minecraft1144 = true
+            # Minecraft 1.13.2 Forge mods (mods/1.13.2/; MCP names renamed to Mojang's 1.14.4 names, translated in place with the 1.13.2 to 1.14.4 tables,
+            # then as Forge 1.14.4 mods; first tables only, most mods do not load yet). false hands such jars to the later versions' rules (read by the
+            # loader at startup; needs experimental.forge1201).
+            versions.minecraft1132 = true
+            # Fabric mods of Minecraft 1.20.1 (mods/fabric-1.20.1/; Fabric 1.20.1 jars in mods/ are moved there): translated for 1.21.1 and handed to Sinytra
+            # Connector. Needs Sinytra Connector and Forgified Fabric API in mods/. Experimental, few mods tried in a game (read by the loader at startup).
+            versions.fabric1201 = false
+            # Fabric mods of Minecraft 1.19.2, 1.19.1 and 1.19 (mods/fabric-1.19.2/), the same way. First tables only, not tried in a game yet (read by
+            # the loader at startup).
+            versions.fabric1192 = false
+            # Fabric mods of Minecraft 1.18.2, 1.18.1 and 1.18 (mods/fabric-1.18.2/), the same way. First tables only, not tried in a game yet (read by
+            # the loader at startup).
+            versions.fabric1182 = false
+            # Fabric mods of Minecraft 1.16.5 to 1.16.2 (mods/fabric-1.16.5/; 1.16 jars in mods/ that do not admit 1.21.1 are moved there), the same way.
+            # On by default; needs Sinytra Connector and Forgified Fabric API. Experimental, few mods tried (read by the loader at startup).
+            versions.fabric1165 = true
+            # A Fabric mod that ended a start of the game (Connector stops the whole game for one mod) is left out of the next one (of every Fabric version, despite the name), unless it has worked
+            # in this game folder before (.legacyconnector/fabric-failed.tsv; read by the loader at startup).
+            versions.fabric1201.leaveOutFailed = true
             # A reference to a missing Minecraft 1.21.1 class, method or field no longer keeps a Forge 1.20.1 mod from loading; the
             # stand-in throws only when it runs (read by the loader at startup).
             experimental.forge1201.softlink = true
@@ -238,6 +287,15 @@ public final class LegacyConfig {
             # Pack maker switches, read by the loader at startup.
             # Legacy mods to leave out entirely (their legacy ids, comma separated; the whole jar is skipped when all its mods are listed).
             # mods.skip = examplemod, othermod
+            # Mods that only bring features of newer Minecraft versions to an old one are not loaded when Minecraft 1.21.1 has all of those features
+            # (the game's own versions are used). true loads them all, a comma separated list of legacy ids only those.
+            mods.loadBackports = false
+            # Et Futurum Requiem brings content of its own (deepslate and raw ores of other mods' metals, metal shulker boxes) beside copies of what
+            # Minecraft 1.21.1 has. true: it loads and the copies are off, the game's own blocks, items, mobs and rules are used. ONE WAY for a saved
+            # world: copies placed or stored in it become the game's when their chunk or player loads, and setting this to false later does not turn
+            # them back (the world still opens). false: both exist. A comma separated list of the mod's own switches (enableConcrete, enableBees) keeps
+            # only those on. Client and server need the same value. The mod's config files are not changed.
+            mods.disableBackportCopies = true
             # Treat a dependency on one legacy id as satisfied by another (ordering and the generated mod metadata), e.g. when a mod was
             # renamed or a library is provided under another id. One line per id.
             # mods.alias.oldid = newid
@@ -262,8 +320,6 @@ public final class LegacyConfig {
             perf.sweepRemovedPlayers = true
             # Release cached legacy views of closed connections and of inventories whose block was removed or unloaded.
             perf.sweepDeadViews = true
-            # 1.12.2 item stack views without capabilities are held weakly (off: a tag kept without its stack could lose changes).
-            perf.weakStackViews1122 = false
             # 1.12.2 mods can read and change blocks below y=0 (down to the modern world bottom): a quarry mines the deepslate layers. Off: 1.12's world floor at y=0
             # (a mod that indexes chunk sections with y>>4 then never sees a negative y).
             legacy.deepWorld1122 = true
@@ -289,9 +345,13 @@ public final class LegacyConfig {
             perf.entityViewCache = true
             # Legacy block reads (getBlock, getBlockMetadata) reuse one position object per thread instead of allocating one.
             perf.reuseBlockPos = true
+            # The block and biome reads of one 1.7.10 world generator run share its region, height shift and chunks instead of looking them up again.
+            perf.generationReads = true
             # "Does this legacy entity class override hook X" answers are cached per class without allocating per call.
             perf.hookOverrideCache = true
             # Client performance switches (see the Performance page of the wiki). Each can be turned off on its own.
+            # Plain rectangles a 1.7.10 screen draws one after the other (a map painted cell by cell) go to the graphics card together.
+            perf.screenRectangles = true
             # Legacy particles drawn by the built-in particle classes are skipped outside the view (they look the same).
             perf.cullLegacyParticles = true
             # The same for particles that mods draw themselves (beams can reach into the view from outside: off by default).
@@ -599,9 +659,19 @@ public final class LegacyConfig {
         return bool("legacyEmulation." + name, true);
     }
 
+    /** {@code worldgen.deniedKinds} (on): a legacy mod's denied DUNGEON or ICE population event stops the modern feature (DeniedKinds). */
+    public static boolean deniedKinds() {
+        return bool("worldgen.deniedKinds", true);
+    }
+
     /** {@code dimensions.replacedEnd} (on): a mod that replaced the End's world provider generates the End (ReplacedEnd). */
     public static boolean replacedEnd() {
         return bool("dimensions.replacedEnd", true);
+    }
+
+    /** {@code legacy.biomeClimate} (on): the climate a legacy mod wrote into a vanilla biome (temperature, rainfall, snow) is applied to the modern biome by a biome modifier, and its {@code BiomeEvent} colour listeners are asked. */
+    public static boolean biomeClimate() {
+        return bool("legacy.biomeClimate", true);
     }
 
     /**
@@ -688,6 +758,11 @@ public final class LegacyConfig {
         return bool("oreDictionary.sameThings", false);
     }
 
+    /** {@code recipes.sameGrid} (on): legacy recipes that share their crafting grid with another recipe get a fixed order and an exchange (SameGridRecipes). */
+    public static boolean sameGridRecipes() {
+        return bool("recipes.sameGrid", true);
+    }
+
     /**
      * {@code registry.overrides} (on): a legacy mod that registers its own object under a name vanilla holds (Forge 36-47 registry overrides, on by
      * default there) takes that name and id, as on Forge (RegistryOverrides1201). Off: the vanilla entry stays and the mod's object is left out.
@@ -729,7 +804,7 @@ public final class LegacyConfig {
 
     /**
      * {@code structures.locatable}: what legacy world generators build in place is recorded as modern structure starts, so
-     * {@code /locate structure <mod>:legacy/<name>} finds it (LegacyGeneratorStructures).
+     * {@code /locate structure <mod>:<name>} finds it (LegacyGeneratorStructures).
      */
     public static boolean structuresLocatable() {
         return bool("structures.locatable", true);
@@ -760,7 +835,7 @@ public final class LegacyConfig {
     }
 
     /**
-     * {@code legacyBiomeFrequency}: scales how much land legacy mod biomes take in the overworld (their TerraBlender region's weight
+     * {@code legacyBiomeFrequency}: scales how much land legacy mod biomes take in the overworld (their weight
      * and their share of the vanilla biome they are modelled on). 1.0 is roughly their 1.7.10 share; 0 removes them from new chunks.
      */
     public static double legacyBiomeFrequency() {
@@ -847,6 +922,11 @@ public final class LegacyConfig {
         return bool("deepLayer.spread", true);
     }
 
+    /** {@code deepLayer.unspreadMods}: mod ids or generator class prefixes whose ores all move down by the world's floor, whole. */
+    public static boolean deepUnspread(String modId, String generatorClass) {
+        return org.kylebeep.legacyconnector.compat.DeepGenerationPolicy.movesOresAsOnePiece(modId) || listed("deepLayer.unspreadMods", modId, generatorClass);
+    }
+
     public static boolean deepLayerAllows(String generatorClass) {
         for (String prefix : excluded()) if (generatorClass.startsWith(prefix)) return false;
         return true;
@@ -865,6 +945,11 @@ public final class LegacyConfig {
 
     // ------------------------------------------------------------------ perf.* (memory and speed switches)
 
+    /** {@code legacy.unloadGameDimensions}: legacy mods may unload the Nether and the End, and then delete their chunks (LevelUnloads, DimensionFolders). */
+    public static boolean unloadGameDimensions() {
+        return bool("legacy.unloadGameDimensions", true);
+    }
+
     /** {@code perf.releaseUnloadedLevels}: legacy views of unloaded levels and stopped servers are released (see LevelReleases). */
     public static boolean perfReleaseUnloadedLevels() {
         return bool("perf.releaseUnloadedLevels", true);
@@ -878,11 +963,6 @@ public final class LegacyConfig {
     /** {@code perf.sweepDeadViews}: views of closed connections and of removed or unloaded inventories are swept. */
     public static boolean perfSweepDeadViews() {
         return bool("perf.sweepDeadViews", true);
-    }
-
-    /** {@code perf.weakStackViews1122} (off): 1.12.2 item stack views without capabilities are held weakly (see Stacks1122). */
-    public static boolean perfWeakStackViews1122() {
-        return bool("perf.weakStackViews1122", false);
     }
 
     /** Legacy particles of the built-in particle classes are not drawn outside the view frustum. */

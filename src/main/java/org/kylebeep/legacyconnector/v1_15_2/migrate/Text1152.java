@@ -118,4 +118,9 @@ public final class Text1152 {
         if (action != HoverEvent.Action.SHOW_TEXT) return new HoverEvent(HoverEvent.Action.SHOW_TEXT, value);
         return new HoverEvent((HoverEvent.Action) action, value);
     }
+
+    /** Bridge result: a 1.15 creative tab's own title key as the title 1.16 asks for. */
+    public static net.minecraft.network.chat.Component tabTitle(String key) {
+        return net.minecraft.network.chat.Component.translatable(key == null ? "" : key);
+    }
 }

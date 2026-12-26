@@ -19,6 +19,11 @@ public class LayerElytra implements LayerRenderer<EntityLivingBase> {
         this.renderPlayer = p_i47185_1_;
     }
 
+    /** The renderer as the type the field had up to 1.10.2, when only players had this layer. */
+    public legacyconnector.v1_12_2.net.minecraft.client.renderer.entity.RenderPlayer mcc$renderPlayer1102() {
+        return (legacyconnector.v1_12_2.net.minecraft.client.renderer.entity.RenderPlayer) renderPlayer;
+    }
+
     @Override
     public void doRenderLayer(EntityLivingBase entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch, float scale) {
         var hiddenSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ELYTRA_HIDDEN; // coremod hook site (no-op unless listed)

@@ -70,6 +70,43 @@ class TinkersApiBootstrap1122Test {
         assertEquals(4, method.instructions.size(), "ALOAD 0, ALOAD 1, the record call, RETURN");
     }
 
+    @Test void keepsTheMeltingHalfOfOreDictionaryCasting() {
+        String smeltery = "slimeknights/tconstruct/smeltery/TinkerSmeltery";
+        ClassNode node = new ClassNode(Opcodes.ASM9);
+        node.name = smeltery;
+        MethodNode method = new MethodNode(Opcodes.ASM9, Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "registerOredictMeltingCasting",
+                "(Lnet/minecraftforge/fluids/Fluid;Ljava/lang/String;)V", null, null);
+        method.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, 0));
+        method.instructions.add(new InsnNode(Opcodes.ACONST_NULL));
+        method.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, smeltery, "addKnownOreFluid", "(Lnet/minecraftforge/fluids/Fluid;Ljava/util/Set;)V", false));
+        method.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "slimeknights/mantle/util/RecipeMatch", "ofNBT", "(Ljava/lang/Object;)V", false));
+        method.instructions.add(new InsnNode(Opcodes.RETURN));
+        node.methods.add(method);
+
+        TinkersApiBootstrap1122.isolate("modernfoundry", node);
+
+        String recorder = "org/kylebeep/legacyconnector/compat/tinkers/OredictCasting1122";
+        java.util.List<String> calls = new java.util.ArrayList<>();
+        for (var insn : method.instructions) if (insn instanceof MethodInsnNode call) calls.add(call.owner.equals(recorder) ? "layer." + call.name : call.name);
+        assertEquals(java.util.List.of("layer.begin", "addKnownOreFluid", "layer.record"), calls, "the casts, which do not exist, are not read");
+        assertEquals(Opcodes.RETURN, method.instructions.getLast().getOpcode());
+    }
+
+    @Test void castsNoToolPartsOfItsOwnWhenTheInstalledModDoes() {
+        ClassNode node = new ClassNode(Opcodes.ASM9);
+        node.name = "slimeknights/tconstruct/smeltery/TinkerSmeltery";
+        MethodNode method = new MethodNode(Opcodes.ASM9, Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "registerToolpartMeltingCasting",
+                "(Lslimeknights/tconstruct/library/materials/Material;)V", null, null);
+        method.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC, "slimeknights/tconstruct/library/TinkerRegistry", "getToolParts", "()V", false));
+        method.instructions.add(new InsnNode(Opcodes.RETURN));
+        node.methods.add(method);
+
+        TinkersApiBootstrap1122.isolate("tconstruct", node);
+
+        assertTrue(method.instructions.getFirst() instanceof MethodInsnNode ask && ask.name.equals("ownParts"), "asked first");
+        assertTrue(hasCall(method, "slimeknights/tconstruct/library/TinkerRegistry", "getToolParts"), "the original body stays for the other replacements");
+    }
+
     @Test void leavesOtherNativeReplacementsAlone() {
         ClassNode node = new ClassNode(Opcodes.ASM9);
         node.name = TCONSTRUCT;

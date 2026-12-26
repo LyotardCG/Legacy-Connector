@@ -18,7 +18,7 @@ import net.minecraft.world.entity.vehicle.MinecartHopper;
  * The hopper minecart (5 slots): every 4 ticks it pulls one item out of the inventory above it or picks up an item lying on it,
  * unless a powered activator rail locked it. Constructing this exact class makes a vanilla hopper cart.
  */
-public class EntityMinecartHopper extends EntityMinecartContainer {
+public class EntityMinecartHopper extends EntityMinecartContainer implements legacyconnector.v1_7_10.net.minecraft.tileentity.IHopper {
     private boolean isBlocked = true;
     private int transferTicker = -1;
 

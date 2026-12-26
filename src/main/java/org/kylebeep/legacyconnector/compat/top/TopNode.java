@@ -15,6 +15,8 @@ public sealed interface TopNode {
     /** Largest tree a provider can send: a runaway provider cannot flood the data packet. */
     int MAX_NODES = 96;
     int MAX_TEXT = 256;
+    /** Largest custom element, in bytes. */
+    int MAX_CUSTOM = 8192;
 
     record Text(String text) implements TopNode {}
 
@@ -29,6 +31,9 @@ public sealed interface TopNode {
 
     /** A mob portrait; Jade cannot draw one in a tooltip line, so it is shown as the name. */
     record Entity(String name) implements TopNode {}
+
+    /** An element of a mod's own kind: the id its factory was registered under and what it wrote about itself; the client's factory makes it again. */
+    record Custom(int id, byte[] data) implements TopNode {}
 
     record Layout(boolean vertical, int spacing, List<TopNode> children) implements TopNode {}
 
@@ -69,6 +74,10 @@ public sealed interface TopNode {
         } else if (node instanceof Entity n) {
             t.putString("k", "e");
             t.putString("s", clip(n.name()));
+        } else if (node instanceof Custom n) {
+            t.putString("k", "c");
+            t.putInt("n", n.id());
+            t.putByteArray("d", n.data());
         } else if (node instanceof Layout n) {
             t.putString("k", n.vertical() ? "v" : "h");
             t.putInt("sp", n.spacing());
@@ -97,6 +106,8 @@ public sealed interface TopNode {
                         tag.getBoolean("x"), tag.getInt("n"), tag.getString("pre"), tag.getString("suf"), tag.getBoolean("lf"), tag.getBoolean("ar"));
             case "e":
                 return new Entity(tag.getString("s"));
+            case "c":
+                return new Custom(tag.getInt("n"), tag.getByteArray("d"));
             case "v":
             case "h": {
                 List<TopNode> children = new ArrayList<>();

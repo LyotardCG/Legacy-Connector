@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.Loader;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122;
 
 /** Inter-mod messages between legacy mods, delivered at the IMC phase (after init, before postInit). */
@@ -119,14 +120,31 @@ public class FMLInterModComms {
     }
 
     public static class IMCEvent extends FMLEvent {
-        private final List<IMCMessage> messages;
+        private ModContainer activeContainer;
+        private com.google.common.collect.ImmutableList<IMCMessage> currentList;
+
+        public IMCEvent() {
+        }
 
         public IMCEvent(List<IMCMessage> messages) {
-            this.messages = messages;
+            this.currentList = com.google.common.collect.ImmutableList.copyOf(messages);
+        }
+
+        /**
+         * Forge called this before it handed the event to a mod; the layer makes one event for each mod with the mod's messages instead. A mod may call
+         * it with another container: from then on the event holds (and takes away) the messages for that one.
+         */
+        public void applyModContainer(ModContainer activeContainer) {
+            this.activeContainer = activeContainer;
+            this.currentList = null;
+            var waiting = QUEUE.get(activeContainer.getModId().toLowerCase(java.util.Locale.ROOT));
+            legacyconnector.v1_12_2.net.minecraftforge.fml.common.FMLLog.log.trace("Attempting to deliver {} IMC messages to mod {}",
+                    waiting == null ? 0 : waiting.size(), activeContainer.getModId());
         }
 
         public com.google.common.collect.ImmutableList<IMCMessage> getMessages() {
-            return com.google.common.collect.ImmutableList.copyOf(messages);
+            if (currentList == null) currentList = com.google.common.collect.ImmutableList.copyOf(mcc$drain(activeContainer.getModId()));
+            return currentList;
         }
     }
 
@@ -190,7 +208,7 @@ public class FMLInterModComms {
             Class<?> c = functionClass();
             if (c != null) {
                 try {
-                    var ctor = c.getDeclaredConstructor();
+                    var ctor = Declared.constructor(c);
                     ctor.setAccessible(true);
                     return java.util.Optional.of((java.util.function.Function<T, V>) ctor.newInstance());
                 } catch (ReflectiveOperationException | RuntimeException e) {

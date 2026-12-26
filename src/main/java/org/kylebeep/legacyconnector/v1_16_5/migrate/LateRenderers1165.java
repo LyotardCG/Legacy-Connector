@@ -40,6 +40,21 @@ public final class LateRenderers1165 {
         return ImmutableMap.<K, V>builder().putAll(built).put(key, renderer.get()).build();
     }
 
+    /** The map without the entry of {@code key} when that is only a stand-in, which a real renderer replaces. */
+    static <K, V> Map<K, V> withoutStandIn(Map<K, V> built, K key, java.util.function.Predicate<? super V> standIn) {
+        V now = built.get(key);
+        if (now == null || !standIn.test(now)) return built;
+        Map<K, V> rest = new java.util.HashMap<>(built);
+        rest.remove(key);
+        return rest;
+    }
+
+    /** Binds a provider after the renderers were built, for the next reloads and in the live dispatcher. */
+    public static void bind(EntityType<?> type, EntityRendererProvider<?> provider) {
+        legacyconnector.v1_20_1.ForgeApiTailClient1201.registerEntityProvider(type, provider);
+        entity(type, provider);
+    }
+
     static void entity(EntityType<?> type, EntityRendererProvider<?> provider) {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null) return;
@@ -47,7 +62,9 @@ public final class LateRenderers1165 {
             EntityRenderDispatcher d = mc.getEntityRenderDispatcher();
             EntityRendererProvider.Context context = new EntityRendererProvider.Context(d, mc.getItemRenderer(), mc.getBlockRenderer(),
                     d.getItemInHandRenderer(), mc.getResourceManager(), mc.getEntityModels(), mc.font);
-            var next = with(d.renderers, type, () -> provider.create(context));
+            // a type without a renderer got one that draws nothing when the dispatcher built them (LegacyEntityRendererFallbackMixin)
+            var next = with(withoutStandIn(d.renderers, type, r -> r.getClass() == net.minecraft.client.renderer.entity.NoopRenderer.class), type,
+                    () -> provider.create(context));
             if (next == null) return;
             d.renderers = next;
             if (!ModLoader.hasErrors()) addLayers(new EntityRenderersEvent.AddLayers(Map.of(type, next.get(type)), Map.of(), context), ModList.get()::forEachModInOrder);

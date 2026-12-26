@@ -16,6 +16,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.TileEntityBridge;
 import org.slf4j.LoggerFactory;
 
@@ -91,23 +92,51 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylebeep.legac
      * block creates the one for the new metadata on next access (a table becoming a research table gets a TileResearchTable).
      */
     public void refreshForMeta(int oldMeta, int newMeta) {
-        if (legacy == null || oldMeta == newMeta) return;
-        // Minecraft 1.4.7 and older never recreated a tile entity for a metadata change (Railcraft's client track lost its kind when
-        // the rail turned, and drew as plain track until the chunk was sent again)
-        if (org.kylebeep.legacyconnector.v1_7_10.gui.LegacyMenu.isPreDragEraClass(legacy.getClass())) return;
+        if (legacy == null || oldMeta == newMeta || metadataWrites > 0) return;
+        // Minecraft 1.2.5 kept the tile entity of a block whose metadata alone changed. Forge for 1.4.7 asked shouldRefresh already (Chunk.java.patch):
+        // two tables that become a research table by metadata get its tile entity on the client this way (#721)
+        if (org.kylebeep.legacyconnector.util.LegacyCallers.writtenFor(legacy.getClass()).equals("1.2.5")) return;
         boolean refresh;
         try {
             Block block = (Block) ((LegacyBlockAdapter) getBlockState().getBlock()).legacy();
             refresh = legacy.shouldRefresh(block, block, oldMeta, newMeta, legacy.worldObj, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ());
+            // Minecraft 1.4.7 sent the tile entity's own packet right after the block change, which gave the new one its state back. Here a mod's packet may not
+            // (Railcraft's client track stayed plain when the rail turned, #323), so the tile is only replaced by one of another kind.
+            if (refresh && org.kylebeep.legacyconnector.v1_7_10.gui.LegacyMenu.isPreDragEraClass(legacy.getClass())) refresh = !sameKind(legacy, block, legacy.worldObj, newMeta);
         } catch (RuntimeException | LinkageError e) {
             refresh = false;
         }
         if (!refresh) return;
         invalidateLegacy(legacy);
         legacy = null;
+        describedFirst = true;
+        HOSTS.changed(level);
         pending = null;
         createFailed = false;
         tickerMayChange();
+    }
+
+    /** Main thread of the client: depth of {@link #metadataWrite}. */
+    private static int metadataWrites;
+
+    /**
+     * Client: a mod's own {@code setBlockMetadataWithNotify}. 1.7.10's Chunk.setBlockMetadata kept the tile entity there; only the whole block changes of
+     * the server (Chunk.setBlock) asked it whether to be refreshed. A block that fills its tile entity when placed and then turns itself lost the data.
+     */
+    public static boolean metadataWrite(java.util.function.BooleanSupplier write) {
+        metadataWrites++;
+        try {
+            return write.getAsBoolean();
+        } finally {
+            metadataWrites--;
+        }
+    }
+
+    /** Whether the block would make a tile entity of the class {@code now} has for the metadata, too. */
+    static boolean sameKind(TileEntity now, Block block, World world, int meta) {
+        if (!block.hasTileEntity(meta)) return false;
+        TileEntity next = block.createTileEntity(world, meta);
+        return next != null && next.getClass() == now.getClass();
     }
 
     /** Client: a metadata change from the server is 1.7.10's client-side setBlock, which refreshes the tile entity as on the server. */
@@ -138,6 +167,7 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylebeep.legac
     public void replaceLegacy(TileEntity te) {
         if (legacy != null) invalidateLegacy(legacy);
         legacy = te;
+        HOSTS.changed(level);
         if (te != null) attach(te);
         setChanged();
         tickerMayChange();
@@ -145,6 +175,8 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylebeep.legac
 
     private void attach(TileEntity te) {
         te.mcc$host = this;
+        te.mcc$unlisted = false; // a tile entity set into the world is in its list again
+        HOSTS.changed(level);
         te.xCoord = worldPosition.getX();
         te.yCoord = worldPosition.getY();
         te.zCoord = worldPosition.getZ();
@@ -176,6 +208,11 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylebeep.legac
 
     /** {@code invalidate()}, then the hook CoFH Core's patched world called when a tile entity left its list. */
     private static void invalidateLegacy(TileEntity te) {
+        // also when a tile entity's own tick takes this one away
+        org.kylebeep.legacyconnector.v1_7_10.bridge.TileTickReads.without(() -> invalidateNow(te));
+    }
+
+    private static void invalidateNow(TileEntity te) {
         te.invalidate();
         try {
             te.cofh_invalidate();
@@ -188,21 +225,22 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylebeep.legac
 
     @Override
     public void setLevel(Level level) {
+        if (this.level != null && this.level != level) HOSTS.remove(this.level, this);
         super.setLevel(level);
+        HOSTS.add(level, this);
         if (legacy != null) {
             GenerationTiles.forget(level, worldPosition, legacy);
             legacy.setWorldObj(World.mcc$wrap(level));
         }
         if (level instanceof net.minecraft.server.level.ServerLevel) {
-            LIVE.add(this);
             listenForSaves();
         }
     }
 
     // ------------------------------------------------------------------ saving
 
-    /** Server-side hosts of loaded chunks (removed when the host is removed or its chunk unloads). */
-    private static final java.util.Set<LegacyBlockEntity> LIVE = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** The hosts by level, both sides (removed when the host is removed or its chunk unloads). */
+    private static final org.kylebeep.legacyconnector.core.HostedTiles<LegacyBlockEntity> HOSTS = new org.kylebeep.legacyconnector.core.HostedTiles<>();
     private static boolean listening;
 
     /**
@@ -230,8 +268,7 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylebeep.legac
     }
 
     private static void markChunksUnsaved(net.minecraft.server.level.ServerLevel level) {
-        for (LegacyBlockEntity be : LIVE) {
-            if (be.level != level || be.isRemoved() || be.legacy == null) continue;
+        for (LegacyBlockEntity be : HOSTS.hosts(level, h -> h.level == level && !h.isRemoved() && h.legacy != null)) {
             net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(be.worldPosition.getX() >> 4, be.worldPosition.getZ() >> 4);
             if (chunk != null) chunk.setUnsaved(true);
         }
@@ -247,14 +284,7 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylebeep.legac
     private static boolean overridesUpdate(Class<?> type) {
         return UPDATES.computeIfAbsent(type, c -> {
             for (Class<?> k = c; k != null && !k.getName().startsWith("legacyconnector."); k = k.getSuperclass()) {
-                try {
-                    k.getDeclaredMethod("updateEntity");
-                    return true;
-                } catch (NoSuchMethodException ignored) {
-                    // keep looking up the hierarchy
-                } catch (LinkageError e) {
-                    return false;
-                }
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declares(k, "updateEntity")) return true;
             }
             return false;
         });
@@ -274,7 +304,7 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylebeep.legac
         @Override
         protected Boolean computeValue(Class<?> type) {
             try {
-                return type.getMethod("updateEntity").getDeclaringClass() == TileEntity.class;
+                return Declared.publicMethod(type, "updateEntity").getDeclaringClass() == TileEntity.class;
             } catch (NoSuchMethodException | LinkageError | SecurityException e) {
                 return false;
             }
@@ -283,7 +313,7 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylebeep.legac
 
     /** Whether 1.7.10 would have ticked this tile entity at all (Forge's canUpdate(), or the IC2 rule of {@link #overridesUpdate}). */
     private static boolean ticks(TileEntity te) {
-        if (EMPTY_UPDATE.get(te.getClass())) return false;
+        if (te.mcc$unlisted || EMPTY_UPDATE.get(te.getClass())) return false;
         try {
             return te.canUpdate() || te.mcc$modTicked || !clientSide(te) && overridesUpdate(te.getClass());
         } catch (RuntimeException | LinkageError e) {
@@ -300,10 +330,87 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylebeep.legac
         return te.mcc$host != null && te.mcc$host.getLevel() != null && te.mcc$host.getLevel().isClientSide;
     }
 
-    /** The mod added the tile entity to the world's ticking list: a ticker dropped for it is restored. */
+    /** The mod added the tile entity to the world's ticking list (a ticker dropped for it is restored) or took it out. */
     public void mcc$tickingChanged() {
         tickedTile = null;
+        HOSTS.changed(level);
         tickerMayChange();
+    }
+
+    /** Whether 1.7.10's world had the tile entity in its list: Forge added those that ask for updates, a mod may add or remove any. */
+    private static boolean listed(TileEntity te) {
+        if (te.mcc$unlisted) return false;
+        try {
+            return te.mcc$modTicked || te.canUpdate();
+        } catch (RuntimeException | LinkageError e) {
+            return true;
+        }
+    }
+
+    /** The list of the level's ticked tile entities, for {@code World.loadedTileEntityList}. */
+    public static org.kylebeep.legacyconnector.v1_7_10.bridge.LoadedTiles1710 mcc$listOf(Level level) {
+        return new org.kylebeep.legacyconnector.v1_7_10.bridge.LoadedTiles1710(new Listing(new java.lang.ref.WeakReference<>(level)));
+    }
+
+    /** All loaded legacy tile entities of the level inside the box (inclusive corners), ticking or not. */
+    public static java.util.List<TileEntity> mcc$inBox(Level level, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+        return tiles(level, HOSTS.hosts(level, h -> {
+            BlockPos p = h.worldPosition;
+            return p.getX() >= minX && p.getX() <= maxX && p.getY() >= minY && p.getY() <= maxY && p.getZ() >= minZ && p.getZ() <= maxZ;
+        }), org.kylebeep.legacyconnector.core.EntityUpdates.onOwnThread(level));
+    }
+
+    /** The tile entities of the hosts; {@code create} (the level's own thread only) makes those of loaded chunks that nothing has asked for yet. */
+    private static java.util.List<TileEntity> tiles(Level level, java.util.List<LegacyBlockEntity> hosts, boolean create) {
+        java.util.List<TileEntity> out = new java.util.ArrayList<>(hosts.size());
+        for (LegacyBlockEntity host : hosts) {
+            if (host.isRemoved() || host.level != level) continue;
+            TileEntity te = host.legacy;
+            // a client also holds hosts made for drawing an item: only those a chunk holds are in the world
+            if (create && (te == null || level.isClientSide)) {
+                if (!org.kylebeep.legacyconnector.core.HostedTiles.inChunk(level, host)) continue;
+                te = host.legacy();
+            }
+            if (te != null && !te.isInvalid()) out.add(te);
+        }
+        return out;
+    }
+
+    private record Listing(java.lang.ref.WeakReference<Level> of) implements org.kylebeep.legacyconnector.v1_7_10.bridge.LoadedTiles1710.Source {
+        @Override
+        public long version() {
+            Level level = of.get();
+            // once a second as well: canUpdate() of a tile entity may answer differently later, a chunk may have finished loading
+            return level == null ? 0 : (level.getGameTime() / 20 << 32) ^ HOSTS.changes(level);
+        }
+
+        @Override
+        public boolean mayCreate() {
+            Level level = of.get();
+            return level != null && org.kylebeep.legacyconnector.core.EntityUpdates.onOwnThread(level);
+        }
+
+        @Override
+        public java.util.List<TileEntity> tiles(boolean create) {
+            Level level = of.get();
+            if (level == null) return java.util.List.of();
+            java.util.List<TileEntity> out = LegacyBlockEntity.tiles(level, HOSTS.hosts(level), create);
+            out.removeIf(te -> !listed(te));
+            return out;
+        }
+
+        @Override
+        public boolean lists(TileEntity te) {
+            return te.mcc$host instanceof LegacyBlockEntity host && host.legacy == te && !host.isRemoved() && host.level != null && host.level == of.get()
+                    && !te.isInvalid() && listed(te);
+        }
+
+        @Override
+        public void list(TileEntity te, boolean on) {
+            te.mcc$modTicked = on;
+            te.mcc$unlisted = !on;
+            if (te.mcc$host instanceof LegacyBlockEntity host) host.mcc$tickingChanged();
+        }
     }
 
     @Override
@@ -353,6 +460,7 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylebeep.legac
     }
 
     private void update(TileEntity te) {
+        var outer = org.kylebeep.legacyconnector.v1_7_10.bridge.TileTickReads.enter(this);
         try {
             te.updateEntity();
         } catch (RuntimeException | LinkageError e) {
@@ -361,6 +469,8 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylebeep.legac
             LoggerFactory.getLogger("LegacyConnector/TileEntity").error("Legacy tile entity {} at {} crashed while ticking; it will no longer tick",
                     te.getClass().getName(), worldPosition, e);
             if (org.kylebeep.legacyconnector.core.perf.Perf.STATIC_TILE_ENTITIES) dropTicker();
+        } finally {
+            org.kylebeep.legacyconnector.v1_7_10.bridge.TileTickReads.leave(this, outer);
         }
     }
 
@@ -369,15 +479,15 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylebeep.legac
         // Forge never invalidated a tile entity whose chunk unloaded (only onChunkUnload): BuildCraft's quarry releases its chunk loading ticket in invalidate()
         // and the ticket would be gone from the world's save.
         if (legacy != null && !chunkUnloading) invalidateLegacy(legacy);
-        LIVE.remove(this);
+        HOSTS.remove(level, this);
         super.setRemoved();
     }
 
     @Override
     public void onChunkUnloaded() {
         chunkUnloading = true;
-        LIVE.remove(this);
-        if (legacy != null) legacy.onChunkUnload();
+        HOSTS.remove(level, this);
+        if (legacy != null) org.kylebeep.legacyconnector.v1_7_10.bridge.TileTickReads.without(legacy::onChunkUnload);
         super.onChunkUnloaded();
     }
 
@@ -544,7 +654,15 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylebeep.legac
     @Override
     public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt) {
         deliver(pkt.getTag());
+        // 1.7.10 drew a chunk after it had read every packet of the frame. Here a block may be drawn between its change and its tile entity's first data.
+        if (describedFirst && !ownPacket(pkt.getTag())) {
+            describedFirst = false;
+            remeshAfterDescription();
+        }
     }
+
+    /** Client: the tile entity is new and has no data from the server yet. */
+    private boolean describedFirst = true;
 
     @Override
     public void handleUpdateTag(CompoundTag tag) {
@@ -579,15 +697,18 @@ public class LegacyBlockEntity extends BlockEntity implements org.kylebeep.legac
 
     /**
      * 1.4.7 handlers of a description packet ended with {@code markBlockForRenderUpdate}, so the block is drawn again with what the packet changed (a copy block that now
-     * shows the block it stands for). The packet here is handled by the mod's own code, so the chunk section is rebuilt for it (at most every 20 ticks per tile).
+     * shows the block it stands for). The packet here is handled by the mod's own code, so the chunk section is rebuilt for it (at most every 20 ticks per
+     * tile; the last packet is always drawn).
      */
     private void remeshAfterDescription() {
         if (level == null || !level.isClientSide) return;
         long now = level.getGameTime();
-        if (now - lastRemesh < 20 && now >= lastRemesh) return;
+        if (!org.kylebeep.legacyconnector.v1_7_10.client.DescriptionRedraw.due(lastRemesh, now)) {
+            org.kylebeep.legacyconnector.v1_7_10.client.DescriptionRedraw.later(this, lastRemesh);
+            return;
+        }
         lastRemesh = now;
-        BlockState state = getBlockState();
-        level.sendBlockUpdated(worldPosition, state, state, 0);
+        org.kylebeep.legacyconnector.v1_7_10.client.DescriptionRedraw.draw(this);
     }
 
     private void deliver(CompoundTag tag) {

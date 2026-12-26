@@ -6,7 +6,8 @@ import legacyconnector.v1_7_10.net.minecraft.network.PacketBuffer;
 
 /**
  * Map pixels: {@code data[0]} 0 is a column update (x, y, then pixels), 1 the player markers, 2 the scale. Mods with
- * their own maps (Twilight Forest) serialize it into their channels; vanilla maps are synced by the modern game.
+ * their own maps (Twilight Forest) serialize it into their channels; one sent as it is updates the client's own {@code map_<id>} data, on a channel
+ * of the layer. Vanilla maps are synced by the modern game.
  */
 public class S34PacketMaps extends Packet {
     public int mapId;
@@ -40,6 +41,11 @@ public class S34PacketMaps extends Packet {
 
     public byte[] getData() {
         return field_149190_b;
+    }
+
+    @Override
+    public void mcc$send(net.minecraft.server.level.ServerPlayer player) {
+        if (field_149190_b != null) new S3FPacketCustomPayload(org.kylebeep.legacyconnector.v1_7_10.bridge.Maps1710.CHANNEL, org.kylebeep.legacyconnector.v1_7_10.bridge.Maps1710.write(this)).mcc$send(player);
     }
 
     @Override

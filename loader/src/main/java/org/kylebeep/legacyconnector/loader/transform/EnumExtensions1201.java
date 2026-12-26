@@ -70,11 +70,19 @@ public final class EnumExtensions1201 {
                     0, -1, "net/minecraft/world/item/Rarity", "(ILjava/lang/String;Ljava/util/function/UnaryOperator;)V", List.of("-1", "@name", "null")),
             new Spec(MIGRATE + "RoundCompat", "createMobCategory", "(Ljava/lang/String;Ljava/lang/String;IZZI)Lnet/minecraft/world/entity/MobCategory;",
                     0, 1, "net/minecraft/world/entity/MobCategory", "(Ljava/lang/String;IZZI)V", List.of("@name", "0", "false", "false", "0")),
+            // Forge 31's form without the despawn distance
+            new Spec("org/kylebeep/legacyconnector/v1_15_2/migrate/Mobs1152", "createMobCategory",
+                    "(Ljava/lang/String;Ljava/lang/String;IZZ)Lnet/minecraft/world/entity/MobCategory;",
+                    0, 1, "net/minecraft/world/entity/MobCategory", "(Ljava/lang/String;IZZI)V", List.of("@name", "0", "false", "false", "0")),
             new Spec(MIGRATE + "RoundCompat", "createRaiderType", "(Ljava/lang/String;Lnet/minecraft/world/entity/EntityType;[I)Lnet/minecraft/world/entity/raid/Raid$RaiderType;",
                     0, -1, "net/minecraft/world/entity/raid/Raid$RaiderType", "(Ljava/util/function/Supplier;[I)V", List.of("null", "null")),
             // PathType is not extensible in NeoForge 1.21.1: RoundCompat.createPathType picks the vanilla type of the same malus
             new Spec(MIGRATE + "RoundCompat", "createDisplayContext",
                     "(Ljava/lang/String;Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/world/item/ItemDisplayContext;)Lnet/minecraft/world/item/ItemDisplayContext;",
+                    0, -1, "net/minecraft/world/item/ItemDisplayContext", "(ILjava/lang/String;Ljava/lang/String;)V", List.of("-1", "@name", "null")),
+            // Forge 36 to 43's form without a fallback
+            new Spec(MIGRATE + "RoundCompat", "createDisplayContext",
+                    "(Ljava/lang/String;Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/world/item/ItemDisplayContext;",
                     0, -1, "net/minecraft/world/item/ItemDisplayContext", "(ILjava/lang/String;Ljava/lang/String;)V", List.of("-1", "@name", "null")),
             new Spec(MIGRATE + "ClientCompat", "createArmPose",
                     "(Ljava/lang/String;ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)Lnet/minecraft/client/model/HumanoidModel$ArmPose;",

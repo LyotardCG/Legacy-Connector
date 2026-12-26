@@ -242,7 +242,35 @@ public final class TopBridge1122 {
             String name = e.getEntity() != null ? String.valueOf(e.getEntity().getName()) : e.getEntityName();
             return name == null || name.isBlank() ? null : new TopNode.Entity(name);
         }
-        return null; // icons and custom elements have no tooltip equivalent
+        return custom(element); // icons have no tooltip equivalent
+    }
+
+    /** A mod's own element, in the bytes it writes for its factory on the client; null for TOP's own kinds and for one nobody can make again. */
+    private static TopNode custom(IElement element) {
+        if (element == null || probe().getElementFactory(element.getID()) == null) return null;
+        var buf = io.netty.buffer.Unpooled.buffer();
+        try {
+            element.toBytes(buf);
+            if (buf.readableBytes() > TopNode.MAX_CUSTOM) return null;
+            byte[] data = new byte[buf.readableBytes()];
+            buf.readBytes(data);
+            return new TopNode.Custom(element.getID(), data);
+        } catch (RuntimeException | LinkageError e) {
+            return null; // the element is left out, the rest of the tooltip stays
+        } finally {
+            buf.release();
+        }
+    }
+
+    /** The element {@code node} stands for, made by the factory its mod registered; null when that is not there or fails. */
+    public static IElement restore(TopNode.Custom node) {
+        var factory = probe().getElementFactory(node.id());
+        if (factory == null) return null;
+        try {
+            return factory.createElement(io.netty.buffer.Unpooled.wrappedBuffer(node.data()));
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
     }
 
     /** The lines the tree amounts to (for the self test and logs): text only, bars as "[cur/max]", items as their name. */
@@ -269,6 +297,7 @@ public final class TopBridge1122 {
         if (node instanceof TopNode.Text t) line.append(t.text());
         else if (node instanceof TopNode.Progress p) line.append('[').append(p.prefix()).append(p.current()).append('/').append(p.max()).append(p.suffix()).append(']');
         else if (node instanceof TopNode.Entity e) line.append(e.name());
+        else if (node instanceof TopNode.Custom c) line.append("<element ").append(c.id()).append('>');
         else if (node instanceof TopNode.Item i) line.append("<item ").append(i.stack().getString("id")).append('>');
         else if (node instanceof TopNode.ItemLabel i) line.append("<label ").append(i.stack().getString("id")).append('>');
     }

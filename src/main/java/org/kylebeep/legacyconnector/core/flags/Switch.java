@@ -27,9 +27,9 @@ public interface Switch {
 
     String description();
 
-    /** {@code Boolean.getBoolean}: true only when the property is the text "true". */
+    /** Whether the feature is on, as {@link Type} says: a FLAG only for the text "true", a TOGGLE unless the text is "false". */
     default boolean on() {
-        return Boolean.getBoolean(property());
+        return type() == Type.TOGGLE ? !"false".equals(get()) : Boolean.getBoolean(property());
     }
 
     /** {@code System.getProperty}: the value, or null when unset. */

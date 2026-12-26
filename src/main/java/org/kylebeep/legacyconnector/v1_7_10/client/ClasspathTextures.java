@@ -29,6 +29,8 @@ public final class ClasspathTextures {
     private static final Map<String, ResourceLocation> LOCATIONS = new ConcurrentHashMap<>();
     /** Locations loaded (or found missing) already; the value is never retried. */
     private static final Set<ResourceLocation> DONE = ConcurrentHashMap.newKeySet();
+    /** Locations whose image was found and is registered. */
+    private static final Set<ResourceLocation> LOADED = ConcurrentHashMap.newKeySet();
     /** Locations waiting for the render thread. */
     private static final Set<ResourceLocation> QUEUED = ConcurrentHashMap.newKeySet();
 
@@ -82,7 +84,10 @@ public final class ClasspathTextures {
         var manager = mc.getTextureManager();
         if (manager == null || !DONE.add(rl)) return;
         // a legacy texture object registered under this name (TextureManager#loadTexture) stays
-        if (manager.getTexture(rl, null) != null) return;
+        if (manager.getTexture(rl, null) != null) {
+            LOADED.add(rl);
+            return;
+        }
         NativeImage image = opener == null ? read(path) : read(path, opener);
         if (image == null) {
             LOG.warn(opener == null ? "A legacy texture names the class path file {}, which no mod contains" : "The mod-served legacy texture {} was not found", path);
@@ -90,6 +95,7 @@ public final class ClasspathTextures {
             return;
         }
         manager.register(rl, new DynamicTexture(image));
+        LOADED.add(rl);
     }
 
     /**
@@ -110,7 +116,7 @@ public final class ClasspathTextures {
             opener = () -> own.getResource(legacy).getInputStream();
         } else {
             legacyconnector.v1_7_10.net.minecraft.client.resources.IResourcePack pack = legacyPackOnly(domain, path, legacy);
-            if (pack == null) return null;
+            if (pack == null) return kept(domain + ":" + path);
             opener = () -> pack.getInputStream(legacy);
         }
         String key = domain + ":" + path;
@@ -120,6 +126,23 @@ public final class ClasspathTextures {
         });
         ensure(rl, key, opener);
         return rl;
+    }
+
+    /**
+     * The texture read earlier from a pack that no longer has the file, or null. 1.7.10 kept a loaded texture under its location until the next
+     * resource reload, so a mod may load its pack's textures at start and then drop the files (#151: a mod forgets its add-on packs' files when a
+     * world starts). A file the game has itself is the game's.
+     */
+    static ResourceLocation kept(String key) {
+        ResourceLocation rl = LOCATIONS.get(key);
+        return rl != null && LOADED.contains(rl) && !Boolean.TRUE.equals(GAME_HAS.get(key)) ? rl : null;
+    }
+
+    /** Test access: {@code key} was read and registered as {@code rl}; {@code gameHas} is what the game answered for it. */
+    static void mcc$loadedForTest(String key, ResourceLocation rl, boolean gameHas) {
+        LOCATIONS.put(key, rl);
+        LOADED.add(rl);
+        GAME_HAS.put(key, gameHas);
     }
 
     /** "domain:path" -> when a texture was last found in no legacy pack the game lacks it from; asked again after {@link #RECHECK_MS}. */
@@ -168,6 +191,34 @@ public final class ClasspathTextures {
         return null;
     }
 
+    private static volatile int generation;
+
+    /** Changes whenever a served texture's answer may have changed: a modern location remembered for a legacy one is asked again. */
+    public static int generation() {
+        return generation;
+    }
+
+    /**
+     * A resource reload (F3+T, the resource pack screen): which files the game has is asked again, so a pack switched on or off since counts,
+     * and textures read from legacy packs are read again (1.7.10 loaded every texture anew).
+     */
+    public static void reloaded() {
+        GAME_HAS.clear();
+        NOT_IN_PACKS.clear();
+        generation++;
+        Set<String> domains = new java.util.HashSet<>();
+        for (String key : LOCATIONS.keySet()) {
+            int colon = key.indexOf(':');
+            if (colon > 0 && !key.startsWith("/")) domains.add(key.substring(0, colon)); // the others are class path files of mod jars
+        }
+        domains.forEach(ClasspathTextures::forgetDomain);
+    }
+
+    /** Test access: the answer to "does the game have this file" that is remembered for {@code key}, or null. */
+    static Boolean mcc$gameHas(String key) {
+        return GAME_HAS.get(key);
+    }
+
     /**
      * A pack was added to {@code domain} at run time: the game is asked again which files it has, and the domain's textures that were
      * read from packs already are read again, under the same names (legacy locations keep the modern name they map to), from the packs
@@ -175,6 +226,7 @@ public final class ClasspathTextures {
      */
     public static void forgetDomain(String domain) {
         String prefix = domain + ":";
+        generation++;
         GAME_HAS.keySet().removeIf(k -> k.startsWith(prefix));
         NOT_IN_PACKS.keySet().removeIf(k -> k.startsWith(prefix));
         for (var e : LOCATIONS.entrySet()) {
@@ -190,6 +242,7 @@ public final class ClasspathTextures {
                 if (mc == null || mc.getTextureManager() == null) return;
                 mc.getTextureManager().release(rl); // the name is the layer's own: the image read before goes
                 DONE.remove(rl);
+                LOADED.remove(rl);
                 ensure(rl, e.getKey(), () -> pack.getInputStream(legacy));
             });
         }

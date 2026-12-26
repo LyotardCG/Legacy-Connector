@@ -66,6 +66,7 @@ public final class LegacySupport {
         TOOL_MATERIALS("`LegacyToolMaterials.of` (API 0.4)"),
         INTER_MOD_MESSAGES("`LegacyAddon.onLegacyInterMod` / `LegacyImc` / `LegacyPhase.INTER_MOD` (API 0.4)"),
         RECIPE_CHANGES("`LegacyRecipes.sameThing` / `resultAs` (API 0.5)"),
+        RECIPE_ORDER("`LegacyRecipes.vanillaFirst` (API 0.5)"),
         BLOCK_READ_AS("`LegacyBlocks.readAs` (API 0.5)"),
         ENTITY_CONVERSION("`LegacyEntities.toLegacy` / `existing` / `fromLegacy` (API 0.5)"),
         WORLD_HEIGHT("`LegacyWorlds.bottomY` / `topY` (API 0.5)"),
@@ -94,7 +95,7 @@ public final class LegacySupport {
     }
 
     private static final LegacyVersion[] ORDER = {LegacyVersion.V1_4_7, LegacyVersion.V1_5_2, LegacyVersion.V1_6_4, LegacyVersion.V1_7_10,
-            LegacyVersion.V1_12_2, LegacyVersion.VB1_7_3, LegacyVersion.V1_20_1, LegacyVersion.V1_2_5, LegacyVersion.V1_3_2, LegacyVersion.V1_7_2, LegacyVersion.V1_11_2, LegacyVersion.V1_10_2, LegacyVersion.V1_9_4, LegacyVersion.V1_8_9};
+            LegacyVersion.V1_12_2, LegacyVersion.VB1_7_3, LegacyVersion.V1_20_1, LegacyVersion.V1_2_5, LegacyVersion.V1_3_2, LegacyVersion.V1_7_2, LegacyVersion.V1_11_2, LegacyVersion.V1_10_2, LegacyVersion.V1_9_4, LegacyVersion.V1_8_9, LegacyVersion.V1_1, LegacyVersion.V1_0};
 
     private static final Map<Feature, Support[]> MATRIX = new EnumMap<>(Feature.class);
 
@@ -120,9 +121,9 @@ public final class LegacySupport {
         return new Support(Level.NOT_APPLICABLE, note);
     }
 
-    /** One row; the arguments follow the version order 1.4.7, 1.5.2, 1.6.4, 1.7.10, 1.12.2, b1.7.3, 1.20.1, 1.2.5 and 1.3.2 (columns of their own that mirror 1.4.7: hosted by the 1.4.7 layer), 1.7.2, 1.11.2 (mirrors 1.12.2: hosted by the 1.12.2 layer), 1.10.2, 1.9.4 and 1.8.9 (the same), 1.7.2 (mirrors 1.7.10: hosted on the 1.7.10 shim). */
+    /** One row; the arguments follow the version order 1.4.7, 1.5.2, 1.6.4, 1.7.10, 1.12.2, b1.7.3, 1.20.1, 1.2.5 and 1.3.2 (columns of their own that mirror 1.4.7: hosted by the 1.4.7 layer), 1.7.2, 1.11.2 (mirrors 1.12.2: hosted by the 1.12.2 layer), 1.10.2, 1.9.4 and 1.8.9 (the same), 1.1 and 1.0 (mirror 1.4.7 like 1.2.5; last), 1.7.2 (mirrors 1.7.10: hosted on the 1.7.10 shim). */
     private static void row(Feature f, Support v147, Support v152, Support v164, Support v1710, Support v1122, Support beta, Support v1201) {
-        MATRIX.put(f, new Support[] {v147, v152, v164, v1710, v1122, beta, v1201, v147, v147, v1710, v1122, v1122, v1122, v1122});
+        MATRIX.put(f, new Support[] {v147, v152, v164, v1710, v1122, beta, v1201, v147, v147, v1710, v1122, v1122, v1122, v1122, v147, v147});
     }
 
     private static void all(Feature f, Support s) {
@@ -169,6 +170,7 @@ public final class LegacySupport {
                 na("a fixed vanilla enum"), na("native `Tier`"));
         row(Feature.INTER_MOD_MESSAGES, w(), w(), w(), w(), w(), na("Beta has no inter-mod messages"), l("sent through NeoForge `InterModComms`"));
         row(Feature.RECIPE_CHANGES, w(), w(), w(), w(), w(), w(), na("the mods' own data packs are not rewritten"));
+        all(Feature.RECIPE_ORDER, w());
         row(Feature.BLOCK_READ_AS, w("block and metadata"), w("block and metadata"), w("block and metadata"), w("block and metadata"), w("`IBlockState`"),
                 na("Beta reads the modern state through its numeric ids"), na("the mods read the modern state itself"));
         row(Feature.ENTITY_CONVERSION, w(), w(), w(), w(), w(), l("`existing` answers null"), w("the entity itself"));
@@ -180,7 +182,7 @@ public final class LegacySupport {
         row(Feature.EFFECT_IDS, w(), w(), w(), w(), noop("null"), noop("null"), na("modern effects"));
         all(Feature.BREAKING_TOOL, w());
         row(Feature.ATTACK_SPEED, w(), w(), w(), w(), noop("NaN"), noop("NaN"), na("modern items"));
-        row(Feature.LEGACY_PLACEMENT, w("`World.setBlock`"), w("`World.setBlock`"), w("`World.setBlock`"), w("`World.setBlock`"), noop("false"), noop("false"),
+        row(Feature.LEGACY_PLACEMENT, w("`World.setBlock`"), w("`World.setBlock`"), w("`World.setBlock`"), w("`World.setBlock`"), w("`World.setBlockState`"), noop("false"),
                 na("modern placement"));
         row(Feature.MINECRAFT_CLASSES, w("1.6.4 layer, then 1.7.10 names"), w("1.6.4 layer, then 1.7.10 names"), w("1.6.4 layer, then 1.7.10 names"), w(), w(), w(), w("Forge facades, else the modern class"));
         row(Feature.TRANSLATIONS, w(), w(), w(), w(), w(), w(), na("the mods' own lang files"));

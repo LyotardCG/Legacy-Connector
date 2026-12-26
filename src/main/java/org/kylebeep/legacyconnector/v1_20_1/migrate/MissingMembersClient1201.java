@@ -24,11 +24,11 @@ public final class MissingMembersClient1201 {
     }
 
     /**
-     * 1.20.1 {@code LevelRenderer.renderClouds(pose, projection, partialTick, x, y, z)}: the pose stack already carried the view; 1.21.1 multiplies a separate
-     * view matrix in first, which is the identity here.
+     * 1.20.1 {@code LevelRenderer.renderClouds(pose, projection, partialTick, x, y, z)}: the pose stack already carried the view, which 1.21.1 takes as a
+     * separate matrix.
      */
     public static void renderClouds(LevelRenderer renderer, PoseStack pose, Matrix4f projection, float partialTick, double x, double y, double z) {
-        renderer.renderClouds(pose, new Matrix4f(), projection, partialTick, x, y, z);
+        LevelPose1201.renderClouds(renderer, pose, projection, partialTick, x, y, z);
     }
 
     /** 1.20.1 {@code ClientPacketListener.onDisconnect(reason)}. */
@@ -41,7 +41,7 @@ public final class MissingMembersClient1201 {
      * and builds its own pose stack (the caller's was a fresh one too).
      */
     public static void renderLevel(GameRenderer renderer, float partialTick, long finishNanos, PoseStack pose) {
-        renderer.renderLevel(Minecraft.getInstance().getTimer());
+        org.kylebeep.legacyconnector.client.NestedLevelRender.wholeFrame(renderer, Minecraft.getInstance().getTimer());
     }
 
     /** 1.20.1 {@code RenderType.asOptional()}: the render type itself, wrapped (its cached self-optional). */
@@ -69,7 +69,8 @@ public final class MissingMembersClient1201 {
      */
     public static boolean effectsRenderClouds(net.neoforged.neoforge.client.extensions.IDimensionSpecialEffectsExtension effects, net.minecraft.client.multiplayer.ClientLevel level,
             int ticks, float partialTick, com.mojang.blaze3d.vertex.PoseStack pose, double camX, double camY, double camZ, org.joml.Matrix4f projection) {
-        return effects.renderClouds(level, ticks, partialTick, new com.mojang.blaze3d.vertex.PoseStack(), camX, camY, camZ, new org.joml.Matrix4f(pose.last().pose()), projection);
+        return effects.renderClouds(level, ticks, partialTick, new com.mojang.blaze3d.vertex.PoseStack(), camX, camY, camZ,
+                new org.joml.Matrix4f(LevelPose1201.whole(pose.last().pose())), projection);
     }
 
     /** {@link #effectsRenderSky} called on the class (an {@code invokevirtual} of {@code DimensionSpecialEffects}). */

@@ -41,6 +41,18 @@ public class TileEntityBrewingStand extends VanillaInventoryTile implements lega
         return stack.getItem().isPotionIngredient(stack) ? legacyconnector.v1_7_10.net.minecraft.potion.PotionHelper.applyIngredient(meta, stack.getItem().getPotionEffect(stack)) : meta;
     }
 
+    @Override
+    public void readFromNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        super.readFromNBT(tag);
+        if (tag.hasKey("BrewTime")) func_145938_d(tag.getShort("BrewTime"));
+    }
+
+    @Override
+    public void writeToNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        super.writeToNBT(tag);
+        tag.setShort("BrewTime", (short) getBrewTime());
+    }
+
     /** MCP name of {@link #getBrewTime}. */
     public int func_145935_i() {
         return getBrewTime();
@@ -48,7 +60,8 @@ public class TileEntityBrewingStand extends VanillaInventoryTile implements lega
 
     @Override
     public String getInventoryName() {
-        return "container.brewing";
+        String name = org.kylebeep.legacyconnector.core.TileNames.get(mcc$stand);
+        return name != null ? name : "container.brewing";
     }
 
     /** 1.7.10's rule for a mod's subclass: an ingredient in slot 3, potions and glass bottles in the others; the modern stand answers its own. */

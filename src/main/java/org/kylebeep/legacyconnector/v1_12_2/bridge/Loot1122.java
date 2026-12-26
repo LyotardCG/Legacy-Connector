@@ -100,23 +100,33 @@ public final class Loot1122 {
 
     /** A modern condition testing legacy conditions. */
     public static LootItemCondition condition(LootCondition[] conditions) {
-        return new LootItemCondition() {
-            @Override
-            public net.minecraft.world.level.storage.loot.predicates.LootItemConditionType getType() {
-                return net.minecraft.world.level.storage.loot.predicates.LootItemConditions.ALL_OF;
-            }
+        return new LegacyConditions(conditions);
+    }
 
-            @Override
-            public boolean test(LootContext context) {
-                try {
-                    return LootConditionManager.testAllConditions(conditions, random(context),
-                            legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootContext.mcc$of(context));
-                } catch (RuntimeException | LinkageError e) {
-                    failed(e);
-                    return false;
-                }
+    /**
+     * The legacy conditions a modern condition of a pool stands for: the mod's own objects when it is a translated one, else a view of it. A mod that
+     * runs its tables itself asks a pool's conditions for their class.
+     */
+    public static List<LootCondition> conditionViews(LootItemCondition modern) {
+        return modern instanceof LegacyConditions translated ? java.util.Arrays.asList(translated.conditions) : List.of(new NativeLootCondition1122(modern));
+    }
+
+    private record LegacyConditions(LootCondition[] conditions) implements LootItemCondition {
+        @Override
+        public net.minecraft.world.level.storage.loot.predicates.LootItemConditionType getType() {
+            return net.minecraft.world.level.storage.loot.predicates.LootItemConditions.ALL_OF;
+        }
+
+        @Override
+        public boolean test(LootContext context) {
+            try {
+                return LootConditionManager.testAllConditions(conditions, random(context),
+                        legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootContext.mcc$of(context));
+            } catch (RuntimeException | LinkageError e) {
+                failed(e);
+                return false;
             }
-        };
+        }
     }
 
     /** The modern pool of a pool a mod built. */
@@ -190,7 +200,7 @@ public final class Loot1122 {
                 String name = entry instanceof LegacyEntry translated ? translated.legacy.getEntryName() : nativeName(entry);
                 if (entry instanceof LegacyEntry && name == null) return java.util.Optional.empty();
                 if (name != null && !used.add(name)) {
-                    if (!vanilla) return java.util.Optional.empty();
+                    // Forge numbered the duplicates of vanilla's tables; a modern mod's table has them as well (the entries keep their identity)
                     String base = name;
                     int suffix = 0;
                     do { name = base + "#" + suffix++; } while (!used.add(name));
@@ -284,14 +294,26 @@ public final class Loot1122 {
             }
         });
     }
+    /** The original table and the pools legacy listeners added, or null when they cannot stand together (a name that is taken). */
+    private static net.minecraft.world.level.storage.loot.LootTable withAdditions(net.minecraft.world.level.storage.loot.LootTable original,
+            legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable additions) {
+        for (LootPool pool : additions.mcc$pools())
+            if (pool.mcc$sourcePool() != null || pool.mcc$conflictingSources() || !canRebuildEntries(pool.mcc$entries())) return null;
+        try {
+            var result = LootMetadata1122.withReplacementPools(original, original);
+            for (var pool : LootMetadata1122.pools(additions.mcc$modern())) result.addPool(pool);
+            return result;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     /** Stage all legacy edits and publish only after successful dispatch and reconstruction. */
     public static net.minecraft.world.level.storage.loot.LootTable mcc$applyLegacyEvent(
             net.minecraft.world.level.storage.loot.LootTable original, net.minecraft.resources.ResourceLocation nativeName,
             java.util.function.Predicate<legacyconnector.v1_12_2.net.minecraftforge.event.LootTableLoadEvent> dispatch) {
         var names = LootPoolProvenance1122.names(original);
         var source = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable.mcc$stagedView(original, "minecraft".equals(nativeName.getNamespace()), names);
-        if (!source.mcc$hasCompleteSnapshot())
-            LOG.warn("Cannot fully expose loot table {} to legacy listeners; partial edits will be discarded", nativeName);
         var view = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTable.mcc$stagedView(original, "minecraft".equals(nativeName.getNamespace()), names);
         var name = legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTableList.mcc$registeredName(
                 new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(nativeName.getNamespace(), nativeName.getPath()));
@@ -305,6 +327,12 @@ public final class Loot1122 {
         }
         if (replacement != view && replacement.mcc$canBuildStandalone())
             return LootTables1122.named(replacement.mcc$modern(), nativeName);
+        if (replacement == view && !source.mcc$hasCompleteSnapshot()) {
+            // a table 1.12 cannot show (rolls of a kind it never had): the listeners saw it empty, so all it holds now is what they added
+            if (view.mcc$pools().isEmpty()) return null;
+            var added = withAdditions(original, view);
+            if (added != null) return LootTables1122.named(added, nativeName);
+        }
         if (!replacement.mcc$canRebuildFrom(source)) {
             int count = UNSAFE_REPLACEMENTS.incrementAndGet();
             if (count <= 3 || count % 200 == 0) LOG.warn("Cannot safely rebuild loot table {} through the legacy API; discarding staged edits and retaining original loot ({} refusals so far)", nativeName, count);

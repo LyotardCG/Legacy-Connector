@@ -1,10 +1,24 @@
 package legacyconnector.v1_7_10.net.minecraft.entity.item;
 
 import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
+import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
+import legacyconnector.v1_7_10.net.minecraft.init.Blocks;
+import legacyconnector.v1_7_10.net.minecraft.init.Items;
+import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
+import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
+import legacyconnector.v1_7_10.net.minecraft.stats.AchievementList;
+import legacyconnector.v1_7_10.net.minecraft.util.DamageSource;
+import legacyconnector.v1_7_10.net.minecraft.util.MathHelper;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 import net.minecraft.world.entity.item.ItemEntity;
+import org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122;
 
+/**
+ * A dropped item. An exact EntityItem is a view of a modern item entity. A mod's subclass is an entity of its own, hosted by
+ * {@link org.kylebeep.legacyconnector.v1_7_10.entity.LegacyItemHost}: it falls, merges, expires, is picked up and is saved by 1.7.10's rules here,
+ * while the modern item entity under it holds the stack, the age, the lifespan and the pickup delay.
+ */
 public class EntityItem extends Entity {
     @Deprecated
     public int delayBeforeCanPickup;
@@ -16,17 +30,55 @@ public class EntityItem extends Entity {
     @Deprecated
     public float hoverStart;
     private float mcc$hover = (float) (Math.random() * Math.PI * 2.0D);
+    private int mcc$health = 5;
+    /** A stack was put in: used up, it ends the entity, while one that never had any lives on (as the stone {@link #getEntityItem} answers). */
+    private boolean mcc$filled;
 
     public EntityItem(World world, double x, double y, double z, ItemStack stack) {
-        super(mcc$make(world, x, y, z, ItemStack.mcc$toModern(stack).copy()));
+        super(world, EntityItem.class, () -> mcc$make(world, x, y, z, ItemStack.mcc$dropped(stack).copy()));
+        if (mcc$madeView()) return;
+        mcc$place(x, y, z);
+        setEntityItemStack(stack);
+        mcc$set$lifespan(this, stack.getItem() == null ? 6000 : stack.getItem().getEntityLifespan(stack, world));
     }
 
     public EntityItem(World world, double x, double y, double z) {
-        super(mcc$make(world, x, y, z, net.minecraft.world.item.ItemStack.EMPTY));
+        super(world, EntityItem.class, () -> mcc$make(world, x, y, z, net.minecraft.world.item.ItemStack.EMPTY));
+        if (!mcc$madeView()) mcc$place(x, y, z);
     }
 
     public EntityItem(World world) {
-        this(world, 0, 0, 0);
+        super(world, EntityItem.class, () -> mcc$make(world, 0, 0, 0, net.minecraft.world.item.ItemStack.EMPTY));
+        if (!mcc$madeView()) mcc$shape();
+    }
+
+    /** In a constructor (the host does not know this object yet): whether it stands for a modern entity. */
+    private boolean mcc$madeView() {
+        return mcc$entity != null && !(mcc$entity instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost);
+    }
+
+    /** Whether this stands for a modern item entity, which does everything itself. */
+    private boolean mcc$view() {
+        return mcc$entity != null && !mcc$hosted();
+    }
+
+    private void mcc$shape() {
+        setSize(0.25F, 0.25F);
+        yOffset = mcc$get$height(this) / 2.0F;
+    }
+
+    private void mcc$place(double x, double y, double z) {
+        mcc$shape();
+        setPosition(x, y, z);
+        mcc$set$rotationYaw(this, (float) (Math.random() * 360.0D));
+        mcc$set$motionX(this, (float) (Math.random() * 0.20000000298023224D - 0.10000000149011612D));
+        mcc$set$motionY(this, 0.20000000298023224D);
+        mcc$set$motionZ(this, (float) (Math.random() * 0.20000000298023224D - 0.10000000149011612D));
+    }
+
+    @Override
+    protected void entityInit() {
+        getDataWatcher().addObjectByDataType(10, 5);
     }
 
     /** Mods build detached items for rendering (no world yet): the entity then has no level until it is spawned. */
@@ -50,7 +102,9 @@ public class EntityItem extends Entity {
                 try {
                     var f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
                     f.setAccessible(true);
-                    return (ItemEntity) ((sun.misc.Unsafe) f.get(null)).allocateInstance(ItemEntity.class);
+                    var bare = (ItemEntity) ((sun.misc.Unsafe) f.get(null)).allocateInstance(ItemEntity.class);
+                    bare.lifespan = 6000;
+                    return bare;
                 } catch (Throwable t2) {
                     throw new RuntimeException(t);
                 }
@@ -88,20 +142,35 @@ public class EntityItem extends Entity {
         super(modern);
     }
 
-    /** Backing item entity for a subclass hosted as a mod entity (no modern item entity behind it). */
+    /** Holds the item's state of a mod's subclass made without a world, until it is spawned and has a host. */
     private ItemEntity mcc$detached;
+    /** The stack while the modern entity was allocated without its constructor (see mcc$make) and has no data to hold it. */
+    private net.minecraft.world.item.ItemStack mcc$loose;
 
     public ItemEntity mcc$item() {
-        if (mcc$entity instanceof ItemEntity ie) return ie;
-        if (mcc$detached == null) {
-            mcc$detached = new ItemEntity(net.minecraft.world.entity.EntityType.ITEM, null);
-            mcc$detached.setItem(net.minecraft.world.item.ItemStack.EMPTY);
+        if (mcc$entity instanceof ItemEntity ie) {
+            var before = mcc$detached;
+            if (before != null) {
+                mcc$detached = null;
+                ie.setItem(mcc$loose != null ? mcc$loose : mcc$bare(before) ? net.minecraft.world.item.ItemStack.EMPTY : before.getItem());
+                mcc$loose = null;
+                ie.lifespan = before.lifespan;
+                ie.setPickUpDelay(ItemEntityAccess1122.pickupDelay(before));
+                ItemEntityAccess1122.setAge(ie, before.getAge());
+            }
+            return ie;
         }
+        if (mcc$detached == null) mcc$detached = mcc$make(null, 0, 0, 0, net.minecraft.world.item.ItemStack.EMPTY);
         return mcc$detached;
     }
 
+    /** Allocated without its constructor (see mcc$make): it has no data holder. */
+    private static boolean mcc$bare(ItemEntity e) {
+        return e.getEntityData() == null;
+    }
+
     public static int mcc$get$delayBeforeCanPickup(EntityItem e) {
-        return e.mcc$item().hasPickUpDelay() ? 10 : 0;
+        return ItemEntityAccess1122.pickupDelay(e.mcc$item()); // the number itself: mods count it down
     }
 
     public static void mcc$set$delayBeforeCanPickup(EntityItem e, int v) {
@@ -123,6 +192,7 @@ public class EntityItem extends Entity {
     public static void mcc$set$hoverStart(EntityItem e, float v) {
         e.mcc$hover = v;
         e.mcc$hoverSet = true;
+        if (!e.mcc$view() && e.mcc$entity instanceof ItemEntity ie) ie.bobOffs = v;
     }
 
     public static int mcc$get$age(EntityItem e) {
@@ -131,7 +201,7 @@ public class EntityItem extends Entity {
 
     public static void mcc$set$age(EntityItem e, int v) {
         // mods age an item to keep it (age = -32768) or to expire it; the modern age is private
-        if (e.mcc$entity instanceof ItemEntity ie) org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(ie, v);
+        ItemEntityAccess1122.setAge(e.mcc$item(), v);
     }
 
     /** The modern item entity's own (NeoForge) lifespan: the despawn age the tick compares against. */
@@ -144,31 +214,55 @@ public class EntityItem extends Entity {
         e.mcc$item().lifespan = v;
     }
 
+    /** Data watcher slot 10: the stack as it is, null when there is none. */
+    public ItemStack mcc$watchedStack() {
+        var item = mcc$item();
+        ItemStack stack = ItemStack.mcc$wrap(mcc$bare(item) ? mcc$loose : item.getItem());
+        return stack == null ? mcc$pickedUp : stack;
+    }
+
+    /** Puts {@code stack} into data watcher slot 10. */
+    public void mcc$watch(ItemStack stack) {
+        mcc$pickedUp = null;
+        mcc$filled = stack != null;
+        var item = mcc$item();
+        if (mcc$bare(item)) mcc$loose = ItemStack.mcc$toModern(stack);
+        else item.setItem(ItemStack.mcc$toModern(stack));
+    }
+
+    /** Sends slot 10 again, also when the stack only changed in place. */
+    public void mcc$resend() {
+        var item = mcc$item();
+        if (!mcc$bare(item)) ItemEntityAccess1122.resend(item);
+    }
+
     public ItemStack getEntityItem() {
-        ItemStack stack;
-        try {
-            stack = ItemStack.mcc$wrap(mcc$item().getItem());
-        } catch (NullPointerException npe) {
-            stack = null; // allocated without its constructor (see mcc$make): no data holder
-        }
+        ItemStack stack = mcc$watchedStack();
+        if (stack != null) return stack;
         // 1.7.10 answered an item entity without an item with a stone stack (mods' item entities spawned bare: Botania's
         // thrown items, AE2's growing crystals, and every mob that looks at them)
-        if (stack == null && !(mcc$entity instanceof ItemEntity)) {
-            return new ItemStack(legacyconnector.v1_7_10.net.minecraft.init.Blocks.stone);
-        }
+        if (!mcc$view() && !mcc$filled) return new ItemStack(legacyconnector.v1_7_10.net.minecraft.init.Blocks.stone);
         // a modern item entity whose stack emptied (picked up or merged, removed at the end of the tick) is still in the
         // entity lists; in 1.7.10 it kept its item with size 0, so loops over item entities never got null (Aether's
         // world tick threw every tick); a detached empty stack keeps them safe and changes nothing
-        if (stack == null) return new ItemStack(legacyconnector.v1_7_10.net.minecraft.init.Blocks.stone, 0);
-        return stack;
+        return new ItemStack(legacyconnector.v1_7_10.net.minecraft.init.Blocks.stone, 0);
+    }
+
+    /** The stack a player took whole, counted down to 0. */
+    private ItemStack mcc$pickedUp;
+
+    /**
+     * A player picked the item up: 1.7.10 told the mods with the entity's stack counted down to what was left, usually 0, and the stack still knew its
+     * item. A modern stack of 0 does not, so the entity keeps a copy of what it was for them.
+     */
+    public void mcc$pickedUp(net.minecraft.world.item.ItemStack original) {
+        if (!original.isEmpty() && !mcc$bare(mcc$item()) && mcc$item().getItem().isEmpty()) mcc$pickedUp = ItemStack.mcc$emptied(original);
     }
 
     public void setEntityItemStack(ItemStack stack) {
-        try {
-            mcc$item().setItem(ItemStack.mcc$toModern(stack));
-        } catch (NullPointerException npe) {
-            // allocated without its constructor (see mcc$make)
-        }
+        if (stack != null && stack.mcc$shownAsOre) stack = ItemStack.mcc$wrap(ItemStack.mcc$dropped(stack).copy());
+        mcc$watch(stack);
+        mcc$resend();
     }
 
     /** The name of the player who threw it (Thaumcraft's pech marks the items it trades away). */
@@ -225,11 +319,241 @@ public class EntityItem extends Entity {
     }
 
     public void setAgeToCreativeDespawnTime() {
-        mcc$item().setExtendedLifetime();
+        mcc$set$age(this, 4800);
     }
 
+    /**
+     * Merges this item entity into {@code other}, or the other way round when that one holds less: same item, tag and subtype, both alive, and the sum
+     * fits one stack. Returns whether they merged.
+     */
     public boolean combineItems(EntityItem other) {
+        if (other == this || !other.isEntityAlive() || !isEntityAlive()) return false;
+        ItemStack mine = getEntityItem(), theirs = other.getEntityItem();
+        if (theirs.getItem() != mine.getItem() || theirs.hasTagCompound() != mine.hasTagCompound()) return false;
+        if (theirs.hasTagCompound() && !theirs.getTagCompound().equals(mine.getTagCompound())) return false;
+        if (theirs.getItem() == null || theirs.getItem().getHasSubtypes() && theirs.getItemDamage() != mine.getItemDamage()) return false;
+        if (theirs.mcc$count() < mine.mcc$count()) return other.combineItems(this);
+        if (theirs.mcc$count() + mine.mcc$count() > theirs.getMaxStackSize()) return false;
+        theirs.mcc$setCount(theirs.mcc$count() + mine.mcc$count());
+        mcc$set$delayBeforeCanPickup(other, Math.max(mcc$get$delayBeforeCanPickup(other), mcc$get$delayBeforeCanPickup(this)));
+        mcc$set$age(other, Math.min(mcc$get$age(other), mcc$get$age(this)));
+        other.setEntityItemStack(theirs);
+        setDead();
+        return true;
+    }
+
+    // ------------------------------------------------------------------ a mod's subclass: 1.7.10's item entity
+
+    @Override
+    public void onUpdate() {
+        if (mcc$view()) {
+            super.onUpdate();
+            return;
+        }
+        ItemStack stack = mcc$watchedStack();
+        if (stack != null && stack.getItem() != null && stack.getItem().onEntityItemUpdate(this)) return;
+        if (stack != null) mcc$filled = true;
+        super.onUpdate();
+        int delay = mcc$get$delayBeforeCanPickup(this);
+        if (delay > 0) mcc$set$delayBeforeCanPickup(this, delay - 1);
+        double x = mcc$get$posX(this), y = mcc$get$posY(this), z = mcc$get$posZ(this);
+        mcc$set$prevPosX(this, x);
+        mcc$set$prevPosY(this, y);
+        mcc$set$prevPosZ(this, z);
+        mcc$set$motionY(this, mcc$get$motionY(this) - mcc$gravity());
+        var box = mcc$get$boundingBox(this);
+        mcc$set$noClip(this, pushOutOfBlocks(x, (box.minY + box.maxY) / 2.0D, z));
+        moveEntity(mcc$get$motionX(this), mcc$get$motionY(this), mcc$get$motionZ(this));
+        World world = mcc$world();
+        boolean moved = (int) x != (int) mcc$get$posX(this) || (int) y != (int) mcc$get$posY(this) || (int) z != (int) mcc$get$posZ(this);
+        if (moved || mcc$get$ticksExisted(this) % 25 == 0) {
+            var in = world.getBlock(MathHelper.floor_double(mcc$get$posX(this)), MathHelper.floor_double(mcc$get$posY(this)), MathHelper.floor_double(mcc$get$posZ(this)));
+            if (in.getMaterial() == legacyconnector.v1_7_10.net.minecraft.block.material.Material.lava) {
+                mcc$set$motionY(this, 0.20000000298023224D);
+                mcc$set$motionX(this, (rand.nextFloat() - rand.nextFloat()) * 0.2F);
+                mcc$set$motionZ(this, (rand.nextFloat() - rand.nextFloat()) * 0.2F);
+                playSound("random.fizz", 0.4F, 2.0F + rand.nextFloat() * 0.4F);
+            }
+            if (!world.isRemote) mcc$searchForOtherItemsNearby();
+        }
+        float friction = 0.98F;
+        if (mcc$get$onGround(this)) {
+            friction = world.getBlock(MathHelper.floor_double(mcc$get$posX(this)), MathHelper.floor_double(mcc$get$boundingBox(this).minY) - 1,
+                    MathHelper.floor_double(mcc$get$posZ(this))).slipperiness * 0.98F;
+        }
+        mcc$set$motionX(this, mcc$get$motionX(this) * friction);
+        mcc$set$motionY(this, mcc$get$motionY(this) * 0.9800000190734863D);
+        mcc$set$motionZ(this, mcc$get$motionZ(this) * friction);
+        if (mcc$get$onGround(this)) mcc$set$motionY(this, mcc$get$motionY(this) * -0.5D);
+        mcc$set$age(this, mcc$get$age(this) + 1);
+        // the client's copy goes when the server says so: there the stack may not have arrived yet
+        if (world.isRemote || mcc$get$isDead(this)) return;
+        stack = mcc$watchedStack();
+        if (mcc$get$age(this) >= mcc$get$lifespan(this)) {
+            if (stack == null) {
+                setDead();
+            } else {
+                var event = new legacyconnector.v1_7_10.net.minecraftforge.event.entity.item.ItemExpireEvent(this,
+                        stack.getItem() == null ? 6000 : stack.getItem().getEntityLifespan(stack, world));
+                if (legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event)) mcc$set$lifespan(this, mcc$get$lifespan(this) + event.extraLife);
+                else setDead();
+            }
+        }
+        if (stack == null ? mcc$filled : stack.mcc$count() <= 0) setDead();
+    }
+
+    /** 1.7.10's constant, scaled where a coremod's or another mod's hook changes the modern entity's gravity. */
+    private double mcc$gravity() {
+        double modern = mcc$entity.getGravity();
+        return modern == 0.04D ? 0.03999999910593033D : modern;
+    }
+
+    private void mcc$searchForOtherItemsNearby() {
+        for (Object o : mcc$world().getEntitiesWithinAABB(EntityItem.class, mcc$get$boundingBox(this).expand(0.5D, 0.0D, 0.5D))) combineItems((EntityItem) o);
+    }
+
+    /** 1.7.10's own way out of a block: pushed towards the nearest free side; true while it is stuck. */
+    @Override
+    public boolean pushOutOfBlocks(double x, double y, double z) {
+        if (mcc$view() || mcc$entity == null) return super.pushOutOfBlocks(x, y, z);
+        World world = mcc$world();
+        int bx = MathHelper.floor_double(x), by = MathHelper.floor_double(y), bz = MathHelper.floor_double(z);
+        double dx = x - bx, dy = y - by, dz = z - bz;
+        if (world.func_147461_a(mcc$get$boundingBox(this)).isEmpty() && !world.isBlockFullCube(bx, by, bz)) return false;
+        int side = 3; // up, also when no side is free
+        double best = 9999.0D;
+        if (!world.isBlockFullCube(bx - 1, by, bz) && dx < best) {
+            best = dx;
+            side = 0;
+        }
+        if (!world.isBlockFullCube(bx + 1, by, bz) && 1.0D - dx < best) {
+            best = 1.0D - dx;
+            side = 1;
+        }
+        if (!world.isBlockFullCube(bx, by + 1, bz) && 1.0D - dy < best) {
+            best = 1.0D - dy;
+            side = 3;
+        }
+        if (!world.isBlockFullCube(bx, by, bz - 1) && dz < best) {
+            best = dz;
+            side = 4;
+        }
+        if (!world.isBlockFullCube(bx, by, bz + 1) && 1.0D - dz < best) side = 5;
+        float speed = rand.nextFloat() * 0.2F + 0.1F;
+        switch (side) {
+            case 0 -> mcc$set$motionX(this, -speed);
+            case 1 -> mcc$set$motionX(this, speed);
+            case 3 -> mcc$set$motionY(this, speed);
+            case 4 -> mcc$set$motionZ(this, -speed);
+            default -> mcc$set$motionZ(this, speed);
+        }
+        return true;
+    }
+
+    @Override
+    public void onCollideWithPlayer(EntityPlayer player) {
+        if (mcc$view()) {
+            super.onCollideWithPlayer(player);
+            return;
+        }
+        World world = mcc$world();
+        if (world.isRemote || mcc$get$delayBeforeCanPickup(this) > 0) return;
+        var event = new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.EntityItemPickupEvent(player, this);
+        if (legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event)) return;
+        ItemStack stack = getEntityItem();
+        var item = stack.getItem();
+        int count = stack.mcc$count();
+        String owner = getOwner();
+        if (mcc$get$delayBeforeCanPickup(this) > 0
+                || owner != null && mcc$get$lifespan(this) - mcc$get$age(this) > 200 && !owner.equals(player.getCommandSenderName())) return;
+        // modern mods (backpacks, filters) listen to NeoForge's events of the same pickup
+        var taker = mcc$entity instanceof ItemEntity && player.mcc$entity instanceof net.minecraft.world.entity.player.Player p ? p : null;
+        if (taker != null && net.minecraftforge.event.EventHooks.fireItemPickupPre(mcc$item(), taker).canPickup().isFalse()) return;
+        var before = stack.mcc$modern().copy();
+        if (event.getResult() != legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event.Result.ALLOW && count > 0
+                && !player.inventory.addItemStackToInventory(stack)) return;
+        mcc$pickedUp(before);
+        mcc$achievements(player, item);
+        legacyconnector.v1_7_10.cpw.mods.fml.common.FMLCommonHandler.instance().firePlayerItemPickupEvent(player, this);
+        if (taker != null) net.minecraftforge.event.EventHooks.fireItemPickupPost(mcc$item(), taker, before);
+        world.playSoundAtEntity(player, "random.pop", 0.2F, ((rand.nextFloat() - rand.nextFloat()) * 0.7F + 1.0F) * 2.0F);
+        player.onItemPickup(this, count);
+        if (stack.mcc$count() <= 0) setDead();
+    }
+
+    /** The achievements of a pickup. */
+    public void mcc$achievements(EntityPlayer player, Item item) {
+        if (item == Item.getItemFromBlock(Blocks.log)) player.triggerAchievement(AchievementList.mineWood);
+        if (item == Item.getItemFromBlock(Blocks.log2)) player.triggerAchievement(AchievementList.mineWood);
+        if (item == Items.leather) player.triggerAchievement(AchievementList.killCow);
+        if (item == Items.diamond) player.triggerAchievement(AchievementList.diamonds);
+        if (item == Items.blaze_rod) player.triggerAchievement(AchievementList.blazeRod);
+        if (item == Items.diamond && getThrower() != null) {
+            var thrower = mcc$world().getPlayerEntityByName(getThrower());
+            if (thrower != null && thrower != player) thrower.triggerAchievement(AchievementList.field_150966_x);
+        }
+    }
+
+    @Override
+    public boolean attackEntityFrom(DamageSource source, float amount) {
+        if (mcc$view()) return super.attackEntityFrom(source, amount);
+        if (isEntityInvulnerable()) return false;
+        if (getEntityItem().getItem() == Items.nether_star && source.isExplosion()) return false;
+        setBeenAttacked();
+        mcc$health = (int) (mcc$health - amount);
+        if (mcc$health <= 0) setDead();
         return false;
+    }
+
+    @Override
+    public void dealFireDamage(int amount) {
+        attackEntityFrom(DamageSource.inFire, amount);
+    }
+
+    /** An item is only pushed by water: it stays on fire in it. */
+    @Override
+    public boolean handleWaterMovement() {
+        return mcc$entity != null && mcc$entity.updateFluidHeightAndDoFluidPushing(net.minecraft.tags.FluidTags.WATER, 0.014D);
+    }
+
+    @Override
+    protected boolean canTriggerWalking() {
+        return false;
+    }
+
+    @Override
+    public boolean canAttackWithItem() {
+        return false;
+    }
+
+    @Override
+    protected void writeEntityToNBT(NBTTagCompound tag) {
+        if (mcc$view()) return; // the modern item saved itself, under the same keys
+        tag.setShort("Health", (byte) mcc$health);
+        tag.setShort("Age", (short) mcc$get$age(this));
+        tag.setInteger("Lifespan", mcc$get$lifespan(this));
+        if (getThrower() != null) tag.setString("Thrower", getThrower());
+        if (getOwner() != null) tag.setString("Owner", getOwner());
+        tag.setTag("Item", getEntityItem().writeToNBT(new NBTTagCompound()));
+    }
+
+    /**
+     * 1.7.10 always wrote "Item". A save without it comes from an earlier version of this layer, which wrote only what the mod's own method did: the
+     * stack is then left to that method, before or after this one, and the entity is not removed for having none.
+     */
+    @Override
+    protected void readEntityFromNBT(NBTTagCompound tag) {
+        if (mcc$view()) return;
+        if (tag.hasKey("Health")) mcc$health = tag.getShort("Health") & 255;
+        mcc$set$age(this, tag.getShort("Age"));
+        if (tag.hasKey("Owner", 8)) setOwner(tag.getString("Owner"));
+        if (tag.hasKey("Thrower", 8)) setThrower(tag.getString("Thrower"));
+        if (tag.hasKey("Item")) {
+            setEntityItemStack(ItemStack.loadItemStackFromNBT(tag.getCompoundTag("Item")));
+            ItemStack stack = mcc$watchedStack();
+            if (stack == null || stack.mcc$count() <= 0) setDead();
+        }
+        if (tag.hasKey("Lifespan")) mcc$set$lifespan(this, tag.getInteger("Lifespan"));
     }
 
     // Members125 batch 1

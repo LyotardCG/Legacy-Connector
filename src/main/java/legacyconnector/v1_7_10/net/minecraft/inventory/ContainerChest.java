@@ -22,6 +22,12 @@ public class ContainerChest extends Container {
         for (int col = 0; col < 9; col++) addSlotToContainer(new Slot(playerInventory, col, 8 + col * 18, 161 + yOffset));
     }
 
+    /** For a view of a modern menu ({@code ModernContainers1710}): no slots of its own. After the public one: a mixin that names only {@code <init>} means the first. */
+    protected ContainerChest(IInventory view) {
+        this.lowerChestInventory = view;
+        this.numRows = view.getSizeInventory() / 9;
+    }
+
     @Override
     public boolean canInteractWith(EntityPlayer player) {
         return lowerChestInventory.isUseableByPlayer(player);

@@ -20,6 +20,12 @@ org/kylebeep/legacyconnector/v1_18_2/loot/GlobalLootModifierSerializer1182	java/
 org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyBaseComponent1182	net/minecraft/network/chat/MutableComponent
 org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyChatType1182	java/lang/Enum
 org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyKeybindComponent1182	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyBaseComponent1182
+org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyScoreComponent1182	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyBaseComponent1182
+org/kylebeep/legacyconnector/v1_18_2/migrate/LegacySelectorComponent1182	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyBaseComponent1182
+org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyNbtComponent1182	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyBaseComponent1182
+org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyNbtComponent1182$Block	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyNbtComponent1182
+org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyNbtComponent1182$Entity	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyNbtComponent1182
+org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyNbtComponent1182$Storage	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyNbtComponent1182
 org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyTextComponent1182	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyBaseComponent1182
 org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyTranslatableComponent1182	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyBaseComponent1182
 org/kylebeep/legacyconnector/v1_18_2/migrate/RegistryDelegate1182	java/lang/Object
@@ -34,7 +40,7 @@ org/kylebeep/legacyconnector/v1_18_2/migrate/IdMapping1182	net/neoforged/bus/api
 org/kylebeep/legacyconnector/v1_18_2/migrate/ArgumentSerializer1182	java/lang/Object
 org/kylebeep/legacyconnector/v1_18_2/migrate/EmptyArgumentSerializer1182	java/lang/Object
 org/kylebeep/legacyconnector/v1_18_2/migrate/Arguments1182	java/lang/Object
-org/kylebeep/legacyconnector/v1_18_2/world/structure/StructureFeature1182	java/lang/Object
+org/kylebeep/legacyconnector/v1_18_2/world/structure/StructureFeature1182	net/minecraft/world/level/levelgen/feature/Feature
 org/kylebeep/legacyconnector/v1_18_2/world/structure/ConfiguredStructureFeature1182	net/minecraft/world/level/levelgen/structure/Structure
 org/kylebeep/legacyconnector/v1_18_2/world/structure/PieceGeneratorSupplier1182	java/lang/Object
 org/kylebeep/legacyconnector/v1_18_2/world/structure/PieceGeneratorSupplier1182$Context	java/lang/Record
@@ -83,10 +89,15 @@ org/kylebeep/legacyconnector/v1_18_2/world/BiomeDictionary1182$Type	java/lang/Ob
 org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyResource1182	net/minecraft/server/packs/resources/Resource
 # the 1.16.5 stand-ins 1.18.2 jars now reach (mc-classes.tsv)
 org/kylebeep/legacyconnector/v1_16_5/client/gui/TooltipAccessor1165	java/lang/Object
-org/kylebeep/legacyconnector/v1_16_5/client/InterpolationData1165	java/lang/Object
+org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyInterpolationData1192	java/lang/Object
 org/kylebeep/legacyconnector/v1_16_5/client/SpriteLoader1165	java/lang/Object
 # 1.16.5 stage rows for members 1.18.2 shares (sweep of the 1.18.2 probe, 2026-12-21: exact owner, name and descriptor of a reference that did not link)
 org/kylebeep/legacyconnector/v1_16_5/client/AmbientOcclusionStatus1165	java/lang/Enum
 org/kylebeep/legacyconnector/v1_16_5/client/StatsUpdateListener1165	java/lang/Object
 org/kylebeep/legacyconnector/v1_18_2/world/RegistryResourceAccess1182	java/lang/Object
 org/kylebeep/legacyconnector/v1_16_5/migrate/MatchToolSerializer1165	java/lang/Object
+org/kylebeep/legacyconnector/v1_18_2/world/structure/MineshaftConfiguration1182	java/lang/Object
+org/kylebeep/legacyconnector/v1_18_2/world/structure/ShipwreckConfiguration1182	java/lang/Object
+org/kylebeep/legacyconnector/v1_18_2/world/structure/OceanRuinConfiguration1182	java/lang/Object
+org/kylebeep/legacyconnector/v1_18_2/client/StandardChatListener1182	java/lang/Object
+org/kylebeep/legacyconnector/v1_18_2/client/ExperimentalDialogType1182	java/lang/Enum

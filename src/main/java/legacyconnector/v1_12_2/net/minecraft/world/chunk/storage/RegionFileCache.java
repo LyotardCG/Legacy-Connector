@@ -47,6 +47,11 @@ public class RegionFileCache {
         return region == null ? null : region.getChunkDataInputStream(chunkX & 31, chunkZ & 31);
     }
 
+    /** The stream a chunk's NBT is written to (see {@link RegionFile#getChunkDataOutputStream}); the file is made when it is missing. */
+    public static java.io.DataOutputStream getChunkOutputStream(File worldDir, int chunkX, int chunkZ) {
+        return createOrLoadRegionFile(worldDir, chunkX, chunkZ).getChunkDataOutputStream(chunkX & 31, chunkZ & 31);
+    }
+
     public static boolean chunkExists(File worldDir, int chunkX, int chunkZ) {
         RegionFile region = getRegionFileIfExists(worldDir, chunkX, chunkZ);
         return region != null && region.isChunkSaved(chunkX & 31, chunkZ & 31);

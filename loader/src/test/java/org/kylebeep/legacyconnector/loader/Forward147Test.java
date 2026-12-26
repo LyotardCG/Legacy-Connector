@@ -52,6 +52,15 @@ class Forward147Test {
         assertEquals("net/minecraft/src/Block", ForwardRenames.map(LegacyVersion.V1_7_10, "net/minecraft/src/Block"));
     }
 
+    /** The chest drawing helper mods call or replace (a falling chest drawn as an entity) has 1.7.10's name in every older version. */
+    @Test
+    void theChestHelperOfTheOlderVersionsIsThe1710One() {
+        String now = "net/minecraft/client/renderer/tileentity/TileEntityRendererChestHelper";
+        assertEquals(now, ForwardRenames.map(LegacyVersion.V1_6_4, "net/minecraft/client/renderer/ChestItemRenderHelper"));
+        assertEquals(now, ForwardRenames.map(LegacyVersion.V1_5_2, "net/minecraft/client/renderer/ChestItemRenderHelper"));
+        assertEquals(now, ForwardRenames.map(LegacyVersion.V1_4_7, "net/minecraft/src/ChestItemRenderHelper"));
+    }
+
     @Test
     void flatTableTargetsExistInThe152Hierarchy() {
         var h147 = LegacyHierarchyData.forVersion(LegacyVersion.V1_4_7);
@@ -105,5 +114,23 @@ class Forward147Test {
         assertEquals(1, inspected.mods.size());
         assertEquals("mod_Example", inspected.mods.get(0).legacyId);
         assertTrue(inspected.mods.get(0).modLoader);
+    }
+
+    /** Forestry's API of 1.4.7: the interfaces its builds for 1.5.2 renamed or moved. */
+    @Test
+    void theLibraryInterfacesRenamedIn152() {
+        java.util.Map.of("forestry/api/apiculture/IBeeInterface", "forestry/api/apiculture/IBeeRoot", "forestry/api/arboriculture/ITreeInterface", "forestry/api/arboriculture/ITreeRoot",
+                "forestry/api/apiculture/IFlowerProvider", "forestry/api/genetics/IFlowerProvider", "forestry/api/genetics/IApiaristTracker", "forestry/api/apiculture/IApiaristTracker").forEach((from, to) -> {
+            assertEquals(to, ForwardRenames.map(LegacyVersion.V1_4_7, from));
+            assertEquals(from, ForwardRenames.map(LegacyVersion.V1_5_2, from));
+            Forward164Test.assertLibraryClass(to);
+        });
+    }
+
+    /** A mod built for 1.4.5 registers its tick handler with FML's older Side class: it is the one 1.4.7 has in relauncher. */
+    @Test
+    void theOlderSideClassIsTheOneOf147() {
+        assertEquals("cpw/mods/fml/relauncher/Side",
+                org.kylebeep.legacyconnector.loader.mapping.ForwardRenames.forVersion(org.kylebeep.legacyconnector.loader.LegacyVersion.V1_4_7).get("cpw/mods/fml/common/Side"));
     }
 }

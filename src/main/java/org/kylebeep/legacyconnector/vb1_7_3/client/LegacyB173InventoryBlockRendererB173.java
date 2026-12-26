@@ -35,6 +35,7 @@ public final class LegacyB173InventoryBlockRendererB173 extends BlockEntityWitho
         int meta = LegacyB173BlockItem.damage(stack);
         var owner = ContentB173.ownerOf(block.getClass());
         RenderContext.beginWorld(pose, buffers, light, overlay);
+        Object slot = context == ItemDisplayContext.GUI ? RenderContext.beginSlotItem(true) : null;
         pose.pushPose();
         // The item pipeline hands over the block's corner; Beta's inventory drawing is around the block's centre.
         pose.translate(0.5, 0.5, 0.5);
@@ -57,6 +58,7 @@ public final class LegacyB173InventoryBlockRendererB173 extends BlockEntityWitho
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/B173Render").error("Original Beta inventory block renderer failed for {}", block.getClass().getName(), error);
         } finally {
             pose.popPose();
+            if (context == ItemDisplayContext.GUI) RenderContext.endSlotItem(slot);
             RenderContext.end();
         }
     }

@@ -22,7 +22,7 @@ import org.objectweb.asm.Type;
  * object). A row that gives the helper descriptor gives exactly that one.
  */
 class ProbeGaps1192RowsTest {
-    private static final List<String> STATIC_CALLS = List.of("particle", "forMetadata", "downloadTo", "setupNetherLevel", "setName");
+    private static final List<String> STATIC_CALLS = List.of("particle", "forMetadata", "downloadTo", "setupNetherLevel", "setName", "isBlockWater", "runVersionCheck", "getJson");
 
     private static int check(String table, Map<String, Class<?>> helpers) throws Exception {
         int checked = 0;

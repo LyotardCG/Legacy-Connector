@@ -16,10 +16,38 @@ public final class MenuBackgrounds1201 {
     private static volatile CubeMap panorama;
     private static volatile ResourceLocation panoramaOverlay;
     private static volatile ResourceLocation menuBackground;
+    private static volatile ResourceLocation edition;
 
     /** {@code TitleScreen.CUBE_MAP = map}. */
     public static void setPanorama(CubeMap map) {
-        panorama = map;
+        panorama = map == null || map == gameCubeMap() ? null : map;
+    }
+
+    /** {@code TitleScreen.CUBE_MAP}: a mod's, else the one behind 1.21.1's shared panorama. */
+    public static CubeMap titleCubeMap() {
+        CubeMap written = panorama;
+        return written != null ? written : gameCubeMap();
+    }
+
+    private static CubeMap gameCubeMap() {
+        var renderer = Round15ClientCompat.titlePanorama(null);
+        return renderer == null ? null : ((org.kylebeep.legacyconnector.mixin.PanoramaRendererAccessor) renderer).legacyconnector$getCubeMap();
+    }
+
+    /** {@code TitleScreen.MINECRAFT_EDITION} (up to 1.19.2): the picture under the title logo. */
+    public static ResourceLocation titleEdition() {
+        ResourceLocation written = edition;
+        return written != null ? written : net.minecraft.client.gui.components.LogoRenderer.MINECRAFT_EDITION;
+    }
+
+    /** {@code TitleScreen.MINECRAFT_EDITION = texture}. */
+    public static void setTitleEdition(ResourceLocation texture) {
+        edition = net.minecraft.client.gui.components.LogoRenderer.MINECRAFT_EDITION.equals(texture) ? null : texture;
+    }
+
+    /** The picture a mod put under the title logo, or null. */
+    public static ResourceLocation writtenEdition() {
+        return edition;
     }
 
     /** {@code TitleScreen.PANORAMA_OVERLAY = texture}. */
@@ -32,8 +60,8 @@ public final class MenuBackgrounds1201 {
         menuBackground = DEFAULT_BACKGROUND.equals(texture) || net.minecraft.client.gui.screens.Screen.MENU_BACKGROUND.equals(texture) ? null : texture;
     }
 
-    // 1.20.1's own textures: what the fields held before a mod wrote them. The dirt tiles are not in 1.21.1's assets: a read answers 1.21.1's texture of
-    // the same place, and writing either back puts the game's own drawing back
+    // 1.20.1's own textures: what the fields held before a mod wrote them. The dirt tiles are not in 1.21.1's assets, but the layer serves them
+    // (LegacySplitSheets), so a read answers them; writing either back puts the game's own drawing back
     static final ResourceLocation DEFAULT_BACKGROUND = ResourceLocation.withDefaultNamespace("textures/gui/options_background.png");
     static final ResourceLocation DEFAULT_LIGHT_DIRT = ResourceLocation.withDefaultNamespace("textures/gui/light_dirt_background.png");
     static final ResourceLocation DEFAULT_HEADER_SEPARATOR = ResourceLocation.withDefaultNamespace("textures/gui/header_separator.png");
@@ -51,7 +79,7 @@ public final class MenuBackgrounds1201 {
     /** {@code Screen.BACKGROUND_LOCATION} read through an accessor. */
     public static ResourceLocation menuBackgroundLocation() {
         ResourceLocation written = menuBackground;
-        return written != null ? written : net.minecraft.client.gui.screens.Screen.MENU_BACKGROUND;
+        return written != null ? written : DEFAULT_BACKGROUND;
     }
 
     /** {@code Screen.BACKGROUND_LOCATION} written through an accessor. */
@@ -62,7 +90,7 @@ public final class MenuBackgrounds1201 {
     /** {@code CreateWorldScreen.LIGHT_DIRT_BACKGROUND}: the tile 1.20.1 filled the world creation screen with. */
     public static ResourceLocation lightDirtBackground() {
         ResourceLocation written = lightDirt;
-        return written != null ? written : net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.TAB_HEADER_BACKGROUND;
+        return written != null ? written : DEFAULT_LIGHT_DIRT;
     }
 
     public static void lightDirtBackground(ResourceLocation texture) {
@@ -112,6 +140,31 @@ public final class MenuBackgrounds1201 {
 
     public static ResourceLocation panoramaOverlay() {
         return panoramaOverlay;
+    }
+
+    /**
+     * {@code Screen.renderDirtBackground}: the opaque dirt tile over the whole screen, 32 pixels wide and a quarter as bright (colour 64 of 255 up to 1.19.2,
+     * 0.25 in 1.20.1), or the tile a mod wrote in its place. Up to 1.19.2 the caller's offset moved the picture by whole tiles; 1.20.1 has no offset.
+     */
+    public static void drawDirt(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, int offset, float shade) {
+        ResourceLocation written = menuBackground();
+        graphics.setColor(shade, shade, shade, 1.0F);
+        graphics.blit(written != null ? written : DEFAULT_BACKGROUND, 0, 0, 0, 0.0F, dirtTop(offset), width, height, 32, 32);
+        graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /** The dirt of 1.16.5 to 1.19.2, with the numbers a mod may have changed. */
+    public static void drawDirt(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, int offset, MenuDirt1192 dirt) {
+        if (dirt.tile() == MenuDirt1192.GAME.tile()) {
+            drawDirt(graphics, width, height, offset, dirt.shade() / 255.0F);
+            return;
+        }
+        LegacyListDirt1201.drawTiles(graphics, new LegacyListDirt1201.Tiles(0, 0, width, height, 0, Math.round(offset * dirt.tile())), dirt);
+    }
+
+    /** The first row of the picture for {@code offset}, which was added to the texture coordinate: one is a whole tile of 32. */
+    static float dirtTop(int offset) {
+        return offset * 32.0F;
     }
 
     /** The menu background a mod put in place of the dirt tile, or null. */

@@ -22,6 +22,19 @@ public final class LegacyTextureFilters {
         SET.computeIfAbsent(texture, t -> new int[2])[pname == MIN ? 0 : 1] = param;
     }
 
+    /** A copy of what the legacy code set for the texture, null for nothing. */
+    public static int[] of(AbstractTexture texture) {
+        int[] f = SET.get(texture);
+        return f == null ? null : f.clone();
+    }
+
+    /** Puts back what {@link #of} answered. */
+    public static void restore(AbstractTexture texture, int[] filters) {
+        if (texture == null) return;
+        if (filters == null) SET.remove(texture);
+        else SET.put(texture, filters.clone());
+    }
+
     /** After {@code setFilter} (the texture is bound): the legacy filters again. */
     public static void reapply(AbstractTexture texture) {
         if (SET.isEmpty()) return;
@@ -29,5 +42,28 @@ public final class LegacyTextureFilters {
         if (f == null) return;
         if (f[0] != 0) com.mojang.blaze3d.platform.GlStateManager._texParameter(0x0DE1, MIN, f[0]);
         if (f[1] != 0) com.mojang.blaze3d.platform.GlStateManager._texParameter(0x0DE1, MAG, f[1]);
+    }
+
+    /** The textures whose .mcmeta file asks for a linear filter. Weak like the map above; a texture may load on another thread. */
+    private static final java.util.Set<AbstractTexture> BLURRED = java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new WeakHashMap<>()));
+
+    /** What the .mcmeta of a texture that is loading says ({@code "texture": {"blur": true}}). */
+    public static void file(AbstractTexture texture, boolean blur) {
+        if (blur) BLURRED.add(texture);
+        else BLURRED.remove(texture);
+    }
+
+    static boolean isBlurred(AbstractTexture texture) {
+        return !BLURRED.isEmpty() && BLURRED.contains(texture);
+    }
+
+    /**
+     * For a legacy draw, after its render type set the filter to nearest: the file's linear filter, which 1.7.10 and 1.12.2 set once when the texture was
+     * loaded (SimpleTexture.loadTexture) and nothing took away. A filter the legacy code set itself goes first ({@link #reapply} follows every setFilter).
+     */
+    static void applyFile(net.minecraft.resources.ResourceLocation location) {
+        if (BLURRED.isEmpty()) return;
+        AbstractTexture texture = net.minecraft.client.Minecraft.getInstance().getTextureManager().getTexture(location);
+        if (isBlurred(texture)) texture.setFilter(true, false);
     }
 }

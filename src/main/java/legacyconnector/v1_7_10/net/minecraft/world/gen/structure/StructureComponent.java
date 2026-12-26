@@ -27,6 +27,7 @@ public abstract class StructureComponent {
 
     protected StructureComponent(int componentType) {
         this.componentType = componentType;
+        this.coordBaseMode = -1; // no direction: the piece names its blocks by their place in the world, until it sets one
     }
 
     public NBTTagCompound func_143010_b() {
@@ -123,6 +124,15 @@ public abstract class StructureComponent {
      * level shifted up to 0 and the piece then lives that many blocks higher in its own box ({@link StructureVillagePieces.Village}).
      */
     protected int mcc$yBias;
+
+    /** The shift, for a piece kept with the world: a component that saved its ground does not ask for it again. */
+    public int mcc$yBias() {
+        return mcc$yBias;
+    }
+
+    public void mcc$yBias(int shift) {
+        mcc$yBias = shift;
+    }
 
     protected int getYWithOffset(int y) {
         return this.coordBaseMode == -1 ? y : y + this.boundingBox.minY - this.mcc$yBias;

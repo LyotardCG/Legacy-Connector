@@ -33,6 +33,8 @@ public interface IModRegistry {
     void addRecipeHandlers(legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeHandler<?>... recipeHandlers);
     /** JEI 3: recipes found by their handlers. */
     void addRecipes(java.util.Collection<?> recipes);
+    /** JEI 2 and 3. */
+    IItemRegistry getItemRegistry();
     default void addRecipeRegistryPlugin(legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeRegistryPlugin recipeRegistryPlugin) {}
     default void addGhostIngredientHandler(Class<? extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiScreen> guiClass, legacyconnector.v1_12_2.mezz.jei.api.gui.IGhostIngredientHandler<?> handler) {}
 

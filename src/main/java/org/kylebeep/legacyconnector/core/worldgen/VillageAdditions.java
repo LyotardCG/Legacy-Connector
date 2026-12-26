@@ -43,7 +43,7 @@ public final class VillageAdditions {
     private static final java.util.Set<String> LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /** A building's entry in one village: weight and limit as its handler gave them for that village. */
-    private record Candidate(LegacyVillageSource.Building building, int weight, int limit) {
+    record Candidate(LegacyVillageSource.Building building, int weight, int limit) {
         @Override
         public String toString() {
             return String.valueOf(building);
@@ -158,12 +158,18 @@ public final class VillageAdditions {
         int target = (int) expected + (rand.nextFloat() < expected - (int) expected ? 1 : 0);
         Map<Candidate, Integer> placed = new HashMap<>();
         List<BoundingBox> added = new ArrayList<>();
+        List<Plot> plots = new ArrayList<>();
         int[] rejects = new int[REJECTS.length];
         for (int n = 0; n < target; n++) {
-            Candidate c = pick(candidates, placed, rand);
-            if (c == null) break;
+            Chosen chosen = choose(candidates, placed, rand, context.seed(), context.chunkPos(), n);
+            if (chosen == null) {
+                rejects[0]++;
+                continue;
+            }
+            Candidate c = chosen.candidate();
+            LegacyVillageSource.Building building = chosen.building();
             for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
-                int r = tryPlace(builder, context, c, streets, others, added, rand);
+                int r = tryPlace(context, building, streets, others, added, plots, rand);
                 if (r < 0) {
                     placed.merge(c, 1, Integer::sum);
                     break;
@@ -171,7 +177,12 @@ public final class VillageAdditions {
                 rejects[r]++;
             }
         }
-        int beard = placed.isEmpty() ? 0 : beard(builder, context, streets, added);
+        // each piece knows its village: legacy components see its streets and buildings in their component list, as in 1.7.10
+        for (Plot p : plots) {
+            builder.addPiece(new PoolElementStructurePiece(context.structureTemplateManager(), p.building().inVillage(streets, neighbours(others, added, p.box())),
+                    p.pos(), 0, rotationOf(p.mode()), p.box(), LiquidSettings.IGNORE_WATERLOGGING));
+        }
+        int beard = placed.isEmpty() ? 0 : beard(builder, context, area(streets, others, added, plots));
         if (VILLAGES_LOGGED.getAndIncrement() < 20) {
             StringBuilder why = new StringBuilder();
             for (int i = 0; i < rejects.length; i++) if (rejects[i] > 0) why.append(why.isEmpty() ? "" : ", ").append(REJECTS[i]).append(' ').append(rejects[i]);
@@ -183,25 +194,65 @@ public final class VillageAdditions {
         }
     }
 
-    /** How far around the streets legacy components build (village walls, fences, outer paths: 1.7.10 mods built up to ten blocks out). */
+    /** The seed of the n-th building of the village that starts in this chunk: another look for each, the same in every world of one seed. */
+    static long seedOf(long world, net.minecraft.world.level.ChunkPos start, int n) {
+        return new Random(world ^ start.toLong() * 0xC2B2AE3D27D4EB4FL ^ (n + 1) * 0x165667B19E3779F9L).nextLong();
+    }
+
+    /** A building made for its place in the village. */
+    record Chosen(Candidate candidate, LegacyVillageSource.Building building) {}
+
+    /** The old game rolled five times for one place. */
+    private static final int ROLLS = 5;
+    /** More places than a village has: the seed of another try is that of a place behind them. */
+    private static final int PLACES = 4096;
+
+    /**
+     * The building for the n-th place, made with a seed of its own (the old game made it with the village's random). A handler may build nothing this
+     * time; then the old game asked the pieces after it in the list and rolled again, five times in all (StructureVillagePieces, 1.7.10 func_75081_c and
+     * 1.12.2 func_176067_c). Its own houses were in that list too: a roll that falls on them leaves the place to the village, which has them already.
+     * Null when nothing is to be built.
+     */
+    static Chosen choose(List<Candidate> candidates, Map<Candidate, Integer> placed, Random rand, long world, net.minecraft.world.level.ChunkPos start, int n) {
+        Candidate c = pick(candidates, placed, rand);
+        int tries = 0;
+        for (int roll = 1; c != null; roll++) {
+            boolean reached = false;
+            for (Candidate next : candidates) {
+                if (next == c) reached = true;
+                else if (!reached || placed.getOrDefault(next, 0) >= next.limit) continue;
+                var building = next.building().with(new VillageBuildingMemory(seedOf(world, start, n + PLACES * tries++), start));
+                for (int mode = 0; mode < 4; mode++) if (building.footprint(mode) != null) return new Chosen(next, building);
+            }
+            if (roll == ROLLS) return null;
+            int left = 0;
+            for (Candidate one : candidates) if (placed.getOrDefault(one, 0) < one.limit) left += one.weight;
+            if (rand.nextInt((int) VANILLA_WEIGHT + left) < VANILLA_WEIGHT) return null;
+            c = pick(candidates, placed, rand);
+        }
+        return null;
+    }
+
+    /** How far around the streets legacy components build (fences, outer paths). */
     private static final int AREA_MARGIN = 11;
+    /**
+     * How far from a path a component builds that keeps the village's start and follows its paths. The old game set no limit; the one that does so in the
+     * known mods, a town wall, takes the box of every path 20 blocks wider on both sides across it and 7 along it, and builds up to one block beyond.
+     */
+    private static final int WALL_ACROSS = 21, WALL_ALONG = 8;
     private static final int TILE = 8;
     private static final int MAX_LAYERS = 6;
 
     /**
      * Land under the water of a village that got legacy buildings. A legacy component may build anywhere around the village (a wall
      * ringing it, a fence, outer paths), and its ground scans stop only at solid ground: across a modern river, much deeper than
-     * 1.7.10's, it builds down on the river bed, under the water. So the water in the village area (streets plus {@link #AREA_MARGIN},
-     * legacy pieces plus a block) gets the village's own terrain adaptation (vanilla: beard_thin) under it, the way the noise step
+     * 1.7.10's, it builds down on the river bed, under the water. So the water in the village area ({@link #area}) gets the village's own terrain adaptation (vanilla: beard_thin) under it, the way the noise step
      * already builds land under vanilla's houses: one marker piece per {@link #TILE}-block water tile, its bottom at the water surface,
      * several for deep water (the beard's fill fades with depth, and the pieces add up). Marker pieces place nothing. Returns the
      * number of tiles.
      */
-    private static int beard(StructurePiecesBuilder builder, Structure.GenerationContext context, List<BoundingBox> streets, List<BoundingBox> added) {
+    private static int beard(StructurePiecesBuilder builder, Structure.GenerationContext context, List<BoundingBox> area) {
         if (LegacyMarkerPiece.TYPE == null) return 0;
-        List<BoundingBox> area = new ArrayList<>();
-        for (BoundingBox b : streets) area.add(new BoundingBox(b.minX() - AREA_MARGIN, b.minY(), b.minZ() - AREA_MARGIN, b.maxX() + AREA_MARGIN, b.maxY(), b.maxZ() + AREA_MARGIN));
-        for (BoundingBox b : added) area.add(new BoundingBox(b.minX() - 1, b.minY(), b.minZ() - 1, b.maxX() + 1, b.maxY(), b.maxZ() + 1));
         int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         for (BoundingBox b : area) {
             minX = Math.min(minX, b.minX());
@@ -233,6 +284,34 @@ public final class VillageAdditions {
         return tiles;
     }
 
+    /** Where legacy components may build: around the streets, on their plots, and along the paths of the village where a wall follows them. */
+    static List<BoundingBox> area(List<BoundingBox> streets, List<BoundingBox> others, List<BoundingBox> added, List<Plot> plots) {
+        List<BoundingBox> area = new ArrayList<>();
+        for (BoundingBox b : streets) area.add(b.inflatedBy(AREA_MARGIN, 0, AREA_MARGIN));
+        for (BoundingBox b : added) area.add(b.inflatedBy(1, 0, 1));
+        for (Plot p : plots) {
+            for (BoundingBox path : p.building().pathsItFollows(streets, neighbours(others, added, p.box()))) {
+                boolean alongX = path.getXSpan() > path.getZSpan();
+                area.add(path.inflatedBy(alongX ? WALL_ALONG : WALL_ACROSS, 0, alongX ? WALL_ACROSS : WALL_ALONG));
+            }
+        }
+        return area;
+    }
+
+    /** Whether a component's class, below the game's own ones, has a field for the village's start. */
+    public static boolean keepsVillage(Class<?> component, Class<?> start) {
+        try {
+            for (Class<?> c = component; c != null && c != Object.class && c.getClassLoader() != null && c.getDeclaringClass() != start.getDeclaringClass(); c = c.getSuperclass()) {
+                for (var field : c.getDeclaredFields()) {
+                    if (!java.lang.reflect.Modifier.isStatic(field.getModifiers()) && start.isAssignableFrom(field.getType())) return true;
+                }
+            }
+        } catch (RuntimeException | LinkageError e) {
+            // a class it names is missing
+        }
+        return false;
+    }
+
     private static final String[] REJECTS = {"no footprint", "water", "slope", "occupied"};
     private static final java.util.concurrent.atomic.AtomicInteger VILLAGES_LOGGED = new java.util.concurrent.atomic.AtomicInteger();
 
@@ -250,15 +329,28 @@ public final class VillageAdditions {
         return null;
     }
 
-    /** -1 when placed, else the index of the reason in {@link #REJECTS}. */
-    private static int tryPlace(StructurePiecesBuilder builder, Structure.GenerationContext context, Candidate c, List<BoundingBox> streets,
-            List<BoundingBox> others, List<BoundingBox> added, Random rand) {
+    /** A plot found for a building; the pieces are made when the last plot is known. */
+    record Plot(LegacyVillageSource.Building building, BlockPos pos, int mode, BoundingBox box) {}
+
+    /**
+     * The village around one added building: vanilla's pieces and the other added buildings, whichever came first (a legacy component kept the
+     * village's own list, which was complete when it was used). Its own box is left out, a component finds no free ground on it otherwise.
+     */
+    static List<BoundingBox> neighbours(List<BoundingBox> others, List<BoundingBox> added, BoundingBox own) {
+        List<BoundingBox> all = new ArrayList<>(others);
+        for (BoundingBox b : added) if (b != own) all.add(b);
+        return all;
+    }
+
+    /** -1 when a plot was found, else the index of the reason in {@link #REJECTS}. */
+    private static int tryPlace(Structure.GenerationContext context, LegacyVillageSource.Building building, List<BoundingBox> streets, List<BoundingBox> others,
+            List<BoundingBox> added, List<Plot> plots, Random rand) {
         BoundingBox s = streets.get(rand.nextInt(streets.size()));
         boolean low = rand.nextBoolean();
         boolean alongX = s.getXSpan() >= s.getZSpan();
         // the side of the street the building stands on, its front (LegacyVillagePoolElement.front) facing the street
         int mode = alongX ? (low ? 2 : 0) : (low ? 1 : 3);
-        BoundingBox shape = c.building().footprint(mode);
+        BoundingBox shape = building.footprint(mode);
         if (shape == null) return 0;
         // the plot corner that puts the footprint right beside the street, somewhere along it
         int cx, cz;
@@ -279,20 +371,29 @@ public final class VillageAdditions {
         int streetY = alongX ? groundY(context, net.minecraft.util.Mth.clamp(midX, s.minX(), s.maxX()), low ? s.minZ() : s.maxZ())
                 : groundY(context, low ? s.minX() : s.maxX(), net.minecraft.util.Mth.clamp(midZ, s.minZ(), s.maxZ()));
         if (Math.abs(y - streetY) > 4) return 2;
-        BoundingBox box = shape.moved(cx, y, cz);
+        BoundingBox box = standing(shape, cx, y, cz);
         // a block of free ground around the building, except toward its own street, which it stands right beside
         BoundingBox margin = box.inflatedBy(1);
         if (box.intersects(s)) return 3;
         for (BoundingBox b : streets) if (b != s && b.intersects(margin)) return 3;
         for (BoundingBox b : others) if (b.intersects(margin)) return 3;
         for (BoundingBox b : added) if (b.intersects(margin)) return 3;
-        // the piece knows its village: legacy components see its streets and buildings in their component list, as in 1.7.10
-        builder.addPiece(new PoolElementStructurePiece(context.structureTemplateManager(), c.building().inVillage(streets, others), new BlockPos(cx, y, cz), 0,
-                rotationOf(mode), box));
+        plots.add(new Plot(building, new BlockPos(cx, y + 1, cz), mode, box));
         added.add(box);
         return -1;
     }
 
+    /**
+     * The building's box on its plot: its lowest row is the first free block over the ground, as every village piece of 1.7.10 and 1.12.2 moved
+     * its box to the average of getTopSolidOrLiquidBlock (the floor of a house lies on the ground, not in it). The terrain adaptation of a
+     * piece with ground offset 0 fills up to the block under the box and takes away what is higher, so the ground keeps its own height; with
+     * the box on the top solid block it dug the building into a hollow one block deep.
+     */
+    static BoundingBox standing(BoundingBox shape, int cx, int topSolid, int cz) {
+        return shape.moved(cx, topSolid + 1, cz);
+    }
+
+    /** The top solid (or water) block. */
     private static int groundY(Structure.GenerationContext context, int x, int z) {
         return context.chunkGenerator().getFirstOccupiedHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, context.heightAccessor(), context.randomState());
     }

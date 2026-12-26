@@ -14,6 +14,7 @@ public class BlockGlowstone extends Block {
 
     public BlockGlowstone(Material material) {
         super(material);
+        setCreativeTab(legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs.tabBlock);
     }
 
     @Override

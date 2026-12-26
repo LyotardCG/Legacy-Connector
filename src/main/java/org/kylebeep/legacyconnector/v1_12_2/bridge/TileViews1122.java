@@ -12,6 +12,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.NonNullList;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Legacy views of the game's own block entities, so 1.12.2 code that asks a world for the tile entity at a chest, furnace, sign or
@@ -35,24 +36,46 @@ public final class TileViews1122 {
     public static TileEntity view(World world, BlockEntity be) {
         if (be == null) return null;
         TileEntity view;
+        boolean made = false;
         synchronized (VIEWS) {
-            view = VIEWS.computeIfAbsent(be, TileViews1122::create);
+            view = VIEWS.get(be);
+            if (view == null && (view = create(be)) != null) {
+                VIEWS.put(be, view);
+                made = true;
+            }
         }
         if (view == null) return null;
         var p = be.getBlockPos();
         view.mcc$bind(world, new BlockPos(p.getX(), p.getY(), p.getZ()), be);
+        if (made) TileViewData1122.load(view, be);
         refresh(view);
         return view;
+    }
+
+    /** The view already made for a block entity, or null (none is made). */
+    static TileEntity existing(BlockEntity be) {
+        synchronized (VIEWS) {
+            return VIEWS.get(be);
+        }
     }
 
     private static void refresh(TileEntity view) {
         try {
             if (view instanceof legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityChest c) c.mcc$refresh();
             else if (view instanceof legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityFurnace f) f.mcc$refresh();
+            else if (view instanceof legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityBrewingStand b) b.mcc$refresh();
             else if (view instanceof Refreshable r) r.mcc$refresh();
         } catch (RuntimeException e) {
             // a view shows what it last read
         }
+    }
+
+    /** The id a tile entity is saved under: its class's; a view of a block entity 1.12.2 had no class for (a barrel, another mod's machine) has that one's own id. */
+    public static String idOf(TileEntity tile, BlockEntity host) {
+        String name = TileEntityBridge1122.nameOf(tile.getClass());
+        if (host == null || name == null || !name.startsWith(TileEntityBridge1122.VIEW)) return name;
+        var id = net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(host.getType());
+        return id == null ? name : id.toString();
     }
 
     /** A view that reads state from its block entity when handed out. */
@@ -91,6 +114,7 @@ public final class TileViews1122 {
             if (be instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity furnace) {
                 return new legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityFurnace(furnace);
             }
+            if (be instanceof net.minecraft.world.level.block.entity.BrewingStandBlockEntity b) return new legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityBrewingStand(b);
             if (be instanceof net.minecraft.world.WorldlyContainer w) return new SidedInventoryView(w);
             if (be instanceof net.minecraft.world.Container c) return new InventoryView(c);
             // a modern chest or machine that is no Container but offers an item handler: the view answers the item handler capability
@@ -103,7 +127,10 @@ public final class TileViews1122 {
         return null;
     }
 
-    /** Views of blocks the game keeps no block entity for (a note block, a flower pot), per level and position. */
+    /**
+     * Views of blocks the game keeps no block entity for (a note block, a flower pot), per level and position. Held weakly: a view holds its world, and
+     * reads the block again each time it is handed out, so it is kept only while legacy code has it.
+     */
     private static final Map<net.minecraft.world.level.LevelAccessor, Map<Long, TileEntity>> BLOCK_VIEWS = new WeakHashMap<>();
     /** Per modern block: the 1.12.2 tile entity class its vanilla block had (from the vanilla table), or null. */
     private static final Map<net.minecraft.world.level.block.Block, java.util.Optional<Class<? extends TileEntity>>> BLOCK_TILES =
@@ -121,11 +148,11 @@ public final class TileViews1122 {
         if (type.isEmpty()) return null;
         TileEntity view;
         synchronized (BLOCK_VIEWS) {
-            var at = BLOCK_VIEWS.computeIfAbsent(level, k -> new java.util.HashMap<>());
+            var at = BLOCK_VIEWS.computeIfAbsent(level, k -> new com.google.common.collect.MapMaker().weakValues().makeMap());
             view = at.get(p.asLong());
             if (view == null || view.getClass() != type.get()) {
                 try {
-                    view = type.get().getConstructor().newInstance();
+                    view = Declared.publicConstructor(type.get()).newInstance();
                 } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                     return null;
                 }
@@ -209,6 +236,27 @@ public final class TileViews1122 {
             return modern.getContainerSize();
         }
 
+        /** Mods that carry a block with its contents save the tile entity and load it again at the new place. */
+        @Override
+        public legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound writeToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound compound) {
+            super.writeToNBT(compound);
+            legacyconnector.v1_12_2.net.minecraft.inventory.ItemStackHelper.saveAllItems(compound, items);
+            if (hasCustomName()) compound.setString("CustomName", getName());
+            return compound;
+        }
+
+        @Override
+        public void readFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound compound) {
+            super.readFromNBT(compound);
+            ModernStackList1122.load(compound, items);
+            mcc$readName(compound);
+        }
+
+        @Override
+        protected Object mcc$viewed() {
+            return modern;
+        }
+
         /** 1.12.2's limit was 64 (the modern default is 99). */
         @Override
         public int getInventoryStackLimit() {
@@ -218,7 +266,7 @@ public final class TileViews1122 {
         /** The block entity's progress values (brewing time, fuel...): 1.12.2's getField/setField/getFieldCount. */
         private net.minecraft.world.inventory.ContainerData data() {
             for (Class<?> c = modern.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
-                for (var f : c.getDeclaredFields()) {
+                for (var f : Declared.fields(c)) {
                     if (!net.minecraft.world.inventory.ContainerData.class.isAssignableFrom(f.getType()) || java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
                     try {
                         f.setAccessible(true);

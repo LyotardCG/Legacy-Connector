@@ -16,4 +16,15 @@ public class EntityOtherPlayerMP extends AbstractClientPlayer {
     public EntityOtherPlayerMP(legacyconnector.v1_7_10.net.minecraft.world.World world, com.mojang.authlib.GameProfile profile) {
         super(world, profile);
     }
+
+    /** 1.7.10 put another player's eye 1.82 above the feet; mods take {@code getEyeHeight() - getDefaultEyeHeight()} as the change of a resized one. */
+    @Override
+    public float getDefaultEyeHeight() {
+        return 1.82F;
+    }
+
+    @Override
+    public float getEyeHeight() {
+        return super.getEyeHeight() + 0.2F;
+    }
 }

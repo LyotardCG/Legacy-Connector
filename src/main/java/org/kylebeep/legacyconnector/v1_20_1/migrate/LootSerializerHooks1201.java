@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -99,12 +100,12 @@ public final class LootSerializerHooks1201 {
             Class<?> owner = load(f[0]);
             Class<?> loot = load(f[4]);
             if (owner == null || loot == null) return null;
-            for (Method m : owner.getDeclaredMethods()) {
+            for (Method m : Declared.methods(owner)) {
                 if (!m.getName().equals(f[1]) || !org.objectweb.asm.Type.getMethodDescriptor(m).equals(f[2])) continue;
                 m.setAccessible(true);
                 Object instance = null;
                 if (!Modifier.isStatic(m.getModifiers())) {
-                    var ctor = owner.getDeclaredConstructor();
+                    var ctor = Declared.constructor(owner);
                     ctor.setAccessible(true);
                     instance = ctor.newInstance();
                 }

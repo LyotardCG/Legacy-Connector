@@ -23,6 +23,7 @@ import org.objectweb.asm.tree.VarInsnNode;
  */
 public final class JavaCompatRedirects {
     private static final String COMPAT = "org/kylebeep/legacyconnector/compat/jdk/";
+    private static final String MIXIN_REGISTRATION = "org/kylebeep/legacyconnector/mixinplugin/LegacyMixinRegistration";
 
     /** Key: {@code owner.name+desc} as it appears after relocation. */
     private static final Map<String, MethodInsnNode> INVOKES = new HashMap<>();
@@ -52,6 +53,9 @@ public final class JavaCompatRedirects {
         staticToStatic("java/util/UUID", "fromString", "(Ljava/lang/String;)Ljava/util/UUID;", COMPAT + "UuidCompat", "fromString");
         // Java 15 removed the JDK Nashorn provider; use the host engine when the requested provider is absent.
         virtualToStatic("javax/script/ScriptEngineManager", "getEngineByName", "(Ljava/lang/String;)Ljavax/script/ScriptEngine;", COMPAT + "ScriptEngineCompat");
+        virtualToStatic("javax/script/ScriptEngineManager", "getEngineByExtension", "(Ljava/lang/String;)Ljavax/script/ScriptEngine;", COMPAT + "ScriptEngineCompat");
+        virtualToStatic("javax/script/ScriptEngineManager", "getEngineByMimeType", "(Ljava/lang/String;)Ljavax/script/ScriptEngine;", COMPAT + "ScriptEngineCompat");
+        virtualToStatic("javax/script/ScriptEngineManager", "getEngineFactories", "()Ljava/util/List;", COMPAT + "ScriptEngineCompat");
         // Java 12+: Field.modifiers is filtered from reflection, breaking the classic "remove final" hack.
         // Java 18+: static final fields can no longer be written through reflection at all.
         virtualToStatic("java/lang/Class", "getDeclaredField", "(Ljava/lang/String;)Ljava/lang/reflect/Field;", COMPAT + "ReflectionCompat");
@@ -100,11 +104,17 @@ public final class JavaCompatRedirects {
         virtualToStatic("java/lang/ClassLoader", "getResourceAsStream", "(Ljava/lang/String;)Ljava/io/InputStream;", COMPAT + "ResourceCompat");
         virtualToStatic("java/lang/ClassLoader", "getResources", "(Ljava/lang/String;)Ljava/util/Enumeration;", COMPAT + "ResourceCompat");
         virtualToStatic("java/security/CodeSource", "getLocation", "()Ljava/net/URL;", COMPAT + "ResourceCompat");
+        virtualToStatic("java/net/JarURLConnection", "getJarFile", "()Ljava/util/jar/JarFile;", COMPAT + "ModJarFiles");
         // Network calls without timeouts stall the loading thread as long as a dead host takes to give up (NetCompat).
         // Real and canonical paths take a file system lookup per folder on Windows; mods resolve the same folders per chunk (FileCompat).
         virtualToStatic("java/nio/file/Path", "toRealPath", "([Ljava/nio/file/LinkOption;)Ljava/nio/file/Path;", COMPAT + "FileCompat");
         virtualToStatic("java/io/File", "getCanonicalPath", "()Ljava/lang/String;", COMPAT + "FileCompat");
         virtualToStatic("java/io/File", "getCanonicalFile", "()Ljava/io/File;", COMPAT + "FileCompat");
+        // A mod that deletes a dimension's saved chunks: all of them or none, and never under an open level (DimensionFolders).
+        for (String name : new String[] {"cleanDirectory", "deleteDirectory", "forceDelete"}) {
+            staticToStatic("org/apache/commons/io/FileUtils", name, "(Ljava/io/File;)V", "org/kylebeep/legacyconnector/core/DimensionFolders", name);
+        }
+        staticToStatic("org/apache/commons/io/FileUtils", "deleteQuietly", "(Ljava/io/File;)Z", "org/kylebeep/legacyconnector/core/DimensionFolders", "deleteQuietly");
         virtualToStatic("java/net/URL", "openConnection", "()Ljava/net/URLConnection;", COMPAT + "NetCompat");
         virtualToStatic("java/net/URL", "openStream", "()Ljava/io/InputStream;", COMPAT + "NetCompat");
         staticToStatic("javax/imageio/ImageIO", "read", "(Ljava/net/URL;)Ljava/awt/image/BufferedImage;", COMPAT + "NetCompat", "read");
@@ -224,6 +234,7 @@ public final class JavaCompatRedirects {
         virtualToStatic("com/mojang/authlib/minecraft/MinecraftSessionService", "getTextures",
                 "(Lcom/mojang/authlib/GameProfile;Z)Ljava/util/Map;", COMPAT + "LibraryCompat");
         // jopt-simple 5: acceptsAll takes a List.
+        virtualToStatic("org/joml/Vector3d", "set", "(Lorg/joml/Vector4dc;)Lorg/joml/Vector3d;", COMPAT + "LibraryCompat");
         virtualToStatic("joptsimple/OptionParser", "acceptsAll", "(Ljava/util/Collection;Ljava/lang/String;)Ljoptsimple/OptionSpecBuilder;", COMPAT + "LibraryCompat");
         // jopt-simple 5: internal.Strings.join takes an Iterable (4: a List).
         staticToStatic("joptsimple/internal/Strings", "join", "(Ljava/util/List;Ljava/lang/String;)Ljava/lang/String;", COMPAT + "LibraryCompat", "joinStrings");
@@ -348,6 +359,36 @@ public final class JavaCompatRedirects {
         staticToStatic("org/lwjgl/opengl/EXTFramebufferObject", "glCheckFramebufferStatusEXT", "(I)I", gl, "glCheckFramebufferStatusEXT");
         staticToStatic("org/lwjgl/opengl/ARBVertexArrayObject", "glGenVertexArrays", "()I", gl, "glGenVertexArraysARB");
         staticToStatic("org/lwjgl/opengl/ARBVertexArrayObject", "glBindVertexArray", "(I)V", gl, "glBindVertexArrayARB");
+        // the names above are the emulation's (0x50000000 and up): real GL does not know them, so a delete did nothing and glIsVertexArray said no
+        staticToStatic("org/lwjgl/opengl/ARBVertexArrayObject", "glGenVertexArrays", "(Ljava/nio/IntBuffer;)V", gl, "glGenVertexArraysARB");
+        staticToStatic("org/lwjgl/opengl/ARBVertexArrayObject", "glDeleteVertexArrays", "(I)V", gl, "glDeleteVertexArraysARB");
+        staticToStatic("org/lwjgl/opengl/ARBVertexArrayObject", "glDeleteVertexArrays", "(Ljava/nio/IntBuffer;)V", gl, "glDeleteVertexArraysARB");
+        staticToStatic("org/lwjgl/opengl/ARBVertexArrayObject", "glIsVertexArray", "(I)Z", gl, "glIsVertexArrayARB");
+        // Apple's extension of the same functions: LWJGL 3 has no class for it
+        String apple = "org/lwjgl/opengl/APPLEVertexArrayObject";
+        staticToStatic(apple, "glBindVertexArrayAPPLE", "(I)V", gl, "glBindVertexArrayARB");
+        staticToStatic(apple, "glGenVertexArraysAPPLE", "()I", gl, "glGenVertexArraysARB");
+        staticToStatic(apple, "glGenVertexArraysAPPLE", "(Ljava/nio/IntBuffer;)V", gl, "glGenVertexArraysARB");
+        staticToStatic(apple, "glDeleteVertexArraysAPPLE", "(I)V", gl, "glDeleteVertexArraysARB");
+        staticToStatic(apple, "glDeleteVertexArraysAPPLE", "(Ljava/nio/IntBuffer;)V", gl, "glDeleteVertexArraysARB");
+        staticToStatic(apple, "glIsVertexArrayAPPLE", "(I)Z", gl, "glIsVertexArrayARB");
+        INVOKES.put("org/lwjgl/opengl/EXTGpuShader4.glVertexAttribIPointerEXT(IIIIJ)V",
+                new MethodInsnNode(Opcodes.INVOKESTATIC, "org/lwjgl/opengl/GL30", "glVertexAttribIPointer", "(IIIIJ)V", false));
+        staticToStatic("org/lwjgl/LWJGLUtil", "getPlatform", "()I", COMPAT + "LibraryCompat", "lwjglPlatform");
+        staticToStatic("org/lwjgl/LWJGLUtil", "getPlatformName", "()Ljava/lang/String;", COMPAT + "LibraryCompat", "lwjglPlatformName");
+        // LWJGL 2's org.lwjgl.MemoryUtil and BufferChecks (LWJGL 3: org.lwjgl.system.MemoryUtil and Checks, under other names)
+        String mem = "org/lwjgl/system/MemoryUtil";
+        for (String b : new String[] {"Ljava/nio/ByteBuffer;", "Ljava/nio/ShortBuffer;", "Ljava/nio/CharBuffer;", "Ljava/nio/IntBuffer;", "Ljava/nio/LongBuffer;",
+                "Ljava/nio/FloatBuffer;", "Ljava/nio/DoubleBuffer;"}) {
+            staticToStatic("org/lwjgl/MemoryUtil", "getAddress", "(" + b + ")J", mem, "memAddress");
+            staticToStatic("org/lwjgl/MemoryUtil", "getAddress", "(" + b + "I)J", mem, "memAddress");
+            staticToStatic("org/lwjgl/MemoryUtil", "getAddressSafe", "(" + b + ")J", mem, "memAddressSafe");
+            staticToStatic("org/lwjgl/BufferChecks", "checkDirect", "(" + b + ")V", COMPAT + "LibraryCompat", "checkDirect");
+        }
+        INVOKES.put("org/lwjgl/MemoryUtil.getAddress(Lorg/lwjgl/PointerBuffer;)J",
+                new MethodInsnNode(Opcodes.INVOKESTATIC, mem, "memAddress", "(Lorg/lwjgl/system/CustomBuffer;)J", false));
+        staticToStatic("org/lwjgl/MemoryUtil", "getAddress0", "(Ljava/nio/Buffer;)J", mem, "memAddress0");
+        staticToStatic("org/lwjgl/BufferChecks", "checkFunctionAddress", "(J)V", COMPAT + "LibraryCompat", "checkFunctionAddress");
         staticToStatic("org/lwjgl/opengl/ARBOcclusionQuery", "glGenQueriesARB", "(Ljava/nio/IntBuffer;)V", gl, "glGenQueriesARB");
         staticToStatic("org/lwjgl/opengl/ARBOcclusionQuery", "glDeleteQueriesARB", "(Ljava/nio/IntBuffer;)V", gl, "glDeleteQueriesARB");
         // LWJGL 2 reads of shader state and the float-buffer attribute pointer (virtual shaders: see GlCompat); glClearBuffer is the real glClearBufferfv
@@ -358,6 +399,11 @@ public final class JavaCompatRedirects {
         staticToStatic(gl20, "glGetVertexAttrib", "(IILjava/nio/FloatBuffer;)V", gl, "glGetVertexAttribf");
         staticToStatic(gl20, "glGetVertexAttrib", "(IILjava/nio/IntBuffer;)V", gl, "glGetVertexAttribi");
         staticToStatic(gl20, "glVertexAttribPointer", "(IIZILjava/nio/FloatBuffer;)V", gl, "glVertexAttribPointerBuffer");
+        // LWJGL 2's other client-memory forms: the type comes from the buffer (and an "unsigned" argument), or is named beside a ByteBuffer
+        staticToStatic(gl20, "glVertexAttribPointer", "(IIZILjava/nio/DoubleBuffer;)V", gl, "glVertexAttribPointerBuffer");
+        for (String b : new String[] {"ByteBuffer", "ShortBuffer", "IntBuffer"})
+            staticToStatic(gl20, "glVertexAttribPointer", "(IIZZILjava/nio/" + b + ";)V", gl, "glVertexAttribPointerBuffer");
+        staticToStatic(gl20, "glVertexAttribPointer", "(IIIZILjava/nio/ByteBuffer;)V", gl, "glVertexAttribPointerBuffer");
         INVOKES.put("org/lwjgl/opengl/GL30.glClearBuffer(IILjava/nio/FloatBuffer;)V",
                 new MethodInsnNode(Opcodes.INVOKESTATIC, "org/lwjgl/opengl/GL30", "glClearBufferfv", "(IILjava/nio/FloatBuffer;)V", false));
         // OpenAL: LWJGL 2's typed-buffer overloads got explicit suffixes in LWJGL 3 (alListener(int, FloatBuffer) -> alListenerfv)
@@ -378,6 +424,21 @@ public final class JavaCompatRedirects {
                 new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "java/lang/StringBuilder", "append", "(I)Ljava/lang/StringBuilder;", false));
         INVOKES.put("java/lang/StringBuilder.append(S)Ljava/lang/StringBuilder;",
                 new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "java/lang/StringBuilder", "append", "(I)Ljava/lang/StringBuilder;", false));
+        // LWJGL 3.3.4+ declares memFree per buffer type; the game's 3.3.3 has the one for every Buffer
+        for (String buffer : new String[] {"Byte", "Short", "Char", "Int", "Long", "Float", "Double"}) {
+            INVOKES.put("org/lwjgl/system/MemoryUtil.memFree(Ljava/nio/" + buffer + "Buffer;)V",
+                    new MethodInsnNode(Opcodes.INVOKESTATIC, "org/lwjgl/system/MemoryUtil", "memFree", "(Ljava/nio/Buffer;)V", false));
+        }
+        // Guava: HostAndPort.getHostText() is getHost() since 20, closeQuietly(Closeable) lost its overload for output streams in 16
+        rename("com/google/common/net/HostAndPort", "getHostText", "()Ljava/lang/String;", "getHost");
+        staticToStatic("com/google/common/io/Closeables", "closeQuietly", "(Ljava/io/Closeable;)V", COMPAT + "GuavaCompat", "closeQuietly");
+        // JNA 3 (Minecraft up to 1.12) passed the hook's lParam as a Pointer, JNA 4+ as LPARAM
+        virtualToStatic("com/sun/jna/platform/win32/User32", "CallNextHookEx", "(Lcom/sun/jna/platform/win32/WinUser$HHOOK;I"
+                + "Lcom/sun/jna/platform/win32/WinDef$WPARAM;Lcom/sun/jna/Pointer;)Lcom/sun/jna/platform/win32/WinDef$LRESULT;", COMPAT + "JnaCompat");
+        // Mixin 0.7: properties were read by name, and a tweaker handed its own jar to the platform by URI
+        staticToStatic("org/spongepowered/asm/launch/GlobalProperties", "get", "(Ljava/lang/String;)Ljava/lang/Object;", MIXIN_REGISTRATION, "getProperty");
+        virtualToStatic("org/spongepowered/asm/launch/platform/MixinPlatformManager", "addContainer",
+                "(Ljava/net/URI;)Lorg/spongepowered/asm/launch/platform/MixinContainer;", MIXIN_REGISTRATION);
         // fastutil 8: ObjectCollection.rem(Object) is gone (remove(Object) has the same meaning on an object list)
         rename("it/unimi/dsi/fastutil/objects/ObjectArrayList", "rem", "(Ljava/lang/Object;)Z", "remove");
         // authlib 6: joinServer takes the profile id, hasJoinedServer the profile name (both threw the same AuthenticationException)
@@ -452,6 +513,11 @@ public final class JavaCompatRedirects {
             "io/netty/util/AttributeKey", "valueOf",
             // LWJGL 2 -> 3: new PointerBuffer(ByteBuffer) -> PointerBuffer.create(ByteBuffer) (GTNH Lib's MemoryStack)
             "org/lwjgl/PointerBuffer", "create");
+
+    /** Library constructors with other parameters today: owner + descriptor -> factory in LibraryCompat. */
+    private static final Map<String, String> LIBRARY_CONSTRUCTORS = Map.of(
+            // Gson before 2.10: LinkedTreeMap(comparator), now with a flag for null values
+            "com/google/gson/internal/LinkedTreeMap(Ljava/util/Comparator;)V", "linkedTreeMap");
 
     private static void staticToStatic(String owner, String name, String desc, String target, String targetName) {
         INVOKES.put(owner + "." + name + desc, new MethodInsnNode(Opcodes.INVOKESTATIC, target, targetName, desc, false));
@@ -649,6 +715,13 @@ public final class JavaCompatRedirects {
                             count++;
                         }
                     } else if (call.getOpcode() == Opcodes.INVOKESPECIAL && call.name.equals("<init>")
+                            && LIBRARY_CONSTRUCTORS.containsKey(call.owner + call.desc)) {
+                        AbstractInsnNode replaced = rewriteConstructor(insns, call, LIBRARY_CONSTRUCTORS.get(call.owner + call.desc), COMPAT + "LibraryCompat");
+                        if (replaced != null) {
+                            insn = replaced;
+                            count++;
+                        }
+                    } else if (call.getOpcode() == Opcodes.INVOKESPECIAL && call.name.equals("<init>")
                             && CONSTRUCTOR_FACTORIES.containsKey(call.owner) && !node.name.equals(call.owner)) {
                         // new Stopwatch(...) -> Stopwatch.createUnstarted(...), new AttributeKey(n) -> AttributeKey.valueOf(n)
                         AbstractInsnNode replaced = rewriteConstructor(insns, call, CONSTRUCTOR_FACTORIES.get(call.owner));
@@ -657,6 +730,12 @@ public final class JavaCompatRedirects {
                             count++;
                         }
                     }
+                } else if (insn instanceof org.objectweb.asm.tree.FieldInsnNode field && field.getOpcode() == Opcodes.GETSTATIC
+                        && field.owner.equals("com/sun/jna/Pointer") && field.name.equals("SIZE") && field.desc.equals("I")) {
+                    // JNA 5 keeps the pointer size on Native only
+                    field.owner = "com/sun/jna/Native";
+                    field.name = "POINTER_SIZE";
+                    count++;
                 } else if (insn instanceof org.objectweb.asm.tree.FieldInsnNode field && field.getOpcode() == Opcodes.GETSTATIC
                         && field.owner.equals("com/mojang/authlib/Agent")) {
                     // authlib 6 has no Agent; the value is only passed to the (redirected) lookup calls, which ignore it.

@@ -3,6 +3,9 @@
 # --- chat: 1.9/1.10 addChatComponentMessage(component) went to the action bar
 virtual	*	sendStatusMessage	(L{S}net/minecraft/util/text/ITextComponent;)V	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	sendStatusMessage
 # --- registration the way 1.9/1.10 did it (1.11 removed registerBlock, registerItem, findItem)
+static	net/minecraftforge/fml/common/registry/GameRegistry	registerBlock	(L{S}net/minecraft/block/Block;)L{S}net/minecraft/block/Block;	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	registerBlock
+static	net/minecraftforge/fml/common/registry/GameRegistry	registerBlock	(L{S}net/minecraft/block/Block;Ljava/lang/Class;)L{S}net/minecraft/block/Block;	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	registerBlock
+static	net/minecraftforge/fml/common/registry/GameRegistry	registerItem	(L{S}net/minecraft/item/Item;)V	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	registerItem
 static	net/minecraftforge/fml/common/registry/GameRegistry	registerBlock	(L{S}net/minecraft/block/Block;Ljava/lang/String;)L{S}net/minecraft/block/Block;	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	registerBlock
 static	net/minecraftforge/fml/common/registry/GameRegistry	registerBlock	(L{S}net/minecraft/block/Block;Ljava/lang/Class;Ljava/lang/String;)L{S}net/minecraft/block/Block;	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	registerBlock
 static	net/minecraftforge/fml/common/registry/GameRegistry	registerBlock	(L{S}net/minecraft/block/Block;Ljava/lang/Class;Ljava/lang/String;[Ljava/lang/Object;)L{S}net/minecraft/block/Block;	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	registerBlock
@@ -16,6 +19,7 @@ static	net/minecraft/server/MinecraftServer	getServer	()L{S}net/minecraft/server
 static	net/minecraftforge/fml/common/registry/EntityRegistry	registerModEntity	(Ljava/lang/Class;Ljava/lang/String;ILjava/lang/Object;IIZ)V	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	registerModEntity
 static	net/minecraftforge/fml/common/registry/EntityRegistry	registerModEntity	(Ljava/lang/Class;Ljava/lang/String;ILjava/lang/Object;IIZII)V	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	registerModEntity
 static	net/minecraft/entity/EntityList	getEntityStringFromClass	(Ljava/lang/Class;)Ljava/lang/String;	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	getEntityStringFromClass
+static	net/minecraft/entity/EntityList	getEntityString	(L{S}net/minecraft/entity/Entity;)Ljava/lang/String;	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	getEntityString
 static	net/minecraft/entity/EntityList	createEntityByName	(Ljava/lang/String;L{S}net/minecraft/world/World;)L{S}net/minecraft/entity/Entity;	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	createEntityByName
 static	net/minecraft/entity/EntityList	getEntityNameList	()Ljava/util/List;	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	getEntityNameList
 virtual	*	setEntityName	(Ljava/lang/String;)V	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	setEntityName
@@ -25,3 +29,17 @@ static	net/minecraft/item/ItemStack	copyItemStack	(L{S}net/minecraft/item/ItemSt
 static	net/minecraftforge/common/ForgeHooks	defaultRecipeGetRemainingItems	(L{S}net/minecraft/inventory/InventoryCrafting;)[L{S}net/minecraft/item/ItemStack;	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	defaultRecipeGetRemainingItems
 virtual	*	getRemainingItems	(L{S}net/minecraft/inventory/InventoryCrafting;L{S}net/minecraft/world/World;)[L{S}net/minecraft/item/ItemStack;	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	getRemainingItemsOf
 virtual	*	getRemainingItems	(L{S}net/minecraft/inventory/InventoryCrafting;)[L{S}net/minecraft/item/ItemStack;	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	recipeRemainingItems
+# --- path finding: the node type lookup is an instance method of 1.12, 1.9.4 jars call it statically
+static	net/minecraft/pathfinding/WalkNodeProcessor	getPathNodeType	(L{S}net/minecraft/world/IBlockAccess;III)L{S}net/minecraft/pathfinding/PathNodeType;	{S}net/minecraft/pathfinding/WalkNodeProcessor	mcc$nodeType
+# --- the dungeon mobs were named like the entity registry (1.11: ResourceLocation)
+static	net/minecraftforge/common/DungeonHooks	getRandomDungeonMob	(Ljava/util/Random;)Ljava/lang/String;	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	getRandomDungeonMob
+static	net/minecraftforge/common/DungeonHooks	addDungeonMob	(Ljava/lang/String;I)F	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	addDungeonMob
+static	net/minecraftforge/common/DungeonHooks	removeDungeonMob	(Ljava/lang/String;)I	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	removeDungeonMob
+virtual	*	setTextureEntry	(Ljava/lang/String;L{S}net/minecraft/client/renderer/texture/TextureAtlasSprite;)Z	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	setTextureEntry
+static	net/minecraft/tileentity/TileEntity	addMapping	(Ljava/lang/Class;Ljava/lang/String;)V	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	addMapping
+virtual	*	clearChatMessages	()V	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	clearChatMessages
+virtual	=net/minecraft/entity/monster/EntityZombie	startConversion	(I)V	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	startConversion
+virtual	=net/minecraft/inventory/Container	putStacksInSlots	([L{S}net/minecraft/item/ItemStack;)V	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	putStacksInSlots
+special	=net/minecraft/inventory/Container	putStacksInSlots	([L{S}net/minecraft/item/ItemStack;)V	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	superPutStacksInSlots
+static	net/minecraft/potion/PotionType	getID	(L{S}net/minecraft/potion/PotionType;)I	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	potionTypeId
+static	net/minecraftforge/common/util/EnumHelper	addEnchantmentType	(Ljava/lang/String;)L{S}net/minecraft/enchantment/EnumEnchantmentType;	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	addEnchantmentType

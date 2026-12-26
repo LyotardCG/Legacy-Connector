@@ -1,9 +1,6 @@
 package org.kylebeep.legacyconnector.core.synth;
 
 import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
@@ -61,33 +58,14 @@ public final class Synth {
         for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
             String pkg = c.getPackageName();
             if (pkg.startsWith("legacyconnector.") || pkg.startsWith("org.kylebeep.legacyconnector")) continue; // shim/runtime
-            Method[] declared;
-            try {
-                declared = c.getDeclaredMethods();
-            } catch (LinkageError e) {
-                // a class that mentions an API of an absent optional mod (IC2's ic2.api.Direction in a tile entity): its methods cannot be listed, so none dispatches
-                LOG.debug("Cannot list the methods of {}", c.getName(), e);
-                return Optional.empty();
-            }
-            for (Method m : declared) {
-                if (!m.getName().equals(name) || Modifier.isStatic(m.getModifiers()) || !descriptor(m).equals(desc)) continue;
-                try {
-                    m.setAccessible(true);
-                    // fixed arity: invokeWithArguments passes a varargs method's array as it came, not wrapped in a second one
-                    return Optional.of(MethodHandles.lookup().unreflect(m).asFixedArity());
-                } catch (ReflectiveOperationException | RuntimeException e) {
-                    LOG.debug("Cannot dispatch {}{} to {}", name, desc, c.getName(), e);
-                    return Optional.empty();
-                }
+            for (org.kylebeep.legacyconnector.util.OwnMethods.Sig m : org.kylebeep.legacyconnector.util.OwnMethods.of(c)) {
+                if (!m.name().equals(name) || m.isStatic() || !m.desc().equals(desc)) continue;
+                MethodHandle handle = org.kylebeep.legacyconnector.util.OwnMethods.handle(c, m); // fixed arity: a varargs method's array is passed as it came
+                if (handle == null) LOG.debug("Cannot dispatch {}{} to {}", name, desc, c.getName());
+                return Optional.ofNullable(handle);
             }
         }
         return Optional.empty();
-    }
-
-    static String descriptor(Method m) {
-        StringBuilder sb = new StringBuilder("(");
-        for (Class<?> p : m.getParameterTypes()) sb.append(p.descriptorString());
-        return sb.append(')').append(m.getReturnType().descriptorString()).toString();
     }
 
     /** Side-stored field value; stores and returns {@code initial} on first access. */

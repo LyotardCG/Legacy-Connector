@@ -28,7 +28,8 @@ public final class Options1165 {
     public static int renderDistance(Options o) { return o.renderDistance().get(); }
     public static void setRenderDistance(Options o, int v) { put(o.renderDistance(), v); }
     public static int guiScale(Options o) { return o.guiScale().get(); }
-    public static void setGuiScale(Options o, int v) { put(o.guiScale(), v); }
+    /** Written without resizing the display, as the field was ({@code VideoOptions1182.writeGuiScale}). */
+    public static void setGuiScale(Options o, int v) { org.kylebeep.legacyconnector.v1_18_2.client.VideoOptions1182.writeGuiScale(o, v); }
     public static int framerateLimit(Options o) { return o.framerateLimit().get(); }
     public static void setFramerateLimit(Options o, int v) { put(o.framerateLimit(), v); }
     public static int mipmapLevels(Options o) { return o.mipmapLevels().get(); }

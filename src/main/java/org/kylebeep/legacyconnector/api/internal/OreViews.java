@@ -29,7 +29,7 @@ public final class OreViews {
     }
 
     private static boolean shimFamily(LegacyVersion v) {
-        return v == LegacyVersion.V1_7_10 || v == LegacyVersion.V1_6_4 || v == LegacyVersion.V1_5_2 || v == LegacyVersion.V1_4_7 || v == LegacyVersion.V1_2_5 || v == LegacyVersion.V1_3_2 || v == LegacyVersion.V1_7_2;
+        return v == LegacyVersion.V1_7_10 || v == LegacyVersion.V1_6_4 || v == LegacyVersion.V1_5_2 || v == LegacyVersion.V1_4_7 || v == LegacyVersion.V1_2_5 || v == LegacyVersion.V1_3_2 || v == LegacyVersion.V1_1 || v == LegacyVersion.V1_0 || v == LegacyVersion.V1_7_2;
     }
 
     public static List<String> names(LegacyVersion version) {

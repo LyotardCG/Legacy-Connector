@@ -40,4 +40,10 @@ public class EntityEnderEye extends legacyconnector.v1_12_2.net.minecraft.entity
     @Override
     protected void writeEntityToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
     }
+
+    /** It glows. */
+    @Override
+    public int getBrightnessForRender() {
+        return 15728880;
+    }
 }

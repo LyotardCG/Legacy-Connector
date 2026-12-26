@@ -29,6 +29,14 @@ public final class Sys {
         }
     }
 
+    /** The text on the clipboard, null when there is none. */
+    public static String getClipboard() {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc == null || mc.getWindow() == null) return null;
+        String text = mc.keyboardHandler.getClipboard();
+        return text.isEmpty() ? null : text;
+    }
+
     public static boolean is64Bit() {
         return System.getProperty("os.arch", "").contains("64");
     }

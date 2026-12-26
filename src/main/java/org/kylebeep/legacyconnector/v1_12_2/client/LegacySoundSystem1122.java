@@ -78,12 +78,15 @@ public final class LegacySoundSystem1122 implements Library.Backend {
      * <p>paulscode applied ATTENUATION_LINEAR itself: the source's gain is {@code 1 - distance / distOrRoll} from the listener
      * (0 beyond it), with OpenAL's own rolloff off. OpenAL attenuates only mono sources, so the modern LINEAR type left stereo sources
      * at full volume everywhere (OpenComputers' computer running loop, fans and drive seeks, is stereo and was heard across the world).
-     * The gain is computed here the same way, and the engine's attenuation is off.</p>
+     * The gain is computed here the same way, and the engine's attenuation is off. Roll-off it left to OpenAL, so to mono files
+     * ({@link org.kylebeep.legacyconnector.core.client.SourceFalloff}).</p>
      */
     private static final class Instance extends AbstractTickableSoundInstance {
         private final Source src;
         private final URL url;
         private boolean askedChannel;
+        /** Whether the file has one channel; known once its stream is open. */
+        private volatile boolean mono = true;
 
         Instance(Source src, URL url) {
             super(net.minecraft.sounds.SoundEvent.createVariableRangeEvent(ID), SoundSource.RECORDS, RandomSource.create());
@@ -104,7 +107,7 @@ public final class LegacySoundSystem1122 implements Library.Backend {
             this.y = src.position.y;
             this.z = src.position.z;
             float gain = Math.max(0.0F, src.sourceVolume) * Math.max(0.0F, src.gain) * SoundSystemConfig.getMasterGain();
-            this.volume = src.attModel == SoundSystemConfig.ATTENUATION_LINEAR ? gain * linearGain(x, y, z, range()) : gain;
+            this.volume = gain * falloff(src.attModel, src.distOrRoll, x, y, z, mono);
             this.pitch = src.getPitch();
             var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
             if (camera != null && camera.isInitialized()) {
@@ -148,7 +151,9 @@ public final class LegacySoundSystem1122 implements Library.Backend {
             return CompletableFuture.supplyAsync(() -> {
                 try {
                     InputStream in = url.openStream();
-                    return looping ? new LoopingAudioStream(OggAudioStream::new, in) : new OggAudioStream(in);
+                    AudioStream stream = looping ? new LoopingAudioStream(OggAudioStream::new, in) : new OggAudioStream(in);
+                    mono = stream.getFormat().getChannels() == 1;
+                    return stream;
                 } catch (Exception e) {
                     LOGGER.warn("A legacy sound source could not be played from {}: {}", url, e.toString());
                     throw new java.util.concurrent.CompletionException(e);
@@ -157,18 +162,12 @@ public final class LegacySoundSystem1122 implements Library.Backend {
         }
     }
 
-    /** paulscode's linear gain of a source at x, y, z with range {@code distance}, heard from the camera. */
-    static float linearGain(double x, double y, double z, float distance) {
+    /** What is left of a source at x, y, z, heard from the camera. */
+    private static float falloff(int model, float distOrRoll, double x, double y, double z, boolean mono) {
         var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
         if (camera == null || !camera.isInitialized()) return 1.0F;
-        return linearGain(camera.getPosition().distanceTo(new net.minecraft.world.phys.Vec3(x, y, z)), distance);
-    }
-
-    /** {@code 1 - distanceFromListener / distOrRoll}, clamped to 0..1, as paulscode's Source.calculateGain did. */
-    static float linearGain(double distanceFromListener, float distOrRoll) {
-        if (distanceFromListener <= 0.0D) return 1.0F;
-        if (distanceFromListener >= distOrRoll) return 0.0F;
-        return Math.max(0.0F, Math.min(1.0F, 1.0F - (float) (distanceFromListener / distOrRoll)));
+        double distance = camera.getPosition().distanceTo(new net.minecraft.world.phys.Vec3(x, y, z));
+        return org.kylebeep.legacyconnector.core.client.SourceFalloff.gain(model, distOrRoll, distance, mono);
     }
 
     @Override

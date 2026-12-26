@@ -39,11 +39,19 @@ public class StructureVillagePieces {
         /** Whether {@link #mcc$setGroundLevel} gave the ground (a street below y 0 has a negative height, which -1 as "unset" cannot tell). */
         private boolean mcc$groundSet;
 
-        /** The ground height the component builds from (set when the village generator already placed it on the street). */
+        /** The ground the component builds on, the first free block over it (set when the village generator already placed it on the street). */
         public void mcc$setGroundLevel(int y) {
+            mcc$setGroundLevel(y, y);
+        }
+
+        /** The same for a building that gets another answer when it asks for the average ground (one an older version of the layer began to build). */
+        public void mcc$setGroundLevel(int y, int average) {
             this.field_143015_k = y;
+            this.mcc$average = average;
             this.mcc$groundSet = true;
         }
+
+        private int mcc$average;
         private int villagersSpawned;
         private boolean field_143014_b;
 
@@ -119,12 +127,12 @@ public class StructureVillagePieces {
         }
 
         protected int getAverageGroundLevel(World world, StructureBoundingBox box) {
-            // placed on a street by the modern village generator (mcc$setGroundLevel): the ground is known, as the height of the top
-            // solid block; the average this method returns is the surface (the air above it, as getTopSolidOrLiquidBlock). Components
+            // placed on a street by the modern village generator (mcc$setGroundLevel): the ground is known, as the first free block over
+            // it, which is what this method returns (the average of getTopSolidOrLiquidBlock). Components
             // that keep their own average-ground field (Forestry's apiarist house in 1.4.7 to 1.5.2) shift their box by (average minus
             // its top plus a constant) when they first build; an average measured from the terrain here moved the building away from
             // its plot (buried it).
-            if (this.mcc$groundSet) return mcc$legacyLevel(this.field_143015_k + 1);
+            if (this.mcc$groundSet) return mcc$legacyLevel(this.mcc$average);
             int total = 0;
             int count = 0;
             for (int z = this.boundingBox.minZ; z <= this.boundingBox.maxZ; ++z) {
@@ -240,7 +248,15 @@ public class StructureVillagePieces {
             return func_151557_c(legacyconnector.v1_6_4.net.minecraft.util.Ids.blockOrAir(id), meta);
         }
 
+        private legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenBase mcc$biome() {
+            return this.mcc$startPiece == null ? null : this.mcc$startPiece.biome;
+        }
+
+        /** The block a village uses here instead of a plains one (Forge's GetVillageBlockID event first). */
         protected Block func_151558_b(Block block, int meta) {
+            var event = new legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.BiomeEvent.GetVillageBlockID(mcc$biome(), block, meta);
+            legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.TERRAIN_GEN_BUS.post(event);
+            if (event.getResult() == legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event.Result.DENY) return event.replacement;
             if (this.field_143014_b) {
                 if (block == Blocks.log || block == Blocks.log2) return Blocks.sandstone;
                 if (block == Blocks.cobblestone) return Blocks.sandstone;
@@ -252,7 +268,11 @@ public class StructureVillagePieces {
             return block;
         }
 
+        /** The metadata of that block (Forge's GetVillageBlockMeta event first). */
         protected int func_151557_c(Block block, int meta) {
+            var event = new legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.BiomeEvent.GetVillageBlockMeta(mcc$biome(), block, meta);
+            legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.TERRAIN_GEN_BUS.post(event);
+            if (event.getResult() == legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event.Result.DENY) return event.replacement;
             if (this.field_143014_b) {
                 if (block == Blocks.log || block == Blocks.log2) return 0;
                 if (block == Blocks.cobblestone) return 0;
@@ -272,7 +292,7 @@ public class StructureVillagePieces {
         protected void fillWithBlocks(World world, StructureBoundingBox box, int x1, int y1, int z1, int x2, int y2, int z2, Block outer, Block inner, boolean onlyReplaceSolid) {
             Block o = this.func_151558_b(outer, 0);
             Block i = this.func_151558_b(inner, 0);
-            super.fillWithBlocks(world, box, x1, y1, z1, x2, y2, z2, o, i, onlyReplaceSolid);
+            super.fillWithMetadataBlocks(world, box, x1, y1, z1, x2, y2, z2, o, this.func_151557_c(outer, 0), i, this.func_151557_c(inner, 0), onlyReplaceSolid);
         }
 
         @Override

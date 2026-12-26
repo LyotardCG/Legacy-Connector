@@ -12,7 +12,7 @@ import org.objectweb.asm.tree.VarInsnNode;
 
 /** A 1.20.1 mod listing a folder goes through the helper that adds the jars of {@code mods/1.20.1/} when the folder is the mods folder. */
 class ModsFolderListing1201Test implements Opcodes {
-    private static final String TAIL = "legacyconnector/v1_20_1/ForgeApiTail1201";
+    private static final String TAIL = "legacyconnector/v1_20_1/Early1201"; // the mods-folder helpers run in mixin config plugins
 
     private static MethodInsnNode rewrite(int opcode, String owner, String name, String desc, String methodDesc, int loads) {
         ClassNode n = new ClassNode();

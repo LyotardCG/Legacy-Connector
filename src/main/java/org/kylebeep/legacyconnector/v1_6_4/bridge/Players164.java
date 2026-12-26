@@ -109,7 +109,6 @@ public final class Players164 {
                         c.connectionOpened(NetHandlerPlayClient.INSTANCE, colon < 0 ? address : address.substring(0, colon), colon < 0 ? 25565 : parsePort(address.substring(colon + 1)), manager);
                     }
                 });
-                guard("clientLoggedIn", () -> c.clientLoggedIn(NetHandlerPlayClient.INSTANCE, Manager164.of(e.manager, NetHandlerPlayClient.INSTANCE), new Packet1Login()));
             }
         }
 
@@ -118,6 +117,16 @@ public final class Players164 {
             for (IConnectionHandler c : CONNECTIONS) {
                 guard("connectionClosed", () -> c.connectionClosed(Manager164.of(e.manager, NetHandlerPlayClient.INSTANCE)));
             }
+        }
+    }
+
+    /**
+     * {@code IConnectionHandler.clientLoggedIn}: the old client called it at the end of the login packet, with its player in place
+     * ({@code netHandler.getPlayer()}); the connection event above comes while the client's level is being built, before there is a player.
+     */
+    public static void clientLoggedIn(legacyconnector.v1_7_10.net.minecraft.network.NetworkManager connection) {
+        for (IConnectionHandler c : CONNECTIONS) {
+            guard("clientLoggedIn", () -> c.clientLoggedIn(NetHandlerPlayClient.INSTANCE, Manager164.of(connection, NetHandlerPlayClient.INSTANCE), new Packet1Login()));
         }
     }
 

@@ -127,9 +127,29 @@ public final class Structures1182 {
         return new StructureStart(feature, chunk, references, pieces);
     }
 
-    /** {@code StructureStart.getFeature()}: the 1.18.2 configured structure of the start, or null for a structure that is not one. */
+    /** {@code StructureStart.getFeature()} and its field {@code feature}: the 1.18.2 configured structure of the start, any other structure as its view. */
     public static ConfiguredStructureFeature1182<?> getFeature(StructureStart start) {
-        return start.getStructure() instanceof ConfiguredStructureFeature1182<?> c ? c : null;
+        return configured(start.getStructure());
+    }
+
+    private static final Map<net.minecraft.world.level.levelgen.structure.Structure, StructureView1182> STRUCTURE_VIEWS =
+            new com.google.common.collect.MapMaker().weakKeys().weakValues().makeMap();
+
+    /** A structure as a 1.18.2 configured one: itself, or its view (the same object while something holds it); null for null. */
+    public static ConfiguredStructureFeature1182<?> configured(net.minecraft.world.level.levelgen.structure.Structure structure) {
+        if (structure == null) return null;
+        if (structure instanceof ConfiguredStructureFeature1182<?> own) return own;
+        return STRUCTURE_VIEWS.computeIfAbsent(structure, StructureView1182::new);
+    }
+
+    /** 1.18.2 code's {@code registry.getKey(value)}: the view of a structure has the structure's id. */
+    public static net.minecraft.resources.ResourceLocation registryKey(net.minecraft.core.Registry<Object> registry, Object value) {
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.EffectParticles1201.registryKey(registry, value instanceof StructureView1182 view ? view.structure() : value);
+    }
+
+    /** 1.18.2 code's {@code registry.getResourceKey(value)}, likewise. */
+    public static java.util.Optional<net.minecraft.resources.ResourceKey<Object>> registryResourceKey(net.minecraft.core.Registry<Object> registry, Object value) {
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.EffectParticles1201.registryResourceKey(registry, value instanceof StructureView1182 view ? view.structure() : value);
     }
 
     /**

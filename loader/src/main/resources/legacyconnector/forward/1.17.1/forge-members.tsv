@@ -146,3 +146,34 @@ net/minecraftforge/client/event/RenderItemInFrameEvent	getBuffers	getMultiBuffer
 net/minecraftforge/client/event/RenderItemInFrameEvent	getLight	getPackedLight	hand
 net/minecraftforge/client/event/RenderBlockOverlayEvent	getMatrixStack	getPoseStack	hand
 net/minecraftforge/client/event/RenderBlockOverlayEvent	getBlockForOverlay	getBlockState	hand
+# what Forge for 1.17.1 still had, whose rows stood in an older stage only (tools/dev/audit_forge_rows.py)
+net/minecraftforge/fmllegacy/LogicalSidedProvider	INSTANCE	WORKQUEUE	hand
+net/minecraftforge/client/event/InputUpdateEvent	getMovementInput()Lnet/minecraft/client/player/Input;	getInput	hand
+net/minecraftforge/client/event/GuiContainerEvent	getGuiContainer()Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;	getContainerScreen	hand
+net/minecraftforge/client/event/GuiContainerEvent$DrawForeground	getGuiContainer()Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;	getContainerScreen	hand
+net/minecraftforge/client/event/GuiContainerEvent$DrawBackground	getGuiContainer()Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;	getContainerScreen	hand
+net/minecraftforge/client/event/GuiContainerEvent$DrawForeground	getMatrixStack()Lcom/mojang/blaze3d/vertex/PoseStack;	getPoseStack	hand
+net/minecraftforge/client/event/GuiContainerEvent$DrawBackground	getMatrixStack()Lcom/mojang/blaze3d/vertex/PoseStack;	getPoseStack	hand
+net/minecraftforge/client/event/sound/SoundEvent	getManager	getEngine	hand
+net/minecraftforge/client/event/sound/SoundEvent$SoundSourceEvent	getManager	getEngine	hand
+net/minecraftforge/client/event/sound/SoundLoadEvent	getManager	getEngine	hand
+net/minecraftforge/client/event/sound/SoundSetupEvent	getManager	getEngine	hand
+net/minecraftforge/client/event/sound/PlaySoundEvent	getManager	getEngine	hand
+net/minecraftforge/client/event/sound/PlaySoundSourceEvent	getManager	getEngine	hand
+net/minecraftforge/client/event/sound/PlayStreamingSourceEvent	getManager	getEngine	hand
+net/minecraftforge/client/event/sound/SoundEvent$SoundSourceEvent	getSource	getChannel	hand
+net/minecraftforge/client/event/sound/PlaySoundSourceEvent	getSource	getChannel	hand
+net/minecraftforge/client/event/sound/PlayStreamingSourceEvent	getSource	getChannel	hand
+# the same accessors under the class name some Forge 37 builds already used (a 1.17.1 mod of the probe set calls them)
+net/minecraftforge/client/event/DrawSelectionEvent	getBuffers	getMultiBufferSource	hand
+net/minecraftforge/client/event/DrawSelectionEvent	getContext	getLevelRenderer	hand
+net/minecraftforge/client/event/DrawSelectionEvent	getInfo	getCamera	hand
+net/minecraftforge/client/event/DrawSelectionEvent	getMatrix	getPoseStack	hand
+net/minecraftforge/client/event/DrawSelectionEvent$HighlightBlock	getBuffers	getMultiBufferSource	hand
+net/minecraftforge/client/event/DrawSelectionEvent$HighlightBlock	getContext	getLevelRenderer	hand
+net/minecraftforge/client/event/DrawSelectionEvent$HighlightBlock	getInfo	getCamera	hand
+net/minecraftforge/client/event/DrawSelectionEvent$HighlightBlock	getMatrix	getPoseStack	hand
+net/minecraftforge/client/event/DrawSelectionEvent$HighlightEntity	getBuffers	getMultiBufferSource	hand
+net/minecraftforge/client/event/DrawSelectionEvent$HighlightEntity	getContext	getLevelRenderer	hand
+net/minecraftforge/client/event/DrawSelectionEvent$HighlightEntity	getInfo	getCamera	hand
+net/minecraftforge/client/event/DrawSelectionEvent$HighlightEntity	getMatrix	getPoseStack	hand

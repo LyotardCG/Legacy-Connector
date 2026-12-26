@@ -50,30 +50,16 @@ public class IntIdentityHashBiMap<K> implements Iterable<K> {
     private void grow(int capacity) {
         K[] oldValues = values;
         int[] oldKeys = intKeys;
-        K[] oldById = byId;
         values = (K[]) new Object[capacity];
         intKeys = new int[capacity];
         byId = (K[]) new Object[capacity];
         nextFreeIndex = 0;
         mapSize = 0;
-        for (int i = 0; i < oldValues.length; ++i) if (oldValues[i] != null && oldById[oldKeys[i]] == oldValues[i]) put(oldValues[i], oldKeys[i]);
+        for (int i = 0; i < oldValues.length; ++i) if (oldValues[i] != null) put(oldValues[i], oldKeys[i]);
     }
 
+    /** Always adds, as 1.12.2's: an object put twice is found under both ids, and {@link #getId} answers the first. */
     public void put(K objectIn, int intKey) {
-        if (objectIn == null) throw new NullPointerException();
-        int existing = getIndex(objectIn, hashObject(objectIn));
-        if (existing != -1) {
-            // already in: it moves to the new id
-            int oldId = intKeys[existing];
-            if (oldId == intKey) return;
-            if (intKey >= byId.length) grow(Math.max(byId.length << 1, intKey + 1));
-            existing = getIndex(objectIn, hashObject(objectIn));
-            byId[oldId] = null;
-            if (oldId < nextFreeIndex) nextFreeIndex = oldId;
-            intKeys[existing] = intKey;
-            byId[intKey] = objectIn;
-            return;
-        }
         int needed = Math.max(intKey, mapSize + 1);
         if ((float) needed >= (float) values.length * 0.8F) {
             int capacity = values.length << 1;

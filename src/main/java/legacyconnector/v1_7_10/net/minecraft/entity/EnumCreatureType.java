@@ -9,7 +9,8 @@ public enum EnumCreatureType {
     ambient(15, true, false, MobCategory.AMBIENT, legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityAmbientCreature.class, null),
     waterCreature(5, true, false, MobCategory.WATER_CREATURE, legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityWaterMob.class, null);
 
-    private final int maxNumberOfCreature;
+    /** Not final: mods set it by reflection ({@link org.kylebeep.legacyconnector.core.SpawnCaps}). */
+    private int maxNumberOfCreature;
     private final boolean isPeacefulCreature;
     private final boolean isAnimal;
     private final MobCategory modern;

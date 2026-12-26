@@ -35,8 +35,7 @@ expect ^NBT :: (function(){var NC=Java.type("legacyconnector.v1_12_2.net.minecra
 expect ^PL :: (function(){var EB=Java.type("org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122");var sp=server.getPlayerList().getPlayers().get(0);var p=EB.wrap(sp);var PM=Java.type("legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP");var MS=Java.type("legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer");server.getPlayerList().saveAll();var pl=MS.mcc$instance().getPlayerList();var d=pl.readPlayerDataFromFile(p);var o=[d==null?"null":d.hasKey("Pos")+"/"+d.getKeySet().size()];pl.initializeConnectionToPlayer(PM.mcc$get$connection(p).getNetworkManager(),p,PM.mcc$get$connection(p));o.push(PM.mcc$get$connection(p).getNetworkManager()!=null);o.push(MS.mcc$instance().getPlayerList()==pl);return "PL "+o.join(",");})()
 # MinecraftServer.reload() (data packs, recipes, functions) and setPlayerList on the running server
 expect ^SRV :: (function(){var MS=Java.type("legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer");var m=MS.mcc$instance();var pl=m.getPlayerList();m.setPlayerList(pl);m.reload();return "SRV "+(m.getPlayerList()==pl);})()
-wait 100
-expect ^SRV2 true :: "SRV2 "+(server.getRecipeManager().getRecipes().size()>0)+" "+server.getPlayerList().getPlayerCount()
+expect within 20 ^SRV2 true :: "SRV2 "+(server.getRecipeManager().getRecipes().size()>0)+" "+server.getPlayerList().getPlayerCount()
 shot shim1122-after-reload
 logabsent ClassCastException
 logabsent Exception in server tick

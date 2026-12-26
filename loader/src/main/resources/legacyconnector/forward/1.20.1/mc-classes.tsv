@@ -184,6 +184,9 @@ net/minecraft/client/searchtree/SearchRegistry$TreeBuilderSupplier	org/kylebeep/
 net/minecraft/client/searchtree/RefreshableSearchTree	net/minecraft/client/searchtree/SearchTree
 # 1.20.2 dropped SkinManager's callback API (skins are answered as CompletableFuture<PlayerSkin>); the callback type is the layer's own
 net/minecraft/client/resources/SkinManager$SkinTextureCallback	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacySkinTextureCallback
+# 1.20.2 folded the default skin list's own records into PlayerSkin (texture() and model() kept, the array is still DefaultPlayerSkin.DEFAULT_SKINS)
+net/minecraft/client/resources/DefaultPlayerSkin$SkinType	net/minecraft/client/resources/PlayerSkin
+net/minecraft/client/resources/DefaultPlayerSkin$ModelType	net/minecraft/client/resources/PlayerSkin$Model
 net/minecraft/world/item/enchantment/ArrowDamageEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyArrowDamageEnchantment
 net/minecraft/world/item/enchantment/ArrowFireEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyArrowFireEnchantment
 net/minecraft/world/item/enchantment/ArrowInfiniteEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyArrowInfiniteEnchantment
@@ -259,3 +262,31 @@ net/minecraft/server/packs/metadata/pack/PackMetadataSectionSerializer	org/kyleb
 # BufferVertexConsumer (1.16 IVertexConsumer; Forge 1.18.2-1.20.1 too), the element-by-element vertex writer 1.20.5 dropped: mods' own buffer builders
 # implement it (Building Gadgets' copy-paste preview). The stand-in writes the elements itself; was a 1.16.5 row, which 1.18.2+ jars never passed
 com/mojang/blaze3d/vertex/BufferVertexConsumer	org/kylebeep/legacyconnector/v1_16_5/migrate/BufferVertexConsumer1165	hand
+# the stray's clothing layer is the skeleton clothing layer with its model and texture (the constructor: mc-calls.tsv)
+net/minecraft/client/renderer/entity/layers/StrayClothingLayer	net/minecraft/client/renderer/entity/layers/SkeletonClothingLayer
+# members 1.20.1 still had, whose rows stood in an older stage only (tools/dev/audit_stage_rows.py)
+net/minecraft/commands/CommandBuildContext$MissingTagAccessPolicy	org/kylebeep/legacyconnector/v1_19_2/migrate/MissingTagAccessPolicy1192	hand
+net/minecraft/network/chat/ChatType$BoundNetwork	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyChatTypeBound1192	hand
+com/mojang/blaze3d/audio/OggAudioStream	net/minecraft/client/sounds/JOrbisAudioStream	hand
+net/minecraft/client/gui/screens/achievement/StatsUpdateListener	org/kylebeep/legacyconnector/v1_16_5/client/StatsUpdateListener1165	hand
+net/minecraft/world/level/storage/loot/predicates/MatchTool$Serializer	org/kylebeep/legacyconnector/v1_16_5/migrate/MatchToolSerializer1165	hand
+net/minecraft/world/level/block/grower/OakTreeGrower	org/kylebeep/legacyconnector/v1_16_5/migrate/OakTreeGrower1165	hand
+net/minecraft/world/level/block/grower/BirchTreeGrower	org/kylebeep/legacyconnector/v1_16_5/migrate/BirchTreeGrower1165	hand
+net/minecraft/world/level/block/grower/SpruceTreeGrower	org/kylebeep/legacyconnector/v1_16_5/migrate/SpruceTreeGrower1165	hand
+net/minecraft/world/level/block/grower/JungleTreeGrower	org/kylebeep/legacyconnector/v1_16_5/migrate/JungleTreeGrower1165	hand
+net/minecraft/world/level/block/grower/AcaciaTreeGrower	org/kylebeep/legacyconnector/v1_16_5/migrate/AcaciaTreeGrower1165	hand
+net/minecraft/world/level/block/grower/DarkOakTreeGrower	org/kylebeep/legacyconnector/v1_16_5/migrate/DarkOakTreeGrower1165	hand
+net/minecraft/world/level/storage/loot/LootPool$Serializer	org/kylebeep/legacyconnector/v1_16_5/migrate/LootPoolSerializer1165	hand
+# nested classes of a renamed class: a class row does not cover them
+net/minecraft/network/protocol/game/ServerboundResourcePackPacket$Action	net/minecraft/network/protocol/common/ServerboundResourcePackPacket$Action
+net/minecraft/client/gui/screens/LanguageSelectScreen$LanguageSelectionList	net/minecraft/client/gui/screens/options/LanguageSelectScreen$LanguageSelectionList
+# the spider's melee goal, for the attack hooks 1.20.5 dropped (see LegacyMeleeAttackGoal)
+net/minecraft/world/entity/monster/Spider$SpiderAttackGoal	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacySpiderAttackGoal
+net/minecraft/world/entity/ai/goal/ZombieAttackGoal	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyZombieAttackGoal
+net/minecraft/world/item/EnchantedGoldenAppleItem	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantedGoldenAppleItem
+# the visitor of an item's enchantments got the enchantment, not its holder
+net/minecraft/world/item/enchantment/EnchantmentHelper$EnchantmentVisitor	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantmentVisitor
+net/minecraft/commands/CommandFunction$Entry	org/kylebeep/legacyconnector/v1_20_1/migrate/FunctionEntry1201
+net/minecraft/server/ServerFunctionManager$TraceCallbacks	org/kylebeep/legacyconnector/v1_20_1/migrate/FunctionTrace1201
+# the loader of one data registry is a private record now; a mod that loads registries of its own step by step gets the layer's (RegistryLoaders1201)
+net/minecraft/resources/RegistryDataLoader$Loader	org/kylebeep/legacyconnector/v1_20_1/migrate/RegistryLoader1201

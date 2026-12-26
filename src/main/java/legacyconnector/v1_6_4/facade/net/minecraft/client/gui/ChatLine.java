@@ -7,11 +7,20 @@ public final class ChatLine {
     /** {@code getChatLineString()}: the text of the line with its formatting codes. */
     public static String getChatLineString(legacyconnector.v1_7_10.net.minecraft.client.gui.ChatLine self) {
         var text = self.getChatComponent();
-        return text == null ? "" : text.getFormattedText();
+        return text == null ? "" : legacyconnector.v1_6_4.net.minecraft.util.ChatMessageComponent.mcc$codes(text, true);
     }
 
     /** The 1.2.5 field {@code lineString} (the text of the line). */
     public static String mcc$get$lineString(legacyconnector.v1_7_10.net.minecraft.client.gui.ChatLine self) {
         return getChatLineString(self);
+    }
+
+    /** 1.2.5's age of the line in ticks (0 when new). */
+    public static int mcc$get$mcc125$age(legacyconnector.v1_7_10.net.minecraft.client.gui.ChatLine self) {
+        return self.mcc$age();
+    }
+
+    public static void mcc$set$mcc125$age(legacyconnector.v1_7_10.net.minecraft.client.gui.ChatLine self, int age) {
+        self.mcc$age(age);
     }
 }

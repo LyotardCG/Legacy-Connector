@@ -103,4 +103,15 @@ public final class CallGapsClient1201 {
         if (id != entity.getId()) level.removeEntity(id, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
         level.addEntity(entity);
     }
+
+    /** 1.20.1's {@code ServerData.lan} (a server type since 1.20.2): whether the entry is a LAN world. */
+    public static boolean serverLan(net.minecraft.client.multiplayer.ServerData data) {
+        return data.isLan();
+    }
+
+    /** A write of {@code ServerData.lan}: the entry becomes a LAN entry, or stops being one (a realm stays a realm). */
+    public static void setServerLan(net.minecraft.client.multiplayer.ServerData data, boolean lan) {
+        if (lan) data.type = net.minecraft.client.multiplayer.ServerData.Type.LAN;
+        else if (data.type == net.minecraft.client.multiplayer.ServerData.Type.LAN) data.type = net.minecraft.client.multiplayer.ServerData.Type.OTHER;
+    }
 }

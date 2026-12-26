@@ -7,6 +7,20 @@ public class GuiWinGame extends GuiScreen {
     private final boolean poem;
     private final Runnable onFinished;
 
+    /** 1.8: the poem and the credits as after the End; closing it asks the server to bring the player back, when there is a player. */
+    public GuiWinGame() {
+        this(true, GuiWinGame::backToWorld);
+    }
+
+    private static void backToWorld() {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player != null) {
+            mc.player.connection.send(new net.minecraft.network.protocol.game.ServerboundClientCommandPacket(
+                    net.minecraft.network.protocol.game.ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+        }
+        mc.setScreen(null);
+    }
+
     public GuiWinGame(boolean poemIn, Runnable onFinishedIn) {
         this.poem = poemIn;
         this.onFinished = onFinishedIn;

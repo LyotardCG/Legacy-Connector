@@ -2,3 +2,12 @@
 # (the tables merge, they do not chain: a 1.4.7 name needs its own row even when 1.5.2 renamed it again).
 # 1.4.7's rail shape helper; 1.5 made it BlockBaseRailLogic, 1.7 the inner class BlockRailBase.Rail
 net/minecraft/block/RailLogic	net/minecraft/block/BlockRailBase$Rail
+# Forestry's API of 1.4.7 (bridged to modern Forestry): the interfaces 1.5.2 renamed or moved
+forestry/api/apiculture/IBeeInterface	forestry/api/apiculture/IBeeRoot
+# its breeding manager (BeeManager.breedingManager): its methods are the bee root's since 1.5.2, under shorter names (facade IBeeRoot)
+forestry/api/apiculture/IBreedingManager	forestry/api/apiculture/IBeeRoot
+forestry/api/arboriculture/ITreeInterface	forestry/api/arboriculture/ITreeRoot
+forestry/api/apiculture/IFlowerProvider	forestry/api/genetics/IFlowerProvider
+forestry/api/genetics/IApiaristTracker	forestry/api/apiculture/IApiaristTracker
+# an older FML had Side in common (a mod built for 1.4.5 names it so, the same mod's 1.4.7 build names relauncher/Side)
+cpw/mods/fml/common/Side	cpw/mods/fml/relauncher/Side

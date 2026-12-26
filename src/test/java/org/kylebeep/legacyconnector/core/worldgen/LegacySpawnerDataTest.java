@@ -2,10 +2,12 @@ package org.kylebeep.legacyconnector.core.worldgen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.util.List;
 import java.util.Map;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.util.datafix.DataFixers;
@@ -58,5 +60,30 @@ class LegacySpawnerDataTest {
         CompoundTag noWeight = TagParser.parseTag("{SpawnPotentials:[{Entity:{id:\"somemod:ghoul\"}}]}");
         LegacySpawnerData.completeSpawner(noWeight);
         assertEquals("{SpawnPotentials:[{data:{entity:{id:\"somemod:ghoul\"}},weight:1}]}", noWeight.toString());
+    }
+
+    /** What a 1.14.4 dungeon mod hands to {@code spawner.load}: read in the new shape, its own tag untouched; data in the new shape is passed on as it is. */
+    @Test
+    void dataAModLoadsIntoASpawner() {
+        CompoundTag mob = new CompoundTag();
+        mob.putString("id", "minecraft:zombie");
+        CompoundTag entry = new CompoundTag();
+        entry.put("Entity", mob.copy());
+        entry.putInt("Weight", 3);
+        ListTag potentials = new ListTag();
+        potentials.add(entry);
+        CompoundTag spawner = new CompoundTag();
+        spawner.put("SpawnData", mob);
+        spawner.put("SpawnPotentials", potentials);
+        CompoundTag before = spawner.copy();
+        CompoundTag read = LegacySpawnerData.present(spawner);
+        assertEquals(before, spawner);
+        assertEquals("minecraft:zombie", read.getCompound("SpawnData").getCompound("entity").getString("id"));
+        CompoundTag first = read.getList("SpawnPotentials", 10).getCompound(0);
+        assertEquals(3, first.getInt("weight"));
+        assertEquals("minecraft:zombie", first.getCompound("data").getCompound("entity").getString("id"));
+        assertSame(read, LegacySpawnerData.present(read));
+        CompoundTag delays = new CompoundTag();
+        assertSame(delays, LegacySpawnerData.present(delays));
     }
 }

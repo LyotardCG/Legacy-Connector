@@ -19,8 +19,8 @@ import net.neoforged.neoforge.fluids.FluidStack;
  * codec on it (a fluid result {@code {"FluidName": .., "Amount": ..}}) could not read its own recipe files, nor fluids it saved in a 1.20.1 world.
  * <p>
  * Reading takes both forms (the 1.20.1 one when the map has {@code FluidName}); the tag is the stack's custom data, as {@code FluidStack.getTag()} is
- * elsewhere in the layer. Writing uses NeoForge's form, like {@code FluidStack.writeToNBT} does in this layer, so what a mod saves stays readable by
- * native code too. An empty stack is allowed both ways, as Forge's codec allowed it.
+ * elsewhere in the layer. Writing uses NeoForge's form, so what a mod saves stays readable by native code too: a codec writes a value of its own, unlike
+ * {@code FluidStack.writeToNBT} ({@link LegacyFluidTag}), which fills a tag of the caller. An empty stack is allowed both ways, as Forge's codec allowed it.
  */
 public final class LegacyFluidStackCodec {
     private LegacyFluidStackCodec() {}

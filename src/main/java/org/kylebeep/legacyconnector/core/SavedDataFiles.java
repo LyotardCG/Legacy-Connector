@@ -50,6 +50,74 @@ public final class SavedDataFiles {
                 || name.startsWith("minecraft") || name.startsWith("neoforge");
     }
 
+    /** The folder a storage keeps its files in, or null. */
+    static Path folder(DimensionDataStorage storage) throws IllegalAccessException {
+        for (var f : DimensionDataStorage.class.getDeclaredFields()) {
+            if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+            Path folder = null;
+            if (f.getType() == java.io.File.class) {
+                f.setAccessible(true);
+                folder = ((java.io.File) f.get(storage)).toPath();
+            } else if (f.getType() == Path.class) {
+                f.setAccessible(true);
+                folder = (Path) f.get(storage);
+            }
+            if (folder != null) return folder;
+        }
+        return null;
+    }
+
+    /** Copies of one file: the first ones stay, the last is replaced. */
+    static final int COPIES = 5;
+
+    /**
+     * Puts a copy of {@code <name>.dat} beside it ({@code <name>.dat.damaged-<n>}) before something else is written there: the game takes a file it cannot
+     * read for a missing one. A file that fails at every start is copied once as long as it stays the same, and has {@link #COPIES} copies at most; the
+     * oldest are kept, since the data was whole before the first failure. True when there is no such file or a copy of it exists; after false the file must
+     * not be written.
+     */
+    public static boolean keepCopy(DimensionDataStorage storage, String name) {
+        try {
+            Path folder = folder(storage);
+            Path file = folder == null ? null : folder.resolve(name + ".dat");
+            if (file == null || !Files.exists(file)) return true;
+            int n = 1;
+            while (n <= COPIES && Files.exists(folder.resolve(name + ".dat.damaged-" + n))) {
+                if (Files.mismatch(file, folder.resolve(name + ".dat.damaged-" + n)) == -1) return true;
+                n++;
+            }
+            Path copy = folder.resolve(name + ".dat.damaged-" + Math.min(n, COPIES));
+            Files.copy(file, copy, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            LOG.error("Saved data in {} could not be read. The old file is kept as {}", file, copy.getFileName());
+            return true;
+        } catch (Exception e) {
+            LOG.error("Saved data {} could not be read and no copy of it could be made: it is left as it is, and nothing new is saved there", name, e);
+            return false;
+        }
+    }
+
+    /**
+     * Forge 1.12.2 kept the capabilities of a dimension in {@code data/capabilities.dat} (MapStorage.saveData: compressed, the data under {@code data},
+     * nothing else), the name 1.20.1's mods use here too. A file without the game's {@code DataVersion} is taken for Forge's and copied to {@code own}, once: before
+     * anything is read there, and before 1.20.1's mods write over it.
+     */
+    public static void adoptForgeCapabilities(DimensionDataStorage storage, String own) {
+        try {
+            Path folder = folder(storage);
+            if (folder == null) return;
+            Path file = folder.resolve("capabilities.dat"), target = folder.resolve(own + ".dat");
+            if (!Files.exists(file) || Files.exists(target)) return;
+            var root = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.UNLIMITED);
+            if (root.contains("DataVersion") || !root.contains("data", net.minecraft.nbt.Tag.TAG_COMPOUND)) return;
+            Path part = folder.resolve(own + ".dat.part");
+            Files.copy(file, part, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            Files.move(part, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            LOG.info("The world capabilities Forge 1.12.2 saved in {} are used", file);
+        } catch (Exception e) {
+            LOG.error("Could not look for the world capabilities of Forge 1.12.2", e);
+        }
+    }
+
     /**
      * Renames {@code legacy_<name>.dat} to {@code <name>.dat} in the data folder of {@code storage} (once per folder), for every
      * name {@link #file} would not prefix. When both exist the one saved last wins and the other is kept; a file that
@@ -58,18 +126,7 @@ public final class SavedDataFiles {
     public static void migrate(DimensionDataStorage storage) {
         if (storage == null) return;
         try {
-            Path folder = null;
-            for (var f : DimensionDataStorage.class.getDeclaredFields()) {
-                if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
-                if (f.getType() == java.io.File.class) {
-                    f.setAccessible(true);
-                    folder = ((java.io.File) f.get(storage)).toPath();
-                } else if (f.getType() == Path.class) {
-                    f.setAccessible(true);
-                    folder = (Path) f.get(storage);
-                }
-                if (folder != null) break;
-            }
+            Path folder = folder(storage);
             if (folder == null || !Files.isDirectory(folder) || !MIGRATED.add(folder.toAbsolutePath().normalize())) return;
             java.util.List<Path> candidates;
             try (var files = Files.list(folder)) {

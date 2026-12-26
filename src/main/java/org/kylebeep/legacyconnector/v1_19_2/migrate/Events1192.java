@@ -51,4 +51,9 @@ public final class Events1192 {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
         return event.isCanceled();
     }
+
+    /** {@code PlayLevelSoundEvent.setSound(sound)}: 1.20.5 takes its holder (null: no sound). */
+    public static void setSound(net.neoforged.neoforge.event.PlayLevelSoundEvent event, net.minecraft.sounds.SoundEvent sound) {
+        event.setSound(sound == null ? null : net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound));
+    }
 }

@@ -32,8 +32,8 @@ import org.joml.Vector3f;
 
 /**
  * Forge 36's {@code PerspectiveMapWrapper} (removed in Forge 41): a baked model with one transformation per display context, applied when the item is
- * drawn. Forge 36 applied it from {@code handlePerspective}; NeoForge asks {@code applyTransform}, which answers the same here (both hands alike, as
- * in Forge 36). Its statics read the transformations of a model state or of the vanilla item transforms.
+ * drawn. Forge 36 asked {@code handlePerspective} and mirrored the answer for the left hand itself; NeoForge asks {@code applyTransform}, which does
+ * both here. Its statics read the transformations of a model state or of the vanilla item transforms.
  */
 public class PerspectiveMapWrapper1165 implements BakedModel {
     private final BakedModel parent;
@@ -100,6 +100,16 @@ public class PerspectiveMapWrapper1165 implements BakedModel {
         pose.mulPose(t.getRightRotation());
     }
 
+    /**
+     * A layer model's {@code applyTransform}: its {@code handlePerspective}, mirrored for the left hand as Forge 36's
+     * {@code ForgeHooksClient.handleCameraTransforms} did. A mod's subclass with a {@code handlePerspective} of its own is mirrored by its caller
+     * (ClientHooksLegacyPerspectiveMixin).
+     */
+    static BakedModel mirrored(BakedModel self, PoseStack pose, boolean leftHand, java.util.function.Function<PoseStack, BakedModel> perspective) {
+        if (!leftHand || org.kylebeep.legacyconnector.core.client.LegacyPerspective.legacy(self)) return perspective.apply(pose);
+        return org.kylebeep.legacyconnector.core.client.LegacyPerspective.apply(pose, true, perspective);
+    }
+
     /** Forge 36's instance {@code handlePerspective(context, pose)}. */
     public BakedModel handlePerspective(ItemDisplayContext context, PoseStack pose) {
         return handlePerspective(this, transforms, context, pose);
@@ -111,7 +121,7 @@ public class PerspectiveMapWrapper1165 implements BakedModel {
 
     @Override
     public BakedModel applyTransform(ItemDisplayContext context, PoseStack pose, boolean leftHand) {
-        return handlePerspective(context, pose);
+        return mirrored(this, pose, leftHand, p -> handlePerspective(context, p));
     }
 
     @Override

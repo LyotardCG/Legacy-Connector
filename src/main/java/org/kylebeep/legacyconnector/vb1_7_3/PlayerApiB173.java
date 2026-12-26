@@ -20,7 +20,8 @@ public final class PlayerApiB173 {
         private boolean constructing;
         private long callbackFailures;
     }
-    private static final Set<Class<?>> REGISTERED=new LinkedHashSet<>();
+    /** In the order of registration. Read without a lock or a copy: every distance to a player asks for it, in games without a Beta mod too. */
+    private static final Set<Class<?>> REGISTERED=new java.util.concurrent.CopyOnWriteArraySet<>();
     private static final ThreadLocal<ClientPlayerEntity> ACTOR=new ThreadLocal<>();
     private PlayerApiB173(){}
 
@@ -31,9 +32,9 @@ public final class PlayerApiB173 {
         catch(NoSuchMethodException error){throw new IllegalArgumentException("PlayerBase requires a ClientPlayerEntity constructor: "+type.getName(),error);}
         REGISTERED.add(type);
     }
-    private static synchronized List<Class<?>> registered(){return List.copyOf(REGISTERED);}
-    public static synchronized boolean hasRegistered(){return !REGISTERED.isEmpty();}
-    public static synchronized boolean isRegistered(Class<?> type){return REGISTERED.contains(type);}
+    static Set<Class<?>> registered(){return REGISTERED;}
+    public static boolean hasRegistered(){return !REGISTERED.isEmpty();}
+    public static boolean isRegistered(Class<?> type){return REGISTERED.contains(type);}
     /** Presentation reads existing bases only; it must not initialize or tick an extension while publishing. */
     public static List<PlayerBase> existingBases(ClientPlayerEntity player){return player.mcc$playerApi.bases.entrySet().stream()
             .filter(entry->isRegistered(entry.getKey())).map(Map.Entry::getValue).toList();}

@@ -1873,4 +1873,22 @@ public final class Block {
     }
 
     // END GENERATED
+
+    private static final java.util.Map<legacyconnector.v1_7_10.net.minecraft.block.Block[], boolean[]> HAS_TILE = new java.util.IdentityHashMap<>();
+    private static long hasTileRead;
+
+    /**
+     * 1.0 to 1.2.5 {@code Block.isBlockContainer} (the loader names it {@code mcc125$<Feather name>}): whether the block of an id has a tile entity. One table per id space,
+     * brought up to date when it is read (at most every 50 ms, mods read it inside loops over blocks); what a mod wrote itself stays set.
+     */
+    public static synchronized boolean[] mcc$get$mcc125$HAS_BLOCK_ENTITY() {
+        legacyconnector.v1_7_10.net.minecraft.block.Block[] blocks = Ids.blocksList();
+        boolean[] table = HAS_TILE.get(blocks);
+        long now = System.currentTimeMillis();
+        if (table != null && now - hasTileRead < 50 && now >= hasTileRead) return table;
+        if (table == null) HAS_TILE.put(blocks, table = new boolean[blocks.length]);
+        hasTileRead = now;
+        for (int i = 0; i < blocks.length; i++) if (blocks[i] != null && blocks[i].hasTileEntity()) table[i] = true;
+        return table;
+    }
 }

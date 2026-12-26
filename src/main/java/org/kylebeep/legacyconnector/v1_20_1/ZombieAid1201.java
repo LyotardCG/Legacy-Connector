@@ -10,6 +10,7 @@ import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Forge 1.16-1.20's {@code ZombieEvent.SummonAidEvent}, which NeoForge 1.21.1 dropped: {@code ZombieSummonAid1201Mixin} posts the legacy event where
@@ -48,7 +49,7 @@ public final class ZombieAid1201 {
      * Whether a bus has a listener for any of the given event classes. NeoForge's bus does not say; its per-class listener lists are read once by
      * reflection. When that fails (a changed bus), the answer is yes: posting an event nothing native can name changes nothing for native mods.
      */
-    static final class Listeners {
+    public static final class Listeners {
         private static final Field LISTS = field();
 
         private Listeners() {}
@@ -63,14 +64,14 @@ public final class ZombieAid1201 {
             }
         }
 
-        static boolean any(IEventBus bus, Class<?>... types) {
+        public static boolean any(IEventBus bus, Class<?>... types) {
             if (LISTS == null) return true;
             try {
                 Object lists = LISTS.get(bus);
-                java.lang.reflect.Method get = lists.getClass().getMethod("get", Object.class);
+                java.lang.reflect.Method get = Declared.publicMethod(lists.getClass(), "get", Object.class);
                 for (Class<?> type : types) {
                     Object list = get.invoke(lists, type);
-                    if (list != null && ((Object[]) list.getClass().getMethod("getListeners").invoke(list)).length > 0) return true;
+                    if (list != null && ((Object[]) Declared.publicMethod(list.getClass(), "getListeners").invoke(list)).length > 0) return true;
                 }
                 return false;
             } catch (ReflectiveOperationException | RuntimeException e) {

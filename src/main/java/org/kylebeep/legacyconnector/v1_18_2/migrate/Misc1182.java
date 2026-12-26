@@ -117,7 +117,7 @@ public final class Misc1182 {
      */
     public static void updateReference(net.neoforged.neoforge.registries.DeferredHolder<?, ?> holder,
             legacyconnector.v1_20_1.net.minecraftforge.registries.IForgeRegistry<?> registry) {
-        org.kylebeep.legacyconnector.v1_20_1.migrate.ReflectiveAdapters1201.updateReference(holder, registry);
+        org.kylebeep.legacyconnector.v1_20_1.migrate.ReflectiveAdapters1201.updateReference(holder, (Object) registry);
     }
 
     public static net.minecraft.world.item.crafting.Ingredient getIngredient(com.google.gson.JsonElement json) {
@@ -127,6 +127,10 @@ public final class Misc1182 {
     /** Forge 1.18.2's {@code CraftingHelper.processConditions(json, member)}: conditions had no context then (tag conditions read the loaded tags). */
     public static boolean processConditions(com.google.gson.JsonObject json, String member) {
         return legacyconnector.v1_20_1.net.minecraftforge.common.crafting.CraftingHelper.processConditions(json, member, LEGACY_CONTEXT);
+    }
+
+    public static boolean processConditions(com.google.gson.JsonArray conditions) {
+        return legacyconnector.v1_20_1.net.minecraftforge.common.crafting.CraftingHelper.processConditions(conditions, LEGACY_CONTEXT);
     }
 
     /** Forge 36-40's {@code condition.test()}: no context then; the one {@link #processConditions} uses. A mod's own condition answers through the
@@ -258,7 +262,8 @@ public final class Misc1182 {
 
     /**
      * A write of 1.18.2's {@code ChunkGenerator.runtimeBiomeSource} (BYG puts its own source into the vanilla Nether and End generators, through both
-     * fields): 1.19 merged the two, so the write sets the one biome source the generator uses (nothing to do when the mod already set that one).
+     * fields): 1.19 merged the two, so the write sets the one biome source the generator uses (the mod usually set that one already). The generator's
+     * feature index follows the new source before the next chunk is decorated ({@code ChunkGeneratorSwappedSourceMixin}, for every way a mod swaps it).
      */
     public static void setRuntimeBiomeSource(net.minecraft.world.level.chunk.ChunkGenerator generator, net.minecraft.world.level.biome.BiomeSource source) {
         if (generator.getBiomeSource() == source) return;
@@ -274,5 +279,15 @@ public final class Misc1182 {
     /** A read of 1.18.2's {@code BiomeSource.possibleBiomes} (a set then; 1.21.1 keeps a memoised supplier behind {@code possibleBiomes()}). */
     public static java.util.Set<net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome>> possibleBiomes(net.minecraft.world.level.biome.BiomeSource source) {
         return source.possibleBiomes();
+    }
+
+    /**
+     * {@code Fluid.animateTick(level, pos, state, random)} with a {@code java.util.Random}, called through a mod's invoker of the protected method. The
+     * public way in is the fluid state's; a state of another fluid gives way to the fluid's own default state.
+     * The row is for virtual calls only: a super call of a mod's fluid would come back to the mod's override through the state.
+     */
+    public static void fluidAnimateTick(net.minecraft.world.level.material.Fluid fluid, net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos,
+            net.minecraft.world.level.material.FluidState state, java.util.Random random) {
+        (state.getType() == fluid ? state : fluid.defaultFluidState()).animateTick(level, pos, Random1182.source(random));
     }
 }

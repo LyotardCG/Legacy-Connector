@@ -10,6 +10,7 @@ import legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerEntity;
 import legacyconnector.vb1_7_3.net.minecraft.util.math.Box;
 import legacyconnector.vb1_7_3.net.minecraft.world.World;
 import net.minecraft.world.entity.player.Player;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.objectweb.asm.Type;
 
 /** Native combat admission at proven original AI sites; ordinary player queries and ownership remain unchanged. */
@@ -29,7 +30,7 @@ public final class CombatTargetsB173 {
         @Override protected Roles computeValue(Class<?> type){
             try{
                 String[] rows=new String[0];
-                try{var method=type.getDeclaredMethod(METHOD);
+                try{var method=Declared.method(type, METHOD);
                     if(!method.isSynthetic()||!Modifier.isPublic(method.getModifiers())||!Modifier.isStatic(method.getModifiers())||method.getReturnType()!=String[].class)return EMPTY;
                     rows=(String[])method.invoke(null);
                 }catch(NoSuchMethodException absent){}
@@ -64,7 +65,7 @@ public final class CombatTargetsB173 {
         boolean canonical=false;
         if(MonsterEntity.class.isAssignableFrom(type)){
             for(Class<?> current=type;current!=null;current=current.getSuperclass())try{
-                current.getDeclaredMethod("getTargetInRange");canonical=current==MonsterEntity.class;break;
+                Declared.method(current, "getTargetInRange");canonical=current==MonsterEntity.class;break;
             }catch(NoSuchMethodException absent){}
         }
         return new Roles(Map.copyOf(fields),Set.copyOf(queries),Set.copyOf(captures),canonical);

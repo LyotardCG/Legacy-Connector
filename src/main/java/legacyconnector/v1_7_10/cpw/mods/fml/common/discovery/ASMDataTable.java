@@ -98,8 +98,15 @@ public class ASMDataTable {
     }
 
     public com.google.common.collect.SetMultimap<String, ASMData> getAnnotationsFor(legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer container) {
-        com.google.common.collect.SetMultimap<String, ASMData> out = com.google.common.collect.LinkedHashMultimap.create();
         File source = container == null ? null : container.getSource();
+        // the candidates are the translated jars (cache), the container's source is the jar the user installed
+        File translated = container instanceof org.kylebeep.legacyconnector.v1_7_10.LegacyModContainer1710 c ? c.record().sourceFile().toFile() : null;
+        return mcc$annotationsOf(source, translated);
+    }
+
+    /** The annotations found in {@code source} and in {@code translated}, the file the scan read when it is another one (either may be null). */
+    com.google.common.collect.SetMultimap<String, ASMData> mcc$annotationsOf(File source, File translated) {
+        com.google.common.collect.SetMultimap<String, ASMData> out = com.google.common.collect.LinkedHashMultimap.create();
         if (source == null) return out;
         Map<File, com.google.common.collect.SetMultimap<String, ASMData>> index;
         synchronized (this) {
@@ -117,6 +124,8 @@ public class ASMDataTable {
         }
         var own = index.get(source);
         if (own != null) out.putAll(own);
+        var scanned = translated == null || translated.equals(source) ? null : index.get(translated);
+        if (scanned != null) out.putAll(scanned);
         return out;
     }
 

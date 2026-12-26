@@ -57,6 +57,7 @@ public abstract class LegacyEntityRendererFallbackMixin {
             names.add(BuiltInRegistries.ENTITY_TYPE.getKey(type).toString());
         }
         renderers = all;
+        org.kylebeep.legacyconnector.v1_14_4.migrate.ClassRenderers1144.missing(missing);
         LoggerFactory.getLogger("LegacyConnector/Render").warn("Legacy entities without a renderer (their mod registered none, often because its client"
                 + " setup failed earlier in the log); they render nothing: {}", names);
     }

@@ -24,6 +24,10 @@ public class SPacketAnimation implements Packet<INetHandlerPlayClient> {
         return entityId;
     }
 
+    public int getAnimationType() {
+        return type;
+    }
+
     @Override
     public void readPacketData(PacketBuffer buf) throws IOException {
         entityId = buf.readVarInt();

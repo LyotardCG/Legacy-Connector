@@ -16,7 +16,7 @@ import org.objectweb.asm.tree.VarInsnNode;
 /**
  * A {@code @ModifyReturnValue} handler that captures the target's parameters, one of which 1.21.1 retyped (EnchantmentHelper.getAvailableEnchantmentResults:
  * {@code (int, ItemStack, boolean)} became {@code (int, ItemStack, Stream)}): a captured parameter the handler never reads is dropped (the handler captures
- * the prefix that still fits); one it reads is left alone.
+ * the prefix that still fits); one it reads is rebuilt by a wrapper from the table row.
  */
 class RetypedCapture1201Test {
     private static final String HOST = "net/minecraft/world/item/enchantment/EnchantmentHelper";
@@ -68,12 +68,19 @@ class RetypedCapture1201Test {
     }
 
     @Test
-    void aReadRetypedCaptureIsLeftAlone() {
+    void aReadRetypedCaptureIsRebuiltFromTheRow() {
         MethodNode h = handler(true);
+        ClassNode node = mixin(h);
         InjectionRepair.Counts counts = new InjectionRepair.Counts();
-        InjectionRepair.run(mixin(h), List.of(HOST), INDEX, java.util.Map.of(), counts);
-        assertEquals(OLD_HANDLER, h.desc);
-        assertEquals(0, counts.handlersChanged);
+        assertTrue(InjectionRepair.run(node, List.of(HOST), INDEX, java.util.Map.of(), counts));
+        assertEquals(OLD_HANDLER, h.desc, "the mod's handler is as it was");
+        assertTrue(h.visibleAnnotations == null || h.visibleAnnotations.isEmpty(), "the wrapper has its annotation");
+        MethodNode w = node.methods.stream().filter(m -> m.name.equals("filter$mcc1201")).findFirst().orElseThrow();
+        assertEquals("(Ljava/util/List;ILnet/minecraft/world/item/ItemStack;Ljava/util/stream/Stream;)Ljava/util/List;", w.desc);
+        assertEquals(List.of("getAvailableEnchantmentResults" + TARGET), w.visibleAnnotations.get(0).values.get(1));
+        List<String> calls = new ArrayList<>();
+        for (org.objectweb.asm.tree.AbstractInsnNode i : w.instructions) if (i instanceof org.objectweb.asm.tree.MethodInsnNode c) calls.add(c.name);
+        assertEquals(List.of("treasureOf", "filter"), calls);
     }
 
     private static final String PLAYER = "net/minecraft/world/level/saveddata/maps/MapItemSavedData$HoldingPlayer";
@@ -293,6 +300,43 @@ class RetypedCapture1201Test {
         var call = (org.objectweb.asm.tree.MethodInsnNode) first.getNext();
         assertEquals("org/kylebeep/legacyconnector/v1_20_1/migrate/MixinTargetCompat.disguisedChatType", call.owner + "." + call.name);
         assertEquals(3, ((VarInsnNode) call.getNext()).var);
+    }
+
+    @Test
+    void aLostLocalMayComeFromTheTargetItself() {
+        // PortalMod's hook (1.16.5): @Inject(method = "updateInWaterStateAndDoFluidPushing", at = RETURN, locals = ...) (CallbackInfoReturnable, double, boolean)
+        String entity = "net/minecraft/world/entity/Entity", name = "updateInWaterStateAndDoFluidPushing";
+        String cir = "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;";
+        HostIndex idx = new HostIndex() {
+            public boolean hasClass(String owner) { return entity.equals(owner); }
+            public Lookup methods(String owner, String n) {
+                if (!entity.equals(owner)) return null;
+                return name.equals(n) ? new Lookup(List.of("()Z"), List.of("()Z"), true) : new Lookup(List.of(), List.of(), true);
+            }
+            public Boolean isStatic(String owner, String n, String d) { return entity.equals(owner) ? Boolean.FALSE : null; }
+            public Boolean hasField(String owner, String n) { return null; }
+        };
+        MethodNode h = new MethodNode(Opcodes.ACC_PUBLIC, "goo", "(" + cir + "DZ)V", null, null);
+        AnnotationNode at = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/At;");
+        at.values = new ArrayList<>(List.of("value", "RETURN"));
+        AnnotationNode a = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/Inject;");
+        a.values = new ArrayList<>(List.of("method", new ArrayList<>(List.of(name)), "at", new ArrayList<>(List.of(at)),
+                "locals", new String[] {"Lorg/spongepowered/asm/mixin/injection/callback/LocalCapture;", "CAPTURE_FAILSOFT"}));
+        h.visibleAnnotations = new ArrayList<>(List.of(a));
+        h.instructions.add(new InsnNode(Opcodes.RETURN));
+        h.maxLocals = 5;
+        ClassNode node = mixin(h);
+        assertTrue(InjectionRepair.run(node, List.of(entity), idx, java.util.Map.of(), new InjectionRepair.Counts()));
+        assertEquals("(" + cir + ")V", h.desc);
+        assertTrue(!a.values.contains("locals"));
+        List<String> code = new ArrayList<>();
+        for (var in : h.instructions) {
+            if (in instanceof VarInsnNode v) code.add(v.getOpcode() + ":" + v.var);
+            else if (in instanceof org.objectweb.asm.tree.MethodInsnNode c) code.add(c.name + c.desc);
+        }
+        assertEquals(List.of(Opcodes.ALOAD + ":0", "lavaPush(Ljava/lang/Object;)D", Opcodes.DSTORE + ":2",
+                Opcodes.ALOAD + ":0", "touchesLava(Ljava/lang/Object;)Z", Opcodes.ISTORE + ":4"), code);
+        assertEquals(0, CaptureSurrogates.add(node), "nothing is captured any more");
     }
 
     @Test

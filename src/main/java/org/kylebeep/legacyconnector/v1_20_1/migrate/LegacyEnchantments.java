@@ -192,28 +192,52 @@ public final class LegacyEnchantments {
         return ResourceLocation.fromNamespaceAndPath("legacyconnector", "enchantable/" + id.getNamespace() + "/" + id.getPath());
     }
 
+    private static void itemTag(ResourceLocation tag, java.util.Set<String> items, Map<String, Supplier<byte[]>> out) {
+        JsonObject tagFile = new JsonObject();
+        tagFile.addProperty("replace", false);
+        JsonArray values = new JsonArray();
+        for (String item : items) values.add(item);
+        tagFile.add("values", values);
+        byte[] tagBytes = tagFile.toString().getBytes(StandardCharsets.UTF_8);
+        out.put("data/" + tag.getNamespace() + "/tags/item/" + tag.getPath() + ".json", () -> tagBytes);
+    }
+
+    /** The items whose stack passes one of the enchantment's rules, asked as before a world ({@link LegacyEnchantment#PACK_BUILD}). */
+    private static java.util.Set<String> items(java.util.function.Predicate<ItemStack> rule) {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        LegacyEnchantment.PACK_BUILD.set(Boolean.TRUE);
+        try {
+            for (Item item : BuiltInRegistries.ITEM) {
+                boolean ok;
+                try {
+                    ok = rule.test(new ItemStack(item));
+                } catch (RuntimeException | LinkageError ex) {
+                    ok = false;
+                }
+                if (ok) out.add(BuiltInRegistries.ITEM.getKey(item).toString());
+            }
+        } finally {
+            LegacyEnchantment.PACK_BUILD.set(Boolean.FALSE);
+        }
+        return out;
+    }
+
     private static JsonObject definition(LegacyEnchantment e, ResourceLocation id, List<LegacyEnchantment> all, Map<String, Supplier<byte[]>> out) {
         JsonObject json = new JsonObject();
         JsonObject description = new JsonObject();
         description.addProperty("translate", "enchantment." + id.getNamespace() + "." + id.getPath().replace('/', '.'));
         json.add("description", description);
-        JsonArray items = new JsonArray();
-        for (Item item : BuiltInRegistries.ITEM) {
-            boolean ok;
-            try {
-                ok = e.canEnchant(new ItemStack(item));
-            } catch (RuntimeException | LinkageError ex) {
-                ok = false;
-            }
-            if (ok) items.add(BuiltInRegistries.ITEM.getKey(item).toString());
-        }
+        java.util.Set<String> table = items(e::canApplyAtEnchantingTable);
+        java.util.Set<String> items = items(e::canEnchant);
+        items.addAll(table); // 1.21.1 enchants no item outside supported_items, Forge asked the table's rule alone
         ResourceLocation tag = supportedItemsTag(id);
-        JsonObject tagFile = new JsonObject();
-        tagFile.addProperty("replace", false);
-        tagFile.add("values", items);
-        byte[] tagBytes = tagFile.toString().getBytes(StandardCharsets.UTF_8);
-        out.put("data/" + tag.getNamespace() + "/tags/item/" + tag.getPath() + ".json", () -> tagBytes);
+        itemTag(tag, items, out);
         json.addProperty("supported_items", "#" + tag);
+        if (!table.equals(items)) {
+            ResourceLocation tableTag = tag.withPath(p -> p.replaceFirst("^enchantable/", "enchantable_at_table/"));
+            itemTag(tableTag, table, out);
+            json.addProperty("primary_items", "#" + tableTag);
+        }
         LegacyEnchantment.Rarity rarity = e.getRarity();
         json.addProperty("weight", rarity.getWeight());
         int max = maxLevel(e.getMaxLevel());
@@ -233,6 +257,8 @@ public final class LegacyEnchantments {
         }
         if (!exclusive.isEmpty()) json.add("exclusive_set", exclusive);
         json.add("effects", new JsonObject());
+        org.kylebeep.legacyconnector.core.data.CompatEnchantments.writeMinLevel(json, e.getMinLevel(), max);
+        if (!e.isAllowedOnBooks()) org.kylebeep.legacyconnector.core.data.CompatEnchantments.writeNotOnBooks(json);
         return json;
     }
 

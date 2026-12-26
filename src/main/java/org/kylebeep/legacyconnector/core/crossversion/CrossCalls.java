@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -28,6 +29,8 @@ public final class CrossCalls {
     private static final Logger LOG = LoggerFactory.getLogger("Legacy Connector");
 
     public static final int STATIC = 0, VIRTUAL = 1, INTERFACE = 2, SPECIAL = 3, NEW = 4, GET_FIELD = 5, PUT_FIELD = 6, GET_STATIC = 7, PUT_STATIC = 8;
+    /** {@link #invoke} only: a {@link #bridge} method, whose name is given as the owner and whose own descriptor as the member. */
+    public static final int BRIDGE = 9;
 
     /** Bootstrap descriptor the loader emits. */
     public static final String BOOTSTRAP_DESC =
@@ -175,7 +178,7 @@ public final class CrossCalls {
             } catch (IllegalAccessException e) {
                 lookup = MethodHandles.lookup().in(caller);
             }
-            h = link(lookup, "cross", type, owner, member, kind).getTarget()
+            h = (kind == BRIDGE ? bridge(lookup, owner, type, member) : link(lookup, "cross", type, owner, member, kind)).getTarget()
                     .asSpreader(Object[].class, type.parameterCount())
                     .asType(MethodType.methodType(Object.class, Object[].class));
             SPREAD.put(key, h);
@@ -249,7 +252,7 @@ public final class CrossCalls {
     private static MethodHandle constructor(MethodHandles.Lookup caller, Class<?> owner, MethodType type) throws ReflectiveOperationException {
         Constructor<?> best = null;
         int bestScore = -1;
-        for (Constructor<?> c : owner.getDeclaredConstructors()) {
+        for (Constructor<?> c : Declared.constructors(owner)) {
             if (c.getParameterCount() != type.parameterCount()) continue;
             int score = score(type.parameterList(), c.getParameterTypes(), void.class, void.class);
             if (score > bestScore) {
@@ -259,7 +262,7 @@ public final class CrossCalls {
         }
         List<CrossFold.Step> steps = null;
         if (best == null) {
-            for (Constructor<?> c : owner.getDeclaredConstructors()) {
+            for (Constructor<?> c : Declared.constructors(owner)) {
                 var plan = CrossFold.plan(type.parameterList(), List.of(c.getParameterTypes()));
                 if (plan == null || steps != null && steps.size() <= plan.size()) continue;
                 best = c;
@@ -342,7 +345,7 @@ public final class CrossCalls {
     /** The shim's {@code static T mcc$get$<name>(Owner)} of a field it keeps virtual (a phantom field), as a getter of the view, or null. */
     private static MethodHandle phantomGetter(Class<?> view, Field f) throws IllegalAccessException {
         for (Class<?> c = view; c != null; c = c.getSuperclass()) {
-            for (Method m : c.getDeclaredMethods()) {
+            for (Method m : Declared.methods(c)) {
                 if (m.getName().equals("mcc$get$" + f.getName()) && Modifier.isStatic(m.getModifiers()) && m.getParameterCount() == 1
                         && m.getParameterTypes()[0].isAssignableFrom(view)) {
                     m.setAccessible(true);
@@ -356,7 +359,7 @@ public final class CrossCalls {
 
     private static Field findField(Class<?> owner, String name) {
         for (Class<?> c = owner; c != null; c = c.getSuperclass()) {
-            for (Field f : c.getDeclaredFields()) if (f.getName().equals(name)) return f;
+            for (Field f : Declared.fields(c)) if (f.getName().equals(name)) return f;
             for (Class<?> i : c.getInterfaces()) {
                 Field f = findField(i, name);
                 if (f != null) return f;
@@ -374,7 +377,7 @@ public final class CrossCalls {
         for (int i = 0; i < todo.size(); i++) {
             Class<?> c = todo.get(i);
             if (c == null || !seen.add(c)) continue;
-            for (Method m : c.getDeclaredMethods()) if (!m.isSynthetic() || m.isBridge()) out.add(m);
+            for (Method m : Declared.methods(c)) if (!m.isSynthetic() || m.isBridge()) out.add(m);
             todo.add(c.getSuperclass());
             todo.addAll(List.of(c.getInterfaces()));
         }

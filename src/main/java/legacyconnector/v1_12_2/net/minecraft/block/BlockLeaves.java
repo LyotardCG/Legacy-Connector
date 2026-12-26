@@ -115,7 +115,7 @@ public abstract class BlockLeaves extends Block implements legacyconnector.v1_12
         return 20;
     }
 
-    /** Forge: a sapling by chance (better with fortune). */
+    /** Forge: a sapling by chance (better with fortune), and what {@code dropApple} spawns. */
     @Override
     public void getDrops(NonNullList<ItemStack> drops, IBlockAccess world, BlockPos pos, IBlockState state, int fortune) {
         Random rand = world instanceof World w ? w.rand : new Random();
@@ -127,6 +127,12 @@ public abstract class BlockLeaves extends Block implements legacyconnector.v1_12
         if (rand.nextInt(chance) == 0) {
             Item item = getItemDropped(state, rand, fortune);
             if (item != null && item != legacyconnector.v1_12_2.net.minecraft.init.Items.AIR) drops.add(new ItemStack(item, 1, damageDropped(state)));
+        }
+        if (world instanceof World w) {
+            int apple = 200;
+            if (fortune > 0) apple = Math.max(40, apple - (10 << fortune));
+            int appleChance = apple;
+            drops.addAll(mcc$captureSpawns(() -> dropApple(w, pos, state, appleChance)));
         }
     }
 
@@ -177,5 +183,34 @@ public abstract class BlockLeaves extends Block implements legacyconnector.v1_12
     public java.util.List<ItemStack> onSheared(ItemStack item, IBlockAccess world, BlockPos pos, int fortune) {
         IBlockState state = world.getBlockState(pos);
         return java.util.List.of(new ItemStack(Item.getItemFromBlock(this), 1, damageDropped(state)));
+    }
+
+    // ------------------------------------------------------------------ 1.8 forms: leaves took the foliage colour unless the mod's class said otherwise
+
+    @Override
+    public int getRenderColor(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        return mcc$vanilla != null ? super.getRenderColor(state) : legacyconnector.v1_12_2.net.minecraft.world.ColorizerFoliage.getFoliageColorBasic();
+    }
+
+    @Override
+    public int colorMultiplier(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, int renderPass) {
+        return legacyconnector.v1_12_2.net.minecraft.world.biome.BiomeColorHelper.getFoliageColorAtPos(world, pos);
+    }
+
+    /** 1.8, client only: the green of a middling warm, wet biome. */
+    @Override
+    public int getBlockColor() {
+        return legacyconnector.v1_12_2.net.minecraft.world.ColorizerFoliage.getFoliageColor(0.5D, 1.0D);
+    }
+
+    /** Rain drips through leaves with open space below. */
+    @Override
+    public void randomDisplayTick(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState stateIn, legacyconnector.v1_12_2.net.minecraft.world.World worldIn,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, java.util.Random rand) {
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaSwap1122.superToVanilla(this)) return; // a swapped vanilla block's super call
+        if (worldIn.isRainingAt(pos.up()) && !worldIn.getBlockState(pos.down()).isTopSolid() && rand.nextInt(15) == 1) {
+            worldIn.spawnParticle(legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.DRIP_WATER, pos.getX() + rand.nextFloat(), pos.getY() - 0.05D, pos.getZ() + rand.nextFloat(),
+                    0.0D, 0.0D, 0.0D);
+        }
     }
 }

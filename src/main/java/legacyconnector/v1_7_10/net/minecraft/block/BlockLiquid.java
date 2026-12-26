@@ -12,6 +12,7 @@ public class BlockLiquid extends legacyconnector.v1_7_10.net.minecraft.block.Blo
 
     protected BlockLiquid(legacyconnector.v1_7_10.net.minecraft.block.material.Material material) {
         super(material);
+        setTickRandomly(true);
     }
 
     public static float getLiquidHeightPercent(int meta) {
@@ -232,5 +233,45 @@ public class BlockLiquid extends legacyconnector.v1_7_10.net.minecraft.block.Blo
     protected void func_149799_m(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z) {
         world.playSoundEffect(x + 0.5F, y + 0.5F, z + 0.5F, "random.fizz", 0.5F, 2.6F + (world.rand.nextFloat() - world.rand.nextFloat()) * 0.8F);
         for (int i = 0; i < 8; ++i) world.spawnParticle("largesmoke", x + Math.random(), y + 1.2D, z + Math.random(), 0.0D, 0.0D, 0.0D);
+    }
+
+    /** Motes in still water, the murmur of flowing water, sparks and pops over lava, and drops through the block below. */
+    @Override
+    public void randomDisplayTick(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, java.util.Random random) {
+        if (mcc$vanilla != null) {
+            super.randomDisplayTick(world, x, y, z, random); // the game's own block shows its own
+            return;
+        }
+        boolean water = blockMaterial == legacyconnector.v1_7_10.net.minecraft.block.material.Material.water;
+        if (water) {
+            if (random.nextInt(10) == 0) {
+                int meta = world.getBlockMetadata(x, y, z);
+                if (meta <= 0 || meta >= 8) {
+                    world.spawnParticle("suspended", x + random.nextFloat(), y + random.nextFloat(), z + random.nextFloat(), 0.0D, 0.0D, 0.0D);
+                }
+            }
+            if (random.nextInt(64) == 0) {
+                int meta = world.getBlockMetadata(x, y, z);
+                if (meta > 0 && meta < 8) {
+                    world.playSound(x + 0.5F, y + 0.5F, z + 0.5F, "liquid.water", random.nextFloat() * 0.25F + 0.75F, random.nextFloat() * 1.0F + 0.5F, false);
+                }
+            }
+        }
+        if (blockMaterial == legacyconnector.v1_7_10.net.minecraft.block.material.Material.lava && world.getBlock(x, y + 1, z).getMaterial() == legacyconnector.v1_7_10.net.minecraft.block.material.Material.air && !world.getBlock(x, y + 1, z).isOpaqueCube()) {
+            if (random.nextInt(100) == 0) {
+                double px = x + random.nextFloat();
+                double py = y + maxY;
+                double pz = z + random.nextFloat();
+                world.spawnParticle("lava", px, py, pz, 0.0D, 0.0D, 0.0D);
+                world.playSound(px, py, pz, "liquid.lavapop", 0.2F + random.nextFloat() * 0.2F, 0.9F + random.nextFloat() * 0.15F, false);
+            }
+            if (random.nextInt(200) == 0) {
+                world.playSound(x, y, z, "liquid.lava", 0.2F + random.nextFloat() * 0.2F, 0.9F + random.nextFloat() * 0.15F, false);
+            }
+        }
+        if (random.nextInt(10) == 0 && legacyconnector.v1_7_10.net.minecraft.world.World.doesBlockHaveSolidTopSurface(world, x, y - 1, z)
+                && !world.getBlock(x, y - 2, z).getMaterial().blocksMovement()) {
+            world.spawnParticle(water ? "dripWater" : "dripLava", x + random.nextFloat(), y - 1.05D, z + random.nextFloat(), 0.0D, 0.0D, 0.0D);
+        }
     }
 }

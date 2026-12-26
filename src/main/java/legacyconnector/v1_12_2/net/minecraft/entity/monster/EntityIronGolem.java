@@ -29,6 +29,20 @@ public class EntityIronGolem extends EntityGolem {
         return mcc$entity instanceof net.minecraft.world.entity.animal.IronGolem m ? m : null;
     }
 
+    /** Phantom: the ticks until the golem looks for its village again. The game's golem has no such timer (it no longer keeps to a village), so for it
+     * this holds only what a mod writes. */
+    @Deprecated
+    public int homeCheckTimer;
+    private int mcc$local_homeCheckTimer;
+
+    public static int mcc$get$homeCheckTimer(EntityIronGolem e) {
+        return e.mcc$local_homeCheckTimer;
+    }
+
+    public static void mcc$set$homeCheckTimer(EntityIronGolem e, int v) {
+        e.mcc$local_homeCheckTimer = v;
+    }
+
     protected static final DataParameter<Byte> PLAYER_CREATED = EntityDataManager.createKey(EntityIronGolem.class, DataSerializers.BYTE);
     private int attackTimer;
     private int holdRoseTick;
@@ -45,13 +59,15 @@ public class EntityIronGolem extends EntityGolem {
         tasks.addTask(2, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIMoveTowardsTarget(this, 0.9D, 32.0F));
         tasks.addTask(3, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIMoveThroughVillage(this, 0.6D, true));
         tasks.addTask(4, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIMoveTowardsRestriction(this, 1.0D));
+        tasks.addTask(5, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAILookAtVillager(this));
         tasks.addTask(6, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWanderAvoidWater(this, 0.6D));
         tasks.addTask(7, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWatchClosest(this, EntityPlayer.class, 6.0F));
         tasks.addTask(8, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAILookIdle(this));
+        targetTasks.addTask(1, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIDefendVillage(this));
         targetTasks.addTask(2, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIHurtByTarget(this, false));
         targetTasks.addTask(3, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAINearestAttackableTarget<>(this,
                 legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving.class, 10, false, true,
-                (com.google.common.base.Predicate<legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving>) e -> e instanceof IMob && !(e instanceof EntityCreeper)));
+                (com.google.common.base.Predicate<legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving>) e -> e != null && IMob.VISIBLE_MOB_SELECTOR.apply(e) && !(e instanceof EntityCreeper)));
     }
 
     @Override
@@ -93,7 +109,10 @@ public class EntityIronGolem extends EntityGolem {
     public void setHoldingRose(boolean holding) {
         var m = mcc$self();
         if (m != null) m.offerFlower(holding);
-        else holdRoseTick = holding ? 400 : 0;
+        else {
+            holdRoseTick = holding ? 400 : 0;
+            mcc$get$world(this).setEntityState(this, (byte) (holding ? 11 : 34));
+        }
     }
 
     @Override
@@ -101,7 +120,10 @@ public class EntityIronGolem extends EntityGolem {
         attackTimer = 10;
         if (mcc$entity != null) mcc$entity.level().broadcastEntityEvent(mcc$entity, (byte) 4);
         boolean hit = target != null && target.attackEntityFrom(DamageSource.causeMobDamage(this), (float) (7 + rand.nextInt(15)));
-        if (hit && target != null) target.addVelocity(0.0D, 0.4D, 0.0D);
+        if (hit) {
+            mcc$set$motionY(target, mcc$get$motionY(target) + 0.4000000059604645D);
+            applyEnchantments(this, target);
+        }
         playSound(legacy(SoundEvents.IRON_GOLEM_ATTACK), 1.0F, 1.0F);
         return hit;
     }
@@ -111,6 +133,19 @@ public class EntityIronGolem extends EntityGolem {
         super.onLivingUpdate();
         if (attackTimer > 0) --attackTimer;
         if (holdRoseTick > 0) --holdRoseTick;
+        if (!mcc$hosted()) return;
+        double mx = mcc$get$motionX(this), mz = mcc$get$motionZ(this);
+        if (mx * mx + mz * mz > 2.500000277905201E-7D && rand.nextInt(5) == 0) {
+            var world = mcc$get$world(this);
+            var state = world.getBlockState(new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.floor(mcc$x()),
+                    legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.floor(mcc$y() - 0.20000000298023224D), legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.floor(mcc$z())));
+            if (state.getMaterial() != legacyconnector.v1_12_2.net.minecraft.block.material.Material.AIR) {
+                float width = mcc$get$width(this);
+                world.spawnParticle(legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.BLOCK_CRACK, mcc$x() + (rand.nextFloat() - 0.5D) * width,
+                        getEntityBoundingBox().minY + 0.1D, mcc$z() + (rand.nextFloat() - 0.5D) * width, 4.0D * (rand.nextFloat() - 0.5D), 0.5D,
+                        (rand.nextFloat() - 0.5D) * 4.0D, legacyconnector.v1_12_2.net.minecraft.block.Block.getStateId(state));
+            }
+        }
     }
 
     @Override
@@ -120,13 +155,13 @@ public class EntityIronGolem extends EntityGolem {
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound tag) {
+    public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         if (mcc$self() == null) tag.setBoolean("PlayerCreated", isPlayerCreated());
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
+    public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
         if (mcc$self() == null) setPlayerCreated(tag.getBoolean("PlayerCreated"));
     }
@@ -146,9 +181,71 @@ public class EntityIronGolem extends EntityGolem {
         return new ResourceLocation("minecraft", "entities/iron_golem");
     }
 
-    /** The village it guards (the nearest within 32 blocks). */
+    private legacyconnector.v1_12_2.net.minecraft.village.Village village;
+
+    /** The village it guards (the nearest within 32 blocks); a mod's own golem looks for it every 70 to 119 ticks. */
     public legacyconnector.v1_12_2.net.minecraft.village.Village getVillage() {
+        if (mcc$hosted()) return village;
         var world = mcc$get$world(this);
         return world == null ? null : world.getVillageCollection().getNearestVillage(new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(mcc$x(), mcc$y(), mcc$z()), 32);
+    }
+
+    /** Now and then it looks which village it is in and keeps to it. */
+    @Override
+    protected void updateAITasks() {
+        if (mcc$hosted() && --mcc$local_homeCheckTimer <= 0) {
+            mcc$local_homeCheckTimer = 70 + rand.nextInt(50);
+            village = mcc$get$world(this).getVillageCollection().getNearestVillage(new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(this), 32);
+            if (village == null) detachHome();
+            else setHomePosAndDistance(village.getCenter(), (int) (village.getVillageRadius() * 0.6F));
+        }
+        super.updateAITasks();
+    }
+
+    /** It does not drown. */
+    @Override
+    protected int decreaseAirSupply(int air) {
+        return mcc$hosted() ? air : super.decreaseAirSupply(air);
+    }
+
+    /** A monster that bumps into it may become its target. */
+    @Override
+    protected void collideWithEntity(legacyconnector.v1_12_2.net.minecraft.entity.Entity other) {
+        if (mcc$hosted() && other instanceof IMob && !(other instanceof EntityCreeper) && getRNG().nextInt(20) == 0) {
+            setAttackTarget((legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase) other);
+        }
+        super.collideWithEntity(other);
+    }
+
+    /** 4: it strikes, 11 and 34: it holds a rose out and takes it back. */
+    @Override
+    public void handleStatusUpdate(byte id) {
+        if (!mcc$hosted()) {
+            super.handleStatusUpdate(id);
+        } else if (id == 4) {
+            attackTimer = 10;
+            playSound(legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.ENTITY_IRONGOLEM_ATTACK, 1.0F, 1.0F);
+        } else if (id == 11) {
+            holdRoseTick = 400;
+        } else if (id == 34) {
+            holdRoseTick = 0;
+        } else {
+            super.handleStatusUpdate(id);
+        }
+    }
+
+    @Override
+    protected void playStepSound(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.Block block) {
+        if (!mcc$hosted()) super.playStepSound(pos, block);
+        else playSound(legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.ENTITY_IRONGOLEM_STEP, 1.0F, 1.0F);
+    }
+
+    /** The village takes it ill when a player kills its golem. */
+    @Override
+    public void onDeath(DamageSource cause) {
+        if (mcc$hosted() && !isPlayerCreated() && village != null && mcc$get$attackingPlayer(this) != null) {
+            village.modifyPlayerReputation(mcc$get$attackingPlayer(this).getUniqueID(), -5);
+        }
+        super.onDeath(cause);
     }
 }

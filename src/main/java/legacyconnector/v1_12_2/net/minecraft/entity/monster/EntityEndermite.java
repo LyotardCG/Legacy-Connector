@@ -19,6 +19,7 @@ public class EntityEndermite extends EntityMob {
     public EntityEndermite(World world) {
         super(world);
         setSize(0.4F, 0.3F);
+        experienceValue = 3;
     }
 
     protected EntityEndermite(net.minecraft.world.entity.LivingEntity modern) {
@@ -63,18 +64,26 @@ public class EntityEndermite extends EntityMob {
     @Override
     public void onLivingUpdate() {
         super.onLivingUpdate();
+        if (mcc$hosted() && mcc$get$world(this).isRemote) {
+            float width = mcc$get$width(this), height = mcc$get$height(this);
+            for (int i = 0; i < 2; ++i) {
+                mcc$get$world(this).spawnParticle(legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.PORTAL, mcc$get$posX(this) + (rand.nextDouble() - 0.5D) * width,
+                        mcc$get$posY(this) + rand.nextDouble() * height, mcc$get$posZ(this) + (rand.nextDouble() - 0.5D) * width,
+                        (rand.nextDouble() - 0.5D) * 2.0D, -rand.nextDouble(), (rand.nextDouble() - 0.5D) * 2.0D);
+            }
+        }
         if (mcc$hosted() && mcc$entity != null && !mcc$entity.level().isClientSide() && !isNoDespawnRequired() && ++lifetime >= 2400) setDead();
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound tag) {
+    public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         tag.setInteger("Lifetime", lifetime);
         tag.setBoolean("PlayerSpawned", playerSpawned);
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
+    public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
         lifetime = tag.getInteger("Lifetime");
         playerSpawned = tag.getBoolean("PlayerSpawned");
@@ -108,5 +117,38 @@ public class EntityEndermite extends EntityMob {
     @Override
     protected ResourceLocation getLootTable() {
         return new ResourceLocation("minecraft", "entities/endermite");
+    }
+
+    @Override
+    public void onUpdate() {
+        if (mcc$hosted()) mcc$set$renderYawOffset(this, mcc$get$rotationYaw(this));
+        super.onUpdate();
+    }
+
+    @Override
+    public void setRenderYawOffset(float offset) {
+        if (mcc$hosted()) mcc$set$rotationYaw(this, offset);
+        super.setRenderYawOffset(offset);
+    }
+
+    @Override
+    protected boolean canTriggerWalking() {
+        return false;
+    }
+
+    @Override
+    protected void playStepSound(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.Block block) {
+        playSound(legacy(SoundEvents.ENDERMITE_STEP), 0.15F, 1.0F);
+    }
+
+    @Override
+    protected boolean isValidLightLevel() {
+        return true;
+    }
+
+    /** Never right beside a player. */
+    @Override
+    public boolean getCanSpawnHere() {
+        return super.getCanSpawnHere() && (mcc$entity == null || mcc$get$world(this).getClosestPlayerToEntity(this, 5.0D) == null);
     }
 }

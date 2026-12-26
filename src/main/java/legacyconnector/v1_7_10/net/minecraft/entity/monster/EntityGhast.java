@@ -195,13 +195,13 @@ public class EntityGhast extends EntityFlying implements IMob {
     }
 
     @Override
-    protected void writeEntityToNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+    public void writeEntityToNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         tag.setInteger("ExplosionPower", explosionStrength);
     }
 
     @Override
-    protected void readEntityFromNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+    public void readEntityFromNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
         if (tag.hasKey("ExplosionPower")) explosionStrength = tag.getInteger("ExplosionPower");
     }

@@ -26,8 +26,8 @@ import org.slf4j.LoggerFactory;
  * Client side of {@link TextureModernizer}: the textures of the translated legacy jars that copy old vanilla art are written
  * to the generated pack (which sits above the mods) in their modern form. A late contributor, so the ore textures
  * {@code OreBackgrounds} rewrote, and anything else generated for the same file, win. Which textures of a jar match is
- * remembered in {@code .legacyconnector/texture-cache} (keyed by the translated jar, whose name carries its content hash,
- * and the fingerprint table), so later starts only read the matching textures. Disable with {@code modernizeTextures = false}.
+ * remembered in {@code .legacyconnector/texture-cache} (keyed by the jar's textures, the fingerprint
+ * table and the matching code), so later starts, also after an update of the layer, only read the matching textures. Disable with {@code modernizeTextures = false}.
  */
 public final class ModernizedTextures {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Textures");
@@ -57,17 +57,7 @@ public final class ModernizedTextures {
             byte[] png = vanillaTexture("block/" + name);
             if (png == null) continue;
             try {
-                java.awt.image.BufferedImage image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
-                for (int y = 0; y < image.getHeight(); y++) {
-                    for (int x = 0; x < image.getWidth(); x++) {
-                        int p = image.getRGB(x, y);
-                        int r = ((p >> 16) & 255) * 0x3F / 255, g = ((p >> 8) & 255) * 0x76 / 255, b = (p & 255) * 0xE4 / 255;
-                        image.setRGB(x, y, (p & 0xFF000000) | r << 16 | g << 8 | b);
-                    }
-                }
-                java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-                javax.imageio.ImageIO.write(image, "png", bytes);
-                byte[] made = bytes.toByteArray();
+                byte[] made = WaterTint.tint(png);
                 out.put(target, () -> made);
                 byte[] mcmeta = vanillaResource("textures/block/" + name + ".png.mcmeta");
                 if (mcmeta != null) out.put(target + ".mcmeta", () -> mcmeta);
@@ -238,46 +228,108 @@ public final class ModernizedTextures {
     }
 
     private static List<TextureModernizer.Hit> scan(TextureModernizer modernizer, Path jar, boolean skipOres) {
-        Path cache = null;
-        try {
-            MessageDigest md = MessageDigest.getInstance("SHA-256");
-            md.update((jar.getFileName() + "|" + Files.size(jar) + "|" + Files.getLastModifiedTime(jar).toMillis() + "|" + modernizer.key() + "|" + skipOres)
-                    .getBytes(StandardCharsets.UTF_8));
-            String key = java.util.HexFormat.of().formatHex(md.digest()).substring(0, 24);
-            Path dir = FMLPaths.GAMEDIR.get().resolve(".legacyconnector").resolve("texture-cache");
-            cache = dir.resolve(key + ".txt");
-            if (Files.isRegularFile(cache)) {
-                List<TextureModernizer.Hit> hits = new ArrayList<>();
-                for (String line : Files.readAllLines(cache, StandardCharsets.UTF_8)) {
-                    String[] p = line.split("\t");
-                    if (p.length >= 3) hits.add(new TextureModernizer.Hit(p[1], TextureModernizer.Kind.valueOf(p[0]), p[2], p.length > 3 ? p[3] : null));
-                }
-                return hits;
-            }
-        } catch (IOException | RuntimeException | java.security.NoSuchAlgorithmException e) {
-            // scan again
-        }
-        List<TextureModernizer.Hit> hits;
         try (ZipFile zip = org.kylebeep.legacyconnector.core.TranslatedJars.open(jar)) {
-            hits = modernizer.scan(zip, skipOres);
+            String key = scanKey(modernizer, zip, skipOres);
+            Path cache = null;
+            if (key != null) {
+                try {
+                    cache = FMLPaths.GAMEDIR.get().resolve(".legacyconnector").resolve("texture-cache").resolve(key + ".txt");
+                    List<TextureModernizer.Hit> kept = readHits(cache);
+                    if (kept != null) return kept;
+                } catch (RuntimeException e) {
+                    // scan again
+                }
+            }
+            List<TextureModernizer.Hit> hits = modernizer.scan(zip, skipOres);
+            if (cache != null) writeHits(cache, hits);
+            return hits;
         } catch (IOException | RuntimeException e) {
             return List.of();
         }
-        if (cache != null) {
-            StringBuilder text = new StringBuilder();
-            for (TextureModernizer.Hit h : hits) {
-                text.append(h.kind()).append('\t').append(h.path()).append('\t').append(h.modern());
-                if (h.base() != null) text.append('\t').append(h.base());
-                text.append('\n');
+    }
+
+    /**
+     * What a jar's classification depends on: the textures looked at (name, size and checksum from the archive's directory), the fingerprint
+     * table and the code of the matching. Not the jar file itself: a new build of the layer translates every jar again, and the same
+     * textures were then decoded again in the first launch after every update. Null when an entry has no checksum or the code cannot be read.
+     */
+    static String scanKey(TextureModernizer modernizer, ZipFile zip, boolean skipOres) {
+        String rules = rules();
+        if (rules == null) return null;
+        try {
+            Map<String, String> textures = new java.util.TreeMap<>();
+            for (var e = zip.entries(); e.hasMoreElements(); ) {
+                ZipEntry entry = e.nextElement();
+                if (!TextureModernizer.candidate(entry.getName(), java.util.Set.of())) continue;
+                if (entry.getCrc() < 0 || entry.getSize() < 0) return null;
+                textures.put(entry.getName(), entry.getSize() + " " + entry.getCrc());
             }
-            try {
-                Files.createDirectories(cache.getParent());
-                Files.writeString(cache, text);
-            } catch (IOException e) {
-                // classified again next start
-            }
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            md.update(("3|" + modernizer.key() + "|" + rules + "|" + skipOres + "\n").getBytes(StandardCharsets.UTF_8));
+            textures.forEach((name, content) -> md.update((name + "\t" + content + "\n").getBytes(StandardCharsets.UTF_8)));
+            return java.util.HexFormat.of().formatHex(md.digest()).substring(0, 32);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            return null;
         }
-        return hits;
+    }
+
+    private static volatile String rules;
+
+    /** Digest of the classes that decide what a texture is ({@code TextureModernizer.classify} and the ore names it asks for). */
+    private static String rules() {
+        String r = rules;
+        if (r != null) return r;
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            for (Class<?> c : List.of(TextureModernizer.class, org.kylebeep.legacyconnector.v1_7_10.client.OreBackgrounds.class)) {
+                try (InputStream in = c.getResourceAsStream(c.getSimpleName() + ".class")) {
+                    if (in == null) return null;
+                    md.update(in.readAllBytes());
+                }
+            }
+            return rules = java.util.HexFormat.of().formatHex(md.digest());
+        } catch (IOException | java.security.NoSuchAlgorithmException e) {
+            return null;
+        }
+    }
+
+    /** The kept classification, null when there is none or the file is not whole. */
+    static List<TextureModernizer.Hit> readHits(Path cache) {
+        if (!Files.isRegularFile(cache)) return null;
+        try {
+            List<String> lines = Files.readAllLines(cache, StandardCharsets.UTF_8);
+            if (lines.isEmpty() || !lines.get(0).equals("hits " + (lines.size() - 1))) return null;
+            List<TextureModernizer.Hit> hits = new ArrayList<>();
+            for (String line : lines.subList(1, lines.size())) {
+                String[] p = line.split("\t");
+                if (p.length < 3) return null;
+                hits.add(new TextureModernizer.Hit(p[1], TextureModernizer.Kind.valueOf(p[0]), p[2], p.length > 3 ? p[3] : null));
+            }
+            return hits;
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    static void writeHits(Path cache, List<TextureModernizer.Hit> hits) {
+        StringBuilder text = new StringBuilder("hits " + hits.size() + "\n");
+        for (TextureModernizer.Hit h : hits) {
+            text.append(h.kind()).append('\t').append(h.path()).append('\t').append(h.modern());
+            if (h.base() != null) text.append('\t').append(h.base());
+            text.append('\n');
+        }
+        try {
+            Files.createDirectories(cache.getParent());
+            Path tmp = Files.createTempFile(cache.getParent(), "scan", ".tmp");
+            try {
+                Files.writeString(tmp, text);
+                Files.move(tmp, cache, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(tmp);
+            }
+        } catch (IOException e) {
+            // classified again next start
+        }
     }
 
     /** A texture of the vanilla pack ({@code block/stone}), not of resource packs: the fingerprints are vanilla's. */

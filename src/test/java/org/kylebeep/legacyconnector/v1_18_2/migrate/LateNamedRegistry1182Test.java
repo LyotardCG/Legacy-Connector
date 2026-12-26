@@ -40,7 +40,7 @@ class LateNamedRegistry1182Test {
         DeferredRegister<ChemicalType> register = DeferredRegister.create(key, "somemod");
         try {
             Registries1182.makeRegistry(register, ChemicalType.class, legacyconnector.v1_20_1.net.minecraftforge.registries.RegistryBuilder::new);
-        } catch (NullPointerException noModList) {
+        } catch (NullPointerException | java.util.NoSuchElementException noModList) { // the second when another test left an empty mod list
             // making NeoForge's registry needs a running mod list (none in a unit test); the typing comes before it
         }
         assertEquals(ChemicalType.class, Registry1182.typeOf(key));
@@ -57,7 +57,7 @@ class LateNamedRegistry1182Test {
         ResourceKey<net.minecraft.core.Registry<GasType>> key = ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath("somemod", "gas"));
         try {
             Registries1182.makeRegistry(register, "gas", legacyconnector.v1_20_1.net.minecraftforge.registries.RegistryBuilder::new);
-        } catch (NullPointerException noModList) {
+        } catch (NullPointerException | java.util.NoSuchElementException noModList) { // the second when another test left an empty mod list
             // making NeoForge's registry needs a running mod list (none in a unit test); the naming and typing come before it
         }
         assertEquals(key, register.getRegistryKey());

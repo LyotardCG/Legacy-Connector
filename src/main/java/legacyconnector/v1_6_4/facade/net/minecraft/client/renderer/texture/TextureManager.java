@@ -112,4 +112,13 @@ public final class TextureManager {
      */
     public static void refreshTextureMaps(legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureManager self) {
     }
+
+    /**
+     * 1.4.7 {@code RenderEngine.updateDynamicTexture(effect, texture)}: puts the effect's {@code imageData} on its tile now, without ticking it (a renderer changes
+     * a compass between two draws). Returns the id of the texture that is bound afterwards.
+     */
+    public static int updateDynamicTexture(legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureManager self,
+            legacyconnector.v1_6_4.net.minecraft.client.renderer.texturefx.TextureFX fx, int texture) {
+        return org.kylebeep.legacyconnector.v1_6_4.bridge.Animations147.update(fx, texture);
+    }
 }

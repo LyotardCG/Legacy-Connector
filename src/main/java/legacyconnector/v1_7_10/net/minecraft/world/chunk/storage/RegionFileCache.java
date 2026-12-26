@@ -16,7 +16,7 @@ public class RegionFileCache {
         File file = new File(dir, "r." + (chunkX >> 5) + "." + (chunkZ >> 5) + ".mca");
         RegionFile region = regionsByFilename.get(file);
         if (region != null) return region;
-        if (!dir.exists()) dir.mkdirs();
+        if (!dir.exists() && !org.kylebeep.legacyconnector.core.LiveRegions.gameOwns(file)) dir.mkdirs(); // the running world makes its own
         if (regionsByFilename.size() >= 256) clearRegionFileReferences();
         region = new RegionFile(file);
         regionsByFilename.put(file, region);

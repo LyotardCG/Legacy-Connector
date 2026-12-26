@@ -112,8 +112,10 @@ public class LegacyLootContextBuilder1192 {
         return this;
     }
 
-    public LegacyLootContextBuilder1192 withDynamicDrop(ResourceLocation id, LootParams.DynamicDrop drop) {
-        params.withDynamicDrop(id, drop);
+    public LegacyLootContextBuilder1192 withDynamicDrop(ResourceLocation id, LegacyDynamicDrop1192 drop) {
+        // the context of the roll itself is not handed on in 1.21.1: one of the same parameters stands in for it
+        params.withDynamicDrop(id, LegacyDynamicDrop1192.host(drop,
+                () -> create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.EMPTY)));
         return this;
     }
 
@@ -122,7 +124,10 @@ public class LegacyLootContextBuilder1192 {
     }
 
     public <T> T getParameter(LootContextParam<T> param) {
-        return params.getParameter(param);
+        // 1.18.2 and 1.19.2 threw this type and text for a missing one, 1.21.1 throws NoSuchElementException
+        T value = params.getOptionalParameter(param);
+        if (value == null) throw new IllegalArgumentException("No parameter " + param);
+        return value;
     }
 
     @Nullable
@@ -139,6 +144,29 @@ public class LegacyLootContextBuilder1192 {
     /** {@code builder.create(paramSet)}: the parameters checked against the set, then a 1.21.1 context with this builder's random. */
     public LootContext create(LootContextParamSet set) {
         passLuck();
-        return new LootContext.Builder(params.create(set)).withOptionalRandomSource(random()).create(java.util.Optional.empty());
+        LootParams.Builder outer = CREATING.get();
+        CREATING.set(params);
+        try {
+            return new LootContext.Builder(params.create(set)).withOptionalRandomSource(random()).create(java.util.Optional.empty());
+        } finally {
+            if (outer == null) CREATING.remove();
+            else CREATING.set(outer);
+        }
+    }
+
+    /** The parameters a {@link #create} is making right now: its hooks ran already. */
+    private static final ThreadLocal<LootParams.Builder> CREATING = new ThreadLocal<>();
+
+    /**
+     * The game makes a loot roll's parameters itself ({@code LootParams.Builder.create}), where 1.19.2 went through {@code LootContext.Builder.create}: a
+     * mod's hooks there (a loot scripting mod adds a parameter to every context, and leaves loot without it alone) run on an old builder around the game's
+     * one, so what they put in is part of the roll. Nothing to do when no mod has mixed into this class.
+     */
+    public static void vanillaCreates(LootParams.Builder params, LootContextParamSet set) {
+        if (org.kylebeep.legacyconnector.v1_20_1.migrate.MixedIn1201.any(LegacyLootContextBuilder1192.class)) runCreateHooks(params, set);
+    }
+
+    static void runCreateHooks(LootParams.Builder params, LootContextParamSet set) {
+        if (CREATING.get() != params) new LegacyLootContextBuilder1192(params).create(set);
     }
 }

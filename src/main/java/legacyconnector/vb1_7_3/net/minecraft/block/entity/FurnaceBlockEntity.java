@@ -170,6 +170,11 @@ public class FurnaceBlockEntity extends BlockEntity implements Inventory {
 
     /** Beta's fuel table (wooden blocks, sticks, coal, lava buckets, saplings), then the fuels mods added through ModLoader. */
     private int getFuelTime(ItemStack stack) {
+        return mcc$fuelTime(stack);
+    }
+
+    /** The rule of {@link #getFuelTime}, for the game's own furnaces as well ({@code ItemEventsB173}). */
+    public static int mcc$fuelTime(ItemStack stack) {
         if (stack == null) return 0;
         int id = stack.itemId;
         if (id < 256 && id >= 0 && Block.BLOCKS[id] != null && Block.BLOCKS[id].material == Material.WOOD) return 300;

@@ -41,6 +41,9 @@ public final class LootCompat {
             .registerTypeHierarchyAdapter(net.minecraft.world.level.storage.loot.LootContext.EntityTarget.class, codecAdapter(() -> LootCompat.ENTITY_TARGET))
             .registerTypeHierarchyAdapter(net.minecraft.world.level.storage.loot.IntRange.class, codecAdapter(() -> net.minecraft.world.level.storage.loot.IntRange.CODEC))
             .registerTypeHierarchyAdapter(net.minecraft.world.level.storage.loot.providers.number.NumberProvider.class, codecAdapter(() -> net.minecraft.world.level.storage.loot.providers.number.NumberProviders.CODEC))
+            // the range type itself (until 1.16 RandomValueBounds, which is UniformGenerator): a number is a fixed range, not a constant provider
+            .registerTypeAdapter(net.minecraft.world.level.storage.loot.providers.number.UniformGenerator.class,
+                    new org.kylebeep.legacyconnector.v1_16_5.migrate.RandomValueBoundsSerializer1165())
             .registerTypeHierarchyAdapter(LootItemCondition.class, codecAdapter(() -> LootItemCondition.DIRECT_CODEC))
             .registerTypeHierarchyAdapter(net.minecraft.world.level.storage.loot.functions.LootItemFunction.class, codecAdapter(() -> net.minecraft.world.level.storage.loot.functions.LootItemFunctions.ROOT_CODEC))
             .create();

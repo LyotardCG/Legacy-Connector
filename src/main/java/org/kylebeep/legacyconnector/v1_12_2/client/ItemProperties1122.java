@@ -122,9 +122,8 @@ final class ItemProperties1122 {
     }
 
     private static int registerMesh(legacyconnector.v1_12_2.net.minecraft.item.Item item) {
-        var mesh = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$mesh(item);
-        var variants = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$variantList(item);
-        if (mesh == null || variants.isEmpty()) return 0;
+        var variants = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$stackModels(item);
+        if (variants.isEmpty()) return 0;
         java.util.Map<String, Integer> index = new java.util.HashMap<>();
         for (int i = 0; i < variants.size(); i++) {
             var v = variants.get(i);
@@ -135,6 +134,8 @@ final class ItemProperties1122 {
         for (var entry : ItemBridge1122.variants(item).entrySet()) {
             var modern = entry.getValue();
             if (modern == null || !done.add(modern)) continue;
+            var mesh = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$stackMesh(item, modern);
+            if (mesh == null) continue;
             ClampedItemPropertyFunction function = new ClampedItemPropertyFunction() {
                 /** The position is the value (the clamped default call would cut it to 1). */
                 @Override

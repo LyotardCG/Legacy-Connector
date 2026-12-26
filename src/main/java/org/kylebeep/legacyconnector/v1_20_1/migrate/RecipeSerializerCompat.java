@@ -21,6 +21,7 @@ import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapedRecipePattern;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.item.crafting.SingleItemRecipe;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * The 1.20.1 JSON / network methods of the vanilla recipe serializers ({@code ShapedRecipe.Serializer.fromJson(id, json)} and so on), driven from the
@@ -173,7 +174,7 @@ public final class RecipeSerializerCompat {
     static <T> T gameCodec(Class<?> vanilla, Object self, Class<T> type) {
         for (Class<?> c = vanilla; c != null && c.getName().startsWith("net.minecraft."); c = c.getSuperclass()) {
             for (boolean statics : new boolean[] {false, true}) {
-                for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                for (java.lang.reflect.Field f : Declared.fields(c)) {
                     if (!type.isAssignableFrom(f.getType()) || java.lang.reflect.Modifier.isStatic(f.getModifiers()) != statics) continue;
                     if (!statics && !c.isInstance(self)) continue;
                     try {
@@ -375,5 +376,20 @@ public final class RecipeSerializerCompat {
         }
         if (!unused.isEmpty()) throw new JsonSyntaxException("Key defines symbols that aren't used in pattern: " + unused);
         return list;
+    }
+
+    /** {@code ClientboundUpdateRecipesPacket.fromNetwork(buf)}: a recipe with its serializer, as a mod's wrapping recipe sends the one inside. */
+    public static net.minecraft.world.item.crafting.Recipe<?> packetFromNetwork(FriendlyByteBuf buf) {
+        return (net.minecraft.world.item.crafting.Recipe<?>) readNetwork(net.minecraft.world.item.crafting.Recipe.STREAM_CODEC, buf);
+    }
+
+    /** {@code ClientboundUpdateRecipesPacket.toNetwork(buf, recipe)} (read back by {@link #packetFromNetwork}; a recipe has no id of its own now). */
+    public static void packetToNetwork(FriendlyByteBuf buf, net.minecraft.world.item.crafting.Recipe<?> recipe) {
+        writeNetwork(net.minecraft.world.item.crafting.Recipe.STREAM_CODEC, buf, recipe);
+    }
+
+    /** The same with 1.16's order of the arguments. */
+    public static void packetToNetwork1165(net.minecraft.world.item.crafting.Recipe<?> recipe, FriendlyByteBuf buf) {
+        packetToNetwork(buf, recipe);
     }
 }

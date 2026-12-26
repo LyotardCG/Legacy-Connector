@@ -27,8 +27,10 @@ public final class ModernCrafting {
     /**
      * One recipe: {@code cells} are the ingredient options per grid cell (row by row, {@code width * height} of them, an empty list for a
      * hole) for a shaped recipe, or the ingredients in any order for a shapeless one ({@code width} and {@code height} 0).
+     * {@code ingredients} are the same cells as the recipe file has them (null for a hole), so a tag stays a tag.
      */
-    public record Recipe(ResourceLocation id, int width, int height, List<List<Item>> cells, Item result, int count) {
+    public record Recipe(ResourceLocation id, int width, int height, List<List<Item>> cells, Item result, int count, String group,
+            List<JsonElement> ingredients) {
         public boolean shaped() {
             return width > 0;
         }
@@ -99,6 +101,9 @@ public final class ModernCrafting {
         if (result == null || !result.isJsonObject()) return null;
         Item item = ModernSmelting.item(ModernSmelting.string(result.getAsJsonObject(), "id"));
         if (item == null) return null;
+        String group = ModernSmelting.string(file, "group");
+        if (group == null) group = "";
+        List<JsonElement> json = new ArrayList<>();
         JsonElement countJson = result.getAsJsonObject().get("count");
         int count = countJson != null && countJson.isJsonPrimitive() ? countJson.getAsInt() : 1;
         if ("minecraft:crafting_shapeless".equals(ModernSmelting.string(file, "type"))) {
@@ -109,8 +114,9 @@ public final class ModernCrafting {
                 List<Item> options = options(e, tags);
                 if (options.isEmpty()) return null;
                 cells.add(options);
+                json.add(e);
             }
-            return new Recipe(id, 0, 0, cells, item, count);
+            return new Recipe(id, 0, 0, cells, item, count, group, json);
         }
         JsonArray pattern = file.getAsJsonArray("pattern");
         JsonObject key = file.getAsJsonObject("key");
@@ -126,15 +132,17 @@ public final class ModernCrafting {
                 char c = x < row.length() ? row.charAt(x) : ' ';
                 if (c == ' ') {
                     cells.add(List.of());
+                    json.add(null);
                     continue;
                 }
                 JsonElement ing = key.get(String.valueOf(c));
                 List<Item> options = ing == null ? List.of() : options(ing, tags);
                 if (options.isEmpty()) return null;
                 cells.add(options);
+                json.add(ing);
             }
         }
-        return new Recipe(id, width, height, cells, item, count);
+        return new Recipe(id, width, height, cells, item, count, group, json);
     }
 
     /** The items an ingredient (one entry or an array of them; an item or a tag) accepts. */

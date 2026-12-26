@@ -54,8 +54,10 @@ public class Loader {
 
     /** Lifecycle buses of coremod containers that registered handlers (Binnie Patcher registers ore dictionary entries this way). */
     private static final List<com.google.common.eventbus.EventBus> MCC$CORE_BUSES = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static final java.util.Set<com.google.common.eventbus.EventBus> MCC$LATE_BUSES = java.util.concurrent.ConcurrentHashMap.newKeySet();
     static {
         MCC$CORE_BUSES.add(LoadController.mcc$master());
+        MCC$LATE_BUSES.add(LoadController.mcc$master());
     }
     /** FML's load controller (mods reach the lifecycle bus through it by reflection). */
     private final LoadController modController = new LoadController();
@@ -63,20 +65,36 @@ public class Loader {
     public static void mcc$registerCoreModBus(ModContainer container) {
         try {
             com.google.common.eventbus.EventBus bus = new com.google.common.eventbus.EventBus(container.getModId());
-            if (container.registerBus(bus, new LoadController())) MCC$CORE_BUSES.add(bus);
+            if (container.registerBus(bus, new LoadController())) {
+                MCC$CORE_BUSES.add(bus);
+                var after = container.getDependencies();
+                if (after != null && !after.isEmpty()) MCC$LATE_BUSES.add(bus);
+            }
         } catch (RuntimeException | LinkageError e) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/CoreMods").warn("Coremod container {} could not register its event bus: {}", container.getModId(), e.toString());
         }
     }
 
     public static void mcc$postToCoreModBuses(Object event) {
+        mcc$postToCoreModBuses(event, false);
+        mcc$postToCoreModBuses(event, true);
+    }
+
+    /** {@code afterMods}: what hears an event after the mods did (listeners on FML's own bus, containers that ask to be sorted after a mod), else the other containers. */
+    public static void mcc$postToCoreModBuses(Object event, boolean afterMods) {
         for (com.google.common.eventbus.EventBus bus : MCC$CORE_BUSES) {
+            if (MCC$LATE_BUSES.contains(bus) != afterMods) continue;
             try {
                 bus.post(event);
             } catch (RuntimeException | LinkageError e) {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/CoreMods").warn("A coremod container failed handling {}: {}", event.getClass().getSimpleName(), e.toString());
             }
         }
+    }
+
+    /** The coremods' containers. */
+    public static List<ModContainer> mcc$coreContainers() {
+        return java.util.Collections.unmodifiableList(MCC$CORE_CONTAINERS);
     }
 
     public static void mcc$addCoreModContainer(ModContainer container) {
@@ -130,7 +148,7 @@ public class Loader {
         }
         if (LegacyMods.presentOnDisk(modname, "1.7.10")) return true;
         // Legacy libraries replaced by a modern mod (LibraryBridges in the loader) count as loaded.
-        for (String bridged : Flags.BRIDGED_MODS.get("").split(",")) {
+        for (String bridged : LegacyMods.bridgedIds("1.7.10")) {
             if (!bridged.isEmpty() && bridged.equalsIgnoreCase(modname)) return true;
         }
         // A modern mod of the same id is not the legacy one: legacy integrations call the legacy API (ChromatiCraft registered its
@@ -204,13 +222,23 @@ public class Loader {
 
     private static final Map<String, ModContainer> PSEUDO = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /** The containers of declared version bridges, by the old release's mod id. */
+    private static final Map<String, ModContainer> MCC$BRIDGED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static ModContainer mcc$container(String id, String name, String version) {
+        ModMetadata md = new ModMetadata();
+        md.modId = id;
+        md.name = name;
+        md.version = version;
+        DummyModContainer c = new DummyModContainer(md);
+        c.mcc$source = new java.io.File(id.equals("Minecraft") ? "minecraft.jar" : "minecraftforge-universal.jar");
+        return c;
+    }
+
     private static ModContainer pseudo(String id) {
         return PSEUDO.computeIfAbsent(id, k -> {
             if (k.equals("Minecraft")) return new MinecraftDummyContainer(MC_VERSION);
-            ModMetadata md = new ModMetadata();
-            md.modId = k;
-            md.name = k;
-            md.version = switch (k) {
+            return mcc$container(k, k, switch (k) {
                 case "Forge" -> "10.13.4.1614";
                 case "FML" -> "7.10.99.99";
                 case "mcp" -> "9.05";
@@ -219,10 +247,7 @@ public class Loader {
                     var record = LegacyMods.byLegacyId(k);
                     yield record == null || record.modVersion() == null || record.modVersion().isBlank() ? "1.0.0" : record.modVersion();
                 }
-            };
-            DummyModContainer c = new DummyModContainer(md);
-            c.mcc$source = new java.io.File(k.equals("Minecraft") ? "minecraft.jar" : "minecraftforge-universal.jar");
-            return c;
+            });
         });
     }
 
@@ -269,8 +294,12 @@ public class Loader {
         for (ModContainer c : MCC$CORE_CONTAINERS) out.putIfAbsent(c.getModId(), c);
         // Forge itself and the libraries bridged to modern mods are "mods" too (mods read their versions).
         for (String id : new String[] {"Forge", "FML", "mcp", "Minecraft"}) out.computeIfAbsent(id, Loader::pseudo);
-        for (String bridged : Flags.BRIDGED_MODS.get("").split(",")) {
+        for (String bridged : LegacyMods.bridgedIds("1.7.10")) {
             if (!bridged.isEmpty()) out.computeIfAbsent(bridged, Loader::pseudo);
+        }
+        // a declared version bridge answers for the old release of its mod, so it is in the list as that release was
+        for (var bridge : org.kylebeep.legacyconnector.core.crossversion.VersionBridges.active("1.7.10")) {
+            out.put(bridge.legacyId(), MCC$BRIDGED.computeIfAbsent(bridge.legacyId(), id -> mcc$container(id, bridge.legacyName(), bridge.legacyVersion())));
         }
         // While the coremods run (before any mod container exists) isModLoaded already answers true for the legacy mods found on disk:
         // the index must hold an entry for each, or code that tests isModLoaded and then reads the container dereferences null.
@@ -327,4 +356,11 @@ public class Loader {
         return mcc$state;
     }
 
+    /**
+     * The state a mod is in. The layer's own containers (coremods, mods of other versions or of the pack) go through no legacy lifecycle: they are AVAILABLE,
+     * FML's answer for a mod it has no state of.
+     */
+    public LoaderState.ModState getModState(ModContainer mod) {
+        return new LoadController().getModState(mod);
+    }
 }

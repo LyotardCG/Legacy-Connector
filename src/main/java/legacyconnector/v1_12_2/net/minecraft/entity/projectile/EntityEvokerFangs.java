@@ -23,7 +23,7 @@ public class EntityEvokerFangs extends legacyconnector.v1_12_2.net.minecraft.ent
             return;
         }
         mcc$warmupDelay = warmupDelay;
-        mcc$caster = caster;
+        setCaster(caster);
         mcc$set$rotationYaw(this, rotation * (180F / (float) Math.PI));
         setPosition(x, y, z);
     }
@@ -35,6 +35,7 @@ public class EntityEvokerFangs extends legacyconnector.v1_12_2.net.minecraft.ent
         var m = mcc$self();
         if (m != null) m.setOwner(caster == null ? null : caster.mcc$living());
         mcc$caster = caster;
+        casterUuid = caster == null ? null : caster.getUniqueID();
     }
 
     protected EntityEvokerFangs(net.minecraft.world.entity.Entity modern) {
@@ -51,7 +52,13 @@ public class EntityEvokerFangs extends legacyconnector.v1_12_2.net.minecraft.ent
 
     public legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase getCaster() {
         var m = mcc$self();
-        if (m == null) return mcc$caster;
+        if (m == null) {
+            if (mcc$caster == null && casterUuid != null && mcc$entity != null && mcc$entity.level() instanceof net.minecraft.server.level.ServerLevel level
+                    && org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(level.getEntity(casterUuid)) instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase living) {
+                mcc$caster = living;
+            }
+            return mcc$caster;
+        }
         return org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(m.getOwner())
                 instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase l ? l : null;
     }
@@ -61,11 +68,30 @@ public class EntityEvokerFangs extends legacyconnector.v1_12_2.net.minecraft.ent
         return m != null ? m.getAnimationProgress(partialTicks) : 0.0F;
     }
 
-    @Override
-    protected void readEntityFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
-    }
+    private java.util.UUID casterUuid;
 
     @Override
     protected void writeEntityToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
+        if (mcc$self() != null) {
+            var saved = mcc$saved();
+            tag.setInteger("Warmup", saved.getInt("Warmup"));
+            if (saved.hasUUID("Owner")) tag.setUniqueId("OwnerUUID", saved.getUUID("Owner"));
+            return;
+        }
+        tag.setInteger("Warmup", mcc$warmupDelay);
+        if (casterUuid != null) tag.setUniqueId("OwnerUUID", casterUuid);
+    }
+
+    @Override
+    protected void readEntityFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
+        mcc$warmupDelay = tag.getInteger("Warmup");
+        casterUuid = tag.hasUniqueId("OwnerUUID") ? tag.getUniqueId("OwnerUUID") : null;
+        if (mcc$self() != null) mcc$reload(saved -> {
+            saved.putInt("Warmup", mcc$warmupDelay);
+            if (casterUuid == null) saved.remove("Owner");
+            else saved.putUUID("Owner", casterUuid);
+        });
     }
 }

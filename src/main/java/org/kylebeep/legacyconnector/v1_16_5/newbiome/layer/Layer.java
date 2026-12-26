@@ -33,4 +33,17 @@ public class Layer {
         Biome ocean = registry.get(net.minecraft.world.level.biome.Biomes.OCEAN);
         return ocean != null ? ocean : registry.byId(0);
     }
+
+    /** 1.14's and 1.15's {@code get(x, z)}: the biome registry was a static one. */
+    public Biome get(int x, int z) {
+        return get(org.kylebeep.legacyconnector.v1_15_2.migrate.Biomes1152.registry(), x, z);
+    }
+
+    /** 1.14's {@code getArea(x, z, width, height)}, row by row. */
+    public Biome[] getArea(int x, int z, int width, int height) {
+        Registry<Biome> registry = org.kylebeep.legacyconnector.v1_15_2.migrate.Biomes1152.registry();
+        Biome[] out = new Biome[width * height];
+        for (int j = 0; j < height; j++) for (int i = 0; i < width; i++) out[i + j * width] = get(registry, x + i, z + j);
+        return out;
+    }
 }

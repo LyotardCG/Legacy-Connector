@@ -1,0 +1,11 @@
+# 1.18.2 -> 1.19.2 (forward stage B). Methods 1.21.1 declares abstract that a 1.18.2 class never had to write; columns as in
+# forward/1.20.1/mc-defaults.tsv (owner, name, descriptor, static helper taking the receiver as Object then the parameters, requires).
+# --- a menu without its own shift-click
+net/minecraft/world/inventory/AbstractContainerMenu	quickMoveStack	(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;	org/kylebeep/legacyconnector/v1_18_2/migrate/AbstractGaps1182.quickMoveStack	-	-	org/kylebeep/legacyconnector/v1_18_2/migrate/AbstractGaps1182.superQuickMoveStack
+# --- a block on the faces of its neighbours (glow lichen and its kin)
+net/minecraft/world/level/block/MultifaceBlock	getSpreader	()Lnet/minecraft/world/level/block/MultifaceSpreader;	org/kylebeep/legacyconnector/v1_18_2/migrate/AbstractGaps1182.getSpreader	-
+# --- a mod's own level: 1.19 gave its sounds a seed
+net/minecraft/world/level/Level	playSeededSound	(Lnet/minecraft/world/entity/player/Player;DDDLnet/minecraft/core/Holder;Lnet/minecraft/sounds/SoundSource;FFJ)V	org/kylebeep/legacyconnector/v1_16_5/migrate/OwnLevelGaps1165.playSeededSound	-
+net/minecraft/world/level/Level	playSeededSound	(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/Holder;Lnet/minecraft/sounds/SoundSource;FFJ)V	org/kylebeep/legacyconnector/v1_16_5/migrate/OwnLevelGaps1165.playSeededSound	-
+# --- a mod's own cart: 1.19 asks what it drops, before that every cart without its own destroy() dropped a minecart
+net/minecraft/world/entity/vehicle/VehicleEntity	getDropItem	()Lnet/minecraft/world/item/Item;	org/kylebeep/legacyconnector/v1_18_2/migrate/AbstractGaps1182.cartDrop	-

@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
+import net.minecraft.core.HolderOwner;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
@@ -23,8 +24,10 @@ import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -243,6 +246,15 @@ public final class BuiltinRegistries1192 {
         return (MappedRegistry<T>) ((StandInHandler) Proxy.getInvocationHandler(standIn(key))).local;
     }
 
+    /** The registry of what mods registered in code whose holders {@code owner} owns, or null. A stand-in itself answers with the world's owner in a world. */
+    static Registry<?> registeredWith(HolderOwner<?> owner) {
+        for (Registry<?> r : standIns().values()) {
+            MappedRegistry<Object> local = local(r.key());
+            if (local.holderOwner() == owner) return local;
+        }
+        return null;
+    }
+
     /**
      * 1.19.2's built-in world generation registries, each with its stand-in. Forge 1.19.2 posted a {@code RegisterEvent} for each of them
      * ({@code ForgeRegistries.BIOMES} among them); NeoForge 1.21.1 posts none, since they are data now.
@@ -443,6 +455,46 @@ public final class BuiltinRegistries1192 {
         return value == null ? null : VANILLA_NAMES.get(value);
     }
 
+    /** Per bootstrap lookup and registry: its objects, by identity, and their ids. */
+    private static final Map<Object, Map<ResourceKey<?>, Map<Object, ResourceLocation>>> BOOTSTRAP_NAMES = new ConcurrentHashMap<>();
+
+    /**
+     * The id of one of the game's own objects as a holder read before a world ({@link #reference}, bound by {@link #bindVanilla}) or a lookup by id
+     * handed it out, or null. The bootstrap is not built for the question: before it was, nobody can hold an object of it.
+     */
+    static ResourceLocation bootstrapName(ResourceKey<? extends Registry<?>> registry, Object value) {
+        ResourceLocation id = vanillaName(value);
+        if (id == null) id = nameIn(vanillaData, registry, value);
+        return id != null ? id : nameIn(vanilla, registry, value);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static ResourceLocation nameIn(net.minecraft.core.HolderLookup.Provider data, ResourceKey<? extends Registry<?>> registry, Object value) {
+        if (data == null || value == null) return null;
+        return BOOTSTRAP_NAMES.computeIfAbsent(data, d -> new ConcurrentHashMap<>()).computeIfAbsent(registry, r -> {
+            Map<Object, ResourceLocation> names = new java.util.IdentityHashMap<>();
+            Optional<net.minecraft.core.HolderLookup.RegistryLookup<Object>> lookup = data.lookup((ResourceKey) registry);
+            lookup.ifPresent(l -> l.listElements().filter(Holder.Reference::isBound).forEach(h -> names.put(h.value(), h.key().location())));
+            return names;
+        }).get(value);
+    }
+
+    /**
+     * The id of a world generation object however a 1.18.2/1.19.2 mod came by it: registered in code, one of the game's own read before a world, or the
+     * running world's (a holder constant read while a world runs is the world's holder, {@link #reference}). Null for an object of no registry.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static ResourceLocation nameOf(ResourceKey<? extends Registry<?>> registry, Object value) {
+        if (value == null) return null;
+        ResourceLocation id = keyBeforeWorld(registry, value);
+        if (id == null) id = bootstrapName(registry, value);
+        if (id != null) return id;
+        RegistryAccess world = worldAccess();
+        if (world == null) return null;
+        Optional<Registry<Object>> entries = world.registry((ResourceKey) registry);
+        return entries.map(r -> r.getKey(value)).orElse(null);
+    }
+
     /**
      * Ops to write what mods registered in code as data: references into the stand-in registries (and the built-in registries) are written by id,
      * as in 1.19.2's data; direct holders are written whole.
@@ -546,9 +598,10 @@ public final class BuiltinRegistries1192 {
             Object named = vanillaKeyOf(method, args);
             if (named != null) return named;
             if (target == local && args != null) {
-                Object biome = vanillaBiomeBeforeWorld(method, args);
-                if (biome != null) return biome;
+                Object entry = vanillaEntryBeforeWorld(method, args);
+                if (entry != null) return entry;
             }
+            if (target == local && key.equals(Registries.NOISE_SETTINGS) && WALKS.contains(method.getName())) target = withVanilla();
             Object out = call(method, target, args);
             // template pools only: a mod copies one to extend it (Pools1192.registerOrOverride); other entries handed out would be written into mods'
             // data inline (whole vanilla objects) where 1.19.2 wrote a reference
@@ -590,16 +643,45 @@ public final class BuiltinRegistries1192 {
             return Holder.Reference.createStandAlone(local.holderOwner(), (ResourceKey) id);
         }
 
+        /** The {@link Registry} methods that go through all entries. */
+        private static final java.util.Set<String> WALKS = java.util.Set.of("entrySet", "keySet", "registryKeySet", "iterator", "spliterator", "forEach", "stream",
+                "holders", "size");
+
+        /**
+         * What mods registered so far and the game's own noise settings, for code that goes through the registry before a world exists: 1.16 to 1.19.2
+         * held vanilla's settings by then. 1.16/1.17 mods add their structures' spacing to {@code structureSettings()} of every entry at common setup, and
+         * some nowhere else, so an empty registry left their structures without a grid. Noise settings only, the registry mods go through for that.
+         */
+        private Registry<Object> withVanilla() {
+            MappedRegistry<Object> all = new MappedRegistry<>(key, Lifecycle.stable());
+            for (ResourceKey<?> id : List.of(NoiseGeneratorSettings.OVERWORLD, NoiseGeneratorSettings.LARGE_BIOMES, NoiseGeneratorSettings.AMPLIFIED,
+                    NoiseGeneratorSettings.NETHER, NoiseGeneratorSettings.END, NoiseGeneratorSettings.CAVES, NoiseGeneratorSettings.FLOATING_ISLANDS)) {
+                @SuppressWarnings("unchecked")
+                ResourceKey<Object> k = (ResourceKey<Object>) id;
+                boolean replaced;
+                synchronized (local) {
+                    replaced = local.containsKey(k);
+                }
+                Object value = replaced ? null : vanillaValue(key, id.location());
+                if (value != null) all.register(k, value, RegistrationInfo.BUILT_IN);
+            }
+            synchronized (local) {
+                for (Map.Entry<ResourceKey<Object>, Object> e : local.entrySet()) all.register(e.getKey(), e.getValue(), RegistrationInfo.BUILT_IN);
+            }
+            return all;
+        }
+
         /**
          * {@code BIOME.get(key)}, {@code getOrThrow(key)} or {@code getOptional(key)} of one of the game's own biomes before a world exists: 1.16.5's
          * {@code WorldGenRegistries.BIOME} (and 1.18.2's/1.19.2's built-in registry) held vanilla's biomes while mods loaded; 1.21.1's biomes are data.
          * The biome from the game's worldgen bootstrap ({@link #vanillaValue}), whose id {@link #vanillaKeyOf} answers. BYG 1.3.5 writes its biome
-         * config from {@code BIOME.getKey(BIOME.getOrThrow(Biomes.BEACH))} at common setup, and the throw lost every one of its biomes' settings. Biomes
-         * only: an object of another registry handed out could be written into a mod's data whole where the old game wrote its id. Null for anything else.
+         * config from {@code BIOME.getKey(BIOME.getOrThrow(Biomes.BEACH))} at common setup, and the throw lost every one of its biomes' settings. Noise
+         * settings too (1.16/1.17 mods add their structures' spacing to {@code get(OVERWORLD).structureSettings()}). No other registry: an object handed out
+         * could be written into a mod's data whole where the old game wrote its id. Null for anything else.
          */
         @SuppressWarnings({"unchecked", "rawtypes"})
-        private Object vanillaBiomeBeforeWorld(Method method, Object[] args) {
-            if (!key.equals(Registries.BIOME) || args.length != 1) return null;
+        private Object vanillaEntryBeforeWorld(Method method, Object[] args) {
+            if (!key.equals(Registries.BIOME) && !key.equals(Registries.NOISE_SETTINGS) || args.length != 1) return null;
             String name = method.getName();
             if (!name.equals("get") && !name.equals("getOrThrow") && !name.equals("getOptional") && !name.equals("getValue")) return null;
             ResourceLocation id = args[0] instanceof ResourceKey<?> k && k.registry().equals(key.location()) ? k.location()
@@ -614,14 +696,14 @@ public final class BuiltinRegistries1192 {
             return method.getReturnType().isInstance(vanilla) ? vanilla : null;
         }
 
-        /** {@code getKey(value)} or {@code getResourceKey(value)} of one of the game's own objects {@link #vanillaValue} handed out: its id. Null otherwise. */
+        /** {@code getKey(value)} or {@code getResourceKey(value)} of one of the game's own objects read before a world ({@link #bootstrapName}): its id. Null otherwise. */
         @SuppressWarnings({"unchecked", "rawtypes"})
         private Object vanillaKeyOf(Method method, Object[] args) {
             if (args == null || args.length != 1 || args[0] instanceof ResourceKey<?> || args[0] instanceof ResourceLocation) return null;
             boolean getKey = method.getName().equals("getKey") && method.getReturnType() == ResourceLocation.class;
             boolean getResourceKey = method.getName().equals("getResourceKey") && method.getReturnType() == Optional.class;
             if (!getKey && !getResourceKey) return null;
-            ResourceLocation id = vanillaName(args[0]);
+            ResourceLocation id = bootstrapName(key, args[0]);
             if (id == null) return null;
             return getKey ? id : Optional.of(ResourceKey.create((ResourceKey) key, id));
         }
@@ -745,8 +827,8 @@ public final class BuiltinRegistries1192 {
             if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
                 try {
                     Class<?> minecraft = Class.forName("net.minecraft.client.Minecraft");
-                    instance = minecraft.getMethod("getInstance");
-                    connection = minecraft.getMethod("getConnection");
+                    instance = Declared.publicMethod(minecraft, "getInstance");
+                    connection = Declared.publicMethod(minecraft, "getConnection");
                     registryAccess = Class.forName("net.minecraft.client.multiplayer.ClientPacketListener").getMethod("registryAccess");
                 } catch (ReflectiveOperationException | LinkageError e) {
                     LOG.debug("No client registry access for 1.19.2 built-in registries: {}", e.toString());

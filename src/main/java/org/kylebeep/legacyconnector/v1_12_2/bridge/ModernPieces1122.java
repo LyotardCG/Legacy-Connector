@@ -31,7 +31,7 @@ public final class ModernPieces1122 {
     }
 
     public static net.minecraft.util.RandomSource random(Random rand) {
-        return net.minecraft.util.RandomSource.create(rand == null ? 0L : rand.nextLong());
+        return org.kylebeep.legacyconnector.core.worldgen.DrawnRandom.of(rand == null ? new Random(0L) : rand);
     }
 
     public static net.minecraft.world.level.block.Rotation rotation(legacyconnector.v1_12_2.net.minecraft.util.Rotation rotation) {

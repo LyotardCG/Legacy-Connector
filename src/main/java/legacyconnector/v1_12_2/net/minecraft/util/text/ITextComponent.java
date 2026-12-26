@@ -69,6 +69,7 @@ public interface ITextComponent extends Iterable<ITextComponent> {
             }
             if (c instanceof TextComponentTranslation t) {
                 o.addProperty("translate", t.getKey());
+                if (t.mcc$fallback != null) o.addProperty("fallback", t.mcc$fallback);
                 if (t.getFormatArgs() != null && t.getFormatArgs().length > 0) {
                     com.google.gson.JsonArray with = new com.google.gson.JsonArray();
                     for (Object arg : t.getFormatArgs()) {
@@ -114,6 +115,7 @@ public interface ITextComponent extends Iterable<ITextComponent> {
                 } else {
                     out = new TextComponentTranslation(key);
                 }
+                if (o.has("fallback")) ((TextComponentTranslation) out).mcc$fallback = o.get("fallback").getAsString();
             } else if (o.has("keybind")) {
                 out = new TextComponentKeybind(o.get("keybind").getAsString());
             } else if (o.has("score") && o.get("score").isJsonObject()) {

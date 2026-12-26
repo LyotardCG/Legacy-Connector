@@ -24,6 +24,18 @@ body:
     validations:
       required: true
 
+  - type: dropdown
+    id: when
+    attributes:
+      label: When does it happen?
+      options:
+        - "The game crashes or hangs while starting (before the main menu)"
+        - "The game crashes or hangs while playing (creating or loading a world, or later)"
+        - "No crash: something is missing, looks wrong or behaves wrong"
+        - "No crash: the game is slow or stutters"
+    validations:
+      required: true
+
   - type: textarea
     id: steps
     attributes:

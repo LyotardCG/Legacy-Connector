@@ -1,5 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.client.renderer.tileentity;
 
+import legacyconnector.v1_12_2.net.minecraft.tileentity.MobSpawnerBaseLogic;
 import legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityMobSpawner;
 import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
@@ -12,12 +13,23 @@ import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 public class TileEntityMobSpawnerRenderer extends TileEntitySpecialRenderer<TileEntityMobSpawner> {
     @Override
     public void render(TileEntityMobSpawner te, double x, double y, double z, float partialTicks, int destroyStage, float alpha) {
+        if (te == null || te.getWorld() == null || te.getPos() == null) return;
+        mcc$render(te.getSpawnerBaseLogic(), te.getWorld(), te.getPos(), x, y, z, partialTicks);
+    }
+
+    /** The mob alone, at the bottom centre of the block the caller has moved to (mods draw the spawner in a cart or an item with it). */
+    public static void renderMob(MobSpawnerBaseLogic logic, double x, double y, double z, float partialTicks) {
+        if (logic == null || logic.getSpawnerWorld() == null || logic.getSpawnerPosition() == null) return;
+        mcc$render(logic, logic.getSpawnerWorld(), logic.getSpawnerPosition(), -0.5D, 0.0D, -0.5D, partialTicks);
+    }
+
+    private static void mcc$render(MobSpawnerBaseLogic logic, legacyconnector.v1_12_2.net.minecraft.world.World world,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos p, double x, double y, double z, float partialTicks) {
         var pose = RenderContext.pose();
         var buffers = RenderContext.buffers();
-        if (te == null || pose == null || buffers == null || te.getWorld() == null || te.getPos() == null) return;
-        var level = te.getWorld().mcc$level();
-        var p = te.getPos();
-        var spawner = te.getSpawnerBaseLogic().mcc$modern();
+        if (pose == null || buffers == null) return;
+        var level = world.mcc$level();
+        var spawner = logic.mcc$modern();
         var entity = spawner.getOrCreateDisplayEntity(level, level.random, new net.minecraft.core.BlockPos(p.getX(), p.getY(), p.getZ()));
         if (entity == null) return;
         RenderContext.push();

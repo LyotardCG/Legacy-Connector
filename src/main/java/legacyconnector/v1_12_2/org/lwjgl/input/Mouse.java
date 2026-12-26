@@ -27,7 +27,15 @@ public class Mouse extends legacyconnector.v1_7_10.org.lwjgl.input.Mouse {
         return nativeCursor;
     }
 
+    private static boolean clipMouseCoordinatesToWindow = !Boolean.getBoolean("org.lwjgl.input.Mouse.allowNegativeMouseCoords");
+
+    /** Whether positions outside the window are cut to its edge. Only remembered: the game's window reports the position it has. */
+    public static boolean isClipMouseCoordinatesToWindow() {
+        return clipMouseCoordinatesToWindow;
+    }
+
     public static void setClipMouseCoordinatesToWindow(boolean clip) {
+        clipMouseCoordinatesToWindow = clip;
     }
 
     /** LWJGL 2 names BUTTON0 through BUTTON15, independent of the current device. */

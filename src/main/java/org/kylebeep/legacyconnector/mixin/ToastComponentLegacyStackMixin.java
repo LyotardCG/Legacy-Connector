@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * A 1.12.2 mod's own toast stack ({@code mc.toastGui = new MyGuiToast()}, {@link GuiToast#mcc$install}) replaces the modern one, as it
  * replaced the game's in 1.12.2: toasts the game adds enter that stack, lookups search it, and it is drawn in place of the modern stack.
- * No-ops while no such stack is installed.
+ * No-ops while no such stack is installed. The same place draws 1.8.9's achievement window while a mod shows one.
  */
 @Mixin(ToastComponent.class)
 public abstract class ToastComponentLegacyStackMixin {
@@ -37,6 +37,7 @@ public abstract class ToastComponentLegacyStackMixin {
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true, require = 0)
     private void legacyconnector$drawLegacyStack(GuiGraphics graphics, CallbackInfo ci) {
+        LegacyToasts1122.renderAchievementWindow(graphics); // 1.8.9 drew it with the HUD hidden too, so before the game asks for that
         GuiToast stack = GuiToast.mcc$installed();
         if (stack == null) return;
         LegacyToasts1122.renderInstalled(stack, graphics);

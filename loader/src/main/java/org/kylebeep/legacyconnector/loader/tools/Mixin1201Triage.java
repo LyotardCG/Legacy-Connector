@@ -41,7 +41,8 @@ import org.objectweb.asm.tree.MethodNode;
  * jar, or a comma-separated list (or {@code @file}, one entry per line or comma-separated) of jars and class directories: the merged jar plus the
  * layer's class folders for translated jars. The report ends with machine-readable lines
  * {@code @JAR <jar> <mixins> <checks> <unresolved> <refmapResolvable> <classesMissing> <droppedInjections> <droppedAt> <droppedClasses>} and
- * {@code @MISS <jar> <kind> <owner.name> <refmap-resolvable> <mcp: resolves|left|empty>}, read by {@code tools/compat/mixin_check_summary.py}.
+ * {@code @MISS <jar> <kind> <owner.name> <refmap-resolvable> <mcp: resolves|left|empty>} and {@code @NOCALL <jar> <mixin.handler> <injector>
+ * <owner.method> <@At target>} (the target exists, but the hooked 1.21.1 method does not use it (that often), so the injector finds no point), read by {@code tools/compat/mixin_check_summary.py}.
  */
 public final class Mixin1201Triage {
     private static final Set<String> INJECTORS = Set.of("Inject", "Redirect", "ModifyArg", "ModifyArgs", "ModifyVariable", "ModifyConstant", "ModifyExpressionValue",
@@ -51,6 +52,8 @@ public final class Mixin1201Triage {
     private record MC(String name, String sup, List<String> ifaces, Set<String> methods, Set<String> fields, Set<String> statics, Set<String> instances) {}
 
     private static final Map<String, MC> MC_INDEX = new HashMap<>();
+    /** class to (method name + descriptor to its instructions' targets as @At writes them, one entry per use) */
+    private static final Map<String, Map<String, List<String>>> USES = new HashMap<>();
     private static final Map<String, String> CLASS_RENAMES = new HashMap<>();
     /** owner + "." + name -> new name */
     private static final Map<String, String> MEMBER_RENAMES = new HashMap<>();
@@ -71,6 +74,8 @@ public final class Mixin1201Triage {
         final List<String> perJar = new ArrayList<>();
         /** static accessors and invokers of a member that 1.21.1 declares as an instance member (Mixin refuses them: "Accessor method is static but the target is not"; an instance accessor of a static member is accepted): key to count */
         final Map<String, Integer> staticMismatch = new TreeMap<>();
+        /** injectors whose @At target exists but is not used in the hooked 1.21.1 method: "owner.method at target" to count */
+        final Map<String, Integer> notCalled = new TreeMap<>();
     }
 
     public static void main(String[] args) throws Exception {
@@ -110,6 +115,8 @@ public final class Mixin1201Triage {
         st.missingClass.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).forEach(e -> out.append("  ").append(e.getValue()).append("  ").append(e.getKey()).append('\n'));
         out.append("\nstatic accessors/invokers of a 1.21.1 instance member (Mixin refuses them):\n");
         st.staticMismatch.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).forEach(e -> out.append("  ").append(e.getValue()).append("  ").append(e.getKey()).append('\n'));
+        out.append("\n@At targets the hooked 1.21.1 method does not use (a call the layer's own mixins add there counts as unused):\n");
+        st.notCalled.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).forEach(e -> out.append("  ").append(e.getValue()).append("  ").append(e.getKey()).append('\n'));
         out.append("\nunresolved members (owner.name):\n");
         st.missingMember.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).forEach(e -> out.append("  ").append(e.getValue()).append("  ").append(e.getKey()).append('\n'));
         out.append("\n");
@@ -168,7 +175,7 @@ public final class Mixin1201Triage {
 
     private static void index(InputStream in) throws IOException {
         ClassNode n = new ClassNode();
-        new ClassReader(in).accept(n, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        new ClassReader(in).accept(n, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         Set<String> ms = new HashSet<>();
         Set<String> fs = new HashSet<>();
         Set<String> st = new HashSet<>();
@@ -181,12 +188,50 @@ public final class Mixin1201Triage {
             fs.add(f.name);
             ((f.access & org.objectweb.asm.Opcodes.ACC_STATIC) != 0 ? st : inst).add("f:" + f.name);
         }
-        MC_INDEX.putIfAbsent(n.name, new MC(n.name, n.superName, n.interfaces, ms, fs, st, inst));
+        if (MC_INDEX.putIfAbsent(n.name, new MC(n.name, n.superName, n.interfaces, ms, fs, st, inst)) == null) USES.put(n.name, uses(n));
+    }
+
+    private static Map<String, List<String>> uses(ClassNode n) {
+        Map<String, List<String>> out = new HashMap<>();
+        for (MethodNode m : n.methods) {
+            List<String> l = new ArrayList<>();
+            for (var i : m.instructions) {
+                if (i instanceof org.objectweb.asm.tree.MethodInsnNode c) l.add(("L" + c.owner + ";" + c.name + c.desc).intern());
+                else if (i instanceof org.objectweb.asm.tree.FieldInsnNode f) l.add(("L" + f.owner + ";" + f.name + ":" + f.desc).intern());
+            }
+            out.put(m.name + m.desc, l);
+        }
+        return out;
+    }
+
+    /**
+     * The one hooked method of the targets that does not use {@code target} (an {@code @At} of kind INVOKE, INVOKE_ASSIGN or FIELD) as often as its ordinal
+     * asks, or null: some hooked method uses it, or none of the selectors names a method the targets declare (then the selector is the problem).
+     */
+    static String notCalled(List<String> targets, List<String> selectors, String target, int ordinal) {
+        String missing = null;
+        for (String t : targets) {
+            Map<String, List<String>> methods = USES.get(t);
+            if (methods == null) continue;
+            for (String s : selectors) {
+                String sel = s.startsWith("L") && s.indexOf(';') > 0 && (s.indexOf('(') < 0 || s.indexOf(';') < s.indexOf('(')) ? s.substring(s.indexOf(';') + 1) : s;
+                for (var e : methods.entrySet()) {
+                    if (sel.contains("(") ? !e.getKey().equals(sel) : !e.getKey().startsWith(sel + "(")) continue;
+                    // a target without a descriptor names every overload
+                    boolean whole = target.contains("(") || target.contains(":");
+                    long n = e.getValue().stream().filter(u -> whole ? u.equals(target) : u.startsWith(target + "(") || u.startsWith(target + ":")).count();
+                    if (n > Math.max(0, ordinal)) return null;
+                    missing = t + "." + e.getKey();
+                }
+            }
+        }
+        return missing;
     }
 
     /** Forgets the index and the tables (tests). */
     static void reset() {
         MC_INDEX.clear();
+        USES.clear();
         CLASS_RENAMES.clear();
         MEMBER_RENAMES.clear();
     }
@@ -546,6 +591,12 @@ public final class Mixin1201Triage {
                         Map<String, String> rm = refmaps.get(currentMixin);
                         String viaName = refmapMember(rm == null ? null : rm.get(target));
                         miss(st, "@At", o2 + "." + mn, viaName != null && !viaName.equals(mn) && hasMember(o2, viaName, isF));
+                    } else if (Set.of("INVOKE", "INVOKE_ASSIGN", "FIELD").contains(String.valueOf(stringValue(x, "value")))) {
+                        String unused = notCalled(targets, names, target, value(x, "ordinal") instanceof Integer o ? o : 0);
+                        if (unused != null) {
+                            st.notCalled.merge(unused + " at " + target, 1, Integer::sum);
+                            st.machine.add("@NOCALL\t" + currentJar + "\t" + currentMixin + "." + name + "\t" + an + "\t" + unused + "\t" + target);
+                        }
                     }
                 }
             }

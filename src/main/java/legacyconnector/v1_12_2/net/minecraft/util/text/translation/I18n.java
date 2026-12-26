@@ -15,7 +15,7 @@ public class I18n {
     public static String translateToLocal(String key) {
         String[] capture = CAPTURE.get();
         if (capture != null && capture[0] == null) capture[0] = key;
-        return localizedName.translateKey(key);
+        return org.kylebeep.legacyconnector.core.CodeNames.translated(key, localizedName.translateKey(key));
     }
 
     /**

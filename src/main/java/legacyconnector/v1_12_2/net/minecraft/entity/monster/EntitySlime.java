@@ -2,23 +2,56 @@ package legacyconnector.v1_12_2.net.minecraft.entity.monster;
 
 import static org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
 
+import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
+import legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase;
 import legacyconnector.v1_12_2.net.minecraft.entity.SharedMonsterAttributes;
+import legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIBase;
+import legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIFindEntityNearest;
+import legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIFindEntityNearestPlayer;
+import legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityMoveHelper;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
+import legacyconnector.v1_12_2.net.minecraft.entity.player.PlayerCapabilities;
+import legacyconnector.v1_12_2.net.minecraft.init.Items;
+import legacyconnector.v1_12_2.net.minecraft.init.MobEffects;
+import legacyconnector.v1_12_2.net.minecraft.item.Item;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter;
 import legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers;
 import legacyconnector.v1_12_2.net.minecraft.network.datasync.EntityDataManager;
+import legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateGround;
 import legacyconnector.v1_12_2.net.minecraft.util.DamageSource;
+import legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_12_2.net.minecraft.util.SoundEvent;
+import legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
+import legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTableList;
 import net.minecraft.sounds.SoundEvents;
 
 /** 1.12.2 slime: its size sets its health, speed, damage and box (a view reads and resizes the modern slime). */
 public class EntitySlime extends legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving implements IMob {
     public EntitySlime(World world) {
         super(world);
+        if (mcc$entity == null || mcc$hosted()) moveHelper = new SlimeMoveHelper(this); // a slime of the game keeps the game's
         setSize(0.51000005F, 0.51000005F);
+    }
+
+    @Override
+    protected void initEntityAI() {
+        tasks.addTask(1, new AISlimeFloat(this));
+        tasks.addTask(2, new AISlimeAttack(this));
+        tasks.addTask(3, new AISlimeFaceRandom(this));
+        tasks.addTask(5, new AISlimeHop(this));
+        targetTasks.addTask(1, new EntityAIFindEntityNearestPlayer(this));
+        targetTasks.addTask(3, new EntityAIFindEntityNearest(this, EntityIronGolem.class));
+    }
+
+    @Override
+    public boolean mcc$answers(String method) {
+        return switch (method) {
+            case "setDead", "jump", "applyEntityCollision" -> true;
+            default -> super.mcc$answers(method);
+        };
     }
 
     protected EntitySlime(net.minecraft.world.entity.LivingEntity modern) {
@@ -47,17 +80,20 @@ public class EntitySlime extends legacyconnector.v1_12_2.net.minecraft.entity.En
         if (mcc$entity == null || mcc$worldOverride != null || !(mcc$entity.level() instanceof net.minecraft.server.level.ServerLevel level)) {
             return super.getCanSpawnHere();
         }
-        if (getSlimeSize() != 1 && level.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) return false;
+        World world = mcc$get$world(this);
+        if (world.getWorldInfo().getTerrainType().handleSlimeSpawnReduction(rand, world)) return false; // a flat world has a quarter of them
+        if (level.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) return false;
         var pos = mcc$entity.blockPosition();
-        var random = level.getRandom();
-        if (level.getBiome(pos).is(net.minecraft.tags.BiomeTags.ALLOWS_SURFACE_SLIME_SPAWNS) && pos.getY() > 50 && pos.getY() < 70
-                && random.nextFloat() < 0.5F && random.nextFloat() < level.getMoonBrightness()
-                && level.getMaxLocalRawBrightness(pos) <= random.nextInt(8)) {
+        double y = mcc$y();
+        if (level.getBiome(pos).is(net.minecraft.tags.BiomeTags.ALLOWS_SURFACE_SLIME_SPAWNS) && y > 50.0D && y < 70.0D
+                && rand.nextFloat() < 0.5F && rand.nextFloat() < level.getMoonBrightness()
+                && level.getMaxLocalRawBrightness(pos) <= rand.nextInt(8)) {
             return super.getCanSpawnHere();
         }
+        if (rand.nextInt(10) != 0) return false;
         var chunk = new net.minecraft.world.level.ChunkPos(pos);
         boolean slimeChunk = net.minecraft.world.level.levelgen.WorldgenRandom.seedSlimeChunk(chunk.x, chunk.z, level.getSeed(), 987234911L).nextInt(10) == 0;
-        return slimeChunk && pos.getY() < 40 && random.nextInt(10) == 0 && super.getCanSpawnHere();
+        return slimeChunk && y < 40.0D && super.getCanSpawnHere();
     }
 
     private static final DataParameter<Integer> SLIME_SIZE = EntityDataManager.createKey(EntitySlime.class, DataSerializers.VARINT);
@@ -144,6 +180,130 @@ public class EntitySlime extends legacyconnector.v1_12_2.net.minecraft.entity.En
         e.mcc$wasOnGround = v;
     }
 
+    /** What a slime does besides living: it leaves in a peaceful world, and squashes, splashes and squishes where it lands. */
+    @Override
+    public void onUpdate() {
+        World world = mcc$get$world(this);
+        if (mcc$self() != null) {
+            super.onUpdate();
+            return;
+        }
+        if (!world.isRemote && world.getDifficulty() == legacyconnector.v1_12_2.net.minecraft.world.EnumDifficulty.PEACEFUL && getSlimeSize() > 0) {
+            mcc$set$isDead(this, true);
+        }
+        mcc$squishFactor += (mcc$squishAmount - mcc$squishFactor) * 0.5F;
+        mcc$prevSquishFactor = mcc$squishFactor;
+        super.onUpdate();
+        mcc$moved(world, mcc$get$onGround(this));
+    }
+
+    /** The part of {@link #onUpdate} after the slime has moved: it left the ground, or came back to it. */
+    final void mcc$moved(World world, boolean stands) {
+        if (stands && !mcc$wasOnGround) {
+            int size = spawnCustomParticles() ? 0 : getSlimeSize(); // a mod's slime that splashes its own way
+            for (int i = 0; i < size * 8; i++) {
+                float angle = rand.nextFloat() * ((float) Math.PI * 2.0F);
+                float far = rand.nextFloat() * 0.5F + 0.5F;
+                float dx = MathHelper.sin(angle) * size * 0.5F * far;
+                float dz = MathHelper.cos(angle) * size * 0.5F * far;
+                world.spawnParticle(getParticleType(), mcc$x() + dx, getEntityBoundingBox().minY, mcc$z() + dz, 0.0D, 0.0D, 0.0D);
+            }
+            playSound(getSquishSound(), getSoundVolume(), ((rand.nextFloat() - rand.nextFloat()) * 0.2F + 1.0F) / 0.8F);
+            mcc$squishAmount = -0.5F;
+        } else if (!stands && mcc$wasOnGround) {
+            mcc$squishAmount = 1.0F;
+        }
+        mcc$wasOnGround = stands;
+        alterSquishAmount();
+    }
+
+    /** The particle the slime leaves where it lands. */
+    protected EnumParticleTypes getParticleType() {
+        return EnumParticleTypes.SLIME;
+    }
+
+    /** Forge: true for a slime that makes its landing particles itself. */
+    protected boolean spawnCustomParticles() {
+        return false;
+    }
+
+    @Override
+    public void notifyDataManagerChange(DataParameter<?> key) {
+        if (SLIME_SIZE.equals(key) && mcc$self() == null) {
+            int size = getSlimeSize();
+            setSize(0.51000005F * size, 0.51000005F * size);
+            mcc$set$rotationYaw(this, mcc$get$rotationYawHead(this));
+            mcc$set$renderYawOffset(this, mcc$get$rotationYawHead(this));
+            if (isInWater() && rand.nextInt(20) == 0) doWaterSplashEffect();
+        }
+        super.notifyDataManagerChange(key);
+    }
+
+    /** A killed slime of more than the smallest size leaves two to four of half its size. A slime of the game does that by itself. */
+    @Override
+    public void setDead() {
+        int size = getSlimeSize();
+        World world = mcc$get$world(this);
+        if (mcc$self() == null && !world.isRemote && size > 1 && getHealth() <= 0.0F) {
+            int count = 2 + rand.nextInt(3);
+            for (int i = 0; i < count; i++) {
+                float dx = ((float) (i % 2) - 0.5F) * size / 4.0F;
+                float dz = ((float) (i / 2) - 0.5F) * size / 4.0F;
+                EntitySlime part = createInstance();
+                if (hasCustomName()) part.setCustomNameTag(getCustomNameTag());
+                if (isNoDespawnRequired()) part.enablePersistence();
+                part.setSlimeSize(size / 2, true);
+                part.setLocationAndAngles(mcc$x() + dx, mcc$y() + 0.5D, mcc$z() + dz, rand.nextFloat() * 360.0F, 0.0F);
+                world.spawnEntity(part);
+            }
+        }
+        super.setDead();
+    }
+
+    @Override
+    public void applyEntityCollision(Entity other) {
+        super.applyEntityCollision(other);
+        // a slime of the game did this in the line above
+        if (mcc$self() == null && other instanceof EntityIronGolem && canDamagePlayer()) dealDamage((EntityLivingBase) other);
+    }
+
+    @Override
+    public void onCollideWithPlayer(EntityPlayer player) {
+        if (canDamagePlayer()) dealDamage(player);
+    }
+
+    /** Hurts what it touches and sees. */
+    protected void dealDamage(EntityLivingBase victim) {
+        int size = getSlimeSize();
+        if (canEntityBeSeen(victim) && getDistanceSq(victim) < 0.6D * size * 0.6D * size
+                && victim.attackEntityFrom(DamageSource.causeMobDamage(this), getAttackStrength())) {
+            playSound(legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.ENTITY_SLIME_ATTACK, 1.0F, (rand.nextFloat() - rand.nextFloat()) * 0.2F + 1.0F);
+            applyEnchantments(this, victim);
+        }
+    }
+
+    @Override
+    protected float getSoundVolume() {
+        return 0.4F * getSlimeSize();
+    }
+
+    @Override
+    public int getVerticalFaceSpeed() {
+        return 0;
+    }
+
+    /** Always the same height, with no event and no Jump Boost. */
+    @Override
+    protected void jump() {
+        mcc$set$motionY(this, 0.41999998688697815D);
+        mcc$set$isAirBorne(this, true);
+    }
+
+    @Override
+    protected Item getDropItem() {
+        return getSlimeSize() == 1 ? Items.SLIME_BALL : null;
+    }
+
     /** Eases the squish back towards rest (each tick: 60% of it remains). */
     protected void alterSquishAmount() {
         mcc$set$squishAmount(this, mcc$get$squishAmount(this) * 0.6F);
@@ -218,15 +378,19 @@ public class EntitySlime extends legacyconnector.v1_12_2.net.minecraft.entity.En
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound tag) {
+    public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
-        if (mcc$self() == null) tag.setInteger("Size", getSlimeSize() - 1);
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
+        tag.setInteger("Size", getSlimeSize() - 1);
+        tag.setBoolean("wasOnGround", mcc$get$wasOnGround(this));
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
+    public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
-        if (mcc$self() == null) setSlimeSize(Math.max(tag.getInteger("Size") + 1, 1), false);
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
+        setSlimeSize(Math.max(tag.getInteger("Size"), 0) + 1, false);
+        mcc$set$wasOnGround(this, tag.getBoolean("wasOnGround"));
     }
 
     @Override
@@ -246,6 +410,162 @@ public class EntitySlime extends legacyconnector.v1_12_2.net.minecraft.entity.En
 
     @Override
     protected ResourceLocation getLootTable() {
-        return getSlimeSize() == 1 ? new ResourceLocation("minecraft", "entities/slime") : null;
+        return getSlimeSize() == 1 ? LootTableList.ENTITIES_SLIME : LootTableList.EMPTY;
+    }
+
+    /** Turns to its target and hops at it, for 300 ticks at most. */
+    static class AISlimeAttack extends EntityAIBase {
+        private final EntitySlime slime;
+        private int growTieredTimer;
+
+        public AISlimeAttack(EntitySlime slimeIn) {
+            this.slime = slimeIn;
+            setMutexBits(2);
+        }
+
+        private static boolean mayHit(EntityLivingBase target) {
+            return target != null && target.isEntityAlive()
+                    && !(target instanceof EntityPlayer player && PlayerCapabilities.mcc$get$disableDamage(EntityPlayer.mcc$get$capabilities(player)));
+        }
+
+        @Override
+        public boolean shouldExecute() {
+            return mayHit(slime.getAttackTarget());
+        }
+
+        @Override
+        public void startExecuting() {
+            growTieredTimer = 300;
+            super.startExecuting();
+        }
+
+        @Override
+        public boolean shouldContinueExecuting() {
+            return mayHit(slime.getAttackTarget()) && --growTieredTimer > 0;
+        }
+
+        @Override
+        public void updateTask() {
+            slime.faceEntity(slime.getAttackTarget(), 10.0F, 10.0F);
+            ((SlimeMoveHelper) slime.getMoveHelper()).setDirection(mcc$get$rotationYaw(slime), slime.canDamagePlayer());
+        }
+    }
+
+    /** Looks another way every two to five seconds. */
+    static class AISlimeFaceRandom extends EntityAIBase {
+        private final EntitySlime slime;
+        private float chosenDegrees;
+        private int nextRandomizeTime;
+
+        public AISlimeFaceRandom(EntitySlime slimeIn) {
+            this.slime = slimeIn;
+            setMutexBits(2);
+        }
+
+        @Override
+        public boolean shouldExecute() {
+            return slime.getAttackTarget() == null
+                    && (mcc$get$onGround(slime) || slime.isInWater() || slime.isInLava() || slime.isPotionActive(MobEffects.LEVITATION));
+        }
+
+        @Override
+        public void updateTask() {
+            if (--nextRandomizeTime <= 0) {
+                nextRandomizeTime = 40 + slime.getRNG().nextInt(60);
+                chosenDegrees = slime.getRNG().nextInt(360);
+            }
+            ((SlimeMoveHelper) slime.getMoveHelper()).setDirection(chosenDegrees, false);
+        }
+    }
+
+    static class AISlimeFloat extends EntityAIBase {
+        private final EntitySlime slime;
+
+        public AISlimeFloat(EntitySlime slimeIn) {
+            this.slime = slimeIn;
+            setMutexBits(5);
+            ((PathNavigateGround) slimeIn.getNavigator()).setCanSwim(true);
+        }
+
+        @Override
+        public boolean shouldExecute() {
+            return slime.isInWater() || slime.isInLava();
+        }
+
+        @Override
+        public void updateTask() {
+            if (slime.getRNG().nextFloat() < 0.8F) slime.getJumpHelper().setJumping();
+            ((SlimeMoveHelper) slime.getMoveHelper()).setSpeed(1.2D);
+        }
+    }
+
+    static class AISlimeHop extends EntityAIBase {
+        private final EntitySlime slime;
+
+        public AISlimeHop(EntitySlime slimeIn) {
+            this.slime = slimeIn;
+            setMutexBits(5);
+        }
+
+        @Override
+        public boolean shouldExecute() {
+            return true;
+        }
+
+        @Override
+        public void updateTask() {
+            ((SlimeMoveHelper) slime.getMoveHelper()).setSpeed(1.0D);
+        }
+    }
+
+    /** Moves by jumps, towards where the slime looks. */
+    static class SlimeMoveHelper extends EntityMoveHelper {
+        private float yRot;
+        private int jumpDelay;
+        private final EntitySlime slime;
+        private boolean isAggressive;
+
+        public SlimeMoveHelper(EntitySlime slimeIn) {
+            super(slimeIn);
+            this.slime = slimeIn;
+            this.yRot = 180.0F * mcc$get$rotationYaw(slimeIn) / (float) Math.PI;
+        }
+
+        public void setDirection(float direction, boolean aggressive) {
+            this.yRot = direction;
+            this.isAggressive = aggressive;
+        }
+
+        public void setSpeed(double speedIn) {
+            this.speed = speedIn;
+            this.action = Action.MOVE_TO;
+        }
+
+        @Override
+        public void onUpdateMoveHelper() {
+            mcc$set$rotationYaw(slime, limitAngle(mcc$get$rotationYaw(slime), yRot, 90.0F));
+            mcc$set$rotationYawHead(slime, mcc$get$rotationYaw(slime));
+            mcc$set$renderYawOffset(slime, mcc$get$rotationYaw(slime));
+            if (action != Action.MOVE_TO) {
+                slime.setMoveForward(0.0F);
+                return;
+            }
+            action = Action.WAIT;
+            float pace = (float) (speed * slime.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).getAttributeValue());
+            slime.setAIMoveSpeed(pace);
+            if (!mcc$get$onGround(slime)) return;
+            if (jumpDelay-- <= 0) {
+                jumpDelay = slime.getJumpDelay();
+                if (isAggressive) jumpDelay /= 3;
+                slime.getJumpHelper().setJumping();
+                if (slime.makesSoundOnJump()) {
+                    slime.playSound(slime.getJumpSound(), slime.getSoundVolume(), ((slime.getRNG().nextFloat() - slime.getRNG().nextFloat()) * 0.2F + 1.0F) * 0.8F);
+                }
+            } else {
+                mcc$set$moveStrafing(slime, 0.0F);
+                mcc$set$moveForward(slime, 0.0F);
+                slime.setAIMoveSpeed(0.0F);
+            }
+        }
     }
 }

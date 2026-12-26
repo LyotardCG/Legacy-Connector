@@ -1,0 +1,2 @@
+# The one mod of b173-content that is on Modrinth. Not covered: marsmod, Tropicraft, Fossil, Baby Animals and Zeppelin, and all of them together.
+b1.7.3 EquivalentExchange_Forge_3.55

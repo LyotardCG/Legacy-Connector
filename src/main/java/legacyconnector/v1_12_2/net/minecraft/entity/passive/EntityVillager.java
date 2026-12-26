@@ -36,8 +36,41 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
     private EntityPlayer buyingPlayer;
     protected MerchantRecipeList buyingList;
     private final InventoryBasic villagerInventory = new InventoryBasic("Items", false, 8);
+    private int mcc$careerId;
+    private int mcc$careerLevel;
+    /** Phantom fields: {@link #mcc$get$careerId}, {@link #mcc$get$careerLevel}. */
+    @Deprecated
     private int careerId;
+    @Deprecated
     private int careerLevel;
+
+    /** The career by its place in the profession, from 1 (0: none yet). */
+    public static int mcc$get$careerId(EntityVillager self) {
+        var v = self.mcc$villager();
+        if (v == null) return self.mcc$careerId;
+        var career = org.kylebeep.legacyconnector.v1_12_2.entity.Professions1122.career(v);
+        return career == null ? 0 : career.getId() + 1;
+    }
+
+    public static void mcc$set$careerId(EntityVillager self, int id) {
+        self.mcc$careerId = id;
+        var v = self.mcc$villager();
+        if (v == null) return;
+        var profession = org.kylebeep.legacyconnector.v1_12_2.entity.Professions1122.legacy(v.getVillagerData().getProfession());
+        if (profession != null) org.kylebeep.legacyconnector.v1_12_2.entity.Professions1122.career(v, id <= 0 ? null : profession.getCareer(id - 1));
+    }
+
+    /** How many levels of the career's trades the villager offers. */
+    public static int mcc$get$careerLevel(EntityVillager self) {
+        var v = self.mcc$villager();
+        return v == null ? self.mcc$careerLevel : v.getVillagerData().getLevel();
+    }
+
+    public static void mcc$set$careerLevel(EntityVillager self, int level) {
+        self.mcc$careerLevel = level;
+        var v = self.mcc$villager();
+        if (v != null) v.setVillagerData(v.getVillagerData().setLevel(Math.max(1, Math.min(5, level))));
+    }
 
     public EntityVillager(World world) {
         this(world, 0);
@@ -49,10 +82,28 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
         // legacy EntityJoinWorldEvent handler sees villagers loaded from disk or just spawned), so "not added yet" does not mean new
         if (!mcc$existingNativeView()) setProfession(professionId);
         setSize(0.6F, 1.95F);
+        if (mcc$villager() == null) {
+            if (getNavigator() instanceof legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateGround ground) ground.setBreakDoors(true);
+            setCanPickUpLoot(true);
+        }
     }
 
     protected EntityVillager(net.minecraft.world.entity.LivingEntity modern) {
         super(modern);
+    }
+
+    /** Phantom: the ticks until the villager looks for its village again. The game's villagers have no such timer (points of interest took over), so this
+     * holds only what a mod writes. */
+    @Deprecated
+    public int randomTickDivider;
+    private int mcc$local_randomTickDivider;
+
+    public static int mcc$get$randomTickDivider(EntityVillager e) {
+        return e.mcc$local_randomTickDivider;
+    }
+
+    public static void mcc$set$randomTickDivider(EntityVillager e, int v) {
+        e.mcc$local_randomTickDivider = v;
     }
 
     protected net.minecraft.world.entity.npc.Villager mcc$villager() {
@@ -69,7 +120,11 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
             case 3 -> net.minecraft.world.entity.npc.VillagerProfession.ARMORER;
             case 4 -> net.minecraft.world.entity.npc.VillagerProfession.BUTCHER;
             case 5 -> net.minecraft.world.entity.npc.VillagerProfession.NITWIT;
-            default -> net.minecraft.world.entity.npc.VillagerProfession.NONE;
+            default -> {
+                var profession = id < 0 ? null : legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.getById(id);
+                var modern = profession == null ? null : org.kylebeep.legacyconnector.v1_12_2.entity.Professions1122.modern(profession);
+                yield modern != null ? modern : net.minecraft.world.entity.npc.VillagerProfession.NONE;
+            }
         };
     }
 
@@ -82,6 +137,8 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
                 || p == net.minecraft.world.entity.npc.VillagerProfession.TOOLSMITH) return 3;
         if (p == net.minecraft.world.entity.npc.VillagerProfession.BUTCHER || p == net.minecraft.world.entity.npc.VillagerProfession.LEATHERWORKER) return 4;
         if (p == net.minecraft.world.entity.npc.VillagerProfession.NITWIT) return 5;
+        var legacy = org.kylebeep.legacyconnector.v1_12_2.entity.Professions1122.legacy(p);
+        if (legacy != null) return legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.getId(legacy);
         return 0;
     }
 
@@ -95,9 +152,26 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
         var v = mcc$villager();
         if (v != null) {
             v.setVillagerData(v.getVillagerData().setProfession(mcc$modernProfession(professionId)));
+            org.kylebeep.legacyconnector.core.entity.LegacyProfessions.keep(v);
             return;
         }
         dataManager.set(PROFESSION, professionId);
+        mcc$professionSet(professionId);
+    }
+
+    /** Forge's profession behind the number; kept, as {@link #setProfession(VillagerProfession)} is told of each change once. */
+    private legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.VillagerProfession prof;
+
+    private void mcc$professionSet(int id) {
+        var profession = legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.getById(id);
+        if (profession == null) prof = null;
+        else if (profession != getProfessionForge()) setProfession(profession);
+    }
+
+    @Override
+    public void notifyDataManagerChange(DataParameter<?> key) {
+        super.notifyDataManagerChange(key);
+        if (PROFESSION.equals(key) && mcc$villager() == null) mcc$professionSet(dataManager.get(PROFESSION));
     }
 
     public int getProfession() {
@@ -109,14 +183,18 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
 
     /** Forge: the profession as a registry entry (a vanilla one for vanilla ids). */
     public legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.VillagerProfession getProfessionForge() {
+        if (mcc$villager() == null && prof != null) return prof;
         var profession = legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.getById(getProfession());
+        if (mcc$villager() == null) prof = profession;
         return profession != null ? profession : legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.getById(0);
     }
 
     public void setProfession(legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.VillagerProfession profession) {
         if (profession == null) return;
         int id = legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.getId(profession);
-        if (id >= 0) setProfession(id);
+        if (id < 0) return;
+        prof = profession;
+        setProfession(id);
     }
 
     /** Adds the trades of the next career level (1.12's populateBuyingList; a modern villager levels up by itself). */
@@ -124,12 +202,15 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
         if (mcc$villager() != null) return;
         var profession = getProfessionForge();
         if (profession == null) return;
-        if (careerId == 0) careerId = profession.getRandomCareer(rand) + 1;
-        var career = profession.getCareer(careerId - 1);
+        if (mcc$careerId == 0 || mcc$careerLevel == 0) {
+            mcc$careerId = profession.getRandomCareer(rand) + 1;
+            mcc$careerLevel = 0;
+        }
+        var career = profession.getCareer(mcc$careerId - 1);
         if (career == null) return;
         if (buyingList == null) buyingList = new MerchantRecipeList();
-        var trades = career.getTrades(careerLevel);
-        ++careerLevel;
+        var trades = career.getTrades(mcc$careerLevel);
+        ++mcc$careerLevel;
         if (trades != null) for (ITradeList t : trades) t.addMerchantRecipe(this, buyingList, rand);
     }
 
@@ -140,13 +221,203 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
         tasks.addTask(0, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAISwimming(this));
         tasks.addTask(1, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAvoidEntity(this,
                 legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityZombie.class, 8.0F, 0.6D, 0.6D));
+        tasks.addTask(1, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAvoidEntity(this, legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityEvoker.class, 12.0F, 0.8D, 0.8D));
+        tasks.addTask(1, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAvoidEntity(this, legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityVindicator.class, 8.0F, 0.8D, 0.8D));
+        tasks.addTask(1, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAvoidEntity(this, legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityVex.class, 8.0F, 0.6D, 0.6D));
+        tasks.addTask(1, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAITradePlayer(this));
+        tasks.addTask(1, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAILookAtTradePlayer(this));
         tasks.addTask(2, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIMoveIndoors(this));
         tasks.addTask(3, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIRestrictOpenDoor(this));
         tasks.addTask(4, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIOpenDoor(this, true));
         tasks.addTask(5, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIMoveTowardsRestriction(this, 0.6D));
+        tasks.addTask(6, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIVillagerMate(this));
+        tasks.addTask(7, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIFollowGolem(this));
         tasks.addTask(9, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWatchClosest2(this, EntityPlayer.class, 3.0F, 1.0F));
+        tasks.addTask(9, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIVillagerInteract(this));
         tasks.addTask(9, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWanderAvoidWater(this, 0.6D));
         tasks.addTask(10, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWatchClosest(this, legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving.class, 8.0F));
+    }
+
+    private boolean areAdditionalTasksSet;
+
+    /** Once, when it is spawned or loaded: children play, farmers farm. */
+    private void setAdditionalAItasks() {
+        if (areAdditionalTasksSet || mcc$villager() != null) return;
+        areAdditionalTasksSet = true;
+        if (isChild()) tasks.addTask(8, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIPlay(this, 0.32D));
+        else if (getProfession() == 0) tasks.addTask(6, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIHarvestFarmland(this, 0.6D));
+    }
+
+    @Override
+    protected void onGrowingAdult() {
+        if (mcc$villager() == null && getProfession() == 0) tasks.addTask(8, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIHarvestFarmland(this, 0.6D));
+        super.onGrowingAdult();
+    }
+
+    private legacyconnector.v1_12_2.net.minecraft.village.Village village;
+    private boolean isLookingForHome;
+    private java.util.UUID lastBuyingPlayer;
+
+    /** It keeps to its village, which it looks for every 70 to 119 ticks, and restocks its trades some time after a trade. */
+    @Override
+    protected void updateAITasks() {
+        if (mcc$villager() != null) {
+            super.updateAITasks();
+            return;
+        }
+        World world = mcc$get$world(this);
+        if (--mcc$local_randomTickDivider <= 0) {
+            BlockPos pos = new BlockPos(this);
+            world.getVillageCollection().addToVillagerPositionList(pos);
+            mcc$local_randomTickDivider = 70 + rand.nextInt(50);
+            village = world.getVillageCollection().getNearestVillage(pos, 32);
+            if (village == null) detachHome();
+            else {
+                setHomePosAndDistance(village.getCenter(), village.getVillageRadius());
+                if (isLookingForHome) {
+                    isLookingForHome = false;
+                    village.setDefaultPlayerReputation(5);
+                }
+            }
+        }
+        if (!isTrading() && timeUntilReset > 0 && --timeUntilReset <= 0) {
+            if (needsInitilization) {
+                if (buyingList != null) {
+                    for (MerchantRecipe recipe : buyingList) {
+                        if (recipe.isRecipeDisabled()) recipe.increaseMaxTradeUses(rand.nextInt(6) + rand.nextInt(6) + 2);
+                    }
+                }
+                populateBuyingList();
+                needsInitilization = false;
+                if (village != null && lastBuyingPlayer != null) {
+                    world.setEntityState(this, (byte) 14);
+                    village.modifyPlayerReputation(lastBuyingPlayer, 1);
+                }
+            }
+            addPotionEffect(new legacyconnector.v1_12_2.net.minecraft.potion.PotionEffect(legacyconnector.v1_12_2.net.minecraft.init.MobEffects.REGENERATION, 200, 0));
+        }
+        super.updateAITasks();
+    }
+
+    /** Its village remembers who hurt it; a player loses reputation there (three times as much for a child). */
+    @Override
+    public void setRevengeTarget(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase target) {
+        super.setRevengeTarget(target);
+        if (mcc$villager() != null || village == null || target == null) return;
+        village.addOrRenewAgressor(target);
+        if (target instanceof EntityPlayer) {
+            village.modifyPlayerReputation(target.getUniqueID(), isChild() ? -3 : -1);
+            if (isEntityAlive()) mcc$get$world(this).setEntityState(this, (byte) 13);
+        }
+    }
+
+    @Override
+    public void onDeath(DamageSource cause) {
+        if (mcc$villager() == null && village != null) {
+            var killer = cause.getTrueSource();
+            if (killer instanceof EntityPlayer) village.modifyPlayerReputation(killer.getUniqueID(), -2);
+            else if (killer instanceof legacyconnector.v1_12_2.net.minecraft.entity.monster.IMob) village.endMatingSeason();
+            else if (killer == null && mcc$get$world(this).getClosestPlayerToEntity(this, 16.0D) != null) village.endMatingSeason();
+        }
+        super.onDeath(cause);
+    }
+
+    /** In 1.12.2 a villager is named after its career. */
+    @Override
+    public legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent getDisplayName() {
+        if (mcc$villager() != null) return super.getDisplayName();
+        var team = getTeam();
+        String custom = getCustomNameTag();
+        legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent name;
+        if (custom != null && !custom.isEmpty()) {
+            name = new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString(
+                    legacyconnector.v1_12_2.net.minecraft.scoreboard.ScorePlayerTeam.formatPlayerName(team, custom));
+        } else {
+            if (buyingList == null) populateBuyingList();
+            var career = getProfessionForge().getCareer(mcc$careerId - 1);
+            if (career == null) return super.getDisplayName();
+            name = new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentTranslation("entity.Villager." + career.getName());
+            if (team != null) name.getStyle().setColor(team.getColor());
+        }
+        name.getStyle().setHoverEvent(getHoverEvent());
+        name.getStyle().setInsertion(getCachedUniqueIdString());
+        return name;
+    }
+
+    @Override
+    public void handleStatusUpdate(byte id) {
+        var particle = mcc$villager() != null ? null : switch (id) {
+            case 12 -> legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.HEART;
+            case 13 -> legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.VILLAGER_ANGRY;
+            case 14 -> legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.VILLAGER_HAPPY;
+            default -> null;
+        };
+        if (particle == null) {
+            super.handleStatusUpdate(id);
+            return;
+        }
+        float width = mcc$get$width(this), height = mcc$get$height(this);
+        for (int i = 0; i < 5; ++i) {
+            double x = rand.nextGaussian() * 0.02D, y = rand.nextGaussian() * 0.02D, z = rand.nextGaussian() * 0.02D;
+            mcc$get$world(this).spawnParticle(particle, mcc$x() + rand.nextFloat() * width * 2.0F - width, mcc$y() + 1.0D + rand.nextFloat() * height,
+                    mcc$z() + rand.nextFloat() * width * 2.0F - width, x, y, z);
+        }
+    }
+
+    /** At its next village the players' reputation starts at 5 (set for the villagers a village is made with). */
+    public void setLookingForHome() {
+        isLookingForHome = true;
+    }
+
+    /** Lightning makes it a witch. */
+    @Override
+    public void onStruckByLightning(legacyconnector.v1_12_2.net.minecraft.entity.effect.EntityLightningBolt bolt) {
+        if (mcc$villager() != null) {
+            super.onStruckByLightning(bolt);
+            return;
+        }
+        World world = mcc$get$world(this);
+        if (world.isRemote || mcc$get$isDead(this)) return;
+        var witch = new legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityWitch(world);
+        witch.setLocationAndAngles(mcc$x(), mcc$y(), mcc$z(), mcc$get$rotationYaw(this), mcc$get$rotationPitch(this));
+        witch.onInitialSpawn(world.getDifficultyForLocation(new BlockPos(witch)), null);
+        witch.setNoAI(isAIDisabled());
+        if (hasCustomName()) {
+            witch.setCustomNameTag(getCustomNameTag());
+            witch.setAlwaysRenderNameTag(getAlwaysRenderNameTag());
+        }
+        world.spawnEntity(witch);
+        setDead();
+    }
+
+    /** It gathers food and seeds into its inventory. */
+    @Override
+    protected void updateEquipmentIfNeeded(legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem itemEntity) {
+        if (mcc$villager() != null) {
+            super.updateEquipmentIfNeeded(itemEntity);
+            return;
+        }
+        ItemStack stack = itemEntity.getItem();
+        if (!canVillagerPickupItem(stack.getItem())) return;
+        ItemStack rest = villagerInventory.addItem(stack);
+        if (rest.isEmpty()) itemEntity.setDead();
+        else stack.setCount(rest.getCount());
+    }
+
+    private boolean canVillagerPickupItem(Item item) {
+        Object modern = item.mcc$modern;
+        return modern == net.minecraft.world.item.Items.BREAD || modern == net.minecraft.world.item.Items.POTATO || modern == net.minecraft.world.item.Items.CARROT
+                || modern == net.minecraft.world.item.Items.WHEAT || modern == net.minecraft.world.item.Items.WHEAT_SEEDS
+                || modern == net.minecraft.world.item.Items.BEETROOT || modern == net.minecraft.world.item.Items.BEETROOT_SEEDS;
+    }
+
+    @Override
+    public boolean replaceItemInInventory(int slot, ItemStack stack) {
+        if (super.replaceItemInInventory(slot, stack)) return true;
+        int own = slot - 300;
+        if (mcc$villager() != null || own < 0 || own >= villagerInventory.getSizeInventory()) return false;
+        villagerInventory.setInventorySlotContents(own, stack);
+        return true;
     }
 
     @Override
@@ -178,13 +449,17 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
     }
 
     /**
-     * Forge: the villager's spawn set-up. With {@code forgeCheck} a new villager takes a random profession first; then the living
-     * set-up and its trades.
+     * Forge: the villager's spawn set-up. After the living set-up a villager takes a random profession ({@code forgeCheck}: not one that
+     * was a zombie), then its work and its trades.
      */
     public legacyconnector.v1_12_2.net.minecraft.entity.IEntityLivingData finalizeMobSpawn(legacyconnector.v1_12_2.net.minecraft.world.DifficultyInstance difficulty,
             legacyconnector.v1_12_2.net.minecraft.entity.IEntityLivingData data, boolean forgeCheck) {
         data = super.onInitialSpawn(difficulty, data);
-        if (forgeCheck && mcc$gameVillager() == null) setProfession(getRNG().nextInt(6));
+        if (forgeCheck) {
+            World world = mcc$get$world(this);
+            legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.setRandomProfession(this, world == null ? getRNG() : world.rand);
+        }
+        setAdditionalAItasks();
         if (mcc$gameVillager() == null) {
             try {
                 populateBuyingList();
@@ -279,19 +554,18 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
         var v = mcc$gameVillager();
         if (v != null) return v.canBreed();
         if (!mcc$willingToMate && updateFirst && mcc$hasEnoughItems(1)) {
-            for (int i = 0; i < villagerInventory.getSizeInventory(); ++i) {
+            for (int i = 0; i < villagerInventory.getSizeInventory() && !mcc$willingToMate; ++i) {
                 ItemStack stack = villagerInventory.getStackInSlot(i);
                 Object item = mcc$modernItem(stack);
                 if (item == null) continue;
                 int cost = item == net.minecraft.world.item.Items.BREAD ? 3 : item == net.minecraft.world.item.Items.POTATO
-                        || item == net.minecraft.world.item.Items.CARROT || item == net.minecraft.world.item.Items.BEETROOT ? 12 : 0;
+                        || item == net.minecraft.world.item.Items.CARROT ? 12 : 0;
                 if (cost > 0 && stack.getCount() >= cost) {
-                    stack.shrink(cost);
-                    if (stack.isEmpty()) villagerInventory.setInventorySlotContents(i, ItemStack.EMPTY);
-                    break;
+                    villagerInventory.decrStackSize(i, cost);
+                    mcc$get$world(this).setEntityState(this, (byte) 18);
+                    mcc$willingToMate = true;
                 }
             }
-            mcc$willingToMate = true;
         }
         return mcc$willingToMate;
     }
@@ -307,7 +581,9 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
 
     @Override
     public EntityVillager createChild(EntityAgeable ageable) {
-        EntityVillager child = new EntityVillager(mcc$get$world(this));
+        World world = mcc$get$world(this);
+        EntityVillager child = new EntityVillager(world);
+        child.onInitialSpawn(world.getDifficultyForLocation(new BlockPos(child)), null);
         return child;
     }
 
@@ -349,8 +625,7 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
             return list;
         }
         if (buyingList == null) populateBuyingList();
-        if (buyingList == null) buyingList = new MerchantRecipeList();
-        return buyingList;
+        return legacyconnector.v1_12_2.net.minecraftforge.event.ForgeEventFactory.listTradeOffers(this, player, buyingList);
     }
 
     @Override
@@ -368,16 +643,22 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
         if (recipe == null) return;
         recipe.incrementToolUses();
         livingSoundTime = -getTalkInterval();
+        playSound(legacy(SoundEvents.VILLAGER_YES), getSoundVolume(), getSoundPitch());
+        int xp = 3 + rand.nextInt(4);
         if (recipe.getToolUses() == 1 || rand.nextInt(5) == 0) {
             timeUntilReset = 40;
             needsInitilization = true;
+            setIsWillingToMate(true);
+            lastBuyingPlayer = buyingPlayer == null ? null : buyingPlayer.getUniqueID();
+            xp += 5;
         }
         if (recipe.getItemToBuy().getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.EMERALD) wealth += recipe.getItemToBuy().getCount();
-        playSound(legacy(SoundEvents.VILLAGER_YES), getSoundVolume(), getSoundPitch());
         var m = mcc$entity;
         if (recipe.getRewardsExp() && m != null && !m.level().isClientSide()) {
-            int xp = 3 + rand.nextInt(4);
             m.level().addFreshEntity(new net.minecraft.world.entity.ExperienceOrb(m.level(), m.getX(), m.getY() + 0.5D, m.getZ(), xp));
+        }
+        if (buyingPlayer instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP buyer) {
+            legacyconnector.v1_12_2.net.minecraft.advancements.CriteriaTriggers.VILLAGER_TRADE.trigger(buyer, this, recipe.getItemToSell());
         }
     }
 
@@ -396,7 +677,7 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
 
     @Override
     public BlockPos getPos() {
-        return getPosition();
+        return new BlockPos(this);
     }
 
     /** Right-click: trading with a villager that has trades (a view opens the modern villager's own screen). */
@@ -404,9 +685,15 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
     protected boolean processInteract(EntityPlayer player, EnumHand hand) {
         if (mcc$villager() != null) return super.processInteract(player, hand);
         ItemStack held = player.getHeldItem(hand);
-        if (held.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.NAME_TAG) return super.processInteract(player, hand);
-        if (isEntityAlive() && !isTrading() && !isChild() && !player.isSneaking()) {
-            if (mcc$entity != null && !mcc$entity.level().isClientSide() && !getRecipes(player).isEmpty()) {
+        if (held.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.NAME_TAG) {
+            held.interactWithEntity(player, this, hand);
+            return true;
+        }
+        if (!holdingSpawnEggOfClass(held, getClass()) && isEntityAlive() && !isTrading() && !isChild() && !player.isSneaking()) {
+            if (buyingList == null) populateBuyingList();
+            if (hand == EnumHand.MAIN_HAND) player.addStat(legacyconnector.v1_12_2.net.minecraft.stats.StatList.TALKED_TO_VILLAGER);
+            if (buyingList == null || buyingList.isEmpty()) return super.processInteract(player, hand);
+            if (!mcc$get$world(this).isRemote) {
                 setCustomer(player);
                 player.displayVillagerTradeGui(this);
             }
@@ -416,12 +703,15 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound tag) {
+    public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
-        if (mcc$villager() != null) return;
+        if (mcc$villager() != null && mcc$ownTag(tag)) return;
         tag.setInteger("Profession", getProfession());
-        tag.setInteger("Career", careerId);
-        tag.setInteger("CareerLevel", careerLevel);
+        tag.setString("ProfessionName", getProfessionForge().getRegistryName().toString());
+        tag.setInteger("Riches", wealth);
+        tag.setInteger("Career", mcc$get$careerId(this));
+        tag.setInteger("CareerLevel", mcc$get$careerLevel(this));
+        tag.setBoolean("Willing", getIsWillingToMate(false));
         if (buyingList != null) tag.setTag("Offers", buyingList.getRecipiesAsTags());
         var items = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagList();
         for (int i = 0; i < villagerInventory.getSizeInventory(); ++i) {
@@ -432,18 +722,27 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
+    public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
-        if (mcc$villager() != null) return;
+        if (mcc$villager() != null && mcc$ownTag(tag)) return;
         setProfession(tag.getInteger("Profession"));
-        careerId = tag.getInteger("Career");
-        careerLevel = tag.getInteger("CareerLevel");
+        if (tag.hasKey("ProfessionName")) {
+            var name = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(tag.getString("ProfessionName"));
+            var profession = legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.ForgeRegistries.VILLAGER_PROFESSIONS.getValue(name);
+            setProfession(profession instanceof legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.VillagerProfession known ? known : legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.getById(0));
+        }
+        wealth = tag.getInteger("Riches");
+        mcc$set$careerId(this, tag.getInteger("Career"));
+        mcc$set$careerLevel(this, tag.getInteger("CareerLevel"));
+        setIsWillingToMate(tag.getBoolean("Willing"));
         if (tag.hasKey("Offers", 10)) buyingList = new MerchantRecipeList(tag.getCompoundTag("Offers"));
         var items = tag.getTagList("Inventory", 10);
         for (int i = 0; i < items.tagCount(); ++i) {
             ItemStack s = new ItemStack(items.getCompoundTagAt(i));
             if (!s.isEmpty()) villagerInventory.addItem(s);
         }
+        if (mcc$villager() == null) setCanPickUpLoot(true);
+        setAdditionalAItasks();
     }
 
     @Override
@@ -463,7 +762,7 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
 
     @Override
     protected legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation getLootTable() {
-        return null;
+        return legacyconnector.v1_12_2.net.minecraft.world.storage.loot.LootTableList.ENTITIES_VILLAGER;
     }
 
     @Override

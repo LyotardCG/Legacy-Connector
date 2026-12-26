@@ -131,7 +131,41 @@ class Display18Test {
     @Test void elementsWithoutGuiGetTheBase() {
         JsonObject m = json("{\"elements\":[],\"display\":{\"thirdperson\":{\"scale\":[0.375,0.375,0.375]}}}");
         assertTrue(Assets1122.convertDisplay18(m, true, p -> null));
-        assertArrayEquals(new double[] {30, 225, 0}, arr(m.getAsJsonObject("display").getAsJsonObject("gui"), "rotation"), 0.01);
+        assertRotation(new double[] {30, 225, 0}, arr(m.getAsJsonObject("display").getAsJsonObject("gui"), "rotation"), 0.001);
+    }
+
+    private static void assertTransform(JsonObject t, double[] rotation, double[] translation, double scale) {
+        assertRotation(rotation, arr(t, "rotation"), 0.001);
+        assertArrayEquals(translation, arr(t, "translation"), 0.001);
+        assertArrayEquals(new double[] {scale, scale, scale}, arr(t, "scale"), 0.001);
+    }
+
+    @Test void aBlockModelWithoutTransformsIsBlockJson() {
+        // 1.8's block models had none; 1.9+ wrote the same look out in block/block.json
+        var d = convert("{\"elements\":[]}");
+        assertTransform(d.getAsJsonObject("gui"), new double[] {30, 225, 0}, new double[] {0, 0, 0}, 0.625);
+        assertTransform(d.getAsJsonObject("ground"), new double[] {0, 0, 0}, new double[] {0, 3, 0}, 0.25);
+        assertTransform(d.getAsJsonObject("fixed"), new double[] {0, 0, 0}, new double[] {0, 0, 0}, 0.5);
+        assertTransform(d.getAsJsonObject("firstperson_righthand"), new double[] {0, 45, 0}, new double[] {0, 0, 0}, 0.4);
+    }
+
+    @Test void aFlatItemWithoutTransformsIsItemGenerated() {
+        var d = convert("{\"parent\":\"builtin/generated\"}");
+        assertTransform(d.getAsJsonObject("ground"), new double[] {0, 0, 0}, new double[] {0, 2, 0}, 0.5);
+        assertTransform(d.getAsJsonObject("fixed"), new double[] {0, 180, 0}, new double[] {0, 0, 0}, 1);
+        assertTransform(d.getAsJsonObject("gui"), new double[] {0, 0, 0}, new double[] {0, 0, 0}, 1);
+    }
+
+    @Test void aTileEntityItemIsTurnedHalfRound() {
+        // chest.json of 1.9+: gui [30, 45, 0], fixed and head [0, 180, 0]
+        var d = convert("{\"parent\":\"builtin/entity\"}");
+        assertTransform(d.getAsJsonObject("gui"), new double[] {30, 45, 0}, new double[] {0, 0, 0}, 0.625);
+        assertTransform(d.getAsJsonObject("fixed"), new double[] {0, 180, 0}, new double[] {0, 0, 0}, 0.5);
+        assertTransform(d.getAsJsonObject("head"), new double[] {0, 180, 0}, new double[] {0, 0, 0}, 1);
+    }
+
+    @Test void aChildModelInheritsWhatItDoesNotSet() {
+        assertFalse(Assets1122.convertDisplay18(json("{\"parent\":\"mymod:block/base\"}"), true, p -> json("{\"elements\":[]}")));
     }
 
     @Test void otherSourceVersionsOnlyCopyTheOldKeys() {

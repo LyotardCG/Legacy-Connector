@@ -45,6 +45,11 @@ public class LiquidTank implements ILiquidTank {
         return liquid;
     }
 
+    /** The name the liquid dictionary has for the liquid in the tank; null for an empty tank or a liquid without a name. */
+    public String getLiquidName() {
+        return liquid != null ? LiquidDictionary.findLiquidName(liquid) : null;
+    }
+
     @Override
     public int getCapacity() {
         return capacity;

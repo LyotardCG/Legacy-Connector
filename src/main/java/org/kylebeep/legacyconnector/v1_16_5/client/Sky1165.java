@@ -57,6 +57,24 @@ public final class Sky1165 {
         return effects == null ? null : PARTICLES.get(effects);
     }
 
+    /**
+     * After a handler has drawn. Up to 1.16.5 the current colour did not reach the terrain, whose vertices have their own, and those games' own sky left
+     * its last colour set; 1.21.1 multiplies everything by the shader colour, so what such a handler leaves would tint the whole world. A handler of 1.17
+     * and later drew with the shader colour itself: what it leaves is left.
+     */
+    public static void drawn(Object handler) {
+        if (keepsNoColour(org.kylebeep.legacyconnector.util.LegacyCallers.writtenFor(handler.getClass()), handler)) {
+            com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        }
+    }
+
+    static boolean keepsNoColour(String writtenFor, Object handler) {
+        return handler instanceof Older || writtenFor.startsWith("1.16");
+    }
+
+    /** A handler the layer wraps around one of a 1.13 to 1.15 mod. */
+    public interface Older {}
+
     private static <T> void put(Map<DimensionSpecialEffects, T> map, DimensionSpecialEffects effects, T handler) {
         if (effects == null) return;
         if (handler == null) {

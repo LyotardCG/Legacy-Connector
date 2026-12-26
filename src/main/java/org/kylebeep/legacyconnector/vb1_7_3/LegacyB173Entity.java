@@ -72,7 +72,7 @@ public final class LegacyB173Entity extends net.minecraft.world.entity.Entity im
     @Override public boolean hurt(DamageSource source,float amount){
         if(legacy()==null||level().isClientSide)return false;
         DamageSource previous=retainedDamage;retainedDamage=source;boolean[] result={false};
-        try{state.autonomous(()->result[0]=legacy().damage(EntityViewsB173.wrap(source.getEntity()),(int)Math.ceil(amount)));return result[0];}
+        try{state.autonomous(()->result[0]=legacy().mcc$fire(source,amount)||legacy().damage(EntityViewsB173.wrap(source.getEntity()),(int)Math.ceil(amount)));return result[0];}
         finally{retainedDamage=previous;}
     }
     @Override public boolean baseDamage(Entity attacker,int amount){

@@ -102,7 +102,25 @@ public class FMLCommonHandler {
 
     /** FML's per-side handler; its server is the one the shim wraps (the modern server once it runs, the game directory before). */
     public IFMLSidedHandler getSidedDelegate() {
-        return () -> getMinecraftServerInstance();
+        return SIDED;
+    }
+
+    private static final IFMLSidedHandler SIDED = new IFMLSidedHandler() {
+        @Override
+        public legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer getServer() {
+            return INSTANCE.getMinecraftServerInstance();
+        }
+
+        @Override
+        public void processWindowMessages() {
+            if (FMLEnvironment.dist.isClient()) ClientThread.pumpWindow();
+        }
+    };
+
+    /** For a mod that waits on the client's thread: keeps the window from being taken for a hung program. */
+    public void processWindowMessages() {
+        IFMLSidedHandler side = getSidedDelegate();
+        if (side != null) side.processWindowMessages();
     }
 
     /** The thread a message handler hands its work to: the server's for a player's connection, else the client's. */
@@ -117,6 +135,29 @@ public class FMLCommonHandler {
     private static final class ClientThread {
         static legacyconnector.v1_12_2.net.minecraft.util.IThreadListener get() {
             return legacyconnector.v1_12_2.net.minecraft.util.IThreadListener.mcc$of(net.minecraft.client.Minecraft.getInstance());
+        }
+
+        /** As FML: on Windows only (it marks a window that does not answer as hung). GLFW allows it on the window's own thread only. */
+        static void pumpWindow() {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc != null && mc.isSameThread() && net.minecraft.Util.getPlatform() == net.minecraft.Util.OS.WINDOWS) org.lwjgl.glfw.GLFW.glfwPollEvents();
+        }
+    }
+
+    /** Posts that the other end of a connection named channels ({@code side}: the end this happens on). */
+    public void fireNetRegistrationEvent(legacyconnector.v1_12_2.net.minecraft.network.NetworkManager manager, java.util.Set<String> channels, String operation,
+            legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side side) {
+        bus().post(side == legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.CLIENT ? ClientRegistration.event(manager, channels, operation, side)
+                : new legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.FMLNetworkEvent.CustomPacketRegistrationEvent<>(manager, channels, operation, side,
+                        legacyconnector.v1_12_2.net.minecraft.network.NetHandlerPlayServer.class));
+    }
+
+    /** Only loaded on the client. */
+    private static final class ClientRegistration {
+        static legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event event(legacyconnector.v1_12_2.net.minecraft.network.NetworkManager manager,
+                java.util.Set<String> channels, String operation, legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side side) {
+            return new legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.FMLNetworkEvent.CustomPacketRegistrationEvent<>(manager, channels, operation, side,
+                    legacyconnector.v1_12_2.net.minecraft.client.network.NetHandlerPlayClient.class);
         }
     }
 
@@ -146,8 +187,38 @@ public class FMLCommonHandler {
         bus().post(new legacyconnector.v1_12_2.net.minecraftforge.fml.common.gameevent.PlayerEvent.PlayerRespawnEvent(player, endConquered));
     }
 
+    /** The server {@link #expectServerStopped} was called for. */
+    private volatile net.minecraft.server.MinecraftServer mcc$stopping;
+
+    /** Up to 1.12.1: the running server is about to stop, {@link #handleExit} then waits for it to save. */
+    public void expectServerStopped() {
+        mcc$stopping = ServerLifecycleHooks.getCurrentServer();
+    }
+
+    /** Waits for the server that was said to stop, ten seconds at most; false when there is none to wait for (or this is its own thread). */
+    private boolean mcc$awaitServer() {
+        var server = mcc$stopping;
+        if (server == null || server != ServerLifecycleHooks.getCurrentServer() || server.isSameThread()) return false;
+        FMLLog.info("Waiting for the server to terminate/save.");
+        long end = System.nanoTime() + 10_000_000_000L;
+        try {
+            while (server == ServerLifecycleHooks.getCurrentServer()) {
+                if (System.nanoTime() > end) {
+                    FMLLog.warning("The server didn't stop within 10 seconds, exiting anyway.");
+                    return true;
+                }
+                Thread.sleep(50L);
+            }
+            FMLLog.info("Server terminated.");
+        } catch (InterruptedException e) {
+            FMLLog.warning("Interrupted wait, exiting.");
+        }
+        return true;
+    }
+
     /** Forge's exit with a code (the soft exit of {@link #exitJava}). */
     public void handleExit(int retVal) {
+        if (mcc$awaitServer()) System.exit(retVal);
         exitJava(retVal, false);
     }
 
@@ -160,12 +231,25 @@ public class FMLCommonHandler {
         else System.exit(exitCode);
     }
 
+    // FML's fields: mods that change the title screen's lines compute them, then read or replace both lists by reflection
+    private java.util.List<String> brandings;
+    private java.util.List<String> brandingsNoMC;
+
+    /** Makes the version lines once; later calls keep them. */
+    public void computeBranding() {
+        if (brandings != null) return;
+        Loader loader = Loader.instance();
+        int mods = loader.getModList().size(), active = loader.getActiveModList().size();
+        java.util.List<String> lines = java.util.List.of(loader.getMCVersionString(), loader.getMCPVersionString(), "Powered by Forge 14.23.5.2860 (Legacy Connector)",
+                String.format("%d mod%s loaded, %d mod%s active", mods, mods != 1 ? "s" : "", active, active != 1 ? "s" : ""));
+        brandingsNoMC = lines.subList(1, lines.size());
+        brandings = lines;
+    }
+
+    /** The version lines of the title screen and crash reports, with or without Minecraft's own. */
     public java.util.List<String> getBrandings(boolean includeMC) {
-        java.util.List<String> out = new java.util.ArrayList<>();
-        if (includeMC) out.add("Minecraft 1.12.2");
-        out.add("Powered by Forge 14.23.5.2860 (Legacy Connector)");
-        out.add(Loader.instance().getActiveModList().size() + " legacy mods loaded");
-        return out;
+        if (brandings == null) computeBranding();
+        return com.google.common.collect.ImmutableList.copyOf(includeMC ? brandings : brandingsNoMC);
     }
 
     public org.apache.logging.log4j.Logger getFMLLogger() {
@@ -193,6 +277,12 @@ public class FMLCommonHandler {
     public void firePlayerItemPickupEvent(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player,
             legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem item, legacyconnector.v1_12_2.net.minecraft.item.ItemStack clone) {
         bus().post(new legacyconnector.v1_12_2.net.minecraftforge.fml.common.gameevent.PlayerEvent.ItemPickupEvent(player, item, clone));
+    }
+
+    /** The form up to 1.11, without the stack as it was before the pickup. */
+    public void firePlayerItemPickupEvent(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player,
+            legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem item) {
+        firePlayerItemPickupEvent(player, item, item.getItem());
     }
 
     /** The client's language code (en_us on a server). */
@@ -255,5 +345,15 @@ public class FMLCommonHandler {
     /** Removes the section sign formatting codes of a chat or log line. */
     public String stripSpecialChars(String message) {
         return message == null ? null : message.replaceAll("(?i)\u00a7[0-9A-FK-OR]", "");
+    }
+
+    /** Runs the task here and logs what it threw, as Forge did (GeckoLib 3 sets its client side up through it). */
+    public static void callFuture(java.util.concurrent.FutureTask<?> task) {
+        try {
+            task.run();
+            task.get(); // throws what the task threw
+        } catch (InterruptedException | java.util.concurrent.ExecutionException e) {
+            FMLLog.log.fatal("Exception caught executing FutureTask: {}", e.toString(), e);
+        }
     }
 }

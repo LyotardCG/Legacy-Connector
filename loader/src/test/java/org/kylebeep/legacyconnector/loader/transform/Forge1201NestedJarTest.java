@@ -52,6 +52,7 @@ class Forge1201NestedJarTest {
         assertFalse(Forge1201Transformer.forgeLanguageProvider(jar("META-INF/services/net.neoforged.neoforgespi.language.IModLanguageLoader", "x"), 0),
                 "a NeoForge language loader can run");
         assertFalse(Forge1201Transformer.forgeLanguageProvider(new byte[] {1, 2, 3}, 0), "an unreadable jar");
+        assertFalse(Forge1201Transformer.forgeLanguageProvider(bundle, 0, new org.kylebeep.legacyconnector.loader.ArchiveBudget(10, 10)), "outside the archive budget");
     }
 
     @Test
@@ -80,6 +81,26 @@ class Forge1201NestedJarTest {
         assertFalse(Forge1201Transformer.forgeLibrary(jar("lib/Json.class", "java/util/List")), "a plain Java library");
         assertFalse(Forge1201Transformer.forgeLibrary(jar("META-INF/mods.toml", "modLoader", "lib/Mod.class", "net/minecraftforge/fml/common/Mod")),
                 "a mod of its own is inspected as one");
+    }
+
+    /** Dynamic Crosshair's API: {@code loaderVersion = "*"}, no dependencies, a newer pack format. It stayed untranslated, in the layer below the game's. */
+    @Test
+    void aNestedModThatNamesNoVersionIsOfTheJarAroundIt(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        String toml = "modLoader = \"javafml\"\nloaderVersion = \"*\"\n\n[[mods]]\nmodId = \"apimod\"\nversion = \"1.2\"\n";
+        var file = java.nio.file.Files.write(dir.resolve("api.jar"), jar("META-INF/mods.toml", toml, "api/ApiMod.class", "Lnet/minecraftforge/fml/common/Mod;"));
+        assertEquals(null, org.kylebeep.legacyconnector.loader.LegacyJarInspector.inspect(file), "alone it says nothing about its version");
+        var nested = org.kylebeep.legacyconnector.loader.LegacyJarInspector.inspectNested(file);
+        assertEquals(org.kylebeep.legacyconnector.loader.LegacyVersion.V1_20_1, nested.version);
+        assertEquals("apimod", nested.mods.get(0).legacyId);
+
+        file = java.nio.file.Files.write(dir.resolve("typed.jar"), jar("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\nFMLModType: GAMELIBRARY\n\n",
+                "META-INF/mods.toml", toml, "api/ApiMod.class", "Lnet/minecraftforge/fml/common/Mod;"));
+        assertEquals(null, org.kylebeep.legacyconnector.loader.LegacyJarInspector.inspectNested(file), "a jar that names its type keeps it");
+        file = java.nio.file.Files.write(dir.resolve("newer.jar"), jar("META-INF/mods.toml",
+                toml + "[[dependencies.apimod]]\nmodId = \"minecraft\"\nversionRange = \"[1.21.1]\"\n", "api/ApiMod.class", "Lnet/minecraftforge/fml/common/Mod;"));
+        assertEquals(null, org.kylebeep.legacyconnector.loader.LegacyJarInspector.inspectNested(file), "another Minecraft version");
+        file = java.nio.file.Files.write(dir.resolve("plain.jar"), jar("META-INF/mods.toml", toml, "api/Api.class", "java/util/List"));
+        assertEquals(null, org.kylebeep.legacyconnector.loader.LegacyJarInspector.inspectNested(file), "nothing of Forge in it");
     }
 
     @Test
@@ -217,5 +238,25 @@ class Forge1201NestedJarTest {
             }
         }
         return bytes.toByteArray();
+    }
+
+    /** NeoForge fails on a config registered twice ("Decoration with key 'fabric-modId' already exists"); a mod's own table can list it twice. */
+    @Test
+    void aMixinConfigListedTwiceIsKeptOnce() {
+        String toml = "modLoader=\"javafml\"\n[[mixins]]\n\tconfig = \"a.mixins.json\"\n[[mixins]]\n\tconfig = \"a.mixins.json\"\n[[mixins]]\nconfig='b.mixins.json'\n\n[[mods]]\nmodId=\"a\"\n";
+        assertEquals("modLoader=\"javafml\"\n[[mixins]]\n\tconfig = \"a.mixins.json\"\n[[mixins]]\nconfig='b.mixins.json'\n\n[[mods]]\nmodId=\"a\"\n",
+                Forge1201Transformer.withoutRepeatedMixins(toml));
+    }
+
+    /** FML loads what {@code META-INF/jarjar/metadata.json} lists, in whatever folder it lies. */
+    @Test
+    void aListedJarInFabricsFolderIsLoadedToo(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        byte[] list = "{\"jars\":[{\"path\":\"META-INF/jars/listed.jar\"}]}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var file = java.nio.file.Files.write(dir.resolve("native.jar"), jarOf(java.util.Map.of("META-INF/jarjar/metadata.json", list, "META-INF/neoforge.mods.toml", new byte[0])));
+        try (var zip = new java.util.zip.ZipFile(file.toFile())) {
+            assertTrue(NativeClasses1201.nestedJar(zip, "META-INF/jars/listed.jar"));
+            org.junit.jupiter.api.Assertions.assertFalse(NativeClasses1201.nestedJar(zip, "META-INF/jars/other.jar"));
+            assertTrue(NativeClasses1201.nestedJar(zip, "META-INF/jarjar/any.jar"));
+        }
     }
 }

@@ -1,16 +1,14 @@
 package legacyconnector.v1_12_2.net.minecraft.util.registry;
 
-import java.util.ArrayList;
 import java.util.IdentityHashMap;
-import java.util.List;
 import java.util.Map;
 
 /** A registry that also numbers its entries: the next free id in registration order, or the id given to {@link #register}. */
 public class RegistryNamespaced<K, V> extends RegistrySimple<K, V> {
-    protected final List<V> underlyingIntegerMap = new ArrayList<>();
+    protected final legacyconnector.v1_12_2.net.minecraft.util.IntIdentityHashBiMap<V> underlyingIntegerMap = new legacyconnector.v1_12_2.net.minecraft.util.IntIdentityHashBiMap<>(256);
     protected final Map<V, K> inverseObjectRegistry = new IdentityHashMap<>();
-    /** Object to id (lookups stay O(1)). */
-    private final Map<V, Integer> mcc$ids = new IdentityHashMap<>();
+    /** No id from here on was given by {@link #register}. */
+    private int mcc$nextId;
 
     @Override
     protected Map<K, V> createUnderlyingMap() {
@@ -24,11 +22,8 @@ public class RegistryNamespaced<K, V> extends RegistrySimple<K, V> {
 
     /** Registers the object under the key with that numeric id. */
     public synchronized void register(int id, K key, V value) {
-        while (underlyingIntegerMap.size() <= id) underlyingIntegerMap.add(null);
-        V previous = underlyingIntegerMap.get(id);
-        if (previous != null) mcc$ids.remove(previous);
-        underlyingIntegerMap.set(id, value);
-        mcc$ids.put(value, id);
+        underlyingIntegerMap.put(value, id);
+        mcc$nextId = Math.max(mcc$nextId, id + 1);
         mcc$put(key, value);
         inverseObjectRegistry.put(value, key);
     }
@@ -42,7 +37,8 @@ public class RegistryNamespaced<K, V> extends RegistrySimple<K, V> {
     @Override
     public synchronized void putObject(K key, V value) {
         if (!registryObjects.containsKey(key)) {
-            register(underlyingIntegerMap.size(), key, value);
+            while (underlyingIntegerMap.get(mcc$nextId) != null) mcc$nextId++; // an id a mod put into the map itself
+            register(mcc$nextId, key, value);
             return;
         }
         mcc$put(key, value);
@@ -54,11 +50,10 @@ public class RegistryNamespaced<K, V> extends RegistrySimple<K, V> {
     }
 
     public synchronized int getIDForObject(V value) {
-        Integer id = mcc$ids.get(value);
-        return id == null ? -1 : id;
+        return underlyingIntegerMap.getId(value);
     }
 
     public synchronized V getObjectById(int id) {
-        return id >= 0 && id < underlyingIntegerMap.size() ? underlyingIntegerMap.get(id) : null;
+        return underlyingIntegerMap.get(id);
     }
 }

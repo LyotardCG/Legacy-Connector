@@ -66,9 +66,27 @@ public final class LegacyEntityTextures {
     public static ResourceLocation paintings() {
         if (donePaintings || !RenderSystem.isOnRenderThread()) return PAINTINGS_LEGACY;
         donePaintings = true;
-        var rm = Minecraft.getInstance().getResourceManager();
-        int s = 1;
         try {
+            Minecraft.getInstance().getTextureManager().register(PAINTINGS_LEGACY, new DynamicTexture(paintingSheet(Minecraft.getInstance().getResourceManager())));
+        } catch (java.io.IOException | RuntimeException | LinkageError e) {
+            LoggerFactory.getLogger("LegacyConnector/Textures").warn("Could not compose the legacy painting sheet: {}", e.toString());
+        }
+        return PAINTINGS_LEGACY;
+    }
+
+    /** The painting sheet as a PNG file, for legacy code that reads the file; null when it cannot be composed. */
+    public static byte[] paintingsPng(net.minecraft.server.packs.resources.ResourceManager rm) {
+        try (NativeImage sheet = paintingSheet(rm)) {
+            return sheet.asByteArray();
+        } catch (java.io.IOException | RuntimeException | LinkageError e) {
+            LoggerFactory.getLogger("LegacyConnector/Textures").warn("Could not compose the legacy painting sheet: {}", e.toString());
+            return null;
+        }
+    }
+
+    private static NativeImage paintingSheet(net.minecraft.server.packs.resources.ResourceManager rm) throws java.io.IOException {
+        int s = 1;
+        {
             var back = rm.getResource(new ResourceLocation("textures/painting/back.png"));
             if (back.isPresent()) try (InputStream in = back.get().open(); NativeImage b = NativeImage.read(in)) {
                 s = Math.max(1, b.getWidth() / 16);
@@ -78,11 +96,8 @@ public final class LegacyEntityTextures {
             for (var art : legacyconnector.v1_7_10.net.minecraft.entity.item.EntityPainting.EnumArt.values()) {
                 place(rm, art.mcc$id().getPath(), sheet, art.offsetX, art.offsetY, art.sizeX, art.sizeY, s);
             }
-            Minecraft.getInstance().getTextureManager().register(PAINTINGS_LEGACY, new DynamicTexture(sheet));
-        } catch (java.io.IOException | RuntimeException | LinkageError e) {
-            LoggerFactory.getLogger("LegacyConnector/Textures").warn("Could not compose the legacy painting sheet: {}", e.toString());
+            return sheet;
         }
-        return PAINTINGS_LEGACY;
     }
 
     /** Draws a modern painting file, resampled (nearest) into a w x h rectangle of the legacy sheet at (x, y) (legacy pixels, s = pixels per legacy pixel). */

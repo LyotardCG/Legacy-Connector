@@ -76,4 +76,16 @@ public final class Tools1182 {
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
         return new UseOnContext(level, player, InteractionHand.MAIN_HAND, stack, hit);
     }
+
+    /** {@code IForgeBlock.super.getToolModifiedState(...)} of a mixin or block that names the interface: the same answer as the block's super call. */
+    public static BlockState baseToolModifiedState(net.neoforged.neoforge.common.extensions.IBlockExtension block, BlockState state, Level level, BlockPos pos,
+                                                   Player player, ItemStack stack, ItemAbility ability) {
+        return baseToolModifiedState((Block) block, state, level, pos, player, stack, ability);
+    }
+
+    /** The old method called through the interface. */
+    public static BlockState blockToolModifiedState(net.neoforged.neoforge.common.extensions.IBlockExtension block, BlockState state, Level level, BlockPos pos,
+                                                    Player player, ItemStack stack, ItemAbility ability) {
+        return blockToolModifiedState((Block) block, state, level, pos, player, stack, ability);
+    }
 }

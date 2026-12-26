@@ -1,7 +1,7 @@
 package org.kylebeep.legacyconnector.v1_16_5.world;
 
 import com.mojang.datafixers.util.Pair;
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Modifier;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -14,6 +14,7 @@ import net.minecraft.core.HolderSet;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import org.kylebeep.legacyconnector.util.OwnMethods;
 import org.kylebeep.legacyconnector.v1_17_1.world.structure.StructureFeature1171;
 import org.kylebeep.legacyconnector.v1_17_1.world.structure.VanillaStructureFeature1171;
 import org.slf4j.LoggerFactory;
@@ -29,9 +30,9 @@ import org.slf4j.LoggerFactory;
 public final class Locate1165 {
     private static final ThreadLocal<Boolean> IN_OVERRIDE = ThreadLocal.withInitial(() -> false);
     private static final Set<Class<?>> FAILED = ConcurrentHashMap.newKeySet();
-    private static final ClassValue<Optional<Method>> OWN = new ClassValue<>() {
+    private static final ClassValue<Optional<MethodHandle>> OWN = new ClassValue<>() {
         @Override
-        protected Optional<Method> computeValue(Class<?> type) {
+        protected Optional<MethodHandle> computeValue(Class<?> type) {
             return Optional.ofNullable(own(type, "findNearestMapFeature", 5, BlockPos.class));
         }
     };
@@ -46,7 +47,7 @@ public final class Locate1165 {
     public static Optional<Pair<BlockPos, Holder<Structure>>> findNearest(ChunkGenerator generator, ServerLevel level, HolderSet<Structure> structures,
             BlockPos pos, int radius, boolean skipKnown) {
         if (IN_OVERRIDE.get() || generator == null) return null;
-        Method own = OWN.get(generator.getClass()).orElse(null);
+        MethodHandle own = OWN.get(generator.getClass()).orElse(null);
         if (own == null) return null;
         Map<StructureFeature1171<?>, Holder<Structure>> features = new LinkedHashMap<>();
         for (Holder<Structure> structure : structures) {
@@ -58,13 +59,13 @@ public final class Locate1165 {
         IN_OVERRIDE.set(true);
         try {
             for (Map.Entry<StructureFeature1171<?>, Holder<Structure>> e : features.entrySet()) {
-                BlockPos found = (BlockPos) own.invoke(generator, level, e.getKey(), pos, radius, skipKnown);
+                BlockPos found = (BlockPos) OwnMethods.invoke(own, generator, level, e.getKey(), pos, radius, skipKnown);
                 if (found != null && (nearest == null || found.distSqr(pos) < nearest.getFirst().distSqr(pos))) nearest = Pair.of(found, e.getValue());
             }
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+        } catch (RuntimeException | LinkageError e) {
             if (FAILED.add(generator.getClass()))
                 LoggerFactory.getLogger("LegacyConnector/1.16.5").warn("Legacy Connector: {}.findNearestMapFeature failed; the game's structure search answers",
-                        generator.getClass().getName(), e instanceof java.lang.reflect.InvocationTargetException ite && ite.getCause() != null ? ite.getCause() : e);
+                        generator.getClass().getName(), e);
             return null;
         } finally {
             IN_OVERRIDE.set(false);
@@ -96,18 +97,10 @@ public final class Locate1165 {
     });
 
     /** A method {@code name} with {@code params} parameters returning {@code result}, declared by a class below {@code ChunkGenerator}, or null. */
-    static Method own(Class<?> type, String name, int params, Class<?> result) {
+    static MethodHandle own(Class<?> type, String name, int params, Class<?> result) {
         for (Class<?> c = type; c != null && c != ChunkGenerator.class && c != Object.class; c = c.getSuperclass()) {
-            try {
-                for (Method m : c.getDeclaredMethods()) {
-                    if (!m.getName().equals(name) || m.getParameterCount() != params || Modifier.isStatic(m.getModifiers()) || m.isBridge()
-                            || m.getReturnType() != result) continue;
-                    m.setAccessible(true);
-                    return m;
-                }
-            } catch (RuntimeException | LinkageError ignored) {
-                // a class whose members do not resolve: its superclass
-            }
+            MethodHandle m = OwnMethods.own(c, s -> s.name().equals(name) && s.count() == params && !s.isBridge() && s.returns(result));
+            if (m != null) return m;
         }
         return null;
     }
@@ -116,14 +109,14 @@ public final class Locate1165 {
      * 1.16's {@code generator.hasStronghold(chunk)} of a generator whose class declares it (its own stronghold layout), or null for the game's rings.
      */
     public static Boolean ownHasStronghold(ChunkGenerator generator, net.minecraft.world.level.ChunkPos chunk) {
-        Method own = generator == null ? null : HAS_STRONGHOLD.get(generator.getClass()).orElse(null);
+        MethodHandle own = generator == null ? null : HAS_STRONGHOLD.get(generator.getClass()).orElse(null);
         if (own == null) return null;
         try {
-            return (Boolean) own.invoke(generator, chunk);
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return (Boolean) OwnMethods.invoke(own, generator, chunk);
+        } catch (RuntimeException | LinkageError e) {
             if (FAILED.add(generator.getClass()))
                 LoggerFactory.getLogger("LegacyConnector/1.16.5").warn("Legacy Connector: {}.hasStronghold failed; the game's stronghold rings answer",
-                        generator.getClass().getName(), e instanceof java.lang.reflect.InvocationTargetException ite && ite.getCause() != null ? ite.getCause() : e);
+                        generator.getClass().getName(), e);
             return null;
         }
     }
@@ -147,11 +140,11 @@ public final class Locate1165 {
                 .map(set -> set.placement() == placement).orElse(false);
     }
 
-    private static final ClassValue<Optional<Method>> HAS_STRONGHOLD = new ClassValue<>() {
+    private static final ClassValue<Optional<MethodHandle>> HAS_STRONGHOLD = new ClassValue<>() {
         @Override
-        protected Optional<Method> computeValue(Class<?> type) {
-            Method m = own(type, "hasStronghold", 1, boolean.class);
-            return Optional.ofNullable(m != null && m.getParameterTypes()[0] == net.minecraft.world.level.ChunkPos.class ? m : null);
+        protected Optional<MethodHandle> computeValue(Class<?> type) {
+            MethodHandle m = own(type, "hasStronghold", 1, boolean.class);
+            return Optional.ofNullable(m != null && m.type().parameterType(1) == net.minecraft.world.level.ChunkPos.class ? m : null);
         }
     };
 }

@@ -1,5 +1,7 @@
 package legacyconnector.v1_12_2.net.minecraft.block;
 
+import legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntityArrow;
+import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
 import legacyconnector.v1_12_2.net.minecraft.block.material.Material;
 import legacyconnector.v1_12_2.net.minecraft.block.properties.PropertyBool;
 import legacyconnector.v1_12_2.net.minecraft.block.state.BlockStateContainer;
@@ -45,7 +47,7 @@ public class BlockTNT extends Block {
     @Override
     public void onExplosionDestroy(World worldIn, BlockPos pos, Explosion explosionIn) {
         if (worldIn.isRemote) return;
-        prime(worldIn, pos, true, null);
+        prime(worldIn, pos, true, explosionIn == null ? null : explosionIn.getExplosivePlacedBy());
         super.onExplosionDestroy(worldIn, pos, explosionIn);
     }
 
@@ -68,7 +70,8 @@ public class BlockTNT extends Block {
         var tnt = new net.minecraft.world.entity.item.PrimedTnt(level, pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, owner);
         if (shortFuse) tnt.setFuse((short) (level.random.nextInt(tnt.getFuse() / 4) + tnt.getFuse() / 8));
         level.addFreshEntity(tnt);
-        level.playSound(null, tnt.getX(), tnt.getY(), tnt.getZ(), net.minecraft.sounds.SoundEvents.TNT_PRIMED, net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 1.0F);
+        // TNT set off by an explosion makes no fuse sound
+        if (!shortFuse) level.playSound(null, tnt.getX(), tnt.getY(), tnt.getZ(), net.minecraft.sounds.SoundEvents.TNT_PRIMED, net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 1.0F);
     }
 
     @Override
@@ -104,5 +107,14 @@ public class BlockTNT extends Block {
     @Override
     protected BlockStateContainer createBlockState() {
         return new BlockStateContainer(this, EXPLODE);
+    }
+
+    /** A burning arrow lights it. */
+    @Override
+    public void onEntityCollision(World worldIn, BlockPos pos, IBlockState state, Entity entityIn) {
+        if (worldIn.isRemote || !(entityIn instanceof EntityArrow arrow) || !arrow.isBurning()) return;
+        explode(worldIn, pos, worldIn.getBlockState(pos).withProperty(EXPLODE, true),
+                EntityArrow.mcc$get$shootingEntity(arrow) instanceof EntityLivingBase shooter ? shooter : null);
+        worldIn.setBlockToAir(pos);
     }
 }

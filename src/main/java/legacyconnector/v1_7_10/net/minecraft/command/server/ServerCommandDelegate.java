@@ -5,13 +5,15 @@ import legacyconnector.v1_7_10.net.minecraft.command.ICommandSender;
 
 /**
  * Base of the 1.7.10 server commands the modern game already implements ({@code ban}, {@code tp}, {@code whitelist}...): the line is
- * run by the modern command dispatcher with the sender's own source, so permissions and output are the host's. Mods subclass the
+ * run by the modern command dispatcher as the sender, who gets the output; old arguments are translated. Mods subclass the
  * original command classes to hook {@code processCommand} or only name them.
  */
 public abstract class ServerCommandDelegate extends CommandBase {
     private final String name;
     private final int level;
     private final String usage;
+    /** The line this command is running. */
+    private String running;
 
     protected ServerCommandDelegate(String name, int level) {
         this.name = name;
@@ -47,14 +49,34 @@ public abstract class ServerCommandDelegate extends CommandBase {
         return usage;
     }
 
+    /** The line the game runs: the name and the arguments, translated from the old form when it runs. */
+    public String mcc$line(String[] args) {
+        args = mcc$translateArguments(args);
+        return name + (args.length == 0 ? "" : " " + String.join(" ", args));
+    }
+
+    protected static String[] mcc$players() {
+        var server = legacyconnector.v1_7_10.net.minecraft.server.MinecraftServer.getServer();
+        return server == null ? new String[0] : server.getAllUsernames();
+    }
+
+    /** Asks no permission, as 1.7.10 did here: the command handler asked before. */
     @Override
     public void processCommand(ICommandSender sender, String[] args) {
-        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-        if (server == null) return;
-        args = mcc$translateArguments(args);
-        String line = name + (args.length == 0 ? "" : " " + String.join(" ", args));
-        var source = sender instanceof legacyconnector.v1_7_10.net.minecraft.entity.Entity e && e.mcc$entity() != null
-                ? e.mcc$entity().createCommandSourceStack() : server.createCommandSourceStack();
-        server.getCommands().performPrefixedCommand(source, line);
+        String line = mcc$line(args);
+        if (line.equals(running)) return; // a mod's subclass registered in the place of the game's command: the line comes back here
+        String outer = running;
+        running = line;
+        try {
+            org.kylebeep.legacyconnector.v1_7_10.bridge.OldCommands1710.run(net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer(), sender,
+                    line, Math.max(level, 2)); // some that anybody could use ask for 2 now
+        } finally {
+            running = outer;
+        }
+    }
+
+    @Override
+    public java.util.List addTabCompletionOptions(ICommandSender sender, String[] args) {
+        return args.length > 0 && isUsernameIndex(args, args.length - 1) ? getListOfStringsMatchingLastWord(args, mcc$players()) : null;
     }
 }

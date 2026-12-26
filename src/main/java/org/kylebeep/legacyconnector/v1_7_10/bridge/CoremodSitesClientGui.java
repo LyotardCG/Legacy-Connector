@@ -66,6 +66,7 @@ public final class CoremodSitesClientGui {
         if (!CREATIVE_SCROLL.active() || scrollY == 0.0) return scrollY;
         if (!(org.kylebeep.legacyconnector.v1_7_10.client.ModernViews1710.openView(screen)
                 instanceof legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainerCreative view)) return scrollY;
+        if (view instanceof org.kylebeep.legacyconnector.v1_7_10.client.ModernViews1710.Creative c) c.mcc$syncPointer();
         int wheel = (int) Math.round(scrollY * 120.0);
         Object answer = CREATIVE_SCROLL.modify(0, wheel, view);
         return answer instanceof Number n && n.intValue() != wheel ? n.intValue() / 120.0 : scrollY;
@@ -106,15 +107,16 @@ public final class CoremodSitesClientGui {
     /** Copies the modern options into the 1.7.10 fields hooks read (the shim's options are otherwise a snapshot of 1.7.10's defaults). */
     private static Mirror pull(legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings s, Options o) {
         s.clouds = o.cloudStatus().get() != CloudStatus.OFF;
-        s.fancyGraphics = o.graphicsMode().get() != GraphicsStatus.FAST;
+        legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings.mcc$set$fancyGraphics(s, o.graphicsMode().get() != GraphicsStatus.FAST);
         legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings.mcc$set$thirdPersonView(s, o.getCameraType().ordinal());
-        return new Mirror(s.clouds, s.fancyGraphics, legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings.mcc$get$thirdPersonView(s));
+        return new Mirror(s.clouds, legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings.mcc$get$fancyGraphics(s), legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings.mcc$get$thirdPersonView(s));
     }
 
     /** Writes the fields a hook changed back to the modern options (1.7.10's options were the game's own). */
     private static void push(legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings s, Options o, Mirror before) {
-        if (s.clouds != before.clouds()) o.cloudStatus().set(!s.clouds ? CloudStatus.OFF : s.fancyGraphics ? CloudStatus.FANCY : CloudStatus.FAST);
-        if (s.fancyGraphics != before.fancy()) o.graphicsMode().set(s.fancyGraphics ? GraphicsStatus.FANCY : GraphicsStatus.FAST);
+        boolean fancy = legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings.mcc$get$fancyGraphics(s);
+        if (s.clouds != before.clouds()) o.cloudStatus().set(!s.clouds ? CloudStatus.OFF : fancy ? CloudStatus.FANCY : CloudStatus.FAST);
+        if (fancy != before.fancy()) o.graphicsMode().set(fancy ? GraphicsStatus.FANCY : GraphicsStatus.FAST);
         if (legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings.mcc$get$thirdPersonView(s) != before.thirdPerson()) {
             var types = net.minecraft.client.CameraType.values();
             o.setCameraType(types[Math.floorMod(legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings.mcc$get$thirdPersonView(s), types.length)]);
@@ -185,6 +187,12 @@ public final class CoremodSitesClientGui {
             xSize = screen.getXSize();
             ySize = screen.getYSize();
         }
+
+        @Override
+        public int func_147056_g() {
+            syncShownTab(selectedCreativeTab());
+            return super.func_147056_g();
+        }
     }
 
     private static legacyconnector.v1_7_10.net.minecraft.inventory.Container openContainer() {
@@ -239,19 +247,86 @@ public final class CoremodSitesClientGui {
     public static void relistIfLegacyTab(CreativeModeTab tab) {
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (tab == null || mc.player == null || mc.level == null) return;
-        if (!CreativeTabBridge.isLegacyTab(net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.getKey(tab))) return;
+        syncShownTab(tab);
+        var id = BuiltInRegistries.CREATIVE_MODE_TAB.getKey(tab);
+        if (!CreativeTabBridge.isLegacyTab(id) && !org.kylebeep.legacyconnector.v1_12_2.bridge.CreativeTabBridge1122.isLegacyTab(id)) return;
         try {
             boolean op = mc.options.operatorItemsTab().get() && mc.player.canUseGameMasterBlocks();
-            tab.buildContents(new CreativeModeTab.ItemDisplayParameters(mc.player.connection.enabledFeatures(), op, mc.level.registryAccess()));
+            tab.buildContents(CreativeTabBridge.relistParameters(mc.player.connection.enabledFeatures(), op, mc.level.registryAccess()));
         } catch (RuntimeException | LinkageError ex) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Gui").debug("Listing the creative tab again failed: {}", ex.toString());
         }
     }
 
-    /** The 1.7.10 tab index of a modern tab (see {@link #legacyTab}), or -1 for a tab 1.7.10 never had. */
-    public static int legacyTabIndex(CreativeModeTab modern) {
-        var tab = modern == null ? null : legacyTab(modern);
-        return tab == null ? -1 : tab.getTabIndex();
+    private static java.lang.reflect.Field scrollField;
+    private static java.lang.reflect.Method selectTabMethod;
+
+    private static java.lang.reflect.Field scrollField() throws ReflectiveOperationException {
+        if (scrollField == null) {
+            java.lang.reflect.Field f = CreativeModeInventoryScreen.class.getDeclaredField("scrollOffs");
+            f.setAccessible(true);
+            scrollField = f;
+        }
+        return scrollField;
+    }
+
+    /** The creative screen's scroll position (0 top, 1 bottom). */
+    public static float creativeScrollPosition(CreativeModeInventoryScreen screen) {
+        try {
+            return scrollField().getFloat(screen);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return 0.0F;
+        }
+    }
+
+    /** Shows a legacy tab on the modern creative screen, listed again; the tab already shown stays at its scroll position. */
+    public static void selectCreativeTab(CreativeModeInventoryScreen screen, legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs tab) {
+        ResourceLocation id = CreativeTabBridge.modernTabId(tab);
+        if (id == null && tab.mcc$vanillaTab() != null) id = ResourceLocation.tryParse(tab.mcc$vanillaTab());
+        CreativeModeTab modern = id == null ? null : BuiltInRegistries.CREATIVE_MODE_TAB.get(id);
+        if (modern == null) return;
+        boolean shown = modern == selectedCreativeTab();
+        float scroll = creativeScrollPosition(screen);
+        try {
+            if (selectTabMethod == null) {
+                java.lang.reflect.Method m = CreativeModeInventoryScreen.class.getDeclaredMethod("selectTab", CreativeModeTab.class);
+                m.setAccessible(true);
+                selectTabMethod = m;
+            }
+            selectTabMethod.invoke(screen, modern);
+            if (shown) {
+                scrollField().setFloat(screen, scroll);
+                screen.getMenu().scrollTo(scroll);
+            }
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Gui").debug("Selecting a creative tab for a legacy mod failed: {}", e.toString());
+        }
+    }
+
+    /**
+     * 1.7.10's {@code selectedTabIndex} follows the tab the game's screen shows. Only a mod's own {@code setCurrentCreativeTab} call wrote it, so on every tab
+     * 1.7.10 has none for the mod was told its own tab was still open (Fisk's suit filter button stood beside other mods' tabs, #151).
+     */
+    public static void syncShownTab(CreativeModeTab modern) {
+        if (modern == null) return;
+        try {
+            legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainerCreative.mcc$shown(shownTab(modern));
+        } catch (RuntimeException | LinkageError e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Gui").debug("The legacy index of the creative tab is not known: {}", e.toString());
+        }
+    }
+
+    private static legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs unknownTab;
+
+    /**
+     * The 1.7.10 tab of a modern tab, or for one 1.7.10 has none for (another mod's, a newer tab of the game) a stand-in that no tab a mod compares with
+     * equals. It is a real entry of the tab array, as mods look the selected index up there; no modern tab is made for it.
+     */
+    static legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs shownTab(CreativeModeTab modern) {
+        var tab = legacyTab(modern);
+        if (tab != null) return tab;
+        if (unknownTab == null) unknownTab = legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs.mcc$mirror("legacyconnector_unknown_modern_tab", () -> null);
+        return unknownTab;
     }
 
     /** The legacy tab of a modern tab: a mod's tab, a built-in tab (the first of the 1.7.10 tabs merged into it) or a mirrored tab; null for tabs 1.7.10 never had. */

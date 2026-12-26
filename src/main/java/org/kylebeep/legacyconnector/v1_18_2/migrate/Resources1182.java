@@ -3,6 +3,9 @@ package org.kylebeep.legacyconnector.v1_18_2.migrate;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Predicate;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.metadata.MetadataSectionSerializer;
@@ -98,6 +101,48 @@ public final class Resources1182 {
         } catch (IOException e) {
             return java.util.Optional.empty();
         }
+    }
+
+    /** Such a manager's {@code getResources(location)}: every pack's copy of a file, or a FileNotFoundException. */
+    public interface Stack1182 {
+        List<Resource> getResources(ResourceLocation location) throws IOException;
+    }
+
+    /** Such a manager's {@code listResources(path, fileNameFilter)}. */
+    public interface Listing1182 {
+        Collection<ResourceLocation> listResources(String path, Predicate<String> filter);
+    }
+
+    /** 1.21.1's {@code getResourceStack(location)} of such a manager: no copy is an empty list. */
+    public static List<Resource> stack1182(Object self, ResourceLocation location) {
+        try {
+            List<Resource> found = ((Stack1182) self).getResources(location);
+            return found == null ? List.of() : found;
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
+    /** 1.21.1's {@code listResources(path, filter)} of such a manager: the locations it lists that pass, each with its resource. */
+    public static Map<ResourceLocation, Resource> list1182(Object self, String path, Predicate<ResourceLocation> filter) {
+        Map<ResourceLocation, Resource> out = new TreeMap<>();
+        for (ResourceLocation id : listed(self, path, filter)) ((ResourceManager) self).getResource(id).ifPresent(r -> out.put(id, r));
+        return out;
+    }
+
+    /** 1.21.1's {@code listResourceStacks(path, filter)} of such a manager. */
+    public static Map<ResourceLocation, List<Resource>> listStacks1182(Object self, String path, Predicate<ResourceLocation> filter) {
+        Map<ResourceLocation, List<Resource>> out = new TreeMap<>();
+        for (ResourceLocation id : listed(self, path, filter)) {
+            List<Resource> copies = ((ResourceManager) self).getResourceStack(id);
+            if (!copies.isEmpty()) out.put(id, copies);
+        }
+        return out;
+    }
+
+    private static List<ResourceLocation> listed(Object self, String path, Predicate<ResourceLocation> filter) {
+        Collection<ResourceLocation> ids = ((Listing1182) self).listResources(path, name -> true);
+        return ids == null ? List.of() : ids.stream().filter(filter).toList();
     }
 
     /** 1.18.2's {@code packType.getVersion(worldVersion)}: 1.19 asks the version for the pack type's format. */

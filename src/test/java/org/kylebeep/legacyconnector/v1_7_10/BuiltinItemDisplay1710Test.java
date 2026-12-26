@@ -38,4 +38,18 @@ class BuiltinItemDisplay1710Test {
         Assets1710.builtinDisplay(false, false, true).remove("gui");
         assertEquals(true, Assets1710.builtinDisplay(false, false, true).has("gui"));
     }
+
+    @Test
+    void everyVanillaBlockShapeIsDrawnAsTheBlock() {
+        // pistons (16) included: their icons turn with the damage's facing bits, which made the item look like one with an icon per stack
+        for (int type : new int[] {0, 10, 11, 13, 16, 21, 22, 26, 27, 31, 32, 34, 35, 39}) assertEquals(true, Assets1710.staticBlockShape(type), "type " + type);
+        for (int type : new int[] {-1, 1, 2, 6, 17, 18, 66}) assertEquals(false, Assets1710.staticBlockShape(type), "type " + type);
+    }
+
+    @Test
+    void aPistonItemFacesUpWhateverItsDamage() {
+        assertEquals(1, legacyconnector.v1_7_10.net.minecraft.client.renderer.RenderBlocks.mcc$itemMeta(16, 0));
+        assertEquals(1, legacyconnector.v1_7_10.net.minecraft.client.renderer.RenderBlocks.mcc$itemMeta(16, 5));
+        assertEquals(5, legacyconnector.v1_7_10.net.minecraft.client.renderer.RenderBlocks.mcc$itemMeta(0, 5));
+    }
 }

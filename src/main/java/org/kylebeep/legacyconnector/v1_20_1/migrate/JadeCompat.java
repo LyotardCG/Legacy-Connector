@@ -37,6 +37,15 @@ public final class JadeCompat {
     private JadeCompat() {
     }
 
+    /** Jade 11's storage providers were asked for blocks only: the condition of a hook moved to Jade 15's method, which entities share. */
+    public static boolean isBlockAccessor(Accessor<?> accessor) {
+        return accessor instanceof BlockAccessor;
+    }
+
+    public static BlockAccessor blockAccessor(Accessor<?> accessor) {
+        return (BlockAccessor) accessor;
+    }
+
     /** {@code ITooltip.getElementHelper()} became the static {@code IElementHelper.get()}. */
     public static IElementHelper elementHelper(ITooltip tooltip) {
         return IElementHelper.get();

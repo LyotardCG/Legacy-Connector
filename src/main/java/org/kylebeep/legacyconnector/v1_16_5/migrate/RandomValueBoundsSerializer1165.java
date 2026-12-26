@@ -44,8 +44,13 @@ public final class RandomValueBoundsSerializer1165 implements JsonDeserializer<U
 
     @Override
     public JsonElement serialize(UniformGenerator range, Type type, JsonSerializationContext context) {
-        float min = constant(range.min());
-        float max = constant(range.max());
+        if (!(range.min() instanceof ConstantValue low) || !(range.max() instanceof ConstantValue high)) {
+            // a 1.17+ provider whose bounds are providers themselves (the 1.17 to 1.20.1 loot context uses this adapter too): no 1.16 form, the game's codec writes it
+            return net.minecraft.world.level.storage.loot.providers.number.NumberProviders.CODEC
+                    .encodeStart(com.mojang.serialization.JsonOps.INSTANCE, range).getOrThrow(JsonParseException::new);
+        }
+        float min = low.value();
+        float max = high.value();
         if (min == max) return new JsonPrimitive(min);
         JsonObject o = new JsonObject();
         o.addProperty("min", min);
@@ -57,10 +62,5 @@ public final class RandomValueBoundsSerializer1165 implements JsonDeserializer<U
         JsonObject copy = o.deepCopy();
         copy.addProperty("type", "minecraft:uniform");
         return copy;
-    }
-
-    /** A bound of a 1.16 range is a fixed number; a provider of another kind (not made from 1.16 data) writes 0. */
-    private static float constant(NumberProvider p) {
-        return p instanceof ConstantValue c ? c.value() : 0F;
     }
 }

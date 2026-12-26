@@ -1,5 +1,8 @@
 package legacyconnector.v1_7_10.codechicken.lib.vec;
 
+import java.nio.DoubleBuffer;
+import legacyconnector.v1_7_10.org.lwjgl.opengl.GL11;
+
 /** A 4x4 double matrix (m01 = row 0, column 1), the form CodeChickenLib transformations compile to. */
 public class Matrix4 {
     public double m00, m01, m02, m03;
@@ -78,6 +81,17 @@ public class Matrix4 {
             }
         }
         return fromRowMajor(r);
+    }
+
+    /** this = this * the transformation, which acts on vectors first. */
+    public Matrix4 apply(Transformation t) {
+        t.apply(this);
+        return this;
+    }
+
+    /** Multiplies the current OpenGL matrix by this one. */
+    public void glApply() {
+        GL11.glMultMatrix(DoubleBuffer.wrap(toArrayColumnMajor()));
     }
 
     /** Transforms the vector (with translation). */

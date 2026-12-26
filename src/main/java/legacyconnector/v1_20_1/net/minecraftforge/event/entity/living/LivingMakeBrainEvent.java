@@ -1,23 +1,24 @@
 package legacyconnector.v1_20_1.net.minecraftforge.event.entity.living;
 
+import legacyconnector.v1_20_1.net.minecraftforge.common.util.BrainBuilder;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.Brain;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 
 /**
- * Forge 1.20.1's brain creation event ({@code LivingMakeBrainEvent}: a mod adds sensors, memories or activities to the brain a living entity just made).
- * NeoForge 1.21.1 has no counterpart and nothing to post it from without a mixin into every {@code makeBrain} override, so this stand-in only lets the
- * registration succeed; it is not fired (docs/wiki/Legacy-1.20.1-Client-Events.md, "Other events").
+ * Forge 1.20.1's {@code LivingMakeBrainEvent}: a living entity makes its brain (when it is constructed and when its saved brain is read), and a mod may add
+ * to it or read what it is made of. NeoForge 1.21.1 has no counterpart; posted by {@code LivingMakeBrainLegacy1201Mixin}.
  */
 public class LivingMakeBrainEvent extends LivingEvent {
-    private final Brain<?> brain;
+    private final BrainBuilder<?> brainBuilder;
 
-    public LivingMakeBrainEvent(LivingEntity entity, Brain<?> brain) {
+    public LivingMakeBrainEvent(LivingEntity entity, BrainBuilder<?> brainBuilder) {
         super(entity);
-        this.brain = brain;
+        this.brainBuilder = brainBuilder;
     }
 
-    public Brain<?> getBrain() {
-        return brain;
+    /** The builder, typed for the entity the listener knows it is. */
+    @SuppressWarnings("unchecked")
+    public <E extends LivingEntity> BrainBuilder<E> getTypedBrainBuilder(E ignoredEntity) {
+        return (BrainBuilder<E>) this.brainBuilder;
     }
 }

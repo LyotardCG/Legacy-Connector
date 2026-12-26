@@ -9,6 +9,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.MultifaceBlock;
 import net.minecraft.world.level.levelgen.feature.configurations.MultifaceGrowthConfiguration;
+import org.kylebeep.legacyconnector.v1_18_2.migrate.Random1182;
 
 /**
  * 1.18.2's glow lichen feature on the host's multiface growth feature. 1.19 renamed GlowLichenFeature/GlowLichenConfiguration to
@@ -40,5 +41,15 @@ public final class GlowLichen1182 {
             Direction.Plane.HORIZONTAL.forEach(out::add);
         }
         return out;
+    }
+
+    /** The static {@code GlowLichenFeature.getShuffledDirections(config, random)}: 1.19 moved it to the configuration. */
+    public static List<Direction> shuffled(MultifaceGrowthConfiguration config, java.util.Random random) {
+        return config.getShuffledDirections(Random1182.source(random));
+    }
+
+    /** The static {@code GlowLichenFeature.getShuffledDirectionsExcept(config, random, direction)}. */
+    public static List<Direction> shuffledExcept(MultifaceGrowthConfiguration config, java.util.Random random, Direction direction) {
+        return config.getShuffledDirectionsExcept(Random1182.source(random), direction);
     }
 }

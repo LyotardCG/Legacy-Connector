@@ -95,8 +95,7 @@ public final class DimensionType {
     }
 
     public static DimensionType valueOf(String constant) {
-        for (DimensionType t : values()) if (t.constant.equals(constant)) return t;
-        throw new IllegalArgumentException("No enum constant " + constant);
+        return org.kylebeep.legacyconnector.core.LegacyEnums.valueOf(DimensionType.class, values(), DimensionType::name, constant);
     }
 
     public String name() {

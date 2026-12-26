@@ -24,4 +24,11 @@ public class FMLInjectionData {
     public static Object[] data() {
         return new Object[] {major, minor, rev, build, mccversion, mcpversion, minecraftHome, containers};
     }
+
+    /** {@link #data} for a mod of an older version hosted on this shim: the game's version is that one (the loader puts it at the call). */
+    public static Object[] mcc$data(String version) {
+        Object[] data = data();
+        data[4] = version;
+        return data;
+    }
 }

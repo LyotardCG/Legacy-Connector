@@ -15,8 +15,15 @@ import net.minecraftforge.event.entity.player.PlayerSpawnPhantomsEvent;
 public final class NativeResults1201 {
     private NativeResults1201() {}
 
+    /** {@link #read} for the client's own events, whose classes a server does not load ({@code Forge1201Client}); null on a server. */
+    static volatile java.util.function.Function<Object, Event$Result> clientRead;
+
     /** The Forge result of the native event's current value, or null for an event this class does not know. */
     public static Event$Result read(Object event) {
+        // NeoForge keeps one flag, starting at the game's own answer: a handler changed it (ALLOW/DENY) or left it (DEFAULT)
+        if (event instanceof net.neoforged.neoforge.event.entity.player.CriticalHitEvent e) {
+            return e.isCriticalHit() == e.isVanillaCritical() ? Event$Result.DEFAULT : e.isCriticalHit() ? Event$Result.ALLOW : Event$Result.DENY;
+        }
         if (event instanceof MobSpawnEvent.PositionCheck e) return spawn(e.getResult());
         // Forge's ALLOW/DEFAULT/DENY; NeoForge keeps a flag starting at the mobGriefing rule: a handler changed it (ALLOW/DENY) or left it (DEFAULT)
         if (event instanceof net.neoforged.neoforge.event.entity.EntityMobGriefingEvent e) {
@@ -38,7 +45,8 @@ public final class NativeResults1201 {
             case DENY -> Event$Result.DENY;
             default -> Event$Result.DEFAULT;
         };
-        return null;
+        var client = clientRead;
+        return client == null ? null : client.apply(event);
     }
 
     private static Event$Result spawn(MobSpawnEvent.PositionCheck.Result r) {
@@ -93,5 +101,7 @@ public final class NativeResults1201 {
         else if (event instanceof MobEffectEvent.Applicable e) e.setResult(allow ? MobEffectEvent.Applicable.Result.APPLY : MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
         else if (event instanceof PlayerSpawnPhantomsEvent e) e.setResult(allow ? PlayerSpawnPhantomsEvent.Result.ALLOW : PlayerSpawnPhantomsEvent.Result.DENY);
         else if (event instanceof net.neoforged.neoforge.event.entity.EntityMobGriefingEvent e) e.setCanGrief(allow);
+        // Forge's getCriticalHit: critical when ALLOW, or when the game says so and nobody answered
+        else if (event instanceof net.neoforged.neoforge.event.entity.player.CriticalHitEvent e) e.setCriticalHit(allow);
     }
 }

@@ -3,7 +3,6 @@ package org.kylebeep.legacyconnector.v1_16_5.migrate;
 import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
-import net.minecraft.core.Holder;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -80,9 +79,7 @@ public final class LinkGaps1165 {
     }
 
     public static void setMotive(Painting painting, PaintingVariant variant) {
-        if (variant == null) return;
-        Holder<PaintingVariant> holder = painting.level().registryAccess().registryOrThrow(Registries.PAINTING_VARIANT).wrapAsHolder(variant);
-        painting.setVariant(holder);
+        org.kylebeep.legacyconnector.v1_18_2.migrate.Members1182.setPaintingMotive(painting, variant);
     }
 
     /** Forge 36's {@code ForgeHooks.canEntitySpawn(...)}: the position check event as -1 (deny), 0 (default) or 1 (allow). */
@@ -322,15 +319,8 @@ public final class LinkGaps1165 {
         return button.type.canButtonBeActivatedByArrows();
     }
 
-    /**
-     * {@code ModLoadingContext.get().extension()}: Forge 36's language-specific context object, saved by mods that clear the active container for a while
-     * (to register under the {@code minecraft} namespace) and restore it with {@link #setActiveContainer}. NeoForge keeps only the container: null.
-     */
-    public static Object contextExtension(net.neoforged.fml.ModLoadingContext context) {
-        return null;
-    }
-
-    /** {@code ModLoadingContext.get().setActiveContainer(container, extension)} (NeoForge takes the container alone). */
+    /** {@code ModLoadingContext.get().setActiveContainer(container, extension)} (NeoForge takes the container alone, and its
+     * context is the extension {@code extension()} answers: {@link org.kylebeep.legacyconnector.v1_20_1.migrate.ForgeMembers1201#contextExtension}). */
     public static void setActiveContainer(net.neoforged.fml.ModLoadingContext context, net.neoforged.fml.ModContainer container, Object extension) {
         context.setActiveContainer(container);
     }

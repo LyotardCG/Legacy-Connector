@@ -85,6 +85,15 @@ class LoadGuard1201Test {
         assertTrue(List.of(EquipmentSlot.values()).contains(EquipmentSlot.BODY));
     }
 
+    /** A switch over the six slots of 1.20.1 throws on BODY (All The Trims: every resource reload failed on 1.21's horse and wolf armour). */
+    @Test
+    void anAnimalArmourSlotReadsAsTheMainHandItWas() {
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            net.minecraft.world.item.Equipable worn = () -> slot;
+            assertSame(slot == EquipmentSlot.BODY ? EquipmentSlot.MAINHAND : slot, Round6Compat.legacyEquipmentSlot(worn));
+        }
+    }
+
     @Test
     void legacyEquipmentListenerDoesNotReceiveModernSlotsEvenWithContainmentDisabled() {
         for (boolean containment : List.of(false, true)) {
@@ -210,5 +219,20 @@ class LoadGuard1201Test {
         assertTrue(pre.isCanceled(), "the overlay is not drawn this frame");
         var post = new net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Post(null, null, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("m", "hud"), null);
         LoadGuard1201.gameListener("hudmod", throwing, true, () -> true).accept(post);
+    }
+
+    /** The next launch is mentioned only when the quarantine list is on (off by default). */
+    @org.junit.jupiter.api.Test
+    void theNextLaunchIsMentionedOnlyWithQuarantine() {
+        org.junit.jupiter.api.Assertions.assertEquals("", LoadGuard1201.nextLaunch(false));
+        org.junit.jupiter.api.Assertions.assertTrue(LoadGuard1201.nextLaunch(true).contains("left out on the next launch"));
+    }
+
+    @Test
+    void aClientClassOnADedicatedServerIsNamed() {
+        org.junit.jupiter.api.Assertions.assertEquals("net.minecraft.client.renderer.entity.EntityRenderer", LoadGuard1201.clientClassOnServer(
+                new RuntimeException("Attempted to load class net/minecraft/client/renderer/entity/EntityRenderer for invalid dist DEDICATED_SERVER")));
+        org.junit.jupiter.api.Assertions.assertNull(LoadGuard1201.clientClassOnServer(new RuntimeException("other")));
+        org.junit.jupiter.api.Assertions.assertNull(LoadGuard1201.clientClassOnServer(new RuntimeException()));
     }
 }

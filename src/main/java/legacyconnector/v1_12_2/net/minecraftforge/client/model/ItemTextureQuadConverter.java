@@ -104,6 +104,12 @@ public final class ItemTextureQuadConverter {
         return (color >> 24 & 255) / 255.0F > 0.1F;
     }
 
+    /** The form up to 1.11, without a tint index. */
+    public static UnpackedBakedQuad genQuad(VertexFormat format, TRSRTransformation transform, float x1, float y1, float x2, float y2, float z, TextureAtlasSprite sprite,
+            EnumFacing facing, int color) {
+        return genQuad(format, transform, x1, y1, x2, y2, z, sprite, facing, color, -1);
+    }
+
     /** One quad from (x1, y1) to (x2, y2) in sprite pixels (0-16, y down), at depth z, textured with the same area of the sprite. */
     public static UnpackedBakedQuad genQuad(VertexFormat format, TRSRTransformation transform, float x1, float y1, float x2, float y2, float z, TextureAtlasSprite sprite,
             EnumFacing facing, int color, int tint) {

@@ -28,4 +28,61 @@ public class GuiIngameForge extends legacyconnector.v1_12_2.net.minecraft.client
     public GuiIngameForge(legacyconnector.v1_12_2.net.minecraft.client.Minecraft mc) {
         super(mc);
     }
+
+    /** Forge's HUD, posting its events per element: the modern HUD's layers, for which the layer posts them. */
+    @Override
+    public void renderGameOverlay(float partialTicks) {
+        super.renderGameOverlay(partialTicks);
+    }
+
+    public legacyconnector.v1_12_2.net.minecraft.client.gui.ScaledResolution getResolution() {
+        return new legacyconnector.v1_12_2.net.minecraft.client.gui.ScaledResolution(null);
+    }
+
+    // The elements of Forge's HUD, each with its two events. The game draws its own and asks a mod's HUD in ingameGUI for the ones that class has
+    // methods of its own for (HudElements1122); called from there, these draw the game's element above left_height or right_height.
+
+    protected void renderBossHealth() {
+        org.kylebeep.legacyconnector.v1_12_2.client.HudElements1122.bossHealth();
+    }
+
+    public void renderHealth(int width, int height) {
+        org.kylebeep.legacyconnector.v1_12_2.client.HudElements1122.health();
+    }
+
+    protected void renderArmor(int width, int height) {
+        org.kylebeep.legacyconnector.v1_12_2.client.HudElements1122.armor();
+    }
+
+    public void renderFood(int width, int height) {
+        org.kylebeep.legacyconnector.v1_12_2.client.HudElements1122.food();
+    }
+
+    /** The bar and the level. */
+    protected void renderExperience(int width, int height) {
+        org.kylebeep.legacyconnector.v1_12_2.client.HudElements1122.experience();
+    }
+
+    /** The name of the item just chosen (1.8's spelling of {@link #renderToolHighlight}). */
+    protected void renderToolHightlight(legacyconnector.v1_12_2.net.minecraft.client.gui.ScaledResolution res) {
+        renderToolHighlight(res);
+    }
+
+    protected void renderToolHighlight(legacyconnector.v1_12_2.net.minecraft.client.gui.ScaledResolution res) {
+        org.kylebeep.legacyconnector.v1_12_2.client.HudElements1122.toolHighlight();
+    }
+
+    /** Draws one element the way this HUD has it. */
+    public final void mcc$draw(org.kylebeep.legacyconnector.v1_12_2.client.HudElements1122.Element element, legacyconnector.v1_12_2.net.minecraft.client.gui.ScaledResolution res) {
+        int width = res.getScaledWidth(), height = res.getScaledHeight();
+        rand.setSeed((long) (mcc$get$updateCounter(this) * 312871)); // every frame of a tick alike: rows that shake do so by the tick
+        switch (element) {
+            case BOSS_HEALTH -> renderBossHealth();
+            case HEALTH -> renderHealth(width, height);
+            case ARMOR -> renderArmor(width, height);
+            case FOOD -> renderFood(width, height);
+            case EXPERIENCE -> renderExperience(width, height);
+            case TOOL_HIGHLIGHT -> renderToolHightlight(res);
+        }
+    }
 }

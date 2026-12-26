@@ -60,4 +60,32 @@ class NativeLibraries1201PolicyTest {
         NativeLibraries1201.parseDependencies(toml, out);
         assertEquals(Map.of("geckolib", true, "jei", false, "curios", true), out);
     }
+
+    /** Architectury's build puts a library into META-INF/jars/, Forge's into META-INF/jarjar/: a copy in either is translated with its mod. */
+    @Test
+    void aLibraryNestedInEitherFolderKeepsItsOwnApi(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        for (String folder : java.util.List.of("META-INF/jarjar/", "META-INF/jars/")) {
+            java.io.ByteArrayOutputStream lib = new java.io.ByteArrayOutputStream();
+            try (var z = new java.util.zip.ZipOutputStream(lib)) {
+                entry(z, "META-INF/mods.toml", "modLoader=\"javafml\"\n[[mods]]\nmodId=\"architectury\"\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                entry(z, "dev/architectury/networking/NetworkManager.class", new byte[0]);
+            }
+            java.nio.file.Path mod = dir.resolve(folder.replace('/', '_') + "mod.jar");
+            try (var z = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(mod))) {
+                entry(z, "META-INF/mods.toml", ("modLoader=\"javafml\"\nloaderVersion=\"[47,)\"\n[[mods]]\nmodId=\"ownmod\"\nversion=\"1\"\n[[dependencies.ownmod]]\n"
+                        + "modId=\"minecraft\"\nmandatory=true\nversionRange=\"[1.20.1]\"\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                entry(z, folder + "lib.jar", lib.toByteArray());
+            }
+            LegacyJar jar = LegacyJarInspector.inspectNested(mod);
+            assertNotNull(jar, folder);
+            assertEquals(Set.of("dev/architectury/networking/"), NativeLibraries1201.fallbackRoots(java.util.List.of(jar), Set.of()), folder);
+            assertEquals(Set.of(), NativeLibraries1201.fallbackRoots(java.util.List.of(jar), Set.of("architectury")), folder);
+        }
+    }
+
+    private static void entry(java.util.zip.ZipOutputStream z, String name, byte[] data) throws java.io.IOException {
+        z.putNextEntry(new java.util.zip.ZipEntry(name));
+        z.write(data);
+        z.closeEntry();
+    }
 }

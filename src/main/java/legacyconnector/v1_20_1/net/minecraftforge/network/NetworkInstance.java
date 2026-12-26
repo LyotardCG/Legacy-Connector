@@ -65,7 +65,7 @@ public class NetworkInstance {
 
     /** Whether the other side has this channel. */
     public boolean isRemotePresent(net.minecraft.network.Connection manager) {
-        return net.neoforged.neoforge.network.registration.NetworkRegistry.hasChannel(manager, null, channelName);
+        return net.neoforged.neoforge.network.registration.NetworkRegistry.hasChannel(manager, null, ChannelIds.payloadId(channelName));
     }
 
     public ResourceLocation getChannelName() {

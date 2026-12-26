@@ -78,17 +78,21 @@ public final class ReflectionCompat {
             throws IllegalAccessException, java.lang.reflect.InvocationTargetException {
         // the stand-in for LaunchWrapper's runTransformers handed out by getDeclaredMethod: nothing is left to transform
         if (method.equals(RUN_TRANSFORMERS) && !(method.getDeclaringClass().isInstance(target))) return args[2];
+        if (isFacadeInstanceCall(method, args)) {
+            Object[] withReceiver = new Object[method.getParameterCount()];
+            withReceiver[0] = java.util.Objects.requireNonNull(target, "instance method called without an object");
+            if (args != null) System.arraycopy(args, 0, withReceiver, 1, args.length);
+            args = withReceiver;
+        }
         args = adaptResourceLocationToResourceKey(method, args);
         try {
-            return restoreModuleReaderList(method, target, args, method.invoke(target, args));
-        } catch (IllegalAccessException inaccessible) {
-            // Java 8 had no module boundary. A legacy Method.invoke call can target a public method on a
-            // non-public helper class in a named dependency module (ClassGraph's AntClassLoaderHandler is
-            // one example). The original caller lived in that module; this redirect lives in the connector
-            // module, so retry after opening only the declaring package to this compatibility helper.
-            if (!openDeclaringPackage(method.getDeclaringClass())) throw inaccessible;
-            if (!method.trySetAccessible()) throw inaccessible;
-            return restoreModuleReaderList(method, target, args, method.invoke(target, args));
+            try {
+                return invokeOpening(method, target, args);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                Object[] cleaned = RepeatedMethods.withoutRepeats(method, args, e.getCause());
+                if (cleaned == null) throw e;
+                return invokeOpening(method, target, cleaned);
+            }
         } catch (java.lang.reflect.InvocationTargetException e) {
             if (e.getCause() != null && INVOCATION_FAILURES.incrementAndGet() <= 40) {
                 // mods' event dispatchers swallow these: name the root cause and where it happened
@@ -106,6 +110,21 @@ public final class ReflectionCompat {
                         e.getCause().toString(), root == e.getCause() ? "" : " (root: " + root + at + ")");
             }
             throw e;
+        }
+    }
+
+    private static Object invokeOpening(java.lang.reflect.Method method, Object target, Object[] args)
+            throws IllegalAccessException, java.lang.reflect.InvocationTargetException {
+        try {
+            return restoreModuleReaderList(method, target, args, method.invoke(target, args));
+        } catch (IllegalAccessException inaccessible) {
+            // Java 8 had no module boundary. A legacy Method.invoke call can target a public method on a
+            // non-public helper class in a named dependency module (ClassGraph's AntClassLoaderHandler is
+            // one example). The original caller lived in that module; this redirect lives in the connector
+            // module, so retry after opening only the declaring package to this compatibility helper.
+            if (!openDeclaringPackage(method.getDeclaringClass())) throw inaccessible;
+            if (!method.trySetAccessible()) throw inaccessible;
+            return restoreModuleReaderList(method, target, args, method.invoke(target, args));
         }
     }
 
@@ -200,6 +219,8 @@ public final class ReflectionCompat {
             if (notch != null) return notch;
             java.lang.reflect.Method forward = forwardMethod(owner, name, true, types);
             if (forward != null) return forward;
+            java.lang.reflect.Method facade = facadeMethod(owner, name, true, types);
+            if (facade != null) return facade;
             java.lang.reflect.Method near = shimNear(owner, name, true, types);
             if (near != null) return near;
             throw e;
@@ -405,6 +426,63 @@ public final class ReflectionCompat {
         return null;
     }
 
+    private static final String SHIM_1710 = "legacyconnector.v1_7_10.";
+    private static final String FACADE_164 = "legacyconnector.v1_6_4.facade.";
+
+    /**
+     * A method 1.7.10 no longer has, looked up by a 1.6.4-or-older mod: the version's facade class declares it as a static method (the linker sends the
+     * mod's direct calls there, see {@code Hierarchy.facadeOf}), an instance method with its receiver first. {@link #invoke} puts the receiver in.
+     * Only for mods of those versions: a 1.7.10 mod asking whether the old method exists has to hear that it does not.
+     */
+    private static java.lang.reflect.Method facadeMethod(Class<?> owner, String name, boolean declared, Class<?>[] types) {
+        if (owner == null || name == null || !NotchNames.active()) return null;
+        org.kylebeep.legacyconnector.core.LegacyModRecord caller = callerRecord();
+        if (caller != null && !(caller.version.equals("1.6.4") || caller.version.equals("1.5.2") || caller.version.equals("1.4.7"))) return null;
+        Class<?>[] want = types == null ? new Class<?>[0] : types;
+        java.util.List<String> names = NotchNames.legacyMethodNames(owner, name);
+        java.util.ArrayDeque<Class<?>> todo = new java.util.ArrayDeque<>(java.util.List.of(owner));
+        java.util.Set<Class<?>> seen = new java.util.HashSet<>();
+        while (!todo.isEmpty()) {
+            Class<?> c = todo.poll();
+            if (!seen.add(c)) continue;
+            if (c.getName().startsWith(SHIM_1710)) {
+                java.lang.reflect.Method found = inFacade(c, names, want);
+                if (found != null) return found;
+            }
+            if (declared) return null;
+            if (c.getSuperclass() != null) todo.add(c.getSuperclass());
+            todo.addAll(java.util.List.of(c.getInterfaces()));
+        }
+        return null;
+    }
+
+    private static java.lang.reflect.Method inFacade(Class<?> shim, java.util.List<String> names, Class<?>[] types) {
+        Class<?> facade;
+        try {
+            facade = Class.forName(FACADE_164 + shim.getName().substring(SHIM_1710.length()), false, ReflectionCompat.class.getClassLoader());
+        } catch (ClassNotFoundException | LinkageError e) {
+            return null;
+        }
+        Class<?>[] withReceiver = new Class<?>[types.length + 1];
+        withReceiver[0] = shim;
+        System.arraycopy(types, 0, withReceiver, 1, types.length);
+        for (String name : names) {
+            for (Class<?>[] shape : new Class<?>[][] {withReceiver, types}) {
+                try {
+                    return facade.getMethod(name, shape);
+                } catch (NoSuchMethodException next) {
+                    // the other shape, another name
+                }
+            }
+        }
+        return null;
+    }
+
+    /** One of {@link #facadeMethod}'s instance methods, called with the arguments the mod knows: one fewer than the facade's. */
+    private static boolean isFacadeInstanceCall(java.lang.reflect.Method method, Object[] args) {
+        return method.getParameterCount() == (args == null ? 0 : args.length) + 1 && method.getDeclaringClass().getName().startsWith(FACADE_164);
+    }
+
     private static java.lang.reflect.Method notchMethod(Class<?> owner, String name, boolean declared, Class<?>[] types) {
         if (!maybeNotch(name)) return null;
         for (String mcp : NotchNames.methods(owner, name)) {
@@ -538,6 +616,8 @@ public final class ReflectionCompat {
             if (notch != null) return notch;
             java.lang.reflect.Method forward = forwardMethod(owner, name, false, types);
             if (forward != null) return forward;
+            java.lang.reflect.Method facade = facadeMethod(owner, name, false, types);
+            if (facade != null) return facade;
             java.lang.reflect.Method near = shimNear(owner, name, false, types);
             if (near != null) return near;
             throw e;
@@ -913,11 +993,17 @@ public final class ReflectionCompat {
 
     /** The Minecraft version the translated mod on top of the stack was written for (a source version hosted on 1.12.2), or null. */
     private static String callerSourceVersion() {
+        org.kylebeep.legacyconnector.core.LegacyModRecord r = callerRecord();
+        return r != null && r.metadata != null && r.metadata.has("sourceVersion") ? r.metadata.get("sourceVersion").getAsString() : null;
+    }
+
+    /** The translated mod on top of the stack, or null. */
+    private static org.kylebeep.legacyconnector.core.LegacyModRecord callerRecord() {
         try {
             return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(frames -> frames.map(f -> f.getDeclaringClass().getModule())
                     .filter(m -> m != null && m.isNamed() && "TRANSFORMER".equals(m.getClassLoader() == null ? null : m.getClassLoader().getName()))
                     .map(m -> org.kylebeep.legacyconnector.core.LegacyMods.find(m.getName()))
-                    .filter(r -> r != null).findFirst().map(r -> r.metadata != null && r.metadata.has("sourceVersion") ? r.metadata.get("sourceVersion").getAsString() : null).orElse(null));
+                    .filter(r -> r != null).findFirst().orElse(null));
         } catch (RuntimeException | LinkageError e) {
             return null;
         }

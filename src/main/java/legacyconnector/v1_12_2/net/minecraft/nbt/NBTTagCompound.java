@@ -46,6 +46,14 @@ public class NBTTagCompound extends NBTBase {
         return NBTBase.mcc$wrap(type.load(input, 0, accounter), null);
     }
 
+    /** Private in the game: one entry of a compound: the tag's type, then, but for an end tag, its name and its data. */
+    public static void writeEntry(String name, NBTBase data, java.io.DataOutput output) throws java.io.IOException {
+        output.writeByte(data.getId());
+        if (data.getId() == 0) return;
+        output.writeUTF(name);
+        data.mcc$modern().write(output);
+    }
+
     /** Phantom field: 1.12's private {@code tagMap} (mods read it reflectively-by-name); accesses go through {@link #mcc$get$tagMap}. */
     @Deprecated
     public Map<String, NBTBase> tagMap;

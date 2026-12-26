@@ -19,8 +19,6 @@ public class BlockMelon extends Block {
 
     public BlockMelon() {
         super(Material.gourd);
-        setHardness(1.0F);
-        setStepSound(soundTypeWood);
         setCreativeTab(CreativeTabs.tabBlock);
     }
 

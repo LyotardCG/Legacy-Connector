@@ -71,4 +71,13 @@ public class NoiseGeneratorSimplex {
         }
         return 70.0D * (n0 + n1 + n2);
     }
+
+    /** func_151606_a: adds {@code sizeX * sizeZ} samples (z outermost), moved by this generator's own offset, times {@code strength}. */
+    public void func_151606_a(double[] out, double x, double z, int sizeX, int sizeZ, double scaleX, double scaleZ, double strength) {
+        int index = 0;
+        for (int j = 0; j < sizeZ; j++) {
+            double zin = (z + j) * scaleZ + yo;
+            for (int i = 0; i < sizeX; i++) out[index++] += func_151605_a((x + i) * scaleX + xo, zin) * strength;
+        }
+    }
 }

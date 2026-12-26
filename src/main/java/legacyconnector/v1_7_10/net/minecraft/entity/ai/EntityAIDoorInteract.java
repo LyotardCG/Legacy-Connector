@@ -32,7 +32,7 @@ public abstract class EntityAIDoorInteract extends EntityAIBase {
         for (int i = 0; i < Math.min(path.getCurrentPathIndex() + 2, path.getCurrentPathLength()); i++) {
             var point = path.getPathPointFromIndex(i);
             entityPosX = point.xCoord;
-            entityPosY = point.yCoord;
+            entityPosY = point.yCoord + 1; // the upper half of the door in front of the step
             entityPosZ = point.zCoord;
             if (theEntity.getDistanceSq(entityPosX, e.getY(), entityPosZ) <= 2.25D) {
                 doorBlock = func_151503_a(entityPosX, entityPosY, entityPosZ);

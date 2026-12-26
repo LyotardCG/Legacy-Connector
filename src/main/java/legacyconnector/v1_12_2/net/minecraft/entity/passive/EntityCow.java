@@ -72,4 +72,35 @@ public class EntityCow extends EntityAnimal {
     protected ResourceLocation getLootTable() {
         return new ResourceLocation("minecraft", "entities/cow");
     }
+
+    @Override
+    protected boolean processInteract(EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.util.EnumHand hand) {
+        if (!mcc$hosted()) return super.processInteract(player, hand);
+        var stack = player.getHeldItem(hand);
+        if (stack.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.BUCKET && !player.isCreative() && !isChild()) {
+            player.playSound(legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.ENTITY_COW_MILK, 1.0F, 1.0F);
+            stack.shrink(1);
+            if (stack.isEmpty()) player.setHeldItem(hand, new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.MILK_BUCKET));
+            else if (!EntityPlayer.mcc$get$inventory(player).addItemStackToInventory(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.MILK_BUCKET))) {
+                player.dropItem(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.MILK_BUCKET), false);
+            }
+            return true;
+        }
+        return super.processInteract(player, hand);
+    }
+
+    @Override
+    protected void playStepSound(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.Block block) {
+        playSound(legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.ENTITY_COW_STEP, 0.15F, 1.0F);
+    }
+
+    @Override
+    protected float getSoundVolume() {
+        return 0.4F;
+    }
+
+    @Override
+    public float getEyeHeight() {
+        return isChild() ? mcc$get$height(this) : 1.3F;
+    }
 }

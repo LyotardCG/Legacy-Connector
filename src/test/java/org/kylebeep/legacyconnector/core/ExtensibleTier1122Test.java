@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 class ExtensibleTier1122Test {
     @Test
-    void genericForgeFactoryPreservesNameTextureAndExistingOrdinal() {
+    void genericForgeFactoryPreservesNameTextureAndOrdinal() {
         net.neoforged.fml.loading.LoadingModList.of(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.Map.of());
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
@@ -21,7 +21,11 @@ class ExtensibleTier1122Test {
         assertEquals(1.5F, tier.getToughness());
         assertSame(tier, ArmorMaterial.values()[tier.ordinal()]);
         assertSame(tier, ArmorMaterial.valueOf("TestCopper"));
-        assertSame(tier, LegacyEnums.addClassConstant(ArmorMaterial.class, "TestCopper", args));
+        // the same name again: a second constant, as Forge made it
+        var second = (ArmorMaterial) LegacyEnums.addClassConstant(ArmorMaterial.class, "TestCopper", args);
+        assertNotSame(tier, second);
+        assertSame(second, ArmorMaterial.values()[second.ordinal()]);
+        assertSame(second, ArmorMaterial.valueOf("TestCopper"));
         assertSame(ArmorMaterial.CHAIN, ArmorMaterial.valueOf("CHAIN"));
     }
 }

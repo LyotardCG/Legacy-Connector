@@ -31,22 +31,34 @@ public class EntityDonkey extends AbstractChestHorse {
 
     @Override
     protected SoundEvent getAmbientSound() {
+        if (mcc$hosted()) super.getAmbientSound();
         return legacy(SoundEvents.DONKEY_AMBIENT);
     }
 
     @Override
     protected SoundEvent getHurtSound(DamageSource source) {
+        if (mcc$hosted()) super.getHurtSound(source);
         return legacy(SoundEvents.DONKEY_HURT);
     }
 
     @Override
     protected SoundEvent getDeathSound() {
+        if (mcc$hosted()) super.getDeathSound();
         return legacy(SoundEvents.DONKEY_DEATH);
     }
 
     @Override
+    public boolean canMateWith(EntityAnimal other) {
+        if (!mcc$hosted()) return super.canMateWith(other);
+        return other != this && (other instanceof EntityDonkey || other instanceof EntityHorse) && canMate() && ((AbstractHorse) other).canMate();
+    }
+
+    /** A mule with a horse. */
+    @Override
     public legacyconnector.v1_12_2.net.minecraft.entity.EntityAgeable createChild(legacyconnector.v1_12_2.net.minecraft.entity.EntityAgeable ageable) {
-        return new EntityDonkey(mcc$get$world(this));
+        AbstractHorse child = ageable instanceof EntityHorse ? new EntityMule(mcc$get$world(this)) : new EntityDonkey(mcc$get$world(this));
+        setOffspringAttributes(ageable, child);
+        return child;
     }
 
     @Override

@@ -9,12 +9,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge;
 import org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost;
@@ -93,6 +91,7 @@ public class LegacyEntityRenderer extends EntityRenderer<Entity> {
 
     @Override
     public void render(Entity entity, float yaw, float partialTicks, PoseStack pose, MultiBufferSource buffers, int light) {
+        boolean ownTag = false;
         var legacy = entity instanceof LegacyHost h ? h.mcc$legacy() : null;
         Render renderer = legacy == null ? null : RenderManager.instance.getEntityRenderObject(legacy);
         if (renderer instanceof legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderModernEntity) renderer = null;
@@ -111,11 +110,12 @@ public class LegacyEntityRenderer extends EntityRenderer<Entity> {
             double yFeet = Mth.lerp(partialTicks, entity.yOld, entity.getY()) - cam.y;
             double y = yFeet + yShift;
             double z = Mth.lerp(partialTicks, entity.zOld, entity.getZ()) - cam.z;
-            // 1.7.10 flashed red only in RendererLivingEntity (the model again where it had written depth); a living entity drawn by its
-            // own Render (ChromatiCraft's Ball Lightning, an additive glow sprite) never flashed: the overlay tinted its whole sprite red
-            int overlay = entity instanceof LivingEntity l && renderer instanceof legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RendererLivingEntity
-                    ? LivingEntityRenderer.getOverlayCoords(l, 0.0F) : OverlayTexture.NO_OVERLAY;
-            RenderContext.beginWorld(pose, buffers, light, overlay);
+            // 1.7.10 flashed red only in RendererLivingEntity, the model and its passes of the entity it draws (RenderContext.beginTint); a living entity
+            // drawn by its own Render (an additive glow sprite) never flashed
+            int overlay = OverlayTexture.NO_OVERLAY;
+            Integer own = org.kylebeep.legacyconnector.v1_7_10.entity.HostForwards1710.brightness(legacy, partialTicks);
+            RenderContext.beginWorld(pose, buffers, own == null ? light : own, overlay);
+            RenderContext.startCulled(); // a living entity's renderer switches it off
             pose.pushPose();
             // 1.7.10 drew entities inside RenderGlobal.renderEntities' pass 0: MinecraftForgeClient.getRenderPass() answered 0
             int previousPass = legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient.mcc$swapRenderPass(0);
@@ -129,7 +129,8 @@ public class LegacyEntityRenderer extends EntityRenderer<Entity> {
                 // a coremod hook may stand in for this call (RenderManager.renderEntityWithPosYaw's renderer call)
                 if (!org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesRender.ENTITY_RENDER.listed()
                         || !org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesRender.legacyEntity(renderer, legacy, x, y, z, legacyYaw, partialTicks)) {
-                    renderer.doRender(legacy, x, y, z, legacyYaw, partialTicks);
+                    Render drawing = renderer;
+                    ownTag = Render.mcc$drawsOwnTag(legacy, () -> drawing.doRender(legacy, x, y, z, legacyYaw, partialTicks));
                 }
                 if (org.kylebeep.legacyconnector.core.degraded.RenderAudit.sampling(renderer.getClass())) org.kylebeep.legacyconnector.core.degraded.RenderAudit.sampled("entity", renderer.getClass(), RenderContext.quadCount() - quadsBefore, RenderContext.texture());
                 int logged = LOGGED.merge(renderer.getClass(), 1, Integer::sum);
@@ -155,7 +156,20 @@ public class LegacyEntityRenderer extends EntityRenderer<Entity> {
         } else if (renderer != null && NO_RENDERER.add(renderer.getClass())) {
             LoggerFactory.getLogger("LegacyConnector/Render").warn("Legacy entity renderer {} is disabled after repeated failures", renderer.getClass().getName());
         }
-        super.render(entity, yaw, partialTicks, pose, buffers, light);
+        tagTaken = ownTag;
+        try {
+            super.render(entity, yaw, partialTicks, pose, buffers, light);
+        } finally {
+            tagTaken = false;
+        }
+    }
+
+    /** The legacy renderer drew a label of its own over the entity being drawn. */
+    private boolean tagTaken;
+
+    @Override
+    protected boolean shouldShowName(Entity entity) {
+        return !tagTaken && super.shouldShowName(entity);
     }
 
     /**

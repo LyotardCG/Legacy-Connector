@@ -89,7 +89,12 @@ public final class OverlayRegistry1182 {
     /** True when a mod disabled the vanilla element standing for this NeoForge layer. */
     static synchronized boolean disabled(ResourceLocation layer) {
         IIngameOverlay1182 element = ForgeIngameGui1182.elementOf(layer);
-        OverlayEntry entry = element == null ? null : ENTRIES.get(element);
+        return element != null && disabled(element);
+    }
+
+    /** True when a mod disabled this element. */
+    static synchronized boolean disabled(IIngameOverlay1182 element) {
+        OverlayEntry entry = ENTRIES.get(element);
         return entry != null && !entry.enabled;
     }
 
@@ -137,7 +142,7 @@ public final class OverlayRegistry1182 {
 
     private static void render(String slot, GuiGraphics graphics, DeltaTracker delta) {
         List<OverlayEntry> list = SLOTS.get(slot);
-        if (list == null || list.isEmpty()) return;
+        if (list == null || list.isEmpty() || !org.kylebeep.legacyconnector.core.client.HudShown.now()) return;
         Minecraft mc = Minecraft.getInstance();
         ForgeIngameGui1182 gui = ForgeIngameGui1182.instance();
         float partial = delta.getGameTimeDeltaPartialTick(false);

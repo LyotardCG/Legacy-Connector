@@ -1,2 +1,29 @@
 <!-- The biggest changes since the last stable release, as bullets. Both the nightly and the Release workflow print this file at the top of the release notes, -->
 <!-- in a section "Biggest changes", above the full commit list. Add a bullet when something big lands; empty the list (keep these comments) after a stable release. -->
+
+- **Back up your worlds before the first start with this version.** Worlds now remember the numbers of old mods' blocks and items (1.7.10, 1.12.2 and the versions that run on them). A world you already play keeps the numbers it had, as long as you start it once with the same mods before you add or remove any. Going back to an older version loses that list, and things old mods saved by number can then turn into something else.
+- **Old Fabric mods, a first version** (1.16.5, 1.18.2, 1.19.2 and 1.20.1). Legacy Connector translates them and Sinytra Connector loads them, so you need Sinytra Connector and Forgified Fabric API for 1.21.1. Fabric 1.16.5 is on by default; the other three are switched on in the config.
+- **New Forge and ModLoader versions, all early alpha:** 1.14.4, 1.13.2, 1.1 and 1.0. A few mods of each load so far; expect many that do not work yet.
+- **You are asked before a world opens whose old mods are gone** (1.15.2 and older), as Forge did: continue without their blocks and items, after a backup, or leave the world untouched. A server waits for `/fml confirm` or `/fml cancel`, or takes the answer from `-Dfml.queryResult`. Tried in a game client and on a test server.
+- **Data that mods keep for each chunk is saved and read again** (1.7.10 to 1.17.1), for example TerraFirmaCraft's. A world played with such a mod before may hold the data of chunk 0, 0 in other chunks; that cannot be repaired.
+- **Mods that open their own jar to read their data load again** (broken since 0.6.1). Lycanites Mobs stopped while loading; other mods of Beta 1.7.3 to 1.16.5 could be affected too.
+- **Item data goes both ways** (1.7.10, 1.12.2 and 1.20.1 mods): names, lore, books, enchantments, potions, banners, maps, spawn eggs and more that an old mod writes are real to the game and to new mods, and the other way round.
+- **1.20.1 add-ons of Iron's Spells 'n Spellbooks run on its 1.21.1 version.** Learning and casting spells, staffs, swords and a summon were tried in a game client with some of the add-ons.
+- **1.12.2 add-ons of Tinkers' Construct work with the original 1.7.10 Tinkers' Construct:** their materials, traits and modifiers (tried in a game client with PlusTiC and Tinkers' Addons). Their traits now count on arrows, bolts and thrown weapons too.
+- **Items and blocks of old mods in the inventory should no longer look too dark** (1.7.10, 1.12.2 and the versions that run on them, Beta 1.7.3, 1.14.4). Not yet compared side by side in the game.
+- **Enchantments of old mods do more:** their protection, their effects after a hit, the levels they add to vanilla enchantments (1.12.2) and a mod's own enchanting table (1.12.2).
+- **PortalMod (1.16.5) works better:** opening the inventory no longer crashes and the portal gun has its model (seen in a game client). The all-black world and many of the mod's smaller hooks have fixes too.
+- **Mods that change a player's or mob's size no longer need Pehkui** (1.7.10, 1.12.2 and older): the size goes through attributes of the game's own kind, for width, height and eye height. Tried in a game client with Fisk's Superheroes, Lucraft Core and Pym Tech.
+- **Animals, monsters, villagers and blocks that 1.7.10 and 1.12.2 mods build on the game's own do what those did then:** breeding, taming, riding, leads, drops, plant growth, portals to the Nether and more.
+- **Ender IO (1.12.2) balls can be cast in the tables of the original 1.7.10 Tinkers' Construct.** Tried in a game client.
+- **Worn armour of 1.7.10 and 1.12.2 mods sits where the mod put it,** for example Construct's Armory's boots and leggings.
+- **1.14.4 and 1.15.2 (early alpha):** much more of the drawing and custom models works, and the structures of these mods generate. In a server test all 12 structures of a 1.14.4 mod were built.
+- **Mods of 1.13.2 to 1.20.1 follow their own version's rules more closely:** size, steps, falls and reach of their mobs, damage, shields and wear of weapons, growing saplings, and the dark or dirt background of their menus and lists. Two server crashes are fixed: mobs whose eye height reads their own size, and looks of villagers by biome.
+- **1.16.5 to 1.20.1:** many more of the changes mods make to the game's own code apply again, also with Sodium 0.8 installed.
+- **1.8.9:** world types, chunk generators and dimensions of 1.8 mods run, and blocks and items that name themselves are registered under the right name.
+- **Worlds start again with mods that replace vanilla biomes with files in an old format** (1.14.4 to 1.20.1).
+- **1.12.2 camera monitors show places far away**, and their picture is lit right under a shader pack. Tried in a game client with SecurityCraft and Complementary Reimagined.
+- **New land in dimensions of 1.7.10 and 1.12.2 mods is closer to the original:** the ground of 1.7.10 dimensions has the original's thickness again, clay no longer lies in dry ground (1.12.2), and dungeons no longer move what is placed after them. Compared with the original servers in Twilight Forest worlds of one seed. Land that is already there stays as it is, so a small step can show where new land begins.
+- **Guide books of 1.13 to 1.20.1 mods are no longer empty** when one of their pages shows an armor stand or another entity (Iron's Spells, Goety), and a percent sign in a mod's text no longer turns into "NULL".
+- **Fixes for 1.7.10 mods:** a server hang with Mystcraft, a lightsaber crash, HBM's endless step sounds, invisible mixed blocks and Dragon Block C characters that kept piling up.
+- **Resource packs can replace textures that 1.7.10 mods bring themselves** without a restart. Tried in a game client.

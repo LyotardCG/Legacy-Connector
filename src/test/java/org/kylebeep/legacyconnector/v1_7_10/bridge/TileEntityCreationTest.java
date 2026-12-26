@@ -38,6 +38,30 @@ class TileEntityCreationTest {
         assertEquals(3, tile.quantity);
     }
 
+    @Test
+    void anotherVersionsTileWithoutCapabilitiesIsStillATile() {
+        var pos = net.minecraft.core.BlockPos.ZERO;
+        var state = net.minecraft.world.level.block.Blocks.FURNACE.defaultBlockState();
+        var hosting = new OtherVersionBlockEntity(pos, state);
+        TileEntity view = TileEntityBridge.viewOf(hosting);
+        assertNotNull(view);
+        assertSame(hosting, view.mcc$host);
+        assertNull(TileEntityBridge.viewOf(new net.minecraft.world.level.block.entity.BlockEntity(
+                net.minecraft.world.level.block.entity.BlockEntityType.FURNACE, pos, state) {}));
+    }
+
+    private static final class OtherVersionBlockEntity extends net.minecraft.world.level.block.entity.BlockEntity
+            implements org.kylebeep.legacyconnector.core.crossversion.Hybrid.Outer {
+        OtherVersionBlockEntity(net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+            super(net.minecraft.world.level.block.entity.BlockEntityType.FURNACE, pos, state);
+        }
+
+        @Override
+        public org.kylebeep.legacyconnector.core.crossversion.Hybrid.Hosted mcc$hosted() {
+            return null;
+        }
+    }
+
     private static class PacketOnlyTile extends TileEntity {
         int quantity = 7;
         boolean readSave;

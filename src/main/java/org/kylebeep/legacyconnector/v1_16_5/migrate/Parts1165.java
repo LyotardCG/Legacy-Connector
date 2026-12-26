@@ -88,7 +88,39 @@ public final class Parts1165 {
     /** {@code new ModelRenderer(model, u, v)}. */
     public static ModelPart create(Model model, int u, int v) {
         int[] size = size(model);
-        return make(size[0], size[1], u, v);
+        return listed(model, make(size[0], size[1], u, v));
+    }
+
+    /** The parts made for each model of a mod's own class, in the order they were made; 1.14 models kept that list. Weak: a part can hold its model. */
+    private static final Map<Model, List<java.lang.ref.WeakReference<ModelPart>>> MADE = Collections.synchronizedMap(new WeakHashMap<>());
+
+    private static ModelPart listed(Model model, ModelPart part) {
+        if (model != null) MADE.computeIfAbsent(model, m -> new ArrayList<>()).add(new java.lang.ref.WeakReference<>(part));
+        return part;
+    }
+
+    /** 1.14's {@code model.cubes}: the parts made for the model; for one of the game's own the parts in its fields. */
+    public static List<ModelPart> partsOf(Model model) {
+        List<ModelPart> parts = new ArrayList<>();
+        List<java.lang.ref.WeakReference<ModelPart>> made = MADE.get(model);
+        if (made != null) {
+            for (var ref : made) {
+                ModelPart part = ref.get();
+                if (part != null) parts.add(part);
+            }
+            return parts;
+        }
+        for (Class<?> c = model.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+            for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                if (f.getType() != ModelPart.class || java.lang.reflect.Modifier.isStatic(f.getModifiers()) || !f.trySetAccessible()) continue;
+                try {
+                    if (f.get(model) instanceof ModelPart part && !parts.contains(part)) parts.add(part);
+                } catch (IllegalAccessException ignored) {
+                    // not readable: the next field
+                }
+            }
+        }
+        return parts;
     }
 
     /**
@@ -208,6 +240,15 @@ public final class Parts1165 {
         return part;
     }
 
+    /**
+     * 1.14's {@code new ModelBox(part, u, v, x, y, z, w, h, d, grow[, mirror])}: a cube sized by the part's texture (1.15 passes the texture size itself).
+     * The cube is only built: the caller adds it to {@code part.cubes} as 1.14 code did.
+     */
+    public static ModelPart.Cube cubeOf(ModelPart part, int u, int v, float x, float y, float z, float w, float h, float d, float grow, boolean mirror) {
+        Data data = data(part);
+        return new ModelPart.Cube(u, v, x, y, z, w, h, d, grow, grow, grow, mirror, data.texWidth, data.texHeight, Faces.ALL_FACES);
+    }
+
     /** {@code addChild(child)}: 1.16 appended to the part's child list; the child gets a name of its own ({@link #freeName}). */
     public static void addChild(ModelPart part, ModelPart child) {
         own(part);
@@ -276,6 +317,7 @@ public final class Parts1165 {
     public static void adoptSubclass(Object part, Object model, int u, int v) {
         int[] size = size(model instanceof Model m ? m : null);
         adopt(part, size[0], size[1], u, v);
+        if (model instanceof Model m) listed(m, (ModelPart) part);
     }
 
     /** Post hook of {@code super(texWidth, texHeight, u, v)}. */

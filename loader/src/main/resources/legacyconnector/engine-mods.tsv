@@ -84,7 +84,7 @@ sodium	1.20.1	Sodium	Sodium	rendering engine; install the native 1.21.1 version
 iris	1.20.1	Iris Shaders	Iris	shader engine; install the native 1.21.1 version
 immediatelyfast	1.20.1	ImmediatelyFast	ImmediatelyFast	rendering performance patch; install the native 1.21.1 version
 ferritecore	1.20.1	FerriteCore|Ferrite Core	FerriteCore	memory patch; install the native 1.21.1 version
-modernfix	1.16.5,1.20.1	ModernFix	ModernFix	performance patch; install the native 1.21.1 version
+modernfix	1.16.5,1.18.2,1.19.2,1.20.1	ModernFix	ModernFix	performance patch; install the native 1.21.1 version
 structure_layout_optimizer	1.16.5,1.18.2,1.19.2,1.20.1	Structure Layout Optimizer	Structure Layout Optimizer (native 1.21.1)	world generation performance patch (jigsaw piece placement); engine-only, no content
 distanthorizons	1.16.5,1.18.2,1.19.2,1.20.1	Distant Horizons	Distant Horizons (native 1.21.1)	replaces chunk rendering and level-of-detail storage at engine level; install Distant Horizons for 1.21.1 (its old LOD caches are not carried over and are rebuilt, no gameplay data)
 canary	1.20.1	Canary	ModernFix + FerriteCore	performance patch (Lithium port); not applicable to 1.21.1
@@ -104,7 +104,7 @@ alltheleaks	1.20.1	All The Leaks	All The Leaks	memory patch for the 1.20.1 engin
 noisium	1.20.1	Noisium	Noisium	world generation performance patch; install the native 1.21.1 version
 lazydfu	1.20.1	LazyDFU	ModernFix	startup performance patch; not applicable to 1.21.1
 saturn	1.20.1	Saturn	ModernFix + FerriteCore	memory patch; not applicable to 1.21.1
-connectivity	1.20.1	Connectivity	Connectivity	network disconnect fixes; install the native 1.21.1 version
+connectivity	1.18.2,1.19.2,1.20.1	Connectivity	Connectivity	network disconnect fixes; install the native 1.21.1 version
 nochatreports	1.20.1	No Chat Reports|NoChatReports	No Chat Reports	patches the 1.19/1.20 chat signing protocol and its screens; install the native 1.21.1 version
 modelfix	1.18.2,1.19.2,1.20.1	Model Gap Fix|ModelFix	Model Gap Fix	client render patch (item model generation, texture atlas sprite UVs) closing gaps in item and block models; the native 1.21.1 version fixes hosted mods' models too
 myserveriscompatible	1.20.1	MyServerIsCompatible|My Server Is Compatible		overwrites Forge's server-list ping info (ForgeHooksClient.drawForgePingInfo) to hide the "Incompatible FML Modded Server" mark; NeoForge 1.21.1 draws its own server-list compatibility info

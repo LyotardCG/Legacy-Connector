@@ -3,6 +3,7 @@ package legacyconnector.v1_7_10.net.minecraft.client.renderer.entity;
 import legacyconnector.v1_7_10.net.minecraft.client.model.ModelBase;
 import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
 import legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase;
+import legacyconnector.v1_7_10.org.lwjgl.opengl.GL11;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
@@ -39,11 +40,41 @@ public abstract class RendererLivingEntity extends Render {
         if (start.active()) start.fire(this, entity, x, y, z, yaw, partialTicks);
         LivingEntity m = entity.mcc$entity instanceof LivingEntity l ? l : null;
         if (m == null) return;
+        if (mcc$postsLivingEvents()) mcc$betweenLivingEvents(this, entity, x, y, z, () -> mcc$drawLiving(entity, m, x, y, z, partialTicks));
+        else mcc$drawLiving(entity, m, x, y, z, partialTicks);
+    }
+
+    /** Whether this draw posts RenderLivingEvent (false when the game's own renderer draws the entity too and its event is passed on). */
+    protected boolean mcc$postsLivingEvents() {
+        return true;
+    }
+
+    /**
+     * Forge 1.7.10 posted RenderLivingEvent around every draw of this method, also for one a mod asks for itself (a player in a GUI, on a block).
+     * No modern living renderer runs here, so no modern event stands for it. Handlers pair the two (state pushed in Pre, popped in Post): Forge caught
+     * a failing draw before it posted Post, so Post follows every draw that Pre did not cancel.
+     */
+    static void mcc$betweenLivingEvents(RendererLivingEntity renderer, EntityLivingBase entity, double x, double y, double z, Runnable draw) {
+        var bus = legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+        if (bus.mcc$hasListeners(legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Pre.class)
+                && bus.post(new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Pre(entity, renderer, x, y, z))) return;
+        try {
+            draw.run();
+        } finally {
+            if (bus.mcc$hasListeners(legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Post.class)) {
+                bus.post(new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Post(entity, renderer, x, y, z));
+            }
+        }
+    }
+
+    private void mcc$drawLiving(EntityLivingBase entity, LivingEntity m, double x, double y, double z, float partialTicks) {
         if (mainModel == null) {
             // A vanilla renderer the shim has no model for (a mod extends it): nothing can be drawn, but the game goes on.
             if (WARNED.add(getClass().getName())) org.slf4j.LoggerFactory.getLogger("LegacyConnector/Render").warn("The entity renderer {} has no model (its vanilla base class is not ported)", getClass().getName());
             return;
         }
+        boolean cull = RenderContext.cull();
+        RenderContext.setCull(false); // doRender switched culling off around the entity and what it holds (an item that draws an entity culls)
         RenderContext.push();
         try {
             mainModel.onGround = renderSwingProgress(entity, partialTicks);
@@ -64,32 +95,66 @@ public abstract class RendererLivingEntity extends Render {
             RenderContext.scale(-1.0F, -1.0F, 1.0F);
             preRenderCallback(entity, partialTicks);
             RenderContext.translate(0.0F, -24.0F * scale - 0.0078125F, 0.0F);
+            GL11.glEnable(GL11.GL_ALPHA_TEST);
             float swingAmount = m.walkAnimation.speed(partialTicks);
             float swing = m.walkAnimation.position(partialTicks);
             if (m.isBaby()) swing *= 3.0F;
             if (swingAmount > 1.0F) swingAmount = 1.0F;
             mainModel.setLivingAnimations(entity, swing, swingAmount, partialTicks);
-            renderModel(entity, swing, swingAmount, age, headYaw - bodyYaw, pitch, scale);
+            // the old game drew the model and the tinted passes once more in red while the entity was hurt, and in the colour; here both are mixed in as they are drawn
+            int tint = getColorMultiplier(entity, m.getLightLevelDependentMagicValue(), partialTicks);
+            boolean hurt = m.hurtTime > 0 || m.deathTime > 0;
+            boolean tinted = RenderContext.beginTint(tint, hurt);
+            try {
+                renderModel(entity, swing, swingAmount, age, headYaw - bodyYaw, pitch, scale);
+            } finally {
+                if (tinted) RenderContext.endTint();
+            }
             for (int pass = 0; pass < 4; pass++) {
-                int result = shouldRenderPass(entity, pass, partialTicks);
-                if (result > 0 && renderPassModel != null) {
-                    renderPassModel.setLivingAnimations(entity, swing, swingAmount, partialTicks);
-                    mcc$passRender(0, entity, swing, swingAmount, age, headYaw - bodyYaw, pitch, scale);
-                    // 1.7.10 reads the result as flags: 15 in the low bits = draw the pass again with the enchantment glint,
-                    // 16 in the high nibble = func_82408_c (colour/overlay hook) and one more draw
-                    if ((result & 240) == 16) {
-                        func_82408_c(entity, pass, partialTicks);
-                        mcc$passRender(1, entity, swing, swingAmount, age, headYaw - bodyYaw, pitch, scale);
+                boolean passTinted = tinted && inheritRenderPass(entity, pass, partialTicks) >= 0 && RenderContext.beginTint(tint, hurt);
+                int result;
+                try {
+                    result = shouldRenderPass(entity, pass, partialTicks);
+                    if (result > 0 && renderPassModel != null) {
+                        renderPassModel.setLivingAnimations(entity, swing, swingAmount, partialTicks);
+                        mcc$passRender(0, entity, swing, swingAmount, age, headYaw - bodyYaw, pitch, scale);
                     }
-                    if ((result & 15) == 15) renderPassGlint(entity, swing, swingAmount, age, headYaw - bodyYaw, pitch, scale);
+                } finally {
+                    if (passTinted) RenderContext.endTint();
+                }
+                if (result > 0 && renderPassModel != null) {
+                    mcc$finishPass(result, entity, pass, swing, swingAmount, age, headYaw - bodyYaw, pitch, scale, partialTicks);
                 }
             }
+            GL11.glDepthMask(true);
             renderEquippedItems(entity, partialTicks);
         } finally {
             RenderContext.pop();
+            RenderContext.setCull(cull);
         }
+        mcc$specials = false;
         passSpecialRender(entity, x, y, z);
+        if (!mcc$specials) mcc$ownTag(entity); // the renderer replaced the step that drew the name tag
     }
+
+    /**
+     * What 1.7.10 did after the first draw of a render pass. It reads the result as flags: 16 in the high nibble = func_82408_c (colour/overlay
+     * hook) and one more draw, 15 in the low bits = the pass again with the enchantment glint. Whatever blending the pass asked for ends here:
+     * the next pass and the held item are solid again.
+     */
+    void mcc$finishPass(int result, EntityLivingBase entity, int pass, float swing, float swingAmount, float age, float headYaw, float pitch, float scale,
+            float partialTicks) {
+        if ((result & 240) == 16) {
+            func_82408_c(entity, pass, partialTicks);
+            mcc$passRender(1, entity, swing, swingAmount, age, headYaw, pitch, scale);
+        }
+        if ((result & 15) == 15) renderPassGlint(entity, swing, swingAmount, age, headYaw, pitch, scale);
+        GL11.glDisable(GL11.GL_BLEND);
+        GL11.glEnable(GL11.GL_ALPHA_TEST);
+    }
+
+    /** Whether the game's own {@code passSpecialRender} ran in the draw that is under way (render thread only). */
+    private static boolean mcc$specials;
 
     /** 1.7.10's glint: the pass model drawn twice more with the scrolling enchantment texture, additive, depth EQUAL. */
     private void renderPassGlint(EntityLivingBase entity, float swing, float swingAmount, float age, float headYaw, float pitch, float scale) {
@@ -236,6 +301,7 @@ public abstract class RendererLivingEntity extends Render {
         }
     }
 
+    /** Whether a tinted entity's pass is tinted too (0 or more). */
     protected int inheritRenderPass(EntityLivingBase entity, int pass, float partialTicks) {
         return shouldRenderPass(entity, pass, partialTicks);
     }
@@ -251,6 +317,7 @@ public abstract class RendererLivingEntity extends Render {
         return 90.0F;
     }
 
+    /** An ARGB colour laid over the model (a creeper's flash); without alpha none. */
     protected int getColorMultiplier(EntityLivingBase entity, float brightness, float partialTicks) {
         return 0;
     }
@@ -258,13 +325,46 @@ public abstract class RendererLivingEntity extends Render {
     protected void preRenderCallback(EntityLivingBase entity, float partialTicks) {
     }
 
-    /** Name tags are drawn by the modern renderer. */
+    /** Name tags are drawn by the modern renderer, after this; the events around them are 1.7.10's (not when the game's own draw of the entity posts them). */
     protected void passSpecialRender(EntityLivingBase entity, double x, double y, double z) {
+        mcc$specials = true;
+        if (mcc$postsLivingEvents()) mcc$tagHidden = mcc$postSpecials(this, entity, x, y, z) ? entity : null;
+    }
+
+    /** The entity last drawn here whose name tag a RenderLivingEvent.Specials.Pre handler took over (render thread only). */
+    private static EntityLivingBase mcc$tagHidden;
+
+    /** Whether a handler hid the name tag in the draw of the entity that is under way (for the player renderer that draws its own). */
+    static boolean mcc$isTagHidden(EntityLivingBase entity) {
+        return mcc$tagHidden != null && mcc$tagHidden == entity;
+    }
+
+    /** RenderLivingEvent.Specials.Pre, and Post unless it was cancelled; returns whether it was. */
+    static boolean mcc$postSpecials(RendererLivingEntity renderer, EntityLivingBase entity, double x, double y, double z) {
+        var bus = legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+        if (bus.mcc$hasListeners(legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Specials.Pre.class)
+                && bus.post(new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Specials.Pre(entity, renderer, x, y, z))) return true;
+        if (bus.mcc$hasListeners(legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Specials.Post.class)) {
+            bus.post(new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Specials.Post(entity, renderer, x, y, z));
+        }
+        return false;
+    }
+
+    /** Whether a handler hid the name tag in the draw of this entity that just ended; asked once per draw. */
+    public static boolean mcc$takeTagHidden(LivingEntity entity) {
+        EntityLivingBase hidden = mcc$tagHidden;
+        mcc$tagHidden = null;
+        return hidden != null && hidden.mcc$entity == entity;
     }
 
     /** 1.7.10 {@code func_110813_b}/{@code canRenderName}: whether the entity's name tag is drawn (HUD on, not the camera player, visible, not ridden). */
     protected boolean canRenderName(EntityLivingBase entity) {
         return entity != null && entity.mcc$entity != null && ClientView.canRenderName(entity.mcc$entity);
+    }
+
+    /** Whether the crosshair is on the entity (1.7.10 kept it in {@code RenderManager.field_147941_i}). */
+    static boolean mcc$lookedAt(EntityLivingBase entity) {
+        return entity.mcc$entity != null && ClientView.lookedAt(entity.mcc$entity);
     }
 
     /**
@@ -273,6 +373,10 @@ public abstract class RendererLivingEntity extends Render {
      */
     @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
     private static final class ClientView {
+        static boolean lookedAt(net.minecraft.world.entity.Entity e) {
+            return e == net.minecraft.client.Minecraft.getInstance().crosshairPickEntity;
+        }
+
         static boolean canRenderName(net.minecraft.world.entity.Entity e) {
             var mc = net.minecraft.client.Minecraft.getInstance();
             if (mc.options.hideGui) return false;

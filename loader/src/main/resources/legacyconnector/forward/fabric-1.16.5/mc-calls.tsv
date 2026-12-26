@@ -1,0 +1,26 @@
+# Fabric API 1.16.5 (0.42) -> 1.21.1: calls redirected to a static helper, columns as in forward/1.20.1/mc-calls.tsv.
+# Helpers without a "/" live in org/kylebeep/legacyconnector/fabric/v1_16_5. Keyed by Mojang names after all class renames (every stage of the chain).
+# --- the tool a block is mined with
+net/fabricmc/fabric/api/object/builder/v1/block/FabricBlockSettings	breakByTool	(Lorg/kylebeep/legacyconnector/v1_17_1/migrate/Tag1171;)Lnet/fabricmc/fabric/api/object/builder/v1/block/FabricBlockSettings;	FabricObjects1165	breakByTool
+net/fabricmc/fabric/api/object/builder/v1/block/FabricBlockSettings	breakByTool	(Lorg/kylebeep/legacyconnector/v1_17_1/migrate/Tag1171;I)Lnet/fabricmc/fabric/api/object/builder/v1/block/FabricBlockSettings;	FabricObjects1165	breakByTool
+# --- players by place
+net/fabricmc/fabric/api/server/PlayerStream	all	(Lnet/minecraft/server/MinecraftServer;)Ljava/util/stream/Stream;	FabricObjects1165	all
+net/fabricmc/fabric/api/server/PlayerStream	world	(Lnet/minecraft/world/level/Level;)Ljava/util/stream/Stream;	FabricObjects1165	world
+net/fabricmc/fabric/api/server/PlayerStream	watching	(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/ChunkPos;)Ljava/util/stream/Stream;	FabricObjects1165	watching
+net/fabricmc/fabric/api/server/PlayerStream	watching	(Lnet/minecraft/world/entity/Entity;)Ljava/util/stream/Stream;	FabricObjects1165	watching
+net/fabricmc/fabric/api/server/PlayerStream	watching	(Lnet/minecraft/world/level/block/entity/BlockEntity;)Ljava/util/stream/Stream;	FabricObjects1165	watching
+net/fabricmc/fabric/api/server/PlayerStream	watching	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Ljava/util/stream/Stream;	FabricObjects1165	watching
+net/fabricmc/fabric/api/server/PlayerStream	around	(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/phys/Vec3;D)Ljava/util/stream/Stream;	FabricObjects1165	around
+net/fabricmc/fabric/api/server/PlayerStream	around	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;D)Ljava/util/stream/Stream;	FabricObjects1165	around
+# --- renderers by dispatcher
+net/fabricmc/fabric/api/client/rendereregistry/v1/EntityRendererRegistry	register	(Lnet/minecraft/world/entity/EntityType;Lorg/kylebeep/legacyconnector/fabric/v1_16_5/ClientEntityRendererFactory;)V	FabricRenderingClient1165	register
+net/fabricmc/fabric/api/client/rendereregistry/v1/BlockEntityRendererRegistry	register	(Lnet/minecraft/world/level/block/entity/BlockEntityType;Ljava/util/function/Function;)V	FabricRenderingClient1165	register
+# --- biome modifications: the key is a configured feature's (a biome holds placed features since 1.18)
+net/fabricmc/fabric/api/biome/v1/BiomeModifications	addFeature	(Ljava/util/function/Predicate;Lnet/minecraft/world/level/levelgen/GenerationStep$Decoration;Lnet/minecraft/resources/ResourceKey;)V	FabricBiomes1165	addFeature
+net/fabricmc/fabric/api/biome/v1/BiomeModificationContext$GenerationSettingsContext	addFeature	(Lnet/minecraft/world/level/levelgen/GenerationStep$Decoration;Lnet/minecraft/resources/ResourceKey;)V	FabricBiomes1165	addFeature
+net/fabricmc/fabric/api/biome/v1/BiomeModificationContext$GenerationSettingsContext	removeFeature	(Lnet/minecraft/world/level/levelgen/GenerationStep$Decoration;Lnet/minecraft/resources/ResourceKey;)Z	FabricBiomes1165	removeFeature
+net/fabricmc/fabric/api/biome/v1/BiomeModificationContext$GenerationSettingsContext	removeFeature	(Lnet/minecraft/resources/ResourceKey;)Z	FabricBiomes1165	removeFeature
+
+# --- item model predicates: 1.21.1 wants the clamped kind of function
+net/fabricmc/fabric/api/object/builder/v1/client/model/FabricModelPredicateProviderRegistry	register	(Lnet/minecraft/world/item/Item;Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/client/renderer/item/ItemPropertyFunction;)V	FabricModelPredicates1165	register
+net/fabricmc/fabric/api/object/builder/v1/client/model/FabricModelPredicateProviderRegistry	register	(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/client/renderer/item/ItemPropertyFunction;)V	FabricModelPredicates1165	register

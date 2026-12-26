@@ -4,6 +4,11 @@ net/minecraftforge/fml/common/registry/IForgeRegistryEntry	net/minecraftforge/re
 net/minecraftforge/fml/common/registry/IForgeRegistryEntry$Impl	net/minecraftforge/registries/IForgeRegistryEntry$Impl
 net/minecraftforge/fml/common/registry/IForgeRegistry	net/minecraftforge/registries/IForgeRegistry
 net/minecraftforge/fml/common/registry/RegistryDelegate	net/minecraftforge/registries/IRegistryDelegate
+# a mod's own registry: 1.12 moved the builder and the callbacks with IForgeRegistry (the add callback's 1.10 shape: bridge-methods.tsv)
+net/minecraftforge/fml/common/registry/RegistryBuilder	net/minecraftforge/registries/RegistryBuilder
+net/minecraftforge/fml/common/registry/IForgeRegistry$AddCallback	net/minecraftforge/registries/IForgeRegistry$AddCallback
+net/minecraftforge/fml/common/registry/IForgeRegistry$ClearCallback	net/minecraftforge/registries/IForgeRegistry$ClearCallback
+net/minecraftforge/fml/common/registry/IForgeRegistry$CreateCallback	net/minecraftforge/registries/IForgeRegistry$CreateCallback
 net/minecraft/client/renderer/VertexBuffer	net/minecraft/client/renderer/BufferBuilder
 net/minecraft/client/renderer/VertexBuffer$State	net/minecraft/client/renderer/BufferBuilder$State
 net/minecraftforge/client/model/IPerspectiveAwareModel	net/minecraft/client/renderer/block/model/IBakedModel
@@ -19,3 +24,11 @@ net/minecraft/world/WorldSavedData	net/minecraft/world/storage/WorldSavedData
 net/minecraft/entity/boss/EntityDragonPart	net/minecraft/entity/MultiPartEntityPart
 net/minecraft/world/BossInfoLerping	net/minecraft/client/gui/BossInfoClient
 net/minecraft/client/renderer/tileentity/RenderItemFrame	net/minecraft/client/renderer/entity/RenderItemFrame
+# the optional abilities of a Forge model, interfaces of their own up to 1.11, are default methods of IModel in 1.12
+net/minecraftforge/client/model/IRetexturableModel	net/minecraftforge/client/model/IModel
+net/minecraftforge/client/model/IModelCustomData	net/minecraftforge/client/model/IModel
+net/minecraftforge/client/model/IModelSimpleProperties	net/minecraftforge/client/model/IModel
+net/minecraftforge/client/model/IModelUVLock	net/minecraftforge/client/model/IModel
+# JEI merged the two wrappers of shapeless recipes in its builds for 1.12 (JEI 4.5.1 for 1.11.2 has both)
+mezz/jei/plugins/vanilla/crafting/ShapelessRecipesWrapper	mezz/jei/plugins/vanilla/crafting/ShapelessRecipeWrapper
+mezz/jei/plugins/vanilla/crafting/ShapelessOreRecipeWrapper	mezz/jei/plugins/vanilla/crafting/ShapelessRecipeWrapper

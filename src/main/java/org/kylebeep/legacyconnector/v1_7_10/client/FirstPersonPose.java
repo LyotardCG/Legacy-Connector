@@ -46,11 +46,11 @@ public final class FirstPersonPose {
     }
 
     /**
-     * Replaces the pose with 1.7.10's first-person item matrix, through Forge's {@code renderEquippedItem}. False when this
+     * Replaces the pose with 1.7.10's first-person item matrix, up to Forge's {@code renderEquippedItem}. False when this
      * frame's hand pose is unknown or a mod draws the hand in its own place (the caller keeps its pose and the modern transform: the matrix
      * starts from the hand's pose and would pull the item back to where the bare hand holds it).
      */
-    public static boolean apply(PoseStack pose, boolean block3d) {
+    public static boolean apply(PoseStack pose) {
         if (frame != net.minecraft.client.Minecraft.getInstance().getFrameTimeNs() || !vanillaHand) return false;
         pose.last().pose().set(POSE);
         pose.last().normal().set(NORMAL);
@@ -91,16 +91,6 @@ public final class FirstPersonPose {
             pose.mulPose(Axis.YP.rotationDegrees(30.0F));
             pose.mulPose(Axis.XP.rotationDegrees(-80.0F));
             pose.mulPose(Axis.YP.rotationDegrees(60.0F));
-        }
-        // ForgeHooksClient.renderEquippedItem
-        if (block3d) {
-            pose.translate(-0.5F, -0.5F, -0.5F);
-        } else {
-            pose.translate(0.0F, -0.3F, 0.0F);
-            pose.scale(1.5F, 1.5F, 1.5F);
-            pose.mulPose(Axis.YP.rotationDegrees(50.0F));
-            pose.mulPose(Axis.ZP.rotationDegrees(335.0F));
-            pose.translate(-0.9375F, -0.0625F, 0.0F);
         }
         return true;
     }

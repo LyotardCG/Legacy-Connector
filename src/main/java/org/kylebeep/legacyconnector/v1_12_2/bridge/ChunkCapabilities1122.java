@@ -82,7 +82,8 @@ public final class ChunkCapabilities1122 {
     public static final class Data {
         public Data() {}
 
-        private CompoundTag saved = new CompoundTag();
+        CompoundTag saved = new CompoundTag();
+        private final org.kylebeep.legacyconnector.core.UnreadData unread = new org.kylebeep.legacyconnector.core.UnreadData();
         private Map<ResourceLocation, ICapabilityProvider> providers;
         private Chunk clientView; // not serialized
 
@@ -91,7 +92,7 @@ public final class ChunkCapabilities1122 {
             return clientView;
         }
 
-        private synchronized void attach(Chunk view) {
+        synchronized void attach(Chunk view) {
             if (providers != null) return;
             providers = Map.of(); // A listener may look up its own chunk while attaching.
             var event = new AttachCapabilitiesEvent<>(Chunk.class, view);
@@ -100,12 +101,14 @@ public final class ChunkCapabilities1122 {
             for (var entry : providers.entrySet()) {
                 var tag = saved.get(entry.getKey().toString());
                 if (tag == null || !(entry.getValue() instanceof INBTSerializable<?> serializable)) continue;
-                try {
-                    restore(serializable, NBTBase.mcc$wrap(tag.copy(), null));
-                } catch (RuntimeException | LinkageError ex) {
-                    failed("read", entry.getKey(), ex);
-                }
+                var ex = unread.read(entry.getKey(), tag, () -> restore(serializable, NBTBase.mcc$wrap(tag.copy(), null)), () -> written(serializable));
+                if (ex != null) failed("read", entry.getKey(), ex);
             }
+        }
+
+        private static net.minecraft.nbt.Tag written(INBTSerializable<?> provider) {
+            var value = provider.serializeNBT();
+            return value == null ? null : value.mcc$modern();
         }
 
         @SuppressWarnings("unchecked")
@@ -136,13 +139,13 @@ public final class ChunkCapabilities1122 {
             return false;
         }
 
-        private synchronized CompoundTag save() {
+        synchronized CompoundTag save() {
             var tag = saved.copy();
             if (providers != null) for (var entry : providers.entrySet()) {
                 if (!(entry.getValue() instanceof INBTSerializable<?> serializable)) continue;
                 try {
-                    var value = serializable.serializeNBT();
-                    if (value != null) tag.put(entry.getKey().toString(), value.mcc$modern().copy());
+                    var value = unread.write(entry.getKey(), () -> written(serializable));
+                    if (value != null) tag.put(entry.getKey().toString(), value.copy());
                 } catch (RuntimeException | LinkageError ex) {
                     failed("write", entry.getKey(), ex);
                 }

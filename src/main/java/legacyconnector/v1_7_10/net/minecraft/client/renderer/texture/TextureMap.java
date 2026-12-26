@@ -10,7 +10,7 @@ import org.kylebeep.legacyconnector.v1_7_10.Assets1710;
  * The icon register mods see while registering block (type 0) and item (type 1) icons. Names become modern sprite ids
  * (see Assets1710.texture); sprites mods create themselves ({@link #setTextureEntry}) are kept for pack generation.
  */
-public class TextureMap implements IIconRegister, ITickableTextureObject {
+public class TextureMap extends AbstractTexture implements IIconRegister, ITickableTextureObject {
     public static final ResourceLocation locationBlocksTexture = new ResourceLocation("textures/atlas/blocks.png");
     public static final ResourceLocation locationItemsTexture = new ResourceLocation("textures/atlas/items.png");
 
@@ -200,9 +200,18 @@ public class TextureMap implements IIconRegister, ITickableTextureObject {
     public void tick() {
     }
 
+    /** The id of the game's block atlas, which holds the sprites of every legacy atlas; 0 off the render thread or before the game made it. */
     @Override
     public int getGlTextureId() {
-        return 0;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc == null || mc.getTextureManager() == null || !com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return 0;
+        var atlas = mc.getTextureManager().getTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS, null);
+        return atlas == null ? 0 : atlas.getId();
+    }
+
+    /** The atlas belongs to the game: a mod that throws its own atlas away must not take the blocks' textures with it. */
+    @Override
+    public void deleteGlTexture() {
     }
 
     public int getTextureType() {

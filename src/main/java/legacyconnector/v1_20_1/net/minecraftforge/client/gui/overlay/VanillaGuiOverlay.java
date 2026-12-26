@@ -8,8 +8,9 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 /**
- * Forge 1.20.1's vanilla HUD overlays. NeoForge 1.21.1 has its own (differently cut) list of layers: each constant maps to the layer that draws it, so
- * {@code id()} is what the layer APIs take, and the render events carry {@code type()}.
+ * Forge 1.20.1's vanilla HUD overlays, with Forge's own ids ({@code minecraft:helmet}). NeoForge 1.21.1 has its own (differently cut) list of layers: each
+ * constant knows the layer that draws it ({@link #mcc$layer}). Forge posted its events for each overlay, every frame; the five that are one layer now get
+ * theirs from {@code OverlayEvents1201}, and one of them can be cancelled without the others.
  */
 public enum VanillaGuiOverlay {
     VIGNETTE("vignette", vanilla()),
@@ -40,6 +41,7 @@ public enum VanillaGuiOverlay {
     SLEEP_FADE("sleep_fade", vanilla());
 
     private final ResourceLocation id;
+    private final ResourceLocation layer;
     private final NamedGuiOverlay type;
     /** Forge 1.20.1's renderer of this overlay; mods' mixins replace it (GlitchCore wraps FOOD_LEVEL to post its own events around it). */
     private IGuiOverlay overlay;
@@ -48,11 +50,11 @@ public enum VanillaGuiOverlay {
 
     /** Forge 1.20.1's constructor (mods' mixins inject into it): {@code id} was the overlay's name, the renderer is the vanilla one. */
     VanillaGuiOverlay(String id, IGuiOverlay overlay) {
-        this.id = layerOf(name());
+        this.id = ResourceLocation.withDefaultNamespace(id);
+        this.layer = layerOf(name());
         this.overlay = overlay;
         this.original = overlay;
-        this.type = new NamedGuiOverlay(this.id, (gui, graphics, partialTick, width, height) -> {
-        });
+        this.type = new NamedGuiOverlay(this.id, overlay);
     }
 
     private static ResourceLocation layerOf(String constant) {
@@ -95,10 +97,14 @@ public enum VanillaGuiOverlay {
     private static LayeredDraw.Layer currentLayer;
     private static DeltaTracker currentDelta;
 
+    /** One object per overlay, as in Forge: mods compare them ({@code event.getOverlay().overlay() == VanillaGuiOverlay.FROSTBITE.type().overlay()}). */
     private static IGuiOverlay vanilla() {
-        return (gui, graphics, partialTick, width, height) -> {
-            LayeredDraw.Layer layer = currentLayer;
-            if (layer != null) layer.render(graphics, currentDelta);
+        return new IGuiOverlay() {
+            @Override
+            public void render(ForgeGui gui, net.minecraft.client.gui.GuiGraphics graphics, float partialTick, int width, int height) {
+                LayeredDraw.Layer layer = currentLayer;
+                if (layer != null) layer.render(graphics, currentDelta);
+            }
         };
     }
 
@@ -107,7 +113,11 @@ public enum VanillaGuiOverlay {
         for (VanillaGuiOverlay o : values()) {
             if (o.overlay == o.original || o.overlay == null) continue;
             IGuiOverlay replaced = o.overlay;
-            event.wrapLayer(o.id, inner -> (graphics, delta) -> {
+            event.wrapLayer(o.layer, inner -> (graphics, delta) -> {
+                if (!org.kylebeep.legacyconnector.core.client.HudShown.now()) {
+                    inner.render(graphics, delta);
+                    return;
+                }
                 LayeredDraw.Layer outerLayer = currentLayer;
                 DeltaTracker outerDelta = currentDelta;
                 currentLayer = inner;
@@ -133,9 +143,35 @@ public enum VanillaGuiOverlay {
         return type;
     }
 
+    /** The NeoForge layer that draws this overlay. */
+    public ResourceLocation mcc$layer() {
+        return layer;
+    }
+
     /** The overlay a NeoForge layer id stands for (the first constant mapped to it), or null for a layer of a mod. */
     public static VanillaGuiOverlay byLayer(ResourceLocation layer) {
-        for (VanillaGuiOverlay o : values()) if (o.id.equals(layer)) return o;
+        for (VanillaGuiOverlay o : values()) if (o.layer.equals(layer)) return o;
         return null;
+    }
+
+    /** The overlay with Forge's id, or null. */
+    public static VanillaGuiOverlay mcc$byId(ResourceLocation id) {
+        for (VanillaGuiOverlay o : values()) if (o.id.equals(id)) return o;
+        return null;
+    }
+
+    /**
+     * The overlay an event named {@code name} is about: a layer's own event, or the event of one overlay of the camera layer, which carries Forge's id
+     * ({@code OverlayEvents1201}). The camera layer's own event is about none of its five; null too for a layer of a mod.
+     */
+    public static VanillaGuiOverlay mcc$byEvent(ResourceLocation name) {
+        VanillaGuiOverlay part = mcc$byId(name);
+        if (part != null) return part;
+        return name.equals(VanillaGuiLayers.CAMERA_OVERLAYS) ? null : byLayer(name);
+    }
+
+    /** The name of the event about this overlay: its layer's, or its own where it shares the camera layer. */
+    public ResourceLocation mcc$eventName() {
+        return layer.equals(VanillaGuiLayers.CAMERA_OVERLAYS) ? id : layer;
     }
 }

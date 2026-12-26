@@ -100,4 +100,39 @@ class PackResources1192Test {
         assertEquals("a", read(PackResources1192.supplier(p, PackType.SERVER_DATA, A).get()));
         assertNull(PackResources1192.root(p, new String[] {"pack.png"}));
     }
+
+    /** A 1.15 to 1.18.2 pack on the game's base class opens files by path and has no {@code getResource(type, id)} of its own: it listed nothing. */
+    @Test
+    void a1182PackOnTheBaseClassHandsItsFilesOver() throws Exception {
+        final class P extends LegacyAbstractPackResources1192 implements PackResources1192.Listing1182 {
+            P() {
+                super(new java.io.File("own-pack"));
+            }
+
+            protected InputStream getResource(String path) {
+                return new ByteArrayInputStream(path.getBytes(StandardCharsets.UTF_8));
+            }
+
+            protected boolean hasResource(String path) {
+                return path.equals("data/m/lang/a.json");
+            }
+
+            public Collection<ResourceLocation> getResources(PackType type, String namespace, String path, Predicate<ResourceLocation> filter) {
+                return List.of();
+            }
+
+            public Collection<ResourceLocation> getResources(PackType type, String namespace, String path, int maxDepth, Predicate<String> filter) {
+                return List.of(ResourceLocation.fromNamespaceAndPath("m", "lang/a.json"), ResourceLocation.fromNamespaceAndPath("m", "lang/gone.json"));
+            }
+
+            public java.util.Set<String> getNamespaces(PackType type) {
+                return java.util.Set.of("m");
+            }
+
+            public void close() {}
+        }
+        List<ResourceLocation> seen = new ArrayList<>();
+        PackResources1192.list1182(new P(), PackType.SERVER_DATA, "m", "lang", (id, s) -> seen.add(id));
+        assertEquals(List.of(ResourceLocation.fromNamespaceAndPath("m", "lang/a.json")), seen);
+    }
 }

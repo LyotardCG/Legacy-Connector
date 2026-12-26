@@ -6,7 +6,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
@@ -18,8 +17,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PotionItem;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.component.CustomData;
-import net.minecraftforge.fml.loading.FMLEnvironment;
-import net.minecraftforge.server.ServerLifecycleHooks;
 import org.slf4j.LoggerFactory;
 
 /**
@@ -37,7 +34,7 @@ public final class ComponentCarrier {
             DataComponents.WRITABLE_BOOK_CONTENT, DataComponents.BANNER_PATTERNS, DataComponents.BASE_COLOR, DataComponents.CONTAINER,
             DataComponents.BUNDLE_CONTENTS, DataComponents.FIREWORKS, DataComponents.FIREWORK_EXPLOSION, DataComponents.CHARGED_PROJECTILES,
             DataComponents.SUSPICIOUS_STEW_EFFECTS, DataComponents.TRIM, DataComponents.PROFILE, DataComponents.BLOCK_ENTITY_DATA,
-            DataComponents.ENTITY_DATA, DataComponents.REPAIR_COST, DataComponents.UNBREAKABLE);
+            DataComponents.ENTITY_DATA, DataComponents.REPAIR_COST, DataComponents.UNBREAKABLE, DataComponents.ATTRIBUTE_MODIFIERS);
     private static final AtomicInteger FAILURES = new AtomicInteger();
 
     /** Whether a component holds what a 1.7.10 stack kept in its tag (the vanilla components carried or mirrored there, or the custom data). */
@@ -73,24 +70,32 @@ public final class ComponentCarrier {
             if (id != null) FOREIGN.put(type, foreign); // a type not registered yet is asked again
             return foreign;
         }
-        // mirrored as the legacy Explosion / Fireworks keys (FireworkTags) on the vanilla star and rocket
-        if (type == DataComponents.FIREWORK_EXPLOSION) return !stack.is(net.minecraft.world.item.Items.FIREWORK_STAR);
-        if (type == DataComponents.FIREWORKS) return !stack.is(net.minecraft.world.item.Items.FIREWORK_ROCKET);
-        // what the legacy tag itself holds stays the legacy tag's: mirrored enchantments, a written book's pages
-        if (type == DataComponents.ENCHANTMENTS) return !hasKey(stack, "ench");
-        if (type == DataComponents.STORED_ENCHANTMENTS) return !hasKey(stack, "StoredEnchantments");
-        if (type == DataComponents.WRITTEN_BOOK_CONTENT) return !hasKey(stack, "title");
-        if (type == DataComponents.POTION_CONTENTS) return !expressedByDamage(stack, (PotionContents) value);
+        // the tag's own lists show the enchantments 1.7.10 can name (EnchantmentTags): only others have to be carried
+        if (type == DataComponents.ENCHANTMENTS || type == DataComponents.STORED_ENCHANTMENTS)
+            return EnchantmentTags.unnamed((net.minecraft.world.item.enchantment.ItemEnchantments) value);
+        if (type == DataComponents.POTION_CONTENTS) return !expressed(stack, (PotionContents) value);
+        // a key of the tag shows it (ItemTags1710): carried only when the old form does not say all of it (a styled name)
+        var part = ItemTags1710.PARTS.of(stack, type);
+        if (part != null) return !part.saysAll(stack);
         return true;
     }
 
-    private static boolean hasKey(ItemStack stack, String key) {
-        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        return data != null && data.contains(key);
+    /** True when a potion's damage value, or that and its {@code CustomPotionEffects}, make these contents again. */
+    private static boolean expressed(ItemStack stack, PotionContents contents) {
+        if (expressedByDamage(stack, contents)) return true;
+        if (contents.customEffects().isEmpty()) return false;
+        var effects = ItemTags1710.PARTS.of(stack, DataComponents.POTION_CONTENTS);
+        if (effects == null || !effects.saysAll(stack)) return false;
+        // a potion the game or an older version of the layer gave effects beside its own is not what the two make: 1.7.10 had no such potion
+        int value = Brewing1710.damageOf(stack);
+        if (value < 0) return false;
+        ItemStack again = Brewing1710.stackOf(value);
+        Brewing1710.customEffects(again, contents.customEffects());
+        return again.is(stack.getItem()) && Objects.equals(again.get(DataComponents.POTION_CONTENTS), contents);
     }
 
     /** True when a potion's legacy damage value alone makes these contents again (a water bottle, the potions 1.7.10 had). */
-    private static boolean expressedByDamage(ItemStack stack, PotionContents contents) {
+    static boolean expressedByDamage(ItemStack stack, PotionContents contents) {
         if (!(stack.getItem() instanceof PotionItem)) return false;
         int value = Brewing1710.valueOf(stack);
         if (value < 0) return false;
@@ -99,25 +104,30 @@ public final class ComponentCarrier {
     }
 
     @SuppressWarnings("unchecked")
-    private static <T> void set(DataComponentPatch.Builder builder, DataComponentType<T> type, Object value) {
+    static <T> void set(DataComponentPatch.Builder builder, DataComponentType<T> type, Object value) {
         builder.set(type, (T) value);
     }
 
     public static Tag encode(DataComponentPatch patch) {
         try {
-            return DataComponentPatch.CODEC.encodeStart(registries().createSerializationContext(NbtOps.INSTANCE), patch).getOrThrow();
+            patch = EnchantmentTags.onlyUnnamed(patch);
+            return org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext.encode(DataComponentPatch.CODEC, patch).getOrThrow();
         } catch (RuntimeException e) {
             failed("write", e);
             return null;
         }
     }
 
-    public static void apply(ItemStack stack, Tag encoded) {
-        if (stack.isEmpty() || encoded == null) return;
+    /** Puts carried components back on the stack. @return what was put there */
+    public static DataComponentPatch apply(ItemStack stack, Tag encoded) {
+        if (stack.isEmpty() || encoded == null) return DataComponentPatch.EMPTY;
         try {
-            stack.applyComponents(DataComponentPatch.CODEC.parse(registries().createSerializationContext(NbtOps.INSTANCE), encoded).getOrThrow());
+            DataComponentPatch patch = DataComponentPatch.CODEC.parse(registries().createSerializationContext(NbtOps.INSTANCE), encoded).getOrThrow();
+            stack.applyComponents(patch);
+            return patch;
         } catch (RuntimeException e) {
             failed("read", e);
+            return DataComponentPatch.EMPTY;
         }
     }
 
@@ -125,20 +135,8 @@ public final class ComponentCarrier {
         if (FAILURES.incrementAndGet() <= 5) LoggerFactory.getLogger("LegacyConnector/Items").warn("Could not {} the components of a legacy stack: {}", what, e.toString());
     }
 
+    /** The registries of the side this thread runs on, the same ones the enchantment lists use ({@code EnchantmentLists}). */
     private static HolderLookup.Provider registries() {
-        var server = ServerLifecycleHooks.getCurrentServer();
-        if (server != null && (server.isSameThread() || !FMLEnvironment.dist.isClient())) return server.registryAccess();
-        if (FMLEnvironment.dist.isClient()) {
-            HolderLookup.Provider client = Client.registries();
-            if (client != null) return client;
-        }
-        return server != null ? server.registryAccess() : RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
-    }
-
-    private static final class Client {
-        static HolderLookup.Provider registries() {
-            var connection = net.minecraft.client.Minecraft.getInstance().getConnection();
-            return connection == null ? null : connection.registryAccess();
-        }
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext.registries();
     }
 }

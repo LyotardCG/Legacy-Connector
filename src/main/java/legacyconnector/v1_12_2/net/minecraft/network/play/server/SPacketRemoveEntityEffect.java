@@ -18,18 +18,25 @@ public class SPacketRemoveEntityEffect implements Packet<INetHandlerPlayClient> 
         this.effectId = potionIn;
     }
 
+    /** The entity of this packet in the given world, null when it is not there. */
+    public legacyconnector.v1_12_2.net.minecraft.entity.Entity getEntity(legacyconnector.v1_12_2.net.minecraft.world.World worldIn) {
+        return worldIn.getEntityByID(entityId);
+    }
+
     public legacyconnector.v1_12_2.net.minecraft.potion.Potion getPotion() {
         return effectId;
     }
 
     @Override
     public void readPacketData(PacketBuffer buf) throws IOException {
-        // read by the modern client from the modern packet
+        entityId = buf.readVarInt();
+        effectId = legacyconnector.v1_12_2.net.minecraft.potion.Potion.getPotionById(buf.readUnsignedByte());
     }
 
     @Override
     public void writePacketData(PacketBuffer buf) throws IOException {
-        // written as the modern packet
+        buf.writeVarInt(entityId);
+        buf.writeByte(legacyconnector.v1_12_2.net.minecraft.potion.Potion.getIdFromPotion(effectId));
     }
 
     /** Handled by the modern client as the modern packet. */

@@ -16,7 +16,6 @@ public class BlockFrostedIce extends BlockIce {
 
     public BlockFrostedIce() {
         setDefaultState(blockState.getBaseState().withProperty(AGE, 0));
-        setCreativeTab(null);
     }
 
     @Override

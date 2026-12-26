@@ -63,7 +63,7 @@ public final class Crafting164 {
         }
     }
 
-    private static void guard(String what, Runnable call) {
+    static void guard(String what, Runnable call) {
         try {
             call.run();
         } catch (RuntimeException | LinkageError e) {

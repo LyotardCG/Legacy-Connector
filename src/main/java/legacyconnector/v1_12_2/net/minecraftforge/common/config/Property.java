@@ -533,6 +533,17 @@ public class Property {
         this.comment = comment;
     }
 
+    private boolean hasSlidingControl;
+
+    /** Whether the config screen shows a slider for the number ({@code @Config.SlidingOption}). */
+    public boolean hasSlidingControl() {
+        return hasSlidingControl;
+    }
+
+    public void setHasSlidingControl(boolean hasSlidingControl) {
+        this.hasSlidingControl = hasSlidingControl;
+    }
+
     private Object mcc$entryClass;
     private java.util.regex.Pattern mcc$validation;
 

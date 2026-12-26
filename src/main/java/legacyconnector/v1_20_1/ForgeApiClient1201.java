@@ -14,7 +14,7 @@ final class ForgeApiClient1201 {
     }
 
     static net.minecraft.client.RecipeBookCategories categoriesCreate(String name, net.minecraft.world.item.ItemStack... icons) {
-        return org.kylebeep.legacyconnector.core.LegacyEnums.add(net.minecraft.client.RecipeBookCategories.class, name,
+        return org.kylebeep.legacyconnector.core.LegacyEnums.create(net.minecraft.client.RecipeBookCategories.class, name,
                 new Class<?>[] {net.minecraft.world.item.ItemStack[].class}, new Object[] {icons});
     }
 }

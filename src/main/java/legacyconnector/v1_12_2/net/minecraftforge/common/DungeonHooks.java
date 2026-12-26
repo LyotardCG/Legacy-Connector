@@ -23,7 +23,7 @@ public class DungeonHooks {
         if (rarity <= 0) throw new IllegalArgumentException("Rarity must be greater then zero");
         synchronized (dungeonMobs) {
             for (DungeonMob mob : dungeonMobs) {
-                if (name.equals(mob.type)) return mob.weight += rarity;
+                if (name.equals(mob.type)) return mob.itemWeight += rarity;
             }
             dungeonMobs.add(new DungeonMob(rarity, name));
             return rarity;
@@ -35,7 +35,7 @@ public class DungeonHooks {
             for (DungeonMob mob : dungeonMobs) {
                 if (name.equals(mob.type)) {
                     dungeonMobs.remove(mob);
-                    return mob.weight;
+                    return mob.itemWeight;
                 }
             }
         }
@@ -45,23 +45,33 @@ public class DungeonHooks {
     public static ResourceLocation getRandomDungeonMob(Random rand) {
         synchronized (dungeonMobs) {
             int total = 0;
-            for (DungeonMob mob : dungeonMobs) total += mob.weight;
+            for (DungeonMob mob : dungeonMobs) total += mob.itemWeight;
             if (total <= 0) return new ResourceLocation("pig");
             int pick = rand.nextInt(total);
             for (DungeonMob mob : dungeonMobs) {
-                pick -= mob.weight;
+                pick -= mob.itemWeight;
                 if (pick < 0) return mob.type;
             }
             return dungeonMobs.get(0).type;
         }
     }
 
-    public static class DungeonMob {
+    public static class DungeonMob extends legacyconnector.v1_12_2.net.minecraft.util.WeightedRandom.Item {
+        /** Phantom field: the weight is {@code itemWeight}, as in Forge; this name is the layer's older one. */
+        @Deprecated
         public int weight;
-        public final ResourceLocation type;
+        public ResourceLocation type;
+
+        public static int mcc$get$weight(DungeonMob mob) {
+            return mob.itemWeight;
+        }
+
+        public static void mcc$set$weight(DungeonMob mob, int weight) {
+            mob.itemWeight = weight;
+        }
 
         public DungeonMob(int weight, ResourceLocation type) {
-            this.weight = weight;
+            super(weight);
             this.type = type;
         }
 

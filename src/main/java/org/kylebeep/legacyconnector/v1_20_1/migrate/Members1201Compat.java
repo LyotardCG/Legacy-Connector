@@ -40,27 +40,27 @@ public final class Members1201Compat {
         entity.readChestVehicleSaveData(tag, ((Entity) entity).registryAccess());
     }
 
-    /** 1.20.1 {@code Entity.getEyeHeight(pose, dimensions)}: 1.21.1's dimensions carry the eye height (a mod's old override reaches them through its bridge). */
-    public static float eyeHeightFor(Entity entity, net.minecraft.world.entity.Pose pose, net.minecraft.world.entity.EntityDimensions dimensions) {
-        return dimensions.eyeHeight();
+    /** Implemented by the layer's mixin on {@code ExperienceOrb}: its private {@code repairPlayerItems}. */
+    public interface Mending {
+        int legacyconnector$repairPlayerItems(net.minecraft.server.level.ServerPlayer player, int value);
     }
 
-    /** 1.20.1 {@code ExperienceOrb.repairPlayerItems(player, value)}: 1.21.1's private body; returns the experience left after mending. */
+    /**
+     * 1.20.1 {@code ExperienceOrb.repairPlayerItems(player, value)}: 1.21.1's own private method (so hooks into it act), which takes a server player;
+     * returns the experience left after mending.
+     */
     public static int xpOrbRepair(net.minecraft.world.entity.ExperienceOrb orb, net.minecraft.world.entity.player.Player player, int value) {
-        if (!(player instanceof net.minecraft.server.level.ServerPlayer sp)) return value;
-        var found = net.minecraft.world.item.enchantment.EnchantmentHelper.getRandomItemWith(
-                net.minecraft.world.item.enchantment.EnchantmentEffectComponents.REPAIR_WITH_XP, sp, net.minecraft.world.item.ItemStack::isDamaged);
-        if (found.isEmpty()) return value;
-        net.minecraft.world.item.ItemStack stack = found.get().itemStack();
-        int repair = net.minecraft.world.item.enchantment.EnchantmentHelper.modifyDurabilityToRepairFromXp(sp.serverLevel(), stack,
-                (int) (value * stack.getXpRepairRatio()));
-        int used = Math.min(repair, stack.getDamageValue());
-        stack.setDamageValue(stack.getDamageValue() - used);
-        if (used > 0 && repair > 0) {
-            int left = value - used * value / repair;
-            if (left > 0) return xpOrbRepair(orb, player, left);
-        }
-        return 0;
+        return player instanceof net.minecraft.server.level.ServerPlayer sp ? ((Mending) orb).legacyconnector$repairPlayerItems(sp, value) : value;
+    }
+
+    /** 1.20.1's private {@code ExperienceOrb.xpToDurability(xp)}. */
+    public static int xpToDurability(net.minecraft.world.entity.ExperienceOrb orb, int xp) {
+        return xp * 2;
+    }
+
+    /** 1.20.1's private {@code ExperienceOrb.durabilityToXp(durability)}. */
+    public static int durabilityToXp(net.minecraft.world.entity.ExperienceOrb orb, int durability) {
+        return durability / 2;
     }
 
     /** 1.20.1 {@code Mob.enchantSpawnedArmor(random, chance, slot)}: 1.20.1's body (the item enchanted at level 5 + chance x 0..17, no treasure). */
@@ -316,5 +316,64 @@ public final class Members1201Compat {
     /** 1.20.1 {@code AbstractCauldronBlock.interactions} (the item map) read through a mod's accessor: 1.21.1 wraps the same map in a named record. */
     public static java.util.Map<net.minecraft.world.item.Item, net.minecraft.core.cauldron.CauldronInteraction> cauldronInteractions(net.minecraft.world.level.block.AbstractCauldronBlock block) {
         return block.interactions.map();
+    }
+
+    /** {@code path.getOpenSet()} (until 1.20.1): debug data, which a path has only when the game recorded it. */
+    public static net.minecraft.world.level.pathfinder.Node[] openSet(net.minecraft.world.level.pathfinder.Path path) {
+        var debug = path.debugData();
+        return debug == null ? new net.minecraft.world.level.pathfinder.Node[0] : debug.openSet();
+    }
+
+    /** {@code path.getClosedSet()}, as {@link #openSet}. */
+    public static net.minecraft.world.level.pathfinder.Node[] closedSet(net.minecraft.world.level.pathfinder.Path path) {
+        var debug = path.debugData();
+        return debug == null ? new net.minecraft.world.level.pathfinder.Node[0] : debug.closedSet();
+    }
+
+    /** 1.16-1.20.1 {@code player.untrackChunk(pos)}: the client forgets the chunk (sent while the player is alive; the chunk sender since 1.20.2). */
+    public static void untrackChunk(net.minecraft.server.level.ServerPlayer player, net.minecraft.world.level.ChunkPos pos) {
+        if (player.isAlive() && player.connection != null) player.connection.chunkSender.dropChunk(player, pos);
+    }
+
+    /**
+     * 1.16-1.20.1 {@code ResourceKey.VALUES}, the interned keys by {@code "<registry>:<location>"} ({@code "minecraft:dimension:minecraft:overworld"}); 1.20.5
+     * keys them by a private record. A read-only view: {@code get} of a well-formed name answers the interned key (interning it if no key of that name was
+     * made yet, as the 1.20.1 code that read the map then did itself), iteration walks the live keys.
+     */
+    public static java.util.Map<String, net.minecraft.resources.ResourceKey<?>> resourceKeyValues() {
+        return RESOURCE_KEY_VALUES;
+    }
+
+    private static final java.util.Map<String, net.minecraft.resources.ResourceKey<?>> RESOURCE_KEY_VALUES = new java.util.AbstractMap<>() {
+        @Override
+        public net.minecraft.resources.ResourceKey<?> get(Object name) {
+            if (!(name instanceof String s)) return null;
+            String[] p = s.split(":", -1);
+            if (p.length != 4) return null;
+            net.minecraft.resources.ResourceLocation registry = net.minecraft.resources.ResourceLocation.tryBuild(p[0], p[1]);
+            net.minecraft.resources.ResourceLocation location = net.minecraft.resources.ResourceLocation.tryBuild(p[2], p[3]);
+            if (registry == null || location == null) return null;
+            return net.minecraft.resources.ResourceKey.create(net.minecraft.resources.ResourceKey.createRegistryKey(registry), location);
+        }
+
+        @Override
+        public boolean containsKey(Object name) {
+            return get(name) != null;
+        }
+
+        @Override
+        public java.util.Set<java.util.Map.Entry<String, net.minecraft.resources.ResourceKey<?>>> entrySet() {
+            java.util.Set<java.util.Map.Entry<String, net.minecraft.resources.ResourceKey<?>>> out = new java.util.LinkedHashSet<>();
+            for (net.minecraft.resources.ResourceKey<?> k : net.minecraft.resources.ResourceKey.VALUES.values()) {
+                out.add(java.util.Map.entry(k.registry() + ":" + k.location(), k));
+            }
+            return java.util.Collections.unmodifiableSet(out);
+        }
+    };
+
+    /** 1.16-1.20.1 {@code path.targetNodes} (the targets of the search, for the pathfinding debug renderer): the path's debug data since 1.20.5, or null. */
+    public static java.util.Set<net.minecraft.world.level.pathfinder.Target> pathTargetNodes(net.minecraft.world.level.pathfinder.Path path) {
+        net.minecraft.world.level.pathfinder.Path.DebugData debug = path.debugData();
+        return debug == null ? null : debug.targetNodes();
     }
 }

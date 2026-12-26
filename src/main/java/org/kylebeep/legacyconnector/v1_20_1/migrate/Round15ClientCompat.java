@@ -55,6 +55,14 @@ public final class Round15ClientCompat {
 
     // ---- Gui.HeartType ---------------------------------------------------------------------------------------------------------------
 
+    /**
+     * 1.20.1's private {@code Gui.renderHeart(graphics, type, x, y, v, blinking, half)} (opened by mods' invokers and access transformers): the row {@code v}
+     * of the icons sheet, 45 for the hardcore hearts, is a flag of the heart sprite in 1.21.1.
+     */
+    public static void renderHeart(Gui gui, net.minecraft.client.gui.GuiGraphics graphics, Gui.HeartType type, int x, int y, int v, boolean blinking, boolean half) {
+        gui.renderHeart(graphics, type, x, y, v >= 45, blinking, half);
+    }
+
     /** {@code Gui.HeartType.getX(half, blinking)}: the x offset of the heart in the icons sheet (1.21.1 draws sprites instead). */
     public static int heartTypeX(Gui.HeartType type, boolean half, boolean blinking) {
         String name = type.name();
@@ -82,7 +90,7 @@ public final class Round15ClientCompat {
         return ResourceLocation.withDefaultNamespace("textures/gui/sprites/icon/accessibility.png");
     }
 
-    /** {@code Screen.BACKGROUND_LOCATION} (the dirt tile): the tile a mod wrote there, else 1.21.1's menu background tile. */
+    /** {@code Screen.BACKGROUND_LOCATION} (the dirt tile): the tile a mod wrote there, else the dirt tile. */
     public static ResourceLocation screenBackground() {
         return MenuBackgrounds1201.menuBackgroundLocation();
     }
@@ -158,6 +166,23 @@ public final class Round15ClientCompat {
     }
 
     private static Field texturesByName;
+
+    /** 1.20.1's {@code PlayerInfo.pendingTextures}: whether the player's textures were asked for already (kept by PlayerInfoPendingTextures1201Mixin). */
+    public static boolean pendingTextures(net.minecraft.client.multiplayer.PlayerInfo info) {
+        return ((PendingTextures) info).legacyconnector$pendingTextures();
+    }
+
+    /** Set to false, the next skin getter runs the hooks of {@code registerTextures} as for a new player (a cape mod reloading after its setting changed). */
+    public static void setPendingTextures(net.minecraft.client.multiplayer.PlayerInfo info, boolean pending) {
+        ((PendingTextures) info).legacyconnector$setPendingTextures(pending);
+    }
+
+    /** The flag 1.20.1 kept in {@code PlayerInfo}. */
+    public interface PendingTextures {
+        boolean legacyconnector$pendingTextures();
+
+        void legacyconnector$setPendingTextures(boolean pending);
+    }
 
     /**
      * 1.20.1 {@code PlayerInfo.textureLocations} (skin, cape and elytra texture by profile texture type, read through a mod's accessor or field access):

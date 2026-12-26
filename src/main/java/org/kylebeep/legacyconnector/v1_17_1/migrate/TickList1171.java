@@ -19,5 +19,8 @@ public interface TickList1171<T> {
 
     boolean willTickThisTick(BlockPos pos, T type);
 
-    int size();
+    /** Not asked before 1.17. */
+    default int size() {
+        return 0;
+    }
 }

@@ -24,6 +24,7 @@ import net.minecraft.world.level.Level;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import org.kylebeep.legacyconnector.core.Ids;
 import org.kylebeep.legacyconnector.core.registry.LegacyRegistrar;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,12 +45,16 @@ public final class Hosts1122 {
 
     public enum Kind {
         ENTITY, MOB, MONSTER,
+        /** A horse ({@code AbstractHorse}): its rider's inventory key opens its window ({@link HorseHost1122}). */
+        HORSE,
         /** A non-living projectile ({@code IProjectile}, fireballs): hosted by a modern Projectile ({@link ProjectileHost1122}). */
-        PROJECTILE;
+        PROJECTILE,
+        /** A mod's subclass of the item entity: hosted by a modern ItemEntity ({@link ItemHost1122}), which hoppers and other mods look for. */
+        ITEM;
 
         /** Living kinds get attributes, spawn rules and eggs. */
         public boolean living() {
-            return this == MOB || this == MONSTER;
+            return this == MOB || this == MONSTER || this == HORSE;
         }
     }
 
@@ -74,7 +79,7 @@ public final class Hosts1122 {
 
         private boolean overridden(Class<?> type, String name) {
             try {
-                var m = type.getMethod(name, legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound.class);
+                var m = Declared.publicMethod(type, name, legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound.class);
                 return !m.getDeclaringClass().getName().startsWith("legacyconnector.");
             } catch (ReflectiveOperationException | LinkageError e) {
                 return false;
@@ -242,7 +247,7 @@ public final class Hosts1122 {
         for (Kind kind : Kind.values()) {
             ResourceLocation id = new ResourceLocation("legacyconnector", "legacy1122_" + kind.name().toLowerCase(java.util.Locale.ROOT));
             EntityType<?> type = builder(kind, kind == Kind.MONSTER ? MobCategory.MONSTER : MobCategory.MISC)
-                    .noSave().clientTrackingRange(8).updateInterval(kind == Kind.ENTITY ? 10 : 3).build(id.toString());
+                    .noSave().clientTrackingRange(8).updateInterval(kind == Kind.ENTITY || kind == Kind.ITEM ? 10 : 3).build(id.toString());
             FALLBACK.put(kind, type);
             LegacyRegistrar.register(BuiltInRegistries.ENTITY_TYPE, id, type);
         }
@@ -253,7 +258,9 @@ public final class Hosts1122 {
         return switch (kind) {
             case PROJECTILE -> EntityType.Builder.<ProjectileHost1122>of((t, l) -> new ProjectileHost1122((EntityType) t, l, null), category).sized(0.25F, 0.25F);
             case ENTITY -> EntityType.Builder.<EntityHost1122>of((t, l) -> new EntityHost1122((EntityType) t, l, null), category).sized(0.6F, 1.8F);
+            case ITEM -> EntityType.Builder.<ItemHost1122>of((t, l) -> new ItemHost1122((EntityType) t, l, null), category).sized(0.25F, 0.25F);
             case MOB -> EntityType.Builder.<MobHost1122>of((t, l) -> new MobHost1122((EntityType) t, l, null), category).sized(0.6F, 1.8F);
+            case HORSE -> EntityType.Builder.<HorseHost1122>of((t, l) -> new HorseHost1122((EntityType) t, l, null), category).sized(0.6F, 1.8F);
             case MONSTER -> EntityType.Builder.<MonsterHost1122>of((t, l) -> new MonsterHost1122((EntityType) t, l, null), category).sized(0.6F, 1.8F);
         };
     }
@@ -265,8 +272,12 @@ public final class Hosts1122 {
     }
 
     public static Kind kindOf(Class<?> cls) {
-        if (!EntityLivingBase.class.isAssignableFrom(cls)) return isProjectile(cls) ? Kind.PROJECTILE : Kind.ENTITY;
-        return IMob.class.isAssignableFrom(cls) ? Kind.MONSTER : Kind.MOB;
+        if (!EntityLivingBase.class.isAssignableFrom(cls)) {
+            if (legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem.class.isAssignableFrom(cls)) return Kind.ITEM;
+            return isProjectile(cls) ? Kind.PROJECTILE : Kind.ENTITY;
+        }
+        if (IMob.class.isAssignableFrom(cls)) return Kind.MONSTER;
+        return legacyconnector.v1_12_2.net.minecraft.entity.passive.AbstractHorse.class.isAssignableFrom(cls) ? Kind.HORSE : Kind.MOB;
     }
 
     /** Spawn category from the legacy hierarchy (by simple name: several of these classes are only synthesized). */
@@ -358,7 +369,7 @@ public final class Hosts1122 {
                 if (ABSTRACT_REPORTED.add(cls)) LOG.warn("1.12.2 entity {} is an abstract class: none can be made", cls.getName());
                 return null;
             }
-            Constructor<?> c = cls.getDeclaredConstructor(World.class);
+            Constructor<?> c = Declared.constructor(cls, World.class);
             c.setAccessible(true);
             return (Entity) c.newInstance(world);
         } catch (InvocationTargetException e) {
@@ -401,7 +412,9 @@ public final class Hosts1122 {
         return switch (kind) {
             case ENTITY -> new EntityHost1122((EntityType) type, level, legacy);
             case PROJECTILE -> new ProjectileHost1122((EntityType) type, level, legacy);
+            case ITEM -> new ItemHost1122((EntityType) type, level, legacy);
             case MOB -> new MobHost1122((EntityType) type, level, legacy);
+            case HORSE -> new HorseHost1122((EntityType) type, level, legacy);
             case MONSTER -> new MonsterHost1122((EntityType) type, level, legacy);
         };
     }
@@ -441,6 +454,22 @@ public final class Hosts1122 {
         if (org.kylebeep.legacyconnector.core.perf.Perf.HOOK_OVERRIDE_CACHE) return OVERRIDE_CACHE.get(cls, name, params, LEGACY_SCAN);
         String key = params.length == 0 ? name : name + java.util.Arrays.toString(params);
         return OVERRIDES.computeIfAbsent(cls, c -> new ConcurrentHashMap<>()).computeIfAbsent(key, k -> scanOverrides(cls, name, params));
+    }
+
+    /** The classes whose methods the modern base of a host does already; what the old game's classes below them declare is behaviour of that mob. */
+    private static final Set<Class<?>> COMMON_BASES = Set.of(Entity.class, legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase.class,
+            legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving.class, legacyconnector.v1_12_2.net.minecraft.entity.EntityCreature.class,
+            legacyconnector.v1_12_2.net.minecraft.entity.EntityAgeable.class);
+    private static final org.kylebeep.legacyconnector.core.perf.OverrideCache ASKED_CACHE = new org.kylebeep.legacyconnector.core.perf.OverrideCache();
+    private static final org.kylebeep.legacyconnector.core.perf.OverrideCache.Scan ASKED_SCAN = (cls, name, params) ->
+            scanOverrides(cls, name, params) || org.kylebeep.legacyconnector.v1_12_2.adapter.LegacyOverrideLookup1122.declaredBelow(cls, COMMON_BASES, name, params);
+
+    /**
+     * Whether the mob answers this itself: a mod's class declares the method, or the old game's class it extends does (a spider's
+     * {@code isOnLadder}, a cave spider's bite, an enderman's {@code setAttackTarget}), which the host's modern base knows nothing of.
+     */
+    public static boolean answers(Class<?> cls, String name, Class<?>... params) {
+        return ASKED_CACHE.get(cls, name, params, ASKED_SCAN);
     }
 
     private static final org.kylebeep.legacyconnector.core.perf.OverrideCache OVERRIDE_CACHE = new org.kylebeep.legacyconnector.core.perf.OverrideCache();

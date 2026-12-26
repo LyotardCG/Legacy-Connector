@@ -1,19 +1,14 @@
 package legacyconnector.v1_7_10.net.minecraft.command;
 
 /** The /help command. The modern game provides its own; this exists for mods that subclass or name it. */
-public class CommandHelp extends CommandBase {
-    @Override
-    public String getCommandName() {
-        return "help";
+public class CommandHelp extends legacyconnector.v1_7_10.net.minecraft.command.server.ServerCommandDelegate {
+    public CommandHelp() {
+        super("help", 0);
     }
 
     @Override
-    public String getCommandUsage(ICommandSender sender) {
-        return "commands.help.usage";
-    }
-
-    @Override
-    public void processCommand(ICommandSender sender, String[] args) {
+    public java.util.List getCommandAliases() {
+        return java.util.List.of("?");
     }
 
     /** The commands the sender may use, sorted by name (what {@code /help} lists page by page). */

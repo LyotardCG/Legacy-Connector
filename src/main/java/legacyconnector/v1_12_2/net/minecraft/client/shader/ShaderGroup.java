@@ -37,12 +37,13 @@ public class ShaderGroup {
             return;
         }
         try {
-            mcc$chain = new PostChain(mc.getTextureManager(), mc.getResourceManager(), target, resourceLocationIn.mcc$modern());
+            // through Object: the verifier would load both client classes to check the assignment (a dedicated server refuses that)
+            mcc$chain = (PostChain) (Object) new Chain(mc, target, resourceLocationIn.mcc$modern());
             mcc$chain.resize(target.width, target.height);
-            mcc$loadPasses();
         } catch (Exception | LinkageError e) {
             LOG.warn("The post shader {} could not be loaded: {}", resourceLocationIn, e.toString());
             mcc$chain = null;
+            listShaders.clear();
         }
     }
 
@@ -63,14 +64,64 @@ public class ShaderGroup {
         return current;
     }
 
-    @SuppressWarnings("unchecked")
     private void mcc$loadPasses() {
+        List<PostPass> passes = mcc$passes(mcc$chain);
+        if (passes != null) for (PostPass pass : passes) listShaders.add(new Shader(pass));
+    }
+
+    /**
+     * The chain of a group legacy code made. The group makes every pass of the file through {@link #addShader}, as legacy Minecraft's did while its
+     * constructor read the file, so a mod's group makes passes of its own (for its own uniforms) there.
+     */
+    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
+    private final class Chain extends PostChain {
+        Chain(net.minecraft.client.Minecraft mc, com.mojang.blaze3d.pipeline.RenderTarget target, net.minecraft.resources.ResourceLocation file)
+                throws java.io.IOException {
+            super(mc.getTextureManager(), mc.getResourceManager(), target, file);
+        }
+
+        // called from the super constructor: the enclosing instance is there already, fields of this class are not
+        @Override
+        public PostPass addPass(String name, com.mojang.blaze3d.pipeline.RenderTarget in, com.mojang.blaze3d.pipeline.RenderTarget out, boolean linear)
+                throws java.io.IOException {
+            mcc$chain = this;
+            mcc$linear = linear;
+            try {
+                Shader shader = ShaderGroup.this.addShader(name, mcc$view(in), mcc$view(out));
+                mcc$syncPasses();
+                return shader == null ? null : shader.mcc$pass();
+            } finally {
+                mcc$linear = false;
+            }
+        }
+    }
+
+    /** The filter of the pass being read from the file (legacy files have none). */
+    private boolean mcc$linear;
+
+    private Framebuffer mcc$view(com.mojang.blaze3d.pipeline.RenderTarget target) {
+        return target != null && mainFramebuffer != null && mainFramebuffer.mcc$target() == target ? mainFramebuffer : Framebuffer.mcc$wrap(target);
+    }
+
+    /** The chain runs what {@link #listShaders} holds: legacy Minecraft ran that list, and mods change it. */
+    private void mcc$syncPasses() {
+        List<PostPass> passes = mcc$passes(mcc$chain);
+        List<PostPass> now = new ArrayList<>();
+        for (Shader shader : listShaders) if (shader != null) now.add(shader.mcc$pass());
+        if (passes == null || passes.equals(now)) return;
+        passes.clear();
+        passes.addAll(now);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<PostPass> mcc$passes(PostChain chain) {
         try {
             var f = PostChain.class.getDeclaredField("passes");
             f.setAccessible(true);
-            for (PostPass pass : (List<PostPass>) f.get(mcc$chain)) listShaders.add(new Shader(pass));
+            return (List<PostPass>) f.get(chain);
         } catch (ReflectiveOperationException | RuntimeException e) {
-            LOG.debug("The passes of {} cannot be listed: {}", shaderGroupName, e.toString());
+            LOG.debug("The passes of a post shader cannot be listed: {}", e.toString());
+            return null;
         }
     }
 
@@ -80,16 +131,12 @@ public class ShaderGroup {
         listShaders.clear();
     }
 
-    public Shader addShader(String programName, Framebuffer framebufferIn, Framebuffer framebufferOut) {
+    public Shader addShader(String programName, Framebuffer framebufferIn, Framebuffer framebufferOut) throws java.io.IOException {
         if (mcc$chain == null || framebufferIn == null || framebufferOut == null) return null;
-        try {
-            Shader shader = new Shader(mcc$chain.addPass(programName, framebufferIn.mcc$target(), framebufferOut.mcc$target()));
-            listShaders.add(shader);
-            return shader;
-        } catch (Exception | LinkageError e) {
-            LOG.warn("The shader pass {} could not be added to {}: {}", programName, shaderGroupName, e.toString());
-            return null;
-        }
+        Shader shader = mcc$owned ? new Shader(programName, framebufferIn, framebufferOut, mcc$linear)
+                : new Shader(mcc$chain.addPass(programName, framebufferIn.mcc$target(), framebufferOut.mcc$target()));
+        listShaders.add(shader);
+        return shader;
     }
 
     public Framebuffer getFramebufferRaw(String attributeName) {
@@ -112,7 +159,8 @@ public class ShaderGroup {
         while (time > 20.0F) time -= 20.0F;
         if (mcc$chain == null || !com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return;
         try {
-            mcc$chain.process(partialTicks);
+            if (mcc$owned) mcc$syncPasses();
+            mcc$chain.process(delta);
             net.minecraft.client.Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
         } catch (RuntimeException e) {
             LOG.warn("The post shader {} failed and is turned off: {}", shaderGroupName, e.toString());

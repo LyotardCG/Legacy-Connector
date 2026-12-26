@@ -1,10 +1,8 @@
 package org.kylebeep.legacyconnector.v1_16_5.migrate;
 
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
-import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -123,14 +121,7 @@ public final class DataMaps1165 {
     }
 
     private static void write(Map<String, Supplier<byte[]>> out, String map, Map<String, JsonElement> values) {
-        if (values.isEmpty()) return;
-        JsonObject json = new JsonObject();
-        json.addProperty("replace", false);
-        JsonObject v = new JsonObject();
-        values.forEach(v::add);
-        json.add("values", v);
-        byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
-        out.put("data/neoforge/data_maps/" + map + ".json", () -> bytes);
+        org.kylebeep.legacyconnector.core.pack.DataMapFiles.add(out, map, values);
     }
 
 }

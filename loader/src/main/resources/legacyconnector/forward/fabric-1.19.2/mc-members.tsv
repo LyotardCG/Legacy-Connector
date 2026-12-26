@@ -1,0 +1,18 @@
+# Members of Minecraft Mojang renamed between 1.19.2 and 1.20.1 that forward/1.19.2/mc-members.tsv has no row for, same format. A Forge jar never shows the
+# old name of these: its SRG ids are the same in 1.20.1 and are read as 1.20.1's names. A Fabric jar's intermediary ids are read as 1.19.2's names (reading
+# them as 1.20.1's would misname 1,300 others). Found by comparing the two readings of all 60,560 members both name.
+net/minecraft/client/player/LocalPlayer	oPortalTime	:F	oSpinningEffectIntensity	hand
+net/minecraft/client/player/LocalPlayer	portalTime	:F	spinningEffectIntensity	hand
+net/minecraft/client/multiplayer/ClientPacketListener	queueLightUpdate	(Lnet/minecraft/network/protocol/game/ClientboundForgetLevelChunkPacket;)V	queueLightRemoval	hand
+net/minecraft/util/Mth	intFloorDiv	(II)I	floorDiv	hand
+net/minecraft/world/entity/Entity	isOnGround	()Z	onGround	hand
+net/minecraft/world/entity/Entity	checkOutOfWorld	()V	checkBelowWorld	hand
+net/minecraft/world/entity/Entity	outOfWorld	()V	onBelowWorld	hand
+net/minecraft/world/entity/Entity	wasKilled	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;)Z	killedEntity	hand
+net/minecraft/world/entity/animal/Fox	getFoxType	()Lnet/minecraft/world/entity/animal/Fox$Type;	getVariant	hand
+net/minecraft/world/entity/animal/Fox	setFoxType	(Lnet/minecraft/world/entity/animal/Fox$Type;)V	setVariant	hand
+net/minecraft/world/entity/animal/TropicalFish	getVariant	()I	getPackedVariant	hand
+net/minecraft/world/inventory/ItemCombinerMenu	shouldQuickMoveToAdditionalSlot	(Lnet/minecraft/world/item/ItemStack;)Z	canMoveIntoInputSlots	hand
+net/minecraft/world/level/block/FarmBlock	isUnderCrops	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z	shouldMaintainFarmland	hand
+net/minecraft/world/level/lighting/BlockLightEngine	pos	:Lnet/minecraft/core/BlockPos$MutableBlockPos;	mutablePos	hand
+net/minecraft/world/level/lighting/SkyLightSectionStorage	hasSectionsBelow	(I)Z	hasLightDataAtOrBelow	hand

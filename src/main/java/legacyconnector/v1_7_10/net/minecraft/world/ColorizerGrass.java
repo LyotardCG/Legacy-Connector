@@ -25,16 +25,6 @@ public class ColorizerGrass {
     private static int mcc$gameColor(double temperature, double humidity) {
         double t = Math.max(0.0, Math.min(1.0, temperature)), h = Math.max(0.0, Math.min(1.0, humidity));
         int loaded = net.minecraft.world.level.GrassColor.get(t, h) & 0xFFFFFF;
-        return loaded != 0 ? loaded : mcc$gradient(t, h, 0x47CD33, 0xBFB755, 0x80B497);
-    }
-
-    static int mcc$gradient(double t, double h, int hotWet, int hotDry, int cold) {
-        double wet = h * t, dry = t - wet, chill = 1.0 - t;
-        int out = 0;
-        for (int shift = 16; shift >= 0; shift -= 8) {
-            double c = wet * (hotWet >> shift & 255) + dry * (hotDry >> shift & 255) + chill * (cold >> shift & 255);
-            out |= (int) Math.round(c) << shift;
-        }
-        return out;
+        return loaded != 0 ? loaded : org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.unloadedGrass(t, h);
     }
 }

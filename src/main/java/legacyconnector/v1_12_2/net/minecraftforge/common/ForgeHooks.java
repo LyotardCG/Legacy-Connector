@@ -31,6 +31,44 @@ public class ForgeHooks {
         return new net.minecraft.core.BlockPos(p.getX(), p.getY(), p.getZ());
     }
 
+    /**
+     * The pick-block key (client side): a creative player gets the stack in the hotbar, a survival player selects the slot that has it (a slot outside the
+     * hotbar is swapped in by the server). With Ctrl a creative player's stack carries the tile entity's data.
+     */
+    public static boolean onPickBlock(RayTraceResult target, EntityPlayer player, World world) {
+        if (target == null || player == null) return false;
+        boolean creative = player.isCreative();
+        ItemStack picked;
+        legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity copied = null;
+        if (target.typeOfHit == RayTraceResult.Type.BLOCK) {
+            BlockPos pos = target.getBlockPos();
+            IBlockState state = world.getBlockState(pos);
+            if (state.getBlock().isAir(state, world, pos)) return false;
+            if (creative && legacyconnector.v1_12_2.net.minecraft.client.gui.GuiScreen.isCtrlKeyDown() && state.getBlock().hasTileEntity(state)) copied = world.getTileEntity(pos);
+            picked = state.getBlock().getPickBlock(state, target, world, pos, player);
+        } else {
+            if (target.typeOfHit != RayTraceResult.Type.ENTITY || target.entityHit == null || !creative) return false;
+            picked = target.entityHit.getPickedResult(target);
+        }
+        if (picked == null || picked.isEmpty()) return false;
+        if (copied != null) legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().storeTEInStack(picked, copied);
+        var inventory = EntityPlayer.mcc$get$inventory(player);
+        if (creative) {
+            inventory.setPickedItemStack(picked);
+            int slot = legacyconnector.v1_12_2.net.minecraft.entity.player.InventoryPlayer.mcc$get$currentItem(inventory);
+            legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().playerController.sendSlotPacket(inventory.getCurrentItem(), 36 + slot);
+            return true;
+        }
+        int slot = inventory.getSlotFor(picked);
+        if (slot == -1) return false;
+        if (legacyconnector.v1_12_2.net.minecraft.entity.player.InventoryPlayer.isHotbar(slot)) {
+            legacyconnector.v1_12_2.net.minecraft.entity.player.InventoryPlayer.mcc$set$currentItem(inventory, slot);
+        } else {
+            legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().playerController.pickItem(slot);
+        }
+        return true;
+    }
+
     /** What is left in the crafting grid of an item used up in a recipe (a bucket of a milk bucket, nothing for most). */
     /** Forge's advancement loader of the mod-jar advancements; true means an error. The game's advancements are data-driven: nothing to load. */
     public static boolean loadAdvancements(java.util.Map<?, ?> map) {
@@ -109,6 +147,12 @@ public class ForgeHooks {
 
     public static void onLivingJump(EntityLivingBase entity) {
         if (entity != null && entity.mcc$modern() instanceof net.minecraft.world.entity.LivingEntity living) net.minecraftforge.common.ForgeHooks.onLivingJump(living);
+    }
+
+    /** False when a mod cancels the attack; players are asked elsewhere and always answer true, as in Forge 1.12. */
+    public static boolean onLivingAttack(EntityLivingBase entity, legacyconnector.v1_12_2.net.minecraft.util.DamageSource src, float amount) {
+        return entity instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer
+                || !mcc$bus().post(new legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.LivingAttackEvent(entity, src, amount));
     }
 
     /** False when a mod stops the entity from changing dimension. */
@@ -246,13 +290,13 @@ public class ForgeHooks {
         return modern.isCorrectToolForDrops(state) || modern.getDestroySpeed(state) > 1.0F;
     }
 
-    /** Whether the stack's tool can harvest the block at {@code pos} (blocks that need no tool always can). */
+    /** Whether the stack is the block's own tool at its level: no for an empty stack and for a block that names no tool. */
     public static boolean canToolHarvestBlock(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, BlockPos pos, ItemStack stack) {
-        var level = mcc$level(world);
-        if (level == null || pos == null) return false;
-        var state = level.getBlockState(pos(pos));
-        if (!state.requiresCorrectToolForDrops()) return true;
-        return stack != null && !stack.isEmpty() && Stacks1122.toModern(stack).isCorrectToolForDrops(state);
+        var state = world.getBlockState(pos);
+        state = state.getBlock().getActualState(state, world, pos);
+        String tool = state.getBlock().getHarvestTool(state);
+        if (stack.isEmpty() || tool == null) return false;
+        return stack.getItem().getHarvestLevel(stack, tool, null, null) >= state.getBlock().getHarvestLevel(state);
     }
 
     /** The result a mod gave to a canceled right click with the held item, or null when nothing canceled it. */
@@ -430,6 +474,20 @@ public class ForgeHooks {
     }
 
     /** The left-click event of a player starting to break a block (the modern event; its decisions are copied into the returned one). */
+    /** A right click at nothing with an empty hand (client). Posted as the game's event, so modern mods and legacy handlers both hear it. */
+    public static void onEmptyClick(EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.util.EnumHand hand) {
+        var p = player == null ? null : player.mcc$player();
+        if (p == null) return;
+        net.minecraftforge.common.CommonHooks.onEmptyClick(p, hand == legacyconnector.v1_12_2.net.minecraft.util.EnumHand.OFF_HAND
+                ? net.minecraft.world.InteractionHand.OFF_HAND : net.minecraft.world.InteractionHand.MAIN_HAND);
+    }
+
+    /** A left click at nothing (client). */
+    public static void onEmptyLeftClick(EntityPlayer player) {
+        var p = player == null ? null : player.mcc$player();
+        if (p != null) net.minecraftforge.common.CommonHooks.onEmptyLeftClick(p);
+    }
+
     public static legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerInteractEvent.LeftClickBlock onLeftClickBlock(EntityPlayer player,
             BlockPos pos, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing face, Vec3d hitVec) {
         var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerInteractEvent.LeftClickBlock(player, pos, face, hitVec);
@@ -575,5 +633,10 @@ public class ForgeHooks {
         var ret = net.minecraftforge.common.ForgeHooks.onPlayerTossEvent(p, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item), includeName);
         return ret != null && org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(ret)
                 instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem e ? e : null;
+    }
+
+    /** 1.8: without fortune. */
+    public static ItemStack getGrassSeed(Random rand) {
+        return getGrassSeed(rand, 0);
     }
 }

@@ -6,6 +6,7 @@ import legacyconnector.v1_7_10.net.minecraft.block.Block;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Content that old mods added because 1.7.10 lacked it but modern vanilla has (the 1.8 stones of Chisel, Botania and Gany's Surface; mods'
@@ -40,7 +41,7 @@ public final class VanillaEquivalents {
      * Copy on write: a few entries, written only as mods register blocks and ore names, read on every legacy block placement (world
      * generation threads too), so reads take no lock. Indexed by metadata (0-15).
      */
-    private static volatile Map<Block, net.minecraft.world.level.block.Block[]> blocks = Map.of();
+    private static volatile Map<Block, net.minecraft.world.level.block.state.BlockState[]> blocks = Map.of();
 
     /** Called when a mod registers a block; {@code legacyName} is "domain:name". */
     static synchronized void consider(Block block, String legacyName) {
@@ -70,19 +71,82 @@ public final class VanillaEquivalents {
         if (vanilla == null) return;
         var modern = org.kylebeep.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.BLOCK, new ResourceLocation(vanilla));
         if (modern == null) return;
-        Map<Block, net.minecraft.world.level.block.Block[]> next = new IdentityHashMap<>(blocks);
+        Map<Block, net.minecraft.world.level.block.state.BlockState[]> next = new IdentityHashMap<>(blocks);
         var byMeta = next.get(block);
-        byMeta = byMeta == null ? new net.minecraft.world.level.block.Block[16] : byMeta.clone();
+        byMeta = byMeta == null ? new net.minecraft.world.level.block.state.BlockState[16] : byMeta.clone();
         if (byMeta[meta] != null) return; // the first name wins (a block registered under two stone names)
-        byMeta[meta] = modern;
+        byMeta[meta] = modern.defaultBlockState();
         next.put(block, byMeta);
         blocks = next;
     }
 
+    /**
+     * {@code block} stands for these exact vanilla states, by metadata (a table that compared them says so; compat/backport): placing, world generation, drops
+     * and recipes use them.
+     */
+    public static synchronized void standFor(Block block, net.minecraft.world.level.block.state.BlockState[] byMeta) {
+        Map<Block, net.minecraft.world.level.block.state.BlockState[]> next = new IdentityHashMap<>(blocks);
+        next.put(block, byMeta.clone());
+        blocks = next;
+    }
+
+    /** Whether 1.7.10 had this state itself (its last block id is 175; the table of old states goes on to 1.12's). */
+    public static boolean in1710(net.minecraft.world.level.block.state.BlockState state) {
+        int key = org.kylebeep.legacyconnector.core.flatten.VanillaFlattening.legacyKey(state);
+        return key >= 0 && key >> 4 <= 175;
+    }
+
+    /** What legacy code reads for a vanilla state: a block and its metadata. */
+    private record Read(Block block, int meta) {}
+
+    /** Vanilla state to {@link Read}, and vanilla block to the read of its first state (for a state no metadata names). Copy on write. */
+    private static volatile Map<net.minecraft.world.level.block.state.BlockState, Read> reads = Map.of();
+    private static volatile Map<net.minecraft.world.level.block.Block, Read> blockReads = Map.of();
+
+    /** These vanilla states read as {@code block} with their metadata from now on; a state or block that already reads as another one keeps that. */
+    public static synchronized void readAs(Block block, net.minecraft.world.level.block.state.BlockState[] byMeta) {
+        Map<net.minecraft.world.level.block.state.BlockState, Read> states = new IdentityHashMap<>(reads);
+        Map<net.minecraft.world.level.block.Block, Read> firsts = new IdentityHashMap<>(blockReads);
+        for (int m = 0; m < byMeta.length; m++) {
+            var state = byMeta[m];
+            if (state == null || in1710(state)) continue;
+            Read read = new Read(block, m);
+            states.putIfAbsent(state, read);
+            firsts.putIfAbsent(state.getBlock(), read);
+        }
+        blockReads = firsts;
+        reads = states;
+    }
+
+    private static Read read(net.minecraft.world.level.block.state.BlockState state) {
+        var now = reads;
+        if (now.isEmpty()) return null;
+        Read r = now.get(state);
+        return r != null ? r : blockReads.get(state.getBlock());
+    }
+
+    /** The legacy block a vanilla state reads as through {@link #readAs}, or null. */
+    static Block readBlock(net.minecraft.world.level.block.state.BlockState state) {
+        Read r = read(state);
+        return r == null ? null : r.block();
+    }
+
+    /** The metadata a vanilla state reads as through {@link #readAs}, or -1. */
+    static int readMeta(net.minecraft.world.level.block.state.BlockState state) {
+        Read r = read(state);
+        return r == null ? -1 : r.meta();
+    }
+
     /** The vanilla block a mod block with this metadata stands for, or null. */
     public static net.minecraft.world.level.block.Block block(Block block, int meta) {
+        var state = state(block, meta);
+        return state == null ? null : state.getBlock();
+    }
+
+    /** The vanilla state a mod block with this metadata stands for, or null. */
+    public static net.minecraft.world.level.block.state.BlockState state(Block block, int meta) {
         if (meta < 0 || meta > 15) return null;
-        Map<Block, net.minecraft.world.level.block.Block[]> now = blocks;
+        Map<Block, net.minecraft.world.level.block.state.BlockState[]> now = blocks;
         if (now.isEmpty()) return null;
         var byMeta = now.get(block);
         return byMeta == null ? null : byMeta[meta];
@@ -98,6 +162,53 @@ public final class VanillaEquivalents {
     /** Copy on write like {@link #blocks}: legacy item -> vanilla item, and vanilla item -> the first legacy item standing for it. */
     private static volatile Map<legacyconnector.v1_7_10.net.minecraft.item.Item, Item> items = Map.of();
     private static volatile Map<Item, legacyconnector.v1_7_10.net.minecraft.item.Item> legacyItems = Map.of();
+
+    /** Legacy item -> the vanilla item of each damage value ({@link #standFor}); vanilla item -> its damage value. */
+    private static volatile Map<legacyconnector.v1_7_10.net.minecraft.item.Item, java.util.function.IntFunction<Item>> byDamage = Map.of();
+    private static volatile Map<Item, Integer> damageOf = Map.of();
+
+    /**
+     * {@code item} with each damage value stands for the vanilla item {@code modern} gives (null: none). The vanilla items of {@code readAs} read back as
+     * {@code item} with that damage. The caller drops the item bridge's cached answers.
+     */
+    public static synchronized void standFor(legacyconnector.v1_7_10.net.minecraft.item.Item item, java.util.function.IntFunction<Item> modern, Map<Item, Integer> readAs) {
+        Map<legacyconnector.v1_7_10.net.minecraft.item.Item, java.util.function.IntFunction<Item>> next = new IdentityHashMap<>(byDamage);
+        next.put(item, modern);
+        byDamage = next;
+        if (readAs.isEmpty()) return;
+        Map<Item, legacyconnector.v1_7_10.net.minecraft.item.Item> back = new IdentityHashMap<>(legacyItems);
+        Map<Item, Integer> damages = new IdentityHashMap<>(damageOf);
+        readAs.forEach((vanilla, damage) -> {
+            if (back.containsKey(vanilla) || ItemBridge.hasLegacyVanilla(vanilla)) return;
+            back.put(vanilla, item);
+            damages.put(vanilla, damage);
+        });
+        damageOf = damages;
+        legacyItems = back;
+    }
+
+    /** The vanilla item a legacy item with this damage stands for, or null. */
+    public static Item item(legacyconnector.v1_7_10.net.minecraft.item.Item item, int damage) {
+        var now = byDamage;
+        var modern = now.isEmpty() ? null : now.get(item);
+        return modern != null && damage != Short.MAX_VALUE ? modern.apply(damage) : modern != null ? modern.apply(0) : item(item);
+    }
+
+    /** The damage value under which a vanilla item reads back as {@code item} ({@link #standFor}), else the lowest one {@code item} stands for it with, or -1. */
+    static int damageOf(legacyconnector.v1_7_10.net.minecraft.item.Item item, Item modern) {
+        Map<Item, Integer> now = damageOf;
+        Integer damage = now.isEmpty() ? null : now.get(modern);
+        if (damage != null && legacyItems.get(modern) == item) return damage;
+        // a stack its mod made of a subtype: the mod asks it which one it is (its name, its picture, what a machine saves)
+        var each = byDamage.get(item);
+        if (each != null) {
+            for (int d = 0; d < 16; d++) if (each.apply(d) == modern) return d;
+        } else if (item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock ib && ib.mcc$block() != null) {
+            var byMeta = blocks.get(ib.mcc$block());
+            for (int m = 0; byMeta != null && m < byMeta.length; m++) if (byMeta[m] != null && byMeta[m].getBlock().asItem() == modern) return m;
+        }
+        return -1;
+    }
 
     /** Normalized name (lower case, no underscores) -> plain vanilla item that 1.7.10 did not have; built on first use. */
     private static Map<String, Item> newVanilla;
@@ -178,7 +289,7 @@ public final class VanillaEquivalents {
         for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
             if (c.getName().startsWith("legacyconnector.")) return true; // the layer's own Item/ItemFood
             try {
-                for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+                for (java.lang.reflect.Method m : Declared.methods(c)) {
                     if (m.isSynthetic() || m.isBridge() || java.lang.reflect.Modifier.isStatic(m.getModifiers())) continue;
                     if (m.getName().startsWith("mcc$")) continue;
                     if (!COSMETIC.contains(m.getName())) return false;

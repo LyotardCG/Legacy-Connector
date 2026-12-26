@@ -104,6 +104,16 @@ public final class WorldgenData1165 {
         }
     }
 
+    /** {@code pool.rawTemplates = list}, by a mod that opened the final field: the list's contents become the pool's. */
+    public static void setPoolRawTemplates(StructureTemplatePool pool,
+            List<com.mojang.datafixers.util.Pair<net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement, Integer>> list) {
+        var own = poolRawTemplates(pool);
+        if (own == list) return;
+        var copy = new java.util.ArrayList<>(list);
+        own.clear();
+        own.addAll(copy);
+    }
+
     public static StructureTemplatePool plainsStart() {
         return villageStart("plains");
     }
@@ -133,27 +143,40 @@ public final class WorldgenData1165 {
 
     // ---- tree configurations ---------------------------------------------------------------------------------------------------------------------
 
-    /** Forge 36's {@code BaseTreeFeatureConfig.fromSapling}: 1.21.1's tree configuration does not know; false (as for world generation). */
+    /** 1.16's {@code TreeConfiguration.fromSapling} ({@link TreeGround1165}). */
     public static boolean fromSapling(TreeConfiguration config) {
-        return false;
+        return TreeGround1165.fromSapling(config);
     }
 
-    /** Forge 36's {@code setSapling()}/{@code fromSapling = x}: nothing to keep. */
+    /** 1.16's {@code fromSapling = x}. */
     public static void setFromSapling(TreeConfiguration config, boolean value) {
+        TreeGround1165.setFromSapling(config, value);
     }
 
-    /** 1.16's {@code maxWaterDepth} (1.18 moved it to a placement modifier): 0, the default. */
+    /** 1.16's {@code configuration.setFromSapling()}. */
+    public static void setFromSapling(TreeConfiguration config) {
+        TreeGround1165.setFromSapling(config, true);
+    }
+
+    /** 1.16's {@code maxWaterDepth} (1.18 moved it to a placement modifier): 0, the default, for a tree that does not know. */
     public static int maxWaterDepth(TreeConfiguration config) {
-        return 0;
+        TreeGround1165 ground = TreeGround1165.of(config);
+        return ground == null ? 0 : ground.maxWaterDepth;
     }
 
-    /** 1.16's {@code heightmap} (dropped in 1.17): the default {@code OCEAN_FLOOR}. */
+    /** 1.16's {@code heightmap} (dropped in 1.17): the default {@code OCEAN_FLOOR} for a tree that does not know. */
     public static net.minecraft.world.level.levelgen.Heightmap.Types heightmap(TreeConfiguration config) {
-        return net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR;
+        TreeGround1165 ground = TreeGround1165.of(config);
+        return ground == null ? net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR
+                : ground.heightmap.orElse(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR);
     }
 
-    /** 1.16's {@code BaseTreeFeatureConfig.withDecorators(list)}: the same tree with these decorators. */
+    /** 1.16's {@code BaseTreeFeatureConfig.withDecorators(list)}: the same tree with these decorators, and with its own rule for the ground. */
     public static TreeConfiguration withDecorators(TreeConfiguration config, List<TreeDecorator> decorators) {
+        TreeGround1165 ground = TreeGround1165.of(config);
+        if (ground != null && decorators.stream().noneMatch(TreeGround1165.class::isInstance)) {
+            decorators = TreeGround1165.with(decorators, new TreeGround1165(ground));
+        }
         var builder = new TreeConfiguration.TreeConfigurationBuilder(config.trunkProvider, config.trunkPlacer, config.foliageProvider, config.foliagePlacer,
                 config.rootPlacer, config.minimumSize).dirt(config.dirtProvider).decorators(decorators);
         if (config.ignoreVines) builder.ignoreVines();

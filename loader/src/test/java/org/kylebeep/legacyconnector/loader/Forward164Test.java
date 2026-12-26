@@ -24,6 +24,14 @@ class Forward164Test {
         assertEquals("legacyconnector/v1_6_4/", LegacyVersion.V1_6_4.shimPrefix());
     }
 
+    /** A library's class is not in the hierarchy data of the game and Forge: the shim itself must have it. */
+    static void assertLibraryClass(String to) {
+        String outer = to.contains("$") ? to.substring(0, to.indexOf('$')) : to;
+        var shim = java.nio.file.Path.of("..", "src", "main", "java", "legacyconnector");
+        assertTrue(java.nio.file.Files.exists(shim.resolve("v1_7_10/" + outer + ".java"))
+                || java.nio.file.Files.exists(shim.resolve("v1_6_4/facade/" + outer + ".java")), "the shim has no " + to);
+    }
+
     @Test
     void renameTargetsExistIn1710() {
         var h17 = LegacyHierarchyData.forVersion(LegacyVersion.V1_7_10);
@@ -31,6 +39,7 @@ class Forward164Test {
         var table = ForwardRenames.forVersion(LegacyVersion.V1_6_4);
         assertTrue(table.size() > 50);
         table.forEach((from, to) -> {
+            if (from.startsWith("codechicken/")) { assertLibraryClass(to); return; }
             // nested classes (Configuration$UnicodeInputStreamReader) are not in the hierarchy data, only their outer class is
             assertNotNull(h16.get(from.contains("$") ? from.substring(0, from.indexOf('$')) : from), "1.6.4 has no " + from);
             assertNotNull(h17.get(to), "1.7.10 has no " + to);

@@ -12,7 +12,8 @@ applies to a 1.10.2 jar too (`LegacyVersion.forwardTableIds()` is `1.11.2` then 
 
 Recognition (`Mc1102Jars`, asked before `Mc1112Jars`): the folder `mods/1.10.2/`, a declared version (`mcmod.info` `mcversion`, `@Mod(acceptedMinecraftVersions)`; a range that also names 1.11
 or 1.12 is left to those versions), or class evidence when nothing is declared (an override with the 1.10 shape of `Item.onItemUse`, `Item.onItemRightClick` or `Block.onBlockActivated`,
-which still take the held stack, and no 1.11/1.12-only name such as `NonNullList`).
+which still take the held stack, and no 1.11/1.12-only name such as `NonNullList`). Before that, a jar that declares nothing is told by the SRG ids it uses, as for 1.9.4
+(`SrgIdVersion1122`, [Legacy 1.9.4](Legacy-1.9.4.md)).
 
 ## The empty-stack rule
 
@@ -32,11 +33,12 @@ The rule chosen: **inside a 1.10.2 mod, empty is null. Inside the shim, empty is
 | reads and writes of shim fields typed `ItemStack` | `out` after a read, `in` before a write |
 | `ItemStack.stackSize` (public in 1.10, private in 1.11) | `forward/1.10.2/member-manual.tsv`: a read is `getCount()`, a write `setCount(n)` |
 | `ItemStack.loadItemStackFromNBT(tag)` (a constructor since 1.11) | call redirect, null for an invalid or empty stack |
+| `Container.getInventory()` (a plain list in 1.10) | a new list of the slots' stacks, null for empty slots |
 | `IInventory.isEmpty()` (new in 1.11) | a default method on the shim's interface, over `getSizeInventory`/`getStackInSlot` |
-| `InventoryPlayer.mainInventory`, `armorInventory`, `offHandInventory` (`ItemStack[]` in 1.10) | read as an array snapshot with null for empty slots |
+| `InventoryPlayer.mainInventory`, `armorInventory`, `offHandInventory`, `ItemStackHandler.stacks` (`ItemStack[]` in 1.10) | read as an array snapshot with null for empty slots; an element assigned in the method that read the array reaches the slot (loader `SlotArrayWrites`) |
 
-Not converted, so listed as limits: stacks inside arrays, lists and maps the shim hands out (`getDrops`, `Container.inventoryItemStacks`, `IRecipe.getRemainingItems` aside), a write to the
-snapshot arrays above (it does not reach the inventory), `invokedynamic` call sites, and a mod's own arrays and fields, which are the mod's domain and keep whatever the mod stores.
+Not converted, so listed as limits: stacks inside arrays, lists and maps the shim hands out (`getDrops`, `Container.inventoryItemStacks`, `IRecipe.getRemainingItems` aside), a write to one of the
+snapshot arrays above that was kept in a field or passed to another method, `invokedynamic` call sites, and a mod's own arrays and fields, which are the mod's domain and keep whatever the mod stores.
 A stack that is non-null and empty inside a mod (size 0, item set) is seen by the shim as empty, and comes back as null the next time it crosses.
 
 ## What the forward layer translates
@@ -49,6 +51,10 @@ A stack that is non-null and empty inside a mod (size 0, item set) is seen by th
 | `forward/1.10.2/call-redirects.tsv` | `ItemStack.loadItemStackFromNBT`, super calls of the `List` forms of `getSubItems`/`getSubBlocks` |
 | `forward/1.10.2/member-manual.tsv` | `ItemStack.stackSize`, `InventoryPlayer` arrays |
 | `transform/Forward1102` | the empty-stack rule above |
+
+Added 2026-12-22 (offline checks only), also for 1.9.x: `IBlockState.getCollisionBoundingBox(World, ..)`, `neighborChanged` and `addCollisionBoxToList` in their old shape, arrays in `ItemStackHelper` and
+`ItemStackHandler`, `FluidUtil` answering stacks and booleans (its item handler works on the stack itself), `CreativeTabs.getIconItemDamage`, and the kinds of vanilla mobs (`setSkeletonType`, `setZombieType`,
+`setElder`, `setType` of a horse exchange the mob for the entity 1.11 made of that kind, `core/EntityKinds`).
 
 ## Testing
 

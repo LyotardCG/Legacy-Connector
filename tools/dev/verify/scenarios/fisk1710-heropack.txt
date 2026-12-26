@@ -22,8 +22,7 @@ expect ^camera$ :: (function(){mc.options.setCameraType(Java.type('net.minecraft
 wait 40
 shot heropack-suit
 expect ^reloading$ :: (function(){mc.reloadResourcePacks();return 'reloading';})()
-wait 200
-expect ^icons lctest:items/heroes/lc_suit_0 lctest:items/heroes/lc_suit_1 lctest:items/heroes/lc_suit_2 lctest:items/heroes/lc_suit_3 animated true$ :: (function(){try{var IM=Java.type('net.minecraft.world.inventory.InventoryMenu');var m=mc.getModelManager().getAtlas(IM.BLOCK_ATLAS).getTextures();var out=[];var it=m.keySet().iterator();while(it.hasNext()){var k=String(it.next());if(k.indexOf('lctest:')==0)out.push(k);}var t=m.get(Java.type('net.minecraft.resources.ResourceLocation').parse('lctest:items/heroes/lc_suit_0')).contents().createTicker();var anim=t!=null;if(t!=null)t.close();out.sort();return 'icons '+out.join(' ')+' animated '+anim;}catch(x){return 'icons err '+x;}})()
+expect within 25 ^icons lctest:items/heroes/lc_suit_0 lctest:items/heroes/lc_suit_1 lctest:items/heroes/lc_suit_2 lctest:items/heroes/lc_suit_3 animated true$ :: (function(){try{var IM=Java.type('net.minecraft.world.inventory.InventoryMenu');var m=mc.getModelManager().getAtlas(IM.BLOCK_ATLAS).getTextures();var out=[];var it=m.keySet().iterator();while(it.hasNext()){var k=String(it.next());if(k.indexOf('lctest:')==0)out.push(k);}var t=m.get(Java.type('net.minecraft.resources.ResourceLocation').parse('lctest:items/heroes/lc_suit_0')).contents().createTicker();var anim=t!=null;if(t!=null)t.close();out.sort();return 'icons '+out.join(' ')+' animated '+anim;}catch(x){return 'icons err '+x;}})()
 cmd /item replace entity @s hotbar.0 from entity @s armor.head
 slot 0
 wait 20

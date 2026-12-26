@@ -31,9 +31,10 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Dev audit of legacy machines (screenshot test scenario {@code machines}): for every recipe category the recipe viewers show
- * (NEI handlers) whose machine is a legacy block, the machine is placed as a player places it, given the first recipe's inputs
+ * (NEI handlers) whose machine is a legacy block, the machine is placed as a player places it, given the inputs of a recipe it accepts
  * through its item and fluid capabilities and power through its energy capability, run for a while (server tick rate raised), and
- * checked for the recipe's output. Then its GUI is opened and photographed. One {@code MACHINE TEST} line per machine, a summary at
+ * checked for that recipe's output. A machine that made nothing starts over with what its own slots ask for besides the recipe (a capacitor, a
+ * grinding ball, fuel) and with other recipes ({@link MachineRecipes}). Then its GUI is opened and photographed. One {@code MACHINE TEST} line per machine, a summary at
  * the end. Machines are tested in batches placed side by side. Shaft power and per-element energy (lumens) are given through the
  * machines' own receiver methods; mana, essentia and multiblocks are reported, not supplied.
  */
@@ -48,7 +49,11 @@ public final class MachineAudit {
     private static final int BATCH = org.kylebeep.legacyconnector.compat.CompatFlags.MACHINE_AUDIT_BATCH.getInt(16);
     private static final int COLUMNS = 8, SPACING = 5;
 
-    private record Job(String handler, String title, ItemStack machine, NeiBridge.Recipe recipe) {}
+    /** Starts per machine: the first recipe alone, then with the machine's own needs, then other recipes. */
+    private static final int TRIES = 4;
+
+    /** {@code recipes}: what the category lists; {@code supplies}: recipes of the machine's categories that only list inputs (fuels, grinding balls). */
+    private record Job(String handler, String title, ItemStack machine, List<NeiBridge.Recipe> recipes, List<NeiBridge.Recipe> supplies) {}
 
     /** One machine under test. Fields are written on the server thread and read on the client thread. */
     private static final class Machine {
@@ -58,11 +63,18 @@ public final class MachineAudit {
         volatile String feedResult;
         volatile boolean energyCap, itemCap, produced, placed;
         volatile String produceNote;
+        /** The recipe of this try, what was made besides its listed output, and whether the category only names a supply of the machine. */
+        volatile NeiBridge.Recipe recipe;
+        volatile String other;
+        volatile boolean supplyOnly;
+        int attempt;
         Map<Item, Integer> before = new HashMap<>();
+        Map<net.minecraft.world.level.material.Fluid, Integer> fluidsBefore = new HashMap<>();
+        long energyBefore;
         /** Power fixture attempts so far (a source built next to a machine that reads power from a neighbour). */
         int fixture;
         /** Heater and pipes built next to it. */
-        final RotaryCraftSupplyFixture.State supply = new RotaryCraftSupplyFixture.State();
+        RotaryCraftSupplyFixture.State supply = new RotaryCraftSupplyFixture.State();
         /** Where each input went by the recipe's layout, and how often the inputs were put in again after the machine used them up. */
         net.minecraft.server.level.ServerPlayer feeder;
         int refeeds;
@@ -71,6 +83,23 @@ public final class MachineAudit {
             this.job = job;
             this.number = number;
             this.pos = pos;
+            this.recipe = job.recipes().get(0);
+        }
+
+        /** Another try can tell something: the machine stands, takes items or fluids and has not made its output. */
+        boolean again(ServerLevel level) {
+            return !produced && placed && attempt < TRIES - 1 && (itemCap || !MachineRecipes.fluidHandlers(level, pos).isEmpty());
+        }
+
+        void restart() {
+            attempt++;
+            before = new HashMap<>();
+            fluidsBefore = new HashMap<>();
+            fixture = 0;
+            supply = new RotaryCraftSupplyFixture.State();
+            refeeds = 0;
+            feedResult = null;
+            produceNote = null;
         }
 
         /** Adds a note; a note on the same subject (its text up to the first comma or digit) replaces the earlier one. */
@@ -108,8 +137,10 @@ public final class MachineAudit {
 
     private static List<Job> jobs;
     private static List<Machine> batch;
+    /** The machines of the batch that are being run: all at first, then those that start over. */
+    private static volatile List<Machine> running;
     private static int next, phase, wait, runs, current;
-    private static int pass, fail, manuals;
+    private static int pass, fail, manuals, others, supplied;
     private static BlockPos origin;
 
     private MachineAudit() {}
@@ -136,8 +167,9 @@ public final class MachineAudit {
         if (batch == null) {
             if (next >= jobs.size()) {
                 mc.player.connection.sendCommand("tick rate 20");
-                LOG.info("MACHINE TEST summary: {} machine(s), {} produced their recipe's output, {} are worked by a player (no automation slots), {} did not",
-                        jobs.size(), pass, manuals, fail);
+                LOG.info("MACHINE TEST summary: {} machine(s), {} produced their recipe's output, {} are worked by a player (no automation slots), {} did not, "
+                                + "{} made something their recipe does not list, {} categories only name a supply",
+                        jobs.size(), pass, manuals, fail, others, supplied);
                 return true;
             }
             batch = new ArrayList<>();
@@ -145,6 +177,7 @@ public final class MachineAudit {
                 BlockPos at = origin.offset(3 + (i % COLUMNS) * SPACING, 0, (i / COLUMNS) * SPACING);
                 batch.add(new Machine(jobs.get(next + i), next + i, at));
             }
+            running = batch;
             phase = 0;
             runs = 0;
             current = 0;
@@ -152,12 +185,13 @@ public final class MachineAudit {
         try {
             switch (phase) {
                 case 0 -> { // clear the spots and place every machine as the player places it (the item used on the floor)
-                    List<Machine> ms = batch;
+                    List<Machine> ms = running;
                     var uuid = mc.player.getUUID();
                     server.execute(() -> {
                         var sp = server.getPlayerList().getPlayer(uuid);
                         for (Machine m : ms) {
                             clear(level, m.pos);
+                            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new AABB(m.pos).inflate(2))) e.discard();
                             level.setBlock(m.pos.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
                         }
                         if (sp == null) return;
@@ -177,7 +211,7 @@ public final class MachineAudit {
                     wait = 10;
                 }
                 case 1 -> { // feed inputs and power
-                    List<Machine> ms = batch;
+                    List<Machine> ms = running;
                     var feeder = mc.player.getUUID();
                     server.execute(() -> {
                         var sp = server.getPlayerList().getPlayer(feeder);
@@ -193,13 +227,13 @@ public final class MachineAudit {
                     wait = 4;
                 }
                 case 2 -> { // run them all, keep them powered, look for the outputs
-                    List<Machine> ms = batch;
+                    List<Machine> ms = running;
                     server.execute(() -> {
                         for (Machine m : ms) {
                             if (m.produced) continue;
                             try {
-                                power(level, m);
-                                check(level, m);
+                                check(level, m); // before the inputs and the power of the next round
+                                if (!m.produced) power(level, m);
                             } catch (RuntimeException | LinkageError e) {
                                 LOG.debug("MACHINE TEST: {} check failed", m.job.machine(), e);
                             }
@@ -208,27 +242,53 @@ public final class MachineAudit {
                     wait = 10;
                     if (SPRINT > 0 && runs > 0) mc.player.connection.sendCommand("tick sprint " + SPRINT);
                     if (ms.stream().allMatch(m -> m.produced) || ++runs * 10 >= RUN_TICKS) {
-                        phase = 3;
-                        current = 0;
+                        phase = 7;
                         wait = 2;
                     }
+                }
+                case 7 -> { // those that made nothing start over with more of what they ask for, and with another recipe
+                    List<Machine> ms = running;
+                    running = null;
+                    server.execute(() -> {
+                        List<Machine> again = new ArrayList<>();
+                        for (Machine m : ms) {
+                            if (m.produced) continue;
+                            LOG.info("MACHINE TEST: try {} of {} [{}]: {}, fed {}{}: {}; {}", m.attempt + 1, BuiltInRegistries.ITEM.getKey(m.job.machine().getItem()), m.job.title(),
+                                    MachineRecipes.text(m.recipe), m.feedResult, m.produceNote == null ? "" : " (" + m.produceNote + ")",
+                                    m.other == null ? "nothing made" : m.other, stateOf(level, m.pos));
+                            if (m.again(level)) {
+                                m.restart();
+                                again.add(m);
+                            }
+                        }
+                        running = again;
+                    });
+                    phase = 8;
+                }
+                case 8 -> {
+                    if (running == null) return false; // the server has not looked yet
+                    runs = 0;
+                    current = 0;
+                    phase = running.isEmpty() ? 3 : 0;
+                    wait = 2;
                 }
                 case 3 -> { // the verdict, then stand in front of the machine
                     Machine m = batch.get(current);
                     String id = String.valueOf(BuiltInRegistries.ITEM.getKey(m.job.machine().getItem()));
-                    String out = m.job.recipe().outputs().isEmpty() || m.job.recipe().outputs().get(0).stacks().isEmpty() ? "?"
-                            : m.job.recipe().outputs().get(0).stacks().get(0).toString();
+                    String out = m.recipe.outputs().isEmpty() || m.recipe.outputs().get(0).stacks().isEmpty() ? "?"
+                            : m.recipe.outputs().get(0).stacks().get(0).toString();
                     // no automation slots: a table or altar a player works (a crafting grid, a ritual), not a machine to feed
                     boolean manual = !m.produced && m.placed && !m.itemCap;
-                    if (m.produced) pass++;
-                    else if (manual) manuals++;
-                    else fail++;
-                    LOG.info("MACHINE TEST: {} {} [{}] placed {} items-cap {} energy-cap {} fed {} output {}{}", m.produced ? "PASS" : manual ? "MANUAL" : "FAIL", id,
-                            m.job.title(), m.placed, m.itemCap, m.energyCap, m.feedResult, out, m.produceNote == null ? "" : " (" + m.produceNote + ")");
-                    if (!m.produced && !manual) {
-                        Machine failed = m;
-                        server.execute(() -> LOG.info("MACHINE TEST: state of {}: {}", failed.job.title(), stateOf(level, failed.pos)));
+                    String verdict = m.produced ? "PASS" : manual ? "MANUAL" : m.other != null ? "OTHER" : m.supplyOnly ? "SUPPLY" : "FAIL";
+                    switch (verdict) {
+                        case "PASS" -> pass++;
+                        case "MANUAL" -> manuals++;
+                        case "OTHER" -> others++;
+                        case "SUPPLY" -> supplied++;
+                        default -> fail++;
                     }
+                    LOG.info("MACHINE TEST: {} {} [{}] placed {} items-cap {} energy-cap {} fed {} output {}{} try {}", verdict, id,
+                            m.job.title(), m.placed, m.itemCap, m.energyCap, m.feedResult, out, m.produceNote == null ? "" : " (" + m.produceNote + (m.other == null || m.produced ? "" : "; " + m.other) + ")", m.attempt + 1);
                     mc.player.connection.sendCommand("tp @s " + (m.pos.getX() - 1.5) + " " + m.pos.getY() + " " + (m.pos.getZ() + 0.5) + " -90 25");
                     hold(mc, ItemStack.EMPTY);
                     phase = 4;
@@ -309,7 +369,10 @@ public final class MachineAudit {
     private static List<Job> collect() {
         List<Job> out = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
-        String only = org.kylebeep.legacyconnector.compat.CompatFlags.MACHINE_AUDIT_MODS.get(System.getenv().getOrDefault("MACHINE_AUDIT_MODS", ""));
+        // the scenario "every" audits the mods it shows, and every machine of a category instead of the first
+        boolean every = "every".equals(org.kylebeep.legacyconnector.core.flags.Flags.SHOT_SCENARIO.get(""));
+        String only = org.kylebeep.legacyconnector.compat.CompatFlags.MACHINE_AUDIT_MODS.get(System.getenv().getOrDefault("MACHINE_AUDIT_MODS",
+                every ? org.kylebeep.legacyconnector.core.flags.Flags.SHOT_MODS.get("") : ""));
         // a rerun of some machines only: their item ids, comma separated
         java.util.Set<String> onlyMachines = new java.util.HashSet<>();
         for (String s : org.kylebeep.legacyconnector.compat.CompatFlags.MACHINE_AUDIT_ONLY.get(System.getenv().getOrDefault("MACHINE_AUDIT_ONLY", "")).split(",")) {
@@ -327,56 +390,61 @@ public final class MachineAudit {
                 }
                 LOG.info("MACHINE TEST: category {} [{}] {} recipe(s), machines {}", cls, shown.title(), recipes.size(),
                         shown.catalysts().stream().map(c -> String.valueOf(BuiltInRegistries.ITEM.getKey(c.getItem()))).toList());
-                ItemStack machine = null;
+                List<ItemStack> machines = new ArrayList<>();
                 for (ItemStack c : shown.catalysts()) {
                     if (c.getItem() instanceof BlockItem bi && bi.getBlock() instanceof LegacyBlockAdapter) {
-                        machine = c.copyWithCount(1);
-                        break;
+                        machines.add(c.copyWithCount(1));
+                        if (!every) break;
                     }
                 }
-                if (machine == null) {
+                if (machines.isEmpty()) {
                     // Machines placed by a legacy item that is not a block item (one placer item per machine type).
                     for (ItemStack c : shown.catalysts()) {
                         if (c.getItem() instanceof org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyItemAdapter
                                 && !(c.getItem() instanceof BlockItem)) {
-                            machine = c.copyWithCount(1);
-                            break;
+                            machines.add(c.copyWithCount(1));
+                            if (!every) break;
                         }
                     }
                 }
-                if (machine == null) {
+                if (machines.isEmpty()) {
                     LOG.info("MACHINE TEST: category {} [{}] skipped: no legacy machine block among its machines", cls, shown.title());
                     continue;
                 }
-                String ns = BuiltInRegistries.ITEM.getKey(machine.getItem()).getNamespace();
-                if (!only.isEmpty() && !java.util.Arrays.asList(only.split(",")).contains(ns)) continue;
-                if (!onlyMachines.isEmpty() && !onlyMachines.contains(String.valueOf(BuiltInRegistries.ITEM.getKey(machine.getItem())))) continue;
-                // a recipe with inputs and outputs; else one with outputs only (made from power or a fluid the handler draws itself),
-                // else one with inputs only (an output the handler draws itself: the machine passes when it uses its input)
-                NeiBridge.Recipe recipe = null, outputsOnly = null, inputsOnly = null;
-                for (var r : recipes) {
-                    boolean inputs = r.inputs().stream().anyMatch(s -> !s.stacks().isEmpty() || !s.fluids().isEmpty());
-                    boolean outputs = r.outputs().stream().anyMatch(s -> !s.stacks().isEmpty() || !s.fluids().isEmpty());
-                    if (inputs && outputs && r.inputs().size() <= 9) {
-                        recipe = r;
-                        break;
-                    }
-                    if (outputs && !inputs && outputsOnly == null) outputsOnly = r;
-                    if (inputs && !outputs && inputsOnly == null && r.inputs().size() <= 9) inputsOnly = r;
-                }
-                if (recipe == null) recipe = outputsOnly != null ? outputsOnly : inputsOnly;
-                if (recipe == null) {
-                    LOG.info("MACHINE TEST: category {} [{}] skipped: no recipe with inputs or outputs", cls, shown.title());
-                    continue;
-                }
-                String key = NeiBridge.handlerId(handler) + "|" + BuiltInRegistries.ITEM.getKey(machine.getItem());
-                if (!seen.add(key)) continue;
-                out.add(new Job(NeiBridge.handlerId(handler), shown.title(), machine, recipe));
+                for (ItemStack machine : machines) addJob(out, seen, only, onlyMachines, NeiBridge.handlerId(handler), shown.title(), machine, recipes);
             } catch (RuntimeException | LinkageError e) {
                 LOG.warn("MACHINE TEST: handler {} could not be listed: {}", handler.getClass().getName(), e.toString());
             }
         }
+        if (every && net.neoforged.fml.ModList.get().isLoaded("jei")) {
+            // machines JEI shows and no NEI handler does (1.12.2 mods register with JEI itself)
+            for (var shown : org.kylebeep.legacyconnector.compat.jei.JeiMachines.categories(c -> c.getItem() instanceof BlockItem bi
+                    && !(bi.getBlock() instanceof LegacyBlockAdapter) && java.util.Arrays.asList(only.split(",")).contains(BuiltInRegistries.ITEM.getKey(c.getItem()).getNamespace()))) {
+                LOG.info("MACHINE TEST: category {} [{}] machines {}", shown.uid(), shown.title(),
+                        shown.machines().stream().map(c -> String.valueOf(BuiltInRegistries.ITEM.getKey(c.getItem()))).toList());
+                for (ItemStack machine : shown.machines()) addJob(out, seen, only, onlyMachines, shown.uid(), shown.title(), machine.copyWithCount(1), shown.recipes());
+            }
+        }
+        // a category that only lists inputs names what the machine uses up beside its recipes: its other categories get those as supplies
+        for (Job job : out) {
+            for (Job o : out) {
+                if (o != job && ItemStack.isSameItem(o.machine(), job.machine()) && MachineRecipes.inputsOnly(o.recipes())) job.supplies().addAll(o.recipes());
+            }
+        }
         return out;
+    }
+
+    private static void addJob(List<Job> out, java.util.Set<String> seen, String only, java.util.Set<String> onlyMachines, String handler, String title,
+            ItemStack machine, List<NeiBridge.Recipe> all) {
+        var id = BuiltInRegistries.ITEM.getKey(machine.getItem());
+        if (!only.isEmpty() && !java.util.Arrays.asList(only.split(",")).contains(id.getNamespace())) return;
+        if (!onlyMachines.isEmpty() && !onlyMachines.contains(id.toString())) return;
+        List<NeiBridge.Recipe> recipes = MachineRecipes.usable(all);
+        if (recipes.isEmpty()) {
+            LOG.info("MACHINE TEST: category {} [{}] skipped: no recipe with inputs or outputs", handler, title);
+            return;
+        }
+        if (seen.add(handler + "|" + id)) out.add(new Job(handler, title, machine, recipes, new ArrayList<>()));
     }
 
     /**
@@ -397,7 +465,7 @@ public final class MachineAudit {
         return List.of();
     }
 
-    private static List<IItemHandler> items(ServerLevel level, BlockPos at) {
+    static List<IItemHandler> items(ServerLevel level, BlockPos at) {
         Map<IItemHandler, Boolean> seen = new IdentityHashMap<>();
         List<IItemHandler> out = new ArrayList<>();
         for (Direction d : sides()) {
@@ -407,7 +475,7 @@ public final class MachineAudit {
         return out;
     }
 
-    private static Direction[] sides() {
+    static Direction[] sides() {
         Direction[] all = Direction.values();
         Direction[] out = new Direction[all.length + 1];
         System.arraycopy(all, 0, out, 1, all.length);
@@ -416,10 +484,13 @@ public final class MachineAudit {
 
     private static void feed(ServerLevel level, Machine m, net.minecraft.server.level.ServerPlayer sp) {
         BlockPos at = m.pos;
-        NeiBridge.Recipe recipe = m.job.recipe();
-        m.placed = level.getBlockState(at).getBlock() instanceof LegacyBlockAdapter;
+        m.placed = !level.getBlockState(at).isAir();
         List<IItemHandler> handlers = items(level, at);
         m.itemCap = !handlers.isEmpty();
+        // the first two tries run the same recipe, without and with the machine's own needs; the later ones another
+        NeiBridge.Recipe recipe = m.recipe = MachineRecipes.choose(level, at, m.job.recipes(), Math.max(0, m.attempt - 1), TRIES - 1);
+        m.supplyOnly = MachineRecipes.inputsOnly(m.job.recipes()) && jobs.stream().anyMatch(j -> j != m.job
+                && ItemStack.isSameItem(j.machine(), m.job.machine()) && !MachineRecipes.inputsOnly(j.recipes()));
         // the recipe's layout: each input into the machine slot at its place in the viewer (a blast furnace's grid, a compactor's four
         // slots), as NEI's overlay places it; inputs without a matching slot are stacked in as before
         Map<NeiBridge.Slot, ItemStack> placed = layout(level, at, sp, recipe.inputs());
@@ -435,7 +506,7 @@ public final class MachineAudit {
                     left = ItemHandlerHelper.insertItemStacked(h, left, false);
                     if (left.isEmpty()) break;
                 }
-                if (left.getCount() < stack.getCount()) accepted++;
+                if (left.getCount() < stack.getCount() || left.isEmpty()) accepted++;
             } else if (!slot.fluids().isEmpty()) {
                 wanted++;
                 FluidStack fluid = slot.fluids().get(0).copy();
@@ -475,8 +546,14 @@ public final class MachineAudit {
                 }
             }
         }
+        if (m.attempt > 0) {
+            String needs = MachineRecipes.supply(level, at, sp, m.job.machine(), m.job.supplies(), recipe);
+            if (needs != null) m.note(needs);
+        }
         m.before = contents(handlers); // what went in is no output
         power(level, m);
+        m.fluidsBefore = MachineRecipes.fluids(level, at);
+        m.energyBefore = MachineRecipes.madeEnergy(level, at);
         m.feedResult = accepted + "/" + wanted;
         if (!placed.isEmpty()) m.note("layout: " + placed.size() + " of " + recipe.inputs().stream().filter(i -> !i.stacks().isEmpty()).count() + " inputs in their slots");
     }
@@ -487,9 +564,21 @@ public final class MachineAudit {
      */
     private static boolean burnsFuel(ServerLevel level, BlockPos at) {
         var be = level.getBlockEntity(at);
+        if (be instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity) return hasFuelField(tile(level, at));
         if (be instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity) return true;
         if (!(be instanceof org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockEntity lbe) || lbe.legacy() == null) return be != null;
-        for (Class<?> c = lbe.legacy().getClass(); c != null && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
+        return hasFuelField(lbe.legacy()) || lbe.legacy().getClass().getName().startsWith("legacyconnector."); // a vanilla furnace's shim
+    }
+
+    /** The legacy tile entity at a place, of either legacy family; null when there is none. */
+    private static Object tile(ServerLevel level, BlockPos at) {
+        var be = level.getBlockEntity(at);
+        if (be instanceof org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockEntity lbe) return lbe.legacy();
+        return be instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity lbe ? lbe.legacy() : null;
+    }
+
+    private static boolean hasFuelField(Object te) {
+        for (Class<?> c = te == null ? null : te.getClass(); c != null && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
             try {
                 for (var f : c.getDeclaredFields()) {
                     String n = f.getName().toLowerCase(java.util.Locale.ROOT);
@@ -499,7 +588,7 @@ public final class MachineAudit {
                 // unreadable class
             }
         }
-        return lbe.legacy().getClass().getName().startsWith("legacyconnector."); // a vanilla furnace's shim
+        return false;
     }
 
     /**
@@ -511,13 +600,13 @@ public final class MachineAudit {
         List<IItemHandler> handlers = items(level, m.pos);
         if (handlers.isEmpty()) return;
         Map<Item, Integer> now = contents(handlers);
-        List<NeiBridge.Slot> inputs = m.job.recipe().inputs().stream().filter(i -> !i.stacks().isEmpty() && !i.stacks().get(0).isEmpty()).toList();
+        List<NeiBridge.Slot> inputs = m.recipe.inputs().stream().filter(i -> !i.stacks().isEmpty() && !i.stacks().get(0).isEmpty()).toList();
         if (inputs.isEmpty()) return;
         for (var in : inputs) {
             if (now.getOrDefault(in.stacks().get(0).getItem(), 0) > 0) return; // still working on them
         }
         m.refeeds++;
-        Map<NeiBridge.Slot, ItemStack> placed = layout(level, m.pos, m.feeder, m.job.recipe().inputs());
+        Map<NeiBridge.Slot, ItemStack> placed = layout(level, m.pos, m.feeder, m.recipe.inputs());
         for (var in : inputs) {
             ItemStack left = placed.containsKey(in) ? placed.get(in).copy() : in.stacks().get(0).copy();
             for (IItemHandler h : handlers) {
@@ -565,7 +654,8 @@ public final class MachineAudit {
                     for (var s : own) {
                         if (s.x - in.x() == dx && s.y - in.y() == dy) {
                             // into the slot while the menu is open: some menus hold their slots' items themselves until they sync
-                            out.put(in, s.safeInsert(in.stacks().get(0).copy()));
+                            ItemStack left = s.safeInsert(in.stacks().get(0).copy());
+                            if (left.getCount() < in.stacks().get(0).getCount()) out.put(in, left);
                             break;
                         }
                     }
@@ -672,8 +762,8 @@ public final class MachineAudit {
 
     /** A failed machine's own state: its instance fields of simple types (numbers, flags, enums, strings, tanks, item stacks). */
     private static String stateOf(ServerLevel level, BlockPos pos) {
-        if (!(level.getBlockEntity(pos) instanceof org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockEntity lbe) || lbe.legacy() == null) return "-";
-        Object te = lbe.legacy();
+        Object te = tile(level, pos);
+        if (te == null) return "-";
         StringBuilder sb = new StringBuilder(te.getClass().getSimpleName());
         for (Class<?> c = te.getClass(); c != null && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
             java.lang.reflect.Field[] fields;
@@ -809,7 +899,7 @@ public final class MachineAudit {
     private static void check(ServerLevel level, Machine m) {
         if (m.produced) return;
         BlockPos at = m.pos;
-        NeiBridge.Recipe recipe = m.job.recipe();
+        NeiBridge.Recipe recipe = m.recipe;
         Map<Item, Integer> now = contents(items(level, at));
         boolean noOutputs = recipe.outputs().stream().allMatch(s -> s.stacks().isEmpty() && s.fluids().isEmpty());
         if (noOutputs) {
@@ -824,35 +914,45 @@ public final class MachineAudit {
                     }
                 }
             }
+            Map<net.minecraft.world.level.material.Fluid, Integer> left = MachineRecipes.fluids(level, at);
+            for (var slot : recipe.inputs()) {
+                for (FluidStack f : slot.fluids()) {
+                    Integer had = m.fluidsBefore.get(f.getFluid());
+                    if (had != null && left.getOrDefault(f.getFluid(), 0) < had) {
+                        m.produced = true;
+                        m.note("used its fluid (output not listed)");
+                        return;
+                    }
+                }
+            }
+            if (MachineRecipes.madeEnergy(level, at) > m.energyBefore) {
+                m.produced = true;
+                m.note("made energy");
+            }
             return;
         }
         for (var slot : recipe.outputs()) {
             for (ItemStack s : slot.stacks()) {
+                // an item the recipe also takes (a container handed back) proves nothing while the recipe lists another output
+                if (recipe.outputs().size() > 1 && recipe.inputs().stream().anyMatch(i -> i.stacks().stream().anyMatch(g -> g.is(s.getItem())))) continue;
                 if (now.getOrDefault(s.getItem(), 0) > m.before.getOrDefault(s.getItem(), 0)) {
                     m.produced = true;
                     return;
                 }
             }
             for (FluidStack f : slot.fluids()) {
-                for (Direction d : sides()) {
-                    IFluidHandler h = level.getCapability(Capabilities.FluidHandler.BLOCK, at, d);
-                    if (h == null) continue;
-                    for (int t = 0; t < h.getTanks(); t++) {
-                        if (FluidStack.isSameFluid(h.getFluidInTank(t), f)) {
-                            m.produced = true;
-                            m.note("fluid output");
-                            return;
-                        }
-                    }
+                if (MachineRecipes.fluids(level, at).getOrDefault(f.getFluid(), 0) > m.fluidsBefore.getOrDefault(f.getFluid(), 0)) {
+                    m.produced = true;
+                    m.note("fluid output");
+                    return;
                 }
             }
         }
-        // something it was not given appeared in it (a recipe whose result varies, e.g. a decomposer's elements): it ran
+        // something it was not given appeared in it (a recipe whose result varies, e.g. a decomposer's elements): it ran, told apart from a listed output
         for (var e : now.entrySet()) {
             if (e.getValue() > m.before.getOrDefault(e.getKey(), 0) && !m.before.containsKey(e.getKey())) {
-                m.produced = true;
-                m.note("made " + BuiltInRegistries.ITEM.getKey(e.getKey()) + ", not the listed output");
-                return;
+                m.other = "made " + BuiltInRegistries.ITEM.getKey(e.getKey()) + " from " + MachineRecipes.text(recipe);
+                break;
             }
         }
         // the output dropped or pushed out of the machine (into the world, next to it: machines stand SPACING apart)

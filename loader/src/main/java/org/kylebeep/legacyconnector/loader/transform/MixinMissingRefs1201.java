@@ -27,7 +27,9 @@ import org.objectweb.asm.tree.TypeInsnNode;
  * {@code MixinPreProcessorException} while it prepares the target class, and the whole game stops with no mod named. Each member that cannot link is removed
  * (with everything in the class that uses it); a class whose superclass, interfaces or constructor cannot link is dropped as a whole. Only references that are
  * PROVEN missing count: the class sits in a package of a library jar that is installed natively and the jar does not hold it (see
- * {@link NativeClasses1201#presence}); a class nobody can judge stays.
+ * {@link NativeClasses1201#presence}), or, when the whole mod set is known, no jar of the game holds it at all ({@link #absent}: the old Flywheel's
+ * {@code com.jozufozu} classes beside Create 6). The second kind counts only as the owner of a called or accessed member, which is what Mixin refuses: a
+ * handler may name an optional mod's class behind a check (an {@code instanceof}), and runs without it. A class nobody can judge stays.
  */
 final class MixinMissingRefs1201 {
     private MixinMissingRefs1201() {}
@@ -39,20 +41,30 @@ final class MixinMissingRefs1201 {
         return !known.test(internalName) && Boolean.FALSE.equals(NativeClasses1201.presence(internalName));
     }
 
+    /** Whether no jar of the game holds the class; {@code known} answers for every legacy jar of the game. */
+    static boolean absent(String internalName, Predicate<String> known) {
+        return !known.test(internalName) && NativeClasses1201.presence(internalName) == null && NativeClasses1201.nowhere(internalName);
+    }
+
     /**
      * @param missing says whether a class name is proven missing
      * @return the number of members removed; whole-class drops are added to {@code st.droppedClasses}
      */
     static int apply(List<ClassNode> nodes, Predicate<String> missing, Mixin1201.Stats st) {
+        return apply(nodes, missing, n -> false, st);
+    }
+
+    /** @param absent says whether a class is in no jar of the game ({@link #absent}): asked for the owners of called and accessed members only */
+    static int apply(List<ClassNode> nodes, Predicate<String> missing, Predicate<String> absent, Mixin1201.Stats st) {
         int total = 0;
         for (ClassNode node : nodes) {
             if (!Mixin1201.isMixin(node) || st.droppedClasses.contains(node.name)) continue;
-            total += one(node, missing, st);
+            total += one(node, missing, absent, st);
         }
         return total;
     }
 
-    private static int one(ClassNode node, Predicate<String> missing, Mixin1201.Stats st) {
+    private static int one(ClassNode node, Predicate<String> missing, Predicate<String> absent, Mixin1201.Stats st) {
         Set<String> cache = new HashSet<>();
         Predicate<String> miss = n -> {
             if (cache.contains(n)) return true;
@@ -86,7 +98,7 @@ final class MixinMissingRefs1201 {
             }
         }
         for (MethodNode m : node.methods) {
-            String w = methodMissing(m, miss);
+            String w = methodMissing(m, miss, miss.or(absent));
             if (w != null) {
                 badMethods.add(m.name + m.desc);
                 why.put(m.name + m.desc, w);
@@ -161,10 +173,13 @@ final class MixinMissingRefs1201 {
     }
 
     /** The first missing class a method mentions in its descriptor, annotations or code, or a sentence for the report; null when it links. */
-    private static String methodMissing(MethodNode m, Predicate<String> miss) {
+    private static String methodMissing(MethodNode m, Predicate<String> miss, Predicate<String> missOwner) {
         String[] found = {null};
         Consumer<String> visit = n -> {
             if (found[0] == null && n != null && miss.test(n)) found[0] = n;
+        };
+        Consumer<String> owner = n -> {
+            if (found[0] == null && n != null && missOwner.test(n)) found[0] = n;
         };
         descTypes(m.desc, visit);
         if (m.exceptions != null) m.exceptions.forEach(visit);
@@ -176,18 +191,18 @@ final class MixinMissingRefs1201 {
             for (AbstractInsnNode in : m.instructions) {
                 if (in instanceof TypeInsnNode t) visit.accept(arrayElement(t.desc));
                 else if (in instanceof FieldInsnNode f) {
-                    visit.accept(f.owner);
+                    owner.accept(f.owner);
                     descTypes(f.desc, visit);
                 } else if (in instanceof MethodInsnNode c) {
-                    visit.accept(arrayElement(c.owner));
+                    owner.accept(arrayElement(c.owner));
                     descTypes(c.desc, visit);
                 } else if (in instanceof MultiANewArrayInsnNode a) descTypes(a.desc, visit);
                 else if (in instanceof LdcInsnNode l && l.cst instanceof Type t) typeOf(t, visit);
                 else if (in instanceof InvokeDynamicInsnNode d) {
                     descTypes(d.desc, visit);
-                    handle(d.bsm, visit);
+                    handle(d.bsm, owner, visit);
                     for (Object a : d.bsmArgs) {
-                        if (a instanceof Handle h) handle(h, visit);
+                        if (a instanceof Handle h) handle(h, owner, visit);
                         else if (a instanceof Type t) typeOf(t, visit);
                     }
                 }
@@ -214,9 +229,9 @@ final class MixinMissingRefs1201 {
         return t.getElementType().getSort() == Type.OBJECT ? t.getElementType().getInternalName() : null;
     }
 
-    private static void handle(Handle h, Consumer<String> visit) {
+    private static void handle(Handle h, Consumer<String> owner, Consumer<String> visit) {
         if (h == null) return;
-        visit.accept(arrayElement(h.getOwner()));
+        owner.accept(arrayElement(h.getOwner()));
         descTypes(h.getDesc(), visit);
     }
 

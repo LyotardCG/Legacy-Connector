@@ -14,6 +14,8 @@ public final class CoreData implements GeneratedPack.Contributor {
         put(out, "data/legacyconnector/worldgen/placed_feature/legacy_worldgen.json", "{\"feature\":\"legacyconnector:legacy_worldgen\",\"placement\":[]}");
         put(out, "data/legacyconnector/worldgen/configured_feature/legacy_biome.json", "{\"type\":\"legacyconnector:legacy_biome\",\"config\":{}}");
         put(out, "data/legacyconnector/worldgen/placed_feature/legacy_biome.json", "{\"feature\":\"legacyconnector:legacy_biome\",\"placement\":[]}");
+        put(out, "data/legacyconnector/worldgen/configured_feature/legacy_vanilla_biome.json", "{\"type\":\"legacyconnector:legacy_vanilla_biome\",\"config\":{}}");
+        put(out, "data/legacyconnector/worldgen/placed_feature/legacy_vanilla_biome.json", "{\"feature\":\"legacyconnector:legacy_vanilla_biome\",\"placement\":[]}");
         // what 1.7.10 mods added to fishing (FishingHooks)
         put(out, "data/legacyconnector/loot_modifiers/legacy_fishing.json", org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyFishingLoot.MODIFIER_JSON);
         // legacy emulation mode (ores dropping themselves, no vanilla copper in loot); does nothing while the mode is off

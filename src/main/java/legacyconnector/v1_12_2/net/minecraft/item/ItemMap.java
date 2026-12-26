@@ -5,7 +5,8 @@ import legacyconnector.v1_12_2.net.minecraft.world.storage.MapData;
 
 /**
  * 1.12.2 filled map: its metadata is the map id. The map's data is the modern map's ({@code MapItemSavedData}), read into a legacy
- * {@link MapData} view; new maps, biome previews (explorer maps) and drawing are the modern map item's.
+ * {@link MapData} view; new maps, biome previews (explorer maps) and drawing are the modern map item's. A mod's own map item works as in 1.12.2: held,
+ * it tracks the players, draws the terrain into its {@link #getMapData data} and makes the packet that carries it to the holder.
  */
 public class ItemMap extends ItemMapBase {
     protected ItemMap() {
@@ -44,6 +45,15 @@ public class ItemMap extends ItemMapBase {
         if (level == null || stack == null || stack.isEmpty()) return null;
         var m = modern(stack);
         var data = net.minecraft.world.item.MapItem.getSavedData(m, level);
+        if (data == null && mcc$vanillaModern == null && level instanceof net.minecraft.server.level.ServerLevel server) {
+            // 1.12.2 made the map of a stack that had none: scale 3, around the spawn point
+            var spawn = server.getSharedSpawnPos();
+            data = net.minecraft.world.level.saveddata.maps.MapItemSavedData.createFresh(spawn.getX(), spawn.getZ(), (byte) 3, false, false, server.dimension());
+            var made = server.getFreeMapId();
+            server.setMapData(made, data);
+            stack.setItemDamage(made.id());
+            return MapData.mcc$of(made.key(), data);
+        }
         if (data == null) return null;
         var id = net.minecraft.world.item.MapItem.getMapId(m);
         return MapData.mcc$of(id == null ? "map_" + stack.getMetadata() : net.minecraft.world.item.MapItem.makeKey(id), data);
@@ -59,7 +69,12 @@ public class ItemMap extends ItemMapBase {
     public void updateMapData(World worldIn, legacyconnector.v1_12_2.net.minecraft.entity.Entity viewer, MapData data) {
         var level = worldIn == null ? null : worldIn.mcc$level();
         if (level == null || viewer == null || viewer.mcc$entity == null || data == null) return;
-        var modern = net.minecraft.world.item.MapItem.getSavedData(Integer.valueOf(mcc$idOf(data)), level);
+        if (data.mcc$live == null && !(data.mapName != null && data.mapName.startsWith("map_"))) {
+            org.kylebeep.legacyconnector.v1_12_2.bridge.Maps1122.scan(level, viewer.mcc$entity, data);
+            return;
+        }
+        var modern = data.mcc$live != null ? data.mcc$live
+                : net.minecraft.world.item.MapItem.getSavedData(Integer.valueOf(mcc$idOf(data)), level);
         if (modern != null) ((net.minecraft.world.item.MapItem) net.minecraft.world.item.Items.FILLED_MAP).update(level, viewer.mcc$entity, modern);
     }
 
@@ -77,8 +92,32 @@ public class ItemMap extends ItemMapBase {
     @Override
     public void onUpdate(ItemStack stack, World worldIn, legacyconnector.v1_12_2.net.minecraft.entity.Entity entityIn, int itemSlot, boolean isSelected) {
         var level = worldIn == null ? null : worldIn.mcc$level();
-        if (level == null || entityIn == null || entityIn.mcc$entity == null || stack.mcc$backing() != null) return;
+        if (level == null || entityIn == null || entityIn.mcc$entity == null) return;
+        if (mcc$vanillaModern == null) {
+            if (level.isClientSide) return;
+            MapData data = getMapData(stack, worldIn);
+            if (data == null) return;
+            var player = entityIn instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer p ? p : null;
+            if (player != null && data.mcc$live == null) data.updateVisiblePlayers(player, stack);
+            if (isSelected || player != null && mcc$same(player.getHeldItemOffhand(), stack)) updateMapData(worldIn, entityIn, data);
+            return;
+        }
+        if (stack.mcc$backing() != null) return;
         net.minecraft.world.item.Items.FILLED_MAP.inventoryTick(modern(stack), level, entityIn.mcc$entity, itemSlot, isSelected);
+    }
+
+    private static boolean mcc$same(ItemStack a, ItemStack b) {
+        return a == b || a != null && b != null && a.mcc$backing() != null && a.mcc$backing() == b.mcc$backing();
+    }
+
+    /** What changed on a mod's map since the player was last told, or null (the modern map item sends the vanilla map itself). */
+    @Override
+    public legacyconnector.v1_12_2.net.minecraft.network.Packet<?> createMapDataPacket(ItemStack stack, World worldIn,
+            legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player) {
+        if (mcc$vanillaModern != null || stack == null || stack.isEmpty()) return null;
+        MapData data = getMapData(stack, worldIn);
+        if (data == null) return null;
+        return data.mcc$live != null ? org.kylebeep.legacyconnector.v1_12_2.bridge.Maps1122.livePacket(data, stack, player) : data.getMapPacket(stack, worldIn, player);
     }
 
     /** Scales a map up one step (the modern map item's crafting). */

@@ -4,12 +4,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -18,7 +16,6 @@ import net.minecraft.world.level.block.entity.BannerPattern;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.neoforged.neoforge.common.EffectCures;
 
 /**
  * Signature changes of Minecraft 1.20.1 to 1.21.1 found by the ATM 9 ranking of 2026-11-15 (see {@code mc-calls.tsv}, {@code mc-fields.tsv}): small queries
@@ -71,10 +68,6 @@ public final class Round4Compat {
         return Math.max(0, 25 - 5 * level);
     }
 
-    /** {@code MobEffectInstance.isCurativeItem(stack)}: 1.21.1 keeps cures, not items; the milk bucket is the item of the milk cure. */
-    public static boolean isCurativeItem(MobEffectInstance effect, ItemStack stack) {
-        return stack.is(Items.MILK_BUCKET) && effect.getCures().contains(EffectCures.MILK);
-    }
 
     /** {@code LecternBlock.tryPlaceBook(Entity, ...)}: 1.21.1 takes the living entity that places the book (null for another kind of entity). */
     public static boolean tryPlaceBook(Entity entity, Level level, BlockPos pos, BlockState state, ItemStack book) {
@@ -150,36 +143,7 @@ public final class Round4Compat {
 
     /** {@code stack.hideTooltipPart(part)}: the hide flag of 1.20.1 is the {@code show_in_tooltip} switch of the matching component in 1.21.1. */
     public static void hideTooltipPart(ItemStack stack, LegacyTooltipPart part) {
-        switch (part) {
-            case ENCHANTMENTS -> {
-                var e = stack.get(DataComponents.ENCHANTMENTS);
-                if (e != null) stack.set(DataComponents.ENCHANTMENTS, e.withTooltip(false));
-                var s = stack.get(DataComponents.STORED_ENCHANTMENTS);
-                if (s != null) stack.set(DataComponents.STORED_ENCHANTMENTS, s.withTooltip(false));
-            }
-            case MODIFIERS -> stack.set(DataComponents.ATTRIBUTE_MODIFIERS, stack.getAttributeModifiers().withTooltip(false));
-            case UNBREAKABLE -> {
-                var u = stack.get(DataComponents.UNBREAKABLE);
-                if (u != null) stack.set(DataComponents.UNBREAKABLE, u.withTooltip(false));
-            }
-            case CAN_DESTROY -> {
-                var p = stack.get(DataComponents.CAN_BREAK);
-                if (p != null) stack.set(DataComponents.CAN_BREAK, p.withTooltip(false));
-            }
-            case CAN_PLACE_ON -> {
-                var p = stack.get(DataComponents.CAN_PLACE_ON);
-                if (p != null) stack.set(DataComponents.CAN_PLACE_ON, p.withTooltip(false));
-            }
-            case ADDITIONAL -> stack.set(DataComponents.HIDE_ADDITIONAL_TOOLTIP, net.minecraft.util.Unit.INSTANCE);
-            case DYE -> {
-                var d = stack.get(DataComponents.DYED_COLOR);
-                if (d != null) stack.set(DataComponents.DYED_COLOR, d.withTooltip(false));
-            }
-            case UPGRADES -> {
-                var trim = stack.get(DataComponents.TRIM);
-                if (trim != null) stack.set(DataComponents.TRIM, trim.withTooltip(false));
-            }
-        }
+        if (!stack.isEmpty()) ItemStackNbt.view(stack).putInt("HideFlags", ItemTagKeys.HideFlagsKey.of(stack) | part.getMask());
     }
 
     // ------------------------------------------------------------------ items and containers
@@ -243,8 +207,10 @@ public final class Round4Compat {
         return LazyRegistryView1201.of(net.minecraft.core.registries.Registries.BANNER_PATTERN);
     }
 
-    /** {@code AbstractArrow.setShotFromCrossbow(flag)}: 1.21.1 derives the flag from the weapon that fired the arrow; there is nothing to set (soft link). */
-    public static void setShotFromCrossbow(net.minecraft.world.entity.projectile.AbstractArrow arrow, boolean flag) {}
+    /** {@code AbstractArrow.setShotFromCrossbow(flag)}: 1.21.1 derives the flag from the weapon that fired the arrow; what a mod says counts ({@link CrossbowShot1201}). */
+    public static void setShotFromCrossbow(net.minecraft.world.entity.projectile.AbstractArrow arrow, boolean flag) {
+        CrossbowShot1201.set(arrow, flag);
+    }
 
     /** {@code CrossbowItem.containsChargedProjectile(crossbow, item)}. */
     public static boolean containsChargedProjectile(ItemStack crossbow, net.minecraft.world.item.Item item) {

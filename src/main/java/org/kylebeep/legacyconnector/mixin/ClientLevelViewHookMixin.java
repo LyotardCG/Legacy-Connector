@@ -1,5 +1,7 @@
 package org.kylebeep.legacyconnector.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 import org.kylebeep.legacyconnector.mixinplugin.CoremodHook;
@@ -16,11 +18,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @CoremodHook
 @Mixin(ClientLevel.class)
 public abstract class ClientLevelViewHookMixin {
-    @Inject(method = "getSkyColor", at = @At("RETURN"), cancellable = true, require = 0)
-    private void legacyconnector$coremodSkyColor(Vec3 cameraPos, float partialTick, CallbackInfoReturnable<Vec3> cir) {
-        if (!CoremodSites1122.SKY_COLOR.listed()) return;
-        Vec3 own = cir.getReturnValue();
-        Vec3 changed = CoremodSites1122.viewColor(CoremodSites1122.SKY_COLOR, (ClientLevel) (Object) this, own);
-        if (changed != own) cir.setReturnValue(changed);
+    // around the whole method: a mod that answers it early from a cache (a performance mod does) returns before a hook at RETURN
+    @WrapMethod(method = "getSkyColor", require = 0)
+    private Vec3 legacyconnector$coremodSkyColor(Vec3 cameraPos, float partialTick, Operation<Vec3> original) {
+        Vec3 own = original.call(cameraPos, partialTick);
+        return CoremodSites1122.SKY_COLOR.listed() ? CoremodSites1122.viewColor(CoremodSites1122.SKY_COLOR, (ClientLevel) (Object) this, own) : own;
     }
 }

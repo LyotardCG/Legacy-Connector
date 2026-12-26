@@ -7,7 +7,8 @@ public class IntegratedPlayerList extends legacyconnector.v1_12_2.net.minecraft.
     }
 
     /** The data of the world's host player, or null before the world has one. */
+    @Override
     public legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound getHostPlayerData() {
-        return null;
+        return super.getHostPlayerData();
     }
 }

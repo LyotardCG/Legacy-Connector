@@ -25,9 +25,25 @@ public class NetworkModHandler {
         this.annotation = annotation;
     }
 
+    /** The record {@link FMLNetworkHandler#findNetworkModHandler} answers: the id and handler the layer keeps, and the mod class's annotation. */
+    NetworkModHandler(int networkId, ITinyPacketHandler tinyHandler, NetworkMod annotation) {
+        this(networkId, tinyHandler);
+        this.annotation = annotation;
+    }
+
     /** The container of the mod this record is for. */
     public legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer getContainer() {
         return container;
+    }
+
+    /** The mod's {@code @NetworkMod}, or null when it has none. */
+    public NetworkMod getMod() {
+        return annotation;
+    }
+
+    /** Whether the mod declares a {@code @NetworkMod}. */
+    public boolean isNetworkMod() {
+        return annotation != null;
     }
 
     /** Binds the record to its mod's container (FML did this when it had built the record before the container existed). */

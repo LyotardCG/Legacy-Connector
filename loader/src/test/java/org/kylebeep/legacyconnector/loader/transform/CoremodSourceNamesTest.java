@@ -23,13 +23,23 @@ class CoremodSourceNamesTest {
     @Test
     void sourceVersionsOn1122GetMcpNames() {
         for (LegacyVersion v : new LegacyVersion[] {LegacyVersion.V1_11_2, LegacyVersion.V1_10_2, LegacyVersion.V1_9_4, LegacyVersion.V1_8_9}) {
-            assertFalse(LegacyCoreModTransformers.obfuscatedNames(jar(v)), v.id());
+            assertFalse(LegacyCoreModTransformers.obfuscatedNames(jar(v), SourceCoremodNames.Kind.OTHER), v.id());
         }
     }
 
     @Test
     void nativeJarsStayObfuscated() {
-        assertTrue(LegacyCoreModTransformers.obfuscatedNames(jar(null)));
-        assertTrue(LegacyCoreModTransformers.obfuscatedNames(jar(LegacyVersion.V1_12_2)));
+        assertTrue(LegacyCoreModTransformers.obfuscatedNames(jar(null), SourceCoremodNames.Kind.OTHER));
+        assertTrue(LegacyCoreModTransformers.obfuscatedNames(jar(LegacyVersion.V1_12_2), SourceCoremodNames.Kind.OTHER));
+    }
+
+    /** 1.7.2 is hosted as 1.7.10: only a coremod that writes 1.7.2's obfuscated names is kept from it. */
+    @Test
+    void a172CoremodIsToldTheTruthUnlessItWritesNotchNames() {
+        LegacyJar j = jar(LegacyVersion.V1_7_2);
+        j.version = LegacyVersion.V1_7_10;
+        assertTrue(LegacyCoreModTransformers.obfuscatedNames(j, SourceCoremodNames.Kind.OTHER));
+        assertTrue(LegacyCoreModTransformers.obfuscatedNames(j, SourceCoremodNames.Kind.SRG_ID));
+        assertFalse(LegacyCoreModTransformers.obfuscatedNames(j, SourceCoremodNames.Kind.NOTCH));
     }
 }

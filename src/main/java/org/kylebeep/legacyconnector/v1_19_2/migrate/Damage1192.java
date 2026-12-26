@@ -30,6 +30,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
 import net.minecraft.world.entity.projectile.Fireball;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.entity.projectile.WitherSkull;
@@ -147,6 +148,7 @@ public final class Damage1192 {
             Map.entry(DamageTypeTags.IS_EXPLOSION, s -> s.isExplosion),
             Map.entry(DamageTypeTags.IS_FALL, s -> s.isFall),
             Map.entry(DamageTypeTags.WITCH_RESISTANT_TO, s -> s.isMagic),
+            Map.entry(DamageTypeTags.AVOIDS_GUARDIAN_THORNS, s -> s.isMagic), // Guardian.hurt: no thorns for magic damage
             Map.entry(DamageTypeTags.NO_ANGER, s -> s.noAggro));
 
     /** Whether the 1.19.2 flags of a source put it in a tag (the tags above; any other tag: no). */
@@ -402,6 +404,8 @@ public final class Damage1192 {
     public static DamageSource DROWN() { return constant("drown", "a"); }
     public static DamageSource STARVE() { return constant("starve", "am"); }
     public static DamageSource CACTUS() { return constant("cactus", ""); }
+    /** 1.15's constant (a factory with the rocket since 1.16). */
+    public static DamageSource FIREWORKS() { return constant("fireworks", "x"); }
     public static DamageSource FALL() { return constant("fall", "al"); }
     public static DamageSource FLY_INTO_WALL() { return constant("flyIntoWall", "a"); }
     public static DamageSource OUT_OF_WORLD() { return constant("outOfWorld", "ai"); }
@@ -434,6 +438,11 @@ public final class Damage1192 {
 
     /** 1.19.2: {@code onFire} without an owner, else {@code fireball}; both fire and projectile. */
     public static DamageSource fireball(Fireball fireball, @Nullable Entity owner) {
+        return fireball((AbstractHurtingProjectile) fireball, owner);
+    }
+
+    /** The same for any hurting projectile (1.14 and 1.15 took one). */
+    public static DamageSource fireball(AbstractHurtingProjectile fireball, @Nullable Entity owner) {
         if (owner == null) {
             LegacyDamageSource1192 s = new LegacyIndirectEntityDamageSource1192("onFire", DamageTypes.UNATTRIBUTED_FIREBALL, fireball, fireball, true);
             applyFlags(s, "fp");

@@ -171,6 +171,13 @@ public final class Models1122 {
         return legacy(missing);
     }
 
+    /** Whether the game has baked its block models (before that a state has none to look up). */
+    public static boolean baked() {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var renderer = mc == null ? null : mc.getBlockRenderer();
+        return renderer != null && renderer.getBlockModelShaper().getModelManager().getMissingModel() != null;
+    }
+
     /**
      * The game's missing model; during the first bake (ModelEvent.ModifyBakingResult, where mods' IModel.bake runs) the manager has none yet and
      * answers null for every location, so the one being baked stands in (a null baked model made Botania's special flowers and Astral Sorcery's
@@ -503,7 +510,8 @@ public final class Models1122 {
         @Override
         public List<net.minecraft.client.renderer.block.model.BakedQuad> getQuads(BlockState state, net.minecraft.core.Direction side, RandomSource rand,
                 net.minecraftforge.client.model.data.ModelData data, net.minecraft.client.renderer.RenderType renderType) {
-            return quads(state, side, rand, renderType, data == null ? null : data.get(LEGACY_STATE));
+            IBlockState given = data == null ? null : data.get(LEGACY_STATE);
+            return org.kylebeep.legacyconnector.client.FaintCutout.ofLegacyModel(renderType, type -> quads(state, side, rand, type, given), () -> layers(state, rand, data));
         }
 
         /**
@@ -558,6 +566,10 @@ public final class Models1122 {
         @Override
         public net.minecraftforge.client.ChunkRenderTypeSet getRenderTypes(BlockState state, RandomSource rand,
                 net.minecraftforge.client.model.data.ModelData data) {
+            return org.kylebeep.legacyconnector.client.FaintCutout.layersOfLegacyModel(layers(state, rand, data));
+        }
+
+        private net.minecraftforge.client.ChunkRenderTypeSet layers(BlockState state, RandomSource rand, net.minecraftforge.client.model.data.ModelData data) {
             if (state != null && state.getBlock() instanceof Legacy1122Block) {
                 try {
                     IBlockState given = data == null ? null : data.get(LEGACY_STATE);
@@ -663,6 +675,12 @@ public final class Models1122 {
                     }
                 }
             };
+        }
+
+        /** An item model's quads are drawn in the order the model lists them, as 1.12.2 did. */
+        @Override
+        public List<net.minecraft.client.renderer.RenderType> getRenderTypes(net.minecraft.world.item.ItemStack stack, boolean fabulous) {
+            return org.kylebeep.legacyconnector.client.DrawnInOrder.of(BakedModel.super.getRenderTypes(stack, fabulous));
         }
 
         /** The legacy perspective handler picks the model and the matrix of a display type (Forge 1.12's handlePerspective). */

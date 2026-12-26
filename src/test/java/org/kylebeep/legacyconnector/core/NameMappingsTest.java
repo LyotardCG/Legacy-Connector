@@ -10,6 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import org.kylebeep.legacyconnector.core.NameMappings.Entry;
 import org.kylebeep.legacyconnector.core.NameMappings.Kind;
 
+@org.junit.jupiter.api.extension.ExtendWith(org.kylebeep.legacyconnector.NumberTablesReset.class)
 class NameMappingsTest {
     @AfterEach
     void forget() {

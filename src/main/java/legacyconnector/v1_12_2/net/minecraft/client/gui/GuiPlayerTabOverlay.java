@@ -6,6 +6,28 @@ import legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent;
 /** The player list shown while the list key is held, as a view over the modern tab list: shown state, header and footer. */
 public class GuiPlayerTabOverlay extends Gui {
     public static final GuiPlayerTabOverlay mcc$INSTANCE = new GuiPlayerTabOverlay(null, null);
+    /** The order of the list: spectators last, then by the team's name ("" without one), then by the player's name. */
+    public static com.google.common.collect.Ordering<legacyconnector.v1_12_2.net.minecraft.client.network.NetworkPlayerInfo> ENTRY_ORDERING =
+            com.google.common.collect.Ordering.from(GuiPlayerTabOverlay::mcc$compare);
+    /** Phantom: the client ({@link #mcc$get$mc}). */
+    @Deprecated
+    public Minecraft mc;
+
+    public static Minecraft mcc$get$mc(GuiPlayerTabOverlay overlay) {
+        return Minecraft.getMinecraft();
+    }
+
+    private static int mcc$compare(legacyconnector.v1_12_2.net.minecraft.client.network.NetworkPlayerInfo a,
+            legacyconnector.v1_12_2.net.minecraft.client.network.NetworkPlayerInfo b) {
+        var teamA = a.getPlayerTeam();
+        var teamB = b.getPlayerTeam();
+        var spectator = legacyconnector.v1_12_2.net.minecraft.world.GameType.SPECTATOR;
+        return com.google.common.collect.ComparisonChain.start()
+                .compareTrueFirst(a.getGameType() != spectator, b.getGameType() != spectator)
+                .compare(teamA != null ? teamA.getName() : "", teamB != null ? teamB.getName() : "")
+                .compare(a.getGameProfile().getName(), b.getGameProfile().getName())
+                .result();
+    }
 
     public GuiPlayerTabOverlay(Minecraft mcIn, GuiIngame guiIngameIn) {
     }

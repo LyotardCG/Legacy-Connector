@@ -54,8 +54,7 @@ public abstract class WorldGenHugeTrees extends WorldGenAbstractTree {
     }
 
     private boolean leafAir(World world, BlockPos pos) {
-        var s = mcc$modernAt(world, pos);
-        return s.isAir() || s.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock;
+        return mcc$airOrLeaves(world, pos);
     }
 
     protected void growLeavesLayerStrict(World worldIn, BlockPos layerCenter, int width) {

@@ -21,7 +21,16 @@ public abstract class AbstractClientPlayer extends EntityPlayer implements SkinM
 
     /** Legacy mods created stand-in players (mannequins drawn by tile entity renderers): a modern remote player is the host. */
     public AbstractClientPlayer(legacyconnector.v1_7_10.net.minecraft.world.World world, com.mojang.authlib.GameProfile profile) {
-        this(Remote.create(profile));
+        this(org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.takeViewBinding() instanceof Player viewed ? viewed : null, profile);
+    }
+
+    /**
+     * {@code viewed}: the game's own player when a coremod's class swap constructs a mod subclass as its view (its inventory, capabilities and food
+     * are read from the player given here: with a stand-in they stayed those of an empty survival player); null for a stand-in.
+     */
+    private AbstractClientPlayer(Player viewed, com.mojang.authlib.GameProfile profile) {
+        super(viewed != null ? viewed : Remote.create(profile));
+        if (viewed != null) return; // the swap binds the view and fires EntityConstructing
         // the modern player's view is this object, and 1.7.10's Entity constructor fired EntityConstructing (Fisk's Heroes
         // attaches its player data there and read null for its book's preview player)
         org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.bind(this, mcc$entity);

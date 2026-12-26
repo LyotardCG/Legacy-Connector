@@ -76,6 +76,30 @@ class Hooks1201BridgeTest implements Opcodes {
         return bridge;
     }
 
+    /** #659: PostChain asks addPass with the filter flag while it loads; a chain with passes of its own was never asked and its shader kept its defaults. */
+    @Test
+    void aPostChainsOwnPassesAreMadeWhileItLoads() {
+        String chain = "net/minecraft/client/renderer/PostChain";
+        String target = "Lcom/mojang/blaze3d/pipeline/RenderTarget;";
+        String pass = "Lnet/minecraft/client/renderer/PostPass;";
+        String old = "(Ljava/lang/String;" + target + target + ")" + pass;
+        String now = "(Ljava/lang/String;" + target + target + "Z)" + pass;
+        ClassNode node = cls("test/OwnChain", chain);
+        MethodNode add = method(node, ACC_PUBLIC, "addPass", old);
+        for (int i = 0; i < 4; i++) add.instructions.add(new VarInsnNode(ALOAD, i));
+        add.instructions.add(new MethodInsnNode(INVOKESPECIAL, chain, "addPass", old, false));
+        add.instructions.add(new InsnNode(ARETURN));
+        add.maxStack = 4;
+        add.maxLocals = 4;
+        apply(node);
+        bridge(node, "addPass", now, "addPass");
+        // its super call reaches the game's method, not the bridge
+        MethodInsnNode up = call(declared(node, "addPass", old), chain, "addPass");
+        assertNotNull(up);
+        assertEquals(INVOKESPECIAL, up.getOpcode());
+        assertEquals(now, up.desc);
+    }
+
     @Test
     void anEatOverrideAnswersTheThreeArgumentMethodAndItsSuperCallKeepsGoingUp() {
         String level = "Lnet/minecraft/world/level/Level;";
@@ -234,19 +258,13 @@ class Hooks1201BridgeTest implements Opcodes {
     }
 
     @Test
-    void ridingOffsetsBecomeAttachmentPoints() {
-        String vec = "Lnet/minecraft/world/phys/Vec3;";
+    void ridingOffsetsStayReachable() {
         ClassNode passengers = overriding("net/minecraft/world/entity/Entity", "getPassengersRidingOffset", "()D", DRETURN);
         apply(passengers);
-        MethodNode seat = bridge(passengers, "getPassengerAttachmentPoint",
-                "(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/EntityDimensions;F)" + vec, "getPassengersRidingOffset");
-        assertEquals("(D)" + vec, call(seat, MIGRATE + "OverrideHooks1201", "seatAbove").desc);
         assertTrue(passengers.interfaces.contains(MIGRATE + "LegacyPassengerOffsetSource"));
 
         ClassNode mine = overriding("net/minecraft/world/entity/Entity", "getMyRidingOffset", "()D", DRETURN);
         apply(mine);
-        MethodNode vehicle = bridge(mine, "getVehicleAttachmentPoint", "(Lnet/minecraft/world/entity/Entity;)" + vec, "getMyRidingOffset");
-        assertEquals("(D)" + vec, call(vehicle, MIGRATE + "OverrideHooks1201", "vehiclePointBelow").desc);
         assertTrue(mine.interfaces.contains(MIGRATE + "LegacyMyRidingOffsetSource"));
     }
 
@@ -299,7 +317,7 @@ class Hooks1201BridgeTest implements Opcodes {
 
         assertNotNull(call(mobType, MIGRATE + "MiscCompat", "superMobType"));
         assertNull(call(mobType, MIGRATE + "MiscCompat", "getMobType"));
-        assertNotNull(call(offset, MIGRATE + "MiscCompat", "superMyRidingOffset"));
+        assertNotNull(call(offset, MIGRATE + "OldBody1201", "superMyRidingOffset"));
     }
 
     @Test
@@ -316,7 +334,6 @@ class Hooks1201BridgeTest implements Opcodes {
         String dims = "Lnet/minecraft/world/entity/EntityDimensions;";
         ClassNode node = overriding("net/minecraft/world/entity/Entity", "getEyeHeight", "(" + pose + dims + ")F", FRETURN);
         apply(node);
-        MethodNode bridge = bridge(node, "getDimensions", "(" + pose + ")" + dims, "getEyeHeight");
-        assertNotNull(call(bridge, MIGRATE + "Round16Compat", "withEyeHeight"));
+        assertTrue(node.interfaces.contains(MIGRATE + "LegacyEyeHeightSource")); // EntityOldBody1201Mixin asks it wherever the dimensions are read
     }
 }

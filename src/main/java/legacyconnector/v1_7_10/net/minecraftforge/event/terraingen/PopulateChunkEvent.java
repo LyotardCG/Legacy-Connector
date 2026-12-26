@@ -1,13 +1,11 @@
 package legacyconnector.v1_7_10.net.minecraftforge.event.terraingen;
 
 import java.util.Random;
-import legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 import legacyconnector.v1_7_10.net.minecraft.world.chunk.IChunkProvider;
 
 /** Fired by chunk providers around populating a chunk (Pre/Post) and for single features (Populate). */
-public class PopulateChunkEvent extends Event {
-    public final IChunkProvider chunkProvider;
+public class PopulateChunkEvent extends ChunkProviderEvent {
     public final World world;
     public final Random rand;
     public final int chunkX;
@@ -15,7 +13,7 @@ public class PopulateChunkEvent extends Event {
     public final boolean hasVillageGenerated;
 
     public PopulateChunkEvent(IChunkProvider chunkProvider, World world, Random rand, int chunkX, int chunkZ, boolean hasVillageGenerated) {
-        this.chunkProvider = chunkProvider;
+        super(chunkProvider);
         this.world = world;
         this.rand = rand;
         this.chunkX = chunkX;

@@ -20,6 +20,56 @@ public final class BakedRegistry1122 extends legacyconnector.v1_12_2.net.minecra
         this.models = models;
     }
 
+    /**
+     * The registry's own map (mods read it past the registry: {@code registryObjects}), as a view: asked by name like {@link #getObject}, and listing
+     * every key with its model when it is walked. The listing is kept until a model is put; the bake event's registry, whose models still change
+     * underneath, lists anew each time.
+     */
+    @Override
+    protected Map<ModelResourceLocation, IBakedModel> createUnderlyingMap() {
+        return new java.util.AbstractMap<>() {
+            private Set<Entry<ModelResourceLocation, IBakedModel>> listing;
+
+            @Override
+            public IBakedModel get(Object key) {
+                return key instanceof ModelResourceLocation name ? getObject(name) : null;
+            }
+
+            @Override
+            public boolean containsKey(Object key) {
+                return get(key) != null;
+            }
+
+            @Override
+            public IBakedModel put(ModelResourceLocation key, IBakedModel value) {
+                IBakedModel before = getObject(key);
+                putObject(key, value);
+                listing = null;
+                return before;
+            }
+
+            @Override
+            public Set<Entry<ModelResourceLocation, IBakedModel>> entrySet() {
+                Set<Entry<ModelResourceLocation, IBakedModel>> known = listing;
+                if (known != null && puts == replaced && models != CustomModels1122.baking()) return known;
+                Map<ModelResourceLocation, IBakedModel> all = new java.util.LinkedHashMap<>();
+                for (ModelResourceLocation key : getKeys()) {
+                    IBakedModel model = getObject(key);
+                    if (model != null) all.put(key, model);
+                }
+                puts = replaced;
+                return listing = java.util.Collections.unmodifiableSet(all.entrySet());
+            }
+
+            private int puts;
+        };
+    }
+
+    /** Whether this shows the given model map. */
+    public boolean shows(Map<net.minecraft.client.resources.model.ModelResourceLocation, BakedModel> map) {
+        return models == map;
+    }
+
     @Override
     public IBakedModel getObject(ModelResourceLocation name) {
         if (name == null) return null;

@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
  * The "Achievement get!" popup. Modern toasts replace it: mods call {@code Minecraft.guiAchievement.displayAchievement(achievement)}
  * to announce one they awarded themselves (Ars Magica's compendium).
  */
-public class GuiAchievement {
+public class GuiAchievement extends legacyconnector.v1_7_10.net.minecraft.client.gui.Gui {
     /** Pops up the achievement (its name and description). */
     public void displayAchievement(Achievement achievement) {
         show(achievement, "Achievement Get!");

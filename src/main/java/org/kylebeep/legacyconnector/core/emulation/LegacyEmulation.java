@@ -193,11 +193,11 @@ public final class LegacyEmulation {
 
     /**
      * The targets an ore feature uses: tuff and vanilla copper dropped, and an ore with only a deepslate target also placed in stone (as its
-     * stone-layer ore, else as the deepslate ore itself).
+     * stone-layer ore, else as the deepslate ore itself). {@code in} is what the feature read: another list than the configuration's own is another
+     * mod's answer and stays.
      */
-    public static List<OreConfiguration.TargetBlockState> targets(OreConfiguration config) {
-        List<OreConfiguration.TargetBlockState> in = config.targetStates;
-        if (!WORLDGEN || in == null || in.isEmpty()) return in;
+    public static List<OreConfiguration.TargetBlockState> targets(OreConfiguration config, List<OreConfiguration.TargetBlockState> in) {
+        if (!WORLDGEN || in == null || in != config.targetStates || in.isEmpty()) return in;
         List<OreConfiguration.TargetBlockState> cached = TARGETS.get(config);
         if (cached == null) {
             cached = adjust(in);

@@ -17,8 +17,7 @@ class RecipeBookTypes1201Test {
 
     @BeforeAll
     static void boot() {
-        net.minecraft.SharedConstants.tryDetectVersion();
-        net.minecraft.server.Bootstrap.bootStrap();
+        org.kylebeep.legacyconnector.GameForTests.boot();
         RecipeBookSettings.read(new CompoundTag()); // the settings class takes its keys before the mod adds its type, as in the game
         type = LegacyEnums.add(RecipeBookType.class, "LCTEST_GRINDER", new Class<?>[0], new Object[0]);
         RecipeBookTypes1201.addTagFields(type);

@@ -23,7 +23,7 @@ public class BlockFluidFinite extends BlockFluidBase {
 
     @Override
     public boolean canCollideCheck(int meta, boolean fullHit) {
-        return fullHit;
+        return fullHit && meta == quantaPerBlock - 1;
     }
 
     @Override

@@ -49,4 +49,14 @@ public final class WeighedRandom1165 {
     public static <T extends WeighedRandomItem> T getRandomItem(Random random, List<T> items) {
         return getRandomItem(random, items, getTotalWeight(items));
     }
+
+    /** 1.17's {@code getRandomItem}: an Optional, empty when nothing has a weight. */
+    public static <T extends WeighedRandomItem> java.util.Optional<T> pick(Random random, List<T> items) {
+        return pick(random, items, getTotalWeight(items));
+    }
+
+    public static <T extends WeighedRandomItem> java.util.Optional<T> pick(Random random, List<T> items, int totalWeight) {
+        if (totalWeight < 0) throw new IllegalArgumentException("total weight " + totalWeight);
+        return totalWeight == 0 ? java.util.Optional.empty() : java.util.Optional.ofNullable(getWeightedItem(items, random.nextInt(totalWeight)));
+    }
 }

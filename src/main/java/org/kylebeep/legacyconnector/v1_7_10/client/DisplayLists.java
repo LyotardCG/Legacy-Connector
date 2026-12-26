@@ -33,6 +33,10 @@ public final class DisplayLists {
         bake = on;
     }
 
+    static boolean baking() {
+        return bake;
+    }
+
     /** A compiled list: its actions and what {@link BakedLists} keeps of it. */
     static final class Entry {
         final Runnable[] actions;
@@ -116,6 +120,28 @@ public final class DisplayLists {
         RECORDING.remove();
         COMPILING.decrementAndGet();
         release(put(r.id, new Entry(r.actions.toArray(EMPTY))));
+    }
+
+    /** Compiles what {@code body} draws as list {@code id}; a list this thread is compiling at the moment is set aside and goes on afterwards. */
+    public static void compile(int id, Runnable body) {
+        Recording outer = RECORDING.get();
+        if (outer != null) {
+            RECORDING.remove();
+            COMPILING.decrementAndGet();
+        }
+        try {
+            begin(id, GL_COMPILE);
+            try {
+                body.run();
+            } finally {
+                end();
+            }
+        } finally {
+            if (outer != null) {
+                COMPILING.incrementAndGet();
+                RECORDING.set(outer);
+            }
+        }
     }
 
     /** {@code glIsList}: a list that was compiled (or is being compiled) under this id and not deleted since. */

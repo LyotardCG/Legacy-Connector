@@ -26,12 +26,12 @@ public final class RenderersB173 {
             Map<Object,Object> captured=new LinkedHashMap<>();
             ContentB173.enter(mod);
             try{base.AddRenderer(captured);}
-            catch(RuntimeException|LinkageError e){LOG.warn("Beta AddRenderer for {} failed after {} entries; completed registrations remain isolated",mod.modernId,captured.size(),e);}
+            catch(RuntimeException|LinkageError e){LOG.warn("Beta AddRenderer for {} failed after {} entries; completed registrations remain isolated",mod.modernId,captured.size(),e);INCOMPLETE.add(mod);}
             finally{ContentB173.exit();}
             for(var entry:captured.entrySet()){
                 if(!(entry.getKey() instanceof Class<?> type)||!(entry.getValue() instanceof EntityRenderer renderer))continue;
                 String reason=unsupported(renderer);
-                if(reason!=null){LOG.warn("Beta renderer for {} not admitted: {}",type.getName(),reason);continue;}
+                if(reason!=null){LOG.warn("Beta renderer for {} not admitted: {}",type.getName(),reason);REJECTED.add(type);continue;}
                 REGISTERED.put(type,new Info(mod,type,renderer));
                 LOG.info("Captured original Beta renderer {} for {}",renderer.getClass().getName(),type.getName());
             }
@@ -102,23 +102,55 @@ public final class RenderersB173 {
         return inherited(type);
     }
     private static final Map<Class<?>,Info> INHERITED=new java.util.concurrent.ConcurrentHashMap<>();
-    /** A subclass of a base-game animal the mod gave no renderer of its own is drawn as Beta's renderer manager did: by the nearest base-game ancestor's renderer. */
+    /**
+     * Beta's {@code RenderManager} table for the base-game classes a mod's mob can extend; it looked an entity's class up and then its superclasses, so every
+     * mob ended at the plain biped of {@code EntityLiving} at the latest.
+     */
+    private static final Map<Class<?>,java.util.function.Supplier<EntityRenderer>> FAMILIES=new LinkedHashMap<>();
+    static{
+        FAMILIES.put(legacyconnector.vb1_7_3.net.minecraft.entity.passive.PigEntity.class,()->new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.PigEntityRenderer(new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.PigEntityModel(),new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.PigEntityModel(.5F),.7F));
+        FAMILIES.put(legacyconnector.vb1_7_3.net.minecraft.entity.passive.ChickenEntity.class,()->new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.ChickenEntityRenderer(new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.ChickenEntityModel(),.3F));
+        FAMILIES.put(legacyconnector.vb1_7_3.net.minecraft.entity.passive.CowEntity.class,()->new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.LivingEntityRenderer(new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.CowEntityModel(),.7F));
+        FAMILIES.put(legacyconnector.vb1_7_3.net.minecraft.entity.mob.SpiderEntity.class,()->new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.SpiderEntityRenderer());
+        FAMILIES.put(legacyconnector.vb1_7_3.net.minecraft.entity.passive.WolfEntity.class,()->new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.WolfEntityRenderer(new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.WolfEntityModel(),.5F));
+        FAMILIES.put(legacyconnector.vb1_7_3.net.minecraft.entity.mob.CreeperEntity.class,()->new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.CreeperEntityRenderer());
+        FAMILIES.put(legacyconnector.vb1_7_3.net.minecraft.entity.passive.SheepEntity.class,()->new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.SheepEntityRenderer(new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.SheepEntityModel(),new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.SheepWoolEntityModel(),.7F));
+        FAMILIES.put(legacyconnector.vb1_7_3.net.minecraft.entity.mob.ZombieEntity.class,()->new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.UndeadEntityRenderer(new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.ZombieEntityModel(),.5F));
+        FAMILIES.put(legacyconnector.vb1_7_3.net.minecraft.entity.mob.SkeletonEntity.class,()->new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.UndeadEntityRenderer(new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.SkeletonEntityModel(),.5F));
+        FAMILIES.put(legacyconnector.vb1_7_3.net.minecraft.entity.passive.SquidEntity.class,()->new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.SquidEntityRenderer(new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.SquidEntityModel(),.7F));
+        FAMILIES.put(legacyconnector.vb1_7_3.net.minecraft.entity.mob.SlimeEntity.class,()->new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.SlimeEntityRenderer(new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.SlimeEntityModel(16),new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.SlimeEntityModel(0),.25F));
+        FAMILIES.put(legacyconnector.vb1_7_3.net.minecraft.entity.mob.GhastEntity.class,()->new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.GhastEntityRenderer());
+        FAMILIES.put(legacyconnector.vb1_7_3.net.minecraft.entity.LivingEntity.class,()->new LivingEntityRenderer(new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.BipedEntityModel(),.5F));
+    }
+    /** The base-game class whose renderer a mob without one of its own gets: the nearest ancestor in the table. Players have their own rendering. */
+    static Class<?> family(Class<?> type){
+        if(legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerEntity.class.isAssignableFrom(type))return null;
+        for(Class<?> c=type;c!=null;c=c.getSuperclass())if(FAMILIES.containsKey(c))return c;
+        return null;
+    }
+    static EntityRenderer familyRenderer(Class<?> family){return FAMILIES.get(family).get();}
+    /** Classes whose own renderer was not admitted: they do not pass for a plain biped. */
+    private static final Set<Class<?>> REJECTED=java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** Mods whose AddRenderer failed: which of their mobs would have got a renderer is not known. */
+    private static final Set<LegacyModRecord> INCOMPLETE=java.util.concurrent.ConcurrentHashMap.newKeySet();
+    static boolean rejected(Class<?> type,Set<Class<?>> rejected){for(Class<?> c=type;c!=null;c=c.getSuperclass())if(rejected.contains(c))return true;return false;}
+    /** A subclass of a base-game mob the mod gave no renderer of its own is drawn as Beta's renderer manager did: by the nearest base-game ancestor's renderer. */
     private static Info inherited(Class<?> type){
         Info cached=INHERITED.get(type);if(cached!=null)return cached;
-        EntityRenderer renderer=null;Class<?> base=null;
-        for(Class<?> c=type;c!=null&&renderer==null;c=c.getSuperclass()){
-            if(c==legacyconnector.vb1_7_3.net.minecraft.entity.passive.PigEntity.class){base=c;renderer=new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.PigEntityRenderer(new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.PigEntityModel(),new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.PigEntityModel(.5F),.7F);}
-            else if(c==legacyconnector.vb1_7_3.net.minecraft.entity.passive.ChickenEntity.class){base=c;renderer=new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.ChickenEntityRenderer(new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.ChickenEntityModel(),.3F);}
-            else if(c==legacyconnector.vb1_7_3.net.minecraft.entity.passive.CowEntity.class){base=c;renderer=new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.LivingEntityRenderer(new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.CowEntityModel(),.7F);}
-            else if(c==legacyconnector.vb1_7_3.net.minecraft.entity.mob.SpiderEntity.class){base=c;renderer=new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.SpiderEntityRenderer();}
-            else if(c==legacyconnector.vb1_7_3.net.minecraft.entity.passive.WolfEntity.class){base=c;renderer=new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.WolfEntityRenderer(new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.WolfEntityModel(),.5F);}
-            else if(c==legacyconnector.vb1_7_3.net.minecraft.entity.mob.CreeperEntity.class){base=c;renderer=new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.CreeperEntityRenderer();}
-            else if(c==legacyconnector.vb1_7_3.net.minecraft.entity.passive.SheepEntity.class){base=c;renderer=new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.SheepEntityRenderer(new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.SheepEntityModel(),new legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.SheepWoolEntityModel(),.7F);}
-        }
-        if(renderer==null)return null;
+        Class<?> family=family(type);if(family==null)return null;
         LegacyModRecord owner=ContentB173.ownerOf(type);if(owner==null)return null;
-        Info info=new Info(owner,type,renderer);INHERITED.put(type,info);return info;
+        if(family==legacyconnector.vb1_7_3.net.minecraft.entity.LivingEntity.class&&(api(type)||rejected(type,REJECTED)||INCOMPLETE.contains(owner)))return null;
+        Info info=new Info(owner,type,familyRenderer(family));INHERITED.put(type,info);return info;
     }
+    private static final Map<Class<?>,EntityRenderer> BASE_GAME=new java.util.concurrent.ConcurrentHashMap<>();
+    /** What {@code RenderManager.getEntityRenderObject} answers: the mods' renderer, else the base game's own; null for neither. */
+    public static EntityRenderer rendererOf(Class<?> type){
+        Info info=info(type);if(info!=null)return info.renderer();
+        Class<?> family=family(type);
+        return family==null?null:BASE_GAME.computeIfAbsent(family,RenderersB173::familyRenderer);
+    }
+    /** Whether the mod itself registered a renderer for the class or one of its superclasses. */
+    static boolean registered(Class<?> type){for(Class<?> c=type;c!=null;c=c.getSuperclass())if(REGISTERED.containsKey(c))return true;return false;}
     public static boolean supports(Class<?> type){return info(type)!=null;}
     public static List<Info> all(){return List.copyOf(REGISTERED.values());}
     public static byte[] textureBytes(Info info,String name){

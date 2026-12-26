@@ -22,6 +22,17 @@ public class RenderLiving extends RendererLivingEntity {
         return org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.location(path);
     }
 
+    /** A mob's name tag: always, or only for a named mob the player looks at. */
+    protected boolean canRenderName(EntityLiving entity) {
+        return super.canRenderName((EntityLivingBase) entity)
+                && (entity.getAlwaysRenderNameTagForRender() || entity.hasCustomNameTag() && mcc$lookedAt(entity));
+    }
+
+    @Override
+    protected boolean canRenderName(EntityLivingBase entity) {
+        return entity instanceof EntityLiving living ? canRenderName(living) : super.canRenderName(entity);
+    }
+
     public void doRender(EntityLiving entity, double x, double y, double z, float yaw, float partialTicks) {
         super.doRender((EntityLivingBase) entity, x, y, z, yaw, partialTicks);
     }

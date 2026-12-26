@@ -14,6 +14,11 @@ public class ListedRenderChunk extends RenderChunk {
         super(worldIn, renderGlobalIn, index);
     }
 
+    /** 1.8's constructor: made at its position. */
+    public ListedRenderChunk(World worldIn, RenderGlobal renderGlobalIn, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, int index) {
+        super(worldIn, renderGlobalIn, pos, index);
+    }
+
     public int getDisplayList(BlockRenderLayer layer, CompiledChunk compiledChunk) {
         return -1;
     }

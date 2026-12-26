@@ -50,6 +50,8 @@ class LinkGaps1192RowsTest {
         // 137: DiggerItem.speed read/write rows go to DiggerSpeed1201 (the item's default Tool component), not to LinkGaps1192
         // 142: 135 rows of 1.19.2, and 7 of 1.20.1 with a descriptor (2 that both stages share, 5 of 1.20.1 alone)
         // 150: and the 8 Quaternion i/j/k/r field rows of 1.19.2 (gaps1165 top3)
-        assertEquals(150, checked);
+        // 151: and the super call of a falling block's own getFallDamageSource()
+        // 152: and the super call of a screen's own renderTooltipInternal
+        assertEquals(152, checked);
     }
 }

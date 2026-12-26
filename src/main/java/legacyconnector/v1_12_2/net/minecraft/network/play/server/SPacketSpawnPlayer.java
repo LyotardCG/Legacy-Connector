@@ -17,6 +17,9 @@ public class SPacketSpawnPlayer implements Packet<INetHandlerPlayClient> {
     private byte yaw;
     private byte pitch;
     private net.minecraft.world.entity.Entity mcc$entity;
+    private EntityPlayer mcc$player;
+    private int currentItem;
+    private java.util.List<?> mcc$watched;
 
     public SPacketSpawnPlayer() {
     }
@@ -24,8 +27,11 @@ public class SPacketSpawnPlayer implements Packet<INetHandlerPlayClient> {
     public SPacketSpawnPlayer(EntityPlayer player) {
         var p = player.mcc$player();
         this.mcc$entity = p;
+        this.mcc$player = player;
         this.entityId = player.getEntityId();
         this.uniqueId = player.getUniqueID();
+        var held = player.getHeldItemMainhand();
+        this.currentItem = held == null || held.isEmpty() ? 0 : legacyconnector.v1_12_2.net.minecraft.item.Item.getIdFromItem(held.getItem());
         if (p != null) {
             this.x = p.getX();
             this.y = p.getY();
@@ -61,6 +67,22 @@ public class SPacketSpawnPlayer implements Packet<INetHandlerPlayClient> {
 
     public byte getPitch() {
         return pitch;
+    }
+
+    /** 1.8: the id of the item the player held, 0 for none. */
+    public int getCurrentItemID() {
+        return currentItem;
+    }
+
+    /** The values of a packet that was read; null for one the server made, and this one is only made. */
+    public java.util.List<legacyconnector.v1_12_2.net.minecraft.network.datasync.EntityDataManager.DataEntry<?>> getDataManagerEntries() {
+        return null;
+    }
+
+    /** 1.8's form of them: {@code DataWatcher.WatchableObject}s, also of a packet that was only made. */
+    public java.util.List<?> mcc$watched() {
+        if (mcc$watched == null && mcc$player != null) mcc$watched = mcc$player.getDataWatcher().getAllWatched();
+        return mcc$watched;
     }
 
     @Override

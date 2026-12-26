@@ -30,6 +30,20 @@ public class GameSettings {
         return out;
     }
 
+    /** Switches one skin layer and tells the server, so other players see it too. */
+    public void setModelPartEnabled(legacyconnector.v1_12_2.net.minecraft.entity.player.EnumPlayerModelParts part, boolean enable) {
+        net.minecraft.client.Minecraft.getInstance().options.toggleModelPart(part.mcc$modern(), enable);
+    }
+
+    public void switchModelPartEnabled(legacyconnector.v1_12_2.net.minecraft.entity.player.EnumPlayerModelParts part) {
+        setModelPartEnabled(part, !net.minecraft.client.Minecraft.getInstance().options.isModelPartEnabled(part.mcc$modern()));
+    }
+
+    /** Sends the settings a server knows (language, view distance, chat, skin layers, main hand); nothing outside a world. */
+    public void sendSettingsToServer() {
+        net.minecraft.client.Minecraft.getInstance().options.broadcastOptions();
+    }
+
     public boolean advancedItemTooltips;
     @Deprecated
     public int particleSetting;
@@ -125,6 +139,57 @@ public class GameSettings {
     public KeyBinding keyBindSaveToolbar = key(o -> o.keySaveHotbarActivator);
     public KeyBinding keyBindLoadToolbar = key(o -> o.keyLoadHotbarActivator);
     public KeyBinding[] keyBindsHotbar = hotbar();
+    // Phantoms: 1.8.9's four keys of the Twitch stream. There is no stream, so the controls screen does not list them (they are not in
+    // keyBindings either); each is made when a mod asks for it.
+    private KeyBinding mcc$keyBindStreamStartStop, mcc$keyBindStreamPauseUnpause, mcc$keyBindStreamCommercials, mcc$keyBindStreamToggleMic;
+    @Deprecated
+    public KeyBinding keyBindStreamStartStop;
+
+    public static KeyBinding mcc$get$keyBindStreamStartStop(GameSettings s) {
+        if (s.mcc$keyBindStreamStartStop == null) s.mcc$keyBindStreamStartStop = new KeyBinding("key.streamStartStop", 64, "key.categories.stream");
+        return s.mcc$keyBindStreamStartStop;
+    }
+
+    public static void mcc$set$keyBindStreamStartStop(GameSettings s, KeyBinding value) {
+        s.mcc$keyBindStreamStartStop = value;
+    }
+
+    @Deprecated
+    public KeyBinding keyBindStreamPauseUnpause;
+
+    public static KeyBinding mcc$get$keyBindStreamPauseUnpause(GameSettings s) {
+        if (s.mcc$keyBindStreamPauseUnpause == null) s.mcc$keyBindStreamPauseUnpause = new KeyBinding("key.streamPauseUnpause", 65, "key.categories.stream");
+        return s.mcc$keyBindStreamPauseUnpause;
+    }
+
+    public static void mcc$set$keyBindStreamPauseUnpause(GameSettings s, KeyBinding value) {
+        s.mcc$keyBindStreamPauseUnpause = value;
+    }
+
+    @Deprecated
+    public KeyBinding keyBindStreamCommercials;
+
+    public static KeyBinding mcc$get$keyBindStreamCommercials(GameSettings s) {
+        if (s.mcc$keyBindStreamCommercials == null) s.mcc$keyBindStreamCommercials = new KeyBinding("key.streamCommercial", 0, "key.categories.stream");
+        return s.mcc$keyBindStreamCommercials;
+    }
+
+    public static void mcc$set$keyBindStreamCommercials(GameSettings s, KeyBinding value) {
+        s.mcc$keyBindStreamCommercials = value;
+    }
+
+    @Deprecated
+    public KeyBinding keyBindStreamToggleMic;
+
+    public static KeyBinding mcc$get$keyBindStreamToggleMic(GameSettings s) {
+        if (s.mcc$keyBindStreamToggleMic == null) s.mcc$keyBindStreamToggleMic = new KeyBinding("key.streamToggleMic", 0, "key.categories.stream");
+        return s.mcc$keyBindStreamToggleMic;
+    }
+
+    public static void mcc$set$keyBindStreamToggleMic(GameSettings s, KeyBinding value) {
+        s.mcc$keyBindStreamToggleMic = value;
+    }
+
     /** All bindings: the game's and the ones mods registered. */
     @Deprecated
     public KeyBinding[] keyBindings;
@@ -148,6 +213,28 @@ public class GameSettings {
             out[i] = key(o -> o.keyHotbarSlots[slot]);
         }
         return out;
+    }
+
+    /** 1.8.9's "Alternate Blocks" option (random models of a block). The modern game always uses them; this reads back what was set. */
+    public boolean allowBlockAlternatives = true;
+    /** Phantom: whether the title screen shows Realms news and invites, the modern option of the same name. */
+    @Deprecated
+    public boolean realmsNotifications;
+
+    public static boolean mcc$get$realmsNotifications(GameSettings s) {
+        try {
+            return mc().options.realmsNotifications().get();
+        } catch (RuntimeException | LinkageError e) {
+            return true;
+        }
+    }
+
+    public static void mcc$set$realmsNotifications(GameSettings s, boolean value) {
+        try {
+            mc().options.realmsNotifications().set(value);
+        } catch (RuntimeException | LinkageError e) {
+            // options not available (dedicated server)
+        }
     }
 
     /** Phantom: the tutorial step the options hold, the modern option of the same name ({@link #mcc$get$tutorialStep}). */
@@ -207,6 +294,77 @@ public class GameSettings {
                 }
             }
             mc().options.resourcePacks = ids;
+        } catch (RuntimeException | LinkageError e) {
+            // options not available (dedicated server)
+        }
+    }
+
+    /** Phantom: the chosen packs made for another version ({@link #mcc$get$incompatibleResourcePacks}), by name as in {@link #resourcePacks}. */
+    @Deprecated
+    public java.util.List<String> incompatibleResourcePacks;
+
+    /** A live view: 1.12.2 mods clear the list and add to it before they save the options. */
+    public static java.util.List<String> mcc$get$incompatibleResourcePacks(GameSettings s) {
+        java.util.List<String> ids;
+        try {
+            ids = mc().options.incompatibleResourcePacks;
+        } catch (RuntimeException | LinkageError e) {
+            ids = null; // options not available (dedicated server)
+        }
+        return ids == null ? new java.util.ArrayList<>() : new org.kylebeep.legacyconnector.v1_12_2.client.PackNames1122(ids);
+    }
+
+    public static void mcc$set$incompatibleResourcePacks(GameSettings s, java.util.List<String> names) {
+        try {
+            java.util.List<String> ids = new java.util.ArrayList<>();
+            if (names != null) new org.kylebeep.legacyconnector.v1_12_2.client.PackNames1122(ids).addAll(names);
+            mc().options.incompatibleResourcePacks = ids;
+        } catch (RuntimeException | LinkageError e) {
+            // options not available (dedicated server)
+        }
+    }
+
+    /** Phantom: what the narrator reads (0 nothing, 1 all, 2 chat, 3 system: the modern option has the same four). */
+    @Deprecated
+    public int narrator;
+
+    public static int mcc$get$narrator(GameSettings s) {
+        try {
+            return mc().options.narrator().get().getId();
+        } catch (RuntimeException | LinkageError e) {
+            return 0;
+        }
+    }
+
+    /** Writing 1.12.2's field announced nothing, so the option's value is written without its listener, which would speak and show a toast. */
+    public static void mcc$set$narrator(GameSettings s, int v) {
+        try {
+            org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.set(net.minecraft.client.OptionInstance.class, mc().options.narrator(), "value",
+                    net.minecraft.client.NarratorStatus.byId(v));
+        } catch (RuntimeException | LinkageError e) {
+            // options not available (dedicated server)
+        }
+    }
+
+    /** Whether network connections use the system's own transport (epoll on Linux). */
+    public boolean isUsingNativeTransport() {
+        try {
+            return mc().options.useNativeTransport();
+        } catch (RuntimeException | LinkageError e) {
+            return true; // 1.12.2's default
+        }
+    }
+
+    /** The mipmap level changed: the block textures and models are made anew when the options screen closes ({@link #onGuiClosed}). */
+    private boolean needsBlockModelRefresh;
+
+    /** An options screen closed. 1.12.2 reloaded the block models here after another mipmap level; the modern game reloads all resources for that. */
+    public void onGuiClosed() {
+        if (!needsBlockModelRefresh) return;
+        needsBlockModelRefresh = false;
+        try {
+            mc().updateMaxMipLevel(mc().options.mipmapLevels().get());
+            legacyconnector.v1_12_2.net.minecraftforge.fml.client.FMLClientHandler.instance().refreshResources();
         } catch (RuntimeException | LinkageError e) {
             // options not available (dedicated server)
         }
@@ -893,6 +1051,8 @@ public class GameSettings {
     @Deprecated
     public float chatHeightFocused;
     @Deprecated
+    public float chatHeightUnfocused;
+    @Deprecated
     public int clouds;
     @Deprecated
     public boolean showDebugProfilerChart;
@@ -930,6 +1090,14 @@ public class GameSettings {
 
     public static void mcc$set$chatHeightFocused(GameSettings s, float v) {
         Opt.setFloat(Options.CHAT_HEIGHT_FOCUSED, v);
+    }
+
+    public static float mcc$get$chatHeightUnfocused(GameSettings s) {
+        return Opt.floatValue(Options.CHAT_HEIGHT_UNFOCUSED);
+    }
+
+    public static void mcc$set$chatHeightUnfocused(GameSettings s, float v) {
+        Opt.setFloat(Options.CHAT_HEIGHT_UNFOCUSED, v);
     }
 
     /** The cloud mode in effect: none when the render distance is under 4 chunks (1.12's {@code shouldRenderClouds}). */
@@ -1020,7 +1188,9 @@ public class GameSettings {
     }
 
     public void setOptionFloatValue(Options option, float value) {
+        float before = option == Options.MIPMAP_LEVELS ? Opt.floatValue(option) : 0.0F;
         Opt.setFloat(option, value);
+        if (option == Options.MIPMAP_LEVELS && before != Opt.floatValue(option)) needsBlockModelRefresh = true;
     }
 
     /** The option's button text ("FOV: 70", "Auto-Jump: ON"). */

@@ -27,6 +27,11 @@ public class ReverseTagWrapper1165<T> {
         this(target, collection);
     }
 
+    /** Forge 31's form of it. */
+    public ReverseTagWrapper1165(T target, java.util.function.IntSupplier generation, Supplier<? extends TagCollection1171<T>> collection) {
+        this(target, collection);
+    }
+
     public synchronized Set<ResourceLocation> getTagNames() {
         TagCollection1171<T> current = collection.get();
         if (current == null) return Collections.emptySet();

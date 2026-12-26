@@ -103,16 +103,19 @@ public final class Round9Compat {
         return PATTERN_CODES.get(code);
     }
 
-    private static Holder<BannerPattern> pattern(String code) {
+    /** The pattern of an old code, or of the id {@link #code} gives one the old list never had; null when there is none (any more). */
+    static Holder<BannerPattern> pattern(String code) {
         String path = PATTERN_CODES.getOrDefault(code, code);
-        ResourceLocation id = path.contains(":") ? ResourceLocation.parse(path) : ResourceLocation.withDefaultNamespace(path);
-        return MigrateContext.registries().lookupOrThrow(Registries.BANNER_PATTERN).get(ResourceKey.create(Registries.BANNER_PATTERN, id)).orElse(null);
+        ResourceLocation id = ResourceLocation.tryParse(path);
+        var patterns = id == null ? null : MigrateContext.registries().lookup(Registries.BANNER_PATTERN).orElse(null);
+        return patterns == null ? null : patterns.get(ResourceKey.create(Registries.BANNER_PATTERN, id)).orElse(null);
     }
 
     private static String code(Holder<BannerPattern> pattern) {
-        String path = pattern.unwrapKey().map(k -> k.location().getPath()).orElse("base");
-        for (Map.Entry<String, String> e : PATTERN_CODES.entrySet()) if (e.getValue().equals(path)) return e.getKey();
-        return path;
+        ResourceLocation id = pattern.unwrapKey().map(ResourceKey::location).orElse(ResourceLocation.withDefaultNamespace("base"));
+        if (!id.getNamespace().equals("minecraft")) return id.toString(); // a mod's or data pack's pattern: found again by its whole id
+        for (Map.Entry<String, String> e : PATTERN_CODES.entrySet()) if (e.getValue().equals(id.getPath())) return e.getKey();
+        return id.getPath();
     }
 
     /** {@code BannerPattern.getHashname()}: the short code of the pattern ({@code "bs"}); the asset's path for a pattern the old list never had. */
@@ -153,7 +156,7 @@ public final class Round9Compat {
         return layersTag(banner.getPatterns());
     }
 
-    private static ListTag layersTag(BannerPatternLayers layers) {
+    static ListTag layersTag(BannerPatternLayers layers) {
         if (layers == null || layers.layers().isEmpty()) return null;
         ListTag out = new ListTag();
         for (BannerPatternLayers.Layer layer : layers.layers()) {
@@ -166,26 +169,19 @@ public final class Round9Compat {
     }
 
     /**
-     * {@code BlockItem.setBlockEntityData(stack, type, tag)}: 1.20.1 kept a banner or shield item's layers as the tag's {@code Patterns} list
-     * ({@code [{Pattern, Color}]}), 1.21.1 as the item's banner patterns component (what draws them and what a placed banner loads). The list
-     * becomes the component; the rest of the tag is the block entity data, as before.
+     * {@code BlockItem.setBlockEntityData(stack, type, tag)}: the {@code BlockEntityTag} of the stack, whose parts 1.21.1 keeps in components of
+     * their own (a banner's {@code Patterns}, a chest's {@code Items}) go there ({@link ItemTagKeys}); the rest is the block entity data.
      */
     public static void setBlockEntityData(ItemStack stack, net.minecraft.world.level.block.entity.BlockEntityType<?> type, CompoundTag tag) {
-        if (tag != null && tag.contains("Patterns", Tag.TAG_LIST)) {
-            ListTag list = tag.getList("Patterns", Tag.TAG_COMPOUND);
-            if (list.size() > 0 && list.getCompound(0).contains("Pattern", Tag.TAG_STRING)) {
-                BannerPatternLayers.Builder layers = new BannerPatternLayers.Builder();
-                for (int i = 0; i < list.size(); i++) {
-                    CompoundTag layer = list.getCompound(i);
-                    Holder<BannerPattern> holder = pattern(layer.getString("Pattern"));
-                    if (holder != null) layers.add(holder, DyeColor.byId(layer.getInt("Color")));
-                }
-                stack.set(DataComponents.BANNER_PATTERNS, layers.build());
-                tag = tag.copy();
-                tag.remove("Patterns");
-            }
+        if (stack.isEmpty()) return;
+        CompoundTag data = tag == null ? new CompoundTag() : tag.copy();
+        if (data.isEmpty()) {
+            ItemStackNbt.removeTagKey(stack, "BlockEntityTag");
+            return;
         }
-        net.minecraft.world.item.BlockItem.setBlockEntityData(stack, type, tag);
+        ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(type);
+        if (id != null) data.putString("id", id.toString());
+        ItemStackNbt.addTagElement(stack, "BlockEntityTag", data);
     }
 
     /** {@code BannerBlockEntity.getPatternCount(stack)}. */

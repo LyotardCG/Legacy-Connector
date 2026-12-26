@@ -133,7 +133,7 @@ public final class Packets1165 {
             if (MapPackets1165.placeholder(map)) MapPackets1165.read(map, buf);
             return;
         }
-        java.lang.reflect.Method own = own(packet.getClass(), "read");
+        java.lang.invoke.MethodHandle own = own(packet.getClass(), "read");
         if (own != null) {
             call(own, packet, buf);
             return;
@@ -159,7 +159,7 @@ public final class Packets1165 {
             MapPackets1165.write(map, buf);
             return;
         }
-        java.lang.reflect.Method own = own(packet.getClass(), "write");
+        java.lang.invoke.MethodHandle own = own(packet.getClass(), "write");
         if (own != null) {
             call(own, packet, buf);
             return;
@@ -169,29 +169,20 @@ public final class Packets1165 {
     }
 
     /** A public {@code name(FriendlyByteBuf)} a class outside the game declares (a mod's 1.16 packet keeps the method it implemented), or null. */
-    private static java.lang.reflect.Method own(Class<?> type, String name) {
-        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
-            if (c.getName().startsWith("net.minecraft.") || c.getName().startsWith("net.neoforged.")) return null;
-            try {
-                java.lang.reflect.Method m = c.getDeclaredMethod(name, net.minecraft.network.FriendlyByteBuf.class);
-                if (java.lang.reflect.Modifier.isStatic(m.getModifiers())) return null;
-                m.setAccessible(true);
-                return m;
-            } catch (NoSuchMethodException e) {
-                // look further up
-            }
-        }
-        return null;
+    private static java.lang.invoke.MethodHandle own(Class<?> type, String name) {
+        // a packet handled on the client often names client classes in its other methods: only this one is looked at
+        var own = org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201.nearest(type,
+                c -> !c.getName().startsWith("net.minecraft.") && !c.getName().startsWith("net.neoforged."), name, void.class,
+                net.minecraft.network.FriendlyByteBuf.class);
+        return own == null ? null : own.handle();
     }
 
-    private static void call(java.lang.reflect.Method m, Object packet, net.minecraft.network.FriendlyByteBuf buf) {
+    private static void call(java.lang.invoke.MethodHandle m, Object packet, net.minecraft.network.FriendlyByteBuf buf) {
         try {
             m.invoke(packet, buf);
-        } catch (java.lang.reflect.InvocationTargetException e) {
-            if (e.getCause() instanceof RuntimeException r) throw r;
-            if (e.getCause() instanceof Error r) throw r;
-            throw new IllegalStateException(e.getCause());
-        } catch (IllegalAccessException e) {
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable e) {
             throw new IllegalStateException(e);
         }
     }

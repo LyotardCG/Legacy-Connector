@@ -11,6 +11,7 @@ import net.minecraft.core.Direction;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+@org.junit.jupiter.api.extension.ExtendWith(org.kylebeep.legacyconnector.NumberTablesReset.class)
 class BlockBreakParticlesB173Test {
     @BeforeAll static void bootstrap() throws Exception {
         NativeStackComponentsB173Test.bootstrap();

@@ -18,6 +18,8 @@ public abstract class BaseMod {
     public void RegisterAnimation(legacyconnector.vb1_7_3.net.minecraft.client.Minecraft minecraft){}
     public void KeyboardEvent(legacyconnector.vb1_7_3.net.minecraft.client.option.KeyBinding key){}
     public boolean OnTickInGame(legacyconnector.vb1_7_3.net.minecraft.client.Minecraft minecraft){return false;}
+    /** The server build's hook, each server tick ({@code ModLoader.SetInGameHook}). */
+    public void OnTickInGame(legacyconnector.vb1_7_3.net.minecraft.server.MinecraftServer server){}
     public boolean OnTickInGUI(legacyconnector.vb1_7_3.net.minecraft.client.Minecraft minecraft,
             legacyconnector.vb1_7_3.net.minecraft.client.gui.screen.Screen screen){return false;}
     public boolean RenderWorldBlock(legacyconnector.vb1_7_3.net.minecraft.client.render.block.BlockRenderManager renderer,
@@ -33,6 +35,13 @@ public abstract class BaseMod {
             legacyconnector.vb1_7_3.net.minecraft.item.ItemStack stack){}
     public void TakenFromFurnace(legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerEntity player,
             legacyconnector.vb1_7_3.net.minecraft.item.ItemStack stack){}
+
+    /** A player picked up {@code stack}. */
+    public void OnItemPickup(legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerEntity player,
+            legacyconnector.vb1_7_3.net.minecraft.item.ItemStack stack){}
+    /** A dispenser is about to throw {@code stack} (one item) from {@code x, y, z}; true when the mod has thrown it. */
+    public boolean DispenseEntity(legacyconnector.vb1_7_3.net.minecraft.world.World world,double x,double y,double z,int xVel,int zVel,
+            legacyconnector.vb1_7_3.net.minecraft.item.ItemStack stack){return false;}
 
     public void GenerateSurface(legacyconnector.vb1_7_3.net.minecraft.world.World world,java.util.Random random,int blockX,int blockZ) {}
     public void GenerateNether(legacyconnector.vb1_7_3.net.minecraft.world.World world,java.util.Random random,int blockX,int blockZ) {}

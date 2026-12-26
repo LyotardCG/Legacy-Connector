@@ -314,6 +314,37 @@ class LegacyMixinConfigsTest implements Opcodes {
         }
     }
 
+    /** The shim reads a virtual field through its accessor, so a point on the field's access (#717) would match nothing. */
+    @Test
+    void pointsOnVirtualFieldsBecomeTheirAccessors() {
+        String modify = "Lcom/llamalad7/mixinextras/injector/ModifyExpressionValue;", redirect = "Lorg/spongepowered/asm/mixin/injection/Redirect;";
+        String read = "L" + SHIM_ENTITY + ";isDead:Z", accessor = "mcc$get$isDead(L" + SHIM_ENTITY + ";)Z";
+        assertEquals(List.of("INVOKE", accessor), point(modify, read, null));
+        assertEquals(List.of("INVOKE", accessor), point(modify, read, GETFIELD), "the opcode is dropped: a call has none");
+        assertEquals(List.of("INVOKE", accessor), point(redirect, read, null));
+        // no accessor for writing, a real field, and a class that is no shim
+        assertEquals(List.of("FIELD", read, PUTFIELD), point(modify, read, PUTFIELD));
+        assertEquals(List.of("FIELD", "L" + SHIM_ENTITY + ";posX:D"), point(modify, "L" + SHIM_ENTITY + ";posX:D", null));
+        assertEquals(List.of("FIELD", "Lmod/Thing;isDead:Z"), point(modify, "Lmod/Thing;isDead:Z", null));
+    }
+
+    /** The values of the injection point after the bridge, in order. */
+    private static List<Object> point(String injector, String target, Integer opcode) {
+        ClassNode mx = mixin("mod/mixin/Points", "java/lang/Object", SHIM_ENTITY);
+        MethodNode m = new MethodNode(ACC_PRIVATE, "h", "()V", null, null);
+        AnnotationVisitor av = m.visitAnnotation(injector, true);
+        AnnotationVisitor at = av.visitArray("at").visitAnnotation(null, "Lorg/spongepowered/asm/mixin/injection/At;");
+        at.visit("value", "FIELD");
+        at.visit("target", target);
+        if (opcode != null) at.visit("opcode", opcode);
+        mx.methods.add(m);
+        LegacyMixinConfigs.bridgeVirtualFieldPoints(mx, hierarchy());
+        AnnotationNode node = (AnnotationNode) ((List<?>) m.visibleAnnotations.get(0).values.get(1)).get(0);
+        List<Object> out = new java.util.ArrayList<>();
+        for (int i = 1; i < node.values.size(); i += 2) out.add(node.values.get(i));
+        return out;
+    }
+
     @Test
     void injectorWithoutAMethodNameDoesNotResolve() {
         ClassNode mx = mixin("mod/mixin/Empty", "java/lang/Object", SHIM_ENTITY);

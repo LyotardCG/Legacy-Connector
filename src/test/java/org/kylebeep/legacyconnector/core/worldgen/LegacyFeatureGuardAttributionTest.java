@@ -25,6 +25,17 @@ class LegacyFeatureGuardAttributionTest {
     }
 
     @Test
+    void theLayersOwnCodeInsideAFeatureIsNamedAndBelowItIsNot() {
+        StackTraceElement placing = frame("minecraft", "net.minecraft.world.level.levelgen.feature.ConfiguredFeature");
+        RuntimeException inside = new RuntimeException("an ore's target");
+        inside.setStackTrace(new StackTraceElement[] {frame("legacyconnector", "a.Target"), frame("minecraft", "d.OreFeature"), placing});
+        assertEquals("legacyconnector", LegacyFeatureGuard.layerIn(inside));
+        RuntimeException below = new RuntimeException("vanilla bug");
+        below.setStackTrace(new StackTraceElement[] {frame("minecraft", "d.OreFeature"), placing, frame("legacyconnector", "a.Generator")});
+        assertNull(LegacyFeatureGuard.layerIn(below));
+    }
+
+    @Test
     void aFailureWithNoHostedModFrameIsNotTheLayersToSwallow() {
         RuntimeException e = new RuntimeException("vanilla bug");
         e.setStackTrace(new StackTraceElement[] {frame("minecraft", "d.Feature"), frame(null, "e.Unnamed")});

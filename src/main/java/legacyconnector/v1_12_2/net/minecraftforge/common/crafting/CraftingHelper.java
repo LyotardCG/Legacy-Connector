@@ -9,6 +9,7 @@ import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.item.crafting.Ingredient;
 import legacyconnector.v1_12_2.net.minecraft.util.NonNullList;
 import legacyconnector.v1_12_2.net.minecraftforge.oredict.OreIngredient;
+import org.kylebeep.legacyconnector.util.Declared;
 
 public class CraftingHelper {
     /** A parsed shaped-recipe description. */
@@ -21,12 +22,16 @@ public class CraftingHelper {
 
     public static Ingredient getIngredient(Object obj) {
         if (obj instanceof Ingredient i) return i;
-        if (obj instanceof ItemStack s) return s.isEmpty() ? Ingredient.EMPTY : Ingredient.fromStacks(s);
+        if (obj instanceof ItemStack given) {
+            ItemStack s = org.kylebeep.legacyconnector.v1_10_2.bridge.ZeroSizeStacks1102.ingredient(given);
+            return s.isEmpty() ? Ingredient.EMPTY : Ingredient.fromStacks(s);
+        }
         if (obj instanceof Item item) return Ingredient.fromItem(item);
         if (obj instanceof Block block) return Ingredient.fromBlock(block);
         if (obj instanceof String ore) return new OreIngredient(ore);
         if (obj instanceof List<?> list) {
-            ItemStack[] stacks = list.stream().filter(e -> e instanceof ItemStack).map(e -> (ItemStack) e).toArray(ItemStack[]::new);
+            ItemStack[] stacks = list.stream().filter(e -> e instanceof ItemStack)
+                    .map(e -> org.kylebeep.legacyconnector.v1_10_2.bridge.ZeroSizeStacks1102.ingredient((ItemStack) e)).toArray(ItemStack[]::new);
             return Ingredient.fromStacks(stacks);
         }
         return Ingredient.EMPTY;
@@ -74,9 +79,7 @@ public class CraftingHelper {
 
     public static ItemStack getItemStackBasic(com.google.gson.JsonObject json, JsonContext context) {
         String itemName = legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getString(json, "item");
-        // Forge resolves names relative to the owning recipe's mod and uses the non-defaulted
-        // registry. Item.REGISTRY returns AIR for an unknown key, silently producing an empty
-        // recipe result and concealing a missing or misqualified item.
+        // Forge resolves names relative to the owning recipe's mod; an unknown one is an error, not an empty result.
         if (context != null) itemName = context.appendModId(itemName);
         Item item = legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.ForgeRegistries.ITEMS
                 .getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(itemName));
@@ -114,9 +117,17 @@ public class CraftingHelper {
     public static Ingredient getIngredient(com.google.gson.JsonElement json, JsonContext context) {
         if (json == null || json.isJsonNull()) throw new com.google.gson.JsonSyntaxException("Json cannot be null");
         if (json.isJsonArray()) {
-            java.util.ArrayList<ItemStack> stacks = new java.util.ArrayList<>();
-            for (com.google.gson.JsonElement e : json.getAsJsonArray()) stacks.addAll(java.util.Arrays.asList(getIngredient(e, context).getMatchingStacks()));
-            return Ingredient.fromStacks(stacks.toArray(new ItemStack[0]));
+            // the plain ones become one, after the others: an ore name, a stack with NBT or a mod's own kind keeps its way of matching
+            java.util.ArrayList<Ingredient> parts = new java.util.ArrayList<>();
+            java.util.ArrayList<ItemStack> plain = new java.util.ArrayList<>();
+            for (com.google.gson.JsonElement e : json.getAsJsonArray()) {
+                Ingredient part = getIngredient(e, context);
+                if (part.getClass() == Ingredient.class) plain.addAll(java.util.Arrays.asList(part.getMatchingStacks()));
+                else parts.add(part);
+            }
+            if (!plain.isEmpty()) parts.add(Ingredient.fromStacks(plain.toArray(new ItemStack[0])));
+            if (parts.isEmpty()) throw new com.google.gson.JsonSyntaxException("Item array cannot be empty, at least one item must be defined");
+            return parts.size() == 1 ? parts.get(0) : new CompoundIngredient(parts);
         }
         if (!json.isJsonObject()) throw new com.google.gson.JsonSyntaxException("Expected ingredient to be a object or array of objects");
         com.google.gson.JsonObject obj = json.getAsJsonObject();
@@ -204,7 +215,7 @@ public class CraftingHelper {
                 com.google.gson.JsonObject root = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
                 if (!root.has(kind) || !root.getAsJsonObject(kind).has(name)) return null;
                 String className = root.getAsJsonObject(kind).get(name).getAsString();
-                return Class.forName(className, true, loader).getDeclaredConstructor().newInstance();
+                return Declared.constructor(Class.forName(className, true, loader)).newInstance();
             }
         } catch (java.io.IOException | ReflectiveOperationException | RuntimeException | LinkageError e) {
             return null;

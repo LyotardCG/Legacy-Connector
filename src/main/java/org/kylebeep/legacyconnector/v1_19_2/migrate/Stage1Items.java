@@ -21,11 +21,12 @@ public final class Stage1Items {
         return !a.isEmpty() && !b.isEmpty() && a.is(b.getItem());
     }
 
-    /** {@code ItemStack.tagMatches(a, b)}: both empty, or the same data (the 1.19.2 tag is the component patch now). */
+    /** {@code ItemStack.tagMatches(a, b)}: both empty, or the same data (the 1.19.2 tag is the component patch now) and the same attached capabilities. */
     public static boolean tagMatches(ItemStack a, ItemStack b) {
         if (a.isEmpty() && b.isEmpty()) return true;
         if (a.isEmpty() || b.isEmpty()) return false;
-        return Objects.equals(a.getComponentsPatch(), b.getComponentsPatch());
+        Boolean same = legacyconnector.v1_20_1.Caps1201.sameStack(a, b);
+        return same != null ? same : Objects.equals(a.getComponentsPatch(), b.getComponentsPatch());
     }
 
     /** {@code new MenuType<>(supplier)}: 1.19.3 added the feature flags a menu type needs; a 1.19.2 menu was always enabled (vanilla flags). */

@@ -7,6 +7,7 @@ import java.util.Map;
 import legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureType;
 import legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState;
 import legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /** 1.12.2 biome: its properties, surface blocks, decorator and spawn lists (mod biomes are data for the legacy world generators). */
 public class Biome extends IForgeRegistryEntry.Impl<Biome> {
@@ -84,7 +85,7 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
     /** The temperature the biome was made with: a mod that writes the field later (seasons) moves the modern biome by the difference. */
     private float mcc$ownTemperature;
     private float rainfall;
-    private final int waterColor;
+    private int waterColor;
     private boolean enableSnow;
     private boolean enableRain;
     public IBlockState topBlock;
@@ -136,7 +137,49 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
     /** 1.8's constructor claimed the numeric id ({@code biomeList[id] = this}); getBiomeForId and getIdForBiome answer it. */
     public Biome(int id, boolean register) {
         this(new BiomeProperties("Unnamed"));
+        this.mcc$owner18 = legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry.Impl.mcc$activeModId();
         if (register) mcc$claim(id);
+    }
+
+    /** The mod whose code ran a 1.8-style constructor (the namespace of the name {@link #mcc$registerNumbered} makes), null for a 1.9+ biome. */
+    private String mcc$owner18;
+
+    /**
+     * 1.8 had no biome registry by name: a biome was registered once {@code biomeList[id]} held it. After every mod's postInit those biomes get a
+     * registry name made of the mod's id and their biome name, so they are generated, placed and looked up like any 1.12 biome. A biome that never
+     * got a number stays unregistered (its mod turned it off), one a mod named itself is left alone.
+     */
+    public static void mcc$registerNumbered() {
+        java.util.Map<Biome, Integer> numbered = new java.util.LinkedHashMap<>();
+        synchronized (MCC_BY_ID) {
+            mcc$syncArray();
+            for (int i = 0; i < 256; i++) {
+                Biome b = MCC_CLAIMED[i] != null ? MCC_CLAIMED[i] : mcc$arrayOut ? MCC_ARRAY[i] : null;
+                if (b != null && b.mcc$owner18 != null && b.getRegistryName() == null) numbered.putIfAbsent(b, i);
+            }
+        }
+        int done = 0;
+        for (var e : numbered.entrySet()) {
+            Biome b = e.getKey();
+            var registry = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.BIOMES;
+            var name = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(b.mcc$owner18.toLowerCase(java.util.Locale.ROOT), mcc$path18(b.biomeName, e.getValue()));
+            if (registry.containsKey(name)) name = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(name.getNamespace(), name.getPath() + "_" + e.getValue());
+            try {
+                b.setRegistryName(name);
+                registry.register(b);
+                getIdForBiome(b);
+                done++;
+            } catch (RuntimeException | LinkageError ex) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Biomes").warn("The 1.8 biome {} (id {}) could not be registered: {}", name, e.getValue(), ex.toString());
+            }
+        }
+        if (done > 0) org.slf4j.LoggerFactory.getLogger("LegacyConnector/Biomes").info("1.8 biomes registered by name: {}", done);
+    }
+
+    /** "Cherry Blossom Grove" as {@code cherry_blossom_grove}; a biome without a name goes by its number. */
+    static String mcc$path18(String biomeName, int id) {
+        String path = biomeName == null ? "" : biomeName.toLowerCase(java.util.Locale.ROOT).replace("'", "").replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", "");
+        return path.isEmpty() || path.equals("unnamed") ? "biome_" + id : path;
     }
 
     /** The numeric id a 1.8-style constructor asked for. */
@@ -202,7 +245,21 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
         return this;
     }
 
+    /** Phantom, 1.8: the biome's colour on biome maps; redirected to {@link #mcc$get$color}. */
+    @Deprecated
+    public int color;
+    private int mcc$color = -1;
+
+    public static int mcc$get$color(Biome b) {
+        return b.mcc$color != -1 ? b.mcc$color : org.kylebeep.legacyconnector.v1_8_9.bridge.BiomeColors189.vanilla(b);
+    }
+
+    public static void mcc$set$color(Biome b, int color) {
+        b.mcc$color = color;
+    }
+
     public Biome setColor(int color) {
+        this.mcc$color = color;
         return this;
     }
 
@@ -256,6 +313,7 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
             spawnableCaveCreatureList.add(new SpawnListEntry(legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityBat.class, 10, 8, 8));
             spawnableWaterCreatureList.add(new SpawnListEntry(legacyconnector.v1_12_2.net.minecraft.entity.passive.EntitySquid.class, 10, 4, 4));
         }
+        addDefaultFlowers();
     }
 
     /**
@@ -269,6 +327,27 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
         if (biome.getRegistryName() == null) biome.setRegistryName(key);
         var registry = legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.ForgeRegistries.BIOMES;
         if (!registry.containsKey(key)) registry.register(biome);
+    }
+
+    /** A vanilla biome's climate as 1.12.2 made it (null for a mod's biome), to tell what a mod changed later. */
+    private org.kylebeep.legacyconnector.core.worldgen.LegacyClimate mcc$climateBase;
+
+    /** Gives a vanilla biome its 1.12.2 climate. */
+    public void mcc$vanillaClimate(org.kylebeep.legacyconnector.core.worldgen.LegacyClimate climate) {
+        this.temperature = climate.temperature();
+        this.rainfall = climate.rainfall();
+        this.enableSnow = climate.snow();
+        this.enableRain = climate.rain();
+        this.waterColor = climate.water();
+        this.mcc$climateBase = climate;
+    }
+
+    /**
+     * What mods wrote into the climate fields of this vanilla biome (1.8.9's public fields and setters; reflection or an access transformer later), or null.
+     */
+    public org.kylebeep.legacyconnector.core.worldgen.LegacyClimate.Change mcc$climateChange() {
+        return mcc$climateBase == null ? null : mcc$climateBase.changeTo(
+                new org.kylebeep.legacyconnector.core.worldgen.LegacyClimate(temperature, rainfall, enableSnow, enableRain, waterColor));
     }
 
     public BiomeDecorator createBiomeDecorator() {
@@ -306,8 +385,9 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
         return rainfall;
     }
 
+    /** As Forge patched it: through {@link #getWaterColorMultiplier}. */
     public int getWaterColor() {
-        return waterColor;
+        return getWaterColorMultiplier();
     }
 
     public boolean getEnableSnow() {
@@ -538,33 +618,57 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
     public int getGrassColorAtPos(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
         double t = Math.max(0.0D, Math.min(1.0D, getTemperature(pos)));
         double r = Math.max(0.0D, Math.min(1.0D, getRainfall()));
-        return getModdedBiomeGrassColor(legacyconnector.v1_12_2.net.minecraft.world.ColorizerGrass.getGrassColor(t, r));
+        int color = legacyconnector.v1_12_2.net.minecraft.world.ColorizerGrass.getGrassColor(t, r);
+        if (mcc$ownColours == 'S') color = BiomeSwamp.mcc$grass(pos);
+        else if (mcc$ownColours == 'M') color = 9470285;
+        color = getModdedBiomeGrassColor(color);
+        return mcc$ownColours == 'R' ? BiomeForest.mcc$roofed(color) : color;
+    }
+
+    /** The game's own swamps ('S'), roofed forests ('R') and mesas ('M'), plain objects of this class here: their 1.12.2 classes had their own colours. */
+    private char mcc$ownColours;
+
+    /** Tells a biome of the game the colours of its 1.12.2 class, by its field in {@code Biomes}. */
+    public void mcc$ownColours(String field) {
+        this.mcc$ownColours = field.endsWith("SWAMPLAND") ? 'S' : field.endsWith("ROOFED_FOREST") ? 'R' : field.contains("MESA") ? 'M' : 0;
+    }
+
+    /** The modern grass modifier that does per block what this biome's 1.12.2 class did, or null; {@code own}: the mod's class answers the colour itself. */
+    public String mcc$grassModifier(boolean own) {
+        return null;
     }
 
     public int getFoliageColorAtPos(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
         double t = Math.max(0.0D, Math.min(1.0D, getTemperature(pos)));
         double r = Math.max(0.0D, Math.min(1.0D, getRainfall()));
-        return getModdedBiomeFoliageColor(legacyconnector.v1_12_2.net.minecraft.world.ColorizerFoliage.getFoliageColor(t, r));
+        int color = legacyconnector.v1_12_2.net.minecraft.world.ColorizerFoliage.getFoliageColor(t, r);
+        if (mcc$ownColours == 'S') color = 6975545;
+        else if (mcc$ownColours == 'M') color = 10387789;
+        return getModdedBiomeFoliageColor(color);
     }
 
-    /** A colour after the mods' handlers of its event. */
-    public static int mcc$color(legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.BiomeEvent.BiomeColor event) {
+    /** Forge: the grass colour after {@code BiomeEvent.GetGrassColor} handlers. */
+    public int getModdedBiomeGrassColor(int original) {
+        if (org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.probing()) return original;
+        var event = new legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.BiomeEvent.GetGrassColor(this, original);
         legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
         return event.getNewColor();
     }
 
-    /** Forge: the colour after {@code BiomeEvent.GetGrassColor} handlers. */
-    public int getModdedBiomeGrassColor(int original) {
-        return mcc$color(new legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.BiomeEvent.GetGrassColor(this, original));
-    }
-
-    /** Forge: the colour after {@code BiomeEvent.GetFoliageColor} handlers. */
+    /** Forge: the foliage colour after {@code BiomeEvent.GetFoliageColor} handlers. */
     public int getModdedBiomeFoliageColor(int original) {
-        return mcc$color(new legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.BiomeEvent.GetFoliageColor(this, original));
+        if (org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.probing()) return original;
+        var event = new legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.BiomeEvent.GetFoliageColor(this, original);
+        legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
+        return event.getNewColor();
     }
 
+    /** Forge: the water tint after {@code BiomeEvent.GetWaterColor} handlers. */
     public int getWaterColorMultiplier() {
-        return mcc$color(new legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.BiomeEvent.GetWaterColor(this, getWaterColor()));
+        if (org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.probing()) return waterColor;
+        var event = new legacyconnector.v1_12_2.net.minecraftforge.event.terraingen.BiomeEvent.GetWaterColor(this, waterColor);
+        legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
+        return event.getNewColor();
     }
 
     public BiomeDecorator getModdedBiomeDecorator(BiomeDecorator original) {
@@ -592,17 +696,32 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
 
     // ------------------------------------------------------------------ flowers
 
+    /** The flowers a biome starts with; a subclass answers its own (the constructor asks last). */
+    public void addDefaultFlowers() {
+        addFlower(mcc$flower(net.minecraft.world.level.block.Blocks.DANDELION), 20);
+        addFlower(mcc$flower(net.minecraft.world.level.block.Blocks.POPPY), 10);
+    }
+
+    static IBlockState mcc$flower(net.minecraft.world.level.block.Block flower) {
+        try {
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(flower.defaultBlockState());
+        } catch (RuntimeException | LinkageError e) {
+            return null; // a biome made before the blocks can be: planting skips the entry
+        }
+    }
+
     public void addFlower(IBlockState state, int weight) {
         flowers.add(new FlowerEntry(state, weight));
     }
 
-    /** Places a flower (bonemeal on grass): a weighted pick from {@link #flowers}, else a dandelion. */
+    /** Places a flower (bonemeal on grass): a weighted pick from {@link #flowers}, where it can stay; a biome without flowers has none to place. */
     public void plantFlower(legacyconnector.v1_12_2.net.minecraft.world.World world, java.util.Random rand, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
         List<FlowerEntry> entries = new ArrayList<>();
         for (Object o : flowers) if (o instanceof FlowerEntry f) entries.add(f);
-        IBlockState state = entries.isEmpty() ? mcc$state("yellow_flower")
-                : legacyconnector.v1_12_2.net.minecraft.util.WeightedRandom.getRandomItem(rand, entries).state;
-        if (state != null && world.isAirBlock(pos)) world.setBlockState(pos, state, 3);
+        if (entries.isEmpty()) return;
+        IBlockState state = legacyconnector.v1_12_2.net.minecraft.util.WeightedRandom.getRandomItem(rand, entries).state;
+        if (state == null || state.getBlock() instanceof legacyconnector.v1_12_2.net.minecraft.block.BlockBush b && !b.canBlockStay(world, pos, state)) return;
+        world.setBlockState(pos, state, 3);
     }
 
     /** Forge's weighted flower entry. */
@@ -702,7 +821,7 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
 
         /** A new entity of the entry's class, made with its (World) constructor as 1.12 did (Forge's factory hook). */
         public legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving newInstance(legacyconnector.v1_12_2.net.minecraft.world.World world) throws Exception {
-            return (legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving) entityClass.getConstructor(legacyconnector.v1_12_2.net.minecraft.world.World.class)
+            return (legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving) Declared.publicConstructor(entityClass, legacyconnector.v1_12_2.net.minecraft.world.World.class)
                     .newInstance(world);
         }
 

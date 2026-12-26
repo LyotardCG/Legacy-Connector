@@ -5,6 +5,7 @@ import legacyconnector.vb1_7_3.net.minecraft.world.World;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.level.Level;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /** Shared tracked host for Beta arrows and thrown projectiles; the mod owns server physics and impacts. */
 public final class LegacyB173Arrow extends Arrow {
@@ -21,7 +22,7 @@ public final class LegacyB173Arrow extends Arrow {
     public net.minecraft.world.item.ItemStack sprite() { return entityData.get(SPRITE); }
     public boolean isThrown() { return getType()==org.kylebeep.legacyconnector.LegacyConnector.BETA_THROWN.get(); }
     private static boolean heading(Class<?> type,String name) {
-        try { type.getMethod(name,double.class,double.class,double.class,float.class,float.class);return true; }
+        try { Declared.publicMethod(type, name,double.class,double.class,double.class,float.class,float.class);return true; }
         catch(NoSuchMethodException e) { return false; }
     }
     public static boolean supports(Class<?> type) {
@@ -29,7 +30,7 @@ public final class LegacyB173Arrow extends Arrow {
     }
     private static java.lang.reflect.Field shooterField(Class<?> type) {
         java.lang.reflect.Field candidate=null;
-        for(Class<?> c=type;c!=null && c!=Entity.class;c=c.getSuperclass())for(var field:c.getDeclaredFields()) {
+        for(Class<?> c=type;c!=null && c!=Entity.class;c=c.getSuperclass())for(var field:Declared.fields(c)) {
             if(java.lang.reflect.Modifier.isStatic(field.getModifiers()) || !Entity.class.isAssignableFrom(field.getType()))continue;
             if(field.getName().equals("owner") || field.getName().equals("thrower")) { field.setAccessible(true);return field; }
             if(legacyconnector.vb1_7_3.net.minecraft.entity.LivingEntity.class.isAssignableFrom(field.getType())) {
@@ -126,7 +127,7 @@ public final class LegacyB173Arrow extends Arrow {
         try {
             Class<?> type=savedType(tag.getString("betaClass"));
             if (type != null) {
-                legacy=(Entity)type.getConstructor(World.class).newInstance(World.mcc$wrap(level()));
+                legacy=(Entity)Declared.publicConstructor(type, World.class).newInstance(World.mcc$wrap(level()));
                 legacy.mcc$modern=this;
                 legacy.setPositionAndAngles(getX(),getY(),getZ(),getYRot(),getXRot());
                 legacy.velocityX=getDeltaMovement().x;legacy.velocityY=getDeltaMovement().y;legacy.velocityZ=getDeltaMovement().z;

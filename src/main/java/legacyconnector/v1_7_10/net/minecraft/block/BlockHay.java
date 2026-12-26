@@ -12,8 +12,6 @@ public class BlockHay extends BlockRotatedPillar {
 
     public BlockHay() {
         super(Material.grass);
-        setHardness(0.5F);
-        setStepSound(soundTypeGrass);
         setCreativeTab(legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs.tabBlock);
     }
 

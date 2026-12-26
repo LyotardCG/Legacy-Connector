@@ -19,6 +19,8 @@ public final class LegacySounds1122 {
      * While a sound plays the sound manager holds the instance, which holds the key, so the entry stays exactly that long.
      */
     private static final Map<ISound, java.lang.ref.WeakReference<SoundInstance>> PLAYING = new WeakHashMap<>();
+    /** A mod paused all sounds. Kept here: the legacy sound manager has one boolean ({@code loaded}), and mods look it up by its type. */
+    public static boolean paused;
     /** A freshly started sound is not active in the engine until its channel is acquired; legacy mods ask isSoundPlaying right after, and start another one. */
     private static final long START_GRACE_NANOS = 750_000_000L;
     private static final Map<SoundInstance, Long> STARTED = new WeakHashMap<>();
@@ -36,7 +38,7 @@ public final class LegacySounds1122 {
     /** The modern instance for a legacy sound (made and remembered here); null for a sound without a name. */
     public static SoundInstance instance(ISound sound) {
         if (sound == null || sound.getSoundLocation() == null) return null;
-        var id = sound.getSoundLocation().mcc$modern();
+        var id = org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.soundId(sound.getSoundLocation().mcc$modern());
         net.minecraft.client.resources.sounds.Sound entry = fixedEntry(sound, id);
         SoundInstance instance;
         if (sound instanceof ITickableSound tickable) {
@@ -109,7 +111,7 @@ public final class LegacySounds1122 {
         synchronized (PLAYING) {
             for (var e : PLAYING.entrySet()) if (e.getValue().get() == instance) return e.getKey();
         }
-        var id = instance.getLocation();
+        var id = org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.legacySoundId(instance.getLocation());
         legacyconnector.v1_12_2.net.minecraft.util.SoundCategory category;
         try {
             category = legacyconnector.v1_12_2.net.minecraft.util.SoundCategory.valueOf(instance.getSource().name());
@@ -158,10 +160,66 @@ public final class LegacySounds1122 {
         synchronized (PLAYING) {
             for (var e : PLAYING.entrySet()) {
                 var value = e.getValue().get();
-                if (value != null && manager.isActive(value)) out.put(e.getKey(), Integer.toHexString(System.identityHashCode(value)));
+                if (value != null && manager.isActive(value)) out.put(e.getKey(), sourceName(value));
             }
         }
         return out;
+    }
+
+    /** Every legacy sound the engine was given and that is still held, with its modern instance. */
+    private static Map<ISound, SoundInstance> given() {
+        Map<ISound, SoundInstance> out = new java.util.LinkedHashMap<>();
+        synchronized (PLAYING) {
+            for (var e : PLAYING.entrySet()) {
+                var value = e.getValue().get();
+                if (value != null) out.put(e.getKey(), value);
+            }
+        }
+        return out;
+    }
+
+    /** 1.12's {@code delayedSounds}: the legacy sounds that wait for their start (a live view, see {@link org.kylebeep.legacyconnector.core.client.DelayedSounds}). */
+    public static Map<ISound, Integer> delayed() {
+        return new org.kylebeep.legacyconnector.core.client.DelayedSounds<>(LegacySounds1122::given, LegacySounds1122::instance);
+    }
+
+    /** 1.12's {@code playingSoundsStopTime}: the engine tick before which a sound of {@link #playing()} is not taken for ended, by source name. A snapshot. */
+    public static Map<String, Integer> stopTimes() {
+        Map<String, Integer> out = new java.util.HashMap<>();
+        var ticks = org.kylebeep.legacyconnector.core.client.DelayedSounds.engineTicks("soundDeleteTime");
+        for (SoundInstance instance : given().values()) {
+            // the engine may play the sound as its wrapper (SoundEngineWrappedSoundMixin)
+            Integer tick = ticks.get(org.kylebeep.legacyconnector.v1_7_10.client.LegacyAttenuation.playing(instance));
+            if (tick != null) out.put(sourceName(instance), tick);
+        }
+        return out;
+    }
+
+    private static String sourceName(SoundInstance sound) {
+        return Integer.toHexString(System.identityHashCode(sound));
+    }
+
+    /**
+     * Sets the pitch of a sound of {@link #playing()} by its source name (1.12's {@code sndSystem.setPitch(channel, pitch)}). False when no legacy sound has
+     * that name.
+     */
+    public static boolean setPitch(String source, float pitch) {
+        SoundInstance found = null;
+        synchronized (PLAYING) {
+            for (var ref : PLAYING.values()) {
+                var value = ref.get();
+                if (value != null && sourceName(value).equals(source)) found = value;
+            }
+        }
+        if (found == null) return false;
+        Object engine = Fields1122.get(net.minecraft.client.sounds.SoundManager.class, Minecraft.getInstance().getSoundManager(), "soundEngine");
+        if (engine != null && Fields1122.get(net.minecraft.client.sounds.SoundEngine.class, engine, "instanceToChannel") instanceof Map<?, ?> channels
+                // the engine may play the sound as its wrapper (SoundEngineWrappedSoundMixin)
+                && channels.get(org.kylebeep.legacyconnector.v1_7_10.client.LegacyAttenuation.playing(found))
+                        instanceof net.minecraft.client.sounds.ChannelAccess.ChannelHandle channel) {
+            channel.execute(c -> c.setPitch(pitch));
+        }
+        return true;
     }
 
     public static void stop(ISound sound) {

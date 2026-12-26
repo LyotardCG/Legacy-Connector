@@ -50,7 +50,6 @@ public class PotionHelper {
         potionAmplifiers.put(Potion.heal.getId(), "5");
         potionAmplifiers.put(Potion.resistance.getId(), "5");
         potionAmplifiers.put(Potion.poison.getId(), "5");
-        potionAmplifiers.put(Potion.jump.getId(), "5");
     }
 
     public static boolean checkFlag(int meta, int bit) {
@@ -113,10 +112,11 @@ public class PotionHelper {
         return (int) (r / total * 255.0F) << 16 | (int) (g / total * 255.0F) << 8 | (int) (b / total * 255.0F);
     }
 
-    public static List getPotionEffects(int meta, boolean splash) {
+    /** @param all also those a mod marked with {@code setPotionUsable}, which the original leaves out otherwise */
+    public static List getPotionEffects(int meta, boolean all) {
         List<PotionEffect> list = null;
         for (Potion potion : Potion.potionTypes) {
-            if (potion == null || splash && potion.isUsable()) continue;
+            if (potion == null || potion.isUsable() && !all) continue;
             String requirement = (String) potionRequirements.get(potion.getId());
             if (requirement == null) continue;
             int level = parse(requirement, 0, requirement.length(), meta);
@@ -137,7 +137,9 @@ public class PotionHelper {
                 if ((meta & 16384) != 0) duration = (int) Math.round(duration * 0.75D + 0.5D);
             }
             if (list == null) list = new ArrayList<>();
-            list.add(new PotionEffect(potion.getId(), duration, amplifier));
+            PotionEffect effect = new PotionEffect(potion.getId(), duration, amplifier);
+            if ((meta & 16384) != 0) effect.setSplashPotion(true);
+            list.add(effect);
         }
         return list;
     }

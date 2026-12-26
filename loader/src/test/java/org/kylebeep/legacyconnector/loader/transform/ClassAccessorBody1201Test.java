@@ -73,6 +73,22 @@ class ClassAccessorBody1201Test {
         assertEquals("tagLoaderName", call(name).name);
     }
 
+    /** 1.18.2 and later read it too: a script mod names its tag events after the folder ("tags.items"). */
+    @Test
+    void theTagFolderReadsAsItsVersionNamedIt() {
+        for (String version : List.of("1.18.2", "1.19.2", "1.20.1")) {
+            ClassNode mixin = new ClassNode();
+            mixin.name = "mod/mixin/TagLoaderMixin";
+            mixin.access = Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT;
+            MethodNode dir = accessor("getDirectory", "()Ljava/lang/String;");
+            dir.invisibleAnnotations.get(0).values = new ArrayList<>(List.of("value", "directory"));
+            mixin.methods.add(dir);
+            Mixin1201.classAccessorBodies(mixin, List.of("net/minecraft/tags/TagLoader"), Mc1201Tables.forSource(version));
+            assertEquals("tagLoaderDirectory", call(dir).name, version);
+            assertTrue(call(dir).owner.endsWith("Round11Compat"), version);
+        }
+    }
+
     @Test
     void anInterfaceAccessorIsLeftToTheCallSiteRedirect() {
         ClassNode mixin = new ClassNode();

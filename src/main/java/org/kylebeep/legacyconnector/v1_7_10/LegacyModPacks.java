@@ -23,6 +23,9 @@ import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.resources.IoSupplier;
 import net.minecraftforge.event.AddPackFindersEvent;
+import org.kylebeep.legacyconnector.core.pack.GeneratedPackOrder;
+import org.kylebeep.legacyconnector.util.Declared;
+import org.kylebeep.legacyconnector.v1_7_10.client.LegacyResourcePacks;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,7 +35,7 @@ import org.slf4j.LoggerFactory;
  * sound files and sounds.json it downloads). The jar's own assets are already in the game, translated, so this pack serves
  * only what a custom pack has beyond them. It cannot list folders (legacy packs cannot either), so it serves files by name:
  * sounds.json, sounds and textures that are asked for by name. Packs mods add while running (see
- * {@code LegacyResourcePacks}) are served here as well, whole.
+ * {@code LegacyResourcePacks}) are served whole, by packs of their own: they win over the mods' files (order: {@code GeneratedPackOrder}).
  */
 public final class LegacyModPacks extends AbstractPackResources {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/ModPacks");
@@ -47,15 +50,64 @@ public final class LegacyModPacks extends AbstractPackResources {
         if (container != null && !ADDED.contains(container)) ADDED.add(container);
     }
 
-    private LegacyModPacks(String location) {
+    /** What one of these packs serves. */
+    private enum Kind {
+        /** Custom packs of mod containers. */
+        CONTAINERS("legacyconnector_mod_packs", "legacy mod packs", Pack.Position.BOTTOM),
+        /** Packs mods added at run time. */
+        ADDED(GeneratedPackOrder.ADDED_1710, "packs added by legacy mods", Pack.Position.TOP),
+        /** Packs coremods put behind the player's. */
+        FORCED(GeneratedPackOrder.FORCED_1710, "packs forced by legacy mods", Pack.Position.TOP);
+
+        final String id;
+        final String title;
+        final Pack.Position position;
+
+        Kind(String id, String title, Pack.Position position) {
+            this.id = id;
+            this.title = title;
+            this.position = position;
+        }
+
+        boolean used() {
+            if (this != FORCED) return true;
+            try {
+                return org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesClient.RESOURCE_PACKS_FORCED.listed();
+            } catch (RuntimeException | LinkageError e) {
+                return false;
+            }
+        }
+
+        List<IResourcePack> added() {
+            return this == ADDED ? LegacyResourcePacks.behindPlayers() : this == FORCED ? LegacyResourcePacks.forced() : List.of();
+        }
+    }
+
+    private final Kind kind;
+
+    private LegacyModPacks(String location, Kind kind) {
         super(location, true);
+        this.kind = kind;
     }
 
     public static void onAddPackFinders(AddPackFindersEvent event) {
         if (event.getPackType() != PackType.CLIENT_RESOURCES) return;
-        Pack pack = Pack.readMetaAndCreate("legacyconnector_mod_packs", Component.literal("Legacy Connector: legacy mod packs"), true,
-                LegacyModPacks::new, PackType.CLIENT_RESOURCES, Pack.Position.BOTTOM, PackSource.BUILT_IN);
+        for (Kind kind : Kind.values()) if (kind.used()) add(event, kind);
+    }
+
+    private static void add(AddPackFindersEvent event, Kind kind) {
+        if (kind == Kind.ADDED) askHooks();
+        Pack pack = Pack.readMetaAndCreate(kind.id, Component.literal("Legacy Connector: " + kind.title), true, name -> new LegacyModPacks(name, kind),
+                PackType.CLIENT_RESOURCES, kind.position, PackSource.BUILT_IN);
         if (pack != null) event.addRepositorySource(consumer -> consumer.accept(pack));
+    }
+
+    private static void askHooks() {
+        try {
+            LegacyResourcePacks.askHooks();
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("The resource packs of coremod hooks could not be asked for", e);
+        }
     }
 
     /** Each container's custom pack (and the plain one over its jar), made on first use. */
@@ -78,7 +130,9 @@ public final class LegacyModPacks extends AbstractPackResources {
                     || cls == legacyconnector.v1_7_10.cpw.mods.fml.client.FMLFolderResourcePack.class) continue;
             IResourcePack[] pair = PACKS.computeIfAbsent(container, c -> {
                 try {
-                    IResourcePack custom = (IResourcePack) cls.getConstructor(ModContainer.class).newInstance(c);
+                    // FML's one pack of the mod, which is also in its list
+                    IResourcePack listed = legacyconnector.v1_7_10.cpw.mods.fml.client.FMLClientHandler.instance().getResourcePackFor(c.getModId());
+                    IResourcePack custom = listed != null && listed.getClass() == cls ? listed : (IResourcePack) Declared.publicConstructor(cls, ModContainer.class).newInstance(c);
                     IResourcePack plain = c.getSource() == null ? null : c.getSource().isDirectory()
                             ? new legacyconnector.v1_7_10.cpw.mods.fml.client.FMLFolderResourcePack(c)
                             : new legacyconnector.v1_7_10.cpw.mods.fml.client.FMLFileResourcePack(c);
@@ -134,6 +188,15 @@ public final class LegacyModPacks extends AbstractPackResources {
     public IoSupplier<InputStream> getResource(PackType type, ResourceLocation location) {
         if (type != PackType.CLIENT_RESOURCES) return null;
         var legacy = new legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation(location.getNamespace(), location.getPath());
+        List<IResourcePack> added = kind.added();
+        for (int i = added.size() - 1; i >= 0; i--) { // the newest wins
+            try {
+                if (added.get(i).resourceExists(legacy)) return serve(added.get(i), legacy, location);
+            } catch (RuntimeException | LinkageError ignored) {
+                // a broken pack serves nothing
+            }
+        }
+        if (kind != Kind.CONTAINERS) return null;
         for (IResourcePack[] pair : packs()) {
             try {
                 if (!pair[0].resourceExists(legacy) || pair[1] != null && pair[1].resourceExists(legacy)) continue;
@@ -141,15 +204,6 @@ public final class LegacyModPacks extends AbstractPackResources {
                 continue;
             }
             return serve(pair[0], legacy, location);
-        }
-        // packs mods added at run time (reloadResourcePack, Minecraft.defaultResourcePacks), newest first
-        List<IResourcePack> added = org.kylebeep.legacyconnector.v1_7_10.client.LegacyResourcePacks.injected();
-        for (int i = added.size() - 1; i >= 0; i--) {
-            try {
-                if (added.get(i).resourceExists(legacy)) return serve(added.get(i), legacy, location);
-            } catch (RuntimeException | LinkageError ignored) {
-                // a broken pack serves nothing
-            }
         }
         return null;
     }
@@ -255,6 +309,10 @@ public final class LegacyModPacks extends AbstractPackResources {
     public Set<String> getNamespaces(PackType type) {
         Set<String> out = new HashSet<>();
         if (type != PackType.CLIENT_RESOURCES) return out;
+        if (kind != Kind.CONTAINERS) {
+            for (String d : LegacyResourcePacks.domains(kind.added())) if (ResourceLocation.isValidNamespace(d)) out.add(d);
+            return out;
+        }
         for (IResourcePack[] pair : packs()) {
             try {
                 Set<?> domains = pair[0].getResourceDomains();
@@ -264,9 +322,6 @@ public final class LegacyModPacks extends AbstractPackResources {
             } catch (RuntimeException | LinkageError ignored) {
                 // a broken pack serves nothing
             }
-        }
-        for (String d : org.kylebeep.legacyconnector.v1_7_10.client.LegacyResourcePacks.domains()) {
-            if (ResourceLocation.isValidNamespace(d)) out.add(d);
         }
         return out;
     }

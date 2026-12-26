@@ -48,6 +48,53 @@ class Dimensions1165Test {
         assertSame(FuzzyOffsetBiomeZoomer1171.INSTANCE, DimensionTypes1165.biomeZoomer(plain));
     }
 
+    /** The nether is written only when a mod's hook answers a generator of its own (BYG), not for the game's; a hook that throws loses its dimension only. */
+    @Test
+    void theNetherIsWrittenOnlyWithAModsGenerator() {
+        var lookup = net.minecraft.data.registries.VanillaRegistries.createLookup();
+        var key = net.minecraft.world.level.dimension.LevelStem.NETHER;
+        var type = net.minecraft.world.level.dimension.BuiltinDimensionTypes.NETHER;
+        var settings = new net.minecraft.core.MappedRegistry<>(net.minecraft.core.registries.Registries.NOISE_SETTINGS, com.mojang.serialization.Lifecycle.stable());
+        lookup.lookupOrThrow(net.minecraft.core.registries.Registries.NOISE_SETTINGS).listElements()
+                .forEach(h -> settings.register(h.key(), h.value(), net.minecraft.core.RegistrationInfo.BUILT_IN));
+        var biomes = new net.minecraft.core.MappedRegistry<>(net.minecraft.core.registries.Registries.BIOME, com.mojang.serialization.Lifecycle.stable());
+        lookup.lookupOrThrow(net.minecraft.core.registries.Registries.BIOME).listElements()
+                .forEach(h -> biomes.register(h.key(), h.value(), net.minecraft.core.RegistrationInfo.BUILT_IN));
+        var stems = new net.minecraft.core.MappedRegistry<>(net.minecraft.core.registries.Registries.LEVEL_STEM, com.mojang.serialization.Lifecycle.stable());
+        ModDimensions1165.replaced(stems, key, type, () -> DimensionTypes1165.defaultNetherGenerator(biomes, settings, 5L));
+        ModDimensions1165.replaced(stems, net.minecraft.world.level.dimension.LevelStem.END, net.minecraft.world.level.dimension.BuiltinDimensionTypes.END,
+                () -> DimensionTypes1165.defaultEndGenerator(biomes, settings, 5L));
+        ModDimensions1165.replaced(stems, key, type, () -> {
+            throw new IllegalStateException("a mod's hook");
+        });
+        assertEquals(0, stems.size());
+        var own = new net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator(new net.minecraft.world.level.biome.FixedBiomeSource(
+                biomes.getHolderOrThrow(net.minecraft.world.level.biome.Biomes.WARPED_FOREST)),
+                settings.getHolderOrThrow(net.minecraft.world.level.levelgen.NoiseGeneratorSettings.NETHER));
+        ModDimensions1165.replaced(stems, key, type, () -> own);
+        assertSame(own, stems.getOrThrow(key).generator());
+        assertEquals(type, stems.getOrThrow(key).type().unwrapKey().orElseThrow());
+    }
+
+    /** While the data is written the built-in registries hold mods' entries alone; the generators name the game's biomes and settings. */
+    @Test
+    void theGamesEntriesAreThereBeforeAWorldIs() {
+        var end = net.minecraft.world.level.biome.Biomes.THE_END;
+        var mods = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.BIOME, ResourceLocation.fromNamespaceAndPath("dimtest", "own"));
+        var biomes = new net.minecraft.core.MappedRegistry<Biome>(net.minecraft.core.registries.Registries.BIOME, com.mojang.serialization.Lifecycle.stable());
+        Biome own = net.minecraft.data.registries.VanillaRegistries.createLookup().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME).getOrThrow(end).value();
+        biomes.register(mods, own, net.minecraft.core.RegistrationInfo.BUILT_IN);
+        var all = ModDimensions1165.withGames(biomes, end);
+        assertSame(own, all.get(mods));
+        assertTrue(all.containsKey(end) && all.containsKey(net.minecraft.world.level.biome.Biomes.NETHER_WASTES));
+        assertSame(all, ModDimensions1165.withGames(all, end), "a world's registry is taken as it is");
+        var none = new net.minecraft.core.MappedRegistry<net.minecraft.world.level.levelgen.NoiseGeneratorSettings>(net.minecraft.core.registries.Registries.NOISE_SETTINGS,
+                com.mojang.serialization.Lifecycle.stable());
+        var settings = ModDimensions1165.withGames(none, net.minecraft.world.level.levelgen.NoiseGeneratorSettings.END);
+        assertTrue(DimensionTypes1165.isGamesOwn(DimensionTypes1165.defaultNetherGenerator(all, settings, 5L)));
+        assertTrue(DimensionTypes1165.isGamesOwn(DimensionTypes1165.defaultEndGenerator(all, settings, 5L)));
+    }
+
     @Test
     void zoomersAnswerAs116() {
         var biomes = net.minecraft.data.registries.VanillaRegistries.createLookup().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME);

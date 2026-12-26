@@ -129,7 +129,26 @@ public enum LegacyVersion {
      * Mojang's 1.15.2 names ({@code transform.Mcp1165Names.get("1.15.2")}), then it is translated in place as a {@link #V1_20_1} jar with forward stage A0
      * ({@code legacyconnector/forward/1.15.2/}: 1.15.2 to 1.16.5) in front of stages A1, A2, B, C and D ({@link Mc1152Jars}). Last, so the other versions keep their ordinals.
      */
-    V1_15_2("1.15.2", "legacyconnector/v1_20_1/", "legacyconnector_synth/v1_20_1/");
+    V1_15_2("1.15.2", "legacyconnector/v1_20_1/", "legacyconnector_synth/v1_20_1/"),
+    /**
+     * Minecraft 1.14.4 (Forge 28; Forge 25 to 28 jars), a SOURCE version only, one stage in front of {@link #V1_15_2}: the jar's MCP class names and ids are renamed to
+     * Mojang's 1.14.4 names ({@code transform.Mcp1165Names.get("1.14.4")}), then it is translated in place as a {@link #V1_20_1} jar with forward stage Z0
+     * ({@code legacyconnector/forward/1.14.4/}: 1.14.4 to 1.15.2) in front of stages A0 to D ({@link Mc1144Jars}). Last, so the other versions keep their ordinals.
+     */
+    V1_14_4("1.14.4", "legacyconnector/v1_20_1/", "legacyconnector_synth/v1_20_1/"),
+    /**
+     * Minecraft 1.1 (ModLoader, ModLoaderMP, Forge 1.x/2.x), a SOURCE version only, one release before {@link #V1_2_5} and hosted the same way: renamed to 1.4.7's obfuscation
+     * ({@code transform.Notch125To147} with the table of {@code :loader:genMappings11}) and hosted as {@link #V1_4_7} ({@link McEarlyJars}).
+     */
+    V1_1("1.1", "legacyconnector/v1_6_4/", "legacyconnector_synth/v1_4_7/"),
+    /** Minecraft 1.0.0 (and 1.0.1 server builds), a SOURCE version only, hosted like {@link #V1_1} (table of {@code :loader:genMappings10}). */
+    V1_0("1.0", "legacyconnector/v1_6_4/", "legacyconnector_synth/v1_4_7/"),
+    /**
+     * Minecraft 1.13.2 (Forge 25), a SOURCE version only, one stage in front of {@link #V1_14_4}: the jar's MCP class names and ids are renamed to Mojang's
+     * 1.14.4 names (joined through 1.14.4, {@code mapping.SrgJoin1132}), then it is translated in place as a {@link #V1_20_1} jar with forward stage Y0
+     * ({@code legacyconnector/forward/1.13.2/}: 1.13.2 to 1.14.4) in front of stages Z0 to D ({@link Mc1132Jars}). Last, so the other versions keep their ordinals.
+     */
+    V1_13_2("1.13.2", "legacyconnector/v1_20_1/", "legacyconnector_synth/v1_20_1/");
 
 
     /**
@@ -150,6 +169,7 @@ public enum LegacyVersion {
             "org/lwjgl/util/",
             "org/lwjgl/opengl/Display",
             "org/lwjgl/opengl/DisplayMode",
+            "org/lwjgl/opengl/Drawable",
             "org/lwjgl/opengl/GL11",
             "org/lwjgl/opengl/GL15",
             "org/lwjgl/opengl/PixelFormat",
@@ -188,8 +208,21 @@ public enum LegacyVersion {
     /** The family whose shim this version's jars link against (1.5.2 and 1.6.4 use the 1.7.10 one), or null when it has its own shim. */
     public LegacyVersion forward() {
         if (this == V1_11_2 || this == V1_10_2 || this == V1_9_4 || this == V1_8_9) return V1_12_2;
-        if (this == V1_19_2 || this == V1_18_2 || this == V1_17_1 || this == V1_16_5 || this == V1_15_2) return V1_20_1;
-        return this == V1_4_7 || this == V1_5_2 || this == V1_6_4 || this == V1_2_5 || this == V1_3_2 || this == V1_7_2 ? V1_7_10 : null;
+        if (this == V1_19_2 || this == V1_18_2 || this == V1_17_1 || this == V1_16_5 || this == V1_15_2 || this == V1_14_4 || this == V1_13_2) return V1_20_1;
+        return this == V1_4_7 || this == V1_5_2 || this == V1_6_4 || isNotchSource() || this == V1_7_2 ? V1_7_10 : null;
+    }
+
+    /** True for the source versions renamed to 1.4.7's obfuscation by {@code Notch125To147} and hosted as 1.4.7: 1.3.2, 1.2.5, 1.1 and 1.0. */
+    public boolean isNotchSource() {
+        return this == V1_3_2 || isPre13();
+    }
+
+    /**
+     * True for the hosted releases before Minecraft 1.3 (1.2.5, 1.1 and 1.0): client and server were separate games with obfuscations of their own (two builds of a mod,
+     * {@link Mc125Builds}), and single player had one world that was not remote ({@code transform.SingleWorldRemote}). 1.3 merged the two.
+     */
+    public boolean isPre13() {
+        return this == V1_2_5 || this == V1_1 || this == V1_0;
     }
 
     /** True for the source versions older than 1.12.2 that are translated as 1.12.2 jars with forward tables on top (1.11.2, 1.10.2). */
@@ -199,12 +232,12 @@ public enum LegacyVersion {
 
     /** True for the versions with numeric block and item ids (1.4.7, 1.5.2 and 1.6.4): they share the id facade and the notch-name handling. */
     public boolean numericIds() {
-        return this == V1_4_7 || this == V1_5_2 || this == V1_6_4 || this == V1_2_5 || this == V1_3_2;
+        return this == V1_4_7 || this == V1_5_2 || this == V1_6_4 || isNotchSource();
     }
 
     /** True when the version names Minecraft classes {@code net.minecraft.src.<Name>} (1.4.7 and earlier) and needs the {@code flat-names.tsv} relocation. */
     public boolean flatNames() {
-        return this == V1_4_7 || this == V1_2_5 || this == V1_3_2;
+        return this == V1_4_7 || isNotchSource();
     }
 
     /**
@@ -214,7 +247,7 @@ public enum LegacyVersion {
     public List<String> forwardTableIds() {
         return switch (this) {
             case V1_4_7 -> List.of(V1_6_4.id, V1_5_2.id, id);
-            case V1_2_5, V1_3_2 -> List.of(V1_6_4.id, V1_5_2.id, V1_4_7.id);
+            case V1_2_5, V1_3_2, V1_1, V1_0 -> List.of(V1_6_4.id, V1_5_2.id, V1_4_7.id);
             case V1_10_2 -> List.of(V1_11_2.id, "1.9-1.10", id); // 1.10.2 mods have every 1.11.2 delta too; "1.9-1.10" holds what 1.9.4 and 1.10.2 share (may be absent)
             case V1_5_2 -> List.of(V1_6_4.id, id);
             // 1.9.4 jars pass the stages 1.9.4 -> 1.10.2 -> 1.11.2 -> 1.12.2: the later stages' tables first, the jar's own last (a missing folder is skipped)
@@ -256,16 +289,75 @@ public enum LegacyVersion {
     }
 
     /** API packages of bridged legacy libraries (see {@link LibraryBridges}); relocated into the shim like Forge. */
-    private static volatile List<String> bridgedRoots = List.of();
+    private static volatile List<BridgedRoot> bridgedRoots = List.of();
 
+    /** {@code host}: the only shim that has the API ({@link LibraryBridges.Bridge#host}), null for every one. */
+    private record BridgedRoot(String root, LegacyVersion host) {}
+
+    /** Roots that go to the shim of whatever version asks. */
     public static void setBridgedRoots(List<String> roots) {
-        bridgedRoots = List.copyOf(roots);
+        bridgedRoots = roots.stream().map(r -> new BridgedRoot(r, null)).toList();
+        hostedRoots = java.util.Map.of();
     }
 
+    /** The roots of the active bridges, each for the jars its bridge serves. */
+    public static void setBridges(List<LibraryBridges.Bridge> bridges) {
+        bridgedRoots = bridges.stream().map(b -> new BridgedRoot(b.apiRoot(), b.host())).toList();
+        hostedRoots = java.util.Map.of();
+    }
+
+    /** Per source version, the bridged API packages whose own library of that version is hosted ({@link LibraryBridges#hostedRoots}): its jars link to that library, not to the shim. */
+    private static volatile java.util.Map<LegacyVersion, List<String>> hostedRoots = java.util.Map.of();
+
+    /** Call after {@link #setBridgedRoots}, which clears them. */
+    public static void setHostedRoots(java.util.Map<LegacyVersion, List<String>> roots) {
+        hostedRoots = java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(roots));
+    }
+
+    /** The {@link #setHostedRoots} of a jar's {@link LegacyJar#sourceVersion} (empty for null). */
+    public static List<String> hostedRoots(LegacyVersion source) {
+        return source == null ? List.of() : hostedRoots.getOrDefault(source, List.of());
+    }
+
+    /** The hosted roots as part of a translation's key (a jar switched off or on changes them without changing the jars). */
+    static String hostedRootsKey() {
+        return hostedRoots.toString();
+    }
+
+    /** {@link #relocatesRoot} for a name in a jar of the source version {@code source} (null: a jar hosted as what it is). */
+    public boolean relocatesRoot(String internalName, LegacyVersion source) {
+        for (String root : hostedRoots(source)) if (matchesRoot(internalName, root)) return false;
+        return relocatesRoot(internalName);
+    }
+
+    /** Whether a name in a jar hosted as this version goes to the shim: Minecraft, Forge, and the APIs of the bridges that serve this version. */
+    public boolean relocatesRoot(String internalName) {
+        LegacyVersion family = family();
+        for (BridgedRoot b : bridgedRoots) if ((b.host == null || b.host == family) && matchesRoot(internalName, b.root)) return true;
+        return ownRoot(internalName);
+    }
+
+    /** {@link #relocatesRoot} for any version. */
     public static boolean isRelocatedRoot(String internalName) {
-        for (String root : bridgedRoots) if (matchesRoot(internalName, root)) return true;
+        for (BridgedRoot b : bridgedRoots) if (matchesRoot(internalName, b.root)) return true;
+        return ownRoot(internalName);
+    }
+
+    private static boolean ownRoot(String internalName) {
+        if (lwjgl3Util(internalName)) return false;
         for (String root : RELOCATED_ROOTS) if (matchesRoot(internalName, root)) return true;
         return false;
+    }
+
+    private static final String LWJGL_UTIL = "org/lwjgl/util/";
+    /** The packages under {@code org/lwjgl/util} of LWJGL 2's lwjgl_util jar (2.9.4). */
+    private static final java.util.Set<String> LWJGL2_UTIL = java.util.Set.of("glu", "input", "jinput", "mapped", "vector");
+
+    /** A class of a package LWJGL 2 did not have there ({@code tinyexr}): LWJGL 3, which a mod brings along and loads itself or the game has. */
+    private static boolean lwjgl3Util(String internalName) {
+        if (!internalName.startsWith(LWJGL_UTIL)) return false;
+        int end = internalName.indexOf('/', LWJGL_UTIL.length());
+        return end > 0 && !LWJGL2_UTIL.contains(internalName.substring(LWJGL_UTIL.length(), end));
     }
 
     // Exact-class roots (no trailing slash) include nested classes, not unrelated names with the same prefix.

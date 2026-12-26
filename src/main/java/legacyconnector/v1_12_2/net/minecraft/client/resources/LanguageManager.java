@@ -4,6 +4,13 @@ package legacyconnector.v1_12_2.net.minecraft.client.resources;
 public class LanguageManager implements IResourceManagerReloadListener {
     public static final LanguageManager mcc$INSTANCE = new LanguageManager();
 
+    public LanguageManager() {
+    }
+
+    /** 1.12's constructor. The game has one language manager and this is a view of it: the languages come from its packs, the language from its options. */
+    public LanguageManager(legacyconnector.v1_12_2.net.minecraft.client.resources.data.MetadataSerializer serializer, String currentLanguage) {
+    }
+
     private static net.minecraft.client.resources.language.LanguageManager modern() {
         return net.minecraft.client.Minecraft.getInstance().getLanguageManager();
     }

@@ -23,8 +23,8 @@ public final class RecordFactories1201 {
     /**
      * {@code new FoodProperties(nutrition, saturationModifier, isMeat, canAlwaysEat, fastFood, effects)} (the constructor behind 1.19.2/1.20.1's builder):
      * the saturation is nutrition x modifier x 2 as the builder computes it, a fast food eats in 0.8 s instead of 1.6 s, and each (effect, chance) pair
-     * becomes a possible effect (the effect a supplier in Forge's list, an instance in vanilla's). {@code isMeat} has no field since 1.20.5 (meat is the
-     * item tag), as for foods built with the builder.
+     * becomes a possible effect (the effect a supplier in Forge's list, an instance in vanilla's). {@code isMeat} is kept as for foods built with the
+     * builder ({@link FoodMeat1201}).
      */
     public static FoodProperties food(int nutrition, float saturationModifier, boolean isMeat, boolean canAlwaysEat, boolean fastFood, List<?> effects) {
         List<FoodProperties.PossibleEffect> out = new ArrayList<>();
@@ -39,8 +39,9 @@ public final class RecordFactories1201 {
                 out.add(new FoodProperties.PossibleEffect(effect, chance));
             }
         }
-        return new FoodProperties(nutrition, FoodConstants.saturationByModifier(nutrition, saturationModifier), canAlwaysEat, fastFood ? 0.8F : 1.6F,
+        FoodProperties food = new FoodProperties(nutrition, FoodConstants.saturationByModifier(nutrition, saturationModifier), canAlwaysEat, fastFood ? 0.8F : 1.6F,
                 Optional.empty(), List.copyOf(out));
+        return isMeat ? FoodMeat1201.mark(food) : food;
     }
 
     /** {@code new EntityFlagsPredicate(isOnFire, isCrouching, isSprinting, isSwimming, isBaby)} (null = any): 1.21.1 adds on-ground and flying, left open. */

@@ -126,6 +126,10 @@ public class Particle {
         return particleBlue;
     }
 
+    public float getAlpha() {
+        return particleAlpha;
+    }
+
     public void setMaxAge(int particleLifeTime) {
         this.particleMaxAge = particleLifeTime;
     }
@@ -168,6 +172,28 @@ public class Particle {
 
     public void setExpired() {
         this.isExpired = true;
+        this.mcc$takenOut = false;
+    }
+
+    /** Expired only because a mod took it out of one of 1.8.9's particle lists: it lives on when it is put into one again. */
+    private boolean mcc$takenOut;
+
+    public final void mcc$takeOut() {
+        setExpired();
+        this.mcc$takenOut = true;
+    }
+
+    /** @return whether it had been taken out of a list */
+    public final boolean mcc$putBack() {
+        if (!mcc$takenOut) return false;
+        mcc$takenOut = false;
+        mcc$revive();
+        return true;
+    }
+
+    /** Takes a {@link #setExpired} back: 1.8.9's particle lists, where a mod may take one out and put it back in the same go. */
+    public final void mcc$revive() {
+        this.isExpired = false;
     }
 
     protected void setSize(float particleWidth, float particleHeight) {
@@ -186,6 +212,14 @@ public class Particle {
         float f = width / 2.0F;
         float f1 = height;
         setBoundingBox(new AxisAlignedBB(x - (double) f, y, z - (double) f, x + (double) f, y + (double) f1, z + (double) f));
+    }
+
+    public boolean mcc$canCollide() {
+        return canCollide;
+    }
+
+    public void mcc$canCollide(boolean collides) {
+        canCollide = collides;
     }
 
     /** Moves by the given amount, stopped by the blocks of the client world unless {@link #canCollide} is off. */
@@ -229,6 +263,19 @@ public class Particle {
         if (level == null) return 0xF000F0;
         var p = new net.minecraft.core.BlockPos(pos.getX(), pos.getY(), pos.getZ());
         return level.hasChunkAt(p) ? net.minecraft.client.renderer.LevelRenderer.getLightColor(level, p) : 0;
+    }
+
+    /** 1.8.9 (a particle was an entity): the brightness of the block at the eyes, 85% up its height; 0 where no chunk is loaded. */
+    public float getBrightness(float partialTicks) {
+        if (world == null) return 0.0F;
+        BlockPos pos = new BlockPos(posX, posY + (double) (height * 0.85F), posZ);
+        return world.isBlockLoaded(pos) ? world.getLightBrightness(pos) : 0.0F;
+    }
+
+    /** 1.8.9 (a particle was an entity): the squared distance to a point. */
+    public double getDistanceSq(double x, double y, double z) {
+        double dx = posX - x, dy = posY - y, dz = posZ - z;
+        return dx * dx + dy * dy + dz * dz;
     }
 
     public boolean isAlive() {

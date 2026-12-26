@@ -12,6 +12,7 @@ import java.util.zip.ZipFile;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry;
 import org.kylebeep.legacyconnector.core.ModernNames;
 import org.kylebeep.legacyconnector.core.StaticFields;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -164,7 +165,7 @@ public final class ApiLibraryHolders1122 {
         Field[] fields;
         try {
             classHolder = owner.getAnnotation(GameRegistry.ObjectHolder.class);
-            fields = owner.getDeclaredFields();
+            fields = Declared.fields(owner);
         } catch (RuntimeException | LinkageError e) {
             return;
         }

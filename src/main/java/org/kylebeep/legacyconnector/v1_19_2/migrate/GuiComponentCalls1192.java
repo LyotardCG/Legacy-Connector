@@ -44,4 +44,41 @@ public final class GuiComponentCalls1192 {
         if (self instanceof LegacyGuiComponent c) c.setBlitOffset(offset);
         else Gui1192.setBlitOffset(self, offset);
     }
+
+    /** 1.15's form without a matrix stack: the current frame's. */
+    public static void blit(Object self, int x, int y, int u, int v, int width, int height) {
+        net.minecraft.client.gui.GuiGraphics g = Gui1192.current();
+        blit(self, g != null ? g.pose() : new PoseStack(), x, y, u, v, width, height);
+    }
+
+    // 1.15's other instance calls, drawn with the current frame's matrix as well
+
+    private static PoseStack pose() {
+        net.minecraft.client.gui.GuiGraphics g = Gui1192.current();
+        return g != null ? g.pose() : new PoseStack();
+    }
+
+    public static void drawString(Object self, net.minecraft.client.gui.Font font, String text, int x, int y, int color) {
+        Gui1192.drawString(pose(), font, text, x, y, color);
+    }
+
+    public static void drawCenteredString(Object self, net.minecraft.client.gui.Font font, String text, int x, int y, int color) {
+        org.kylebeep.legacyconnector.v1_15_2.migrate.Gui1152.drawCenteredString(self, font, text, x, y, color);
+    }
+
+    public static void drawRightAlignedString(Object self, net.minecraft.client.gui.Font font, String text, int x, int y, int color) {
+        org.kylebeep.legacyconnector.v1_15_2.migrate.Gui1152.drawRightAlignedString(self, font, text, x, y, color);
+    }
+
+    public static void hLine(Object self, int minX, int maxX, int y, int color) {
+        hLine(self, pose(), minX, maxX, y, color);
+    }
+
+    public static void vLine(Object self, int x, int minY, int maxY, int color) {
+        vLine(self, pose(), x, minY, maxY, color);
+    }
+
+    public static void fillGradient(Object self, int x1, int y1, int x2, int y2, int colorFrom, int colorTo) {
+        fillGradient(self, pose(), x1, y1, x2, y2, colorFrom, colorTo);
+    }
 }

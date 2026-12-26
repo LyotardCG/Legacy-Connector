@@ -90,6 +90,62 @@ class CallRewrites1201Test {
         }
     }
 
+    /**
+     * GeckoLib 4.9 calls applyRotations with the scale only: an old override (a slash or projectile renderer that turns the model to its motion) gets a bridge,
+     * and its super call goes to the new form, because the old one comes back through the bridge.
+     */
+    @Test
+    void geckoRendererRotationOverridesAreReached() {
+        for (String[] c : new String[][] {{"GeoEntityRenderer", "net/minecraft/world/entity/Entity"},
+                {"GeoReplacedEntityRenderer", "software/bernie/geckolib/animatable/GeoAnimatable"}}) {
+            String base = "software/bernie/geckolib/renderer/" + c[0];
+            String args = "(L" + c[1] + ";Lcom/mojang/blaze3d/vertex/PoseStack;FFF";
+            MethodNode method = new MethodNode(Opcodes.ACC_PROTECTED, "applyRotations", args + ")V", null, null);
+            for (int i = 0; i < 3; i++) method.instructions.add(new VarInsnNode(Opcodes.ALOAD, i));
+            for (int i = 3; i < 6; i++) method.instructions.add(new VarInsnNode(Opcodes.FLOAD, i));
+            method.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, base, "applyRotations", args + ")V", false));
+            method.instructions.add(new InsnNode(Opcodes.RETURN));
+            method.maxStack = method.maxLocals = 6;
+            ClassNode node = node("example/SlashRenderer", method);
+            node.superName = base;
+            Mc1201Hierarchy hierarchy = new Mc1201Hierarchy();
+            hierarchy.add(node);
+            Mc1201Migration.apply(node, hierarchy);
+
+            MethodNode bridge = null;
+            for (MethodNode m : node.methods) if (m.name.equals("applyRotations") && m.desc.equals(args + "F)V")) bridge = m;
+            assertTrue(bridge != null, c[0] + " bridge");
+            boolean callsOld = false;
+            for (var in : bridge.instructions) callsOld |= in instanceof MethodInsnNode call && call.owner.equals(node.name) && call.desc.equals(args + ")V");
+            assertTrue(callsOld, "the bridge runs the mod's override");
+            for (var in : method.instructions) {
+                if (in instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESPECIAL) assertEquals(args + "F)V", call.desc, "super call");
+            }
+        }
+    }
+
+    /** Minecraft.clearLevel tore the world down and stopped its server: that is disconnect; clearClientLevel leaves the server and the connection. */
+    @Test
+    void clearLevelIsDisconnect() {
+        for (String desc : new String[] {"()V", "(Lnet/minecraft/client/gui/screens/Screen;)V"}) {
+            MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "leave",
+                    "(Lnet/minecraft/client/Minecraft;" + desc.substring(1), null, null);
+            method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            if (!desc.equals("()V")) method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+            MethodInsnNode call = new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "net/minecraft/client/Minecraft", "clearLevel", desc, false);
+            method.instructions.add(call);
+            method.instructions.add(new InsnNode(Opcodes.RETURN));
+
+            ClassNode node = node("example/LeaveButton", method);
+            Mc1201Hierarchy hierarchy = new Mc1201Hierarchy();
+            hierarchy.add(node);
+            Mc1201Migration.apply(node, hierarchy);
+            MethodInsnNode now = (MethodInsnNode) method.instructions.getLast().getPrevious();
+            assertEquals(Opcodes.INVOKEVIRTUAL, now.getOpcode());
+            assertEquals("disconnect" + desc, now.name + now.desc);
+        }
+    }
+
     @Test
     void removedEquipmentSlotLookupCallsCompatibilityHelper() {
         String type = "net/minecraft/world/entity/EquipmentSlot$Type";
@@ -684,5 +740,30 @@ class CallRewrites1201Test {
         assertEquals("enumValueOf", call.name);
         assertEquals(op, ((TypeInsnNode) insns[4]).desc);
         assertEquals(0, CallRewrites1201.apply(node("example/AttributeAffix", method)), "once");
+    }
+
+    /** Iron's Spells 1.20.1 (#757): {@code Codec.STRING.xmap(Operation::valueOf, Enum::name)}; its upgrade orb files say MULTIPLY_BASE and were all left out. */
+    @Test
+    void aRenamedEnumsMethodReferencesFollowTheRename() {
+        String op = "net/minecraft/world/entity/ai/attributes/AttributeModifier$Operation";
+        org.objectweb.asm.Handle bsm = new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC, "java/lang/invoke/LambdaMetafactory", "metafactory", "()V", false);
+        org.objectweb.asm.Type erased = org.objectweb.asm.Type.getMethodType("(Ljava/lang/Object;)Ljava/lang/Object;");
+        var valueOf = new org.objectweb.asm.tree.InvokeDynamicInsnNode("apply", "()Ljava/util/function/Function;", bsm, erased,
+                new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC, op, "valueOf", "(Ljava/lang/String;)L" + op + ";", false),
+                org.objectweb.asm.Type.getMethodType("(Ljava/lang/String;)L" + op + ";"));
+        var name = new org.objectweb.asm.tree.InvokeDynamicInsnNode("apply", "()Ljava/util/function/Function;", bsm, erased,
+                new org.objectweb.asm.Handle(Opcodes.H_INVOKEVIRTUAL, "java/lang/Enum", "name", "()Ljava/lang/String;", false),
+                org.objectweb.asm.Type.getMethodType("(L" + op + ";)Ljava/lang/String;"));
+        MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "codec", "()V", null, null);
+        method.instructions.add(valueOf);
+        method.instructions.add(name);
+        method.instructions.add(new InsnNode(Opcodes.RETURN));
+
+        assertEquals(2, CallRewrites1201.apply(node("example/UpgradeOrbType", method)));
+
+        assertEquals(new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC, "legacyconnector/v1_20_1/Compat1201", "operationValueOf", "(Ljava/lang/String;)L" + op + ";", false),
+                valueOf.bsmArgs[1]);
+        assertEquals(new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC, "legacyconnector/v1_20_1/Compat1201", "enumName", "(Ljava/lang/Enum;)Ljava/lang/String;", false),
+                name.bsmArgs[1]);
     }
 }

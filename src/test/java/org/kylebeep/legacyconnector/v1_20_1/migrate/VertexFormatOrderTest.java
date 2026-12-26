@@ -46,6 +46,33 @@ class VertexFormatOrderTest {
         SOURCE.put("POSITION_TEX_COLOR_NORMAL", List.of("Position", "UV0", "Color", "Normal"));
     }
 
+    /**
+     * Formats of older versions that 1.15+ removed, stood in by the 1.21.1 format with the same elements, else by the largest one whose elements the old
+     * writes still fill (a buffer drops a write for an element its format lacks; forward/1.14.4/mc-fields.tsv, {@code Vf1144}). Expected host order.
+     */
+    private static final Map<String, List<String>> OLDER = new LinkedHashMap<>();
+    static {
+        OLDER.put("BLOCK_NORMALS", List.of("Position", "UV0", "Color", "Normal"));
+        OLDER.put("ENTITY", List.of("Position", "UV0"));
+        OLDER.put("POSITION_TEX_NORMAL", List.of("Position", "UV0"));
+        OLDER.put("POSITION_TEX2_COLOR", List.of("Position", "UV0", "UV2", "Color"));
+        OLDER.put("POSITION_NORMAL", List.of("Position"));
+    }
+
+    @Test
+    void olderFormatsReachTheirStandIn() throws Exception {
+        Map<String, String[]> fieldRows = rows("mc-fields.tsv", 6);
+        for (var e : OLDER.entrySet()) {
+            String[] row = fieldRows.get(e.getKey());
+            assertNotNull(row, e.getKey());
+            String helper = row[5];
+            int dot = helper.lastIndexOf('.');
+            Class<?> c = Class.forName(helper.substring(0, dot).replace('/', '.'));
+            VertexFormat host = (VertexFormat) c.getMethod(helper.substring(dot + 1)).invoke(null);
+            assertEquals(e.getValue(), host.getElementAttributeNames(), e.getKey());
+        }
+    }
+
     /** Formats whose host field differs from 1.20.1 and that no row translates, with the host order. None: every 1.20.1 format keeps its order. */
     private static final Map<String, List<String>> KNOWN_HOST_CHANGES = Map.of();
 
@@ -67,7 +94,7 @@ class VertexFormatOrderTest {
         for (String table : List.of("mc-fields.tsv", "mc-members.tsv")) {
             for (String name : rows(table, 4).keySet()) {
                 if (name.startsWith("ELEMENT_")) continue;
-                assertTrue(SOURCE.containsKey(name), table + " remaps DefaultVertexFormat." + name + ": add its source order to this test");
+                assertTrue(SOURCE.containsKey(name) || OLDER.containsKey(name), table + " remaps DefaultVertexFormat." + name + ": add its source order to this test");
             }
         }
     }

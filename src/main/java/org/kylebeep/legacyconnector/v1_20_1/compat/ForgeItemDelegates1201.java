@@ -6,6 +6,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Map;
 import net.minecraft.world.item.ItemStack;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantLevelHooks;
 import org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantment;
 import org.slf4j.Logger;
@@ -66,7 +67,7 @@ public final class ForgeItemDelegates1201 {
     /** The public static {@code name(params)} of the delegate, or null. */
     private static MethodHandle find(Class<?> owner, String name, Class<?>... params) {
         try {
-            Method m = owner.getMethod(name, params);
+            Method m = Declared.publicMethod(owner, name, params);
             if (!Modifier.isStatic(m.getModifiers())) return null;
             return MethodHandles.publicLookup().unreflect(m);
         } catch (NoSuchMethodException | IllegalAccessException | LinkageError e) {

@@ -22,6 +22,9 @@ public abstract class EntityCreature extends EntityLiving implements org.kylebee
         return mcc$entity instanceof PathfinderMob m ? m : null;
     }
 
+    /** What walking through water costs again once a mob that avoided or liked it stops (1.12.2 took it from {@code PathNodeType.WATER}, 8). */
+    private final float restoreWaterCost = legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNodeType.WATER.getPriority();
+
     @Override
     public void mcc$beforeFieldRead(java.lang.reflect.Field field) {
         if (field.getDeclaringClass() == EntityCreature.class && field.getName().equals("maximumHomeDistance")) {
@@ -54,7 +57,7 @@ public abstract class EntityCreature extends EntityLiving implements org.kylebee
     }
 
     public boolean isWithinHomeDistanceCurrentPosition() {
-        return isWithinHomeDistanceFromPosition(getPosition());
+        return isWithinHomeDistanceFromPosition(new BlockPos(this));
     }
 
     public boolean isWithinHomeDistanceFromPosition(BlockPos pos) {
@@ -96,5 +99,37 @@ public abstract class EntityCreature extends EntityLiving implements org.kylebee
     }
 
     protected void onLeashDistance(float distance) {
+    }
+
+    /** A mod's own creature on a lead: it stays within 5 blocks of the holder, walks after it, is pulled from 6 blocks on and breaks free at 10. */
+    @Override
+    protected void updateLeashedState() {
+        super.updateLeashedState();
+        if (!mcc$hosted() || !getLeashed()) return;
+        Entity holder = getLeashHolder();
+        if (holder == null || mcc$get$world(holder) != mcc$get$world(this)) return;
+        setHomePosAndDistance(new BlockPos((int) mcc$get$posX(holder), (int) mcc$get$posY(holder), (int) mcc$get$posZ(holder)), 5);
+        float distance = getDistance(holder);
+        if (this instanceof legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityTameable pet && pet.isSitting()) {
+            if (distance > 10.0F) clearLeashed(true, true);
+            return;
+        }
+        onLeashDistance(distance);
+        if (distance > 10.0F) {
+            clearLeashed(true, true);
+            tasks.disableControlFlag(1);
+        } else if (distance > 6.0F) {
+            double x = (mcc$get$posX(holder) - mcc$get$posX(this)) / distance;
+            double y = (mcc$get$posY(holder) - mcc$get$posY(this)) / distance;
+            double z = (mcc$get$posZ(holder) - mcc$get$posZ(this)) / distance;
+            mcc$set$motionX(this, mcc$get$motionX(this) + x * Math.abs(x) * 0.4D);
+            mcc$set$motionY(this, mcc$get$motionY(this) + y * Math.abs(y) * 0.4D);
+            mcc$set$motionZ(this, mcc$get$motionZ(this) + z * Math.abs(z) * 0.4D);
+        } else {
+            tasks.enableControlFlag(1);
+            var way = new legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d(mcc$get$posX(holder) - mcc$get$posX(this), mcc$get$posY(holder) - mcc$get$posY(this),
+                    mcc$get$posZ(holder) - mcc$get$posZ(this)).normalize().scale(Math.max(distance - 2.0F, 0.0F));
+            getNavigator().tryMoveToXYZ(mcc$get$posX(this) + way.x, mcc$get$posY(this) + way.y, mcc$get$posZ(this) + way.z, followLeashSpeed());
+        }
     }
 }

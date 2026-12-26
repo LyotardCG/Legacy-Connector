@@ -57,6 +57,18 @@ public final class BetaDeobfuscator {
         String pkg = BetaJars.packageOf(jar);
         if (pkg == null) pkg = "unknown";
 
+        // tool materials and other constants the jar wrote into a game enum, before its copy of the enum is dropped below
+        notes.addAll(EditedEnums.apply(classes, new EditedEnums.Game() {
+            @Override
+            public boolean hasClass(String name) {
+                return names.isVanilla(name);
+            }
+
+            @Override
+            public boolean hasField(String owner, String name, String desc) {
+                return names.field(owner, name, desc) != null;
+            }
+        }));
         TreeSet<String> baseEdits = new TreeSet<>();
         TreeSet<String> apiCopies = new TreeSet<>();
         Map<String, Local> local = new HashMap<>();

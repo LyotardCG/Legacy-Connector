@@ -44,6 +44,15 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         /** Listeners told at the start of a reload, per manager (see {@link #mcc$reloading}). */
         static final java.util.Map<SimpleReloadableResourceManager, Set<IResourceManagerReloadListener>> TOLD =
                 java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+        /** How often each listener was told, by class name (see {@link #mcc$listenerRuns}). */
+        static final java.util.Map<String, Integer> RUNS = new java.util.concurrent.ConcurrentHashMap<>();
+    }
+
+    /** The registered listeners' classes and how often each was told, for tests and diagnosis: {@code [name=times, ...]}. */
+    public List<String> mcc$listenerRuns() {
+        List<String> out = new ArrayList<>();
+        for (var l : reloadListeners) out.add(l.getClass().getName() + "=" + Mcc.RUNS.getOrDefault(l.getClass().getName(), 0));
+        return out;
     }
 
     /** Whether a pack was added for one of its domains (not a 1.12 method). */
@@ -58,6 +67,11 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         for (String domain : pack.getResourceDomains()) {
             domainResourceManagers.computeIfAbsent(domain, d -> new FallbackResourceManager(rmMetadataSerializer)).addResourcePack(pack);
         }
+    }
+
+    /** Takes packs out of every domain (hooks answer their packs anew at each reload). */
+    public void mcc$remove(java.util.Collection<IResourcePack> packs) {
+        if (!packs.isEmpty()) for (FallbackResourceManager m : domainResourceManagers.values()) m.mcc$remove(packs);
     }
 
     /** Lists a mod's own pack in its domains' stacks, as 1.12's reload did; the stacks' lookups skip it (the game serves those files). */
@@ -111,6 +125,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
                     if (toldBeforeStitch().contains(listener)) return;
                 }
             }
+            Mcc.RUNS.merge(listener.getClass().getName(), 1, Integer::sum);
             try {
                 listener.onResourceManagerReload(this);
             } catch (RuntimeException | LinkageError e) {
@@ -136,7 +151,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
             if (answer != null && answer[0] instanceof IResource resource) return resource;
         }
         FallbackResourceManager added = domainResourceManagers.get(location.getNamespace());
-        if (added != null) {
+        if (added != null && added.mcc$serves()) {
             try {
                 return added.getResource(location);
             } catch (IOException e) {
@@ -152,7 +167,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
     public List<IResource> getAllResources(ResourceLocation location) throws IOException {
         List<IResource> all = find(location, false);
         FallbackResourceManager added = domainResourceManagers.get(location.getNamespace());
-        if (added != null) {
+        if (added != null && added.mcc$serves()) {
             try {
                 all.addAll(added.getAllResources(location));
             } catch (IOException e) {
@@ -174,7 +189,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
                     : parts -> names.contains(String.join("/", parts)) ? file.getFile().findResource(parts) : null, ns, raw, lower);
             if (p != null) {
                 Path meta = p.resolveSibling(p.getFileName() + ".mcmeta");
-                out.add(new Resource(location, Files.readAllBytes(p), Files.isRegularFile(meta) ? Files.readAllBytes(meta) : null, file.getFile().getFileName()));
+                out.add(new Resource(location, org.kylebeep.legacyconnector.v1_12_2.Assets1122.ownModelRead(ns, lower, Files.readAllBytes(p)), Files.isRegularFile(meta) ? Files.readAllBytes(meta) : null, file.getFile().getFileName()));
                 if (first) return out;
             }
         }
@@ -258,9 +273,12 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         }
     }
 
-    /** Preserves mod-file and raw-model precedence while avoiding duplicate probes for already-normalized paths. */
+    /**
+     * The original of a model or blockstate file that is kept beside the converted one comes first (a text the mod fills in itself), then the mod file.
+     * A path that is normalized already is not probed twice.
+     */
     static Path findModResource(java.util.function.Function<String[], Path> resolve, String ns, String raw, String lower) {
-        if (raw.startsWith("models/")) {
+        if (raw.startsWith("models/") || raw.startsWith("blockstates/")) {
             Path p = regular(resolve.apply(new String[] {"legacyconnector_raw", "assets", ns, raw}));
             if (p != null) return p;
             if (!raw.equals(lower)) {
@@ -312,6 +330,10 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
                     try (var in = supplier.get()) {
                         out.add(new Resource(location, in.readAllBytes(), null, "vanilla"));
                     }
+                } else if (location.getNamespace().equals("minecraft") && path.equals("textures/painting/paintings_kristoffer_zetterstrand.png")) {
+                    // 1.12's sheet of all paintings, split into a file per painting since: composed, as it is for binding
+                    byte[] sheet = org.kylebeep.legacyconnector.v1_7_10.client.LegacyEntityTextures.paintingsPng(manager);
+                    if (sheet != null) out.add(new Resource(location, sheet, null, "vanilla"));
                 }
             }
         }

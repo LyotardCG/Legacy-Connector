@@ -12,44 +12,53 @@ import org.joml.Vector3f;
 public final class VertexCompat {
     private VertexCompat() {}
 
+    /**
+     * What a call answers, for the rest of the chain. Until 1.20.1 the consumer that maps a texture position into a sprite (Material.buffer,
+     * TextureAtlasSprite.wrap) answered the buffer behind it, so in {@code vertex(..).color(..).uv(u, v)} the position was not mapped any more, and mods
+     * that draw so pass positions of the atlas. NeoForge's answers itself (MC-263524), which maps them a second time.
+     */
+    private static VertexConsumer chained(VertexConsumer c, VertexConsumer answer) {
+        return answer == c && c instanceof net.minecraft.client.renderer.SpriteCoordinateExpander sprite ? sprite.delegate : answer;
+    }
+
     public static VertexConsumer vertex(VertexConsumer c, double x, double y, double z) {
-        return c.addVertex((float) x, (float) y, (float) z);
+        return chained(c, c.addVertex((float) x, (float) y, (float) z));
     }
 
     public static VertexConsumer vertex(VertexConsumer c, Matrix4f pose, float x, float y, float z) {
-        return c.addVertex(pose, x, y, z);
+        return chained(c, c.addVertex(pose, x, y, z));
     }
 
     public static VertexConsumer color(VertexConsumer c, int r, int g, int b, int a) {
-        return c.setColor(r, g, b, a);
+        return chained(c, c.setColor(r, g, b, a));
     }
 
     public static VertexConsumer color(VertexConsumer c, float r, float g, float b, float a) {
-        return c.setColor(r, g, b, a);
+        return chained(c, c.setColor(r, g, b, a));
     }
 
     public static VertexConsumer color(VertexConsumer c, int argb) {
-        return c.setColor(argb);
+        return chained(c, c.setColor(argb));
     }
 
     public static VertexConsumer uv(VertexConsumer c, float u, float v) {
-        return c.setUv(u, v);
+        return chained(c, c.setUv(u, v));
     }
 
     public static VertexConsumer uv2(VertexConsumer c, int u, int v) {
-        return c.setUv2(u, v);
+        return chained(c, c.setUv2(u, v));
     }
 
     public static VertexConsumer uv2(VertexConsumer c, int packedLight) {
-        return c.setLight(packedLight);
+        return chained(c, c.setLight(packedLight));
     }
 
     public static VertexConsumer overlayCoords(VertexConsumer c, int u, int v) {
-        return c.setUv1(u, v);
+        return chained(c, c.setUv1(u, v));
     }
 
     public static VertexConsumer overlayCoords(VertexConsumer c, int packedOverlay) {
-        return c.setOverlay(packedOverlay);
+        return chained(c, c.setOverlay(packedOverlay));
     }
 
     /**
@@ -68,7 +77,7 @@ public final class VertexCompat {
                 throw new IllegalStateException(t);
             }
         }
-        return c.setNormal(x, y, z);
+        return chained(c, c.setNormal(x, y, z));
     }
 
     public static VertexConsumer normal(VertexConsumer c, Matrix3f normalMatrix, float x, float y, float z) {

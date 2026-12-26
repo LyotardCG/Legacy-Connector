@@ -28,7 +28,6 @@ import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 public final class ScreenEvents1122 {
     private ScreenEvents1122() {}
 
-    private static final Map<Screen, GuiScreen> VIEWS = new WeakHashMap<>();
     /** What legacy code sees as the current screen while an opening is announced, when that differs from the modern one. */
     static GuiScreen openingFrom;
 
@@ -49,6 +48,8 @@ public final class ScreenEvents1122 {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onRenderPre);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onRenderPost);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onBackground);
+        org.kylebeep.legacyconnector.core.client.ContainerBackgrounds.listen(net.minecraftforge.eventbus.api.EventPriority.NORMAL,
+                e -> backgroundDrawn(e.getScreen(), e.getGuiGraphics()));
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onMousePressed);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onMousePressedPost);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ScreenEvents1122::onMouseReleased);
@@ -237,10 +238,7 @@ public final class ScreenEvents1122 {
         if (s instanceof LegacyScreen1122 ls) return ls.legacy();
         if (s instanceof LegacyContainerScreen1122 cs && cs.legacy() != null) return cs.legacy();
         if (s == null) return null;
-        GuiScreen view;
-        synchronized (VIEWS) {
-            view = VIEWS.computeIfAbsent(s, ModernScreens1122::viewOf);
-        }
+        GuiScreen view = org.kylebeep.legacyconnector.core.client.LegacyScreenView.of(s, GuiScreen.class, () -> ModernScreens1122.viewOf(s));
         if (view instanceof Modern m) m.mcc$sync();
         return view;
     }
@@ -292,7 +290,7 @@ public final class ScreenEvents1122 {
     private static final Map<Screen, GuiScreen> ADOPTED = new WeakHashMap<>();
 
     static void adopt(Screen modern, GuiScreen legacy) {
-        synchronized (VIEWS) {
+        synchronized (ADOPTED) {
             ADOPTED.put(modern, legacy);
         }
     }
@@ -365,7 +363,7 @@ public final class ScreenEvents1122 {
         Screen screen = e.getScreen();
         if (legacyHost(screen)) return; // their InitGuiEvents are posted by GuiScreen.setWorldAndResolution
         GuiScreen adopted;
-        synchronized (VIEWS) {
+        synchronized (ADOPTED) {
             adopted = ADOPTED.get(screen);
         }
         if (adopted != null) addAdoptedButtons(e, screen, adopted);
@@ -387,10 +385,7 @@ public final class ScreenEvents1122 {
     /** The world type a legacy mod picked on the create-world screen's view (GuiCreateWorld.selectedIndex) becomes the screen's world preset. */
     private static void applyWorldTypeSelection(Screen screen) {
         if (!(screen instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen)) return;
-        GuiScreen view;
-        synchronized (VIEWS) {
-            view = VIEWS.get(screen);
-        }
+        GuiScreen view = org.kylebeep.legacyconnector.core.client.LegacyScreenView.existing(screen, GuiScreen.class);
         if (view instanceof ModernScreens1122.CreateWorldView create) create.mcc$applySelection();
     }
 
@@ -416,6 +411,7 @@ public final class ScreenEvents1122 {
                 buttons.add(m.button);
             }
         }
+        nameButtons(view, mirrors);
         post(new GuiScreenEvent.InitGuiEvent.Post(view, buttons));
         List<int[]> taken = new ArrayList<>();
         for (Mirror m : mirrors) {
@@ -438,6 +434,29 @@ public final class ScreenEvents1122 {
             added.add(b);
         }
         return new Placed(view, added);
+    }
+
+    /** The fields in which 1.12.2's screens kept buttons of their own, for handlers that read them instead of searching the list. */
+    private static void nameButtons(GuiScreen view, List<Mirror> mirrors) {
+        if (view instanceof ModernScreens1122.ShareToLanView lan) {
+            lan.mcc$settingButtons(mirrorOf(mirrors, "selectWorld.gameMode"), mirrorOf(mirrors, "selectWorld.allowCommands.new"));
+        } else if (view instanceof ModernScreens1122.MainMenuView title) {
+            title.mcc$modButton(mirrorOf(mirrors, "fml.menu.mods"));
+        }
+    }
+
+    /** The mirror of the button with this text, or of the setting button with this name ("name: value"). */
+    private static GuiButton mirrorOf(List<Mirror> mirrors, String key) {
+        for (Mirror m : mirrors) {
+            if (textKey(m.widget.getMessage()).equals(key)) return m.button;
+        }
+        return null;
+    }
+
+    static String textKey(Component text) {
+        if (!(text.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t)) return "";
+        boolean setting = t.getKey().equals("options.generic_value") && t.getArgs().length > 0 && t.getArgs()[0] instanceof Component;
+        return setting ? textKey((Component) t.getArgs()[0]) : t.getKey();
     }
 
     /** The screen was resized without a new init: the handlers place their buttons again, and the widgets take over the new ones. */
@@ -580,10 +599,19 @@ public final class ScreenEvents1122 {
     }
 
     private static void onBackground(ScreenEvent.BackgroundRendered e) {
-        if (legacyHost(e.getScreen()) || !wants(GuiScreenEvent.BackgroundDrawnEvent.class)) return;
-        RenderContext.beginGui(e.getGuiGraphics());
+        backgroundDrawn(e.getScreen(), e.getGuiGraphics());
+    }
+
+    /**
+     * Forge 1.12 posted this from GuiScreen.drawWorldBackground, for the inventory and every other container too; for those it comes from
+     * {@code ContainerBackgrounds}. Item lists drawn beside screens (JEI 4) work out on it which part of the window the screen in front of
+     * them needs: without it the creative inventory kept the gap left for the screen shown before.
+     */
+    private static void backgroundDrawn(Screen screen, net.minecraft.client.gui.GuiGraphics graphics) {
+        if (legacyHost(screen) || !wants(GuiScreenEvent.BackgroundDrawnEvent.class)) return;
+        RenderContext.beginGui(graphics);
         try {
-            post(new GuiScreenEvent.BackgroundDrawnEvent(legacyOf(e.getScreen())));
+            post(new GuiScreenEvent.BackgroundDrawnEvent(legacyOf(screen)));
         } finally {
             RenderContext.end();
         }
@@ -600,27 +628,27 @@ public final class ScreenEvents1122 {
 
     /** A modern screen as a GuiScreen: its size, the buttons mods add to it. */
     public static final class View extends GuiScreen implements Modern {
-        private final java.lang.ref.WeakReference<Screen> modern;
+        private final Screen modern;
 
         View(Screen modern) {
-            this.modern = new java.lang.ref.WeakReference<>(modern);
+            this.modern = modern;
             mcc$initView(legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft(), modern.width, modern.height);
         }
 
         @Override
         public Screen mcc$modern() {
-            return modern.get();
+            return modern;
         }
 
         @Override
         public void mcc$sync() {
-            Screen s = modern.get();
+            Screen s = modern;
             if (s != null) setGuiSize(s.width, s.height);
         }
 
         @Override
         public boolean doesGuiPauseGame() {
-            Screen s = modern.get();
+            Screen s = modern;
             return s != null && s.isPauseScreen();
         }
     }

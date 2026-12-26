@@ -81,6 +81,14 @@ public class MinecraftServer implements ICommandSender, Runnable {
         return legacyconnector.v1_7_10.net.minecraft.network.NetworkSystem.INSTANCE;
     }
 
+    /** Phantom field: 1.2.5's public name of {@link #getConfigurationManager}. */
+    @Deprecated
+    public ServerConfigurationManager serverConfigManager;
+
+    public static ServerConfigurationManager mcc$get$serverConfigManager(MinecraftServer s) {
+        return s.getConfigurationManager();
+    }
+
     public ServerConfigurationManager getConfigurationManager() {
         return configurationManager;
     }
@@ -199,9 +207,9 @@ public class MinecraftServer implements ICommandSender, Runnable {
         return mcc$server.getPlayerNames();
     }
 
-    /** The permission level of operators (4: everything). */
+    /** The permission level of operators: {@code op-permission-level} of server.properties (4: everything). */
     public int getOpPermissionLevel() {
-        return 4;
+        return mcc$server == null ? 4 : mcc$server.getOperatorUserPermissionLevel();
     }
 
     public String getServerOwner() {
@@ -272,7 +280,7 @@ public class MinecraftServer implements ICommandSender, Runnable {
     }
 
     public boolean getAllowNether() {
-        return mcc$server.getLevel(net.minecraft.world.level.Level.NETHER) != null;
+        return org.kylebeep.legacyconnector.core.LevelUnloads.exists(mcc$server, net.minecraft.world.level.Level.NETHER);
     }
 
     public boolean isServerStopped() {
@@ -336,6 +344,16 @@ public class MinecraftServer implements ICommandSender, Runnable {
     public void setDifficultyForAllWorlds(legacyconnector.v1_7_10.net.minecraft.world.EnumDifficulty difficulty) {
         if (mcc$server == null || difficulty == null) return;
         mcc$server.setDifficulty(net.minecraft.world.Difficulty.byId(difficulty.getDifficultyId()), true);
+    }
+
+    /** The profiles of the players online. */
+    public com.mojang.authlib.GameProfile[] getGameProfiles() {
+        return getOnlinePlayerProfiles();
+    }
+
+    public com.mojang.authlib.GameProfile[] getOnlinePlayerProfiles() {
+        if (mcc$server == null || mcc$server.getPlayerList() == null) return new com.mojang.authlib.GameProfile[0];
+        return mcc$server.getPlayerList().getPlayers().stream().map(net.minecraft.world.entity.player.Player::getGameProfile).toArray(com.mojang.authlib.GameProfile[]::new);
     }
 
     /** Whether players are put into the default game mode on every login. */
@@ -445,18 +463,16 @@ public class MinecraftServer implements ICommandSender, Runnable {
         return mcc$spawnNpcs != null ? mcc$spawnNpcs : mcc$server == null || mcc$server.areNpcsEnabled();
     }
 
-    /** Switches passive-animal spawning in every dimension that is loaded. */
+    /** Whether animals may live in the server's dimensions. */
     public void setCanSpawnAnimals(boolean allow) {
         mcc$spawnAnimals = allow;
-        if (mcc$server == null) return;
-        for (ServerLevel level : mcc$server.getAllLevels()) {
-            level.setSpawnSettings(mcc$server.isSpawningMonsters(), allow);
-        }
+        if (mcc$server != null) org.kylebeep.legacyconnector.core.ServerSpawnSwitches.setAnimals(mcc$server, allow);
     }
 
-    /** Villager spawning (kept for {@link #getCanSpawnNPCs}; the host spawns villagers through structures, not a per-server switch). */
+    /** Whether villagers may live in the server's dimensions. */
     public void setCanSpawnNPCs(boolean allow) {
         mcc$spawnNpcs = allow;
+        if (mcc$server != null) org.kylebeep.legacyconnector.core.ServerSpawnSwitches.setNpcs(mcc$server, allow);
     }
 
     /** The commands (and the arguments the command offers) that complete a typed command line. */

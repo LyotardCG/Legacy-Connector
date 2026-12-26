@@ -47,6 +47,27 @@ class BetaDeferredGenDataB173Test {
         assertEquals(264,loaded.inventory[3].itemId);assertEquals(4,loaded.inventory[3].count);assertEquals(pos.getX(),loaded.x);
         restored.accepted(attachment);assertFalse(restored.contains(pos));assertNull(restored.tile(pos));assertTrue(restored.entries().isEmpty());
     }
+    @Test void theMarkForAFacingTakenFromTheWallsIsSavedAndAWrittenFacingClearsIt(){
+        var data=new BetaDeferredGenData();var pos=new BlockPos(5,70,5);var state=Blocks.FURNACE.defaultBlockState();
+        long marked=data.record(pos,state,false,true,false),plain=data.record(new BlockPos(6,70,5),state,false,false,false);
+        var restored=BetaDeferredGenData.load(data.save(new CompoundTag(),null),null);
+        assertTrue(restored.fromWalls(marked));assertFalse(restored.fromWalls(plain));
+        long building=data.record(new BlockPos(7,70,5),state,false,true,true);
+        assertTrue(data.fromWalls(building));assertTrue(data.replace(new BlockPos(7,70,5),state));assertFalse(data.fromWalls(building));
+        data.keepFacing(pos);assertFalse(data.fromWalls(marked));assertSame(state,data.state(marked));data.keepFacing(new BlockPos(1,1,1));
+    }
+    @Test void aPopulationBuildingOverItsOwnWriteKeepsOneRecord(){
+        var data=new BetaDeferredGenData();var pos=new BlockPos(2,39,4);
+        assertFalse(data.replace(pos,Blocks.STONE.defaultBlockState()));
+        long id=data.record(pos,Blocks.STONE.defaultBlockState(),false,true);
+        assertTrue(data.replace(pos,Blocks.CHEST.defaultBlockState()));
+        assertEquals(1,data.entries().size());assertSame(Blocks.CHEST.defaultBlockState(),data.state(id));
+        data.record(pos,Blocks.CHEST.defaultBlockState(),true,true);
+        assertFalse(data.replace(pos,Blocks.DIRT.defaultBlockState())); // its tile entity belongs to the chest
+        data.completedPopulation(Map.of());
+        long done=data.record(new BlockPos(9,9,9),Blocks.STONE.defaultBlockState(),false,false);
+        assertFalse(data.replace(new BlockPos(9,9,9),Blocks.DIRT.defaultBlockState()));assertSame(Blocks.STONE.defaultBlockState(),data.state(done));
+    }
     @Test void unfinishedPopulationIsAbsentFromDiskAndCommitMarksDataDirty(){
         var data=new BetaDeferredGenData();var pos=new BlockPos(2,39,4);var state=Blocks.CHEST.defaultBlockState();
         long block=data.record(pos,state,false,true),attachment=data.record(pos,state,true,true);
@@ -76,7 +97,7 @@ class BetaDeferredGenDataB173Test {
     @Test void admissionLimitRejectsBeforeCreatingMarkedRecordsOrOverlays() throws Exception {
         var type=org.kylebeep.legacyconnector.v1_7_10.bridge.DeferredGenWrites.class;
         var countField=type.getDeclaredField("COUNT");countField.setAccessible(true);
-        var maxField=type.getDeclaredField("MAX");maxField.setAccessible(true);int max=maxField.getInt(null);
+        var maxField=type.getDeclaredField("MAX_INTERCEPTED");maxField.setAccessible(true);int max=maxField.getInt(null);
         var count=(java.util.concurrent.atomic.AtomicInteger)countField.get(null);int previous=count.get();
         var reserve=type.getDeclaredMethod("reserveIntercepted");reserve.setAccessible(true);
         try{

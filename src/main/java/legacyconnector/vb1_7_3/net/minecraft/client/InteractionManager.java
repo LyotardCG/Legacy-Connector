@@ -20,6 +20,19 @@ public class InteractionManager {
                 ? (float) nativePlayer.blockInteractionRange() : 4.0F;
     }
 
+    /** Beta's {@code createPlayer}: a new client player of that world, not yet in it. */
+    public legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerEntity createPlayer(legacyconnector.vb1_7_3.net.minecraft.world.World world) {
+        return new legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity(minecraft, world, minecraft.session, world.dimension.id);
+    }
+
+    /**
+     * Called with a player that was just put into the world. Beta's base controller did nothing; the single-player one, which a mod's calls
+     * reached, made a new player look north. The layer has one controller, so this is the single-player answer.
+     */
+    public void preparePlayer(legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerEntity player) {
+        player.yaw = -180.0F;
+    }
+
     /**
      * Beta's single-player {@code windowClick}: the click goes to the player's open container ({@code player.currentScreenHandler.onSlotClick});
      * the window id is not checked, as Beta's controller did not (inventory sorters drive the inventory this way).

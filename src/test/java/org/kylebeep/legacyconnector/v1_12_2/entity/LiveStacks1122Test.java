@@ -116,8 +116,209 @@ class LiveStacks1122Test {
         assertEquals(7, data.getInt("Id"));
     }
 
+    /** Runs what the end of a server tick runs. */
+    private static void ticks(int n) {
+        for (int i = 0; i < n; i++) {
+            LiveStacks1122.endServerTick();
+            org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.flushViews();
+        }
+    }
+
+    private static ItemStack tagged(int count) {
+        ItemStack stack = new ItemStack(Items.STICK, count);
+        var tag = new net.minecraft.nbt.CompoundTag();
+        tag.putInt("Mode", 1);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        return stack;
+    }
+
+    private static long[] work() {
+        var w = LiveStacks1122.WORK;
+        return new long[] {w.made, w.snapshots, w.compared, w.searched};
+    }
+
+    /** A HUD handler or a render layer asks for the held stack hundreds of times per frame: 1.12 read a field. */
+    @Test
+    void readingAnUnchangedSlotMakesAndComparesNothing() {
+        Object owner = new Object();
+        Slot slot = new Slot(tagged(4));
+        var held = LiveStacks1122.view(owner, "hand", slot);
+        long[] first = work();
+        for (int i = 0; i < 1000; i++) {
+            assertSame(held, LiveStacks1122.view(owner, "hand", slot));
+            assertEquals(1, held.getTagCompound().getInteger("Mode"));
+        }
+        assertArrayEquals(first, work(), "before the write-back: made, snapshots, compared, searched");
+        ticks(1);
+        long[] second = work();
+        for (int tick = 0; tick < 100; tick++) {
+            for (int i = 0; i < 10; i++) {
+                assertSame(held, LiveStacks1122.view(owner, "hand", slot));
+                assertEquals(1, held.getTagCompound().getInteger("Mode"));
+            }
+            ticks(1);
+        }
+        assertArrayEquals(second, work(), "over 100 ticks: made, snapshots, compared, searched");
+    }
+
+    @Test
+    void theSecondKeyOfAStackIsSearchedOnce() {
+        Object owner = new Object();
+        Slot slot = new Slot(tagged(4));
+        var held = LiveStacks1122.view(owner, "hand", slot);
+        assertSame(held, LiveStacks1122.view(owner, "inventory", slot));
+        long[] before = work();
+        for (int i = 0; i < 100; i++) assertSame(held, LiveStacks1122.view(owner, "inventory", slot));
+        assertArrayEquals(before, work());
+        ticks(1); // the write-back compares the tag of the detached stack once
+        before[2]++;
+        for (int i = 0; i < 100; i++) assertSame(held, LiveStacks1122.view(owner, "inventory", slot));
+        assertArrayEquals(before, work());
+    }
+
+    @Test
+    void anEmptySlotCostsNothingAndIsNotRemembered() {
+        Object owner = new Object();
+        LiveStacks1122.view(owner, "hand", new Slot(tagged(1)));
+        long[] before = work();
+        for (int i = 0; i < 100; i++) assertTrue(LiveStacks1122.view(owner, "feet", new Slot(ItemStack.EMPTY)).isEmpty());
+        assertArrayEquals(before, work());
+        assertEquals(1, LiveStacks1122.remembered(owner));
+    }
+
+    @Test
+    void aStackNobodyReadsIsForgottenAndStaysLive() {
+        Object owner = new Object();
+        Slot slot = new Slot(tagged(4));
+        var held = LiveStacks1122.view(owner, "hand", slot);
+        ticks(100);
+        assertEquals(0, LiveStacks1122.remembered(owner));
+        held.shrink(1);
+        assertEquals(3, slot.stack.getCount());
+    }
+
+    @Test
+    void whatTheGameChangesInAKeptStackIsSeen() {
+        Object owner = new Object();
+        Slot slot = new Slot(new ItemStack(Items.IRON_SWORD));
+        var held = LiveStacks1122.view(owner, "hand", slot);
+        ticks(1);
+        slot.stack.setDamageValue(7);
+        var tag = new net.minecraft.nbt.CompoundTag();
+        tag.putInt("Mode", 5);
+        slot.stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        assertSame(held, LiveStacks1122.view(owner, "hand", slot));
+        assertEquals(7, held.getItemDamage());
+        assertEquals(5, held.getTagCompound().getInteger("Mode"));
+        // and the other way round, in the tag object the mod holds
+        held.getTagCompound().setInteger("Mode", 6);
+        assertSame(held, LiveStacks1122.view(owner, "hand", slot));
+        assertEquals(6, slot.stack.get(DataComponents.CUSTOM_DATA).copyTag().getInt("Mode"));
+    }
+
+    /** The slot holds another stack since: what the mod does to the old one is the old one's, as in 1.12.2. */
+    @Test
+    void aStackThatLeftItsSlotDoesNotChangeTheNextOne() {
+        Object owner = new Object();
+        ItemStack old = tagged(4);
+        Slot slot = new Slot(old);
+        var held = LiveStacks1122.view(owner, "hand", slot);
+        ticks(1);
+        slot.stack = new ItemStack(Items.STICK, 10);
+        held.shrink(3);
+        var next = LiveStacks1122.view(owner, "hand", slot);
+        assertNotSame(held, next);
+        assertEquals(10, next.getCount());
+        assertEquals(10, slot.stack.getCount());
+        assertEquals(1, old.getCount());
+    }
+
+    @Test
+    void aDetachedStackWhoseSlotWasFilledByTheModIsNotWritten() {
+        Object owner = new Object();
+        Slot slot = new Slot(new ItemStack(Items.STICK, 4));
+        var held = LiveStacks1122.view(owner, "hand", slot);
+        held.shrink(3);
+        LiveStacks1122.put(owner, "hand", slot, new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(held.getItem(), 9));
+        ticks(1);
+        assertEquals(9, slot.stack.getCount());
+    }
+
+    /** {@code player.setHeldItem(hand, stack)} with the slot's own stack, and with one that was another slot's. */
+    @Test
+    void aStackPutIntoASlotIsThatSlotsStack() {
+        Object owner = new Object();
+        Slot hand = new Slot(tagged(4)), other = new Slot(ItemStack.EMPTY);
+        var held = LiveStacks1122.view(owner, "hand", hand);
+        ticks(1);
+        LiveStacks1122.put(owner, "hand", hand, held);
+        held.shrink(1);
+        assertEquals(3, hand.stack.getCount());
+
+        LiveStacks1122.put(owner, "other", other, held);
+        LiveStacks1122.put(owner, "hand", hand, legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY);
+        held.getTagCompound().setInteger("Mode", 8);
+        held.shrink(1);
+        assertSame(held, LiveStacks1122.view(owner, "other", other));
+        assertEquals(2, other.stack.getCount());
+        assertEquals(8, other.stack.get(DataComponents.CUSTOM_DATA).copyTag().getInt("Mode"));
+        assertTrue(LiveStacks1122.view(owner, "hand", hand).isEmpty());
+    }
+
+    /** The stack a callback gets for a modern stack is the very object the slot has. */
+    @Test
+    void aKeptStackIsTheViewOfItsModernStack() {
+        Object owner = new Object();
+        Slot hand = new Slot(tagged(4)), other = new Slot(ItemStack.EMPTY);
+        var held = LiveStacks1122.view(owner, "hand", hand);
+        ticks(1);
+        ItemStack first = hand.stack;
+        assertSame(held, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.view(first));
+        LiveStacks1122.put(owner, "other", other, held);
+        assertSame(held, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.view(other.stack));
+        assertNotSame(held, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.view(first));
+        held.shrink(1);
+        assertEquals(3, other.stack.getCount());
+        assertEquals(4, first.getCount());
+    }
+
+    /** An array inside the tag changes without a write to the tag: the comparison at the end of the tick finds it. */
+    @Test
+    void anArrayChangedInTheTagIsWrittenAtTheEndOfTheTick() {
+        Object owner = new Object();
+        Slot slot = new Slot(new ItemStack(Items.STICK));
+        var held = LiveStacks1122.view(owner, "hand", slot);
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setIntArray("Slots", new int[] {1, 2});
+        held.setTagCompound(tag);
+        ticks(1);
+        LiveStacks1122.view(owner, "hand", slot).getTagCompound().getIntArray("Slots")[0] = 9;
+        ticks(1);
+        assertEquals(9, slot.stack.get(DataComponents.CUSTOM_DATA).copyTag().getIntArray("Slots")[0]);
+    }
+
+    /** An item entity's stack is sent to the clients again only when legacy code changed it. */
+    @Test
+    void theSlotHearsOfAChangeInPlace() {
+        Object owner = new Object();
+        Slot slot = new Slot(tagged(4));
+        var held = LiveStacks1122.view(owner, "item", slot);
+        ticks(3);
+        assertEquals(0, slot.changed);
+        LiveStacks1122.view(owner, "item", slot).shrink(1);
+        ticks(3);
+        assertEquals(1, slot.changed);
+        assertEquals(3, held.getCount());
+    }
+
     private static final class Slot implements LiveStacks1122.Slot {
         ItemStack stack;
+        int changed;
+
+        @Override
+        public void changed() {
+            changed++;
+        }
 
         Slot(ItemStack stack) {
             this.stack = stack;

@@ -9,7 +9,7 @@ import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
  * plays the music. A mod that installs its own subclass (space dimensions' music) gets it ticked every client tick, and
  * the modern music is held back while it does (see LegacyMusic).
  */
-public class MusicTicker {
+public class MusicTicker implements legacyconnector.v1_7_10.net.minecraft.server.gui.IUpdatePlayerListBox {
     protected final Random rand = new Random();
     protected final Minecraft mc;
     protected ISound currentMusic;
@@ -20,6 +20,7 @@ public class MusicTicker {
     }
 
     /** 1.7.10's music loop: keeps the music of {@code mc.getAmbientMusicType()} playing with its pauses in between. */
+    @Override
     public void update() {
         MusicType type = mc.getAmbientMusicType();
         if (currentMusic != null) {

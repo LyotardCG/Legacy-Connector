@@ -37,12 +37,26 @@ public class LegacyMenu extends AbstractContainerMenu {
         this.legacy = legacy;
         this.clientGui = clientGui;
         this.player = playerInventory.player;
-        this.overridesSlotClick = org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.overrides(legacy, "slotClick", int.class, int.class, int.class, EntityPlayer.class);
+        this.overridesSlotClick = !(legacy instanceof ModernMenuView1710) && org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.overrides(legacy, "slotClick", int.class, int.class, int.class, EntityPlayer.class);
         this.overridesRetrySlotClick = org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.overrides(legacy, "retrySlotClick", int.class, int.class, boolean.class, EntityPlayer.class);
         this.preDragEra = isPreDragEraClass(legacy.getClass());
-        legacy.windowId = windowId;
-        legacy.mcc$menu = this;
+        if (!(legacy instanceof ModernMenuView1710)) { // a mod's screen over the player's own inventory: that container stays the inventory's
+            legacy.windowId = windowId;
+            legacy.mcc$menu = this;
+        }
         for (Object o : legacy.inventorySlots) addSlot(new LegacySlot((legacyconnector.v1_7_10.net.minecraft.inventory.Slot) o));
+    }
+
+    /** Over the player's own inventory the clicks are that menu's, and so is the stack on the cursor. */
+    @Override
+    public net.minecraft.world.item.ItemStack getCarried() {
+        return legacy instanceof ModernMenuView1710 view ? view.mcc$modern().getCarried() : super.getCarried();
+    }
+
+    @Override
+    public void setCarried(net.minecraft.world.item.ItemStack stack) {
+        if (legacy instanceof ModernMenuView1710 view) view.mcc$modern().setCarried(stack);
+        else super.setCarried(stack);
     }
 
     @Override
@@ -122,6 +136,8 @@ public class LegacyMenu extends AbstractContainerMenu {
             String v = r.metadata != null && r.metadata.has("sourceVersion") ? r.metadata.get("sourceVersion").getAsString() : r.version;
             if ("1.3.2".equals(v)) return org.kylebeep.legacyconnector.api.LegacyVersion.V1_3_2;
             if ("1.2.5".equals(v)) return org.kylebeep.legacyconnector.api.LegacyVersion.V1_2_5;
+            if ("1.1".equals(v)) return org.kylebeep.legacyconnector.api.LegacyVersion.V1_1;
+            if ("1.0".equals(v)) return org.kylebeep.legacyconnector.api.LegacyVersion.V1_0;
             if ("1.7.2".equals(v)) return org.kylebeep.legacyconnector.api.LegacyVersion.V1_7_2;
             if ("1.4.7".equals(v)) return org.kylebeep.legacyconnector.api.LegacyVersion.V1_4_7;
             return null;
@@ -143,7 +159,8 @@ public class LegacyMenu extends AbstractContainerMenu {
 
     /** 1.4.7 and older containers have no click modes 4 (throw), 5 (drag split, arrived in 1.5) and 6 (collect). */
     static boolean isPreDragEra(org.kylebeep.legacyconnector.api.LegacyVersion version) {
-        return version == org.kylebeep.legacyconnector.api.LegacyVersion.V1_4_7 || version == org.kylebeep.legacyconnector.api.LegacyVersion.V1_2_5 || version == org.kylebeep.legacyconnector.api.LegacyVersion.V1_3_2;
+        return version == org.kylebeep.legacyconnector.api.LegacyVersion.V1_4_7 || version == org.kylebeep.legacyconnector.api.LegacyVersion.V1_2_5 || version == org.kylebeep.legacyconnector.api.LegacyVersion.V1_3_2
+                || version == org.kylebeep.legacyconnector.api.LegacyVersion.V1_1 || version == org.kylebeep.legacyconnector.api.LegacyVersion.V1_0;
     }
 
     /**
@@ -229,6 +246,13 @@ public class LegacyMenu extends AbstractContainerMenu {
         crafterAdded = true;
     }
 
+    /** While the server hosts a container a mod opened by hand, before the mod adds its listener (see {@link #broadcastChanges}). */
+    private boolean opening;
+
+    public void mcc$setOpening(boolean opening) {
+        this.opening = opening;
+    }
+
     /** Client: the screen was built from a mod's own packet and the server's window id has not arrived yet. */
     private boolean detached;
 
@@ -257,7 +281,7 @@ public class LegacyMenu extends AbstractContainerMenu {
         if (CONTAINER_ID == null) return false;
         try {
             CONTAINER_ID.setInt(this, id);
-            legacy.windowId = id;
+            if (!(legacy instanceof ModernMenuView1710)) legacy.windowId = id;
             return true;
         } catch (ReflectiveOperationException | RuntimeException e) {
             return false;
@@ -356,8 +380,9 @@ public class LegacyMenu extends AbstractContainerMenu {
         LegacySlot.syncing(super::broadcastChanges);
         // A container whose mod registers the player itself (IC2's launchGui: openContainer = c, then addCraftingToCrafters) is hosted
         // before that call: change detection with no listener cached the first values (a BatBox's energy) without sending them, and the
-        // mod sends a value again only when it changes, so the client showed 0 for a full, idle machine.
-        if (legacy.mcc$hasCrafters()) legacy.detectAndSendChanges();
+        // mod sends a value again only when it changes, so the client showed 0 for a full, idle machine. From the next tick on the container is asked
+        // with or without a listener, as EntityPlayerMP.onUpdate did: a container that has none sends its slots to its owner itself.
+        if (!opening || legacy.mcc$hasCrafters()) legacy.detectAndSendChanges();
     }
 
     @Override

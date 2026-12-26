@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.net.minecraftforge.event.brewing;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 
 /** Brewing events of a brewing stand: {@link Pre} (cancel to stop the brew) and {@link Post} (the stacks were converted). */
-public abstract class PotionBrewEvent extends legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event {
+public class PotionBrewEvent extends legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event {
     private final ItemStack[] stacks;
 
     protected PotionBrewEvent(ItemStack[] stacks) {
@@ -31,7 +31,7 @@ public abstract class PotionBrewEvent extends legacyconnector.v1_7_10.cpw.mods.f
     }
 
     /** Fired after the bottles were converted. */
-    public static class Post extends PotionBrewEvent {
+    public static class Post extends PotionBrewedEvent {
         public Post(ItemStack[] stacks) {
             super(stacks);
         }

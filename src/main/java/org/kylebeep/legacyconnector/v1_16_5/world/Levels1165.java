@@ -91,15 +91,15 @@ public final class Levels1165 {
      * generators hold no seed since 1.18 (the level's random state does), so the generator itself.
      */
     public static ChunkGenerator withSeed(ChunkGenerator generator, long seed) {
-        java.lang.reflect.Method own = generator == null ? null : withSeedOverride(generator.getClass());
+        java.lang.invoke.MethodHandle own = generator == null ? null : withSeedOverride(generator.getClass());
         if (own == null) return generator;
         try {
-            ChunkGenerator seeded = (ChunkGenerator) own.invoke(generator, seed);
+            ChunkGenerator seeded = (ChunkGenerator) org.kylebeep.legacyconnector.util.OwnMethods.invoke(own, generator, seed);
             return seeded != null ? seeded : generator;
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+        } catch (RuntimeException | LinkageError e) {
             if (WITH_SEED_FAILED.add(generator.getClass()))
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/1.16.5").warn("Legacy Connector: {}.withSeed failed; the generator keeps the seed it was made with",
-                        generator.getClass().getName(), e instanceof java.lang.reflect.InvocationTargetException ite && ite.getCause() != null ? ite.getCause() : e);
+                        generator.getClass().getName(), e);
             return generator;
         }
     }
@@ -115,9 +115,9 @@ public final class Levels1165 {
     }
 
     private static final java.util.Set<Class<?>> WITH_SEED_FAILED = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private static final ClassValue<java.util.Optional<java.lang.reflect.Method>> WITH_SEED = new ClassValue<>() {
+    private static final ClassValue<java.util.Optional<java.lang.invoke.MethodHandle>> WITH_SEED = new ClassValue<>() {
         @Override
-        protected java.util.Optional<java.lang.reflect.Method> computeValue(Class<?> type) {
+        protected java.util.Optional<java.lang.invoke.MethodHandle> computeValue(Class<?> type) {
             return java.util.Optional.ofNullable(ownWithSeed(type, ChunkGenerator.class));
         }
     };
@@ -126,22 +126,16 @@ public final class Levels1165 {
      * The {@code withSeed(long)} a class declares below {@code base} (1.16's override of the game's method, which 1.18 removed), returning a
      * {@code base}; null when no class between them declares one. Shared with biome sources ({@code Biomes1165.withSeed}).
      */
-    static java.lang.reflect.Method ownWithSeed(Class<?> type, Class<?> base) {
+    static java.lang.invoke.MethodHandle ownWithSeed(Class<?> type, Class<?> base) {
         for (Class<?> c = type; c != null && c != base && c != Object.class; c = c.getSuperclass()) {
-            try {
-                java.lang.reflect.Method m = c.getDeclaredMethod("withSeed", long.class);
-                if (!base.isAssignableFrom(m.getReturnType()) || java.lang.reflect.Modifier.isStatic(m.getModifiers())) continue;
-                m.setAccessible(true);
-                return m;
-            } catch (NoSuchMethodException | RuntimeException | LinkageError ignored) {
-                // not declared here: the superclass
-            }
+            java.lang.invoke.MethodHandle m = org.kylebeep.legacyconnector.util.OwnMethods.own(c, "withSeed", long.class);
+            if (m != null && base.isAssignableFrom(m.type().returnType())) return m;
         }
         return null;
     }
 
     /** A generator class's own 1.16 {@code withSeed(long)} (declared below {@code ChunkGenerator}), or null. */
-    static java.lang.reflect.Method withSeedOverride(Class<?> type) {
+    static java.lang.invoke.MethodHandle withSeedOverride(Class<?> type) {
         return WITH_SEED.get(type).orElse(null);
     }
 
@@ -157,23 +151,7 @@ public final class Levels1165 {
 
     /** The saved 1.16 fight tag as 1.21.1's fight data ({@code super(level, seed, tag)} of a mod's own subclass of the fight passes this). */
     public static net.minecraft.world.level.dimension.end.EndDragonFight.Data dragonFightData(net.minecraft.nbt.CompoundTag tag) {
-        boolean known = tag != null && tag.contains("DragonKilled", 99);
-        boolean killed = !known || tag.getBoolean("DragonKilled");
-        boolean previously = !known || tag.getBoolean("PreviouslyKilled");
-        boolean respawning = known && tag.getBoolean("IsRespawning");
-        Optional<java.util.UUID> dragon = known && tag.hasUUID("Dragon") ? Optional.of(tag.getUUID("Dragon")) : Optional.empty();
-        Optional<net.minecraft.core.BlockPos> portal = Optional.empty();
-        if (known && tag.contains("ExitPortalLocation", 10)) {
-            net.minecraft.nbt.CompoundTag p = tag.getCompound("ExitPortalLocation");
-            portal = Optional.of(new net.minecraft.core.BlockPos(p.getInt("X"), p.getInt("Y"), p.getInt("Z")));
-        }
-        Optional<java.util.List<Integer>> gateways = Optional.empty();
-        if (tag != null && tag.contains("Gateways", 9)) {
-            java.util.List<Integer> list = new java.util.ArrayList<>();
-            for (net.minecraft.nbt.Tag t : tag.getList("Gateways", 3)) list.add(((net.minecraft.nbt.IntTag) t).getAsInt());
-            gateways = Optional.of(list);
-        }
-        return new net.minecraft.world.level.dimension.end.EndDragonFight.Data(true, killed, previously, respawning, dragon, portal, gateways);
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.DragonFightNbt1201.toData(tag);
     }
 
     /** 1.16's {@code settings.stable(key)}: whether the settings are the built-in ones of that key. */
@@ -197,5 +175,10 @@ public final class Levels1165 {
 
     /** 1.16's {@code layer.setStart(y)}: 1.18 places each layer from the layers below it when the world generates, so nothing to keep. */
     public static void setLayerStart(net.minecraft.world.level.levelgen.flat.FlatLayerInfo layer, int start) {
+    }
+
+    /** The super constructor call of a mod's own debug generator, {@code DebugChunkGenerator(biomes)}: the plains biome it fills with, as 1.21.1 takes it. */
+    public static net.minecraft.core.Holder.Reference<Biome> debugBiome(Registry<Biome> biomes) {
+        return biomes.getHolderOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS);
     }
 }

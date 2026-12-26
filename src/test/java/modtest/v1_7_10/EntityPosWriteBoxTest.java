@@ -48,6 +48,16 @@ class EntityPosWriteBoxTest {
         assertFalse(new CustomMoveEntity().mcc$posWriteMovesBox());
     }
 
+    /** #743: armour with a step sound of its own reads both by reflection and plays when the walked distance has reached the next step; standing still it must not. */
+    @Test
+    void standingEntityHasNotReachedItsNextStep() throws Exception {
+        PlainEntity still = new PlainEntity();
+        var next = org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat.getDeclaredField(Entity.class, "nextStepDistance");
+        var walked = org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat.getDeclaredField(Entity.class, "distanceWalkedOnStepModified");
+        assertTrue(org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat.getFloat(next, still)
+                > org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat.getFloat(walked, still));
+    }
+
     @Test
     void field70135KDefaultsToTrue() {
         assertTrue(new PlainEntity().field_70135_K);

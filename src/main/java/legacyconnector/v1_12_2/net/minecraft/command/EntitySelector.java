@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP;
 import legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent;
+import org.kylebeep.legacyconnector.core.commands.OldSelectors;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122;
 
 /**
@@ -30,7 +31,7 @@ public class EntitySelector {
     public static boolean matchesMultiplePlayers(String selectorStr) {
         Matcher m = TOKEN_PATTERN.matcher(selectorStr == null ? "" : selectorStr);
         if (!m.matches()) return false;
-        Map<String, String> args = arguments(m.group(2));
+        Map<String, String> args = OldSelectors.arguments(m.group(2));
         String type = m.group(1);
         int count = !"a".equals(type) && !"e".equals(type) ? 1 : 0;
         try {
@@ -82,10 +83,10 @@ public class EntitySelector {
         var self = sender.getCommandSenderEntity();
         if (self != null && self.mcc$modern() != null) source = source.withEntity(self.mcc$modern());
         List<? extends net.minecraft.world.entity.Entity> found;
-        Map<String, String> args = arguments(m.group(2));
+        Map<String, String> args = OldSelectors.arguments(m.group(2));
         try {
             var selector = new net.minecraft.commands.arguments.selector.EntitySelectorParser(
-                    new com.mojang.brigadier.StringReader(modernSelector(m.group(1), args)), true).parse();
+                    new com.mojang.brigadier.StringReader(OldSelectors.modern(m.group(1), args, org.kylebeep.legacyconnector.v1_12_2.bridge.OldCommands1122::entityType)), true).parse();
             found = selector.findEntities(source);
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
             throw new CommandException("commands.generic.syntax");
@@ -106,79 +107,5 @@ public class EntitySelector {
             out.add((T) view);
         }
         return out;
-    }
-
-    private static Map<String, String> arguments(String args) {
-        Map<String, String> out = new java.util.LinkedHashMap<>();
-        if (args == null || args.isEmpty()) return out;
-        String[] positional = {"x", "y", "z", "r"};
-        int index = 0;
-        for (String part : args.split(",")) {
-            int eq = part.indexOf('=');
-            if (eq < 0) {
-                if (index < positional.length && !part.isEmpty()) out.put(positional[index], part);
-                index++;
-            } else {
-                out.put(part.substring(0, eq), part.substring(eq + 1));
-            }
-        }
-        return out;
-    }
-
-    /** The modern selector for a 1.12 selector type and arguments. */
-    private static String modernSelector(String type, Map<String, String> args) {
-        List<String> out = new ArrayList<>();
-        String r = args.get("r");
-        String rm = args.get("rm");
-        if (r != null || rm != null) out.add("distance=" + (rm == null ? "" : rm) + ".." + (r == null ? "" : r));
-        String l = args.get("l");
-        String lm = args.get("lm");
-        if (l != null || lm != null) out.add("level=" + (lm == null ? "" : lm) + ".." + (l == null ? "" : l));
-        for (String k : new String[] {"x", "y", "z", "dx", "dy", "dz", "name", "tag", "team"}) {
-            if (args.containsKey(k)) out.add(k + "=" + args.get(k));
-        }
-        String mode = args.get("m");
-        if (mode != null) {
-            boolean not = mode.startsWith("!");
-            String v = not ? mode.substring(1) : mode;
-            String name = switch (v) {
-                case "0", "s", "survival" -> "survival";
-                case "1", "c", "creative" -> "creative";
-                case "2", "a", "adventure" -> "adventure";
-                case "3", "sp", "spectator" -> "spectator";
-                default -> null;
-            };
-            if (name != null) out.add("gamemode=" + (not ? "!" : "") + name);
-        }
-        String entityType = args.get("type");
-        if (entityType != null) {
-            boolean not = entityType.startsWith("!");
-            String v = not ? entityType.substring(1) : entityType;
-            String fixed = legacyconnector.v1_12_2.net.minecraft.util.datafix.fixes.EntityId.OLD_TO_NEW_ID_MAP.get(v);
-            if (fixed != null) v = fixed;
-            v = v.toLowerCase(java.util.Locale.ROOT);
-            if (!v.contains(":")) v = "minecraft:" + v;
-            out.add("type=" + (not ? "!" : "") + v);
-        }
-        String c = args.get("c");
-        String t = "r".equals(type) ? "r" : type;
-        if (c != null) {
-            try {
-                int count = Integer.parseInt(c);
-                if (count != 0) {
-                    out.add("limit=" + Math.abs(count));
-                    if (!"r".equals(type)) out.add("sort=" + (count < 0 ? "furthest" : "nearest"));
-                }
-            } catch (NumberFormatException e) {
-                // ignored, as 1.12 did
-            }
-        }
-        if ("r".equals(type) && entityType != null) {
-            // 1.12's @r with a type picks any entity of that type; modern @r is players only
-            t = "e";
-            out.add("sort=random");
-            if (c == null) out.add("limit=1");
-        }
-        return "@" + t + (out.isEmpty() ? "" : "[" + String.join(",", out) + "]");
     }
 }

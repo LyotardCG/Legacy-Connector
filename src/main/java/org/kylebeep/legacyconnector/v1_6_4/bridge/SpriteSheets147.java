@@ -193,6 +193,16 @@ public final class SpriteSheets147 {
         ICONS.keySet().removeIf(k -> k.startsWith(norm + "#" + index));
     }
 
+    /**
+     * The tile of the sheet at a UV position. Rows below the sixteenth are the virtual tiles of {@code addOverride}: a mod that computes
+     * {@code index / 16 * 16 / 256} for the index it was given lands there; any other position outside the image is taken to its edge.
+     */
+    public static int tileAt(String sheet, double u, double v) {
+        int col = Math.min(Math.max((int) Math.floor(u * 16), 0), 15), row = Math.max((int) Math.floor(v * 16), 0);
+        if (row > 15 && !OVERRIDES.containsKey(normalize(sheet) + "#" + (row * 16 + col))) row = 15;
+        return row * 16 + col;
+    }
+
     // ---- names
 
     /** A sheet path in one form: leading slash, lower case. */
@@ -218,6 +228,40 @@ public final class SpriteSheets147 {
             else items = table;
         }
         return index >= 0 && index < table.length ? table[index] : null;
+    }
+
+    /**
+     * {@code /terrain.png} or {@code /gui/items.png} as an image of 16 by 16 tiles, drawn from the game's single textures (1.5 cut the sheets up): for mods
+     * that read the sheet from the class path. {@code read} gives a texture by its 1.7.10 place ({@code textures/blocks/dirt.png}) or null; a tile
+     * without one stays clear, an animated one shows its first frame. Null when no texture was found.
+     */
+    public static byte[] vanillaSheet(boolean isTerrain, java.util.function.Function<String, byte[]> read) {
+        var sheet = new java.awt.image.BufferedImage(256, 256, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        boolean any = false;
+        for (int i = 0; i < 256; i++) {
+            String name = vanillaName(isTerrain, i);
+            byte[] png = name == null ? null : read.apply("textures/" + (isTerrain ? "blocks/" : "items/") + name + ".png");
+            if (png == null) continue;
+            try {
+                var tile = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+                if (tile == null) continue;
+                int size = Math.min(tile.getWidth(), tile.getHeight());
+                for (int y = 0; y < 16; y++) {
+                    for (int x = 0; x < 16; x++) sheet.setRGB(i % 16 * 16 + x, i / 16 * 16 + y, tile.getRGB(x * size / 16, y * size / 16));
+                }
+                any = true;
+            } catch (IOException | RuntimeException e) {
+                // the tile stays clear
+            }
+        }
+        if (!any) return null;
+        try {
+            var out = new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(sheet, "png", out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     private static volatile Map<String, Integer> terrainIndex;

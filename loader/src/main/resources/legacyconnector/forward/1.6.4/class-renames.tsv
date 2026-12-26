@@ -13,6 +13,7 @@ net/minecraft/client/resources/Resource	net/minecraft/client/resources/IResource
 net/minecraft/client/resources/data/MetadataSection	net/minecraft/client/resources/data/IMetadataSection
 net/minecraft/client/resources/data/MetadataSerializer	net/minecraft/client/resources/data/IMetadataSerializer
 net/minecraft/client/renderer/tileentity/TileEntityRenderer	net/minecraft/client/renderer/tileentity/TileEntityRendererDispatcher
+net/minecraft/client/renderer/ChestItemRenderHelper	net/minecraft/client/renderer/tileentity/TileEntityRendererChestHelper
 net/minecraft/client/renderer/entity/RenderFallingSand	net/minecraft/client/renderer/entity/RenderFallingBlock
 net/minecraft/client/multiplayer/NetClientHandler	net/minecraft/client/network/NetHandlerPlayClient
 net/minecraft/client/settings/EnumOptions	net/minecraft/client/settings/GameSettings$Options
@@ -162,3 +163,5 @@ net/minecraft/world/gen/structure/ComponentScatteredFeatureSwampHut	net/minecraf
 net/minecraft/world/gen/structure/StructureScatteredFeatureStones	net/minecraft/world/gen/structure/ComponentScatteredFeaturePieces$JunglePyramid$Stones
 net/minecraft/world/gen/structure/StructureScatteredFeatureStart	net/minecraft/world/gen/structure/MapGenScatteredFeature$Start
 net/minecraft/world/gen/structure/StructureVillageStart	net/minecraft/world/gen/structure/MapGenVillage$Start
+codechicken/lib/render/UV	codechicken/lib/render/uv/UV
+codechicken/lib/asm/ASMReader$ASMBlock	codechicken/lib/asm/ASMBlock

@@ -11,6 +11,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -66,7 +67,8 @@ public final class LegacyDimensions {
                     org.kylebeep.legacyconnector.core.NameMappings.Kind.DIMENSION, owner, record == null ? null : record.modernId, legacy)});
             String inferred = inferredName(DimensionManager.mcc$modDimensions().get(dimension));
             if (inferred != null) {
-                candidates.add(new String[] {inferred, "inferred"});
+                // one of several made while the server runs: always with its id, whichever is asked for first (its type's own level has the plain name)
+                if (!LATER.contains(dimension)) candidates.add(new String[] {inferred, "inferred"});
                 candidates.add(new String[] {inferred + "_" + (legacy < 0 ? "m" + -legacy : Integer.toString(legacy)), "inferred"});
             }
             if (hidden) candidates.add(new String[] {PREFIX + legacy, "derived"});
@@ -95,6 +97,19 @@ public final class LegacyDimensions {
                     mod != null ? mod : "?", legacy, key, source);
         }
         return key;
+    }
+
+    /** Dimensions registered after loading under another id than their provider type's: one type serves any number of them (ages, stations). */
+    private static final java.util.Set<Integer> LATER = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** A mod registered dimension {@code id}: its key is decided anew, an earlier dimension of the id (another world's) may have been another mod's. */
+    public static void registered(int id, int type) {
+        // (a mod's own numbers: an id another mod holds too is a hidden one here, for the dimension and the type apart)
+        if (DimensionIds.TYPES.legacyOf(type) != DimensionIds.DIMENSIONS.legacyOf(id) && org.kylebeep.legacyconnector.core.LegacyLifecycle.loadingDone()) LATER.add(id);
+        else LATER.remove(id);
+        ResourceLocation known = KEYS.remove(id);
+        if (known != null) IDS.remove(known, id);
+        MISSES.clear();
     }
 
     /**
@@ -204,7 +219,7 @@ public final class LegacyDimensions {
         if (server == null) return null;
         // dimension 0: the overworld of a world created with a mod's world type that has its own chunk generator (LegacyWorldPresets);
         // dimension 1: the End of a mod that replaced its provider (ReplacedEnd)
-        var level = dimension == 0 ? server.overworld() : server.getLevel(dimension == 1 ? Level.END : levelKey(dimension));
+        var level = dimension == 0 ? server.overworld() : org.kylebeep.legacyconnector.core.LevelUnloads.loaded(server, dimension == 1 ? Level.END : levelKey(dimension));
         return provider(level, dimension);
     }
 
@@ -217,32 +232,63 @@ public final class LegacyDimensions {
         if (level == null) return null;
         if (BROKEN.contains(dimension)) return null;
         try {
-            return legacyconnector.v1_7_10.net.minecraft.world.World.mcc$get$provider(legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level));
+            var world = legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level);
+            WorldProvider provider = legacyconnector.v1_7_10.net.minecraft.world.World.mcc$get$provider(world);
+            return world.mcc$providerFailed && placeholderId(dimension) ? null : provider;
         } catch (RuntimeException | LinkageError e) {
-            // A mod's provider that cannot be built here (Mystcraft's needs the age data of a real age) must not take the
-            // server down: the dimension generates with the fallback provider's defaults.
-            if (BROKEN.add(dimension)) {
-                if (!DimensionManager.mcc$registered(dimension)) {
-                    // A provider TYPE id (Mystcraft registers its provider type; the real dimensions are the ages, registered with their own ids
-                    // when they are created): the level of this id is a placeholder no player enters and the provider cannot exist without
-                    // its dimension's data. Not an error.
-                    LOG.info("Dimension {} is a provider type without a dimension of its own ({}); its placeholder level uses the default provider", label(dimension), e.toString());
-                } else {
-                    LOG.error("The world provider of dimension {} cannot be created; using defaults", label(dimension), e);
-                }
-            }
+            // a mod's provider that cannot be built must not take the server down: the dimension generates with the fallback provider's defaults
+            if (BROKEN.add(dimension)) LOG.error("The world provider of dimension {} cannot be created; using defaults", label(dimension), e);
             return null;
         }
     }
 
-    /** True once the dimension's provider failed to be built (a provider type used as a dimension, see {@code EventBridge1710}). */
-    public static boolean providerBroken(int dimension) {
-        return BROKEN.contains(dimension);
+    /**
+     * Whether {@code dimension} is only a provider TYPE's id that no mod registered as a dimension. Such a type gets a level under its own id
+     * ({@link DimensionManager#mcc$modDimensions}), because some mods (Galacticraft) register the dimension of that id when the server starts,
+     * after the dimension data is written. For the others (Mystcraft: the dimensions are its ages, registered with ids of their own when they
+     * are made) that level is a placeholder 1.7.10 did not have: no mod sends anyone there.
+     */
+    public static boolean placeholderId(int dimension) {
+        return !DimensionManager.mcc$registered(dimension) && DimensionManager.mcc$modDimensions().containsKey(dimension);
+    }
+
+    /**
+     * Asked when a mod's provider threw while it was attached to its world. True for a placeholder: its provider cannot exist without a real
+     * dimension's data, which is not an error and must not be thrown into whoever looks at the world (every world generator of every mod did).
+     */
+    public static boolean placeholderFailed(int dimension, Throwable why) {
+        if (!placeholderId(dimension)) return false;
+        if (PLACEHOLDERS.add(dimension)) {
+            LOG.info("Dimension {} is a provider type without a dimension of its own ({}); its placeholder level stays empty", label(dimension), why.toString());
+        }
+        return true;
+    }
+
+    /** Whether the level is a placeholder ({@link #placeholderId}) whose provider cannot be built: mods must not see it at all. */
+    public static boolean emptyPlaceholder(net.minecraft.server.level.ServerLevel level) {
+        Integer id = idOf(level.dimension().location());
+        if (id == null || !placeholderId(id)) return false;
+        try {
+            var world = legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level);
+            legacyconnector.v1_7_10.net.minecraft.world.World.mcc$get$provider(world);
+            return world.mcc$providerFailed;
+        } catch (RuntimeException | LinkageError e) {
+            return true;
+        }
     }
 
     private static final java.util.Set<Integer> BROKEN = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final java.util.Set<Integer> PLACEHOLDERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /** The provider object of a level: the mod's class for mod dimensions, the shim's plain one otherwise. */
+    static {
+        // another world has other levels, and other data for the same id: its provider gets a try of its own
+        org.kylebeep.legacyconnector.core.WorldStateReset.onServerStopped(() -> {
+            BROKEN.clear();
+            PLACEHOLDERS.clear();
+        });
+    }
+
+    /** The provider object of a level: the mod's class for mod dimensions, the game's own class otherwise. */
     public static WorldProvider newProvider(Level level) {
         Integer id = idOf(level.dimension().location());
         // a level that exists under a named dimension's old plain key (a save loading both keys) is that dimension: idOf does not know a
@@ -256,7 +302,7 @@ public final class LegacyDimensions {
             Class<?> cls = id == 1 ? ReplacedEnd.provider() : DimensionManager.mcc$modDimensions().get(id);
             if (cls != null) {
                 try {
-                    var ctor = cls.getDeclaredConstructor();
+                    var ctor = Declared.constructor(cls);
                     ctor.setAccessible(true);
                     WorldProvider p = (WorldProvider) ctor.newInstance();
                     p.setDimension(id);
@@ -266,7 +312,7 @@ public final class LegacyDimensions {
                 }
             }
         }
-        return new WorldProvider(level.dimension(), level.dimensionType().hasSkyLight(), level.dimensionType().ultraWarm());
+        return WorldProvider.mcc$forLevel(level.dimension(), level.dimensionType().hasSkyLight(), level.dimensionType().ultraWarm());
     }
 
     /** The dimension type of a mod dimension: 1.7.10's 0-255 world with the provider's sky and ambient light. */
@@ -312,7 +358,7 @@ public final class LegacyDimensions {
             float ambient = 0.0F;
             float respawn = 1.0F;
             try {
-                var ctor = e.getValue().getDeclaredConstructor();
+                var ctor = Declared.constructor(e.getValue());
                 ctor.setAccessible(true);
                 WorldProvider p = (WorldProvider) ctor.newInstance();
                 sky = p.hasNoSky ? 0.0F : 1.0F;

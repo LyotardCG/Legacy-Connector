@@ -43,8 +43,42 @@ public record ForwardStage(String source, String target, String dir, String help
      */
     public static final ForwardStage A0_1152 = new ForwardStage("1.15.2", "1.16.5", "1.15.2", "org/kylebeep/legacyconnector/v1_15_2/migrate/");
 
+    /**
+     * Stage Z0 (1.14.4 to 1.15.2): runs for the jars the inspector marks {@code LegacyVersion.V1_14_4} ({@code Mc1144Jars}), then stages A0 to D. Its tables are
+     * keyed by Mojang's 1.14.4 names ({@code Mcp1165Names.get("1.14.4")} renames the jar's MCP classes and SRG ids to those first); its rows name the final
+     * (host) classes, like every stage's. docs/wiki/Legacy-1.14.4.md.
+     */
+    public static final ForwardStage Z0_1144 = new ForwardStage("1.14.4", "1.15.2", "1.14.4", "org/kylebeep/legacyconnector/v1_14_4/migrate/");
+
+    /**
+     * Stage Y0 (1.13.2 to 1.14.4): runs for the jars the inspector marks {@code LegacyVersion.V1_13_2} ({@code Mc1132Jars}), then stages Z0 to D. Mojang has no
+     * 1.13.2 names, so its tables are keyed by Mojang's 1.14.4 names ({@code Mcp1165Names.get("1.13.2")}, joined by {@code mapping.SrgJoin1132}), and a member or
+     * class 1.14.4 does not have by its SRG id or MCP name; its rows name the final (host) classes, like every stage's. docs/wiki/Legacy-1.13.2.md.
+     */
+    public static final ForwardStage Y0_1132 = new ForwardStage("1.13.2", "1.14.4", "1.13.2", "org/kylebeep/legacyconnector/v1_13_2/migrate/");
+
+    /**
+     * Stage F: Fabric 1.20.1 jars, in front of stage D ({@code fabric.FabricTranslator}, docs/wiki/Fabric-1.20.1.md). Minecraft does not change in it: its rows
+     * are what Fabric API changed between 1.20.1 and 1.21.1, keyed by Mojang's 1.20.1 names. A Fabric jar has no {@code LegacyVersion} of its own.
+     */
+    public static final ForwardStage F_1201 = new ForwardStage("fabric-1.20.1", "1.20.1", "fabric-1.20.1", "org/kylebeep/legacyconnector/fabric/v1_20_1/");
+
+    /** What Fabric API changed between 1.19.2 and 1.20.1, in front of stage C, as {@link #F_1201} is in front of stage D (docs/wiki/Fabric-1.19.2-Estimate.md). */
+    public static final ForwardStage F_1192 = new ForwardStage("fabric-1.19.2", "1.19.2", "fabric-1.19.2", "org/kylebeep/legacyconnector/fabric/v1_19_2/");
+
+    /** What Fabric API changed between 1.18.2 and 1.19.2, in front of stage B (docs/wiki/Fabric-1.18.2.md). */
+    public static final ForwardStage F_1182 = new ForwardStage("fabric-1.18.2", "1.18.2", "fabric-1.18.2", "org/kylebeep/legacyconnector/fabric/v1_18_2/");
+
+    /**
+     * What Fabric API changed between 1.16.5 and 1.18.2, in front of stage A1 (docs/wiki/Fabric-1.16.5.md); 1.17.1 has no Fabric stage of its own. The jar has
+     * Mojang's 1.16.5 names from the start ({@code FabricNames}), so {@link Mcp1165Names} has nothing to do.
+     */
+    public static final ForwardStage F_1165 = new ForwardStage("fabric-1.16.5", "1.16.5", "fabric-1.16.5", "org/kylebeep/legacyconnector/fabric/v1_16_5/");
+
+    private static final String FABRIC = "fabric-";
+
     /** All known stages, oldest first. */
-    public static final List<ForwardStage> ALL = List.of(A0_1152, A1_1165, A2_1171, B_1182, C_1192, D_1201);
+    public static final List<ForwardStage> ALL = List.of(Y0_1132, Z0_1144, A0_1152, F_1165, A1_1165, A2_1171, F_1182, B_1182, F_1192, C_1192, F_1201, D_1201);
 
     /** Resource path of a table file of this stage, e.g. {@code legacyconnector/forward/1.20.1/mc-classes.tsv}. */
     public String resource(String file) {
@@ -73,7 +107,10 @@ public record ForwardStage(String source, String target, String dir, String help
         return LoaderFlags.GAP_SOURCE.get("1.20.1");
     }
 
-    /** The stages a jar of {@code version} goes through, in order, ending at the host version; empty for an unknown version. */
+    /**
+     * The stages a jar of {@code version} goes through, in order, ending at the host version; empty for an unknown version. A chain that starts with a Fabric
+     * stage takes the Fabric stage of every later version as well: {@code fabric-1.18.2, 1.18.2, fabric-1.19.2, 1.19.2, fabric-1.20.1, 1.20.1}.
+     */
     public static List<ForwardStage> chainFrom(String version) {
         return chainFrom(ALL, version);
     }
@@ -85,6 +122,8 @@ public record ForwardStage(String source, String target, String dir, String help
             if (s.source.equals(at)) {
                 out.add(s);
                 at = s.target;
+                String fabric = FABRIC + s.target;
+                if (version.startsWith(FABRIC) && !s.source.startsWith(FABRIC) && all.stream().anyMatch(n -> n.source.equals(fabric))) at = fabric;
             }
         }
         return out;

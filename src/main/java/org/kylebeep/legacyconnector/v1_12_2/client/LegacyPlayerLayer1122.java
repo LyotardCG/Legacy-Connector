@@ -10,9 +10,9 @@ import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122;
 import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
@@ -41,14 +41,18 @@ public class LegacyPlayerLayer1122 extends RenderLayer<AbstractClientPlayer, Pla
         if (!(EntityBridge1122.wrap(player) instanceof legacyconnector.v1_12_2.net.minecraft.client.entity.AbstractClientPlayer legacy)) return;
         LegacyEntityRenderer1122.updateView(RenderManager.mcc$instance(), partialTicks);
         pose(renderer.getMainModel(), getParentModel(), player);
-        RenderContext.beginWorld(pose, buffers, light, LivingEntityRenderer.getOverlayCoords(player, 0.0F));
+        RenderContext.beginWorld(pose, buffers, light, OverlayTexture.NO_OVERLAY);
         try {
             for (LayerRenderer<legacyconnector.v1_12_2.net.minecraft.client.entity.AbstractClientPlayer> layer : layers) {
+                boolean bright = false;
                 try {
                     legacyconnector.v1_12_2.net.minecraft.client.renderer.Tessellator.mcc$reset();
+                    bright = renderer.mcc$beginLayer(legacy, partialTicks, layer);
                     layer.doRenderLayer(legacy, limbSwing, limbSwingAmount, partialTicks, ageInTicks, netHeadYaw, headPitch, 0.0625F);
                 } catch (RuntimeException | LinkageError e) {
                     RenderErrors1122.report("running the player layer " + layer.getClass().getName(), e);
+                } finally {
+                    if (bright) renderer.mcc$endLayer();
                 }
             }
         } finally {

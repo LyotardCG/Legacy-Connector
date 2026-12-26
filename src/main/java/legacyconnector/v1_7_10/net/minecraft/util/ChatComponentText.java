@@ -1,8 +1,5 @@
 package legacyconnector.v1_7_10.net.minecraft.util;
 
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-
 public class ChatComponentText extends ChatComponentStyle {
     private final String text;
 
@@ -28,8 +25,17 @@ public class ChatComponentText extends ChatComponentStyle {
     }
 
     @Override
-    protected MutableComponent mcc$self() {
-        // DragonAPI font keys select a custom font only legacy drawString knows; the modern chat drops them (LegacyText)
-        return Component.literal(org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyText.strip(text));
+    public boolean equals(Object other) {
+        return this == other || other instanceof ChatComponentText that && text.equals(that.getChatComponentText_TextValue()) && super.equals(other);
+    }
+
+    @Override
+    public int hashCode() {
+        return super.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "TextComponent{text='" + text + "', siblings=" + siblings + ", style=" + getChatStyle() + '}';
     }
 }

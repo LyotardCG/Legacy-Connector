@@ -64,7 +64,8 @@ public final class Achievements1710 {
         return new ResourceLocation("legacyconnector", "achievements/" + Ids.normalizePath(statId));
     }
 
-    private static ResourceLocation pageRoot(String page) {
+    /** The advancement that is the tab of an achievement page. */
+    public static ResourceLocation pageRoot(String page) {
         return new ResourceLocation("legacyconnector", "achievements/page_" + Ids.normalizePath(page).replace('/', '_'));
     }
 
@@ -276,7 +277,13 @@ public final class Achievements1710 {
         // 1.7.10 gave "Getting an Upgrade" for any pickaxe better than wood; the modern advancement asks for a stone one, which a player
         // who got a better one another way never held (IC2's "Ore Miner" below it stayed locked)
         if (statId.equals("achievement.buildBetterPickaxe") && (done(sp, "story/iron_tools") || holdsBetterPickaxe(sp))) return true;
-        String modern = switch (statId) {
+        String modern = modernStep(statId);
+        return modern == null || done(sp, modern);
+    }
+
+    /** The modern advancement of the step a vanilla achievement stood for (by its stat id), or null when the game has none. */
+    public static String modernStep(String statId) {
+        return switch (statId) {
             case "achievement.buildWorkBench", "achievement.buildPickaxe" -> "story/root";
             case "achievement.buildFurnace" -> "story/mine_stone";
             case "achievement.buildBetterPickaxe" -> "story/upgrade_tools";
@@ -291,7 +298,26 @@ public final class Achievements1710 {
             case "achievement.killEnemy" -> "adventure/kill_a_mob";
             default -> null;
         };
-        return modern == null || done(sp, modern);
+    }
+
+    /** The vanilla achievements whose step is this advancement of the game. */
+    static List<Achievement> vanillaOf(ResourceLocation advancement) {
+        if (!advancement.getNamespace().equals("minecraft")) return List.of();
+        return vanilla().stream().filter(a -> advancement.getPath().equals(modernStep(a.statId))).toList();
+    }
+
+    /**
+     * Forge's AchievementEvent for the game's own achievements, which the game now earns as advancements. It comes when the step is done, so a handler
+     * cannot withhold it. Achievements legacy code gives are announced by {@code EntityPlayer.addStat}.
+     */
+    private static void earned(net.minecraft.world.entity.player.Player player, ResourceLocation advancement) {
+        var bus = legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+        if (!bus.mcc$hasListeners(legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.AchievementEvent.class)) return;
+        for (Achievement a : vanillaOf(advancement)) {
+            if (EntityBridge.wrap(player) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer p) {
+                bus.post(new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.AchievementEvent(p, a));
+            }
+        }
     }
 
     private static boolean holdsBetterPickaxe(ServerPlayer sp) {
@@ -313,6 +339,8 @@ public final class Achievements1710 {
             // by stat id, whichever legacy version the achievement came from (an id without an advancement is skipped by award)
             for (var t : list) award(sp, t.getAsString());
         });
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.entity.player.AdvancementEvent.AdvancementEarnEvent e) ->
+                earned(e.getEntity(), e.getAdvancement().id()));
     }
 
     /** The sub-tag of a player's persistent data the game copies to the new player on respawn (ServerPlayer.restoreFrom). */

@@ -56,6 +56,25 @@ public final class SecondWorldView {
         return wholeView;
     }
 
+    /** Sets {@link #drawingWholeView} for a level render nested in the frame ({@link NestedLevelRender}); answers what it was. */
+    static boolean wholeView(boolean on) {
+        boolean was = wholeView;
+        wholeView = on;
+        return was;
+    }
+
+    /** The camera of the whole second view being drawn, else null. */
+    private static net.minecraft.client.Camera viewCamera;
+
+    /**
+     * The camera {@code GameRenderer.getMainCamera} answers with while a whole second view is drawn (null: the game's own). Code that draws the
+     * level asks there where the frame is seen from: a shader pack's camera position and the centre of its shadow map come from it (Iris), and
+     * with the main view's camera the view was lit as if it stood at the player.
+     */
+    public static net.minecraft.client.Camera viewCamera() {
+        return viewCamera;
+    }
+
     /**
      * The sections a legacy renderer chose for a second view itself (1.12's {@code renderInfos} as a mod filled it: SecurityCraft's camera
      * feeds search the chunks around the camera with their own render chunks). {@link #collect} adds the game's sections to draw to
@@ -160,6 +179,9 @@ public final class SecondWorldView {
         float fogStart = RenderSystem.getShaderFogStart(), fogEnd = RenderSystem.getShaderFogEnd();
         float[] fogColor = RenderSystem.getShaderFogColor().clone();
         var fogShape = RenderSystem.getShaderFogShape();
+        // the level ends with depth writes off under a shader pack; a clear of a depth buffer does nothing then, and the next frame's shadow map
+        // kept this view's
+        boolean depthWrites = org.lwjgl.opengl.GL11.glGetBoolean(org.lwjgl.opengl.GL11.GL_DEPTH_WRITEMASK);
         // renderLevel prepares the block entity and entity dispatchers with this view's camera; anything drawn before the next frame reads them
         var beDispatcher = mc.getBlockEntityRenderDispatcher();
         var entityDispatcher = mc.getEntityRenderDispatcher();
@@ -179,6 +201,7 @@ public final class SecondWorldView {
 
         Runnable sodiumRestore = null;
         wholeView = true;
+        viewCamera = view;
         try {
             mc.mainRenderTarget = target;
             target.bindWrite(true);
@@ -189,6 +212,8 @@ public final class SecondWorldView {
             if (modView != null && modView.collect(position, lr.cullingFrustum, chosen, own)) adopt(lr, chosen, position);
             else visibleFrom(lr, lr.cullingFrustum, position, far);
             DetachedSection.compileDirty(own, position);
+            // compiled for the mod's own search, but the ones Sodium has are drawn by it: a second time here they covered a shader pack's light
+            own.removeIf(DetachedSection::drawnBySodium);
             // Sodium draws from its own section lists, which the skipped setupRender would have built: build them for this camera
             sodiumRestore = org.kylebeep.legacyconnector.compat.SodiumSecondView.begin(view, lr.cullingFrustum);
             // the main view's translucent sections keep their sort: the view seems to stand where they were sorted from
@@ -200,6 +225,7 @@ public final class SecondWorldView {
             probeRotation = probing ? rotation : null;
             probeProjection = projection;
             probeCamera = position;
+            org.kylebeep.legacyconnector.compat.IrisState.newFrame();
             try {
                 lr.renderLevel(fixedDelta(partialTick), false, view, mc.gameRenderer, mc.gameRenderer.lightTexture(), rotation, projection);
             } finally {
@@ -227,8 +253,11 @@ public final class SecondWorldView {
             }
             return false;
         } finally {
-            if (sodiumRestore != null) sodiumRestore.run();
+            // first: whatever fails below, the player's own view must not stay at this camera
             wholeView = false;
+            viewCamera = null;
+            if (sodiumRestore != null) sodiumRestore.run();
+            org.kylebeep.legacyconnector.compat.IrisState.newFrame();
             modelView.popMatrix();
             RenderSystem.applyModelViewMatrix();
             RenderSystem.setTextureMatrix(savedTexture);
@@ -244,6 +273,7 @@ public final class SecondWorldView {
             RenderSystem.setShaderFogEnd(fogEnd);
             RenderSystem.setShaderFogColor(fogColor[0], fogColor[1], fogColor[2], fogColor[3]);
             RenderSystem.setShaderFogShape(fogShape);
+            RenderSystem.depthMask(depthWrites);
             beDispatcher.camera = savedBeCamera;
             entityDispatcher.camera = savedEntityCamera;
             if (savedOrientation != null) entityDispatcher.overrideCameraOrientation(savedOrientation);
@@ -350,7 +380,7 @@ public final class SecondWorldView {
     }
 
     /** The sections in the frustum within {@code range} blocks of the position, as the level's visible list ({@link #adopt}). */
-    private static void visibleFrom(net.minecraft.client.renderer.LevelRenderer lr, net.minecraft.client.renderer.culling.Frustum frustum,
+    static void visibleFrom(net.minecraft.client.renderer.LevelRenderer lr, net.minecraft.client.renderer.culling.Frustum frustum,
             net.minecraft.world.phys.Vec3 position, double range) {
         var picked = new java.util.ArrayList<net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.RenderChunk>();
         double max = (range + 16.0) * (range + 16.0);
@@ -380,7 +410,8 @@ public final class SecondWorldView {
         for (var section : sections) {
             if (section == null || !seen.add(section)) continue;
             var o = section.getOrigin();
-            if (section.isDirty() && light.lightOnInSection(net.minecraft.core.SectionPos.of(o))) rebuild.add(section);
+            // a section at the edge of the loaded chunks would cancel its rebuild and be dirty again, every frame
+            if (section.isDirty() && light.lightOnInSection(net.minecraft.core.SectionPos.of(o)) && section.hasAllNeighbors()) rebuild.add(section);
             var compiled = section.getCompiled();
             if (compiled == net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.CompiledChunk.UNCOMPILED) continue;
             if (compiled.hasNoRenderableLayers() && compiled.getRenderableBlockEntities().isEmpty()) continue;
@@ -401,12 +432,24 @@ public final class SecondWorldView {
 
     /** The game's section at the block origin {@code (x, y, z)}, or null when that place is outside the game's section grid now. */
     public static net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.RenderChunk gameSectionAt(int x, int y, int z) {
-        var lr = Minecraft.getInstance().levelRenderer;
+        var mc = Minecraft.getInstance();
+        var lr = mc == null ? null : mc.levelRenderer;
         if (lr == null || lr.viewArea == null) return null;
         var section = lr.viewArea.getRenderSectionAt(new net.minecraft.core.BlockPos(x, y, z));
         if (section == null) return null;
         var o = section.getOrigin();
         return o.getX() == x && o.getY() == y && o.getZ() == z ? section : null;
+    }
+
+    /**
+     * The game's compiled section at the block origin {@code (x, y, z)}, or null: outside the grid, not compiled yet, or Sodium renders (the game's own
+     * sections are then not compiled, and Sodium searches a second view's sections itself).
+     */
+    public static net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.CompiledChunk gameCompiledAt(int x, int y, int z) {
+        if (Minecraft.getInstance() == null || org.kylebeep.legacyconnector.compat.SodiumSecondView.renders()) return null;
+        var section = gameSectionAt(x, y, z);
+        var compiled = section == null ? null : section.getCompiled();
+        return compiled == net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.CompiledChunk.UNCOMPILED ? null : compiled;
     }
 
     /** A delta tracker at one partial tick (the frame of the caller). */

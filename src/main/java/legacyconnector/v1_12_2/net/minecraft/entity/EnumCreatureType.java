@@ -6,7 +6,8 @@ public enum EnumCreatureType {
     AMBIENT(15, true, false),
     WATER_CREATURE(5, true, false);
 
-    private final int maxNumberOfCreature;
+    /** Not final: mods set it by reflection ({@link org.kylebeep.legacyconnector.core.SpawnCaps}). */
+    private int maxNumberOfCreature;
     private final boolean isPeaceful;
     private final boolean isAnimal;
 

@@ -31,6 +31,11 @@ public final class FeaturesDecorators1171 {
     public static final RangeDecoratorConfiguration1171 RANGE_4_4 = new RangeDecoratorConfiguration1171(UniformHeight.of(VerticalAnchor.aboveBottom(4), VerticalAnchor.belowTop(4)));
     public static final RangeDecoratorConfiguration1171 RANGE_BOTTOM_TO_60 = new RangeDecoratorConfiguration1171(UniformHeight.of(VerticalAnchor.bottom(), VerticalAnchor.absolute(60)));
     public static final ConfiguredDecorator1171 ADD_32 = FeatureDecorator1171.SPREAD_32_ABOVE.configured(NoneDecoratorConfiguration1171.INSTANCE);
+    public static final ConfiguredDecorator1171 HEIGHTMAP_OCEAN_FLOOR = FeatureDecorator1171.HEIGHTMAP.configured(new HeightmapConfiguration1171(Heightmap.Types.OCEAN_FLOOR));
+    /** The water depth decorator with 0: 1.21.1's filter asks the same two heightmaps. */
+    public static final ConfiguredDecorator1171 HEIGHTMAP_WITH_TREE_THRESHOLD = HEIGHTMAP_OCEAN_FLOOR.decorated(
+            ConfiguredDecorator1171.of(net.minecraft.world.level.levelgen.placement.SurfaceWaterDepthFilter.forMaxDepth(0)));
+    public static final ConfiguredDecorator1171 HEIGHTMAP_WITH_TREE_THRESHOLD_SQUARED = HEIGHTMAP_WITH_TREE_THRESHOLD.squared();
     public static final ConfiguredDecorator1171 HEIGHTMAP_SQUARE = HEIGHTMAP.squared();
     public static final ConfiguredDecorator1171 HEIGHTMAP_DOUBLE_SQUARE = HEIGHTMAP_DOUBLE.squared();
     public static final ConfiguredDecorator1171 TOP_SOLID_HEIGHTMAP_SQUARE = HEIGHTMAP_TOP_SOLID.squared();

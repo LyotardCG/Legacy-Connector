@@ -30,7 +30,11 @@ public class BlockRailDetector extends BlockRailBase {
 
     @Override
     public void onEntityCollidedWithBlock(World world, int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.entity.Entity entity) {
-        if (mcc$vanilla != null || world.isRemote) return;
+        if (mcc$vanilla != null) {
+            super.onEntityCollidedWithBlock(world, x, y, z, entity);
+            return;
+        }
+        if (world.isRemote) return;
         int meta = world.getBlockMetadata(x, y, z);
         if ((meta & 8) == 0) func_150054_a(world, x, y, z, meta);
     }

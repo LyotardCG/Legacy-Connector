@@ -1,13 +1,20 @@
 package legacyconnector.v1_7_10.codechicken.lib.render;
 
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeMap;
 
-/** The operations run for each vertex, ordered by id; they are kept only when they say (load) they apply to the model. */
+/**
+ * The operations run for each vertex: the requested ones that say (load) they apply to the model, and the model's own data (attributes) they need. They run in
+ * the order of their ids, each after the operations it depends on; of two with the same id the later one counts, as in the library.
+ */
 public class CCRenderPipeline {
-    private final ArrayList<CCRenderState.IVertexOperation> requested = new ArrayList<>();
-    private final ArrayList<CCRenderState.IVertexOperation> active = new ArrayList<>();
-    private final ArrayList<CCRenderState.VertexAttribute<?>> dependencies = new ArrayList<>();
+    private static final class Node {
+        CCRenderState.IVertexOperation op;
+        final Set<Integer> after = new LinkedHashSet<>();
+    }
 
     /** Collects operations in the order of calls; {@link #render()} runs them. */
     public class PipelineBuilder {
@@ -17,66 +24,104 @@ public class CCRenderPipeline {
         }
 
         public PipelineBuilder add(CCRenderState.IVertexOperation... ops) {
-            for (CCRenderState.IVertexOperation op : ops) requested.add(op);
+            requested.addAll(List.of(ops));
             return this;
         }
 
-        public CCRenderPipeline build() {
-            return CCRenderPipeline.this;
+        public void build() {
+            rebuild();
         }
 
         public void render() {
+            rebuild();
             CCRenderState.render();
         }
     }
 
+    private final PipelineBuilder builder = new PipelineBuilder();
+    private final List<CCRenderState.IVertexOperation> requested = new ArrayList<>();
+    /** Attributes of the model the last build switched on. */
+    private final List<CCRenderState.VertexAttribute<?>> attributes = new ArrayList<>();
+    private final List<CCRenderState.IVertexOperation> running = new ArrayList<>();
+    /** By operation id, while building. */
+    private final TreeMap<Integer, Node> nodes = new TreeMap<>();
+    private Node loading;
+
     public void reset() {
         requested.clear();
-        active.clear();
-        dependencies.clear();
+        unbuild();
     }
 
+    private void unbuild() {
+        for (CCRenderState.VertexAttribute<?> a : attributes) a.active = false;
+        attributes.clear();
+        running.clear();
+        nodes.clear();
+    }
+
+    /** Starts a new list of operations for the current model. */
     public PipelineBuilder builder() {
-        reset();
-        CCRenderState.pipeline = this;
-        return new PipelineBuilder();
+        requested.clear();
+        return builder;
     }
 
     public void setPipeline(CCRenderState.IVertexOperation... ops) {
-        for (CCRenderState.IVertexOperation op : ops) requested.add(op);
+        requested.clear();
+        requested.addAll(List.of(ops));
+        rebuild();
     }
 
-    /** An operation needs the attribute computed first. */
-    public void addDependency(CCRenderState.VertexAttribute<?> attr) {
-        if (!dependencies.contains(attr)) dependencies.add(attr);
+    /** The operation being loaded runs after the one with this id, if that one runs at all. */
+    public void addRequirement(int operationID) {
+        if (loading != null) loading.after.add(operationID);
     }
 
-    public void addAttribute(CCRenderState.VertexAttribute<?> attr) {
-        addDependency(attr);
+    /** The operation being loaded needs the attribute, which is switched on and runs first. */
+    public void addDependency(CCRenderState.VertexAttribute<?> attribute) {
+        addRequirement(attribute.operationID());
+        addAttribute(attribute);
     }
 
-    /** Resolves the requested operations against the current model. */
+    public void addAttribute(CCRenderState.VertexAttribute<?> attribute) {
+        if (attribute.active) return;
+        attribute.active = true;
+        attributes.add(attribute);
+    }
+
+    /** Resolves the requested operations against the current model; without any, vertices are drawn as they are. */
     public void rebuild() {
-        active.clear();
-        CCRenderState.hasNormal = false;
-        CCRenderState.hasColour = false;
-        ArrayList<CCRenderState.IVertexOperation> all = new ArrayList<>();
-        if (CCRenderState.useNormals) all.add(CCRenderState.normalAttrib);
-        if (CCRenderState.useColour && CCRenderState.computeLighting) all.add(CCRenderState.colourAttrib);
-        all.add(CCRenderState.lightCoordAttrib);
-        all.add(CCRenderState.sideAttrib);
-        all.addAll(requested);
-        for (CCRenderState.IVertexOperation op : all) {
-            if (op.load()) active.add(op);
+        unbuild();
+        if (requested.isEmpty() || CCRenderState.model == null) return;
+        if (CCRenderState.useNormals) addAttribute(CCRenderState.normalAttrib);
+        if (CCRenderState.useColour) addAttribute(CCRenderState.colourAttrib);
+        if (CCRenderState.computeLighting) addAttribute(CCRenderState.lightingAttrib);
+        for (CCRenderState.IVertexOperation op : requested) load(op);
+        // loading an attribute may switch on others, which join the end of the list
+        for (int i = 0; i < attributes.size(); i++) {
+            CCRenderState.VertexAttribute<?> a = attributes.get(i);
+            if (!load(a)) a.active = false;
         }
-        for (CCRenderState.VertexAttribute<?> d : new ArrayList<>(dependencies)) {
-            if (!active.contains(d) && d.load()) active.add(d);
-        }
-        active.sort(Comparator.comparingInt(CCRenderState.IVertexOperation::operationID));
+        loading = null;
+        for (Integer id : new ArrayList<>(nodes.keySet())) run(id);
+        nodes.clear();
+    }
+
+    private boolean load(CCRenderState.IVertexOperation op) {
+        loading = nodes.computeIfAbsent(op.operationID(), id -> new Node());
+        boolean applies = op.load();
+        if (applies) loading.op = op;
+        return applies;
+    }
+
+    private void run(Integer id) {
+        Node node = nodes.remove(id); // removed first: a circle of dependencies ends here
+        if (node == null || node.op == null) return;
+        for (Integer before : node.after) run(before);
+        running.add(node.op);
     }
 
     public void operate() {
-        for (int i = 0; i < active.size(); i++) active.get(i).operate();
+        for (int i = 0; i < running.size(); i++) running.get(i).operate();
     }
 
     public void render() {

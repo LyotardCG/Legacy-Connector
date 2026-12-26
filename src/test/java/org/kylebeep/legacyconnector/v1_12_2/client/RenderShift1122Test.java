@@ -36,6 +36,20 @@ class RenderShift1122Test {
     }
 
     @Test
+    void onlyTheModACompatibilityPatchNamesIsMovedAndOnlyWithAShiftedGenerator() {
+        var before = RenderShift1122.generationSpaceDrawing;
+        try {
+            RenderShift1122.generationSpaceDrawing =
+                    org.kylebeep.legacyconnector.compat.mods.customoregen.ConfiguredVeins::madeBy;
+            assertTrue(RenderShift1122.shiftsWorldLast("customoregen", true));
+            assertFalse(RenderShift1122.shiftsWorldLast("customoregen", false), "split generation: its positions are world positions");
+            assertFalse(RenderShift1122.shiftsWorldLast("embers", true));
+        } finally {
+            RenderShift1122.generationSpaceDrawing = before;
+        }
+    }
+
+    @Test
     void aModsOwnRenderChunkKeepsItsPositionBoxAndCompiledState() {
         RenderChunk chunk = new ListedRenderChunk(null, null, 0);
         chunk.setPosition(16, 64, -32);
@@ -119,16 +133,24 @@ class RenderShift1122Test {
     }
 
     @Test
-    void aSecondViewTakesTheModsQueueAndFallsBackWithoutChosenChunks() {
+    void aSecondViewCompilesTheModsQueueAndFallsBackWithoutChosenChunks() throws Exception {
         RenderGlobal global = new RenderGlobal(null);
         RenderChunk chunk = new RenderChunk(null, global, 0);
         chunk.setPosition(0, 0, 0);
         global.chunksToUpdate.add(chunk);
+        // the chunk's own section, made here as its factory asks for the render thread
+        var make = org.kylebeep.legacyconnector.client.DetachedSection.class.getDeclaredConstructor(Object.class, int.class, int.class, int.class);
+        make.setAccessible(true);
+        var section = make.newInstance(chunk, 0, 0, 0);
+        var field = RenderChunk.class.getDeclaredField("mcc$own");
+        field.setAccessible(true);
+        field.set(chunk, section);
         java.util.List<net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection> game = new java.util.ArrayList<>();
         java.util.List<org.kylebeep.legacyconnector.client.DetachedSection> own = new java.util.ArrayList<>();
         assertFalse(SecondView1122.chosen(global, game, own), "no chunks chosen: the view picks its own");
         assertTrue(global.chunksToUpdate.isEmpty(), "queued chunks are taken for the frame");
         assertFalse(chunk.needsUpdate());
-        assertTrue(game.isEmpty() && own.isEmpty());
+        assertTrue(game.isEmpty());
+        assertEquals(java.util.List.of(section), own, "a queued chunk is compiled though the view does not show it");
     }
 }

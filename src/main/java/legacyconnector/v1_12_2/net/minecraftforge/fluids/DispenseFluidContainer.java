@@ -77,7 +77,7 @@ public class DispenseFluidContainer extends BehaviorDefaultDispenseItem {
         if (!here.canBeReplaced() && !here.isAir()) return false;
         String name = fluid.getFluid().getName();
         if ("water".equals(name) || "lava".equals(name)) {
-            if ("water".equals(name) && level.dimensionType().ultraWarm()) {
+            if ("water".equals(name) && legacyconnector.v1_12_2.net.minecraft.world.WorldProvider.mcc$waterVaporizes(world)) {
                 level.playSound(null, mp, net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH, net.minecraft.sounds.SoundSource.BLOCKS, 0.5F, 2.6F);
                 return true;
             }

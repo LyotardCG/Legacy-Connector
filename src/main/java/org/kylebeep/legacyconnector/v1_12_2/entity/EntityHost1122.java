@@ -39,6 +39,12 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
         if (legacy != null) EntityBridge1122.bind(legacy, this);
     }
 
+    /** The counter it burns down from once it is out of the fire; asked before there is a legacy entity too. */
+    @Override
+    protected int getFireImmuneTicks() {
+        return legacy != null ? legacy.getFireImmuneTicks() : super.getFireImmuneTicks();
+    }
+
     @Override
     public Entity mcc$legacy() {
         return legacy;
@@ -129,8 +135,13 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (legacy == null) return false;
+        if (legacy == null || HookState1122.ownFireDamage(legacy, source, amount)) return false;
         return legacy.attackEntityFrom(legacyconnector.v1_12_2.net.minecraft.util.DamageSource.mcc$of(source), amount);
+    }
+
+    @Override
+    public void lavaHurt() {
+        if (!HookState1122.ownLavaDamage(legacy)) super.lavaHurt();
     }
 
     @Override
@@ -174,6 +185,11 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
     }
 
     @Override
+    public void mcc$superPush(net.minecraft.world.entity.Entity other) {
+        super.push(other);
+    }
+
+    @Override
     public void playerTouch(Player player) {
         if (legacy != null && EntityBridge1122.wrap(player) instanceof EntityPlayer p) legacy.onCollideWithPlayer(p);
     }
@@ -206,11 +222,7 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
     /** A boat's first passenger steers it (the client of a steering player moves the boat); a mod's vehicle names its own steering rider. */
     @Override
     public net.minecraft.world.entity.LivingEntity getControllingPassenger() {
-        if (legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityBoat
-                && getFirstPassenger() instanceof net.minecraft.world.entity.LivingEntity rider) {
-            return rider;
-        }
-        return HostForwards1122.controller(legacy, super.getControllingPassenger());
+        return HostForwards1122.controller(legacy, mcc$superControllingPassenger());
     }
 
     @Override
@@ -299,6 +311,25 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
     }
 
     @Override
+    public void mcc$superLerpMotion(double x, double y, double z) {
+        super.lerpMotion(x, y, z);
+    }
+
+    @Override
+    public net.minecraft.world.item.ItemStack mcc$superPickResult() {
+        return super.getPickResult();
+    }
+
+    @Override
+    public net.minecraft.world.entity.LivingEntity mcc$superControllingPassenger() {
+        if (legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityBoat
+                && getFirstPassenger() instanceof net.minecraft.world.entity.LivingEntity rider) {
+            return rider;
+        }
+        return super.getControllingPassenger();
+    }
+
+    @Override
     public void mcc$superLerpTo(double x, double y, double z, float yaw, float pitch, int steps) {
         super.lerpTo(x, y, z, yaw, pitch, steps, false);
     }
@@ -336,6 +367,7 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
     protected void readAdditionalSaveData(CompoundTag tag) {
         if (legacy == null) return;
         try {
+            legacy.mcc$loadExtended(new NBTTagCompound(tag));
             legacy.mcc$readEntityFromNBT(new NBTTagCompound(tag));
             legacy.mcc$readCaps(new NBTTagCompound(tag));
         } catch (RuntimeException | LinkageError e) {
@@ -348,6 +380,7 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
         if (legacy == null) return;
         // a throwing writeEntityToNBT must not fail the chunk save: the last good legacy keys are saved instead
         lastGoodNbt = org.kylebeep.legacyconnector.core.NbtSaveGuard.guardInPlace(tag, lastGoodNbt, () -> {
+            legacy.mcc$saveExtended(new NBTTagCompound(tag));
             legacy.mcc$writeEntityToNBT(new NBTTagCompound(tag));
             legacy.mcc$writeCaps(new NBTTagCompound(tag));
         }, legacy, net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(getType()), blockPosition().toShortString());
@@ -442,8 +475,38 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
     }
 
     @Override
+    public net.minecraft.world.phys.Vec3 getVehicleAttachmentPoint(net.minecraft.world.entity.Entity vehicle) {
+        return HostForwards1122.seat(legacy, this, vehicle, super.getVehicleAttachmentPoint(vehicle));
+    }
+
+    @Override
     protected void removePassenger(net.minecraft.world.entity.Entity passenger) {
-        if (!HostForwards1122.removePassenger(legacy, passenger)) super.removePassenger(passenger);
+        if (!HostForwards1122.removePassenger(legacy, passenger) || HostForwards1122.leftOver(this, passenger)) super.removePassenger(passenger);
+    }
+
+    /** {@code doBlockCollisions}: the blocks the entity stands in; a mod's own method answers in place of the modern one. */
+    @Override
+    protected void checkInsideBlocks() {
+        if (!HostForwards1122.blockCollisions(legacy)) super.checkInsideBlocks();
+    }
+
+    @Override
+    protected void onInsideBlock(net.minecraft.world.level.block.state.BlockState state) {
+        super.onInsideBlock(state);
+        HostForwards1122.insideBlock(legacy, state);
+    }
+
+    /** {@code applyOrientationToEntity}: a rider turned its view. */
+    @Override
+    public void onPassengerTurned(net.minecraft.world.entity.Entity passenger) {
+        if (!HostForwards1122.riderTurned(legacy, passenger)) super.onPassengerTurned(passenger);
+    }
+
+    /** {@code shouldSetPosAfterLoading}: whether the position is set again after the mod's own data was read. */
+    @Override
+    protected boolean repositionEntityAfterLoad() {
+        Boolean again = HostForwards1122.setsPosAfterLoading(legacy);
+        return again != null ? again : super.repositionEntityAfterLoad();
     }
 
     @Override
@@ -461,6 +524,13 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
     @Override
     public boolean isInvulnerableTo(net.minecraft.world.damagesource.DamageSource source) {
         return super.isInvulnerableTo(source) || HostForwards1122.invulnerable(legacy, source);
+    }
+
+    /** A mod's {@code isInLava}: whether the entity is in lava (it burns, swims and jumps there by it). */
+    @Override
+    public boolean isInLava() {
+        Boolean lava = HostForwards1122.inLava(legacy);
+        return lava != null ? lava : super.isInLava();
     }
 
     @Override
@@ -534,5 +604,59 @@ public class EntityHost1122 extends net.minecraft.world.entity.Entity implements
     public void kill() {
         if (legacy != null && Hosts1122.overrides(legacy.getClass(), "onKillCommand")) legacy.onKillCommand();
         else super.kill();
+    }
+
+    // ------------------------------------------------------------------ hooks only a mod's own override answers (HostForwards1122)
+
+    /** {@code getSplashSound}: the sound of falling into water. */
+    @Override
+    protected net.minecraft.sounds.SoundEvent getSwimSplashSound() {
+        var own = HostForwards1122.splashSound(legacy);
+        return own != null ? own : super.getSwimSplashSound();
+    }
+
+    @Override
+    protected net.minecraft.sounds.SoundEvent getSwimHighSpeedSplashSound() {
+        var own = HostForwards1122.splashSound(legacy);
+        return own != null ? own : super.getSwimHighSpeedSplashSound();
+    }
+
+    /** Set while the game looks at the fluids around an entity whose {@code handleWaterMovement} the mod has: water's push and splash are then the mod's. */
+    private boolean waterAnswered;
+
+    private void splash() {
+        if (!firstTick) doWaterSplashEffect();
+    }
+
+    /** A mod's {@code handleWaterMovement}: whether the entity is in water (a fish or ghost that never is, a boat that floats); it does its own pushing. */
+    @Override
+    protected boolean updateInWaterStateAndDoFluidPushing() {
+        Boolean water = HostForwards1122.inWater(legacy, this::splash);
+        if (water == null) return super.updateInWaterStateAndDoFluidPushing();
+        float fall = fallDistance;
+        int fire = getRemainingFireTicks();
+        waterAnswered = true;
+        try {
+            super.updateInWaterStateAndDoFluidPushing();
+        } finally {
+            waterAnswered = false;
+        }
+        if (wasTouchingWater) {
+            fallDistance = fall;
+            setRemainingFireTicks(fire);
+            if (!water) forgeFluidTypeHeight.removeDouble(net.minecraftforge.common.ForgeMod.WATER_TYPE.get());
+        }
+        wasTouchingWater = water;
+        return water || isInFluidType();
+    }
+
+    @Override
+    public boolean isPushedByFluid(net.minecraftforge.fluids.FluidType type) {
+        return (!waterAnswered || type != net.minecraftforge.common.ForgeMod.WATER_TYPE.get()) && super.isPushedByFluid(type);
+    }
+
+    @Override
+    protected void doWaterSplashEffect() {
+        if (!waterAnswered) super.doWaterSplashEffect();
     }
 }

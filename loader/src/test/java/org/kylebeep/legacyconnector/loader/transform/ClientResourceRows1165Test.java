@@ -141,6 +141,22 @@ class ClientResourceRows1165Test {
     }
 
     @Test
+    void defaultSkinRecordsArePlayerSkins() {
+        String skins = "net/minecraft/client/resources/DefaultPlayerSkin";
+        String model = "Lnet/minecraft/client/resources/PlayerSkin$Model;";
+        String rl = "Lnet/minecraft/resources/ResourceLocation;";
+        for (String source : List.of("1.19.2", "1.20.1")) {
+            assertEquals(List.of("net/minecraft/client/resources/PlayerSkin.texture()" + rl, "net/minecraft/client/resources/PlayerSkin.model()" + model),
+                    migrated(source, call(Opcodes.INVOKEVIRTUAL, skins + "$SkinType", "texture", "()" + rl),
+                            call(Opcodes.INVOKEVIRTUAL, skins + "$SkinType", "model", "()L" + skins + "$ModelType;")), source);
+            assertEquals(List.of("org/kylebeep/legacyconnector/v1_20_1/migrate/ClientCompat.newDefaultSkin(" + rl + model + ")Lnet/minecraft/client/resources/PlayerSkin;"),
+                    migrated(source, new org.objectweb.asm.tree.TypeInsnNode(Opcodes.NEW, skins + "$SkinType"), new InsnNode(Opcodes.DUP),
+                            new InsnNode(Opcodes.ACONST_NULL), new InsnNode(Opcodes.ACONST_NULL),
+                            call(Opcodes.INVOKESPECIAL, skins + "$SkinType", "<init>", "(" + rl + "L" + skins + "$ModelType;)V"), new InsnNode(Opcodes.POP)), source);
+        }
+    }
+
+    @Test
     void soundsTakeSampledVolumeAndPitchAndARandomPick() {
         String sound = "net/minecraft/client/resources/sounds/Sound";
         String type = "L" + sound + "$Type;";

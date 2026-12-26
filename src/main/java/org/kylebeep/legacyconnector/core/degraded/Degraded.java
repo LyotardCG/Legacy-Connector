@@ -464,7 +464,8 @@ public final class Degraded {
             Path p = file();
             if (p == null) return;
             List<String> lines = summaryLines(Integer.MAX_VALUE / 2, true);
-            if (lines.isEmpty()) lines = List.of("Degraded behaviour: none noted (" + phase + ")");
+            lines = new java.util.ArrayList<>(lines.isEmpty() ? List.of("Degraded behaviour: none noted (" + phase + ")") : lines);
+            lines.add(org.kylebeep.legacyconnector.core.HeapWatch.forFile());
             if (p.getParent() != null) Files.createDirectories(p.getParent());
             Files.write(p, lines, StandardCharsets.UTF_8);
         } catch (IOException | RuntimeException e) {

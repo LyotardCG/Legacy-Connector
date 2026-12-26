@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * A union resource becomes a {@code jar:file:} URL only when the jar it is named after holds it: a union file system may serve an
- * entry from another layer (Beta mods' images), and a {@code jar:file:} URL to an entry the jar lacks cannot be opened.
+ * A union resource becomes a {@code jar:file:} URL into the file that holds it: the jar it is named after, or for a class-only translation
+ * the user's jar. One that neither holds keeps its union URL, since a {@code jar:file:} URL to a missing entry cannot be opened.
  */
 class ResourceCompatUnionEntryTest {
     @TempDir
@@ -99,10 +99,9 @@ class ResourceCompatUnionEntryTest {
                 assertEquals(4, file.size());
             }
         }
-        // a folder the jar lacks, and one it has no entry for, keep their union URL
-        for (String folderName : new String[] {"assets/mod/models", "assets/mod"}) {
-            URL other = union("union:" + path + "%23154!/" + folderName);
-            assertSame(other, ResourceCompat.legacy(other));
-        }
+        // a folder without an entry of its own is still listed through its jar; one the jar lacks keeps its union URL
+        assertEquals("jar:file:" + path + "!/assets/mod", ResourceCompat.legacy(union("union:" + path + "%23154!/assets/mod")).toString());
+        URL other = union("union:" + path + "%23154!/assets/mod/models");
+        assertSame(other, ResourceCompat.legacy(other));
     }
 }

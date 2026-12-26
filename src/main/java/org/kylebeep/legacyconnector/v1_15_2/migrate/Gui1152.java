@@ -197,7 +197,7 @@ public final class Gui1152 {
 
     /** {@code keyMapping.getTranslatedKeyMessage()}: a String in 1.15, a Component since 1.16. */
     public static String keyMessage(net.minecraft.client.KeyMapping key) {
-        return key.getTranslatedKeyMessage().getString();
+        return org.kylebeep.legacyconnector.v1_19_2.migrate.KeyNames1192.message(key).getString();
     }
 
     /** {@code options.thirdPersonView} (0 first person, 1 behind, 2 in front): 1.16's camera type. */
@@ -255,5 +255,36 @@ public final class Gui1152 {
     /** 1.15's {@code fontManager.get(fontId)}: the game's font (1.16 picks the font set per text style; a mod's text keeps the default set). */
     public static Font font(net.minecraft.client.gui.font.FontManager manager, net.minecraft.resources.ResourceLocation id) {
         return net.minecraft.client.Minecraft.getInstance().font;
+    }
+
+    /** {@code new AbstractWidget(x, y, text)}: 200 by 20. */
+    public static int widgetWidth() {
+        return 200;
+    }
+
+    public static int widgetHeight() {
+        return 20;
+    }
+
+    /** {@code selectionList.renderBackground()}: empty in 1.14 and 1.15, a place for a list's own drawing. */
+    public static void renderBackground(net.minecraft.client.gui.components.AbstractSelectionList<?> list) {}
+
+    /** The strips above and below a list of 1.14 or 1.15: {@code renderHoleBackground(0, top, 255, 255)} and {@code (bottom, height, 255, 255)}, the list's own if it has one. */
+    public static void renderHoles(net.minecraft.client.gui.components.AbstractSelectionList<?> list, int top, int bottom, int height) {
+        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
+        if (list instanceof LegacyListHoles1152 own) {
+            own.renderHoleBackground(0, top, 255, 255);
+            own.renderHoleBackground(bottom, height, 255, 255);
+        } else {
+            renderHoleBackground(list, 0, top, 255, 255);
+            renderHoleBackground(list, bottom, height, 255, 255);
+        }
+    }
+
+    /** {@code selectionList.renderHoleBackground(from, to, alphaFrom, alphaTo)}: the dirt between two heights, as wide as the list was built. */
+    public static void renderHoleBackground(net.minecraft.client.gui.components.AbstractSelectionList<?> list, int from, int to, int alphaFrom, int alphaTo) {
+        GuiGraphics g = graphics();
+        if (g != null) org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyListDirt1201.drawHole(g, list.getX(),
+                ((org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyListLook) list).legacyconnector$oldWidth(), from, to, alphaFrom, alphaTo);
     }
 }

@@ -71,6 +71,11 @@ public abstract class Option1165 {
                     ? option.genericValueLabel(o.narrator().get().getName())
                     : option.genericValueLabel(Component.translatable("options.narrator.notavailable")));
 
+    /** 1.14 to 1.18's {@code Option.ATTACK_INDICATOR}: a cycle over off / crosshair / hotbar. */
+    public static final CycleOption1165 ATTACK_INDICATOR = new CycleOption1165("options.attackIndicator",
+            (o, step) -> o.attackIndicator().set(net.minecraft.client.AttackIndicatorStatus.byId(o.attackIndicator().get().getId() + step)),
+            (o, option) -> option.genericValueLabel(Component.translatable(o.attackIndicator().get().getKey())));
+
     /** 1.16's {@code AbstractOption.USE_FULLSCREEN}: on/off over the window's fullscreen state. */
     public static final BooleanOption1165 USE_FULLSCREEN = new BooleanOption1165("options.fullscreen", o -> o.fullscreen().get(), (o, v) -> o.fullscreen().set(v));
 
@@ -98,6 +103,11 @@ public abstract class Option1165 {
     }
 
     public abstract AbstractWidget createButton(Options options, int x, int y, int width);
+
+    /** The text of the option with its value; each kind of option writes its own, one that does not shows its name. */
+    public Component getMessage(Options options) {
+        return getCaption();
+    }
 
     public Component getCaption() {
         return caption;

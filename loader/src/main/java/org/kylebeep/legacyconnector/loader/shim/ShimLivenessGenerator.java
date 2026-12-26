@@ -27,6 +27,9 @@ import org.objectweb.asm.Type;
 public final class ShimLivenessGenerator {
     private static final char V = 'v', S = 's', T = 't', GET = 'g', PUT = 'p', GETS = 'G', PUTS = 'P';
 
+    /** The call a stub makes to say at run time that a mod reached it: it is still a stub. */
+    static final String STUB_NOTE = "org/kylebeep/legacyconnector/v1_20_1/migrate/Stubs1201";
+
     private ShimLivenessGenerator() {}
 
     /** One method body of a shim class. */
@@ -169,6 +172,10 @@ public final class ShimLivenessGenerator {
 
                     @Override
                     public void visitMethodInsn(int opcode, String owner, String mname, String mdesc, boolean itf) {
+                        if (owner.equals(STUB_NOTE)) {
+                            if (!ops.isEmpty()) ops.remove(ops.size() - 1); // its member name; a constant answer that follows is read as usual
+                            return;
+                        }
                         op(opcode);
                         invokes++;
                         if (opcode == Opcodes.INVOKESPECIAL && mname.equals("<init>") && !owner.equals(self)

@@ -97,8 +97,13 @@ public final class Fluids1182 {
         return OWN.computeIfAbsent(self, f -> new LegacyFluidType1182(((AttributesFluid1182) f).createAttributes()));
     }
 
-    /** {@code fluid.getAttributes()}. */
+    /** {@code fluid.getAttributes()}, through the put-back method, so a hook of it answers mods' calls too. */
     public static FluidAttributes1182 attributes(Fluid fluid) {
+        return (Object) fluid instanceof FluidAttributesHolder1182 holder ? holder.getAttributes() : ownAttributes(fluid);
+    }
+
+    /** {@code fluid.getAttributes()}. */
+    public static FluidAttributes1182 ownAttributes(Fluid fluid) {
         FluidType type;
         try {
             type = fluid.getFluidType();

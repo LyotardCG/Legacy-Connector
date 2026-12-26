@@ -271,6 +271,8 @@ public final class GapCompat {
 
     public static java.util.Map.Entry<net.minecraft.world.entity.EquipmentSlot, ItemStack> randomItemWith(LegacyEnchantment enchantment,
             net.minecraft.world.entity.LivingEntity entity, java.util.function.Predicate<ItemStack> filter) {
+        var hooked = org.kylebeep.legacyconnector.v1_20_1.EnchantmentQueries1201.randomItem(enchantment, entity, filter);
+        if (hooked != null) return hooked.orElse(null);
         List<java.util.Map.Entry<net.minecraft.world.entity.EquipmentSlot, ItemStack>> found = new java.util.ArrayList<>();
         for (net.minecraft.world.entity.EquipmentSlot slot : net.minecraft.world.entity.EquipmentSlot.values()) {
             ItemStack stack = entity.getItemBySlot(slot);
@@ -329,7 +331,9 @@ public final class GapCompat {
 
     /** {@code AreaEffectCloud.setPotion(Potion)}: the cloud holds potion contents now. */
     public static void cloudSetPotion(net.minecraft.world.entity.AreaEffectCloud cloud, net.minecraft.world.item.alchemy.Potion potion) {
-        cloud.setPotionContents(new net.minecraft.world.item.alchemy.PotionContents(net.minecraft.core.registries.BuiltInRegistries.POTION.wrapAsHolder(potion)));
+        var had = cloudContents(cloud); // 1.20.1 set its potion field alone: the effects and a fixed colour stay
+        cloud.setPotionContents(new net.minecraft.world.item.alchemy.PotionContents(
+                java.util.Optional.of(net.minecraft.core.registries.BuiltInRegistries.POTION.wrapAsHolder(potion)), had.customColor(), had.customEffects()));
     }
 
     private static final java.lang.reflect.Field CLOUD_POTION = cloudPotionField();

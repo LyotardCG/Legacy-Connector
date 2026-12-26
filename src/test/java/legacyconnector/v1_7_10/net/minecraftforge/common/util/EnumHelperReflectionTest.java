@@ -2,6 +2,7 @@ package legacyconnector.v1_7_10.net.minecraftforge.common.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -68,7 +69,7 @@ class EnumHelperReflectionTest {
         assertEquals(7, sky.defaultLightValue);
         assertSame(sky, EnumSkyBlock.valueOf("TEST_SKY"));
         assertSame(sky, EnumSkyBlock.values()[sky.ordinal()]);
-        assertSame(sky, EnumHelper.addSkyBlock("TEST_SKY", 7));
+        assertNotSame(sky, EnumHelper.addSkyBlock("TEST_SKY", 7)); // Forge appends one per call
 
         StructureStrongholdPieces.Stronghold.Door door = EnumHelper.addDoor("TEST_DOOR");
         assertNotNull(door);

@@ -15,6 +15,9 @@ import org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Block;
  * the block's {@code onSheared} gives (not its normal drops), lose one point of durability and remove the block. Modern shears and legacy ItemShears alike.
  */
 public final class Shears1122 {
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+    private static final java.util.Set<Class<?>> TOLD = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     private Shears1122() {}
 
     public static void onBreak(BlockEvent.BreakEvent e) {
@@ -37,14 +40,21 @@ public final class Shears1122 {
             if (drops != null) {
                 for (var drop : drops) {
                     var modern = Stacks1122.toModern(drop);
-                    if (!modern.isEmpty()) net.minecraft.world.level.block.Block.popResource(level, e.getPos(), modern);
+                    if (modern.isEmpty()) continue;
+                    var at = e.getPos();
+                    var item = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() + level.random.nextFloat() * 0.7F + 0.15D,
+                            at.getY() + level.random.nextFloat() * 0.7F + 0.15D, at.getZ() + level.random.nextFloat() * 0.7F + 0.15D, modern);
+                    item.setDefaultPickUpDelay();
+                    level.addFreshEntity(item);
                 }
             }
             held.hurtAndBreak(1, player, mcc$e -> mcc$e.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+            player.awardStat(net.minecraft.stats.Stats.BLOCK_MINED.get(e.getState().getBlock()));
             level.setBlock(e.getPos(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 11);
             e.setCanceled(true);
         } catch (RuntimeException | LinkageError ex) {
             // the block breaks the ordinary way
+            if (TOLD.add(shearable.getClass())) LOGGER.error("1.12.2: {} could not be shorn", shearable.getClass().getName(), ex);
         } finally {
             Stacks1122.flushViews();
         }

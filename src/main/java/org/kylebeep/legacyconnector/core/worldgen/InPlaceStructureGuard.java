@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.WorldGenRegion;
@@ -19,10 +20,12 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
@@ -36,12 +39,15 @@ import org.slf4j.LoggerFactory;
  * <p>Only in a chunk where a modern structure's piece reaches into the decorated area (the region's centre chunk and its neighbours)
  * is anything done; elsewhere a generator runs untouched, with its own per-chunk chance. There, each legacy generator call is
  * journaled: every write keeps the block it replaced. A write into a modern structure piece's box is refused, unless it only turns
- * natural ground (stone, dirt, sand, gravel...) into another non-air block (ores in the rock under a house). After the call:
+ * natural ground (stone, dirt, sand, gravel...) into another non-air block (ores in the rock under a house) or stands on open natural ground: the box
+ * of a village piece takes in the grass around the house, where a generator built in 1.7.10 too once its own look at the site was content. After the call:
  * <ul>
  * <li>when the call built something ({@value #BUILD_MIN} or more "build" writes: a block into air, water or a replaceable plant, a
  * block removed, or a block entity) and at least {@value #REFUSED_MIN} of them were refused, it was a structure crossing a modern
  * one: the whole call is undone (blocks, block entities, entities it added, writes it deferred to unloaded chunks), as if the
- * generator had skipped this chunk;</li>
+ * generator had skipped this chunk. Its blocks with a tile entity are told first that they are broken ({@link TakenBack}): a mod that noted down what
+ * it built takes the note back, as when a player breaks the block. A single generator's call is stopped at the write that settles this
+ * ({@link StoppedRun}), before it notes down more;</li>
  * <li>otherwise the call stays, minus the few refused blocks (a flower or some leaves inside a house's box).</li>
  * </ul>
  * Pieces of legacy structures made modern ({@link LegacyStructurePiece}) do not count as modern structures here (legacy generators
@@ -64,16 +70,27 @@ public final class InPlaceStructureGuard {
         final List<BoundingBox> boxes;
         final Map<BlockPos, Old> old = new LinkedHashMap<>();
         /** Writes refused in this call, by position: what the generator believes it placed there. */
-        final Map<BlockPos, BlockState> refused = new java.util.HashMap<>();
+        final Map<BlockPos, BlockState> refused = new LinkedHashMap<>();
+        /** The tile entities the generator got for refused blocks: one each, it sets one up and hands it on. */
+        final Map<BlockPos, BlockEntity> detached = new LinkedHashMap<>();
+        /** By column: the first free height over natural ground as the call found it, {@code Integer.MAX_VALUE} for no such ground. */
+        final Map<Long, Integer> openAbove = new java.util.HashMap<>();
+        /** Whether the game's structures of the decorated chunks stand already, so that open ground stays open. */
+        final boolean afterStructures;
         final List<Runnable> deferred = new ArrayList<>();
         final int[] entities = new int[9];
         /** Where the call's writes past the region start in the run's held ones. */
         int heldMark;
         int builds;
         int refusedBuilds;
+        /** Only while the mod's own call runs ({@link #generating}): what the layer does around it is never cut short. */
+        boolean stoppable;
+        /** A stop the mod caught itself is not tried again. */
+        boolean stopped;
 
-        Journal(WorldGenRegion region, List<BoundingBox> boxes) {
+        Journal(WorldGenRegion region, List<BoundingBox> boxes, boolean afterStructures) {
             this.region = region;
+            this.afterStructures = afterStructures;
             this.boxes = boxes;
         }
     }
@@ -88,18 +105,41 @@ public final class InPlaceStructureGuard {
      * more than the body does.
      */
     public static void run(WorldGenLevel level, Object owner, Runnable body) {
-        guarded(level, owner, () -> {
+        // a generator runs after the game's structures; the events (named by a string) may come before them
+        guarded(level, owner, !(owner instanceof String), () -> {
             body.run();
             return true;
         });
     }
 
+    /**
+     * The mod's own call inside {@link #run}, the only part of it that may be stopped ({@link StoppedRun#generating}: call this under the mod's lock).
+     */
+    public static void generating(Object generator, Runnable call) {
+        Journal j = JOURNAL.get();
+        if (j == null || !j.afterStructures) {
+            call.run();
+            return;
+        }
+        boolean before = j.stoppable;
+        j.stoppable = true;
+        try {
+            StoppedRun.generating(generator, call);
+        } finally {
+            j.stoppable = before;
+        }
+    }
+
     /** As {@link #run}, for a body with a result (false when the call was undone). */
     public static boolean guarded(WorldGenLevel level, Object owner, BooleanSupplier body) {
+        return guarded(level, owner, false, body);
+    }
+
+    private static boolean guarded(WorldGenLevel level, Object owner, boolean afterStructures, BooleanSupplier body) {
         String previous = SOURCE.get();
         SOURCE.set(owner == null ? null : owner instanceof String str ? str : owner.getClass().getName());
         try {
-            return guarded0(level, owner, body);
+            return guarded0(level, owner, afterStructures, body);
         } finally {
             if (previous == null) SOURCE.remove();
             else SOURCE.set(previous);
@@ -113,7 +153,7 @@ public final class InPlaceStructureGuard {
         return SOURCE.get();
     }
 
-    private static boolean guarded0(WorldGenLevel level, Object owner, BooleanSupplier body) {
+    private static boolean guarded0(WorldGenLevel level, Object owner, boolean afterStructures, BooleanSupplier body) {
         if (!ENABLED || !(level instanceof WorldGenRegion region)) return body.getAsBoolean();
         List<BoundingBox> boxes = boxes(region);
         Journal outer = JOURNAL.get();
@@ -127,7 +167,7 @@ public final class InPlaceStructureGuard {
                 JOURNAL.set(outer);
             }
         }
-        Journal j = new Journal(region, boxes);
+        Journal j = new Journal(region, boxes, afterStructures);
         countEntities(j, false);
         // one run around the call and its verdict: an undone call drops what it placed past the region before it is queued
         j.heldMark = org.kylebeep.legacyconnector.v1_7_10.bridge.DeferredGenWrites.beginRun();
@@ -136,13 +176,18 @@ public final class InPlaceStructureGuard {
         try {
             result = body.getAsBoolean();
         } catch (RuntimeException | Error e) {
-            JOURNAL.set(outer);
-            try {
-                finish(j, owner);
-            } finally {
-                org.kylebeep.legacyconnector.v1_7_10.bridge.DeferredGenWrites.endRun();
+            // the stop of a run around this one passes on like any failure: this call is finished first
+            if (!(e instanceof StoppedRun stop && stop.ends(j))) {
+                if (outer == null) JOURNAL.remove();
+                else JOURNAL.set(outer);
+                try {
+                    finish(j, owner);
+                } finally {
+                    org.kylebeep.legacyconnector.v1_7_10.bridge.DeferredGenWrites.endRun();
+                }
+                throw e;
             }
-            throw e;
+            result = false;
         }
         if (outer == null) JOURNAL.remove();
         else JOURNAL.set(outer);
@@ -183,15 +228,18 @@ public final class InPlaceStructureGuard {
         try {
             BlockState prev = j.region.getBlockState(pos);
             boolean build = isBuild(prev, next);
-            if (inside(j.boxes, pos) && !(isGround(prev) && !next.isAir())) {
+            int open = openAbove(j, pos);
+            if (inside(j.boxes, pos) && !(isGround(prev) && !next.isAir()) && !(pos.getY() >= open && isOpen(prev))) {
                 j.refused.put(pos.immutable(), next);
                 if (build) {
                     j.builds++;
                     j.refusedBuilds++;
                 }
+                stopIfSettled(j);
                 return false;
             }
             if (build) j.builds++;
+            stopIfSettled(j);
             LegacyGeneratorStructures.observeWrite(level, pos, prev, next);
             if (!j.old.containsKey(pos)) {
                 CompoundTag be = null;
@@ -220,6 +268,72 @@ public final class InPlaceStructureGuard {
         return j == null || j.region != level ? null : j.refused.get(pos);
     }
 
+    /** The tile entity of the block refused at {@code pos}, made once with {@code make}; null when none was refused there. */
+    public static BlockEntity refusedTile(LevelAccessor level, BlockPos pos, Function<BlockState, BlockEntity> make) {
+        BlockState refused = refusedAt(level, pos);
+        if (refused == null) return null;
+        Map<BlockPos, BlockEntity> detached = JOURNAL.get().detached;
+        BlockEntity known = detached.get(pos);
+        if (known != null && known.getBlockState() == refused) return known;
+        BlockEntity made = make.apply(refused);
+        if (made != null) detached.put(pos.immutable(), made);
+        return made;
+    }
+
+    /** What a generator may build into on open ground: air, plants and leaves. */
+    private static boolean isOpen(BlockState s) {
+        return s.isAir() || s.canBeReplaced() && s.getFluidState().isEmpty() || s.is(BlockTags.FLOWERS) || s.is(BlockTags.SAPLINGS) || s.is(BlockTags.LEAVES);
+    }
+
+    /** From which height the column of {@code pos} was open over natural ground when the call first wrote there. */
+    private static int openAbove(Journal j, BlockPos pos) {
+        if (!j.afterStructures) return Integer.MAX_VALUE;
+        long column = ChunkPos.asLong(pos.getX(), pos.getZ());
+        Integer known = j.openAbove.get(column);
+        if (known == null) j.openAbove.put(column, known = findOpen(j.region, pos.getX(), pos.getZ()));
+        return known;
+    }
+
+    private static int findOpen(WorldGenRegion region, int x, int z) {
+        ChunkPos centre = region.getCenter();
+        int cx = x >> 4, cz = z >> 4;
+        // a neighbour not decorated yet has its share of the houses still to come
+        if ((cx != centre.x || cz != centre.z) && !region.getChunk(cx, cz).getStatus().isOrAfter(ChunkStatus.FEATURES)) return Integer.MAX_VALUE;
+        int top = region.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        return isGround(region.getBlockState(new BlockPos(x, top - 1, z))) ? top : Integer.MAX_VALUE;
+    }
+
+    /** Tells the mods that the blocks with a tile entity they placed (in an undone call), or were given one for (refused), are gone. */
+    private static void takeBack(Journal j, boolean undo) {
+        Map<BlockPos, BlockState> gone = new LinkedHashMap<>();
+        if (undo) {
+            for (var e : j.old.entrySet()) {
+                BlockState now = j.region.getBlockState(e.getKey());
+                if (now.hasBlockEntity() && !now.is(e.getValue().state().getBlock())) gone.put(e.getKey(), now);
+            }
+        }
+        for (BlockPos pos : j.detached.keySet()) gone.putIfAbsent(pos, j.refused.get(pos));
+        if (gone.isEmpty()) return;
+        // what such a block drops (a chest its loot) goes with it: an undone call loses its entities anyway, for a kept one count here
+        if (!undo) countEntities(j, false);
+        Journal outer = JOURNAL.get();
+        JOURNAL.set(j); // what the callback asks for and writes belongs to the call
+        try {
+            gone.forEach((pos, state) -> {
+                if (state.getBlock() instanceof TakenBack block) block.mcc$takenBack(j.region, pos, state);
+            });
+        } finally {
+            if (outer == null) JOURNAL.remove();
+            else JOURNAL.set(outer);
+            if (!undo) countEntities(j, true);
+        }
+    }
+
+    /** A host of a legacy block that hears of its removal during generation, where the game calls nothing on the block. Never throws. */
+    public interface TakenBack {
+        void mcc$takenBack(WorldGenRegion region, BlockPos pos, BlockState state);
+    }
+
     /** A write past the region (placed when that chunk generates): held until the guarded call is kept. False: run it now. */
     public static boolean holdDeferred(LevelAccessor level, Runnable write) {
         Journal j = JOURNAL.get();
@@ -245,9 +359,21 @@ public final class InPlaceStructureGuard {
         return false;
     }
 
+    /** Both counts only grow: once they are reached the call is undone whatever it does next. */
+    private static boolean undone(Journal j) {
+        return j.refusedBuilds >= REFUSED_MIN && j.builds >= BUILD_MIN;
+    }
+
+    private static void stopIfSettled(Journal j) {
+        if (!j.stoppable || j.stopped || !undone(j)) return;
+        j.stopped = true;
+        throw new StoppedRun(j);
+    }
+
     /** Keeps or undoes a finished call; true when kept. */
     private static boolean finish(Journal j, Object owner) {
-        boolean undo = j.refusedBuilds >= REFUSED_MIN && j.builds >= BUILD_MIN;
+        boolean undo = undone(j);
+        takeBack(j, undo);
         if (!undo) {
             for (Runnable r : j.deferred) {
                 try {

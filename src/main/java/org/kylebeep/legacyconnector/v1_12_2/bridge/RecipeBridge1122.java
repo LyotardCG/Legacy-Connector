@@ -1,11 +1,11 @@
 package org.kylebeep.legacyconnector.v1_12_2.bridge;
 
+import org.kylebeep.legacyconnector.core.pack.SmeltingContent;
 import org.kylebeep.legacyconnector.v1_12_2.adapter.LegacyRecipes1122;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.serialization.JsonOps;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -21,9 +21,8 @@ import legacyconnector.v1_12_2.net.minecraft.item.crafting.ShapedRecipes;
 import legacyconnector.v1_12_2.net.minecraft.item.crafting.ShapelessRecipes;
 import legacyconnector.v1_12_2.net.minecraftforge.oredict.OreDictionary;
 import legacyconnector.v1_12_2.net.minecraftforge.oredict.OreIngredient;
-import net.minecraft.core.RegistryAccess;
+import legacyconnector.v1_12_2.net.minecraftforge.common.crafting.CompoundIngredient;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.RegistryOps;
 import org.kylebeep.legacyconnector.core.Ids;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.OreDictBridge;
 import org.slf4j.Logger;
@@ -44,6 +43,24 @@ public final class RecipeBridge1122 {
     /** The id each smelting input key got in the last generated pack. */
     private static volatile Map<Object, net.minecraft.resources.ResourceLocation> smeltingIds = Map.of();
     private static long generatedState;
+    private static int generatedRemoved;
+    private static final List<Table> TABLES = new ArrayList<>();
+
+    /**
+     * A crafting table of a native mod whose 1.12.2 recipe list legacy mods add to. The recipes become data of the mod's own recipe types.
+     *
+     * @param shapedType    the native recipe type with a pattern and a key
+     * @param shapelessType the native type with a list of ingredients
+     * @param suffix        keeps the files apart from those of ordinary recipes of the same name
+     * @param extra         numbers every recipe of the table has
+     * @param registered    the recipe objects registered now, by registry name; no code of a mod's runs to list them
+     * @param reader        reads one of them
+     */
+    public record Table(String shapedType, String shapelessType, String suffix, Map<String, Integer> extra,
+            Supplier<Map<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, Object>> registered, java.util.function.Function<Object, TableRecipe> reader) {}
+
+    /** A recipe of a {@link Table}: {@code width} is 0 for a recipe without a shape. */
+    public record TableRecipe(int width, int height, List<Ingredient> input, ItemStack result) {}
 
     private RecipeBridge1122() {}
 
@@ -51,13 +68,71 @@ public final class RecipeBridge1122 {
         RECIPES.add(recipe);
     }
 
+    public static synchronized void addTable(Table table) {
+        TABLES.add(table);
+    }
+
+    /** Whether a recipe of the game was made from one of the table's registered recipes. */
+    public static boolean isGenerated(Table table, net.minecraft.resources.ResourceLocation id) {
+        for (var name : table.registered().get().keySet()) if (id.equals(tableId(table, name))) return true;
+        return false;
+    }
+
+    private static net.minecraft.resources.ResourceLocation tableId(Table table, legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation name) {
+        return new net.minecraft.resources.ResourceLocation(Ids.modernModId(name.getNamespace()),
+                Ids.normalizePath(name.getPath()).replace('/', '_') + "_" + table.suffix() + "_code");
+    }
+
+    private static void generateTables(Map<String, Supplier<byte[]>> out) {
+        for (Table table : TABLES) {
+            table.registered().get().forEach((name, registered) -> {
+                try {
+                    TableRecipe recipe = table.reader().apply(registered);
+                    JsonObject json = tableJson(table, recipe);
+                    if (json == null) {
+                        dropped(name, "an ingredient cannot be expressed (missing item or empty ore name), or the recipe lists none");
+                        return;
+                    }
+                    var id = tableId(table, name);
+                    for (Ingredient ing : recipe.input()) {
+                        if (ing == null || !ownMatching(ing)) continue;
+                        String how = "an ingredient has its own rule; the native table goes by the items it lists";
+                        LOG.warn("Legacy recipe {}: {}", name, how);
+                        org.kylebeep.legacyconnector.core.problems.LegacyProblems.record(org.kylebeep.legacyconnector.core.problems.LegacyProblems.Kind.WORKAROUND,
+                                Ids.modernModId(name.getNamespace()), name.toString(), how);
+                        break;
+                    }
+                    byte[] bytes = GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
+                    out.put("data/" + id.getNamespace() + "/recipe/" + id.getPath() + ".json", () -> bytes);
+                } catch (RuntimeException | LinkageError e) {
+                    LOG.warn("Could not translate legacy recipe {}: {}", name, e.toString());
+                    dropped(name, e.toString());
+                }
+            });
+        }
+    }
+
+    /** The recipe as data; null when an ingredient has no form there or there is none at all (a craft for nothing). */
+    static JsonObject tableJson(Table table, TableRecipe recipe) {
+        if (recipe.input().isEmpty()) return null;
+        JsonObject json = recipe.width() > 0 ? pattern(null, table.shapedType(), recipe.width(), recipe.height(), recipe.input(), recipe.result())
+                : list(null, table.shapelessType(), recipe.input(), recipe.result());
+        if (json != null) table.extra().forEach(json::addProperty);
+        return json;
+    }
+
     /** The result a mod registered for a smelting input (empty when none; vanilla's own smelting recipes are not listed here). */
     public static synchronized Object[] smeltingFor(ItemStack stack) {
         var listed = legacyconnector.v1_12_2.net.minecraft.item.crafting.FurnaceRecipes.instance().getSmeltingList();
+        Set<SmeltingContent.Entry> smelts = null;
         for (Object[] s : SMELTING) {
             ItemStack in = (ItemStack) s[0];
             if (in.getItem() == stack.getItem() && (in.getMetadata() == 32767 || in.getMetadata() == stack.getMetadata())
-                    && listed.containsKey(in) && !removedByDataPack(in)) return s;
+                    && !removedByDataPack(in)) {
+                if (listed.containsKey(in)) return s;
+                if (smelts == null) smelts = SmeltingContent.set(smeltingEntries(listed));
+                if (smelts.contains(entry(in, (ItemStack) s[1]))) return s;
+            }
         }
         return null;
     }
@@ -69,30 +144,19 @@ public final class RecipeBridge1122 {
     public static synchronized void generate(Map<String, Supplier<byte[]>> out) {
         TAG_NAMES.clear();
         generatedState = state();
+        generatedRemoved = GameRecipes1122.removed();
         var listed = legacyconnector.v1_12_2.net.minecraft.item.crafting.FurnaceRecipes.instance().getSmeltingList();
+        Set<SmeltingContent.Entry> smelts = SmeltingContent.set(smeltingEntries(listed));
         Map<Object, net.minecraft.resources.ResourceLocation> ids = new java.util.IdentityHashMap<>();
         Set<String> used = new java.util.HashSet<>();
         int emptyResults = 0;
         for (IRecipe r : RECIPES) {
             if (!Registries1122.RECIPES.containsValue(r)) continue; // removed (CraftTweaker, mods)
+            if (GameRecipes1122.replaces(r)) continue; // written in the place of the game's recipe
             try {
-                JsonObject json = r instanceof ShapedRecipes s ? shaped(s) : r instanceof ShapelessRecipes s ? shapeless(s) : null;
+                JsonObject json = crafting(r);
                 var name = r.getRegistryName();
-                if (json == null) {
-                    if (r instanceof ShapedRecipes || r instanceof ShapelessRecipes) {
-                        dropped(r, "an ingredient cannot be expressed (missing item or empty ore name)");
-                        continue;
-                    }
-                    if (name == null || !LegacyRecipes1122.overridesLogic(r)) continue;
-                    // a recipe class of the mod's own (IC2's electric-item recipes): the legacy object decides everything
-                    json = new JsonObject();
-                    json.addProperty("type", LegacyRecipes1122.customType());
-                    json.addProperty("legacy", name.toString());
-                } else if (LegacyRecipes1122.overridesLogic(r)) {
-                    // the mod's own matching or result (upgrades keeping NBT, kits that fit one tier): the pattern is the data pack's, the logic the legacy object's
-                    json.addProperty("type", r instanceof ShapedRecipes ? LegacyRecipes1122.shapedType() : LegacyRecipes1122.shapelessType());
-                    json.addProperty("legacy", name.toString());
-                }
+                if (json == null) continue;
                 String ns = Ids.modernModId(name.getNamespace());
                 String path = Ids.normalizePath(name.getPath()).replace('/', '_') + "_code";
                 byte[] bytes = GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
@@ -114,7 +178,7 @@ public final class RecipeBridge1122 {
             LOG.warn("{} legacy recipes were dropped because their result is empty (items or blocks that are not registered; usually a mod whose required library is missing: see MISSING DEPENDENCY in the load report)", emptyResults);
         }
         for (Object[] s : SMELTING) {
-            if (!listed.containsKey(s[0])) continue;
+            if (!listed.containsKey(s[0]) && !smelts.contains(entry((ItemStack) s[0], (ItemStack) s[1]))) continue;
             try {
                 JsonObject o = new JsonObject();
                 o.addProperty("type", "minecraft:smelting");
@@ -141,22 +205,86 @@ public final class RecipeBridge1122 {
             }
         }
         smeltingIds = ids;
+        generateTables(out);
         generateTags(out);
+    }
+
+    /** The recipe as data; null when it has no form there (recorded as dropped, if it is of a class that should have one). */
+    private static JsonObject crafting(IRecipe r) {
+        JsonObject json = r instanceof ShapedRecipes s ? shaped(s) : r instanceof ShapelessRecipes s ? shapeless(s) : null;
+        var name = r.getRegistryName();
+        if (json == null) {
+            if (r instanceof ShapedRecipes || r instanceof ShapelessRecipes) {
+                dropped(r, "an ingredient cannot be expressed (missing item or empty ore name)");
+                return null;
+            }
+            if (name == null || !LegacyRecipes1122.overridesLogic(r)) return null;
+            // a recipe class of the mod's own (IC2's electric-item recipes): the legacy object decides everything
+            json = new JsonObject();
+            json.addProperty("type", LegacyRecipes1122.customType());
+            json.addProperty("legacy", name.toString());
+        } else if (LegacyRecipes1122.overridesLogic(r)) {
+            // the mod's own matching or result (upgrades keeping NBT, kits that fit one tier): the pattern is the data pack's, the logic the legacy object's
+            json.addProperty("type", r instanceof ShapedRecipes ? LegacyRecipes1122.shapedType() : LegacyRecipes1122.shapelessType());
+            json.addProperty("legacy", name.toString());
+        }
+        return json;
+    }
+
+    /**
+     * The data of a mod's recipe that took the place of one of the game's: as any other, but a class of the mod's own keeps the pattern it lists, so the
+     * recipe book and recipe viewers show it where the game's was. Null when it cannot be crafted at all.
+     */
+    static synchronized byte[] inPlace(IRecipe r) {
+        try {
+            JsonObject json = null;
+            if (!(r instanceof ShapedRecipes) && !(r instanceof ShapelessRecipes) && !r.isDynamic() && LegacyRecipes1122.overridesLogic(r)) {
+                List<Ingredient> listed = new ArrayList<>();
+                for (Ingredient ing : r.getIngredients()) listed.add(ing == null || ing == Ingredient.EMPTY ? Ingredient.EMPTY : Ingredient.fromStacks(ing.getMatchingStacks()));
+                if (!listed.isEmpty()) {
+                    json = r instanceof legacyconnector.v1_12_2.net.minecraftforge.common.crafting.IShapedRecipe s && listed.size() == s.getRecipeWidth() * s.getRecipeHeight()
+                            ? pattern(null, LegacyRecipes1122.shapedType(), s.getRecipeWidth(), s.getRecipeHeight(), listed, r.getRecipeOutput())
+                            : listed.contains(Ingredient.EMPTY) ? null : list(null, LegacyRecipes1122.shapelessType(), listed, r.getRecipeOutput());
+                }
+                if (json != null) json.addProperty("legacy", r.getRegistryName().toString());
+            }
+            if (json == null) json = crafting(r);
+            return json == null ? null : GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("Could not translate legacy recipe {}, which replaces the game's: {}", r.getRegistryName(), e.toString());
+            dropped(r, e.toString());
+            return null;
+        }
     }
 
     /** A digest of the legacy recipe registry and smelting list, to notice recipes added or removed after the last generation. */
     private static long state() {
         long h = RECIPES.size() * 31L + SMELTING.size();
-        for (IRecipe r : Registries1122.RECIPES.getValues()) h = h * 31 + System.identityHashCode(r);
+        for (IRecipe r : Registries1122.RECIPES.recorded()) if (!GameRecipes1122.isGame(r)) h = h * 31 + System.identityHashCode(r);
+        h = h * 31 + GameRecipes1122.removed();
+        for (Table table : TABLES) for (var e : table.registered().get().entrySet()) h = (h * 31 + e.getKey().hashCode()) * 31 + System.identityHashCode(e.getValue());
         var listed = legacyconnector.v1_12_2.net.minecraft.item.crafting.FurnaceRecipes.instance().getSmeltingList();
-        synchronized (listed) {
-            for (var e : listed.entrySet()) h += System.identityHashCode(e.getKey()) * 31L + System.identityHashCode(e.getValue());
+        return h * 31 + SmeltingContent.digest(smeltingEntries(listed));
+    }
+
+    /** The furnace list by content (see {@link SmeltingContent}: a mod's list may hand out copies). */
+    static List<SmeltingContent.Entry> smeltingEntries(Map<ItemStack, ItemStack> list) {
+        List<SmeltingContent.Entry> out = new ArrayList<>();
+        synchronized (list) {
+            list.forEach((in, result) -> {
+                if (in != null && result != null) out.add(entry(in, result));
+            });
         }
-        return h;
+        return out;
+    }
+
+    static SmeltingContent.Entry entry(ItemStack in, ItemStack result) {
+        return new SmeltingContent.Entry(new SmeltingContent.Side(in.getItem(), in.getMetadata(), 1, in.getTagCompound()),
+                new SmeltingContent.Side(result.getItem(), result.getMetadata(), result.getCount(), result.getTagCompound()));
     }
 
     public static boolean changedSinceGenerate() {
-        return (!RECIPES.isEmpty() || !SMELTING.isEmpty()) && state() != generatedState;
+        return (!RECIPES.isEmpty() || GameRecipes1122.removed() > 0 || generatedRemoved > 0 || !SMELTING.isEmpty() || !TABLES.isEmpty()) && state() != generatedState;
     }
 
     /** Whether a data pack or KubeJS removed the modern smelting recipe made from this legacy input key. */
@@ -169,29 +297,37 @@ public final class RecipeBridge1122 {
 
     private static void dropped(IRecipe r, String why) {
         try {
-            var name = r.getRegistryName();
-            org.kylebeep.legacyconnector.core.problems.LegacyProblems.record(org.kylebeep.legacyconnector.core.problems.LegacyProblems.Kind.DROPPED_RECIPE,
-                    name == null ? "(unnamed)" : Ids.modernModId(name.getNamespace()), String.valueOf(name), why);
+            dropped(r.getRegistryName(), why);
         } catch (RuntimeException e) {
             // a recipe that cannot name itself is not worth more than the warning already logged
         }
     }
 
+    private static void dropped(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation name, String why) {
+        org.kylebeep.legacyconnector.core.problems.LegacyProblems.record(org.kylebeep.legacyconnector.core.problems.LegacyProblems.Kind.DROPPED_RECIPE,
+                name == null ? "(unnamed)" : Ids.modernModId(name.getNamespace()), String.valueOf(name), why);
+    }
+
     private static JsonObject shaped(ShapedRecipes s) {
+        return pattern(s, "minecraft:crafting_shaped", s.recipeWidth, s.recipeHeight, s.recipeItems, s.getRecipeOutput());
+    }
+
+    /** {@code owner}: the crafting recipe a mod's own ingredient is asked through ({@link #ingredient(IRecipe, List, int)}), or null. */
+    private static JsonObject pattern(IRecipe owner, String type, int width, int height, List<Ingredient> input, ItemStack output) {
         JsonObject o = new JsonObject();
-        o.addProperty("type", "minecraft:crafting_shaped");
+        o.addProperty("type", type);
         o.addProperty("category", "misc");
         Map<String, Character> letters = new LinkedHashMap<>();
         JsonObject key = new JsonObject();
         JsonArray pattern = new JsonArray();
         char next = 'A';
-        for (int y = 0; y < s.recipeHeight; y++) {
+        for (int y = 0; y < height; y++) {
             StringBuilder row = new StringBuilder();
-            for (int x = 0; x < s.recipeWidth; x++) {
-                Ingredient ing = s.recipeItems.get(x + y * s.recipeWidth);
-                JsonElement j = ingredient(ing);
+            for (int x = 0; x < width; x++) {
+                Ingredient ing = input.get(x + y * width);
+                JsonElement j = owner == null ? ingredient(ing) : ingredient(owner, input, x + y * width);
                 if (j == null) {
-                    if (ing != Ingredient.EMPTY && ing.getMatchingStacks().length > 0) return null; // an ingredient that cannot be expressed
+                    if (ing != null && ing != Ingredient.EMPTY) return null; // it cannot be expressed, or fits nothing: a blank would make the recipe cheaper
                     row.append(' ');
                     continue;
                 }
@@ -209,45 +345,163 @@ public final class RecipeBridge1122 {
         if (key.size() == 0) return null;
         o.add("pattern", pattern);
         o.add("key", key);
-        o.add("result", result(s.getRecipeOutput()));
+        o.add("result", result(output));
         return o;
     }
 
     private static JsonObject shapeless(ShapelessRecipes s) {
+        return list(s, "minecraft:crafting_shapeless", s.recipeItems, s.getRecipeOutput());
+    }
+
+    private static JsonObject list(IRecipe owner, String type, List<Ingredient> input, ItemStack output) {
         JsonObject o = new JsonObject();
-        o.addProperty("type", "minecraft:crafting_shapeless");
+        o.addProperty("type", type);
         o.addProperty("category", "misc");
         JsonArray ings = new JsonArray();
-        for (Ingredient in : s.recipeItems) {
-            JsonElement j = ingredient(in);
+        for (int i = 0; i < input.size(); i++) {
+            JsonElement j = owner == null ? ingredient(input.get(i)) : ingredient(owner, input, i);
             if (j == null) return null;
             ings.add(j);
         }
         o.add("ingredients", ings);
-        o.add("result", result(s.getRecipeOutput()));
+        o.add("result", result(output));
         return o;
     }
 
+    /** The stack a recipe names, empty when the running mod has no such subtype ({@link ItemBridge1122#missingSubtype}): the recipe is left out. */
+    private static net.minecraft.world.item.ItemStack named(ItemStack stack) {
+        if (stack != null && !stack.isEmpty() && ItemBridge1122.missingSubtype(stack.getItem(), stack.getMetadata())) return net.minecraft.world.item.ItemStack.EMPTY;
+        return Stacks1122.toModern(stack);
+    }
+
     private static JsonElement result(ItemStack output) {
-        net.minecraft.world.item.ItemStack modern = Stacks1122.toModern(output).copy();
+        net.minecraft.world.item.ItemStack modern = named(output).copy();
         if (modern.isEmpty()) throw new IllegalArgumentException("empty result");
         if (modern.getCount() > modern.getMaxStackSize()) modern.setCount(modern.getMaxStackSize());
-        return org.kylebeep.legacyconnector.forge.compat.data.DataFormat120.result(modern);
+        return org.kylebeep.legacyconnector.core.pack.RecipeStacks.encode(modern);
+    }
+
+    /**
+     * The JSON of one slot of a recipe. An ingredient whose matching is a mod's own code asks that code, through the recipe's slot. A shapeless recipe whose
+     * ingredients are all simple never did in 1.12.2: it counted the items they list.
+     */
+    static JsonElement ingredient(IRecipe r, List<Ingredient> slots, int slot) {
+        Ingredient ing = slots.get(slot);
+        if (ing == null || ing == Ingredient.EMPTY || !ownMatching(ing)) return ingredient(ing);
+        if (r instanceof ShapelessRecipes && slots.stream().allMatch(i -> i == null || i.isSimple())) {
+            List<ItemStack> counted = new ArrayList<>();
+            for (int packed : ing.getValidItemStacksPacked()) {
+                counted.add(legacyconnector.v1_12_2.net.minecraft.client.util.RecipeItemHelper.unpack(packed));
+            }
+            return ingredient(Ingredient.fromStacks(counted.toArray(new ItemStack[0])));
+        }
+        int first = 0;
+        while (slots.get(first) != ing) first++;
+        // the parts of a mixed one are asked each for itself, so its ore names stay tags
+        if (ing.getClass() == CompoundIngredient.class && !((CompoundIngredient) ing).getChildren().contains(Ingredient.EMPTY)) {
+            List<JsonElement> parts = new ArrayList<>();
+            int part = 0;
+            for (Ingredient child : ((CompoundIngredient) ing).getChildren()) {
+                parts.add(child != null && ownMatching(child) ? asked(r, first, part, child) : ingredient(child));
+                part++;
+            }
+            return compound(parts);
+        }
+        return asked(r, first, -1, ing);
+    }
+
+    /** The ingredient that asks the legacy one in the recipe's slot, or one part of it. */
+    private static JsonObject asked(IRecipe r, int slot, int part, Ingredient ing) {
+        JsonObject o = new JsonObject();
+        o.addProperty("type", LegacyRecipes1122.ingredientType());
+        o.addProperty("legacy", r.getRegistryName().toString());
+        o.addProperty("slot", slot);
+        if (part >= 0) o.addProperty("part", part);
+        JsonArray shown = new JsonArray();
+        for (var stack : shown(ing)) shown.add(org.kylebeep.legacyconnector.core.pack.RecipeStacks.encode(stack, StoredEnchantments1122.NAMES));
+        o.add("stacks", shown);
+        return o;
+    }
+
+    /**
+     * Whether the ingredient's own code decides what it, or a part of it, takes (or a part takes the empty slot, which no data pack ingredient does): a
+     * mod's class with its own apply, or a class of the layer that says so.
+     */
+    static boolean ownMatching(Ingredient ing) {
+        if (ing.mcc$ownMatching()) return true;
+        for (Class<?> c = ing.getClass(); c != null && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
+            if (org.kylebeep.legacyconnector.util.OwnMethods.declaresAny(c, m -> !m.isBridge() && !m.isStatic() && m.name().equals("apply") && m.count() == 1)) return true;
+        }
+        if (!(ing instanceof CompoundIngredient all)) return false;
+        for (Ingredient child : all.getChildren()) if (child == Ingredient.EMPTY || child != null && ownMatching(child)) return true;
+        return false;
+    }
+
+    /** What recipe viewers show for the ingredient: its own stacks, a wildcard as every subtype. */
+    private static List<net.minecraft.world.item.ItemStack> shown(Ingredient ing) {
+        List<net.minecraft.world.item.ItemStack> out = new ArrayList<>();
+        ItemStack[] stacks = ing.getMatchingStacks();
+        if (stacks != null) for (ItemStack stack : stacks) {
+            if (stack == null || stack.isEmpty()) continue;
+            if (stack.getMetadata() != OreDictionary.WILDCARD_VALUE) {
+                var modern = named(stack);
+                if (!modern.isEmpty()) out.add(modern.copyWithCount(1));
+                continue;
+            }
+            var base = ItemBridge1122.modern(stack.getItem(), 0);
+            if (base != null) out.add(new net.minecraft.world.item.ItemStack(base));
+            for (String id : variants(stack)) out.add(new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(new net.minecraft.resources.ResourceLocation(id))));
+        }
+        return out;
+    }
+
+    /** Each part as it is alone: items and tags in one list, NeoForge's compound ingredient when a part needs more (its NBT). */
+    private static JsonElement compound(CompoundIngredient all) {
+        List<JsonElement> children = new ArrayList<>();
+        for (Ingredient child : all.getChildren()) children.add(ingredient(child));
+        return compound(children);
+    }
+
+    static JsonElement compound(List<JsonElement> children) {
+        Set<JsonElement> parts = new LinkedHashSet<>();
+        boolean plain = true;
+        for (JsonElement j : children) {
+            if (j == null) continue;
+            if (j.isJsonArray()) j.getAsJsonArray().forEach(parts::add);
+            else if (j.getAsJsonObject().has("children")) j.getAsJsonObject().getAsJsonArray("children").forEach(parts::add);
+            else parts.add(j);
+        }
+        for (JsonElement part : parts) plain &= !part.getAsJsonObject().has("type");
+        if (parts.size() < 2) return parts.isEmpty() ? null : parts.iterator().next();
+        JsonArray list = new JsonArray();
+        parts.forEach(list::add);
+        if (plain) return list;
+        JsonObject o = new JsonObject();
+        o.addProperty("type", "neoforge:compound");
+        o.add("children", list);
+        return o;
     }
 
     /** Ingredient JSON, or null for an empty or inexpressible ingredient. */
     private static JsonElement ingredient(Ingredient ing) {
+        JsonElement own = listed(ing);
+        // an ingredient of the game's own recipe in a mod's: also what the game's recipe takes (its tags hold the woods 1.12 did not have)
+        return own == null || ing.mcc$game == null ? own : compound(java.util.Arrays.asList(own, ing.mcc$game.json()));
+    }
+
+    private static JsonElement listed(Ingredient ing) {
         if (ing == null || ing == Ingredient.EMPTY) return null;
         if (ing instanceof OreIngredient ore) return tag(ore.mcc$ore());
+        if (ing instanceof CompoundIngredient all) return compound(all);
         if (ing.mcc$source instanceof String name) return tag(name);
         JsonElement shown = shownWithNbt(ing);
         if (shown != null) return shown;
         if (ing instanceof legacyconnector.v1_12_2.net.minecraftforge.common.crafting.IngredientNBT nbt && nbt.mcc$stack() != null) {
             // an exact stack with NBT (potions, enchanted books...): a data component ingredient, so only that variant matches
-            var modern = Stacks1122.toModern(nbt.mcc$stack());
+            var modern = org.kylebeep.legacyconnector.core.LegacyStackData.withoutCaps(named(nbt.mcc$stack())); // it compared the share tag
             if (!modern.isEmpty() && modern.hasTag()) {
                 try {
-                    return net.minecraftforge.common.crafting.PartialNBTIngredient.of(modern.getItem(), modern.getTag()).toJson();
+                    return org.kylebeep.legacyconnector.core.pack.RecipeStacks.ingredient(modern, StoredEnchantments1122.NAMES);
                 } catch (RuntimeException e) {
                     // fall through to the plain item
                 }
@@ -261,7 +515,7 @@ public final class RecipeBridge1122 {
                 if (base != null) ids.add(BuiltInRegistries.ITEM.getKey(base).toString());
                 for (var v : variants(stack)) ids.add(v);
             } else {
-                var modern = Stacks1122.toModern(stack);
+                var modern = named(stack);
                 if (!modern.isEmpty()) ids.add(BuiltInRegistries.ITEM.getKey(modern.getItem()).toString());
             }
         }
@@ -294,15 +548,14 @@ public final class RecipeBridge1122 {
         for (ItemStack stack : ing.getMatchingStacks()) {
             if (stack.isEmpty()) continue;
             if (stack.getMetadata() == OreDictionary.WILDCARD_VALUE) return null;
-            var modern = Stacks1122.toModern(stack);
+            var modern = named(stack);
             if (modern.isEmpty()) continue;
             tagged |= stack.hasTagCompound();
             stacks.add(modern.copyWithCount(1));
         }
         if (!tagged) return null;
         try {
-            var ops = RegistryOps.create(JsonOps.INSTANCE, RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY));
-            return LegacyRecipes1122.ShownStacks.of(stacks).toJson();
+            return org.kylebeep.legacyconnector.core.pack.RecipeStacks.ingredient(stacks, LegacyRecipes1122.ShownStacks::of, "stacks");
         } catch (RuntimeException e) {
             return null; // the plain item
         }

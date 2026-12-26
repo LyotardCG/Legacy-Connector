@@ -44,10 +44,6 @@ public final class MiddleCompat {
         stack.set(DataComponents.REPAIR_COST, cost);
     }
 
-    /** {@code ItemStack.hurtEnemy(LivingEntity, Player)} returned nothing in 1.20.1. */
-    public static void hurtEnemy(ItemStack stack, LivingEntity target, Player attacker) {
-        stack.hurtEnemy(target, attacker);
-    }
 
     /** {@code new ItemStack(ItemLike, int, CompoundTag capabilities)}: the capability tag has no meaning any more. */
     public static ItemStack newStack(net.minecraft.world.level.ItemLike item, int count, CompoundTag capNbt) {
@@ -92,15 +88,7 @@ public final class MiddleCompat {
         return out;
     }
 
-    /** {@code ItemStack.onBlockStartBreak(BlockPos, Player)}: the hook is gone; the break goes on. */
-    public static boolean onBlockStartBreak(ItemStack stack, BlockPos pos, Player player) {
-        return false;
-    }
 
-    /** {@code Item.onBlockStartBreak(ItemStack, BlockPos, Player)}. */
-    public static boolean itemOnBlockStartBreak(Item item, ItemStack stack, BlockPos pos, Player player) {
-        return false;
-    }
 
     /** {@code ItemStack.getShareTag()}: the whole NBT-shaped data of the stack. */
     public static CompoundTag stackShareTag(ItemStack stack) {
@@ -127,8 +115,13 @@ public final class MiddleCompat {
         return true;
     }
 
-    /** {@code Item.verifyTagAfterLoad(CompoundTag)}: nothing to repair in component data. */
-    public static void verifyTagAfterLoad(Item item, CompoundTag tag) {}
+    /** {@code item.verifyTagAfterLoad(tag)}: the item's own ({@link LegacyTagVerify}). */
+    public static void verifyTagAfterLoad(Item item, CompoundTag tag) {
+        if ((Object) item instanceof LegacyTagVerify own) own.verifyTagAfterLoad(tag);
+    }
+
+    /** {@code super.verifyTagAfterLoad(tag)}: the game's body was empty. */
+    public static void superVerifyTagAfterLoad(Item item, CompoundTag tag) {}
 
     /** {@code Item.getDefaultTooltipHideFlags(ItemStack)}: no flags (tooltip visibility lives in the components). */
     public static int getDefaultTooltipHideFlags(Item item, ItemStack stack) {
@@ -229,6 +222,11 @@ public final class MiddleCompat {
         return level(entity, Enchantments.EFFICIENCY);
     }
 
+    /** 1.19 to 1.20.1: 0.15 of the walking speed per level of Swift Sneak. */
+    public static float getSneakingSpeedBonus(LivingEntity entity) {
+        return level(entity, Enchantments.SWIFT_SNEAK) * 0.15F;
+    }
+
     public static float getSweepingDamageRatio(LivingEntity entity) {
         int level = level(entity, Enchantments.SWEEPING_EDGE);
         return level > 0 ? 1.0F - 1.0F / (float) (level + 1) : 0.0F;
@@ -304,16 +302,6 @@ public final class MiddleCompat {
         return entity.getInBlockState();
     }
 
-    /** {@code Entity.getMyRidingOffset()}: the vehicle attachment points replaced the offsets; players sat 0.35 lower. */
-    public static double getMyRidingOffset(Entity entity) {
-        return entity instanceof Player ? -0.35D : 0.0D;
-    }
-
-    /** {@code LivingEntity.curePotionEffects(ItemStack)}: a curative item cures like milk. */
-    public static boolean curePotionEffects(LivingEntity entity, ItemStack curativeItem) {
-        return entity.removeEffectsCuredBy(net.minecraftforge.common.EffectCures.MILK);
-    }
-
     /** {@code LivingEntity.removeEffectNoUpdate(MobEffect)}. */
     public static net.minecraft.world.effect.MobEffectInstance removeEffectNoUpdate(LivingEntity entity, net.minecraft.world.effect.MobEffect effect) {
         return entity.removeEffectNoUpdate(HolderCompat.holder(effect));
@@ -331,12 +319,12 @@ public final class MiddleCompat {
 
     /** {@code Player.canReach(BlockPos, double)}. */
     public static boolean canReach(Player player, BlockPos pos, double padding) {
-        return player.canInteractWithBlock(pos, padding);
+        return ForgeReach1201.of(player).canReach(pos, padding);
     }
 
     /** {@code Player.canReach(Entity, double)}. */
     public static boolean canReach(Player player, Entity entity, double padding) {
-        return player.canInteractWithEntity(entity, padding);
+        return ForgeReach1201.of(player).canReach(entity, padding);
     }
 
     // ------------------------------------------------------------------ block entities
@@ -381,10 +369,6 @@ public final class MiddleCompat {
         be.saveToItem(stack, provider(be));
     }
 
-    /** {@code BlockEntity.getRenderBoundingBox()} (Forge): the block's cell, which is what vanilla renders in. */
-    public static net.minecraft.world.phys.AABB getRenderBoundingBox(BlockEntity be) {
-        return new net.minecraft.world.phys.AABB(be.getBlockPos());
-    }
 
     // ------------------------------------------------------------------ small statics and registries
 
@@ -409,14 +393,14 @@ public final class MiddleCompat {
         return effect.addAttributeModifier(HolderCompat.holder(attribute), HolderCompat.modifierId(java.util.UUID.fromString(uuid)), amount, operation);
     }
 
-    /** {@code MobEffect.byId(int)}. */
+    /** {@code MobEffect.byId(int)}: 1.20.1 numbered the effects from 1 (speed), 1.21.1's registry counts from 0; ids in code and in item tags are 1.20.1's. */
     public static net.minecraft.world.effect.MobEffect effectById(int id) {
-        return net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.byId(id);
+        return net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.byId(id - 1);
     }
 
     /** {@code MobEffect.getId(MobEffect)}. */
     public static int effectGetId(net.minecraft.world.effect.MobEffect effect) {
-        return net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getId(effect);
+        return ItemTagKeys.legacyId(effect);
     }
 
     /** {@code AttributeModifier.getId()}: the UUID a 1.20.1 modifier was built from (a fresh stable one for modifiers made natively). */
@@ -537,14 +521,48 @@ public final class MiddleCompat {
         });
     }
 
+    /**
+     * The text codecs of 1.20.1 ({@code ExtraCodecs}) read through {@code Component.Serializer.fromJson}, which passed over what a style could not use.
+     * Text 1.21.1's codec refuses is read again in the form {@link MiscCompat#legacyText} gives it; when that fails too, the codec's own error stands.
+     */
+    private static com.mojang.serialization.Codec<net.minecraft.network.chat.Component> oldText(
+            com.mojang.serialization.Codec<net.minecraft.network.chat.Component> codec, boolean flat) {
+        return com.mojang.serialization.Codec.of(codec, new com.mojang.serialization.Decoder<net.minecraft.network.chat.Component>() {
+            @Override
+            public <T> com.mojang.serialization.DataResult<com.mojang.datafixers.util.Pair<net.minecraft.network.chat.Component, T>> decode(
+                    com.mojang.serialization.DynamicOps<T> ops, T input) {
+                var read = codec.decode(ops, input);
+                if (read.isSuccess()) return read;
+                com.google.gson.JsonElement json;
+                try {
+                    json = flat ? com.google.gson.JsonParser.parseString(ops.getStringValue(input).getOrThrow())
+                            : ops.convertTo(com.mojang.serialization.JsonOps.INSTANCE, input);
+                } catch (RuntimeException notText) {
+                    return read;
+                }
+                com.mojang.serialization.DynamicOps<com.google.gson.JsonElement> jsonOps = ops instanceof net.minecraft.resources.RegistryOps<T> registries
+                        ? registries.withParent(com.mojang.serialization.JsonOps.INSTANCE) : com.mojang.serialization.JsonOps.INSTANCE;
+                var again = net.minecraft.network.chat.ComponentSerialization.CODEC.parse(jsonOps, MiscCompat.legacyText(json));
+                return again.isSuccess() ? again.map(text -> com.mojang.datafixers.util.Pair.of(text, ops.empty())) : read;
+            }
+        });
+    }
+
+    private static final class OldText {
+        static final com.mojang.serialization.Codec<net.minecraft.network.chat.Component> TREE =
+                oldText(net.minecraft.network.chat.ComponentSerialization.CODEC, false);
+        static final com.mojang.serialization.Codec<net.minecraft.network.chat.Component> FLAT =
+                oldText(net.minecraft.network.chat.ComponentSerialization.FLAT_CODEC, true);
+    }
+
     /** {@code ExtraCodecs.COMPONENT}. */
     public static com.mojang.serialization.Codec<net.minecraft.network.chat.Component> componentCodec() {
-        return net.minecraft.network.chat.ComponentSerialization.CODEC;
+        return OldText.TREE;
     }
 
     /** {@code ExtraCodecs.FLAT_COMPONENT}. */
     public static com.mojang.serialization.Codec<net.minecraft.network.chat.Component> flatComponentCodec() {
-        return net.minecraft.network.chat.ComponentSerialization.FLAT_CODEC;
+        return OldText.FLAT;
     }
 
     /** {@code Potion.getName(String prefix)}: the prefix and the potion's registry name. */
@@ -638,10 +656,10 @@ public final class MiddleCompat {
         return soil.is(net.minecraft.tags.BlockTags.DIRT) || soil.is(net.minecraft.world.level.block.Blocks.FARMLAND);
     }
 
-    /** {@code super.canSustainPlant(...)} of a block whose parent is Minecraft's: the default rules. */
+    /** {@code super.canSustainPlant(...)} of a block whose parent is Minecraft's: the default rules, through mods' hooks on them. */
     public static boolean superCanSustainPlant(net.minecraft.world.level.block.Block block, BlockState soil, net.minecraft.world.level.BlockGetter level, BlockPos pos,
             net.minecraft.core.Direction facing, legacyconnector.v1_20_1.net.minecraftforge.common.IPlantable plantable) {
-        return defaultCanSustainPlant(soil, level, pos, facing, plantable);
+        return PlantSoil1201.superCall(block, soil, level, pos, facing, plantable);
     }
 
     /** {@code block.canSustainPlant(state, level, pos, facing, plantable)}. */
@@ -804,11 +822,15 @@ public final class MiddleCompat {
         return level.dimensionTypeRegistration().unwrapKey().orElse(null);
     }
 
-    /** {@code ItemStack.addAttributeModifier(Attribute, AttributeModifier, EquipmentSlot)}: edits the attribute modifiers component. */
+    /**
+     * {@code ItemStack.addAttributeModifier(Attribute, AttributeModifier, EquipmentSlot)}: edits the attribute modifiers component. The first modifier a
+     * stack got replaced the item's own ones (1.20.1 {@code getAttributeModifiers} read either the stack's list or the item's).
+     */
     public static void addAttributeModifier(ItemStack stack, Attribute attribute, AttributeModifier modifier, EquipmentSlot slot) {
         net.minecraft.world.entity.EquipmentSlotGroup group = slot == null ? net.minecraft.world.entity.EquipmentSlotGroup.ANY
                 : net.minecraft.world.entity.EquipmentSlotGroup.bySlot(slot);
-        stack.set(DataComponents.ATTRIBUTE_MODIFIERS, stack.getAttributeModifiers().withModifierAdded(HolderCompat.holder(attribute), modifier, group));
+        var had = ItemTagKeys.ownModifiers(stack) ? stack.getAttributeModifiers() : net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY;
+        stack.set(DataComponents.ATTRIBUTE_MODIFIERS, had.withModifierAdded(HolderCompat.holder(attribute), modifier, group));
     }
 
     /** The 1.21.1 primary-item hook for a bridged {@code canApplyAtEnchantingTable} override. */
@@ -871,11 +893,12 @@ public final class MiddleCompat {
     }
 
     @SuppressWarnings("unchecked")
-    private static com.google.common.collect.Multimap<net.minecraft.core.Holder<Attribute>, net.minecraft.world.entity.ai.attributes.AttributeModifier> attributeHolderKeys(
+    public static com.google.common.collect.Multimap<net.minecraft.core.Holder<Attribute>, net.minecraft.world.entity.ai.attributes.AttributeModifier> attributeHolderKeys(
             com.google.common.collect.Multimap<?, ?> modifiers) {
         com.google.common.collect.Multimap<net.minecraft.core.Holder<Attribute>, net.minecraft.world.entity.ai.attributes.AttributeModifier> out =
                 com.google.common.collect.LinkedHashMultimap.create();
-        modifiers.forEach((key, value) -> {
+        modifiers.forEach((named, value) -> {
+            Object key = OverrideHooks1201.attribute(named);
             net.minecraft.core.Holder<Attribute> holder = key instanceof Attribute a ? HolderCompat.holder(a) : (net.minecraft.core.Holder<Attribute>) key;
             if (holder != null) out.put(holder, (net.minecraft.world.entity.ai.attributes.AttributeModifier) value);
         });
@@ -967,5 +990,12 @@ public final class MiddleCompat {
     public static net.minecraft.world.phys.AABB infiniteExtent() {
         return new net.minecraft.world.phys.AABB(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY,
                 Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
+    }
+
+    /** Forge's {@code BushBlock.getPlant(level, pos)}: the block's own state at the position, else its default one. */
+    public static net.minecraft.world.level.block.state.BlockState getPlant(net.minecraft.world.level.block.BushBlock plant, net.minecraft.world.level.BlockGetter level,
+            net.minecraft.core.BlockPos pos) {
+        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+        return state.is(plant) ? state : plant.defaultBlockState();
     }
 }

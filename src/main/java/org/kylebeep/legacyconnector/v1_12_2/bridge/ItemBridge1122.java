@@ -129,6 +129,14 @@ public final class ItemBridge1122 {
         return v != null && v.containsKey(meta);
     }
 
+    /**
+     * Whether the item stands for another mod's items ({@link #bindVariants}) and that mod has none for the metadata. A stack a player has keeps its number then
+     * (the first item carries it), but a recipe must not ask for that first item or make it: it is a different material.
+     */
+    public static synchronized boolean missingSubtype(Item item, int meta) {
+        return BOUND.contains(item) && item.getHasSubtypes() && !hasVariant(item, meta);
+    }
+
     /** The modern items of an item, by subtype (metadata). */
     public static synchronized Map<Integer, net.minecraft.world.item.Item> variants(Item item) {
         Map<Integer, net.minecraft.world.item.Item> v = VARIANTS.get(item);
@@ -273,6 +281,21 @@ public final class ItemBridge1122 {
         VARIANTS.put(item, v);
         BLOCK_ITEMS.put(view, item);
         return true;
+    }
+
+    /** The items of {@link #bindVariants}. */
+    private static final java.util.Set<Item> BOUND = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /**
+     * A legacy item that stands for the content of a mod of another version or a modern one: each metadata is one of that mod's items, and those items read back as this one with the metadata. It is no registered item of its own.
+     */
+    public static synchronized void bindVariants(Item item, Map<Integer, net.minecraft.world.item.Item> variants) {
+        Map<Integer, net.minecraft.world.item.Item> v = new LinkedHashMap<>(variants);
+        item.mcc$modern = v.values().iterator().next();
+        VARIANTS.put(item, v);
+        BOUND.add(item);
+        if (item instanceof ItemBlock ib) BLOCK_ITEMS.put(ib.getBlock(), item);
+        v.forEach((meta, modern) -> Vanilla1122.aliasVariant(item, meta, modern));
     }
 
     private static void registerNow(Item item) {
@@ -570,6 +593,42 @@ public final class ItemBridge1122 {
         return out;
     }
 
+    /**
+     * Mod bus: the durability of every 1.12 item as its finished object answers it. The modern item is built when the mod registers the legacy one,
+     * and mods register from a superclass constructor before their own constructor sets the durability (IC2's electric tools, armour and
+     * batteries call setMaxDamage(27) after ItemIC2 registered them): 1.12 read getMaxDamage on use, so the modern defaults follow the item now.
+     */
+    public static void onModifyDefaultComponents(net.minecraftforge.event.ModifyDefaultComponentsEvent event) {
+        List<Map.Entry<Item, Map<Integer, net.minecraft.world.item.Item>>> entries;
+        synchronized (ItemBridge1122.class) {
+            entries = new ArrayList<>(VARIANTS.entrySet());
+        }
+        var seen = java.util.Collections.newSetFromMap(new IdentityHashMap<net.minecraft.world.item.Item, Boolean>());
+        for (var e : entries) {
+            Item item = e.getKey();
+            if (item.mcc$vanillaModern != null || stackDurability(item)) continue;
+            int max = maxDamage(item);
+            boolean wear = damageable(item) && max > 0;
+            int stack = Math.max(1, Math.min(99, stackLimit(item)));
+            for (var modern : e.getValue().values()) {
+                if (modern == null || !seen.add(modern) || !(modern instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Item
+                        || modern instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122BlockItem)) continue;
+                var have = modern.components();
+                Integer haveMax = have.get(net.minecraft.core.component.DataComponents.MAX_DAMAGE);
+                if (wear) {
+                    if (haveMax != null && haveMax == max + 1) continue;
+                    event.modify(modern, b -> b.set(net.minecraft.core.component.DataComponents.MAX_DAMAGE, max + 1)
+                            .set(net.minecraft.core.component.DataComponents.DAMAGE, 0)
+                            .set(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE, 1));
+                } else if (haveMax != null) {
+                    event.modify(modern, b -> b.remove(net.minecraft.core.component.DataComponents.MAX_DAMAGE)
+                            .remove(net.minecraft.core.component.DataComponents.DAMAGE)
+                            .set(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE, stack));
+                }
+            }
+        }
+    }
+
     static net.minecraft.world.item.Item.Properties properties(Item item) {
         var p = org.kylebeep.legacyconnector.core.host.HostProperties.item();
         int maxDamage = maxDamage(item);
@@ -583,7 +642,8 @@ public final class ItemBridge1122 {
             if (food.mcc$alwaysEdible()) b.alwaysEat();
             // 1.20.1 has no usingConvertsTo: ItemSoup returns its bowl in its own onItemUseFinish
             try {
-                var effect = food.mcc$potionEffect() == null ? null : food.mcc$potionEffect().mcc$toModern();
+                var given = food.mcc$componentEffect();
+                var effect = given == null ? null : given.mcc$toModern();
                 if (effect != null) b.effect(() -> new net.minecraft.world.effect.MobEffectInstance(effect), food.mcc$potionEffectProbability());
             } catch (RuntimeException | LinkageError e) {
                 LOG.warn("Could not read the food effect of {}: {}", item.getRegistryName(), e.toString());

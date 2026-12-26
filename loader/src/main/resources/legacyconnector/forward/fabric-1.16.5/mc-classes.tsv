@@ -1,0 +1,16 @@
+# Fabric API 1.16.5 (0.42) -> 1.21.1: classes that were gone by 1.18.2 already, columns as in forward/1.20.1/mc-classes.tsv. Composed with the later stages.
+# The stand-ins live in org/kylebeep/legacyconnector/fabric/v1_16_5.
+# tool attributes and tags
+net/fabricmc/fabric/api/tool/attribute/v1/FabricToolTags	org/kylebeep/legacyconnector/fabric/v1_16_5/LegacyToolTags	hand
+net/fabricmc/fabric/api/tools/FabricToolTags	org/kylebeep/legacyconnector/fabric/v1_16_5/LegacyToolTags	hand
+net/fabricmc/fabric/api/tag/TagRegistry	org/kylebeep/legacyconnector/fabric/v1_16_5/LegacyTagRegistry	hand
+# block entities with data of their own for the client (mc-defaults.tsv)
+net/fabricmc/fabric/api/block/entity/BlockEntityClientSerializable	org/kylebeep/legacyconnector/fabric/v1_16_5/ClientSerializable	hand
+# entity renderers by dispatcher
+net/fabricmc/fabric/api/client/rendereregistry/v1/EntityRendererRegistry$Factory	org/kylebeep/legacyconnector/fabric/v1_16_5/ClientEntityRendererFactory	hand
+net/fabricmc/fabric/api/client/rendereregistry/v1/EntityRendererRegistry$Context	org/kylebeep/legacyconnector/fabric/v1_16_5/ClientEntityRendererFactory$Context	hand
+# key bindings and the tick callback of the first Fabric API
+net/fabricmc/fabric/api/client/keybinding/FabricKeyBinding	org/kylebeep/legacyconnector/fabric/v1_16_5/LegacyKeyBinding	hand
+net/fabricmc/fabric/api/client/keybinding/FabricKeyBinding$Builder	org/kylebeep/legacyconnector/fabric/v1_16_5/LegacyKeyBinding$Builder	hand
+net/fabricmc/fabric/api/client/keybinding/KeyBindingRegistry	org/kylebeep/legacyconnector/fabric/v1_16_5/LegacyKeyBindingRegistry	hand
+net/fabricmc/fabric/api/event/client/ClientTickCallback	org/kylebeep/legacyconnector/fabric/v1_16_5/LegacyClientTickCallback	hand

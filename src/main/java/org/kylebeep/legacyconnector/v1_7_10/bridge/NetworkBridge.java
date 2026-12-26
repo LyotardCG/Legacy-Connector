@@ -159,7 +159,7 @@ public final class NetworkBridge {
                 // reads the destination's surface height before it moves the player)
                 IMessage[] reply0 = new IMessage[1];
                 var h = handler;
-                if (toServer) legacyconnector.v1_7_10.net.minecraft.world.World.mcc$loadingReads(() -> reply0[0] = h.onMessage(message, ctx));
+                if (toServer) legacyconnector.v1_7_10.net.minecraft.world.World.mcc$request(context.player(), () -> reply0[0] = h.onMessage(message, ctx));
                 else reply0[0] = handler.onMessage(message, ctx);
                 IMessage reply = reply0[0];
                 if (reply != null) context.reply(encode(reply));

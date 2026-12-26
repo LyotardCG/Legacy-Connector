@@ -30,6 +30,51 @@ public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.cli
     public boolean renderHand = true;
     private final Minecraft mc;
 
+    /** Phantom: the active post shader (redirected to {@link #mcc$get$shaderGroup}). */
+    @Deprecated
+    public legacyconnector.v1_12_2.net.minecraft.client.shader.ShaderGroup shaderGroup;
+    /** Phantom: the render distance in blocks (redirected to {@link #mcc$get$farPlaneDistance}). */
+    @Deprecated
+    public float farPlaneDistance;
+    /** Phantom: the magnification of the view (redirected to {@link #mcc$get$cameraZoom}). */
+    @Deprecated
+    public double cameraZoom;
+    /** The two values of a renderer a mod made itself; the game's own renderer answers with the modern game's. */
+    private float mcc$farPlaneDistance;
+    private double mcc$cameraZoom = 1.0D;
+
+    /** The field itself, without what a mod's mixin answers in {@link #getShaderGroup}. */
+    public static legacyconnector.v1_12_2.net.minecraft.client.shader.ShaderGroup mcc$get$shaderGroup(EntityRenderer r) {
+        return legacyconnector.v1_12_2.net.minecraft.client.shader.ShaderGroup.mcc$of(net.minecraft.client.Minecraft.getInstance().gameRenderer.currentEffect());
+    }
+
+    /** Taking the shader away works; a chain of a mod's own is not put into the game's renderer, which would close it as one of its own. */
+    public static void mcc$set$shaderGroup(EntityRenderer r, legacyconnector.v1_12_2.net.minecraft.client.shader.ShaderGroup value) {
+        if (value == null) net.minecraft.client.Minecraft.getInstance().gameRenderer.shutdownEffect();
+    }
+
+    /** 1.12.2 set it from the render distance at the start of every world pass, so on the game's renderer it is always that. */
+    public static float mcc$get$farPlaneDistance(EntityRenderer r) {
+        return r == instance ? net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 : r.mcc$farPlaneDistance;
+    }
+
+    /** Without effect on the game's own renderer. */
+    public static void mcc$set$farPlaneDistance(EntityRenderer r, float value) {
+        r.mcc$farPlaneDistance = value;
+    }
+
+    /** The modern renderer has the same factor. */
+    public static double mcc$get$cameraZoom(EntityRenderer r) {
+        return r != instance ? r.mcc$cameraZoom : ((Number) org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.get(
+                net.minecraft.client.renderer.GameRenderer.class, net.minecraft.client.Minecraft.getInstance().gameRenderer, "zoom")).doubleValue();
+    }
+
+    public static void mcc$set$cameraZoom(EntityRenderer r, double value) {
+        r.mcc$cameraZoom = value;
+        if (r == instance) org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.set(net.minecraft.client.renderer.GameRenderer.class,
+                net.minecraft.client.Minecraft.getInstance().gameRenderer, "zoom", (float) value);
+    }
+
     /** Phantom: redirected to {@link #mcc$get$lightmapColors}: the lightmap's pixels (the modern game keeps its own lightmap; this is a copy to read). */
     @Deprecated
     public int[] lightmapColors;
@@ -58,6 +103,20 @@ public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.cli
 
     public static void mcc$set$lightmapTexture(EntityRenderer r, legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.DynamicTexture v) {
         r.mcc$lightmapTexture = v;
+    }
+
+    /** Phantom: whether the lightmap is worked out anew before the next frame ({@link #mcc$get$lightmapUpdateNeeded}, the modern lightmap's flag). */
+    @Deprecated
+    public boolean lightmapUpdateNeeded;
+
+    public static boolean mcc$get$lightmapUpdateNeeded(EntityRenderer r) {
+        return org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.getBoolean(net.minecraft.client.renderer.LightTexture.class,
+                net.minecraft.client.Minecraft.getInstance().gameRenderer.lightTexture(), "updateLightTexture");
+    }
+
+    public static void mcc$set$lightmapUpdateNeeded(EntityRenderer r, boolean value) {
+        org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.set(net.minecraft.client.renderer.LightTexture.class,
+                net.minecraft.client.Minecraft.getInstance().gameRenderer.lightTexture(), "updateLightTexture", value);
     }
 
     public EntityRenderer(Minecraft mc, IResourceManager resourceManager) {
@@ -105,7 +164,12 @@ public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.cli
     }
 
     public legacyconnector.v1_12_2.net.minecraft.client.gui.MapItemRenderer getMapItemRenderer() {
-        if (mcc$mapItemRenderer == null) mcc$mapItemRenderer = new legacyconnector.v1_12_2.net.minecraft.client.gui.MapItemRenderer(mc == null ? null : mc.getTextureManager());
+        if (mcc$mapItemRenderer == null) {
+            var made = new legacyconnector.v1_12_2.net.minecraft.client.gui.MapItemRenderer(mc == null ? null : mc.getTextureManager());
+            mcc$mapItemRenderer = made;
+            // 1.12's resetData: another world's maps have the same names
+            org.kylebeep.legacyconnector.core.WorldStateReset.onClientLogout(made::clearLoadedMaps);
+        }
         return mcc$mapItemRenderer;
     }
 
@@ -113,9 +177,39 @@ public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.cli
         return net.minecraft.client.Minecraft.getInstance().gameRenderer.currentEffect() != null;
     }
 
+    /** The number of post shaders the game had, which as an index means none (vanilla's own way through them, F4, was gone before 1.8). */
+    public static final int SHADER_COUNT = 24;
+    private int shaderIndex = SHADER_COUNT;
+
+    /** Phantom: whether the loaded post shader is drawn ({@link #mcc$get$useShader}; the modern renderer's {@code effectActive}). */
+    @Deprecated
+    public boolean useShader;
+
+    public static boolean mcc$get$useShader(EntityRenderer r) {
+        return org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.getBoolean(net.minecraft.client.renderer.GameRenderer.class,
+                net.minecraft.client.Minecraft.getInstance().gameRenderer, "effectActive");
+    }
+
+    public static void mcc$set$useShader(EntityRenderer r, boolean value) {
+        org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.set(net.minecraft.client.renderer.GameRenderer.class,
+                net.minecraft.client.Minecraft.getInstance().gameRenderer, "effectActive", value);
+    }
+
     /** The active post-processing chain (a view of the modern one), or null. */
     public legacyconnector.v1_12_2.net.minecraft.client.shader.ShaderGroup getShaderGroup() {
         return legacyconnector.v1_12_2.net.minecraft.client.shader.ShaderGroup.mcc$of(net.minecraft.client.Minecraft.getInstance().gameRenderer.currentEffect());
+    }
+
+    /** Fits the post shaders' targets to the window size. */
+    public void updateShaderGroupSize(int width, int height) {
+        var active = net.minecraft.client.Minecraft.getInstance().gameRenderer.currentEffect();
+        if (active != null) active.resize(width, height);
+        Minecraft.mcc$get$renderGlobal(mc).createBindEntityOutlineFbs(width, height);
+    }
+
+    /** Looks for the block or entity under the crosshair and puts it into {@code Minecraft.objectMouseOver} and {@code pointedEntity}. */
+    public void getMouseOver(float partialTicks) {
+        net.minecraft.client.Minecraft.getInstance().gameRenderer.pick(partialTicks);
     }
 
     public void stopUseShader() {
@@ -135,6 +229,11 @@ public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.cli
 
     /** Forge's registry of the post shaders spectating an entity class applies (vanilla's creeper, spider and enderman ones are the game's own). */
     private static final java.util.Map<Class<?>, ResourceLocation> ENTITY_SHADERS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The shader registered for exactly this class, or null. */
+    public static ResourceLocation mcc$entityShader(Class<?> entityClass) {
+        return entityClass == null ? null : ENTITY_SHADERS.get(entityClass);
+    }
 
     public static void mcc$registerEntityShader(Class<?> entityClass, ResourceLocation shader) {
         if (entityClass != null && shader != null) ENTITY_SHADERS.put(entityClass, shader);
@@ -188,12 +287,16 @@ public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.cli
 
     public void enableLightmap() {
         GlStateManager.setActiveTexture(OpenGlHelper.lightmapTexUnit);
+        GlStateManager.matrixMode(5888); // GL_MODELVIEW
+        GlStateManager.bindTexture(0); // the game's lightmap again: a texture a mod left on the unit is dropped
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         GlStateManager.enableTexture2D();
         GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit);
     }
 
-    /** The GUI projection: screens and HUD overlays already draw in the modern GUI pass. */
+    /** The GUI's matrices again: HUD code calls it after drawing with a scale or a projection of its own (screens and overlays start with them). */
     public void setupOverlayRendering() {
+        org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$setupOverlay();
     }
 
     /** The fog colour {@link #setupFogColor} turned black, put back by {@code setupFogColor(false)}. */
@@ -272,6 +375,22 @@ public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.cli
     public void setupCameraTransform(float partialTicks, int pass) {
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.player != null && mc.gameRenderer != null) ActiveRenderInfo.getCameraPosition();
+    }
+
+    /**
+     * Turns the matrix by the camera, for code that set up a projection and an empty model-view of its own (a sky drawn with another far plane). The
+     * turn is the modern camera's, with what mods' CameraSetup handlers and the view behind or before the player made of it. 1.12.2 also moved the
+     * matrix from the eye to the feet of the viewer, where its world was drawn from; here legacy code draws from the camera, so it stays there.
+     * Under the game's own projection the camera is in the game's model-view already, and nothing is done.
+     */
+    private void orientCamera(float partialTicks) {
+        // the render context empties the game's model-view while a legacy projection is in force
+        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()
+                || !com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix().equals(new org.joml.Matrix4f(), 1.0E-6F)) return;
+        var camera = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera();
+        GlStateManager.rotate(camera.getRoll(), 0.0F, 0.0F, 1.0F);
+        GlStateManager.rotate(camera.getXRot(), 1.0F, 0.0F, 0.0F);
+        GlStateManager.rotate(camera.getYRot() + 180.0F, 0.0F, 1.0F, 0.0F);
     }
 
     private static boolean mcc$inHand;

@@ -16,19 +16,25 @@ import net.minecraft.world.level.Level;
 public final class Stage1Level {
     private Stage1Level() {}
 
-    /** {@code entity.level} (a public field in 1.19.2, private since 1.20). */
+    /**
+     * {@code entity.level} (a public field in 1.19.2, private since 1.20). The field itself, not {@code level()}: a 1.19.2 merchant's {@code getLevel()} has the
+     * same SRG id as 1.20's {@code Entity.level()}, so a mob that implements {@code Merchant} overrides it with a method that reads this field.
+     */
     public static Level level(Entity entity) {
-        return entity.level();
+        return entity.level;
     }
 
-    /** {@code entity.onGround} (a public field in 1.19.2, private since 1.20). */
+    /** {@code entity.onGround} (a public field in 1.19.2, private since 1.20): the field, as a mod's own {@code isOnGround()} may read it. */
     public static boolean onGround(Entity entity) {
-        return entity.onGround();
+        return entity.onGround;
     }
 
-    /** {@code entity.onGround = value}. */
+    /**
+     * {@code entity.onGround = value}: what 1.21.1's {@code Entity.setOnGround(value)} does (the field and the supporting block that belongs to it), without
+     * passing a mod's own override, which may be where this write stands.
+     */
     public static void setOnGround(Entity entity, boolean value) {
-        entity.setOnGround(value);
+        entity.setOnGroundWithMovement(value, null);
     }
 
     /** One coordinate of a subclass's {@code super(double, double, double)} of Vec3i/BlockPos (floored, as 1.19.2 did; the @special rows). */

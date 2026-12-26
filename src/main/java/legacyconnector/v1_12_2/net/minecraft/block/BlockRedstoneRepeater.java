@@ -104,4 +104,21 @@ public class BlockRedstoneRepeater extends BlockRedstoneDiode {
     protected BlockStateContainer createBlockState() {
         return new BlockStateContainer(this, FACING, DELAY, LOCKED);
     }
+
+    /** Red dust over one of the two torches of a powered repeater. */
+    @Override
+    public void randomDisplayTick(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState stateIn, legacyconnector.v1_12_2.net.minecraft.world.World worldIn,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, java.util.Random rand) {
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaSwap1122.superToVanilla(this)) return; // a swapped vanilla block's super call
+        if (!isRepeaterPowered) return;
+        var facing = stateIn.getValue(FACING);
+        double px = pos.getX() + 0.5F + (rand.nextFloat() - 0.5F) * 0.2D;
+        double py = pos.getY() + 0.4F + (rand.nextFloat() - 0.5F) * 0.2D;
+        double pz = pos.getZ() + 0.5F + (rand.nextFloat() - 0.5F) * 0.2D;
+        // the fixed torch, or the one that moves with the delay
+        float off = -5.0F;
+        if (rand.nextBoolean()) off = stateIn.getValue(DELAY) * 2 - 1;
+        off /= 16.0F;
+        worldIn.spawnParticle(legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.REDSTONE, px + off * facing.getXOffset(), py, pz + off * facing.getZOffset(), 0.0D, 0.0D, 0.0D);
+    }
 }

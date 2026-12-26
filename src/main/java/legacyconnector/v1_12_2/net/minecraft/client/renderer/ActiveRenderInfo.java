@@ -50,7 +50,9 @@ public class ActiveRenderInfo {
 
     public static IBlockState getBlockStateAtEntityViewpoint(World worldIn, Entity entityIn, float partialTicks) {
         Vec3d view = projectViewFromEntity(entityIn, partialTicks);
-        return worldIn.getBlockState(new BlockPos(view));
+        BlockPos at = new BlockPos(view);
+        IBlockState state = worldIn.getBlockState(at);
+        return state.getBlock().getStateAtViewpoint(state, worldIn, at, view);
     }
 
     public static float getRotationX() {
@@ -78,6 +80,11 @@ public class ActiveRenderInfo {
      * asked, so this only refreshes {@link #position}.
      */
     public static void updateRenderInfo(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer entityplayerIn, boolean p_74583_1_) {
+        if (net.minecraft.client.Minecraft.getInstance().gameRenderer != null) getCameraPosition();
+    }
+
+    /** The same for any viewing entity (Forge's form). */
+    public static void updateRenderInfo(Entity entityIn, boolean frontView) {
         if (net.minecraft.client.Minecraft.getInstance().gameRenderer != null) getCameraPosition();
     }
 

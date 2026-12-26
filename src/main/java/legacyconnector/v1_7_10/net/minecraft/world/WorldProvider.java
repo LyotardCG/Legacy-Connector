@@ -59,7 +59,7 @@ public class WorldProvider {
     }
 
     public boolean isDaytime() {
-        return worldObj == null || worldObj.isDaytime();
+        return worldObj == null || worldObj.mcc$isDaytime();
     }
 
     public final void registerWorld(World world) {
@@ -72,7 +72,27 @@ public class WorldProvider {
             // generation regions have no world info yet: the default world type applies
         }
         registerWorldChunkManager();
+        // the class of the game's Nether and End names one biome for the whole world; the real ones have the biomes they have
+        if (mcc$ofLevel && !(this instanceof WorldProviderSurface)) worldChunkMgr = null;
         generateLightBrightnessTable();
+    }
+
+    private boolean mcc$ofLevel;
+
+    /**
+     * The provider of a level no mod made. Forge's {@code DimensionManager.init} gives the overworld, the Nether and the End a class each, and mods ask
+     * for it ({@code world.provider instanceof WorldProviderSurface}: generate in the overworld only). A world of another modern mod has the plain one.
+     */
+    public static WorldProvider mcc$forLevel(ResourceKey<Level> key, boolean hasSkyLight, boolean ultraWarm) {
+        WorldProvider p = key == Level.OVERWORLD ? new WorldProviderSurface() : key == Level.NETHER ? new WorldProviderHell()
+                : key == Level.END ? new WorldProviderEnd() : null;
+        if (p == null) return new WorldProvider(key, hasSkyLight, ultraWarm);
+        p.mcc$ofLevel = true;
+        p.dimensionId = dimensionId(key);
+        p.hasNoSky = !hasSkyLight;
+        p.isHellWorld = ultraWarm;
+        p.generateLightBrightnessTable();
+        return p;
     }
 
     protected void registerWorldChunkManager() {
@@ -88,9 +108,12 @@ public class WorldProvider {
         }
     }
 
-    /** 1.7.10's curve with no ambient light (the nether used 0.1); index 0 is the brightness of complete darkness. */
+    /** 1.7.10's curve with no ambient light (the Nether's class lifts it by 0.1); index 0 is the brightness of complete darkness. */
     protected void generateLightBrightnessTable() {
-        float ambient = dimensionId == -1 ? 0.1F : 0.0F;
+        mcc$brightnessTable(0.0F);
+    }
+
+    final void mcc$brightnessTable(float ambient) {
         for (int i = 0; i <= 15; i++) {
             float f = 1.0F - i / 15.0F;
             lightBrightnessTable[i] = (1.0F - f) / (f * 3.0F + 1.0F) * (1.0F - ambient) + ambient;
@@ -163,7 +186,7 @@ public class WorldProvider {
     }
 
     public int getAverageGroundLevel() {
-        return 64;
+        return terrainType == null ? 64 : terrainType.getMinimumSpawnHeight(worldObj); // 4 in a flat world
     }
 
     public int getActualHeight() {
@@ -227,7 +250,8 @@ public class WorldProvider {
 
     /** How many blocks of this dimension one block of the overworld is when travelling through a portal (the nether is 8). */
     public double getMovementFactor() {
-        return dimensionId == -1 ? 8.0D : 1.0D;
+        // the original asks the class; a plain provider with the Nether's id counts as well
+        return this instanceof WorldProviderHell || getClass() == WorldProvider.class && dimensionId == -1 ? 8.0D : 1.0D;
     }
 
     public long getSeed() {
@@ -258,8 +282,9 @@ public class WorldProvider {
         return true;
     }
 
+    /** Forge: the world type's. */
     public float getCloudHeight() {
-        return 128.0F;
+        return terrainType == null ? 128.0F : terrainType.getCloudHeight();
     }
 
     public boolean doesXZShowFog(int x, int z) {
@@ -308,6 +333,11 @@ public class WorldProvider {
     }
 
     /** The height the horizon is drawn at: the world type's (63, flat worlds 0). */
+    /** Forge: whether a map's marker turns at random here instead of pointing. */
+    public boolean shouldMapSpin(String entity, double x, double y, double z) {
+        return dimensionId < 0;
+    }
+
     public double getHorizon() {
         return terrainType == null ? 63.0D : terrainType.getHorizon(worldObj);
     }
@@ -359,7 +389,7 @@ public class WorldProvider {
 
     /** Forge: whether hostile and peaceful mobs spawn naturally in this dimension (it also stops the spawner of a matching world). */
     public void setAllowedSpawnTypes(boolean allowHostile, boolean allowPeaceful) {
-        if (worldObj != null) worldObj.setAllowedSpawnTypes(allowHostile, allowPeaceful);
+        if (worldObj != null) worldObj.mcc$applySpawnTypes(allowHostile, allowPeaceful);
     }
 
     /** Forge: whether a player may be placed here at the column (the overworld wants grass on top). */
@@ -390,5 +420,14 @@ public class WorldProvider {
     /** Forge: the dimension a player who dies here respawns in (the overworld). */
     public int getRespawnDimension(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP player) {
         return 0;
+    }
+
+    /** Phantom field {@code unnatural} (1.0 and 1.1 {@code isAlternateDimension}): true in dimensions without a day, where beds, clocks and compasses do not work. */
+    public static boolean mcc$get$mcc125$unnatural(WorldProvider p) {
+        return !p.isSurfaceWorld();
+    }
+
+    /** Dropped: a mod's own dimension that sets it is still judged by its isSurfaceWorld(). */
+    public static void mcc$set$mcc125$unnatural(WorldProvider p, boolean v) {
     }
 }

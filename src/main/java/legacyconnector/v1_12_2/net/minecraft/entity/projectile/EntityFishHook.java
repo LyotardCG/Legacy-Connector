@@ -15,6 +15,24 @@ public class EntityFishHook extends Entity {
         return h == null || h.getHookedIn() == null ? 0 : h.getHookedIn().getId() + 1;
     }, null);
 
+    /** 1.8's lists of catches; phantoms, as the items they hold are not there yet when this class loads ({@code FishingHooks.mcc$vanilla}). */
+    @Deprecated
+    public static java.util.List<legacyconnector.v1_12_2.net.minecraft.util.WeightedRandomFishable> JUNK, TREASURE, FISH;
+
+    public static java.util.List<legacyconnector.v1_12_2.net.minecraft.util.WeightedRandomFishable> mcc$get$JUNK() {
+        return legacyconnector.v1_12_2.net.minecraftforge.common.FishingHooks.mcc$vanilla(0);
+    }
+
+    public static java.util.List<legacyconnector.v1_12_2.net.minecraft.util.WeightedRandomFishable> mcc$get$TREASURE() {
+        return legacyconnector.v1_12_2.net.minecraftforge.common.FishingHooks.mcc$vanilla(1);
+    }
+
+    public static java.util.List<legacyconnector.v1_12_2.net.minecraft.util.WeightedRandomFishable> mcc$get$FISH() {
+        return legacyconnector.v1_12_2.net.minecraftforge.common.FishingHooks.mcc$vanilla(2);
+    }
+
+    /** 1.8: the ticks the bobber still shakes after it hit a block (gone since 1.9): the own value of a mod's hook, 0 for the game's. */
+    public int shake;
     @Deprecated
     public boolean inGround;
     private boolean mcc$local_inGround;
@@ -72,6 +90,22 @@ public class EntityFishHook extends Entity {
     public EntityFishHook(World world, EntityPlayer player, double x, double y, double z) {
         this(world, player);
         setPosition(x, y, z);
+    }
+
+    /** 1.8 to 1.10: throws the hook along a vector, with a speed and a spread. */
+    public void handleHookCasting(double x, double y, double z, float velocity, float inaccuracy) {
+        var m = mcc$entity;
+        double length = Math.sqrt(x * x + y * y + z * z);
+        if (m == null || length == 0) return;
+        var random = m.getRandom();
+        double spread = 0.0075D * inaccuracy;
+        var v = new net.minecraft.world.phys.Vec3(x / length + random.nextGaussian() * spread, y / length + random.nextGaussian() * spread,
+                z / length + random.nextGaussian() * spread).scale(velocity);
+        m.setDeltaMovement(v);
+        m.setYRot((float) (net.minecraft.util.Mth.atan2(v.x, v.z) * (180.0D / Math.PI)));
+        m.setXRot((float) (net.minecraft.util.Mth.atan2(v.y, v.horizontalDistance()) * (180.0D / Math.PI)));
+        m.yRotO = m.getYRot();
+        m.xRotO = m.getXRot();
     }
 
     protected EntityFishHook(net.minecraft.world.entity.Entity modern) {

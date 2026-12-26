@@ -1,5 +1,10 @@
 package legacyconnector.v1_7_10.net.minecraft.entity;
 
+import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
+import legacyconnector.v1_7_10.net.minecraft.entity.player.InventoryPlayer;
+import legacyconnector.v1_7_10.net.minecraft.entity.player.PlayerCapabilities;
+import legacyconnector.v1_7_10.net.minecraft.init.Items;
+import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 import net.minecraft.world.entity.LivingEntity;
@@ -36,7 +41,10 @@ public abstract class EntityAgeable extends EntityCreature {
 
     public void setGrowingAge(int age) {
         if (mcc$entity instanceof net.minecraft.world.entity.AgeableMob a && !mcc$hosted()) a.setAge(age);
-        else dataWatcher.updateObject(12, Integer.valueOf(age));
+        else {
+            dataWatcher.updateObject(12, Integer.valueOf(age));
+            setScaleForAge(isChild());
+        }
     }
 
     @Override
@@ -74,13 +82,13 @@ public abstract class EntityAgeable extends EntityCreature {
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound tag) {
+    public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         tag.setInteger("Age", getGrowingAge());
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
+    public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
         setGrowingAge(tag.getInteger("Age"));
     }
@@ -88,10 +96,45 @@ public abstract class EntityAgeable extends EntityCreature {
     @Override
     public void onLivingUpdate() {
         super.onLivingUpdate();
-        if (mcc$hosted() && isClientWorld()) {
+        if (!mcc$hosted()) return;
+        if (mcc$world().isRemote) {
+            setScaleForAge(isChild()); // the age comes from the server
+        } else {
             int age = getGrowingAge();
             if (age < 0) setGrowingAge(age + 1);
             else if (age > 0) setGrowingAge(age - 1);
         }
+    }
+
+    /** The game's spawn egg of this animal, or of what it is made from, gives it a child. */
+    @Override
+    protected boolean interact(EntityPlayer player) {
+        if (!mcc$hosted()) return super.interact(player);
+        ItemStack held = player.inventory.getCurrentItem();
+        if (held == null || held.getItem() != Items.spawn_egg) return false;
+        World world = mcc$world();
+        if (world.isRemote) return true;
+        Class<?> type = EntityList.getClassFromID(held.getItemDamage());
+        if (type == null || !type.isAssignableFrom(getClass())) return true;
+        EntityAgeable child = createChild(this);
+        if (child == null) return true;
+        child.setGrowingAge(-24000);
+        child.setLocationAndAngles(mcc$get$posX(this), mcc$get$posY(this), mcc$get$posZ(this), 0.0F, 0.0F);
+        world.spawnEntityInWorld(child);
+        if (held.hasDisplayName()) child.setCustomNameTag(held.getDisplayName());
+        mcc$useOne(player, held);
+        return true;
+    }
+
+    /** Takes one of what the player holds; the last one empties the slot, a creative player keeps all. */
+    protected static void mcc$useOne(EntityPlayer player, ItemStack held) {
+        if (PlayerCapabilities.mcc$get$isCreativeMode(player.capabilities)) return;
+        int left = ItemStack.mcc$get$stackSize(held) - 1;
+        ItemStack.mcc$set$stackSize(held, left);
+        if (left <= 0) mcc$setHeld(player, null);
+    }
+
+    protected static void mcc$setHeld(EntityPlayer player, ItemStack stack) {
+        player.inventory.setInventorySlotContents(InventoryPlayer.mcc$get$currentItem(player.inventory), stack);
     }
 }

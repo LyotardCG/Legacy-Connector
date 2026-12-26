@@ -124,16 +124,18 @@ class AutoSubscribers1201Test {
         Object before = ids.get(null);
         ids.set(null, java.util.Set.of("pt"));
         try {
-            List<Object> listeners = new ArrayList<>();
+            List<Object> listeners = new ArrayList<>(), census = new ArrayList<>();
             IEventBus modBus = (IEventBus) Proxy.newProxyInstance(IEventBus.class.getClassLoader(), new Class<?>[] {IEventBus.class}, (p, m, a) -> {
-                if (m.getName().equals("addListener")) listeners.add(a[a.length - 1]);
+                // the event stands for one of the layer's own (its package), which EventCensus1201 watches with a HIGHEST listener; the mod's is NORMAL
+                if (m.getName().equals("addListener")) (a[0] == net.neoforged.bus.api.EventPriority.HIGHEST ? census : listeners).add(a[a.length - 1]);
                 return null;
             });
             Map<String, Throwable> contained = new HashMap<>();
             AutoSubscribers1201.register("pt", List.of(subscriber(ThrowingModSub.class, Map.of("modid", "pt"))), Map.of(), getClass().getClassLoader(), Dist.CLIENT,
                     modBus, recording(new ArrayList<>()), contained::put);
             assertTrue(contained.isEmpty());
-            assertEquals(1, listeners.size());
+            assertEquals(1, listeners.size(), "the mod's handler");
+            assertEquals(1, census.size(), "the layer's note that the event came");
             long before2 = org.kylebeep.legacyconnector.core.problems.LegacyProblems.count("pt", org.kylebeep.legacyconnector.core.problems.LegacyProblems.Kind.RUNTIME_ERROR);
             @SuppressWarnings("unchecked")
             java.util.function.Consumer<Object> listener = (java.util.function.Consumer<Object>) listeners.get(0);
@@ -227,6 +229,59 @@ class AutoSubscribers1201Test {
         assertEquals(List.of("x.y.Missing", BadShape.class.getName()), new ArrayList<>(r.contained().keySet()));
         assertTrue(r.contained().get("x.y.Missing") instanceof ClassNotFoundException);
         assertTrue(r.contained().get(BadShape.class.getName()) instanceof IllegalArgumentException);
+        assertEquals(List.of(ServerStartingEvent.class), r.game());
+    }
+
+    /** A handler class whose private lambda returns a class of an optional mod that is not there: Forge's bus read the public methods only. */
+    @Test
+    void aPrivateMethodOverAMissingOptionalModDoesNotCostTheHandlers() {
+        String event = ServerStartingEvent.class.getName().replace('.', '/');
+        org.objectweb.asm.ClassWriter w = new org.objectweb.asm.ClassWriter(0);
+        w.visit(org.objectweb.asm.Opcodes.V17, org.objectweb.asm.Opcodes.ACC_PUBLIC, "x/y/ShieldSync", null, "java/lang/Object", null);
+        org.objectweb.asm.MethodVisitor m = w.visitMethod(org.objectweb.asm.Opcodes.ACC_PUBLIC | org.objectweb.asm.Opcodes.ACC_STATIC, "tick", "(L" + event + ";)V", null, null);
+        m.visitAnnotation(Type.getDescriptor(SubscribeEvent.class), true).visitEnd();
+        m.visitCode();
+        m.visitInsn(org.objectweb.asm.Opcodes.RETURN);
+        m.visitMaxs(0, 1);
+        m.visitEnd();
+        m = w.visitMethod(org.objectweb.asm.Opcodes.ACC_PRIVATE | org.objectweb.asm.Opcodes.ACC_STATIC, "lambda$snapshot$3", "()Lmissing/mod/ShieldEntity;", null, null);
+        m.visitCode();
+        m.visitInsn(org.objectweb.asm.Opcodes.ACONST_NULL);
+        m.visitInsn(org.objectweb.asm.Opcodes.ARETURN);
+        m.visitMaxs(1, 0);
+        m.visitEnd();
+        w.visitEnd();
+        byte[] code = w.toByteArray();
+        ClassLoader loader = new ClassLoader(getClass().getClassLoader()) {
+            @Override
+            protected Class<?> findClass(String name) throws ClassNotFoundException {
+                if (!name.equals("x.y.ShieldSync")) throw new ClassNotFoundException(name);
+                return defineClass(name, code, 0, code.length);
+            }
+        };
+        List<Object> game = new ArrayList<>();
+        Map<String, Throwable> contained = new LinkedHashMap<>();
+        AutoSubscribers1201.register("a", List.of(subscriber("x.y.ShieldSync", Map.of())), Map.of(), loader, Dist.CLIENT, recording(new ArrayList<>()), recording(game),
+                contained::put);
+        assertTrue(contained.isEmpty(), contained.toString());
+        assertEquals(1, game.size());
+    }
+
+    public static class InstanceBase {
+        @SubscribeEvent
+        public void ofAnObject(ServerStartingEvent e) {}
+    }
+
+    public static class StaticSub extends InstanceBase {
+        @SubscribeEvent
+        public static void own(ServerStartingEvent e) {}
+    }
+
+    /** The public methods include inherited ones: a superclass's instance handler must not cost the class its own static ones. */
+    @Test
+    void anInheritedInstanceHandlerIsPassedOver() {
+        Run r = register("a", List.of(subscriber(StaticSub.class, Map.of())), Dist.CLIENT);
+        assertTrue(r.contained().isEmpty(), r.contained().toString());
         assertEquals(List.of(ServerStartingEvent.class), r.game());
     }
 

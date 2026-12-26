@@ -28,6 +28,11 @@ public class ContainerBeacon extends Container {
         for (int col = 0; col < 9; ++col) addSlotToContainer(new Slot(inventory, col, 36 + col * 18, 195));
     }
 
+    /** For a view of a modern menu ({@code ModernContainers1710}): no slots of its own. After the public one: a mixin that names only {@code <init>} means the first. */
+    protected ContainerBeacon(TileEntityBeacon view) {
+        this.tileBeacon = view;
+    }
+
     public TileEntityBeacon func_148327_e() {
         return tileBeacon;
     }

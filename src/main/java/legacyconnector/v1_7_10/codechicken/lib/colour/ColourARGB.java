@@ -18,7 +18,7 @@ public class ColourARGB extends Colour {
         return argb();
     }
 
-    public Colour copy() {
+    public ColourARGB copy() {
         return new ColourARGB(this);
     }
 }

@@ -7,6 +7,8 @@
 #   NOPERF=1 SEARCH_EXTRA=<folder with the ATM 6 jars> VERIFY_CLIENT_DIR=<scratch dir> tools/dev/verify-client.sh models1165-twilight
 mods: 1.16.5 twilightforest-1.16.5
 cmd /fill -12 148 -6 12 148 10 minecraft:grass_block
+# hostile mobs vanish at once when the nearest player is more than 128 blocks away (one who fell after the scenario before this one)
+cmd /tp @s 0.5 150 -3.5 0 10
 cmd /gamemode creative @s
 cmd /gamerule doMobSpawning false
 cmd /gamerule doDaylightCycle false

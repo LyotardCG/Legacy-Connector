@@ -128,7 +128,15 @@ public class TileEntityFurnace extends TileEntity implements ISidedInventory, le
     @Override
     public void readFromNBT(NBTTagCompound tag) {
         super.readFromNBT(tag);
-        if (mcc$furnace != null) return;
+        if (mcc$furnace != null) {
+            if (!tag.hasKey("Items", 9)) return;
+            org.kylebeep.legacyconnector.v1_7_10.bridge.ViewItems1710.read(this, mcc$furnace, tag);
+            furnaceBurnTime = tag.getShort("BurnTime");
+            furnaceCookTime = tag.getShort("CookTime");
+            currentItemBurnTime = Math.max(furnaceBurnTime, getItemBurnTime(getStackInSlot(1)));
+            mcc$flush();
+            return;
+        }
         NBTTagList list = tag.getTagList("Items", 10);
         furnaceItemStacks = new ItemStack[getSizeInventory()];
         for (int i = 0; i < list.tagCount(); ++i) {
@@ -246,6 +254,7 @@ public class TileEntityFurnace extends TileEntity implements ISidedInventory, le
 
     public void setCustomInventoryName(String name) {
         this.field_145958_o = name;
+        org.kylebeep.legacyconnector.core.TileNames.set(mcc$furnace, name);
     }
 
     @Override
@@ -332,6 +341,7 @@ public class TileEntityFurnace extends TileEntity implements ISidedInventory, le
 
     @Override
     public boolean hasCustomInventoryName() {
+        if (mcc$furnace != null) field_145958_o = org.kylebeep.legacyconnector.core.TileNames.get(mcc$furnace);
         return field_145958_o != null && !field_145958_o.isEmpty();
     }
 

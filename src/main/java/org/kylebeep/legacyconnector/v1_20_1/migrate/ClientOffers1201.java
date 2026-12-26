@@ -17,7 +17,7 @@ public final class ClientOffers1201 {
         @Override
         protected Boolean computeValue(Class<?> type) {
             for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
-                if (LoadGuard1201.translatedModOf(c) != null) return true;
+                if (LoadGuard1201.hostedModOf(c) != null) return true;
             }
             return false;
         }

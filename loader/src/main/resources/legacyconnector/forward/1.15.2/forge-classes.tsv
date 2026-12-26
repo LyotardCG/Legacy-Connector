@@ -6,3 +6,21 @@ net/minecraftforge/common/IShearable	net/minecraftforge/common/IForgeShearable	h
 net/minecraftforge/event/entity/EntityEvent$EyeHeight	net/minecraftforge/event/entity/EntityEvent$Size	hand
 # Forge 1.15's DimensionManager (removed in Forge 1.16): level lookups and the unload controls (LegacyDimensionManager1152)
 net/minecraftforge/common/DimensionManager	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDimensionManager1152	hand
+net/minecraftforge/event/world/BlockEvent$HarvestDropsEvent	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyHarvestDrops1152	hand
+net/minecraftforge/common/extensions/IForgeDimension$SleepResult	org/kylebeep/legacyconnector/v1_15_2/migrate/SleepResult1152	hand
+# an event Forge kept the class of but posted no more
+net/minecraftforge/client/event/GuiScreenEvent$ActionPerformedEvent	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyActionPerformed1152	hand
+net/minecraftforge/client/event/GuiScreenEvent$ActionPerformedEvent$Pre	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyActionPerformed1152$Pre	hand
+net/minecraftforge/client/event/GuiScreenEvent$ActionPerformedEvent$Post	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyActionPerformed1152$Post	hand
+# --- batch 16: mods' dimensions (ModDimensions1152)
+net/minecraftforge/common/ModDimension	org/kylebeep/legacyconnector/v1_15_2/world/LegacyModDimension1152	hand
+net/minecraftforge/event/world/RegisterDimensionsEvent	org/kylebeep/legacyconnector/v1_15_2/world/LegacyRegisterDimensions1152	hand
+# --- batch 18: a dimension's own sky and clouds (RenderHandlers1152)
+net/minecraftforge/client/IRenderHandler	org/kylebeep/legacyconnector/v1_15_2/world/LegacyRenderHandler1152	hand
+net/minecraftforge/client/SkyRenderHandler	org/kylebeep/legacyconnector/v1_15_2/world/LegacySkyHandler1152	hand
+# declared by Forge 28 and 31, never posted
+net/minecraftforge/event/world/GetCollisionBoxesEvent	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyCollisionBoxes1152	hand
+# a text button with an x in it; Forge dropped it in 1.16 for Minecraft's own
+net/minecraftforge/fml/client/config/GuiCheckBox	org/kylebeep/legacyconnector/v1_15_2/client/gui/GuiCheckBox1152	hand
+# the log of startup messages was one package up until Forge 32
+net/minecraftforge/fml/StartupMessageManager	org/kylebeep/legacyconnector/v1_16_5/migrate/StartupMessageManager1165	hand

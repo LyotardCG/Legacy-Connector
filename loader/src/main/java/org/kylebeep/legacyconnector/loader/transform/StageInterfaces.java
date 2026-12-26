@@ -33,8 +33,8 @@ public final class StageInterfaces {
     private static final Map<String, Map<String, String>> SUCCESSORS = new java.util.concurrent.ConcurrentHashMap<>();
     /** Successors marked {@code implementation} in any stage's {@code mc-interfaces.txt}. */
     private static final Set<String> IMPLEMENTATIONS = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    /** Mod classes reparented onto an {@code implementation} successor (internal names), waiting for {@link #retireOverrides}. */
-    private static final Set<String> TAKEN_OVER = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** Mod classes reparented onto an {@code implementation} successor (internal names), waiting for {@link #retireOverrides}: of the jar this thread translates. */
+    private static final ThreadLocal<Set<String>> TAKEN_OVER = ThreadLocal.withInitial(HashSet::new);
     static final String RETIRED = "lc$retired$";
 
     /** Interfaces that a forward stage turned into classes ({@code mc-uninterfaces.txt}): 1.19 made {@code MutableComponent} a class. */
@@ -86,7 +86,7 @@ public final class StageInterfaces {
                     if (in == null) continue;
                     for (String l : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\R")) {
                         String[] f = l.strip().split("\\s+");
-                        if (f.length >= 2 && !f[0].startsWith("#")) out.put(f[0], f[1]);
+                        if (f.length >= 2 && !f[0].startsWith("#")) out.putIfAbsent(f[0], f[1]);   // the earliest stage's: it knows the mod's shape
                         if (f.length >= 3 && !f[0].startsWith("#") && f[2].equals("wraps")) WRAPS.add(f[0]);
                     }
                 } catch (IOException e) {
@@ -292,7 +292,7 @@ public final class StageInterfaces {
         if (to == null) return 0;
         String from = node.superName;
         node.superName = to;
-        if (IMPLEMENTATIONS.contains(to)) TAKEN_OVER.add(node.name);
+        if (IMPLEMENTATIONS.contains(to)) TAKEN_OVER.get().add(node.name);
         int n = 1;
         for (MethodNode m : node.methods) {
             if (m.instructions == null) continue;
@@ -316,7 +316,7 @@ public final class StageInterfaces {
      * Static, private and constructor methods stay. Returns how many were renamed.
      */
     static int retireOverrides(ClassNode node, Mc1201Hierarchy h) {
-        if (!TAKEN_OVER.remove(node.name)) return 0;
+        if (!TAKEN_OVER.get().remove(node.name)) return 0;
         Set<String> host = new HashSet<>();
         java.util.ArrayDeque<String> todo = new java.util.ArrayDeque<>();
         todo.add(node.superName);

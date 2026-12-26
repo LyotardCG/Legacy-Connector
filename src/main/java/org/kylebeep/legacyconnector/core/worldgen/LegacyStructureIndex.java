@@ -26,6 +26,7 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.common.MinecraftForge;
@@ -58,7 +59,7 @@ public final class LegacyStructureIndex extends SavedData {
             if (id == null) continue;
             Set<Long> set = new HashSet<>();
             for (long l : all.getLongArray(key)) set.add(l);
-            index.origins.put(id, set);
+            index.origins.computeIfAbsent(LegacyStructureNames.current(id), k -> new HashSet<>()).addAll(set);
         }
         return index;
     }
@@ -116,23 +117,47 @@ public final class LegacyStructureIndex extends SavedData {
                 .then(Commands.argument("structure", ResourceOrTagKeyArgument.resourceOrTagKey(Registries.STRUCTURE)).executes(ctx -> run(ctx, original)))));
     }
 
+    /** The structures asked for when this index can answer for all of them: one id, or a tag of recorded structures only. */
+    private static Set<ResourceLocation> asked(CommandSourceStack source, ResourceOrTagKeyArgument.Result<Structure> arg) {
+        var key = arg.unwrap();
+        if (key.left().isPresent()) return Set.of(LegacyStructureNames.current(key.left().get().location()));
+        var tag = source.registryAccess().registryOrThrow(Registries.STRUCTURE).getTag(key.right().orElseThrow());
+        Set<ResourceLocation> ids = new HashSet<>();
+        if (tag.isPresent()) {
+            for (var holder : tag.get()) {
+                if (!(holder.value() instanceof LegacyGeneratorStructure)) return Set.of();
+                holder.unwrapKey().ifPresent(k -> ids.add(k.location()));
+            }
+        }
+        return ids;
+    }
+
     private static int run(CommandContext<CommandSourceStack> ctx, Command<CommandSourceStack> original) throws CommandSyntaxException {
         var arg = ResourceOrTagKeyArgument.getResourceOrTagKey(ctx, "structure", Registries.STRUCTURE, INVALID);
-        var key = arg.unwrap().left();
-        if (key.isPresent()) {
-            ResourceLocation id = key.get().location();
-            CommandSourceStack source = ctx.getSource();
-            BlockPos here = BlockPos.containing(source.getPosition());
-            long found = of(source.getLevel()).nearest(id, here.getX(), here.getZ());
-            if (found != Long.MIN_VALUE) {
-                int x = BlockPos.getX(found), z = BlockPos.getZ(found);
-                int distance = Mth.floor(Mth.sqrt((float) (((double) x - here.getX()) * (x - here.getX()) + ((double) z - here.getZ()) * (z - here.getZ()))));
-                Component coords = ComponentUtils.wrapInSquareBrackets(Component.translatable("chat.coordinates", x, "~", z)).withStyle(s -> s
-                        .withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/tp @s " + x + " ~ " + z))
-                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("chat.coordinates.tooltip"))));
-                source.sendSuccess(() -> Component.translatable("commands.locate.structure.success", arg.asPrintable(), coords, distance), false);
-                return distance;
-            }
+        CommandSourceStack source = ctx.getSource();
+        BlockPos here = BlockPos.containing(source.getPosition());
+        LegacyStructureIndex index = of(source.getLevel());
+        long found = Long.MIN_VALUE;
+        double nearest = Double.MAX_VALUE;
+        ResourceLocation which = null;
+        for (ResourceLocation id : asked(source, arg)) {
+            long at = index.nearest(id, here.getX(), here.getZ());
+            if (at == Long.MIN_VALUE) continue;
+            double dx = BlockPos.getX(at) - (double) here.getX(), dz = BlockPos.getZ(at) - (double) here.getZ();
+            if (dx * dx + dz * dz >= nearest) continue;
+            nearest = dx * dx + dz * dz;
+            found = at;
+            which = id;
+        }
+        if (which != null) {
+            int x = BlockPos.getX(found), z = BlockPos.getZ(found);
+            int distance = Mth.floor(Mth.sqrt((float) nearest));
+            String name = arg.unwrap().left().isPresent() ? arg.asPrintable() : arg.asPrintable() + " (" + which + ")";
+            Component coords = ComponentUtils.wrapInSquareBrackets(Component.translatable("chat.coordinates", x, "~", z)).withStyle(s -> s
+                    .withColor(ChatFormatting.GREEN).withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/tp @s " + x + " ~ " + z))
+                    .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("chat.coordinates.tooltip"))));
+            source.sendSuccess(() -> Component.translatable("commands.locate.structure.success", name, coords, distance), false);
+            return distance;
         }
         return original.run(ctx);
     }

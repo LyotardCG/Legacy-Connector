@@ -29,8 +29,11 @@ public final class ClassSwaps {
      * ({@code name/arity}, shim names; loader {@code CoremodInPlaceSwaps}): the coremod mixin on the shim class runs the transformer's code there.
      */
     private static final Map<String, java.util.Set<String>> IN_PLACE = new HashMap<>();
-    /** Whether any version has a swap the run time can replay (cheap test of the hot mixin handlers). */
-    public static final boolean ACTIVE;
+    /**
+     * Whether any version has a swap the run time can replay (cheap test of the hot mixin handlers). Set while the lists are read, and by {@link #activate} when a
+     * mod registers with a player hook API the layer provides itself (mods load before any player exists).
+     */
+    public static boolean ACTIVE;
     /** Whether a swap names a class other than a player's (the entity handlers then look at every entity, else only at players). */
     public static final boolean NON_PLAYER;
 
@@ -41,6 +44,11 @@ public final class ClassSwaps {
     }
 
     private ClassSwaps() {}
+
+    /** Turns the player's swap handlers on for hooks that come from no coremod (the 1.0 to 1.4.7 player hook API, {@code PlayerHooks}). */
+    public static void activate() {
+        ACTIVE = true;
+    }
 
     private static void load() {
         String files = Flags.COREMOD_HOOKS.get();

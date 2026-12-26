@@ -91,7 +91,7 @@ public class ServerConfigurationManager {
      */
     public void transferPlayerToDimension(EntityPlayerMP player, int dimension) {
         var world = mcc$server.worldServerForDimension(dimension);
-        transferPlayerToDimension(player, dimension, world == null ? null : new legacyconnector.v1_7_10.net.minecraft.world.Teleporter(world));
+        transferPlayerToDimension(player, dimension, world == null ? null : world.getDefaultTeleporter());
     }
 
     public void transferPlayerToDimension(EntityPlayerMP player, int dimension, legacyconnector.v1_7_10.net.minecraft.world.Teleporter teleporter) {
@@ -99,24 +99,47 @@ public class ServerConfigurationManager {
         if (target == null) return;
         var sp = player.mcc$serverPlayer();
         var from = sp.serverLevel();
-        double x = sp.getX(), z = sp.getZ();
+        // the coordinates go by the two providers' movement factors, and the End has an entrance
+        var entrance = EntityBridge.endEntrance(from, target);
+        double x = entrance == null ? sp.getX() : entrance.getX() + 0.5D, z = entrance == null ? sp.getZ() : entrance.getZ() + 0.5D;
         // 1.7.10 had no positions below 0, and teleporters search a mod dimension's column for ground without a lower bound
-        double y = target.dimension().location().getNamespace().equals("minecraft") ? sp.getY() : Math.max(sp.getY(), 1.0);
+        var arrival = entrance != null ? null : mcc$arrival(from, target, sp.position());
+        double y = entrance != null ? entrance.getY() : target.dimension().location().getNamespace().equals("minecraft") ? sp.getY() : Math.max(sp.getY(), 1.0);
         float yaw = sp.getYRot();
         // FML posted PlayerChangedDimensionEvent at the end of the transfer, after the teleporter placed the player: handlers that send
         // the player elsewhere (back out of a dimension) must not be undone by the placement that follows
         java.util.List<Runnable> held = new java.util.ArrayList<>();
         var outer = MCC_HELD_EVENTS.get();
-        MCC_HELD_EVENTS.set(held);
         try {
-            sp.teleportTo(target, x, y, z, yaw, sp.getXRot());
-        } finally {
-            MCC_HELD_EVENTS.set(outer);
-        }
-        try {
-            if (teleporter != null) mcc$placeAndSync(teleporter, player, sp, from, x, y, z, yaw);
+            org.kylebeep.legacyconnector.core.LegacyTravel.go(target, net.minecraft.server.level.ServerPlayer::serverLevel, () -> {
+                MCC_HELD_EVENTS.set(held);
+                try {
+                    return org.kylebeep.legacyconnector.core.LegacyTravel.move(sp, target, arrival == null ? x : arrival.x, y, arrival == null ? z : arrival.z);
+                } finally {
+                    MCC_HELD_EVENTS.set(outer);
+                }
+            }, mcc$staysPut(teleporter, from) ? null : there -> mcc$place(teleporter, player, sp, from, x, y, z, yaw),
+                    legacyconnector.v1_7_10.net.minecraft.server.management.ServerConfigurationManager::mcc$syncPosition);
         } finally {
             for (Runnable r : held) r.run();
+        }
+    }
+
+    /** The game's own teleporter was not asked for a journey out of the End: the traveller keeps its place. */
+    private static boolean mcc$staysPut(legacyconnector.v1_7_10.net.minecraft.world.Teleporter teleporter, net.minecraft.world.level.Level from) {
+        return teleporter == null || teleporter.getClass() == legacyconnector.v1_7_10.net.minecraft.world.Teleporter.class && from.dimension() == net.minecraft.world.level.Level.END;
+    }
+
+    /** Where a traveller to a world without an entrance of its own arrives: for this class's transfers and {@code Entity.travelToDimension} alike. */
+    public static net.minecraft.world.phys.Vec3 mcc$arrival(net.minecraft.world.level.Level from, net.minecraft.world.level.Level target, net.minecraft.world.phys.Vec3 at) {
+        return org.kylebeep.legacyconnector.core.LegacyTravel.scaled(from, target, at, mcc$movementFactor(from), mcc$movementFactor(target));
+    }
+
+    private static double mcc$movementFactor(net.minecraft.world.level.Level level) {
+        try {
+            return legacyconnector.v1_7_10.net.minecraft.world.World.mcc$get$provider(legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level)).getMovementFactor();
+        } catch (RuntimeException | LinkageError e) {
+            return 1.0D;
         }
         mcc$syncPosition(sp);
     }
@@ -124,7 +147,7 @@ public class ServerConfigurationManager {
     /** Set while a legacy transfer runs: the dimension change events wait there until the player was placed. */
     public static final ThreadLocal<java.util.List<Runnable>> MCC_HELD_EVENTS = new ThreadLocal<>();
 
-    private static void mcc$placeAndSync(legacyconnector.v1_7_10.net.minecraft.world.Teleporter teleporter, EntityPlayerMP player,
+    private static void mcc$place(legacyconnector.v1_7_10.net.minecraft.world.Teleporter teleporter, EntityPlayerMP player,
             net.minecraft.server.level.ServerPlayer sp, net.minecraft.server.level.ServerLevel from, double x, double y, double z, float yaw) {
         if (legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(sp.serverLevel()) instanceof legacyconnector.v1_7_10.net.minecraft.world.WorldServer ws) ws.mcc$rememberTeleporter(teleporter);
         // the transfer called setWorld only after placeInPortal: during it the player's worldObj was still the world they left. A copied
@@ -138,13 +161,14 @@ public class ServerConfigurationManager {
         } finally {
             player.mcc$worldOverride = before;
         }
-        mcc$syncPosition(sp);
     }
 
     /** Runs the teleporter with block reads loading the chunks they touch (1.7.10 generated them on demand: portal searches scan 128 blocks). */
     private static void mcc$place(legacyconnector.v1_7_10.net.minecraft.world.Teleporter teleporter,
             legacyconnector.v1_7_10.net.minecraft.entity.Entity entity, double x, double y, double z, float yaw) {
-        legacyconnector.v1_7_10.net.minecraft.world.World.mcc$loadingReads(() -> teleporter.placeInPortal(entity, x, y, z, yaw));
+        org.kylebeep.legacyconnector.core.worldgen.LegacySearches.action(
+                org.kylebeep.legacyconnector.core.worldgen.LegacySearches.Action.ARRIVAL, () ->
+                legacyconnector.v1_7_10.net.minecraft.world.World.mcc$loadingReads(() -> teleporter.placeInPortal(entity, x, y, z, yaw)));
     }
 
     /**
@@ -153,7 +177,7 @@ public class ServerConfigurationManager {
      * Deep Dark room was built, the player stayed in the rock).
      */
     private static void mcc$syncPosition(net.minecraft.server.level.ServerPlayer sp) {
-        if (sp.connection != null) sp.connection.teleport(sp.getX(), sp.getY(), sp.getZ(), sp.getYRot(), sp.getXRot());
+        org.kylebeep.legacyconnector.core.LegacyTravel.tellPlace(sp);
     }
 
     public void transferEntityToWorld(legacyconnector.v1_7_10.net.minecraft.entity.Entity entity, int fromDimension,
@@ -169,6 +193,18 @@ public class ServerConfigurationManager {
     public legacyconnector.v1_7_10.net.minecraft.stats.StatisticsFile getPlayerStatsFile(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player) {
         if (player instanceof EntityPlayerMP mp) return mp.getStatFile();
         return new legacyconnector.v1_7_10.net.minecraft.stats.StatisticsFile(player == null ? null : player.mcc$player().getUUID());
+    }
+
+    /** Minecraft 1.7.2 (and 1.6.4): the names of the operators, in lower case. */
+    public java.util.Set getOps() {
+        java.util.Set<String> names = new java.util.HashSet<>();
+        for (String op : getOppedPlayerNames()) names.add(op.toLowerCase(java.util.Locale.ROOT));
+        return names;
+    }
+
+    /** Minecraft 1.7.2's statistics file by player name (1.7.6 asks with the player). */
+    public legacyconnector.v1_7_10.net.minecraft.stats.StatisticsFile func_148538_i(String name) {
+        return getPlayerStatsFile(getPlayerByUsername(name));
     }
 
     public int getCurrentPlayerCount() {
@@ -243,7 +279,7 @@ public class ServerConfigurationManager {
 
     /**
      * Moves an entity to another world and lets the teleporter place it (Forge's variant: mods pass their own
-     * teleporter). Coordinates are kept, as in {@link #transferPlayerToDimension}; an entity other than a player is
+     * teleporter). Coordinates are scaled as in {@link #transferPlayerToDimension}; an entity other than a player is
      * re-created in the target world, so the teleporter places the new one.
      */
     public void transferEntityToWorld(legacyconnector.v1_7_10.net.minecraft.entity.Entity entity, int fromDimension,
@@ -252,27 +288,26 @@ public class ServerConfigurationManager {
         if (entity == null || to == null || !(to.mcc$fullLevel() instanceof net.minecraft.server.level.ServerLevel target)) return;
         var m = entity.mcc$entity;
         if (m == null) return;
-        double x = m.getX(), y = m.getY(), z = m.getZ();
+        var entrance = EntityBridge.endEntrance(m.level(), target);
+        var at = entrance == null ? m.position() : entrance.getBottomCenter();
+        double x = at.x, y = at.y, z = at.z;
+        var arrival = entrance == null ? mcc$arrival(m.level(), target, at) : at;
         float yaw = m.getYRot();
-        legacyconnector.v1_7_10.net.minecraft.entity.Entity moved = entity;
-        if (m instanceof net.minecraft.server.level.ServerPlayer sp) {
-            sp.teleportTo(target, x, y, z, yaw, sp.getXRot());
-        } else if (m.level() != target) {
-            var info = new net.minecraft.world.level.portal.PortalInfo(m.position(), m.getDeltaMovement(), yaw, m.getXRot());
-            var copy = m.changeDimension(target, new net.minecraftforge.common.util.ITeleporter() {
-                @Override public net.minecraft.world.level.portal.PortalInfo getPortalInfo(net.minecraft.world.entity.Entity e, net.minecraft.server.level.ServerLevel l, java.util.function.Function<net.minecraft.server.level.ServerLevel, net.minecraft.world.level.portal.PortalInfo> d) { return info; }
-                @Override public boolean playTeleportSound(net.minecraft.server.level.ServerPlayer p, net.minecraft.server.level.ServerLevel s, net.minecraft.server.level.ServerLevel d) { return false; }
-            });
-            if (copy == null) return;
-            moved = EntityBridge.wrap(copy);
-        }
-        if (teleporter == null || moved == null) return;
-        try {
-            mcc$place(teleporter, moved, x, y, z, yaw);
-        } catch (RuntimeException | LinkageError e) {
-            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Dimensions").error("The teleporter {} failed", teleporter.getClass().getName(), e);
-        }
-        if (moved.mcc$entity instanceof net.minecraft.server.level.ServerPlayer sp) mcc$syncPosition(sp);
+        org.kylebeep.legacyconnector.core.LegacyTravel.<net.minecraft.world.entity.Entity, net.minecraft.world.level.Level>go(target,
+                net.minecraft.world.entity.Entity::level, () -> {
+            if (m instanceof net.minecraft.server.level.ServerPlayer sp) return org.kylebeep.legacyconnector.core.LegacyTravel.move(sp, target, arrival.x, y, arrival.z);
+            return m.level() == target ? m : m.changeDimension(target, org.kylebeep.legacyconnector.core.SameSpotTeleporter.of(m, arrival, yaw, m.getXRot()));
+        }, mcc$staysPut(teleporter, m.level()) ? null : there -> {
+            var moved = there == m ? entity : EntityBridge.wrap(there);
+            if (moved == null) return;
+            try {
+                mcc$place(teleporter, moved, x, y, z, yaw);
+            } catch (RuntimeException | LinkageError e) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Dimensions").error("The teleporter {} failed", teleporter.getClass().getName(), e);
+            }
+        }, there -> {
+            if (there instanceof net.minecraft.server.level.ServerPlayer sp) mcc$syncPosition(sp);
+        });
     }
 
     // ------------------------------------------------------------------ user lists
@@ -458,11 +493,11 @@ public class ServerConfigurationManager {
     }
 
     /**
-     * Respawns a dead player (1.7.10 {@code respawnPlayer(player, dimension, conqueredEnd)}) and returns the new player entity. The
-     * host decides where: the player's bed or respawn anchor, else the world spawn; the dimension argument is not honoured.
+     * Makes the player anew in {@code dimension} (1.7.10: after death, or when leaving the End, {@code conqueredEnd} keeps everything), at the bed they
+     * have there or at its spawn, and returns the new player entity, which the connection serves from then on.
      */
     public EntityPlayerMP respawnPlayer(EntityPlayerMP player, int dimension, boolean conqueredEnd) {
-        var modern = mcc$server.mcc$modern().getPlayerList().respawn(player.mcc$serverPlayer(), conqueredEnd);
+        var modern = org.kylebeep.legacyconnector.v1_7_10.bridge.DimensionHooks1710.respawn(mcc$server.mcc$modern(), player, dimension, conqueredEnd);
         return (EntityPlayerMP) EntityBridge.wrap(modern);
     }
 

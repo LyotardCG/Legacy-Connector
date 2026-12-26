@@ -6,10 +6,12 @@ import com.google.common.collect.Maps;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
@@ -80,7 +82,8 @@ public abstract class StructureFeature1171<C extends FeatureConfiguration> exten
         // 1.16's name map held the vanilla features under their lower-case names (Structure.NAME_STRUCTURE_BIMAP): mods and data name them so
         for (StructureFeature1171<?> view : List.of(PILLAGER_OUTPOST, MINESHAFT, WOODLAND_MANSION, JUNGLE_TEMPLE, DESERT_PYRAMID, IGLOO, RUINED_PORTAL,
                 SHIPWRECK, SWAMP_HUT, STRONGHOLD, OCEAN_MONUMENT, OCEAN_RUIN, NETHER_BRIDGE, END_CITY, BURIED_TREASURE, VILLAGE, NETHER_FOSSIL, BASTION_REMNANT)) {
-            STRUCTURES_REGISTRY.put(((VanillaStructureFeature1171) view).viewName(), view);
+            String name = ((VanillaStructureFeature1171) view).viewName();
+            STRUCTURES_REGISTRY.put(name, org.kylebeep.legacyconnector.v1_20_1.migrate.StandInNames.named(view, name));
         }
         NOISE_AFFECTING_FEATURES.add(PILLAGER_OUTPOST);
         NOISE_AFFECTING_FEATURES.add(VILLAGE);
@@ -122,7 +125,95 @@ public abstract class StructureFeature1171<C extends FeatureConfiguration> exten
     /** 1.16's chunk check (the chunk as two coordinates, no level). */
     protected boolean isFeatureChunk(ChunkGenerator generator, BiomeSource biomeSource, long seed, WorldgenRandom random, int chunkX, int chunkZ, Biome biome,
             ChunkPos potential, C config) {
+        return isFeatureChunk(asksEveryChunk1152() ? org.kylebeep.legacyconnector.v1_15_2.migrate.Structures1152.biomeManager(generator) : null, generator,
+                org.kylebeep.legacyconnector.v1_18_2.migrate.Random1182.random(random), chunkX, chunkZ, biome);
+    }
+
+    // ------------------------------------------------------------------ 1.14 and 1.15: the structure decides for every chunk
+
+    /** 1.15's chunk check: asked for every chunk, the structure draws its own grid in it (1.14's form by default). */
+    public boolean isFeatureChunk(net.minecraft.world.level.biome.BiomeManager biomes, ChunkGenerator generator, java.util.Random random, int chunkX,
+            int chunkZ, Biome biome) {
+        return isFeatureChunk(generator, random, chunkX, chunkZ);
+    }
+
+    /** 1.14's chunk check. */
+    public boolean isFeatureChunk(ChunkGenerator generator, java.util.Random random, int chunkX, int chunkZ) {
         return true;
+    }
+
+    /**
+     * 1.14 and 1.15's {@code getPotentialFeatureChunkFromLocationWithOffset}: the chunk of the structure's own cell {@code offset} cells away from the
+     * one holding the chunk; without cells every chunk is one.
+     */
+    protected ChunkPos getPotentialFeatureChunkFromLocationWithOffset(ChunkGenerator generator, java.util.Random random, int chunkX, int chunkZ,
+            int offsetX, int offsetZ) {
+        return new ChunkPos(chunkX + offsetX, chunkZ + offsetZ);
+    }
+
+    /** 1.14 and 1.15's reach of the structure in chunks (1.16 fixed it at 8). */
+    public int getLookupRange() {
+        return 8;
+    }
+
+    /** 1.15's step that built a started structure's pieces; the game does it itself. */
+    public boolean place(net.minecraft.world.level.LevelAccessor level, ChunkGenerator generator, java.util.Random random, BlockPos pos, FeatureConfiguration config) {
+        return false;
+    }
+
+    /** 1.14 and 1.15's locate. */
+    public BlockPos getNearestGeneratedFeature(net.minecraft.world.level.Level level, ChunkGenerator generator, BlockPos pos, int radius, boolean skipKnown) {
+        return level instanceof ServerLevel server ? Structures1171.findNearest(server, this, pos, radius, skipKnown) : null;
+    }
+
+    /** 1.14 and 1.15's {@code getStructureAt(level, pos, insidePiece)}. */
+    protected StructureStart1171<?> getStructureAt(net.minecraft.world.level.LevelAccessor level, BlockPos pos, boolean insidePiece) {
+        return org.kylebeep.legacyconnector.v1_16_5.world.Structures1165.getStructureAt(
+                org.kylebeep.legacyconnector.v1_15_2.migrate.Structures1152.structures(level), pos, insidePiece, this);
+    }
+
+    /** 1.14 and 1.15's {@code isInsideBoundingFeature(level, pos)}. */
+    public boolean isInsideBoundingFeature(net.minecraft.world.level.LevelAccessor level, BlockPos pos) {
+        return getStructureAt(level, pos, false).isValid();
+    }
+
+    /** 1.14 and 1.15's {@code isInsideFeature(level, pos)}: inside one of its pieces. */
+    public boolean isInsideFeature(net.minecraft.world.level.LevelAccessor level, BlockPos pos) {
+        return getStructureAt(level, pos, true).isValid();
+    }
+
+    private Boolean asksEveryChunk;
+
+    /** Whether this is a 1.14/1.15 structure (its class has one of their chunk checks): it is placed by asking it, not by a grid of the settings. */
+    public final boolean asksEveryChunk1152() {
+        Boolean known = asksEveryChunk;
+        if (known == null) asksEveryChunk = known = declaresOldCheck(getClass());
+        return known;
+    }
+
+    private static boolean declaresOldCheck(Class<?> type) {
+        for (Class<?> c = type; c != null && c != StructureFeature1171.class; c = c.getSuperclass()) {
+            if (org.kylebeep.legacyconnector.util.OwnMethods.declares(c, "isFeatureChunk", ChunkGenerator.class, java.util.Random.class, int.class, int.class)) return true;
+            if (org.kylebeep.legacyconnector.util.OwnMethods.declares(c, "isFeatureChunk", net.minecraft.world.level.biome.BiomeManager.class, ChunkGenerator.class, java.util.Random.class, int.class, int.class, Biome.class)) return true;
+        }
+        return false;
+    }
+
+    /** The chunk of the structure's own cell that holds the chunk (the locate search steps through these). */
+    public final ChunkPos potentialChunk1152(ChunkGenerator generator, int chunkX, int chunkZ) {
+        return potential1152(generator, chunkX, chunkZ, 0);
+    }
+
+    private ChunkPos potential1152(ChunkGenerator generator, int chunkX, int chunkZ, int offset) {
+        ChunkPos chunk = getPotentialFeatureChunkFromLocationWithOffset(generator, org.kylebeep.legacyconnector.v1_18_2.migrate.Random1182.random(
+                new WorldgenRandom(new LegacyRandomSource(0L))), chunkX, chunkZ, offset, offset);
+        return chunk == null ? new ChunkPos(chunkX, chunkZ) : chunk;
+    }
+
+    /** The size of the structure's own cells in chunks, measured: the chunk of the cell 1024 cells away, whose random part is below one cell. */
+    public final int cellSize1152(ChunkGenerator generator) {
+        int far = potential1152(generator, 0, 0, 1024).x - potential1152(generator, 0, 0, 0).x;
+        return Math.max(1, Math.round(far / 1024f));
     }
 
     /** 1.16's and 1.17's spread: one random offset per axis (true), or the mean of two (false: end cities, mansions, monuments). */
@@ -162,17 +253,64 @@ public abstract class StructureFeature1171<C extends FeatureConfiguration> exten
     public StructureStart1171<?> generate(net.minecraft.core.RegistryAccess registries, ChunkGenerator generator, BiomeSource biomeSource,
             net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager templates, long seed, ChunkPos chunk, Biome biome,
             int references, WorldgenRandom random, StructureFeatureConfiguration1171 grid, C config) {
+        return generate(registries, generator, biomeSource, templates, seed, chunk, biome, references, random, grid, config,
+                VanillaStructureFeature1171.heights(generator));
+    }
+
+    /** 1.17's form of the same, with the level's heights (a mod that overrides 1.16's is asked through that one, see {@link #startsItself}). */
+    public StructureStart1171<?> generate(net.minecraft.core.RegistryAccess registries, ChunkGenerator generator, BiomeSource biomeSource,
+            net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager templates, long seed, ChunkPos chunk, Biome biome,
+            int references, WorldgenRandom random, StructureFeatureConfiguration1171 grid, C config, LevelHeightAccessor heights) {
         ChunkPos potential = getPotentialFeatureChunk(grid, seed, random, chunk.x, chunk.z);
         if (chunk.x == potential.x && chunk.z == potential.z) {
-            LevelHeightAccessor heights = VanillaStructureFeature1171.heights(generator);
             if (isFeatureChunk(generator, biomeSource, seed, random, chunk, biome, potential, config, heights)) {
-                StructureStart1171<C> start = getStartFactory().create(this, chunk.x, chunk.z,
-                        net.minecraft.world.level.levelgen.structure.BoundingBox.infinite(), references, seed);
+                StructureStart1171<C> start = getStartFactory().create(this, chunk.x, chunk.z, biome, net.minecraft.world.level.levelgen.structure.BoundingBox.infinite(), references, seed);
                 start.generatePieces(registries, generator, templates, chunk, biome, config, heights);
                 if (start.isValid()) return start;
             }
         }
         return StructureStart1171.INVALID_START;
+    }
+
+    private volatile Class<?>[] startForm;
+
+    /**
+     * Whether a mod's class overrides {@code generate} itself (opened by its access transformer). 1.16 and 1.17 asked {@code generate} for every chunk and
+     * looked at the grid of the settings only inside it, so such a feature starts where its own code says and the grid means nothing for it (Twilight
+     * Forest's landmarks: one per 16 x 16 chunks, at a chunk of their own). It is placed by asking it for every chunk, as a 1.15 structure is.
+     */
+    public final boolean startsItself() {
+        return startForm().length > 0;
+    }
+
+    /** The parameters of the {@code generate} the mod overrides (1.16's or 1.17's form); empty when it overrides none. */
+    private Class<?>[] startForm() {
+        Class<?>[] known = startForm;
+        if (known != null) return known;
+        Class<?>[] of116 = {net.minecraft.core.RegistryAccess.class, ChunkGenerator.class, BiomeSource.class,
+                net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager.class, long.class, ChunkPos.class, Biome.class, int.class,
+                WorldgenRandom.class, StructureFeatureConfiguration1171.class, FeatureConfiguration.class};
+        Class<?>[] of117 = java.util.Arrays.copyOf(of116, of116.length + 1);
+        of117[of116.length] = LevelHeightAccessor.class;
+        for (Class<?> c = getClass(); c != null && c != StructureFeature1171.class && c != VanillaStructureFeature1171.class; c = c.getSuperclass()) {
+            for (Class<?>[] form : new Class<?>[][] {of116, of117}) {
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declares(c, "generate", form)) return startForm = form;
+            }
+        }
+        return startForm = new Class<?>[0];
+    }
+
+    /** The start of a feature that {@link #startsItself}, through the form it overrides; {@code null} when it starts nothing in the chunk. */
+    final StructureStart1171<?> ownStart(net.minecraft.core.RegistryAccess registries, ChunkGenerator generator, BiomeSource biomeSource,
+            net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager templates, long seed, ChunkPos chunk, Biome biome, C config,
+            LevelHeightAccessor heights) {
+        StructureFeatureConfiguration1171 grid = Structures1171.grid(this);
+        if (grid == null) grid = new StructureFeatureConfiguration1171(1, 0, 0);
+        WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(0L));
+        StructureStart1171<?> start = startForm().length == 11
+                ? generate(registries, generator, biomeSource, templates, seed, chunk, biome, 0, random, grid, config)
+                : generate(registries, generator, biomeSource, templates, seed, chunk, biome, 0, random, grid, config, heights);
+        return start != null && start.isValid() ? start : null;
     }
 
     /**
@@ -244,27 +382,69 @@ public abstract class StructureFeature1171<C extends FeatureConfiguration> exten
     private Optional<PieceGenerator1182<C>> createGenerator(PieceGeneratorSupplier1182.Context<C> context) {
         ChunkPos chunk = context.chunkPos();
         RandomState state = context.generation() != null ? context.generation().randomState() : Generators1182.randomState(context.chunkGenerator());
-        Holder<Biome> biome = context.biomeSource().getNoiseBiome(QuartPos.fromSection(chunk.x) + 2, 0, QuartPos.fromSection(chunk.z) + 2, state.sampler());
+        // the biome at sea level: 1.17's column had one biome, 1.21.1's has cave biomes far below it
+        int height = QuartPos.fromBlock(context.chunkGenerator().getSeaLevel());
+        Holder<Biome> biome = context.biomeSource().getNoiseBiome(QuartPos.fromSection(chunk.x) + 2, height, QuartPos.fromSection(chunk.z) + 2, state.sampler());
         if (!context.validBiome().test(biome)) return Optional.empty();
         WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(0L));
         random.setLargeFeatureSeed(context.seed(), chunk.x, chunk.z);
-        StructureStart1171<C> start;
+        StructureStart1171<?> start;
         // the chunk check sees the context too (1.16's vanilla features ask which biomes are the structure's: VanillaStructureFeature1171.validStart)
         CURRENT.set(context);
         try {
-            if (!isFeatureChunk(context.chunkGenerator(), context.biomeSource(), context.seed(), random, chunk, biome.value(), chunk, context.config(),
-                    context.heightAccessor())) {
-                return Optional.empty();
+            if (startsItself()) {
+                start = ownStart(context.registryAccess(), context.chunkGenerator(), context.biomeSource(), context.structureManager(), context.seed(), chunk,
+                        biome.value(), context.config(), context.heightAccessor());
+                if (start == null) return Optional.empty();
+            } else {
+                if (!isFeatureChunk(context.chunkGenerator(), context.biomeSource(), context.seed(), random, chunk, biome.value(), chunk, context.config(),
+                        context.heightAccessor())) {
+                    return Optional.empty();
+                }
+                StructureStart1171<C> made = getStartFactory().create(this, chunk.x, chunk.z, biome.value(),
+                        net.minecraft.world.level.levelgen.structure.BoundingBox.infinite(), 0, context.seed());
+                made.generatePieces(context.registryAccess(), context.chunkGenerator(), context.structureManager(), chunk, biome.value(), context.config(),
+                        context.heightAccessor());
+                start = made;
             }
-            start = getStartFactory().create(this, chunk, 0, context.seed());
-            start.generatePieces(context.registryAccess(), context.chunkGenerator(), context.structureManager(), chunk, biome.value(), context.config(),
-                    context.heightAccessor());
         } finally {
             CURRENT.remove();
         }
         if (start.pieces.isEmpty()) return Optional.empty();
         List<StructurePiece> pieces = List.copyOf(start.pieces);
         return Optional.of((builder, c) -> pieces.forEach(builder::addPiece));
+    }
+
+    private volatile Boolean startPlaces;
+
+    /**
+     * Up to 1.17 the start placed its pieces itself ({@code postProcess} in 1.14 and 1.15, {@code placeInChunk} since 1.16), and a mod's start could do
+     * more around that: vanilla's mansion filled the ground below its walls there, and mods copied it. 1.21.1 places the pieces and then calls the
+     * structure's {@code afterPlace}: a start that overrides the method is made again from the placed pieces and asked, with its super call doing nothing.
+     */
+    @Override
+    public org.kylebeep.legacyconnector.v1_18_2.world.structure.PostPlacementProcessor1182 getPostPlacementProcessor() {
+        return (level, structures, generator, random, box, chunk, pieces) -> {
+            if (Boolean.FALSE.equals(startPlaces) || pieces.isEmpty()) return;
+            try {
+                afterPlace(level, structures, generator, random, box, chunk, pieces.pieces());
+            } catch (RuntimeException | LinkageError e) {
+                startPlaces = false;   // the pieces stay; a chunk task that throws would never finish
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector").error("The structure start of {} failed after its pieces were placed; it is not asked again", getClass().getName(), e);
+            }
+        };
+    }
+
+    private void afterPlace(net.minecraft.world.level.WorldGenLevel level, net.minecraft.world.level.StructureManager structures, ChunkGenerator generator,
+            net.minecraft.util.RandomSource random, net.minecraft.world.level.levelgen.structure.BoundingBox box, ChunkPos chunk, List<StructurePiece> pieces) {
+        StructureStartFactory1171<C> factory = getStartFactory();
+        if (factory == null) return;
+        ChunkPos origin = new ChunkPos(pieces.get(0).getLocatorPosition());
+        StructureStart1171<C> start = factory.create(this, origin.x, origin.z,
+                level.getBiome(origin.getMiddleBlockPosition(generator.getSeaLevel())).value(),
+                net.minecraft.world.level.levelgen.structure.BoundingBox.infinite(), 0, level.getSeed());
+        if (startPlaces == null) startPlaces = StructureStart1171.overridesPlacement(start.getClass());
+        if (startPlaces) start.afterPlace(level, structures, generator, random, box, chunk, pieces);
     }
 
     /** The spawns of a category from Forge 37's default lists (monsters and creatures). */

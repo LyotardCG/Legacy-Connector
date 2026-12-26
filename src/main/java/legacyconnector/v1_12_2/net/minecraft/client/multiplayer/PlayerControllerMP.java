@@ -71,6 +71,37 @@ public class PlayerControllerMP {
         }
     }
 
+    /** Phantom: the stack the block being broken was hit with ({@link #mcc$get$currentItemHittingBlock}); another one starts it over. */
+    @Deprecated
+    public ItemStack currentItemHittingBlock;
+
+    public static ItemStack mcc$get$currentItemHittingBlock(PlayerControllerMP c) {
+        net.minecraft.world.item.ItemStack stack = field("destroyingItem", net.minecraft.world.item.ItemStack.EMPTY);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.view(stack);
+    }
+
+    public static void mcc$set$currentItemHittingBlock(PlayerControllerMP c, ItemStack stack) {
+        setField("destroyingItem", stack == null ? net.minecraft.world.item.ItemStack.EMPTY
+                : org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack));
+    }
+
+    /** Phantom: the game mode ({@link #getCurrentGameType}). Written, only the mode changes, without what {@link #setGameType} does besides. */
+    @Deprecated
+    public legacyconnector.v1_12_2.net.minecraft.world.GameType currentGameType;
+
+    public static legacyconnector.v1_12_2.net.minecraft.world.GameType mcc$get$currentGameType(PlayerControllerMP c) {
+        return c.getCurrentGameType();
+    }
+
+    public static void mcc$set$currentGameType(PlayerControllerMP c, legacyconnector.v1_12_2.net.minecraft.world.GameType type) {
+        if (type != null) setField("localPlayerMode", type.mcc$modern());
+    }
+
+    private static void setField(String name, Object value) {
+        var m = mode();
+        if (m != null) org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.set(net.minecraft.client.multiplayer.MultiPlayerGameMode.class, m, name, value);
+    }
+
     /** 1.12's private sync of the held hotbar slot to the server (mods call it by reflection after changing the slot). */
     private void syncCurrentPlayItem() {
         var m = mode();
@@ -132,6 +163,12 @@ public class PlayerControllerMP {
     public void sendSlotPacket(ItemStack itemStackIn, int slotId) {
         var m = mode();
         if (m != null) m.handleCreativeModeItemAdd(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(itemStackIn), slotId);
+    }
+
+    /** Creative mode: throws a stack out of the inventory screen. */
+    public void sendPacketDropItem(ItemStack itemStackIn) {
+        var m = mode();
+        if (m != null) m.handleCreativeModeItemDrop(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(itemStackIn));
     }
 
     public void pickItem(int index) {
@@ -257,6 +294,21 @@ public class PlayerControllerMP {
     public legacyconnector.v1_12_2.net.minecraft.world.GameType getCurrentGameType() {
         var m = mode();
         return m == null ? legacyconnector.v1_12_2.net.minecraft.world.GameType.NOT_SET : legacyconnector.v1_12_2.net.minecraft.world.GameType.mcc$of(m.getPlayerMode());
+    }
+
+    /** Sets what the current game type allows (flying, building, no damage) on that player. */
+    public void setPlayerCapabilities(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player) {
+        getCurrentGameType().configurePlayerCapabilities(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.mcc$get$capabilities(player));
+    }
+
+    /** Turns the player around: a new player looks along the negative z axis. */
+    public void flipPlayer(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player) {
+        legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.mcc$set$rotationYaw(player, -180.0F);
+    }
+
+    public boolean isSpectatorMode() {
+        var m = mode();
+        return m != null && m.getPlayerMode() == net.minecraft.world.level.GameType.SPECTATOR;
     }
 
     /** Clicks a slot of the open container (sent to the server, applied here at once); returns the stack the cursor holds afterwards. */

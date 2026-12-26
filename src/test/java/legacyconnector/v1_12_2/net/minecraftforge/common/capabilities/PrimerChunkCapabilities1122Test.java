@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
  * Forge 1.12's Chunk constructor gathered the chunk's capabilities, so a generator that builds its chunk from a primer finds them at once
  * (a generator that keeps per-chunk data writes it there before returning the chunk). The same providers then go with the native chunk.
  */
+@org.junit.jupiter.api.extension.ExtendWith(org.kylebeep.legacyconnector.NumberTablesReset.class)
 class PrimerChunkCapabilities1122Test {
     @org.junit.jupiter.api.BeforeAll static void bootstrap() throws Exception {
         var dist = net.neoforged.fml.loading.FMLLoader.class.getDeclaredField("dist");

@@ -32,9 +32,6 @@ public class Packet3Chat extends Packet {
 
     @Override
     public void mcc$sendToServer() {
-        var connection = net.minecraft.client.Minecraft.getInstance().getConnection();
-        if (connection == null || message == null) return;
-        if (message.startsWith("/")) connection.sendCommand(message.substring(1));
-        else connection.sendChat(message);
+        org.kylebeep.legacyconnector.v1_7_10.client.ClientNetwork1710.chat(message);
     }
 }

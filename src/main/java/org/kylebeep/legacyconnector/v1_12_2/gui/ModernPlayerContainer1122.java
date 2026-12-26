@@ -15,10 +15,12 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 public class ModernPlayerContainer1122 extends ContainerPlayer implements ModernMenuView1122 {
     private final AbstractContainerMenu modern;
 
-    ModernPlayerContainer1122(AbstractContainerMenu modern) {
+    ModernPlayerContainer1122(net.minecraft.world.inventory.InventoryMenu modern) {
         super(null, true);
         this.modern = modern;
         this.windowId = modern.containerId;
+        this.craftResult = new ModernGrid1122.Result(modern.slots.get(modern.getResultSlotIndex()).container);
+        this.craftMatrix = new ModernGrid1122(this, modern.slots.get(modern.getResultSlotIndex() + 1).container, modern.getGridWidth(), modern.getGridHeight());
         mcc$sync();
     }
 
@@ -29,9 +31,7 @@ public class ModernPlayerContainer1122 extends ContainerPlayer implements Modern
 
     @Override
     public void mcc$sync() {
-        while (inventorySlots.size() < modern.slots.size()) {
-            addSlotToContainer(new ModernContainer1122.ViewSlot(modern.slots.get(inventorySlots.size())));
-        }
+        MenuParts1122.addSlots(this, modern, null);
     }
 
     @Override
@@ -49,7 +49,7 @@ public class ModernPlayerContainer1122 extends ContainerPlayer implements Modern
         return ModernMenuView1122.click(this, modern, slotId, dragType, clickType, player);
     }
 
-    /** The modern menu crafts: the legacy grid of this view is never filled. */
+    /** The modern menu crafts: the legacy grid of this view shows the modern one. */
     @Override
     public void onCraftMatrixChanged(IInventory inventoryIn) {
     }

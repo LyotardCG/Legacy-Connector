@@ -18,10 +18,11 @@ public class AnvilChunkLoader implements IChunkLoader, legacyconnector.v1_7_10.n
         this.chunkSaveLocation = directory;
     }
 
-    /** Whether the chunk is loaded in the world or saved in this folder's region file. */
+    /** Whether the chunk is loaded in the world, waits to be written, or is saved in this folder's region file. */
     public boolean chunkExists(World world, int x, int z) {
-        if (world != null && ownLevel(world) != null && world.chunkExists(x, z)) return true;
-        return savedInRegion(chunkSaveLocation, x, z);
+        var level = world == null ? null : ownLevel(world);
+        if (level == null) return savedInRegion(chunkSaveLocation, x, z);
+        return world.chunkExists(x, z) || org.kylebeep.legacyconnector.core.SavedChunks.has(level, x, z);
     }
 
     /** Whether the region file holds the chunk: its entry in the location table at the start of the file is set. */
@@ -59,7 +60,7 @@ public class AnvilChunkLoader implements IChunkLoader, legacyconnector.v1_7_10.n
         Chunk loaded = world.mcc$chunkOrNull(x, z);
         if (loaded != null) return loaded;
         var level = ownLevel(world);
-        if (level == null || !World.mcc$mayLoadChunks(level) || !savedInRegion(chunkSaveLocation, x, z)) return null;
+        if (level == null || !World.mcc$mayLoadChunks(level) || !org.kylebeep.legacyconnector.core.SavedChunks.has(level, x, z)) return null;
         return new Chunk(world, level.getChunk(x, z));
     }
 

@@ -14,6 +14,22 @@ public class ResourcePackListEntryFound extends ResourcePackListEntry {
     }
 
     @Override
+    protected void bindResourcePackIcon() {
+        resourcePackEntry.bindTexturePackIcon(mc.getTextureManager());
+    }
+
+    @Override
+    protected int getResourcePackFormat() {
+        return resourcePackEntry.getPackFormat();
+    }
+
+    /** The entry of a pack can be moved; declared here too, as mods' own entries call it as this class's. */
+    @Override
+    protected boolean showHoverOverlay() {
+        return super.showHoverOverlay();
+    }
+
+    @Override
     protected String getResourcePackName() {
         return resourcePackEntry.getResourcePackName();
     }

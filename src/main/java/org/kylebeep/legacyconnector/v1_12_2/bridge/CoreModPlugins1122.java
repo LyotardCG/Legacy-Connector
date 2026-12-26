@@ -84,7 +84,8 @@ public final class CoreModPlugins1122 {
         Map<String, Class<?>> containers = new LinkedHashMap<>();
         for (Object[] o : constructed) {
             String container = setUp((String) o[0], o[1], loader, gameDir);
-            if (container != null && !container.isBlank()) containers.putIfAbsent(container.trim(), o[1].getClass());
+            if (container != null && !container.isBlank() && containers.putIfAbsent(container.trim(), o[1].getClass()) == null)
+                legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.FMLInjectionData.containers.add(container.trim());
         }
         containers.forEach(CoreModPlugins1122::registerContainer);
         runQueuedTweakers(loader, gameDir);
@@ -160,13 +161,18 @@ public final class CoreModPlugins1122 {
         data.put("runtimeDeobfuscationEnabled", Boolean.TRUE);
         data.put("mcVersion", "1.12.2");
         try {
-            data.put("coremodLocation", sourceOf(plugin.getClass()));
+            File source = sourceOf(plugin.getClass());
+            data.put("coremodLocation", source);
+            List<String> transformers = new ArrayList<>();
             Method declared = find(plugin.getClass(), "getASMTransformerClass");
             if (declared != null && declared.invoke(plugin) instanceof String[] names) {
                 for (String transformer : names) {
                     if (transformer != null && !transformer.isBlank()) launchLoader.registerTransformer(transformer.trim());
+                    if (transformer != null) transformers.add(transformer);
                 }
             }
+            legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.CoreModManager.getTransformers()
+                    .put(shownName(plugin.getClass()) + " (" + (source == null ? "unknown" : source.getName()) + ")", transformers);
             Method inject = find(plugin.getClass(), "injectData", Map.class);
             if (inject != null) inject.invoke(plugin, data);
             Method setupClass = find(plugin.getClass(), "getSetupClass");
@@ -185,6 +191,14 @@ public final class CoreModPlugins1122 {
             LOG.warn("Legacy coremod {} failed during setup: {}", name, why(e));
             return null;
         }
+    }
+
+    /** The coremod's name: its {@code @Name}, else the plugin's simple class name. */
+    private static String shownName(Class<?> plugin) throws ReflectiveOperationException {
+        for (var a : plugin.getAnnotations()) {
+            if (a.annotationType().getSimpleName().equals("Name") && a.annotationType().getMethod("value").invoke(a) instanceof String name && !name.isEmpty()) return name;
+        }
+        return plugin.getName().substring(plugin.getName().lastIndexOf('.') + 1);
     }
 
     private static File sourceOf(Class<?> plugin) {

@@ -15,6 +15,11 @@ public class WorldGenMegaPineTree extends WorldGenHugeTrees {
 
     @Override
     public boolean generate(World worldIn, Random rand, BlockPos position) {
-        return org.kylebeep.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(worldIn, useBaseHeight ? net.minecraft.data.worldgen.features.TreeFeatures.MEGA_PINE : net.minecraft.data.worldgen.features.TreeFeatures.MEGA_SPRUCE, rand, position);
+        return mcc$modernTree(worldIn, useBaseHeight ? net.minecraft.data.worldgen.features.TreeFeatures.MEGA_PINE : net.minecraft.data.worldgen.features.TreeFeatures.MEGA_SPRUCE, rand, position);
+    }
+
+    @Override
+    protected void mcc$drawHeight(Random rand) {
+        getHeight(rand);
     }
 }

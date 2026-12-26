@@ -15,10 +15,6 @@ public class RedundantTransformation extends Transformation {
         return this;
     }
 
-    public Transformation with(Transformation t) {
-        return t;
-    }
-
     public Transformation inverse() {
         return this;
     }

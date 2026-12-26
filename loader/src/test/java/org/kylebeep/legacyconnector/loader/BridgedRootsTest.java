@@ -45,4 +45,12 @@ class BridgedRootsTest {
         assertTrue(LibraryBridges.KNOWN.stream().anyMatch(b -> "nei".equals(b.configKey())));
         assertTrue(LibraryBridges.KNOWN.stream().anyMatch(b -> "baubles".equals(b.configKey())));
     }
+
+    @Test
+    void onlyLwjgl2sUtilPackagesAreRelocated() {
+        for (String cls : List.of("org/lwjgl/util/Color", "org/lwjgl/util/glu/Project", "org/lwjgl/util/glu/tessellation/GLUtessellatorImpl", "org/lwjgl/util/vector/Vector3f"))
+            assertTrue(LegacyVersion.isRelocatedRoot(cls), cls);
+        for (String cls : List.of("org/lwjgl/util/tinyexr/TinyEXR", "org/lwjgl/util/tinyexr/EXRChannelInfo$Buffer"))
+            assertFalse(LegacyVersion.isRelocatedRoot(cls), cls);
+    }
 }

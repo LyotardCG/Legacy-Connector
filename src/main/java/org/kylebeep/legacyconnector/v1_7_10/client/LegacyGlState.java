@@ -10,8 +10,8 @@ import com.mojang.blaze3d.platform.GlStateManager;
  * writes. Each part is saved the first time legacy code changes it, from GlStateManager's own cache (no GL query: a
  * {@code glGet} can stall a threaded driver, and a context is entered for every legacy tile entity and entity drawn).
  */
-final class LegacyGlState {
-    static final int DEPTH_TEST = 1, BLEND = 2, CULL = 4, DEPTH_MASK = 8, COLOR_MASK = 16, BLEND_FUNC = 32, POLYGON_OFFSET = 64,
+public final class LegacyGlState {
+    public static final int DEPTH_TEST = 1, BLEND = 2, CULL = 4, DEPTH_MASK = 8, COLOR_MASK = 16, BLEND_FUNC = 32, POLYGON_OFFSET = 64,
             LOGIC_OP = 128, DEPTH_FUNC = 256, SCISSOR = 512, BLEND_EQUATION = 1024, CULL_FACE = 2048, FRONT_FACE = 4096, STENCIL = 8192;
 
     /**
@@ -20,7 +20,27 @@ final class LegacyGlState {
      * culling on or off are set by the types that depend on them.
      */
     static boolean keptByRenderTypes(int part) {
-        return (part & (DEPTH_MASK | COLOR_MASK | CULL_FACE | FRONT_FACE | POLYGON_OFFSET | LOGIC_OP | SCISSOR | BLEND_EQUATION | STENCIL)) != 0;
+        return (part & (DEPTH_MASK | COLOR_MASK | CULL_FACE | FRONT_FACE)) != 0 || carriedByNoType(part);
+    }
+
+    /** Parts not even the layer's own render types carry (RenderContext.stated): what is still batched when one changes must be drawn before it, whoever batches it. */
+    static boolean carriedByNoType(int part) {
+        return (part & (POLYGON_OFFSET | LOGIC_OP | SCISSOR | BLEND_EQUATION | STENCIL)) != 0;
+    }
+
+    /** What a change is called in the batch count ({@link DrawStats}). */
+    static String name(int what) {
+        return switch (what) {
+            case 0x0B72 -> "the depth mask";
+            case 0x0C23 -> "the colour mask";
+            case 2960 -> "the stencil";
+            case 0x0B45, 0x0B46, 2884 -> "culling";
+            case 32823 -> "the polygon offset";
+            case 3058 -> "the logic op";
+            case 3089 -> "the scissor test";
+            case 0x8009 -> "the blend equation";
+            default -> "another GL state";
+        };
     }
 
     private int saved;
@@ -43,7 +63,7 @@ final class LegacyGlState {
     }
 
     /** Remembers the current value of a part before legacy code changes it (once per context). */
-    void save(int part) {
+    public void save(int part) {
         changes++;
         if ((saved & part) != 0) return;
         saved |= part;
@@ -69,6 +89,7 @@ final class LegacyGlState {
             case DEPTH_FUNC -> depthFunc = GlStateManager.DEPTH.func;
             case SCISSOR -> scissor = GlStateManager.SCISSOR.mode.enabled;
             case STENCIL -> {
+                if (DrawStats.ON) DrawStats.queried("the stencil state before a change", 16);
                 stencil = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_STENCIL_TEST);
                 stencilClear = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_STENCIL_CLEAR_VALUE);
                 readStencil(stencilFront, new int[] {0x0B92, 0x0B97, 0x0B93, 0x0B98, 0x0B94, 0x0B95, 0x0B96});
@@ -85,7 +106,7 @@ final class LegacyGlState {
     }
 
     /** Puts every saved part back (render thread only) and forgets them. */
-    void restore() {
+    public void restore() {
         int s = saved;
         if (s == 0) return;
         saved = 0;

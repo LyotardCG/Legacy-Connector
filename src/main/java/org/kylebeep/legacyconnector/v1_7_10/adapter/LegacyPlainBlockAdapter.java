@@ -1,7 +1,6 @@
 package org.kylebeep.legacyconnector.v1_7_10.adapter;
 
 import org.kylebeep.legacyconnector.core.degraded.LegacyCall;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -391,6 +390,12 @@ public class LegacyPlainBlockAdapter extends net.minecraft.world.level.block.Blo
     }
 
     @Override
+    public boolean shouldCheckWeakPower(BlockState state, net.minecraft.world.level.SignalGetter level, BlockPos pos, Direction direction) {
+        LegacyBlockCore c = core;
+        return c == null ? super.shouldCheckWeakPower(state, level, pos, direction) : c.shouldCheckWeakPower(state, level, pos, direction);
+    }
+
+    @Override
     public BlockState rotate(BlockState state, LevelAccessor level, BlockPos pos, net.minecraft.world.level.block.Rotation rotation) {
         LegacyBlockCore c = core;
         return c == null ? super.rotate(state, level, pos, rotation) : c.rotate(state, level, pos, rotation);
@@ -441,6 +446,12 @@ public class LegacyPlainBlockAdapter extends net.minecraft.world.level.block.Blo
     }
 
     @Override
+    public net.minecraft.world.level.material.MapColor getMapColor(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.world.level.material.MapColor defaultColor) {
+        LegacyBlockCore c = core;
+        return c == null ? super.getMapColor(state, level, pos, defaultColor) : c.getMapColor(state, level, pos, defaultColor);
+    }
+
+    @Override
     public boolean canEntityDestroy(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.world.entity.Entity entity) {
         LegacyBlockCore c = core;
         return c == null ? super.canEntityDestroy(state, level, pos, entity) : c.canEntityDestroy(state, level, pos, entity);
@@ -450,6 +461,31 @@ public class LegacyPlainBlockAdapter extends net.minecraft.world.level.block.Blo
     public net.minecraft.world.item.ItemStack getCloneItemStack(net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state) {
         LegacyBlockCore c = core;
         return c == null ? super.getCloneItemStack(level, pos, state) : c.getCloneItemStack(level, pos, state);
+    }
+
+    @Override
+    public boolean isBed(BlockState state, BlockGetter level, BlockPos pos, @javax.annotation.Nullable LivingEntity sleeper) {
+        LegacyBlockCore c = core;
+        return c == null ? super.isBed(state, level, pos, sleeper) : c.isBed(state, level, pos, sleeper);
+    }
+
+    @Override
+    public Direction getBedDirection(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos) {
+        LegacyBlockCore c = core;
+        return c == null ? super.getBedDirection(state, level, pos) : c.getBedDirection(state, level, pos);
+    }
+
+    @Override
+    public void setBedOccupied(BlockState state, Level level, BlockPos pos, LivingEntity sleeper, boolean occupied) {
+        LegacyBlockCore c = core;
+        if (c == null) super.setBedOccupied(state, level, pos, sleeper, occupied);
+        else c.setBedOccupied(state, level, pos, sleeper, occupied);
+    }
+
+    @Override
+    public java.util.Optional<net.minecraft.server.level.ServerPlayer.RespawnPosAngle> getRespawnPosition(BlockState state, net.minecraft.world.entity.EntityType<?> type, net.minecraft.world.level.LevelReader level, BlockPos pos, float yaw) {
+        LegacyBlockCore c = core;
+        return c == null ? super.getRespawnPosition(state, type, level, pos, yaw) : c.getRespawnPosition(state, type, level, pos, yaw);
     }
 
     @Override
@@ -703,6 +739,11 @@ public class LegacyPlainBlockAdapter extends net.minecraft.world.level.block.Blo
     }
 
     @Override
+    public boolean mcc$super$shouldCheckWeakPower(BlockState state, net.minecraft.world.level.SignalGetter level, BlockPos pos, Direction direction) {
+        return super.shouldCheckWeakPower(state, level, pos, direction);
+    }
+
+    @Override
     public BlockState mcc$super$rotate(BlockState state, LevelAccessor level, BlockPos pos, net.minecraft.world.level.block.Rotation rotation) {
         return super.rotate(state, level, pos, rotation);
     }
@@ -743,6 +784,11 @@ public class LegacyPlainBlockAdapter extends net.minecraft.world.level.block.Blo
     }
 
     @Override
+    public net.minecraft.world.level.material.MapColor mcc$super$getMapColor(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.world.level.material.MapColor defaultColor) {
+        return super.getMapColor(state, level, pos, defaultColor);
+    }
+
+    @Override
     public boolean mcc$super$canEntityDestroy(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.world.entity.Entity entity) {
         return super.canEntityDestroy(state, level, pos, entity);
     }
@@ -750,5 +796,25 @@ public class LegacyPlainBlockAdapter extends net.minecraft.world.level.block.Blo
     @Override
     public net.minecraft.world.item.ItemStack mcc$super$getCloneItemStack(net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state) {
         return super.getCloneItemStack(level, pos, state);
+    }
+
+    @Override
+    public boolean mcc$super$isBed(BlockState state, BlockGetter level, BlockPos pos, @javax.annotation.Nullable LivingEntity sleeper) {
+        return super.isBed(state, level, pos, sleeper);
+    }
+
+    @Override
+    public Direction mcc$super$getBedDirection(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos) {
+        return super.getBedDirection(state, level, pos);
+    }
+
+    @Override
+    public void mcc$super$setBedOccupied(BlockState state, Level level, BlockPos pos, LivingEntity sleeper, boolean occupied) {
+        super.setBedOccupied(state, level, pos, sleeper, occupied);
+    }
+
+    @Override
+    public java.util.Optional<net.minecraft.server.level.ServerPlayer.RespawnPosAngle> mcc$super$getRespawnPosition(BlockState state, net.minecraft.world.entity.EntityType<?> type, net.minecraft.world.level.LevelReader level, BlockPos pos, float yaw) {
+        return super.getRespawnPosition(state, type, level, pos, yaw);
     }
 }

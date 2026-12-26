@@ -6,12 +6,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import legacyconnector.v1_12_2.net.minecraft.block.Block;
 import legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState;
 import legacyconnector.v1_12_2.net.minecraft.creativetab.CreativeTabs;
+import legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentHelper;
 import legacyconnector.v1_12_2.net.minecraft.item.Item;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.item.crafting.CraftingManager;
 import legacyconnector.v1_12_2.net.minecraft.item.crafting.IRecipe;
 import legacyconnector.v1_12_2.net.minecraft.item.crafting.ShapedRecipes;
-import legacyconnector.v1_12_2.net.minecraft.item.crafting.ShapelessRecipes;
 import legacyconnector.v1_12_2.net.minecraft.util.NonNullList;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry;
@@ -57,6 +57,12 @@ public final class Redirects1112 {
         if (entry == null) return null;
         entry.setRegistryName(name);
         return register(entry);
+    }
+
+    /** The slave maps of a registry (live, by name), which 1.10's registry callback was handed instead of the registry (loader: BridgeMethods). */
+    @SuppressWarnings("rawtypes")
+    public static java.util.Map slaveMaps(Object registry) {
+        return legacyconnector.v1_12_2.net.minecraftforge.registries.ForgeRegistry.mcc$get$slaves((legacyconnector.v1_12_2.net.minecraftforge.registries.ForgeRegistry) registry);
     }
 
     /** {@code IMCMessage.getFunctionValue}: the mod's descriptor has Guava's {@code Optional} and {@code Function}, the shim's has the JDK's. */
@@ -166,11 +172,12 @@ public final class Redirects1112 {
         @SuppressWarnings({"unchecked", "rawtypes"})
         public IRecipe set(int index, IRecipe recipe) {
             IRecipe old = data.get(index);
+            // a recipe that is registered already only moves in the list (a mod that sorts or swaps)
+            if (recipe != null && recipe.getRegistryName() != null && CraftingManager.REGISTRY.getObject(recipe.getRegistryName()) == recipe) return data.set(index, recipe);
             if (recipe != null && old != null && old.getRegistryName() != null) {
                 IForgeRegistry registry = GameRegistry.findRegistry((Class) IRecipe.class);
                 ResourceLocation name = old.getRegistryName();
-                // the registry keeps the first of two registrations under one name: free the name first
-                if (recipe != old && registry instanceof legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryModifiable<?> m) m.remove(name);
+                // the registry puts the later recipe in the place of the first (indexes a mod kept stay right), the game's own included
                 recipe.setRegistryName(name);
                 registry.register(recipe);
             } else if (recipe != null) {
@@ -197,10 +204,9 @@ public final class Redirects1112 {
         return null;
     }
 
-    /** {@code CraftingManager.getInstance().addShapelessRecipe(ItemStack, Object...)}; null as the return value. */
-    public static ShapelessRecipes addRecipeShapeless(Object manager, ItemStack output, Object[] params) {
+    /** {@code CraftingManager.getInstance().addShapelessRecipe(ItemStack, Object...)}, which returned nothing. */
+    public static void addRecipeShapeless(Object manager, ItemStack output, Object[] params) {
         addShapelessRecipe0(output, params);
-        return null;
     }
 
     /** {@code CraftingManager.getInstance().addRecipe(IRecipe)}. */
@@ -234,11 +240,31 @@ public final class Redirects1112 {
         return item instanceof Item i ? new ItemStack(i) : ItemStack.EMPTY;
     }
 
+    // ------------------------------------------------------------------ Guava's functional types in Forge's model API (java.util since 1.12)
+
+    /** The java.util form of a Guava optional (the model API of 1.12). */
+    public static Object javaOptional(Object guava) {
+        return guava instanceof com.google.common.base.Optional<?> o ? java.util.Optional.ofNullable(o.orNull()) : java.util.Optional.empty();
+    }
+
+    /** The Guava form of a java.util optional (the model API up to 1.11). */
+    public static Object guavaOptional(Object java) {
+        return java instanceof java.util.Optional<?> o ? com.google.common.base.Optional.fromNullable(o.orElse(null)) : com.google.common.base.Optional.absent();
+    }
+
+    /** A java.util function as a Guava one (the other way needs nothing: Guava's extends java.util's). */
+    @SuppressWarnings("unchecked")
+    public static Object guavaFunction(Object java) {
+        if (java == null || java instanceof com.google.common.base.Function) return java;
+        var function = (java.util.function.Function<Object, Object>) java;
+        return (com.google.common.base.Function<Object, Object>) function::apply;
+    }
+
     // ------------------------------------------------------------------ super calls of overridden 1.11 hooks
 
     /** {@code super.getSubItems(item, tab, list)} of a 1.11 item that overrides it: what the item does without the override. */
     public static void superSubItems(Object item, Item ignoredItem, CreativeTabs tab, NonNullList<ItemStack> list) {
-        ((Item) item).mcc$defaultSubItems(tab, list);
+        SuperCalls1112.subItems((Item) item, tab, list);
     }
 
     /**
@@ -278,12 +304,35 @@ public final class Redirects1112 {
 
     /** {@code super.getSubBlocks(item, tab, list)}. */
     public static void superSubBlocks(Object block, Item ignoredItem, CreativeTabs tab, NonNullList<ItemStack> list) {
-        ((Block) block).mcc$defaultSubBlocks(tab, list);
+        SuperCalls1112.subBlocks((Block) block, tab, list);
     }
 
-    /** {@code super.getDrops(world, pos, state, fortune)} of a 1.11 block that overrides the list form: the block's default drops. */
+    /** {@code super.getDrops(world, pos, state, fortune)} of a 1.11 block that overrides the list form: the drops of the game's class above it. */
     public static List<ItemStack> superDrops(Object block, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world,
             legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, IBlockState state, int fortune) {
-        return ((Block) block).mcc$defaultDrops(state, fortune);
+        return SuperCalls1112.drops((Block) block, world, pos, state, fortune);
+    }
+
+    /** {@code EnchantmentHelper.getLuckOfSeaModifier(angler)}: 1.12 asks the rod ({@code getFishingLuckBonus}); the better of the two hands, as 1.9 to 1.11.2 did. */
+    public static int getLuckOfSeaModifier(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase angler) {
+        return Math.max(EnchantmentHelper.getFishingLuckBonus(angler.getHeldItemMainhand()), EnchantmentHelper.getFishingLuckBonus(angler.getHeldItemOffhand()));
+    }
+
+    /** {@code EnchantmentHelper.getLureModifier(angler)}: 1.12's {@code getFishingSpeedBonus} of the rod. */
+    public static int getLureModifier(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase angler) {
+        return Math.max(EnchantmentHelper.getFishingSpeedBonus(angler.getHeldItemMainhand()), EnchantmentHelper.getFishingSpeedBonus(angler.getHeldItemOffhand()));
+    }
+
+    /** {@code IBlockState.getMapColor()}: 1.12 added the place, which only a mod's own block reads. */
+    public static legacyconnector.v1_12_2.net.minecraft.block.material.MapColor getMapColor(Object state) {
+        var s = (legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState) state;
+        return s.getBlock().getMapColor(s, null, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.ORIGIN);
+    }
+
+    /** {@code EntityPlayer.hasAchievement}: only the server's player knows, the others answered false. */
+    public static boolean hasAchievement(Object player, legacyconnector.v1_12_2.net.minecraft.stats.Achievement achievement) {
+        if (!(player instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP mp)) return false;
+        var stats = mp.getStatFile();
+        return stats != null && stats.hasAchievementUnlocked(achievement);
     }
 }

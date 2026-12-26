@@ -34,9 +34,10 @@ import org.objectweb.asm.tree.MethodNode;
  * {@code LegacyRemapper.preventInheritedCallCollisions}; run on the jar's classes before its SRG ids are renamed.
  * <p>
  * Only concrete methods are separated: one that still has the Mojang name in a production jar was not an override of the game method when the mod was
- * built (the reobfuscation would have given it the SRG id). A family with an abstract declaration (a mod interface that a game class implements by
- * name, as in a mod built with Mojang's names) keeps its name: the Mojang rename makes the game method its implementation again. So does a method that
- * also implements a type outside the jar and the game (a JDK or library interface that declares the same name and descriptor): renaming it there would
+ * built (the reobfuscation would have given it the SRG id). A family with an abstract declaration is separated too when every class of the jar that has it
+ * gets it from a method of the jar (a routing node's interface {@code getBlockPos()} whose tiles all answer {@code getPos()}). It keeps its name when one
+ * does not (a mod interface that a game class implements by name, as in a mod built with Mojang's names: the Mojang rename makes the game method its
+ * implementation again), or when a lambda implements it. So does a method that also implements a type outside the jar and the game (a JDK or library interface that declares the same name and descriptor): renaming it there would
  * break that contract. Kept ones are reported.
  * <p>
  * Across the mod set: each jar's peer scan runs the pass too and publishes what it renamed on the class's {@link ClassInfo#selfCallRenamed}. Another
@@ -84,8 +85,8 @@ public final class SelfCallCollisions {
     public static Result apply(Map<String, byte[]> classes, Function<String, String> srgName, Predicate<String> gameType, Function<String, ClassInfo> peers) {
         Map<String, ClassNode> nodes = new HashMap<>();
         for (var e : classes.entrySet()) {
-            // only the structure of a class without SRG ids is needed, unless the set may have renamed something it calls
-            boolean code = peers != null || mentionsSrg(e.getValue());
+            // only the structure of a class without SRG ids or lambdas is needed, unless the set may have renamed something it calls
+            boolean code = peers != null || mentionsSrg(e.getValue()) || contains(e.getValue(), "LambdaMetafactory");
             ClassNode n = new ClassNode();
             try {
                 new ClassReader(e.getValue()).accept(n, (code ? 0 : ClassReader.SKIP_CODE) | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
@@ -128,10 +129,18 @@ public final class SelfCallCollisions {
                 continue;
             }
             Set<String> family = index.family(owner, name, desc);
-            // an abstract declaration (an interface the game class fills by name, as in a mod built with Mojang's names: the Mojang rename makes the game
-            // method its implementation again) is not a second method of the mod's: kept, as every member of a family with one
-            boolean outside = family.stream().anyMatch(c -> index.isAbstract(c, name, desc));
-            for (String member : family) {
+            // an abstract declaration an interface leaves to the game class (a mod built with Mojang's names: the Mojang rename makes the game method its
+            // implementation again) is not a second method of the mod's: kept, as every member of a family with one
+            boolean outside = false;
+            Set<String> asked = family;
+            if (family.stream().anyMatch(c -> index.isAbstract(c, name, desc))) {
+                Set<String> filled = index.filledFamily(family, name, desc);
+                outside = filled == null;
+                family = outside ? index.wholeFamily(family, name, desc) : filled;
+                // a class that only inherits the method may owe it to a type outside too
+                asked = index.under(family);
+            }
+            for (String member : asked) {
                 for (String a : index.outsideAncestors(member)) {
                     if (gameType.test(a) || a.equals("java/lang/Object")) continue;
                     if (!jdkDeclares(a, name, desc, true)) continue;
@@ -411,6 +420,77 @@ public final class SelfCallCollisions {
                 down.addAll(subs.getOrDefault(c, List.of()));
             }
             return out;
+        }
+
+        /** {@link #family} of every member in turn: with an implementation go the other interfaces it implements the method of, and their implementations. */
+        Set<String> wholeFamily(Set<String> family, String name, String desc) {
+            Set<String> out = new LinkedHashSet<>(family);
+            Deque<String> todo = new ArrayDeque<>(family);
+            while (!todo.isEmpty()) for (String c : family(todo.pop(), name, desc)) if (out.add(c)) todo.add(c);
+            return out;
+        }
+
+        /** The classes and interfaces of {@code family} and all the jar has below them. */
+        Set<String> under(Set<String> family) {
+            Set<String> types = new LinkedHashSet<>();
+            Deque<String> down = new ArrayDeque<>(family);
+            while (!down.isEmpty()) {
+                String c = down.pop();
+                if (types.add(c)) down.addAll(subs.getOrDefault(c, List.of()));
+            }
+            return types;
+        }
+
+        /**
+         * {@link #wholeFamily} with every class that fills the method for one of them: a class above that has it without the interface is in no family of
+         * the interface's, and brings its own. Null when a class of the jar under them has the method from the game, or a lambda implements it.
+         */
+        Set<String> filledFamily(Set<String> start, String name, String desc) {
+            Set<String> family = wholeFamily(start, name, desc);
+            for (boolean grown = true; grown; ) {
+                Set<String> fillers = new LinkedHashSet<>(family);
+                for (String c : under(family)) {
+                    if ((nodes.get(c).access & (org.objectweb.asm.Opcodes.ACC_ABSTRACT | org.objectweb.asm.Opcodes.ACC_INTERFACE)) != 0) continue;
+                    String filler = filler(c, name, desc);
+                    if (filler == null) return null;
+                    fillers.add(filler);
+                }
+                grown = fillers.size() > family.size();
+                if (grown) family = wholeFamily(fillers, name, desc);
+            }
+            return lambdaOf(under(family), name) ? null : family;
+        }
+
+        private boolean lambdaOf(Set<String> types, String name) {
+            for (ClassNode n : nodes.values()) {
+                for (MethodNode m : n.methods) {
+                    if (m.instructions == null) continue;
+                    for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                        if (insn instanceof InvokeDynamicInsnNode indy && indy.name.equals(name)
+                                && types.contains(Type.getReturnType(indy.desc).getInternalName())) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /** The class or interface of the jar whose method {@code cls} runs, or null. */
+        private String filler(String cls, String name, String desc) {
+            String c = cls;
+            for (; c != null && nodes.containsKey(c); c = nodes.get(c).superName) {
+                if (declares(c, name, desc)) return isAbstract(c, name, desc) || isStatic(c, name, desc) ? null : c;
+            }
+            // a default method counts only where no class outside the jar comes first
+            if (c != null && !c.equals("java/lang/Object")) return null;
+            Deque<String> todo = new ArrayDeque<>(List.of(cls));
+            Set<String> seen = new HashSet<>();
+            while (!todo.isEmpty()) {
+                String i = todo.pop();
+                if (!seen.add(i) || !nodes.containsKey(i)) continue;
+                if (declares(i, name, desc) && !isAbstract(i, name, desc) && !isStatic(i, name, desc)) return i;
+                todo.addAll(supers(nodes.get(i)));
+            }
+            return null;
         }
 
         /** The supertypes outside the jar that {@code cls} reaches (through jar classes). */

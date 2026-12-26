@@ -3,3 +3,16 @@
 # --- 1.16 made loot conditions and functions answer their registered type (1.15: the serializer registry knew the class)
 net/minecraft/world/level/storage/loot/predicates/LootItemCondition	getType	()Lnet/minecraft/world/level/storage/loot/predicates/LootItemConditionType;	org/kylebeep/legacyconnector/v1_15_2/migrate/Loot1152.conditionType	-
 net/minecraft/world/level/storage/loot/functions/LootItemFunction	getType	()Lnet/minecraft/world/level/storage/loot/functions/LootItemFunctionType;	org/kylebeep/legacyconnector/v1_15_2/migrate/Loot1152.functionType	-
+# --- 1.16 made the level view used for drawing answer the shade of a face
+net/minecraft/world/level/BlockAndTintGetter	getShade	(Lnet/minecraft/core/Direction;Z)F	org/kylebeep/legacyconnector/v1_15_2/migrate/Shared1152.shade	-
+# --- a mod's own level: 1.15 kept the chunk source for it, 1.16 gave block changes a depth
+net/minecraft/world/level/Level	getChunkSource	()Lnet/minecraft/world/level/chunk/ChunkSource;	org/kylebeep/legacyconnector/v1_15_2/migrate/OwnLevels1152.chunkSource	-
+net/minecraft/world/level/LevelWriter	setBlock	(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z	org/kylebeep/legacyconnector/v1_16_5/migrate/OwnLevelGaps1165.setBlock	-
+net/minecraft/world/level/LevelWriter	destroyBlock	(Lnet/minecraft/core/BlockPos;ZLnet/minecraft/world/entity/Entity;I)Z	org/kylebeep/legacyconnector/v1_16_5/migrate/OwnLevelGaps1165.destroyBlock	-
+# --- 1.16: the recipe book of a mod's own crafting menu, the range of its bow
+net/minecraft/world/inventory/RecipeBookMenu	getRecipeBookType	()Lnet/minecraft/world/inventory/RecipeBookType;	org/kylebeep/legacyconnector/v1_15_2/migrate/AbstractGaps1152.recipeBookType	-
+net/minecraft/world/item/ProjectileWeaponItem	getDefaultProjectileRange	()I	org/kylebeep/legacyconnector/v1_15_2/migrate/AbstractGaps1152.projectileRange	-
+# --- a mod's own resource manager: 1.16 added the list of its packs
+net/minecraft/server/packs/resources/ResourceManager	listPacks	()Ljava/util/stream/Stream;	org/kylebeep/legacyconnector/v1_15_2/migrate/Packs1152.listPacks	-
+# --- 1.15's tree decorators were made with their type
+net/minecraft/world/level/levelgen/feature/treedecorators/TreeDecorator	type	()Lnet/minecraft/world/level/levelgen/feature/treedecorators/TreeDecoratorType;	org/kylebeep/legacyconnector/v1_15_2/migrate/TreeDecorators1152.type	-

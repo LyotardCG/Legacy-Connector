@@ -22,7 +22,8 @@ import net.minecraft.world.level.block.state.properties.IntegerProperty;
  * </ul>
  */
 public interface Legacy1122Block extends Legacy1122BlockHostBase, net.minecraft.world.level.block.BonemealableBlock,
-        org.kylebeep.legacyconnector.forge.compat.shape.WorldShapedBlock {
+        org.kylebeep.legacyconnector.forge.compat.shape.WorldShapedBlock, org.kylebeep.legacyconnector.core.HostedBeds.Host, org.kylebeep.legacyconnector.core.BeyondCell,
+        org.kylebeep.legacyconnector.core.SolidFaces {
     /** Forge 1.20.1 port (BlockStateLargeCollisionMixin): a block whose collision box depends on the world, such as a connected fence, 1.5 high. */
     @Override
     default boolean mcc$worldShaped() {
@@ -44,6 +45,25 @@ public interface Legacy1122Block extends Legacy1122BlockHostBase, net.minecraft.
     /** Whether the block's class answers {@code collisionRayTrace} itself (the hit then carries what the mod's ray tracer found: sub-hit indices, cuboids). */
     static boolean mcc$tracesOwnRays(Block block) {
         return Legacy1122BlockCore.mcc$tracesOwnRays(block);
+    }
+
+    /** Whether the block answers its boxes by position: the game's cached shape, made without a world, does not tell their height then. */
+    @Override
+    default boolean mayCollideBeyondCell() {
+        Legacy1122BlockCore core = mcc$core();
+        return core != null && core.mayCollideBeyondCell();
+    }
+
+    @Override
+    default Boolean mcc$sideSolid(BlockState state, net.minecraft.world.level.BlockGetter getter, net.minecraft.core.BlockPos pos, net.minecraft.core.Direction face) {
+        Legacy1122BlockCore core = mcc$core();
+        return core == null ? null : core.mcc$sideSolid(state, getter, pos, face);
+    }
+
+    @Override
+    default boolean mcc$torchOnTop(BlockState state, net.minecraft.world.level.BlockGetter getter, net.minecraft.core.BlockPos pos) {
+        Legacy1122BlockCore core = mcc$core();
+        return core != null && core.mcc$torchOnTop(state, getter, pos);
     }
 
     /** This host as the modern block it is. */

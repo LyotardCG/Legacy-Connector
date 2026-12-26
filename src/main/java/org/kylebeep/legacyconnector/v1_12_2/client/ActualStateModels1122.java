@@ -63,8 +63,11 @@ final class ActualStateModels1122 {
                 BakedModel[] byMeta = new BakedModel[16];
                 boolean custom = false;
                 for (int meta = 0; meta < 16; meta++) {
-                    BakedModel m = models.get(BlockModelShaper.stateToModelLocation(org.kylebeep.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(modern.stateForMeta(meta))));
-                    if (m instanceof Models1122.ModernView || m instanceof View) custom = true; // a mod model: it is asked with the actual state itself
+                    ModelResourceLocation location = BlockModelShaper.stateToModelLocation(org.kylebeep.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(modern.stateForMeta(meta)));
+                    BakedModel m = models.get(location);
+                    // a mod model: it is asked with the actual state itself. A loader model the blockstate file names is one variant among the others
+                    // (The Betweenlands' mud: its loader's model when dry, plain ones under water).
+                    if ((m instanceof Models1122.ModernView || m instanceof View) && !CustomModels1122.ofBlockstate(location, m)) custom = true;
                     byMeta[meta] = m;
                 }
                 boolean putStates = false;

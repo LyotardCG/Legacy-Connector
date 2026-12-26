@@ -12,6 +12,28 @@ public class FMLCommonHandler {
     private java.util.List<String> brandings;
     private java.util.List<String> brandingsNoMC;
 
+    /** Phantoms: FML 1.4 to 1.6's tick handler lists, read and replaced by reflection to change the calling order (1.7.10 has tick events instead). */
+    @Deprecated
+    private java.util.List<legacyconnector.v1_6_4.cpw.mods.fml.common.IScheduledTickHandler> scheduledClientTicks;
+    @Deprecated
+    private java.util.List<legacyconnector.v1_6_4.cpw.mods.fml.common.IScheduledTickHandler> scheduledServerTicks;
+
+    public static java.util.List<legacyconnector.v1_6_4.cpw.mods.fml.common.IScheduledTickHandler> mcc$get$scheduledClientTicks(FMLCommonHandler self) {
+        return org.kylebeep.legacyconnector.v1_6_4.bridge.Ticks164.scheduled(Side.CLIENT);
+    }
+
+    public static void mcc$set$scheduledClientTicks(FMLCommonHandler self, java.util.List<legacyconnector.v1_6_4.cpw.mods.fml.common.IScheduledTickHandler> handlers) {
+        org.kylebeep.legacyconnector.v1_6_4.bridge.Ticks164.setScheduled(Side.CLIENT, handlers);
+    }
+
+    public static java.util.List<legacyconnector.v1_6_4.cpw.mods.fml.common.IScheduledTickHandler> mcc$get$scheduledServerTicks(FMLCommonHandler self) {
+        return org.kylebeep.legacyconnector.v1_6_4.bridge.Ticks164.scheduled(Side.SERVER);
+    }
+
+    public static void mcc$set$scheduledServerTicks(FMLCommonHandler self, java.util.List<legacyconnector.v1_6_4.cpw.mods.fml.common.IScheduledTickHandler> handlers) {
+        org.kylebeep.legacyconnector.v1_6_4.bridge.Ticks164.setScheduled(Side.SERVER, handlers);
+    }
+
     private static final FMLCommonHandler INSTANCE = new FMLCommonHandler();
     /** The "FML bus" (ticks, player login/logout, crafting) - separate from MinecraftForge.EVENT_BUS in 1.7.10. */
     private final EventBus bus = new EventBus("1.7.10-fml");
@@ -67,9 +89,19 @@ public class FMLCommonHandler {
         return server == null ? MinecraftServer.getServer() : MinecraftServer.mcc$wrap(server);
     }
 
-    /** The side's handler: its {@code getServer()} is the server of the running world (MCHeli registers its commands through it). */
+    /**
+     * The side's handler, FML's client or server handler as in 1.7.10 (mods cast it): its {@code getServer()} is the server of the running world
+     * (MCHeli registers its commands through it).
+     */
     public IFMLSidedHandler getSidedDelegate() {
-        return this::getMinecraftServerInstance;
+        return FMLEnvironment.dist.isClient() ? ClientSide.handler() : legacyconnector.v1_7_10.cpw.mods.fml.server.FMLServerHandler.instance();
+    }
+
+    /** Apart, so a dedicated server never links the client handler. */
+    private static final class ClientSide {
+        static IFMLSidedHandler handler() {
+            return legacyconnector.v1_7_10.cpw.mods.fml.client.FMLClientHandler.instance();
+        }
     }
 
     /** A legacy mod giving up must not end the game: it fails (and is disabled) instead. */
@@ -109,8 +141,8 @@ public class FMLCommonHandler {
         return net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get().resolve("saves").toFile();
     }
 
-    /** Crash report sections of mods are not part of the modern crash report: only logged when asked for. */
     public void registerCrashCallable(Object callable) {
+        if (callable instanceof ICrashCallable own) registerCrashCallable(own);
     }
 
     /** The lines FML printed on the title screen: Minecraft, Forge and FML versions and the mod counts. */
@@ -195,7 +227,22 @@ public class FMLCommonHandler {
         return org.apache.logging.log4j.LogManager.getLogger("FML");
     }
 
+    /** Becomes a line of the modern crash report's system details. */
     public void registerCrashCallable(ICrashCallable callable) {
+        if (callable == null) return;
+        String label;
+        try {
+            label = callable.getLabel();
+        } catch (RuntimeException | LinkageError e) {
+            label = null;
+        }
+        net.minecraftforge.fml.CrashReportCallables.registerCrashCallable(label == null ? callable.getClass().getName() : label, () -> {
+            try {
+                return String.valueOf(callable.call());
+            } catch (Throwable t) {
+                return "~~ERROR~~ " + t.getClass().getSimpleName() + ": " + t.getMessage();
+            }
+        });
     }
 
     public void showGuiScreen(Object screen) {

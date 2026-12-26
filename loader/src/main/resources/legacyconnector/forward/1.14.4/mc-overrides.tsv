@@ -1,0 +1,13 @@
+# 1.14.4 -> 1.15.2 (forward stage Z0). Columns as in forward/1.20.1/mc-overrides.tsv: owner TAB name TAB descriptor TAB new override point.
+# mc-members.tsv renames the calls and the game's own classes only: a method mods override needs its row here as well, or the mod's body is never run
+# (an abstract one: AbstractMethodError, a model's getTextures). tools/compat/dead_overrides.py lists what is missing.
+net/minecraft/client/resources/model/UnbakedModel	getTextures	(Ljava/util/function/Function;Ljava/util/Set;)Ljava/util/Collection;	getMaterials
+net/minecraft/client/renderer/entity/LivingEntityRenderer	isVisible	(Lnet/minecraft/world/entity/LivingEntity;)Z	isBodyVisible
+net/minecraft/world/entity/Entity	makeStepSound	()Z	isMovementNoisy
+net/minecraft/world/entity/Entity	isSneaking	()Z	isShiftKeyDown
+net/minecraft/world/entity/Entity	setSneaking	(Z)V	setShiftKeyDown
+net/minecraft/world/entity/Entity	isVisuallySneaking	()Z	isCrouching
+net/minecraft/world/entity/LivingEntity	spawnItemUseParticles	(Lnet/minecraft/world/item/ItemStack;I)V	triggerItemUseEffects
+net/minecraft/world/item/context/UseOnContext	isSneaking	()Z	isSecondaryUseActive
+# 1.14 asked one method for suffocation and the view (1.15 split them); BlockOverrides1152Pass points the block's states at it
+net/minecraft/world/level/block/Block	isViewBlocking	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z	isSuffocating

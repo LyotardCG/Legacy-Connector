@@ -59,4 +59,24 @@ class Forward164StubsTest {
         assertTrue(sharp.canApplyTogether(Enchantment.knockback));
         assertSame(sharp, Enchantment.enchantmentsList[200]);
     }
+
+    @Test
+    void saplingNamesAreTheFourOf164() {
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new String[] {"oak", "spruce", "birch", "jungle"},
+                legacyconnector.v1_6_4.facade.net.minecraft.block.BlockSapling.mcc$get$WOOD_TYPES());
+    }
+
+    @Test
+    void getPropertyWritesTheDefault(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) {
+        var manager = new legacyconnector.v1_7_10.net.minecraft.server.dedicated.PropertyManager(dir.resolve("a.properties").toFile());
+        assertEquals("x", legacyconnector.v1_6_4.facade.net.minecraft.server.dedicated.PropertyManager.getProperty(manager, "key", "x"));
+        assertTrue(java.nio.file.Files.exists(dir.resolve("a.properties")));
+    }
+
+    /** A renderer's own update and Forge's armor texture hook in their 1.6.4 shapes; the linker finds both by name and descriptor. */
+    @Test
+    void theClientFacadesOf164() throws Exception {
+        legacyconnector.v1_6_4.facade.net.minecraft.client.renderer.WorldRenderer.class.getMethod("updateRenderer", legacyconnector.v1_7_10.net.minecraft.client.renderer.WorldRenderer.class);
+        assertEquals("d", legacyconnector.v1_6_4.facade.net.minecraftforge.client.ForgeHooksClient.getArmorTexture(null, null, "d", 0, 0, null));
+    }
 }

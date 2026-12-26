@@ -96,6 +96,30 @@ public class GuiDraw {
         }
     }
 
+    public static void drawMultilineTip(int x, int y, java.util.List<String> list) {
+        drawMultilineTip(fontRenderer, x, y, list);
+    }
+
+    public static void drawTip(int x, int y, String text) {
+        drawMultilineTip(x, y, java.util.List.of(text));
+    }
+
+    /** The background and border of a tooltip (without its text). */
+    public static void drawTooltipBox(int x, int y, int w, int h) {
+        int bg = 0xF0100010;
+        int top = 0x505000FF;
+        int bottom = 0x5028007F;
+        drawGradientRect(x + 1, y, w - 1, 1, bg, bg);
+        drawGradientRect(x + 1, y + h, w - 1, 1, bg, bg);
+        drawGradientRect(x + 1, y + 1, w - 1, h - 1, bg, bg);
+        drawGradientRect(x, y + 1, 1, h - 1, bg, bg);
+        drawGradientRect(x + w, y + 1, 1, h - 1, bg, bg);
+        drawGradientRect(x + 1, y + 2, 1, h - 3, top, bottom);
+        drawGradientRect(x + w - 1, y + 2, 1, h - 3, top, bottom);
+        drawGradientRect(x + 1, y + 1, w - 1, 1, top, top);
+        drawGradientRect(x + 1, y + h - 1, w - 1, 1, bottom, bottom);
+    }
+
     public static void drawRect(int x, int y, int w, int h, int colour) {
         Gui.drawRect(x, y, x + w, y + h, colour);
     }

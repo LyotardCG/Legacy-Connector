@@ -2,7 +2,8 @@ package legacyconnector.v1_7_10.net.minecraftforge.common;
 
 /** Forge's own settings that mods read. */
 public class ForgeModContainer {
-    public static int[] blendRanges = {1, 2, 3, 4, 5, 6, 7, 8};
+    /** Biome blend range of the sky colour by render distance: Forge 1.7.10's table for 2 to 34 (its class initializer). */
+    public static int[] blendRanges = {2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34};
     public static float zombieBabyChance = 0.05F;
     /** Chance a zombie summons help (Forge default 0.1; ZombieEvent.SummonAidEvent). */
     public static double zombieSummonBaseChance = 0.1D;

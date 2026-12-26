@@ -52,8 +52,12 @@ public final class GameObjectCompat {
     public static boolean stillValidBlockEntity(BlockEntity entity, Player player, int distance) {
         Level level = entity.getLevel();
         if (level == null || level.getBlockEntity(entity.getBlockPos()) != entity) return false;
-        BlockPos pos = entity.getBlockPos();
-        return player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) <= (double) (distance * distance);
+        return MenuDistance1201.within(player, entity.getBlockPos(), distance);
+    }
+
+    /** {@code Container.stillValidBlockEntity(blockEntity, player)}: within 8 blocks of the centre up to 1.20.1; 1.21.1 asks the player's eyes and block reach plus 4. */
+    public static boolean stillValidBlockEntity(BlockEntity entity, Player player) {
+        return stillValidBlockEntity(entity, player, 8);
     }
 
     /** {@code Shulker.getProgressAabb(direction, progress)}: 1.21.1 scales the box by the entity's size; 1.20.1's boxes were for scale 1. */

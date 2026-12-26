@@ -26,6 +26,7 @@ class PortalFacesB173Test {
             public int getBlockId(int x,int y,int z){return ids.getOrDefault(key(x,y,z),0);}
             public BlockEntity getBlockEntity(int x,int y,int z){return null;}
             public float method_1782(int x,int y,int z){return 1;}
+            public legacyconnector.vb1_7_3.net.minecraft.world.biome.source.BiomeSource method_1781(){return null;}
             public int getBlockMeta(int x,int y,int z){return 0;}
             public Material getMaterial(int x,int y,int z){return null;}
             public boolean method_1783(int x,int y,int z){return false;}

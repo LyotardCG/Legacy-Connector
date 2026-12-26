@@ -38,6 +38,7 @@ public final class ForwardCalls {
         int count = 0;
         for (MethodNode method : node.methods) {
             if (method.instructions == null) continue;
+            SpillSlots spill = new SpillSlots(method);
             for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof MethodInsnNode m && !m.owner.startsWith("[")) {
                     // a bridge method (BridgeMethods) calls the mod's own method of the same name under its old descriptor: that call stays
@@ -48,6 +49,7 @@ public final class ForwardCalls {
                     if ((method.access & (Opcodes.ACC_SYNTHETIC | Opcodes.ACC_BRIDGE | Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) == Opcodes.ACC_SYNTHETIC
                             && m.owner.equals(node.name) && (m.getOpcode() == Opcodes.INVOKEVIRTUAL || m.getOpcode() == Opcodes.INVOKESPECIAL)
                             && !m.name.equals(method.name) && !m.name.startsWith("mcc$")) continue;
+                    spill.next();
                     AbstractInsnNode last = m.name.equals("<init>") ? constructor(method, m, table, norm) : call(method, m, table, norm);
                     if (last != null) {
                         insn = last;
@@ -56,10 +58,7 @@ public final class ForwardCalls {
                 } else if (insn instanceof FieldInsnNode f && f.getOpcode() == Opcodes.PUTFIELD) {
                     // S owner field desc helperOwner helper helperDesc: the write of a field the shim lacks becomes helper(receiver, value)
                     String desc = norm.strip(f.desc);
-                    String[] rule = walk(f.owner, c -> {
-                        String[] r = table.fieldSetRules().get(norm.strip(c) + "." + f.name);
-                        return r != null && r[3].equals(desc) ? r : null;
-                    }, norm);
+                    String[] rule = walk(f.owner, c -> table.fieldSetRule(norm.strip(c), f.name, desc), norm);
                     if (rule != null) {
                         MethodInsnNode helper = new MethodInsnNode(Opcodes.INVOKESTATIC, rule[4], rule[5], norm.linkDesc(rule[6]), false);
                         method.instructions.set(f, helper);
@@ -70,7 +69,7 @@ public final class ForwardCalls {
                     // G owner field desc sfield newOwner newField: a static the shim lacks is another class's static (Vec3.fakePool -> Vec3Pool.INSTANCE)
                     String[] rule = findField(f, table, norm);
                     if (rule != null && rule[4].equals("sfield") && rule.length >= 7) {
-                        FieldInsnNode target = new FieldInsnNode(Opcodes.GETSTATIC, rule[5], rule[6], f.desc);
+                        FieldInsnNode target = new FieldInsnNode(Opcodes.GETSTATIC, norm.link(rule[5]), rule[6], f.desc);
                         method.instructions.set(f, target);
                         insn = target;
                         count++;
@@ -103,6 +102,7 @@ public final class ForwardCalls {
                     }
                 }
             }
+            spill.close();
         }
         return count;
     }
@@ -285,15 +285,23 @@ public final class ForwardCalls {
 
     private static String[] findCall(MethodInsnNode m, ForwardMembers table, Normalizer norm) {
         String desc = norm.strip(m.desc);
+        // a mod class on the way that declares the method itself (an override of the old one) answers the call; a static helper would pass it by
+        String c0 = m.getOpcode() == Opcodes.INVOKEVIRTUAL ? m.owner : null;
+        for (int i = 0; c0 != null && i < 48 && !norm.hierarchy.isShim(c0) && !c0.startsWith(norm.synth); i++) {
+            ClassInfo info = norm.hierarchy.find(c0);
+            if (info == null) break;
+            if (info.hasMethod(m.name, m.desc)) {
+                String[] own = walk(m.owner, c -> table.callRules().get(norm.strip(c) + "." + m.name + desc), norm);
+                return own != null && own[4].equals("static") ? null : own;
+            }
+            c0 = info.superName;
+        }
         return walk(m.owner, c -> table.callRules().get(norm.strip(c) + "." + m.name + desc), norm);
     }
 
     private static String[] findField(FieldInsnNode f, ForwardMembers table, Normalizer norm) {
         String desc = norm.strip(f.desc);
-        return walk(f.owner, c -> {
-            String[] r = table.fieldCallRules().get(norm.strip(c) + "." + f.name);
-            return r != null && r[3].equals(desc) ? r : null;
-        }, norm);
+        return walk(f.owner, c -> table.fieldCallRule(norm.strip(c), f.name, desc), norm);
     }
 
     private static String[] walk(String owner, java.util.function.Function<String, String[]> lookup, Normalizer norm) {

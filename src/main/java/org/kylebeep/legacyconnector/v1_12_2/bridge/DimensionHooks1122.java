@@ -22,18 +22,50 @@ public final class DimensionHooks1122 {
 
     public static void register(IEventBus bus) {
         bus.addListener(DimensionHooks1122::onRespawn);
+        bus.addListener(LegacySpawn1122::onCreateSpawn);
         org.kylebeep.legacyconnector.v1_12_2.compat.StructureMarkers1122.register(bus);
         bus.addListener((net.minecraftforge.event.entity.living.LivingDeathEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer sp) DIED_IN.put(sp.getUUID(), sp.serverLevel().dimension());
         });
         bus.addListener((LevelTickEvent.Post e) -> {
-            if (!(e.getLevel() instanceof ServerLevel level) || (level.getGameTime() % 20L) != 0L) return;
+            if (!(e.getLevel() instanceof ServerLevel level)) return;
+            villages(level);
+            if ((level.getGameTime() % 20L) != 0L) return;
             try {
                 if (WorldBridge1122.wrap(level) instanceof WorldServer ws) ws.mcc$removeStalePortals(level.getGameTime());
             } catch (Throwable t) {
                 if (failures++ < 3) LOG.warn("A teleporter's removeStalePortalLocations failed", t);
             }
         });
+    }
+
+    private static void villages(ServerLevel level) {
+        if (!(WorldBridge1122.wrap(level) instanceof WorldServer world)) return;
+        try {
+            world.mcc$tickVillages();
+        } catch (Throwable t) {
+            if (failures++ < 3) LOG.warn("The villages of {} failed to tick", level.dimension().location(), t);
+        }
+    }
+
+    /**
+     * The dimension a mod's {@code recreatePlayerEntity(player, dimension, conqueredEnd)} makes the player anew in: the one it names; without such a world
+     * the player's own respawn dimension; where nobody respawns, the one its provider answers. (Read from 1.12.2's bytecode.)
+     */
+    static int respawnDimension(int asked, java.util.function.IntFunction<WorldProvider> providers, legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player) {
+        WorldProvider provider = providers.apply(asked);
+        if (provider == null) return player.getSpawnDimension();
+        return provider.canRespawnHere() ? asked : provider.getRespawnDimension(player);
+    }
+
+    public static ServerPlayer respawn(net.minecraft.server.MinecraftServer server, legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player, int dimension, boolean conqueredEnd) {
+        int id = respawnDimension(dimension, dim -> {
+            ServerLevel level = WorldBridge1122.levelOf(server, dim);
+            return level == null ? null : World.mcc$get$provider(WorldBridge1122.wrap(level));
+        }, player);
+        ServerLevel level = WorldBridge1122.levelOf(server, id);
+        return org.kylebeep.legacyconnector.core.AskedRespawn.respawn(server.getPlayerList(), player.mcc$serverPlayer(), conqueredEnd,
+                level != null ? level : server.overworld(), LegacySpawn1122::playerSpot);
     }
 
     /** The level each player died in, until they respawn (Forge 1.20.1's respawn event comes with the new player in the new level). */
@@ -49,6 +81,8 @@ public final class DimensionHooks1122 {
             if (died == null || died.dimension() == Level.OVERWORLD || !(WorldBridge1122.wrap(died) instanceof WorldServer ws)) return;
             WorldProvider provider = World.mcc$get$provider(ws);
             if (provider == null) return;
+            // another version's or a modern mod's dimension: the plain provider standing in for it has no say
+            if (org.kylebeep.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(died.dimension().location()) == null && provider.getClass().getName().startsWith("legacyconnector.")) return;
             ServerLevel target = died;
             if (!provider.canRespawnHere()) {
                 var player = EntityBridge1122.wrap(sp);
@@ -58,8 +92,11 @@ public final class DimensionHooks1122 {
             }
             // the layer already lands a death without a bed where vanilla put it; only a different answer moves the player
             if (target == sp.serverLevel()) return;
-            target.getChunk(target.getSharedSpawnPos());
-            net.minecraft.core.BlockPos spot = target.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, target.getSharedSpawnPos());
+            net.minecraft.core.BlockPos spot = LegacySpawn1122.playerSpot(target, sp);
+            if (spot == null) {
+                target.getChunk(target.getSharedSpawnPos());
+                spot = target.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, target.getSharedSpawnPos());
+            }
             Vec3 at = Vec3.atBottomCenterOf(spot);
             sp.teleportTo(target, at.x, at.y, at.z, target.getSharedSpawnAngle(), 0.0F);
         } catch (Throwable t) {

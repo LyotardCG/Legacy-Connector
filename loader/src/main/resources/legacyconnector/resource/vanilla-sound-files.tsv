@@ -1,0 +1,52 @@
+# Vanilla sound files (under assets/minecraft/sounds/, without .ogg) that 1.21.1 has under another name.
+#
+# Format: OLD<TAB>NEW. Read by LegacySoundFileNames at runtime. The pairs are the files with the same content hash in the asset index of the
+# last version that had the old name and in 1.21.1's (tools/compat/vanilla_sound_files.py); block/wooden_door/close4 is one of the four
+# closing sounds and has no identical successor.
+block/chest/close	block/chest/close1
+block/wooden_door/close	block/chest/close_locked
+block/wooden_door/close4	block/wooden_door/close1
+block/wooden_door/close5	block/wooden_door/close2
+block/wooden_door/close6	block/wooden_door/close3
+block/wooden_door/open	block/chest/open_locked
+block/wooden_door/open3	block/wooden_door/open1
+block/wooden_door/open4	block/wooden_door/open2
+mob/zombiepig/zpig1	mob/zombified_piglin/zpig1
+mob/zombiepig/zpig2	mob/zombified_piglin/zpig2
+mob/zombiepig/zpig3	mob/zombified_piglin/zpig3
+mob/zombiepig/zpig4	mob/zombified_piglin/zpig4
+mob/zombiepig/zpigangry1	mob/zombified_piglin/zpigangry1
+mob/zombiepig/zpigangry2	mob/zombified_piglin/zpigangry2
+mob/zombiepig/zpigangry3	mob/zombified_piglin/zpigangry3
+mob/zombiepig/zpigangry4	mob/zombified_piglin/zpigangry4
+mob/zombiepig/zpigdeath	mob/zombified_piglin/zpigdeath
+mob/zombiepig/zpighurt1	mob/zombified_piglin/zpighurt1
+mob/zombiepig/zpighurt2	mob/zombified_piglin/zpighurt2
+music/game/calm1	music/game/minecraft
+music/game/calm2	music/game/clark
+music/game/calm3	music/game/sweden
+music/game/creative/creative1	music/game/creative/biome_fest
+music/game/creative/creative2	music/game/creative/blind_spots
+music/game/creative/creative3	music/game/creative/haunt_muskie
+music/game/creative/creative4	music/game/creative/aria_math
+music/game/creative/creative5	music/game/creative/dreiton
+music/game/creative/creative6	music/game/creative/taswell
+music/game/end/credits	music/game/end/alpha
+music/game/end/end	music/game/end/the_end
+music/game/hal1	music/game/subwoofer_lullaby
+music/game/hal2	music/game/living_mice
+music/game/hal3	music/game/haggstrom
+music/game/hal4	music/game/danny
+music/game/nether/nether1	music/game/nether/concrete_halls
+music/game/nether/nether2	music/game/nether/dead_voxel
+music/game/nether/nether3	music/game/nether/warmth
+music/game/nether/nether4	music/game/nether/ballad_of_the_cats
+music/game/nuance1	music/game/key
+music/game/nuance2	music/game/oxygene
+music/game/piano1	music/game/dry_hands
+music/game/piano2	music/game/wet_hands
+music/game/piano3	music/game/mice_on_venus
+music/menu/menu1	music/menu/mutation
+music/menu/menu2	music/menu/moog_city_2
+music/menu/menu3	music/menu/beginning_2
+music/menu/menu4	music/menu/floating_trees

@@ -28,6 +28,8 @@ import org.objectweb.asm.tree.analysis.Frame;
  *   <li>unboxes before a cast to or {@code instanceof} test of a mod's own model data class, and boxes before a cast to the old interface;</li>
  *   <li>boxes the elements when a collection is copied into a new model data array ({@code list.toArray(new IModelData[0])}), and the value of every
  *       array store into a model data array ({@code new IModelData[] {own, other}}).</li>
+ *   <li>unboxes both sides of a {@code ==}/{@code !=} on model data: a mod asks whether it was handed its own instance ({@code data == INSTANCE}), and that
+ *       one arrives in a box.</li>
  * </ul>
  * The runtime classes are in {@code org.kylebeep.legacyconnector.v1_18_2.migrate}.
  */
@@ -68,6 +70,7 @@ final class ModelData1182Pass {
         for (MethodNode m : node.methods) {
             if (m.instructions == null || m.instructions.size() == 0) continue;
             n += boxArrayStores(node, m);
+            n += unboxComparisons(node, m);
             boolean returnsData = Type.getReturnType(m.desc).getDescriptor().equals(MD);
             for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof MethodInsnNode call) {
@@ -116,7 +119,7 @@ final class ModelData1182Pass {
                     m.instructions.insertBefore(insn, box());
                     n++;
                 } else if (insn instanceof TypeInsnNode t && (t.getOpcode() == Opcodes.CHECKCAST || t.getOpcode() == Opcodes.INSTANCEOF) && ownData(t.desc, h)) {
-                    m.instructions.insertBefore(insn, new MethodInsnNode(Opcodes.INVOKESTATIC, BOX, "unbox", "(Ljava/lang/Object;)Ljava/lang/Object;", false));
+                    m.instructions.insertBefore(insn, unbox());
                     n++;
                 }
             }
@@ -155,6 +158,40 @@ final class ModelData1182Pass {
         }
         for (AbstractInsnNode store : stores) m.instructions.insertBefore(store, box());
         return stores.size();
+    }
+
+    /** {@code a == b} and {@code a != b} where one side is a {@code ModelData}: the values inside the boxes are compared, as the old interface's were. */
+    private static int unboxComparisons(ClassNode owner, MethodNode m) {
+        boolean compares = false, touches = m.desc.contains(MD);
+        for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null && !(compares && touches); insn = insn.getNext()) {
+            compares |= insn.getOpcode() == Opcodes.IF_ACMPEQ || insn.getOpcode() == Opcodes.IF_ACMPNE;
+            touches |= insn instanceof TypeInsnNode t && t.desc.equals(MODEL_DATA) || insn instanceof MethodInsnNode c && c.desc.contains(MD)
+                    || insn instanceof FieldInsnNode f && f.desc.equals(MD);
+        }
+        if (!compares || !touches) return 0;
+        Frame<BasicValue>[] frames;
+        try {
+            frames = new Analyzer<>(new ExactReferences()).analyze(owner.name, m);
+        } catch (AnalyzerException | RuntimeException e) {
+            return 0;
+        }
+        int n = 0;
+        AbstractInsnNode[] insns = m.instructions.toArray();
+        for (int i = 0; i < insns.length; i++) {
+            if (insns[i].getOpcode() != Opcodes.IF_ACMPEQ && insns[i].getOpcode() != Opcodes.IF_ACMPNE || frames[i] == null) continue;
+            Frame<BasicValue> f = frames[i];
+            if (!isModelData(f.getStack(f.getStackSize() - 1)) && !isModelData(f.getStack(f.getStackSize() - 2))) continue;
+            // which side is which does not matter to the comparison
+            m.instructions.insertBefore(insns[i], unbox());
+            m.instructions.insertBefore(insns[i], new InsnNode(Opcodes.SWAP));
+            m.instructions.insertBefore(insns[i], unbox());
+            n++;
+        }
+        return n;
+    }
+
+    private static boolean isModelData(BasicValue v) {
+        return v.getType() != null && v.getType().getDescriptor().equals(MD);
     }
 
     /** {@link BasicInterpreter} keeping each reference's exact type (two different ones merge to a plain reference). */
@@ -203,6 +240,10 @@ final class ModelData1182Pass {
 
     private static MethodInsnNode box() {
         return new MethodInsnNode(Opcodes.INVOKESTATIC, BOX, "box", "(Ljava/lang/Object;)" + MD, false);
+    }
+
+    private static MethodInsnNode unbox() {
+        return new MethodInsnNode(Opcodes.INVOKESTATIC, BOX, "unbox", "(Ljava/lang/Object;)Ljava/lang/Object;", false);
     }
 
     /** {@code name} calling the class's {@code old} method, when the class declares only the old one. */

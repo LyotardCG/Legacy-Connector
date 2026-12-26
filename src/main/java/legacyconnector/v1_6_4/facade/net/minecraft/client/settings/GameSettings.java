@@ -39,4 +39,15 @@ public final class GameSettings {
     public static void mcc$set$soundVolume(legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings self, float volume) {
         self.setOptionFloatValue(legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings.Options.SOUND, volume);
     }
+
+    /** 1.0 to 1.6.4 {@code difficulty}: the current world's difficulty as a number (0 peaceful to 3 hard). */
+    public static int mcc$get$difficulty(legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings self) {
+        return legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings.mcc$get$difficulty(self).getDifficultyId();
+    }
+
+    /** Single player: the world's difficulty changes, as it did when the option was the setting. On a server it is the server's own. */
+    public static void mcc$set$difficulty(legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings self, int difficulty) {
+        legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings.mcc$set$difficulty(self,
+                legacyconnector.v1_7_10.net.minecraft.world.EnumDifficulty.getDifficultyEnum(difficulty));
+    }
 }

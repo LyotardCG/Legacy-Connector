@@ -75,7 +75,7 @@ public class LootPool {
             if (name == null || entries.isEmpty() || rolls.isEmpty() || bonus.isEmpty()) return java.util.Optional.empty();
             List<LootCondition> conditions = new ArrayList<>();
             for (var c : org.kylebeep.legacyconnector.v1_12_2.bridge.LootMetadata1122.conditions(modern))
-                conditions.add(new org.kylebeep.legacyconnector.v1_12_2.bridge.NativeLootCondition1122(c));
+                conditions.addAll(org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.conditionViews(c));
             return java.util.Optional.of(new LootPool(modern, entries.get(), conditions, rolls.get(), bonus.get(), name, detached));
         } catch (RuntimeException | LinkageError ex) {
             return java.util.Optional.empty();

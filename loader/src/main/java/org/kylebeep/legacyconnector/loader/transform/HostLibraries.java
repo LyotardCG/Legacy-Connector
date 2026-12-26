@@ -15,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
+import org.kylebeep.legacyconnector.loader.ArchiveBudget;
 
 /**
  * Class files of the libraries the host gives every mod once the game layer exists (MixinExtras, nested in NeoForge's own jar), for
@@ -98,11 +99,12 @@ final class HostLibraries {
         if (hostJar != null && !nestedIn.contains(hostJar)) nestedIn.add(hostJar);
         for (Path jar : nestedIn) {
             try (ZipFile zip = new ZipFile(jar.toFile())) {
+                ArchiveBudget budget = new ArchiveBudget();
                 for (var e = zip.entries(); e.hasMoreElements(); ) {
                     ZipEntry entry = e.nextElement();
                     if (!entry.getName().startsWith("META-INF/jarjar/") || !entry.getName().endsWith(".jar")) continue;
                     try (InputStream in = zip.getInputStream(entry)) {
-                        out.add(new Nested(in.readAllBytes()));
+                        out.add(new Nested(budget.read(in)));
                     }
                 }
             } catch (IOException | RuntimeException ignored) {
@@ -213,9 +215,10 @@ final class HostLibraries {
             Map<String, byte[]> map = entries;
             if (map == null) {
                 map = new ConcurrentHashMap<>();
+                ArchiveBudget budget = ArchiveBudget.inMemory();
                 try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(jar))) {
                     for (ZipEntry e; (e = in.getNextEntry()) != null; ) {
-                        if (e.getName().endsWith(".class")) map.put(e.getName(), in.readAllBytes());
+                        if (e.getName().endsWith(".class")) map.put(e.getName(), budget.read(in));
                     }
                 } catch (IOException ignored) {
                     // what was read so far

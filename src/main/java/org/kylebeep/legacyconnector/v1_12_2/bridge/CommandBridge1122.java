@@ -25,6 +25,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.text.TextFormatting;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import org.kylebeep.legacyconnector.core.worldgen.LegacySearches;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -103,7 +104,20 @@ public final class CommandBridge1122 {
             }
             OURS.add(name);
             dispatcher.register(literal(name, command));
+            org.kylebeep.legacyconnector.core.OldCommandHelp.add(dispatcher, name, src -> usage(command, src));
         }
+    }
+
+    /** The answer of 1.12.2's {@code /help <command>}: the command's {@code getUsage} as a usage error. */
+    static net.minecraft.network.chat.Component usage(ICommand command, CommandSourceStack source) {
+        Throwable told;
+        try {
+            told = new legacyconnector.v1_12_2.net.minecraft.command.WrongUsageException(command.getUsage(sender(source)));
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("Cannot read the usage of legacy command {}", command.getClass().getName(), e);
+            told = e;
+        }
+        return errorText(told).mcc$modern();
     }
 
     /** Attach a legacy handler beneath a native command; keep the native child if both have the same name. */
@@ -159,6 +173,7 @@ public final class CommandBridge1122 {
 
     private static boolean allowed(CommandSourceStack src, ICommand command) {
         try {
+            if (org.kylebeep.legacyconnector.core.permission.SourceRights.lessThanPlayer(src)) return command.checkPermission(MinecraftServer.mcc$instance(), new SourceSender(src));
             if (src.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
                 Boolean native_ = org.kylebeep.legacyconnector.core.permission.NativePermissions.query(player, nodeOf(command));
                 if (native_ != null) return native_;
@@ -169,7 +184,12 @@ public final class CommandBridge1122 {
         }
     }
 
+    /** 1.12 loaded the chunks a command read (a teleport command looks for the ground far away). */
     private static int run(CommandContext<CommandSourceStack> ctx, ICommand command, String[] args) {
+        return LegacySearches.request(LegacySearches.asker(ctx.getSource()), () -> execute(ctx, command, args));
+    }
+
+    private static int execute(CommandContext<CommandSourceStack> ctx, ICommand command, String[] args) {
         ICommandSender sender = sender(ctx.getSource());
         var lock = org.kylebeep.legacyconnector.core.LegacyModLocks.of(command);
         lock.lock();

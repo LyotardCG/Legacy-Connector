@@ -13,6 +13,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Calls on Java objects from translated scripts: {@code mods.*} add-on classes ({@code @ZenMethod}, {@code @ZenGetter} and
@@ -304,7 +305,7 @@ final class JavaMembers {
 
     private static List<Method> methods(Class<?> type) {
         try {
-            return Arrays.asList(type.getMethods());
+            return Arrays.asList(Declared.publicMethods(type));
         } catch (RuntimeException | LinkageError e) {
             return List.of();
         }

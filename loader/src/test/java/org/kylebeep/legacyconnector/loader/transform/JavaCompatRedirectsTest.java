@@ -56,6 +56,16 @@ class JavaCompatRedirectsTest implements Opcodes {
     }
 
     @Test
+    void redirectsGuavasDroppedCloseQuietly() {
+        ClassNode n = node("t/Close");
+        MethodNode m = method(n, "x", "(Ljava/io/Closeable;)V");
+        m.instructions.add(new org.objectweb.asm.tree.VarInsnNode(ALOAD, 0));
+        m.instructions.add(new MethodInsnNode(INVOKESTATIC, "com/google/common/io/Closeables", "closeQuietly", "(Ljava/io/Closeable;)V", false));
+        JavaCompatRedirects.apply(n);
+        assertTrue(insns(m).contains(op(INVOKESTATIC, COMPAT + "GuavaCompat.closeQuietly(Ljava/io/Closeable;)V")), insns(m).toString());
+    }
+
+    @Test
     void redirectsUuidParsingForLegacyCode() {
         ClassNode n = node("t/Uuid");
         MethodNode m = method(n, "f", "(Ljava/lang/String;)Ljava/util/UUID;");
@@ -554,5 +564,69 @@ class JavaCompatRedirectsTest implements Opcodes {
         m.visitInsn(RETURN);
         assertEquals(0, JavaCompatRedirects.apply(n));
         assertEquals(List.of(op(RETURN, "")), insns(m));
+    }
+
+    private static String redirectedCall(int opcode, String owner, String name, String desc) {
+        ClassNode n = node("t/Lib");
+        MethodNode m = method(n, "f", "()V");
+        m.visitMethodInsn(opcode, owner, name, desc, opcode == INVOKEINTERFACE);
+        assertEquals(1, JavaCompatRedirects.apply(n), owner + "." + name);
+        return insns(m).get(0);
+    }
+
+    @Test
+    void removedLibraryMethodsReachTheirReplacements() {
+        assertEquals(op(INVOKESTATIC, "org/lwjgl/system/MemoryUtil.memFree(Ljava/nio/Buffer;)V"),
+                redirectedCall(INVOKESTATIC, "org/lwjgl/system/MemoryUtil", "memFree", "(Ljava/nio/ByteBuffer;)V"));
+        assertEquals(op(INVOKEVIRTUAL, "com/google/common/net/HostAndPort.getHost()Ljava/lang/String;"),
+                redirectedCall(INVOKEVIRTUAL, "com/google/common/net/HostAndPort", "getHostText", "()Ljava/lang/String;"));
+        assertEquals(op(INVOKESTATIC, COMPAT + "GuavaCompat.closeQuietly(Ljava/io/Closeable;)V"),
+                redirectedCall(INVOKESTATIC, "com/google/common/io/Closeables", "closeQuietly", "(Ljava/io/Closeable;)V"));
+        String w = "Lcom/sun/jna/platform/win32/";
+        assertEquals(op(INVOKESTATIC, COMPAT + "JnaCompat.CallNextHookEx(" + w + "User32;" + w + "WinUser$HHOOK;I" + w + "WinDef$WPARAM;Lcom/sun/jna/Pointer;)"
+                        + w + "WinDef$LRESULT;"),
+                redirectedCall(INVOKEINTERFACE, "com/sun/jna/platform/win32/User32", "CallNextHookEx",
+                        "(" + w + "WinUser$HHOOK;I" + w + "WinDef$WPARAM;Lcom/sun/jna/Pointer;)" + w + "WinDef$LRESULT;"));
+    }
+
+    @Test
+    void oldMixinPlatformCallsGoToTheRegistrationHelper() {
+        String helper = "org/kylebeep/legacyconnector/mixinplugin/LegacyMixinRegistration.";
+        String platform = "org/spongepowered/asm/launch/platform/";
+        assertEquals(op(INVOKESTATIC, helper + "getProperty(Ljava/lang/String;)Ljava/lang/Object;"),
+                redirectedCall(INVOKESTATIC, "org/spongepowered/asm/launch/GlobalProperties", "get", "(Ljava/lang/String;)Ljava/lang/Object;"));
+        assertEquals(op(INVOKESTATIC, helper + "addContainer(L" + platform + "MixinPlatformManager;Ljava/net/URI;)L" + platform + "MixinContainer;"),
+                redirectedCall(INVOKEVIRTUAL, platform + "MixinPlatformManager", "addContainer", "(Ljava/net/URI;)L" + platform + "MixinContainer;"));
+    }
+
+    @Test
+    void gsonLinkedTreeMapIsBuiltByAFactoryAndPointerSizeMoves() {
+        ClassNode n = node("t/Gson");
+        MethodNode m = method(n, "f", "(Ljava/util/Comparator;)Ljava/lang/Object;");
+        m.visitFieldInsn(GETSTATIC, "com/sun/jna/Pointer", "SIZE", "I");
+        m.visitInsn(POP);
+        m.visitTypeInsn(NEW, "com/google/gson/internal/LinkedTreeMap");
+        m.visitInsn(DUP);
+        m.visitVarInsn(ALOAD, 0);
+        m.visitMethodInsn(INVOKESPECIAL, "com/google/gson/internal/LinkedTreeMap", "<init>", "(Ljava/util/Comparator;)V", false);
+        m.visitInsn(ARETURN);
+        assertEquals(2, JavaCompatRedirects.apply(n));
+        assertEquals(List.of(op(GETSTATIC, "com/sun/jna/Native.POINTER_SIZE"), op(POP, ""), op(ALOAD, ""),
+                op(INVOKESTATIC, COMPAT + "LibraryCompat.linkedTreeMap(Ljava/util/Comparator;)Lcom/google/gson/internal/LinkedTreeMap;"), op(ARETURN, "")), insns(m));
+    }
+
+    @Test
+    void deletingAFolderAsksWhetherItIsADimensions() {
+        ClassNode n = node("mod/Files");
+        MethodNode m = method(n, "wipe", "(Ljava/io/File;)V");
+        for (String name : List.of("cleanDirectory", "deleteDirectory", "forceDelete")) {
+            m.instructions.add(new MethodInsnNode(INVOKESTATIC, "org/apache/commons/io/FileUtils", name, "(Ljava/io/File;)V", false));
+        }
+        m.instructions.add(new MethodInsnNode(INVOKESTATIC, "org/apache/commons/io/FileUtils", "deleteQuietly", "(Ljava/io/File;)Z", false));
+        m.instructions.add(new MethodInsnNode(INVOKESTATIC, "org/apache/commons/io/FileUtils", "readFileToString", "(Ljava/io/File;)Ljava/lang/String;", false));
+        assertEquals(4, JavaCompatRedirects.apply(n));
+        String folders = "184 org/kylebeep/legacyconnector/core/DimensionFolders.";
+        assertEquals(List.of(folders + "cleanDirectory(Ljava/io/File;)V", folders + "deleteDirectory(Ljava/io/File;)V", folders + "forceDelete(Ljava/io/File;)V",
+                folders + "deleteQuietly(Ljava/io/File;)Z", "184 org/apache/commons/io/FileUtils.readFileToString(Ljava/io/File;)Ljava/lang/String;"), insns(m));
     }
 }

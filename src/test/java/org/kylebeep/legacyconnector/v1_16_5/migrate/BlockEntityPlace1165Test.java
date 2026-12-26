@@ -1,10 +1,13 @@
 package org.kylebeep.legacyconnector.v1_16_5.migrate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -47,6 +50,24 @@ class BlockEntityPlace1165Test {
         BlockEntity be = BlockEntity1165.create(BlockEntityType.CHEST);
         assertEquals(BlockPos.ZERO, be.getBlockPos());
         assertSame(Blocks.CHEST, be.getBlockState().getBlock());
+    }
+
+    /** A block of the mod that its type forgot to list keeps its own state; the constructor then adds the block to the type. */
+    @Test
+    void aModsBlockTheTypeForgotKeepsItsState() {
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        assertTrue(BlockEntity1165.holds(BlockEntityType.CHEST, stone, Set.of("minecraft")), "a block of an in-place mod");
+        assertFalse(BlockEntity1165.holds(BlockEntityType.CHEST, stone, Set.of("other")), "any other block");
+        assertTrue(BlockEntity1165.holds(BlockEntityType.CHEST, Blocks.CHEST.defaultBlockState(), Set.of()), "a listed block");
+    }
+
+    /** 1.14's to 1.16's tick asked the type's list (1.13.2's types had none), 1.21.1's asks it too but the layer has added the block: only these versions' mods are held back. */
+    @Test
+    void theVersionsWhoseUnlistedBlocksNeverTicked() {
+        for (String v : List.of("1.14.4", "1.15.2", "1.16.5")) assertTrue(BlockEntity1165.askedOnTick(v), v);
+        for (String v : List.of("1.13.2", "1.17.1", "1.18.2", "1.20.1")) assertFalse(BlockEntity1165.askedOnTick(v), v);
+        assertFalse(BlockEntity1165.askedOnTick(null), "no in-place mod");
+        assertFalse(BlockEntity1165.neverTicked(BlockEntityType.CHEST, Blocks.CHEST.defaultBlockState()), "a listed block");
     }
 
     @Test

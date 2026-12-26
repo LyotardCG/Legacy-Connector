@@ -49,6 +49,25 @@ class BugReportBundleTest {
     }
 
     @Test
+    void masksServerAddressesAndKeepsVersions() {
+        String out = redactor.redact("Connecting to play.example.org, 25565\nSteve[/203.0.113.7:50321] logged in\nStarting Minecraft server on 198.51.100.4:25565"
+                + "\njava.net.UnknownHostException: mc.example.net\n--quickPlayMultiplayer my.example.com:1234\n[/[2001:db8:0:0:0:0:0:1]:50321]"
+                + "\nForgeMultipart-1.12.2-2.6.2.83-universal.jar version 2.6.2.83\n[12:34:56] [main/INFO]: ok\nlocal 127.0.0.1:25565");
+        for (String s : new String[] {"example", "203.0.113.7", "198.51.100.4", "2001:db8"}) assertFalse(out.contains(s), out);
+        assertTrue(out.contains("ForgeMultipart-1.12.2-2.6.2.83-universal.jar version 2.6.2.83"), out);
+        assertTrue(out.contains("[12:34:56] [main/INFO]: ok"), out);
+        assertTrue(out.contains("127.0.0.1:25565"), out);
+    }
+
+    @Test
+    void onlyKnownLaunchArgumentsAreShown() {
+        String out = BugReportBundle.jvmArguments(List.of("-Xmx8G", "-XX:+UseG1GC", "-Dlegacyconnector.debug=true", "-Dfile.encoding=UTF-8", "--add-opens=java.base/java.lang=ALL-UNNAMED",
+                "-Dhttp.proxyPassword=hunter2", "-javaagent:/opt/agent.jar=key", "-XX:HeapDumpPath=/srv/private", "-XX:OnOutOfMemoryError=mail me", "-Dsome.token=abc"));
+        assertEquals("-Xmx8G -XX:+UseG1GC -Dlegacyconnector.debug=true -Dfile.encoding=UTF-8 --add-opens=java.base/java.lang=ALL-UNNAMED (5 more not shown)", out);
+        assertEquals("(1 more not shown)", BugReportBundle.jvmArguments(List.of("-Dx=y")));
+    }
+
+    @Test
     void largeFileKeepsHeadAndTail() throws IOException {
         Path f = tmp.resolve("big.log");
         StringBuilder sb = new StringBuilder("HEAD-MARK\n");

@@ -64,14 +64,12 @@ R	net/minecraft/entity/Entity	playStepSound	(IIII)V	static	legacyconnector/v1_6_
 M	net/minecraft/entity/EntityLiving	setLastAttackingEntity	(Lnet/minecraft/entity/Entity;)V	setLastAttacker
 R	net/minecraft/entity/Entity	dropItemWithOffset	(IIF)Lnet/minecraft/entity/item/EntityItem;	static	legacyconnector/v1_6_4/forward/Forward152Calls	dropItemWithOffset	(Lnet/minecraft/entity/Entity;IIF)Lnet/minecraft/entity/item/EntityItem;
 M	net/minecraft/entity/EntityLiving	func_82162_bC	()V	addRandomArmor
-F	net/minecraft/block/BlockFluid	theIcon	field_149806_a
 G	net/minecraft/block/BlockLog	woodType	[Ljava/lang/String;	sfield	net/minecraft/block/BlockOldLog	field_150168_M
 R	net/minecraft/block/Block	idPicked	(Lnet/minecraft/world/World;III)I	static	legacyconnector/v1_6_4/forward/Forward152Calls	idPicked	(Lnet/minecraft/block/Block;Lnet/minecraft/world/World;III)I
 R	net/minecraft/block/BlockChest	isOcelotBlockingChest	(Lnet/minecraft/world/World;III)Z	static	legacyconnector/v1_6_4/forward/Forward152Calls	isOcelotBlockingChest	(Lnet/minecraft/block/BlockChest;Lnet/minecraft/world/World;III)Z
 R	net/minecraft/block/BlockFlowerPot	getMetaForPlant	(Lnet/minecraft/item/ItemStack;)I	static	legacyconnector/v1_6_4/forward/Forward152Calls	getMetaForPlant	(Lnet/minecraft/block/BlockFlowerPot;Lnet/minecraft/item/ItemStack;)I
 R	net/minecraft/block/BlockSapling	checkFlowerChange	(Lnet/minecraft/world/World;III)V	static	legacyconnector/v1_6_4/forward/Forward152Calls	checkFlowerChange	(Lnet/minecraft/block/Block;Lnet/minecraft/world/World;III)V
 R	net/minecraft/client/Minecraft	getOs	()Lnet/minecraft/util/Util$EnumOS;	static	legacyconnector/v1_6_4/forward/Forward152Calls	getOs	()Lnet/minecraft/util/Util$EnumOS;
-M	net/minecraft/client/gui/inventory/GuiContainer	func_85041_a	(IIIJ)V	mouseClickMove
 M	net/minecraft/client/gui/inventory/GuiContainerCreative	func_74230_h	()I	func_147056_g
 R	net/minecraft/client/particle/EffectRenderer	addBlockDestroyEffects	(IIIII)V	static	legacyconnector/v1_6_4/forward/Forward152Calls	addBlockDestroyEffects	(Lnet/minecraft/client/particle/EffectRenderer;IIIII)V
 M	net/minecraft/client/renderer/RenderBlocks	renderBlockFluids	(Lnet/minecraft/block/Block;III)Z	renderBlockLiquid
@@ -112,7 +110,7 @@ R	cpw/mods/fml/common/ObfuscationReflectionHelper	setPrivateValue	(Ljava/lang/Cl
 G	net/minecraft/block/BlockLeaves	LEAF_TYPES	[Ljava/lang/String;	sfield	legacyconnector/v1_6_4/forward/Forward152	LEAF_TYPES
 G	cpw/mods/fml/common/ObfuscationReflectionHelper	obfuscation	Z	sfield	legacyconnector/v1_6_4/forward/Forward152	OBFUSCATION
 # names the 1.5.2 game had under its SRG ids and 1.7.10 gives readable names
-M	net/minecraft/world/Explosion	func_94613_c	()Lnet/minecraft/entity/EntityLivingBase;	getExplosivePlacedBy
+M	net/minecraft/world/Explosion	func_94613_c	()Lnet/minecraft/entity/EntityLiving;	getExplosivePlacedBy
 M	net/minecraft/tileentity/TileEntity	func_85027_a	(Lnet/minecraft/crash/CrashReportCategory;)V	addInfoToCrashReport
 M	net/minecraft/tileentity/TileEntityChest	func_98041_l	()I	getChestType
 M	net/minecraft/command/CommandBase	func_82359_c	(Lnet/minecraft/command/ICommandSender;Ljava/lang/String;)Lnet/minecraft/entity/player/EntityPlayerMP;	getPlayer
@@ -140,3 +138,17 @@ R	net/minecraft/inventory/Slot	setBackgroundIconTexture	(Ljava/lang/String;)V	st
 R	net/minecraft/inventory/Slot	getBackgroundIconTexture	()Ljava/lang/String;	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	slotBackgroundIconTexture	(Lnet/minecraft/inventory/Slot;)Ljava/lang/String;
 G	net/minecraft/inventory/Slot	texture	Ljava/lang/String;	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	slotBackgroundIconTexture	(Lnet/minecraft/inventory/Slot;)Ljava/lang/String;
 S	net/minecraft/inventory/Slot	texture	Ljava/lang/String;	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	setSlotBackgroundIconTexture	(Lnet/minecraft/inventory/Slot;Ljava/lang/String;)V
+# a mob's melee damage was a method up to 1.5.2 (1.6 made it the attack damage attribute); the shim's EntityMob asks it and sets the attribute
+M	net/minecraft/entity/monster/EntityMob	getAttackStrength	(Lnet/minecraft/entity/Entity;)I	mcc$legacyAttackStrength
+# names of 1.4.7 and 1.5.2 without a pair (stand-in report, 2026-12-23)
+# the portal timer of the client player and Entity's portal counter were both called timeInPortal; the nearer one keeps the name
+F	net/minecraft/client/entity/EntityPlayerSP	timeInPortal	timeInPortal
+F	net/minecraft/block/BlockChest	isTrapped	field_149956_a
+M	net/minecraft/client/gui/GuiScreen	func_85041_a	(IIIJ)V	mouseClickMove
+M	net/minecraft/entity/EntityLiving	getLastAttackingEntity	()Lnet/minecraft/entity/EntityLiving;	getLastAttacker
+# the damage of a tool was an int up to 1.5.2
+G	net/minecraft/item/ItemTool	damageVsEntity	I	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	toolDamageVsEntity	(Lnet/minecraft/item/ItemTool;)I
+S	net/minecraft/item/ItemTool	damageVsEntity	I	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	setToolDamageVsEntity	(Lnet/minecraft/item/ItemTool;I)V
+# the icon of a liquid and of the wire by 1.5's texture names
+R	net/minecraft/block/BlockLiquid	func_94424_b	(Ljava/lang/String;)Lnet/minecraft/util/IIcon;	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	liquidIcon	(Ljava/lang/String;)Lnet/minecraft/util/IIcon;
+R	net/minecraft/block/BlockRedstoneWire	func_94409_b	(Ljava/lang/String;)Lnet/minecraft/util/IIcon;	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	redstoneWireIcon	(Ljava/lang/String;)Lnet/minecraft/util/IIcon;

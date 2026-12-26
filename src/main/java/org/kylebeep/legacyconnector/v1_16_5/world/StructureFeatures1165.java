@@ -90,6 +90,8 @@ public final class StructureFeatures1165 {
     private static final Map<Object, ResourceLocation> STRUCTURE_OF = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
     /** 1.21.1 structure id -> biomes mods added it to. */
     private static final Map<ResourceLocation, Set<ResourceLocation>> BIOMES = new LinkedHashMap<>();
+    /** The same for biomes that get their id later. */
+    private static final java.util.List<Map.Entry<ResourceLocation, Supplier<ResourceLocation>>> UNNAMED = new java.util.ArrayList<>();
     private static volatile boolean packBuilt;
     private static volatile boolean lateNoted;
     private static boolean contributing;
@@ -119,6 +121,11 @@ public final class StructureFeatures1165 {
         return configured == null ? null : STRUCTURE_OF.get(configured);
     }
 
+    /** {@code configured} is the vanilla structure {@code structure}: a mod configured a vanilla feature with one of vanilla's own configurations. */
+    public static void standsFor(ConfiguredStructureFeature1171<?> configured, ResourceLocation structure) {
+        STRUCTURE_OF.put(configured, structure);
+    }
+
     /** The 1.16 constant that stands for a vanilla 1.21.1 structure (the first constant of that structure), or null. */
     public static ConfiguredStructureFeature1171<?> constantFor(ResourceLocation structure) {
         for (Map.Entry<String, Object[]> e : NAMES.entrySet()) {
@@ -136,6 +143,16 @@ public final class StructureFeatures1165 {
                     + " structure's biome tag", structure, biome);
         }
         BIOMES.computeIfAbsent(structure, k -> new LinkedHashSet<>()).add(biome);
+        contribute();
+    }
+
+    /** As {@link #addBiome(ResourceLocation, ResourceLocation)} for a biome that has no id yet (1.15 filled a biome in its constructor): it is asked when the pack is built. */
+    public static synchronized void addBiome(ResourceLocation structure, Supplier<ResourceLocation> biome) {
+        UNNAMED.add(Map.entry(structure, biome));
+        contribute();
+    }
+
+    private static void contribute() {
         if (!contributing) {
             contributing = true;
             GeneratedPack.addContributor((type, out) -> {
@@ -145,6 +162,10 @@ public final class StructureFeatures1165 {
     }
 
     private static synchronized void files(Map<String, Supplier<byte[]>> out) {
+        for (Map.Entry<ResourceLocation, Supplier<ResourceLocation>> e : UNNAMED) {
+            ResourceLocation biome = e.getValue().get();
+            if (biome != null) BIOMES.computeIfAbsent(e.getKey(), k -> new LinkedHashSet<>()).add(biome);
+        }
         packBuilt = true;
         HolderLookup.RegistryLookup<Structure> structures;
         try {

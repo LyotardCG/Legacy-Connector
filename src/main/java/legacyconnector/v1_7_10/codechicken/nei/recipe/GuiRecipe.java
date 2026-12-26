@@ -1,5 +1,6 @@
 package legacyconnector.v1_7_10.codechicken.nei.recipe;
 
+import legacyconnector.v1_7_10.codechicken.nei.api.IGuiContainerOverlay;
 import legacyconnector.v1_7_10.codechicken.nei.forge.IContainerClientSide;
 import legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainer;
 
@@ -9,7 +10,7 @@ import legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainer;
  * screen's {@code width}, {@code xSize}, {@code height} and {@code ySize} to turn the mouse into the screen's frame. The layer's JEI
  * category hands them a stand-in that holds the recipe's own frame ({@link #getRecipePosition} is the recipe's origin).
  */
-public abstract class GuiRecipe extends GuiContainer implements IContainerClientSide {
+public abstract class GuiRecipe extends GuiContainer implements IContainerClientSide, IGuiContainerOverlay {
     protected GuiRecipe() {
         super(null);
     }
@@ -18,7 +19,7 @@ public abstract class GuiRecipe extends GuiContainer implements IContainerClient
     protected GuiRecipe(GuiContainer prevgui) {
         super(null);
         this.prevGui = prevgui;
-        this.firstGui = prevgui;
+        this.firstGui = prevgui instanceof IGuiContainerOverlay over ? over.getFirstScreen() : prevgui;
     }
 
     /** The recipe handlers of the open screen (there is no NEI recipe screen under JEI: the stand-in lists the one handler it is for). */
@@ -29,6 +30,7 @@ public abstract class GuiRecipe extends GuiContainer implements IContainerClient
     public GuiContainer firstGui;
     public GuiContainer prevGui;
 
+    @Override
     public GuiContainer getFirstScreen() {
         return firstGui;
     }

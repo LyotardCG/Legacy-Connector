@@ -32,13 +32,13 @@ public class CommandTime extends CommandBase {
                 if (args[1].equals("day")) time = 0;
                 else if (args[1].equals("night")) time = 12500;
                 else time = parseIntWithMin(sender, args[1], 0);
-                func_71552_a(sender, time);
+                setTime(sender, time);
                 func_152373_a(sender, this, "commands.time.set", time);
                 return;
             }
             if (args[0].equals("add")) {
                 int time = parseIntWithMin(sender, args[1], 0);
-                func_71553_b(sender, time);
+                addTime(sender, time);
                 func_152373_a(sender, this, "commands.time.added", time);
                 return;
             }
@@ -53,14 +53,24 @@ public class CommandTime extends CommandBase {
     }
 
     /** Sets the time of every world. */
-    protected void func_71552_a(ICommandSender sender, int time) {
+    protected void setTime(ICommandSender sender, int time) {
         WorldServer[] worlds = MinecraftServer.mcc$get$worldServers(MinecraftServer.getServer());
         for (WorldServer world : worlds) world.setWorldTime(time);
     }
 
     /** Advances the time of every world. */
-    protected void func_71553_b(ICommandSender sender, int time) {
+    protected void addTime(ICommandSender sender, int time) {
         WorldServer[] worlds = MinecraftServer.mcc$get$worldServers(MinecraftServer.getServer());
         for (WorldServer world : worlds) world.setWorldTime(world.getWorldTime() + time);
+    }
+
+    /** The SRG name of {@link #setTime}. */
+    protected void func_71552_a(ICommandSender sender, int time) {
+        setTime(sender, time);
+    }
+
+    /** The SRG name of {@link #addTime}. */
+    protected void func_71553_b(ICommandSender sender, int time) {
+        addTime(sender, time);
     }
 }

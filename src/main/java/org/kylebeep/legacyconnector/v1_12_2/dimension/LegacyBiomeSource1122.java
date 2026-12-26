@@ -141,6 +141,8 @@ public class LegacyBiomeSource1122 extends BiomeSource {
         try {
             synchronized (p) { // legacy layers and their cache keep per-call state
                 biome = p.getBiome(new BlockPos((qx << 2) + 2, 0, (qz << 2) + 2));
+                // 1.12.2's world tick did this; here the generator's threads fill the cache under this lock (it looks at the clock itself)
+                p.cleanupCache();
             }
         } catch (RuntimeException | LinkageError e) {
             int n = FAILURES.incrementAndGet();
@@ -155,5 +157,57 @@ public class LegacyBiomeSource1122 extends BiomeSource {
         if (columns.size() >= CACHE_LIMIT) columns.clear();
         columns.put(key, h);
         return h;
+    }
+
+    /** The exact biomes of one chunk column, filled as they are asked for. */
+    private record ExactColumn(long key, legacyconnector.v1_12_2.net.minecraft.world.biome.Biome[] biomes) {}
+
+    private static final int EXACT_SLOTS = 4096;
+    /** One slot per chunk position, a newer chunk replaces an older one. */
+    private final java.util.concurrent.atomic.AtomicReferenceArray<ExactColumn> exact = new java.util.concurrent.atomic.AtomicReferenceArray<>(EXACT_SLOTS);
+
+    /**
+     * The provider's biome of one block column, as 1.12 had it (chunks kept a biome per column, and {@code World.getBiome} asked the provider where no
+     * chunk was); the modern source knows one biome per 4x4 columns only. Null when the provider cannot be asked. Its answer at a column is fixed, so
+     * the first one stands, and only it takes the provider's lock.
+     */
+    public legacyconnector.v1_12_2.net.minecraft.world.biome.Biome exactLegacy(int blockX, int blockZ) {
+        long key = ((long) (blockX >> 4) << 32) | ((blockZ >> 4) & 0xFFFFFFFFL);
+        int slot = (int) (key * 0x9E3779B97F4A7C15L >>> 52) & (EXACT_SLOTS - 1), cell = (blockZ & 15) << 4 | (blockX & 15);
+        ExactColumn column = exact.get(slot);
+        if (column != null && column.key == key && column.biomes[cell] != null) return column.biomes[cell];
+        BiomeProvider p = provider();
+        if (p == null || p.mcc$asksItsWorld() || ASKING.get() != null) return null;
+        legacyconnector.v1_12_2.net.minecraft.world.biome.Biome biome;
+        ASKING.set(Boolean.TRUE);
+        try {
+            synchronized (p) {
+                biome = p.getBiome(new BlockPos(blockX, 0, blockZ));
+            }
+        } catch (RuntimeException | LinkageError e) {
+            return null; // the modern source says it (getNoiseBiome)
+        } finally {
+            ASKING.remove();
+        }
+        if (biome == null) return null;
+        if (column == null || column.key != key) exact.set(slot, column = new ExactColumn(key, new legacyconnector.v1_12_2.net.minecraft.world.biome.Biome[256]));
+        column.biomes[cell] = biome;
+        return biome;
+    }
+
+    /**
+     * The biome of a column of a chunk that exists, in a dimension whose biomes a 1.12.2 provider makes: 1.12's chunks kept one per column. {@code cell}
+     * is what the modern chunk has there; one that a mod changed since it was made ({@code ChunkBiomes1122}) stands: null, as in every other dimension.
+     */
+    public static legacyconnector.v1_12_2.net.minecraft.world.biome.Biome exact(net.minecraft.server.level.ServerLevel level, Holder<Biome> cell, int blockX, int blockZ) {
+        LegacyBiomeSource1122 source = of(level);
+        return source != null && cell.equals(source.getNoiseBiome(blockX >> 2, 0, blockZ >> 2, null)) ? source.exactLegacy(blockX, blockZ) : null;
+    }
+
+    /** The source of a level whose biomes a 1.12.2 provider makes, or null. */
+    public static LegacyBiomeSource1122 of(net.minecraft.server.level.ServerLevel level) {
+        BiomeSource source = level.getChunkSource().getGenerator().getBiomeSource();
+        if (source instanceof SwitchBiomeSource1122 s) return SwitchGenerator1122.replacesTerrain() ? s.legacy : null;
+        return source instanceof LegacyBiomeSource1122 legacy ? legacy : null;
     }
 }

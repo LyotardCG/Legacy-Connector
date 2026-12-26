@@ -1,7 +1,12 @@
 package org.kylebeep.legacyconnector.v1_18_2.migrate;
 
+import net.minecraft.core.Holder;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201;
 
 /**
  * 1.18.2's {@code AbstractHorse.generateRandomMaxHealth()}, {@code generateRandomJumpStrength()} and {@code generateRandomSpeed()}: instance methods on the
@@ -35,5 +40,39 @@ public final class Horses1182 {
 
     public static double generateRandomSpeed(AbstractHorse horse, RandomSource r) {
         return (0.45F + r.nextDouble() * 0.3 + r.nextDouble() * 0.3 + r.nextDouble() * 0.3) * 0.25;
+    }
+
+    /**
+     * {@code parent.setOffspringAttributes(mate, foal)} up to 1.19.2: each of the foal's health, jump strength and speed is the mean of both parents' and a
+     * fresh roll of the parent, so a mod's horse that rolls its own stats passes them on. 1.19.4 spreads the parents' mean within the bounds of the game's
+     * horses instead and asks no roll.
+     */
+    public static void setOffspringAttributes(AbstractHorse parent, AgeableMob mate, AbstractHorse foal) {
+        inherit(parent, mate, foal, Attributes.MAX_HEALTH, ownRoll(parent, "generateRandomMaxHealth", float.class, () -> generateRandomMaxHealth(parent)));
+        inherit(parent, mate, foal, Attributes.JUMP_STRENGTH, ownRoll(parent, "generateRandomJumpStrength", double.class, () -> generateRandomJumpStrength(parent)));
+        inherit(parent, mate, foal, Attributes.MOVEMENT_SPEED, ownRoll(parent, "generateRandomSpeed", double.class, () -> generateRandomSpeed(parent)));
+    }
+
+    private static void inherit(AbstractHorse parent, AgeableMob mate, AbstractHorse foal, Holder<Attribute> attribute, double roll) {
+        foal.getAttribute(attribute).setBaseValue(mean(parent.getAttributeBaseValue(attribute), mate.getAttributeBaseValue(attribute), roll));
+    }
+
+    static double mean(double parent, double mate, double roll) {
+        return (parent + mate + roll) / 3.0;
+    }
+
+    /** The roll of the mod class's own method, else the game's old one. */
+    private static double ownRoll(AbstractHorse horse, String name, Class<?> returns, java.util.function.DoubleSupplier game) {
+        java.lang.invoke.MethodHandle own = ownRollMethod(horse.getClass(), name, returns);
+        if (own == null) return game.getAsDouble();
+        Object roll = own.type().parameterCount() == 2 ? OwnMethods1201.invoke(own, horse, horse.getRandom()) : OwnMethods1201.invoke(own, horse);
+        return ((Number) roll).doubleValue();
+    }
+
+    /** A mod horse class's own roll method (1.19: takes a random; 1.18.2: no argument), or null. */
+    static java.lang.invoke.MethodHandle ownRollMethod(Class<?> horse, String name, Class<?> returns) {
+        OwnMethods1201.Own own = OwnMethods1201.nearest(horse, OwnMethods1201::belowTheGame, name, returns, RandomSource.class);
+        if (own == null) own = OwnMethods1201.nearest(horse, OwnMethods1201::belowTheGame, name, returns);
+        return own == null ? null : own.handle();
     }
 }

@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,6 +35,46 @@ public final class EntityBridge1122 {
 
     private EntityBridge1122() {}
 
+    /** The mod classes among the views of entities that host nothing (see {@link #wanted}). */
+    private static final org.kylebeep.legacyconnector.core.EntityViewSearch.OwnViews OWN_VIEWS = new org.kylebeep.legacyconnector.core.EntityViewSearch.OwnViews();
+
+    private static void remember(net.minecraft.world.entity.Entity modern, Entity view) {
+        if (!(modern instanceof org.kylebeep.legacyconnector.v1_12_2.entity.Host1122)) OWN_VIEWS.note(view.getClass());
+        ENTITIES.put(modern, view);
+    }
+
+    /** Hosts and views for {@link org.kylebeep.legacyconnector.core.EntityViewSearch}. */
+    public static final org.kylebeep.legacyconnector.core.EntityViewSearch.Views<net.minecraft.world.entity.Entity, Entity> SEARCH =
+            new org.kylebeep.legacyconnector.core.EntityViewSearch.Views<>() {
+                @Override
+                public Entity hosted(net.minecraft.world.entity.Entity modern) {
+                    return modern instanceof org.kylebeep.legacyconnector.v1_12_2.entity.Host1122 h ? h.mcc$legacy() : null;
+                }
+
+                @Override
+                public Entity view(net.minecraft.world.entity.Entity modern) {
+                    return wrap(modern);
+                }
+            };
+
+    /** Which entities that host nothing can have a view of the legacy class {@code type}. */
+    public static org.kylebeep.legacyconnector.core.EntityViewSearch.Wanted wanted(Class<?> type) {
+        boolean player = legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.class.isAssignableFrom(type);
+        // a swapped class is only known once its view is made: players always, other entities when a coremod swapped one
+        boolean hostsOnly = !player && !org.kylebeep.legacyconnector.core.swap.ClassSwaps.NON_PLAYER && OWN_VIEWS.none(type);
+        return new org.kylebeep.legacyconnector.core.EntityViewSearch.Wanted(player ? net.minecraft.world.entity.player.Player.class : modernBase(type), hostsOnly);
+    }
+
+    /**
+     * The modern class every entity has that is, or whose view is, of the legacy class {@code type}: living entities are hosted by mobs, items by
+     * item entities ({@code Hosts1122.kindOf}). The level keeps its entities by class, so a search asks it for these only.
+     */
+    public static Class<? extends net.minecraft.world.entity.Entity> modernBase(Class<?> type) {
+        if (legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase.class.isAssignableFrom(type)) return LivingEntity.class;
+        if (legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem.class.isAssignableFrom(type)) return net.minecraft.world.entity.item.ItemEntity.class;
+        return net.minecraft.world.entity.Entity.class;
+    }
+
     public static Entity wrap(net.minecraft.world.entity.Entity modern) {
         if (modern == null) return null;
         if (modern instanceof org.kylebeep.legacyconnector.core.host.LegacyPartEntity part && part.legacy() instanceof Entity legacy) return legacy;
@@ -43,14 +84,11 @@ public final class EntityBridge1122 {
             view = ENTITIES.get(modern);
             if (view != null) return view;
             view = create(modern);
-            ENTITIES.put(modern, view);
+            remember(modern, view);
         }
         // legacy fired EntityConstructing and attached capabilities for every entity
         view.mcc$fireConstructing();
-        if (view.mcc$hasCaps()) {
-            var saved = modern.getPersistentData().getCompound(CAPS_KEY);
-            if (!saved.isEmpty()) view.mcc$readCaps(new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound(saved));
-        }
+        readSaved(view, modern);
         // a vanilla class that mods' mixins changed: the view gets back what it saved
         org.kylebeep.legacyconnector.v1_12_2.entity.MixedViews1122.restore(view, modern);
         return view;
@@ -69,8 +107,17 @@ public final class EntityBridge1122 {
             Entity now = ENTITIES.get(modern);
             if (now instanceof legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntityThrowable t) return t;
             HostedThrowableView t = new HostedThrowableView(modern);
-            ENTITIES.put(modern, t);
+            remember(modern, t);
             return t;
+        }
+    }
+
+    /** Gives a view the extended properties and capabilities kept in the persistent data. */
+    private static void readSaved(Entity view, net.minecraft.world.entity.Entity modern) {
+        if ((view.mcc$hasCaps() || view.mcc$hasExtended()) && modern.getPersistentData().contains(CAPS_KEY, 10)) {
+            var saved = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound(modern.getPersistentData().getCompound(CAPS_KEY));
+            view.mcc$loadExtended(saved);
+            view.mcc$readCaps(saved);
         }
     }
 
@@ -141,11 +188,11 @@ public final class EntityBridge1122 {
             java.lang.reflect.Constructor<?> ctor;
             Object made;
             try {
-                ctor = cls.getDeclaredConstructor(World.class);
+                ctor = Declared.constructor(cls, World.class);
                 ctor.setAccessible(true);
                 made = ctor.newInstance(WorldBridge1122.wrap(modern.level()));
             } catch (NoSuchMethodException e) {
-                ctor = cls.getDeclaredConstructor();
+                ctor = Declared.constructor(cls);
                 ctor.setAccessible(true);
                 made = ctor.newInstance();
             }
@@ -182,7 +229,7 @@ public final class EntityBridge1122 {
     /** Registers a legacy object as the view of a modern entity (a host's legacy object, or a vanilla class a mod constructed). */
     public static void bind(Entity legacy, net.minecraft.world.entity.Entity modern) {
         legacy.mcc$entity = modern;
-        ENTITIES.put(modern, legacy);
+        remember(modern, legacy);
     }
 
     /**
@@ -197,7 +244,7 @@ public final class EntityBridge1122 {
             entity.mcc$entity = host.mcc$self();
             entity.mcc$markHosted();
         }
-        if (entity.mcc$entity != null) ENTITIES.put(entity.mcc$entity, entity);
+        if (entity.mcc$entity != null) remember(entity.mcc$entity, entity);
         return entity.mcc$entity;
     }
 
@@ -216,7 +263,8 @@ public final class EntityBridge1122 {
             entity.mcc$markHosted();
         }
         var modern = entity.mcc$entity;
-        ENTITIES.put(modern, entity);
+        remember(modern, entity);
+        org.kylebeep.legacyconnector.core.EntityKinds.spawning(modern);
         // 1.12 added a dead entity and dropped it on the next tick; the modern level refuses it (and logs every attempt)
         if (modern.isRemoved()) return false;
         if (level instanceof ServerLevel sl && sl.getEntity(modern.getUUID()) == modern) return true;
@@ -251,17 +299,32 @@ public final class EntityBridge1122 {
         return org.kylebeep.legacyconnector.v1_12_2.dimension.RuntimeDimensions1122.getOrCreate(server, dimension);
     }
 
-    /** Entity.changeDimension: the same position in the target level; returns the entity there (null when it could not travel). */
+    /** Where the End's provider puts who comes from another world ({@code getSpawnCoordinate}); null for any other journey. */
+    public static net.minecraft.core.BlockPos endEntrance(Level from, Level target) {
+        if (!org.kylebeep.legacyconnector.core.LegacyTravel.entersEnd(from, target)) return null;
+        var provider = legacyconnector.v1_12_2.net.minecraft.world.World.mcc$get$provider(WorldBridge1122.wrap(target));
+        var place = provider == null ? null : provider.getSpawnCoordinate();
+        return place == null ? null : place.mcc$modern();
+    }
+
+    /** Entity.changeDimension: the position by the two worlds' movement factors (the End has an entrance); returns the entity there (null when it could not travel). */
     public static Entity changeDimension(Entity entity, int dimension) {
         var m = entity.mcc$entity;
         if (m == null || !(m.level() instanceof ServerLevel current)) return null;
         ServerLevel target = level(current.getServer(), dimension);
+        if (target == null) org.kylebeep.legacyconnector.core.LegacyTravel.failed(m, dimension, "there is no such dimension");
         if (target == null || target == current) return target == current ? entity : null;
+        var entrance = endEntrance(current, target);
+        var at = entrance == null ? legacyconnector.v1_12_2.net.minecraft.server.management.PlayerList.mcc$arrival(current, target, m.position())
+                : entrance.getBottomCenter();
         if (m instanceof ServerPlayer sp) {
-            sp.teleportTo(target, sp.getX(), sp.getY(), sp.getZ(), sp.getYRot(), sp.getXRot());
+            if (org.kylebeep.legacyconnector.core.LegacyTravel.move(sp, target, at.x, at.y, at.z) != null && entrance != null) {
+                org.kylebeep.legacyconnector.core.LegacyTravel.onEndPlatform(target, sp, entrance);
+            }
             return entity;
         }
-        var moved = m.changeDimension(target, org.kylebeep.legacyconnector.core.SameSpotTeleporter.of(m, m.getYRot(), m.getXRot()));
+        var moved = org.kylebeep.legacyconnector.core.LegacyTravel.arrived(m, target, m.changeDimension(target, org.kylebeep.legacyconnector.core.SameSpotTeleporter.of(m, at, m.getYRot(), m.getXRot())));
+        if (moved != null && entrance != null) org.kylebeep.legacyconnector.core.LegacyTravel.onEndPlatform(target, moved, entrance);
         return moved == null ? null : wrap(moved);
     }
 
@@ -269,6 +332,19 @@ public final class EntityBridge1122 {
 
     /** Saves the capabilities of every vanilla entity view (world saves, logouts, server stop). */
     public static void registerSaving(net.minecraftforge.eventbus.api.IEventBus bus) {
+        org.kylebeep.legacyconnector.core.EntityLegacyData.keep(modern -> {
+            saveCaps(modern);
+            org.kylebeep.legacyconnector.v1_12_2.entity.MixedViews1122.saveExisting(modern);
+        }, modern -> {
+            // the view was made before the entity's data was read
+            Entity view = ENTITIES.get(modern);
+            if (view != null && !view.mcc$hosted()) readSaved(view, modern);
+        });
+        // only one that a mod knows has anything to take along
+        org.kylebeep.legacyconnector.core.EntityLegacyData.keepTravelling((old, copy) -> {
+            Entity view = existing(old);
+            if (view != null && wrap(copy) instanceof Entity arrived) arrived.mcc$copyPortal(view);
+        });
         bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) -> saveCaps(e.getEntity()));
         bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.SaveToFile e) -> saveCaps(e.getEntity()));
         bus.addListener((net.minecraftforge.event.server.ServerStoppingEvent e) -> saveAllCaps());
@@ -286,13 +362,15 @@ public final class EntityBridge1122 {
         for (var e : entities) if (!e.level().isClientSide()) saveCaps(e);
     }
 
-    /** Writes the capabilities of a vanilla entity's view into its persistent data (before it is saved). */
+    /** Writes the capabilities and extended properties of a vanilla entity's view into its persistent data (before it is saved). */
     public static void saveCaps(net.minecraft.world.entity.Entity modern) {
         Entity view = ENTITIES.get(modern);
-        if (view == null || view.mcc$hosted() || !view.mcc$hasCaps()) return;
+        if (view == null || view.mcc$hosted() || !view.mcc$hasCaps() && !view.mcc$hasExtended()) return;
         var tag = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound();
+        view.mcc$saveExtended(tag);
         view.mcc$writeCaps(tag);
-        if (tag.hasKey("ForgeCaps")) modern.getPersistentData().put(CAPS_KEY, tag.mcc$modern());
+        // kept when empty too: a loaded entity asks its extended properties even if they saved nothing
+        if (view.mcc$hasExtended() || tag.hasKey("ForgeCaps")) modern.getPersistentData().put(CAPS_KEY, tag.mcc$modern());
     }
 
     /** Client: the local player's view, or null (also on a dedicated server). */

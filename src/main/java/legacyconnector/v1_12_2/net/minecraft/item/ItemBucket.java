@@ -106,8 +106,7 @@ public class ItemBucket extends Item {
         boolean notSolid = !org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.bucketSolid(state, material.isSolid()); // coremod hook site (no-op unless listed)
         boolean replaceable = state.getBlock().isReplaceable(worldIn, posIn);
         if (!worldIn.isAirBlock(posIn) && !notSolid && !replaceable) return false;
-        var level = worldIn.mcc$level();
-        if (level != null && level.dimensionType().ultraWarm() && containedBlock == Blocks.FLOWING_WATER) {
+        if (legacyconnector.v1_12_2.net.minecraft.world.WorldProvider.mcc$waterVaporizes(worldIn) && containedBlock == Blocks.FLOWING_WATER) {
             int x = posIn.getX(), y = posIn.getY(), z = posIn.getZ();
             worldIn.playSound(player, posIn, SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.BLOCKS, 0.5F,
                     2.6F + (worldIn.rand.nextFloat() - worldIn.rand.nextFloat()) * 0.8F);

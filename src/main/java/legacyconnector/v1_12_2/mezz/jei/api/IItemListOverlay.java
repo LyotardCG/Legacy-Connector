@@ -7,6 +7,13 @@ public interface IItemListOverlay {
     default String getFilterText() {
         return "";
     }
+    default boolean hasKeyboardFocus() {
+        return false;
+    }
+    /** The items the search text leaves in the list, on all pages. */
+    default com.google.common.collect.ImmutableList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> getFilteredStacks() {
+        return com.google.common.collect.ImmutableList.of();
+    }
     default com.google.common.collect.ImmutableList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> getVisibleStacks() {
         return com.google.common.collect.ImmutableList.of();
     }

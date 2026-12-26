@@ -39,15 +39,17 @@ public abstract class BlockEntityNullStateMixin {
         // Forge 36 tiles built while their own type is still being made (the type's supplier reads a holder not yet bound): no type to check against;
         // a 1.20.1 mod's block entity built with an air state as a placeholder (Apotheosis's ApothSpawnerBlock keeps one in a static field for its
         // tooltips): 1.20.1 did not check it, and air is never made a block of the type
-        if (self.getType() == null || state.isAir() && org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.translatedModOf(self.getClass()) != null) {
+        if (self.getType() == null || state.isAir() && org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.hostedModOf(self.getClass()) != null) {
             ci.cancel();
             return;
         }
         var id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock());
-        if (!org.kylebeep.legacyconnector.api.internal.InPlaceMods.isInPlace(id)) {
+        // (a Fabric mod's too: Bewitchment's coffins are BedBlocks that make minecraft:bed)
+        if (!org.kylebeep.legacyconnector.api.internal.InPlaceMods.isInPlace(id)
+                && !org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.fabricModIds().contains(id.getNamespace())) {
             // a 1.20.1 mod's own block entity class built with another mod's or vanilla's state (an item renderer's stand-in: a banner block entity of
             // the mod made with minecraft:white_banner to draw an item): 1.20.1 did not check; the stand-in is not made a block of the type
-            if (org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.translatedModOf(self.getClass()) != null && !self.getType().isValid(state)) ci.cancel();
+            if (org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.hostedModOf(self.getClass()) != null && !self.getType().isValid(state)) ci.cancel();
             return;
         }
         // a block of a 1.20.1 mod: no check in the constructor, as on 1.20.1 (also not the mod's own isValidBlockState override, which 1.20.1

@@ -6,6 +6,26 @@ public class ArmorProperties extends legacyconnector.v1_7_10.net.minecraftforge.
         super(priority, ratio, max);
     }
 
+    /** Forge 1.x (Minecraft 1.0 and 1.1): half hearts taken off the hit, and whether the ordinary armour rule runs afterwards. See {@link ISpecialArmor}. */
+    public int damageRemove;
+    public boolean allowRegularComputation;
+
+    public ArmorProperties() {
+        this(0, false);
+    }
+
+    public ArmorProperties(int damageRemove, boolean allowRegularComputation) {
+        super(1, 0, Integer.MAX_VALUE);
+        this.damageRemove = damageRemove;
+        this.allowRegularComputation = allowRegularComputation;
+    }
+
+    /** The 1.x answer for a hit of {@code damage} as a share of it, ahead of the ordinary armour (priority 1), at most {@link #damageRemove}. */
+    ArmorProperties mcc$forHit(double damage) {
+        double share = damage <= 0 || damageRemove <= 0 ? 0 : Math.min(1.0D, damageRemove / damage);
+        return new ArmorProperties(1, share, (int) Math.min(Integer.MAX_VALUE, Math.max(0, damageRemove) * 25L));
+    }
+
     private static final java.util.Map<Object, Integer> CARRY = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     /**

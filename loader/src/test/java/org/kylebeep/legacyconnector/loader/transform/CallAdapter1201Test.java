@@ -71,6 +71,28 @@ class CallAdapter1201Test implements Opcodes {
     }
 
     @Test
+    void theTagOfAProcessorRuleBecomesTheChangeThatAddsIt() {
+        String rule = "net/minecraft/world/level/levelgen/structure/templatesystem/ProcessorRule", state = "Lnet/minecraft/world/level/block/state/BlockState;";
+        String modifier = "net/minecraft/world/level/levelgen/structure/templatesystem/rule/blockentity/RuleBlockEntityModifier";
+        String now = "(" + state + "L" + modifier + ";)V";
+        var l = lookup(Map.of(rule + ".<init>", List.of(now)), Set.of());
+        // a subclass's super(...) call: only the argument can be converted
+        MethodInsnNode call = call(INVOKESPECIAL, rule, "<init>", "(" + state + "Ljava/util/Optional;)V");
+        var p = CallAdapter1201.plan(call, l);
+        assertNotNull(p);
+        MethodNode m = new MethodNode(ACC_PUBLIC, "<init>", "()V", null, null);
+        m.instructions.add(call);
+        CallAdapter1201.apply(m, call, p);
+        assertEquals(now, call.desc);
+        boolean helper = false;
+        for (var i : m.instructions) {
+            helper |= i instanceof MethodInsnNode c && c.name.equals("tagModifier");
+            if (i.getOpcode() == CHECKCAST) throw new AssertionError("the tag is cast to the change");
+        }
+        assertEquals(true, helper);
+    }
+
+    @Test
     void aFieldThatBecameAHolderIsReadThroughItsGet() {
         var l = lookup(Map.of(), Set.of("net/neoforged/neoforge/registries/DeferredHolder>java/util/function/Supplier"));
         assertEquals(CallAdapter1201.Conv.UNWRAP_SUPPLIER, CallAdapter1201.fieldConv(org.objectweb.asm.Type.getType("Lnet/minecraft/advancements/critereon/PlayerTrigger;"),
@@ -280,6 +302,18 @@ class CallAdapter1201Test implements Opcodes {
         var now = org.objectweb.asm.Type.getType(HOLDER);
         assertEquals(CallAdapter1201.Conv.UNWRAP_HOLDER, CallAdapter1201.fieldConv(old, now, true, l));
         assertEquals(CallAdapter1201.Conv.TO_HOLDER, CallAdapter1201.fieldConv(old, now, false, l));
+    }
+
+    /** A record's {@code Supplier<Attribute> attribute()} that answers the holder now: the mod calls get() on it, so the bare value fails the cast. */
+    @Test
+    void aSupplierThatBecameAHolderIsASupplierAgain() {
+        var l = lookup(Map.of("lib/Container.attribute", List.of("()" + HOLDER), "lib/Container.use", List.of("(Ljava/util/function/Supplier;)V")), Set.of());
+        var p = CallAdapter1201.plan(call(INVOKEVIRTUAL, "lib/Container", "attribute", "()Ljava/util/function/Supplier;"), l);
+        assertNotNull(p);
+        assertEquals(CallAdapter1201.Conv.HOLDER_SUPPLIER, p.ret());
+        p = CallAdapter1201.plan(call(INVOKEVIRTUAL, "lib/Container", "use", "(" + HOLDER + ")V"), l);
+        assertNotNull(p);
+        assertEquals(CallAdapter1201.Conv.HOLDER_SUPPLIER, p.args().get(0).conv());
     }
 
     @Test

@@ -39,6 +39,26 @@ public class ClientPlayerEntity extends PlayerEntity {
                 net.minecraft.network.chat.Component.literal("<"+player.getGameProfile().getName()+"> "+message),false);
         else if(mcc$modern!=null&&mcc$modern.level().isClientSide())org.kylebeep.legacyconnector.vb1_7_3.client.ChatClientB173.send(message);
     }
+    /**
+     * Beta's {@code pushOutOfBlocks}: a point of the player inside a solid block gives the player a push of 0.1 towards the nearest free side.
+     * Beta's own tick asked it for four points; the native player does that by itself, so this answers original overrides and direct calls.
+     * It always returned false.
+     */
+    protected boolean pushOutOfBlock(double px,double py,double pz){
+        if(world==null)return false;
+        int bx=(int)Math.floor(px),by=(int)Math.floor(py),bz=(int)Math.floor(pz);
+        if(!mcc$solidColumn(bx,by,bz))return false;
+        double dx=px-bx,dz=pz-bz,nearest=9999.0D;
+        float pushX=0,pushZ=0;
+        if(dx<nearest&&!mcc$solidColumn(bx-1,by,bz)){nearest=dx;pushX=-.1F;}
+        if(1.0D-dx<nearest&&!mcc$solidColumn(bx+1,by,bz)){nearest=1.0D-dx;pushX=.1F;}
+        if(dz<nearest&&!mcc$solidColumn(bx,by,bz-1)){nearest=dz;pushX=0;pushZ=-.1F;}
+        if(1.0D-dz<nearest&&!mcc$solidColumn(bx,by,bz+1)){pushX=0;pushZ=.1F;}
+        if(pushX!=0)velocityX=pushX;
+        if(pushZ!=0)velocityZ=pushZ;
+        return false;
+    }
+    private boolean mcc$solidColumn(int bx,int by,int bz){return world.shouldSuffocate(bx,by,bz)||world.shouldSuffocate(bx,by+1,bz);}
     /** Beta's {@code dropCurrentItem}: throws the selected stack. */
     public void dropSelectedItem(){dropItem(inventory.removeStack(inventory.selectedSlot,1),false);}
 }

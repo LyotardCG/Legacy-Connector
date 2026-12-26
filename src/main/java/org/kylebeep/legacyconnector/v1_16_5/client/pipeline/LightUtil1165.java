@@ -19,6 +19,16 @@ public final class LightUtil1165 {
         return Math.min(x * x * 0.6F + y * y * ((3.0F + y) / 4.0F) + z * z * 0.8F, 1.0F);
     }
 
+    /** The shade of a side: 0.5 below, 1 above, 0.8 north and south, 0.6 east and west (Forge for 1.15.2 to 1.18.2). */
+    public static float diffuseLight(net.minecraft.core.Direction side) {
+        return switch (side) {
+            case DOWN -> 0.5F;
+            case UP -> 1.0F;
+            case NORTH, SOUTH -> 0.8F;
+            default -> 0.6F;
+        };
+    }
+
     /** Index of each element of {@code from} in {@code to}, or the size of {@code to} for one it does not have. */
     public static int[] mapFormats(VertexFormat from, VertexFormat to) {
         List<VertexFormatElement> fromElements = from.getElements();

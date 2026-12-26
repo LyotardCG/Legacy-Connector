@@ -5,7 +5,7 @@ import legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event;
 import legacyconnector.v1_7_10.net.minecraft.entity.item.EntityItem;
 import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
 
-/** A player is about to pick an item up; cancelling, or a DENY result, leaves it on the ground. */
+/** A player is about to pick an item up: cancelling leaves it on the ground; {@code ALLOW} says the handler took it, so nothing goes into the inventory; {@code DENY} does nothing. */
 @Cancelable
 @Event.HasResult
 public class EntityItemPickupEvent extends PlayerEvent {

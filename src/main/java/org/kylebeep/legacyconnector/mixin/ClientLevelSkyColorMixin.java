@@ -1,5 +1,7 @@
 package org.kylebeep.legacyconnector.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,30 +16,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(ClientLevel.class)
 public abstract class ClientLevelSkyColorMixin {
-    @Inject(method = "getSkyColor", at = @At("RETURN"), cancellable = true)
-    private void legacyconnector$dragonApiSkyColor(Vec3 pos, float partialTick, CallbackInfoReturnable<Vec3> cir) {
-        Vec3 color = cir.getReturnValue();
+    // around the whole method: a mod that answers it early from a cache (a performance mod does) returns before a hook at RETURN
+    @WrapMethod(method = "getSkyColor")
+    private Vec3 legacyconnector$dragonApiSkyColor(Vec3 pos, float partialTick, Operation<Vec3> original) {
+        Vec3 color = original.call(pos, partialTick);
         // a mod dimension's legacy provider that overrides getSkyColor decides the sky colour
         Vec3 fromProvider = org.kylebeep.legacyconnector.v1_7_10.client.LegacyDimensionEffects.skyColor((ClientLevel) (Object) this, color, partialTick);
-        if (fromProvider != color) {
-            cir.setReturnValue(fromProvider);
-            return;
-        }
+        if (fromProvider != color) return fromProvider;
         fromProvider = org.kylebeep.legacyconnector.v1_12_2.client.LegacyDimensionEffects1122.skyColor((ClientLevel) (Object) this, color, partialTick);
-        if (fromProvider != color) {
-            cir.setReturnValue(fromProvider);
-            return;
-        }
+        if (fromProvider != color) return fromProvider;
         if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.SKY_COLOR_HOOK.listed()) {
             Vec3 hooked = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.colorHook(
                     org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.SKY_COLOR_HOOK, (ClientLevel) (Object) this);
-            if (hooked != null) {
-                cir.setReturnValue(hooked);
-                return;
-            }
+            if (hooked != null) return hooked;
         }
-        Vec3 out = org.kylebeep.legacyconnector.v1_7_10.compat.dragonapi.DragonApiClientEvents.skyColor(color);
-        if (out != color) cir.setReturnValue(out);
+        return org.kylebeep.legacyconnector.v1_7_10.compat.dragonapi.DragonApiClientEvents.skyColor(color);
     }
 
     @Inject(method = "getStarBrightness", at = @At("RETURN"), cancellable = true)

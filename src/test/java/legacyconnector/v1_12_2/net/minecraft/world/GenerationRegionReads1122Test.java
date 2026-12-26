@@ -72,4 +72,106 @@ class GenerationRegionReads1122Test {
         // reading a slot (1.12 rolls the table there too) does not reach the real level either
         assertTrue(chest.getStackInSlot(0).isEmpty());
     }
+
+    /** The End's void, as 1.12 showed it to a generator: no ground under y=0, and no surface (#307: structures were built at y=0 there). */
+    @Test
+    void aGeneratorSeesNoGroundInAVoidColumn() {
+        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        var world = new RegionWorld((LevelAccessor) Proxy.newProxyInstance(LevelAccessor.class.getClassLoader(), new Class<?>[] {LevelAccessor.class},
+                (proxy, method, args) -> method.getName().equals("getBlockState") ? air : method.getReturnType() == boolean.class ? (Object) false
+                        : method.getReturnType() == int.class ? (Object) 0 : null));
+        var under = new BlockPos(3, -1, 5);
+        assertTrue(world.isAirBlock(under));
+        assertFalse(world.isSideSolid(under, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.UP));
+        assertFalse(world.isBlockNormalCube(under, false));
+        assertEquals(-1, world.getTopSolidOrLiquidBlock(new BlockPos(3, 0, 5)).getY());
+        assertEquals(-1, world.getPrecipitationHeight(new BlockPos(3, 0, 5)).getY());
+        assertEquals(0, world.getHeight(3, 5));
+    }
+
+    /** A region around chunk 0, 0 whose other chunks have not come far enough: a read of one makes the game write a crash report before it throws. */
+    private static class Lone extends net.minecraft.server.level.WorldGenRegion {
+        int reads;
+        net.minecraft.server.level.ServerLevel level;
+
+        Lone() { super(null, null, null, null); }
+
+        @Override public net.minecraft.world.level.ChunkPos getCenter() { return new net.minecraft.world.level.ChunkPos(0, 0); }
+        @Override public boolean hasChunk(int x, int z) { return false; }
+        @Override public net.minecraft.server.level.ServerLevel getLevel() { return level; }
+        @Override public int getMinBuildHeight() { return -64; }
+        @Override public int getMaxBuildHeight() { return 320; }
+        @Override public int getSeaLevel() { return 63; }
+        @Override public net.minecraft.world.level.border.WorldBorder getWorldBorder() { return new net.minecraft.world.level.border.WorldBorder(); }
+        @Override public net.minecraft.world.level.chunk.ChunkAccess getChunk(int x, int z) { throw read(); }
+        @Override public net.minecraft.world.level.chunk.ChunkAccess getChunk(int x, int z, net.minecraft.world.level.chunk.status.ChunkStatus status, boolean must) { throw read(); }
+        @Override public net.minecraft.world.level.block.state.BlockState getBlockState(net.minecraft.core.BlockPos pos) { throw read(); }
+        @Override public net.minecraft.world.level.material.FluidState getFluidState(net.minecraft.core.BlockPos pos) { throw read(); }
+        @Override public int getHeight(net.minecraft.world.level.levelgen.Heightmap.Types type, int x, int z) { throw read(); }
+
+        /** Counted too: some callers catch it. */
+        private RuntimeException read() {
+            reads++;
+            return new IllegalStateException("Requested chunk unavailable during world generation");
+        }
+    }
+
+    private static Lone lone() throws ReflectiveOperationException {
+        var region = org.kylebeep.legacyconnector.Allocated.of(Lone.class);
+        region.level = org.kylebeep.legacyconnector.Allocated.of(net.minecraft.server.level.ServerLevel.class);
+        org.kylebeep.legacyconnector.Allocated.set(region.level, net.minecraft.world.level.Level.class, "dimension", net.minecraft.world.level.Level.END); // its sea level needs no generator
+        return region;
+    }
+
+    /** World with this access and nothing of the real level behind it. */
+    private static World over(LevelAccessor access) {
+        return new World((LevelAccessor) null) {
+            @Override public LevelAccessor mcc$access() { return access; }
+        };
+    }
+
+    @Test
+    void aChunkThatIsNotThereHasNoSkyAndNoWater() throws Exception {
+        var region = lone();
+        var world = new RegionWorld(region);
+        var at = new BlockPos(20, 100, 4);
+        assertFalse(world.canSeeSky(at));
+        assertFalse(world.canBlockSeeSky(at));
+        assertFalse(world.isWater(at));
+        assertEquals(0, region.reads);
+    }
+
+    @Test
+    void nothingSpawnsInAChunkThatIsNotThere() throws Exception {
+        var region = lone();
+        var at = new BlockPos(20, 100, 4);
+        for (var type : legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving.SpawnPlacementType.values()) {
+            assertFalse(org.kylebeep.legacyconnector.v1_12_2.bridge.WorldSynth1122.canCreatureTypeSpawnAtLocation(type, over(region), at));
+            assertFalse(org.kylebeep.legacyconnector.v1_12_2.bridge.RuntimeApis1122.placementAllows(type, over(region), at));
+        }
+        org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaGeometry1122.bounds(legacyconnector.v1_12_2.net.minecraft.init.Blocks.STONE, null, over(region), at, true);
+        assertEquals(0, region.reads);
+    }
+
+    /** The tries that fall outside place nothing; all of the original's random numbers are drawn, so what is generated next is the same. */
+    @Test
+    void aPlantPatchDrawsAllItsRandomNumbers() throws Exception {
+        var region = lone();
+        var at = new BlockPos(20, 100, 4);
+        var random = new java.util.Random(7);
+        new legacyconnector.v1_12_2.net.minecraft.world.gen.feature.WorldGenTallGrass().generate(over(region), random, at);
+        assertEquals(after(7, 128), random.nextLong());
+        random = new java.util.Random(7);
+        var tall = new legacyconnector.v1_12_2.net.minecraft.world.gen.feature.WorldGenDoublePlant();
+        tall.mcc$setPlantType("ROSE");
+        assertFalse(tall.generate(over(region), random, at));
+        assertEquals(after(7, 64), random.nextLong());
+        assertEquals(0, region.reads);
+    }
+
+    private static long after(long seed, int tries) {
+        var random = new java.util.Random(seed);
+        for (int i = 0; i < tries; i++) for (int bound : new int[] {8, 8, 4, 4, 8, 8}) random.nextInt(bound);
+        return random.nextLong();
+    }
 }

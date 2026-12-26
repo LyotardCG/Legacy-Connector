@@ -21,6 +21,7 @@ import legacyconnector.v1_7_10.net.minecraft.util.StatCollector;
 import legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 import legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge;
 
 /**
@@ -129,8 +130,8 @@ public class Block {
         this.blockParticleGravity = 1.0F;
         this.slipperiness = 0.6F;
         this.unlocalizedName = org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaNames.unlocalized(true, info.legacyName());
-        // 1.7.10 named a few textures differently from the block (the brick block's is "brick"); mods read the field reflectively.
-        this.textureName = "brick_block".equals(info.legacyName()) || "minecraft:brick_block".equals(info.legacyName()) ? "brick" : info.legacyName();
+        // without a namespace, as 1.7.10 set it: mods read the field and build names of their own with it ("deepslate_" + the ore's)
+        this.textureName = org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaObjects1710.texture(info.legacyName());
         BlockBridge.initVanilla(this, info);
         this.blockIndexInTexture = mcc$vanillaTerrainIndex(info.legacyName());
         this.setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F);
@@ -151,6 +152,23 @@ public class Block {
 
     /** 1.7.10's values for a vanilla block (VanillaObjects1710), or null. */
     private org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaObjects1710.BlockRow mcc$row;
+    /** The stand-in for a block 1.7.10 did not have: its values come from the modern block. */
+    public boolean mcc$modernOnly() {
+        return mcc$vanilla != null && mcc$row == null;
+    }
+
+    /** The vanilla block's row for what a mod's subclass of its class inherits of its drops, once it took that block's place; null otherwise. */
+    private org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaObjects1710.BlockRow mcc$inheritedDrops;
+
+    /** This mod's block takes the place of {@code vanilla}: as a subclass of its class it inherits what that class said of its drops. */
+    public void mcc$inheritDrops(Block vanilla) {
+        Class<?> type = vanilla.getClass();
+        if (type != Block.class && type.isInstance(this)) mcc$inheritedDrops = vanilla.mcc$row != null ? vanilla.mcc$row : vanilla.mcc$inheritedDrops;
+    }
+
+    private org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaObjects1710.BlockRow mcc$dropRow() {
+        return mcc$inheritedDrops != null ? mcc$inheritedDrops : mcc$row != null && mcc$vanillaShell() ? mcc$row : null;
+    }
 
     /**
      * 1.4.7 mods read {@code Block.blockIndexInTexture} of vanilla blocks as a field (a tank draws the liquid a stack holds from the tile of its block in
@@ -203,7 +221,7 @@ public class Block {
     }
 
     public static int getIdFromBlock(Block block) {
-        return BlockBridge.idOf(block);
+        return org.kylebeep.legacyconnector.v1_7_10.bridge.LevelEvents1710.asked(block, BlockBridge.idOf(block));
     }
 
     public static Block getBlockById(int id) {
@@ -216,6 +234,13 @@ public class Block {
 
     public static Block getBlockFromName(String name) {
         Block found = BlockBridge.byName(name);
+        if (found == null) {
+            try {
+                found = BlockBridge.byId(Integer.parseInt(name)); // 1.7.10 also takes a number written as text (configs, commands)
+            } catch (NumberFormatException e) {
+                // a name
+            }
+        }
         if (found == null) org.kylebeep.legacyconnector.core.degraded.Ledgers.missName("block", String.valueOf(name));
         return found;
     }
@@ -318,11 +343,13 @@ public class Block {
     }
 
     /**
-     * Forge 1.7.10 gave the vanilla blocks its tools mine a harvest tool and level (ForgeHooks.initTools) and left the rest, which
+     * Forge 1.7.10 gave the vanilla blocks its tools mine a harvest tool and level (ForgeHooks.initTools: VanillaTools1710) and left the rest, which
      * legacy tools then judged by material lists. A modern vanilla block's mineable and needs-tool tags say the same for every block
      * (stone bricks, end stone, quartz ...), so a legacy tool that asks the block gets an answer. Never for mods' own blocks (their tool is what they set).
      */
     private String mcc$vanillaTool() {
+        String named = org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaTools1710.tool(mcc$vanilla.legacyName());
+        if (named != null) return named;
         try {
             var modern = org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.modernBlock(this);
             if (modern == null) return null;
@@ -337,6 +364,8 @@ public class Block {
     }
 
     private int mcc$vanillaLevel() {
+        int named = org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaTools1710.level(mcc$vanilla.legacyName());
+        if (named >= 0) return named;
         try {
             var modern = org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.modernBlock(this);
             if (modern == null) return -1;
@@ -351,6 +380,9 @@ public class Block {
     }
 
     public boolean isToolEffective(String type, int metadata) {
+        // Forge left these three to the pickaxe itself, which asks for their level
+        if ("pickaxe".equals(type) && (this == legacyconnector.v1_7_10.net.minecraft.init.Blocks.redstone_ore
+                || this == legacyconnector.v1_7_10.net.minecraft.init.Blocks.lit_redstone_ore || this == legacyconnector.v1_7_10.net.minecraft.init.Blocks.obsidian)) return false;
         return type != null && type.equals(getHarvestTool(metadata));
     }
 
@@ -375,7 +407,16 @@ public class Block {
     }
 
     public String getTextureName() {
-        return this.textureName == null ? "MISSING_ICON_BLOCK_" + getIdFromBlock(this) + "_" + this.unlocalizedName : this.textureName;
+        if (this.textureName != null) return this.textureName;
+        String classOwn = mcc$vanilla != null || textureName != null ? null : org.kylebeep.legacyconnector.v1_7_10.Assets1710.classTexture152(this);
+        return classOwn != null ? classOwn : mcc$ownTextureName();
+    }
+
+    /** The texture named after the block itself. */
+    private String mcc$ownTextureName() {
+        if (this.textureName != null) return this.textureName;
+        String own = mcc$vanilla != null ? null : org.kylebeep.legacyconnector.v1_7_10.Assets1710.defaultIcon152(this, this.unlocalizedName, true);
+        return own != null ? own : "MISSING_ICON_BLOCK_" + getIdFromBlock(this) + "_" + this.unlocalizedName;
     }
 
     public String getItemIconName() {
@@ -400,7 +441,7 @@ public class Block {
         @Override
         protected Boolean computeValue(Class<?> type) {
             try {
-                return type.getMethod("getHardness", int.class).getDeclaringClass() != Block.class;
+                return Declared.publicMethod(type, "getHardness", int.class).getDeclaringClass() != Block.class;
             } catch (ReflectiveOperationException e) {
                 return false;
             }
@@ -417,6 +458,8 @@ public class Block {
     }
 
     public float getExplosionResistance(Entity entity, World world, int x, int y, int z, double ex, double ey, double ez) {
+        // Forge 1.x to 3.x's interface for blocks that decide by the place or the exploder
+        if (this instanceof legacyconnector.v1_6_4.net.minecraft.src.forge.ISpecialResistance special) return special.getSpecialExplosionResistance(world, x, y, z, ex, ey, ez, entity);
         return getExplosionResistance(entity);
     }
 
@@ -515,12 +558,18 @@ public class Block {
         return this.blockMaterial.blocksMovement() && this.renderAsNormalBlock();
     }
 
+    /** Forge's, by position: no call of the plain one, so a mod that overrides that has said nothing here. */
     public boolean isNormalCube(IBlockAccess world, int x, int y, int z) {
-        return isNormalCube();
+        return this.blockMaterial.isOpaque() && this.renderAsNormalBlock() && !this.canProvidePower();
     }
 
     public boolean isFullBlock() {
         return this.opaque;
+    }
+
+    /** What furnaces, dispensers and chests turn away from: 1.7.10 read the opaque field ({@code func_149730_j}), which a mod may set; the game's blocks answer live. */
+    public final boolean mcc$turnsFronts() {
+        return mcc$vanilla != null ? isOpaqueCube() : isFullBlock();
     }
 
     public boolean isCollidable() {
@@ -569,17 +618,12 @@ public class Block {
         }
     }
 
-    private static final ClassValue<java.lang.reflect.Method> CREATE_NEW_TILE_ENTITY_1 = new ClassValue<>() {
+    private static final ClassValue<java.lang.invoke.MethodHandle> CREATE_NEW_TILE_ENTITY_1 = new ClassValue<>() {
         @Override
-        protected java.lang.reflect.Method computeValue(Class<?> type) {
+        protected java.lang.invoke.MethodHandle computeValue(Class<?> type) {
             for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
-                try {
-                    java.lang.reflect.Method m = c.getDeclaredMethod("createNewTileEntity", World.class);
-                    m.setAccessible(true);
-                    return m;
-                } catch (ReflectiveOperationException | RuntimeException e) {
-                    // next superclass
-                }
+                java.lang.invoke.MethodHandle m = org.kylebeep.legacyconnector.util.OwnMethods.own(c, "createNewTileEntity", World.class);
+                if (m != null) return m;
             }
             return null;
         }
@@ -587,17 +631,9 @@ public class Block {
 
     /** The 1.6.4 {@code createNewTileEntity(World)} of a block that declares it, or null when it has none (or returns none). */
     public static TileEntity mcc$createNewTileEntity1(Block block, World world) {
-        java.lang.reflect.Method m = CREATE_NEW_TILE_ENTITY_1.get(block.getClass());
+        java.lang.invoke.MethodHandle m = CREATE_NEW_TILE_ENTITY_1.get(block.getClass());
         if (m == null) return null;
-        try {
-            return (TileEntity) m.invoke(block, world);
-        } catch (java.lang.reflect.InvocationTargetException e) {
-            if (e.getCause() instanceof RuntimeException r) throw r;
-            if (e.getCause() instanceof Error r) throw r;
-            throw new IllegalStateException(e.getCause());
-        } catch (IllegalAccessException e) {
-            throw new IllegalStateException(e);
-        }
+        return (TileEntity) org.kylebeep.legacyconnector.util.OwnMethods.invoke(m, block, world);
     }
 
     public int getRenderType() {
@@ -657,12 +693,14 @@ public class Block {
     }
 
     public boolean isSideSolid(IBlockAccess world, int x, int y, int z, ForgeDirection side) {
-        // Forge's special cases: the top of a top slab and of an upside-down stair is solid
-        if (side == ForgeDirection.UP) {
-            if (this instanceof BlockSlab && (world.getBlockMetadata(x, y, z) & 8) != 0) return true;
-            if (this instanceof BlockStairs && (world.getBlockMetadata(x, y, z) & 4) != 0) return true;
-        }
-        return isNormalCube();
+        int meta = world.getBlockMetadata(x, y, z);
+        if (this instanceof BlockSlab) return (meta & 8) == 8 && side == ForgeDirection.UP || isFullBlock();
+        if (this instanceof BlockFarmland) return side != ForgeDirection.DOWN && side != ForgeDirection.UP;
+        if (this instanceof BlockStairs) return (meta & 3) + side.ordinal() == 5 || side == ForgeDirection.UP && (meta & 4) != 0;
+        if (this instanceof BlockSnow) return (meta & 7) == 7;
+        if (this instanceof BlockHopper && side == ForgeDirection.UP) return true;
+        if (this instanceof BlockCompressedPowered) return true;
+        return isNormalCube(world, x, y, z);
     }
 
     public boolean isWood(IBlockAccess world, int x, int y, int z) {
@@ -678,7 +716,7 @@ public class Block {
     }
 
     public ForgeDirection[] getValidRotations(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z) {
-        return null;
+        return legacyconnector.v1_7_10.net.minecraftforge.common.util.RotationHelper.getValidVanillaBlockRotations(this);
     }
 
     public boolean recolourBlock(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, ForgeDirection side, int colour) {
@@ -939,12 +977,21 @@ public class Block {
         return org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.mcc$icon(this, blockIndexInTexture + offset);
     }
 
+    /**
+     * The icon of a vanilla block for a 1.4.7 caller. Its furnaces, the lit one too, answered the unlit front for side 3 whatever the metadata
+     * (BlockFurnace had only the method that takes a side); from 1.5 on the front is the side equal to the metadata.
+     */
+    public final IIcon mcc$icon147(int side, int meta) {
+        boolean furnace = this == legacyconnector.v1_7_10.net.minecraft.init.Blocks.furnace || this == legacyconnector.v1_7_10.net.minecraft.init.Blocks.lit_furnace;
+        return furnace ? legacyconnector.v1_7_10.net.minecraft.init.Blocks.furnace.getIcon(side, 3) : getIcon(side, meta);
+    }
+
     /** Minecraft 1.4.7: the sprite sheet index of a side for a metadata value. */
     public int getBlockTextureFromSideAndMetadata(int side, int meta) {
         if (blockIndexInTexture < 0 && mcc$vanilla != null) {
             // a vanilla block: its tile of /terrain.png (RedPower's covers draw the material's texture from that sheet)
             try {
-                IIcon icon = getIcon(side, meta);
+                IIcon icon = mcc$icon147(side, meta);
                 int index = org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.terrainIndexOf(icon == null ? null : icon.getIconName());
                 if (index >= 0) return index;
             } catch (RuntimeException | LinkageError e) {
@@ -1014,7 +1061,7 @@ public class Block {
 
     /** The icon of a vanilla block's face under its 1.7.10 name (see {@code VanillaIcons}). */
     protected final IIcon mcc$vanillaBlockIcon(int side, int meta) {
-        return mcc$vanillaIcon(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaIcons.name(this, textureName, side, meta));
+        return mcc$vanillaIcon(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaIcons.name(this, mcc$vanilla != null ? mcc$vanilla.legacyName() : textureName, side, meta));
     }
 
     private static final legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap VANILLA_ICONS =
@@ -1059,7 +1106,9 @@ public class Block {
     }
 
     public void registerBlockIcons(IIconRegister register) {
-        this.blockIcon = register.registerIcon(getTextureName());
+        // (a 1.5.2 block of a class with fixed textures still had this one after its own name; a mod may override getTextureName)
+        boolean fixed = mcc$vanilla == null && textureName == null && org.kylebeep.legacyconnector.v1_7_10.Assets1710.classTexture152(this) != null;
+        this.blockIcon = register.registerIcon(fixed ? mcc$ownTextureName() : getTextureName());
     }
 
     /** 1.7.10: a side shows unless it is flush with the block's cell and the neighbour (at x, y, z) is an opaque cube. */
@@ -1103,15 +1152,17 @@ public class Block {
     }
 
     public void randomDisplayTick(World world, int x, int y, int z, Random random) {
+        org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.superToVanilla(this, "randomDisplayTick"); // a mod's block running in a vanilla one passed the call on
     }
 
     // ------------------------------------------------------------------ gameplay callbacks (called by the adapter)
 
     public boolean onBlockActivated(World world, int x, int y, int z, EntityPlayer player, int side, float hitX, float hitY, float hitZ) {
-        return false;
+        return org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.superAnswer(this, "onBlockActivated");
     }
 
     public void onBlockClicked(World world, int x, int y, int z, EntityPlayer player) {
+        org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.superToVanilla(this, "onBlockClicked"); // a mod's block running in a vanilla one passed the call on
     }
 
     /** Called now and then while it rains on the block (cauldrons fill up). */
@@ -1119,13 +1170,16 @@ public class Block {
     }
 
     public void onBlockAdded(World world, int x, int y, int z) {
+        org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.superToVanilla(this, "onBlockAdded"); // a mod's block running in a vanilla one passed the call on
     }
 
     public void breakBlock(World world, int x, int y, int z, Block block, int meta) {
+        if (org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.superToVanilla(this, "breakBlock")) return;
         if (hasTileEntity(meta) && !(this instanceof BlockContainer)) world.removeTileEntity(x, y, z);
     }
 
     public void onNeighborBlockChange(World world, int x, int y, int z, Block neighbor) {
+        org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.superToVanilla(this, "onNeighborBlockChange"); // a mod's block running in a vanilla one passed the call on
     }
 
     public void onNeighborChange(IBlockAccess world, int x, int y, int z, int tileX, int tileY, int tileZ) {
@@ -1137,13 +1191,17 @@ public class Block {
      * that stands in for a scheduled tick ({@link #mcc$SCHEDULED} set), it runs the scheduled tick.
      */
     public void updateTick(World world, int x, int y, int z, Random random) {
+        if (org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.superToVanilla(this, "updateTick")) return;
         if (mcc$vanilla == null || world == null || !(world.mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel level)) return;
         var pos = new net.minecraft.core.BlockPos(x, y, z);
         var state = level.getBlockState(pos);
         if (state.getBlock() != org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.modernBlock(this)) return;
-        if (Boolean.TRUE.equals(mcc$SCHEDULED.get())) state.tick(level, pos, level.random);
-        else if (state.isRandomlyTicking()) state.randomTick(level, pos, level.random);
-        else state.tick(level, pos, level.random);
+        boolean randomly = !Boolean.TRUE.equals(mcc$SCHEDULED.get()) && state.isRandomlyTicking();
+        // vanilla's own tick: from a mod's block that took the vanilla one's place this is the super call of its updateTick, which must not come back to it
+        org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.plain(this, () -> {
+            if (randomly) state.randomTick(level, pos, level.random);
+            else state.tick(level, pos, level.random);
+        });
     }
 
     /** Set while a coremod hook stands in for a vanilla block's scheduled tick: {@link #updateTick} then runs the modern scheduled tick. */
@@ -1154,6 +1212,7 @@ public class Block {
     }
 
     public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase placer, ItemStack stack) {
+        org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.superToVanilla(this, "onBlockPlacedBy"); // a mod's block running in a vanilla one passed the call on
     }
 
     public void onPostBlockPlaced(World world, int x, int y, int z, int meta) {
@@ -1213,6 +1272,8 @@ public class Block {
         if (plant == legacyconnector.v1_7_10.net.minecraft.init.Blocks.reeds && this == legacyconnector.v1_7_10.net.minecraft.init.Blocks.reeds) return true;
         if (plantable instanceof BlockBush bush && bush.canPlaceBlockOn(this)) return true;
         if (type == null) return false;
+        // an added constant: a switch map made before it was added is too short for it
+        if (type.ordinal() > legacyconnector.v1_7_10.net.minecraftforge.common.EnumPlantType.Crop.ordinal()) return false;
         switch (type) {
             case Desert:
                 return this == legacyconnector.v1_7_10.net.minecraft.init.Blocks.sand;
@@ -1313,8 +1374,52 @@ public class Block {
     public void harvestBlock(World world, EntityPlayer player, int x, int y, int z, int meta) {
         // coremod hooks of 1.7.10's base harvestBlock (CoremodSitesWorld.HARVEST_START/END); a block's own harvest that calls this one reaches them here
         org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.harvest(false, this, world, player, x, y, z, meta);
-        dropBlockAsItem(world, x, y, z, meta, 0);
+        mcc$countHarvest(player, meta);
+        if (!mcc$harvestSilk(world, player, x, y, z, meta)) mcc$harvestDrops(world, player, x, y, z, meta);
         org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.harvest(true, this, world, player, x, y, z, meta);
+    }
+
+    /** The first lines of 1.7.10's {@code harvestBlock}: the block counts as mined (this version counts per modern block), and the work makes hungry (0.025). */
+    protected final void mcc$countHarvest(EntityPlayer player, int meta) {
+        if (player == null) return;
+        if (player.mcc$player() != null) player.mcc$player().awardStat(net.minecraft.stats.Stats.BLOCK_MINED.get(BlockBridge.toModern(this, meta).getBlock()));
+        player.addExhaustion(0.025F);
+    }
+
+    /** The Silk Touch half of 1.7.10's {@code harvestBlock}: with the enchantment in hand the block itself drops ({@code createStackedBlock}); whether it did. */
+    protected final boolean mcc$harvestSilk(World world, EntityPlayer player, int x, int y, int z, int meta) {
+        if (!legacyconnector.v1_7_10.net.minecraft.enchantment.EnchantmentHelper.getSilkTouchModifier(player)) return false;
+        ArrayList<ItemStack> items = null;
+        if (mcc$vanilla != null) {
+            // a block of the game: its loot table knows what Silk Touch gives
+            if (player.mcc$entity instanceof net.minecraft.world.entity.player.Player modern) {
+                items = mcc$modernDrops(world, x, y, z, meta, modern.getMainHandItem(), false);
+            }
+        }
+        if (items == null) {
+            if (!canSilkHarvest(world, player, x, y, z, meta)) return false;
+            items = new ArrayList<>();
+            ItemStack block = createStackedBlock(meta);
+            if (block != null) items.add(block);
+        }
+        legacyconnector.v1_7_10.net.minecraftforge.event.ForgeEventFactory.fireBlockHarvesting(items, world, this, x, y, z, meta, 0, 1.0F, true, player);
+        for (ItemStack stack : items) dropBlockAsItem(world, x, y, z, stack);
+        return true;
+    }
+
+    /** The other half: the block's drops at the player's Fortune, with {@link #harvesters} set for the block's own code. */
+    protected final void mcc$harvestDrops(World world, EntityPlayer player, int x, int y, int z, int meta) {
+        harvesters.set(player);
+        try {
+            dropBlockAsItem(world, x, y, z, meta, legacyconnector.v1_7_10.net.minecraft.enchantment.EnchantmentHelper.getFortuneModifier(player));
+        } finally {
+            harvesters.set(null);
+        }
+    }
+
+    /** The player the drops being asked for are broken by (null: none), for the host's own way of asking. */
+    public final void mcc$harvester(EntityPlayer player) {
+        harvesters.set(player);
     }
 
     public boolean canHarvestBlock(EntityPlayer player, int meta) {
@@ -1322,16 +1427,19 @@ public class Block {
     }
 
     public void onEntityCollidedWithBlock(World world, int x, int y, int z, Entity entity) {
+        org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.superToVanilla(this, "onEntityCollidedWithBlock"); // a mod's block running in a vanilla one passed the call on
     }
 
     public void onEntityWalking(World world, int x, int y, int z, Entity entity) {
+        org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.superToVanilla(this, "onEntityWalking"); // a mod's block running in a vanilla one passed the call on
     }
 
     public void onFallenUpon(World world, int x, int y, int z, Entity entity, float fallDistance) {
+        org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.superToVanilla(this, "onFallenUpon"); // a mod's block running in a vanilla one passed the call on
     }
 
     public boolean onBlockEventReceived(World world, int x, int y, int z, int id, int param) {
-        return false;
+        return org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.superAnswer(this, "onBlockEventReceived");
     }
 
     public boolean canPlaceBlockAt(World world, int x, int y, int z) {
@@ -1548,7 +1656,8 @@ public class Block {
     // ------------------------------------------------------------------ drops
 
     public int quantityDropped(Random random) {
-        if (mcc$row != null && mcc$vanillaShell()) return mcc$row.quantityDropped();
+        var row = mcc$dropRow();
+        if (row != null) return row.quantityDropped();
         return 1;
     }
 
@@ -1561,9 +1670,10 @@ public class Block {
     }
 
     public Item getItemDropped(int meta, Random random, int fortune) {
-        if (mcc$row != null && mcc$vanillaShell() && meta >= 0 && meta < mcc$row.itemDropped().length) {
+        var row = mcc$dropRow();
+        if (row != null && meta >= 0 && meta < row.itemDropped().length) {
             // 1.7.10's dropped item ("=" the block's own item, "-" none)
-            String d = mcc$row.itemDropped()[meta];
+            String d = row.itemDropped()[meta];
             if (d.equals("-")) return null;
             if (!d.equals("=")) return Item.itemRegistry.getObject(d) instanceof Item i ? i : null;
         }
@@ -1571,32 +1681,15 @@ public class Block {
     }
 
     public int damageDropped(int meta) {
-        if (mcc$row != null && mcc$vanillaShell() && meta >= 0 && meta < mcc$row.damageDropped().length) return mcc$row.damageDropped()[meta];
+        var row = mcc$dropRow();
+        if (row != null && meta >= 0 && meta < row.damageDropped().length) return row.damageDropped()[meta];
         return 0;
     }
 
     public ArrayList<ItemStack> getDrops(World world, int x, int y, int z, int metadata, int fortune) {
-        ArrayList<ItemStack> ret = new ArrayList<>();
-        // the live level only: while a chunk generates (a legacy generator's flowing liquid breaking a block) the real level must not be
-        // touched from the generation thread (it deadlocked: The Lion King's liquid generator), and the shell's own answer serves there
-        if (mcc$vanilla != null && world != null && world.mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-            // The shim's vanilla blocks are shells without 1.7.10's drop logic (stone gave cobblestone for every variant, an ore its own block
-            // like silk touch): what a mod asks of a vanilla block (a quarry's mined blocks) is the modern block's loot table.
-            try {
-                var pos = new net.minecraft.core.BlockPos(x, y, z);
-                var state = org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(this, metadata);
-                var current = serverLevel.getBlockState(pos);
-                if (current.getBlock() == state.getBlock()) state = current;
-                for (var drop : net.minecraft.world.level.block.Block.getDrops(state, serverLevel, pos, serverLevel.getBlockEntity(pos))) {
-                    ItemStack legacy = ItemStack.mcc$wrap(drop);
-                    // an empty loot roll wraps to null; legacy callers iterate the list without checks (IC2's explosions)
-                    if (legacy != null && legacy.getItem() != null) ret.add(legacy);
-                }
-                return ret;
-            } catch (RuntimeException | LinkageError e) {
-                ret.clear(); // fall back to the shell's own answer
-            }
-        }
+        ArrayList<ItemStack> ret = mcc$modernDrops(world, x, y, z, metadata, fortune, true);
+        if (ret != null) return ret;
+        ret = new ArrayList<>();
         int count = quantityDropped(metadata, fortune, world.rand);
         for (int i = 0; i < count; i++) {
             Item item = getItemDropped(metadata, world.rand, fortune);
@@ -1605,13 +1698,77 @@ public class Block {
         return ret;
     }
 
+    /**
+     * What a vanilla block drops today, or null for a mod's block and where the live level may not be asked. {@code asBefore}: iron and gold ore as the
+     * ore block a legacy mod compares its drops with, not the raw metal ({@code OldOreDrops}).
+     */
+    private ArrayList<ItemStack> mcc$modernDrops(World world, int x, int y, int z, int metadata, int fortune, boolean asBefore) {
+        if (mcc$vanilla == null || world == null) return null;
+        var tool = net.minecraft.world.item.ItemStack.EMPTY;
+        if (fortune > 0 && world.mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel level) {
+            // the loot table reads Fortune from the tool; the legacy caller passes the level alone
+            try {
+                tool = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_PICKAXE);
+                tool.enchant(level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                        .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.BLOCK_FORTUNE), fortune);
+            } catch (RuntimeException | LinkageError e) {
+                return null; // fall back to the shell's own answer
+            }
+        }
+        return mcc$modernDrops(world, x, y, z, metadata, tool, asBefore);
+    }
+
+    /** What the modern block drops for that tool; null for a block of a mod or without a live level. */
+    private ArrayList<ItemStack> mcc$modernDrops(World world, int x, int y, int z, int metadata, net.minecraft.world.item.ItemStack tool, boolean asBefore) {
+        // a mod's block in a vanilla one's place that says itself what it drops
+        if (mcc$vanilla != null && !mcc$vanillaShell() && org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.ownDrops(this)) return null;
+        // the live level only: while a chunk generates (a legacy generator's flowing liquid breaking a block) the real level must not be
+        // touched from the generation thread (it deadlocked: The Lion King's liquid generator), and the shell's own answer serves there
+        if (mcc$vanilla != null && world != null && world.mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            // The shim's vanilla blocks are shells without 1.7.10's drop logic (stone gave cobblestone for every variant, an ore its own block
+            // like silk touch): what a mod asks of a vanilla block (a quarry's mined blocks) is the modern block's loot table.
+            try {
+                ArrayList<ItemStack> ret = new ArrayList<>();
+                var pos = new net.minecraft.core.BlockPos(x, y, z);
+                var state = org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(this, metadata);
+                var current = serverLevel.getBlockState(pos);
+                if (current.getBlock() == state.getBlock() || mcc$showsAs(current, metadata)) state = current;
+                for (var drop : net.minecraft.world.level.block.Block.getDrops(state, serverLevel, pos, serverLevel.getBlockEntity(pos), null, tool)) {
+                    var before = asBefore ? org.kylebeep.legacyconnector.core.OldOreDrops.asBefore(state, drop) : null;
+                    ItemStack legacy = ItemStack.mcc$wrap(before != null ? before : drop);
+                    // an empty loot roll wraps to null; legacy callers iterate the list without checks (IC2's explosions)
+                    if (legacy != null && legacy.getItem() != null) {
+                        legacy.mcc$shownAsOre = before != null;
+                        ret.add(legacy);
+                    }
+                }
+                return ret;
+            } catch (RuntimeException | LinkageError e) {
+                return null; // fall back to the shell's own answer
+            }
+        }
+        return null;
+    }
+
+    /** Whether legacy code sees that modern block as this one with that metadata: a deepslate ore reads as the ore, and drops what itself drops (#328). */
+    final boolean mcc$showsAs(net.minecraft.world.level.block.state.BlockState there, int metadata) {
+        return org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.legacyBlock(there) == this
+                && org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.legacyMeta(there) == metadata;
+    }
+
     public final void dropBlockAsItem(World world, int x, int y, int z, int meta, int fortune) {
         dropBlockAsItemWithChance(world, x, y, z, meta, 1.0F, fortune);
     }
 
     public void dropBlockAsItemWithChance(World world, int x, int y, int z, int meta, float chance, int fortune) {
-        if (world.isRemote) return;
-        for (ItemStack stack : getDrops(world, x, y, z, meta, fortune)) {
+        if (world.isRemote || world.restoringBlockSnapshots) return;
+        // the drops event sees iron and gold ore as the ore, as it does when a player breaks it; what is still that is spawned as raw metal
+        ArrayList<ItemStack> drops = mcc$modernDrops(world, x, y, z, meta, fortune, true);
+        if (drops == null) drops = getDrops(world, x, y, z, meta, fortune);
+        if (drops == null) return;
+        chance = legacyconnector.v1_7_10.net.minecraftforge.event.ForgeEventFactory.fireBlockHarvesting(drops, world, this, x, y, z, meta, fortune, chance,
+                false, harvesters.get());
+        for (ItemStack stack : drops) {
             if (world.rand.nextFloat() <= chance) dropBlockAsItem(world, x, y, z, stack);
         }
     }
@@ -1632,7 +1789,7 @@ public class Block {
     }
 
     protected void dropBlockAsItem(World world, int x, int y, int z, ItemStack stack) {
-        if (world.isRemote || stack == null || stack.mcc$count() <= 0) return;
+        if (world.isRemote || world.restoringBlockSnapshots || stack == null || stack.mcc$count() <= 0) return;
         // 1.7.10 checked doTileDrops here, so mods' own drops (custom explosions, harvest code) obey the rule
         if ((Object) world.mcc$levelObject() instanceof net.minecraft.world.level.Level level
                 && !level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOBLOCKDROPS)) return;
@@ -1640,6 +1797,7 @@ public class Block {
             capturedDrops.get().add(stack);
             return;
         }
+        if (stack.mcc$shownAsOre) stack = ItemStack.mcc$wrap(ItemStack.mcc$dropped(stack));
         float f = 0.7F;
         double dx = world.rand.nextFloat() * f + (1.0F - f) * 0.5D;
         double dy = world.rand.nextFloat() * f + (1.0F - f) * 0.5D;
@@ -1657,12 +1815,23 @@ public class Block {
         return 0;
     }
 
+    /** The metadata {@link #canSilkHarvest()} is asked about, while the long form asks it. */
+    private final ThreadLocal<Integer> silk_check_meta = new ThreadLocal<>();
+
     public boolean canSilkHarvest() {
-        return this.renderAsNormalBlock() && !this.isBlockContainer;
+        Integer meta = silk_check_meta.get();
+        return this.renderAsNormalBlock() && !this.hasTileEntity(meta == null ? 0 : meta);
     }
 
+    /** A block that answers {@link #canSilkHarvest()} itself also decides for its tile entity. */
     public boolean canSilkHarvest(World world, EntityPlayer player, int x, int y, int z, int metadata) {
-        return canSilkHarvest() && !hasTileEntity(metadata);
+        // a block's own canSilkHarvest() decides alone, tile entity or not
+        silk_check_meta.set(metadata);
+        try {
+            return canSilkHarvest();
+        } finally {
+            silk_check_meta.remove();
+        }
     }
 
     /** Forge: the player harvesting the block, set around getDrops/harvestBlock. */
@@ -1846,11 +2015,4 @@ public class Block {
      * that, so the table only has to exist for the mods that set it (nothing reads it).
      */
     public static boolean[] requiresSelfNotify = new boolean[4096];
-
-    // Members125 batch 2
-
-    /** Forge 3.x {@code Block.isBlockSolidOnSide(world, x, y, z, side)} (the int side; 1.7.10: {@code isSideSolid}). */
-    public boolean isBlockSolidOnSide(World world, int x, int y, int z, int side) {
-        return isSideSolid(world, x, y, z, legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection.getOrientation(side));
-    }
 }

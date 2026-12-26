@@ -1,0 +1,38 @@
+# Methods of Fabric API's own accessor mixins (net/fabricmc/fabric/mixin) that old mods call although they are no API: owner, name in Fabric API 0.92 for
+# 1.20.1, name in Forgified Fabric API for 1.21.1. Matched by the game member each one reads or writes. Fabric API named most of them after Yarn, Forgified
+# Fabric API after Mojang. Only methods with the same types are listed: the offset and the loot table of AbstractBlockSettingsAccessor changed theirs.
+net/fabricmc/fabric/mixin/gamerule/GameRuleCommandAccessor	invokeExecuteQuery	invokeQueryRule
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockAccessor	getSettings	getProperties
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getHardness	getDestroyTime
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getResistance	getExplosionResistance
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getCollidable	getHasCollision
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getRandomTicks	getIsRandomlyTicking
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getMapColorProvider	getMapColor
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getSoundGroup	getSoundType
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getSlipperiness	getFriction
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getVelocityMultiplier	getSpeedFactor
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getJumpVelocityMultiplier	getJumpFactor
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getDynamicBounds	getDynamicShape
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getOpaque	getCanOcclude
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	isToolRequired	isRequiresCorrectToolForDrops
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getAllowsSpawningPredicate	getIsValidSpawn
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getSolidBlockPredicate	getIsRedstoneConductor
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getSuffocationPredicate	getIsSuffocating
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getBlockVisionPredicate	getIsViewBlocking
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getPostProcessPredicate	getHasPostProcess
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getEmissiveLightingPredicate	getEmissiveRendering
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getBlockBreakParticles	getSpawnTerrainParticles
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getBurnable	getIgnitedByLava
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getForceNotSolid	getForceSolidOff
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getForceSolid	getForceSolidOn
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	getPistonBehavior	getPushReaction
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	setCollidable	setHasCollision
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	setRandomTicks	setIsRandomlyTicking
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	setMapColorProvider	setMapColor
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	setDynamicBounds	setDynamicShape
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	setOpaque	setCanOcclude
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	setToolRequired	setRequiresCorrectToolForDrops
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	setBlockBreakParticles	setSpawnTerrainParticles
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	setBurnable	setIgnitedByLava
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	setForceNotSolid	setForceSolidOff
+net/fabricmc/fabric/mixin/object/builder/AbstractBlockSettingsAccessor	setForceSolid	setForceSolidOn

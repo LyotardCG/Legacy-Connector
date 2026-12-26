@@ -20,11 +20,29 @@ import net.minecraftforge.event.AddPackFindersEvent;
 
 /** Serves runtime resource packs registered by 1.12 mods through the normal modern resource stack. */
 public final class LegacyRuntimePacks1122 extends AbstractPackResources {
-    private LegacyRuntimePacks1122(String location) { super(location, true); }
+    /** Serves the packs coremod hooks put behind the player's, not those below them. */
+    private final boolean forced;
+    /** The list of packs is made once per resource load, at the first question: the game may still be starting when it opens this pack. */
+    private boolean listed;
+
+    private LegacyRuntimePacks1122(String location, boolean forced) {
+        super(location, true);
+        this.forced = forced;
+    }
 
     static void onAddPackFinders(AddPackFindersEvent event) {
-        Pack pack = Pack.readMetaAndCreate("legacyconnector_runtime_packs_1122", Component.literal("Legacy 1.12 runtime packs"), true,
-                LegacyRuntimePacks1122::new, PackType.CLIENT_RESOURCES, Pack.Position.TOP, PackSource.BUILT_IN);
+        add(event, GeneratedPackOrder.ADDED_1122, "Legacy 1.12 runtime packs", false);
+        try {
+            if (org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_PACKS_FORCED.listed())
+                add(event, GeneratedPackOrder.FORCED_1122, "Legacy 1.12 forced packs", true);
+        } catch (RuntimeException | LinkageError e) {
+            // no hook places without the client
+        }
+    }
+
+    private static void add(AddPackFindersEvent event, String id, String title, boolean forced) {
+        Pack pack = Pack.readMetaAndCreate(id, Component.literal(title), true, name -> new LegacyRuntimePacks1122(name, forced),
+                PackType.CLIENT_RESOURCES, Pack.Position.TOP, PackSource.BUILT_IN);
         if (pack != null) event.addRepositorySource(consumer -> consumer.accept(pack));
     }
 
@@ -41,13 +59,31 @@ public final class LegacyRuntimePacks1122 extends AbstractPackResources {
         if (!clientReady()) return null;
         var legacy = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(location.getNamespace(), location.getPath());
         try {
-            if (!legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().mcc$runtimeExtraPackExists(legacy)) return null;
+            if (!legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().mcc$runtimeExtraPackExists(legacy, forced)) return null;
         } catch (RuntimeException | LinkageError e) { return null; }
-        return () -> {
-            InputStream in = legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().mcc$runtimeExtraPackStream(legacy);
+        IoSupplier<InputStream> raw = () -> {
+            InputStream in = legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().mcc$runtimeExtraPackStream(legacy, forced);
             if (in == null) throw new java.io.FileNotFoundException(location.toString());
             return in;
         };
+        return location.getPath().startsWith("blockstates/") ? blockstate(location, raw) : raw;
+    }
+
+    /**
+     * These packs lie above the generated one, whose filter only hides the files below it. The game lists blockstate files, and these packs list
+     * nothing; whoever asks for one by its name (models loaded on demand) got the 1.12 file on top of its translation, and a file that cannot be
+     * read drops the whole stack: the block drew as the missing model. The translation was made from this file, so it stands alone. A pack may also
+     * claim a name it has no file for (its own block names are asked with a prefix only): that is no file.
+     */
+    static IoSupplier<InputStream> blockstate(ResourceLocation location, IoSupplier<InputStream> raw) {
+        if (GeneratedPack.hasBlockstate(location)) return null;
+        byte[] bytes;
+        try (InputStream in = raw.get()) {
+            bytes = in.readAllBytes();
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+        return () -> new ByteArrayInputStream(bytes);
     }
 
     private static boolean clientReady() {
@@ -62,7 +98,11 @@ public final class LegacyRuntimePacks1122 extends AbstractPackResources {
             // No 1.12.2 mod has registered runtime extra packs yet at that point; avoid initializing the 1.12.2 Minecraft shim early.
             if (!clientReady()) return result;
             try {
-                for (String domain : legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().mcc$runtimeExtraPackDomains())
+                if (!forced && !listed) {
+                    listed = true;
+                    legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().mcc$listPacks();
+                }
+                for (String domain : legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().mcc$runtimeExtraPackDomains(forced))
                     if (ResourceLocation.isValidNamespace(domain)) result.add(domain);
             } catch (RuntimeException | LinkageError ignored) { }
         }

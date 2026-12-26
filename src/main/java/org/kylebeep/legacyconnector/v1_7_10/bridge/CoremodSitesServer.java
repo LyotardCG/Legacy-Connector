@@ -178,6 +178,12 @@ public final class CoremodSitesServer {
             net.minecraft.world.level.Level level) {
         ContainerWorkbench previous = CRAFTING.get();
         if (!WORKBENCH_INIT.active() || menu == null || player == null || level == null) return previous;
+        // the game's crafting table: the one container player.openContainer answers too, its hook run when it was made
+        if (menu instanceof net.minecraft.world.inventory.CraftingMenu
+                && org.kylebeep.legacyconnector.v1_7_10.gui.ModernContainers1710.of(menu) instanceof ContainerWorkbench open) {
+            CRAFTING.set(open);
+            return previous;
+        }
         ContainerWorkbench view = VIEWS.get(menu);
         if (view == null) {
             Object legacyPlayer = EntityBridge.wrap(player);

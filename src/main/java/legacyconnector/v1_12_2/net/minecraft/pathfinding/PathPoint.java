@@ -28,6 +28,29 @@ public class PathPoint {
         p.nodeType = PathNodeType.mcc$of(node.type);
         p.costMalus = node.costMalus;
         p.visited = node.closed;
+        p.distanceFromOrigin = node.walkedDistance;
+        return p;
+    }
+
+    /** A modern node with this point's values (it has no place for {@code cost}). */
+    net.minecraft.world.level.pathfinder.Node mcc$node() {
+        var node = new net.minecraft.world.level.pathfinder.Node(x, y, z);
+        if (nodeType != null) node.type = nodeType.mcc$modern();
+        node.costMalus = costMalus;
+        node.closed = visited;
+        node.walkedDistance = distanceFromOrigin;
+        return node;
+    }
+
+    /** Reads a point of a path a server sent for debugging. */
+    public static PathPoint createFromBuffer(legacyconnector.v1_12_2.net.minecraft.network.PacketBuffer buf) {
+        PathPoint p = new PathPoint(buf.readInt(), buf.readInt(), buf.readInt());
+        p.distanceFromOrigin = buf.readFloat();
+        p.cost = buf.readFloat();
+        p.costMalus = buf.readFloat();
+        p.visited = buf.readBoolean();
+        p.nodeType = PathNodeType.values()[buf.readInt()];
+        p.distanceToTarget = buf.readFloat();
         return p;
     }
 

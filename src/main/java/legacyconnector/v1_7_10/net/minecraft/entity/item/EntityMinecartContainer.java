@@ -138,6 +138,7 @@ public abstract class EntityMinecartContainer extends EntityMinecart implements 
     @Override
     protected void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
+        if (mcc$container() != null) return; // the game's cart saved its own
         NBTTagList items = new NBTTagList();
         for (int i = 0; i < minecartContainerItems.length; ++i) {
             if (minecartContainerItems[i] == null) continue;
@@ -152,6 +153,7 @@ public abstract class EntityMinecartContainer extends EntityMinecart implements 
     @Override
     protected void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
+        if (mcc$container() != null) return;
         NBTTagList items = tag.getTagList("Items", 10);
         minecartContainerItems = new ItemStack[Math.max(getSizeInventory(), 0)];
         for (int i = 0; i < items.tagCount(); ++i) {

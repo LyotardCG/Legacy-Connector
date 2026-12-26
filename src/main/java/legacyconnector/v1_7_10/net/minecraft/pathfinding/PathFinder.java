@@ -35,15 +35,30 @@ public class PathFinder {
 
     public PathEntity createEntityPathTo(Entity entity, Entity target, float range) {
         if (target == null) return null;
-        return createEntityPathTo(entity, MathHelper.floor_double(Entity.mcc$get$posX(target)),
-                MathHelper.floor_double(Entity.mcc$get$boundingBox(target).minY), MathHelper.floor_double(Entity.mcc$get$posZ(target)), range);
+        return mcc$search(entity, Entity.mcc$get$posX(target), Entity.mcc$get$boundingBox(target).minY, Entity.mcc$get$posZ(target), range);
     }
 
     public PathEntity createEntityPathTo(Entity entity, int x, int y, int z, float range) {
+        return mcc$search(entity, x + 0.5F, y + 0.5F, z + 0.5F, range);
+    }
+
+    /**
+     * The block a path to the place ends in. A path's points are the low corner of the blocks the mob's box covers, and it walks to the middle of them:
+     * 1.7.10 took half the mob's width off the target, so a wide mob ends on the place, where the modern navigation ends beside it.
+     */
+    public static net.minecraft.core.BlockPos mcc$target(Entity entity, double x, double y, double z) {
+        return mcc$target(entity.mcc$get$width(entity), x, y, z);
+    }
+
+    public static net.minecraft.core.BlockPos mcc$target(float width, double x, double y, double z) {
+        return new net.minecraft.core.BlockPos(MathHelper.floor_double(x - width / 2.0F), MathHelper.floor_double(y), MathHelper.floor_double(z - width / 2.0F));
+    }
+
+    private PathEntity mcc$search(Entity entity, double x, double y, double z, float range) {
         if (entity == null) return null;
         World world = worldMap instanceof World w ? w : Entity.mcc$get$worldObj(entity);
         if (world == null) return null;
-        return world.mcc$pathToXYZ(entity, x, y, z, range, isWoddenDoorAllowed, isMovementBlockAllowed, isPathingInWater, canEntityDrown);
+        return world.mcc$pathTo(entity, x, y, z, range, isWoddenDoorAllowed, isMovementBlockAllowed, isPathingInWater, canEntityDrown);
     }
 
     /**

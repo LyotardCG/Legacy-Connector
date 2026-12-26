@@ -26,6 +26,16 @@ public abstract class BufferBuilderMiscElementMixin implements VertexConsumer, B
     private boolean building;
 
     @Shadow
+    private long vertexPointer;
+
+    @Shadow
+    private int vertices;
+
+    @Shadow
+    @org.spongepowered.asm.mixin.Final
+    private int vertexSize;
+
+    @Shadow
     private long beginElement(VertexFormatElement element) {
         throw new AssertionError();
     }
@@ -47,6 +57,12 @@ public abstract class BufferBuilderMiscElementMixin implements VertexConsumer, B
     @Override
     public int legacyconnector$elementsToFill() {
         return elementsToFill;
+    }
+
+    @Override
+    public long legacyconnector$vertexFromEnd(int fromEnd) {
+        if (!building || vertexPointer == -1L || fromEnd < 1 || fromEnd > vertices) return 0L;
+        return vertexPointer - (long) (fromEnd - 1) * vertexSize;
     }
 
 }

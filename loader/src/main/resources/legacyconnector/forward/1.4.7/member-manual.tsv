@@ -47,6 +47,8 @@ R	net/minecraft/item/Item	getIconIndex	(Lnet/minecraft/item/ItemStack;I)I	static
 R	net/minecraft/item/Item	getIconFromDamageForRenderPass	(II)I	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	itemIconIndexFromDamagePass	(Lnet/minecraft/item/Item;II)I
 R	net/minecraft/inventory/Slot	getBackgroundIconIndex	()I	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	slotBackgroundIconIndex	(Lnet/minecraft/inventory/Slot;)I
 R	net/minecraft/inventory/Slot	setBackgroundIconIndex	(I)V	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	setSlotBackgroundIconIndex	(Lnet/minecraft/inventory/Slot;I)V
+G	net/minecraft/inventory/Slot	backgroundIconIndex	I	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	slotBackgroundIconIndex	(Lnet/minecraft/inventory/Slot;)I
+S	net/minecraft/inventory/Slot	backgroundIconIndex	I	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	setSlotBackgroundIconIndex	(Lnet/minecraft/inventory/Slot;I)V
 R	net/minecraft/world/World	isBlockProvidingPowerTo	(IIII)Z	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	isBlockProvidingPowerTo	(Lnet/minecraft/world/World;IIII)Z
 R	net/minecraft/entity/Entity	dropItemWithOffset	(IIF)Lnet/minecraft/entity/item/EntityItem;	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	dropItemWithOffset	(Lnet/minecraft/entity/Entity;IIF)Lnet/minecraft/entity/item/EntityItem;
 R	net/minecraft/world/chunk/Chunk	setBlockID	(IIII)Z	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	chunkSetBlockID	(Lnet/minecraft/world/chunk/Chunk;IIII)Z
@@ -81,6 +83,8 @@ R	net/minecraft/item/ItemStack	mcc125$getTooltip	()Ljava/util/List;	static	org/k
 R	net/minecraft/item/ItemStack	mcc125$is	(Lnet/minecraft/item/ItemStack;)Z	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects125	isItemEqual	(Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemStack;)Z
 R	net/minecraft/item/crafting/FurnaceRecipes	addSmelting	(IILnet/minecraft/item/ItemStack;)V	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects125	addSmelting	(Lnet/minecraft/item/crafting/FurnaceRecipes;IILnet/minecraft/item/ItemStack;)V
 R	net/minecraft/client/Minecraft	installResource	(Ljava/lang/String;Ljava/io/File;)V	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects125	installResource	(Lnet/minecraft/client/Minecraft;Ljava/lang/String;Ljava/io/File;)V
+G	net/minecraft/entity/monster/EntityMob	mcc125$attackDamage	I	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects125	attackStrength	(Lnet/minecraft/entity/monster/EntityMob;)I
+S	net/minecraft/entity/monster/EntityMob	mcc125$attackDamage	I	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects125	setAttackStrength	(Lnet/minecraft/entity/monster/EntityMob;I)V
 G	net/minecraft/entity/item/EntityItem	mcc125$item	Lnet/minecraft/item/ItemStack;	=	getEntityItem	()Lnet/minecraft/item/ItemStack;
 # 1.2.5 (FML 2.x and Forge 3.x members the later versions reshaped): helpers in Redirects125
 R	cpw/mods/fml/common/FMLCommonHandler	registerTickHandler	(Lcpw/mods/fml/common/ITickHandler;)V	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects125	registerTickHandler	(Lcpw/mods/fml/common/FMLCommonHandler;Lcpw/mods/fml/common/ITickHandler;)V
@@ -90,8 +94,6 @@ R	cpw/mods/fml/common/FMLCommonHandler	registerChannel	(Lcpw/mods/fml/common/Mod
 R	net/minecraft/item/Item	setTextureFile	(Ljava/lang/String;)V	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects125	setItemTextureFile	(Lnet/minecraft/item/Item;Ljava/lang/String;)V
 R	net/minecraft/block/Block	setTextureFile	(Ljava/lang/String;)V	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects125	setBlockTextureFile	(Lnet/minecraft/block/Block;Ljava/lang/String;)V
 R	net/minecraft/client/renderer/texture/TextureManager	getTextureContents	(Ljava/lang/String;)[I	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects125	textureContents	(Lnet/minecraft/client/renderer/texture/TextureManager;Ljava/lang/String;)[I
-G	net/minecraft/item/ItemTool	damageVsEntity	I	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	toolDamageVsEntity	(Lnet/minecraft/item/ItemTool;)I
-S	net/minecraft/item/ItemTool	damageVsEntity	I	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	setToolDamageVsEntity	(Lnet/minecraft/item/ItemTool;I)V
 # API gap round 2 (2026-11-17): 1.4.7 returned nothing from executeCommand (1.5.2 and later: the number of commands run); WorldClient.playSound is the positioned sound effect
 R	net/minecraft/command/ICommandManager	executeCommand	(Lnet/minecraft/command/ICommandSender;Ljava/lang/String;)V	static	legacyconnector/v1_6_4/forward/Forward152	executeCommand	(Lnet/minecraft/command/ICommandManager;Lnet/minecraft/command/ICommandSender;Ljava/lang/String;)V
 R	net/minecraft/client/multiplayer/WorldClient	playSound	(DDDLjava/lang/String;FF)V	call	=	playSoundEffect	(DDDLjava/lang/String;FF)V
@@ -107,3 +109,13 @@ S	net/minecraft/world/storage/MapData	dimension	B	org/kylebeep/legacyconnector/v
 C	net/minecraft/world/gen/feature/WorldGenMinable	(III)V	(IIII)V	args	0	1	2	-1:legacyconnector/v1_6_4/forward/Forward152#stoneId#()I
 # the heuristic pairs it with 1.5's setHasDisplayTile; it is the powered cart's own flag (kept by the shim)
 M	net/minecraft/entity/item/EntityMinecart	setMinecartPowered	(Z)V	setMinecartPowered
+# 1.4.7 returned nothing from a command block's run (1.5: the number of successes)
+R	net/minecraft/tileentity/TileEntityCommandBlock	executeCommandOnPowered	(Lnet/minecraft/world/World;)V	call-pop	executeCommandOnPowered	(Lnet/minecraft/world/World;)I
+R	net/minecraft/world/IBlockAccess	isBlockProvidingPowerTo	(IIII)Z	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	isBlockProvidingPowerTo	(Lnet/minecraft/world/IBlockAccess;IIII)Z
+# the rail helper's static count of the rails around it (also 1.2.5); the fire renderer took any block up to 1.4.7
+R	net/minecraft/block/BlockRailBase$Rail	getAdjacentTrackCount	(Lnet/minecraft/block/BlockRailBase$Rail;)I	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	adjacentTrackCount	(Lnet/minecraft/block/BlockRailBase$Rail;)I
+R	net/minecraft/client/renderer/RenderBlocks	renderBlockFire	(Lnet/minecraft/block/Block;III)Z	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	renderBlockFire	(Lnet/minecraft/client/renderer/RenderBlocks;Lnet/minecraft/block/Block;III)Z
+# the speed an AI task set last; read by mods that open the field (getAIMoveSpeed answers 0.1 for a mob on the old AI)
+G	net/minecraft/entity/EntityLivingBase	AIMoveSpeed	F	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	aiMoveSpeed	(Lnet/minecraft/entity/EntityLivingBase;)F
+# 1.2.5: the markers of a map were a list (1.4: a map by player name)
+G	net/minecraft/world/storage/MapData	playersVisibleOnMap	Ljava/util/List;	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects125	mapMarkers	(Lnet/minecraft/world/storage/MapData;)Ljava/util/List;

@@ -24,10 +24,23 @@ public final class Reflect1201 {
     /** the stand-ins of 1.19.2-only members (forward stage C), called the same way */
     private static final String ADAPTERS_1192 = "org.kylebeep.legacyconnector.v1_19_2.migrate.ReflectiveAdapters1192";
 
-    /** Whether a method came from a stand-in class: static, the receiver first. Compared by name, so no adapter class loads early. */
+    /** Whether a method came from a stand-in class: static, the receiver of an instance method first. Compared by name, so no adapter class loads early. */
     public static boolean isAdapter(Method method) {
         String n = method.getDeclaringClass().getName();
         return ADAPTERS.equals(n) || ADAPTERS_1192.equals(n);
+    }
+
+    /**
+     * The arguments of a stand-in for a {@code Method.invoke(target, args)}: the stand-in of a static method has exactly the old parameters (the target is
+     * ignored, as {@code Method.invoke} does), the one of an instance method takes the target before them.
+     */
+    static Object[] adapterArguments(Method method, Object target, Object[] args) {
+        int given = args == null ? 0 : args.length;
+        if (method.getParameterCount() == given) return args;
+        Object[] all = new Object[given + 1];
+        all[0] = target;
+        if (args != null) System.arraycopy(args, 0, all, 1, given);
+        return all;
     }
 
     private Reflect1201() {}
@@ -67,16 +80,13 @@ public final class Reflect1201 {
 
     /**
      * {@code Method.invoke} in mod code: a method a reflective lookup answered with a stand-in of
-     * {@link org.kylebeep.legacyconnector.v1_20_1.migrate.ReflectiveAdapters1201} is static and takes the receiver as its first argument.
+     * {@link org.kylebeep.legacyconnector.v1_20_1.migrate.ReflectiveAdapters1201} is static and takes the receiver of an instance method as its first argument.
      */
     public static Object methodInvoke(Method method, Object target, Object... args) throws IllegalAccessException, InvocationTargetException {
         if (isAdapter(method)) {
             String missing = org.kylebeep.legacyconnector.v1_20_1.migrate.ReflectiveAdapters1201.missingSymbol(method);
             if (missing != null) throw new InvocationTargetException(org.kylebeep.legacyconnector.v1_20_1.migrate.SoftLink1201Runtime.unresolved(missing));
-            Object[] all = new Object[(args == null ? 0 : args.length) + 1];
-            all[0] = target;
-            if (args != null) System.arraycopy(args, 0, all, 1, args.length);
-            return method.invoke(null, all);
+            return method.invoke(null, adapterArguments(method, target, args));
         }
         return method.invoke(target, args);
     }

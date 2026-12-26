@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /** The names structures and their pieces are saved under, and their reconstruction from saved data. */
 public class MapGenStructureIO {
@@ -60,7 +61,7 @@ public class MapGenStructureIO {
     private static <T> T instantiate(Class<T> type) {
         if (type == null) return null;
         try {
-            var ctor = type.getDeclaredConstructor();
+            var ctor = Declared.constructor(type);
             ctor.setAccessible(true);
             return ctor.newInstance();
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {

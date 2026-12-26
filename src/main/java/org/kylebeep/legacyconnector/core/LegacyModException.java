@@ -3,6 +3,8 @@ package org.kylebeep.legacyconnector.core;
 /** Wraps a failure inside legacy code so crash reports name the legacy mod and lifecycle phase. */
 public final class LegacyModException extends RuntimeException {
     private final String phase;
+    private final transient ModApiMismatch.Clash clash;
+    private final String library;
 
     /** The lifecycle phase the mod failed in (construction, preInit, init, imc, postInit, loadComplete). */
     public String phase() {
@@ -10,9 +12,29 @@ public final class LegacyModException extends RuntimeException {
     }
 
     public LegacyModException(LegacyModRecord mod, String phase, Throwable cause) {
+        this(mod, phase, cause, ModApiMismatch.find(mod, cause, LegacyMods.all()));
+    }
+
+    /** The two mods whose versions do not fit when that is what failed, else null. */
+    public ModApiMismatch.Clash clash() {
+        return clash;
+    }
+
+    /** "needs GeckoLib 3 for Minecraft 1.12.2; ..." when a library the mod lacks is what failed, else null. */
+    public String library() {
+        return library;
+    }
+
+    LegacyModException(LegacyModRecord mod, String phase, Throwable cause, ModApiMismatch.Clash clash) {
+        this(mod, phase, cause, clash, clash != null || downloadedLibrary(cause) != null ? null : LibraryNeeds.sentence(mod, cause));
+    }
+
+    LegacyModException(LegacyModRecord mod, String phase, Throwable cause, ModApiMismatch.Clash clash, String library) {
         super(missing(mod) + "Legacy mod " + mod.legacyId + " (" + mod.displayVersion() + ", from " + safeFile(mod) + ") failed during " + phase
-                + ": " + rootMessage(cause), cause);
+                + ": " + (library != null ? library + " (missing class " + ModApiMismatch.missingClassOf(cause) + ")" : rootMessage(cause, clash)), cause);
         this.phase = phase;
+        this.clash = clash;
+        this.library = library;
     }
 
     /** "X requires Y (range), which is not installed. " for each required dependency the loader found missing: the likely cause of the failure. */
@@ -30,7 +52,8 @@ public final class LegacyModException extends RuntimeException {
         }
     }
 
-    private static String rootMessage(Throwable t) {
+    private static String rootMessage(Throwable t, ModApiMismatch.Clash clash) {
+        if (clash != null) return clash.sentence() + "; it needs " + clash.missing() + " in a form this version does not have. Install versions made for each other";
         while (t.getCause() != null && t.getCause() != t && (t instanceof java.lang.reflect.InvocationTargetException || t.getMessage() == null)) {
             t = t.getCause();
         }

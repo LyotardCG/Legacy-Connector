@@ -37,6 +37,25 @@ class NullStacks1201Test {
         assertEquals(1, MiddleCompat.newStack(Items.APPLE).getCount());
     }
 
+    /** {@code getItemRaw()} of a thrown item: 1.20.1 did not store a plain stack of the default item. */
+    @Test
+    void aThrownItemsPlainDefaultIsNoStoredStack() {
+        ItemStack plain = new ItemStack(Items.SNOWBALL);
+        assertTrue(ThrownItems1201.raw(plain, () -> Items.SNOWBALL).isEmpty());
+        assertSame(plain, ThrownItems1201.raw(plain, () -> Items.EGG));
+        assertSame(plain, ThrownItems1201.raw(plain, () -> null));
+        ItemStack named = plain.copy();
+        named.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("x"));
+        assertSame(named, ThrownItems1201.raw(named, () -> Items.SNOWBALL));
+        assertTrue(ThrownItems1201.raw(ItemStack.EMPTY, () -> { throw new AssertionError("asked for nothing"); }).isEmpty());
+    }
+
+    /** A chest boat without a loot table answers null, not a key without an id (which could not be saved). */
+    @Test
+    void noLootTableIsNoKey() {
+        assertEquals(null, Round11Compat.lootTableKey(null));
+    }
+
     @Test
     void aNullFluidMakesAnEmptyFluidStack() {
         assertTrue(ApiCompat.newFluidStack(null, 1000).isEmpty());

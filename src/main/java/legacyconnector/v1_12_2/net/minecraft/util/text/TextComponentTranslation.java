@@ -18,6 +18,8 @@ public class TextComponentTranslation extends TextComponentBase {
     private final Object syncLock = new Object();
     private long lastTranslationUpdateTimeInMilliseconds = -1L;
     List<ITextComponent> children = new ArrayList<>();
+    /** The words the modern game shows when nobody has the key (1.12.2 had none): kept, or a text a mod only added to would show its key. */
+    public String mcc$fallback;
 
     public TextComponentTranslation(String key, Object... args) {
         this.key = key;
@@ -31,7 +33,8 @@ public class TextComponentTranslation extends TextComponentBase {
             lastTranslationUpdateTimeInMilliseconds = System.currentTimeMillis();
             children.clear();
             try {
-                initializeFromFormat(legacyconnector.v1_12_2.net.minecraft.util.text.translation.I18n.translateToLocal(key));
+                initializeFromFormat(mcc$fallback != null && !legacyconnector.v1_12_2.net.minecraft.util.text.translation.I18n.canTranslate(key) ? mcc$fallback
+                        : legacyconnector.v1_12_2.net.minecraft.util.text.translation.I18n.translateToLocal(key));
             } catch (IllegalArgumentException e) {
                 children.clear();
                 try {
@@ -116,6 +119,7 @@ public class TextComponentTranslation extends TextComponentBase {
         Object[] args = new Object[formatArgs.length];
         for (int i = 0; i < formatArgs.length; i++) args[i] = formatArgs[i] instanceof ITextComponent c ? c.createCopy() : formatArgs[i];
         TextComponentTranslation copy = new TextComponentTranslation(key, args);
+        copy.mcc$fallback = mcc$fallback;
         copy.setStyle(getStyle().createShallowCopy());
         for (ITextComponent s : getSiblings()) copy.appendSibling(s.createCopy());
         return copy;
@@ -132,15 +136,16 @@ public class TextComponentTranslation extends TextComponentBase {
     @Override
     public net.minecraft.network.chat.MutableComponent mcc$modern() {
         Object[] args = new Object[formatArgs.length];
-        for (int i = 0; i < args.length; i++) args[i] = formatArgs[i] instanceof ITextComponent c ? c.mcc$modern() : formatArgs[i];
-        var out = net.minecraft.network.chat.Component.translatable(key, args).setStyle(getStyle().mcc$modern());
+        for (int i = 0; i < args.length; i++) args[i] = formatArgs[i] instanceof ITextComponent c ? c.mcc$modern()
+                : formatArgs[i] instanceof String || formatArgs[i] instanceof Number || formatArgs[i] instanceof Boolean ? formatArgs[i] : String.valueOf(formatArgs[i]); // as it was sent
+        var out = net.minecraft.network.chat.Component.translatableWithFallback(key, mcc$fallback, args).setStyle(getStyle().mcc$modern());
         for (ITextComponent s : getSiblings()) out.append(s.mcc$modern());
         return out;
     }
 
     @Override
     public boolean equals(Object o) {
-        return this == o || o instanceof TextComponentTranslation t && Arrays.equals(formatArgs, t.formatArgs) && key.equals(t.key) && super.equals(o);
+        return this == o || o instanceof TextComponentTranslation t && Arrays.equals(formatArgs, t.formatArgs) && key.equals(t.key) && java.util.Objects.equals(mcc$fallback, t.mcc$fallback) && super.equals(o);
     }
 
     @Override

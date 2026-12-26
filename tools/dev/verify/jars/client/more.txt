@@ -1,0 +1,21 @@
+# The group `more` of client-scenario.yml: scenarios that passed and are left out of default.txt to keep that one short (its clients take about 130
+# minutes of runner time, 28 on the clock with five at a time; these about 80 and 17). Run both before a release.
+adastra1201-clouds
+connected-glass1201
+shared-hooks1201
+xaerominimap1201-compass
+copycats1182-sprite-parts
+dragonfight-own-keys1182
+alexsmobs1165-rider-water
+conarm722-book
+conarm722-station
+conarm722-worn
+elevator1122-old-names
+lucraft634-size
+lucraft635-speed
+plustic1122-lasergun-on-1710
+plustic1122-thrown-server-on-1710
+securitycraft1122-feed-far
+faintcrops705
+tinkers1710-after-addon
+xaero1710-net

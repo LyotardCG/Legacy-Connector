@@ -27,6 +27,10 @@ public final class BiomeTerrain1165 {
     private static final Map<Object, java.util.List<ResourceLocation>> SETTINGS_STARTS = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<Biome, java.util.List<ResourceLocation>> BUILT_STARTS = Collections.synchronizedMap(new WeakHashMap<>());
 
+    private static final Map<Biome.BiomeBuilder, Object> PENDING_CATEGORY = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Biome, Object> BUILT_CATEGORY = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<ResourceLocation, Object> CATEGORY_BY_ID = new java.util.concurrent.ConcurrentHashMap<>();
+
     private BiomeTerrain1165() {}
 
     /** 1.16 {@code Biome.Builder.depth(depth)}. */
@@ -41,6 +45,16 @@ public final class BiomeTerrain1165 {
         return builder;
     }
 
+    /** The category a builder was given: 1.21.1's biome has none, and one written as data is another object, so it is kept for the biome's id ({@link #categoryOf}). */
+    public static void category(Biome.BiomeBuilder builder, Object category) {
+        if (category != null) PENDING_CATEGORY.put(builder, category);
+    }
+
+    /** The {@code BiomeCategory1182} the biome registered under {@code id} was built with in code, or null. */
+    public static Object categoryOf(ResourceLocation id) {
+        return CATEGORY_BY_ID.get(id);
+    }
+
     /** 1.16 {@code Biome.Builder.build()}: the biome, remembered with the depth and scale its builder was given. */
     public static Biome build(Biome.BiomeBuilder builder) {
         Biome biome = builder.build();
@@ -50,7 +64,16 @@ public final class BiomeTerrain1165 {
         if (surface != null) BUILT_SURFACE.put(biome, surface);
         java.util.List<ResourceLocation> starts = SETTINGS_STARTS.get(biome.getGenerationSettings());
         if (starts != null) BUILT_STARTS.put(biome, starts);
+        Object category = PENDING_CATEGORY.get(builder);
+        if (category != null) BUILT_CATEGORY.put(biome, category);
         return biome;
+    }
+
+    /** A biome object standing for {@code built} (a 1.15 mod's own biome class): the terrain values of the builder and its surface are its. */
+    public static void adopt(Biome built, Biome biome, Object surface) {
+        float[] terrain = BUILT.get(built);
+        if (terrain != null) BUILT.put(biome, terrain.clone());
+        if (surface != null) BUILT_SURFACE.put(biome, surface);
     }
 
     /** 1.16 {@code BiomeGenerationSettings.Builder.surfaceBuilder(surface)} (a {@code ConfiguredSurfaceBuilder1165}). */
@@ -209,6 +232,8 @@ public final class BiomeTerrain1165 {
     /** A biome object registered under {@code id} (any registration path of the layer): its recorded terrain, if any, gets the id. */
     public static void named(ResourceLocation id, Object value) {
         if (!(value instanceof Biome biome)) return;
+        Object category = BUILT_CATEGORY.get(biome);
+        if (category != null) CATEGORY_BY_ID.put(id, category);
         float[] terrain = BUILT.get(biome);
         if (terrain != null) BY_ID.put(id.toString(), terrain);
         Object surface = BUILT_SURFACE.get(biome);

@@ -90,6 +90,16 @@ public class SimpleBakedModel implements IBakedModel {
             for (BakedQuad quad : model.getQuads(state, null, rand)) addGeneralQuad(new BakedQuadRetextured(quad, texture));
         }
 
+        /** 1.8's form, which knew no state and no position: the quads of the model's first variant, the texture laid on the block ({@link BreakingFour}). */
+        public Builder(IBakedModel model, TextureAtlasSprite texture) {
+            this(model.isAmbientOcclusion(), model.isGui3d(), model.getItemCameraTransforms(), ItemOverrideList.NONE);
+            builderTexture = model.getParticleTexture();
+            for (EnumFacing facing : EnumFacing.values()) {
+                for (BakedQuad quad : model.getQuads(null, facing, 0L)) addFaceQuad(facing, new BreakingFour(quad, texture));
+            }
+            for (BakedQuad quad : model.getQuads(null, null, 0L)) addGeneralQuad(new BreakingFour(quad, texture));
+        }
+
         private Builder(boolean ambientOcclusion, boolean gui3d, ItemCameraTransforms transforms, ItemOverrideList overrides) {
             for (EnumFacing facing : EnumFacing.values()) builderFaceQuads.put(facing, new java.util.ArrayList<>());
             this.builderItemOverrideList = overrides;

@@ -12,7 +12,7 @@ import net.minecraft.world.entity.player.Player;
  * health and the 36 main inventory slots (as legacy stacks); afterwards {@link #writeBack} gives the modern player whatever the mod did to
  * those slots (a used-up item, a filled bucket). One view per player.
  */
-public final class PlayerViewB173 extends legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity {
+public final class PlayerViewB173 extends legacyconnector.vb1_7_3.net.minecraft.entity.player.ServerPlayerEntity {
     /**
      * Keyed by identity: {@code Entity.equals} compares entity ids, and in single player the client's and the server's player have the same
      * id (a WeakHashMap gave the server the client player's view, so OpenGUI saw a client player and no menu opened).
@@ -47,6 +47,8 @@ public final class PlayerViewB173 extends legacyconnector.vb1_7_3.net.minecraft.
         super(World.mcc$wrap(player.level()));
         this.player = player;
         this.mcc$modern = player;
+        if (player instanceof net.minecraft.server.level.ServerPlayer)
+            networkHandler = new legacyconnector.vb1_7_3.net.minecraft.server.network.ServerPlayNetworkHandler(server, this);
     }
 
     /** The view a callback already holds for this player, without re-reading the native player into it (which would drop its pending changes). */
@@ -63,8 +65,18 @@ public final class PlayerViewB173 extends legacyconnector.vb1_7_3.net.minecraft.
             view.playerScreenHandler=new legacyconnector.vb1_7_3.net.minecraft.screen.PlayerScreenHandler(view.inventory,!view.world.isRemote);
             if(view.currentScreenHandler==null)view.currentScreenHandler=view.playerScreenHandler;
         }
+        view.showOpenContainer();
         if(PlayerApiB173.hasRegistered())PlayerApiLifecycleB173.initializeView(view);
         return view;
+    }
+
+    /** The container last given as the open one: another in the field is the mod's own choice, which stands until the open window changes. */
+    private legacyconnector.vb1_7_3.net.minecraft.screen.ScreenHandler shownContainer;
+    private void showOpenContainer(){
+        var open=OpenContainerB173.of(this,player);
+        if(open==null)open=playerScreenHandler;
+        if(open==shownContainer)return;
+        shownContainer=currentScreenHandler=open;
     }
 
     public static void release(Player player){synchronized(VIEWS){VIEWS.remove(player);}}
@@ -79,6 +91,8 @@ public final class PlayerViewB173 extends legacyconnector.vb1_7_3.net.minecraft.
     /** Refresh unchanged health without syncing over pending original inventory/placement writes. */
     public void mcc$prepareNativeHeal(){if(health==beforeHealth)beforeHealth=health=Math.round(player.getHealth());}
     public static void clear(){synchronized(VIEWS){VIEWS.clear();}}
+    /** A world step this client view's caller waited for: the server player's health now, without a write of it going back. */
+    public void mcc$stepped(net.minecraft.server.level.ServerPlayer live){beforeHealth=health=Math.round(live.getHealth());if(!live.isAlive())dead=true;}
 
     /** Client render snapshot only; gameplay callbacks keep their existing placement/write-back boundary. */
     public void mcc$prepareRenderView(){
@@ -99,6 +113,7 @@ public final class PlayerViewB173 extends legacyconnector.vb1_7_3.net.minecraft.
         sleepingPos=player.getSleepingPos().map(p->new legacyconnector.vb1_7_3.net.minecraft.util.math.Vec3i(p.getX(),p.getY(),p.getZ())).orElse(null);
         world = World.mcc$wrap(player.level());
         dimensionId=DimensionsB173.worldId(player.level());
+        id = player.getId();
         age = player.tickCount;
         prevX = x = player.getX();
         y = player.getY() + standingEyeHeight;
@@ -143,11 +158,13 @@ public final class PlayerViewB173 extends legacyconnector.vb1_7_3.net.minecraft.
             // changed or holds (a decremented or emptied stack) while the native slot is unchanged since the last sync
             if (same(legacy, before[i])) continue;
             inventory.main[i] = legacy;
+            inventory.dirty = true;
             before[i] = legacy == null ? null : legacy.copy();
         }
         for(int i=0;i<4;i++){
             ItemStack stack=StacksB173.toLegacy(player.getInventory().armor.get(i));
-            inventory.armor[i]=stack;beforeArmor[i]=stack==null?null:stack.copy();
+            if(same(stack,beforeArmor[i]))continue; // as the slots above: what the mod changed or holds stays while the native slot is unchanged
+            inventory.dirty=true;inventory.armor[i]=stack;beforeArmor[i]=stack==null?null:stack.copy();
         }
         beforePlacement=EntityViewsB173.Placement.of(this);
         EntityViewsB173.rebaseMotion(player,this);
@@ -163,6 +180,7 @@ public final class PlayerViewB173 extends legacyconnector.vb1_7_3.net.minecraft.
 
     /** Applies the mod's changes of the main inventory slots to the modern player; true when original code teleported a server player. */
     public boolean writeBack() {
+        OpenContainerB173.flush(currentScreenHandler);
         boolean teleported=beforePlacement!=null&&beforePlacement.apply(this,player);
         beforePlacement=EntityViewsB173.Placement.of(this);
         writeSleepBack();

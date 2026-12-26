@@ -15,12 +15,12 @@ import org.objectweb.asm.tree.TryCatchBlockNode;
  * Containment of a 1.20.1 mod's mixin config plugin ({@code IMixinConfigPlugin}). The plugin runs inside Mixin's own bootstrap, before any class of the
  * mod loads: a plugin that probes a class 1.21.1 lacks, reads a Forge-only service or decides on a name it was never meant to see throws there, and the
  * exception takes the game down instead of one config. Every callback of the interface gets a catch-all: the failure is reported once (naming the plugin
- * and the method, {@code MixinTargetCompat.pluginFailed}) and the callback answers what "this mod's mixins do not apply" means:
+ * and the method, {@code EarlyCalls1201.pluginFailed}) and the callback answers what "this mod's mixins do not apply" means:
  * {@code shouldApplyMixin} false, the lists null, the void callbacks nothing.
  */
 final class MixinPluginGuard1201 {
     private static final String PLUGIN = "org/spongepowered/asm/mixin/extensibility/IMixinConfigPlugin";
-    private static final String COMPAT = "org/kylebeep/legacyconnector/v1_20_1/migrate/MixinTargetCompat";
+    private static final String COMPAT = "org/kylebeep/legacyconnector/v1_20_1/migrate/EarlyCalls1201";
 
     private MixinPluginGuard1201() {}
 

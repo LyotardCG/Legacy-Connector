@@ -13,6 +13,14 @@ public class SoundHandler implements legacyconnector.v1_12_2.net.minecraft.clien
     /** The sound events by name (a live view of the game's). */
     public final SoundRegistry soundRegistry = new SoundRegistry();
 
+    public SoundHandler() {
+    }
+
+    /** 1.12's constructor: a second handler. It plays through the game's engine like the first, with the game's resources and options. */
+    public SoundHandler(legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManager manager,
+            legacyconnector.v1_12_2.net.minecraft.client.settings.GameSettings gameSettingsIn) {
+    }
+
     /** Phantom: the sound engine (redirected to {@link #mcc$get$sndManager}). */
     @Deprecated
     public SoundManager sndManager;
@@ -24,14 +32,15 @@ public class SoundHandler implements legacyconnector.v1_12_2.net.minecraft.clien
     /** The sound event of sounds.json with this name, or null when there is none. */
     public SoundEventAccessor getAccessor(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation location) {
         if (location == null) return null;
-        return SoundEventAccessor.mcc$of(location, net.minecraft.client.Minecraft.getInstance().getSoundManager().getSoundEvent(location.mcc$modern()));
+        return SoundEventAccessor.mcc$of(location, net.minecraft.client.Minecraft.getInstance().getSoundManager().getSoundEvent(
+                org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.soundId(location.mcc$modern())));
     }
 
     /** Told about every sound that starts (with the legacy view of the sound and its event). */
     public void addListener(ISoundEventListener listener) {
         if (listener == null) return;
         net.minecraft.client.sounds.SoundEventListener modern = (sound, accessor) -> {
-            var id = sound.getLocation();
+            var id = org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.legacySoundId(sound.getLocation());
             var location = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(id.getNamespace(), id.getPath());
             listener.soundPlay(org.kylebeep.legacyconnector.v1_12_2.client.LegacySounds1122.legacy(sound), SoundEventAccessor.mcc$of(location, accessor));
         };
@@ -46,6 +55,7 @@ public class SoundHandler implements legacyconnector.v1_12_2.net.minecraft.clien
     /** Stops the sounds with this event name (all when empty) in the category (all when null). */
     public void stop(String sound, legacyconnector.v1_12_2.net.minecraft.util.SoundCategory category) {
         var id = sound == null || sound.isEmpty() ? null : net.minecraft.resources.ResourceLocation.tryParse(sound);
+        if (id != null) id = org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.soundId(id);
         net.minecraft.sounds.SoundSource source = null;
         if (category != null) {
             try {
@@ -74,15 +84,23 @@ public class SoundHandler implements legacyconnector.v1_12_2.net.minecraft.clien
     }
 
     public void stopSounds() {
+        org.kylebeep.legacyconnector.v1_12_2.client.LegacySounds1122.paused = false;
         net.minecraft.client.Minecraft.getInstance().getSoundManager().stop();
     }
 
     public void pauseSounds() {
+        org.kylebeep.legacyconnector.v1_12_2.client.LegacySounds1122.paused = true;
         net.minecraft.client.Minecraft.getInstance().getSoundManager().pause();
     }
 
     public void resumeSounds() {
+        org.kylebeep.legacyconnector.v1_12_2.client.LegacySounds1122.paused = false;
         net.minecraft.client.Minecraft.getInstance().getSoundManager().resume();
+    }
+
+    /** Stops every sound and closes the engine, which lets go of its files; it starts again with the next resource reload. */
+    public void unloadSounds() {
+        SoundManager.mcc$INSTANCE.unloadSoundSystem();
     }
 
     public void setSoundLevel(legacyconnector.v1_12_2.net.minecraft.util.SoundCategory category, float volume) {
@@ -94,7 +112,57 @@ public class SoundHandler implements legacyconnector.v1_12_2.net.minecraft.clien
     public void update() {
     }
 
+    /** The game reloads its own sounds with the resources; a mod calling this after {@link #unloadSounds} starts the engine again. */
     @Override
     public void onResourceManagerReload(legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManager resourceManager) {
+        if (SoundManager.mcc$INSTANCE.mcc$unloaded()) SoundManager.mcc$INSTANCE.reloadSoundSystem();
+    }
+
+    /**
+     * Adds the sounds of a list to the event {@code location}, made when there is none or the list replaces it. The event is found through
+     * {@link #soundRegistry}; the game's engine plays an event by its own table, so sounds added to an event it knows are not heard.
+     */
+    public void loadSoundResource(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation location, SoundList sounds) {
+        SoundEventAccessor event = soundRegistry.getObject(location);
+        if (event == null || sounds.canReplaceExisting()) {
+            event = new SoundEventAccessor(location, sounds.getSubtitle());
+            soundRegistry.add(event);
+        }
+        for (Sound sound : sounds.mcc$sounds(location.getNamespace())) {
+            if (sound.getType() == Sound.Type.FILE) {
+                var file = sound.getSoundAsOggLocation();
+                if (net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(file.mcc$modern()).isEmpty()) {
+                    org.slf4j.LoggerFactory.getLogger("LegacyConnector/Sounds").warn("File {} does not exist, cannot add it to event {}", file, location);
+                    continue;
+                }
+                event.addSound(sound);
+            } else {
+                event.addSound(new Nested(sound));
+            }
+        }
+    }
+
+    /** An entry that names another event: one of that event's sounds, with this entry's volume and pitch on top. */
+    private final class Nested implements ISoundEventAccessor<Sound> {
+        private final Sound entry;
+
+        Nested(Sound entry) {
+            this.entry = entry;
+        }
+
+        @Override
+        public int getWeight() {
+            SoundEventAccessor event = soundRegistry.getObject(entry.getSoundLocation());
+            return event == null ? 0 : event.getWeight();
+        }
+
+        @Override
+        public Sound cloneEntry() {
+            SoundEventAccessor event = soundRegistry.getObject(entry.getSoundLocation());
+            if (event == null) return MISSING_SOUND;
+            Sound picked = event.cloneEntry();
+            return new Sound(picked.getSoundLocation().toString(), picked.getVolume() * entry.getVolume(), picked.getPitch() * entry.getPitch(),
+                    entry.getWeight(), Sound.Type.FILE, picked.isStreaming() || entry.isStreaming());
+        }
     }
 }

@@ -16,6 +16,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /** Helpers of 1.20.1 calls that 1.21.1 dropped (ATM 9 ranking round of 2026-11-08). */
 public final class RoundCompat {
@@ -56,6 +57,25 @@ public final class RoundCompat {
         return defaultedView(() -> registry, registry.key(), registry.key().location().getPath().equals("painting_variant") ? "kebab" : "empty");
     }
 
+    /** The default id a 1.18.2 to 1.20.1 registry answered for an unknown entry: its own, or that of the two 1.21.1 no longer gives one; null for the others. */
+    public static net.minecraft.resources.ResourceLocation defaultKey(net.minecraft.core.Registry<?> registry) {
+        if (registry instanceof net.minecraft.core.DefaultedRegistry<?> d) return d.getDefaultKey();
+        if (registry == null) return null;
+        Object key = registry.key();
+        String name = key == net.minecraft.core.registries.Registries.POTION ? "empty" : key == net.minecraft.core.registries.Registries.PAINTING_VARIANT ? "kebab" : null;
+        return name == null ? null : net.minecraft.resources.ResourceLocation.withDefaultNamespace(name);
+    }
+
+    /** The entry of {@link #defaultKey}; 1.21.1 has no empty potion, so the potion registry answers what {@code Potions.EMPTY} is for a legacy mod (water). */
+    @SuppressWarnings("unchecked")
+    public static <V> V defaultEntry(net.minecraft.core.Registry<V> registry) {
+        net.minecraft.resources.ResourceLocation id = defaultKey(registry);
+        if (id == null) return null;
+        V entry = registry.getOptional(id).orElse(null);
+        if (entry != null || registry.key() != (Object) net.minecraft.core.registries.Registries.POTION) return entry;
+        return (V) net.minecraft.world.item.alchemy.Potions.WATER.value();
+    }
+
     /**
      * {@code IEnvironment.Keys.NAMING} (a supplier of the launcher key that names the mappings, "srg" or "mcp"): gone in the newer ModLauncher. A key nobody ever
      * sets is handed out, so a lookup finds no value (the mod then takes its non-development path), which is what a production game gives.
@@ -64,7 +84,7 @@ public final class RoundCompat {
         return () -> {
             try {
                 Class<?> launcher = Class.forName("cpw.mods.modlauncher.Launcher");
-                Object board = launcher.getMethod("blackboard").invoke(launcher.getField("INSTANCE").get(null));
+                Object board = Declared.publicMethod(launcher, "blackboard").invoke(launcher.getField("INSTANCE").get(null));
                 Class<?> map = Class.forName("cpw.mods.modlauncher.api.TypesafeMap");
                 return Class.forName("cpw.mods.modlauncher.api.TypesafeMap$Key").getMethod("getOrCreate", map, String.class, Class.class).invoke(null, board, "legacyconnector.naming", String.class);
             } catch (ReflectiveOperationException e) {
@@ -80,7 +100,7 @@ public final class RoundCompat {
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static net.minecraft.core.DefaultedRegistry<?> defaultedView(java.util.function.Supplier<net.minecraft.core.Registry<?>> registry,
+    public static net.minecraft.core.DefaultedRegistry<?> defaultedView(java.util.function.Supplier<net.minecraft.core.Registry<?>> registry,
             net.minecraft.resources.ResourceKey<?> key, String defaultName) {
         net.minecraft.resources.ResourceLocation def = net.minecraft.resources.ResourceLocation.withDefaultNamespace(defaultName);
         return (net.minecraft.core.DefaultedRegistry<?>) java.lang.reflect.Proxy.newProxyInstance(net.minecraft.core.DefaultedRegistry.class.getClassLoader(),
@@ -96,15 +116,26 @@ public final class RoundCompat {
                     }
                     net.minecraft.core.Registry<?> real = registry.get();
                     try {
-                        if (method.getDeclaringClass().isInstance(real)) return method.invoke(real, args);
-                        // a plain registry (the vanilla entries before a world exists): the same method of Registry, with the default entry for an unknown id
-                        Object value = net.minecraft.core.Registry.class.getMethod(method.getName(), method.getParameterTypes()).invoke(real, args);
-                        if (value == null && method.getName().equals("get") && method.getReturnType() == Object.class) return real.get(def);
-                        return value;
+                        Object value = method.getDeclaringClass().isInstance(real) ? method.invoke(real, args)
+                                // a plain registry (the vanilla entries before a world exists): the same method of Registry
+                                : net.minecraft.core.Registry.class.getMethod(method.getName(), method.getParameterTypes()).invoke(real, args);
+                        // an unknown id, number or value: the default entry, its id or its number (Forge's ForgeRegistry.getValue, getKey and getID of 1.18.2 to 1.20.1)
+                        return switch (method.getName()) {
+                            case "getKey" -> value == null ? def : value;
+                            case "getId" -> value instanceof Integer i && i == -1 ? numberOfDefault(real) : value;
+                            case "byId" -> value == null ? defaultEntry(real) : value;
+                            case "get" -> value == null && method.getParameterTypes()[0] == net.minecraft.resources.ResourceLocation.class ? defaultEntry(real) : value;
+                            default -> value;
+                        };
                     } catch (java.lang.reflect.InvocationTargetException e) {
                         throw e.getCause();
                     }
                 });
+    }
+
+    private static <V> int numberOfDefault(net.minecraft.core.Registry<V> registry) {
+        V entry = defaultEntry(registry);
+        return entry == null ? -1 : registry.getId(entry);
     }
 
     /** A crafting grid in the 1.21.1 shape ({@code CraftingInput}) for the methods of {@code ShapedRecipe}/{@code ShapelessRecipe} that take one. */
@@ -255,7 +286,7 @@ public final class RoundCompat {
     /** The recipe type a cached check was made for ({@code createCheck(type)} keeps it in a field of the check), or null when it holds none. */
     private static net.minecraft.world.item.crafting.RecipeType<?> checkType(Object check) {
         java.util.Optional<java.lang.reflect.Field> f = CHECK_TYPE.computeIfAbsent(check.getClass(), c -> {
-            for (java.lang.reflect.Field field : c.getDeclaredFields()) {
+            for (java.lang.reflect.Field field : Declared.fields(c)) {
                 if (!net.minecraft.world.item.crafting.RecipeType.class.isAssignableFrom(field.getType())) continue;
                 try {
                     field.setAccessible(true);
@@ -374,9 +405,6 @@ public final class RoundCompat {
                 "block.legacyconnector.banner." + path);
     }
 
-    /** The 1.20.1 names of the rarities declared to NeoForge's enum extender (their constant names there are {@code <MODID>_<NAME>}). */
-    private static final java.util.Map<net.minecraft.world.item.Rarity, String> LEGACY_RARITY_NAMES = new java.util.concurrent.ConcurrentHashMap<>();
-
     /**
      * {@code Rarity.create(name, color)}: the constant the jar declared to NeoForge's enum extender (see {@link EnumBind}), given Forge's colour and
      * style (the text colour); a rarity whose name was not a constant falls back to the nearest vanilla one, reported.
@@ -386,7 +414,7 @@ public final class RoundCompat {
         if (declared != null) {
             EnumBind.set(declared, "color", color);
             EnumBind.set(declared, "styleModifier", (java.util.function.UnaryOperator<net.minecraft.network.chat.Style>) style -> style.withColor(color));
-            LEGACY_RARITY_NAMES.put(declared, legacyRarityName(name));
+            LegacyRarityNames.put(declared, legacyRarityName(name));
             return declared;
         }
         return EnumBind.undeclared(net.minecraft.world.item.Rarity.class, name, nearestRarity(color));
@@ -441,7 +469,7 @@ public final class RoundCompat {
         @Override
         protected Boolean computeValue(Class<?> type) {
             try {
-                return type.getMethod("toString").getDeclaringClass() != net.minecraft.world.item.Item.class;
+                return Declared.publicMethod(type, "toString").getDeclaringClass() != net.minecraft.world.item.Item.class;
             } catch (NoSuchMethodException e) {
                 return false;
             } catch (LinkageError | RuntimeException e) {
@@ -479,7 +507,7 @@ public final class RoundCompat {
 
     /** {@code rarity.name()} / {@code toString()}: a declared rarity answers its 1.20.1 name, which mods build registry names from. */
     public static String rarityName(net.minecraft.world.item.Rarity rarity) {
-        String legacy = LEGACY_RARITY_NAMES.get(rarity);
+        String legacy = LegacyRarityNames.get(rarity);
         return legacy != null ? legacy : rarity.name();
     }
 
@@ -640,9 +668,9 @@ public final class RoundCompat {
 
     // ---- loot, spawning, capabilities, arrows ----
 
-    /** {@code ItemStack.areCapsCompatible(provider)}: capabilities are not attached to stacks here, so two stacks always agree. */
+    /** {@code ItemStack.areCapsCompatible(provider)}: whether the capabilities mods attached to the two stacks would save the same. */
     public static boolean areCapsCompatible(ItemStack stack, Object other) {
-        return true;
+        return !(other instanceof ItemStack second) || legacyconnector.v1_20_1.Caps1201.capsCompatible(stack, second);
     }
 
     /** {@code NaturalSpawner.isSpawnPositionOk(type, level, pos, entityType)}: a method of the placement type now. */
@@ -733,7 +761,9 @@ public final class RoundCompat {
     }
 
     public static net.minecraft.network.chat.MutableComponent fromJsonLenient(String json) {
-        return net.minecraft.network.chat.Component.Serializer.fromJsonLenient(json, MigrateContext.provider());
+        com.google.gson.stream.JsonReader reader = new com.google.gson.stream.JsonReader(new java.io.StringReader(json));
+        reader.setLenient(true);
+        return MiscCompat.fromJson(com.google.gson.internal.Streams.parse(reader));
     }
 
     public static String toStableJson(net.minecraft.network.chat.Component component) {
@@ -744,9 +774,9 @@ public final class RoundCompat {
         return com.google.gson.JsonParser.parseString(net.minecraft.network.chat.Component.Serializer.toJson(component, MigrateContext.provider()));
     }
 
-    /** {@code FoodProperties.isMeat()}: the flag is gone (wolves ask the item tag), so no food answers true here. */
+    /** {@code FoodProperties.isMeat()} ({@link FoodMeat1201}). */
     public static boolean isMeat(net.minecraft.world.food.FoodProperties food) {
-        return false;
+        return FoodMeat1201.isMeat(food);
     }
 
     /** {@code PotionBrewing.addMix(from, ingredient, to)} (static in 1.20.1): kept by {@link LegacyBrewing} and replayed when NeoForge asks for brewing recipes. */
@@ -794,7 +824,7 @@ public final class RoundCompat {
         if (declared != null) {
             EnumBind.set(declared, "color", net.minecraft.ChatFormatting.BLACK);
             EnumBind.set(declared, "styleModifier", modifier);
-            LEGACY_RARITY_NAMES.put(declared, legacyRarityName(name));
+            LegacyRarityNames.put(declared, legacyRarityName(name));
             return declared;
         }
         net.minecraft.network.chat.TextColor color = modifier.apply(net.minecraft.network.chat.Style.EMPTY).getColor();
@@ -828,9 +858,11 @@ public final class RoundCompat {
             EnumBind.set(declared, "despawnDistance", despawn);
             return declared;
         }
-        return EnumBind.undeclared(net.minecraft.world.entity.MobCategory.class, name,
+        net.minecraft.world.entity.MobCategory standIn = EnumBind.undeclared(net.minecraft.world.entity.MobCategory.class, name,
                 friendly ? (persistent ? net.minecraft.world.entity.MobCategory.CREATURE : net.minecraft.world.entity.MobCategory.AMBIENT)
                         : net.minecraft.world.entity.MobCategory.MONSTER);
+        MobCategoryNames1201.standIn(key, standIn); // the biomes' lists of this category go where its mobs are counted
+        return standIn;
     }
 
     /** {@code SpawnPlacements.Type}-style custom placement: a placement type that asks the predicate. */
@@ -916,6 +948,11 @@ public final class RoundCompat {
         return EnumBind.undeclared(net.minecraft.world.item.ItemDisplayContext.class, name, parent != null ? parent : net.minecraft.world.item.ItemDisplayContext.NONE);
     }
 
+    /** {@code TransformType.create(name, serializedName)} (Forge 36 to 43): no fallback, the models' own transform or none. */
+    public static net.minecraft.world.item.ItemDisplayContext createDisplayContext(String name, ResourceLocation id) {
+        return createDisplayContext(name, id, null);
+    }
+
     /** The (empty) feature flag varargs of a constructor 1.21.1 gave one (the constructor call keeps its other arguments). */
     public static net.minecraft.world.flag.FeatureFlag[] noFlagsOf(net.minecraft.network.chat.Component ignored) {
         return new net.minecraft.world.flag.FeatureFlag[0];
@@ -947,9 +984,10 @@ public final class RoundCompat {
         return frog.getVariant().value();
     }
 
-    /** {@code AreaEffectCloud.setFixedColor(int)}: the colour is part of the potion contents. */
+    /** {@code AreaEffectCloud.setFixedColor(int)}: the colour is part of the potion contents, beside the potion and the effects the cloud has. */
     public static void setFixedColor(net.minecraft.world.entity.AreaEffectCloud cloud, int color) {
-        cloud.setPotionContents(new net.minecraft.world.item.alchemy.PotionContents(java.util.Optional.empty(), java.util.Optional.of(color), java.util.List.of()));
+        var had = GapCompat.cloudContents(cloud);
+        cloud.setPotionContents(new net.minecraft.world.item.alchemy.PotionContents(had.potion(), java.util.Optional.of(color), had.customEffects()));
     }
 
     /** {@code new EntityDimensions(width, height, fixed)}: the constructor is private now, the factories make the same sizes. */
@@ -1093,8 +1131,18 @@ public final class RoundCompat {
     /** {@code MobEffect.getAttributeModifiers()}: attribute to the modifier at amplifier 0 (1.21.1 keeps templates private and builds modifiers per level). */
     public static Map<net.minecraft.world.entity.ai.attributes.Attribute, net.minecraft.world.entity.ai.attributes.AttributeModifier> getAttributeModifiers(
             net.minecraft.world.effect.MobEffect effect) {
+        if (effect instanceof LegacyEffectModifierMap own) return own.getAttributeModifiers();
         Map<net.minecraft.world.entity.ai.attributes.Attribute, net.minecraft.world.entity.ai.attributes.AttributeModifier> out = new LinkedHashMap<>();
         effect.createModifiers(0, (attribute, modifier) -> out.put(attribute.value(), modifier));
+        return out;
+    }
+
+    /** {@code super.getAttributeModifiers()}: the modifiers the effect was given in code. */
+    public static Map<net.minecraft.world.entity.ai.attributes.Attribute, net.minecraft.world.entity.ai.attributes.AttributeModifier> attributeModifiersBody(
+            net.minecraft.world.effect.MobEffect effect) {
+        Map<net.minecraft.world.entity.ai.attributes.Attribute, net.minecraft.world.entity.ai.attributes.AttributeModifier> out = new LinkedHashMap<>();
+        ((org.kylebeep.legacyconnector.mixin.MobEffectTemplatesAccess) effect).legacyconnector$templates().forEach((attribute, template) -> out.put(attribute.value(),
+                new net.minecraft.world.entity.ai.attributes.AttributeModifier(template.id(), template.amount(), template.operation())));
         return out;
     }
 
@@ -1257,6 +1305,7 @@ public final class RoundCompat {
             if (!(t instanceof CompoundTag c)) continue;
             ResourceLocation id = ResourceLocation.tryParse(c.getString("id"));
             if (id == null) continue;
+            id = (ResourceLocation) HolderCompat.renamedEnchantmentId(id);
             var holder = MigrateContext.registries().registryOrThrow(Registries.ENCHANTMENT).getHolder(ResourceKey.create(Registries.ENCHANTMENT, id));
             if (holder.isPresent()) out.put(LegacyEnchantments.legacy(holder.get()), (int) c.getShort("lvl"));
         }

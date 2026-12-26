@@ -14,6 +14,8 @@ public class ForgeModContainer extends legacyconnector.v1_12_2.net.minecraftforg
     public static boolean selectiveResourceReloadEnabled = false;
     public static boolean disableStairSlabCulling = false;
     public static boolean alwaysSetupTerrainOffThread = false;
+    /** Forge's config: its own (faster) cloud drawing instead of the game's, on by default; the game draws its clouds itself, this is the value mods read. */
+    public static boolean forgeCloudsEnabled = true;
     public static int clumpingThreshold = 64;
     public static boolean removeErroringEntities = false;
     public static boolean removeErroringTileEntities = false;
@@ -46,7 +48,18 @@ public class ForgeModContainer extends legacyconnector.v1_12_2.net.minecraftforg
         return mcc$universalBucket;
     }
 
+    /** Forge's config: the ticks a dimension waits on the list before it is unloaded ({@code DimensionManager.unloadWorld}). */
+    public static int dimensionUnloadQueueDelay = 0;
+
     private static Configuration config;
+
+    static {
+        try {
+            dimensionUnloadQueueDelay = getConfig().get(Configuration.CATEGORY_GENERAL, "dimensionUnloadQueueDelay", 0).getInt(0);
+        } catch (RuntimeException | LinkageError e) {
+            // no config folder (tools, tests): Forge's default
+        }
+    }
     private static volatile ForgeModContainer instance;
 
     public ForgeModContainer() {

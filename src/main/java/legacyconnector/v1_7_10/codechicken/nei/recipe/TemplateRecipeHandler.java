@@ -1,19 +1,29 @@
 package legacyconnector.v1_7_10.codechicken.nei.recipe;
 
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import legacyconnector.v1_7_10.codechicken.lib.gui.GuiDraw;
+import legacyconnector.v1_7_10.codechicken.nei.NEIClientConfig;
 import legacyconnector.v1_7_10.codechicken.nei.NEIServerUtils;
 import legacyconnector.v1_7_10.codechicken.nei.PositionedStack;
 import legacyconnector.v1_7_10.codechicken.nei.api.IOverlayHandler;
 import legacyconnector.v1_7_10.codechicken.nei.api.IRecipeOverlayRenderer;
+import legacyconnector.v1_7_10.codechicken.nei.guihook.GuiContainerManager;
+import legacyconnector.v1_7_10.codechicken.nei.guihook.IContainerInputHandler;
+import legacyconnector.v1_7_10.codechicken.nei.guihook.IContainerTooltipHandler;
 import legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainer;
 import legacyconnector.v1_7_10.net.minecraft.inventory.Container;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
+import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
 
 /**
  * NEI's base recipe handler, behaving as in NEI 1.0.5: subclasses fill {@link #arecipes} from
@@ -22,12 +32,19 @@ import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
  * its {@link PositionedStack}s are placed), so the machine picture, gauges and text a handler draws appear as in NEI.
  */
 public abstract class TemplateRecipeHandler implements ICraftingHandler, IUsageHandler {
+    /** From 0; NEI began at the clock's time, so there the first item of a cycle was another one each time. */
     public int cycleticks;
     public ArrayList<CachedRecipe> arecipes = new ArrayList<>();
     public LinkedList<RecipeTransferRect> transferRects = new LinkedList<>();
 
     public TemplateRecipeHandler() {
         loadTransferRects();
+        try {
+            RecipeTransferRectHandler.registerRectsToGuis(getRecipeTransferRectGuis(), transferRects);
+        } catch (RuntimeException | LinkageError e) {
+            // a GUI class that does not load costs the handler its click areas, not its recipes (it cost NEI the handler)
+            org.apache.logging.log4j.LogManager.getLogger("NotEnoughItems").debug("No transfer areas for {}: {}", getClass().getName(), e.toString());
+        }
     }
 
     public void loadTransferRects() {
@@ -213,17 +230,18 @@ public abstract class TemplateRecipeHandler implements ICraftingHandler, IUsageH
 
     @Override
     public boolean hasOverlay(GuiContainer gui, Container container, int recipe) {
-        return false;
+        return RecipeInfo.hasDefaultOverlay(gui, getOverlayIdentifier()) || RecipeInfo.hasOverlayHandler(gui, getOverlayIdentifier());
     }
 
     @Override
     public IRecipeOverlayRenderer getOverlayRenderer(GuiContainer gui, int recipe) {
-        return null;
+        var positioner = RecipeInfo.getStackPositioner(gui, getOverlayIdentifier());
+        return positioner == null ? null : new legacyconnector.v1_7_10.codechicken.nei.api.DefaultOverlayRenderer(getIngredientStacks(recipe), positioner);
     }
 
     @Override
     public IOverlayHandler getOverlayHandler(GuiContainer gui, int recipe) {
-        return null;
+        return RecipeInfo.getOverlayHandler(gui, getOverlayIdentifier());
     }
 
     @Override
@@ -243,12 +261,128 @@ public abstract class TemplateRecipeHandler implements ICraftingHandler, IUsageH
 
     @Override
     public boolean keyTyped(GuiRecipe gui, char c, int key, int recipe) {
-        return false;
+        if (key == NEIClientConfig.getKeyBinding("gui.recipe")) return transferRect(gui, recipe, false);
+        return key == NEIClientConfig.getKeyBinding("gui.usage") && transferRect(gui, recipe, true);
     }
 
     @Override
     public boolean mouseClicked(GuiRecipe gui, int button, int recipe) {
+        return (button == 0 || button == 1) && transferRect(gui, recipe, button == 1);
+    }
+
+    /** Opens what the transfer area of the recipe under the mouse names. */
+    private boolean transferRect(GuiRecipe gui, int recipe, boolean usage) {
+        Point origin = gui.getRecipePosition(recipe);
+        return transferRect(gui, transferRects, origin.x, origin.y, usage);
+    }
+
+    private static boolean transferRect(GuiContainer gui, Collection<RecipeTransferRect> rects, int offsetx, int offsety, boolean usage) {
+        return mcc$open(rects, mcc$mouseIn(gui, offsetx, offsety), usage);
+    }
+
+    /** Opens the first area at the point (in the recipe area's frame) that leads to something. */
+    static boolean mcc$open(Collection<RecipeTransferRect> rects, Point mouse, boolean usage) {
+        for (RecipeTransferRect r : rects) {
+            if (r.rect.contains(mouse) && (usage ? GuiUsageRecipe.openRecipeGui(r.outputId, r.results) : GuiCraftingRecipe.openRecipeGui(r.outputId, r.results))) return true;
+        }
         return false;
+    }
+
+    private static Point mcc$mouseIn(GuiContainer gui, int offsetx, int offsety) {
+        Point mouse = GuiDraw.getMousePosition();
+        return new Point(mouse.x - gui.mcc$guiLeft() - offsetx, mouse.y - gui.mcc$guiTop() - offsety);
+    }
+
+    /**
+     * The transfer areas of the machine GUIs themselves: every handler puts its rectangles on the GUIs it names, where a left click or the recipe
+     * key opens the recipes and a right click or the usage key the uses. The hosting screen asks for the GUI that is open.
+     */
+    public static class RecipeTransferRectHandler implements IContainerInputHandler, IContainerTooltipHandler {
+        // handlers are also made off the client thread (a viewer that indexes in the background)
+        private static final Map<Class<? extends GuiContainer>, Set<RecipeTransferRect>> guiMap = new ConcurrentHashMap<>();
+
+        public static void registerRectsToGuis(List<Class<? extends GuiContainer>> classes, List<RecipeTransferRect> rects) {
+            if (classes == null) return;
+            for (Class<? extends GuiContainer> gui : classes) guiMap.computeIfAbsent(gui, c -> ConcurrentHashMap.newKeySet()).addAll(rects);
+        }
+
+        static Set<RecipeTransferRect> mcc$areas(Class<? extends GuiContainer> gui) {
+            return guiMap.getOrDefault(gui, Set.of());
+        }
+
+        public boolean canHandle(GuiContainer gui) {
+            return guiMap.containsKey(gui.getClass());
+        }
+
+        private boolean transferRect(GuiContainer gui, boolean usage) {
+            int[] offset = RecipeInfo.getGuiOffset(gui);
+            return TemplateRecipeHandler.transferRect(gui, guiMap.get(gui.getClass()), offset[0], offset[1], usage);
+        }
+
+        @Override
+        public boolean lastKeyTyped(GuiContainer gui, char keyChar, int keyCode) {
+            if (!canHandle(gui)) return false;
+            if (keyCode == NEIClientConfig.getKeyBinding("gui.recipe")) return transferRect(gui, false);
+            return keyCode == NEIClientConfig.getKeyBinding("gui.usage") && transferRect(gui, true);
+        }
+
+        @Override
+        public boolean mouseClicked(GuiContainer gui, int mousex, int mousey, int button) {
+            return canHandle(gui) && (button == 0 || button == 1) && transferRect(gui, button == 1);
+        }
+
+        @Override
+        public List<String> handleTooltip(GuiContainer gui, int mousex, int mousey, List<String> currenttip) {
+            if (!canHandle(gui) || !currenttip.isEmpty() || !GuiContainerManager.shouldShowTooltip(gui)) return currenttip;
+            int[] offset = RecipeInfo.getGuiOffset(gui);
+            Point mouse = mcc$mouseIn(gui, offset[0], offset[1]);
+            for (RecipeTransferRect r : guiMap.get(gui.getClass())) {
+                if (r.rect.contains(mouse)) {
+                    currenttip.add(mcc$tooltip());
+                    break;
+                }
+            }
+            return currenttip;
+        }
+
+        /** NEI's "Recipes" came from its own language file, which is not there: the viewer's word for it. */
+        private static String mcc$tooltip() {
+            for (String key : new String[] {"nei.recipe.tooltip", "jei.tooltip.show.recipes"}) {
+                String text = legacyconnector.v1_7_10.net.minecraft.util.StatCollector.translateToLocal(key);
+                if (!text.equals(key)) return text;
+            }
+            return "Recipes";
+        }
+
+        @Override
+        public void onKeyTyped(GuiContainer gui, char keyChar, int keyID) {
+        }
+
+        @Override
+        public void onMouseClicked(GuiContainer gui, int mousex, int mousey, int button) {
+        }
+
+        @Override
+        public void onMouseUp(GuiContainer gui, int mousex, int mousey, int button) {
+        }
+
+        @Override
+        public boolean keyTyped(GuiContainer gui, char keyChar, int keyID) {
+            return false;
+        }
+
+        @Override
+        public boolean mouseScrolled(GuiContainer gui, int mousex, int mousey, int scrolled) {
+            return false;
+        }
+
+        @Override
+        public void onMouseScrolled(GuiContainer gui, int mousex, int mousey, int scrolled) {
+        }
+
+        @Override
+        public void onMouseDragged(GuiContainer gui, int mousex, int mousey, int button, long heldTime) {
+        }
     }
 
     /** One recipe of the handler: result, ingredients and other stacks (fuel, catalysts) with their positions. */
@@ -292,11 +426,18 @@ public abstract class TemplateRecipeHandler implements ICraftingHandler, IUsageH
             stack.setPermutationToRender(Math.abs(rand.nextInt()) % Math.max(1, stack.items.length));
         }
 
+        /**
+         * Shows the looked-up stack, with its own damage and tag, where the recipe takes it. NEI also cut {@code items} down to that stack; here the slot
+         * keeps its alternatives: the recipe viewer picks the one looked up itself, and a recipe with a shortened slot would no longer be known as the
+         * one its category already lists and appear a second time.
+         */
         public void setIngredientPermutation(Collection<PositionedStack> ingredients, ItemStack ingredient) {
             for (PositionedStack stack : ingredients) {
                 for (int i = 0; i < stack.items.length; i++) {
                     if (NEIServerUtils.areStacksSameTypeCrafting(ingredient, stack.items[i])) {
                         stack.item = stack.items[i].copy();
+                        stack.item.setItemDamage(ingredient.getItemDamage());
+                        if (ingredient.hasTagCompound()) stack.item.setTagCompound((NBTTagCompound) ingredient.getTagCompound().copy());
                         break;
                     }
                 }

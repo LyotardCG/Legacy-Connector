@@ -7,6 +7,11 @@ public interface IIngredientListOverlay {
         return true;
     }
 
+    /** What the shown page of the list holds; nothing while the list is not displayed. */
+    default com.google.common.collect.ImmutableList<Object> getVisibleIngredients() {
+        return com.google.common.collect.ImmutableList.of();
+    }
+
     /** Whether the search field has the keyboard (mods leave their own key handling to it then). */
     default boolean hasKeyboardFocus() {
         return false;

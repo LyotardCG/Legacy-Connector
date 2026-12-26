@@ -76,6 +76,43 @@ class Gap1201DuplicatesTest {
     }
 
     @Test
+    void aNestedCopyInALibraryThatIsLeftOutIsNotTheOneChosen() throws IOException {
+        // the library jar is replaced by its native build and not indexed: choosing its nested copy left the other mods with none
+        Path mod = jar("a.jar", "amod", "1", "lib-1.0.0.jar", "1.0.0");
+        Path library = jar("architectury.jar", "architectury", "9", "lib-1.0.2.jar", "1.0.2");
+        assertTrue(Gap1201.nativeReplaced(library));
+        Gap1201.chooseNested(List.of(mod, library));
+        assertTrue(Gap1201.nestedChosen.contains(mod + "!META-INF/jarjar/lib-1.0.0.jar"));
+    }
+
+    @Test
+    void theLibraryOfALeftOutLanguageProviderCountsAsPresentItsOwnApiDoesNot() throws IOException {
+        Path p = dir.resolve("provider.jar");
+        try (ZipOutputStream z = new ZipOutputStream(Files.newOutputStream(p))) {
+            z.putNextEntry(new ZipEntry("META-INF/services/net.minecraftforge.forgespi.language.IModLanguageProvider"));
+            z.write("com.example.lang.Provider # the provider\n".getBytes(StandardCharsets.UTF_8));
+            z.closeEntry();
+            for (String c : new String[] {"com/example/lang/Provider", "lang/Function", "lang/Host"}) {
+                org.objectweb.asm.ClassWriter w = new org.objectweb.asm.ClassWriter(0);
+                w.visit(org.objectweb.asm.Opcodes.V1_8, org.objectweb.asm.Opcodes.ACC_PUBLIC, c, null, "java/lang/Object", null);
+                w.visitEnd();
+                z.putNextEntry(new ZipEntry(c + ".class"));
+                z.write(w.toByteArray());
+                z.closeEntry();
+            }
+        }
+        assertEquals(java.util.Set.of("lang/Function"), Gap1201.providerLibraryClasses(p, java.util.Set.of("lang/Host")));
+        assertEquals(java.util.Set.of(), Gap1201.providerLibraryClasses(jar("mod.jar", "mod", "1"), java.util.Set.of()), "a mod is no provider");
+    }
+
+    @Test
+    void aCommentedModsHeaderStillDeclares() {
+        // the Forge template's "[[mods]] #mandatory" (ModernFix's 1.18 build): the survey missed its id and surveyed an engine mod
+        String toml = "modLoader = \"javafml\" #mandatory\n[[mods]] #mandatory\nmodId = \"modernfix\" #mandatory\n";
+        assertEquals(java.util.Set.of("modernfix"), Gap1201.declaredModIds(toml));
+    }
+
+    @Test
     void aDependencyIsNoDeclaredMod() throws IOException {
         String toml = "modLoader=\"javafml\"\n[[mods]]\nmodId=\"ae2things\"\nversion=\"1.2.1\"\n"
                 + "[[dependencies.ae2things]]\n    modId=\"ae2\"\n    mandatory=true\n";

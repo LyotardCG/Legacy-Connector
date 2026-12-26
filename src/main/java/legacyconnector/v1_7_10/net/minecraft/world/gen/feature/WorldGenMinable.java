@@ -57,10 +57,20 @@ public class WorldGenMinable extends WorldGenerator {
         this.mineableBlockMeta = meta;
     }
 
-    @Override
-    public boolean generate(World world, Random rand, int x, int y, int z) {
+    private void mcc$lookUp() {
         if (field_150519_a == null && mcc$oreById != null) field_150519_a = mcc$oreById.get();
         if (field_150518_c == null && mcc$targetById != null) field_150518_c = mcc$targetById.get();
+    }
+
+    /** Whether this makes veins of the block in plain stone. */
+    public final boolean mcc$inStone(Block block) {
+        mcc$lookUp();
+        return field_150519_a == block && mineableBlockMeta == 0 && field_150518_c == Blocks.stone;
+    }
+
+    @Override
+    public boolean generate(World world, Random rand, int x, int y, int z) {
+        mcc$lookUp();
         if (field_150519_a == null || field_150518_c == null) return false;
         float f = rand.nextFloat() * (float) Math.PI;
         double d0 = x + 8 + MathHelper.sin(f) * numberOfBlocks / 8.0F;

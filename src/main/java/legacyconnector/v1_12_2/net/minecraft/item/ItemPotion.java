@@ -16,6 +16,17 @@ public class ItemPotion extends Item {
         setCreativeTab(CreativeTabs.BREWING);
     }
 
+    /** 1.8: whether a potion's metadata is a splash potion's. */
+    public static boolean isSplash(int metadata) {
+        return (metadata & 16384) != 0;
+    }
+
+    /** 1.8, client only: the liquid's colour for a potion's metadata. */
+    public int getColorFromDamage(int metadata) {
+        List<legacyconnector.v1_12_2.net.minecraft.potion.PotionEffect> effects = org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.potionEffects(metadata, false);
+        return PotionUtils.getPotionColorFromEffectList(effects == null ? List.of() : effects);
+    }
+
     @Override
     public ItemStack getDefaultInstance() {
         return PotionUtils.addPotionToItemStack(super.getDefaultInstance(), PotionType.mcc$vanilla("water"));

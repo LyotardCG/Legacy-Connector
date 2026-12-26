@@ -20,6 +20,7 @@ import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.kylebeep.legacyconnector.v1_19_2.migrate.PackResources1192;
+import org.kylebeep.legacyconnector.v1_19_2.migrate.UnlistedListing1192;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -46,7 +47,7 @@ public final class UnlistedSprites1192 implements SpriteSource {
             if (!namespaces.contains(block.getNamespace())) continue;
             ResourceLocation file = block.withPath(p -> "blockstates/" + p + ".json");
             Optional<Resource> r = resources.getResource(file);
-            if (r.isPresent()) collect(read(r.get()), "model", models);
+            if (r.isPresent()) UnlistedListing1192.collect(read(r.get()), "model", models);
         }
         for (ResourceLocation item : BuiltInRegistries.ITEM.keySet()) {
             if (namespaces.contains(item.getNamespace())) models.add(item.withPrefix("item/"));
@@ -62,9 +63,9 @@ public final class UnlistedSprites1192 implements SpriteSource {
             boolean unlistedModel = UnlistedAssets1192.isLegacy(r.get());
             JsonElement json = read(r.get());
             if (json == null) continue;
-            collect(json, "parent", models);
+            UnlistedListing1192.collect(json, "parent", models);
             // item overrides and loader parts name further models
-            collect(json, "model", models);
+            UnlistedListing1192.collect(json, "model", models);
             Deque<ResourceLocation> textures = new ArrayDeque<>();
             strings(json, textures);
             for (ResourceLocation texture : textures) {
@@ -95,24 +96,6 @@ public final class UnlistedSprites1192 implements SpriteSource {
             return JsonParser.parseReader(reader);
         } catch (Exception e) {
             return null;
-        }
-    }
-
-    /** Every string under {@code key} (at any depth) as a model id. */
-    private static void collect(JsonElement json, String key, Deque<ResourceLocation> out) {
-        if (json == null) return;
-        if (json.isJsonArray()) {
-            for (JsonElement e : json.getAsJsonArray()) collect(e, key, out);
-        } else if (json instanceof JsonObject o) {
-            for (Map.Entry<String, JsonElement> e : o.entrySet()) {
-                if (e.getKey().equals(key) && e.getValue().isJsonPrimitive()) {
-                    String v = e.getValue().getAsString();
-                    ResourceLocation id = v.equals(v.toLowerCase(java.util.Locale.ROOT)) ? ResourceLocation.tryParse(v) : null;
-                    if (id != null) out.add(id);
-                } else {
-                    collect(e.getValue(), key, out);
-                }
-            }
         }
     }
 

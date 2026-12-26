@@ -308,7 +308,7 @@ public final class GlAttributes1165 {
 
         @Override
         public void shaderColor(float[] c) {
-            RenderSystem.setShaderColor(c[0], c[1], c[2], c[3]);
+            org.kylebeep.legacyconnector.v1_16_5.migrate.Render1165.currentColor(c[0], c[1], c[2], c[3]);
         }
 
         @Override

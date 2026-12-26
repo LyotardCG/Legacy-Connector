@@ -13,6 +13,11 @@ public abstract class ITransformation<Vector, Transform extends ITransformation<
 
     public abstract Transform inverse();
 
+    /** Scala's {@code a ++ b}. */
+    public Transform $plus$plus(Transform t) {
+        return with(t);
+    }
+
     /** A single transformation doing both, or null when none can express the pair. */
     public Transform merge(Transform next) {
         return null;

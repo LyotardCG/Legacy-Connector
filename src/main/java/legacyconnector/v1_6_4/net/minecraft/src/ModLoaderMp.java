@@ -231,6 +231,11 @@ public final class ModLoaderMp {
         return new Packet250CustomPayload(CHANNEL, packet.encode());
     }
 
+    /** Server build of 1.0 and 1.1: the world the player is in. */
+    public static legacyconnector.v1_7_10.net.minecraft.world.World getPlayerWorld(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player) {
+        return player == null ? null : legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$worldObj(player);
+    }
+
     /** Server: sends the tile's description packet to every client ({@code sendPacketToAll(tile.getDescriptionPacket())}). */
     public static void sendTileEntityPacket(legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity tile) {
         if (!org.kylebeep.legacyconnector.v1_6_4.bridge.Mc125Host.active()) return; // implemented for Minecraft 1.2.5 only; a no-op for the other versions, as before

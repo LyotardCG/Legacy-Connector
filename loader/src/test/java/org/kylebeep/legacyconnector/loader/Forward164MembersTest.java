@@ -1,6 +1,7 @@
 package org.kylebeep.legacyconnector.loader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayDeque;
@@ -197,5 +198,38 @@ class Forward164MembersTest {
         assertEquals("getTeam", t.method("net/minecraft/scoreboard/Scoreboard", "func_96508_e", "(Ljava/lang/String;)Lnet/minecraft/scoreboard/ScorePlayerTeam;", null));
         assertEquals("setRecordPlaying", t.method("net/minecraft/client/gui/GuiIngame", "func_110326_a", "(Ljava/lang/String;Z)V", null));
         assertEquals("func_145856_a", t.method("net/minecraft/tileentity/TileEntityRecordPlayer", "func_96097_a", "()Lnet/minecraft/item/ItemStack;", null));
+    }
+
+    @Test
+    void theVillagersOwnChildHadAnIdOfItsOwn() {
+        String villager = "net/minecraft/entity/passive/EntityVillager", desc = "(Lnet/minecraft/entity/EntityAgeable;)Lnet/minecraft/entity/passive/EntityVillager;";
+        for (LegacyVersion v : java.util.List.of(LegacyVersion.V1_6_4, LegacyVersion.V1_5_2, LegacyVersion.V1_4_7)) {
+            assertEquals("createChild", ForwardMembers.forVersion(v).method(villager, "func_90012_b", desc, null), v.id());
+        }
+    }
+
+    /** Members whose name changed between 1.6.4 and 1.7.10 without a heuristic pair. */
+    @Test
+    void renamesOfTheStandInReportResolve() {
+        ForwardMembers t = ForwardMembers.forVersion(V);
+        assertEquals("anvilRenderSide", t.field("net/minecraft/block/BlockAnvil", "field_82521_b", null));
+        assertEquals("field_149806_a", t.field("net/minecraft/block/BlockFluid", "theIcon", null));
+        assertEquals("playSoundWhenFallen", t.method("net/minecraft/block/BlockSand", "onFinishFalling", "(Lnet/minecraft/world/World;IIII)V", null));
+        assertEquals("disableSecurityWarning", t.method("net/minecraft/client/gui/GuiConfirmOpenLink", "func_92026_h", "()V", null));
+        assertEquals("setHurtEntities", t.method("net/minecraft/entity/item/EntityFallingSand", "setIsAnvil", "(Z)V", null));
+        assertEquals("func_145912_a", t.method("net/minecraft/tileentity/TileEntitySign", "func_142010_a", "(Lnet/minecraft/entity/player/EntityPlayer;)V", null));
+        assertEquals("renderOffsetLivingLabel", t.method("net/minecraft/client/renderer/entity/RenderPlayer", "func_96450_a",
+                "(Lnet/minecraft/client/entity/AbstractClientPlayer;DDDLjava/lang/String;FD)V", null));
+    }
+
+    @Test
+    void clientPlayerAndWorldConstructorsAreAdapted() {
+        var rules = ForwardMembers.forVersion(V).constructorRules();
+        String[] player = rules.get("net/minecraft/client/entity/EntityClientPlayerMP.<init>(Lnet/minecraft/client/Minecraft;Lnet/minecraft/world/World;Lnet/minecraft/util/Session;Lnet/minecraft/client/network/NetHandlerPlayClient;)V");
+        String[] world = rules.get("net/minecraft/client/multiplayer/WorldClient.<init>(Lnet/minecraft/client/network/NetHandlerPlayClient;Lnet/minecraft/world/WorldSettings;IILnet/minecraft/profiler/Profiler;Lnet/minecraft/logging/ILogAgent;)V");
+        assertNotNull(player);
+        assertNotNull(world);
+        assertEquals(org.objectweb.asm.Type.getArgumentTypes(player[3]).length, player.length - 5);
+        assertEquals(org.objectweb.asm.Type.getArgumentTypes(world[3]).length, world.length - 5);
     }
 }

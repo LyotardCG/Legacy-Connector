@@ -8,3 +8,18 @@ G	net/minecraft/item/crafting/ShapelessRecipes	recipeItems	Ljava/util/List;	=	mc
 #
 # Items.ENCHANTED_BOOK was typed ItemEnchantedBook in 1.11 (1.12: Item); the 1.12.2 shim's constant is an ItemEnchantedBook, served typed
 G	net/minecraft/init/Items	ENCHANTED_BOOK	Lnet/minecraft/item/ItemEnchantedBook;	sfield	org/kylebeep/legacyconnector/v1_11_2/bridge/Items1112	ENCHANTED_BOOK
+# the chat type was a byte until 1.12
+R	net/minecraftforge/client/event/ClientChatReceivedEvent	getType	()B	static	legacyconnector/v1_12_2/net/minecraftforge/client/event/ClientChatReceivedEvent	mcc$typeId	(Lnet/minecraftforge/client/event/ClientChatReceivedEvent;)B
+# 1.12 gave the SRG ids of the forward movement (field_70701_bs, func_70657_f) to the new vertical movement and forward a new id: up to 1.11.2 they mean forward
+F	net/minecraft/entity/EntityLivingBase	moveVertical	moveForward
+M	net/minecraft/entity/EntityLiving	setMoveVertical	(F)V	setMoveForward
+# the same ids in strings (reflection)
+I	field_70701_bs	moveForward
+I	func_70657_f	setMoveForward
+# the bindings were a list up to 1.11.2 (bep.a, List), a map by description since 1.12 (bhy.a)
+G	net/minecraft/client/settings/KeyBinding	KEYBIND_ARRAY	Ljava/util/List;	sfield	legacyconnector/v1_12_2/net/minecraft/client/settings/KeyBinding	mcc$keybindList1112
+# CraftingManager.recipes was the list behind getRecipeList() (1.12: a registry); CraftingManager.getInstance() answers null, the helper does not use it
+G	net/minecraft/item/crafting/CraftingManager	recipes	Ljava/util/List;	static	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	getRecipeList	(Ljava/lang/Object;)Ljava/util/List;
+# GuiMainMenu.panoramaTimer counted whole ticks (1.12: a float); mods hand it from the title screen to a screen of theirs and back
+G	net/minecraft/client/gui/GuiMainMenu	panoramaTimer	I	static	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112Client	panoramaTimer	(Lnet/minecraft/client/gui/GuiMainMenu;)I
+S	net/minecraft/client/gui/GuiMainMenu	panoramaTimer	I	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112Client	setPanoramaTimer	(Lnet/minecraft/client/gui/GuiMainMenu;I)V

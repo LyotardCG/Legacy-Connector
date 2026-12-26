@@ -14,7 +14,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkStatus;
 
 /**
- * What a legacy populator reads past the chunks its generation region covers. 1.7.10 generated the chunk a read touched; a modern region
+ * What a legacy populator (1.7.10 and 1.12.2 families) reads past the chunks its generation region covers. The old game generated the chunk a read touched; a modern region
  * holds only half-made chunks out there, which read as air. Generators decide by what they read: Roguelike Dungeons places a room only when
  * its shell is solid and writes many walls only where there is no air, so far rooms and whole floors were left out (#124). In order: a block
  * the layer still has to place there, the block of a chunk that is fully loaded, the block of a chunk another worker has already filled
@@ -24,7 +24,7 @@ import net.minecraft.world.level.chunk.ChunkStatus;
  * <p>Base columns are the expensive part (a full noise evaluation per column: a quarter of the generation time of a pack whose CoFH
  * features test far blocks), so they are shared by all generation threads of a level in a lock-free direct-mapped table; a column is
  * immutable once made, so two threads computing the same one only waste the second copy. One column stands for its 4x4 noise cell (the
- * noise is interpolated across a cell): some generators read before every write, so a dungeon chunk took minutes column by column.
+ * noise is interpolated across a cell; not in a dimension a legacy generator makes): some generators read before every write, so a dungeon chunk took minutes column by column.
  */
 public final class GenerationFarReads {
     /** Column slots per level (a power of two): 16384 noise cells, a 512x512 area. */
@@ -84,12 +84,15 @@ public final class GenerationFarReads {
                 if (proto != null && proto.getStatus().isOrAfter(ChunkStatus.NOISE)) return proto.getBlockState(pos);
             }
             AtomicReferenceArray<Column> table = table(level);
-            // one column per 4x4 noise cell, taken at the cell's centre
-            int cellX = (pos.getX() & ~3) + 2, cellZ = (pos.getZ() & ~3) + 2;
+            var generator = level.getChunkSource().getGenerator();
+            // one column per 4x4 noise cell, taken at the cell's centre; a legacy generator makes the whole chunk at once, so each column is its own:
+            // the same block as the chunk will have, whether it is there yet or not
+            boolean own = generator instanceof org.kylebeep.legacyconnector.v1_12_2.dimension.LegacyChunkGenerator1122
+                    || generator instanceof org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator;
+            int cellX = own ? pos.getX() : (pos.getX() & ~3) + 2, cellZ = own ? pos.getZ() : (pos.getZ() & ~3) + 2;
             long key = ((long) cellX << 32) | (cellZ & 0xFFFFFFFFL);
             int slot = slot(key);
             Column column = table.get(slot);
-            var generator = level.getChunkSource().getGenerator();
             if (column == null || column.key != key) {
                 // the height first: a noise generator finds it from the top down and stops at the first solid cell, where the full column
                 // evaluates every cell; most far reads look at the sky (Natura's clouds over the End's islands: seconds per chunk)

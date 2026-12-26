@@ -51,11 +51,38 @@ public final class ItemCallbacks {
             return InteractionResultHolder.pass(modern);
         }
         int before = modern.getCount();
-        ItemStack result = legacy.onItemRightClick(view, World.mcc$wrap(level), player(player));
+        ItemStack result = World.mcc$click(player, () -> legacy.onItemRightClick(view, World.mcc$wrap(level), player(player)));
         net.minecraft.world.item.ItemStack out = result == null ? net.minecraft.world.item.ItemStack.EMPTY : result.mcc$modern();
         if (player.isUsingItem()) return InteractionResultHolder.consume(out);
         if (out != modern || out.getCount() != before) return InteractionResultHolder.sidedSuccess(out, level.isClientSide);
         return InteractionResultHolder.pass(out);
+    }
+
+    private static final ClassValue<Boolean> OWN_PLACE_CHECK = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            for (Class<?> c = type; c != null && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declares(c, "func_150936_a", World.class, int.class, int.class, int.class, int.class,
+                        legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class, ItemStack.class)) return true;
+            }
+            return false;
+        }
+    };
+
+    /**
+     * {@code ItemBlock.func_150936_a}: 1.7.10's client asked it before it used a block item on a block and did not use it on a no (an item that only goes on
+     * some faces, or onto its own kind). Asked only of a mod's own answer: the vanilla one repeats what {@code onItemUse} checks itself.
+     */
+    static boolean placeOnSide(Item legacy, UseOnContext ctx) {
+        if (!(legacy instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock block) || ctx.getPlayer() == null || !OWN_PLACE_CHECK.get(legacy.getClass())) return true;
+        try {
+            BlockPos pos = ctx.getClickedPos();
+            return block.func_150936_a(World.mcc$wrap(ctx.getLevel()), pos.getX(), pos.getY(), pos.getZ(), ctx.getClickedFace().get3DDataValue(), player(ctx.getPlayer()),
+                    ItemStack.mcc$wrap(ctx.getItemInHand()));
+        } catch (RuntimeException | LinkageError e) {
+            org.kylebeep.legacyconnector.core.degraded.LegacyCall.failed("func_150936_a", legacy, e, null);
+            return true;
+        }
     }
 
     static InteractionResult useOn(Item legacy, UseOnContext ctx, boolean first) {
@@ -69,13 +96,18 @@ public final class ItemCallbacks {
         float hx = (float) (h.x - pos.getX()), hy = (float) (h.y - pos.getY()), hz = (float) (h.z - pos.getZ());
         int side = ctx.getClickedFace().get3DDataValue();
         boolean done;
+        int recorded = org.kylebeep.legacyconnector.core.CapturedUse.mark(ctx.getLevel());
         AutoCloseable aim = org.kylebeep.legacyconnector.core.ClickAim.begin(ctx.getPlayer(), h);
         try {
-            done = first
+            done = World.mcc$click(ctx.getPlayer(), () -> first
                     ? legacy.onItemUseFirst(view, player(ctx.getPlayer()), world, pos.getX(), pos.getY(), pos.getZ(), side, hx, hy, hz)
-                    : legacy.onItemUse(view, player(ctx.getPlayer()), world, pos.getX(), pos.getY(), pos.getZ(), side, hx, hy, hz);
+                    : legacy.onItemUse(view, player(ctx.getPlayer()), world, pos.getX(), pos.getY(), pos.getZ(), side, hx, hy, hz));
         } finally {
             org.kylebeep.legacyconnector.core.ClickAim.end(aim);
+        }
+        if (!done && recorded >= 0 && org.kylebeep.legacyconnector.core.CapturedUse.beforeCapture(
+                org.kylebeep.legacyconnector.util.LegacyCallers.writtenFor(legacy.getClass()))) {
+            org.kylebeep.legacyconnector.core.CapturedUse.complete(ctx.getLevel(), recorded);
         }
         return done ? InteractionResult.sidedSuccess(ctx.getLevel().isClientSide) : InteractionResult.PASS;
     }
@@ -98,8 +130,28 @@ public final class ItemCallbacks {
 
     static net.minecraft.world.item.ItemStack finishUsing(Item legacy, net.minecraft.world.item.ItemStack stack, Level level, LivingEntity entity) {
         if (!(entity instanceof Player p)) return stack;
-        ItemStack result = legacy.onEaten(ItemStack.mcc$wrap(stack), World.mcc$wrap(level), player(p));
+        ItemStack result = World.mcc$click(p, () -> legacy.onEaten(ItemStack.mcc$wrap(stack), World.mcc$wrap(level), player(p)));
         return result == null ? net.minecraft.world.item.ItemStack.EMPTY : result.mcc$modern();
+    }
+
+    /** Forge's showDurabilityBar (1.7.10 default: damageable and damaged). */
+    static boolean barVisible(Item legacy, net.minecraft.world.item.ItemStack stack) {
+        ItemStack view = ItemStack.mcc$wrap(stack);
+        return view != null && legacy.showDurabilityBar(view);
+    }
+
+    /** The bar's width (13 = full) from Forge's getDurabilityForDisplay (0 = full, 1 = empty). */
+    static int barWidth(Item legacy, net.minecraft.world.item.ItemStack stack) {
+        return Math.round(13.0F - (float) barFraction(legacy, stack) * 13.0F);
+    }
+
+    static int barColor(Item legacy, net.minecraft.world.item.ItemStack stack) {
+        return net.minecraft.util.Mth.hsvToRgb((float) (1.0 - barFraction(legacy, stack)) / 3.0F, 1.0F, 1.0F);
+    }
+
+    private static double barFraction(Item legacy, net.minecraft.world.item.ItemStack stack) {
+        ItemStack view = ItemStack.mcc$wrap(stack);
+        return view == null ? 0 : Math.max(0, Math.min(1, legacy.getDurabilityForDisplay(view)));
     }
 
     static int useDuration(Item legacy, net.minecraft.world.item.ItemStack stack) {
@@ -109,7 +161,8 @@ public final class ItemCallbacks {
 
     static UseAnim useAnimation(Item legacy, net.minecraft.world.item.ItemStack stack) {
         ItemStack view = ItemStack.mcc$wrap(stack);
-        return view == null ? UseAnim.NONE : legacy.getItemUseAction(view).mcc$modern();
+        var action = view == null ? null : legacy.getItemUseAction(view);
+        return action == null ? UseAnim.NONE : action.mcc$modern(); // 1.7.10 only compared the answer: null posed nothing
     }
 
     static void releaseUsing(Item legacy, net.minecraft.world.item.ItemStack stack, Level level, LivingEntity entity, int timeLeft) {
@@ -140,7 +193,15 @@ public final class ItemCallbacks {
             }
         }
         ItemStack view = ItemStack.mcc$wrap(stack);
-        if (view != null) legacy.onUpdate(view, World.mcc$wrap(level), EntityBridge.wrap(entity), slot, selected);
+        if (view == null) return;
+        legacy.onUpdate(view, World.mcc$wrap(level), EntityBridge.wrap(entity), slot, selected);
+        // EntityPlayerMP.onUpdateEntity: every map in the inventory sends its holder what changed
+        if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemMapBase map && entity instanceof net.minecraft.server.level.ServerPlayer holder
+                && holder.connection != null && !stack.isEmpty()
+                && EntityBridge.wrap(holder) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP player) {
+            var packet = map.createMapDataPacket(view, World.mcc$wrap(level), player);
+            if (packet != null) new legacyconnector.v1_7_10.net.minecraft.network.NetHandlerPlayServer(player).sendPacket(packet);
+        }
     }
 
     static boolean hurtEnemy(Item legacy, net.minecraft.world.item.ItemStack stack, LivingEntity target, LivingEntity attacker) {
@@ -153,16 +214,10 @@ public final class ItemCallbacks {
         protected Integer computeValue(Class<?> type) {
             for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
                 if (c.getName().startsWith("legacyconnector.")) return 0; // shim classes are not mod overrides
-                try {
-                    if (c.getDeclaredMethod("getDamageVsEntity", legacyconnector.v1_7_10.net.minecraft.entity.Entity.class).getReturnType() == int.class) return 1;
-                } catch (NoSuchMethodException | LinkageError ignored) {
-                    // the other form, then the superclass
-                }
-                try {
-                    if (c.getDeclaredMethod("getDamageVsEntity", legacyconnector.v1_7_10.net.minecraft.entity.Entity.class, ItemStack.class).getReturnType() == float.class) return 2;
-                } catch (NoSuchMethodException | LinkageError ignored) {
-                    // look further up
-                }
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declaresAny(c, m -> m.name().equals("getDamageVsEntity") && m.count() == 1 && m.returns(int.class)
+                        && m.takes(0, legacyconnector.v1_7_10.net.minecraft.entity.Entity.class))) return 1;
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declaresAny(c, m -> m.name().equals("getDamageVsEntity") && m.count() == 2 && m.returns(float.class)
+                        && m.takes(0, legacyconnector.v1_7_10.net.minecraft.entity.Entity.class) && m.takes(1, ItemStack.class))) return 2;
             }
             return 0;
         }
@@ -397,6 +452,21 @@ public final class ItemCallbacks {
         return FuelBridge.burnTime(ItemStack.mcc$wrap(stack));
     }
 
+    /**
+     * What {@code TileEntityFurnace.getItemBurnTime} answered by class and material, for an item no fuel handler, data map or tag names: any block of
+     * wood and the tools of the wooden material. 0 when it is no fuel.
+     */
+    static int woodBurnTime(Item legacy) {
+        if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock block) {
+            var placed = legacyconnector.v1_7_10.net.minecraft.block.Block.getBlockFromItem(block);
+            return placed != null && placed.getMaterial() == legacyconnector.v1_7_10.net.minecraft.block.material.Material.wood ? 300 : 0;
+        }
+        String material = legacy instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemTool tool ? tool.getToolMaterialName()
+                : legacy instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemSword sword ? sword.getToolMaterialName()
+                : legacy instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemHoe hoe ? hoe.getToolMaterialName() : null;
+        return "WOOD".equals(material) ? 200 : 0;
+    }
+
     static boolean entityItemUpdate(Item legacy, net.minecraft.world.entity.item.ItemEntity entity) {
         return legacy.onEntityItemUpdate((legacyconnector.v1_7_10.net.minecraft.entity.item.EntityItem) EntityBridge.wrap(entity));
     }
@@ -417,6 +487,15 @@ public final class ItemCallbacks {
             return legacy.getItemEnchantability(ItemStack.mcc$wrap(stack));
         } catch (RuntimeException | LinkageError e) {
             return 0;
+        }
+    }
+
+    /** Whether two damaged ones make a better one in the crafting grid: the mod's {@code isRepairable} ({@code setNoRepair}, electric tools). */
+    static boolean combinable(Item legacy) {
+        try {
+            return legacy.isRepairable();
+        } catch (RuntimeException | LinkageError e) {
+            return false;
         }
     }
 

@@ -69,6 +69,9 @@ Switch: `versions.minecraft1192` (default `true`; [Configuration](Configuration.
   `CapabilityItemHandler`, `CapabilityFluidHandler`, `CapabilityEnergy` -> `ForgeCapabilities`.
 - Forge 43 to 47 (`forge-members.tsv`): `ForgeMod.REACH_DISTANCE` / `ATTACK_RANGE` -> `BLOCK_REACH` / `ENTITY_REACH`; the capability constants
   (`ITEM_HANDLER_CAPABILITY` -> `ITEM_HANDLER`, ...); `RegisterParticleProvidersEvent.register` overloads -> `registerSpriteSet` / `registerSpecial`.
+- Key names (1.14.4 to 1.19.2): the game showed a letter key by the keyboard layout's own name ("g"); newer versions show a capital. What a mod asks for
+  (`KeyMapping.getTranslatedKeyMessage`, `InputConstants.Key.getDisplayName`) has the old name (`KeyNames1192`), the game's own screens keep theirs. A text a
+  mod makes with `Component.keybind` too (`KeyText1192`), unless it came over the network or from a file.
 
 Not covered by stage 1: writes to `Entity.level` (no public setter in 1.21.1), the `Level` constructor, `ItemEntity` owner/thrower, the 1.19.2
 `ServerPlayer`/`Player` constructors with `ProfilePublicKey`, `LocalPlayer.commandSigned`.
@@ -97,6 +100,9 @@ Not covered by stage 1: writes to `Entity.level` (no public setter in 1.21.1), t
   mod asks the `BuiltinRegistries` stand-in for it by key (`getHolderOrThrow` while building a biome).
 - `@OnlyIn(CLIENT)` that 1.19.2 vanilla put on server-safe methods (`ArmorMaterial.getName`) and mods copied is dropped in classes that implement a
   layer stand-in, as long as the method touches no client class: the layer reads those methods on the server.
+  It stays on a method that names a mod or library class or creates a client class (an armor item's renderer factory), and an interface the
+  migration itself adds to a class does not count as a stand-in.
+- Mixin hooks into methods 1.21.1 no longer has: what still differs is listed under [Known limits of 1.18.2](Legacy-1.18.2.md#known-limits); the list is the same for 1.19.2 and 1.20.1.
 
 ## Link numbers (ATM 8, 379 jars with code)
 

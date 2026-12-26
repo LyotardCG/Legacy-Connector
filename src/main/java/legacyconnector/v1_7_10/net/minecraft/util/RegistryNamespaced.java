@@ -58,6 +58,7 @@ public class RegistryNamespaced extends RegistrySimple implements Iterable<Objec
         // a vanilla block or item swapped through the registry (LOTR's fence, leaves and cake, set into Blocks by reflection) stands
         // for the vanilla one: it places the vanilla block, and the world reads back as it; a subclass of a mod's block runs in its place
         org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaReplacement.adopt(replacement, original);
+        org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.adopt(replacement, original);
     }
 
     private final class Inverse extends java.util.AbstractMap<Object, Object> implements com.google.common.collect.BiMap<Object, Object> {
@@ -161,6 +162,8 @@ public class RegistryNamespaced extends RegistrySimple implements Iterable<Objec
             Object old = get(key);
             overrides.put(key, value);
             if (old != null && value != null && old != value && key != null) recordSwap(String.valueOf(key), old, value);
+            // the mod wrote the Blocks constant first, so the name answers its block already: now the registry holds it too
+            else if (old != null && old == value) org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.adopt(value, null);
             return old;
         }
 
@@ -236,6 +239,7 @@ public class RegistryNamespaced extends RegistrySimple implements Iterable<Objec
         // blockRegistry.addObject(id, name, block)): nothing to add, and the id must not read as a swap of the vanilla entry that holds it
         if (obj != null && name != null && nameOf.apply(obj) != null) {
             Object named = getObject(ensureNamespaced(name));
+            if (named == obj) org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.adopt(obj, null); // its Blocks constant was written first
             if (named == null || named == obj) return;
         }
         // an object put at a name or id another object holds is a swap (1.7.10's addObject wrote both tables), as through putObject

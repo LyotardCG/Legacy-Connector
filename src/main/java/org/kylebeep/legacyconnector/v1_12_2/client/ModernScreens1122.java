@@ -21,7 +21,8 @@ import org.kylebeep.legacyconnector.v1_12_2.gui.ModernContainer1122;
 /**
  * Legacy stand-ins for the game's own screens, typed as the 1.12.2 class each one replaces, so mods' screen event handlers that test
  * {@code instanceof GuiInventory}, {@code GuiContainerCreative}, {@code GuiContainer} or {@code GuiMainMenu} find them and read the
- * position, size, slots and recipe book of the modern screen. Other screens get the plain {@link ScreenEvents1122.View}.
+ * position, size, slots and recipe book of the modern screen. Other screens get the plain {@link ScreenEvents1122.View}. A stand-in holds its
+ * screen strongly: a mod's screen returns to it after any time (see {@link org.kylebeep.legacyconnector.core.client.LegacyScreenView}).
  */
 public final class ModernScreens1122 {
     private ModernScreens1122() {}
@@ -30,6 +31,8 @@ public final class ModernScreens1122 {
         try {
             if (screen instanceof TitleScreen) return new MainMenuView(screen);
             if (screen instanceof net.minecraft.client.gui.screens.PauseScreen) return new PauseView(screen);
+            if (screen instanceof net.minecraft.client.gui.screens.ShareToLanScreen) return new ShareToLanView(screen);
+            if (screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen ds) return new DisconnectedView(ds);
             if (screen instanceof net.minecraft.client.gui.screens.controls.ControlsScreen cs) return new ControlsView(cs);
             if (screen instanceof net.minecraft.client.gui.screens.worldselection.SelectWorldScreen ws) return new WorldSelectionView(ws);
             if (screen instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen) return new CreateWorldView(screen);
@@ -42,6 +45,10 @@ public final class ModernScreens1122 {
             if (screen instanceof net.minecraft.client.gui.screens.inventory.HopperScreen hs) return new HopperView(hs);
             if (screen instanceof net.minecraft.client.gui.screens.inventory.BrewingStandScreen bs) return new BrewingView(bs);
             if (screen instanceof net.minecraft.client.gui.screens.inventory.BeaconScreen bs) return new BeaconView(bs);
+            if (screen instanceof net.minecraft.client.gui.screens.inventory.HorseInventoryScreen hs) {
+                HorseView view = HorseView.of(hs);
+                if (view != null) return view;
+            }
             if (screen instanceof AbstractContainerScreen<?> acs) return new ContainerView(acs);
         } catch (RuntimeException | LinkageError e) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Gui").debug("No typed legacy view of {}: {}", screen.getClass().getName(), e.toString());
@@ -51,26 +58,26 @@ public final class ModernScreens1122 {
 
     /** The modern create-world screen as GuiCreateWorld, which mods replace with their own. */
     public static final class CreateWorldView extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiCreateWorld implements ScreenEvents1122.Modern {
-        private final java.lang.ref.WeakReference<Screen> modern;
+        private final Screen modern;
 
         /** The world type index the modern screen shows; a handler that sets {@link #selectedIndex} to another one picks that type. */
         private int shownIndex;
 
         CreateWorldView(Screen modern) {
             super(null);
-            this.modern = new java.lang.ref.WeakReference<>(modern);
+            this.modern = modern;
             init(this, modern);
             shownIndex = selectedIndex;
         }
 
         @Override
         public Screen mcc$modern() {
-            return modern.get();
+            return modern;
         }
 
         @Override
         public void mcc$sync() {
-            Screen s = modern.get();
+            Screen s = modern;
             if (s != null) setGuiSize(s.width, s.height);
         }
 
@@ -80,7 +87,7 @@ public final class ModernScreens1122 {
          * mod's type is offered as its generated preset, 1.12's own types as vanilla's). Done once the modern screen lists its presets.
          */
         void mcc$applySelection() {
-            if (selectedIndex == shownIndex || !(modern.get() instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen create)) return;
+            if (selectedIndex == shownIndex || !(modern instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen create)) return;
             var types = legacyconnector.v1_12_2.net.minecraft.world.WorldType.WORLD_TYPES;
             var type = selectedIndex >= 0 && selectedIndex < types.length ? types[selectedIndex] : null;
             if (type == null) {
@@ -113,34 +120,78 @@ public final class ModernScreens1122 {
         }
     }
 
-    /** The modern sound options as GuiScreenOptionsSounds, which mods with their own volume sliders put a chooser in front of. */
-    public static final class SoundOptionsView extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiScreenOptionsSounds implements ScreenEvents1122.Modern {
-        private final java.lang.ref.WeakReference<Screen> modern;
+    /** The modern "Connection lost" screen as GuiDisconnected, with its heading, reason and the screen before it (mods read them or put their own in its place). */
+    public static final class DisconnectedView extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiDisconnected implements ScreenEvents1122.Modern {
+        private final Screen modern;
 
-        SoundOptionsView(Screen modern) {
-            super(null, null);
-            this.modern = new java.lang.ref.WeakReference<>(modern);
+        DisconnectedView(net.minecraft.client.gui.screens.DisconnectedScreen modern) {
+            super(Fields1122.get(net.minecraft.client.gui.screens.DisconnectedScreen.class, modern, "parent") instanceof Screen last
+                    ? ScreenEvents1122.legacyOf(last) : null, modern.getTitle().getString(), Fields1122.legacy(modern.details.reason()));
+            this.modern = modern;
             init(this, modern);
         }
 
         @Override
         public Screen mcc$modern() {
-            return modern.get();
+            return modern;
         }
 
         @Override
         public void mcc$sync() {
-            Screen s = modern.get();
+            setGuiSize(modern.width, modern.height);
+        }
+    }
+
+    /** The modern "Open to LAN" screen as GuiShareToLan, which mods replace with their own (they take the parent from it). */
+    public static final class ShareToLanView extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiShareToLan implements ScreenEvents1122.Modern {
+        private final Screen modern;
+
+        ShareToLanView(Screen modern) {
+            super(Fields1122.get(net.minecraft.client.gui.screens.ShareToLanScreen.class, modern, "lastScreen") instanceof Screen last
+                    ? ScreenEvents1122.legacyOf(last) : null);
+            this.modern = modern;
+            init(this, modern);
+        }
+
+        @Override
+        public Screen mcc$modern() {
+            return modern;
+        }
+
+        @Override
+        public void mcc$sync() {
+            setGuiSize(modern.width, modern.height);
+        }
+    }
+
+    /** The modern sound options as GuiScreenOptionsSounds, which mods with their own volume sliders put a chooser in front of. */
+    public static final class SoundOptionsView extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiScreenOptionsSounds implements ScreenEvents1122.Modern {
+        private final Screen modern;
+
+        SoundOptionsView(Screen modern) {
+            super(null, null);
+            this.modern = modern;
+            init(this, modern);
+        }
+
+        @Override
+        public Screen mcc$modern() {
+            return modern;
+        }
+
+        @Override
+        public void mcc$sync() {
+            Screen s = modern;
             if (s != null) setGuiSize(s.width, s.height);
         }
     }
 
     /** The modern chat as GuiChat: mods ignore their keys while it is open (IC2's jetpack flew when its key was typed). */
     public static final class ChatView extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiChat implements ScreenEvents1122.Modern {
-        private final java.lang.ref.WeakReference<Screen> modern;
+        private final Screen modern;
 
         ChatView(Screen modern) {
-            this.modern = new java.lang.ref.WeakReference<>(modern);
+            this.modern = modern;
             init(this, modern);
             // mods that decorate the chat read its input field: an empty one stands in
             inputField = new legacyconnector.v1_12_2.net.minecraft.client.gui.GuiTextField(0, fontRenderer, 4, modern.height - 12, modern.width - 4, 12);
@@ -148,12 +199,12 @@ public final class ModernScreens1122 {
 
         @Override
         public Screen mcc$modern() {
-            return modern.get();
+            return modern;
         }
 
         @Override
         public void mcc$sync() {
-            Screen s = modern.get();
+            Screen s = modern;
             if (s != null) setGuiSize(s.width, s.height);
         }
     }
@@ -181,16 +232,16 @@ public final class ModernScreens1122 {
 
     /** What the container stand-ins share: the modern screen's position and size, its slots and hovered slot. */
     private static final class Link implements GuiContainer.Host {
-        private final java.lang.ref.WeakReference<AbstractContainerScreen<?>> modern;
+        private final AbstractContainerScreen<?> modern;
         /** The creative stand-in keeps its own {@code GuiContainerCreative.ContainerCreative} (mods cast {@code inventorySlots} to it and edit {@code itemList}). */
         boolean keepContainer;
 
         Link(AbstractContainerScreen<?> modern) {
-            this.modern = new java.lang.ref.WeakReference<>(modern);
+            this.modern = modern;
         }
 
         AbstractContainerScreen<?> get() {
-            return modern.get();
+            return modern;
         }
 
         @Override
@@ -203,7 +254,7 @@ public final class ModernScreens1122 {
 
         @Override
         public Slot mcc$hoveredSlot() {
-            var s = modern.get();
+            var s = modern;
             if (s == null || s.getSlotUnderMouse() == null) return null;
             var view = ModernContainer1122.of(s.getMenu());
             int i = s.getSlotUnderMouse().index;
@@ -212,7 +263,7 @@ public final class ModernScreens1122 {
 
         /** Copies the modern screen's state into the stand-in (called whenever the stand-in is handed to legacy code). */
         void sync(GuiContainer view) {
-            var s = modern.get();
+            var s = modern;
             if (s == null) return;
             view.setGuiSize(s.width, s.height);
             if (!keepContainer) view.inventorySlots = ModernContainer1122.of(s.getMenu());
@@ -226,23 +277,23 @@ public final class ModernScreens1122 {
      * position, scroll and selection, so mods that draw over the list or read its entries find them where the modern list has them.
      */
     public static final class WorldSelectionView extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiWorldSelection implements ScreenEvents1122.Modern {
-        private final java.lang.ref.WeakReference<Screen> modern;
+        private final Screen modern;
 
         WorldSelectionView(net.minecraft.client.gui.screens.worldselection.SelectWorldScreen modern) {
             super(null);
-            this.modern = new java.lang.ref.WeakReference<>(modern);
+            this.modern = modern;
             init(this, modern);
             mcc$sync();
         }
 
         @Override
         public Screen mcc$modern() {
-            return modern.get();
+            return modern;
         }
 
         @Override
         public void mcc$sync() {
-            Screen s = modern.get();
+            Screen s = modern;
             if (s == null) return;
             setGuiSize(s.width, s.height);
             if (prevScreen == null) {
@@ -280,6 +331,7 @@ public final class ModernScreens1122 {
             data.setLong("LastPlayed", s.getLastPlayed());
             data.setBoolean("hardcore", s.isHardcore());
             data.setBoolean("allowCommands", s.hasCheats());
+            data.setInteger("GameType", s.getGameMode().getId());
             return new legacyconnector.v1_12_2.net.minecraft.world.storage.WorldSummary(new legacyconnector.v1_12_2.net.minecraft.world.storage.WorldInfo(data),
                     s.getLevelId(), s.getLevelName(), 0L, s.requiresManualConversion());
         }
@@ -287,22 +339,22 @@ public final class ModernScreens1122 {
 
     /** The modern controls screen as GuiControls; its parent is the stand-in of the screen it returns to. */
     public static final class ControlsView extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiControls implements ScreenEvents1122.Modern {
-        private final java.lang.ref.WeakReference<Screen> modern;
+        private final Screen modern;
 
         ControlsView(Screen modern) {
             super(null, Minecraft.mcc$get$gameSettings(Minecraft.getMinecraft()));
-            this.modern = new java.lang.ref.WeakReference<>(modern);
+            this.modern = modern;
             init(this, modern);
         }
 
         @Override
         public Screen mcc$modern() {
-            return modern.get();
+            return modern;
         }
 
         @Override
         public void mcc$sync() {
-            Screen s = modern.get();
+            Screen s = modern;
             if (s == null) return;
             setGuiSize(s.width, s.height);
             if (parentScreen == null) {
@@ -313,21 +365,21 @@ public final class ModernScreens1122 {
     }
 
     public static final class PauseView extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiIngameMenu implements ScreenEvents1122.Modern {
-        private final java.lang.ref.WeakReference<Screen> modern;
+        private final Screen modern;
 
         PauseView(Screen modern) {
-            this.modern = new java.lang.ref.WeakReference<>(modern);
+            this.modern = modern;
             init(this, modern);
         }
 
         @Override
         public Screen mcc$modern() {
-            return modern.get();
+            return modern;
         }
 
         @Override
         public void mcc$sync() {
-            Screen s = modern.get();
+            Screen s = modern;
             if (s != null) setGuiSize(s.width, s.height);
         }
 
@@ -338,21 +390,21 @@ public final class ModernScreens1122 {
     }
 
     public static final class MainMenuView extends GuiMainMenu implements ScreenEvents1122.Modern {
-        private final java.lang.ref.WeakReference<Screen> modern;
+        private final Screen modern;
 
         MainMenuView(Screen modern) {
-            this.modern = new java.lang.ref.WeakReference<>(modern);
+            this.modern = modern;
             init(this, modern);
         }
 
         @Override
         public Screen mcc$modern() {
-            return modern.get();
+            return modern;
         }
 
         @Override
         public void mcc$sync() {
-            Screen s = modern.get();
+            Screen s = modern;
             if (s != null) setGuiSize(s.width, s.height);
         }
     }
@@ -491,16 +543,16 @@ public final class ModernScreens1122 {
 
     /** A 1.12 GuiTextField view of the actual modern creative search widget. */
     private static final class CreativeSearch extends legacyconnector.v1_12_2.net.minecraft.client.gui.GuiTextField {
-        private final java.lang.ref.WeakReference<CreativeModeInventoryScreen> screen;
+        private final CreativeModeInventoryScreen screen;
         private static volatile java.lang.reflect.Field searchBoxField;
 
         CreativeSearch(CreativeModeInventoryScreen screen) {
             super(0, null, 0, 0, 80, 9);
-            this.screen = new java.lang.ref.WeakReference<>(screen);
+            this.screen = screen;
         }
 
         private net.minecraft.client.gui.components.EditBox box() {
-            CreativeModeInventoryScreen current = screen.get();
+            CreativeModeInventoryScreen current = screen;
             if (current == null) return null;
             try {
                 var f = searchBoxField;
@@ -624,6 +676,42 @@ public final class ModernScreens1122 {
             init(this, modern);
             mcc$attach(link);
             link.sync(this);
+        }
+
+        @Override
+        public Screen mcc$modern() {
+            return link.get();
+        }
+
+        @Override
+        public void mcc$sync() {
+            link.sync(this);
+        }
+
+        @Override
+        public boolean doesGuiPauseGame() {
+            return false;
+        }
+    }
+
+    public static final class HorseView extends legacyconnector.v1_12_2.net.minecraft.client.gui.inventory.GuiScreenHorseInventory implements ScreenEvents1122.Modern {
+        private final Link link;
+
+        private HorseView(net.minecraft.client.gui.screens.inventory.HorseInventoryScreen modern, legacyconnector.v1_12_2.net.minecraft.entity.passive.AbstractHorse horse) {
+            super(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.mcc$get$inventory(
+                    legacyconnector.v1_12_2.net.minecraft.client.Minecraft.mcc$get$player(legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft())),
+                    new org.kylebeep.legacyconnector.v1_12_2.gui.HorseMenuInventory1122(modern.getMenu(), modern.getTitle().getString()), horse);
+            this.link = new Link(modern);
+            init(this, modern);
+            mcc$attach(link);
+            link.sync(this);
+        }
+
+        /** Null for a mount 1.12.2 has no horse class for (a camel opens the same screen): that one stays a plain container screen. */
+        static HorseView of(net.minecraft.client.gui.screens.inventory.HorseInventoryScreen modern) {
+            Object ridden = Fields1122.get(net.minecraft.client.gui.screens.inventory.HorseInventoryScreen.class, modern, "horse");
+            return ridden instanceof net.minecraft.world.entity.Entity e && org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e)
+                    instanceof legacyconnector.v1_12_2.net.minecraft.entity.passive.AbstractHorse horse ? new HorseView(modern, horse) : null;
         }
 
         @Override

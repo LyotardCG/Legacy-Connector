@@ -28,3 +28,6 @@ net/minecraft/world/IBlockAccess	isBlockProvidingPowerTo	(IIII)Z	isBlockProvidin
 # 1.4.7 asked an entity how well a block resists its explosion without the world (1.5 added it, before the block): the override gets the 1.7.10 shape
 net/minecraft/entity/Entity	func_82146_a	(Lnet/minecraft/world/Explosion;Lnet/minecraft/block/Block;III)F	getExplosionResistance	(Lnet/minecraft/world/Explosion;Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;)F	0,5,2,3,4
 net/minecraft/entity/Entity	getBlockExplosionResistance	(Lnet/minecraft/world/Explosion;Lnet/minecraft/block/Block;III)F	getExplosionResistance	(Lnet/minecraft/world/Explosion;Lnet/minecraft/world/World;IIILnet/minecraft/block/Block;)F	0,5,2,3,4
+net/minecraft/block/Block	getBlockDropped	(Lnet/minecraft/world/World;IIII)Ljava/util/ArrayList;	getDrops	(Lnet/minecraft/world/World;IIIII)Ljava/util/ArrayList;
+# Forge 1.0 to 1.2.5 asked a block whether a side is solid by the side's number (1.4.7's ForgeDirection form is in forward/1.5.2/bridge-methods.tsv)
+net/minecraft/block/Block	isBlockSolidOnSide	(Lnet/minecraft/world/World;IIII)Z	isSideSolid	(Lnet/minecraft/world/IBlockAccess;IIILnet/minecraftforge/common/util/ForgeDirection;)Z

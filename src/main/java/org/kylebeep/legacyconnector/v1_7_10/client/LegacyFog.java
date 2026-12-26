@@ -137,8 +137,20 @@ public final class LegacyFog {
         }
     }
 
-    /** Linear fog that looks like exponential fog of the density: it is nearly opaque at 3 / density. */
-    public static float expEnd(float density) {
-        return density <= 0.0F ? Float.MAX_VALUE : (mode == GL_EXP2 ? 2.0F : 3.0F) / density;
+    /**
+     * The shader fog {start, end} of the exponential fog the running fog event sets: GL_EXP2 when its handler asked for that, else GL_EXP (what
+     * 1.7.10's and 1.12.2's setupFog use inside water, lava and clouds). The start is marked, so the fog functions of the shaders draw GL's own
+     * equation, which fogs what is near far more than a straight line to the same end ({@link org.kylebeep.legacyconnector.core.glsl.ExpFogSource}).
+     */
+    public static float[] expRange(float density) {
+        return org.kylebeep.legacyconnector.core.glsl.ExpFogSource.range(mode == GL_EXP2, density);
+    }
+
+    /** {@link #expRange} as the fog of a fog event, measured around the camera as GL's eye-radial fog distance is. */
+    public static void setExp(net.minecraftforge.client.event.ViewportEvent.RenderFog e, float density) {
+        float[] range = expRange(density);
+        e.setNearPlaneDistance(range[0]);
+        e.setFarPlaneDistance(range[1]);
+        e.setFogShape(com.mojang.blaze3d.shaders.FogShape.SPHERE);
     }
 }

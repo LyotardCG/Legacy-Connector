@@ -194,7 +194,7 @@ public final class ForgeApiTailClient1201 {
      * id (both what {@code GuiOverlayManager.findOverlay} answers); a layer of a 1.21.1 mod gets a no-op wrapper carrying its id.
      */
     public static legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.NamedGuiOverlay layerOverlay(RenderGuiLayerEvent event) {
-        var overlay = legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.byLayer(event.getName());
+        var overlay = legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.mcc$byEvent(event.getName());
         if (overlay != null) return overlay.type();
         var registered = legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.GuiOverlayManager.mcc$registered(event.getName());
         return registered != null ? registered
@@ -218,13 +218,18 @@ public final class ForgeApiTailClient1201 {
      */
     public static RenderGuiLayerEvent.Pre layerPre(com.mojang.blaze3d.platform.Window window, net.minecraft.client.gui.GuiGraphics graphics, float partialTick,
             legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.NamedGuiOverlay overlay) {
-        return new RenderGuiLayerEvent.Pre(graphics, Minecraft.getInstance().getTimer(), overlay.id(), layerOf(overlay));
+        return new RenderGuiLayerEvent.Pre(graphics, Minecraft.getInstance().getTimer(), eventName(overlay), layerOf(overlay));
     }
 
     /** {@link #layerPre}'s Post. */
     public static RenderGuiLayerEvent.Post layerPost(com.mojang.blaze3d.platform.Window window, net.minecraft.client.gui.GuiGraphics graphics, float partialTick,
             legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.NamedGuiOverlay overlay) {
-        return new RenderGuiLayerEvent.Post(graphics, Minecraft.getInstance().getTimer(), overlay.id(), layerOf(overlay));
+        return new RenderGuiLayerEvent.Post(graphics, Minecraft.getInstance().getTimer(), eventName(overlay), layerOf(overlay));
+    }
+
+    private static net.minecraft.resources.ResourceLocation eventName(legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.NamedGuiOverlay overlay) {
+        var vanilla = legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.mcc$byId(overlay.id());
+        return vanilla != null ? vanilla.mcc$eventName() : overlay.id();
     }
 
     private static net.minecraft.client.gui.LayeredDraw.Layer layerOf(legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.NamedGuiOverlay overlay) {
@@ -287,6 +292,34 @@ public final class ForgeApiTailClient1201 {
 
     public static float levelStagePartialTick(RenderLevelStageEvent event) {
         return partial(event.getPartialTick());
+    }
+
+    /** The pose each event's listeners get (render thread only). */
+    private static final java.util.Map<RenderLevelStageEvent, com.mojang.blaze3d.vertex.PoseStack> STAGE_POSES = new java.util.WeakHashMap<>();
+
+    /**
+     * {@code RenderLevelStageEvent.getPoseStack()}: up to 1.20.1 the pose of every stage held the camera's rotation. 1.21.1 hands out an empty pose, and has the
+     * rotation in RenderSystem's model view only from the entities to the weather: at {@code AFTER_SKY}, the solid and cut-out block layers and
+     * {@code AFTER_LEVEL} it is in neither, and what a mod drew there stood still in front of north, whatever way the player looked. Which stages those are is
+     * not asked by name (a mod may add stages, a renderer may post them elsewhere): the pose is the event's model view without what RenderSystem holds. All
+     * listeners of an event get the same one.
+     */
+    public static com.mojang.blaze3d.vertex.PoseStack levelStagePose(RenderLevelStageEvent event) {
+        return STAGE_POSES.computeIfAbsent(event, e -> stagePose(e.getPoseStack(), e.getModelViewMatrix(), com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()));
+    }
+
+    static com.mojang.blaze3d.vertex.PoseStack stagePose(com.mojang.blaze3d.vertex.PoseStack own, org.joml.Matrix4f eventView, org.joml.Matrix4f systemView) {
+        // a mod may post the event itself, with a pose that holds the rotation already
+        if (eventView == null || !isIdentity(own.last().pose(), 1.0E-6F) || Math.abs(systemView.determinant()) < 1.0E-6F) return own;
+        org.joml.Matrix4f missing = new org.joml.Matrix4f(systemView).invert().mul(eventView);
+        if (isIdentity(missing, 1.0E-4F)) return own;
+        com.mojang.blaze3d.vertex.PoseStack pose = new com.mojang.blaze3d.vertex.PoseStack();
+        pose.mulPose(missing);
+        return pose;
+    }
+
+    private static boolean isIdentity(org.joml.Matrix4f m, float delta) {
+        return m.equals(new org.joml.Matrix4f(), delta);
     }
 
     /** 1.20.1 had one scroll value (the vertical one); 1.21.1 has an axis each. */

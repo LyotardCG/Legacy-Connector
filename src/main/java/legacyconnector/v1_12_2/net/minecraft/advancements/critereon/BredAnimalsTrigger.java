@@ -39,10 +39,16 @@ public class BredAnimalsTrigger implements ICriterionTrigger<BredAnimalsTrigger.
             legacyconnector.v1_12_2.net.minecraft.entity.EntityAgeable child) {
         var sp = player == null ? null : player.mcc$serverPlayer();
         if (sp == null || parent == null || partner == null) return;
-        if (parent.mcc$modern() instanceof net.minecraft.world.entity.animal.Animal a && partner.mcc$modern() instanceof net.minecraft.world.entity.animal.Animal b) {
-            net.minecraft.world.entity.AgeableMob c = child != null && child.mcc$modern() instanceof net.minecraft.world.entity.AgeableMob m ? m : null;
-            net.minecraft.advancements.CriteriaTriggers.BRED_ANIMALS.trigger(sp, a, b, c);
-        }
+        var a = parent.mcc$modern();
+        var b = partner.mcc$modern();
+        var c = child == null ? null : child.mcc$modern();
+        if (a == null || b == null) return;
+        // the game's own method takes its Animal class, which a hosted animal is not: the same three contexts, asked of the same criteria
+        var parentContext = net.minecraft.advancements.critereon.EntityPredicate.createContext(sp, a);
+        var partnerContext = net.minecraft.advancements.critereon.EntityPredicate.createContext(sp, b);
+        var childContext = c == null ? null : net.minecraft.advancements.critereon.EntityPredicate.createContext(sp, c);
+        java.util.function.Predicate<net.minecraft.advancements.critereon.BredAnimalsTrigger.TriggerInstance> bred = t -> t.matches(parentContext, partnerContext, childContext);
+        ((org.kylebeep.legacyconnector.mixin.CriterionTriggerAccess1122) (Object) net.minecraft.advancements.CriteriaTriggers.BRED_ANIMALS).legacyconnector$trigger(sp, bred);
     }
 
     public static class Instance extends AbstractCriterionInstance {

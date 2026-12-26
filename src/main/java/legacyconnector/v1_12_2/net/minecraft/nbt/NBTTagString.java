@@ -41,6 +41,12 @@ public class NBTTagString extends NBTBase {
         return sb.append('"').toString();
     }
 
+    /** Of the tags that are neither lists nor compounds only the string can be empty. */
+    @Override
+    public boolean isEmpty() {
+        return data.isEmpty();
+    }
+
     @Override
     public String getString() {
         return data;

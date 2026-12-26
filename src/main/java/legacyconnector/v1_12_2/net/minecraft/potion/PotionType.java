@@ -101,4 +101,11 @@ public class PotionType extends IForgeRegistryEntry.Impl<PotionType> {
         for (PotionEffect e : getEffects()) if (e.getPotion() != null && e.getPotion().isInstant()) return true;
         return false;
     }
+
+    /** The type of a modern potion; none is the empty one. */
+    public static PotionType mcc$of(net.minecraft.core.Holder<net.minecraft.world.item.alchemy.Potion> modern) {
+        var key = modern == null ? null : modern.unwrapKey().orElse(null);
+        var type = key == null ? null : getPotionTypeForName(key.location().toString());
+        return type != null ? type : legacyconnector.v1_12_2.net.minecraft.init.PotionTypes.EMPTY;
+    }
 }

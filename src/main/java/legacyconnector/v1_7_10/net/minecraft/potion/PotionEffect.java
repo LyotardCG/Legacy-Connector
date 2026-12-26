@@ -201,6 +201,8 @@ public class PotionEffect {
 
     public MobEffectInstance mcc$modern() {
         MobEffectInstance instance = new MobEffectInstance(PotionBridge.effect(potionID), duration, amplifier, isAmbient, true);
+        // a mod's own class of effect may answer getCurativeItems instead of setting the list
+        var curativeItems = this.curativeItems == null && getClass() != PotionEffect.class ? getCurativeItems() : this.curativeItems;
         if (curativeItems != null) {
             var items = new java.util.ArrayList<net.minecraft.world.item.ItemStack>();
             for (ItemStack stack : curativeItems) if (stack != null && stack.getItem() != null) items.add(stack.mcc$modern());

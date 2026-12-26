@@ -35,10 +35,10 @@ public final class VanillaOps {
         return level == null ? null : level.getBlockState(new BlockPos(x, y, z));
     }
 
-    /** A modern random source seeded from a legacy one (null: the level's). */
+    /** A legacy random as a modern random source (null: the level's). */
     public static RandomSource random(java.util.Random random, Level level) {
         if (random == null) return level != null ? level.random : RandomSource.create();
-        return RandomSource.create(random.nextLong());
+        return org.kylebeep.legacyconnector.core.worldgen.DrawnRandom.of(random);
     }
 
     /** The icon of a vanilla item texture under its 1.7.10 name ("empty_armor_slot_helmet"). */

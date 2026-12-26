@@ -75,6 +75,11 @@ public class WorldRenderer {
         return dx * dx + dy * dy + dz * dz;
     }
 
+    /** The display list of a render pass, or -1 when the section is out of view or the pass is empty. */
+    public int getGLCallListForPass(int pass) {
+        return isInFrustum && !skipRenderPass[pass] ? glRenderList + pass : -1;
+    }
+
     /** Forgets the section's geometry (both passes empty). */
     public void stopRendering() {
         skipRenderPass[0] = skipRenderPass[1] = true;

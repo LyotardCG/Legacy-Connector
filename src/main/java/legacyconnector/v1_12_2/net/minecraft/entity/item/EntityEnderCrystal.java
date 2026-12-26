@@ -58,10 +58,16 @@ public class EntityEnderCrystal extends legacyconnector.v1_12_2.net.minecraft.en
     }
 
     @Override
-    protected void readEntityFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+    protected void writeEntityToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
+        if (getBeamTarget() != null) tag.setTag("BeamTarget", legacyconnector.v1_12_2.net.minecraft.nbt.NBTUtil.createPosTag(getBeamTarget()));
+        tag.setBoolean("ShowBottom", shouldShowBottom());
     }
 
     @Override
-    protected void writeEntityToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+    protected void readEntityFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
+        if (tag.hasKey("BeamTarget", 10)) setBeamTarget(legacyconnector.v1_12_2.net.minecraft.nbt.NBTUtil.getPosFromTag(tag.getCompoundTag("BeamTarget")));
+        if (tag.hasKey("ShowBottom", 1)) setShowBottom(tag.getBoolean("ShowBottom"));
     }
 }

@@ -65,4 +65,13 @@ public final class MenuFields1201 {
         if (menu == null || SELECTED_RECIPE == null) return null;
         return SELECTED_RECIPE.get(menu) instanceof RecipeHolder<?> holder && holder.value() instanceof SmithingRecipe recipe ? recipe : null;
     }
+
+    /**
+     * The recipe the smithing menu makes: what a mod wrote to the field after {@code first} was put there, else the method's own local (which a mod of
+     * 1.20.1 changes instead). See {@code SmithingMenuSelectedRecipeLegacyMixin}. Without {@code first} the layer put
+     * nothing into the field (another mod picks the recipe its own way): what is there is the last recipe made, not a mod's choice.
+     */
+    public static <T> T chosen(T local, T field, Object first) {
+        return first != null && field != null && field != first ? field : local;
+    }
 }

@@ -10,6 +10,12 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * other, so a factory implements one of them.
  */
 public interface StructureStartFactory1171<C extends FeatureConfiguration> {
+    /** 1.14's form, with the biome: the one the layer calls; a factory of a later version answers it through its own. */
+    default StructureStart1171<C> create(StructureFeature1171<C> feature, int chunkX, int chunkZ, net.minecraft.world.level.biome.Biome biome, BoundingBox box,
+            int references, long seed) {
+        return create(feature, new ChunkPos(chunkX, chunkZ), references, seed);
+    }
+
     /** 1.17's form. */
     default StructureStart1171<C> create(StructureFeature1171<C> feature, ChunkPos chunk, int references, long seed) {
         return create(feature, chunk.x, chunk.z, BoundingBox.infinite(), references, seed);

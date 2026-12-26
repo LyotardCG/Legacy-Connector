@@ -38,6 +38,9 @@ public final class LegacyRecipes1122 {
     private static final RegistryObject<RecipeSerializer<Shapeless>> SHAPELESS = SERIALIZERS.register("legacy_shapeless_1122", ShapelessSerializer::new);
     private static final RegistryObject<RecipeSerializer<Custom>> CUSTOM = SERIALIZERS.register("legacy_custom_1122", CustomSerializer::new);
 
+    private static final DeferredHolder<IngredientType<?>, IngredientType<OwnIngredient>> OWN = INGREDIENTS.register("legacy_ingredient",
+            () -> new IngredientType<>(OwnIngredient.CODEC));
+
     private static int failures;
 
     private LegacyRecipes1122() {}
@@ -54,6 +57,11 @@ public final class LegacyRecipes1122 {
         return "legacyconnector:legacy_shapeless_1122";
     }
 
+    /** An ingredient of the mod's own class: the legacy object says what it takes. */
+    public static String ingredientType() {
+        return "legacyconnector:legacy_ingredient";
+    }
+
     /** A recipe class of the mod's own (neither shaped nor shapeless): matching, result and leftovers are all the legacy object's. */
     public static String customType() {
         return "legacyconnector:legacy_custom_1122";
@@ -61,16 +69,10 @@ public final class LegacyRecipes1122 {
 
     /** Whether a mod class between the recipe's class and the layer's own declares matching or result logic. */
     public static boolean overridesLogic(IRecipe recipe) {
+        if (recipe instanceof legacyconnector.v1_12_2.net.minecraft.item.crafting.ShapedRecipes shaped && shaped.copyIngredientNBT) return true;
         for (Class<?> c = recipe.getClass(); c != null && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
-            try {
-                for (var m : c.getDeclaredMethods()) {
-                    if (m.isBridge() || java.lang.reflect.Modifier.isStatic(m.getModifiers())) continue;
-                    if (m.getName().equals("getCraftingResult") && m.getParameterCount() == 1
-                            || m.getName().equals("matches") && m.getParameterCount() == 2) return true;
-                }
-            } catch (LinkageError e) {
-                return false;
-            }
+            if (org.kylebeep.legacyconnector.util.OwnMethods.declaresAny(c, m -> !m.isBridge() && !m.isStatic()
+                    && (m.name().equals("getCraftingResult") && m.count() == 1 || m.name().equals("matches") && m.count() == 2))) return true;
         }
         return false;
     }
@@ -91,13 +93,25 @@ public final class LegacyRecipes1122 {
         return BY_NAME.get(id);
     }
 
+    /** The container the grid lies in (a recipe asks it for its crafting table or player: {@code inv.eventHandler}), or null. */
+    private static Container window() {
+        var menu = org.kylebeep.legacyconnector.core.CraftingWindow.current();
+        if (menu == null) return null;
+        try {
+            return org.kylebeep.legacyconnector.v1_12_2.entity.MenuView1122.of(menu);
+        } catch (RuntimeException | LinkageError e) {
+            failed("(its window " + menu.getClass().getName() + ")", e);
+            return null;
+        }
+    }
+
     /**
      * The grid as the legacy code expects it: a crafting table's 3x3 (or larger). Forge 1.20.1 hands recipes the whole grid (1.21 the trimmed
      * input, which upstream slides over the 3x3), so the stacks keep their own columns as in 1.12. {@code subst} swaps grouped items (see
      * {@link #SUBSTITUTED}).
      */
     private static InventoryCrafting grid(CraftingContainer input, java.util.Map<net.minecraft.world.item.Item, net.minecraft.world.item.Item> subst) {
-        InventoryCrafting grid = new InventoryCrafting((Container) null, Math.max(3, input.getWidth()), Math.max(3, input.getHeight()));
+        InventoryCrafting grid = new InventoryCrafting(window(), Math.max(3, input.getWidth()), Math.max(3, input.getHeight()));
         for (int y = 0; y < input.getHeight(); y++) {
             for (int x = 0; x < input.getWidth(); x++) {
                 ItemStack s = input.getItem(x + y * input.getWidth());
@@ -107,7 +121,7 @@ public final class LegacyRecipes1122 {
                     if (s.getTag() != null) moved.setTag(s.getTag().copy());
                     s = moved;
                 }
-                grid.setInventorySlotContents(x + y * grid.getWidth(), Stacks1122.fromModern(s));
+                grid.mcc$fill(x + y * grid.getWidth(), Stacks1122.fromModern(s));
             }
         }
         return grid;
@@ -190,6 +204,39 @@ public final class LegacyRecipes1122 {
         }
     }
 
+    /** Whether a mod class of the recipe says itself what stays in the grid. */
+    private static final ClassValue<Boolean> OWN_LEFTOVERS = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            for (Class<?> c = type; c != null && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declaresAny(c, m -> !m.isBridge() && !m.isStatic() && m.name().equals("getRemainingItems") && m.count() == 1)) return true;
+            }
+            return false;
+        }
+    };
+
+    /** What the legacy recipe leaves in the grid; null for the game's own rule ({@code onlyOwn}: also when no class of the mod's has one). */
+    private static NonNullList<ItemStack> leftovers(String name, CraftingInput input, boolean onlyOwn) {
+        IRecipe r = legacy(name);
+        if (r == null || onlyOwn && !OWN_LEFTOVERS.get(r.getClass())) return null;
+        try {
+            int[] at = placement(name);
+            InventoryCrafting grid = grid(substitute(input, SUBSTITUTED.get(name)), at[0], at[1]);
+            var left = r.getRemainingItems(grid);
+            NonNullList<ItemStack> out = NonNullList.withSize(input.size(), ItemStack.EMPTY);
+            for (int y = 0; y < input.height(); y++) {
+                for (int x = 0; x < input.width(); x++) {
+                    int slot = x + at[0] + (y + at[1]) * grid.getWidth();
+                    if (left != null && slot < left.size()) out.set(x + y * input.width(), Stacks1122.toModern(left.get(slot)).copy());
+                }
+            }
+            return out;
+        } catch (RuntimeException | LinkageError e) {
+            failed(name, e);
+            return null;
+        }
+    }
+
     private static final class Shaped extends ShapedRecipe {
         private final String name;
 
@@ -207,6 +254,12 @@ public final class LegacyRecipes1122 {
         @Override
         public ItemStack assemble(CraftingContainer input, RegistryAccess registries) {
             return LegacyRecipes1122.assemble(name, input);
+        }
+
+        @Override
+        public NonNullList<ItemStack> getRemainingItems(CraftingInput input) {
+            NonNullList<ItemStack> left = LegacyRecipes1122.leftovers(name, input, true);
+            return left != null ? left : super.getRemainingItems(input);
         }
 
         @Override
@@ -231,6 +284,12 @@ public final class LegacyRecipes1122 {
         @Override
         public ItemStack assemble(CraftingContainer input, RegistryAccess registries) {
             return LegacyRecipes1122.assemble(name, input);
+        }
+
+        @Override
+        public NonNullList<ItemStack> getRemainingItems(CraftingInput input) {
+            NonNullList<ItemStack> left = LegacyRecipes1122.leftovers(name, input, true);
+            return left != null ? left : super.getRemainingItems(input);
         }
 
         @Override
@@ -260,24 +319,9 @@ public final class LegacyRecipes1122 {
         }
 
         @Override
-        public NonNullList<ItemStack> getRemainingItems(CraftingContainer input) {
-            IRecipe r = legacy(name);
-            if (r == null) return super.getRemainingItems(input);
-            try {
-                InventoryCrafting grid = grid(input, SUBSTITUTED.get(name));
-                var left = r.getRemainingItems(grid);
-                NonNullList<ItemStack> out = NonNullList.withSize(input.getContainerSize(), ItemStack.EMPTY);
-                for (int y = 0; y < input.getHeight(); y++) {
-                    for (int x = 0; x < input.getWidth(); x++) {
-                        int slot = x + y * grid.getWidth();
-                        if (left != null && slot < left.size()) out.set(x + y * input.getWidth(), Stacks1122.toModern(left.get(slot)).copy());
-                    }
-                }
-                return out;
-            } catch (RuntimeException | LinkageError e) {
-                failed(name, e);
-                return super.getRemainingItems(input);
-            }
+        public NonNullList<ItemStack> getRemainingItems(CraftingInput input) {
+            NonNullList<ItemStack> left = LegacyRecipes1122.leftovers(name, input, false);
+            return left != null ? left : super.getRemainingItems(input);
         }
 
         /**
@@ -389,6 +433,58 @@ public final class LegacyRecipes1122 {
         @Override public void toNetwork(FriendlyByteBuf buf, Shapeless recipe) {
             RecipeSerializer.SHAPELESS_RECIPE.toNetwork(buf, recipe);
             buf.writeUtf(recipe.name);
+        }
+    }
+
+    /** Asks the ingredient in a slot of the legacy recipe {@code legacy}, whose class is a mod's own; shows {@code stacks}. */
+    public record OwnIngredient(String legacy, int slot, int part, List<ItemStack> stacks) implements ICustomIngredient {
+        public static final Codec<OwnIngredient> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.STRING.fieldOf("legacy").forGetter(OwnIngredient::legacy),
+                Codec.INT.fieldOf("slot").forGetter(OwnIngredient::slot),
+                Codec.INT.optionalFieldOf("part", -1).forGetter(OwnIngredient::part),
+                Codec.list(ItemStack.STRICT_CODEC).fieldOf("stacks").forGetter(OwnIngredient::stacks)).apply(i, OwnIngredient::new));
+
+        private legacyconnector.v1_12_2.net.minecraft.item.crafting.Ingredient own() {
+            IRecipe r = LegacyRecipes1122.legacy(legacy);
+            var slots = r instanceof legacyconnector.v1_12_2.net.minecraft.item.crafting.ShapedRecipes s ? s.recipeItems
+                    : r instanceof legacyconnector.v1_12_2.net.minecraft.item.crafting.ShapelessRecipes s ? s.recipeItems : null;
+            var all = slots == null || slot < 0 || slot >= slots.size() ? null : slots.get(slot);
+            if (part < 0) return all;
+            return all instanceof legacyconnector.v1_12_2.net.minecraftforge.common.crafting.CompoundIngredient c
+                    ? c.getChildren().stream().skip(part).findFirst().orElse(null) : null;
+        }
+
+        @Override
+        public boolean test(ItemStack stack) {
+            var own = own();
+            if (own == null) return false;
+            try {
+                if (own.apply(Stacks1122.fromModern(stack))) return true;
+                // an item an addon's group lets stand in for another, as in matches
+                if (!stack.isEmpty() && org.kylebeep.legacyconnector.api.internal.RecipeRewrites.anyGroup()) {
+                    for (var other : org.kylebeep.legacyconnector.api.internal.RecipeRewrites.sameAs(stack.getItem())) {
+                        if (own.apply(Stacks1122.fromModern(stack.transmuteCopy(other, stack.getCount())))) return true;
+                    }
+                }
+            } catch (RuntimeException | LinkageError e) {
+                failed(legacy, e);
+            }
+            return false;
+        }
+
+        @Override
+        public Stream<ItemStack> getItems() {
+            return stacks.stream();
+        }
+
+        @Override
+        public boolean isSimple() {
+            return false;
+        }
+
+        @Override
+        public IngredientType<?> getType() {
+            return OWN.get();
         }
     }
 

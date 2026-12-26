@@ -23,7 +23,7 @@ public interface LegacyAtlasPoints1192 {
     LegacySpriteInfo1192 legacyconnector$spriteInfo(ResourceLocation name, Resource resource, @Nullable ResourceManager resourceManager);
 
     /** The stitched sprites as {@code getLoadedSprites} answers them: legacy mixins may have replaced some in the list. */
-    List<TextureAtlasSprite> legacyconnector$loadedSprites(List<TextureAtlasSprite> stitched, Stitcher<?> stitcher, int mipLevel);
+    List<TextureAtlasSprite> legacyconnector$loadedSprites(List<TextureAtlasSprite> stitched, Stitcher<?> stitcher, int width, int height, int mipLevel);
 
     /**
      * The entries the atlas stitches: a texture for which a 1.16 mixin queued other infos than the texture's own in 1.16's per-texture step (a mod's

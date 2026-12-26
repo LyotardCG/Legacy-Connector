@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -177,7 +178,7 @@ public class LaunchClassLoader extends URLClassLoader {
         try {
             Class<? extends IClassTransformer> type = findClass(transformerClassName).asSubclass(IClassTransformer.class);
             for (IClassTransformer transformer : transformers) if (transformer.getClass() == type) return;
-            transformers.add(type.getDeclaredConstructor().newInstance());
+            transformers.add(Declared.constructor(type).newInstance());
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             LOG.warn("Could not construct legacy class transformer {}", transformerClassName, e);
         }

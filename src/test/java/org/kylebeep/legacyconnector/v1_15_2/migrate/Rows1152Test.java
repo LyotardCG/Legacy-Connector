@@ -30,7 +30,17 @@ class Rows1152Test {
             if (f[3].equals("=args") || f[3].startsWith("=args:")) {
                 Type[] now = Type.getArgumentTypes(f[5]);
                 Type[] old = Type.getArgumentTypes(desc);
-                String[] tokens = f[4].isBlank() ? new String[0] : f[4].split(",");
+                int semi = f[4].indexOf(';');
+                String spec = semi < 0 ? f[4] : f[4].substring(0, semi);
+                if (semi >= 0 && f[1].equals("<init>")) {
+                    // ";Class.method@a+b" after a constructor: the new object and the old arguments a, b, all as Object
+                    String post = f[4].substring(semi + 1).strip();
+                    int args = post.substring(post.indexOf('@') + 1).split("\\+").length;
+                    String h = post.substring(0, post.indexOf('@'));
+                    find(h.substring(0, h.lastIndexOf('.')), h.substring(h.lastIndexOf('.') + 1), "(" + "Ljava/lang/Object;".repeat(args + 1) + ")V", l);
+                    checked++;
+                }
+                String[] tokens = spec.isBlank() ? new String[0] : spec.split(",");
                 assertTrue(tokens.length == now.length, "token count: " + l);
                 for (int j = 0; j < tokens.length; j++) {
                     String tok = tokens[j].strip();

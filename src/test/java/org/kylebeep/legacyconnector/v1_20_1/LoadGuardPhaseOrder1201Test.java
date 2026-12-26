@@ -45,4 +45,31 @@ class LoadGuardPhaseOrder1201Test {
         assertEquals(3, phased.size(), "postInModOrder (both) and postToEachMod post by phase: " + phased);
         assertTrue(readsPhases, "the loops walk EventPriority.values()");
     }
+
+    /**
+     * A handler that caught a StackOverflowError inside a log call leaves log4j's counter broken (SafeLog), and then every log call of the thread throws:
+     * each loop repairs it before a mod's handlers, before the failure is logged, and after them.
+     */
+    @Test
+    void everyLoopRepairsLoggingAroundAModsHandlers() throws Exception {
+        ClassNode cls = new ClassNode();
+        try (InputStream in = LoadGuard1201.class.getResourceAsStream("LoadGuard1201.class")) {
+            new ClassReader(in).accept(cls, 0);
+        }
+        int loops = 0;
+        for (MethodNode m : cls.methods) {
+            List<String> calls = new ArrayList<>();
+            for (AbstractInsnNode insn : m.instructions) {
+                if (!(insn instanceof MethodInsnNode call)) continue;
+                if (call.name.equals("repairAfter") || call.name.equals("acceptEvent") || call.name.equals("fail")) calls.add(call.name);
+            }
+            int handlers = calls.indexOf("acceptEvent"), logged = calls.lastIndexOf("fail");
+            if (handlers < 0) continue;
+            loops++;
+            assertTrue(calls.subList(0, handlers).contains("repairAfter"), m.name + " before the handlers: " + calls);
+            assertTrue(logged > handlers && calls.subList(handlers, logged).contains("repairAfter"), m.name + " before the failure is logged: " + calls);
+            assertEquals("repairAfter", calls.get(calls.size() - 1), m.name + " after the handlers: " + calls);
+        }
+        assertEquals(3, loops);
+    }
 }

@@ -10,7 +10,12 @@ public class RenderSheep extends RenderLiving<EntitySheep> {
     private static final ResourceLocation SHEARED_SHEEP_TEXTURES = new ResourceLocation("textures/entity/sheep/sheep.png");
 
     public RenderSheep(RenderManager renderManagerIn) {
-        super(renderManagerIn, new ModelSheep2(), 0.7F);
+        this(renderManagerIn, new ModelSheep2(), 0.7F);
+    }
+
+    /** 1.8: with a model and shadow of the mod's. */
+    public RenderSheep(RenderManager renderManagerIn, legacyconnector.v1_12_2.net.minecraft.client.model.ModelBase modelBaseIn, float shadowSizeIn) {
+        super(renderManagerIn, modelBaseIn, shadowSizeIn);
         addLayer(new LayerSheepWool(this));
     }
 

@@ -66,7 +66,7 @@ public abstract class EntityMinecart extends Entity {
 
     public EntityMinecart(World world) {
         super(world);
-        preventEntitySpawning = true;
+        mcc$set$preventEntitySpawning(this, true);
         setSize(0.98F, 0.7F);
         yOffset = 0.35F;
         mcc$posYShift = yOffset;
@@ -375,12 +375,9 @@ public abstract class EntityMinecart extends Entity {
                     own = true;
                     break;
                 }
-                try {
-                    c.getDeclaredMethod("getMinecartType");
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declares(c, "getMinecartType")) {
                     own = true;
                     break;
-                } catch (NoSuchMethodException e) {
-                    // the superclass
                 }
             }
             mcc$ownType = own || getClass() == EntityMinecart.class;
@@ -1169,7 +1166,11 @@ public abstract class EntityMinecart extends Entity {
             setDisplayTileData(tag.getInteger("DisplayData"));
             setDisplayTileOffset(tag.getInteger("DisplayOffset"));
         }
-        if (tag.hasKey("CustomName")) setMinecartName(tag.getString("CustomName"));
+        // the present game's save has the name as JSON, which the game's own cart has read already
+        if (tag.hasKey("CustomName") && !(mcc$cart() != null && mcc$ownTag(tag) && (org.kylebeep.legacyconnector.core.SavedName.isOld(tag.mcc$modern())
+                || tag.getString("CustomName").startsWith("{") || tag.getString("CustomName").startsWith("\"")))) {
+            setMinecartName(tag.getString("CustomName"));
+        }
         if (minecartType == 2) {
             pushX = tag.getDouble("PushX");
             pushZ = tag.getDouble("PushZ");

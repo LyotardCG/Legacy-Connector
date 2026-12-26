@@ -3,6 +3,7 @@ package org.kylebeep.legacyconnector.v1_12_2;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.Mod;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -13,7 +14,7 @@ final class LegacyModInstances1122 {
 
     static Object create(Class<?> type) throws ReflectiveOperationException {
         Method factory = null;
-        for (Method candidate : type.getDeclaredMethods()) {
+        for (Method candidate : Declared.methods(type)) {
             if (!candidate.isAnnotationPresent(Mod.InstanceFactory.class)) continue;
             if (!Modifier.isStatic(candidate.getModifiers()) || candidate.getParameterCount() != 0) {
                 LOG.warn("Ignoring invalid @Mod.InstanceFactory {}: it must be static and take no arguments", candidate);
@@ -31,7 +32,7 @@ final class LegacyModInstances1122 {
         }
         var constants = type.getEnumConstants();
         if (constants != null && constants.length > 0) return constants[0];
-        var ctor = type.getDeclaredConstructor();
+        var ctor = Declared.constructor(type);
         ctor.setAccessible(true);
         return ctor.newInstance();
     }

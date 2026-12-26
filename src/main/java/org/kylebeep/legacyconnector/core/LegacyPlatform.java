@@ -15,7 +15,7 @@ public interface LegacyPlatform {
 
     /**
      * Coremod containers get the lifecycle events as well, once per phase and not per mod: "preInit" before the mods' preInit,
-     * "init" after their init, "postInit" before their postInit.
+     * "init" before their init, "initDone" after it, "postInit" before their postInit.
      */
     default void coreModPhase(String phase) {}
 
@@ -38,4 +38,17 @@ public interface LegacyPlatform {
     default void afterPostInit() {}
 
     default void loadComplete(LegacyModRecord mod) throws Exception {}
+
+    /** After every mod's last loading phase, the late ones' too. */
+    default void loaded() {}
+
+    /** The version's blocks and items for worlds saved with names its mods do not register any more; null when the version had no such event. */
+    default MissingContent.Lane missingContent() {
+        return null;
+    }
+
+    /** The version's block and item numbers, which a world keeps; null when it keeps none. */
+    default java.util.List<? extends org.kylebeep.legacyconnector.core.numbers.SavedNumbers.Lane> savedNumbers() {
+        return java.util.List.of();
+    }
 }

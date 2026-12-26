@@ -107,14 +107,18 @@ class Mc125JarsTest {
 
     @Test
     void withoutTheTableInTheBuildStillOnlyReports(@TempDir Path dir) throws IOException {
-        org.junit.jupiter.api.Assumptions.assumeFalse(org.kylebeep.legacyconnector.loader.transform.Notch125To147.available(), "build made with -Pmappings125");
-        // default on, no property: the build without the table must report the jar clearly and never throw
-        Path jar = modJar(dir, "mod_Test.jar", table125().subList(0, 40));
-        assertNull(LegacyJarInspector.inspect(jar));
-        String why = Mc125Jars.takeUnsupported(jar);
-        assertNotNull(why);
-        assertTrue(why.contains("no 1.2.5 name table"), why);
-        assertTrue(Mc125Jars.reportLine("a.jar", why).contains("not supported in this build"), why);
+        org.kylebeep.legacyconnector.loader.transform.Notch125To147.hideTables(true);
+        try {
+            // default on, no property: the build without the table must report the jar clearly and never throw
+            Path jar = modJar(dir, "mod_Test.jar", table125().subList(0, 40));
+            assertNull(LegacyJarInspector.inspect(jar));
+            String why = Mc125Jars.takeUnsupported(jar);
+            assertNotNull(why);
+            assertTrue(why.contains("no 1.2.5 name table"), why);
+            assertTrue(Mc125Jars.reportLine("a.jar", why).contains("not supported in this build"), why);
+        } finally {
+            org.kylebeep.legacyconnector.loader.transform.Notch125To147.hideTables(false);
+        }
     }
 
     /** Needs the real join table (run with {@code -Pmappings125}): the opted-in jar is a 1.4.7 jar whose game calls resolve in 1.4.7's names. */

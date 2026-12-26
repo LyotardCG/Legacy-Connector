@@ -14,17 +14,37 @@ public final class TestComponents {
     private static final DataComponentType<Integer> LEGACY_META_STAND_IN =
             DataComponentType.<Integer>builder().persistent(Codec.INT).build();
 
+    private static final DataComponentType<net.minecraft.nbt.CompoundTag> FORGE_CAPS_1122_STAND_IN =
+            DataComponentType.<net.minecraft.nbt.CompoundTag>builder().persistent(net.minecraft.nbt.CompoundTag.CODEC).build();
+
     private TestComponents() {}
+
+    private static final DataComponentType<net.minecraft.nbt.CompoundTag> FORGE_CAPS_STAND_IN =
+            DataComponentType.<net.minecraft.nbt.CompoundTag>builder().persistent(net.minecraft.nbt.CompoundTag.CODEC).build();
 
     /** Binds {@link CompatComponents#LEGACY_META} unless something bound it already. */
     public static synchronized void bindLegacyMeta() {
-        if (CompatComponents.LEGACY_META.isBound()) return;
+        bind(CompatComponents.LEGACY_META, LEGACY_META_STAND_IN);
+    }
+
+    /** Binds {@link CompatComponents#FORGE_CAPS} unless something bound it already. */
+    public static synchronized void bindForgeCaps() {
+        bind(CompatComponents.FORGE_CAPS, FORGE_CAPS_STAND_IN);
+    }
+
+    /** Binds {@link CompatComponents#FORGE_CAPS_1122} unless something bound it already. */
+    public static synchronized void bindForgeCaps1122() {
+        bind(CompatComponents.FORGE_CAPS_1122, FORGE_CAPS_1122_STAND_IN);
+    }
+
+    private static void bind(DeferredHolder<DataComponentType<?>, ?> holder, DataComponentType<?> type) {
+        if (holder.isBound()) return;
         try {
             var field = DeferredHolder.class.getDeclaredField("holder");
             field.setAccessible(true);
-            field.set(CompatComponents.LEGACY_META, Holder.direct(LEGACY_META_STAND_IN));
+            field.set(holder, Holder.direct(type));
         } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("cannot bind the legacy-meta component for tests", e);
+            throw new IllegalStateException("cannot bind " + holder.getId() + " for tests", e);
         }
     }
 }

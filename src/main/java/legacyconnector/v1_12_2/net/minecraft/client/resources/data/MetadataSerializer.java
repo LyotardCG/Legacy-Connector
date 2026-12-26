@@ -9,7 +9,7 @@ import java.util.Map;
 
 /**
  * Reads {@code .mcmeta} sections. Serializers mods register are used for their sections; the vanilla sections ("animation", "texture",
- * "pack") are read here when nobody registered one.
+ * "language", "pack") are read here when nobody registered one.
  */
 public class MetadataSerializer {
     private final Map<String, IMetadataSectionSerializer<?>> serializers = new java.util.concurrent.ConcurrentHashMap<>();
@@ -46,6 +46,7 @@ public class MetadataSerializer {
         return switch (section) {
             case "animation" -> animation(o);
             case "texture" -> new TextureMetadataSection(bool(o, "blur"), bool(o, "clamp"));
+            case "language" -> new LanguageMetadataSectionSerializer().deserialize(o, LanguageMetadataSection.class, null);
             case "pack" -> new PackMetadataSection(o.has("description")
                     ? legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent.Serializer.mcc$fromTree(o.get("description"))
                     : new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString(""), integer(o, "pack_format", 3));

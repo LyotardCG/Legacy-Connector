@@ -92,10 +92,6 @@ net/minecraft/world/level/levelgen/structure/BoundingBox	z0	:I	minZ	hand
 net/minecraft/world/level/levelgen/structure/BoundingBox	x1	:I	maxX	hand
 net/minecraft/world/level/levelgen/structure/BoundingBox	y1	:I	maxY	hand
 net/minecraft/world/level/levelgen/structure/BoundingBox	z1	:I	maxZ	hand
-# rendering and client, round 3 (session mc1165-render, 2026-12-17): Forge 36's KeyBinding.getKeyModifierDefault is NeoForge's getDefaultKeyModifier
-net/minecraft/client/KeyMapping	getKeyModifierDefault	()Lnet/neoforged/neoforge/client/settings/KeyModifier;	getDefaultKeyModifier	hand
-# Forge 36's KeyBinding.hasKeyCodeModifierConflict is NeoForge's hasKeyModifierConflict (the same test)
-net/minecraft/client/KeyMapping	hasKeyCodeModifierConflict	(Lnet/minecraft/client/KeyMapping;)Z	hasKeyModifierConflict	hand
 # world generation data round 3 (2026-12-17): 1.16's tree leaves provider is 1.17's foliage provider
 net/minecraft/world/level/levelgen/feature/configurations/TreeConfiguration	leavesProvider	:Lnet/minecraft/world/level/levelgen/feature/stateproviders/BlockStateProvider;	foliageProvider	hand
 # level, chunk and server round 3 (2026-12-17): 1.16's util IntRange getters (UniformInt)
@@ -115,11 +111,7 @@ net/minecraft/client/model/AgeableListModel	yHeadOffset	:F	babyYHeadOffset	hand
 net/minecraft/client/model/AgeableListModel	zHeadOffset	:F	babyZHeadOffset	hand
 # rendering round 10 level (session mc1165-render): 1.16 playingRecords, the item glint texture
 net/minecraft/client/renderer/LevelRenderer	playingRecords	:Ljava/util/Map;	playingJukeboxSongs	hand
-net/minecraft/client/renderer/entity/ItemRenderer	ENCHANT_GLINT_LOCATION	:Lnet/minecraft/resources/ResourceLocation;	ENCHANTED_GLINT_ITEM	hand
 
-# chunk packet (round 10, wide rows): the client handler of the merged packet (mixins into it)
-net/minecraft/client/multiplayer/ClientPacketListener	handleLevelChunk	(net/minecraft/network/protocol/game/ClientboundLevelChunkPacket;)V	handleLevelChunkWithLight	hand
-net/minecraft/network/protocol/game/ClientGamePacketListener	handleLevelChunk	(net/minecraft/network/protocol/game/ClientboundLevelChunkPacket;)V	handleLevelChunkWithLight	hand
 
 # server levels and players (round 10, fork B): renamed in 1.17-1.21 with the same work
 net/minecraft/server/MinecraftServer	getAverageTickTime	()F	getCurrentSmoothedTickTime	hand
@@ -137,7 +129,9 @@ net/minecraft/client/model/RabbitModel	earRight	:Lnet/minecraft/client/model/geo
 # 1.17 split GameType's display name into a long and a short one (the old one is the long "gameMode.<name>"), 1.18 renamed LevelSummary's conversion check
 net/minecraft/world/level/GameType	getDisplayName	()Lnet/minecraft/network/chat/Component;	getLongDisplayName	hand
 net/minecraft/world/level/storage/LevelSummary	isRequiresConversion	()Z	requiresManualConversion	hand
-# ContainerEventHandler.magicalSpecialHackyFocus(listener) only called setFocused(listener); 1.17 dropped the alias
-net/minecraft/client/gui/components/events/ContainerEventHandler	magicalSpecialHackyFocus	(Lnet/minecraft/client/gui/components/events/GuiEventListener;)V	setFocused	hand
 # Forge 36's own ParticleManager.renderParticles(..., ClippingHelper) overload is Forge 40's (and 1.20.1 Forge's) ParticleEngine.render (same parameters)
 net/minecraft/client/particle/ParticleEngine	renderParticles	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;Lnet/minecraft/client/renderer/LightTexture;Lnet/minecraft/client/Camera;FLnet/minecraft/client/renderer/culling/Frustum;)V	render	hand
+# --- member rows are looked up by the source name of their class: the same members under the name this version had
+net/minecraft/util/IntRange	getMinInclusive	()I	getMinValue	hand
+net/minecraft/util/IntRange	getMaxInclusive	()I	getMaxValue	hand
+net/minecraft/world/entity/LivingEntity	canSee	(Lnet/minecraft/world/entity/Entity;)Z	hasLineOfSight	hand

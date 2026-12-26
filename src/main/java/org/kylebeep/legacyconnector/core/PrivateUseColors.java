@@ -1,5 +1,8 @@
 package org.kylebeep.legacyconnector.core;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -19,7 +22,8 @@ public final class PrivateUseColors {
 
     private PrivateUseColors() {}
 
-    private static boolean channel(char c) {
+    /** A channel character: 1.12's glyph widths were 0 for the whole block. */
+    public static boolean channel(char c) {
         return (c & 0xFF00) == BASE;
     }
 
@@ -29,6 +33,25 @@ public final class PrivateUseColors {
             if (channel(text.charAt(i)) && channel(text.charAt(i + 1)) && channel(text.charAt(i + 2))) return true;
         }
         return false;
+    }
+
+    /** True when the text has any channel character, also one of a triple that was taken apart (text measured one character at a time). */
+    public static boolean any(String text) {
+        for (int i = 0; i < text.length(); i++) if (channel(text.charAt(i))) return true;
+        return false;
+    }
+
+    /** A colour as its three characters. */
+    public static String encode(int rgb) {
+        return "" + (char) (BASE + (rgb >> 16 & 0xFF)) + (char) (BASE + (rgb >> 8 & 0xFF)) + (char) (BASE + (rgb & 0xFF));
+    }
+
+    /** The text without its channel characters, which have no width. */
+    public static String strip(String text) {
+        if (!any(text)) return text;
+        StringBuilder out = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) if (!channel(text.charAt(i))) out.append(text.charAt(i));
+        return out.toString();
     }
 
     /** The text as styled components: colour triples and section-sign codes decoded; a lone channel character is dropped. */
@@ -58,6 +81,24 @@ public final class PrivateUseColors {
         }
         flush(root, run, style);
         return root;
+    }
+
+    /** One line of legacy text for a modern screen: decoded when it carries such a colour, else the text as it is (the font reads its section-sign codes). */
+    public static Component component(String text) {
+        return has(text) ? decode(text) : Component.literal(text);
+    }
+
+    /** {@link #component} of each line; a null line is left out. */
+    public static List<Component> components(Collection<String> lines) {
+        List<Component> out = new ArrayList<>(lines.size());
+        for (String line : lines) if (line != null) out.add(component(line));
+        return out;
+    }
+
+    /** {@link #component} in {@code base} (a font); null when the text needs neither, so the caller can draw the plain string. */
+    public static Component styled(String text, Style base) {
+        if (!has(text)) return base.isEmpty() ? null : Component.literal(text).withStyle(base);
+        return base.isEmpty() ? decode(text) : decode(text).copy().withStyle(base);
     }
 
     private static void flush(MutableComponent root, StringBuilder run, Style style) {

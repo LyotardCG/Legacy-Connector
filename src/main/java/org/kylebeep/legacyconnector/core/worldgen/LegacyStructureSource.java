@@ -37,6 +37,14 @@ public interface LegacyStructureSource {
     /** A piece read back from its legacy NBT, or null. */
     Object load(WorldGenLevel level, CompoundTag legacy);
 
+    /**
+     * Whether the old game's own world generator placed these structures (a generator a mod put in the place of the game's villages): no call of the
+     * mod asks for them, and they come where the game's structures do, before the features.
+     */
+    default boolean ofTheGame() {
+        return false;
+    }
+
     /** One piece of a legacy start: the legacy object, its box and generation depth. */
     record Part(Object handle, BoundingBox box, int depth) {}
 }

@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.kylebeep.legacyconnector.core.flags.Flags;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -208,7 +209,7 @@ public final class CoremodFields {
         for (String candidate : root == null || name.startsWith("java.") ? new String[] {name} : new String[] {root + name, name}) {
             try {
                 Class<?> type = Class.forName(candidate, false, name.startsWith("java.") ? null : loader);
-                Constructor<?> ctor = type.getDeclaredConstructor();
+                Constructor<?> ctor = Declared.constructor(type);
                 ctor.setAccessible(true);
                 return ctor;
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {

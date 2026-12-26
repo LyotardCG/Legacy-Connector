@@ -15,6 +15,21 @@ public final class World {
         return b != null ? b : legacyconnector.v1_7_10.net.minecraft.init.Blocks.air;
     }
 
+    // the same methods as in 1.7.10, but a mod's data and names hold this version's numbers
+
+    public static void mcc$legacy$playAuxSFX(legacyconnector.v1_7_10.net.minecraft.world.World self, int type, int x, int y, int z, int data) {
+        self.playAuxSFX(type, x, y, z, org.kylebeep.legacyconnector.v1_6_4.bridge.EffectNumbers164.data(type, data));
+    }
+
+    public static void mcc$legacy$playAuxSFXAtEntity(legacyconnector.v1_7_10.net.minecraft.world.World self, legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player,
+            int type, int x, int y, int z, int data) {
+        self.playAuxSFXAtEntity(player, type, x, y, z, org.kylebeep.legacyconnector.v1_6_4.bridge.EffectNumbers164.data(type, data));
+    }
+
+    public static void mcc$legacy$spawnParticle(legacyconnector.v1_7_10.net.minecraft.world.World self, String name, double x, double y, double z, double vx, double vy, double vz) {
+        self.spawnParticle(org.kylebeep.legacyconnector.v1_6_4.bridge.EffectNumbers164.particle(name), x, y, z, vx, vy, vz);
+    }
+
     public static boolean setBlock(legacyconnector.v1_7_10.net.minecraft.world.World self, int x, int y, int z, int id, int meta, int flags) {
         return self.setBlock(x, y, z, blockOf(id), meta, flags);
     }

@@ -19,6 +19,61 @@ public class KeyBinding implements Comparable<KeyBinding> {
     private static final Map<String, KeyBinding> KEYBIND_ARRAY = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Set<String> KEYBIND_SET = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final Set<String> USED_NAMES = new HashSet<>();
+    /** Bindings a mod took out of {@link #mcc$keybindList1112}: they get no presses after {@link #resetKeyBindingArrayAndHash}. */
+    private static final Set<KeyBinding> mcc$takenOut = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** {@code KEYBIND_ARRAY} as the list it was up to 1.11.2; adding and removing change the bindings themselves. */
+    public static final List<KeyBinding> mcc$keybindList1112 = new java.util.AbstractList<>() {
+        @Override
+        public int size() {
+            return KEYBIND_ARRAY.size();
+        }
+
+        @Override
+        public KeyBinding get(int index) {
+            java.util.Objects.checkIndex(index, size());
+            java.util.Iterator<KeyBinding> it = iterator();
+            for (int i = 0; i < index; i++) it.next();
+            return it.next();
+        }
+
+        @Override
+        public void add(int index, KeyBinding key) {
+            KEYBIND_ARRAY.put(key.keyDescription, key);
+            mcc$takenOut.remove(key);
+        }
+
+        @Override
+        public KeyBinding remove(int index) {
+            KeyBinding key = get(index);
+            KEYBIND_ARRAY.remove(key.keyDescription, key);
+            mcc$takenOut.add(key);
+            return key;
+        }
+
+        @Override
+        public java.util.Iterator<KeyBinding> iterator() {
+            java.util.Iterator<KeyBinding> it = KEYBIND_ARRAY.values().iterator();
+            return new java.util.Iterator<>() {
+                private KeyBinding last;
+
+                @Override
+                public boolean hasNext() {
+                    return it.hasNext();
+                }
+
+                @Override
+                public KeyBinding next() {
+                    return last = it.next();
+                }
+
+                @Override
+                public void remove() {
+                    it.remove();
+                    mcc$takenOut.add(last);
+                }
+            };
+        }
+    };
     private static boolean modernRegistered;
     /** Forge: bindings by key code (answered from the live bindings). */
     public static final legacyconnector.v1_12_2.net.minecraftforge.client.settings.KeyBindingMap HASH = new legacyconnector.v1_12_2.net.minecraftforge.client.settings.KeyBindingMap();
@@ -169,6 +224,16 @@ public class KeyBinding implements Comparable<KeyBinding> {
 
     public static void resetKeyBindingArrayAndHash() {
         net.minecraft.client.KeyMapping.resetMapping();
+        if (mcc$takenOut.isEmpty()) return;
+        // the game's table is built from every mapping, 1.12's from the array: what a mod took out of it gets no presses
+        try {
+            var f = net.minecraft.client.KeyMapping.class.getDeclaredField("MAP");
+            f.setAccessible(true);
+            var table = (net.minecraftforge.client.settings.KeyMappingLookup) f.get(null);
+            for (KeyBinding key : mcc$takenOut) if (key.modern != null) table.remove(key.mapping());
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/Keys").warn("Could not take key bindings out of the game's table: {}", e.toString());
+        }
     }
 
     public static Set<String> getKeybinds() {
@@ -329,6 +394,19 @@ public class KeyBinding implements Comparable<KeyBinding> {
     public int mcc$get$pressTime() { return mcc$get$pressTime(this); }
 
     public void mcc$set$pressTime(int value) { mcc$set$pressTime(this, value); }
+
+    /** Phantom: the key is held, as last reported (without the conflict context {@link #isKeyDown} also asks). */
+    @Deprecated
+    public boolean pressed;
+
+    public static boolean mcc$get$pressed(KeyBinding k) {
+        return org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.getBoolean(net.minecraft.client.KeyMapping.class, k.mcc$modern(), "isDown");
+    }
+
+    public static void mcc$set$pressed(KeyBinding k, boolean pressed) {
+        // the field itself: setDown of the sneak and sprint keys flips them instead while the player has them on "toggle"
+        org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.set(net.minecraft.client.KeyMapping.class, k.mcc$modern(), "isDown", pressed);
+    }
 
     public void mcc$set$pressed(boolean pressed) {
         ((net.minecraft.client.KeyMapping) mcc$modern()).setDown(pressed);

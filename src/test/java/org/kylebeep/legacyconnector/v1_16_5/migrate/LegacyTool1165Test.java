@@ -49,6 +49,7 @@ class LegacyTool1165Test {
                 BlockTags.INCORRECT_FOR_WOODEN_TOOL, holders(Blocks.IRON_ORE, Blocks.DIAMOND_ORE),
                 BlockTags.INCORRECT_FOR_STONE_TOOL, holders(Blocks.DIAMOND_ORE),
                 BlockTags.INCORRECT_FOR_IRON_TOOL, holders(),
+                BlockTags.NEEDS_DIAMOND_TOOL, holders(Blocks.OBSIDIAN),
                 DIGGER, holders(Blocks.DIRT, Blocks.SAND)));
     }
 
@@ -91,6 +92,33 @@ class LegacyTool1165Test {
         assertTrue(tool.isCorrectForDrops(Blocks.OAK_LOG.defaultBlockState()));
         assertFalse(tool.isCorrectForDrops(Blocks.DIRT.defaultBlockState()), "a block of no tool type of the item");
         assertEquals(1.0F, tool.getMiningSpeed(Blocks.STONE.defaultBlockState()), "an item that is no ToolItem keeps its own speed");
+    }
+
+    /** A tool whose level depends on the stack: here the stack's count, 1 standing for no head (-1). */
+    public static final class HeadedTool extends Item {
+        public HeadedTool() {
+            super(new Item.Properties());
+        }
+
+        public int getHarvestLevel(net.minecraft.world.item.ItemStack stack, ToolType1165 tool, net.minecraft.world.entity.player.Player player,
+                net.minecraft.world.level.block.state.BlockState state) {
+            return tool == ToolType1165.PICKAXE && stack.getCount() > 1 ? stack.getCount() : -1;
+        }
+    }
+
+    @Test
+    void aToolsOwnHarvestLevelDecidesByStack() throws Exception {
+        HeadedTool tool = item(HeadedTool::new);
+        assertEquals(Boolean.TRUE, Harvest1165.ownLevelHarvests(stack(tool, 2), null, Blocks.STONE.defaultBlockState()));
+        assertEquals(Boolean.FALSE, Harvest1165.ownLevelHarvests(stack(tool, 2), null, Blocks.OBSIDIAN.defaultBlockState()), "level 2 is below obsidian's 3");
+        assertEquals(Boolean.TRUE, Harvest1165.ownLevelHarvests(stack(tool, 3), null, Blocks.OBSIDIAN.defaultBlockState()));
+        assertEquals(null, Harvest1165.ownLevelHarvests(stack(tool, 1), null, Blocks.STONE.defaultBlockState()), "a negative level leaves the item's own answer");
+        assertEquals(null, Harvest1165.ownLevelHarvests(stack(tool, 2), null, Blocks.OAK_LOG.defaultBlockState()), "a log requires no tool");
+        assertEquals(null, Harvest1165.ownLevelHarvests(stack(Items.STICK, 2), null, Blocks.STONE.defaultBlockState()), "no override");
+    }
+
+    private static net.minecraft.world.item.ItemStack stack(Item item, int count) {
+        return new net.minecraft.world.item.ItemStack(item, count);
     }
 
     @Test

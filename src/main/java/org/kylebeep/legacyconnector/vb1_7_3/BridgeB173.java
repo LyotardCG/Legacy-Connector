@@ -37,8 +37,11 @@ public final class BridgeB173 {
     public static synchronized void registerAll() {
         ItemEventsB173.install();
         PacketsB173.install();
+        ModLoaderMpB173.install();
+        TimerB173.install();
         ModStaticsB173.install();
         ArmorMaterialsB173.install();
+        SpecialArmorB173.install();
         int replaced = 0;
         for (Block block : ContentB173.blocks()) {
             if (!holdsItsId(block) || !(block.mcc$owner instanceof LegacyModRecord mod)) continue;

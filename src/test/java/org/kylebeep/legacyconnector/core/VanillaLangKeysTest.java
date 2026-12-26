@@ -20,6 +20,8 @@ class VanillaLangKeysTest {
         assertEquals("<item.minecraft.potion.effect.swiftness>", text("potion.moveSpeed.postfix"));
         assertEquals("<block.minecraft.bed.not_safe>", text("tile.bed.notSafe"));
         assertEquals("Not a number: %s", text("commands.generic.num.invalid"));
+        assertEquals("<pack.openFolder>", text("resourcePack.openFolder"));
+        assertEquals("<pack.incompatible.confirm.old>", text("resourcePack.incompatible.confirm.old"));
         assertNull(text("enchantment.somemod.thing"));
         assertNull(VanillaLangKeys.text("enchantment.digging", k -> false, k -> k), "a language without the modern key has no text to give");
     }

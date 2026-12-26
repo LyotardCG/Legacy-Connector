@@ -28,7 +28,7 @@ class OptionalMethodLinkTest {
 
         LinkReport report = new LinkReport();
         Set<String> present = new HashSet<>();
-        int n = OptionalStripper.apply(node, "legacyconnector/v1_7_10/", present, null, report.optionalRemoved);
+        int n = OptionalStripper.apply(node, "legacyconnector/v1_7_10/", present, null, report.optionalRemoved, name -> false);
         assertEquals(1, n);
         assertTrue(node.methods.isEmpty());
 

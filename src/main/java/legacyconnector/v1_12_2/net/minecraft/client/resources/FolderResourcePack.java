@@ -1,7 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.client.resources;
 
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashSet;
@@ -13,16 +12,32 @@ public class FolderResourcePack extends AbstractResourcePack {
         super(folder);
     }
 
+    /** Whether the file's real name on disk ends in {@code name}, so a name in another case finds nothing on Windows either. */
+    protected static boolean validatePath(File file, String name) throws IOException {
+        String path = file.getCanonicalPath();
+        return (File.separatorChar == '\\' ? path.replace('\\', '/') : path).endsWith(name);
+    }
+
+    /** The pack's file of that name, or null; never one outside the pack's folder. */
+    protected File getFile(String name) {
+        File file = org.kylebeep.legacyconnector.core.SafePaths.inside(resourcePackFile, name);
+        try {
+            return file != null && file.isFile() && validatePath(file, name) ? file : null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     @Override
     protected InputStream getInputStreamByName(String name) throws IOException {
-        File file = new File(resourcePackFile, name);
-        if (!file.isFile()) throw new FileNotFoundException(file.getPath());
+        File file = getFile(name);
+        if (file == null) throw new ResourcePackFileNotFoundException(resourcePackFile, name);
         return new java.io.BufferedInputStream(new java.io.FileInputStream(file));
     }
 
     @Override
     protected boolean hasResourceName(String name) {
-        return new File(resourcePackFile, name).isFile();
+        return getFile(name) != null;
     }
 
     @Override

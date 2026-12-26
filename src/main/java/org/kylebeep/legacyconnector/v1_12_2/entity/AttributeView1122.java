@@ -53,6 +53,28 @@ public final class AttributeView1122 extends legacyconnector.v1_12_2.net.minecra
                 .mcc$readFrom(m, ModernAccess1122.isPermanent(modern, m.getId()));
     }
 
+    /**
+     * Takes off the copies an older version of this layer left on a saved player. A mod that took the held weapon's modifier off for one attack and put
+     * it back got a second, permanent one, under the UUID this layer had shown for the weapon's: made from the modern id's name, later 1.12's own for a
+     * weapon. No 1.12.2 mod could have either as its own: 1.12 had no such ids, and the weapon UUIDs belong to whatever is held, which puts its own on.
+     */
+    public static int removeStrayCopies(net.minecraft.world.entity.LivingEntity entity) {
+        int removed = 0;
+        for (var attribute : java.util.List.of(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)) {
+            var instance = entity.getAttribute(attribute);
+            if (instance == null) continue;
+            for (var m : java.util.List.copyOf(instance.getModifiers())) {
+                if (!STRAYS.contains(m.id()) || !ModernAccess1122.isPermanent(instance, m.id())) continue;
+                instance.removeModifier(m.id());
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    private static final java.util.Set<net.minecraft.resources.ResourceLocation> STRAYS = java.util.Set.of(id(BASE_ATTACK_DAMAGE), id(BASE_ATTACK_SPEED),
+            id(UUID.nameUUIDFromBytes("minecraft:base_attack_damage".getBytes())), id(UUID.nameUUIDFromBytes("minecraft:base_attack_speed".getBytes())));
+
     /** The applied modern modifier standing for this legacy UUID (own id first, then item-sourced ids), or null. */
     private net.minecraft.world.entity.ai.attributes.AttributeModifier find(UUID id) {
         var exact = modern.getModifier(id(id));

@@ -14,8 +14,13 @@ import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import org.kylebeep.legacyconnector.v1_15_2.migrate.VillageConfiguration1152;
 import org.kylebeep.legacyconnector.v1_18_2.world.structure.Generators1182;
+import org.kylebeep.legacyconnector.v1_18_2.world.structure.JigsawConfiguration1182;
+import org.kylebeep.legacyconnector.v1_18_2.world.structure.MineshaftConfiguration1182;
+import org.kylebeep.legacyconnector.v1_18_2.world.structure.OceanRuinConfiguration1182;
 import org.kylebeep.legacyconnector.v1_18_2.world.structure.PieceGeneratorSupplier1182;
+import org.kylebeep.legacyconnector.v1_18_2.world.structure.ShipwreckConfiguration1182;
 
 /**
  * A vanilla structure feature of 1.16 and 1.17 ({@code StructureFeature.VILLAGE}, {@code MINESHAFT}, ...), seen by its 1.21.1 structures: 1.18 split
@@ -59,6 +64,33 @@ public class VanillaStructureFeature1171 extends StructureFeature1171<FeatureCon
     /** Whether this is the view of a vanilla feature (a constant), not a mod's own structure. */
     public boolean isVanillaView() {
         return name != null;
+    }
+
+    /** A mod configured the vanilla feature: with one of vanilla's own configurations it is the vanilla structure of that kind, not one of the mod's. */
+    @Override
+    public ConfiguredStructureFeature1171<FeatureConfiguration> configured(FeatureConfiguration config) {
+        ConfiguredStructureFeature1171<FeatureConfiguration> configured = super.configured(config);
+        ResourceLocation structure = structureFor(config);
+        if (structure != null) org.kylebeep.legacyconnector.v1_16_5.world.StructureFeatures1165.standsFor(configured, structure);
+        return configured;
+    }
+
+    /** The 1.21.1 structure an old configuration of this vanilla feature describes, or null (a pool of the mod's own, a mod's own structure). */
+    private ResourceLocation structureFor(FeatureConfiguration config) {
+        if (!isVanillaView()) return null;
+        String of = switch (config) {
+            case MineshaftConfiguration1182 c -> c.type == net.minecraft.world.level.levelgen.structure.structures.MineshaftStructure.Type.MESA ? "mineshaft_mesa" : "mineshaft";
+            case ShipwreckConfiguration1182 c -> c.isBeached ? "shipwreck_beached" : "shipwreck";
+            case OceanRuinConfiguration1182 c -> c.biomeTemp == net.minecraft.world.level.levelgen.structure.structures.OceanRuinStructure.Type.WARM ? "ocean_ruin_warm" : "ocean_ruin_cold";
+            case VillageConfiguration1152 c -> {
+                String[] pool = c.startPool.getPath().split("/");   // village/<kind>/town_centers
+                yield c.startPool.getNamespace().equals("minecraft") && pool.length > 1 ? "village_" + pool[1] : "";
+            }
+            case JigsawConfiguration1182 c -> "";
+            default -> structureOrder.size() == 1 ? structureOrder.get(0).getPath() : "";
+        };
+        ResourceLocation id = ResourceLocation.withDefaultNamespace(of.isEmpty() ? "none" : of);
+        return structures.contains(id) ? id : null;
     }
 
     /** Whether a structure of the world is one of this feature's. */

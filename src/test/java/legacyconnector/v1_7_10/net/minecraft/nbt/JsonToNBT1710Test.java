@@ -54,4 +54,25 @@ class JsonToNBT1710Test {
         NBTException e = assertThrows(NBTException.class, () -> parse("{a:\"open}"));
         assertTrue(e.getMessage().contains("quotation"), e.getMessage());
     }
+
+    @Test
+    void aTagPrintsItselfAsIn1710AndIsReadAgain() throws Exception {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setShort("id", (short) 322);
+        assertEquals("{id:322s,}", tag.toString());
+        NBTTagList lore = new NBTTagList();
+        lore.appendTag(new NBTTagString("a, b: c"));
+        lore.appendTag(new NBTTagString("d"));
+        assertEquals("[0:\"a, b: c\",1:\"d\",]", lore.toString());
+        assertEquals("[]", new NBTTagList().toString());
+        assertEquals("[1,2,]", new NBTTagIntArray(new int[] {1, 2}).toString());
+        assertEquals("[3 bytes]", new NBTTagByteArray(new byte[3]).toString());
+        tag.setTag("Lore", lore);
+        tag.setByte("Count", (byte) 3);
+        tag.setLong("time", 5L);
+        tag.setDouble("d", 1.5D);
+        assertEquals(tag, JsonToNBT.func_150315_a(tag.toString()));
+        tag.setString("mcc:item", "minecraft:golden_apple");
+        assertTrue(!tag.toString().contains("mcc"), "the layer's own keys stay out of the text");
+    }
 }

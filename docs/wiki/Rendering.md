@@ -53,7 +53,11 @@ Back to [Home](Home.md); see also [Entities](Entities.md). The GL emulation is c
   as a built-in block handler (`VanillaBlockRenderers`): every type it draws is registered (liquids, redstone parts, pistons, cauldrons, brewing
   stands, cocoa, flower pots, beacons, anvils, hoppers, doors, panes, walls, torches, rails...). Only types a generated model draws (cube, plants,
   crops, chest, dragon egg) are left to the model. A block whose class does not fit the type it claims draws as a cube.
+- **Render types with no shape.** 1.7.10's dispatcher drew 0 to 41 itself and sent every other id to FML's handlers, which drew nothing without one:
+  so a negative type other than -1 (Wintercraft's snow globe uses -2) is a block only its tile entity renderer draws, like -1, not a cube.
 - Handler quads of one colour get modern face shading and ambient occlusion (1.7.10's baked-in face shade is divided out).
+- **Models larger than their block** (a two block high machine) are smooth-lit from the nearest corner of their own cell (`CellLight`, legacy blocks only). The
+  game extrapolates past the cell, which overflowed the brightness and drew the top black; Forge's own light pipeline of 1.12.2 kept it in range.
 - The Tessellator keeps 1.7.10's `color` (ABGR) and `brightness` fields current, and `RenderBlocks` records each untinted face's shade in `color`: mods read
   them by reflection to cache lighting (AE2's cable bus parts restore the cached colour per face; an unreadable field drew them black).
 - **Threads:** the emulated GL state (`RenderContext.State`: frames, colour, bound texture, enables, blend and depth state, matrix modes, glBegin vertices,
@@ -82,9 +86,20 @@ Back to [Home](Home.md); see also [Entities](Entities.md). The GL emulation is c
   shader pack was actually in use (fixed by the optional pack compat `compat.auroras.irisPackCheck`, see [Configuration](Configuration.md)).
   The small black squares floating everywhere in Nullscape's shadowlands are that biome's ambient `minecraft:ash` particles, as in basalt deltas.
   To find out whether a legacy handler draws something, skip it with `events.skip` (see [Configuration](Configuration.md)).
+- **Brightness in slots:** up to 1.14.4 slots had lights of their own (`RenderHelper.enableGUIStandardItemLighting`; Beta turned them another way) and
+  flat icons were drawn with lighting off. The shader's slot lights stand elsewhere since 1.15. `SlotLight` gives each vertex of an old item the normal
+  that takes the old brightness from them: baked models, item renderers, block handlers, model boxes, and quads a legacy renderer has the game draw
+  (`RenderContext.legacyLit`). In screens the lights follow RenderHelper's calls and their matrix. World brightness (`setBrightness`) has no effect in a slot.
+  The numbers per way of drawing are in `docs/agent-notes/worker-ndark-2026-12-23.md`; tests `SlotLightTest`, `SlotBrightnessTest`, scenarios `slotlight1710`, `slotlight1122`.
 - **Empty slot icons:** a legacy slot's `getBackgroundIconIndex()` (armor outlines from `ItemArmor.func_94602_b`, a mod slot's own icon) is drawn by
   the modern slot as its no-item icon (`LegacySlot.getNoItemIcon`, the icon's sprite on the block atlas). A slot whose icon lives on a texture of
   the mod's own (`setBackgroundIconTexture` to a plain PNG) shows none.
+- **Packs mods add at run time (1.7.10 family, 1.12.2 family):** `Minecraft.defaultResourcePacks` and FML's `resourcePackList` are one list, as in the
+  original. On the client it holds the pack of every loaded mod before preInit (mods search it, or walk each jar's open zip); those packs are not served
+  from there, since the mods' files are in the game translated. Packs a mod adds are served by `legacyconnector_runtime_packs_1710`/`_1122`: above the mods'
+  files, below the player's packs (`GeneratedPackOrder`, whatever options.txt says). Coremod hooks in `refreshResources` are asked at each resource load: packs
+  added behind the default ones join those, packs added right before the list is loaded (`RESOURCE_PACKS_FORCED`) win over everything
+  (`legacyconnector_forced_packs_*`, present only when such a hook is listed).
 - **Resource pack files by name:** `AbstractResourcePack.getInputStreamByName` on a player's pack reads `assets/<domain>/...` through the
   modern pack; a name modern locations reject (capital letters, a class-path folder such as a mod's HUD font) is read from the pack's own folder
   or zip entry, and a missing one is the usual `FileNotFoundException`, as on 1.7.10.
@@ -352,9 +367,17 @@ set only what differs from the defaults, so a leftover depth or colour mask made
   the rest) instead of being sent to a core context, which ignores it for the modern shaders. In a screen the square follows the GUI scale
   (JER's ore distribution graphs plot their curves as `glPointSize(1.3)` points). Not covered: points through a mod's own GLSL program
   (user-attribute path), round (`GL_POINT_SMOOTH`) points, and 1.16.5+ code calling LWJGL 3 directly.
+- *Lines*: a world line whose ends have different texture coordinates is drawn as a rectangle facing the camera, `glLineWidth` window pixels
+  wide, with the bound texture (`LineStrip`; Advanced Lightsabers' Fortify shield); every other line goes through the line pipeline in its
+  colour, blended additively when the mod's blend function is. Not covered: textured lines in screens and in captured blocks (colour only).
 - *Blending off*: no type blends while `GL_BLEND` is off, whatever the blend function or the alpha (solid untextured and screen types).
-- *Culling*: `GL_CULL_FACE`, `glCullFace` and `glFrontFace` travel with the render type (raw geometry; model boxes stay two-sided). A
-  render context starts with culling off, as the emulation always drew both sides; only legacy code that switches it on itself culls.
+- *Culling*: `GL_CULL_FACE`, `glCullFace` and `glFrontFace` travel with the render type, for raw geometry and for model boxes
+  (`ModelRenderer`); lines and points are never culled. A hosted screen starts with culling on, as 1.7.10's `renderWorld` left it; a world render
+  context starts with it off, as the emulation always drew both sides, except `RenderWorldLastEvent` (1.7.10 and 1.12.2), which starts with it on
+  as both games posted it; an item drawn by an `IItemRenderer` or a block handler
+  starts with 1.7.10's state (on in slots, first person, dropped and framed; in third person and on the head only for blocks of render pass 1).
+  In a tile entity's or entity's renderer that has not set the state, model boxes without thickness are culled all the same, as the old game
+  did: their two faces share one plane with different texture areas and flickered through each other.
 - *Lighting off*: with `GL_LIGHTING` off in the world, model boxes (`ModelRenderer`) take the same normal as raw geometry (straight up, or
   the slot's normal for an item), which the entity shader lights fully. With their face normals the shader darkened the faces turned away
   from its lights, though GL drew them unshaded (Advanced Lightsabers' white blade core had a grey side).
@@ -447,8 +470,8 @@ they are 1.62 again for game logic.
 
 1.12.2 `RenderWorldLastEvent` handlers draw from the view entity's interpolated feet, at world height. A mod that draws positions its
 own shifted deep-layer generator recorded (legacy y, floor at 0) would need its drawing moved down by the dimension floor, but the
-layer cannot tell those positions from world ones, so it moves none (`RenderShift1122.shiftsWorldLast`; a compatibility patch may name
-a mod: CustomOreGen's debug wireframes, #295, sit 64 blocks above their veins without one). Until 2026-12 every mod with a shifted
+layer cannot tell those positions from world ones, so it moves none (`RenderShift1122.shiftsWorldLast`), except a mod a compatibility
+patch names: CustomOreGen (`compat/mods/customoregen/ConfiguredVeins`, #295), whose debug wireframes sat 64 blocks above their veins. Until 2026-12 every mod with a shifted
 generator was moved, which hid the world-last effects of ore-adding mods 64 blocks under the ground (Embers' glow particles).
 
 ## 1.12.2 world events and the renderer as a listener
@@ -466,6 +489,31 @@ on the client. `playRecord` always plays, because no world plays records itself.
 open screen as their parent (`ClientGui1122`): options, language, sounds, video, controls, and since 2026-12-21 skin customization
 (`GuiCustomizeSkin`), chat settings (`ScreenChatOptions`) and the snooper settings (`GuiSnooper`, shown as the modern telemetry screen, its
 successor). Not tested in a game client.
+
+## 1.8 to 1.12.2 item and block models (client)
+
+- **Blended block items.** 1.12's item renderer blended every item; the game cuts out a block item unless its block is on the translucent layer.
+  A block item drawn with the cutout sheet only, whose own textures have half-transparent texels (a stained pane), gets the translucent
+  item sheet (`BlendedBlockItems1122`). 1.13.2 and 1.14.4 mods too: the game went over to the block's layer in 1.15.
+- **Half see-through texels in the cut-out layer.** From 1.7 to 1.16 terrain was cut off at alpha 0.5; the modern `cutout` type cuts at 0.1, and with
+  Sodium `cutout_mipped` does too. Faces of those versions' cut-out blocks whose texture has texels between the two (stained glass in an oven's door)
+  are drawn with a copy of the sprite in which those texels are empty (`client/HoledSprites`, stitched into the block atlas as
+  `legacyconnector:holed/...`), so they are holes in every layer and with every shader pack. `client/FaintCutout` picks the faces; those of a 1.7.10
+  block renderer and of models a mod wrote in code (`Models1122.ModernView`, `Render1182.getQuads`) are looked at as they are drawn.
+  A face without a copy (a sprite made in code, a face across several sprites) gets a vertex alpha of 0.2 instead, never both; shader packs may ignore
+  it. Such a face must never be drawn in the mipped layer: its limit of 0.5 drops every texel, and falling and pushed blocks use the game's own shader
+  also with Sodium. So with Sodium it moves from there to the plain layer (without mipmaps). For models of 1.8 to 1.12.2 written in code the move
+  begins with the first such face one shows, and the chunks are meshed once more; those of 1.13.2 to 1.16.5 do not move. Up to 1.6.4 the limit was
+  0.1, as it is now.
+- **Metadata an item never lists.** A model registered for a damage value outside the item's `getSubItems` (the paint on a brush) has no
+  modern item of its own; the listed item carries all of them and picks one by the stack's metadata (`ModelLoader.mcc$unlistedModels`).
+- **UVs past the texture.** `ModelUv1122` ends a face's uv at the edge of its texture. Past it lies whatever the atlas put there.
+- **Paintings.** `RenderPainting` draws an `EntityPainting` a mod made only to draw it (no modern entity behind it) with the art set on it.
+
+## Selection boxes larger than their block (1.7.10)
+
+A block with its own `collisionRayTrace` and a `getSelectedBoundingBoxFromPool` that leaves its cell (a hatch of 2x3x2 cells answers one 2x2
+lid from each) is hit and outlined by that whole box where the look meets it, as in 1.7.10 (`LegacyBlockCore.wholeSelection`).
 
 ## 1.12.2 chat screens, toast stacks and the server ping (client)
 
@@ -495,6 +543,19 @@ successor). Not tested in a game client.
   (`C00Handshake` into `STATUS`) starts the modern status handshake, `CPacketServerQuery` and `CPacketPing` are the modern status and ping
   requests, and the server's status and pong reach the mod's `INetHandlerStatusClient` on the network thread, as in 1.12.2 (FTB Utilities'
   `/ping`). Mods may open status connections only: a login handshake is refused with a warning.
+- **Level views inside the frame.** A 1.15.2 to 1.20.1 mod may call `LevelRenderer.renderLevel` with a camera of its own while the frame is being drawn
+  (the far side of a portal, limited by the stencil; a mirror into the mod's target). `client/NestedLevelRender` makes that call between saving and
+  restoring what 1.21.1 keeps of the frame: cull frustum, visible sections, translucent sort position, dispatcher cameras, model-view, projection, fog,
+  lights, the stencil and the other GL state, targets and viewport. The mod's target, stencil and main camera stay in force. A GL clip plane that is on
+  becomes the near plane of the projection, since no 1.21.1 terrain shader knows clip planes; that spreads the depth anew, so the view's depth is
+  emptied afterwards and what the mod draws on the opening (a rim) passes its depth test. Sections come from the view's frustum without an occlusion
+  search (a portal's camera often stands inside rock); Sodium searches for the view and again for the rest of the frame, and Iris's fields of the running
+  level render are kept. A translucent terrain layer
+  of the mod's own is drawn as the game's (`LevelRendererNestedLayerMixin`). With a shader pack on nothing is drawn. `NestedLevelRender.probe()` and
+  `stage()` tell a scenario where a view is lost. A failure is logged once and switches such views off;
+  `-Dlegacyconnector.nestedLevel=false` does too. Mods that draw a whole frame after the game's (`GameRenderer.renderLevel`: SecurityCraft's feeds,
+  a photo) go through `NestedLevelRender.wholeFrame`, which has Sodium search for that camera. Scenarios `portalmod1165-view` and
+  `portalmod1165-view-sodium`; not seen in a client yet.
 - **Second world views.** `EntityRenderer.renderWorld` called by a mod (camera monitors, SecurityCraft's frame feed) draws a whole frame from
   the render view entity into the framebuffer bound last (`client/SecondWorldView.renderWorld`, version-neutral). It uses the game's field
   of view and render distance and the compiled sections in that view's frustum, nearest first. Sections in the view that changed since they
@@ -503,11 +564,18 @@ successor). Not tested in a game client.
   projection, fog and the block entity and entity dispatchers' cameras are restored, and its own visibility and compile passes are skipped
   for the frame (`LevelRendererSecondViewMixin`). A second view inside a second view draws nothing. Under Sodium, Sodium's own render lists
   are built for the second camera, and the next main frame has Sodium search again from the main camera (`compat/SodiumSecondView`,
-  reached reflectively; it does nothing without Sodium). On 1.7.10 (and 1.6.4) a mod's `renderWorld` draws into the framebuffer object it
+  reached reflectively; it does nothing without Sodium). Under a shader pack the view has its own frame in Iris: its own shadow map pass and
+  its own previous camera, and the ground Sodium holds is drawn by Sodium only. A place outside the player's view distance: 1.12.2 mods add
+  the player to its chunks (`PlayerChunkMap.getOrCreateEntry(x, z).addPlayer`), and 1.12's client kept every chunk it was sent. The server
+  tracks those chunks (`core/ExtraChunkTracking.watch`) and names them to the client, whose chunk cache keeps them beside its own square
+  (`core/FarChunks`, `ClientChunkCacheFarChunksMixin`) until the mod removes the player or the player has been there and leaves. As in
+  1.12.2 a watched chunk is loaded for the watch and stays loaded until its last watcher is gone (the save passed over the chunks of the
+  player map); a ticket does that here. Scenarios `securitycraft1122-feed-far` (a camera 400 blocks away), `securitycraft1122-feed-server`
+  (the same on a dedicated server) and `securitycraft1122-watched-chunks` (nothing else holds the chunks; two players). On 1.7.10 (and 1.6.4) a mod's `renderWorld` draws into the framebuffer object it
   bound itself, often a raw one made with GL calls, at the viewport it set (`client/BoundGlTarget`, `v1_7_10/client/SecondView1710`);
   with the main target bound, or from a coremod hook of the main frame's world draw, the call does nothing, since the game draws its own
   view. 1.7.10's chunk lists (`RenderGlobal.sortedWorldRenderers`) are not read there: the view picks the game's sections in its
-  frustum. Scenario `secondview1710-frame`, not run in a client yet. **Open gap (LookingGlass 1.7.10):** LookingGlass draws its windows
+  frustum. Scenario `secondview1710-frame`. **Open gap (LookingGlass 1.7.10):** LookingGlass draws its windows
   with `renderWorldToTexture`, which binds its own framebuffer and calls `renderWorld` on a camera in a separate client-side copy of
   the viewed dimension (its `ProxyWorld`, filled from its own chunk packets). The layer draws the level the player is in from that camera,
   so a window onto another dimension shows the wrong world. The jar links, but six members it uses for that copy are stubs:
@@ -537,6 +605,38 @@ successor). Not tested in a game client.
   not tested in a client yet.
 
 Not tested in a game client.
+
+## Vanilla GUI pictures 1.20.2 removed
+
+1.20.2 split the GUI sheets into sprites, and other vanilla textures moved or went. Mods of older versions still name the old files. The generated
+pack puts them back from the pictures of the running game, so a resource pack's sprites show in them too; a file a mod ships itself is kept.
+
+- `core/client/LegacyGuiIcons`: `textures/gui/icons.png`. `v1_7_10/client/LegacyWidgets`, `LegacyToastSheet` and the creative tab sheets are composed
+  the first time they are bound.
+- `core/client/LegacySplitSheets`: the other removed sheets (recipe button, checkbox, boss bars, server, world and resource pack lists, slider,
+  accessibility, villager trades, advancements, statistics, spectator, social interactions, chat tags, ...), each as a list of parts (texture, area, place), and
+  the files that only moved (`options_background`, `entity/steve`, `entity/alex`, `enchanted_item_glint`).
+- Not served: `stream_indicator.png` (no successor), and the arrows and flames 1.20.2 cut out of container sheets that still exist (`furnace.png`, ...)
+  for 1.13 to 1.20.1 mods.
+
+**The sheet bound at HUD events.** Up to 1.19.2 `icons.png` was bound when Forge posted the events of the hearts, armour, food, bubbles and bars, and
+mods that draw their own hearts blit from it without binding it. `core/client/LegacyHudIcons` binds it before these events (1.12.2, 1.16.5 to
+1.20.1; `HudEvents1710` does the same for 1.7.10). `GuiEvents1182.drawn` posts Forge 36's element events only where Forge drew the element: no hearts
+event in creative, the mount's hearts instead of the food, the jump bar instead of the experience bar.
+
+### Backgrounds of old screens and lists (1.14.4 to 1.20.1)
+
+`Screen.renderBackground` drew the same in 1.14.4 to 1.20.1 (read in each version's bytecode): with a world loaded a gradient from `0xC0101010` to
+`0xD0101010` over it, without one the dirt tile at a quarter of its brightness. 1.21.1 draws a blur and a see-through texture, and its panorama without a
+world. A screen whose mod class right below the game's comes from an old jar gets the old background (`ScreenMenuBackground1201Mixin`,
+`LegacyScreenBackground1201`); the game's screens, native mods' screens and screens that draw their own background or none are not changed. The background
+event and hooks on `renderMenuBackground` still run. Lists have their dirt behind, above and below the rows (`LegacyListDirt1201`), the scroll bar where
+it was, and rows take the mouse only left of it. A mod's list on the game's key list has 252 wide rows again (340 today), one on the options list 400
+(310 today). 1.21.1's
+`block/dirt` stands for the old `options_background.png`: ten of its 256 pixels are another brown than up to 1.19.2.
+A mod of 1.16.5 to 1.19.2 that changes the dirt's brightness or tile size as constants of the old methods (KubeJS's menu background settings) changes it here
+too (`MenuDirt1192`, not seen in a client yet); the game's own menus have 1.21.1's background and no such numbers.
+1.13.2 screens and lists keep 1.21.1's look: they were not compared with the original.
 
 ## Legacy HUD overlays: automatic layout and the editor
 

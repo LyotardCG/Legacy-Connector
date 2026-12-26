@@ -16,19 +16,19 @@ class DashedModIds1201Test {
     @Test
     void sameValidFormAsTheLoader() {
         // the loader's ModIdChars1201Test uses the same cases: both sides must agree, or the lookup misses
-        assertEquals("projectred_core", ForgeApiTail1201.fmlId("projectred-core"));
-        assertEquals("cb_multipart", ForgeApiTail1201.fmlId("cb_multipart"));
-        assertEquals("a_b_c", ForgeApiTail1201.fmlId("A.b-c"));
-        assertEquals(null, ForgeApiTail1201.fmlId(null));
+        assertEquals("projectred_core", Early1201.fmlId("projectred-core"));
+        assertEquals("cb_multipart", Early1201.fmlId("cb_multipart"));
+        assertEquals("a_b_c", Early1201.fmlId("A.b-c"));
+        assertEquals(null, Early1201.fmlId(null));
         // an id no rewrite can make valid stays as it is (the lookup then answers what NeoForge answers)
-        assertEquals("1bad", ForgeApiTail1201.fmlId("1bad"));
+        assertEquals("1bad", Early1201.fmlId("1bad"));
     }
 
     @Test
     void containerLookupIsRewritten() throws Exception {
         String rows = Files.readString(Path.of("loader/src/main/resources/legacyconnector/forward/1.20.1/forge-call-rewrites.tsv"), StandardCharsets.UTF_8);
-        assertTrue(rows.contains("net/neoforged/fml/ModList.isLoaded(Ljava/lang/String;)Z\tTail.modListIsLoaded"));
-        assertTrue(rows.contains("net/neoforged/fml/ModList.getModContainerById(Ljava/lang/String;)Ljava/util/Optional;\tTail.modContainerById"));
-        assertTrue(rows.contains("net/neoforged/fml/ModList.getModFileById(Ljava/lang/String;)Lnet/neoforged/neoforgespi/language/IModFileInfo;\tTail.modListFileById"));
+        assertTrue(rows.contains("net/neoforged/fml/ModList.isLoaded(Ljava/lang/String;)Z\tEarly.modListIsLoaded"));
+        assertTrue(rows.contains("net/neoforged/fml/ModList.getModContainerById(Ljava/lang/String;)Ljava/util/Optional;\tEarly.modContainerById"));
+        assertTrue(rows.contains("net/neoforged/fml/ModList.getModFileById(Ljava/lang/String;)Lnet/neoforged/neoforgespi/language/IModFileInfo;\tEarly.modListFileById"));
     }
 }

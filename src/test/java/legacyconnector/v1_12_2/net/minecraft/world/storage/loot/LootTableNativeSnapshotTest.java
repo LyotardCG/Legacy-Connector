@@ -70,6 +70,28 @@ class LootTableNativeSnapshotTest {
         assertEquals("pool1", exposedPools(view).get(1).getName());
     }
 
+    /** A mod that runs its tables itself (pools shared by all chests of a building) finds its own condition objects in the pools. */
+    @Test void poolConditionsOfAModKeepTheirClass() throws Exception {
+        class Shared implements legacyconnector.v1_12_2.net.minecraft.world.storage.loot.conditions.LootCondition {
+            @Override public boolean testCondition(java.util.Random random, LootContext context) { return false; }
+        }
+        var condition = new Shared();
+        var second = new Shared();
+        var built = new LootPool(new LootEntry[0], new legacyconnector.v1_12_2.net.minecraft.world.storage.loot.conditions.LootCondition[] {condition, second},
+                new RandomValueRange(1, 3), new RandomValueRange(0), "shared");
+        var table = net.minecraft.world.level.storage.loot.LootTable.lootTable().build();
+        table.addPool(built.mcc$modern());
+        assertEquals(List.of(condition, second), LootTable.mcc$view(table).getPool("shared").mcc$conditions());
+        // and again when the view is built into a table (LootTableLoadEvent)
+        var staged = LootPool.mcc$snapshot(LootMetadata1122.pools(table).get(0), "shared", true).orElseThrow();
+        assertEquals(List.of(condition, second), LootPool.mcc$snapshot(staged.mcc$modern(), "shared", false).orElseThrow().mcc$conditions());
+        // a native condition stays a view of it
+        var nativePool = net.minecraft.world.level.storage.loot.LootPool.lootPool().name("native").setRolls(ConstantValue.exactly(1))
+                .when(net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCondition.randomChance(0.5F)).build();
+        var view = LootPool.mcc$snapshot(nativePool, "native", false).orElseThrow().mcc$conditions();
+        assertInstanceOf(org.kylebeep.legacyconnector.v1_12_2.bridge.NativeLootCondition1122.class, view.get(0));
+    }
+
     private static net.minecraft.world.level.storage.loot.LootTable twoUnnamedPools() {
         var table = net.minecraft.world.level.storage.loot.LootTable.lootTable().build();
         table.addPool(net.minecraft.world.level.storage.loot.LootPool.lootPool().setRolls(ConstantValue.exactly(1)).add(LootItem.lootTableItem(Items.DIAMOND)).build());
@@ -127,17 +149,26 @@ class LootTableNativeSnapshotTest {
         return table;
     }
 
-    @Test void incompleteSnapshotStillDispatchesObserverCancellationAndStandaloneReplacement() {
+    @Test void incompleteSnapshotKeepsAddedPoolsAndStillDispatchesObserverCancellationAndStandaloneReplacement() {
         var original = ambiguousTable();
         var name = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("test", "ambiguous");
         var observed = new java.util.concurrent.atomic.AtomicBoolean();
-        var unchanged = org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, name, event -> {
+        assertNull(org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, name, event -> false));
+        var added = org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, name, event -> {
             observed.set(true);
             event.getTable().addPool(new LootPool(new LootEntry[0], null, null, null, "extra"));
             return false;
         });
         assertTrue(observed.get());
-        assertNull(unchanged);
+        assertEquals(2, LootMetadata1122.pools(original).size());
+        assertEquals(3, LootMetadata1122.pools(added).size());
+        assertEquals(LootMetadata1122.pools(original), LootMetadata1122.pools(added).subList(0, 2));
+        assertEquals("extra", LootMetadata1122.pools(added).get(2).getName());
+        // a name the hidden pools hold already: refused, the original stays
+        assertNull(org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, name, event -> {
+            event.getTable().addPool(new LootPool(new LootEntry[0], null, null, null, "main"));
+            return false;
+        }));
         assertEquals(2, LootMetadata1122.pools(original).size());
         var cancelled = org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, name, event -> true);
         assertNotNull(cancelled);
@@ -272,7 +303,7 @@ class LootTableNativeSnapshotTest {
         bus.unregister(editor);
     }
 
-    @Test void vanillaDuplicateEntriesUseForgeSuffixAndRetainNativeIdentity() throws Exception {
+    @Test void duplicateEntriesUseForgeSuffixAndRetainNativeIdentity() throws Exception {
         var nativePool = net.minecraft.world.level.storage.loot.LootPool.lootPool().setRolls(ConstantValue.exactly(1))
                 .add(LootItem.lootTableItem(Items.BOOK).apply(net.minecraft.world.level.storage.loot.functions.SetItemCountFunction.setCount(ConstantValue.exactly(2))))
                 .add(LootItem.lootTableItem(Items.BOOK).apply(net.minecraft.world.level.storage.loot.functions.SetItemCountFunction.setCount(ConstantValue.exactly(3))))
@@ -299,8 +330,14 @@ class LootTableNativeSnapshotTest {
         assertEquals(List.of(first, third), entriesField.get(LootMetadata1122.pools(removed).get(0)));
         assertEquals(List.of(first, second, third), entriesField.get(nativePool));
         var nonVanilla = org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original,
-                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("example", "loot"), event -> false);
-        assertNull(nonVanilla);
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("example", "loot"), event -> {
+            assertEquals(List.of("minecraft:book", "minecraft:book#0", "minecraft:book#1"),
+                    event.getTable().getPool("main").mcc$entries().stream().map(LootEntry::getEntryName).toList());
+            event.getTable().addPool(new LootPool(new LootEntry[0], null, null, null, "extra"));
+            return false;
+        });
+        assertEquals(List.of(first, second, third), entriesField.get(LootMetadata1122.pools(nonVanilla).get(0)));
+        assertEquals(2, LootMetadata1122.pools(nonVanilla).size());
     }
 
 }

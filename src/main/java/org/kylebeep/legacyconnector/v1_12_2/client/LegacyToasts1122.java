@@ -110,7 +110,8 @@ public final class LegacyToasts1122 {
             Toast m = modernIn(legacy);
             if (cls.isInstance(m) && java.util.Objects.equals(m.getToken(), token)) return (T) m;
         }
-        return null;
+        // a stack around the game's own one keeps its toasts there
+        return stack == GuiToast.mcc$INSTANCE ? null : findInInstalled(GuiToast.mcc$INSTANCE, cls, token);
     }
 
     /** Draws a mod's own stack in place of the modern one, once per frame. */
@@ -123,6 +124,26 @@ public final class LegacyToasts1122 {
             if (!warnedDraw) {
                 warnedDraw = true;
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Gui").warn("A mod's toast stack {} failed to draw: {}", stack.getClass().getName(), e.toString());
+            }
+        } finally {
+            RenderContext.end();
+        }
+    }
+
+    private static boolean warnedAchievement;
+
+    /** Draws 1.8.9's achievement window of the stack while a mod shows one ({@code GuiToast.displayAchievement} or its fields). */
+    public static void renderAchievementWindow(GuiGraphics graphics) {
+        GuiToast stack = GuiToast.mcc$current();
+        if (stack.achievement == null || stack.notificationTime == 0L) return;
+        RenderContext.beginGui(graphics);
+        try {
+            stack.updateAchievementWindow();
+        } catch (RuntimeException | LinkageError e) {
+            stack.clearAchievements();
+            if (!warnedAchievement) {
+                warnedAchievement = true;
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Gui").warn("A legacy achievement window failed to draw: {}", e.toString());
             }
         } finally {
             RenderContext.end();

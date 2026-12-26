@@ -318,7 +318,6 @@ org.kylebeep.legacyconnector.v1_7_10.entity.EntitySelfTest	SPAWNED	List<Entity>	
 org.kylebeep.legacyconnector.v1_7_10.entity.EntitySelfTest	START	Map<Entity, net.minecraft.world.phys.Vec3>	entity	reviewed-ok	 | hooks:ServerStoppingEvent | self test only, cleared on ServerStoppingEvent
 org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHosts	LOGGED_TICK_FAILURES	Set<String>	scheduler?	reviewed-ok	 | log throttle
 org.kylebeep.legacyconnector.v1_7_10.entity.LegacySpawnExtras	PROVIDERS	List<Function<Entity, IEntityAdditionalSpawnData>>	entity	reviewed-ok	 | providers registered at load
-org.kylebeep.legacyconnector.v1_7_10.entity.PehkuiEntitySizes1710	EXPLICIT_EYE	Set<Entity>	entity	weak	PehkuiEntitySizes1710:37
 org.kylebeep.legacyconnector.v1_7_10.entity.SelfTestClock	ON_FREEZE	List<Consumer<MinecraftServer>>	server	reviewed-ok	 | self test only
 org.kylebeep.legacyconnector.v1_7_10.entity.SelfTestClock	ON_RELEASE	List<Consumer<MinecraftServer>>	server	reviewed-ok	 | self test only
 org.kylebeep.legacyconnector.vb1_7_3.AnimalRenderStateB173	PENDING	java.util.Map<Object,java.util.Map<Slot,EntityReference>>	scheduler?	weak	AnimalRenderStateB173:113;AnimalRenderStateB173:134

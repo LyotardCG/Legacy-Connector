@@ -22,6 +22,12 @@ public class ContainerChest extends Container {
         for (int i1 = 0; i1 < 9; ++i1) addSlotToContainer(new Slot(playerInventory, i1, 8 + i1 * 18, 161 + i));
     }
 
+    /** A view of an open modern chest: its slots are added by the view. */
+    protected ContainerChest(IInventory chestInventory) {
+        this.lowerChestInventory = chestInventory;
+        this.numRows = chestInventory.getSizeInventory() / 9;
+    }
+
     @Override
     public boolean canInteractWith(EntityPlayer playerIn) {
         return lowerChestInventory.isUsableByPlayer(playerIn);

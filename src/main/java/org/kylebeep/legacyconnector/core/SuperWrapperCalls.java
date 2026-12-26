@@ -7,6 +7,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,7 +46,7 @@ public final class SuperWrapperCalls {
             // closest class with the same parameter count
             for (Class<?> c = target; c != null; c = c.getSuperclass()) {
                 Method found = null;
-                for (Method m : c.getDeclaredMethods()) {
+                for (Method m : Declared.methods(c)) {
                     if (m.getName().equals(name) && m.getParameterCount() == methodType.parameterCount() && !Modifier.isStatic(m.getModifiers()) && !m.isBridge()) {
                         if (found != null) throw e;
                         found = m;

@@ -5,7 +5,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 
 /** The modern item of a 1.12.2 ItemBlock: places its modern block. */
-public class Legacy1122BlockItem extends net.minecraft.world.item.BlockItem {
+public class Legacy1122BlockItem extends net.minecraft.world.item.BlockItem implements org.kylebeep.legacyconnector.util.HeldStackSwap.Hosted, org.kylebeep.legacyconnector.core.CodeNames.Named {
     /** Volatile: a registry override rebinds it ({@link #mcc$rebind}). */
     private volatile Item legacy;
     private final int meta;
@@ -37,10 +37,16 @@ public class Legacy1122BlockItem extends net.minecraft.world.item.BlockItem {
     }
 
     @Override
+    public net.minecraft.network.chat.Component mcc$codeName(ItemStack stack) {
+        return ItemNames1122.byCode(legacy, stack, meta);
+    }
+
+    @Override
     public String getDescriptionId(ItemStack stack) {
         // as Legacy1122Item: the stack's own key (an ItemBlock that adds the mod's namespace, a subtype's key); else the block's, as vanilla
         String key = Legacy1122Item.stackKey(legacy, stack);
-        return key != null ? key : super.getDescriptionId(stack);
+        if (key != null) return org.kylebeep.legacyconnector.core.CodeNames.itemKey(this, stack, key);
+        return super.getDescriptionId(stack);
     }
 
     @Override
@@ -116,6 +122,23 @@ public class Legacy1122BlockItem extends net.minecraft.world.item.BlockItem {
         }
     }
 
+    /** The block itself is asked, as {@code World.mayPlace} did for every ItemBlock: a sapling refuses stone, a lamp a wall. */
+    @Override
+    protected boolean canPlace(net.minecraft.world.item.context.BlockPlaceContext context, net.minecraft.world.level.block.state.BlockState state) {
+        return super.canPlace(context, state) && blockAgrees(context.getLevel(), context.getClickedPos(), context.getClickedFace());
+    }
+
+    boolean blockAgrees(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, net.minecraft.core.Direction side) {
+        if (!(legacy instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemBlock ib) || ib.getBlock() == null) return true;
+        try {
+            return ib.getBlock().canPlaceBlockOnSide(ItemCallbacks1122.world(level), legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.mcc$of(pos),
+                    legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.mcc$of(side));
+        } catch (RuntimeException | LinkageError e) {
+            cb().failure("canPlaceBlockOnSide", e);
+            return true;
+        }
+    }
+
     // ------------------------------------------------------------------ hooks the legacy item overrides (see ItemCallbacks1122)
 
     private volatile ItemCallbacks1122 callbacks;
@@ -124,6 +147,18 @@ public class Legacy1122BlockItem extends net.minecraft.world.item.BlockItem {
         var c = callbacks;
         if (c == null) callbacks = c = new ItemCallbacks1122(legacy);
         return c;
+    }
+
+    /** Whether the hook is asked about every replaced stack (it may carry client state over), see HeldStackSwap. */
+    @Override
+    public boolean legacyconnector$ownReequipHook() {
+        return cb().reequip;
+    }
+
+    /** Forge's Item.shouldCauseReequipAnimation: whether a changed stack in hand lowers and raises the held item. */
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        return cb().reequip ? cb().reequip(oldStack, newStack, slotChanged) : super.shouldCauseReequipAnimation(oldStack, newStack, slotChanged);
     }
 
     @Override
@@ -288,12 +323,18 @@ public class Legacy1122BlockItem extends net.minecraft.world.item.BlockItem {
             int t = cb().burnTime(stack);
             if (t >= 0) return t;
         }
-        return super.getBurnTime(stack, recipeType);
+        int t = super.getBurnTime(stack, recipeType);
+        return t > 0 ? t : cb().classBurnTime();
     }
 
     @Override
     public boolean isBookEnchantable(ItemStack stack, ItemStack book) {
         return cb().bookEnchant ? cb().bookEnchantable(stack, book) : super.isBookEnchantable(stack, book);
+    }
+
+    @Override
+    public boolean isRepairable(ItemStack stack) {
+        return super.isRepairable(stack) && cb().combinable();
     }
 
     @Override

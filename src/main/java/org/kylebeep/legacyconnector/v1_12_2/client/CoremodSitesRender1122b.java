@@ -115,6 +115,9 @@ public final class CoremodSitesRender1122b {
     /** Minecraft.refreshResources, the list of default packs before they are loaded: hooks add packs. Value: the list. */
     public static final Site RESOURCE_PACKS = CoremodSites.site("resource packs refreshed", new Class<?>[] {List.class},
             MC + "Minecraft.func_110436_a()V#after:astore 1");
+    /** The same list right before the resource manager loads it, behind the player's packs: what hooks add here wins over everything. Value: the list. */
+    public static final Site RESOURCE_PACKS_FORCED = CoremodSites.site("resource packs loaded", new Class<?>[] {List.class},
+            MC + "Minecraft.func_110436_a()V#after:getfield net/minecraft/client/Minecraft.field_110451_am Lnet/minecraft/client/resources/IReloadableResourceManager;");
 
     // ---- translations and splashes
 

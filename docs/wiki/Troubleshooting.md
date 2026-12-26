@@ -60,6 +60,9 @@ NeoForge checks file names before any mod runs, so Legacy Connector cannot sort 
 
 When a legacy mod needs a library or mod that is not installed, NeoForge's "Warnings while loading mods" screen names the mod, the missing dependency and the folder to put its jar into (`mods/<version>/`). The mod is still loaded and may fail or miss features without it. The same lines are in `logs/legacyconnector-report.txt`, which also lists per jar what was detected, what could not be linked and what was synthesized. Its last section, "Runtime problems", lists per mod the missing textures and models, items and blocks without a model or a name, and recipes dropped because of a missing item, seen while the game ran; `/legacyconnector problems` shows the same counts in chat (see [Development](Development.md)).
 
+A mod that fails with "needs GeckoLib 3 for Minecraft 1.12.2; the 1.21.1 build does not replace it" wants the old build of that library beside the one you have: put the
+library's jar for the mod's own Minecraft version next to the mod. Known libraries are listed in `src/main/resources/legacyconnector/library-packages.tsv`.
+
 ## A required legacy library is missing but a modern mod with the same name is installed
 
 Legacy mods list required libraries (`required-after:codechickenlib`). A modern mod with the same id (CodeChickenLib 1.21.1) satisfies the id, but its API is another
@@ -114,8 +117,8 @@ Each key appears once per mod however often it happens; `(layer)` or `(layer mix
 
 ## Older NeoForge 21.1 builds
 
-Legacy Connector starts on any NeoForge 21.1 build. NeoForge added the looting hook (`EnchantedEntityLootEvent`) in 21.1.263; on an older build the log
-warns once and 1.20.1 mods' `LootingLevelEvent` listeners are not asked for the looting level of a kill. Update NeoForge to have them.
+Legacy Connector is built and tested on 21.1.268. NeoForge added the looting hook (`EnchantedEntityLootEvent`) in 21.1.263; on an older build the layer
+asks 1.20.1 mods' `LootingLevelEvent` listeners through its own hooks and the log says so once. Other mods can need a newer build themselves.
 
 ## "Compat pass ... skipped" in the translation notes
 

@@ -12,6 +12,12 @@ import org.kylebeep.legacyconnector.v1_7_10.client.ClientGui;
 /** {@code Minecraft.getMinecraft()} as a view over the modern client. Changing fields are phantoms with accessors. */
 public class Minecraft {
     private static final Minecraft INSTANCE = new Minecraft();
+    /**
+     * The game's static instance under its own name: mods read it by field position (1.2.5's ModLoader.getMinecraftInstance took field
+     * 1, and GuiAPI and AudioMod copied it), which {@code LegacyFieldOrder} answers by name.
+     */
+    @SuppressWarnings("unused")
+    private static Minecraft theMinecraft = INSTANCE;
 
     @Deprecated
     public WorldClient theWorld;
@@ -21,6 +27,8 @@ public class Minecraft {
     public GuiScreen currentScreen;
     @Deprecated
     public int displayWidth;
+    /** Read through {@link #mcc$get$debug}; declared so that a mod that writes it links, as for the other virtual fields. */
+    public String debug;
     @Deprecated
     public int displayHeight;
     /** Phantom: what the crosshair is on (block or entity), null when nothing. */
@@ -44,9 +52,15 @@ public class Minecraft {
     public legacyconnector.v1_7_10.net.minecraft.util.Timer timer = legacyconnector.v1_7_10.net.minecraft.util.Timer.INSTANCE;
     public legacyconnector.v1_7_10.net.minecraft.util.Timer field_71428_T = legacyconnector.v1_7_10.net.minecraft.util.Timer.INSTANCE;
     /** The game directory (mods build paths from it). */
-    public final java.io.File mcDataDir = net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get().toFile();
+    public final java.io.File mcDataDir = mcc$gameDir();
     /** Forge 1.5.2 and 1.6.4 name of the game directory: a static field read by reflection (CodeChickenLib) and {@link #getMinecraftDir()}. */
-    public static final java.io.File minecraftDir = net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get().toFile();
+    public static final java.io.File minecraftDir = mcc$gameDir();
+
+    /** The working folder where no game was started (unit tests): this class must load there too, whatever ran first. */
+    private static java.io.File mcc$gameDir() {
+        java.nio.file.Path dir = net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get();
+        return (dir == null ? java.nio.file.Path.of("") : dir).toFile();
+    }
 
     public static java.io.File getMinecraftDir() {
         return minecraftDir;
@@ -315,6 +329,15 @@ public class Minecraft {
                 b.getDirection().get3DDataValue(), vec);
     }
 
+    /** The original's search wrote its result here, and so does a mod's own one ({@code EntityRenderer.getMouseOver}). */
+    public static void mcc$set$objectMouseOver(Minecraft m, legacyconnector.v1_7_10.net.minecraft.util.MovingObjectPosition value) {
+        org.kylebeep.legacyconnector.v1_7_10.client.LegacyRendererOverrides.target(value);
+    }
+
+    public static void mcc$set$pointedEntity(Minecraft m, legacyconnector.v1_7_10.net.minecraft.entity.Entity value) {
+        mc().crosshairPickEntity = value == null ? null : value.mcc$entity;
+    }
+
     public static legacyconnector.v1_7_10.net.minecraft.entity.Entity mcc$get$pointedEntity(Minecraft m) {
         var e = mc().crosshairPickEntity;
         return e == null ? null : EntityBridge.wrap(e);
@@ -327,6 +350,26 @@ public class Minecraft {
 
     public static void mcc$set$inGameHasFocus(Minecraft m, boolean focus) {
         // the game owns the mouse grab; setIngameFocus/setIngameNotInFocus do the switching
+    }
+
+    /** Phantom: ticks until a held right click uses the item again (the modern client's delay; mods write it to hold or speed up the use). */
+    @Deprecated
+    public int rightClickDelayTimer;
+
+    public static int mcc$get$rightClickDelayTimer(Minecraft m) {
+        return org.kylebeep.legacyconnector.v1_7_10.client.RightClickDelay.get();
+    }
+
+    public static void mcc$set$rightClickDelayTimer(Minecraft m, int ticks) {
+        org.kylebeep.legacyconnector.v1_7_10.client.RightClickDelay.set(ticks);
+    }
+
+    /**
+     * {@code Minecraft.debug}: the frame rate text of the debug screen, "60 fps, 12 chunk updates"; mods read the number in front of it (a map that
+     * draws less often at a low rate). The chunk updates are not counted.
+     */
+    public static String mcc$get$debug(Minecraft m) {
+        return net.minecraft.client.Minecraft.getInstance().getFps() + " fps, 0 chunk updates";
     }
 
     /**
@@ -342,11 +385,20 @@ public class Minecraft {
     }
 
     public static int mcc$get$displayWidth(Minecraft m) {
-        return mc().getWindow().getWidth();
+        return org.kylebeep.legacyconnector.client.LegacyDisplaySize.width();
+    }
+
+    /** A mod sizes the world it is about to draw itself ({@code entityRenderer.renderWorld}) with these; see LegacyDisplaySize. */
+    public static void mcc$set$displayWidth(Minecraft m, int width) {
+        org.kylebeep.legacyconnector.client.LegacyDisplaySize.setWidth(width);
     }
 
     public static int mcc$get$displayHeight(Minecraft m) {
-        return mc().getWindow().getHeight();
+        return org.kylebeep.legacyconnector.client.LegacyDisplaySize.height();
+    }
+
+    public static void mcc$set$displayHeight(Minecraft m, int height) {
+        org.kylebeep.legacyconnector.client.LegacyDisplaySize.setHeight(height);
     }
 
     public legacyconnector.v1_7_10.net.minecraft.client.audio.SoundHandler getSoundHandler() {
@@ -379,8 +431,9 @@ public class Minecraft {
     }
 
     public legacyconnector.v1_7_10.net.minecraft.server.integrated.IntegratedServer getIntegratedServer() {
+        Object running = mc().getSingleplayerServer(); // the cast below: this class verifies without the game's client classes
         return (legacyconnector.v1_7_10.net.minecraft.server.integrated.IntegratedServer)
-                legacyconnector.v1_7_10.net.minecraft.server.MinecraftServer.mcc$wrap(mc().getSingleplayerServer());
+                legacyconnector.v1_7_10.net.minecraft.server.MinecraftServer.mcc$wrap((net.minecraft.server.MinecraftServer) running);
     }
 
     public boolean isIntegratedServerRunning() {
@@ -430,6 +483,32 @@ public class Minecraft {
         ClientGui.display(screen);
     }
 
+    /** Phantom field: 1.6.4 and older; later {@link #isGamePaused()}. */
+    @Deprecated
+    public boolean isGamePaused;
+
+    public static boolean mcc$get$isGamePaused(Minecraft e) {
+        return mc().isPaused();
+    }
+
+    public static void mcc$set$isGamePaused(Minecraft e, boolean v) {
+        // the game pauses by its screen
+    }
+
+    /** Phantom field: false once the game is closing. */
+    @Deprecated
+    public boolean running;
+
+    public static boolean mcc$get$running(Minecraft e) {
+        return mc().isRunning();
+    }
+
+    public static void mcc$set$running(Minecraft e, boolean v) {
+        if (!v) mc().stop();
+    }
+
+    public static final boolean isRunningOnMac = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("mac");
+
     public boolean isSingleplayer() {
         return mc().isSingleplayer();
     }
@@ -476,7 +555,7 @@ public class Minecraft {
     public void launchIntegratedServer(String folder, String worldName, legacyconnector.v1_7_10.net.minecraft.world.WorldSettings settings) {
         var mc = mc();
         if (getSaveLoader().canLoadWorld(folder)) {
-            mc.createWorldOpenFlows().loadLevel(new net.minecraft.client.gui.screens.TitleScreen(), folder);
+            mc.createWorldOpenFlows().loadLevel((net.minecraft.client.gui.screens.Screen) (Object) new net.minecraft.client.gui.screens.TitleScreen(), folder);
         } else {
             net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.openFresh(mc, mc.screen);
         }
@@ -537,7 +616,7 @@ public class Minecraft {
         org.apache.logging.log4j.LogManager.getLogger("LegacyConnector/Client").warn("A legacy mod left the world (loadWorld(null)), called from", new Throwable());
         if (mc.level != null) mc.level.disconnect();
         if (mc.level != null) mc.level.disconnect();
-        mc.clearLevel(new net.minecraft.client.gui.screens.TitleScreen());
+        mc.clearLevel((net.minecraft.client.gui.screens.Screen) (Object) new net.minecraft.client.gui.screens.TitleScreen()); // as in getIntegratedServer
     }
 
     public void loadWorld(WorldClient world, String loadingMessage) {
@@ -572,7 +651,7 @@ public class Minecraft {
 
     /** True while the F3 screen is shown (static, like {@code isGuiEnabled} and the other screen switches of 1.2.5's Minecraft). */
     public static boolean isDebugInfoEnabled() {
-        return mc().options.renderDebug;
+        return org.kylebeep.legacyconnector.core.client.DebugScreen.shown();
     }
 
     // Members125 batch 3

@@ -90,4 +90,24 @@ public final class Items1165 {
         if (stack.getComponents() instanceof net.minecraft.core.component.PatchedDataComponentMap map)
             map.restorePatch(!read.isEmpty() && read.is(stack.getItem()) ? read.getComponentsPatch() : net.minecraft.core.component.DataComponentPatch.EMPTY);
     }
+
+    /** Bridge result of a Forge 36 {@code getBurnTime(stack)} override: -1 left the decision to the vanilla fuel list (the item's fuel data map entry). */
+    public static int burnResult(int result, Object item) {
+        return result >= 0 ? result : org.kylebeep.legacyconnector.v1_20_1.migrate.ApiCompat.burnResult(result, new ItemStack((net.minecraft.world.item.Item) item), null);
+    }
+
+    /** {@code super.getBurnTime(stack)}: Forge 36's own answer, -1 for "the vanilla value". */
+    public static int noBurnTime(Object item, ItemStack stack) {
+        return -1;
+    }
+
+    /** Forge's {@code IForgeItem.getItem()} (until Forge 36): the item an interface that extends it is implemented by. */
+    public static net.minecraft.world.item.Item extensionItem(Object item) {
+        return (net.minecraft.world.item.Item) item;
+    }
+
+    /** 1.16's {@code hopper.entityInside(entity)}: an item fell into the hopper. */
+    public static void hopperEntityInside(net.minecraft.world.level.block.entity.HopperBlockEntity hopper, net.minecraft.world.entity.Entity entity) {
+        net.minecraft.world.level.block.entity.HopperBlockEntity.entityInside(hopper.getLevel(), hopper.getBlockPos(), hopper.getBlockState(), entity, hopper);
+    }
 }

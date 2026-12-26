@@ -168,6 +168,7 @@ net/minecraft/world/food/FoodProperties	getEffects	()Ljava/util/List;	MiscCompat
 com/mojang/blaze3d/vertex/VertexConsumer	defaultColor	(IIII)V	MiscCompat	defaultColor	-
 com/mojang/blaze3d/vertex/VertexConsumer	unsetDefaultColor	()V	MiscCompat	unsetDefaultColor	-
 net/minecraft/client/resources/DefaultPlayerSkin	getDefaultSkin	(Ljava/util/UUID;)Lnet/minecraft/resources/ResourceLocation;	ClientCompat	getDefaultSkin	-
+net/minecraft/client/resources/PlayerSkin	<init>	(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/client/resources/PlayerSkin$Model;)V	ClientCompat	newDefaultSkin	-
 net/minecraft/world/item/crafting/CustomRecipe	<init>	(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/world/item/crafting/CraftingBookCategory;)V	=args	1;RecipeCompat.rememberId@0	(Lnet/minecraft/world/item/crafting/CraftingBookCategory;)V
 net/minecraft/world/entity/LivingEntity	getMobType	()Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMobType;	MiscCompat	getMobType	-
 net/minecraft/server/MinecraftServer	getLootData	()Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyLootData;	MiscCompat	getLootData	-
@@ -177,7 +178,13 @@ net/minecraft/core/Registry	register	(Lnet/minecraft/core/Registry;Lnet/minecraf
 # the root registry names the enchantment registry (built in in 1.20.1, data driven in 1.21.1, served by the layer's view): HolderCompat.registryKeySet
 net/minecraft/core/Registry	registryKeySet	()Ljava/util/Set;	HolderCompat	registryKeySet	(Lnet/minecraft/core/Registry;)Ljava/util/Set;
 net/minecraft/core/Registry	get	(Lnet/minecraft/resources/ResourceKey;)Ljava/lang/Object;	HolderCompat	registryGet	(Lnet/minecraft/core/Registry;Lnet/minecraft/resources/ResourceKey;)Ljava/lang/Object;
+net/minecraft/core/Registry	get	(Lnet/minecraft/resources/ResourceLocation;)Ljava/lang/Object;	HolderCompat	registryGet	(Lnet/minecraft/core/Registry;Lnet/minecraft/resources/ResourceLocation;)Ljava/lang/Object;
+net/minecraft/core/Registry	containsKey	(Lnet/minecraft/resources/ResourceLocation;)Z	HolderCompat	registryContainsKey	(Lnet/minecraft/core/Registry;Lnet/minecraft/resources/ResourceLocation;)Z
 net/minecraft/core/Registry	getOptional	(Lnet/minecraft/resources/ResourceKey;)Ljava/util/Optional;	HolderCompat	registryGetOptional	(Lnet/minecraft/core/Registry;Lnet/minecraft/resources/ResourceKey;)Ljava/util/Optional;
+# the two effect swirls are types of the layer that keep their old names (EffectParticles1201); super calls stay
+net/minecraft/core/Registry	getKey	(Ljava/lang/Object;)Lnet/minecraft/resources/ResourceLocation;@virtual	EffectParticles1201	registryKey	(Lnet/minecraft/core/Registry;Ljava/lang/Object;)Lnet/minecraft/resources/ResourceLocation;
+net/minecraft/core/Registry	getResourceKey	(Ljava/lang/Object;)Ljava/util/Optional;@virtual	EffectParticles1201	registryResourceKey	(Lnet/minecraft/core/Registry;Ljava/lang/Object;)Ljava/util/Optional;
+net/minecraft/core/Registry	getOptional	(Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional;@virtual	EffectParticles1201	registryGetOptional	(Lnet/minecraft/core/Registry;Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional;
 net/minecraft/world/item/ArmorItem	<init>	(Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyArmorMaterial;Lnet/minecraft/world/item/ArmorItem$Type;Lnet/minecraft/world/item/Item$Properties;)V	=args	ArmorCompat.holder@0,1,ArmorCompat.properties@0+1+2	(Lnet/minecraft/core/Holder;Lnet/minecraft/world/item/ArmorItem$Type;Lnet/minecraft/world/item/Item$Properties;)V
 net/minecraft/world/item/ArmorItem	getMaterial	()Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyArmorMaterial;	ArmorCompat	getMaterial	-
 net/minecraft/world/item/Equipable	getEquipSound	()Lnet/minecraft/sounds/SoundEvent;	ArmorCompat	getEquipSound	-
@@ -209,7 +216,7 @@ net/minecraft/world/entity/ai/goal/FollowOwnerGoal	<init>	(Lnet/minecraft/world/
 net/minecraft/world/level/levelgen/structure/templatesystem/StructurePlaceSettings	setKeepLiquids	(Z)Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructurePlaceSettings;	MiscCompat	setKeepLiquids	-
 net/minecraft/advancements/CriteriaTriggers	register	(Lnet/minecraft/advancements/CriterionTrigger;)Lnet/minecraft/advancements/CriterionTrigger;	MiscCompat	registerTrigger	-
 net/minecraft/world/entity/Entity	setMaxUpStep	(F)V	EntityCompat	setMaxUpStep
-net/minecraft/world/entity/Entity	getStepHeight	()F	=	maxUpStep
+net/minecraft/world/entity/Entity	getStepHeight	()F	EntityCompat	stepHeight
 # the field itself (private in 1.20.1, made public by mods' access transformers): the step height attribute in 1.21.1
 net/minecraft/world/entity/Entity	$get$maxUpStep	()F	EntityCompat	maxUpStep	-
 net/minecraft/world/entity/Entity	$set$maxUpStep	(F)V	EntityCompat	setMaxUpStep	-
@@ -218,7 +225,7 @@ net/minecraft/client/renderer/LevelRenderer	$get$renderChunksInFrustum	()Lit/uni
 net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection	getCompiledChunk	()Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$CompiledSection;	=	getCompiled
 net/minecraft/world/entity/LivingEntity	dropExperience	()V	EntityCompat	dropExperience
 net/minecraft/world/entity/LivingEntity	getExperienceReward	()I	EntityCompat	xpReward
-net/minecraft/world/entity/Entity	getPassengersRidingOffset	()D	EntityCompat	passengersRidingOffset
+net/minecraft/world/entity/Entity	getPassengersRidingOffset	()D	OldBody1201	passengersRidingOffset
 net/minecraft/world/entity/projectile/AbstractArrow	setKnockback	(I)V	EntityCompat	arrowSetKnockback
 net/minecraft/world/entity/projectile/AbstractArrow	getKnockback	()I	EntityCompat	arrowGetKnockback
 net/minecraft/world/entity/projectile/AbstractArrow	<init>	(Lnet/minecraft/world/entity/EntityType;DDDLnet/minecraft/world/level/Level;)V	=args	0,1,2,3,4,EntityCompat.noStack@0,EntityCompat.nullStack@0	(Lnet/minecraft/world/entity/EntityType;DDDLnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)V
@@ -241,8 +248,6 @@ net/minecraft/client/renderer/item/ItemProperties	getProperty	(Lnet/minecraft/wo
 net/minecraft/client/model/HumanoidModel$ArmPose	create	(Ljava/lang/String;ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)Lnet/minecraft/client/model/HumanoidModel$ArmPose;	ClientCompat	createArmPose
 net/neoforged/neoforge/client/event/RenderGuiEvent$Pre	getWindow	()Lcom/mojang/blaze3d/platform/Window;	ClientCompat	guiEventWindow
 net/neoforged/neoforge/common/brewing/BrewingRecipeRegistry	addRecipe	(Lnet/neoforged/neoforge/common/brewing/IBrewingRecipe;)Z	EntityCompat	addBrewingRecipe	(Ljava/lang/Object;)Z
-net/neoforged/neoforge/event/ItemAttributeModifierEvent	addModifier	(Lnet/minecraft/world/entity/ai/attributes/Attribute;Lnet/minecraft/world/entity/ai/attributes/AttributeModifier;)Z	EntityCompat	attrEventAdd
-net/neoforged/neoforge/event/ItemAttributeModifierEvent	getSlotType	()Lnet/minecraft/world/entity/EquipmentSlot;	EntityCompat	attrEventSlot
 net/minecraft/core/Holder	get	()Ljava/lang/Object;	=	value
 net/minecraft/world/item/Item	getDefaultAttributeModifiers	(Lnet/minecraft/world/entity/EquipmentSlot;)Lcom/google/common/collect/Multimap;	EntityCompat	defaultAttributeModifiers
 net/minecraft/world/item/Item	readShareTag	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/nbt/CompoundTag;)V	EntityCompat	readShareTag
@@ -281,7 +286,7 @@ net/minecraft/world/level/block/Block	getLootTable	()Lnet/minecraft/resources/Re
 net/minecraft/network/protocol/game/ClientboundBlockEntityDataPacket	create	(Lnet/minecraft/world/level/block/entity/BlockEntity;Ljava/util/function/Function;)Lnet/minecraft/network/protocol/game/ClientboundBlockEntityDataPacket;	ApiCompat	blockEntityPacket	-
 net/minecraft/world/level/block/entity/BlockEntity	invalidateCaps	()V	ApiCompat	invalidateCaps	-
 net/minecraft/world/level/block/entity/BlockEntity	reviveCaps	()V	ApiCompat	noCapsLifecycle	(Ljava/lang/Object;)V
-net/minecraft/world/entity/Entity	invalidateCaps	()V	ApiCompat	noCapsLifecycle	(Ljava/lang/Object;)V
+net/minecraft/world/entity/Entity	invalidateCaps	()V	ApiCompat	invalidateEntityCaps	(Ljava/lang/Object;)V
 net/minecraft/world/entity/Entity	reviveCaps	()V	ApiCompat	noCapsLifecycle	(Ljava/lang/Object;)V
 net/neoforged/neoforge/common/CommonHooks	getBurnTime	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/crafting/RecipeType;)I	ApiCompat	getBurnTime	-
 net/neoforged/neoforge/common/CommonHooks	onCropsGrowPre	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Z	ApiCompat	onCropsGrowPre	-
@@ -295,7 +300,8 @@ net/neoforged/neoforge/client/event/ModelEvent$RegisterGeometryLoaders	register	
 net/neoforged/neoforge/client/event/ModelEvent$RegisterAdditional	register	(Lnet/minecraft/resources/ResourceLocation;)V	ApiCompatClient	registerAdditionalModel	-
 net/neoforged/neoforge/client/event/RenderLevelStageEvent	getPartialTick	()F	ApiCompatClient	partialTick	-
 # --- ATM 9 run: particles, saplings, loot types, teleporting
-net/minecraft/core/particles/ParticleType	<init>	(ZLorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyParticleDeserializer;)V	=pop	<init>	(Z)V
+# 1.20.1 ParticleType(overrideLimiter, deserializer): 1.21.1 takes the flag only; the deserializer is kept for the type (its stream codec reads with it)
+net/minecraft/core/particles/ParticleType	<init>	(ZLorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyParticleDeserializer;)V	=args	0;ApiCompat.rememberParticleDeserializer@1	(Z)V
 net/minecraft/core/particles/ParticleType	getDeserializer	()Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyParticleDeserializer;	ApiCompat	noDeserializer	-
 net/minecraft/world/level/block/TorchBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;Lnet/minecraft/core/particles/ParticleOptions;)V	=args	ApiCompat.simpleParticle@1,0	(Lnet/minecraft/core/particles/SimpleParticleType;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V
 net/minecraft/world/level/block/WallTorchBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;Lnet/minecraft/core/particles/ParticleOptions;)V	=args	ApiCompat.simpleParticle@1,0	(Lnet/minecraft/core/particles/SimpleParticleType;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V
@@ -322,7 +328,7 @@ net/neoforged/neoforge/event/BuildCreativeModeTabContentsEvent	accept	(Ljava/uti
 net/neoforged/neoforge/event/BuildCreativeModeTabContentsEvent	accept	(Ljava/util/function/Supplier;Lnet/minecraft/world/item/CreativeModeTab$TabVisibility;)V	ApiCompat	tabAccept	-
 net/minecraft/world/item/enchantment/EnchantmentHelper	getDamageBonus	(Lnet/minecraft/world/item/ItemStack;Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMobType;)F	ApiCompat	damageBonus	-
 net/minecraft/world/item/enchantment/EnchantmentHelper	doPostDamageEffects	(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/Entity;)V	ApiCompat	doPostDamageEffects	-
-net/minecraft/world/item/enchantment/EnchantmentHelper	doPostHurtEffects	(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/Entity;)V	ApiCompat	doPostHurtEffects	-
+net/minecraft/world/item/enchantment/EnchantmentHelper	doPostHurtEffects	(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/Entity;)V	ApiCompat	postHurtEffects	-
 net/minecraft/client/renderer/entity/MobRenderer	render	(Lnet/minecraft/world/entity/Mob;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	=	-	(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V
 net/minecraft/client/renderer/entity/HumanoidMobRenderer	render	(Lnet/minecraft/world/entity/Mob;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	=	-	(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V
 # --- ATM 9 run, batch 4 (Minecraft side)
@@ -337,6 +343,7 @@ net/minecraft/world/level/saveddata/maps/MapItemSavedData	addTargetDecoration	(L
 net/minecraft/world/level/saveddata/maps/MapItemSavedData	addDecoration	(Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMapDecorationType;Lnet/minecraft/world/level/LevelAccessor;Ljava/lang/String;DDDLnet/minecraft/network/chat/Component;)V	=args	LegacyMapDecorationType.holder@0,1,2,3,4,5,6	(Lnet/minecraft/core/Holder;Lnet/minecraft/world/level/LevelAccessor;Ljava/lang/String;DDDLnet/minecraft/network/chat/Component;)V
 net/minecraft/world/item/BucketItem	getFluid	()Lnet/minecraft/world/level/material/Fluid;	MiscCompat	bucketFluid	-
 net/minecraft/world/effect/MobEffectInstance	save	(Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/nbt/CompoundTag;	MiscCompat	saveEffect	-
+net/minecraft/world/effect/MobEffectInstance	load	(Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/effect/MobEffectInstance;	MiscCompat	loadEffect
 net/minecraft/world/item/crafting/RecipeSerializer	fromJson	(Lnet/minecraft/resources/ResourceLocation;Lcom/google/gson/JsonObject;)Lnet/minecraft/world/item/crafting/Recipe;	RecipeCompat	fromJson	-
 net/minecraft/world/item/crafting/RecipeSerializer	fromJson	(Lnet/minecraft/resources/ResourceLocation;Lcom/google/gson/JsonObject;Lnet/neoforged/neoforge/common/conditions/ICondition$IContext;)Lnet/minecraft/world/item/crafting/Recipe;	RecipeCompat	fromJson	-
 net/minecraft/world/item/crafting/RecipeSerializer	fromNetwork	(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/network/FriendlyByteBuf;)Lnet/minecraft/world/item/crafting/Recipe;	RecipeCompat	fromNetwork	-
@@ -357,10 +364,10 @@ net/minecraft/world/level/block/Block	getCloneItemStack	(Lnet/minecraft/world/le
 net/minecraft/world/level/block/Block	getCloneItemStack	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/HitResult;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/item/ItemStack;@special	=	-	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/HitResult;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/item/ItemStack;
 net/minecraft/world/level/block/state/BlockState	getCloneItemStack	(Lnet/minecraft/world/phys/HitResult;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/item/ItemStack;	=	-	(Lnet/minecraft/world/phys/HitResult;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/item/ItemStack;
 net/minecraft/world/entity/Entity	canChangeDimensions	()Z	MiscCompat	canChangeDimensions	-
-net/minecraft/world/entity/Entity	getMyRidingOffset	()D	MiscCompat	myRidingOffset	-
+net/minecraft/world/entity/Entity	getMyRidingOffset	()D	OldBody1201	myRidingOffset
 net/minecraft/world/item/DiggerItem	<init>	(FFLnet/minecraft/world/item/Tier;Lnet/minecraft/tags/TagKey;Lnet/minecraft/world/item/Item$Properties;)V	=args	2,3,MiscCompat.diggerProps@2+0+1+4	(Lnet/minecraft/world/item/Tier;Lnet/minecraft/tags/TagKey;Lnet/minecraft/world/item/Item$Properties;)V
-net/minecraft/client/gui/components/ObjectSelectionList	<init>	(Lnet/minecraft/client/Minecraft;IIIII)V	=args	0,1,2,3,5	(Lnet/minecraft/client/Minecraft;IIII)V
-net/minecraft/client/gui/components/ContainerObjectSelectionList	<init>	(Lnet/minecraft/client/Minecraft;IIIII)V	=args	0,1,2,3,5	(Lnet/minecraft/client/Minecraft;IIII)V
+net/minecraft/client/gui/components/ObjectSelectionList	<init>	(Lnet/minecraft/client/Minecraft;IIIII)V	=args	0,1,Round12ClientCompat.listHeight@2+3+4,3,5	(Lnet/minecraft/client/Minecraft;IIII)V
+net/minecraft/client/gui/components/ContainerObjectSelectionList	<init>	(Lnet/minecraft/client/Minecraft;IIIII)V	=args	0,1,Round12ClientCompat.listHeight@2+3+4,3,5	(Lnet/minecraft/client/Minecraft;IIII)V
 net/minecraft/world/item/enchantment/EnchantmentHelper	enchantItem	(Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/item/ItemStack;IZ)Lnet/minecraft/world/item/ItemStack;	MiscCompat	enchantItem	-
 com/mojang/blaze3d/vertex/VertexConsumer	vertex	(FFFFFFFFFIIFFF)V	VertexCompat	vertex	-
 com/mojang/serialization/DataResult	get	()Lcom/mojang/datafixers/util/Either;	MiscCompat	dataResultGet	(Lcom/mojang/serialization/DataResult;)Lcom/mojang/datafixers/util/Either;
@@ -369,19 +376,22 @@ net/minecraft/world/level/block/entity/RandomizableContainerBlockEntity	setLootT
 # --- middle/tail batch 1 (MiddleCompat)
 net/minecraft/world/item/ItemStack	getBaseRepairCost	()I	MiddleCompat	getBaseRepairCost
 net/minecraft/world/item/ItemStack	setRepairCost	(I)V	MiddleCompat	setRepairCost
-net/minecraft/world/item/ItemStack	hurtEnemy	(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/player/Player;)V	MiddleCompat	hurtEnemy
+net/minecraft/world/item/ItemStack	hurtEnemy	(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/player/Player;)V	WeaponWear1201	hurtEnemy
+net/minecraft/world/item/Item	hurtEnemy	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/LivingEntity;)Z@virtual	WeaponWear1201	hurtEnemy	-
+net/minecraft/world/item/Item	hurtEnemy	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/LivingEntity;)Z@special	WeaponWear1201	superHurtEnemy	-
 net/minecraft/world/item/ItemStack	<init>	(Lnet/minecraft/world/level/ItemLike;ILnet/minecraft/nbt/CompoundTag;)V	MiddleCompat	newStack
 net/minecraft/world/item/ItemStack	<init>	(Lnet/minecraft/world/level/ItemLike;)V	MiddleCompat	newStack
 net/minecraft/world/item/ItemStack	<init>	(Lnet/minecraft/world/level/ItemLike;I)V	MiddleCompat	newStack
 # Ingredient.of(items) made each stack with that constructor: a null item is left out as in 1.20.1, not a failure
 net/minecraft/world/item/crafting/Ingredient	of	([Lnet/minecraft/world/level/ItemLike;)Lnet/minecraft/world/item/crafting/Ingredient;	MiddleCompat	ingredientOf
 net/minecraft/world/item/ItemStack	getAllEnchantments	()Ljava/util/Map;	MiddleCompat	getAllEnchantments
-net/minecraft/world/item/ItemStack	onBlockStartBreak	(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;)Z	MiddleCompat	onBlockStartBreak
+net/minecraft/world/item/ItemStack	onBlockStartBreak	(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;)Z	StartBreak1201	stack	-
 net/minecraft/world/item/ItemStack	getShareTag	()Lnet/minecraft/nbt/CompoundTag;	MiddleCompat	stackShareTag
 net/minecraft/world/item/ItemStack	readShareTag	(Lnet/minecraft/nbt/CompoundTag;)V	MiddleCompat	readShareTag
 net/minecraft/world/item/ItemStack	areShareTagsEqual	(Lnet/minecraft/world/item/ItemStack;)Z	MiddleCompat	areShareTagsEqual
 net/minecraft/world/item/ItemStack	canEquip	(Lnet/minecraft/world/entity/EquipmentSlot;Lnet/minecraft/world/entity/Entity;)Z	MiddleCompat	stackCanEquip
-net/minecraft/world/item/Item	onBlockStartBreak	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;)Z	MiddleCompat	itemOnBlockStartBreak
+net/minecraft/world/item/Item	onBlockStartBreak	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;)Z@virtual	StartBreak1201	item	-
+net/minecraft/world/item/Item	onBlockStartBreak	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;)Z@special	StartBreak1201	goesOn	-
 net/minecraft/world/item/Item	getShareTag	(Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/nbt/CompoundTag;	MiddleCompat	getShareTag
 net/minecraft/world/item/Item	shouldOverrideMultiplayerNbt	()Z	MiddleCompat	shouldOverrideMultiplayerNbt
 net/minecraft/world/item/Item	verifyTagAfterLoad	(Lnet/minecraft/nbt/CompoundTag;)V	MiddleCompat	verifyTagAfterLoad
@@ -400,11 +410,15 @@ net/minecraft/world/item/Item	getAttributeModifiers	(Lnet/minecraft/world/entity
 # Forge 1.20.1 keyed the colour handler maps by registry delegate (Holder.Reference), 1.21.1 by the block/item: a holder-keyed view (field reads and accessors, Mixin1201.REKEYED_FIELDS)
 net/minecraft/client/color/block/BlockColors	$get$blockColors	()Ljava/util/Map;	ClientCompat	blockColorsByHolder	-
 net/minecraft/client/color/item/ItemColors	$get$itemColors	()Ljava/util/Map;	ClientCompat	itemColorsByHolder	-
+# Screen.width/height of a tooltip hook that moved to GuiGraphics: the window's scaled size, which the game gave the screen up to 1.19.2 (shadows only)
+net/minecraft/client/gui/GuiGraphics	$get$width	()I	ClientCompat	guiWidth	-
+net/minecraft/client/gui/GuiGraphics	$get$height	()I	ClientCompat	guiHeight	-
 net/minecraft/client/color/item/ItemColors	register	(Lnet/minecraft/client/color/item/ItemColor;[Lnet/minecraft/world/level/ItemLike;)V	ClientCompat	registerItemColor
 net/neoforged/neoforge/client/event/RegisterColorHandlersEvent$Item	register	(Lnet/minecraft/client/color/item/ItemColor;[Lnet/minecraft/world/level/ItemLike;)V	ClientCompat	registerItemColor
 net/minecraft/world/item/enchantment/EnchantmentHelper	hasAquaAffinity	(Lnet/minecraft/world/entity/LivingEntity;)Z	MiddleCompat	hasAquaAffinity
 net/minecraft/world/item/enchantment/EnchantmentHelper	getBlockEfficiency	(Lnet/minecraft/world/entity/LivingEntity;)I	MiddleCompat	getBlockEfficiency
 net/minecraft/world/item/enchantment/EnchantmentHelper	getSweepingDamageRatio	(Lnet/minecraft/world/entity/LivingEntity;)F	MiddleCompat	getSweepingDamageRatio
+net/minecraft/world/item/enchantment/EnchantmentHelper	getSneakingSpeedBonus	(Lnet/minecraft/world/entity/LivingEntity;)F	MiddleCompat	getSneakingSpeedBonus
 net/minecraft/world/item/enchantment/EnchantmentHelper	getLoyalty	(Lnet/minecraft/world/item/ItemStack;)I	MiddleCompat	getLoyalty
 net/minecraft/world/item/enchantment/EnchantmentHelper	getFishingLuckBonus	(Lnet/minecraft/world/item/ItemStack;)I	MiddleCompat	getFishingLuckBonus
 net/minecraft/world/item/enchantment/EnchantmentHelper	getFishingSpeedBonus	(Lnet/minecraft/world/item/ItemStack;)I	MiddleCompat	getFishingSpeedBonus
@@ -415,7 +429,7 @@ net/minecraft/world/entity/Entity	getHandSlots	()Ljava/lang/Iterable;	MiddleComp
 net/minecraft/world/entity/Entity	getArmorSlots	()Ljava/lang/Iterable;	MiddleCompat	getArmorSlots
 net/minecraft/world/entity/Entity	setItemSlot	(Lnet/minecraft/world/entity/EquipmentSlot;Lnet/minecraft/world/item/ItemStack;)V	MiddleCompat	setItemSlot
 net/minecraft/world/entity/Entity	getFeetBlockState	()Lnet/minecraft/world/level/block/state/BlockState;	MiddleCompat	getFeetBlockState
-net/minecraft/world/entity/LivingEntity	curePotionEffects	(Lnet/minecraft/world/item/ItemStack;)Z	MiddleCompat	curePotionEffects
+net/minecraft/world/entity/LivingEntity	curePotionEffects	(Lnet/minecraft/world/item/ItemStack;)Z	Cures1201	cureEffects	-
 net/minecraft/world/entity/LivingEntity	removeEffectNoUpdate	(Lnet/minecraft/world/effect/MobEffect;)Lnet/minecraft/world/effect/MobEffectInstance;	MiddleCompat	removeEffectNoUpdate
 net/minecraft/world/entity/player/Player	disableShield	(Z)V	MiddleCompat	disableShield
 net/minecraft/world/entity/player/Player	startAutoSpinAttack	(I)V	MiddleCompat	startAutoSpinAttack
@@ -428,7 +442,8 @@ net/minecraft/world/level/block/entity/BlockEntity	serializeNBT	()Lnet/minecraft
 net/minecraft/world/level/block/entity/BlockEntity	deserializeNBT	(Lnet/minecraft/nbt/CompoundTag;)V	MiddleCompat	deserializeNBT
 net/minecraft/world/level/block/entity/BlockEntity	loadStatic	(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/block/entity/BlockEntity;	MiddleCompat	loadStatic
 net/minecraft/world/level/block/entity/BlockEntity	saveToItem	(Lnet/minecraft/world/item/ItemStack;)V	MiddleCompat	saveToItem
-net/minecraft/world/level/block/entity/BlockEntity	getRenderBoundingBox	()Lnet/minecraft/world/phys/AABB;	MiddleCompat	getRenderBoundingBox
+net/minecraft/world/level/block/entity/BlockEntity	getRenderBoundingBox	()Lnet/minecraft/world/phys/AABB;@virtual	RenderBox1201	of	-
+net/minecraft/world/level/block/entity/BlockEntity	getRenderBoundingBox	()Lnet/minecraft/world/phys/AABB;@special	RenderBox1201	standard	-
 net/minecraft/util/GsonHelper	getAsItem	(Lcom/google/gson/JsonObject;Ljava/lang/String;)Lnet/minecraft/world/item/Item;	MiddleCompat	getAsItem
 net/minecraft/util/StringUtil	formatTickDuration	(I)Ljava/lang/String;	MiddleCompat	formatTickDuration
 net/minecraft/world/effect/MobEffectInstance	<init>	(Lnet/minecraft/world/effect/MobEffect;)V	MiddleCompat	newEffect
@@ -652,7 +667,7 @@ net/minecraft/client/resources/DefaultPlayerSkin	getSkinModelName	(Ljava/util/UU
 net/minecraft/client/gui/components/EditBox	moveCursorToStart	()V	MiddleClientCompat	moveCursorToStart
 net/minecraft/client/multiplayer/ClientLevel	putNonPlayerEntity	(ILnet/minecraft/world/entity/Entity;)V	MiddleClientCompat	putNonPlayerEntity
 net/minecraft/client/multiplayer/ClientPacketListener	registryAccess	()Lnet/minecraft/core/RegistryAccess;	MiddleClientCompat	registryAccess
-net/minecraft/client/gui/components/AbstractSelectionList	<init>	(Lnet/minecraft/client/Minecraft;IIIII)V	=args	0,1,2,3,5	(Lnet/minecraft/client/Minecraft;IIII)V
+net/minecraft/client/gui/components/AbstractSelectionList	<init>	(Lnet/minecraft/client/Minecraft;IIIII)V	=args	0,1,Round12ClientCompat.listHeight@2+3+4,3,5	(Lnet/minecraft/client/Minecraft;IIII)V
 net/minecraft/world/level/storage/loot/BuiltInLootTables	register	(Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/resources/ResourceLocation;	LootTableCompat	lootTableId	(Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/resources/ResourceLocation;
 net/minecraft/world/item/MobBucketItem	<init>	(Ljava/util/function/Supplier;Ljava/util/function/Supplier;Ljava/util/function/Supplier;Lnet/minecraft/world/item/Item$Properties;)V	LegacyMobBucketItem	create	-
 net/minecraft/world/level/storage/DimensionDataStorage	get	(Ljava/util/function/Function;Ljava/lang/String;)Lnet/minecraft/world/level/saveddata/SavedData;	RoundCompat	getSavedData	-
@@ -711,6 +726,7 @@ net/minecraft/world/entity/EntityDimensions	<init>	(FFZ)V	RoundCompat	newEntityD
 net/minecraft/core/particles/BlockParticleOption	codec	(Lnet/minecraft/core/particles/ParticleType;)Lcom/mojang/serialization/Codec;	RoundCompat	blockParticleCodec	(Lnet/minecraft/core/particles/ParticleType;)Lcom/mojang/serialization/Codec;
 net/minecraft/core/particles/ItemParticleOption	codec	(Lnet/minecraft/core/particles/ParticleType;)Lcom/mojang/serialization/Codec;	RoundCompat	itemParticleCodec	(Lnet/minecraft/core/particles/ParticleType;)Lcom/mojang/serialization/Codec;
 net/minecraft/world/entity/animal/frog/Frog	getVariant	()Lnet/minecraft/world/entity/animal/FrogVariant;	RoundCompat	frogVariant	-
+net/minecraft/world/entity/AreaEffectCloud	setParticle	(Lnet/minecraft/core/particles/ParticleOptions;)V	EffectParticles1201	setCloudParticle	-
 net/minecraft/world/entity/AreaEffectCloud	setFixedColor	(I)V	RoundCompat	setFixedColor	-
 net/minecraft/world/item/crafting/SimpleCraftingRecipeSerializer	<init>	(Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyCraftingFactory;)V	RoundCompat	newCraftingSerializer	-
 net/minecraft/world/level/storage/loot/predicates/LootItemConditions	register	(Ljava/lang/String;Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyLootSerializer;)Lnet/minecraft/world/level/storage/loot/predicates/LootItemConditionType;	LootCompat	registerCondition	-
@@ -787,6 +803,7 @@ net/minecraft/SharedConstants	filterText	(Ljava/lang/String;)Ljava/lang/String;	
 net/minecraft/client/gui/screens/Screen	renderDirtBackground	(Lnet/minecraft/client/gui/GuiGraphics;)V	Round2Compat	renderDirtBackground
 net/minecraft/client/multiplayer/ClientAdvancements	getAdvancements	()Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyAdvancementList;	AdvancementCompat	clientList
 net/minecraft/advancements/AdvancementHolder	<init>	(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/advancements/AdvancementHolder;Lnet/minecraft/advancements/DisplayInfo;Lnet/minecraft/advancements/AdvancementRewards;Ljava/util/Map;[[Ljava/lang/String;Z)V	AdvancementCompat	newAdvancement
+net/minecraft/advancements/Advancement$Builder	<init>	(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/advancements/DisplayInfo;Lnet/minecraft/advancements/AdvancementRewards;Ljava/util/Map;[[Ljava/lang/String;Z)V	AdvancementJson1201	newBuilder
 net/minecraft/advancements/AdvancementHolder	getDisplay	()Lnet/minecraft/advancements/DisplayInfo;	AdvancementCompat	getDisplay
 net/minecraft/advancements/AdvancementHolder	getParent	()Lnet/minecraft/advancements/AdvancementHolder;	AdvancementCompat	getParent
 net/minecraft/advancements/AdvancementHolder	getCriteria	()Ljava/util/Map;	AdvancementCompat	getCriteria
@@ -844,7 +861,7 @@ net/minecraft/nbt/NbtAccounter	<init>	(J)V	Round4Compat	newNbtAccounter
 net/minecraft/network/protocol/game/ClientboundAddEntityPacket	<init>	(Lnet/minecraft/world/entity/Entity;I)V	Round4Compat	newAddEntityPacket
 net/minecraft/world/level/BaseSpawner	getOrCreateDisplayEntity	(Lnet/minecraft/world/level/Level;Lnet/minecraft/util/RandomSource;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/entity/Entity;	=args	0,2	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/entity/Entity;
 net/minecraft/world/item/CrossbowItem	getChargeDuration	(Lnet/minecraft/world/item/ItemStack;)I	Round4Compat	crossbowChargeDuration
-net/minecraft/world/effect/MobEffectInstance	isCurativeItem	(Lnet/minecraft/world/item/ItemStack;)Z	Round4Compat	isCurativeItem
+net/minecraft/world/effect/MobEffectInstance	isCurativeItem	(Lnet/minecraft/world/item/ItemStack;)Z	Cures1201	isCurative	-
 net/minecraft/world/level/block/LecternBlock	tryPlaceBook	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/item/ItemStack;)Z	Round4Compat	tryPlaceBook
 net/minecraft/world/item/Item	canApplyAtEnchantingTable	(Lnet/minecraft/world/item/ItemStack;Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;)Z	Round4Compat	itemCanApplyAtEnchantingTable
 net/minecraft/world/item/Item	canApplyAtEnchantingTable	(Lnet/minecraft/world/item/ItemStack;Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;)Z@special	Round4Compat	superCanApplyAtEnchantingTable	(Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;)Z
@@ -908,13 +925,17 @@ net/minecraft/client/gui/components/AbstractSelectionList	$set$x0	(I)V	ClientCom
 net/minecraft/client/gui/components/AbstractSelectionList	$set$x1	(I)V	ClientCompat	setListX1
 net/minecraft/client/gui/components/AbstractSelectionList	$set$y0	(I)V	ClientCompat	setListY0
 net/minecraft/client/gui/components/AbstractSelectionList	$set$y1	(I)V	ClientCompat	setListY1
+net/minecraft/client/gui/components/AbstractSelectionList	$get$width	()I	ClientCompat	listWidth
+net/minecraft/client/gui/components/AbstractSelectionList	$get$height	()I	ClientCompat	listScreenHeight
+net/minecraft/client/gui/components/AbstractSelectionList	$set$width	(I)V	ClientCompat	setListWidth
+net/minecraft/client/gui/components/AbstractSelectionList	$set$height	(I)V	ClientCompat	setListScreenHeight
 net/minecraft/advancements/CriterionTrigger	getId	()Lnet/minecraft/resources/ResourceLocation;	Round5Compat	triggerId
 net/minecraft/world/item/CreativeModeTab$Builder	backgroundSuffix	(Ljava/lang/String;)Lnet/minecraft/world/item/CreativeModeTab$Builder;	Round5Compat	tabBackgroundSuffix
 net/minecraft/world/entity/EntityType	<init>	(Lnet/minecraft/world/entity/EntityType$EntityFactory;Lnet/minecraft/world/entity/MobCategory;ZZZZLcom/google/common/collect/ImmutableSet;Lnet/minecraft/world/entity/EntityDimensions;IILnet/minecraft/world/flag/FeatureFlagSet;)V	=args	0,1,2,3,4,5,6,7,Round5Compat.spawnScale@7,8,9,10	(Lnet/minecraft/world/entity/EntityType$EntityFactory;Lnet/minecraft/world/entity/MobCategory;ZZZZLcom/google/common/collect/ImmutableSet;Lnet/minecraft/world/entity/EntityDimensions;FIILnet/minecraft/world/flag/FeatureFlagSet;)V
 net/minecraft/world/entity/EntityType	<init>	(Lnet/minecraft/world/entity/EntityType$EntityFactory;Lnet/minecraft/world/entity/MobCategory;ZZZZLcom/google/common/collect/ImmutableSet;Lnet/minecraft/world/entity/EntityDimensions;IILnet/minecraft/world/flag/FeatureFlagSet;Ljava/util/function/Predicate;Ljava/util/function/ToIntFunction;Ljava/util/function/ToIntFunction;Ljava/util/function/BiFunction;)V	=args	0,1,2,3,4,5,6,7,Round5Compat.spawnScale@7,8,9,10,11,12,13	(Lnet/minecraft/world/entity/EntityType$EntityFactory;Lnet/minecraft/world/entity/MobCategory;ZZZZLcom/google/common/collect/ImmutableSet;Lnet/minecraft/world/entity/EntityDimensions;FIILnet/minecraft/world/flag/FeatureFlagSet;Ljava/util/function/Predicate;Ljava/util/function/ToIntFunction;Ljava/util/function/ToIntFunction;)V
 net/minecraft/world/level/block/ChangeOverTimeBlock	applyChangeOverTime	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V	=	changeOverTime
 net/minecraft/world/level/block/WeatheringCopper	applyChangeOverTime	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V	=	changeOverTime
-net/minecraft/world/entity/projectile/ThrowableItemProjectile	getItemRaw	()Lnet/minecraft/world/item/ItemStack;	=	getItem
+net/minecraft/world/entity/projectile/ThrowableItemProjectile	getItemRaw	()Lnet/minecraft/world/item/ItemStack;	ThrownItems1201	rawItem
 net/minecraft/world/level/block/state/BlockBehaviour	getLootTable	()Lnet/minecraft/resources/ResourceLocation;	Round5Compat	blockLootTable
 net/minecraft/world/entity/Entity	changeDimension	(Lnet/minecraft/server/level/ServerLevel;)Lnet/minecraft/world/entity/Entity;	Round5Compat	changeDimension
 # a mob renderer's super call of 1.20.1 MobRenderer.shouldRender(mob, ...) (1.21.1: only EntityRenderer's, of any entity)
@@ -938,6 +959,14 @@ net/minecraft/advancements/critereon/ItemUsedOnLocationTrigger$TriggerInstance	i
 net/minecraft/advancements/critereon/ConsumeItemTrigger$TriggerInstance	usedItem	(Lnet/minecraft/advancements/critereon/ItemPredicate;)Lnet/minecraft/advancements/critereon/ConsumeItemTrigger$TriggerInstance;	Round6Compat	usedItem	-
 net/minecraft/advancements/CriterionTriggerInstance	getCriterion	()Lnet/minecraft/resources/ResourceLocation;	Round6Compat	criterionId
 net/minecraft/world/item/alchemy/PotionBrewing	isBrewablePotion	(Lnet/minecraft/world/item/alchemy/Potion;)Z	LegacyBrewing	isBrewablePotion	-
+# static in 1.20.1, instance methods of the same name and descriptor in 1.21.1 ("Expected static method")
+net/minecraft/world/item/alchemy/PotionBrewing	isIngredient	(Lnet/minecraft/world/item/ItemStack;)Z	LegacyBrewing	isIngredient	-
+net/minecraft/world/item/alchemy/PotionBrewing	isContainerIngredient	(Lnet/minecraft/world/item/ItemStack;)Z	LegacyBrewing	isContainerIngredient	-
+net/minecraft/world/item/alchemy/PotionBrewing	isPotionIngredient	(Lnet/minecraft/world/item/ItemStack;)Z	LegacyBrewing	isPotionIngredient	-
+net/minecraft/world/item/alchemy/PotionBrewing	hasMix	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z	LegacyBrewing	hasMix	-
+net/minecraft/world/item/alchemy/PotionBrewing	hasContainerMix	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z	LegacyBrewing	hasContainerMix	-
+net/minecraft/world/item/alchemy/PotionBrewing	hasPotionMix	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z	LegacyBrewing	hasPotionMix	-
+net/minecraft/world/item/alchemy/PotionBrewing	mix	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;	LegacyBrewing	mix	-
 net/minecraft/server/level/ServerLevel	addDuringPortalTeleport	(Lnet/minecraft/server/level/ServerPlayer;)V	Round6Compat	addDuringTeleport
 net/minecraft/server/level/ServerLevel	addDuringCommandTeleport	(Lnet/minecraft/server/level/ServerPlayer;)V	Round6Compat	addDuringTeleport
 net/minecraft/world/level/chunk/storage/RegionFileStorage	<init>	(Ljava/nio/file/Path;Z)V	=args	Round6Compat.regionInfo@0,0,1	(Lnet/minecraft/world/level/chunk/storage/RegionStorageInfo;Ljava/nio/file/Path;Z)V
@@ -949,6 +978,9 @@ net/minecraft/world/level/block/Block	appendHoverText	(Lnet/minecraft/world/item
 net/minecraft/Util	isBlank	(Ljava/lang/String;)Z	Round6Compat	isBlank	-
 net/minecraft/world/entity/decoration/Painting	storeVariant	(Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/Holder;)V	Round6Compat	storePaintingVariant	-
 net/minecraft/world/entity/Entity	$get$portalEntrancePos	()Lnet/minecraft/core/BlockPos;	Round6Compat	portalEntrancePos	-
+net/minecraft/world/item/ArmorItem	$get$defense	()I	Round6Compat	armorDefense	-
+net/minecraft/world/item/ArmorItem	$get$toughness	()F	Round6Compat	armorToughness	-
+net/minecraft/world/item/SwordItem	$get$attackDamage	()F	MiscCompat	swordDamage	-
 net/minecraft/world/item/ArmorItem	$get$knockbackResistance	()F	Round6Compat	armorKnockbackResistance	-
 # ArmorItem.defaultModifiers was the armour's modifier multimap (mods widen it and add their own attributes in the constructor); 1.21.1 holds a supplier
 net/minecraft/world/item/ArmorItem	$get$defaultModifiers	()Lcom/google/common/collect/Multimap;	Round6Compat	armorDefaultModifiers	(Ljava/lang/Object;)Lcom/google/common/collect/Multimap;
@@ -982,6 +1014,8 @@ net/minecraft/world/level/block/AbstractCauldronBlock	<init>	(Lnet/minecraft/wor
 net/minecraft/world/level/block/LayeredCauldronBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;Ljava/util/function/Predicate;Ljava/util/Map;)V	=args	Round6Compat.fillingPrecipitation@1,Round6Compat.interactionMap@2,0	(Lnet/minecraft/world/level/biome/Biome$Precipitation;Lnet/minecraft/core/cauldron/CauldronInteraction$InteractionMap;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V
 net/minecraft/world/entity/EquipmentSlot	byTypeAndIndex	(Lnet/minecraft/world/entity/EquipmentSlot$Type;I)Lnet/minecraft/world/entity/EquipmentSlot;	Round6Compat	slotByTypeAndIndex	-
 net/minecraft/world/entity/EquipmentSlot	values	()[Lnet/minecraft/world/entity/EquipmentSlot;	Round6Compat	legacyEquipmentSlots	-
+# 1.21's animal armour is an Equipable of the new BODY slot: a switch over the six slots of 1.20.1 without a default throws there
+net/minecraft/world/item/Equipable	getEquipmentSlot	()Lnet/minecraft/world/entity/EquipmentSlot;	Round6Compat	legacyEquipmentSlot	-
 net/minecraft/world/item/trading/MerchantOffer	<init>	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;IIIF)V	Round6Compat	newOffer
 net/minecraft/world/item/trading/MerchantOffer	<init>	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;IIIFI)V	Round6Compat	newOffer
 net/minecraft/world/entity/MobCategory	byName	(Ljava/lang/String;)Lnet/minecraft/world/entity/MobCategory;	Round6Compat	mobCategoryByName
@@ -989,8 +1023,9 @@ net/minecraft/world/food/FoodData	eat	(Lnet/minecraft/world/item/Item;Lnet/minec
 net/minecraft/resources/ResourceLocation	of	(Ljava/lang/String;C)Lnet/minecraft/resources/ResourceLocation;	Round6Compat	locationOf
 net/minecraft/world/entity/animal/horse/Horse	getArmor	()Lnet/minecraft/world/item/ItemStack;	Round6Compat	horseArmor
 net/minecraft/world/item/CrossbowItem	setCharged	(Lnet/minecraft/world/item/ItemStack;Z)V	Round6Compat	setCrossbowCharged	-
-net/minecraft/world/effect/MobEffectInstance	getCurativeItems	()Ljava/util/List;	Round6Compat	curativeItems	(Ljava/lang/Object;)Ljava/util/List;
-net/minecraft/world/effect/MobEffect	getCurativeItems	()Ljava/util/List;	Round6Compat	curativeItems	(Ljava/lang/Object;)Ljava/util/List;
+net/minecraft/world/effect/MobEffectInstance	getCurativeItems	()Ljava/util/List;	Cures1201	items	-
+net/minecraft/world/effect/MobEffect	getCurativeItems	()Ljava/util/List;@virtual	Cures1201	ofEffect	-
+net/minecraft/world/effect/MobEffect	getCurativeItems	()Ljava/util/List;@special	Cures1201	milk	-
 net/minecraft/world/entity/projectile/Arrow	setEffectsFromItem	(Lnet/minecraft/world/item/ItemStack;)V	Round6Compat	arrowEffectsFromItem
 net/minecraft/world/level/block/ChiseledBookShelfBlock	getHitSlot	(Lnet/minecraft/world/phys/Vec2;)I	Round6Compat	bookshelfHitSlot	-
 net/minecraft/world/item/trading/MerchantOffers	<init>	(Lnet/minecraft/nbt/CompoundTag;)V	Round6Compat	merchantOffersFromTag	-
@@ -1019,12 +1054,16 @@ net/minecraft/world/item/SwordItem	getDamage	()F	MiscCompat	swordDamage	-
 net/minecraft/world/level/block/AttachedStemBlock	<init>	(Lnet/minecraft/world/level/block/Block;Ljava/util/function/Supplier;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	=args	MiscCompat.stemOfFruitKey@0,MiscCompat.stemFruitKey@0,MiscCompat.stemSeedKey@1,2;MiscCompat.stemSeedLater@1	(Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V
 net/minecraft/world/item/DiggerItem	getAttackDamage	()F	MiscCompat	diggerDamage	-
 net/minecraft/world/level/block/Blocks	woodenButton	(Lnet/minecraft/world/level/block/state/properties/BlockSetType;[Lnet/minecraft/world/flag/FeatureFlag;)Lnet/minecraft/world/level/block/ButtonBlock;	Round5Compat	woodenButton	-
+# 1.20.1's own flower pot factory took the feature flags and answered the pot
+net/minecraft/world/level/block/Blocks	flowerPot	(Lnet/minecraft/world/level/block/Block;[Lnet/minecraft/world/flag/FeatureFlag;)Lnet/minecraft/world/level/block/FlowerPotBlock;	Round5Compat	flowerPot	-
 net/minecraft/world/food/FoodProperties	isFastFood	()Z	MiscCompat	isFastFood	-
 # FoodProperties fields mods widened and wrote in place (a vanilla food at common setup): the record is copied into the items' default components
 net/minecraft/world/food/FoodProperties	$set$fastFood	(Z)V	LegacyFoodFields	setFastFood	-
 net/minecraft/world/food/FoodProperties	$get$fastFood	()Z	LegacyFoodFields	fastFood	-
 net/minecraft/world/food/FoodProperties	$set$saturationModifier	(F)V	LegacyFoodFields	setSaturationModifier	-
 net/minecraft/world/food/FoodProperties	$get$saturationModifier	()F	LegacyFoodFields	saturationModifier	-
+# 1.20.1's getter answered the modifier (FoodData.eat adds nutrition * modifier * 2); saturation() is that finished amount
+net/minecraft/world/food/FoodProperties	getSaturationModifier	()F	LegacyFoodFields	saturationModifier	-
 net/neoforged/neoforge/client/event/EntityRenderersEvent$AddLayers	getSkins	()Ljava/util/Set;	ClientCompat	getSkins	-
 net/minecraft/client/renderer/entity/EntityRenderDispatcher	getSkinMap	()Ljava/util/Map;	ClientCompat	getSkinMap	-
 # model locations: legacy ResourceLocation subclass <-> 1.21.1 record (ModelLocationCompat)
@@ -1059,6 +1098,9 @@ net/minecraft/world/item/ArmorItem	getArmorTexture	(Lnet/minecraft/world/item/It
 net/minecraft/world/item/Item	getArmorTexture	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/EquipmentSlot;Ljava/lang/String;)Ljava/lang/String;@special	Round7ClientCompat	itemArmorTextureSuper
 net/minecraft/world/item/ArmorItem	getArmorTexture	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/EquipmentSlot;Ljava/lang/String;)Ljava/lang/String;	Round7ClientCompat	itemArmorTexture	(Lnet/minecraft/world/item/Item;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/EquipmentSlot;Ljava/lang/String;)Ljava/lang/String;
 net/minecraft/world/item/Item	getArmorTexture	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/EquipmentSlot;Ljava/lang/String;)Ljava/lang/String;	Round7ClientCompat	itemArmorTexture
+# the same through IForgeItem or a mod interface that extends it
+net/neoforged/neoforge/common/extensions/IItemExtension	getArmorTexture	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/EquipmentSlot;Ljava/lang/String;)Ljava/lang/String;	Round7ClientCompat	extensionArmorTexture	(Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/EquipmentSlot;Ljava/lang/String;)Ljava/lang/String;
+net/neoforged/neoforge/common/extensions/IItemExtension	getArmorTexture	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/EquipmentSlot;Ljava/lang/String;)Ljava/lang/String;@special	Round7ClientCompat	extensionArmorTextureDefault	(Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/EquipmentSlot;Ljava/lang/String;)Ljava/lang/String;
 net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	getArmorResource	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/EquipmentSlot;Ljava/lang/String;)Lnet/minecraft/resources/ResourceLocation;	Round7ClientCompat	armorResource	(Ljava/lang/Object;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/EquipmentSlot;Ljava/lang/String;)Lnet/minecraft/resources/ResourceLocation;
 net/minecraft/client/Camera	move	(DDD)V	Round7ClientCompat	cameraMove
 net/minecraft/client/model/BookModel	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V	Round7ClientCompat	bookRender
@@ -1081,9 +1123,6 @@ net/neoforged/neoforge/common/conditions/OrCondition	<init>	([Lnet/neoforged/neo
 net/neoforged/neoforge/common/conditions/AndCondition	<init>	([Lnet/neoforged/neoforge/common/conditions/ICondition;)V	=args	Round8Compat.conditions@0	(Ljava/util/List;)V
 net/neoforged/neoforge/common/util/BlockSnapshot	restore	(ZZ)Z	Round8Compat	restoreSnapshot
 net/neoforged/neoforge/event/entity/living/FinalizeSpawnEvent	getSpawnTag	()Lnet/minecraft/nbt/CompoundTag;	Round8Compat	spawnTag
-net/neoforged/neoforge/event/entity/player/ItemEntityPickupEvent$Post	getEntity	()Lnet/minecraft/world/entity/player/Player;	=	getPlayer
-net/neoforged/neoforge/event/entity/player/ItemEntityPickupEvent$Post	getStack	()Lnet/minecraft/world/item/ItemStack;	=	getOriginalStack
-net/neoforged/neoforge/event/entity/player/ItemEntityPickupEvent$Post	getOriginalEntity	()Lnet/minecraft/world/entity/item/ItemEntity;	=	getItemEntity
 net/minecraft/world/effect/MobEffectInstance	<init>	(Lnet/minecraft/world/effect/MobEffect;IIZZZLnet/minecraft/world/effect/MobEffectInstance;)V	Round8Compat	newEffectHidden
 net/minecraft/world/effect/MobEffectInstance	<init>	(Lnet/minecraft/world/effect/MobEffect;IIZZZLnet/minecraft/world/effect/MobEffectInstance;Ljava/util/Optional;)V	Round8Compat	newEffectFactor
 net/minecraft/world/item/crafting/RecipeManager	<init>	()V	Round8Compat	newRecipeManager	()Lnet/minecraft/world/item/crafting/RecipeManager;
@@ -1226,6 +1265,8 @@ net/minecraft/server/packs/resources/ResourceManager	getResourceStack	(Lnet/mine
 net/minecraft/core/WritableRegistry	registerMapping	(ILnet/minecraft/resources/ResourceKey;Ljava/lang/Object;Lcom/mojang/serialization/Lifecycle;)Lnet/minecraft/core/Holder$Reference;	Round11Compat	registerMapping	(Lnet/minecraft/core/WritableRegistry;ILnet/minecraft/resources/ResourceKey;Ljava/lang/Object;Lcom/mojang/serialization/Lifecycle;)Lnet/minecraft/core/Holder$Reference;
 net/minecraft/core/MappedRegistry	registerMapping	(ILnet/minecraft/resources/ResourceKey;Ljava/lang/Object;Lcom/mojang/serialization/Lifecycle;)Lnet/minecraft/core/Holder$Reference;	Round11Compat	registerMapping	(Lnet/minecraft/core/WritableRegistry;ILnet/minecraft/resources/ResourceKey;Ljava/lang/Object;Lcom/mojang/serialization/Lifecycle;)Lnet/minecraft/core/Holder$Reference;
 net/minecraft/Util$OS	openUrl	(Ljava/net/URL;)V	Round11Compat	openUrl	-
+# TagLoader.directory up to 1.20.6 ("tags/items"; 1.21 made the folders singular), read by accessor mixins that name script events after it
+net/minecraft/tags/TagLoader	$get$directory	()Ljava/lang/String;	Round11Compat	tagLoaderDirectory	-
 net/minecraft/tags/TagManager	getTagDir	(Lnet/minecraft/resources/ResourceKey;)Ljava/lang/String;	Round11Compat	tagDir	-
 net/minecraft/world/item/BlockItem	updateState	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/properties/Property;Ljava/lang/String;)Lnet/minecraft/world/level/block/state/BlockState;	Round11Compat	blockItemUpdateState	-
 net/minecraft/world/level/portal/PortalForcer	findPortalAround	(Lnet/minecraft/core/BlockPos;ZLnet/minecraft/world/level/border/WorldBorder;)Ljava/util/Optional;	Round11Compat	findPortalAround	-
@@ -1270,7 +1311,7 @@ net/minecraft/server/level/ServerChunkCache	getChunkFuture	(IILnet/minecraft/wor
 net/minecraft/client/renderer/blockentity/BeaconRenderer	renderBeaconBeam	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/resources/ResourceLocation;FFJII[FFF)V	Round11ClientCompat	beaconBeam	-
 net/minecraft/advancements/critereon/StatePropertiesPredicate$Builder	build	()Lnet/minecraft/advancements/critereon/StatePropertiesPredicate;	Round11Compat	statePropertiesBuild	-
 net/minecraft/advancements/critereon/BlockPredicate$Builder	setProperties	(Lnet/minecraft/advancements/critereon/StatePropertiesPredicate;)Lnet/minecraft/advancements/critereon/BlockPredicate$Builder;	Round11Compat	blockPredicateProperties	-
-net/minecraft/world/effect/MobEffectInstance	setCurativeItems	(Ljava/util/List;)V	Round11Compat	setCurativeItems	-
+net/minecraft/world/effect/MobEffectInstance	setCurativeItems	(Ljava/util/List;)V	Cures1201	set	-
 net/minecraft/world/level/block/entity/RandomizableContainerBlockEntity	$get$lootTable	()Lnet/minecraft/resources/ResourceLocation;	Round11Compat	containerLootTable	-
 net/minecraft/world/level/block/entity/RandomizableContainerBlockEntity	$set$lootTable	(Lnet/minecraft/resources/ResourceLocation;)V	Round11Compat	setContainerLootTable	-
 net/minecraft/network/syncher/SynchedEntityData$DataValue	write	(Lnet/minecraft/network/FriendlyByteBuf;)V	Round11Compat	dataValueWrite	-
@@ -1314,7 +1355,7 @@ net/minecraft/client/renderer/entity/EntityRenderer	renderNameTag	(Lnet/minecraf
 net/minecraft/world/entity/Mob	populateDefaultEquipmentEnchantments	(Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/DifficultyInstance;)V	=args	Round12Compat.levelAccessor@this:net/minecraft/world/entity/Mob,0,1	(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/DifficultyInstance;)V
 net/minecraft/world/entity/LivingEntity	dropAllDeathLoot	(Lnet/minecraft/world/damagesource/DamageSource;)V	=args	Round12Compat.serverLevel@this:net/minecraft/world/entity/LivingEntity,0	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;)V
 net/minecraft/server/level/ServerPlayer	$get$latency	()I	Round12Compat	playerLatency
-net/minecraft/client/gui/components/AbstractSelectionList	renderBackground	(Lnet/minecraft/client/gui/GuiGraphics;)V	=	renderListBackground
+net/minecraft/client/gui/components/AbstractSelectionList	renderBackground	(Lnet/minecraft/client/gui/GuiGraphics;)V	Round12ClientCompat	listBackgroundHook	(Lnet/minecraft/client/gui/components/AbstractSelectionList;Lnet/minecraft/client/gui/GuiGraphics;)V
 net/minecraft/client/gui/components/AbstractSelectionList	setRenderBackground	(Z)V	Round12ClientCompat	setRenderBackground
 net/minecraft/client/gui/components/AbstractSelectionList	setRenderSelection	(Z)V	Round12ClientCompat	setRenderSelection
 net/minecraft/client/gui/components/AbstractSelectionList	setRenderTopAndBottom	(Z)V	Round12ClientCompat	setRenderTopAndBottom
@@ -1345,8 +1386,8 @@ net/minecraft/commands/arguments/item/ItemInput	<init>	(Lnet/minecraft/core/Hold
 net/minecraft/client/renderer/PostChain	<init>	(Lnet/minecraft/client/renderer/texture/TextureManager;Lnet/minecraft/server/packs/resources/ResourceManager;Lcom/mojang/blaze3d/pipeline/RenderTarget;Lnet/minecraft/resources/ResourceLocation;)V	=	-	(Lnet/minecraft/client/renderer/texture/TextureManager;Lnet/minecraft/server/packs/resources/ResourceProvider;Lcom/mojang/blaze3d/pipeline/RenderTarget;Lnet/minecraft/resources/ResourceLocation;)V
 net/minecraft/client/renderer/PostChain	addPass	(Ljava/lang/String;Lcom/mojang/blaze3d/pipeline/RenderTarget;Lcom/mojang/blaze3d/pipeline/RenderTarget;)Lnet/minecraft/client/renderer/PostPass;	=args	0,1,2,false	(Ljava/lang/String;Lcom/mojang/blaze3d/pipeline/RenderTarget;Lcom/mojang/blaze3d/pipeline/RenderTarget;Z)Lnet/minecraft/client/renderer/PostPass;
 # --- round 14: connection/world-open calls, ingredient classes, particle sprite
-net/minecraft/client/Minecraft	clearLevel	()V	ConnectionCompat	clearLevel	-
-net/minecraft/client/Minecraft	clearLevel	(Lnet/minecraft/client/gui/screens/Screen;)V	=	clearClientLevel
+net/minecraft/client/Minecraft	clearLevel	()V	=	disconnect
+net/minecraft/client/Minecraft	clearLevel	(Lnet/minecraft/client/gui/screens/Screen;)V	=	disconnect
 net/minecraft/client/Minecraft	is64Bit	()Z	ConnectionCompat	is64Bit	-
 net/minecraft/client/Minecraft	setConnectedToRealms	(Z)V	ConnectionCompat	setConnectedToRealms	-
 net/minecraft/client/User	getUuid	()Ljava/lang/String;	ConnectionCompat	getUuid	-
@@ -1374,6 +1415,8 @@ net/minecraft/world/level/block/FlowerBlock	getSuspiciousEffect	()Lnet/minecraft
 net/minecraft/world/level/block/FlowerBlock	getEffectDuration	()I	GameObjectCompat	flowerEffectDuration	-
 net/minecraft/world/level/block/FungusBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/block/Block;)V	=args	1,2,0	(Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V
 net/minecraft/world/Container	stillValidBlockEntity	(Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/entity/player/Player;I)Z	GameObjectCompat	stillValidBlockEntity	-
+net/minecraft/world/Container	stillValidBlockEntity	(Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/entity/player/Player;)Z	GameObjectCompat	stillValidBlockEntity	(Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/entity/player/Player;)Z
+net/minecraft/world/inventory/AbstractContainerMenu	stillValid	(Lnet/minecraft/world/inventory/ContainerLevelAccess;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/block/Block;)Z	MenuDistance1201	stillValid	(Lnet/minecraft/world/inventory/ContainerLevelAccess;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/block/Block;)Z
 net/minecraft/world/entity/monster/Shulker	getProgressAabb	(Lnet/minecraft/core/Direction;F)Lnet/minecraft/world/phys/AABB;	GameObjectCompat	shulkerProgressAabb	-
 net/minecraft/world/entity/monster/Shulker	getProgressDeltaAabb	(Lnet/minecraft/core/Direction;FF)Lnet/minecraft/world/phys/AABB;	GameObjectCompat	shulkerProgressDeltaAabb	-
 net/minecraft/world/level/block/Block	isBed	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;)Z	GameObjectCompat	isBed	-
@@ -1387,6 +1430,8 @@ com/mojang/blaze3d/vertex/BufferUploader	drawWithShader	(Lcom/mojang/blaze3d/ver
 com/mojang/blaze3d/vertex/BufferUploader	draw	(Lcom/mojang/blaze3d/vertex/MeshData;)V	MixinTargetCompat	upload
 # RenderedBuffer.indexBuffer(): an empty buffer for a mesh on the shared sequential index (1.21.1's MeshData answers null)
 com/mojang/blaze3d/vertex/MeshData	indexBuffer	()Ljava/nio/ByteBuffer;	MixinTargetCompat	meshIndexBuffer	-
+# RenderedBuffer.vertexBuffer(): a mod may keep the slice and drop the mesh and its builder, whose memory must stay then
+com/mojang/blaze3d/vertex/MeshData	vertexBuffer	()Ljava/nio/ByteBuffer;	MixinTargetCompat	meshVertexBuffer	-
 # RenderedBuffer.DrawState.sequentialIndex(): the mesh carries no indices of its own (1.21.1: its quads were never sorted)
 com/mojang/blaze3d/vertex/MeshData$DrawState	sequentialIndex	()Z	MixinTargetCompat	sequentialIndex
 # --- round 15 client: gui/blaze3d members that changed shape (helpers in Round15ClientCompat)
@@ -1422,6 +1467,8 @@ net/minecraft/client/gui/screens/TitleScreen	$get$panorama	()Lnet/minecraft/clie
 net/minecraft/client/gui/screens/DisconnectedScreen	$get$reason	()Lnet/minecraft/network/chat/Component;	Round15ClientCompat	disconnectedReason	-
 net/minecraft/client/renderer/block/model/BlockElementFace	getFaceData	()Lnet/neoforged/neoforge/client/model/ExtraFaceData;	=	faceData
 net/minecraft/client/renderer/LevelRenderer	countRenderedChunks	()I	=	countRenderedSections
+# 1.18 to 1.20.1 renderChunkLayer(type, pose, x, y, z, projection), called by a hook that wraps the drawing of a layer: 1.21.1 takes the pose as a matrix
+net/minecraft/client/renderer/LevelRenderer	renderChunkLayer	(Lnet/minecraft/client/renderer/RenderType;Lcom/mojang/blaze3d/vertex/PoseStack;DDDLorg/joml/Matrix4f;)V	ClientCompat	renderChunkLayer	-
 net/minecraft/client/renderer/LevelRenderer	getChunkRenderDispatcher	()Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher;	=	getSectionRenderDispatcher
 # --- round 15 client batch 2: widgets, layouts, shaders
 net/minecraft/client/gui/components/StateSwitchingButton	initTextureValues	(IIIILnet/minecraft/resources/ResourceLocation;)V	Round15ClientCompat	initTextureValues	-
@@ -1448,7 +1495,8 @@ net/minecraft/world/level/block/DispenserBlock	getDispenseMethod	(Lnet/minecraft
 net/minecraft/commands/CommandBuildContext	holderLookup	(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/core/HolderLookup;	=	lookupOrThrow	(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/core/HolderLookup$RegistryLookup;
 net/minecraft/world/entity/vehicle/AbstractMinecart	createMinecart	(Lnet/minecraft/world/level/Level;DDDLnet/minecraft/world/entity/vehicle/AbstractMinecart$Type;)Lnet/minecraft/world/entity/vehicle/AbstractMinecart;	Round15CommonCompat	createMinecart	-
 # --- failure classes (hard ATM 9 jars): eye height, portal members, chunk holder, throwable gravity, single-item recipe factory (Round16Compat)
-net/minecraft/world/entity/Entity	getStandingEyeHeight	(Lnet/minecraft/world/entity/Pose;Lnet/minecraft/world/entity/EntityDimensions;)F	Round16Compat	standingEyeHeight
+net/minecraft/world/entity/Entity	getStandingEyeHeight	(Lnet/minecraft/world/entity/Pose;Lnet/minecraft/world/entity/EntityDimensions;)F@special	OldBody1201	superStandingEyeHeight
+net/minecraft/world/entity/Entity	getStandingEyeHeight	(Lnet/minecraft/world/entity/Pose;Lnet/minecraft/world/entity/EntityDimensions;)F	OldBody1201	standingEyeHeight
 net/minecraft/world/entity/Entity	handleInsidePortal	(Lnet/minecraft/core/BlockPos;)V	Round16Compat	handleInsidePortal
 net/minecraft/world/entity/Entity	handleInsidePortal	(Lnet/minecraft/core/BlockPos;)V@special	Round16Compat	superHandleInsidePortal	(Ljava/lang/Object;Lnet/minecraft/core/BlockPos;)V
 net/minecraft/world/entity/Entity	handleNetherPortal	()V	=	handlePortal
@@ -1558,18 +1606,20 @@ net/minecraft/server/packs/metadata/pack/PackMetadataSection	getPackFormat	(Lnet
 # gap1201_derive round (2 jars each): Minecraft.isConnectedToRealms() is ServerData.isRealm(); SmallFireball(Level,x,y,z,dx,dy,dz) took the movement as three doubles
 net/minecraft/client/Minecraft	isConnectedToRealms	()Z	ApiCompatClient	isConnectedToRealms	-
 net/minecraft/world/entity/projectile/SmallFireball	<init>	(Lnet/minecraft/world/level/Level;DDDDDD)V	=args	0,1,2,3,RoundCompat.vec3@4+5+6	(Lnet/minecraft/world/level/Level;DDDLnet/minecraft/world/phys/Vec3;)V
-net/minecraft/world/entity/Entity	getEyeHeightAccess	(Lnet/minecraft/world/entity/Pose;Lnet/minecraft/world/entity/EntityDimensions;)F	Round16Compat	standingEyeHeight
+net/minecraft/world/entity/Entity	getEyeHeightAccess	(Lnet/minecraft/world/entity/Pose;Lnet/minecraft/world/entity/EntityDimensions;)F	OldBody1201	eyeHeight
 # Forge 1.20.1 let mods add entity data serializers to the vanilla id map; NeoForge 1.21.1 throws for any caller but EntityDataSerializers itself
 net/minecraft/network/syncher/EntityDataSerializers	registerSerializer	(Lnet/minecraft/network/syncher/EntityDataSerializer;)V	MiscCompat	registerEntityDataSerializer	-
 # 1.20.1 block/fluid states held their values in an ImmutableMap; 1.21.1 takes a Reference2ObjectArrayMap (custom state classes, StateDefinition factories)
 net/minecraft/world/level/block/state/BlockState	<init>	(Lnet/minecraft/world/level/block/Block;Lcom/google/common/collect/ImmutableMap;Lcom/mojang/serialization/MapCodec;)V	=args	0,MiscCompat.stateValueMap@1,2	(Lnet/minecraft/world/level/block/Block;Lit/unimi/dsi/fastutil/objects/Reference2ObjectArrayMap;Lcom/mojang/serialization/MapCodec;)V
 net/minecraft/world/level/material/FluidState	<init>	(Lnet/minecraft/world/level/material/Fluid;Lcom/google/common/collect/ImmutableMap;Lcom/mojang/serialization/MapCodec;)V	=args	0,MiscCompat.stateValueMap@1,2	(Lnet/minecraft/world/level/material/Fluid;Lit/unimi/dsi/fastutil/objects/Reference2ObjectArrayMap;Lcom/mojang/serialization/MapCodec;)V
 net/minecraft/world/level/block/state/StateHolder	<init>	(Ljava/lang/Object;Lcom/google/common/collect/ImmutableMap;Lcom/mojang/serialization/MapCodec;)V	=args	0,MiscCompat.stateValueMap@1,2	(Ljava/lang/Object;Lit/unimi/dsi/fastutil/objects/Reference2ObjectArrayMap;Lcom/mojang/serialization/MapCodec;)V
+# a mod that builds block states itself calls the factory (Statement, nested in AutoSlabs)
+net/minecraft/world/level/block/state/StateDefinition$Factory	create	(Ljava/lang/Object;Lcom/google/common/collect/ImmutableMap;Lcom/mojang/serialization/MapCodec;)Ljava/lang/Object;	=args	0,MiscCompat.stateValueMap@1,2	(Ljava/lang/Object;Lit/unimi/dsi/fastutil/objects/Reference2ObjectArrayMap;Lcom/mojang/serialization/MapCodec;)Ljava/lang/Object;
 net/minecraft/world/level/block/state/StateHolder	getValues	()Lcom/google/common/collect/ImmutableMap;	EntityCompat	holderValues	-
-# ItemAttributeModifierEvent: 1.20.1 read and removed modifiers by Attribute (the event is per stack now; the main hand, as attrEventAdd)
-net/neoforged/neoforge/event/ItemAttributeModifierEvent	getModifiers	()Lcom/google/common/collect/Multimap;	EntityCompat	attrEventModifiers	-
-net/neoforged/neoforge/event/ItemAttributeModifierEvent	removeModifier	(Lnet/minecraft/world/entity/ai/attributes/Attribute;Lnet/minecraft/world/entity/ai/attributes/AttributeModifier;)Z	EntityCompat	attrEventRemove	-
-net/neoforged/neoforge/event/ItemAttributeModifierEvent	removeAttribute	(Lnet/minecraft/world/entity/ai/attributes/Attribute;)Ljava/util/Collection;	EntityCompat	attrEventRemoveAll	-
+# the table of all states is keyed by the state's values, which hash differently in 1.21.1 (Mixin1201.REKEYED_METHODS: a mixin's call of its shadow too)
+net/minecraft/world/level/block/state/StateHolder	populateNeighbours	(Ljava/util/Map;)V	MiscCompat	populateNeighbours	-
+net/minecraft/world/level/block/state/StateHolder	$get$values	()Lcom/google/common/collect/ImmutableMap;	EntityCompat	holderValues	-
+net/minecraft/world/level/block/state/StateHolder	$set$values	(Lcom/google/common/collect/ImmutableMap;)V	EntityCompat	setHolderValues	-
 # LocationPredicate.Builder.setBlock took a built BlockPredicate (1.21.1: a BlockPredicate.Builder)
 net/minecraft/advancements/critereon/LocationPredicate$Builder	setBlock	(Lnet/minecraft/advancements/critereon/BlockPredicate;)Lnet/minecraft/advancements/critereon/LocationPredicate$Builder;	MiscCompat	locationSetBlock	-
 # AbstractPackResources(name, isBuiltin): the pack is described by a PackLocationInfo now (mod pack resource classes call this super constructor)
@@ -1661,7 +1711,7 @@ net/minecraft/advancements/critereon/ItemUsedOnLocationTrigger$TriggerInstance	<
 net/minecraft/client/gui/components/AbstractWidget	renderTexture	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/resources/ResourceLocation;IIIIIIIII)V	Round7ClientCompat	widgetRenderTexture
 net/minecraft/world/item/alchemy/PotionBrewing	<init>	()V	LegacyBrewing	newBrewing	-
 # 1.20.1's StrayClothingLayer (1.21.1: SkeletonClothingLayer with the stray's layer and overlay texture)
-net/minecraft/client/renderer/entity/layers/StrayClothingLayer	<init>	(Lnet/minecraft/client/renderer/entity/RenderLayerParent;Lnet/minecraft/client/model/geom/EntityModelSet;)V	Round8ClientCompat	strayClothingLayer	(Lnet/minecraft/client/renderer/entity/RenderLayerParent;Lnet/minecraft/client/model/geom/EntityModelSet;)Lnet/minecraft/client/renderer/entity/layers/RenderLayer;
+net/minecraft/client/renderer/entity/layers/SkeletonClothingLayer	<init>	(Lnet/minecraft/client/renderer/entity/RenderLayerParent;Lnet/minecraft/client/model/geom/EntityModelSet;)V	Round8ClientCompat	strayClothingLayer	(Lnet/minecraft/client/renderer/entity/RenderLayerParent;Lnet/minecraft/client/model/geom/EntityModelSet;)Lnet/minecraft/client/renderer/entity/layers/SkeletonClothingLayer;
 # Player.awardRecipes/resetRecipes(Collection<Recipe>) of 1.20.1: 1.21.1 takes RecipeHolders (same erased descriptor)
 net/minecraft/world/entity/player/Player	awardRecipes	(Ljava/util/Collection;)I	RecipeCompat	awardRecipes	-
 net/minecraft/world/entity/player/Player	resetRecipes	(Ljava/util/Collection;)I	RecipeCompat	resetRecipes	-
@@ -1673,8 +1723,8 @@ net/minecraft/client/particle/ParticleEngine	register	(Lnet/minecraft/core/parti
 net/minecraft/client/particle/ParticleEngine	register	(Lnet/minecraft/core/particles/ParticleType;Lnet/minecraft/client/particle/ParticleEngine$SpriteParticleRegistration;)V	ClientCompat	registerParticle	-
 # --- audit package 'item and entity hooks': super calls of the bridged hooks must not dispatch back into the override
 net/minecraft/world/entity/LivingEntity	getMobType	()Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMobType;@special	MiscCompat	superMobType	-
-net/minecraft/world/entity/Entity	getMyRidingOffset	()D@special	MiscCompat	superMyRidingOffset	-
-net/minecraft/world/entity/Entity	getPassengersRidingOffset	()D@special	EntityCompat	superPassengersRidingOffset
+net/minecraft/world/entity/Entity	getMyRidingOffset	()D@special	OldBody1201	superMyRidingOffset
+net/minecraft/world/entity/Entity	getPassengersRidingOffset	()D@special	OldBody1201	superPassengersRidingOffset
 net/minecraft/world/entity/Mob	canBeLeashed	(Lnet/minecraft/world/entity/player/Player;)Z	OverrideHooks1201	canBeLeashed
 net/minecraft/world/entity/Mob	canBeLeashed	(Lnet/minecraft/world/entity/player/Player;)Z@special	OverrideHooks1201	superCanBeLeashed
 net/neoforged/neoforge/event/EventHooks	canEntityDespawn	(Lnet/minecraft/world/entity/Mob;Lnet/minecraft/world/level/ServerLevelAccessor;)Llegacyconnector/v1_20_1/net/minecraftforge/eventbus/api/Event$Result;	RoundCompat	canEntityDespawn	-
@@ -1763,6 +1813,11 @@ net/minecraft/advancements/AdvancementHolder	$set$requirements	([[Ljava/lang/Str
 java/lang/System	exit	(I)V	org/kylebeep/legacyconnector/compat/jdk/JdkCompat	exit	-
 java/lang/Runtime	exit	(I)V	org/kylebeep/legacyconnector/compat/jdk/JdkCompat	exit	-
 java/lang/Runtime	halt	(I)V	org/kylebeep/legacyconnector/compat/jdk/JdkCompat	halt	-
+# Java 8 had a JavaScript engine (Nashorn); the game ships it as a library a mod's manager does not find (as JavaCompatRedirects for the shim versions)
+javax/script/ScriptEngineManager	getEngineByName	(Ljava/lang/String;)Ljavax/script/ScriptEngine;	org/kylebeep/legacyconnector/compat/jdk/ScriptEngineCompat	getEngineByName	(Ljavax/script/ScriptEngineManager;Ljava/lang/String;)Ljavax/script/ScriptEngine;
+javax/script/ScriptEngineManager	getEngineByExtension	(Ljava/lang/String;)Ljavax/script/ScriptEngine;	org/kylebeep/legacyconnector/compat/jdk/ScriptEngineCompat	getEngineByExtension	(Ljavax/script/ScriptEngineManager;Ljava/lang/String;)Ljavax/script/ScriptEngine;
+javax/script/ScriptEngineManager	getEngineByMimeType	(Ljava/lang/String;)Ljavax/script/ScriptEngine;	org/kylebeep/legacyconnector/compat/jdk/ScriptEngineCompat	getEngineByMimeType	(Ljavax/script/ScriptEngineManager;Ljava/lang/String;)Ljavax/script/ScriptEngine;
+javax/script/ScriptEngineManager	getEngineFactories	()Ljava/util/List;	org/kylebeep/legacyconnector/compat/jdk/ScriptEngineCompat	getEngineFactories	(Ljavax/script/ScriptEngineManager;)Ljava/util/List;
 # Direct LWJGL3 / GlStateManager shader uploads from 1.16.5-1.20.1 mods: translate legacy GLSL 1.10/1.20/1.30 to GLSL 1.50 for Core Profile drivers
 org/lwjgl/opengl/GL20	glShaderSource	(ILjava/lang/CharSequence;)V	ShaderCompat1201	glShaderSource	-
 org/lwjgl/opengl/GL20	glShaderSource	(I[Ljava/lang/CharSequence;)V	ShaderCompat1201	glShaderSource	-
@@ -1972,9 +2027,11 @@ net/minecraft/network/chat/Component	translatableWithFallback	(Ljava/lang/String
 # the chest vehicle save methods are ContainerEntity's: a mod boat implementing it directly (not through ChestBoat) reaches these
 net/minecraft/world/entity/vehicle/ContainerEntity	addChestVehicleSaveData	(Lnet/minecraft/nbt/CompoundTag;)V	Members1201Compat	addChestVehicleSaveData	(Lnet/minecraft/world/entity/vehicle/ContainerEntity;Lnet/minecraft/nbt/CompoundTag;)V
 net/minecraft/world/entity/vehicle/ContainerEntity	readChestVehicleSaveData	(Lnet/minecraft/nbt/CompoundTag;)V	Members1201Compat	readChestVehicleSaveData	(Lnet/minecraft/world/entity/vehicle/ContainerEntity;Lnet/minecraft/nbt/CompoundTag;)V
-net/minecraft/world/entity/Entity	getEyeHeight	(Lnet/minecraft/world/entity/Pose;Lnet/minecraft/world/entity/EntityDimensions;)F	Members1201Compat	eyeHeightFor	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/Pose;Lnet/minecraft/world/entity/EntityDimensions;)F
+net/minecraft/world/entity/Entity	getEyeHeight	(Lnet/minecraft/world/entity/Pose;Lnet/minecraft/world/entity/EntityDimensions;)F@special	OldBody1201	superEyeHeight
+net/minecraft/world/entity/Entity	getEyeHeight	(Lnet/minecraft/world/entity/Pose;Lnet/minecraft/world/entity/EntityDimensions;)F	OldBody1201	eyeHeight
+net/minecraft/world/entity/LivingEntity	getScale	()F	OldBody1201	scale
 net/minecraft/world/entity/projectile/AbstractArrow	$get$knockback	()I	EntityCompat	arrowGetKnockback	-
-net/minecraft/world/entity/projectile/AbstractArrow	$set$knockback	(I)V	EntityCompat	arrowSetKnockback	-
+net/minecraft/world/entity/projectile/AbstractArrow	$set$knockback	(I)V	EntityCompat	arrowStoreKnockback	-
 net/minecraft/world/entity/ExperienceOrb	repairPlayerItems	(Lnet/minecraft/world/entity/player/Player;I)I	Members1201Compat	xpOrbRepair	(Lnet/minecraft/world/entity/ExperienceOrb;Lnet/minecraft/world/entity/player/Player;I)I
 net/minecraft/world/entity/Mob	enchantSpawnedArmor	(Lnet/minecraft/util/RandomSource;FLnet/minecraft/world/entity/EquipmentSlot;)V	Members1201Compat	enchantSpawnedArmor	(Lnet/minecraft/world/entity/Mob;Lnet/minecraft/util/RandomSource;FLnet/minecraft/world/entity/EquipmentSlot;)V
 net/minecraft/world/entity/Mob	enchantSpawnedWeapon	(Lnet/minecraft/util/RandomSource;F)V	Members1201Compat	enchantSpawnedWeapon	(Lnet/minecraft/world/entity/Mob;Lnet/minecraft/util/RandomSource;F)V
@@ -2142,6 +2199,7 @@ net/minecraft/advancements/CriterionTriggerInstance	serializeToJson	(Lorg/kylebe
 # other getClass() keeps the object's own class, so it agrees with a cast to that class
 # writes of the title panorama and the menu background tile (constants mods' access transformers made writable): MenuBackgrounds1201, drawn by its mixins
 net/minecraft/client/gui/screens/TitleScreen	$put$CUBE_MAP	(Lnet/minecraft/client/renderer/CubeMap;)V	org/kylebeep/legacyconnector/v1_20_1/migrate/MenuBackgrounds1201	setPanorama	-
+net/minecraft/client/gui/screens/TitleScreen	$put$MINECRAFT_EDITION	(Lnet/minecraft/resources/ResourceLocation;)V	org/kylebeep/legacyconnector/v1_20_1/migrate/MenuBackgrounds1201	setTitleEdition	-
 net/minecraft/client/gui/screens/TitleScreen	$put$PANORAMA_OVERLAY	(Lnet/minecraft/resources/ResourceLocation;)V	org/kylebeep/legacyconnector/v1_20_1/migrate/MenuBackgrounds1201	setPanoramaOverlay	-
 net/minecraft/client/gui/screens/Screen	$put$BACKGROUND_LOCATION	(Lnet/minecraft/resources/ResourceLocation;)V	org/kylebeep/legacyconnector/v1_20_1/migrate/MenuBackgrounds1201	setMenuBackground	-
 # 1.19.2 code writes GuiComponent's menu background through a subclass (Gui): the same replacement
@@ -2160,6 +2218,7 @@ java/nio/file/FileSystems	newFileSystem	(Ljava/nio/file/Path;Ljava/util/Map;)Lja
 java/nio/file/FileSystems	newFileSystem	(Ljava/nio/file/Path;Ljava/util/Map;Ljava/lang/ClassLoader;)Ljava/nio/file/FileSystem;	org/kylebeep/legacyconnector/compat/jdk/ModJarFiles	newFileSystem	-
 java/nio/file/FileSystems	newFileSystem	(Ljava/net/URI;Ljava/util/Map;)Ljava/nio/file/FileSystem;	org/kylebeep/legacyconnector/compat/jdk/ModJarFiles	newFileSystem	-
 java/nio/file/FileSystems	newFileSystem	(Ljava/net/URI;Ljava/util/Map;Ljava/lang/ClassLoader;)Ljava/nio/file/FileSystem;	org/kylebeep/legacyconnector/compat/jdk/ModJarFiles	newFileSystem	-
+java/net/JarURLConnection	getJarFile	()Ljava/util/jar/JarFile;	org/kylebeep/legacyconnector/compat/jdk/ModJarFiles	getJarFile	(Ljava/net/JarURLConnection;)Ljava/util/jar/JarFile;
 java/util/zip/ZipFile	<init>	(Ljava/lang/String;)V	org/kylebeep/legacyconnector/compat/jdk/ModJarFiles	zipFile	-
 java/util/zip/ZipFile	<init>	(Ljava/io/File;)V	org/kylebeep/legacyconnector/compat/jdk/ModJarFiles	zipFile	-
 java/util/zip/ZipFile	<init>	(Ljava/io/File;I)V	org/kylebeep/legacyconnector/compat/jdk/ModJarFiles	zipFile	-
@@ -2214,8 +2273,12 @@ net/minecraft/server/ReloadableServerResources	updateRegistryTags	(Lnet/minecraf
 net/minecraft/server/ReloadableServerResources	loadResources	(Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/core/RegistryAccess$Frozen;Lnet/minecraft/world/flag/FeatureFlagSet;Lnet/minecraft/commands/Commands$CommandSelection;ILjava/util/concurrent/Executor;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;	MissingMembers1201	loadResources	-
 net/minecraft/client/gui/screens/MenuScreens	getScreenFactory	(Lnet/minecraft/world/inventory/MenuType;Lnet/minecraft/client/Minecraft;ILnet/minecraft/network/chat/Component;)Ljava/util/Optional;	MissingMembersClient1201	screenFactory	-
 net/minecraft/client/renderer/LevelRenderer	renderClouds	(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FDDD)V	MissingMembersClient1201	renderClouds	-
+net/minecraft/client/multiplayer/ClientPacketListener	sendCommand	(Ljava/lang/String;)V	SentCommands1201	sendCommand	-
+net/minecraft/client/multiplayer/ClientPacketListener	sendUnsignedCommand	(Ljava/lang/String;)Z	SentCommands1201	sendUnsignedCommand	-
 net/minecraft/client/multiplayer/ClientPacketListener	onDisconnect	(Lnet/minecraft/network/chat/Component;)V	MissingMembersClient1201	onDisconnect	-
 net/minecraft/client/renderer/GameRenderer	renderLevel	(FJLcom/mojang/blaze3d/vertex/PoseStack;)V	MissingMembersClient1201	renderLevel	-
+# a mod draws the level again from its own camera (a portal, a mirror); 1.15.2 to 1.20.1 have the same call
+net/minecraft/client/renderer/LevelRenderer	renderLevel	(Lcom/mojang/blaze3d/vertex/PoseStack;FJZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;)V	org/kylebeep/legacyconnector/v1_16_5/client/LevelRender1165	renderLevel	-
 # 1.16-1.20.1 code that runs its own frame timer (Timer is the game's DeltaTracker.Timer, see mc-classes): the old constructor and advanceTime
 net/minecraft/client/DeltaTracker$Timer	<init>	(FJ)V	Timer1201	timer	(FJ)Lnet/minecraft/client/DeltaTracker$Timer;
 net/minecraft/client/DeltaTracker$Timer	advanceTime	(J)I	Timer1201	advanceTime	(Lnet/minecraft/client/DeltaTracker$Timer;J)I
@@ -2274,6 +2337,8 @@ net/minecraft/world/item/Item	$set$isFireResistant	(Z)V	ItemComponentFields1201	
 net/minecraft/world/item/Item	$set$rarity	(Lnet/minecraft/world/item/Rarity;)V	ItemComponentFields1201	setRarity	(Lnet/minecraft/world/item/Item;Lnet/minecraft/world/item/Rarity;)V
 net/minecraft/world/item/Item	$set$foodProperties	(Lnet/minecraft/world/food/FoodProperties;)V	ItemComponentFields1201	setFoodProperties	(Lnet/minecraft/world/item/Item;Lnet/minecraft/world/food/FoodProperties;)V
 net/minecraft/world/entity/ai/sensing/TemptingSensor	$get$temptations	()Lnet/minecraft/world/item/crafting/Ingredient;	org/kylebeep/legacyconnector/v1_20_1/migrate/PredicateIngredient1201	temptations	(Lnet/minecraft/world/entity/ai/sensing/TemptingSensor;)Lnet/minecraft/world/item/crafting/Ingredient;
+net/minecraft/client/multiplayer/PlayerInfo	$get$pendingTextures	()Z	Round15ClientCompat	pendingTextures	(Lnet/minecraft/client/multiplayer/PlayerInfo;)Z
+net/minecraft/client/multiplayer/PlayerInfo	$set$pendingTextures	(Z)V	Round15ClientCompat	setPendingTextures	(Lnet/minecraft/client/multiplayer/PlayerInfo;Z)V
 net/minecraft/client/multiplayer/PlayerInfo	$get$textureLocations	()Ljava/util/Map;	Round15ClientCompat	playerTextureLocations	(Lnet/minecraft/client/multiplayer/PlayerInfo;)Ljava/util/Map;
 # mods' accessors of fields 1.21.1 retyped: Mob.lootTable (a resource key) and AbstractCauldronBlock.interactions (a named record around the item map)
 net/minecraft/world/entity/Mob	$get$lootTable	()Lnet/minecraft/resources/ResourceLocation;	Members1201Compat	mobLootTable	(Lnet/minecraft/world/entity/Mob;)Lnet/minecraft/resources/ResourceLocation;
@@ -2384,6 +2449,7 @@ net/minecraft/world/item/BucketItem	canBlockContainFluid	(Lnet/minecraft/world/l
 # WolfModel/ColorableAgeableListModel.setColor(r, g, b): one packed colour now (a wolf-like renderer darkens its model while wet)
 net/minecraft/client/model/WolfModel	setColor	(FFF)V	ClientCompat	wolfModelColor	(Lnet/minecraft/client/model/WolfModel;FFF)V
 net/minecraft/client/model/ColorableAgeableListModel	setColor	(FFF)V	ClientCompat	modelColor	(Lnet/minecraft/client/model/ColorableAgeableListModel;FFF)V
+net/minecraft/client/model/ColorableHierarchicalModel	setColor	(FFF)V	ClientCompat	hierarchicalModelColor	(Lnet/minecraft/client/model/ColorableHierarchicalModel;FFF)V
 # DownloadedPackSource.getDownloadHeaders() (static): the resource pack download headers (a map mod reads the game version from them)
 net/minecraft/client/resources/DownloadedPackSource	getDownloadHeaders	()Ljava/util/Map;	ClientCompat	downloadHeaders	()Ljava/util/Map;
 # ResourceLocationArgument.getItemModifier(context, name): item modifiers are the reloadable ITEM_MODIFIER registry now (a command's "modifier" id)
@@ -2578,6 +2644,11 @@ net/minecraft/client/gui/screens/options/VideoSettingsScreen	<init>	(Lnet/minecr
 net/minecraft/world/level/pathfinder/WalkNodeEvaluator	checkNeighbourBlocks	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos$MutableBlockPos;Lnet/minecraft/world/level/pathfinder/PathType;)Lnet/minecraft/world/level/pathfinder/PathType;	PathfinderCompat1201	checkNeighbourBlocks	-
 # RenderedBuffer.isEmpty(): 1.21.1's build() answers null for a builder that got no vertices
 com/mojang/blaze3d/vertex/MeshData	isEmpty	()Z	MixinTargetCompat	meshIsEmpty	-
+# the same empty mesh read, as 1.20.1's end() handed it out: no bytes, no vertices, nothing to release (Flywheel copies every buffer it ends)
+com/mojang/blaze3d/vertex/MeshData	drawState	()Lcom/mojang/blaze3d/vertex/MeshData$DrawState;	MixinTargetCompat	meshDrawState	-
+com/mojang/blaze3d/vertex/MeshData	close	()V	MixinTargetCompat	meshClose	-
+# and uploaded: the vertex buffer holds nothing to draw afterwards
+com/mojang/blaze3d/vertex/VertexBuffer	upload	(Lcom/mojang/blaze3d/vertex/MeshData;)V	MixinTargetCompat	uploadMesh	-
 # a shader's blend mode (1.21.1 shaders hold none; the 1.20.1 entry is kept per shader by Blend1201) and the write that marks it as applied
 net/minecraft/client/renderer/ShaderInstance	$get$blend	()Lcom/mojang/blaze3d/shaders/BlendMode;	Blend1201	shaderBlend	-
 com/mojang/blaze3d/shaders/BlendMode	$put$lastApplied	(Lcom/mojang/blaze3d/shaders/BlendMode;)V	Blend1201	setLastApplied	-
@@ -2614,3 +2685,450 @@ net/neoforged/neoforge/server/ServerLifecycleHooks	buildPackFinder	(Ljava/util/M
 # SetContainerContents.setContents(BlockEntityType): 1.21.1 takes the container component the items go into
 net/minecraft/world/level/storage/loot/functions/SetContainerContents	setContents	(Lnet/minecraft/world/level/block/entity/BlockEntityType;)Lnet/minecraft/world/level/storage/loot/functions/SetContainerContents$Builder;	LootCompat	setContents	-
 net/minecraft/world/level/block/ChorusPlantBlock	getStateForPlacement	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;	Round11Compat	chorusPlacement	(Lnet/minecraft/world/level/block/ChorusPlantBlock;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;
+# Path.getOpenSet() / getClosedSet(): 1.21.1 keeps both in the path's debug data
+net/minecraft/world/level/pathfinder/Path	getOpenSet	()[Lnet/minecraft/world/level/pathfinder/Node;	Members1201Compat	openSet	(Lnet/minecraft/world/level/pathfinder/Path;)[Lnet/minecraft/world/level/pathfinder/Node;
+net/minecraft/world/level/pathfinder/Path	getClosedSet	()[Lnet/minecraft/world/level/pathfinder/Node;	Members1201Compat	closedSet	(Lnet/minecraft/world/level/pathfinder/Path;)[Lnet/minecraft/world/level/pathfinder/Node;
+# members 1.20.1 still had, whose rows stood in an older stage only (tools/dev/audit_stage_rows.py)
+net/minecraft/world/level/block/entity/JukeboxBlockEntity	setRecordWithoutPlaying	(Lnet/minecraft/world/item/ItemStack;)V	=	setSongItemWithoutPlaying	-
+net/minecraft/util/HttpUtil	downloadTo	(Ljava/io/File;Ljava/net/URL;Ljava/util/Map;ILnet/minecraft/util/ProgressListener;Ljava/net/Proxy;)Ljava/util/concurrent/CompletableFuture;	org/kylebeep/legacyconnector/v1_19_2/migrate/ProbeGaps1192	downloadTo	-
+net/minecraft/world/level/pathfinder/WalkNodeEvaluator	getBlockPathTypeRaw	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/pathfinder/PathType;	=	getPathTypeFromState	-
+net/minecraft/world/item/WrittenBookItem	getGeneration	(Lnet/minecraft/world/item/ItemStack;)I	org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165	bookGeneration
+net/minecraft/world/item/enchantment/EnchantmentHelper	getMobLooting	(Lnet/minecraft/world/entity/LivingEntity;)I	org/kylebeep/legacyconnector/v1_16_5/migrate/EntityAi1165	mobLooting	(Lnet/minecraft/world/entity/LivingEntity;)I
+net/minecraft/client/multiplayer/MultiPlayerGameMode	hasFarPickRange	()Z	org/kylebeep/legacyconnector/v1_16_5/migrate/LinkGaps1165	hasFarPickRange	-
+com/mojang/realmsclient/dto/RealmsServer	$set$ownerUUID	(Ljava/lang/String;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/LinkGaps1165	setRealmsOwnerUuid	-
+net/minecraft/advancements/critereon/BlockPredicate	$set$blocks	(Ljava/util/Set;)V	org/kylebeep/legacyconnector/v1_19_2/migrate/Predicates1192	setBlocks	-
+net/minecraft/world/entity/Entity	getAllSlots	()Ljava/lang/Iterable;	org/kylebeep/legacyconnector/v1_19_2/migrate/LinkGaps1192	getAllSlots	(Lnet/minecraft/world/entity/Entity;)Ljava/lang/Iterable;
+net/minecraft/advancements/AdvancementHolder	getMaxCriteraRequired	()I	org/kylebeep/legacyconnector/v1_19_2/migrate/LinkGaps1192	getMaxCriteraRequired	(Lnet/minecraft/advancements/AdvancementHolder;)I
+net/minecraft/world/entity/animal/horse/AbstractHorse	getCustomJump	()D	org/kylebeep/legacyconnector/v1_19_2/migrate/LinkGaps1192	getCustomJump	(Lnet/minecraft/world/entity/animal/horse/AbstractHorse;)D
+net/minecraft/client/Minecraft	getProfileProperties	()Lcom/mojang/authlib/properties/PropertyMap;	org/kylebeep/legacyconnector/v1_19_2/migrate/GuiGaps1192	getProfileProperties	(Lnet/minecraft/client/Minecraft;)Lcom/mojang/authlib/properties/PropertyMap;
+net/minecraft/world/level/levelgen/structure/templatesystem/StructurePlaceSettings	shouldKeepLiquids	()Z	org/kylebeep/legacyconnector/v1_19_2/migrate/LinkGaps1192	shouldKeepLiquids	(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructurePlaceSettings;)Z
+net/minecraft/client/User	<init>	(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Optional;Ljava/util/Optional;Lnet/minecraft/client/User$Type;)V	=args	0,org/kylebeep/legacyconnector/v1_19_2/migrate/GuiGaps1192.userUuid@1,2,3,4,5	(Ljava/lang/String;Ljava/util/UUID;Ljava/lang/String;Ljava/util/Optional;Ljava/util/Optional;Lnet/minecraft/client/User$Type;)V
+net/minecraft/client/gui/screens/Screen	openLink	(Ljava/net/URI;)V	org/kylebeep/legacyconnector/v1_19_2/client/ClientInvokers1192	openLink	-
+net/minecraft/client/gui/components/OptionsList	<init>	(Lnet/minecraft/client/Minecraft;IIIII)V	org/kylebeep/legacyconnector/v1_19_2/migrate/OptionsLists1192	create	(Lnet/minecraft/client/Minecraft;IIIII)Lnet/minecraft/client/gui/components/OptionsList;
+net/minecraft/client/gui/components/OptionsList	addSmall	(Lnet/minecraft/client/OptionInstance;Lnet/minecraft/client/OptionInstance;)V	org/kylebeep/legacyconnector/v1_19_2/migrate/OptionsLists1192	addSmall	(Lnet/minecraft/client/gui/components/OptionsList;Lnet/minecraft/client/OptionInstance;Lnet/minecraft/client/OptionInstance;)V
+org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyBrewing$Mix	$get$from	()Ljava/lang/Object;	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyBrewing$Mix	fromValue	-
+org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyBrewing$Mix	$get$to	()Ljava/lang/Object;	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyBrewing$Mix	toValue	-
+net/minecraft/advancements/critereon/ItemDurabilityTrigger$TriggerInstance	changedDurability	(Lnet/minecraft/advancements/critereon/ContextAwarePredicate;Lnet/minecraft/advancements/critereon/ItemPredicate;Lnet/minecraft/advancements/critereon/MinMaxBounds$Ints;)Lnet/minecraft/advancements/critereon/ItemDurabilityTrigger$TriggerInstance;	org/kylebeep/legacyconnector/v1_16_5/migrate/Recipes1165	changedDurability
+net/minecraft/client/resources/model/ModelBakery	predicate	(Lnet/minecraft/world/level/block/state/StateDefinition;Ljava/lang/String;)Ljava/util/function/Predicate;	org/kylebeep/legacyconnector/v1_16_5/client/model/Models1165	predicate	-
+net/minecraft/client/renderer/blockentity/BannerRenderer	renderPatterns	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IILnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/resources/model/Material;ZLjava/util/List;Z)V	org/kylebeep/legacyconnector/v1_16_5/client/LevelRender1165	renderBannerPatterns	-
+net/minecraft/world/entity/player/Player	awardRecipesByKey	([Lnet/minecraft/resources/ResourceLocation;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/EntityAi1165	awardRecipesByKey	-
+net/minecraft/world/entity/decoration/HangingEntity	getWidth	()I	org/kylebeep/legacyconnector/v1_16_5/migrate/EntityAi1165	hangingWidth	-
+net/minecraft/world/entity/decoration/HangingEntity	getHeight	()I	org/kylebeep/legacyconnector/v1_16_5/migrate/EntityAi1165	hangingHeight	-
+net/minecraft/server/network/ServerGamePacketListenerImpl	onDisconnect	(Lnet/minecraft/network/chat/Component;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/Misc1165	onDisconnect
+net/minecraft/client/gui/screens/ReceivingLevelScreen	<init>	()V	=args	org/kylebeep/legacyconnector/v1_16_5/client/Screens1165.levelReceived@,org/kylebeep/legacyconnector/v1_16_5/client/Screens1165.otherReason@	(Ljava/util/function/BooleanSupplier;Lnet/minecraft/client/gui/screens/ReceivingLevelScreen$Reason;)V
+net/minecraft/server/level/progress/StoringChunkProgressListener	<init>	(I)V	net/minecraft/server/level/progress/StoringChunkProgressListener	create	-
+net/minecraft/resources/ResourceLocation	<init>	([Ljava/lang/String;)V@special	=args	org/kylebeep/legacyconnector/v1_16_5/migrate/Misc1165.rlNamespace@0,org/kylebeep/legacyconnector/v1_16_5/migrate/Misc1165.rlPath@0	(Ljava/lang/String;Ljava/lang/String;)V
+net/minecraft/world/level/storage/loot/entries/EntryGroup	<init>	([Lnet/minecraft/world/level/storage/loot/entries/LootPoolEntryContainer;[Lnet/minecraft/world/level/storage/loot/predicates/LootItemCondition;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/Loot1165	entryGroup	-
+net/minecraft/world/level/storage/loot/entries/SequentialEntry	<init>	([Lnet/minecraft/world/level/storage/loot/entries/LootPoolEntryContainer;[Lnet/minecraft/world/level/storage/loot/predicates/LootItemCondition;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/Loot1165	sequentialEntry	-
+net/minecraft/world/entity/Mob	getMeleeAttackRangeSqr	(Lnet/minecraft/world/entity/LivingEntity;)D	org/kylebeep/legacyconnector/v1_18_2/migrate/WorldMembers1182	meleeAttackRangeSqr	-
+net/minecraft/client/renderer/blockentity/BeaconRenderer	renderPart	(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;FFFFIIFFFFFFFFFFFF)V	org/kylebeep/legacyconnector/v1_18_2/client/ClientMembers1182	beaconPart	-
+com/mojang/blaze3d/systems/RenderSystem	isInInitPhase	()Z	org/kylebeep/legacyconnector/v1_16_5/client/GlState1165	isInInitPhase	-
+com/mojang/blaze3d/systems/RenderSystem	isOnGameThread	()Z	org/kylebeep/legacyconnector/v1_16_5/client/GlState1165	isOnGameThread	-
+org/kylebeep/legacyconnector/v1_20_1/migrate/CompatBufferBuilder	$get$buffer	()Ljava/nio/ByteBuffer;	org/kylebeep/legacyconnector/v1_16_5/migrate/Vertex1165	buffer	-
+net/minecraft/world/item/Item	$get$maxDamage	()I	org/kylebeep/legacyconnector/v1_16_5/migrate/Items1165	maxDamage
+net/minecraft/client/multiplayer/ClientLevel	setScoreboard	(Lnet/minecraft/world/scores/Scoreboard;)V	org/kylebeep/legacyconnector/v1_16_5/client/ClientNet1165	setScoreboard	-
+net/minecraft/client/player/AbstractClientPlayer	getSkinLocation	(Ljava/lang/String;)Lnet/minecraft/resources/ResourceLocation;	org/kylebeep/legacyconnector/v1_16_5/client/Player1165	getSkinLocation	-
+net/minecraft/client/Minecraft	setLevel	(Lnet/minecraft/client/multiplayer/ClientLevel;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/ClientCalls1165	setLevel	-
+net/minecraft/core/Registry	registerMapping	(Lnet/minecraft/core/Registry;ILjava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;	org/kylebeep/legacyconnector/v1_16_5/migrate/RegistryStatics1165	registerMapping	(Lnet/minecraft/core/Registry;ILjava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;
+net/minecraft/client/renderer/GameRenderer	render	(FJZ)V	org/kylebeep/legacyconnector/v1_16_5/client/LevelRender1165	render	-
+net/minecraft/client/renderer/LevelRenderer	playStreamingMusic	(Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/core/BlockPos;)V	org/kylebeep/legacyconnector/v1_16_5/client/LevelRender1165	playStreamingMusic	-
+net/minecraft/client/renderer/entity/player/PlayerRenderer	setupRotations	(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V@special	=args	0,1,2,3,4,org/kylebeep/legacyconnector/v1_20_1/migrate/RoundCompat.defaultScale@4	(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V
+net/minecraft/client/renderer/entity/player/PlayerRenderer	setupRotations	(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V@virtual	=args	0,1,2,3,4,org/kylebeep/legacyconnector/v1_20_1/migrate/RoundCompat.defaultScale@4	(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V
+com/mojang/blaze3d/vertex/VertexFormatElement$Usage	getName	()Ljava/lang/String;	org/kylebeep/legacyconnector/v1_16_5/migrate/Blaze1165	usageName	-
+com/mojang/blaze3d/platform/NativeImage	copyFromFont	(Lorg/lwjgl/stb/STBTTFontinfo;IIIFFFFII)V	org/kylebeep/legacyconnector/v1_16_5/migrate/Images1165	copyFromFont	-
+com/mojang/blaze3d/audio/Listener	getListenerPosition	()Lnet/minecraft/world/phys/Vec3;	org/kylebeep/legacyconnector/v1_16_5/migrate/Audio1165	listenerPosition	-
+net/minecraft/advancements/TreeNodePosition	run	(Lnet/minecraft/advancements/AdvancementHolder;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/Advancements1165	runTreeLayout	-
+net/minecraft/advancements/AdvancementRewards	$get$loot	()[Lnet/minecraft/resources/ResourceLocation;	org/kylebeep/legacyconnector/v1_16_5/migrate/Advancements1165	rewardLoot	-
+net/minecraft/advancements/AdvancementRewards	$get$recipes	()[Lnet/minecraft/resources/ResourceLocation;	org/kylebeep/legacyconnector/v1_16_5/migrate/Advancements1165	rewardRecipes	-
+net/minecraft/advancements/AdvancementRewards$Builder	$get$loot	()Ljava/util/List;	org/kylebeep/legacyconnector/v1_16_5/migrate/Advancements1165	builderLoot	-
+net/minecraft/advancements/AdvancementRewards$Builder	$get$recipes	()Ljava/util/List;	org/kylebeep/legacyconnector/v1_16_5/migrate/Advancements1165	builderRecipes	-
+net/minecraft/advancements/Criterion	criteriaFromJson	(Lcom/google/gson/JsonObject;Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyDeserializationContext;)Ljava/util/Map;	org/kylebeep/legacyconnector/v1_16_5/migrate/Advancements1165	criteriaFromJson	-
+net/minecraft/advancements/critereon/RecipeUnlockedTrigger	trigger	(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/item/crafting/Recipe;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/Advancements1165	recipeUnlocked	-
+net/minecraft/advancements/critereon/LocationPredicate$Builder	setBiome	(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/advancements/critereon/LocationPredicate$Builder;	org/kylebeep/legacyconnector/v1_16_5/migrate/Predicates1165	setBiome	-
+net/minecraft/world/level/levelgen/structure/templatesystem/StructurePlaceSettings	$get$keepLiquids	()Z	org/kylebeep/legacyconnector/v1_16_5/world/VanillaStructures1165	keepLiquids
+net/minecraft/world/level/levelgen/structure/templatesystem/StructurePlaceSettings	$set$keepLiquids	(Z)V	org/kylebeep/legacyconnector/v1_16_5/world/VanillaStructures1165	setKeepLiquids
+net/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorType	register	(Ljava/lang/String;Lcom/mojang/serialization/Codec;)Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorType;	org/kylebeep/legacyconnector/v1_16_5/world/Processors1165	register	(Ljava/lang/String;Lcom/mojang/serialization/Codec;)Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorType;
+net/minecraft/world/level/levelgen/feature/Feature	configuredCodec	()Lcom/mojang/serialization/Codec;	org/kylebeep/legacyconnector/v1_16_5/world/Features1165	configuredCodec	(Lnet/minecraft/world/level/levelgen/feature/Feature;)Lcom/mojang/serialization/Codec;
+net/minecraft/world/level/levelgen/feature/treedecorators/TreeDecoratorType	codec	()Lcom/mojang/serialization/Codec;	org/kylebeep/legacyconnector/v1_16_5/world/Features1165	treeDecoratorCodec	(Lnet/minecraft/world/level/levelgen/feature/treedecorators/TreeDecoratorType;)Lcom/mojang/serialization/Codec;
+net/minecraft/world/level/chunk/status/ChunkStatus	getDistance	(Lnet/minecraft/world/level/chunk/status/ChunkStatus;)I	org/kylebeep/legacyconnector/v1_16_5/migrate/ChunkStatuses1165	getDistance	-
+net/minecraft/world/level/chunk/status/ChunkStatus	getStatusAroundFullChunk	(I)Lnet/minecraft/world/level/chunk/status/ChunkStatus;	org/kylebeep/legacyconnector/v1_16_5/migrate/ChunkStatuses1165	getStatusAroundFullChunk	-
+net/minecraft/world/level/chunk/status/ChunkStatus	maxDistance	()I	org/kylebeep/legacyconnector/v1_16_5/migrate/ChunkStatuses1165	maxDistance	-
+net/minecraft/world/scores/Scoreboard	getOrCreateObjective	(Ljava/lang/String;)Lnet/minecraft/world/scores/Objective;	org/kylebeep/legacyconnector/v1_16_5/migrate/OtherMc1165	getOrCreateObjective	-
+com/mojang/realmsclient/client/RealmsClient	listWorlds	()Lcom/mojang/realmsclient/dto/RealmsServerList;	org/kylebeep/legacyconnector/v1_16_5/migrate/OtherMc1165	listWorlds	-
+net/minecraft/client/Minecraft	selectMainFont	(Z)V	org/kylebeep/legacyconnector/v1_16_5/client/MainFont1165	selectMainFont	-
+net/minecraft/world/level/block/entity/BeehiveBlockEntity$BeeData	<init>	(Lnet/minecraft/nbt/CompoundTag;II)V	org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165	newBeeData
+net/minecraft/world/level/block/entity/BeehiveBlockEntity$BeeData	$get$entityData	()Lnet/minecraft/nbt/CompoundTag;	org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165	beeEntityData
+net/minecraft/world/inventory/RecipeBookMenu	recipeMatches	(Lnet/minecraft/world/item/crafting/Recipe;)Z	org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165	recipeMatches
+net/minecraft/world/level/block/StemBlock	getFruit	()Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyStemGrownBlock;	org/kylebeep/legacyconnector/v1_20_1/migrate/MissingMembers1201	stemFruit	(Lnet/minecraft/world/level/block/StemBlock;)Lnet/minecraft/world/level/block/Block;
+net/minecraft/world/item/CrossbowItem	addChargedProjectile	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165	addChargedProjectile
+net/minecraft/world/item/DiggerItem	$get$attackDamageBaseline	()F	org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165	diggerAttackDamage
+net/minecraft/world/item/Item	$get$maxStackSize	()I	org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165	itemMaxStackSize
+net/minecraft/world/item/Item	$get$isFireResistant	()Z	org/kylebeep/legacyconnector/v1_20_1/migrate/MiddleCompat	isFireResistant
+net/minecraft/world/item/trading/MerchantOffer	$set$costB	(Lnet/minecraft/world/item/ItemStack;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165	setOfferCostB
+net/minecraft/world/item/trading/MerchantOffer	<init>	(Lnet/minecraft/nbt/CompoundTag;)V@special	=args	org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagCostA@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagCostB@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagResult@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagUses@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagMaxUses@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagRewardExp@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagSpecialPrice@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagDemand@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagPriceMultiplier@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagXp@0	(Lnet/minecraft/world/item/trading/ItemCost;Ljava/util/Optional;Lnet/minecraft/world/item/ItemStack;IIZIIFI)V
+net/minecraft/world/entity/animal/Cat	getResourceLocation	()Lnet/minecraft/resources/ResourceLocation;	org/kylebeep/legacyconnector/v1_16_5/migrate/Variants1165	catTexture	-
+net/minecraft/world/entity/ai/navigation/PathNavigation	isInLiquid	()Z	org/kylebeep/legacyconnector/v1_16_5/migrate/Pathing1165	isInLiquid	-
+net/minecraft/world/effect/MobEffectInstance	applyEffect	(Lnet/minecraft/world/entity/LivingEntity;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/EntityAi1165	applyEffect	-
+net/minecraft/world/entity/player/StackedContents	getBiggestCraftableStack	(Lnet/minecraft/world/item/crafting/Recipe;Lit/unimi/dsi/fastutil/ints/IntList;)I	org/kylebeep/legacyconnector/v1_16_5/migrate/EntityAi1165	biggestCraftableStack	-
+net/minecraft/world/entity/decoration/ArmorStand	brokenByPlayer	(Lnet/minecraft/world/damagesource/DamageSource;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/EntityAi1165	brokenByPlayer	-
+net/minecraft/world/item/SpawnEggItem	spawnsEntity	(Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/world/entity/EntityType;)Z	org/kylebeep/legacyconnector/v1_16_5/migrate/EntityAi1165	spawnsEntity	-
+net/minecraft/world/item/CrossbowItem	getArrow	(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/entity/projectile/AbstractArrow;	org/kylebeep/legacyconnector/v1_16_5/migrate/EntityAi1165	crossbowArrow	(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/entity/projectile/AbstractArrow;
+net/minecraft/world/item/CrossbowItem	shootProjectile	(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;FZFFF)V	org/kylebeep/legacyconnector/v1_16_5/migrate/EntityAi1165	shootCrossbowProjectile	(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;FZFFF)V
+net/minecraft/world/entity/monster/CrossbowAttackMob	getProjectileShotVector	(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/phys/Vec3;F)Lorg/joml/Vector3f;	org/kylebeep/legacyconnector/v1_16_5/migrate/EntityAi1165	projectileShotVector	-
+net/minecraft/world/entity/raid/Raid	getBadOmenLevel	()I	=	getRaidOmenLevel	()I
+net/minecraft/world/entity/ai/attributes/AttributeMap	getDirtyAttributes	()Ljava/util/Set;	=	getAttributesToSync	()Ljava/util/Set;
+net/minecraft/world/entity/projectile/Arrow	$get$potion	()Lnet/minecraft/world/item/alchemy/Potion;	org/kylebeep/legacyconnector/v1_16_5/migrate/EntityAi1165	arrowPotion	-
+net/minecraft/world/entity/projectile/Arrow	$set$potion	(Lnet/minecraft/world/item/alchemy/Potion;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/EntityAi1165	setArrowPotion	-
+net/minecraft/world/entity/projectile/Arrow	$get$effects	()Ljava/util/Set;	org/kylebeep/legacyconnector/v1_16_5/migrate/EntityAi1165	arrowEffects	-
+net/minecraft/world/entity/projectile/Arrow	$set$effects	(Ljava/util/Set;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/EntityAi1165	setArrowEffects	-
+net/minecraft/server/level/ServerLevel	makeObsidianPlatform	(Lnet/minecraft/server/level/ServerLevel;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/ServerLevels1165	makeObsidianPlatform	-
+net/minecraft/world/level/storage/PrimaryLevelData	setXSpawn	(I)V	org/kylebeep/legacyconnector/v1_16_5/migrate/LevelStorage1165	setXSpawn	-
+net/minecraft/world/level/storage/PrimaryLevelData	setYSpawn	(I)V	org/kylebeep/legacyconnector/v1_16_5/migrate/LevelStorage1165	setYSpawn	-
+net/minecraft/world/level/storage/PrimaryLevelData	setZSpawn	(I)V	org/kylebeep/legacyconnector/v1_16_5/migrate/LevelStorage1165	setZSpawn	-
+net/minecraft/world/level/storage/DimensionDataStorage	readTagFromDisk	(Ljava/lang/String;I)Lnet/minecraft/nbt/CompoundTag;	=args	0,org/kylebeep/legacyconnector/v1_16_5/migrate/Saved1165.noFix@,1	(Ljava/lang/String;Lnet/minecraft/util/datafix/DataFixTypes;I)Lnet/minecraft/nbt/CompoundTag;
+# TorchBlock.flameParticle (an IParticleData; 1.21.1: a SimpleParticleType; the redstone torch no longer is a TorchBlock and has none: its dust)
+net/minecraft/world/level/block/TorchBlock	$get$flameParticle	()Lnet/minecraft/core/particles/ParticleOptions;	org/kylebeep/legacyconnector/v1_16_5/migrate/Misc1165	flameParticle	(Ljava/lang/Object;)Lnet/minecraft/core/particles/ParticleOptions;
+net/minecraft/world/level/block/RedstoneTorchBlock	$get$flameParticle	()Lnet/minecraft/core/particles/ParticleOptions;	org/kylebeep/legacyconnector/v1_16_5/migrate/Misc1165	flameParticle	(Ljava/lang/Object;)Lnet/minecraft/core/particles/ParticleOptions;
+net/minecraft/client/renderer/GameRenderer	$get$effectIndex	()I	org/kylebeep/legacyconnector/v1_16_5/migrate/Misc1165	effectIndex	(Lnet/minecraft/client/renderer/GameRenderer;)I
+net/minecraft/client/renderer/GameRenderer	$set$effectIndex	(I)V	org/kylebeep/legacyconnector/v1_16_5/migrate/Misc1165	setEffectIndex	(Lnet/minecraft/client/renderer/GameRenderer;I)V
+net/minecraft/network/FriendlyByteBuf	getVarIntSize	(I)I	org/kylebeep/legacyconnector/v1_16_5/migrate/Misc1165	getVarIntSize
+net/minecraft/world/entity/projectile/Arrow	setFixedColor	(I)V	org/kylebeep/legacyconnector/v1_16_5/migrate/EntityAi1165	arrowSetFixedColor	-
+net/minecraft/world/level/block/entity/StructureBlockEntity	loadStructure	(Lnet/minecraft/server/level/ServerLevel;Z)Z	org/kylebeep/legacyconnector/v1_16_5/migrate/Misc1165	loadStructure	-
+# members the weekly link probe still found unanswered (MemberGaps1201)
+net/minecraft/network/protocol/game/ClientboundForgetLevelChunkPacket	<init>	(II)V	MemberGaps1201	newForgetChunk	-
+net/minecraft/network/protocol/game/ClientboundPlaceGhostRecipePacket	<init>	(ILnet/minecraft/world/item/crafting/Recipe;)V	MemberGaps1201	newGhostRecipe	-
+net/minecraft/world/entity/ai/attributes/AttributeMap	hasModifier	(Lnet/minecraft/world/entity/ai/attributes/Attribute;Ljava/util/UUID;)Z	MemberGaps1201	hasModifier	-
+net/minecraft/world/entity/ai/attributes/AttributeMap	hasModifier	(Lnet/minecraft/core/Holder;Ljava/util/UUID;)Z	MemberGaps1201	hasModifier	-
+net/minecraft/world/scores/Scoreboard	resetPlayerScore	(Ljava/lang/String;Lnet/minecraft/world/scores/Objective;)V	MemberGaps1201	resetPlayerScore	-
+net/minecraft/world/scores/Scoreboard	forAllObjectives	(Lnet/minecraft/world/scores/criteria/ObjectiveCriteria;Ljava/lang/String;Ljava/util/function/Consumer;)V	MemberGaps1201	forAllObjectives	-
+net/minecraft/world/entity/projectile/ThrownTrident	isChanneling	()Z	MemberGaps1201	isChanneling	-
+net/minecraft/world/entity/Entity	getBoundingBoxForPose	(Lnet/minecraft/world/entity/Pose;)Lnet/minecraft/world/phys/AABB;	MemberGaps1201	boundingBoxForPose	-
+net/minecraft/world/level/block/entity/BannerPattern	byHash	(Ljava/lang/String;)Lnet/minecraft/core/Holder;	MemberGaps1201	bannerByHash	-
+net/minecraft/world/level/block/entity/BrushableBlockEntity	$get$lootTable	()Lnet/minecraft/resources/ResourceLocation;	MemberGaps1201	brushableLootTable	-
+net/minecraft/world/level/block/entity/BrushableBlockEntity	$set$lootTable	(Lnet/minecraft/resources/ResourceLocation;)V	MemberGaps1201	setBrushableLootTable	-
+# gaps1165 top3 (Pixelmon): ServerData.lan (a server type since 1.20.2) read and written as a field
+net/minecraft/client/multiplayer/ServerData	$get$lan	()Z	CallGapsClient1201	serverLan	(Lnet/minecraft/client/multiplayer/ServerData;)Z
+net/minecraft/client/multiplayer/ServerData	$set$lan	(Z)V	CallGapsClient1201	setServerLan	(Lnet/minecraft/client/multiplayer/ServerData;Z)V
+# --- ATM 9 offline audit (2026-12-21): 1.20.1 members a recipe viewer and a tooltip mod call, with a 1.21.1 counterpart of another shape
+net/minecraft/world/entity/vehicle/ContainerEntity	getLootTable	()Lnet/minecraft/resources/ResourceLocation;	Members1201Compat	containerLootTable	(Lnet/minecraft/world/entity/vehicle/ContainerEntity;)Lnet/minecraft/resources/ResourceLocation;
+net/minecraft/client/Minecraft	addCustomNbtData	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/entity/BlockEntity;)V	ClientCompat	addCustomNbtData	(Lnet/minecraft/client/Minecraft;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/entity/BlockEntity;)V
+net/minecraft/world/item/component/FireworkExplosion$Shape	getName	()Ljava/lang/String;	RemovedCalls1201	fireworkShapeName	(Lnet/minecraft/world/item/component/FireworkExplosion$Shape;)Ljava/lang/String;
+net/minecraft/world/item/FireworkStarItem	appendHoverText	(Lnet/minecraft/nbt/CompoundTag;Ljava/util/List;)V	RemovedCalls1201	fireworkStarHoverText	(Lnet/minecraft/nbt/CompoundTag;Ljava/util/List;)V
+net/neoforged/neoforge/event/EventHooks	onItemTooltip	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;Ljava/util/List;Lnet/minecraft/world/item/TooltipFlag;)Lnet/neoforged/neoforge/event/entity/player/ItemTooltipEvent;	org/kylebeep/legacyconnector/v1_19_2/migrate/LinkGaps1192	onItemTooltip	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;Ljava/util/List;Lnet/minecraft/world/item/TooltipFlag;)Lnet/neoforged/neoforge/event/entity/player/ItemTooltipEvent;
+# RealmsMainScreen.realmsServers (a List in 1.20.1) is the private RealmsServerList serverList in 1.21.1: read as a list (a map mod's world name on a realm)
+com/mojang/realmsclient/RealmsMainScreen	$get$realmsServers	()Ljava/util/List;	ClientCompat	realmsServers	(Lcom/mojang/realmsclient/RealmsMainScreen;)Ljava/util/List;
+# Forge's ICustomPacket.setName/setData on the vanilla payload packets (Forge mixed the interface in up to 1.20.1; the payload is a record since 1.20.2)
+net/minecraft/network/protocol/common/ClientboundCustomPayloadPacket	setName	(Lnet/minecraft/resources/ResourceLocation;)V	FacadeCompat	clientboundSetName	-
+net/minecraft/network/protocol/common/ClientboundCustomPayloadPacket	setData	(Lnet/minecraft/network/FriendlyByteBuf;)V	FacadeCompat	clientboundSetData	-
+net/minecraft/network/protocol/common/ServerboundCustomPayloadPacket	setName	(Lnet/minecraft/resources/ResourceLocation;)V	FacadeCompat	serverboundSetName	-
+net/minecraft/network/protocol/common/ServerboundCustomPayloadPacket	setData	(Lnet/minecraft/network/FriendlyByteBuf;)V	FacadeCompat	serverboundSetData	-
+# ServerPlayer.untrackChunk(pos) (1.20.2 sends chunks through the player's chunk sender)
+net/minecraft/server/level/ServerPlayer	untrackChunk	(Lnet/minecraft/world/level/ChunkPos;)V	Members1201Compat	untrackChunk	(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/ChunkPos;)V
+# Path.targetNodes (the debug renderer's targets; in the path's debug data since 1.20.5)
+net/minecraft/world/level/pathfinder/Path	$get$targetNodes	()Ljava/util/Set;	Members1201Compat	pathTargetNodes	(Lnet/minecraft/world/level/pathfinder/Path;)Ljava/util/Set;
+# MouseHandler.turnPlayer() read the clock, turned the player by the gathered movement and cleared it: handleAccumulatedMovement now (turnPlayer(double) is only
+# its middle part, private; a mixin into turnPlayer still means that one, so this is a call row and not a rename)
+net/minecraft/client/MouseHandler	turnPlayer	()V	=	handleAccumulatedMovement	-
+# mixin shadows of fields 1.20.5 retyped: a treasure map's decoration (a holder now), the loom's result layers (BannerPatternLayers without the base now)
+net/minecraft/world/level/storage/loot/functions/ExplorationMapFunction	$get$mapDecoration	()Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMapDecorationType;	LegacyShadowFields1201	mapDecoration	(Lnet/minecraft/world/level/storage/loot/functions/ExplorationMapFunction;)Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMapDecorationType;
+net/minecraft/client/gui/screens/inventory/LoomScreen	$get$resultBannerPatterns	()Ljava/util/List;	LegacyLoomScreen1201	resultBannerPatterns	(Lnet/minecraft/client/gui/screens/inventory/LoomScreen;)Ljava/util/List;
+# what Forge 47 still had, whose rows stood in an older stage only (tools/dev/audit_forge_rows.py); ForgeRegistry.getKey(int) answers a key
+net/minecraft/world/level/BaseSpawner	getSpawnerEntity	()Lnet/minecraft/world/entity/Entity;	org/kylebeep/legacyconnector/v1_16_5/migrate/Spawner1165	spawnerEntity
+net/minecraft/world/item/ItemStack	deserializeNBT	(Lnet/minecraft/nbt/CompoundTag;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/Items1165	deserializeNBT
+net/neoforged/neoforge/common/util/BlockSnapshot	getReplacedBlock	()Lnet/minecraft/world/level/block/state/BlockState;	=	getState	()Lnet/minecraft/world/level/block/state/BlockState;
+net/minecraft/world/entity/Entity	getDimensionsForge	(Lnet/minecraft/world/entity/Pose;)Lnet/minecraft/world/entity/EntityDimensions;	org/kylebeep/legacyconnector/v1_16_5/migrate/Misc1165	dimensionsForge	-
+legacyconnector/v1_20_1/net/minecraftforge/registries/ForgeRegistry	getKey	(I)Lnet/minecraft/resources/ResourceKey;	MemberGaps1201	registryKeyById	-
+# members 1.20.1 still had, whose rows stood in an older stage only (tools/dev/audit_stage_rows.py)
+net/minecraft/client/gui/components/AbstractSelectionList	magicalSpecialHackyFocus	(Lnet/minecraft/client/gui/components/events/GuiEventListener;)V	org/kylebeep/legacyconnector/v1_19_2/migrate/GuiGaps1192	setFocused	(Lnet/minecraft/client/gui/components/AbstractSelectionList;Lnet/minecraft/client/gui/components/events/GuiEventListener;)V
+# more members 1.21.1 lacks, from the offline probe (MemberGaps1201, MemberGapsClient1201)
+net/minecraft/client/gui/components/tabs/Tab	tick	()V	MemberGapsClient1201	tabTick	-
+net/minecraft/client/gui/components/tabs/TabManager	tickCurrent	()V	MemberGapsClient1201	tickCurrent	-
+net/minecraft/client/gui/components/AbstractSelectionList	setLeftPos	(I)V	MemberGapsClient1201	setLeftPos	-
+net/minecraft/client/renderer/ShaderInstance	$get$INVERSE_VIEW_ROTATION_MATRIX	()Lcom/mojang/blaze3d/shaders/Uniform;	MemberGapsClient1201	inverseViewRotation	-
+net/minecraft/server/packs/repository/FolderRepositorySource	detectPackResources	(Ljava/nio/file/Path;Z)Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyResourcesSupplier;	MemberGapsClient1201	detectPack	-
+net/neoforged/neoforge/fluids/FluidStack	getOrCreateChildTag	(Ljava/lang/String;)Lnet/minecraft/nbt/CompoundTag;	LiveFluidTag	getOrCreateChildTag	-
+# second batch of the same probe
+net/minecraft/world/entity/LivingEntity	onSoulSpeedBlock	()Z	MemberGaps1201	onSoulSpeedBlock	-
+net/minecraft/world/entity/projectile/Fireball	getItemRaw	()Lnet/minecraft/world/item/ItemStack;	=	getItem
+net/minecraft/world/level/ForcedChunksSavedData	load	(Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/ForcedChunksSavedData;	MemberGaps1201	loadForcedChunks	-
+net/minecraft/advancements/AdvancementRewards$Builder	loot	(Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/advancements/AdvancementRewards$Builder;	MemberGaps1201	rewardLoot	-
+net/minecraft/advancements/AdvancementRewards$Builder	addLootTable	(Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/advancements/AdvancementRewards$Builder;	MemberGaps1201	addRewardLoot	-
+# the jigsaw assembler run by the mod itself (JigsawPlacer1182)
+net/minecraft/world/level/levelgen/structure/pools/JigsawPlacement$Placer	<init>	(Lnet/minecraft/core/Registry;ILnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Ljava/util/List;Lnet/minecraft/util/RandomSource;)V	org/kylebeep/legacyconnector/v1_18_2/world/structure/JigsawPlacer1182	create	(Lnet/minecraft/core/Registry;ILnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Ljava/util/List;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/levelgen/structure/pools/JigsawPlacement$Placer;
+net/minecraft/world/level/levelgen/structure/pools/JigsawPlacement$Placer	tryPlacingChildren	(Lnet/minecraft/world/level/levelgen/structure/PoolElementStructurePiece;Lorg/apache/commons/lang3/mutable/MutableObject;IZLnet/minecraft/world/level/LevelHeightAccessor;Lnet/minecraft/world/level/levelgen/RandomState;)V	org/kylebeep/legacyconnector/v1_18_2/world/structure/JigsawPlacer1182	tryPlacingChildren	-
+net/minecraft/world/level/levelgen/structure/pools/JigsawPlacement$Placer	$get$placing	()Ljava/util/Deque;	org/kylebeep/legacyconnector/v1_18_2/world/structure/JigsawPlacer1182	placing	-
+# Forge's default respawn position (super call of an override, mc-bridges.tsv)
+net/minecraft/world/level/block/Block	getRespawnPosition	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;FLnet/minecraft/world/entity/LivingEntity;)Ljava/util/Optional;@special	RespawnBlocks1201	defaultPosition	-
+# a recipe written inside another one: the packet's static reader and writer
+net/minecraft/network/protocol/game/ClientboundUpdateRecipesPacket	fromNetwork	(Lnet/minecraft/network/FriendlyByteBuf;)Lnet/minecraft/world/item/crafting/Recipe;	RecipeSerializerCompat	packetFromNetwork	(Lnet/minecraft/network/FriendlyByteBuf;)Lnet/minecraft/world/item/crafting/Recipe;
+net/minecraft/network/protocol/game/ClientboundUpdateRecipesPacket	toNetwork	(Lnet/minecraft/network/FriendlyByteBuf;Lnet/minecraft/world/item/crafting/Recipe;)V	RecipeSerializerCompat	packetToNetwork	(Lnet/minecraft/network/FriendlyByteBuf;Lnet/minecraft/world/item/crafting/Recipe;)V
+net/minecraft/advancements/Advancement$Builder	$get$criteria	()Ljava/util/Map;	AdvancementCompat	builderCriteria	-
+# Forge's capability gathering asked for again: the layer attaches on the first query
+net/minecraft/world/entity/Entity	gatherCapabilities	()V	ApiCompat	noCapsLifecycle	(Ljava/lang/Object;)V
+net/minecraft/world/level/block/entity/BlockEntity	gatherCapabilities	()V	ApiCompat	noCapsLifecycle	(Ljava/lang/Object;)V
+# Forge's create of a pool projection (an extensible enum from 1.14 to 1.20.1; not in NeoForge)
+net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool$Projection	create	(Ljava/lang/String;Ljava/lang/String;Lcom/google/common/collect/ImmutableList;)Lnet/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool$Projection;	org/kylebeep/legacyconnector/v1_20_1/migrate/Projections1201	create	(Ljava/lang/String;Ljava/lang/String;Lcom/google/common/collect/ImmutableList;)Lnet/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool$Projection;
+# members 1.20.1 still had, whose rows stood in an older stage only (tools/dev/audit_stage_rows.py)
+net/minecraft/world/item/trading/MerchantOffer	<init>	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;IIIFI)V@special	=args	org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerCost@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerOptionalCost@1,2,3,4,5,6,7	(Lnet/minecraft/world/item/trading/ItemCost;Ljava/util/Optional;Lnet/minecraft/world/item/ItemStack;IIIFI)V
+# advancement conditions built directly: the trigger's id with the player condition, an item used on an entity by a given player
+net/minecraft/advancements/critereon/PlayerTrigger$TriggerInstance	<init>	(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/advancements/critereon/ContextAwarePredicate;)V	Round6Compat	playerCondition	(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/advancements/critereon/ContextAwarePredicate;)Lnet/minecraft/advancements/critereon/PlayerTrigger$TriggerInstance;
+net/minecraft/advancements/critereon/PlayerInteractTrigger$TriggerInstance	itemUsedOnEntity	(Lnet/minecraft/advancements/critereon/ContextAwarePredicate;Lnet/minecraft/advancements/critereon/ItemPredicate$Builder;Lnet/minecraft/advancements/critereon/ContextAwarePredicate;)Lnet/minecraft/advancements/critereon/PlayerInteractTrigger$TriggerInstance;	Round6Compat	itemUsedOnEntity	-
+net/minecraft/advancements/critereon/PlayerInteractTrigger$TriggerInstance	itemUsedOnEntity	(Lnet/minecraft/advancements/critereon/ItemPredicate$Builder;Lnet/minecraft/advancements/critereon/ContextAwarePredicate;)Lnet/minecraft/advancements/critereon/PlayerInteractTrigger$TriggerInstance;	Round6Compat	itemUsedOnEntity	-
+# Forge's way into and out of the player list (mods that respawn a player themselves), a compound's entries as a map, a frog's variant by value, the
+# propagule without a tree grower, Forge's capability data of a stack (ReflectedFields1165: NeoForge has none)
+net/minecraft/server/players/PlayerList	addPlayer	(Lnet/minecraft/server/level/ServerPlayer;)Z	MemberGaps1201	addPlayer	-
+net/minecraft/server/players/PlayerList	removePlayer	(Lnet/minecraft/server/level/ServerPlayer;)Z	MemberGaps1201	removePlayer	-
+net/minecraft/nbt/CompoundTag	entries	()Ljava/util/Map;	MemberGaps1201	tagEntries	-
+net/minecraft/world/entity/animal/frog/Frog	setVariant	(Lnet/minecraft/world/entity/animal/FrogVariant;)V	MemberGaps1201	setFrogVariant	-
+net/minecraft/world/level/block/MangrovePropaguleBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	=args	MemberGaps1201.mangroveGrower@,0	(Lnet/minecraft/world/level/block/grower/TreeGrower;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V
+net/minecraft/world/item/ItemStack	$get$capNBT	()Lnet/minecraft/nbt/CompoundTag;	MemberGaps1201	stackCapabilityData	-
+net/minecraft/world/item/ItemStack	$set$capNBT	(Lnet/minecraft/nbt/CompoundTag;)V	MemberGaps1201	setStackCapabilityData	-
+# IdMapper's ids by value: an object map before 1.21 (by reference now); a mod's own mapper empties it
+net/minecraft/core/IdMapper	$get$tToId	()Lit/unimi/dsi/fastutil/objects/Object2IntMap;	IdMapperIds1201	of	-
+# Gui.renderHeart (private): the row of the icons sheet is the hardcore flag now
+net/minecraft/client/gui/Gui	renderHeart	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Gui$HeartType;IIIZZ)V	Round15ClientCompat	renderHeart	-
+# EnchantmentHelper's private iteration, opened by mods' access transformers and invokers
+net/minecraft/world/item/enchantment/EnchantmentHelper	runIterationOnItem	(Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantmentVisitor;Lnet/minecraft/world/item/ItemStack;)V	MemberGaps1201	visitEnchantments	-
+net/minecraft/world/item/enchantment/EnchantmentHelper	runIterationOnInventory	(Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantmentVisitor;Ljava/lang/Iterable;)V	MemberGaps1201	visitEnchantments	-
+# a mod that builds advancements from JSON of its own
+net/minecraft/advancements/Advancement$Builder	fromJson	(Lcom/google/gson/JsonObject;Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyDeserializationContext;)Lnet/minecraft/advancements/Advancement$Builder;	AdvancementCompat	builderFromJson	-
+# a list's header click returns whether it was used now (void until 1.20.1; the list took every such click)
+net/minecraft/client/gui/components/AbstractSelectionList	clickedHeader	(II)V	=ret	-	(II)Z
+# the hopper's pick-up area as a shape; a firework made from its tag
+net/minecraft/world/level/block/entity/Hopper	getSuckShape	()Lnet/minecraft/world/phys/shapes/VoxelShape;	org/kylebeep/legacyconnector/v1_20_1/migrate/HopperShapes1201	suckShape	(Lnet/minecraft/world/level/block/entity/Hopper;)Lnet/minecraft/world/phys/shapes/VoxelShape;
+net/minecraft/client/particle/FireworkParticles$Starter	<init>	(Lnet/minecraft/client/multiplayer/ClientLevel;DDDDDDLnet/minecraft/client/particle/ParticleEngine;Lnet/minecraft/nbt/CompoundTag;)V	=args	0,1,2,3,4,5,6,7,org/kylebeep/legacyconnector/v1_20_1/migrate/Fireworks1201.explosions@8	(Lnet/minecraft/client/multiplayer/ClientLevel;DDDDDDLnet/minecraft/client/particle/ParticleEngine;Ljava/util/List;)V
+# NeoForge renamed the pack size question and the horse armour tick (IItemExtension.onAnimalArmorTick)
+net/neoforged/neoforge/event/EventHooks	getMaxSpawnPackSize	(Lnet/minecraft/world/entity/Mob;)I	=	getMaxSpawnClusterSize	-
+net/minecraft/world/item/ItemStack	onHorseArmorTick	(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Mob;)V	=	onAnimalArmorTick	-
+
+# SynchedEntityData(Entity), up to 1.20.1: 1.21.1 takes the items a builder made. A mod subclass that stands in for an entity's data (its super call) shares
+# the entity's items; new SynchedEntityData(entity) is an empty one the mod fills with define
+net/minecraft/network/syncher/SynchedEntityData	<init>	(Lnet/minecraft/world/entity/Entity;)V@special	=args	0,EntityDataShape1201.itemsOf@0	(Lnet/minecraft/network/syncher/SyncedDataHolder;[Lnet/minecraft/network/syncher/SynchedEntityData$DataItem;)V
+net/minecraft/network/syncher/SynchedEntityData	<init>	(Lnet/minecraft/world/entity/Entity;)V	EntityDataShape1201	empty	-
+net/minecraft/network/syncher/SynchedEntityData	isEmpty	()Z	EntityDataShape1201	isEmpty	-
+
+# a mod's recipe placer (a ServerPlaceRecipe subclass) moves one item at a time; 1.21.1 moves a count. A furnace's used recipes were recipes, not holders
+net/minecraft/recipebook/ServerPlaceRecipe	moveItemToGrid	(Lnet/minecraft/world/inventory/Slot;Lnet/minecraft/world/item/ItemStack;)V	RecipePlacement1201	moveItemToGrid	-
+net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity	getRecipesToAwardAndPopExperience	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;)Ljava/util/List;	RecipePlacement1201	usedRecipes	-
+
+# a scoreboard objective built in code: 1.20.3 added the automatic display name update (off) and the number format (none)
+net/minecraft/world/scores/Objective	<init>	(Lnet/minecraft/world/scores/Scoreboard;Ljava/lang/String;Lnet/minecraft/world/scores/criteria/ObjectiveCriteria;Lnet/minecraft/network/chat/Component;Lnet/minecraft/world/scores/criteria/ObjectiveCriteria$RenderType;)V	=args	0,1,2,3,4,false,MemberGaps1201.noNumberFormat@	(Lnet/minecraft/world/scores/Scoreboard;Ljava/lang/String;Lnet/minecraft/world/scores/criteria/ObjectiveCriteria;Lnet/minecraft/network/chat/Component;Lnet/minecraft/world/scores/criteria/ObjectiveCriteria$RenderType;ZLnet/minecraft/network/chat/numbers/NumberFormat;)V
+
+# 1.20.2 replaced the row of the widget texture by sprites: OBTAINED 0, UNOBTAINED 1
+net/minecraft/client/gui/screens/advancements/AdvancementWidgetType	getIndex	()I	=	ordinal	-
+# Player.checkMovementStatistics is ServerPlayer's since 1.21
+net/minecraft/world/entity/player/Player	checkMovementStatistics	(DDD)V	org/kylebeep/legacyconnector/v1_15_2/migrate/OldMembers1152	checkMovementStatistics	(Lnet/minecraft/world/entity/player/Player;DDD)V
+# the loading stage of a mod (NeoForge keeps none), a cure added to an effect
+net/neoforged/fml/ModContainer	getCurrentState	()Llegacyconnector/v1_20_1/net/minecraftforge/fml/ModLoadingStage;	org/kylebeep/legacyconnector/v1_15_2/migrate/SmallMembers1152	currentState	(Lnet/neoforged/fml/ModContainer;)Llegacyconnector/v1_20_1/net/minecraftforge/fml/ModLoadingStage;
+net/minecraft/world/effect/MobEffectInstance	addCurativeItem	(Lnet/minecraft/world/item/ItemStack;)V	Cures1201	add	-
+# a mod sorts the sections' translucent quads for its own view: the quads and packs behind its accessors, and the rain's tick count (SectionQuads1201)
+net/minecraft/client/renderer/chunk/SectionRenderDispatcher$CompiledSection	$get$transparencyState	()Lorg/kylebeep/legacyconnector/v1_20_1/migrate/CompatBufferBuilder$SortState;	SectionQuads1201	transparencyState	-
+net/minecraft/client/renderer/chunk/SectionRenderDispatcher	$get$freeBuffers	()Ljava/util/Queue;	SectionQuads1201	freeBuffers	-
+net/minecraft/client/renderer/GameRenderer	$get$tick	()I	SectionQuads1201	tick	-
+# members 1.20.2 to 1.21.1 removed or replaced (RemovedMembers1201)
+net/minecraft/advancements/CriteriaTriggers	getCriterion	(Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/advancements/CriterionTrigger;	RemovedMembers1201	criterion	-
+net/minecraft/network/syncher/EntityDataSerializer	simpleId	(Lnet/minecraft/core/IdMap;)Lnet/minecraft/network/syncher/EntityDataSerializer;	RemovedMembers1201	simpleId	-
+net/minecraft/world/level/block/entity/JukeboxBlockEntity	isRecordPlaying	()Z	RemovedMembers1201	isRecordPlaying	-
+# the jukebox of 1.20 and 1.20.1 started, stopped and dropped its record itself (stopPlaying was private: mods widen it)
+net/minecraft/world/level/block/entity/JukeboxBlockEntity	startPlaying	()V	LevelEvents1201	startPlaying	-
+net/minecraft/world/level/block/entity/JukeboxBlockEntity	stopPlaying	()V	LevelEvents1201	stopPlaying	-
+net/minecraft/world/level/block/entity/JukeboxBlockEntity	popOutRecord	()V	=	popOutTheItem	-
+# up to 1.20.1 growth particles showed over every block that is not air; 1.21.1 asks the block (BonemealableBlock) and shows none over the others
+net/minecraft/world/item/BoneMealItem	addGrowthParticles	(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;I)V	LevelEvents1201	addGrowthParticles	-
+net/minecraft/world/entity/Crackiness$Level	byFraction	(F)Lnet/minecraft/world/entity/Crackiness$Level;	RemovedMembers1201	golemCrackiness	-
+net/minecraft/server/level/ServerPlayerGameMode	removeBlock	(Lnet/minecraft/core/BlockPos;Z)Z	RemovedMembers1201	removeBlock	-
+net/minecraft/world/entity/TamableAnimal	reassessTameGoals	()V	RemovedMembers1201	reassessTameGoals	-
+net/minecraft/world/entity/ai/goal/FollowOwnerGoal	teleportToOwner	()V	RemovedMembers1201	teleportToOwner	-
+net/minecraft/client/gui/screens/inventory/tooltip/ClientBundleTooltip	<init>	(Lnet/minecraft/world/inventory/tooltip/BundleTooltip;)V	=args	RemovedMembers1201.contents@0	(Lnet/minecraft/world/item/component/BundleContents;)V
+net/minecraft/network/protocol/game/ClientboundRespawnPacket	getDimension	()Lnet/minecraft/resources/ResourceKey;	RemovedMembers1201	respawnDimension	-
+net/minecraft/network/protocol/game/ClientboundRespawnPacket	getDimensionType	()Lnet/minecraft/resources/ResourceKey;	RemovedMembers1201	respawnDimensionType	-
+net/minecraft/network/protocol/game/ClientboundRespawnPacket	getPlayerGameType	()Lnet/minecraft/world/level/GameType;	RemovedMembers1201	respawnGameType	-
+net/minecraft/network/protocol/game/ClientboundRespawnPacket	getPreviousPlayerGameType	()Lnet/minecraft/world/level/GameType;	RemovedMembers1201	respawnPreviousGameType	-
+net/minecraft/network/protocol/game/ClientboundRespawnPacket	isDebug	()Z	RemovedMembers1201	respawnDebug	-
+net/minecraft/network/protocol/game/ClientboundRespawnPacket	isFlat	()Z	RemovedMembers1201	respawnFlat	-
+net/minecraft/network/protocol/game/ClientboundRespawnPacket	getLastDeathLocation	()Ljava/util/Optional;	RemovedMembers1201	respawnLastDeath	-
+net/minecraft/network/protocol/game/ClientboundRespawnPacket	getPortalCooldown	()I	RemovedMembers1201	respawnPortalCooldown	-
+net/minecraft/server/players/PlayerList	setAllowCheatsForAllPlayers	(Z)V	=	setAllowCommandsForAllPlayers	-
+net/minecraft/server/players/PlayerList	isAllowCheatsForAllPlayers	()Z	=	isAllowCommandsForAllPlayers	-
+net/minecraft/advancements/critereon/MobEffectsPredicate	effects	()Lnet/minecraft/advancements/critereon/MobEffectsPredicate;	org/kylebeep/legacyconnector/v1_19_2/migrate/RemovedCalls1192	effects	-
+# PlaceRecipe.addItemToSlot took the iterator of the recipe's items (1.21.1: the next item)
+net/minecraft/recipebook/ServerPlaceRecipe	addItemToSlot	(Ljava/util/Iterator;IIII)V	=args	RemovedMembers1201.nextItem@0,1,2,3,4	(Ljava/lang/Integer;IIII)V
+net/minecraft/client/gui/screens/BackupConfirmScreen	<init>	(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/gui/screens/BackupConfirmScreen$Listener;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;Z)V	=args	org/kylebeep/legacyconnector/v1_19_2/migrate/RemovedClientCalls1192.back@0,1,2,3,4	(Ljava/lang/Runnable;Lnet/minecraft/client/gui/screens/BackupConfirmScreen$Listener;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;Z)V
+net/minecraft/world/level/levelgen/structure/StructureCheck	checkStart	(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/levelgen/structure/Structure;Z)Lnet/minecraft/world/level/levelgen/structure/StructureCheckResult;	RemovedMembers1201	checkStart	-
+net/minecraft/advancements/critereon/DistanceTrigger	<init>	(Lnet/minecraft/resources/ResourceLocation;)V	RemovedMembers1201	newDistanceTrigger	-
+net/minecraft/advancements/critereon/DistanceTrigger$TriggerInstance	<init>	(Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/advancements/critereon/ContextAwarePredicate;Lnet/minecraft/advancements/critereon/LocationPredicate;Lnet/minecraft/advancements/critereon/DistancePredicate;)V	RemovedMembers1201	distanceCondition	-
+net/minecraft/advancements/Criterion	criterionFromJson	(Lcom/google/gson/JsonObject;Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyDeserializationContext;)Lnet/minecraft/advancements/Criterion;	RemovedMembers1201	criterionFromJson	-
+net/minecraft/world/level/saveddata/SavedData$Factory	<init>	(Ljava/util/function/Supplier;Ljava/util/function/Function;Lnet/minecraft/util/datafix/DataFixTypes;)V	=args	0,RemovedMembers1201.withRegistries@1,2	(Ljava/util/function/Supplier;Ljava/util/function/BiFunction;Lnet/minecraft/util/datafix/DataFixTypes;)V
+# the sprites of an atlas were suppliers; 1.20.2 gives them the loader they read with
+net/minecraft/client/renderer/texture/atlas/SpriteSourceList	list	(Lnet/minecraft/server/packs/resources/ResourceManager;)Ljava/util/List;	SpriteSuppliersClient1201	list	-
+net/minecraft/client/renderer/texture/SpriteLoader	runSpriteSuppliers	(Ljava/util/List;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;	SpriteSuppliersClient1201	run	-
+net/minecraft/commands/functions/CommandFunction	<init>	(Lnet/minecraft/resources/ResourceLocation;[Lorg/kylebeep/legacyconnector/v1_20_1/migrate/FunctionEntry1201;)V	CommandFunctionCompat	function	-
+# the meat flag of a food (FoodMeat1201)
+net/minecraft/world/food/FoodProperties$Builder	build	()Lnet/minecraft/world/food/FoodProperties;	org/kylebeep/legacyconnector/v1_20_1/migrate/FoodMeat1201	build	(Lnet/minecraft/world/food/FoodProperties$Builder;)Lnet/minecraft/world/food/FoodProperties;
+net/minecraft/world/food/FoodProperties	$get$isMeat	()Z	org/kylebeep/legacyconnector/v1_20_1/migrate/FoodMeat1201	isMeat	(Lnet/minecraft/world/food/FoodProperties;)Z
+net/minecraft/world/food/FoodProperties	$set$isMeat	(Z)V	org/kylebeep/legacyconnector/v1_20_1/migrate/FoodMeat1201	setMeat	(Lnet/minecraft/world/food/FoodProperties;Z)V
+# Forge's food of a stack, with the meat flag of its item (cooked mutton and salmon, cooked rabbit and bread share one food object); not super calls
+net/minecraft/world/item/ItemStack	getFoodProperties	(Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/food/FoodProperties;	org/kylebeep/legacyconnector/v1_20_1/migrate/FoodMeat1201	ofStack	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/food/FoodProperties;
+net/minecraft/world/item/Item	getFoodProperties	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/food/FoodProperties;@virtual	org/kylebeep/legacyconnector/v1_20_1/migrate/FoodMeat1201	ofStack	(Lnet/minecraft/world/item/Item;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/food/FoodProperties;
+# Forge's plants told their state (IPlantable)
+net/minecraft/world/level/block/BushBlock	getPlant	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;	org/kylebeep/legacyconnector/v1_20_1/migrate/MiddleCompat	getPlant	(Lnet/minecraft/world/level/block/BushBlock;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;
+# the client settings packet of 1.20.1 held the settings itself; 1.21.1 holds one ClientInformation
+net/minecraft/network/protocol/common/ServerboundClientInformationPacket	language	()Ljava/lang/String;	ClientInformation1201	language
+net/minecraft/network/protocol/common/ServerboundClientInformationPacket	viewDistance	()I	ClientInformation1201	viewDistance
+net/minecraft/network/protocol/common/ServerboundClientInformationPacket	chatVisibility	()Lnet/minecraft/world/entity/player/ChatVisiblity;	ClientInformation1201	chatVisibility
+net/minecraft/network/protocol/common/ServerboundClientInformationPacket	chatColors	()Z	ClientInformation1201	chatColors
+net/minecraft/network/protocol/common/ServerboundClientInformationPacket	modelCustomisation	()I	ClientInformation1201	modelCustomisation
+net/minecraft/network/protocol/common/ServerboundClientInformationPacket	mainHand	()Lnet/minecraft/world/entity/HumanoidArm;	ClientInformation1201	mainHand
+net/minecraft/network/protocol/common/ServerboundClientInformationPacket	textFilteringEnabled	()Z	ClientInformation1201	textFilteringEnabled
+net/minecraft/network/protocol/common/ServerboundClientInformationPacket	allowsListing	()Z	ClientInformation1201	allowsListing
+# FishingHookPredicate held a boolean (false in ANY); 1.21.1 holds an Optional
+net/minecraft/advancements/critereon/FishingHookPredicate	$get$inOpenWater	()Z	RemovedCalls1201	inOpenWater
+# 1.20.1's jukebox kept its disc in a list of one and whether it plays in a field; 1.21.1 holds the stack and a song player
+net/minecraft/world/level/block/entity/JukeboxBlockEntity	$get$items	()Lnet/minecraft/core/NonNullList;	Jukebox1201	items
+net/minecraft/world/level/block/entity/JukeboxBlockEntity	$get$isPlaying	()Z	Jukebox1201	isPlaying
+# a mixin of StructureStart that shadows 1.18.2's feature field
+net/minecraft/world/level/levelgen/structure/StructureStart	$get$feature	()Lorg/kylebeep/legacyconnector/v1_18_2/world/structure/ConfiguredStructureFeature1182;	org/kylebeep/legacyconnector/v1_18_2/world/structure/Structures1182	getFeature	(Lnet/minecraft/world/level/levelgen/structure/StructureStart;)Lorg/kylebeep/legacyconnector/v1_18_2/world/structure/ConfiguredStructureFeature1182;
+# a screen's fonts, shadowed by a hook of its renderTooltipInternal, which is GuiGraphics' since 1.20 (Forge's tooltipFont is only set for a call that names one)
+net/minecraft/client/gui/GuiGraphics	$get$font	()Lnet/minecraft/client/gui/Font;	MixinTargetClientCompat	screenFont	(Lnet/minecraft/client/gui/GuiGraphics;)Lnet/minecraft/client/gui/Font;
+net/minecraft/client/gui/GuiGraphics	$get$tooltipFont	()Lnet/minecraft/client/gui/Font;	MixinTargetClientCompat	tooltipFont	(Lnet/minecraft/client/gui/GuiGraphics;)Lnet/minecraft/client/gui/Font;
+# its private second step, which mods shadow to open a world without the experimental-settings question (WorldOpenFlowsLoadLegacy1201Mixin)
+net/minecraft/client/gui/screens/worldselection/WorldOpenFlows	doLoadLevel	(Lnet/minecraft/client/gui/screens/Screen;Ljava/lang/String;ZZ)V	ConnectionCompat	doLoadLevel	-
+net/minecraft/client/resources/model/ModelBakery	$get$blockStateResources	()Ljava/util/Map;	ModelBakeryCompat	blockStateResources	(Lnet/minecraft/client/resources/model/ModelBakery;)Ljava/util/Map;
+# the event "game won" with parameter 0: back from the End without the credits, which 1.21.1 shows for every such packet (generated mods send it before each travel)
+net/minecraft/network/protocol/game/ClientboundGameEventPacket	<init>	(Lnet/minecraft/network/protocol/game/ClientboundGameEventPacket$Type;F)V	org/kylebeep/legacyconnector/core/WinGameReturn	packet	-
+# the creative slot packet's slot was an int
+net/minecraft/network/protocol/game/ServerboundSetCreativeModeSlotPacket	$get$slotNum	()I	PacketCompat1201	creativeSlot
+# members 1.20.1 still had, whose rows stood in an older stage only (tools/dev/audit_stage_rows.py)
+net/minecraft/server/level/ServerPlayer	updateOptions	(Lnet/minecraft/network/protocol/common/ServerboundClientInformationPacket;)V	org/kylebeep/legacyconnector/v1_15_2/migrate/Wrappers1152	updateOptions	(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/protocol/common/ServerboundClientInformationPacket;)V
+net/minecraft/advancements/Criterion	<init>	()V	org/kylebeep/legacyconnector/v1_15_2/migrate/Leftovers1152	criterion	()Lnet/minecraft/advancements/Criterion;
+net/minecraft/client/Minecraft	createSearchTrees	()V	org/kylebeep/legacyconnector/v1_14_4/migrate/ClientLeftovers1144	createSearchTrees	(Lnet/minecraft/client/Minecraft;)V
+# a mod's own statistic kind: 1.20.3 added the display name (the name 1.20.1 made up from the registered id)
+net/minecraft/stats/StatType	<init>	(Lnet/minecraft/core/Registry;)V	=args	0,org/kylebeep/legacyconnector/v1_20_1/migrate/StatNames1201.name@	(Lnet/minecraft/core/Registry;Lnet/minecraft/network/chat/Component;)V
+net/minecraft/advancements/critereon/EnterBlockTrigger$TriggerInstance	<init>	(Lnet/minecraft/advancements/critereon/ContextAwarePredicate;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/advancements/critereon/StatePropertiesPredicate;)V	Round8Compat	newEnterBlock	-
+# ExperienceOrb private helpers up to 1.20.1 (two points of durability per point of experience)
+net/minecraft/world/entity/ExperienceOrb	xpToDurability	(I)I	Members1201Compat	xpToDurability	(Lnet/minecraft/world/entity/ExperienceOrb;I)I
+net/minecraft/world/entity/ExperienceOrb	durabilityToXp	(I)I	Members1201Compat	durabilityToXp	(Lnet/minecraft/world/entity/ExperienceOrb;I)I
+# a read of the private field MobEffectInstance.effect (a shadow): the effect itself up to 1.20.1
+net/minecraft/world/effect/MobEffectInstance	$get$effect	()Lnet/minecraft/world/effect/MobEffect;	HolderCompat	effectOf	(Lnet/minecraft/world/effect/MobEffectInstance;)Lnet/minecraft/world/effect/MobEffect;
+# FlyNodeEvaluator.getCachedBlockPathType is the protected getCachedPathType of its base
+net/minecraft/world/level/pathfinder/FlyNodeEvaluator	getCachedBlockPathType	(III)Lnet/minecraft/world/level/pathfinder/PathType;	PathHooks1201	cachedPathType	(Lnet/minecraft/world/level/pathfinder/WalkNodeEvaluator;III)Lnet/minecraft/world/level/pathfinder/PathType;
+net/minecraft/world/level/pathfinder/WalkNodeEvaluator	getCachedBlockPathType	(III)Lnet/minecraft/world/level/pathfinder/PathType;	PathHooks1201	cachedPathType	(Lnet/minecraft/world/level/pathfinder/WalkNodeEvaluator;III)Lnet/minecraft/world/level/pathfinder/PathType;
+# the effect packet kept the amplifier as a byte
+net/minecraft/network/protocol/game/ClientboundUpdateMobEffectPacket	getEffectAmplifier	()B	PacketCompat1201	effectAmplifier	(Lnet/minecraft/network/protocol/game/ClientboundUpdateMobEffectPacket;)B
+# the bakery's top-level maps were keyed by location (a model location was one); read by a mod's ordinary classes (a mixin's @Shadow has its own view)
+net/minecraft/client/resources/model/ModelBakery	getBakedTopLevelModels	()Ljava/util/Map;	ModelLocationCompat	bakedTopLevelModels	(Lnet/minecraft/client/resources/model/ModelBakery;)Ljava/util/Map;
+net/minecraft/client/resources/model/ModelBakery	$get$topLevelModels	()Ljava/util/Map;	ModelLocationCompat	topLevelModels	(Lnet/minecraft/client/resources/model/ModelBakery;)Ljava/util/Map;
+# a rule of the mod whose name a later game took for its own
+net/minecraft/world/level/GameRules	register	(Ljava/lang/String;Lnet/minecraft/world/level/GameRules$Category;Lnet/minecraft/world/level/GameRules$Type;)Lnet/minecraft/world/level/GameRules$Key;	LaterNames1201	gameRule	(Ljava/lang/String;Lnet/minecraft/world/level/GameRules$Category;Lnet/minecraft/world/level/GameRules$Type;)Lnet/minecraft/world/level/GameRules$Key;
+# 1.21 added the rotation of the player to the packet of an item use
+net/minecraft/network/protocol/game/ServerboundUseItemPacket	<init>	(Lnet/minecraft/world/InteractionHand;I)V	UsePackets1201	useItem	-
+# the private fields behind those getters, for a mod's own accessor of them (1.18.2, 1.19.2 and 1.20.1 hold them under these names)
+net/minecraft/network/protocol/common/ServerboundClientInformationPacket	$get$language	()Ljava/lang/String;	ClientInformation1201	language
+net/minecraft/network/protocol/common/ServerboundClientInformationPacket	$get$viewDistance	()I	ClientInformation1201	viewDistance
+net/minecraft/network/protocol/common/ServerboundClientInformationPacket	$get$chatVisibility	()Lnet/minecraft/world/entity/player/ChatVisiblity;	ClientInformation1201	chatVisibility
+net/minecraft/network/protocol/common/ServerboundClientInformationPacket	$get$chatColors	()Z	ClientInformation1201	chatColors
+net/minecraft/network/protocol/common/ServerboundClientInformationPacket	$get$modelCustomisation	()I	ClientInformation1201	modelCustomisation
+net/minecraft/network/protocol/common/ServerboundClientInformationPacket	$get$mainHand	()Lnet/minecraft/world/entity/HumanoidArm;	ClientInformation1201	mainHand
+net/minecraft/network/protocol/common/ServerboundClientInformationPacket	$get$textFilteringEnabled	()Z	ClientInformation1201	textFilteringEnabled
+net/minecraft/network/protocol/common/ServerboundClientInformationPacket	$get$allowsListing	()Z	ClientInformation1201	allowsListing
+net/minecraft/network/protocol/common/ClientboundCustomPayloadPacket	$get$identifier	()Lnet/minecraft/resources/ResourceLocation;	FacadeCompat	clientboundPayloadId
+net/minecraft/network/protocol/common/ClientboundCustomPayloadPacket	$get$data	()Lnet/minecraft/network/FriendlyByteBuf;	FacadeCompat	clientboundPayloadData
+net/minecraft/network/protocol/common/ServerboundCustomPayloadPacket	$get$identifier	()Lnet/minecraft/resources/ResourceLocation;	FacadeCompat	serverboundPayloadId
+net/minecraft/network/protocol/common/ServerboundCustomPayloadPacket	$get$data	()Lnet/minecraft/network/FriendlyByteBuf;	FacadeCompat	serverboundPayloadData
+# super.init() of a mod's own options screen: nothing up to 1.20.4, a title, an options list and a Done button now
+net/minecraft/client/gui/screens/options/OptionsSubScreen	init	()V@special	OptionsScreens1201	init	(Lnet/minecraft/client/gui/screens/options/OptionsSubScreen;)V
+# super.getSuspiciousEffect() / super.getEffectDuration() of such a flower: the constructor's values, not the override's again
+net/minecraft/world/level/block/FlowerBlock	getSuspiciousEffect	()Lnet/minecraft/world/effect/MobEffect;@special	FlowerEffects1201	superEffect	(Lnet/minecraft/world/level/block/FlowerBlock;)Lnet/minecraft/world/effect/MobEffect;
+net/minecraft/world/level/block/FlowerBlock	getEffectDuration	()I@special	FlowerEffects1201	superDuration	(Lnet/minecraft/world/level/block/FlowerBlock;)I
+# --- the recipe book holds RecipeHolders since 1.20.2 (same erased descriptors: a mod's own recipe screen linked and failed its cast to Recipe, #728)
+net/minecraft/client/gui/screens/recipebook/RecipeCollection	getRecipes	()Ljava/util/List;	RecipeCollections1201	getRecipes	-
+net/minecraft/client/gui/screens/recipebook/RecipeCollection	getRecipes	(Z)Ljava/util/List;	RecipeCollections1201	getRecipes	-
+net/minecraft/client/gui/screens/recipebook/RecipeCollection	getDisplayRecipes	(Z)Ljava/util/List;	RecipeCollections1201	getDisplayRecipes	-
+net/minecraft/client/gui/screens/recipebook/RecipeCollection	isCraftable	(Lnet/minecraft/world/item/crafting/Recipe;)Z	RecipeCollections1201	isCraftable	-
+net/minecraft/client/gui/screens/recipebook/RecipeCollection	<init>	(Lnet/minecraft/core/RegistryAccess;Ljava/util/List;)V	RecipeCollections1201	create	(Lnet/minecraft/core/RegistryAccess;Ljava/util/List;)Lnet/minecraft/client/gui/screens/recipebook/RecipeCollection;
+net/minecraft/client/gui/screens/recipebook/RecipeCollection	$get$recipes	()Ljava/util/List;	RecipeCollections1201	recipesField	-
+net/minecraft/client/gui/screens/recipebook/RecipeCollection	$get$craftable	()Ljava/util/Set;	RecipeCollections1201	craftable	-
+net/minecraft/client/gui/screens/recipebook/RecipeCollection	$get$fitsDimensions	()Ljava/util/Set;	RecipeCollections1201	fitsDimensions	-
+net/minecraft/client/gui/screens/recipebook/RecipeCollection	$get$known	()Ljava/util/Set;	RecipeCollections1201	known	-
+net/minecraft/client/ClientRecipeBook	setupCollections	(Ljava/lang/Iterable;Lnet/minecraft/core/RegistryAccess;)V	RecipeCollections1201	setupCollections	-
+net/minecraft/stats/RecipeBook	remove	(Lnet/minecraft/world/item/crafting/Recipe;)V	=args	AbstractGaps1201.recipeHolder@0	(Lnet/minecraft/world/item/crafting/RecipeHolder;)V
+net/minecraft/stats/RecipeBook	addHighlight	(Lnet/minecraft/world/item/crafting/Recipe;)V	=args	AbstractGaps1201.recipeHolder@0	(Lnet/minecraft/world/item/crafting/RecipeHolder;)V
+net/minecraft/stats/RecipeBook	removeHighlight	(Lnet/minecraft/world/item/crafting/Recipe;)V	=args	AbstractGaps1201.recipeHolder@0	(Lnet/minecraft/world/item/crafting/RecipeHolder;)V
+net/minecraft/stats/RecipeBook	willHighlight	(Lnet/minecraft/world/item/crafting/Recipe;)Z	=args	AbstractGaps1201.recipeHolder@0	(Lnet/minecraft/world/item/crafting/RecipeHolder;)Z
+net/minecraft/stats/ServerRecipeBook	addRecipes	(Ljava/util/Collection;Lnet/minecraft/server/level/ServerPlayer;)I	RecipeCompat	addRecipes	-
+net/minecraft/stats/ServerRecipeBook	removeRecipes	(Ljava/util/Collection;Lnet/minecraft/server/level/ServerPlayer;)I	RecipeCompat	removeRecipes	-
+net/minecraft/world/inventory/StonecutterMenu	getRecipes	()Ljava/util/List;	RecipeCompat	stonecutterRecipes	-
+net/minecraft/world/level/block/entity/CampfireBlockEntity	getCookableRecipe	(Lnet/minecraft/world/item/ItemStack;)Ljava/util/Optional;	RecipeCompat	campfireRecipe	-
+# RegistryDataLoader step by step: the pair of a new registry and its loader became a private record (Veil loads its particles this way)
+net/minecraft/resources/RegistryDataLoader$RegistryData	create	(Lcom/mojang/serialization/Lifecycle;Ljava/util/Map;)Lcom/mojang/datafixers/util/Pair;	RegistryLoaders1201	create	-
+net/minecraft/resources/RegistryDataLoader	createContext	(Lnet/minecraft/core/RegistryAccess;Ljava/util/List;)Lnet/minecraft/resources/RegistryOps$RegistryInfoLookup;	RegistryLoaders1201	createContext	-
+# --- Fabric round 17: Horse.equipArmor(player, stack) is AbstractHorse.equipBodyArmor; PacketListener.shouldPropagateHandlingExceptions() is gone
+net/minecraft/world/entity/animal/horse/Horse	equipArmor	(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V	RemovedCalls1201	equipHorseArmor	(Lnet/minecraft/world/entity/animal/horse/AbstractHorse;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V
+net/minecraft/network/PacketListener	shouldPropagateHandlingExceptions	()Z	RemovedCalls1201	propagatesHandlingExceptions	-
+# --- the inventory of a horse with 1.20.1's slots: saddle, armour, chest (1.21.1: saddle, chest; the armour is the body slot)
+net/minecraft/world/entity/animal/horse/AbstractHorse	$get$inventory	()Lnet/minecraft/world/SimpleContainer;	HorseInventory1201	inventory	(Lnet/minecraft/world/entity/animal/horse/AbstractHorse;)Lnet/minecraft/world/SimpleContainer;
+net/minecraft/world/entity/animal/horse/AbstractHorse	$set$inventory	(Lnet/minecraft/world/SimpleContainer;)V	HorseInventory1201	setInventory	(Lnet/minecraft/world/entity/animal/horse/AbstractHorse;Lnet/minecraft/world/SimpleContainer;)V
+net/minecraft/world/entity/animal/horse/AbstractHorse	getInventorySize	()I	HorseInventory1201	inventorySize	(Lnet/minecraft/world/entity/animal/horse/AbstractHorse;)I
+# Forge's protected capability methods, called by a mod's own block entity on itself
+net/minecraft/world/level/block/entity/BlockEntity	getCapabilities	()Llegacyconnector/v1_20_1/net/minecraftforge/common/capabilities/CapabilityDispatcher;	legacyconnector/v1_20_1/Caps1201	blockEntityCapabilities	-
+net/minecraft/world/level/block/entity/BlockEntity	serializeCaps	()Lnet/minecraft/nbt/CompoundTag;	legacyconnector/v1_20_1/Caps1201	blockEntitySerializeCaps	-
+# Item.verifyTagAfterLoad(tag): the game's body was empty (super calls); a call asks the item's own (the row without a suffix)
+net/minecraft/world/item/Item	verifyTagAfterLoad	(Lnet/minecraft/nbt/CompoundTag;)V@special	MiddleCompat	superVerifyTagAfterLoad
+# the super calls of the overrides above and of an arrow's own setKnockback
+net/minecraft/world/entity/LivingEntity	dropExperience	()V@special	=args	EntityCompat.noKiller@	(Lnet/minecraft/world/entity/Entity;)V
+net/minecraft/world/entity/projectile/AbstractArrow	setKnockback	(I)V@special	EntityCompat	arrowStoreKnockback	(Lnet/minecraft/world/entity/projectile/AbstractArrow;I)V
+# the super call of a screen's own renderBackground(graphics)
+net/minecraft/client/gui/screens/Screen	renderBackground	(Lnet/minecraft/client/gui/GuiGraphics;)V@special	ClientCompat	background	(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/gui/GuiGraphics;)V
+# the super call of a buffer pack's own builder(type) (a blueprint preview that begins the builder when it is handed out)
+net/minecraft/client/renderer/SectionBufferBuilderPack	builder	(Lnet/minecraft/client/renderer/RenderType;)Lorg/kylebeep/legacyconnector/v1_20_1/migrate/CompatBufferBuilder;@special	Round9ClientCompat	packBuilderBody	(Lnet/minecraft/client/renderer/SectionBufferBuilderPack;Lnet/minecraft/client/renderer/RenderType;)Lorg/kylebeep/legacyconnector/v1_20_1/migrate/CompatBufferBuilder;
+# the super call of a map's own getUpdatePacket(id, player), which the bridge of 1.20.1/mc-bridges.tsv answers
+net/minecraft/world/level/saveddata/maps/MapItemSavedData	getUpdatePacket	(ILnet/minecraft/world/entity/player/Player;)Lnet/minecraft/network/protocol/Packet;@special	=args	AbstractGaps1201.mapId@0,1	(Lnet/minecraft/world/level/saveddata/maps/MapId;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/network/protocol/Packet;
+# the super call of an effect's own getAttributeModifiers()
+net/minecraft/world/effect/MobEffect	getAttributeModifiers	()Ljava/util/Map;@special	RoundCompat	attributeModifiersBody	-
+# what Forge added to game classes up to 1.20.1 (its patches; no Mojang name table lists it, so tools/dev/audit_stage_rows.py does not see it)
+net/minecraft/server/level/ServerLevel	initCapabilities	()V	org/kylebeep/legacyconnector/v1_15_2/migrate/Wrappers1152	initCapabilities	(Lnet/minecraft/server/level/ServerLevel;)V
+com/mojang/blaze3d/platform/GlStateManager	$put$lastBrightnessX	(F)V	org/kylebeep/legacyconnector/v1_20_1/migrate/ForgeMembers1201	lastBrightnessX	(F)V
+com/mojang/blaze3d/platform/GlStateManager	$put$lastBrightnessY	(F)V	org/kylebeep/legacyconnector/v1_20_1/migrate/ForgeMembers1201	lastBrightnessY	(F)V
+# an offer read from a tag (a plain new; the @special row is a subclass's super call)
+net/minecraft/world/item/trading/MerchantOffer	<init>	(Lnet/minecraft/nbt/CompoundTag;)V	=args	org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagCostA@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagCostB@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagResult@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagUses@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagMaxUses@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagRewardExp@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagSpecialPrice@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagDemand@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagPriceMultiplier@0,org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.offerTagXp@0	(Lnet/minecraft/world/item/trading/ItemCost;Ljava/util/Optional;Lnet/minecraft/world/item/ItemStack;IIZIIFI)V
+# VillagerTrades.ItemsAndEmeraldsToItems with one emerald
+net/minecraft/world/entity/npc/VillagerTrades$ItemsAndEmeraldsToItems	<init>	(Lnet/minecraft/world/level/ItemLike;ILnet/minecraft/world/item/Item;III)V	org/kylebeep/legacyconnector/v1_20_1/migrate/GameMembers1201	itemsAndEmeraldsToItems	(Lnet/minecraft/world/level/ItemLike;ILnet/minecraft/world/item/Item;III)Lnet/minecraft/world/entity/npc/VillagerTrades$ItemsAndEmeraldsToItems;
+net/minecraft/stats/StatType	getTranslationKey	()Ljava/lang/String;	org/kylebeep/legacyconnector/v1_20_1/migrate/GameMembers1201	statTypeKey	(Lnet/minecraft/stats/StatType;)Ljava/lang/String;
+net/minecraft/network/chat/Component$Serializer	fromJson	(Lcom/mojang/brigadier/StringReader;)Lnet/minecraft/network/chat/MutableComponent;	org/kylebeep/legacyconnector/v1_20_1/migrate/GameMembers1201	componentFromJson	(Lcom/mojang/brigadier/StringReader;)Lnet/minecraft/network/chat/MutableComponent;
+# a subtitle was shown wherever its sound was (1.20.5 added the range)
+net/minecraft/client/gui/components/SubtitleOverlay$Subtitle	<init>	(Lnet/minecraft/network/chat/Component;Lnet/minecraft/world/phys/Vec3;)V	=args	0,org/kylebeep/legacyconnector/v1_20_1/migrate/GameMembers1201.everywhere@,1	(Lnet/minecraft/network/chat/Component;FLnet/minecraft/world/phys/Vec3;)V
+# AbstractHorse.canWearArmor() is canUseSlot(BODY) (overrides: mc-bridges.tsv); isArmor: mc-members.tsv
+net/minecraft/world/entity/animal/horse/AbstractHorse	canWearArmor	()Z	=args:canUseSlot	org/kylebeep/legacyconnector/v1_20_1/migrate/GameMembers1201.bodySlot@	(Lnet/minecraft/world/entity/EquipmentSlot;)Z
+net/minecraft/world/item/DiggerItem	$get$blocks	()Lnet/minecraft/tags/TagKey;	org/kylebeep/legacyconnector/v1_20_1/migrate/GameMembers1201	diggerBlocks	(Lnet/minecraft/world/item/DiggerItem;)Lnet/minecraft/tags/TagKey;
+net/minecraft/world/entity/AreaEffectCloud	$get$potion	()Lnet/minecraft/world/item/alchemy/Potion;	org/kylebeep/legacyconnector/v1_20_1/migrate/GapCompat	cloudGetPotion	(Lnet/minecraft/world/entity/AreaEffectCloud;)Lnet/minecraft/world/item/alchemy/Potion;
+# IForgeMobEffectInstance.writeCurativeItems(tag) (Forge up to 1.20.1)
+net/minecraft/world/effect/MobEffectInstance	writeCurativeItems	(Lnet/minecraft/nbt/CompoundTag;)V	Cures1201	write	(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/nbt/CompoundTag;)V
+# the same program as the BLOCK format one (RemovedCoreShadersClient1201)
+net/minecraft/client/renderer/GameRenderer	getRendertypeTranslucentNoCrumblingShader	()Lnet/minecraft/client/renderer/ShaderInstance;	RemovedCoreShadersClient1201	noCrumbling	()Lnet/minecraft/client/renderer/ShaderInstance;
+# the screen asked the horse for its chest columns itself
+net/minecraft/client/gui/screens/inventory/HorseInventoryScreen	<init>	(Lnet/minecraft/world/inventory/HorseInventoryMenu;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/entity/animal/horse/AbstractHorse;)V	=args	0,1,2,GameMembers1201.horseColumns@2	(Lnet/minecraft/world/inventory/HorseInventoryMenu;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/entity/animal/horse/AbstractHorse;I)V
+net/minecraft/client/renderer/RenderType	translucentNoCrumbling	()Lnet/minecraft/client/renderer/RenderType;	RemovedCoreShadersClient1201	translucentNoCrumbling	()Lnet/minecraft/client/renderer/RenderType;
+# set_nbt built in code: written into the old item tag, not the custom data only (OldTagLoot1201; the name is the renamed one of mc-members.tsv)
+net/minecraft/world/level/storage/loot/functions/SetCustomDataFunction	setCustomData	(Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/storage/loot/functions/LootItemConditionalFunction$Builder;	OldTagLoot1201	setTag	(Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/storage/loot/functions/LootItemConditionalFunction$Builder;
+# Forge 1.20.1's two methods on Brain (BrainLegacy1201Mixin has them; a mod's own brain class may override them)
+net/minecraft/world/entity/ai/Brain	createBuilder	()Llegacyconnector/v1_20_1/net/minecraftforge/common/util/BrainBuilder;	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyBrain	builderOf	(Lnet/minecraft/world/entity/ai/Brain;)Llegacyconnector/v1_20_1/net/minecraftforge/common/util/BrainBuilder;
+net/minecraft/world/entity/ai/Brain	copyFromBuilder	(Llegacyconnector/v1_20_1/net/minecraftforge/common/util/BrainBuilder;)V	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyBrain	copyInto	(Lnet/minecraft/world/entity/ai/Brain;Llegacyconnector/v1_20_1/net/minecraftforge/common/util/BrainBuilder;)V
+# Forge 1.20.1's fillNormal wrote the normal of the face's direction, NeoForge's calculates it (a mod that bakes its own faces)
+net/neoforged/neoforge/client/ClientHooks	fillNormal	([ILnet/minecraft/core/Direction;)V	org/kylebeep/legacyconnector/v1_20_1/client/FaceNormals1201	fillNormal	([ILnet/minecraft/core/Direction;)V
+net/neoforged/neoforge/client/ClientHooks	fillNormal	([ILnet/minecraft/core/Direction;Z)V	org/kylebeep/legacyconnector/v1_20_1/client/FaceNormals1201	fillNormal	([ILnet/minecraft/core/Direction;Z)V
+# register(name, codec) of the codec types: 1.20.5 takes a MapCodec (mods reach the private ones through an @Invoker or an access transformer)
+net/minecraft/util/valueproviders/IntProviderType	register	(Ljava/lang/String;Lcom/mojang/serialization/Codec;)Lnet/minecraft/util/valueproviders/IntProviderType;	CodecTypes1201	intProvider	-
+net/minecraft/util/valueproviders/FloatProviderType	register	(Ljava/lang/String;Lcom/mojang/serialization/Codec;)Lnet/minecraft/util/valueproviders/FloatProviderType;	CodecTypes1201	floatProvider	-
+net/minecraft/world/level/levelgen/structure/placement/StructurePlacementType	register	(Ljava/lang/String;Lcom/mojang/serialization/Codec;)Lnet/minecraft/world/level/levelgen/structure/placement/StructurePlacementType;	CodecTypes1201	structurePlacement	-
+net/minecraft/world/level/levelgen/placement/PlacementModifierType	register	(Ljava/lang/String;Lcom/mojang/serialization/Codec;)Lnet/minecraft/world/level/levelgen/placement/PlacementModifierType;	CodecTypes1201	placementModifier	-
+net/minecraft/world/level/levelgen/heightproviders/HeightProviderType	register	(Ljava/lang/String;Lcom/mojang/serialization/Codec;)Lnet/minecraft/world/level/levelgen/heightproviders/HeightProviderType;	CodecTypes1201	heightProvider	-
+net/minecraft/world/level/levelgen/blockpredicates/BlockPredicateType	register	(Ljava/lang/String;Lcom/mojang/serialization/Codec;)Lnet/minecraft/world/level/levelgen/blockpredicates/BlockPredicateType;	CodecTypes1201	blockPredicate	-
+net/minecraft/world/level/levelgen/structure/templatesystem/RuleTestType	register	(Ljava/lang/String;Lcom/mojang/serialization/Codec;)Lnet/minecraft/world/level/levelgen/structure/templatesystem/RuleTestType;	CodecTypes1201	ruleTest	-
+net/minecraft/world/level/levelgen/structure/templatesystem/PosRuleTestType	register	(Ljava/lang/String;Lcom/mojang/serialization/Codec;)Lnet/minecraft/world/level/levelgen/structure/templatesystem/PosRuleTestType;	CodecTypes1201	posRuleTest	-
+net/minecraft/world/level/levelgen/structure/templatesystem/rule/blockentity/RuleBlockEntityModifierType	register	(Ljava/lang/String;Lcom/mojang/serialization/Codec;)Lnet/minecraft/world/level/levelgen/structure/templatesystem/rule/blockentity/RuleBlockEntityModifierType;	CodecTypes1201	ruleBlockEntityModifier	-
+net/minecraft/world/level/levelgen/feature/stateproviders/BlockStateProviderType	register	(Ljava/lang/String;Lcom/mojang/serialization/Codec;)Lnet/minecraft/world/level/levelgen/feature/stateproviders/BlockStateProviderType;	CodecTypes1201	blockStateProvider	-
+net/minecraft/world/level/levelgen/feature/featuresize/FeatureSizeType	register	(Ljava/lang/String;Lcom/mojang/serialization/Codec;)Lnet/minecraft/world/level/levelgen/feature/featuresize/FeatureSizeType;	CodecTypes1201	featureSize	-
+net/minecraft/world/level/levelgen/feature/rootplacers/RootPlacerType	register	(Ljava/lang/String;Lcom/mojang/serialization/Codec;)Lnet/minecraft/world/level/levelgen/feature/rootplacers/RootPlacerType;	CodecTypes1201	rootPlacer	-
+net/minecraft/world/level/levelgen/feature/foliageplacers/FoliagePlacerType	register	(Ljava/lang/String;Lcom/mojang/serialization/Codec;)Lnet/minecraft/world/level/levelgen/feature/foliageplacers/FoliagePlacerType;	CodecTypes1201	foliagePlacer	-
+net/minecraft/world/level/levelgen/feature/trunkplacers/TrunkPlacerType	register	(Ljava/lang/String;Lcom/mojang/serialization/Codec;)Lnet/minecraft/world/level/levelgen/feature/trunkplacers/TrunkPlacerType;	CodecTypes1201	trunkPlacer	-
+net/minecraft/world/level/levelgen/feature/treedecorators/TreeDecoratorType	register	(Ljava/lang/String;Lcom/mojang/serialization/Codec;)Lnet/minecraft/world/level/levelgen/feature/treedecorators/TreeDecoratorType;	CodecTypes1201	treeDecorator	-

@@ -11,6 +11,8 @@ public class EntityTrackerEntry {
 
     public EntityTrackerEntry(Entity entity, int range, int maxRange, int updateFrequency, boolean sendVelocityUpdates) {
         this.trackedEntity = entity;
+        this.updateFrequency = updateFrequency;
+        this.sendVelocityUpdates = sendVelocityUpdates;
         mcc$init(range, maxRange);
     }
 
@@ -66,7 +68,18 @@ public class EntityTrackerEntry {
         return player != null && mcc$get$trackingPlayers(this).contains(player);
     }
 
+    /** Checks anew whether the player sees the entity: it appears for the player or goes away. The modern tracker decides it, by its own range. */
     public void updatePlayerEntity(EntityPlayerMP player) {
+        var m = trackedEntity == null ? null : trackedEntity.mcc$entity;
+        var sp = player == null ? null : player.mcc$serverPlayer();
+        if (m == null || sp == null || sp.connection == null || sp == m || !(m.level() instanceof net.minecraft.server.level.ServerLevel level) || sp.level() != level
+                || !level.getServer().isSameThread()) return;
+        var tracked = level.getChunkSource().chunkMap.entityMap.get(m.getId());
+        if (tracked != null) tracked.updatePlayer(sp);
+    }
+
+    public void updatePlayerEntities(java.util.List<legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer> players) {
+        for (int i = 0; i < players.size(); i++) updatePlayerEntity((EntityPlayerMP) players.get(i));
     }
 
     public void updatePlayerList(java.util.List<legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer> players) {
@@ -88,6 +101,10 @@ public class EntityTrackerEntry {
     public int range;
     /** The largest range the entry may grow to. */
     public int maxRange;
+    /** Every how many ticks the entity's position went out, as the entry was made. */
+    private final int updateFrequency;
+    /** Whether the entity's motion goes out too, as the entry was made. */
+    private final boolean sendVelocityUpdates;
     /** The position last sent to the clients, in 1/4096 blocks ({@code EntityTracker.getPositionLong} units). */
     public long encodedPosX;
     public long encodedPosY;

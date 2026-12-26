@@ -283,6 +283,8 @@ items/fish_cod_raw item/cod
 items/fish_pufferfish_raw item/pufferfish
 items/fish_salmon_cooked item/cooked_salmon
 items/fish_salmon_raw item/salmon
+items/fish_cooked item/cooked_cod
+items/fish_raw item/cod
 items/fishing_rod_uncast item/fishing_rod
 items/gold_axe item/golden_axe
 items/gold_boots item/golden_boots

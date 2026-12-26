@@ -33,8 +33,10 @@ public class BlockDaylightDetector extends BlockContainer {
         super(Material.WOOD, MapColor.WOOD);
         this.inverted = inverted;
         setDefaultState(blockState.getBaseState().withProperty(POWER, 0));
+        setCreativeTab(CreativeTabs.REDSTONE);
         setHardness(0.2F);
-        if (!inverted) setCreativeTab(CreativeTabs.REDSTONE);
+        setSoundType(SoundType.WOOD);
+        setTranslationKey("daylightDetector");
     }
 
     @Override

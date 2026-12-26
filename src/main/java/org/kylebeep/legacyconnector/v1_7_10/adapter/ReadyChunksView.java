@@ -14,17 +14,23 @@ import net.minecraft.world.level.material.Fluids;
  * trace stops at its edge: 1.7.10 loaded the chunk and saw what was there, and a sight line checked through it (a mob's line of sight, a
  * scanner looking for open sky) must not pass through terrain that is just not loaded yet. Vanilla's ray clip reads through {@code Level.getBlockState}, which loads the chunk and waits for it: Hardcore Ender
  * Expansion's Compendium casts a ray every player tick, and after a teleport into a dimension still generating the server waited on
- * a chunk for more than 40 s (the integrated server watchdog). See {@code World.unloaded} for the same rule on single reads.
+ * a chunk for more than 40 s (the integrated server watchdog). See {@code World.unloaded} for the same rule on single reads,
+ * with the same exception for a tile entity's own tick.
  */
 public final class ReadyChunksView implements BlockGetter {
     private final ServerLevel level;
+    /** Whether a chunk that is not loaded is loaded for the trace: inside an explicit action, as far as that may load. */
+    private final boolean loads;
 
-    public ReadyChunksView(ServerLevel level) {
+    public ReadyChunksView(ServerLevel level, boolean loads) {
         this.level = level;
+        this.loads = loads;
     }
 
     private boolean ready(BlockPos pos) {
-        return legacyconnector.v1_7_10.net.minecraft.world.World.mcc$chunkReady(level, pos.getX() >> 4, pos.getZ() >> 4);
+        int cx = pos.getX() >> 4, cz = pos.getZ() >> 4;
+        return loads ? legacyconnector.v1_7_10.net.minecraft.world.World.mcc$readyOrLoaded(level, cx, cz)
+                : legacyconnector.v1_7_10.net.minecraft.world.World.mcc$readyInTick(level, cx, cz);
     }
 
     @Override

@@ -1,7 +1,6 @@
 package org.kylebeep.legacyconnector.compat.terrablender;
 
 import com.mojang.datafixers.util.Pair;
-import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
@@ -20,7 +19,7 @@ import terrablender.api.Regions;
  * on. Legacy biomes with the same analog are in different regions ({@link BiomePlacement#region}), so each fills whole areas.
  * TerraBlender picks between these regions, the vanilla one and other mods' regions by the region weights.
  *
- * <p>TerraBlender is a required dependency; this bridge is looked up by name from BiomePlacement so a linkage failure is caught there.
+ * <p>TerraBlender is optional; this bridge is looked up by name from BiomePlacement so a linkage failure is caught there.
  */
 public final class LegacyRegion extends Region {
     public static final ResourceLocation NAME = new ResourceLocation("legacyconnector", "legacy_overworld");
@@ -41,12 +40,7 @@ public final class LegacyRegion extends Region {
     @Override
     public void addBiomes(Registry<Biome> registry, Consumer<Pair<Climate.ParameterPoint, ResourceKey<Biome>>> mapper) {
         try {
-            List<BiomePlacement.Entry> entries = BiomePlacement.entries().stream()
-                    .filter(e -> registry.containsKey(e.biome()) && registry.containsKey(e.analog()))
-                    .map(e -> e.hill() == null || registry.containsKey(e.hill()) ? e : e.withHill(null)).toList();
-            List<Pair<Climate.ParameterPoint, ResourceKey<Biome>>> points =
-                    BiomePlacement.region(BiomePlacement.vanillaOverworld(), entries, index, count, k -> k, k -> k, org.kylebeep.legacyconnector.core.LegacyConfig.legacyBiomeFrequency());
-            points.forEach(mapper);
+            BiomePlacement.overworldRegion(registry, index, count).forEach(mapper);
         } catch (RuntimeException | LinkageError e) {
             // Must never break world loading: fall back to the plain vanilla layout.
             LoggerFactory.getLogger("LegacyConnector/Biomes").error("Legacy TerraBlender region failed; it uses the vanilla layout", e);

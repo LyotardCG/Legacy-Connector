@@ -143,11 +143,23 @@ public final class FluidContainerRegistry {
     }
 
     public static int getContainerCapacity(FluidStack fluid, ItemStack container) {
-        if (container == null || container.isEmpty() || fluid == null) return 0;
+        if (container == null || container.isEmpty()) return 0;
         ensureVanilla();
         synchronized (FluidContainerRegistry.class) {
             for (FluidContainerData d : DATA) {
-                if (d.fluid.isFluidEqual(fluid) && d.emptyContainer.isItemEqual(container)) return d.fluid.amount;
+                if (d.filledContainer.isItemEqual(container) || fluid != null && d.fluid.isFluidEqual(fluid) && d.emptyContainer.isItemEqual(container)) return d.fluid.amount;
+            }
+        }
+        return 0;
+    }
+
+    /** 1.8: what the container holds when full (an empty one: with the first fluid registered for it), 0 for none. */
+    public static int getContainerCapacity(ItemStack container) {
+        if (container == null || container.isEmpty()) return 0;
+        ensureVanilla();
+        synchronized (FluidContainerRegistry.class) {
+            for (FluidContainerData d : DATA) {
+                if (d.filledContainer.isItemEqual(container) || d.emptyContainer.isItemEqual(container)) return d.fluid.amount;
             }
         }
         return 0;

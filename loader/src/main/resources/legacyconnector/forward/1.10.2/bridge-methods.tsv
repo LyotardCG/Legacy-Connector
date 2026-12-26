@@ -18,3 +18,17 @@ net/minecraft/entity/EntityLiving	processInteract	(Lnet/minecraft/entity/player/
 net/minecraft/entity/Entity	processInitialInteract	(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/item/ItemStack;Lnet/minecraft/util/EnumHand;)Z	processInitialInteract	(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/util/EnumHand;)Z	0,held0_1,1
 net/minecraft/block/Block	getStateForPlacement	(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;FFFILnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/item/ItemStack;)Lnet/minecraft/block/state/IBlockState;	getStateForPlacement	(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;FFFILnet/minecraft/entity/EntityLivingBase;Lnet/minecraft/util/EnumHand;)Lnet/minecraft/block/state/IBlockState;	0,1,2,3,4,5,6,7,held7_8
 net/minecraft/creativetab/CreativeTabs	displayAllRelevantItems	(Ljava/util/List;)V	displayAllRelevantItems	(Lnet/minecraft/util/NonNullList;)V	0	declarations
+# villager trades (1.8 to 1.10): the list was filled without the merchant; not bridged, a mod's trades never showed up
+net/minecraft/entity/passive/EntityVillager$ITradeList	modifyMerchantRecipeList	(Lnet/minecraft/village/MerchantRecipeList;Ljava/util/Random;)V	addMerchantRecipe	(Lnet/minecraft/entity/IMerchant;Lnet/minecraft/village/MerchantRecipeList;Ljava/util/Random;)V	1,2
+# up to 1.10.2 an inventory's change listener was handed the InventoryBasic, since 1.11 any IInventory (1.10.2 qn.a(ra)); 1.9.4 and 1.8.9 jars read this table too
+net/minecraft/inventory/IInventoryChangedListener	onInventoryChanged	(Lnet/minecraft/inventory/InventoryBasic;)V	onInventoryChanged	(Lnet/minecraft/inventory/IInventory;)V
+# up to 1.10.2 ItemBlock redeclared setTranslationKey with its own type (1.10.2 acl.b(String): super, return this); 1.9.4 and 1.8.9 jars read this table too
+net/minecraft/item/ItemBlock	setTranslationKey	(Ljava/lang/String;)Lnet/minecraft/item/ItemBlock;	setTranslationKey	(Ljava/lang/String;)Lnet/minecraft/item/Item;
+# Block.captureDrops answered a plain List in 1.10.2 (read in a mod's getDrops), a NonNullList in 1.12.2
+net/minecraft/block/Block	captureDrops	(Z)Ljava/util/List;	captureDrops	(Z)Lnet/minecraft/util/NonNullList;
+# the click at a point of an entity was also handed the held stack up to 1.10.2 (rw.a(zs,bcb,adz,qr))
+net/minecraft/entity/Entity	applyPlayerInteraction	(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/util/math/Vec3d;Lnet/minecraft/item/ItemStack;Lnet/minecraft/util/EnumHand;)Lnet/minecraft/util/EnumActionResult;	applyPlayerInteraction	(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/util/math/Vec3d;Lnet/minecraft/util/EnumHand;)Lnet/minecraft/util/EnumActionResult;	0,1,held0_2,2
+# the whole content of a container arrived as an array up to 1.10.2 (func_75131_a), since 1.11 as a list: a mod's override answers the new method (the calls: 1.9-1.10/call-redirects.tsv)
+net/minecraft/inventory/Container	putStacksInSlots	([Lnet/minecraft/item/ItemStack;)V	setAll	(Ljava/util/List;)V	declarations
+# up to 1.10.2 a slime given its size was always healed (zf.a(I)); since 1.11 a flag says so, and a call of the old form passes true
+net/minecraft/entity/monster/EntitySlime	setSlimeSize	(I)V	setSlimeSize	(IZ)V	0

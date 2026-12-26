@@ -112,6 +112,7 @@ net/minecraft/world/item/ArmorItem	getSlot	()Lnet/minecraft/world/entity/Equipme
 net/minecraft/world/level/Explosion	getSourceMob	()Lnet/minecraft/world/entity/LivingEntity;	getIndirectSourceEntity	gen
 net/minecraft/world/level/block/FlowerBlock	getSuspiciousStewEffect	()Lnet/minecraft/world/effect/MobEffect;	getSuspiciousEffect	gen
 net/minecraft/world/level/block/entity/JukeboxBlockEntity	setRecord	(Lnet/minecraft/world/item/ItemStack;)V	setRecordWithoutPlaying	gen
+net/minecraft/world/level/block/entity/JukeboxBlockEntity	record	:Lnet/minecraft/world/item/ItemStack;	item	hand
 net/minecraft/world/level/block/entity/SkullBlockEntity	dragonHeadAnimation	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/SkullBlockEntity;)V	animation	gen
 net/minecraft/world/level/block/entity/SkullBlockEntity	getMouthAnimation	(F)F	getAnimation	gen
 net/minecraft/world/level/block/entity/SkullBlockEntity	mouthTickCount	:I	animationTickCount	gen
@@ -146,3 +147,9 @@ net/minecraft/client/renderer/LevelRenderer	playingRecords	:Ljava/util/Map;	play
 # Entity.getControllingPassenger() kept: 1.19.4 typed it LivingEntity, and the generated match to 1.20's getControlledVehicle (the vehicle this entity
 # steers, the other way round) answered null for a mount's rider. The call and the override are bridged (mc-calls.tsv, mc-bridges.tsv, Entities1192)
 net/minecraft/world/entity/Entity	getControllingPassenger	()Lnet/minecraft/world/entity/Entity;	getControllingPassenger	hand
+# --- member rows are looked up by the source name of their class: the same member under the name this version had
+com/mojang/bridge/game/Language	isBidirectional	()Z	bidirectional	hand
+# ContainerEventHandler.magicalSpecialHackyFocus(listener) only called setFocused(listener); 1.19.4 dropped the alias
+net/minecraft/client/gui/components/events/ContainerEventHandler	magicalSpecialHackyFocus	(Lnet/minecraft/client/gui/components/events/GuiEventListener;)V	setFocused	hand
+# the glint texture up to 1.19.2 (1.19.4 has one for items and one for entities)
+net/minecraft/client/renderer/entity/ItemRenderer	ENCHANT_GLINT_LOCATION	:Lnet/minecraft/resources/ResourceLocation;	ENCHANTED_GLINT_ITEM	hand

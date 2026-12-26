@@ -23,7 +23,7 @@ public final class Hosting {
 
     private static boolean shim1710(LegacyVersion version) {
         return switch (version) {
-            case V1_7_10, V1_7_2, V1_4_7, V1_5_2, V1_6_4, V1_2_5, V1_3_2 -> true;
+            case V1_7_10, V1_7_2, V1_4_7, V1_5_2, V1_6_4, V1_2_5, V1_3_2, V1_1, V1_0 -> true;
             default -> false;
         };
     }
@@ -31,7 +31,7 @@ public final class Hosting {
     public static Object entityToLegacy(Entity modern, LegacyVersion version, boolean create) {
         if (modern == null) return null;
         return switch (version) {
-            case V1_7_10, V1_7_2, V1_4_7, V1_5_2, V1_6_4, V1_2_5, V1_3_2 -> create ? EntityBridge.wrap(modern) : EntityBridge.knownView(modern);
+            case V1_7_10, V1_7_2, V1_4_7, V1_5_2, V1_6_4, V1_2_5, V1_3_2, V1_1, V1_0 -> create ? EntityBridge.wrap(modern) : EntityBridge.knownView(modern);
             case V1_12_2, V1_11_2, V1_10_2, V1_9_4, V1_8_9 -> create ? EntityBridge1122.wrap(modern) : EntityBridge1122.existing(modern);
             case VB1_7_3 -> null; // Forge port: Beta 1.7.3 is not hosted
             case V1_20_1 -> modern;

@@ -1,0 +1,24 @@
+# Libraries that mods need as a mod of its own, by the package of their classes: a mod that fails on a missing class of one is told which library to install
+# (core/LibraryNeeds). Not for a library the layer replaces itself (LibraryBridges).
+# package	name	id of its legacy mod	id of its build for Minecraft 1.21.1 (- none)
+software/bernie/geckolib3/	GeckoLib 3	geckolib3	geckolib
+slimeknights/mantle/	Mantle	mantle	mantle
+mcjty/lib/	McJtyLib	mcjtylib_ng	mcjtylib
+net/darkhax/bookshelf/	Bookshelf	bookshelf	bookshelf
+com/creativemd/creativecore/	CreativeCore	creativecore	creativecore
+reborncore/	Reborn Core	reborncore	reborncore
+org/cyclops/cyclopscore/	Cyclops Core	cyclopscore	cyclopscore
+com/teamwizardry/librarianlib/	LibrarianLib	librarianlib	-
+shadows/placebo/	Placebo	placebo	placebo
+cofh/core/	CoFH Core	cofhcore	cofh_core
+com/supermartijn642/core/	SuperMartijn642's Core Lib	supermartijn642corelib	supermartijn642corelib
+vazkii/arl/	AutoRegLib	autoreglib	-
+team/chisel/ctm/	ConnectedTexturesMod	ctm	ctm
+net/ilexiconn/llibrary/	LLibrary	llibrary	-
+it/zerono/mods/zerocore/	ZeroCore	zerocore	zerocore
+p455w0rdslib/	p455w0rd's Library	p455w0rdslib	-
+net/shadowfacts/shadowmc/	ShadowMC	shadowmc	-
+elec332/core/	ElecCore	eleccore	-
+com/feed_the_beast/ftblib/	FTBLib	ftblib	ftblibrary
+com/enderio/core/	EnderCore	endercore	-
+com/brandon3055/brandonscore/	Brandon's Core	brandonscore	brandonscore

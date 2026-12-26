@@ -31,6 +31,24 @@ public class EntityOcelot extends EntityTameable {
 
     private static final DataParameter<Integer> OCELOT_VARIANT = EntityDataManager.createKey(EntityOcelot.class, DataSerializers.VARINT);
 
+    /** Two times in three; the light and the biome do not matter to it, the ground does in {@link #isNotColliding()}. */
+    @Override
+    public boolean getCanSpawnHere() {
+        return mcc$get$world(this).rand.nextInt(3) != 0;
+    }
+
+    /** Also not below the sea level, and only on grass or leaves. */
+    @Override
+    public boolean isNotColliding() {
+        if (!super.isNotColliding()) return false;
+        World level = mcc$get$world(this);
+        var pos = new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(mcc$x(), getEntityBoundingBox().minY, mcc$z());
+        if (pos.getY() < level.getSeaLevel()) return false;
+        var below = pos.down();
+        var state = level.getBlockState(below);
+        return state.getBlock() == legacyconnector.v1_12_2.net.minecraft.init.Blocks.GRASS || state.getBlock().isLeaves(state, level, below);
+    }
+
     @Override
     protected void entityInit() {
         super.entityInit();
@@ -40,14 +58,17 @@ public class EntityOcelot extends EntityTameable {
     @Override
     protected void initEntityAI() {
         aiSit = new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAISit(this);
+        aiTempt = new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAITempt(this, 0.6D, legacyconnector.v1_12_2.net.minecraft.init.Items.FISH, true);
         tasks.addTask(1, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAISwimming(this));
         tasks.addTask(2, aiSit);
-        tasks.addTask(3, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAITempt(this, 0.6D, legacyconnector.v1_12_2.net.minecraft.init.Items.FISH, true));
+        tasks.addTask(3, aiTempt);
         tasks.addTask(5, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIFollowOwner(this, 1.0D, 10.0F, 5.0F));
-        tasks.addTask(8, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAILeapAtTarget(this, 0.3F));
-        tasks.addTask(10, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIMate(this, 0.8D));
-        tasks.addTask(11, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWanderAvoidWater(this, 0.8D, 1.0000001E-5F));
-        tasks.addTask(12, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWatchClosest(this, EntityPlayer.class, 10.0F));
+        tasks.addTask(6, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIOcelotSit(this, 0.8D));
+        tasks.addTask(7, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAILeapAtTarget(this, 0.3F));
+        tasks.addTask(8, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIOcelotAttack(this));
+        tasks.addTask(9, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIMate(this, 0.8D));
+        tasks.addTask(10, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWanderAvoidWater(this, 0.8D, 1.0000001E-5F));
+        tasks.addTask(11, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWatchClosest(this, EntityPlayer.class, 10.0F));
         targetTasks.addTask(1, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAITargetNonTamed<>(this, EntityChicken.class, false, null));
     }
 
@@ -68,13 +89,13 @@ public class EntityOcelot extends EntityTameable {
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound tag) {
+    public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         tag.setInteger("CatType", getTameSkin());
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
+    public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
         setTameSkin(tag.getInteger("CatType"));
     }
@@ -113,11 +134,119 @@ public class EntityOcelot extends EntityTameable {
 
     @Override
     public EntityOcelot createChild(legacyconnector.v1_12_2.net.minecraft.entity.EntityAgeable ageable) {
-        return new EntityOcelot(mcc$get$world(this));
+        EntityOcelot kitten = new EntityOcelot(mcc$get$world(this));
+        if (isTamed()) {
+            kitten.setOwnerId(getOwnerId());
+            kitten.setTamed(true);
+            kitten.setTameSkin(getTameSkin());
+        }
+        return kitten;
     }
 
     @Override
     protected ResourceLocation getLootTable() {
         return new ResourceLocation("minecraft", "entities/ocelot");
+    }
+
+    @Override
+    protected float getSoundVolume() {
+        return 0.4F;
+    }
+
+    private legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAITempt aiTempt;
+    private legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAvoidEntity avoidEntity;
+
+    /** A wild one runs from players. */
+    @Override
+    protected void setupTamedAI() {
+        if (!mcc$hosted() && mcc$entity != null) return;
+        if (avoidEntity == null) avoidEntity = new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAvoidEntity(this, EntityPlayer.class, 16.0F, 0.8D, 1.33D);
+        tasks.removeTask(avoidEntity);
+        if (!isTamed()) tasks.addTask(4, avoidEntity);
+    }
+
+    /** It sneaks up on its prey and sprints at the end, by the speed it moves with. */
+    @Override
+    public void updateAITasks() {
+        if (!mcc$hosted()) {
+            super.updateAITasks();
+            return;
+        }
+        double speed = getMoveHelper().isUpdating() ? getMoveHelper().getSpeed() : 0.0D;
+        setSneaking(speed == 0.6D);
+        setSprinting(speed == 1.33D);
+    }
+
+    /** It lands on its feet. */
+    @Override
+    public void fall(float distance, float damageMultiplier) {
+        if (!mcc$hosted()) super.fall(distance, damageMultiplier);
+    }
+
+    @Override
+    public boolean attackEntityFrom(DamageSource source, float amount) {
+        if (!mcc$hosted()) return super.attackEntityFrom(source, amount);
+        if (isEntityInvulnerable(source)) return false;
+        if (aiSit != null) aiSit.setSitting(false);
+        return super.attackEntityFrom(source, amount);
+    }
+
+    @Override
+    protected boolean processInteract(EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.util.EnumHand hand) {
+        if (!mcc$hosted()) return super.processInteract(player, hand);
+        var stack = player.getHeldItem(hand);
+        World world = mcc$get$world(this);
+        if (isTamed()) {
+            if (isOwner(player) && !world.isRemote && !isBreedingItem(stack)) aiSit.setSitting(!isSitting());
+        } else if ((aiTempt == null || aiTempt.isRunning()) && stack.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.FISH && player.getDistanceSq(this) < 9.0D) {
+            if (!player.isCreative()) stack.shrink(1);
+            if (!world.isRemote) {
+                if (rand.nextInt(3) == 0 && !legacyconnector.v1_12_2.net.minecraftforge.event.ForgeEventFactory.onAnimalTame(this, player)) {
+                    setTamedBy(player);
+                    setTameSkin(1 + world.rand.nextInt(3));
+                    playTameEffect(true);
+                    aiSit.setSitting(true);
+                    world.setEntityState(this, (byte) 7);
+                } else {
+                    playTameEffect(false);
+                    world.setEntityState(this, (byte) 6);
+                }
+            }
+            return true;
+        }
+        return super.processInteract(player, hand);
+    }
+
+    /** One in seven comes with two kittens. */
+    @Override
+    public legacyconnector.v1_12_2.net.minecraft.entity.IEntityLivingData onInitialSpawn(legacyconnector.v1_12_2.net.minecraft.world.DifficultyInstance difficulty,
+            legacyconnector.v1_12_2.net.minecraft.entity.IEntityLivingData data) {
+        data = super.onInitialSpawn(difficulty, data);
+        World world = mcc$get$world(this);
+        if (mcc$hosted() && getTameSkin() == 0 && world.rand.nextInt(7) == 0) {
+            for (int i = 0; i < 2; ++i) {
+                EntityOcelot kitten = new EntityOcelot(world);
+                kitten.setLocationAndAngles(mcc$get$posX(this), mcc$get$posY(this), mcc$get$posZ(this), mcc$get$rotationYaw(this), 0.0F);
+                kitten.setGrowingAge(-24000);
+                world.spawnEntity(kitten);
+            }
+        }
+        return data;
+    }
+
+    /** A tamed one is a cat. */
+    @Override
+    public String getName() {
+        if (!mcc$hosted() || hasCustomName() || !isTamed()) return super.getName();
+        String cat = legacyconnector.v1_12_2.net.minecraft.util.text.translation.I18n.translateToLocal("entity.Cat.name");
+        return cat.equals("entity.Cat.name") ? net.minecraft.world.entity.EntityType.CAT.getDescription().getString() : cat;
+    }
+
+    /** Only tamed ones breed. */
+    @Override
+    public boolean canMateWith(EntityAnimal other) {
+        if (!mcc$hosted()) return super.canMateWith(other);
+        if (other == this || !isTamed() || !(other instanceof EntityOcelot mate) || !mate.isTamed()) return false;
+        return isInLove() && mate.isInLove();
     }
 }

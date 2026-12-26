@@ -19,6 +19,7 @@ class Worldgen1182Test {
                 """).getAsJsonObject();
         assertEquals(1, Worldgen1182.convert(f));
         JsonObject c = f.getAsJsonObject("config");
+        assertEquals("legacyconnector:disk_1182", f.get("type").getAsString(), "the disk that asks for water");
         assertFalse(c.has("targets"));
         assertEquals("minecraft:mycelium", c.getAsJsonObject("state_provider").getAsJsonObject("fallback").getAsJsonObject("state").get("Name").getAsString());
         assertEquals(0, c.getAsJsonObject("state_provider").getAsJsonArray("rules").size());
@@ -26,6 +27,21 @@ class Worldgen1182Test {
         assertEquals(2, c.getAsJsonObject("target").getAsJsonArray("blocks").size(), "1.18.2 matched by block");
         assertEquals(0, c.get("half_height").getAsInt());
         assertEquals(0, Worldgen1182.convert(f), "once");
+    }
+
+    /** Twilight Forest's soil patches are a feature of its own with the game's disk configuration; a mod's own configuration of that shape keeps its keys. */
+    @Test
+    void aModsFeatureWithADisksConfigurationGetsTheNewKeysToo() {
+        JsonObject f = JsonParser.parseString("""
+                {"type": "mod:blob", "config": {"state": {"Name": "minecraft:mycelium"}, "radius": 4, "half_height": 3, "targets": [{"Name": "minecraft:grass_block"}]}}
+                """).getAsJsonObject();
+        assertEquals(1, Worldgen1182.convert(f));
+        JsonObject c = f.getAsJsonObject("config");
+        assertTrue(c.has("state_provider") && c.has("target") && c.has("state") && c.has("targets"), c.toString());
+        assertEquals(3, c.get("half_height").getAsInt());
+        assertEquals(0, Worldgen1182.convert(f), "once");
+        JsonObject other = JsonParser.parseString("{\"type\": \"mod:blob\", \"config\": {\"state\": {}, \"targets\": []}}").getAsJsonObject();
+        assertEquals(0, Worldgen1182.convert(other), "not a disk's configuration");
     }
 
     @Test
@@ -52,6 +68,22 @@ class Worldgen1182Test {
                 """).getAsJsonObject();
         Worldgen1182.convert(clay);
         assertEquals(0, clay.getAsJsonObject("config").getAsJsonObject("state_provider").getAsJsonArray("rules").size());
+    }
+
+    /** 1.18.2's ice patch had the same configuration; a disk of 1.19 and later keeps the game's feature. */
+    @Test
+    void anIcePatchKeepsItsOwnFeatureAndANewDiskTheGames() {
+        JsonObject ice = JsonParser.parseString("""
+                {"type": "minecraft:ice_patch", "config": {"state": {"Name": "minecraft:packed_ice"}, "radius": 2, "half_height": 1, "targets": [{"Name": "minecraft:dirt"}]}}
+                """).getAsJsonObject();
+        assertEquals(1, Worldgen1182.convert(ice));
+        assertEquals("legacyconnector:ice_patch_1171", ice.get("type").getAsString());
+        assertTrue(ice.getAsJsonObject("config").has("state_provider"));
+        JsonObject now = JsonParser.parseString("""
+                {"type": "minecraft:disk", "config": {"state_provider": {}, "target": {}, "radius": 2, "half_height": 1}}
+                """).getAsJsonObject();
+        assertEquals(0, Worldgen1182.convert(now));
+        assertEquals("minecraft:disk", now.get("type").getAsString());
     }
 
     @Test

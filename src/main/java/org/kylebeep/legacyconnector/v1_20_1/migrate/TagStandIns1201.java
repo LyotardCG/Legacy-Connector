@@ -109,6 +109,7 @@ public final class TagStandIns1201 {
         if (field.equals("STAINED_GLASS_PANES")) return "glass_panes/stained";
         if (field.startsWith("GLASS_PANES_")) return "glass_panes/" + lower.substring("glass_panes_".length());
         if (field.startsWith("GLASS_")) return "glass_blocks/" + lower.substring("glass_".length());
+        if (field.startsWith("DUSTS_")) return "dusts/" + lower.substring("dusts_".length());
         if (field.startsWith("STORAGE_BLOCKS_")) return "storage_blocks/" + lower.substring("storage_blocks_".length());
         if (field.startsWith("ARMORS_")) return "armors/" + lower.substring("armors_".length());
         return lower;

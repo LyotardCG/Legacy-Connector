@@ -47,4 +47,17 @@ public class BlockBrewingStand extends BlockContainer {
     public void setBlockBoundsForItemRender() {
         setBlockBounds(0.0F, 0.0F, 0.0F, 1.0F, 0.125F, 1.0F);
     }
+
+    /** Smoke over the rod. */
+    @Override
+    public void randomDisplayTick(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, java.util.Random random) {
+        if (mcc$vanilla != null) {
+            super.randomDisplayTick(world, x, y, z, random); // the game's own block shows its own
+            return;
+        }
+        double px = x + 0.4F + random.nextFloat() * 0.2F;
+        double py = y + 0.7F + random.nextFloat() * 0.3F;
+        double pz = z + 0.4F + random.nextFloat() * 0.2F;
+        world.spawnParticle("smoke", px, py, pz, 0.0D, 0.0D, 0.0D);
+    }
 }

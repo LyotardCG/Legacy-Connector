@@ -81,4 +81,29 @@ class HostHookForwards1122Test {
         // canBeLeashedTo belongs to living entities: a plain entity leaves the modern lead check alone
         assertEquals(null, HostForwards1122.leashableBy(legacy, null));
     }
+
+    @Test
+    void whatLightsItself() throws ReflectiveOperationException {
+        var lit = new testmod1122.HookEntity(null);
+        lit.light = 77;
+        assertEquals(77, HostForwards1122.brightness(lit));
+        for (var type : new Class<?>[] {legacyconnector.v1_12_2.net.minecraft.entity.boss.EntityWither.class,
+                legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityVex.class, legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityMagmaCube.class,
+                legacyconnector.v1_12_2.net.minecraft.entity.item.EntityEnderEye.class}) {
+            assertEquals(15728880, HostForwards1122.brightness((legacyconnector.v1_12_2.net.minecraft.entity.Entity) org.kylebeep.legacyconnector.Allocated.of(type)), type.getName());
+        }
+        // whether it burns is in its synchronised data: made with its constructor
+        assertEquals(15728880, HostForwards1122.brightness(new legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityBlaze((legacyconnector.v1_12_2.net.minecraft.world.World) null)));
+        assertEquals(120, HostForwards1122.brightness(org.kylebeep.legacyconnector.Allocated.of(legacyconnector.v1_12_2.net.minecraft.entity.item.EntityXPOrb.class)));
+        assertEquals(null, HostForwards1122.brightness(org.kylebeep.legacyconnector.Allocated.of(legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityZombie.class)));
+    }
+
+    @Test
+    void theModSaysWhetherItIsInLava() throws ReflectiveOperationException {
+        var host = org.kylebeep.legacyconnector.Allocated.of(EntityHost1122.class);
+        var legacy = new testmod1122.HookEntity(host);
+        org.kylebeep.legacyconnector.Allocated.set(host, EntityHost1122.class, "legacy", legacy);
+        legacy.lava = true;
+        assertTrue(host.isInLava());
+    }
 }

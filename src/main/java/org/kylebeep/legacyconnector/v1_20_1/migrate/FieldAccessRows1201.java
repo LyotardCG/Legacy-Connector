@@ -2,8 +2,9 @@ package org.kylebeep.legacyconnector.v1_20_1.migrate;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
@@ -25,32 +26,53 @@ import java.util.Map;
 public final class FieldAccessRows1201 {
     /** Each forward stage's table directory and helper package (the loader's {@code ForwardStage.ALL}; {@code FieldAccessRows1201Test} compares). */
     static final List<String[]> STAGES = List.of(
+            new String[] {"1.13.2", "org.kylebeep.legacyconnector.v1_13_2.migrate."},
+            new String[] {"1.14.4", "org.kylebeep.legacyconnector.v1_14_4.migrate."},
             new String[] {"1.15.2", "org.kylebeep.legacyconnector.v1_15_2.migrate."},
+            new String[] {"fabric-1.16.5", "org.kylebeep.legacyconnector.fabric.v1_16_5."},
             new String[] {"1.16.5", "org.kylebeep.legacyconnector.v1_16_5.migrate."},
             new String[] {"1.17.1", "org.kylebeep.legacyconnector.v1_17_1.migrate."},
+            new String[] {"fabric-1.18.2", "org.kylebeep.legacyconnector.fabric.v1_18_2."},
             new String[] {"1.18.2", "org.kylebeep.legacyconnector.v1_18_2.migrate."},
+            new String[] {"fabric-1.19.2", "org.kylebeep.legacyconnector.fabric.v1_19_2."},
             new String[] {"1.19.2", "org.kylebeep.legacyconnector.v1_19_2.migrate."},
+            new String[] {"fabric-1.20.1", "org.kylebeep.legacyconnector.fabric.v1_20_1."},
             new String[] {"1.20.1", "org.kylebeep.legacyconnector.v1_20_1.migrate."});
 
     /** A field's helpers: class and method names, and the method descriptor when the row gives one (null: by name and argument count). */
-    record Row(String owner, String getterClass, String getter, String getterDesc, String setterClass, String setter, String setterDesc) {
-        Row withGetter(String c, String m, String d) {
-            return getter != null ? this : new Row(owner, c, m, d, setterClass, setter, setterDesc);
+    record Row(String owner, String getterClass, String getter, String getterDesc, String setterClass, String setter, String setterDesc, String oldType) {
+        Row(String owner, String getterClass, String getter, String getterDesc, String setterClass, String setter, String setterDesc) {
+            this(owner, getterClass, getter, getterDesc, setterClass, setter, setterDesc, null);
+        }
+
+        /** {@code type}: the descriptor of the field in the stage's version, or null when the row does not say. */
+        Row withGetter(String c, String m, String d, String type) {
+            return getter != null ? this : new Row(owner, c, m, d, setterClass, setter, setterDesc, type);
         }
 
         Row withSetter(String c, String m, String d) {
-            return setter != null ? this : new Row(owner, getterClass, getter, getterDesc, c, m, d);
+            return setter != null ? this : new Row(owner, getterClass, getter, getterDesc, c, m, d, oldType);
         }
     }
 
     /** How a reflective access reaches the field's helpers; {@code instance}: the helpers take the object the field belongs to first. */
-    public record Accessor(String field, Method getter, Method setter, boolean instance) {
+    public record Accessor(String field, MethodHandle getter, MethodHandle setter, boolean instance) {
+        /** The field's name in its class. */
+        public String name() {
+            return field.substring(field.lastIndexOf('.') + 1);
+        }
+
+        /** The type the helpers give the field. */
+        public Class<?> type() {
+            return getter != null ? getter.type().returnType() : setter.type().lastParameterType();
+        }
+
         public Object get(Object target) {
             if (getter == null) throw new IllegalStateException("Legacy Connector: " + field + " cannot be read (no helper)");
             try {
-                return instance ? getter.invoke(null, target) : getter.invoke(null);
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException("Legacy Connector: reading " + field, e.getCause() != null ? e.getCause() : e);
+                return instance ? getter.invokeWithArguments(target) : getter.invokeWithArguments();
+            } catch (Throwable e) {
+                throw new IllegalStateException("Legacy Connector: reading " + field, e);
             }
         }
 
@@ -58,16 +80,19 @@ public final class FieldAccessRows1201 {
             // a field the layer only answers reads of: a 1.21.1 game has nothing a write could change (as for the stand-ins of ReflectedFields1165)
             if (setter == null) return;
             try {
-                if (instance) setter.invoke(null, target, value);
-                else setter.invoke(null, value);
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException("Legacy Connector: writing " + field, e.getCause() != null ? e.getCause() : e);
+                if (instance) setter.invokeWithArguments(target, value);
+                else setter.invokeWithArguments(value);
+            } catch (Throwable e) {
+                throw new IllegalStateException("Legacy Connector: writing " + field, e);
             }
         }
     }
 
     /** The helper package of {@code mc-fields.tsv} rows of every stage: the last stage's ({@code Mc1201Tables.HELPER_PACKAGE}). */
     static final String FIELD_HELPERS = "org.kylebeep.legacyconnector.v1_20_1.migrate.";
+
+    /** Fields that kept their erased type while their elements changed: the type says nothing, the caller's version decides (the loader's {@code Mixin1201.REKEYED_FIELDS}). */
+    static final java.util.Set<String> REKEYED = java.util.Set.of("net/minecraft/server/level/ChunkMap$TrackedEntity.seenBy");
 
     private static volatile Map<String, Row[]> rows;
     private static final Map<String, java.util.Optional<Accessor>> ACCESSORS = new java.util.concurrent.ConcurrentHashMap<>();
@@ -100,6 +125,50 @@ public final class FieldAccessRows1201 {
         return null;
     }
 
+    /**
+     * The accessor of a field 1.21.1 still has by that name but with another type ({@code ItemOverrides.overrides}, a list in 1.16, an array now;
+     * {@code ModelPart.children}, a list, a map now), when a row of the calling mod's stage or a later one answers it in the old type: the mod casts what
+     * it reads to that type. Null when the field's value still fits the old type, when no translated mod asks, and for primitive fields (reflection
+     * converts those, or the mod fails as it would have).
+     */
+    public static Accessor retyped(java.lang.reflect.Field real) {
+        if (!gameField(real)) return null;
+        String version = callerVersion();
+        return version.isEmpty() ? null : retyped(real, stageOf(version));
+    }
+
+    /** Whether a row names this very field: the cheap question every successful lookup asks first. */
+    public static boolean gameField(java.lang.reflect.Field real) {
+        String owner = real.getDeclaringClass().getName();
+        return (owner.startsWith("net.minecraft.") || owner.startsWith("com.mojang.blaze3d.")) && rows().containsKey(owner.replace('.', '/') + "." + real.getName());
+    }
+
+    static Accessor retyped(java.lang.reflect.Field real, int fromStage) {
+        String key = real.getDeclaringClass().getName().replace('.', '/') + "." + real.getName();
+        Row[] staged = rows().get(key);
+        if (staged == null || real.getType().isPrimitive()) return null;
+        for (int stage = fromStage; stage < staged.length; stage++) {
+            Row row = staged[stage];
+            if (row == null) continue;
+            if (row.getter == null || row.oldType == null || row.oldType.length() == 1 || !REKEYED.contains(key) && fits(real.getType(), row.oldType)) return null;
+            // loot lists that were arrays: Early1201.fieldGet/fieldSet convert those on the real field, by what the calling mod's Forge had there
+            if (row.oldType.startsWith("[") && real.getType() == List.class && row.owner.startsWith("net/minecraft/world/level/storage/loot/")) return null;
+            Accessor a = ACCESSORS.computeIfAbsent(key + "#" + stage, k -> java.util.Optional.ofNullable(accessor(key, row))).orElse(null);
+            return a == null || a.getter() == null ? null : a;
+        }
+        return null;
+    }
+
+    /** Whether a value of {@code type} is one of the class {@code desc} names; by name, so no game class loads here. */
+    static boolean fits(Class<?> type, String desc) {
+        if (desc.startsWith("[")) return type.isArray() && (type.descriptorString().equals(desc) || !type.getComponentType().isPrimitive() && desc.length() > 2
+                && fits(type.getComponentType(), desc.substring(1)));
+        String name = desc.substring(1, desc.length() - 1).replace('/', '.');
+        if (name.equals("java.lang.Object")) return true;
+        for (Class<?> c : withSupers(type)) if (c.getName().equals(name)) return true;
+        return false;
+    }
+
     /** The class, its super classes, then the interfaces of all of them (a 1.16 class that became an interface plus an implementation keeps its row on the interface). */
     private static List<Class<?>> withSupers(Class<?> owner) {
         List<Class<?>> out = new java.util.ArrayList<>();
@@ -112,12 +181,22 @@ public final class FieldAccessRows1201 {
 
     /** The stage index of the nearest translated mod on the stack (its source version's stage), or 0 (the first) when there is none. */
     static int callerStage() {
-        String version = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(frames -> frames
+        return stageOf(callerVersion());
+    }
+
+    /** The source version of the calling mod's stage ({@code 1.16.5} for any 1.16), or an empty string when no translated mod asks. */
+    static String callerSource() {
+        String version = callerVersion();
+        return version.isEmpty() ? "" : STAGES.get(stageOf(version))[0];
+    }
+
+    /** The version the nearest translated mod on the stack was written for, or an empty string. */
+    private static String callerVersion() {
+        return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(frames -> frames
                 .map(StackWalker.StackFrame::getDeclaringClass)
                 .filter(org.kylebeep.legacyconnector.util.LegacyCallers::fromTranslatedJar)
                 .map(org.kylebeep.legacyconnector.util.LegacyCallers::writtenFor)
                 .findFirst().orElse(""));
-        return stageOf(version);
     }
 
     /** The stage whose source version {@code version} is (by minor version: 1.16.x is the first stage); 0 when it is none of them. */
@@ -131,11 +210,11 @@ public final class FieldAccessRows1201 {
     }
 
     private static Accessor accessor(String field, Row row) {
-        Method getter = row.getter == null ? null : helper(row.owner, row.getterClass, row.getter, row.getterDesc, 0);
-        Method setter = row.setter == null ? null : helper(row.owner, row.setterClass, row.setter, row.setterDesc, 1);
+        MethodHandle getter = row.getter == null ? null : helper(row.owner, row.getterClass, row.getter, row.getterDesc, 0);
+        MethodHandle setter = row.setter == null ? null : helper(row.owner, row.setterClass, row.setter, row.setterDesc, 1);
         if (getter == null && setter == null) return null;
         // the getter of an instance field takes the object; a static one nothing (the setter: one more, the value)
-        boolean instance = getter != null ? getter.getParameterCount() == 1 : setter.getParameterCount() == 2;
+        boolean instance = getter != null ? getter.type().parameterCount() == 1 : setter.type().parameterCount() == 2;
         return new Accessor(field, getter, setter, instance);
     }
 
@@ -143,34 +222,58 @@ public final class FieldAccessRows1201 {
      * The static helper {@code cls.name}: by its descriptor when known, else the one taking {@code values} values, with or without the object first;
      * of overloads, the one taking the field's {@code owner} first (a helper's typed overload beside its {@code Object} one).
      */
-    static Method helper(String owner, String cls, String name, String desc, int values) {
+    static MethodHandle helper(String owner, String cls, String name, String desc, int values) {
         Class<?> type;
         try {
             type = Class.forName(cls, false, FieldAccessRows1201.class.getClassLoader());
         } catch (ClassNotFoundException | LinkageError e) {
             return null;
         }
-        Method found = null;
+        String found = null;
         boolean ambiguous = false;
-        String ownerName = owner == null ? null : owner.replace('/', '.');
-        for (Method m : type.getMethods()) {
-            if (!m.getName().equals(name) || !Modifier.isStatic(m.getModifiers())) continue;
+        for (String d : staticMethods(type, name)) {
             if (desc != null) {
-                if (descriptor(m).equals(desc)) return m;
+                if (d.equals(desc)) return handle(type, name, d);
                 continue;
             }
-            int n = m.getParameterCount();
-            if (n != values && n != values + 1) continue;
-            if (n == values + 1 && m.getParameterTypes()[0].getName().equals(ownerName)) return m;
+            org.objectweb.asm.Type[] args = org.objectweb.asm.Type.getArgumentTypes(d);
+            if (args.length != values && args.length != values + 1) continue;
+            if (args.length == values + 1 && args[0].getDescriptor().equals("L" + owner + ";")) return handle(type, name, d);
             if (found != null) ambiguous = true;
-            found = m;
+            found = d;
         }
         // ambiguous without a descriptor or the owner's own overload: answer nothing rather than a wrong helper
-        return ambiguous ? null : found;
+        return ambiguous || found == null ? null : handle(type, name, found);
     }
 
-    static String descriptor(Method m) {
-        return java.lang.invoke.MethodType.methodType(m.getReturnType(), m.getParameterTypes()).toMethodDescriptorString();
+    private static MethodHandle handle(Class<?> type, String name, String desc) {
+        try {
+            return MethodHandles.lookup().findStatic(type, name, MethodType.fromMethodDescriptorString(desc, type.getClassLoader())).asFixedArity();
+        } catch (ReflectiveOperationException | TypeNotPresentException | LinkageError e) {
+            return null;
+        }
+    }
+
+    /**
+     * The descriptors of the public static methods {@code name} of a helper class, read from its class file. {@code getMethods()} loads every type any
+     * method of the class names, also those of the client, which a dedicated server refuses ("Attempted to load class ... for invalid dist").
+     */
+    private static List<String> staticMethods(Class<?> type, String name) {
+        List<String> out = new java.util.ArrayList<>();
+        try (InputStream in = type.getResourceAsStream("/" + type.getName().replace('.', '/') + ".class")) {
+            if (in == null) return out;
+            new org.objectweb.asm.ClassReader(in).accept(new org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                @Override
+                public org.objectweb.asm.MethodVisitor visitMethod(int access, String method, String desc, String signature, String[] exceptions) {
+                    int wanted = org.objectweb.asm.Opcodes.ACC_PUBLIC | org.objectweb.asm.Opcodes.ACC_STATIC;
+                    if (method.equals(name) && (access & wanted) == wanted) out.add(desc);
+                    return null;
+                }
+            }, org.objectweb.asm.ClassReader.SKIP_CODE | org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+        } catch (IOException e) {
+            // unreadable: no helper
+        }
+        return out;
     }
 
     /** The access rows by {@code owner.field}: one per stage (null where that stage's tables have none). */
@@ -189,7 +292,7 @@ public final class FieldAccessRows1201 {
                 String desc = p.length > 5 && !p[5].equals("-") && p[5].startsWith("(") ? p[5] : null;
                 Row[] staged = map.computeIfAbsent(key, k -> new Row[STAGES.size()]);
                 Row row = staged[i] != null ? staged[i] : new Row(p[0], null, null, null, null, null, null);
-                staged[i] = get ? row.withGetter(cls, p[4], desc) : row.withSetter(cls, p[4], desc);
+                staged[i] = get ? row.withGetter(cls, p[4], desc, p[2].startsWith("()") ? p[2].substring(2) : null) : row.withSetter(cls, p[4], desc);
             }
             for (String[] p : table(stage[0], "mc-fields.tsv")) {
                 if (p.length < 6 || !p[4].equals("none") || p[5].indexOf('.') < 0) continue;
@@ -198,7 +301,7 @@ public final class FieldAccessRows1201 {
                 Row[] staged = map.computeIfAbsent(key, k -> new Row[STAGES.size()]);
                 Row row = staged[i] != null ? staged[i] : new Row(p[0], null, null, null, null, null, null);
                 // the loader calls these as {@code ()old type} in the last stage's helper package, whichever stage's table has the row (Mc1201ApiMappings)
-                staged[i] = row.withGetter(helperClass(p[5].substring(0, dot), FIELD_HELPERS), p[5].substring(dot + 1), "()" + p[2]);
+                staged[i] = row.withGetter(helperClass(p[5].substring(0, dot), FIELD_HELPERS), p[5].substring(dot + 1), "()" + p[2], null);
             }
         }
         rows = map;

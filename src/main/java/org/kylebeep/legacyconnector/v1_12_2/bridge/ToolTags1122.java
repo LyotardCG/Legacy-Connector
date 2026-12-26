@@ -41,6 +41,10 @@ public final class ToolTags1122 {
                 } catch (RuntimeException | LinkageError e) {
                     // a harvest rule that needs a world: the block has no tool tags
                 }
+                // leads and their knots take a BlockFence (1.12.2 ItemLead, EntityLeashKnot): the modern ones ask this tag
+                if (b instanceof legacyconnector.v1_12_2.net.minecraft.block.BlockFence) {
+                    tags.computeIfAbsent("minecraft:fences", k -> new LinkedHashSet<>()).add(BuiltInRegistries.BLOCK.getKey(part.block()).toString());
+                }
                 // Forge's isBeaconBase: the beacon asks this tag
                 if (BeaconBases1122.everyStateIsBase(b, part.blockMetas())) {
                     tags.computeIfAbsent("minecraft:beacon_base_blocks", k -> new LinkedHashSet<>()).add(BuiltInRegistries.BLOCK.getKey(part.block()).toString());
@@ -216,6 +220,15 @@ public final class ToolTags1122 {
             tags.computeIfAbsent(net.minecraft.tags.BlockTags.SWORD_EFFICIENT.location().toString(), k -> new LinkedHashSet<>()).add(id);
     }
 
+    /** The beacon's payment slot asked the item (Forge); the modern one asks this tag. */
+    static boolean beaconPayment(legacyconnector.v1_12_2.net.minecraft.item.Item item, int damage) {
+        try {
+            return item.isBeaconPayment(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(item, 1, damage));
+        } catch (RuntimeException | LinkageError e) {
+            return false; // an item that needs a world or stack data to say so
+        }
+    }
+
     /**
      * The item tags the modern enchantments are bound to (vanilla's enchantments name {@code #minecraft:enchantable/sword} and the like, not item classes):
      * legacy swords, tools and armor join them, so Sharpness, Efficiency, Unbreaking, Protection... apply to them as they did in 1.12.
@@ -224,6 +237,9 @@ public final class ToolTags1122 {
         for (var item : ItemBridge1122.modItems()) {
             var variants = ItemBridge1122.variants(item);
             if (variants == null || variants.isEmpty()) continue;
+            for (var v : variants.entrySet()) {
+                if (beaconPayment(item, v.getKey())) tag(tags, "minecraft:beacon_payment_items", BuiltInRegistries.ITEM.getKey(v.getValue()).toString());
+            }
             String[] groups;
             if (item instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemSword) {
                 groups = new String[] {"minecraft:swords", "minecraft:enchantable/sword", "minecraft:enchantable/weapon", "minecraft:enchantable/sharp_weapon",

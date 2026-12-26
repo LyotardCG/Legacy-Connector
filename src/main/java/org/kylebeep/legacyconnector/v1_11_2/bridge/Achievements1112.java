@@ -11,6 +11,8 @@ import java.util.function.Supplier;
 import legacyconnector.v1_12_2.net.minecraft.stats.Achievement;
 import legacyconnector.v1_12_2.net.minecraft.stats.AchievementList;
 import legacyconnector.v1_12_2.net.minecraftforge.common.AchievementPage;
+import legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.AchievementEvent;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.PackType;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.Achievements1710;
@@ -55,11 +57,32 @@ public final class Achievements1112 {
         Achievements1710.write(entries, out, "1.11.2");
     }
 
-    private static net.minecraft.world.item.ItemStack iconOf(Achievement a) {
+    /** The vanilla achievements whose step is this advancement of the game. */
+    static List<Achievement> vanillaOf(ResourceLocation advancement) {
+        if (!advancement.getNamespace().equals("minecraft")) return List.of();
+        return vanilla().stream().filter(a -> advancement.getPath().equals(Achievements1710.modernStep(a.statId))).toList();
+    }
+
+    /**
+     * Forge's AchievementEvent (1.8 to 1.11.2) for the game's own achievements, which the game now earns as advancements: posted when the step is done, so
+     * a handler cannot withhold it. Achievements legacy code gives are announced by {@code EntityPlayer.addStat}.
+     */
+    public static void register(net.minecraftforge.eventbus.api.IEventBus game) {
+        game.addListener((net.minecraftforge.event.entity.player.AdvancementEvent.AdvancementEarnEvent e) -> {
+            var bus = legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+            if (!bus.mcc$hasListeners(AchievementEvent.class)) return;
+            for (Achievement a : vanillaOf(e.getAdvancement().id())) {
+                if (org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e.getEntity())
+                        instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer p) bus.post(new AchievementEvent(p, a));
+            }
+        });
+    }
+
+    static net.minecraft.world.item.ItemStack iconOf(Achievement a) {
         var legacy = a.icon;
         if (legacy == null || legacy.isEmpty()) return net.minecraft.world.item.ItemStack.EMPTY;
-        var modern = legacy.mcc$backing();
-        return modern == null ? net.minecraft.world.item.ItemStack.EMPTY : modern;
+        // a stack made in code has no modern stack behind it yet: it is translated here
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(legacy);
     }
 
     /** Whether the player earned the achievement: recorded in the player's data, or for a vanilla one, its modern advancement. */

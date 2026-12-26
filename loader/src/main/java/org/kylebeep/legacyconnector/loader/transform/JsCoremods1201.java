@@ -44,7 +44,9 @@ final class JsCoremods1201 {
      * where 1.21.1 keeps a WrittenBookContent: the VerifyError stopped the vanilla bootstrap of the whole pack). Only a mismatch the method itself
      * proves (every store to the slot has a known, different type) skips a transformer; so does a static call the patch adds right after an original
      * instruction whose value it takes, when the call wants a final JDK class and the instruction yields another type (Apotheosis 1.16.5's UUID hook in
-     * {@code AttributeModifier.load}, where 1.21.1 has a DataResult). Anything else, or a failing check, runs it as before. The
+     * {@code AttributeModifier.load}, where 1.21.1 has a DataResult), and an original instruction replaced by one whose value cannot be what the code after it
+     * takes (Endergetic Expansion 1.14.4 puts its Feature in the place of the first static field {@code EndDragonFight.spawnNewGateway} reads, a
+     * ResourceKey now), or a replaced {@code NEW} and constructor call that do not belong together. Anything else, or a failing check, runs it as before. The
      * coremod sandbox has no ASM analysis package, hence this narrow check in the script itself.
      */
     static final String GUARD = """
@@ -58,8 +60,9 @@ final class JsCoremods1201 {
               var lcIdentity = Java.type('java.util.IdentityHashMap');
               var lcInsn = Java.type('org.objectweb.asm.tree.InsnNode');
               var lcCall = Java.type('org.objectweb.asm.tree.MethodInsnNode');
-              function lcLog(text) {
-                try { Java.type('net.neoforged.coremod.api.ASMAPI').log('WARN', text); } catch (e) { print(text); }
+              var lcVar = Java.type('org.objectweb.asm.tree.VarInsnNode');
+              function lcLog(text, level) {
+                try { Java.type('net.neoforged.coremod.api.ASMAPI').log(level || 'WARN', text); } catch (e) { print(text); }
               }
               function lcIsCall(op) { return op >= 182 && op <= 185; }
               function lcReal(insns, i, step) { while (i >= 0 && i < insns.length && insns[i].getOpcode() < 0) i += step; return i; }
@@ -190,6 +193,166 @@ final class JsCoremods1201 {
                 }
                 return null;
               }
+              // ---- an original instruction the patch replaced one for one (instr.set(old, new)): the new value has to fit where the old one went.
+              // lcValueTypes (JsCoremods1201.valueTypes) lists for the types the script names every type a value of them can also be.
+              function lcTypeName(t) {
+                var sort = t.getSort();
+                return sort === lcType.OBJECT ? String(t.getInternalName()) : sort === lcType.ARRAY ? String(t.getDescriptor()) : sort === lcType.VOID ? null : '#' + t.getDescriptor();
+              }
+              // what an instruction leaves on the stack: a class name, an array descriptor, '#I' for a primitive; null when it is not that simple
+              function lcLeaves(n) {
+                var op = n.getOpcode();
+                if (op === 187 || op === 192) return String(n.desc);
+                if (op === 178 || op === 180) return lcTypeName(lcType.getType(n.desc));
+                if (lcIsCall(op)) return String(n.name) === '<init>' ? null : lcTypeName(lcType.getReturnType(n.desc));
+                if (op === 18 && typeof n.cst === 'string') return 'java/lang/String';
+                if (op >= 2 && op <= 8 || op === 16 || op === 17) return '#I';
+                return null;
+              }
+              function lcHostType(t) { return /^(?:net\\/minecraft|net\\/neoforged|com\\/mojang|java)\\//.test(t); }
+              // true when no value can be both: proven by the table or a final JDK class; an unknown type (a mod's own class) proves nothing
+              function lcApart(a, b) {
+                if (a === b || a === 'java/lang/Object' || b === 'java/lang/Object') return false;
+                if (a.charAt(0) === '#' || b.charAt(0) === '#') return true;
+                if (a.charAt(0) === '[' || b.charAt(0) === '[') {
+                  var other = a.charAt(0) === '[' ? b : a;
+                  return other.charAt(0) !== '[' && other !== 'java/lang/Cloneable' && other !== 'java/io/Serializable';
+                }
+                var table = typeof lcValueTypes !== 'undefined' ? lcValueTypes : {};
+                if (table[a] && lcHostType(b)) return table[a].indexOf(b) < 0;
+                if (table[b] && lcHostType(a)) return table[b].indexOf(a) < 0;
+                // a final class: a mod's class is never one of it, and two of them are never the same
+                return lcFinal.indexOf(a) >= 0 && lcFinal.indexOf(b) >= 0 || lcFinal.indexOf(a) >= 0 && !lcHostType(b) || lcFinal.indexOf(b) >= 0 && !lcHostType(a);
+              }
+              // [slots popped, slots pushed] of an instruction that goes on to the next one; null when it is not followed further
+              function lcEffect(n) {
+                var op = n.getOpcode(), t;
+                if (op === 0 || op === 132) return [0, 0];
+                if (op <= 8 || op >= 11 && op <= 13 || op === 16 || op === 17 || op === 21 || op === 23 || op === 25 || op === 187) return [0, 1];
+                if (op === 9 || op === 10 || op === 14 || op === 15 || op === 22 || op === 24) return [0, 2];
+                if (op === 18) return typeof n.cst === 'string' ? [0, 1] : null;
+                if (op >= 46 && op <= 53) return [2, op === 47 || op === 49 ? 2 : 1];
+                if (op >= 54 && op <= 58) return [op === 55 || op === 57 ? 2 : 1, 0];
+                if (op >= 79 && op <= 86) return [op === 80 || op === 82 ? 4 : 3, 0];
+                if (op === 87) return [1, 0];
+                if (op === 88) return [2, 0];
+                if (op >= 89 && op <= 95) return [[1, 2], [2, 3], [3, 4], [2, 4], [3, 5], [4, 6], [2, 2]][op - 89];
+                if (op >= 96 && op <= 115) return op % 2 === 0 ? [2, 1] : [4, 2];
+                if (op >= 116 && op <= 119) return op % 2 === 0 ? [1, 1] : [2, 2];
+                if (op >= 120 && op <= 125) return op % 2 === 0 ? [2, 1] : [3, 2];
+                if (op >= 126 && op <= 131) return op % 2 === 0 ? [2, 1] : [4, 2];
+                if (op >= 133 && op <= 147) return [[1, 2], [1, 1], [1, 2], [2, 1], [2, 1], [2, 2], [1, 1], [1, 2], [1, 2], [2, 1], [2, 2], [2, 1], [1, 1], [1, 1], [1, 1]][op - 133];
+                if (op === 148 || op === 151 || op === 152) return [4, 1];
+                if (op === 149 || op === 150) return [2, 1];
+                if (op >= 153 && op <= 158 || op === 198 || op === 199 || op === 194 || op === 195) return [1, 0];
+                if (op >= 159 && op <= 166) return [2, 0];
+                if (op === 167) return [0, 0];
+                if (op === 176 || op === 191) return [1, 0];
+                if (op >= 178 && op <= 181) {
+                  t = lcType.getType(n.desc).getSize();
+                  return op === 178 ? [0, t] : op === 179 ? [t, 0] : op === 180 ? [1, t] : [t + 1, 0];
+                }
+                if (op >= 182 && op <= 186) {
+                  t = lcType.getArgumentsAndReturnSizes(n.desc);
+                  return [(t >> 2) - (op === 184 || op === 186 ? 1 : 0), t & 3];
+                }
+                if (op >= 188 && op <= 190 || op === 192 || op === 193) return [1, 1];
+                return null;
+              }
+              // the type the instruction that takes the value left by insns[i] needs: a name as of lcLeaves, 'java/lang/Object' when any object will do, null
+              // when the value goes somewhere this does not follow (a local, a copy, a loop)
+              function lcConsumer(m, insns, i) {
+                var depth = 0;
+                for (var steps = 0, k = i + 1; k < insns.length && steps < 400; k++, steps++) {
+                  var n = insns[k], op = n.getOpcode();
+                  if (op < 0) continue;
+                  var e = lcEffect(n);
+                  if (e === null) return null;
+                  if (e[0] <= depth) {
+                    depth += e[1] - e[0];
+                    if (op === 167) { k = insns.indexOf(n.label); if (k < 0) return null; }
+                    continue;
+                  }
+                  if (op === 87 || op === 88 || op === 193 || op === 198 || op === 199 || op === 165 || op === 166 || op === 194 || op === 195) return 'java/lang/Object';
+                  if (op === 192) return String(n.desc);
+                  if (op === 176) return lcTypeName(lcType.getReturnType(m.desc));
+                  if (op === 191) return 'java/lang/Throwable';
+                  if (op === 179) return lcTypeName(lcType.getType(n.desc));
+                  if (op === 180) return String(n.owner);
+                  if (op === 181) return depth === 0 ? lcTypeName(lcType.getType(n.desc)) : String(n.owner);
+                  if (op >= 182 && op <= 186) {
+                    var args = lcType.getArgumentTypes(n.desc), at = 0;
+                    for (var a = args.length - 1; a >= 0; a--) {
+                      if (at === depth) return lcTypeName(args[a]);
+                      at += args[a].getSize();
+                    }
+                    return op === 184 || op === 186 || at !== depth ? null : String(n.owner);
+                  }
+                  return null;
+                }
+                return null;
+              }
+              // the constructor call that ends the object insns[i] (a NEW) starts, or the NEW a constructor call ends (step -1); -1 when there is none
+              function lcPartner(insns, i, step) {
+                var depth = 0;
+                for (var k = i; k >= 0 && k < insns.length; k += step) {
+                  var op = insns[k].getOpcode();
+                  if (op === 187) depth++;
+                  else if (op === 183 && String(insns[k].name) === '<init>') depth--;
+                  if (depth === 0) return k;
+                }
+                return -1;
+              }
+              function lcOrder(m) {
+                var out = [], list = m.instructions.toArray();
+                for (var i = 0; i < list.length; i++) out.push(list[i]);
+                return out;
+              }
+              // original: the method's instructions before the patch, in order (lcOrder)
+              function lcReplaced(m, original, before) {
+                var insns = lcOrder(m), at = new lcIdentity(), pairs = [];
+                for (var i = 0; i < insns.length; i++) at.put(insns[i], i);
+                for (var i = 0, last = -1, gone = []; i <= original.length; i++) {
+                  if (i < original.length && !at.containsKey(original[i])) { if (original[i].getOpcode() >= 0) gone.push(original[i]); continue; }
+                  var here = i < original.length ? at.get(original[i]) : insns.length, put = [];
+                  for (var k = last + 1; gone.length > 0 && k < here; k++) if (insns[k].getOpcode() >= 0) put.push(k);
+                  if (gone.length > 0 && put.length === gone.length) for (var k = 0; k < put.length; k++) if (!before.containsKey(insns[put[k]])) pairs.push([gone[k], put[k]]);
+                  last = here;
+                  gone = [];
+                }
+                for (var i = 0; i < pairs.length; i++) {
+                  var old = pairs[i][0], where = pairs[i][1], now = insns[where], op = old.getOpcode(), from = where;
+                  var isInit = op === 183 && String(old.name) === '<init>', nowInit = now.getOpcode() === 183 && String(now.name) === '<init>';
+                  if (isInit && nowInit) {
+                    var made = lcPartner(insns, where, -1);
+                    if (made < 0) continue;
+                    if (String(insns[made].desc) !== String(now.owner)) return 'it calls the constructor of ' + now.owner + ' on a new ' + insns[made].desc;
+                    var own = false;
+                    for (var k = made + 1; k < where; k++) if (insns[k].getOpcode() >= 0 && !before.containsKey(insns[k])) own = true;
+                    if (own) continue;
+                    var had = lcType.getArgumentTypes(old.desc), wants = lcType.getArgumentTypes(now.desc), differ = had.length !== wants.length;
+                    for (var k = 0; !differ && k < had.length; k++) {
+                      var h = lcTypeName(had[k]), w = lcTypeName(wants[k]);
+                      differ = (h.charAt(0) === '#' || w.charAt(0) === '#') ? h !== w : lcApart(w, h);
+                    }
+                    if (differ) return 'the constructor of ' + now.owner + ' it calls takes ' + now.desc + ', the values here are ' + old.desc;
+                    continue;
+                  }
+                  if (op !== 178 && op !== 180 && op !== 187 && !lcIsCall(op) || isInit) continue;
+                  if (now.getOpcode() === 187) {
+                    from = lcPartner(insns, where, 1);
+                    if (from < 0) continue;
+                    if (String(insns[from].owner) !== String(now.desc)) return 'it makes a new ' + now.desc + ' where the constructor called is that of ' + insns[from].owner;
+                  } else if (op === 187) continue;
+                  var had = lcLeaves(old), gives = lcLeaves(now);
+                  if (had === null || gives === null || had.charAt(0) === '#' || had === gives) continue;
+                  var wants = lcConsumer(m, insns, from);
+                  if (wants !== null ? lcApart(gives, wants) : lcApart(gives, had)) {
+                    return 'it puts a ' + gives.replace('#', 'primitive ') + ' in the place of a ' + had + (wants !== null ? ', used as a ' + wants : '');
+                  }
+                }
+                return null;
+              }
               function lcMark(methods) {
                 var before = new lcIdentity();
                 for (var k = 0; k < methods.size(); k++) {
@@ -224,6 +387,8 @@ final class JsCoremods1201 {
                     return transformer(classNode);
                   }
                   var before = lcMark(classNode.methods);
+                  var orders = new lcIdentity();
+                  for (var k = 0; k < classNode.methods.size(); k++) orders.put(classNode.methods.get(k), lcOrder(classNode.methods.get(k)));
                   var out;
                   try {
                     out = transformer(classNode);
@@ -243,20 +408,74 @@ final class JsCoremods1201 {
                       lcRestore(classNode, saved);
                       return classNode;
                     }
+                    var unfit = null;
+                    try {
+                      if (orders.containsKey(done.methods.get(k))) unfit = lcReplaced(done.methods.get(k), orders.get(done.methods.get(k)), before);
+                    } catch (e) {
+                      // the check could not run: the patch stays
+                    }
+                    if (unfit !== null) {
+                      lcLog('Legacy Connector: skipped the legacy coremod patch ' + key + ' of ' + classNode.name + '.' + done.methods.get(k).name
+                          + ': it was written for older vanilla bytecode (' + unfit + ')');
+                      lcRestore(classNode, saved);
+                      return classNode;
+                    }
                   }
                   for (var k = 0; k < done.methods.size(); k++) lcRedirect(done.methods.get(k), before);
                   return out;
                 };
               }
+              // WorldLoader.load in 1.19-1.19.2: WorldDataSupplier.get(resources, packs) answered a pair of the world data and the registries the data
+              // packs filled, and the server's resources were loaded with those. 1.21.1 loads the registries itself and get answers a DataLoadOutput; the
+              // same two values are at hand once the dimensions are put in. A patch that hands the pair to a hook of its own right after that call
+              // (DUP, static call; the hook adds to the registries) gets the old call there as an anchor, then a pair of those values in its place.
+              // Any other patch is not touched: false, and nothing is changed for good (first run on a copy).
+              var lcOldWorldData = '(Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/world/level/DataPackConfig;)Lcom/mojang/datafixers/util/Pair;';
+              function lcWorldData(target, m, transformer) {
+                if (String(target['class']) !== 'net.minecraft.server.WorldLoader' || String(m.name) !== 'load') return false;
+                var insns = m.instructions.toArray(), output = -1, layers = -1, at = null;
+                for (var i = 0; i < insns.length; i++) {
+                  var n = insns[i], j = lcReal(insns, i + 1, 1);
+                  if (!lcIsCall(n.getOpcode()) || j >= insns.length || insns[j].getOpcode() !== 58) continue;
+                  if (String(n.owner) === 'net/minecraft/server/WorldLoader$WorldDataSupplier' && String(n.name) === 'get') {
+                    if (output >= 0) return false;
+                    output = insns[j]['var'];
+                  } else if (String(n.owner) === 'net/minecraft/core/LayeredRegistryAccess' && String(n.name) === 'replaceFrom') {
+                    if (layers >= 0) return false;
+                    layers = insns[j]['var'];
+                    at = insns[j];
+                  }
+                }
+                if (output < 0 || layers < 0) return false;
+                var anchor = new lcCall(185, 'net/minecraft/server/WorldLoader$WorldDataSupplier', 'get', lcOldWorldData, true), end = new lcInsn(87);
+                m.instructions.insert(at, end);
+                m.instructions.insert(at, anchor);
+                m.instructions.insert(at, new lcVar(25, layers));
+                m.instructions.insert(at, new lcVar(25, output));
+                var before = m.instructions.size();
+                var out = transformer(m);
+                if (out && out !== m || m.instructions.size() !== before + 2) return false;
+                var dup = anchor.getNext(), hook = dup === null ? null : dup.getNext();
+                if (dup === null || dup.getOpcode() !== 89 || hook === null || hook.getOpcode() !== 184 || hook.getNext() !== end) return false;
+                if (String(hook.desc) !== '(Lcom/mojang/datafixers/util/Pair;)V') return false;
+                m.instructions.set(anchor, new lcCall(184, 'org/kylebeep/legacyconnector/v1_19_2/migrate/WorldData1192', 'loaded',
+                    '(Lnet/minecraft/server/WorldLoader$DataLoadOutput;Lnet/minecraft/core/LayeredRegistryAccess;)Lcom/mojang/datafixers/util/Pair;', false));
+                return true;
+              }
+              function lcCopy(method) {
+                var copy = new lcMethodNode(method.access, method.name, method.desc, method.signature, null);
+                method.accept(copy);
+                return copy;
+              }
               function lcGuard(key, target, transformer) {
                 return function (method) {
-                  var copy, before;
+                  var copy, before, order;
                   try {
                     copy = new lcMethodNode(method.access, method.name, method.desc, method.signature, null);
                     method.accept(copy);
                     before = new lcIdentity();
-                    var list = copy.instructions.toArray();
-                    for (var i = 0; i < list.length; i++) before.put(list[i], true);
+                    order = lcOrder(copy);
+                    for (var i = 0; i < order.length; i++) before.put(order[i], true);
                   } catch (e) {
                     // the copy could not be made: the transformer runs as it is
                     return transformer(method);
@@ -264,6 +483,14 @@ final class JsCoremods1201 {
                   try {
                     transformer(copy);
                   } catch (e) {
+                    var carried = false;
+                    try { carried = lcWorldData(target, lcCopy(method), transformer); } catch (other) { /* the patch looks for something else too */ }
+                    if (carried) {
+                      lcWorldData(target, method, transformer);
+                      lcLog('Legacy Connector: legacy coremod patch ' + key + ' of ' + target['class'] + '.' + method.name
+                          + ' gets the world data and registries the 1.19.2 method had there', 'INFO');
+                      return method;
+                    }
                     // the patch fails on the 1.21.1 method, mostly because an instruction it anchors on is gone (a call whose signature changed:
                     // findFirstMethodCall returns null and insertBefore(null, ...) throws). The real method is untouched: it stays unpatched, and the
                     // failure is a warning naming the patch instead of a coremod error with a stack trace
@@ -276,6 +503,7 @@ final class JsCoremods1201 {
                     if (why === null) why = lcStackMismatch(copy, before);
                     if (why === null) { var call = lcLayerCall(copy, before); if (call !== null) why = 'it adds a call to ' + call + ', a type vanilla code does not hold'; }
                     if (why === null) why = lcPackedAlpha(copy, before, false);
+                    if (why === null) why = lcReplaced(copy, order, before);
                     if (why !== null) {
                       lcLog('Legacy Connector: skipped the legacy coremod patch ' + key + ' of ' + target['class'] + '.' + method.name
                           + ': it was written for older vanilla bytecode (' + why + ')');
@@ -454,8 +682,57 @@ final class JsCoremods1201 {
         s = packedColour(s);
         s = callDescriptors(s);
         s = MAP_CALL.matcher(s).replaceAll(Matcher.quoteReplacement("(function (n) { return n; })("));
-        return typeGuarded(s);
+        return typeGuarded(s) + valueTypes(s);
     }
+
+    private static final Pattern VALUE_TYPE = Pattern.compile("L?((?:net/minecraft|net/neoforged|com/mojang)/[A-Za-z0-9_$/]+)");
+    /** Above this many types a class' values can be, the guard treats it as unknown. */
+    private static final int VALUE_CAP = 6000;
+
+    /**
+     * For a script that can replace instructions ({@code instructions.set} or {@code remove}): {@code lcValueTypes}, the game types it names with every
+     * type a value of them can also be (their super types, their subclasses and those classes' super types). A type that is not listed is unknown.
+     */
+    static String valueTypes(String script) {
+        if (!script.contains("initializeCoreMod") || !REPLACES.matcher(script).find()) return "";
+        Set<String> types = new java.util.TreeSet<>();
+        for (Matcher m = VALUE_TYPE.matcher(script); m.find();) types.add(m.group(1));
+        StringBuilder out = new StringBuilder();
+        for (String t : types) {
+            Set<String> subs = Mc1201Hierarchy.minecraftSubtypes(t, VALUE_CAP);
+            if (subs == null) continue;
+            Set<String> all = new java.util.TreeSet<>(subs);
+            for (String sub : subs) all.addAll(Mc1201Hierarchy.minecraftSupersOf(sub));
+            if (!libraryTypes(all)) continue;
+            out.append(out.isEmpty() ? "" : ",\n  ").append(js(t)).append(": [");
+            int n = 0;
+            for (String a : all) out.append(n++ == 0 ? "" : ",").append(js(a));
+            out.append(']');
+        }
+        return out.isEmpty() ? "" : "\nvar lcValueTypes = {\n  " + out + "\n};\n";
+    }
+
+    /** Adds the super types of the JDK and library types in {@code types}, which the Minecraft class tree names only; false when one cannot be read. */
+    private static boolean libraryTypes(Set<String> types) {
+        for (String t : java.util.List.copyOf(types)) {
+            if (Mc1201Hierarchy.minecraftSubtypes(t, Integer.MAX_VALUE) != null || t.equals("java/lang/Object")) continue;
+            try {
+                java.util.ArrayDeque<Class<?>> todo = new java.util.ArrayDeque<>();
+                todo.add(Class.forName(t.replace('/', '.'), false, JsCoremods1201.class.getClassLoader()));
+                while (!todo.isEmpty()) {
+                    Class<?> c = todo.poll();
+                    types.add(c.getName().replace('.', '/'));
+                    if (c.getSuperclass() != null) todo.add(c.getSuperclass());
+                    todo.addAll(java.util.List.of(c.getInterfaces()));
+                }
+            } catch (ClassNotFoundException | LinkageError e) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static final Pattern REPLACES = Pattern.compile("\\.(?:set|remove)\\s*\\(");
 
     /** {@code EntityModel.renderToBuffer} of 1.20.1 (four colour floats) and of 1.21.1 (one packed ARGB int). */
     static final String RENDER_FLOATS = "(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V";

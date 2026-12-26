@@ -19,22 +19,24 @@ public final class LegacyVariants1122 {
         if (defaults != null) merge(out, defaults);
         JsonObject whole = first(variants.get(wanted));
         if (whole == null && wanted.equals("normal")) whole = first(variants.get(""));
-        if (whole != null) {
-            merge(out, whole);
-            return out;
+        boolean found = whole != null;
+        if (file.has("forge_marker")) {
+            // Forge takes what the full name says first, then the properties by name, then the defaults: the last merged wins here
+            var pairs = new java.util.TreeMap<String, String>();
+            for (String pair : wanted.split(",")) {
+                int eq = pair.indexOf('=');
+                if (eq > 0) pairs.put(pair.substring(0, eq), pair.substring(eq + 1));
+            }
+            for (var pair : pairs.descendingMap().entrySet()) {
+                JsonElement values = variants.get(pair.getKey());
+                if (values == null || !values.isJsonObject()) continue;
+                JsonObject part = first(values.getAsJsonObject().get(pair.getValue()));
+                if (part == null) continue;
+                merge(out, part);
+                found = true;
+            }
         }
-        if (!file.has("forge_marker")) return null;
-        boolean found = false;
-        for (String pair : wanted.split(",")) {
-            int eq = pair.indexOf('=');
-            if (eq < 0) continue;
-            JsonElement values = variants.get(pair.substring(0, eq));
-            if (values == null || !values.isJsonObject()) continue;
-            JsonObject part = first(values.getAsJsonObject().get(pair.substring(eq + 1)));
-            if (part == null) continue;
-            merge(out, part);
-            found = true;
-        }
+        if (whole != null) merge(out, whole);
         return found ? out : null;
     }
 
@@ -45,6 +47,8 @@ public final class LegacyVariants1122 {
     }
 
     private static void merge(JsonObject out, JsonObject part) {
+        // x, y and "transform" are one thing in Forge, the variant's state: a part that names one of them replaces all three
+        if (part.has("x") || part.has("y") || part.has("transform")) for (String key : new String[] {"x", "y", "transform"}) out.remove(key);
         for (var e : part.entrySet()) {
             if ((e.getKey().equals("textures") || e.getKey().equals("custom")) && e.getValue().isJsonObject()) {
                 JsonObject map = out.has(e.getKey()) ? out.getAsJsonObject(e.getKey()) : new JsonObject();

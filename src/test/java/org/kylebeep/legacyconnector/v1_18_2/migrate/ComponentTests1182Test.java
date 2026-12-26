@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -17,6 +18,14 @@ import org.junit.jupiter.api.Test;
  * screen button's {@code Component.translatable("menu.online")}) answer as the old classes did.
  */
 class ComponentTests1182Test {
+    /** Selectors parse against the entity types. */
+    @BeforeAll
+    static void bootstrap() {
+        net.neoforged.fml.loading.LoadingModList.of(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.Map.of());
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+    }
+
     @Test
     void theGamesComponentsAnswerByTheirContents() {
         MutableComponent online = Component.translatable("menu.online");
@@ -39,6 +48,25 @@ class ComponentTests1182Test {
         assertEquals(online, cast);
         assertEquals("x", ComponentTests1182.asText(Component.literal("x")).getText());
         assertEquals("key.jump", ComponentTests1182.asKeybind(Component.keybind("key.jump")).getName());
+    }
+
+    @Test
+    void scoresSelectorsAndNbtPathsAreTheGamesComponents() {
+        var none = java.util.Optional.<Component>empty();
+        var storage = net.minecraft.resources.ResourceLocation.parse("a:b");
+        assertEquals(Component.score("@s", "kills"), new LegacyScoreComponent1182("@s", "kills"));
+        assertEquals(Component.selector("@a", none), new LegacySelectorComponent1182("@a"));
+        MutableComponent nbt = Component.nbt("x.y", true, none, new net.minecraft.network.chat.contents.StorageDataSource(storage));
+        assertEquals(nbt, new LegacyNbtComponent1182.Storage("x.y", true, storage));
+        assertTrue(ComponentTests1182.isNbt(nbt) && ComponentTests1182.isStorageNbt(nbt));
+        assertFalse(ComponentTests1182.isBlockNbt(nbt) || ComponentTests1182.isEntityNbt(nbt) || ComponentTests1182.isScore(nbt));
+        assertEquals(storage, ((LegacyNbtComponent1182.Storage) ComponentTests1182.asNbt(nbt)).getId());
+        assertEquals("x.y", ComponentTests1182.asStorageNbt(nbt).plainCopy().getNbtPath());
+        assertEquals("0 1 2", new LegacyNbtComponent1182.Block("x", false, "0 1 2").getPos());
+        assertEquals("@a", ComponentTests1182.asSelector(Component.selector("@a", none)).getPattern());
+        assertEquals("kills", ComponentTests1182.asScore(Component.score("@s", "kills")).getObjective());
+        assertThrows(ClassCastException.class, () -> ComponentTests1182.asBlockNbt(nbt));
+        assertThrows(ClassCastException.class, () -> ComponentTests1182.asNbt(Component.literal("x")));
     }
 
     @Test

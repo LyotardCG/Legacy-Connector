@@ -105,7 +105,8 @@ public class BlockPistonBase extends BlockDirectional {
                 worldIn.setBlockState(pos.offset(facing), legacyconnector.v1_12_2.net.minecraft.init.Blocks.PISTON_HEAD.getDefaultState()
                         .withProperty(BlockPistonExtension.FACING, facing)
                         .withProperty(BlockPistonExtension.TYPE, isSticky ? BlockPistonExtension.EnumPistonType.STICKY : BlockPistonExtension.EnumPistonType.DEFAULT), 3);
-                worldIn.playEvent(1048, pos, 0);
+                worldIn.playSound(null, pos, legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.BLOCK_PISTON_EXTEND,
+                        legacyconnector.v1_12_2.net.minecraft.util.SoundCategory.BLOCKS, 0.5F, worldIn.rand.nextFloat() * 0.25F + 0.6F);
             }
         } else if (!powered && state.getValue(EXTENDED)) {
             worldIn.setBlockToAir(pos.offset(facing));
@@ -118,7 +119,8 @@ public class BlockPistonBase extends BlockDirectional {
                 }
             }
             worldIn.setBlockState(pos, state.withProperty(EXTENDED, false), 2);
-            worldIn.playEvent(1049, pos, 0);
+            worldIn.playSound(null, pos, legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.BLOCK_PISTON_CONTRACT,
+                    legacyconnector.v1_12_2.net.minecraft.util.SoundCategory.BLOCKS, 0.5F, worldIn.rand.nextFloat() * 0.15F + 0.6F);
         }
     }
 
@@ -223,5 +225,11 @@ public class BlockPistonBase extends BlockDirectional {
     public BlockFaceShape getBlockFaceShape(IBlockAccess worldIn, IBlockState state, BlockPos pos, EnumFacing face) {
         state = getActualState(state, worldIn, pos);
         return state.getValue(FACING) != face.getOpposite() && state.getValue(EXTENDED) ? BlockFaceShape.UNDEFINED : BlockFaceShape.SOLID;
+    }
+
+    /** 1.8: with the world (unused). */
+    public static EnumFacing getFacingFromEntity(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos,
+            legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase entity) {
+        return EnumFacing.getDirectionFromEntityLiving(pos, entity);
     }
 }

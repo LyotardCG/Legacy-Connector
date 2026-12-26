@@ -55,12 +55,7 @@ public final class FeatureGridPlacement1171 extends RandomSpreadStructurePlaceme
     /** True when a feature's class overrides {@code getPotentialFeatureChunk} (its sets are written with this placement). */
     public static boolean picksOwnChunk(StructureFeature1171<?> feature) {
         for (Class<?> c = feature.getClass(); c != null && c != StructureFeature1171.class; c = c.getSuperclass()) {
-            try {
-                c.getDeclaredMethod("getPotentialFeatureChunk", StructureFeatureConfiguration1171.class, long.class, WorldgenRandom.class, int.class, int.class);
-                return true;
-            } catch (NoSuchMethodException | LinkageError e) {
-                // not declared here
-            }
+            if (org.kylebeep.legacyconnector.util.OwnMethods.declares(c, "getPotentialFeatureChunk", StructureFeatureConfiguration1171.class, long.class, WorldgenRandom.class, int.class, int.class)) return true;
         }
         return false;
     }

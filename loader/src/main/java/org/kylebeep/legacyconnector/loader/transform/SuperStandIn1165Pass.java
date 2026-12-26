@@ -25,7 +25,7 @@ final class SuperStandIn1165Pass {
      */
     record Rebase(String from, String ctorDesc, String to) {}
 
-    static final Map<String, Rebase> REBASES = Map.of(
+    static final Map<String, Rebase> REBASES = rebases(
             "com/mojang/blaze3d/pipeline/RenderTarget",
             new Rebase("com/mojang/blaze3d/pipeline/RenderTarget", "(IIZZ)V", "com/mojang/blaze3d/pipeline/TextureTarget"),
             "net/minecraft/client/renderer/RenderStateShard$TextureStateShard",
@@ -40,14 +40,38 @@ final class SuperStandIn1165Pass {
             "net/minecraft/world/level/block/CauldronBlock",
             new Rebase("net/minecraft/world/level/block/CauldronBlock", "(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V",
                     "org/kylebeep/legacyconnector/v1_16_5/migrate/Cauldron1165"),
+            // Biome(builder), 1.14/1.15's constructor for a mod's own biome class (1.16 made biomes data)
+            "net/minecraft/world/level/biome/Biome",
+            new Rebase("net/minecraft/world/level/biome/Biome", "(Lnet/minecraft/world/level/biome/Biome$BiomeBuilder;)V",
+                    "org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyBiome1152"),
+            // ChunkGenerator(level, biomeSource, settings) and BiomeSource(Set<Biome>), 1.15's constructors: the stand-ins have 1.15's generation steps
+            "net/minecraft/world/level/chunk/ChunkGenerator",
+            new Rebase("net/minecraft/world/level/chunk/ChunkGenerator", "(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/world/level/biome/BiomeSource;"
+                    + "Lorg/kylebeep/legacyconnector/v1_15_2/world/LegacyGeneratorSettings1152;)V", "org/kylebeep/legacyconnector/v1_15_2/world/LegacyChunkGenerator1152"),
+            "net/minecraft/world/level/biome/BiomeSource",
+            new Rebase("net/minecraft/world/level/biome/BiomeSource", "(Ljava/util/Set;)V", "org/kylebeep/legacyconnector/v1_15_2/world/LegacyBiomeSource1152"),
             ANNOTATION_DATA,
             new Rebase(ANNOTATION_DATA, "(Lorg/objectweb/asm/Type;Ljava/lang/annotation/ElementType;Lorg/objectweb/asm/Type;Ljava/lang/String;Ljava/util/Map;)V",
                     "org/kylebeep/legacyconnector/v1_16_5/migrate/AnnotationData1165"));
 
+    /** 1.14.4's {@code super()} of a biome source (1.15 took the biomes). Later versions have such a constructor again, so only for a 1.14.4 class. */
+    private static final Rebase BIOME_SOURCE_1144 = new Rebase("net/minecraft/world/level/biome/BiomeSource", "()V",
+            "org/kylebeep/legacyconnector/v1_15_2/world/LegacyBiomeSource1152");
+
+    private static Map<String, Rebase> rebases(Object... pairs) {
+        Map<String, Rebase> map = new java.util.HashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) map.put((String) pairs[i], (Rebase) pairs[i + 1]);
+        return Map.copyOf(map);
+    }
+
     private SuperStandIn1165Pass() {}
 
     static int apply(ClassNode node) {
-        Rebase r = node.superName == null ? null : REBASES.get(node.superName);
+        return apply(node, false);
+    }
+
+    static int apply(ClassNode node, boolean from1144) {
+        Rebase r = node.superName == null ? null : from1144 && node.superName.equals(BIOME_SOURCE_1144.from()) ? BIOME_SOURCE_1144 : REBASES.get(node.superName);
         if (r == null || !callsRemovedConstructor(node, r)) return 0;
         node.superName = r.to();
         if (node.signature != null) node.signature = node.signature.replace("L" + r.from() + ";", "L" + r.to() + ";");

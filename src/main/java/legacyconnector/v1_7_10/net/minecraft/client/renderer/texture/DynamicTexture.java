@@ -6,9 +6,11 @@ import legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManager;
 
 /**
  * A texture drawn by the mod into an ARGB array ({@link #getTextureData()}), uploaded by {@link #updateDynamicTexture()}.
+ * As in 1.7.10 it is an {@link AbstractTexture} that has its texture id from its constructor on (mods read the inherited field to see
+ * whether a texture is there); made while mods load, off the render thread, the id is 0 until the texture is first used there.
  * Registered under a location through {@link TextureManager#loadTexture}, it becomes a modern dynamic texture.
  */
-public class DynamicTexture implements ITextureObject {
+public class DynamicTexture extends AbstractTexture {
     private final int width;
     private final int height;
     private final int[] dynamicTextureData;
@@ -18,6 +20,7 @@ public class DynamicTexture implements ITextureObject {
         this.width = width;
         this.height = height;
         this.dynamicTextureData = new int[width * height];
+        this.glTextureId = getGlTextureId();
     }
 
     public DynamicTexture(java.awt.image.BufferedImage image) {
@@ -36,12 +39,17 @@ public class DynamicTexture implements ITextureObject {
         return modern;
     }
 
-    /** Frees the texture's GL object (it is created again by the next use). */
+    /**
+     * Frees the texture's GL object (it is created again by the next use). Always through the render queue: whatever was queued for the texture before
+     * still finds it.
+     */
+    @Override
     public synchronized void deleteGlTexture() {
+        glTextureId = -1;
         if (modern == null) return;
         var old = modern;
         modern = null;
-        net.minecraft.client.Minecraft.getInstance().execute(old::close);
+        com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(old::close);
     }
 
     public void updateDynamicTexture() {
@@ -62,8 +70,10 @@ public class DynamicTexture implements ITextureObject {
             uploadQueued = true;
             com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(() -> {
                 uploadQueued = false;
-                var m = mcc$modern();
-                if (m.getPixels() != null) m.upload();
+                var m = modern;
+                if (m == null || m.getPixels() == null) return; // deleted meanwhile
+                m.upload();
+                getGlTextureId();
             });
         }
     }
@@ -78,11 +88,11 @@ public class DynamicTexture implements ITextureObject {
     public int getGlTextureId() {
         // a GL id needs the render thread (same convention as AbstractTexture); the texture gets its id when first used there
         if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return 0;
-        return mcc$modern().getId();
+        return glTextureId = mcc$modern().getId();
     }
 
     /** The modern texture: keeps a linear magnification filter the legacy code set, which the modern renderer's draws reset. */
-    public static final class Modern extends net.minecraft.client.renderer.texture.DynamicTexture {
+    public static final class Modern extends org.kylebeep.legacyconnector.core.client.PatientDynamicTexture {
         public volatile boolean mcc$linear;
 
         Modern(NativeImage image) {

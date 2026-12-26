@@ -198,6 +198,25 @@ public class LaunchClassLoader extends URLClassLoader {
     }
 
     /**
+     * An isolated library no jar of the set brings (SpongePowered Mixin, which Forge 1.12 packs got from MixinBooter): plugins reach its launch classes in
+     * injectData without asking whether it is there, and the game does have it. They get the small classes of this name in the coremod API's own jar, read from
+     * that jar alone: its class loader asks the running game's library first. Null when the set brings the library or there is no such class.
+     */
+    private byte[] mcc$standIn(String name) throws ClassNotFoundException {
+        try {
+            if (mcc$ownBytes("org.spongepowered.asm.launch.MixinBootstrap") != null) return null;
+            if (!(LaunchClassLoader.class.getClassLoader() instanceof URLClassLoader)) return null;
+            URL url = ((URLClassLoader) LaunchClassLoader.class.getClassLoader()).findResource(name.replace('.', '/') + ".class");
+            if (url == null) return null;
+            try (InputStream in = url.openStream()) {
+                return in.readAllBytes();
+            }
+        } catch (IOException e) {
+            throw new ClassNotFoundException(name, e);
+        }
+    }
+
+    /**
      * LaunchWrapper's private {@code runTransformers}: coremods look it up by reflection to put class bytes they read through the registered
      * transformers (hook libraries reading the deobfuscated form of a class). The legacy classes here already carry their deobfuscated names.
      */
@@ -222,7 +241,8 @@ public class LaunchClassLoader extends URLClassLoader {
             // LaunchWrapper's findClass did all loading: a plugin asking it for a JDK, Minecraft or Forge class got that class. OpenComputers
             // asks so for every type of its own members and strips those it is told are missing (its enum constructors took a String)
             if (mcc$isolated.stream().noneMatch(name::startsWith)) return getParent().loadClass(name);
-            throw new ClassNotFoundException(name);
+            bytes = mcc$standIn(name);
+            if (bytes == null) throw new ClassNotFoundException(name);
         }
         bytes = mcc$definer.apply(bytes);
         String target = mcc$bootstrapTarget.get();

@@ -34,6 +34,16 @@ public final class ChunkQueries1165 {
         for (Entity e : level.getEntitiesOfClass(type, box, e -> inChunk(chunk, e) && (filter == null || filter.test(e)))) out.add((T) e);
     }
 
+    /** {@code chunk.getEntities(entityType, box, out, filter)}: this chunk's entities of that type in the box (any type when it is null, as 1.16). */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void getEntitiesOfType(LevelChunk chunk, net.minecraft.world.entity.EntityType<?> type, AABB box, List out, Predicate filter) {
+        Level level = chunk.getLevel();
+        if (level == null) return;
+        net.minecraft.world.level.entity.EntityTypeTest<Entity, ?> test = type != null ? (net.minecraft.world.level.entity.EntityTypeTest) type
+                : net.minecraft.world.level.entity.EntityTypeTest.forClass(Entity.class);
+        for (Entity e : level.getEntities(test, box, e -> inChunk(chunk, e) && (filter == null || filter.test(e)))) out.add(e);
+    }
+
     private static boolean inChunk(LevelChunk chunk, Entity e) {
         Entity root = e instanceof net.neoforged.neoforge.entity.PartEntity<?> part ? part.getParent() : e;
         return root.chunkPosition().equals(chunk.getPos());

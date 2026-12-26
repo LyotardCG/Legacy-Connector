@@ -61,4 +61,15 @@ public class Variant {
     public legacyconnector.v1_12_2.net.minecraftforge.client.model.IModel process(legacyconnector.v1_12_2.net.minecraftforge.client.model.IModel base) {
         return base == null ? null : base.uvlock(isUvLock());
     }
+
+    /** Reads one model of a variant for a mod's own {@code Gson}. */
+    public static class Deserializer implements com.google.gson.JsonDeserializer<Variant> {
+        @Override
+        public Variant deserialize(com.google.gson.JsonElement json, java.lang.reflect.Type type, com.google.gson.JsonDeserializationContext context)
+                throws com.google.gson.JsonParseException {
+            com.google.gson.JsonObject object = json.getAsJsonObject();
+            legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getString(object, "model"); // without one it is refused
+            return VariantList.mcc$variant(object);
+        }
+    }
 }

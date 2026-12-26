@@ -9,7 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.PriorityQueue;
 import java.util.Set;
 
 /** Registry of every legacy mod loaded through the compatibility layer, in dependency order. */
@@ -42,7 +41,21 @@ public final class LegacyMods {
      * (see the loader's {@code LegacyVersion.forward}); every other version is its own family.
      */
     public static String family(String version) {
-        return "1.6.4".equals(version) || "1.5.2".equals(version) || "1.4.7".equals(version) || "1.2.5".equals(version) || "1.3.2".equals(version) || "1.7.2".equals(version) ? "1.7.10" : "1.11.2".equals(version) || "1.10.2".equals(version) || "1.9.4".equals(version) || "1.8.9".equals(version) ? "1.12.2" : version;
+        return "1.6.4".equals(version) || "1.5.2".equals(version) || "1.4.7".equals(version) || "1.2.5".equals(version) || "1.3.2".equals(version) || "1.1".equals(version) || "1.0".equals(version) || "1.7.2".equals(version) ? "1.7.10" : "1.11.2".equals(version) || "1.10.2".equals(version) || "1.9.4".equals(version) || "1.8.9".equals(version) ? "1.12.2" : version;
+    }
+
+    /**
+     * True for a mod written for Minecraft 1.2.5, 1.1 or 1.0 (hosted as 1.4.7, the loader's {@code LegacyVersion.isPre13}): one single-player world that was not remote, and no
+     * creative tabs for mods.
+     */
+    public static boolean isPre13(LegacyModRecord mod) {
+        if (mod == null || mod.metadata == null || !mod.metadata.has("sourceVersion")) return false;
+        return isPre13(mod.metadata.get("sourceVersion").getAsString());
+    }
+
+    /** {@link #isPre13(LegacyModRecord)} for the id of a source version. */
+    public static boolean isPre13(String sourceVersion) {
+        return "1.2.5".equals(sourceVersion) || "1.1".equals(sourceVersion) || "1.0".equals(sourceVersion);
     }
 
     public static synchronized LegacyPlatform platform(String version) {
@@ -68,8 +81,10 @@ public final class LegacyMods {
 
     /**
      * All mods in dependency order. {@code after:X} / {@code required-after:X} add an edge from X to this mod;
-     * {@code before:X} / {@code required-before:X} add an edge from this mod to X. Unconstrained mods retain the
-     * historical order: coremod jars first, then by id.
+     * {@code before:X} / {@code required-before:X} add an edge from this mod to X. The mods are walked in their stable order (coremod
+     * jars first, then by id) and each one is preceded by what it depends on, the way FML's {@code TopologicalSort} did it (the same in
+     * 1.7.2 and 1.7.10): a library is placed right before the first mod that requires it, so a mod that uses the library without declaring
+     * it still finds it initialised when an earlier mod declares it.
      */
     public static synchronized List<LegacyModRecord> ordered() {
         if (orderCache != null && orderCache.matches()) return new ArrayList<>(orderCache.order());
@@ -86,11 +101,7 @@ public final class LegacyMods {
         for (int i = 0; i < stable.size(); i++) stableIndex.put(stable.get(i), i);
 
         Map<LegacyModRecord, Set<LegacyModRecord>> outgoing = new HashMap<>();
-        Map<LegacyModRecord, Integer> indegree = new HashMap<>();
-        for (LegacyModRecord mod : nodes) {
-            outgoing.put(mod, new HashSet<>());
-            indegree.put(mod, 0);
-        }
+        for (LegacyModRecord mod : nodes) outgoing.put(mod, new HashSet<>());
         // Forge's wildcard dependencies use before-all / ordinary / after-all groups. Mods in the same
         // wildcard group are peers, not mutually dependent; literal pairwise edges between them create cycles.
         Set<LegacyModRecord> beforeAll = new HashSet<>();
@@ -118,15 +129,13 @@ public final class LegacyMods {
         for (LegacyModRecord mod : nodes) {
             for (LegacyModRecord other : nodes) {
                 if (other == mod || !family(mod.version).equals(family(other.version))) continue;
-                if (afterAll.contains(mod) && !afterAll.contains(other) && outgoing.get(other).add(mod))
-                    indegree.put(mod, indegree.get(mod) + 1);
-                if (beforeAll.contains(mod) && !beforeAll.contains(other) && outgoing.get(mod).add(other))
-                    indegree.put(other, indegree.get(other) + 1);
+                if (afterAll.contains(mod) && !afterAll.contains(other)) outgoing.get(other).add(mod);
+                if (beforeAll.contains(mod) && !beforeAll.contains(other)) outgoing.get(mod).add(other);
             }
             // Forge's before/after sentinel barriers make these mixed declarations cyclic even if the named mod is absent.
             if ((afterAll.contains(mod) && (beforeAll.contains(mod) || hasNamedBefore.containsKey(mod)))
                     || (beforeAll.contains(mod) && hasNamedAfter.containsKey(mod))) {
-                if (outgoing.get(mod).add(mod)) indegree.put(mod, indegree.get(mod) + 1);
+                outgoing.get(mod).add(mod);
             }
         }
         for (LegacyModRecord mod : nodes) {
@@ -157,25 +166,11 @@ public final class LegacyMods {
 
                 LegacyModRecord from = after ? other : mod;
                 LegacyModRecord to = after ? mod : other;
-                if (outgoing.get(from).add(to)) indegree.put(to, indegree.get(to) + 1);
+                outgoing.get(from).add(to);
             }
         }
 
-        PriorityQueue<LegacyModRecord> ready = new PriorityQueue<>(Comparator.comparingInt(stableIndex::get));
-        for (LegacyModRecord mod : nodes) if (indegree.get(mod) == 0) ready.add(mod);
-        List<LegacyModRecord> out = new ArrayList<>(nodes.size());
-        while (!ready.isEmpty()) {
-            LegacyModRecord mod = ready.remove();
-            out.add(mod);
-            for (LegacyModRecord next : outgoing.get(mod)) {
-                int remaining = indegree.compute(next, (ignored, count) -> count - 1);
-                if (remaining == 0) ready.add(next);
-            }
-        }
-
-        // Do not discard valid edges downstream of a cycle: collapse strongly connected components, then sort
-        // that DAG. Only ordering inside a genuinely cyclic component is unknowable, so keep its stable order.
-        if (out.size() != nodes.size()) appendCyclicRemainder(nodes, indegree, outgoing, stableIndex, out);
+        List<LegacyModRecord> out = dependenciesFirst(nodes, outgoing, stableIndex, afterAll);
         String[] dependencies = new String[MODS.size()];
         boolean[] coreMods = new boolean[MODS.size()];
         for (int i = 0; i < MODS.size(); i++) {
@@ -186,17 +181,18 @@ public final class LegacyMods {
         return out;
     }
 
-    private static void appendCyclicRemainder(List<LegacyModRecord> nodes, Map<LegacyModRecord, Integer> indegree,
-            Map<LegacyModRecord, Set<LegacyModRecord>> outgoing, Map<LegacyModRecord, Integer> stableIndex,
-            List<LegacyModRecord> out) {
-        List<LegacyModRecord> remaining = nodes.stream().filter(mod -> indegree.get(mod) > 0)
-                .sorted(Comparator.comparingInt(stableIndex::get)).toList();
-        Set<LegacyModRecord> members = new HashSet<>(remaining);
+    /**
+     * Depth-first order over the graph. FML refused a cyclic graph; here the mods of a cycle are collapsed into one component that keeps its
+     * stable order, so every valid edge around it still counts. {@code after:*} mods are walked last, like the ones behind FML's after barrier.
+     */
+    private static List<LegacyModRecord> dependenciesFirst(List<LegacyModRecord> nodes, Map<LegacyModRecord, Set<LegacyModRecord>> outgoing,
+            Map<LegacyModRecord, Integer> stableIndex, Set<LegacyModRecord> afterAll) {
+        List<LegacyModRecord> remaining = nodes.stream().sorted(Comparator.comparingInt(stableIndex::get)).toList();
         // Iterative Kosaraju traversal: mod collections can be large, so do not recurse on the host stack.
         Map<LegacyModRecord, List<LegacyModRecord>> incomingNodes = new HashMap<>();
         for (LegacyModRecord mod : remaining) incomingNodes.put(mod, new ArrayList<>());
         for (LegacyModRecord mod : remaining) {
-            for (LegacyModRecord next : outgoing.get(mod)) if (members.contains(next)) incomingNodes.get(next).add(mod);
+            for (LegacyModRecord next : outgoing.get(mod)) incomingNodes.get(next).add(mod);
         }
         Set<LegacyModRecord> visited = new HashSet<>();
         List<LegacyModRecord> finished = new ArrayList<>(remaining.size());
@@ -211,7 +207,7 @@ public final class LegacyMods {
                     continue;
                 }
                 LegacyModRecord next = frame.edges().next();
-                if (members.contains(next) && visited.add(next)) walk.push(new WalkFrame(next, outgoing.get(next).iterator()));
+                if (visited.add(next)) walk.push(new WalkFrame(next, outgoing.get(next).iterator()));
             }
         }
         visited.clear();
@@ -231,13 +227,12 @@ public final class LegacyMods {
         }
         Map<LegacyModRecord, Integer> componentOf = new HashMap<>();
         int[] first = new int[components.size()];
-        int[] incoming = new int[components.size()];
-        List<Set<Integer>> edges = new ArrayList<>(components.size());
+        List<Set<Integer>> required = new ArrayList<>(components.size());
         for (int i = 0; i < components.size(); i++) {
             List<LegacyModRecord> component = components.get(i);
             component.sort(Comparator.comparingInt(stableIndex::get));
             first[i] = stableIndex.get(component.get(0));
-            edges.add(new HashSet<>());
+            required.add(new HashSet<>());
             for (LegacyModRecord mod : component) componentOf.put(mod, i);
             if (component.size() > 1 || outgoing.get(component.get(0)).contains(component.get(0))) {
                 String cycleIds = component.stream().map(mod -> mod.legacyId.toLowerCase(Locale.ROOT)).sorted()
@@ -252,18 +247,37 @@ public final class LegacyMods {
         for (LegacyModRecord from : remaining) {
             int source = componentOf.get(from);
             for (LegacyModRecord target : outgoing.get(from)) {
-                Integer dest = componentOf.get(target);
-                if (dest != null && source != dest && edges.get(source).add(dest)) incoming[dest]++;
+                int dest = componentOf.get(target);
+                if (dest != source) required.get(dest).add(source);
             }
         }
-        PriorityQueue<Integer> ready = new PriorityQueue<>(Comparator.comparingInt(i -> first[i]));
-        for (int i = 0; i < incoming.length; i++) if (incoming[i] == 0) ready.add(i);
-        while (!ready.isEmpty()) {
-            int source = ready.remove();
-            out.addAll(components.get(source));
-            for (int dest : edges.get(source)) if (--incoming[dest] == 0) ready.add(dest);
+        List<Integer> roots = new ArrayList<>();
+        for (int i = 0; i < first.length; i++) roots.add(i);
+        Comparator<Integer> stableOrder = Comparator.comparingInt(i -> first[i]);
+        roots.sort(Comparator.comparing((Integer i) -> components.get(i).stream().anyMatch(afterAll::contains)).thenComparing(stableOrder));
+        List<LegacyModRecord> out = new ArrayList<>(nodes.size());
+        boolean[] entered = new boolean[components.size()];
+        java.util.ArrayDeque<ComponentFrame> path = new java.util.ArrayDeque<>();
+        for (int root : roots) {
+            if (entered[root]) continue;
+            entered[root] = true;
+            path.push(new ComponentFrame(root, required.get(root).stream().sorted(stableOrder).iterator()));
+            while (!path.isEmpty()) {
+                ComponentFrame frame = path.peek();
+                if (!frame.required().hasNext()) {
+                    out.addAll(components.get(path.pop().component()));
+                    continue;
+                }
+                int next = frame.required().next();
+                if (entered[next]) continue;
+                entered[next] = true;
+                path.push(new ComponentFrame(next, required.get(next).stream().sorted(stableOrder).iterator()));
+            }
         }
+        return out;
     }
+
+    private record ComponentFrame(int component, java.util.Iterator<Integer> required) {}
 
     private record WalkFrame(LegacyModRecord mod, java.util.Iterator<LegacyModRecord> edges) {}
 
@@ -394,6 +408,23 @@ public final class LegacyMods {
         return out;
     }
 
+    /** The libraries a modern mod stands for (the loader's library bridges) as mods of {@code version} see them: a bridge counts where its API is offered. */
+    public static List<String> bridgedIds(String version) {
+        List<String> out = new ArrayList<>();
+        for (String entry : org.kylebeep.legacyconnector.core.flags.Flags.BRIDGED_MODS.get("").split(",")) {
+            int colon = entry.indexOf(':');
+            String id = entry.substring(colon + 1).trim();
+            if (!id.isEmpty() && (colon < 0 || entry.substring(0, colon).equals(family(version)))) out.add(id);
+        }
+        return out;
+    }
+
+    /** Whether a modern mod stands for the library {@code id} for mods of {@code version} (a bridge switched off in the config does not). */
+    public static boolean isBridged(String id, String version) {
+        for (String bridged : bridgedIds(version)) if (bridged.equalsIgnoreCase(id)) return true;
+        return false;
+    }
+
     public static boolean crossVersionLinkable(String id, String version) {
         if (id == null || "false".equalsIgnoreCase(org.kylebeep.legacyconnector.core.flags.Flags.CROSS_VERSION.get())) return false;
         String want = family(version) + ":" + id.toLowerCase(Locale.ROOT);
@@ -410,7 +441,10 @@ public final class LegacyMods {
                 || org.kylebeep.legacyconnector.core.LegacyLifecycle.isPartlyLoaded(record);
     }
 
-    /** True when at least one loaded legacy mod runs on the platform family of {@code version} (see {@link #family}). */
+    /**
+     * True when at least one loaded legacy mod runs on the platform family of {@code version} (see {@link #family}). Only the shims' mods are listed here: mods
+     * translated in place (1.13 to 1.20.1) are {@code Forge1201Runtime.modIds()}, and asking for one of their versions is always false.
+     */
     public static boolean hasFamily(String version) {
         java.util.Set<String> known = families;
         if (known == null) known = families();

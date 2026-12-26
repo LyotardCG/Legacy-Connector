@@ -13,6 +13,8 @@ public final class EntityRegistry {
             Map.entry("Creeper",legacyconnector.vb1_7_3.net.minecraft.entity.mob.CreeperEntity.class),
             Map.entry("Zombie",legacyconnector.vb1_7_3.net.minecraft.entity.mob.ZombieEntity.class),
             Map.entry("Skeleton",legacyconnector.vb1_7_3.net.minecraft.entity.mob.SkeletonEntity.class),
+            Map.entry("Ghast",legacyconnector.vb1_7_3.net.minecraft.entity.mob.GhastEntity.class),
+            Map.entry("Slime",legacyconnector.vb1_7_3.net.minecraft.entity.mob.SlimeEntity.class),
             Map.entry("PigZombie",legacyconnector.vb1_7_3.net.minecraft.entity.mob.PigZombieEntity.class),
             Map.entry("Pig",legacyconnector.vb1_7_3.net.minecraft.entity.passive.PigEntity.class),
             Map.entry("Sheep",legacyconnector.vb1_7_3.net.minecraft.entity.passive.SheepEntity.class),

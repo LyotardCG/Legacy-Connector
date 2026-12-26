@@ -8,6 +8,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,45 +22,38 @@ public final class LegacyEnums {
 
     private LegacyEnums() {}
 
-    /** Parameter types inferred from the values (boxed types matched against primitive constructor parameters). */
+    /** Parameter types inferred from the values, by what reflection accepts (Forge built the constant reflectively): the closest constructor. */
     public static <T extends Enum<?>> T add(Class<T> enumType, String enumName, Object... paramValues) {
         if (!Enum.class.isAssignableFrom(enumType)) return addPseudo(enumType, enumName, null, paramValues);
-        for (Constructor<?> c : enumType.getDeclaredConstructors()) {
-            Class<?>[] p = c.getParameterTypes();
-            if (p.length != paramValues.length + 2) continue;
-            Class<?>[] user = java.util.Arrays.copyOfRange(p, 2, p.length);
-            if (matches(user, paramValues)) return add(enumType, enumName, user, paramValues);
-        }
+        Class<?>[] user = closest(Declared.constructors(enumType), 2, paramValues);
+        if (user != null) return add(enumType, enumName, user, paramValues);
         LOG.warn("No constructor of {} matches {} for {}", enumType.getName(), java.util.Arrays.toString(paramValues), enumName);
         return null;
+    }
+
+    /** Whether {@link #add(Class, String, Object...)} finds a constructor of the enum for these values. */
+    public static boolean accepts(Class<?> enumType, Object... values) {
+        return closest(Declared.constructors(enumType), 2, values) != null;
     }
 
     /** Counterpart of add for shim tiers implemented as extensible classes. Their constructors register the constant. */
     public static synchronized Object addClassConstant(Class<?> type, String name, Class<?>[] types, Object[] values) {
         try {
-            var constantName = type.getMethod("name");
-            for (Object constant : (Object[]) type.getMethod("values").invoke(null)) {
-                if (name.equals(constantName.invoke(constant))) return constant;
-            }
             Class<?>[] signature = new Class<?>[types.length + 1];
             signature[0] = String.class;
             System.arraycopy(types, 0, signature, 1, types.length);
             Object[] args = new Object[values.length + 1];
             args[0] = name;
             System.arraycopy(values, 0, args, 1, values.length);
-            return type.getConstructor(signature).newInstance(args);
+            return Declared.publicConstructor(type, signature).newInstance(args);
         } catch (ReflectiveOperationException ex) {
             throw new IllegalArgumentException("Could not construct " + type.getName() + "." + name, ex);
         }
     }
 
     public static Object addClassConstant(Class<?> type, String name, Object[] values) {
-        for (Constructor<?> constructor : type.getConstructors()) {
-            Class<?>[] signature = constructor.getParameterTypes();
-            if (signature.length != values.length + 1 || signature[0] != String.class) continue;
-            Class<?>[] user = java.util.Arrays.copyOfRange(signature, 1, signature.length);
-            if (matches(user, values)) return addClassConstant(type, name, user, values);
-        }
+        Class<?>[] user = closest(Declared.publicConstructors(type), 1, values);
+        if (user != null) return addClassConstant(type, name, user, values);
         throw new IllegalArgumentException("No matching constructor for " + type.getName() + "." + name);
     }
 
@@ -80,14 +74,17 @@ public final class LegacyEnums {
         return null;
     }
 
-    /** Adds (or returns the existing) constant {@code enumName}, built by the constructor taking {@code paramTypes}. */
+    /**
+     * Adds a constant {@code enumName}, built by the constructor taking {@code paramTypes}. As Forge's EnumHelper (1.4.7 to 1.12.2) each call makes a new
+     * constant at the end of {@code values()}, also for a name the enum already has: mods name all their tool materials "", and two mods may use one
+     * name. {@code valueOf} then answers the last one of the name, as Java's does. {@link #create} is the later Forge's form, which looks first.
+     */
     @SuppressWarnings("unchecked")
     public static synchronized <T extends Enum<?>> T add(Class<T> enumType, String enumName, Class<?>[] paramTypes, Object[] paramValues) {
         if (!Enum.class.isAssignableFrom(enumType)) return addPseudo(enumType, enumName, paramTypes, paramValues);
         try {
             Field valuesField = valuesField(enumType);
             T[] previous = (T[]) valuesField.get(null);
-            for (T existing : previous) if (existing.name().equals(enumName)) return existing;
 
             MethodHandle ctor = enumConstructor(enumType, paramTypes);
             Object[] args = new Object[paramTypes.length + 2];
@@ -106,6 +103,16 @@ public final class LegacyEnums {
             LOG.error("Could not add {} to {}", enumName, enumType.getName(), t);
             return null;
         }
+    }
+
+    /**
+     * The {@code create} of Forge's IExtensibleEnum (after 1.12.2): the constant of that name in any case when the enum has one (the loop its launch-time
+     * extender writes into every {@code create}), unchanged, else a new one ({@link #add}).
+     */
+    public static synchronized <T extends Enum<?>> T create(Class<T> enumType, String enumName, Class<?>[] paramTypes, Object[] paramValues) {
+        T[] constants = enumType.getEnumConstants();
+        if (constants != null) for (T existing : constants) if (existing.name().equalsIgnoreCase(enumName)) return existing;
+        return add(enumType, enumName, paramTypes, paramValues);
     }
 
     /** The constructor {@code (String name, int ordinal, paramTypes...)} of an enum, as a fixed-arity method handle. */
@@ -210,18 +217,11 @@ public final class LegacyEnums {
      */
     @SuppressWarnings("unchecked")
     private static <T> T addPseudo(Class<?> type, String name, Class<?>[] paramTypes, Object[] paramValues) {
-        try {
-            for (Object existing : (Object[]) type.getMethod("values").invoke(null)) {
-                if (String.valueOf(existing).equals(name)) return (T) existing;
-            }
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-            // no values(): just construct
-        }
-        for (Constructor<?> c : type.getDeclaredConstructors()) {
+        Class<?>[] wanted = paramTypes != null ? paramTypes : closest(Declared.constructors(type), 1, paramValues);
+        for (Constructor<?> c : Declared.constructors(type)) {
             Class<?>[] p = c.getParameterTypes();
-            if (p.length != paramValues.length + 1 || p[0] != String.class) continue;
-            Class<?>[] user = java.util.Arrays.copyOfRange(p, 1, p.length);
-            if (paramTypes != null ? !java.util.Arrays.equals(user, paramTypes) : !matches(user, paramValues)) continue;
+            if (wanted == null || p.length != paramValues.length + 1 || p[0] != String.class) continue;
+            if (!java.util.Arrays.equals(java.util.Arrays.copyOfRange(p, 1, p.length), wanted)) continue;
             try {
                 c.setAccessible(true);
                 Object[] args = new Object[p.length];
@@ -253,6 +253,16 @@ public final class LegacyEnums {
         }
     }
 
+    /**
+     * {@code valueOf} of a shim class that stands in for an enum: the last constant of the name, as {@link Enum#valueOf} answers when a mod added one
+     * under a name the enum had (its directory is filled in order), and Java's exceptions.
+     */
+    public static <T> T valueOf(Class<?> type, T[] values, java.util.function.Function<? super T, String> nameOf, String name) {
+        java.util.Objects.requireNonNull(name, "Name is null");
+        for (int i = values.length - 1; i >= 0; i--) if (name.equals(nameOf.apply(values[i]))) return values[i];
+        throw new IllegalArgumentException("No enum constant " + type.getCanonicalName() + "." + name);
+    }
+
     /** Forge's private {@code EnumHelper.blankField}: nulls the {@link Class} field whose name contains {@code fieldName}, on {@code type}. */
     public static void blankClassField(Class<?> type, String fieldName) {
         for (Field f : Class.class.getDeclaredFields()) {
@@ -273,7 +283,7 @@ public final class LegacyEnums {
     }
 
     private static Field valuesField(Class<?> enumType) throws NoSuchFieldException {
-        for (Field f : enumType.getDeclaredFields()) {
+        for (Field f : Declared.fields(enumType)) {
             if (f.isSynthetic() && Modifier.isStatic(f.getModifiers()) && f.getType().isArray() && f.getType().getComponentType() == enumType) {
                 f.setAccessible(true);
                 return f;
@@ -312,17 +322,23 @@ public final class LegacyEnums {
         }
     }
 
-    private static boolean matches(Class<?>[] types, Object[] values) {
-        for (int i = 0; i < types.length; i++) {
-            Object v = values[i];
-            Class<?> t = types[i].isPrimitive() ? box(types[i]) : types[i];
-            if (v != null && !t.isInstance(v)) return false;
-            if (v == null && types[i].isPrimitive()) return false;
+    /**
+     * The parameters after the first {@code lead} (the name, then for a real enum the ordinal) of the constructor that takes the values with the
+     * least widening, or null when none does.
+     */
+    private static Class<?>[] closest(Constructor<?>[] constructors, int lead, Object[] values) {
+        Class<?>[] best = null;
+        int bestDistance = Integer.MAX_VALUE;
+        for (Constructor<?> c : constructors) {
+            Class<?>[] p = c.getParameterTypes();
+            if (p.length != values.length + lead || p[0] != String.class || lead == 2 && p[1] != int.class) continue;
+            Class<?>[] user = java.util.Arrays.copyOfRange(p, lead, p.length);
+            int d = ReflectiveArguments.distance(user, values);
+            if (d >= 0 && d < bestDistance) {
+                best = user;
+                bestDistance = d;
+            }
         }
-        return true;
-    }
-
-    private static Class<?> box(Class<?> p) {
-        return MethodType.methodType(p).wrap().returnType();
+        return best;
     }
 }

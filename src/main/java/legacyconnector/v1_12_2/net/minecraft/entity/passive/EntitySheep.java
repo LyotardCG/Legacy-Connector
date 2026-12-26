@@ -31,6 +31,7 @@ public class EntitySheep extends EntityAnimal implements legacyconnector.v1_12_2
 
     private static final DataParameter<Byte> DYE_COLOR = EntityDataManager.createKey(EntitySheep.class, DataSerializers.BYTE);
     private int sheepTimer;
+    private legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIEatGrass entityAIEatGrass;
 
     @Override
     protected void entityInit() {
@@ -40,14 +41,16 @@ public class EntitySheep extends EntityAnimal implements legacyconnector.v1_12_2
 
     @Override
     protected void initEntityAI() {
+        entityAIEatGrass = new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIEatGrass(this);
         tasks.addTask(0, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAISwimming(this));
         tasks.addTask(1, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIPanic(this, 1.25D));
         tasks.addTask(2, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIMate(this, 1.0D));
-        tasks.addTask(3, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAITempt(this, 1.25D, legacyconnector.v1_12_2.net.minecraft.init.Items.WHEAT, false));
-        tasks.addTask(4, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIFollowParent(this, 1.25D));
-        tasks.addTask(5, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWanderAvoidWater(this, 1.0D));
-        tasks.addTask(6, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWatchClosest(this, EntityPlayer.class, 6.0F));
-        tasks.addTask(7, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAILookIdle(this));
+        tasks.addTask(3, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAITempt(this, 1.1D, legacyconnector.v1_12_2.net.minecraft.init.Items.WHEAT, false));
+        tasks.addTask(4, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIFollowParent(this, 1.1D));
+        tasks.addTask(5, entityAIEatGrass);
+        tasks.addTask(6, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWanderAvoidWater(this, 1.0D));
+        tasks.addTask(7, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWatchClosest(this, EntityPlayer.class, 6.0F));
+        tasks.addTask(8, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAILookIdle(this));
     }
 
     @Override
@@ -79,7 +82,7 @@ public class EntitySheep extends EntityAnimal implements legacyconnector.v1_12_2
                 // a parent's colour below
             }
         }
-        return rand.nextBoolean() ? a : b;
+        return mcc$get$world(this).rand.nextBoolean() ? a : b;
     }
 
     public legacyconnector.v1_12_2.net.minecraft.item.EnumDyeColor getFleeceColor() {
@@ -151,22 +154,22 @@ public class EntitySheep extends EntityAnimal implements legacyconnector.v1_12_2
     public legacyconnector.v1_12_2.net.minecraft.entity.IEntityLivingData onInitialSpawn(legacyconnector.v1_12_2.net.minecraft.world.DifficultyInstance difficulty,
             legacyconnector.v1_12_2.net.minecraft.entity.IEntityLivingData data) {
         data = super.onInitialSpawn(difficulty, data);
-        if (mcc$hosted()) setFleeceColor(getRandomSheepColor(rand));
+        if (mcc$hosted()) setFleeceColor(getRandomSheepColor(mcc$get$world(this).rand));
         return data;
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound tag) {
+    public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
-        if (mcc$self() != null) return;
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
         tag.setBoolean("Sheared", getSheared());
         tag.setByte("Color", (byte) getFleeceColor().getMetadata());
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
+    public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
-        if (mcc$self() != null) return;
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
         setSheared(tag.getBoolean("Sheared"));
         setFleeceColor(legacyconnector.v1_12_2.net.minecraft.item.EnumDyeColor.byMetadata(tag.getByte("Color")));
     }
@@ -188,7 +191,9 @@ public class EntitySheep extends EntityAnimal implements legacyconnector.v1_12_2
 
     @Override
     public EntitySheep createChild(legacyconnector.v1_12_2.net.minecraft.entity.EntityAgeable ageable) {
-        return new EntitySheep(mcc$get$world(this));
+        EntitySheep lamb = new EntitySheep(mcc$get$world(this));
+        lamb.setFleeceColor(getDyeColorMixFromParents(this, (EntitySheep) ageable));
+        return lamb;
     }
 
     @Override
@@ -207,6 +212,7 @@ public class EntitySheep extends EntityAnimal implements legacyconnector.v1_12_2
         for (int i = 0; i < count; i++) {
             out.add(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Blocks.WOOL, 1, getFleeceColor().getMetadata()));
         }
+        playSound(legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.ENTITY_SHEEP_SHEAR, 1.0F, 1.0F);
         return out;
     }
 
@@ -219,5 +225,45 @@ public class EntitySheep extends EntityAnimal implements legacyconnector.v1_12_2
     @Override
     protected ResourceLocation getLootTable() {
         return new ResourceLocation("minecraft", "entities/sheep");
+    }
+
+    @Override
+    protected void playStepSound(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.Block block) {
+        playSound(legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.ENTITY_SHEEP_STEP, 0.15F, 1.0F);
+    }
+
+    @Override
+    public float getEyeHeight() {
+        return 0.95F * mcc$get$height(this);
+    }
+
+    @Override
+    protected void updateAITasks() {
+        if (entityAIEatGrass != null) sheepTimer = entityAIEatGrass.getEatingGrassTimer();
+        super.updateAITasks();
+    }
+
+    @Override
+    public void onLivingUpdate() {
+        if (mcc$hosted() && mcc$get$world(this).isRemote) sheepTimer = Math.max(0, sheepTimer - 1);
+        super.onLivingUpdate();
+    }
+
+    /** 10: it begins to graze. */
+    @Override
+    public void handleStatusUpdate(byte id) {
+        if (mcc$hosted() && id == 10) sheepTimer = 40;
+        else super.handleStatusUpdate(id);
+    }
+
+    /** The head's nod while it grazes. */
+    public float getHeadRotationAngleX(float partialTicks) {
+        var m = mcc$self();
+        if (m != null) return m.getHeadEatAngleScale(partialTicks);
+        if (sheepTimer > 4 && sheepTimer <= 36) {
+            float f = ((float) (sheepTimer - 4) - partialTicks) / 32.0F;
+            return 0.62831855F + 0.2199115F * legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.sin(f * 28.7F);
+        }
+        return sheepTimer > 0 ? 0.62831855F : mcc$get$rotationPitch(this) * 0.017453292F;
     }
 }

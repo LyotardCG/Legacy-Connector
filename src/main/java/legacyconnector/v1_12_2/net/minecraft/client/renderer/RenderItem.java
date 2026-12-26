@@ -18,6 +18,8 @@ import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
  * methods, the current matrix and buffers elsewhere), so models, overrides, tints and the enchantment glint are the game's.
  */
 public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManagerReloadListener {
+    private static final legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation RES_ITEM_GLINT =
+            new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("textures/misc/enchanted_item_glint.png");
     private static RenderItem instance;
     public float zLevel;
     private final ItemModelMesher itemModelMesher;
@@ -224,7 +226,7 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
             var buffer = mcc$ownSheet(model) ? org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.modelBuffer()
                     : buffers.getBuffer(RenderContext.gui() != null && !RenderContext.isLightingEnabled()
                             ? org.kylebeep.legacyconnector.v1_7_10.client.LegacyRenderTypes.guiUnlit(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS)
-                            : net.minecraft.client.renderer.Sheets.translucentItemSheet());
+                            : org.kylebeep.legacyconnector.client.DrawnInOrder.of(net.minecraft.client.renderer.Sheets.translucentItemSheet()));
             modernRenderer().renderModelLists(Models1122.modern(model), stack == null ? net.minecraft.world.item.ItemStack.EMPTY : Stacks1122.toModern(stack),
                     RenderContext.vertexLight(), RenderContext.overlay(), pose, buffer);
         } catch (RuntimeException e) {
@@ -266,7 +268,7 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
 
     /** A model's quads in one ARGB colour. */
     public void renderModel(IBakedModel model, int color) {
-        mcc$quads(model, net.minecraft.client.renderer.Sheets.translucentItemSheet(), color);
+        mcc$quads(model, org.kylebeep.legacyconnector.client.DrawnInOrder.of(net.minecraft.client.renderer.Sheets.translucentItemSheet()), color);
     }
 
     /** 1.12's renderModel(model, color, stack): in one colour, or with the stack's tints when the colour is -1 (mixins shadow it). */
@@ -294,7 +296,7 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
         if (pose == null || buffers == null || model == null) return;
         try {
             var modern = Models1122.modern(model);
-            var buffer = buffers.getBuffer(type);
+            var buffer = RenderContext.legacyLit(buffers.getBuffer(type));
             var random = net.minecraft.util.RandomSource.create();
             float a = (color >> 24 & 255) / 255.0F, r = (color >> 16 & 255) / 255.0F, g = (color >> 8 & 255) / 255.0F, b = (color & 255) / 255.0F;
             if (color == -1) a = r = g = b = 1.0F;

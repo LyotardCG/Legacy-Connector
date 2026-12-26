@@ -58,4 +58,11 @@ public class EntityCaveSpider extends EntitySpider {
     protected ResourceLocation getLootTable() {
         return new ResourceLocation("minecraft", "entities/cave_spider");
     }
+
+    /** No riders and no effects. */
+    @Override
+    public legacyconnector.v1_12_2.net.minecraft.entity.IEntityLivingData onInitialSpawn(legacyconnector.v1_12_2.net.minecraft.world.DifficultyInstance difficulty,
+            legacyconnector.v1_12_2.net.minecraft.entity.IEntityLivingData data) {
+        return mcc$hosted() ? data : super.onInitialSpawn(difficulty, data);
+    }
 }

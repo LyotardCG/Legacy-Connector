@@ -139,6 +139,31 @@ final class SrgMojangTableTest {
         assertThrows(IOException.class, () -> SrgMojangTable.generateDetailed(tsrg, mojang));
     }
 
+    @Test
+    void conflictingIdsKeepEveryOwnersNameWhenTolerated() throws Exception {
+        // MCPConfig 1.14.4 / 1.15.2: func_175456_n is MobEntity's method in one class and another method in a second class; Mojang names them differently
+        Path mojang = write("client-conflict.txt", """
+                test.Mob -> a:
+                    void resetAmbientSoundTime() -> b
+                test.Animal -> c:
+                    void addBehaviourGoals() -> d
+                """);
+        Path tsrg = write("joined-conflict.tsrg", """
+                a test/MobEntity
+                \tb ()V func_175456_n
+                c test/AnimalEntity
+                \td ()V func_175456_n
+                """);
+
+        assertThrows(IOException.class, () -> SrgMojangTable.generateDetailed(tsrg, mojang, false));
+        var generated = SrgMojangTable.generateDetailed(tsrg, mojang, true);
+
+        assertEquals("resetAmbientSoundTime", generated.table().get("func_175456_n"));
+        assertEquals("resetAmbientSoundTime", generated.table().get("func_175456_n@test/MobEntity"));
+        assertEquals("addBehaviourGoals", generated.table().get("func_175456_n@test/AnimalEntity"));
+        assertEquals(1, SrgMojangTable.lastConflicts.size());
+    }
+
     private Path write(String name, String contents) throws IOException {
         Path file = tempDir.resolve(name);
         Files.writeString(file, contents, StandardCharsets.UTF_8);

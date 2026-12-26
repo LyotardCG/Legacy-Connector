@@ -84,4 +84,75 @@ class LocalCaptureFramesTest {
         MethodNode m = new MethodNode(Opcodes.ACC_PRIVATE, "m", "(JLjava/lang/String;[I)V", null, null);
         assertEquals(List.of("a/B", Opcodes.LONG, "java/lang/String", "[I"), LocalCaptureFrames.initialLocals("a/B", m));
     }
+
+    /**
+     * Mixin forgets the locals of an ended branch only at a full frame: kept as expanded frames, the floats of LivingEntity.travel's water branch were
+     * back at the ground friction, and a native mod's {@code @ModifyVariable} that needs exactly one float there failed the start of the game.
+     */
+    @Test
+    void theFramesKeptForMixinAreFullFramesWithTheSameLocals() throws Exception {
+        ClassNode owner = new ClassNode();
+        try (InputStream in = LocalCaptureFramesTest.class.getResourceAsStream("/net/minecraft/world/entity/LivingEntity.class")) {
+            new ClassReader(in).accept(owner, ClassReader.EXPAND_FRAMES);
+        }
+        MethodNode travel = method(owner, "travel");
+        List<FrameNode> expanded = frames(travel);
+        List<FrameNode> kept = frames(LocalCaptureFrames.framesOnly(travel));
+        assertFalse(expanded.isEmpty());
+        assertEquals(expanded.size(), kept.size());
+        for (int i = 0; i < kept.size(); i++) {
+            assertEquals(Opcodes.F_NEW, expanded.get(i).type, "the node itself is not changed");
+            assertEquals(Opcodes.F_FULL, kept.get(i).type);
+            assertEquals(expanded.get(i).local, kept.get(i).local);
+        }
+    }
+
+    private static List<FrameNode> frames(MethodNode method) {
+        List<FrameNode> out = new java.util.ArrayList<>();
+        for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) if (insn instanceof FrameNode f) out.add(f);
+        return out;
+    }
+
+    private static MethodNode handler(ClassNode mixin, String annotation, Object... values) {
+        MethodNode m = new MethodNode(Opcodes.ACC_PRIVATE, "handler" + mixin.methods.size(), "(F)F", null, null);
+        org.objectweb.asm.tree.AnnotationNode a = new org.objectweb.asm.tree.AnnotationNode("Lorg/spongepowered/asm/mixin/injection/" + annotation + ";");
+        a.values = new java.util.ArrayList<>(List.of(values));
+        m.visibleAnnotations = new java.util.ArrayList<>(List.of(a));
+        mixin.methods.add(m);
+        return m;
+    }
+
+    @Test
+    void onlyMethodsWhoseLocalsAMixinReadsAreSelected() {
+        ClassNode mixin = new ClassNode();
+        handler(mixin, "Inject", "method", List.of("tick"));
+        assertTrue(LocalCaptureFrames.capturing(mixin).isEmpty(), "a hook without locals changes nothing for the other mods");
+        handler(mixin, "Inject", "method", List.of("render(II)V"), "locals", new String[] {"LLocalCapture;", "CAPTURE_FAILHARD"});
+        handler(mixin, "ModifyVariable", "method", List.of("Lnet/minecraft/world/entity/LivingEntity;hurt(LX;F)Z"));
+        MethodNode sugar = handler(mixin, "ModifyArg", "method", List.of("<init>"));
+        @SuppressWarnings("unchecked")
+        List<org.objectweb.asm.tree.AnnotationNode>[] parameters = new List[] {List.of(new org.objectweb.asm.tree.AnnotationNode("Lcom/llamalad7/mixinextras/sugar/Local;"))};
+        sugar.invisibleParameterAnnotations = parameters;
+        assertEquals(java.util.Set.of("render", "hurt", "<init>"), LocalCaptureFrames.capturing(mixin));
+        handler(mixin, "ModifyVariable", "method", List.of("lambda$tick*"));
+        assertTrue(LocalCaptureFrames.capturing(mixin).contains(LocalCaptureFrames.ANY), "a pattern can match any method");
+    }
+
+    /** What the game shows the plugin: MixinExtras has moved the injector into its wrapper and the parameters' annotations beside it. */
+    @Test
+    void aHandlerMixinExtrasHasWrappedIsStillRead() {
+        ClassNode mixin = new ClassNode();
+        MethodNode local = handler(mixin, "ModifyArg", "method", List.of("tick"));
+        LegacyHookTargetsTest.wrap(local, "Lcom/llamalad7/mixinextras/sugar/Local;");
+        MethodNode shared = handler(mixin, "Inject", "method", List.of("render"));
+        LegacyHookTargetsTest.wrap(shared, "Lcom/llamalad7/mixinextras/sugar/Share;");
+        assertEquals(java.util.Set.of("tick"), LocalCaptureFrames.capturing(mixin), "@Share reads no local of the method");
+    }
+
+    @Test
+    void methodsThatWereNotSelectedKeepTheirFrames() throws Exception {
+        ClassNode owner = graphics();
+        List<MethodNode> changed = LocalCaptureFrames.fullChops(owner, java.util.Set.of("renderTooltipInternal"));
+        assertEquals(List.of("renderTooltipInternal"), changed.stream().map(m -> m.name).distinct().toList());
+    }
 }

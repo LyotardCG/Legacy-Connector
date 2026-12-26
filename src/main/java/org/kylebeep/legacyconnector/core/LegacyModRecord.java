@@ -72,6 +72,11 @@ public final class LegacyModRecord {
         return metadata != null && metadata.has("version") ? metadata.get("version").getAsString() : container.getModInfo().getVersion().toString();
     }
 
+    /** The Minecraft version the jar was made for (1.11.2 for a jar the 1.12.2 layer hosts). */
+    public String minecraftVersion() {
+        return metadata != null && metadata.has("sourceVersion") ? metadata.get("sourceVersion").getAsString() : version;
+    }
+
     /** What the user knows the jar as: "Minecraft 1.2.5" for a 1.2.5 jar hosted on the 1.4.7 layer (the layer version is only a detail), else the version. */
     public String displayVersion() {
         if (metadata != null && metadata.has("sourceVersion")) {

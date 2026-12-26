@@ -22,7 +22,7 @@ import org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122;
 /**
  * 1.12.2 living-entity renderer: sets up the model space (position, body rotation and death tilt, the -1 flip and the 1.501 model
  * offset), feeds the model the interpolated animation values and draws it, then its layers. The red hurt tint 1.12 made with a texture
- * combiner ({@link #setBrightness}) is the modern overlay texture here, set by the modern renderer around the legacy one.
+ * combiner ({@link #setBrightness}) is the modern overlay texture here.
  */
 public abstract class RenderLivingBase<T extends EntityLivingBase> extends Render<T> {
     private static final Logger LOGGER = LogManager.getLogger();
@@ -47,6 +47,15 @@ public abstract class RenderLivingBase<T extends EntityLivingBase> extends Rende
         return layerRenderers.add(cast);
     }
 
+    /** 1.8.9 (gone in 1.9): takes a layer off the renderer. */
+    public <V extends EntityLivingBase, U extends LayerRenderer<V>> boolean removeLayer(U layer) {
+        int at = layerRenderers.indexOf(layer);
+        if (at < 0) return false;
+        layerRenderers.remove(at);
+        if (at < mcc$builtInLayers) mcc$builtInLayers--;
+        return true;
+    }
+
     public ModelBase getMainModel() {
         return mainModel;
     }
@@ -63,6 +72,14 @@ public abstract class RenderLivingBase<T extends EntityLivingBase> extends Rende
     public List<LayerRenderer<T>> mcc$addedLayers() {
         int from = Math.max(mcc$builtInLayers, 0);
         return layerRenderers.size() <= from ? List.of() : layerRenderers.subList(from, layerRenderers.size());
+    }
+
+    /** The armour layer the renderer had when it was made, or null (drawn over the modern entity, see MobArmor1122). */
+    public LayerRenderer<T> mcc$armorLayer() {
+        for (int i = 0; i < Math.min(mcc$builtInLayers, layerRenderers.size()); i++) {
+            if (layerRenderers.get(i) instanceof legacyconnector.v1_12_2.net.minecraft.client.renderer.entity.layers.LayerArmorBase<?>) return layerRenderers.get(i);
+        }
+        return null;
     }
 
     /** The shortest turn from one angle to the next, interpolated. */
@@ -141,8 +158,11 @@ public abstract class RenderLivingBase<T extends EntityLivingBase> extends Rende
                 if (team) unsetScoreTeamColor();
             } else {
                 boolean bright = setDoRenderBrightness(entity, partialTicks);
-                renderModel(entity, swing, swingAmount, age, netHeadYaw, pitch, scale);
-                if (bright) unsetBrightness();
+                try {
+                    renderModel(entity, swing, swingAmount, age, netHeadYaw, pitch, scale);
+                } finally {
+                    if (bright) unsetBrightness();
+                }
                 GlStateManager.depthMask(true);
                 if (!(entity instanceof EntityPlayer) || !((EntityPlayer) entity).isSpectator()) renderLayers(entity, swing, swingAmount, partialTicks, age, netHeadYaw, pitch, scale);
             }
@@ -210,27 +230,36 @@ public abstract class RenderLivingBase<T extends EntityLivingBase> extends Rende
     }
 
     /**
-     * 1.12 tinted the model red while hurt and by {@link #getColorMultiplier} with a texture combiner. The hurt tint is the modern
-     * overlay texture (set for the whole legacy draw); a colour multiplier is applied as the current colour. A mod's own version of this
+     * 1.12 tinted what was drawn until {@link #unsetBrightness} with a texture combiner, whatever drew it: three tenths red while the entity it was
+     * called with was hurt or dying, else toward {@link #getColorMultiplier} by one minus that colour's alpha. The red is the modern overlay texture's;
+     * a colour is mixed in as white of the same texture and the current colour. A mod's own version of this
      * method, with other hit colours, reaches the overlay texture through GlStateManager.glTexEnv.
      */
     protected boolean setBrightness(T entitylivingbaseIn, float partialTicks, boolean combineTextures) {
         float brightness = entitylivingbaseIn.getBrightness();
         int color = getColorMultiplier(entitylivingbaseIn, brightness, partialTicks);
-        int alpha = color >> 24 & 255;
-        if (alpha <= 0) return false;
-        float a = alpha / 255.0F;
-        // blend toward the multiplier's colour, as the combiner's interpolation did
-        float r = 1.0F - a + a * (color >> 16 & 255) / 255.0F;
-        float g = 1.0F - a + a * (color >> 8 & 255) / 255.0F;
-        float b = 1.0F - a + a * (color & 255) / 255.0F;
-        GlStateManager.color(r, g, b, 1.0F);
+        boolean hurt = EntityLivingBase.mcc$get$hurtTime(entitylivingbaseIn) > 0 || EntityLivingBase.mcc$get$deathTime(entitylivingbaseIn) > 0;
+        if ((color >>> 24) == 0 && !(hurt && combineTextures)) return false;
+        org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.beginTint(hurt ? 0 : mcc$share(color), hurt);
         return true;
     }
 
+    /** The combiner's constant had the alpha 1 - a, and that alpha was the constant's share of the mix: the colour with its share as its alpha. */
+    static int mcc$share(int color) {
+        return 255 - (color >>> 24) << 24 | color & 0xFFFFFF;
+    }
+
     protected void unsetBrightness() {
-        org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.setHitTint(-1);
-        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+        org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.endTint();
+    }
+
+    /** {@link #setBrightness} for a layer drawn over the game's own entity; true when {@link #mcc$endLayer} must follow. */
+    public boolean mcc$beginLayer(T entity, float partialTicks, LayerRenderer<T> layer) {
+        return setBrightness(entity, partialTicks, layer.shouldCombineTextures());
+    }
+
+    public void mcc$endLayer() {
+        unsetBrightness();
     }
 
     protected void renderLivingAt(T entityLivingBaseIn, double x, double y, double z) {
@@ -295,6 +324,21 @@ public abstract class RenderLivingBase<T extends EntityLivingBase> extends Rende
 
     @Override
     public void renderName(T entity, double x, double y, double z) {
+        mcc$betweenSpecials(this, entity, x, y, z, () -> mcc$drawName(entity, x, y, z));
+    }
+
+    /** Forge posted RenderLivingEvent.Specials around the name tag, whether or not there was one to show; cancelling Pre leaves tag and Post out. */
+    static void mcc$betweenSpecials(RenderLivingBase<?> renderer, EntityLivingBase entity, double x, double y, double z, Runnable tag) {
+        var bus = legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+        if (bus.mcc$hasListeners(legacyconnector.v1_12_2.net.minecraftforge.client.event.RenderLivingEvent.Specials.Pre.class)
+                && bus.post(new legacyconnector.v1_12_2.net.minecraftforge.client.event.RenderLivingEvent.Specials.Pre<>(entity, renderer, x, y, z))) return;
+        tag.run();
+        if (bus.mcc$hasListeners(legacyconnector.v1_12_2.net.minecraftforge.client.event.RenderLivingEvent.Specials.Post.class)) {
+            bus.post(new legacyconnector.v1_12_2.net.minecraftforge.client.event.RenderLivingEvent.Specials.Post<>(entity, renderer, x, y, z));
+        }
+    }
+
+    private void mcc$drawName(T entity, double x, double y, double z) {
         if (!canRenderName(entity)) return;
         double distance = renderManager.renderViewEntity == null ? 0.0D : entity.getDistanceSq(renderManager.renderViewEntity);
         float range = entity.isSneaking() ? NAME_TAG_RANGE_SNEAK : NAME_TAG_RANGE;

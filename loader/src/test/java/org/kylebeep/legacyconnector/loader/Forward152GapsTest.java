@@ -29,13 +29,13 @@ class Forward152GapsTest {
 
     private void renamesMethod(LegacyVersion v, String owner, String name, String desc, String target) {
         assertEquals(target, ForwardMembers.forVersion(v).method(owner, name, desc, null), v + " " + owner + "." + name);
-        assertTrue(hasMethod(owner, target, desc) || hasMethod(owner, target, desc.replace("EntityLivingBase", "EntityLivingBase")), "1.7.10 has no " + owner + "." + target + desc);
+        assertTrue(hasMethod(owner, target, desc) || hasMethod(owner, target, desc.replace("entity/EntityLiving;", "entity/EntityLivingBase;")), "1.7.10 has no " + owner + "." + target + desc);
     }
 
     @Test
     void methodRenamesReachRealMembers() {
         for (LegacyVersion v : List.of(LegacyVersion.V1_5_2, LegacyVersion.V1_4_7)) {
-            renamesMethod(v, "net/minecraft/world/Explosion", "func_94613_c", "()Lnet/minecraft/entity/EntityLivingBase;", "getExplosivePlacedBy");
+            renamesMethod(v, "net/minecraft/world/Explosion", "func_94613_c", "()Lnet/minecraft/entity/EntityLiving;", "getExplosivePlacedBy");
             renamesMethod(v, "net/minecraft/tileentity/TileEntity", "func_85027_a", "(Lnet/minecraft/crash/CrashReportCategory;)V", "addInfoToCrashReport");
             renamesMethod(v, "net/minecraft/tileentity/TileEntityChest", "func_98041_l", "()I", "getChestType");
             renamesMethod(v, "net/minecraft/command/CommandBase", "func_82359_c", "(Lnet/minecraft/command/ICommandSender;Ljava/lang/String;)Lnet/minecraft/entity/player/EntityPlayerMP;", "getPlayer");
@@ -135,5 +135,45 @@ class Forward152GapsTest {
         assertEquals("(IIII)V", rule[3]);
         assertEquals(List.of("0", "1", "2", "-1:legacyconnector/v1_6_4/forward/Forward152#stoneId#()I"), List.of(rule).subList(5, rule.length));
         assertEquals(null, ForwardMembers.forVersion(LegacyVersion.V1_5_2).constructorRules().get(key));
+    }
+
+    @Test
+    void namesOfTheStandInReportResolve() {
+        for (LegacyVersion v : List.of(LegacyVersion.V1_5_2, LegacyVersion.V1_4_7)) {
+            ForwardMembers t = ForwardMembers.forVersion(v);
+            assertEquals("timeInPortal", t.field("net/minecraft/client/entity/EntityPlayerSP", "timeInPortal", null), v + ": the player's own timer");
+            assertEquals("portalCounter", t.field("net/minecraft/entity/Entity", "timeInPortal", null), v + ": the entity's counter");
+            assertEquals("field_149956_a", t.field("net/minecraft/block/BlockChest", "isTrapped", null));
+            renamesMethod(v, "net/minecraft/client/gui/GuiScreen", "func_85041_a", "(IIIJ)V", "mouseClickMove");
+            assertEquals("getLastAttacker", t.method("net/minecraft/entity/EntityLiving", "getLastAttackingEntity", "()Lnet/minecraft/entity/EntityLiving;", null));
+            assertEquals("toolDamageVsEntity", t.fieldCallRules().get("net/minecraft/item/ItemTool.damageVsEntity")[6]);
+            assertEquals("setToolDamageVsEntity", t.fieldSetRules().get("net/minecraft/item/ItemTool.damageVsEntity")[5]);
+        }
+    }
+
+    /** The icons of a liquid and the wire by 1.5's texture names; 1.4.7's result types, rail count and fire of any block. */
+    @Test
+    void retypedCallsGoToTheirHelpers() {
+        String icon = "(Ljava/lang/String;)Lnet/minecraft/util/IIcon;";
+        for (LegacyVersion v : List.of(LegacyVersion.V1_5_2, LegacyVersion.V1_4_7)) {
+            var rules = ForwardMembers.forVersion(v).callRules();
+            for (String key : List.of("net/minecraft/block/BlockLiquid.func_94424_b" + icon, "net/minecraft/block/BlockRedstoneWire.func_94409_b" + icon)) {
+                assertNotNull(rules.get(key), v + " " + key);
+                assertEquals("static", rules.get(key)[4], key);
+            }
+        }
+        var rules = ForwardMembers.forVersion(LegacyVersion.V1_4_7).callRules();
+        var later = ForwardMembers.forVersion(LegacyVersion.V1_5_2).callRules();
+        String run = "net/minecraft/tileentity/TileEntityCommandBlock.executeCommandOnPowered(Lnet/minecraft/world/World;)V";
+        assertEquals("call-pop", rules.get(run)[4]);
+        assertEquals(null, later.get(run));
+        for (String key : List.of("net/minecraft/world/IBlockAccess.isBlockProvidingPowerTo(IIII)Z",
+                "net/minecraft/block/BlockRailBase$Rail.getAdjacentTrackCount(Lnet/minecraft/block/BlockRailBase$Rail;)I",
+                "net/minecraft/client/renderer/RenderBlocks.renderBlockFire(Lnet/minecraft/block/Block;III)Z")) {
+            assertNotNull(rules.get(key), key);
+            assertEquals("static", rules.get(key)[4], key);
+            assertEquals(null, later.get(key), key);
+        }
+        assertEquals("aiMoveSpeed", ForwardMembers.forVersion(LegacyVersion.V1_4_7).fieldCallRules().get("net/minecraft/entity/EntityLivingBase.AIMoveSpeed")[6]);
     }
 }

@@ -38,6 +38,18 @@ public class UV {
         return new UV(this);
     }
 
+    public UV set(double u, double v) {
+        return set(u, v, tex);
+    }
+
+    public UV add(UV uv) {
+        return set(u + uv.u, v + uv.v);
+    }
+
+    public UV multiply(double d) {
+        return set(u * d, v * d);
+    }
+
     public UV apply(UVTransformation t) {
         t.apply(this);
         return this;

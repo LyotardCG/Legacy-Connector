@@ -5,6 +5,7 @@ public enum EnumAction {
     NONE, EAT, DRINK, BLOCK, BOW;
 
     public net.minecraft.world.item.UseAnim mcc$modern() {
+        if (ordinal() > BOW.ordinal()) return net.minecraft.world.item.UseAnim.NONE; // an added constant: a switch map made before it was added is too short for it
         return switch (this) {
             case NONE -> net.minecraft.world.item.UseAnim.NONE;
             case EAT -> net.minecraft.world.item.UseAnim.EAT;

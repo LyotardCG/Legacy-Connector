@@ -36,7 +36,7 @@ public class CompatBufferBuilder implements VertexConsumer {
     /** {@code new BufferBuilder(int)}: a private builder with its own memory. */
     public CompatBufferBuilder(int capacity) {
         this.tesselator = null;
-        this.own = new ByteBufferBuilder(Math.max(capacity, 256));
+        this.own = new CollectedBuffer(Math.max(capacity, 256));
         this.modOwned = true;
     }
 
@@ -75,12 +75,24 @@ public class CompatBufferBuilder implements VertexConsumer {
         return b;
     }
 
-    /** {@code Tesselator.getBuilder()}. */
+    /** A batch was begun and nothing was written to it: it is "building", and {@link #end()} answers null once. */
+    private boolean emptyBatch;
+
+    /** The builder of a batch of the buffer source that got no vertex: what 1.20.1 handed to {@code RenderType.end} all the same. */
+    static CompatBufferBuilder ofEmptyBatch(VertexFormat.Mode mode, VertexFormat format) {
+        CompatBufferBuilder b = new CompatBufferBuilder((Tesselator) null);
+        b.mode = mode;
+        b.format = format;
+        b.emptyBatch = true;
+        return b;
+    }
+
     /** The tesselator a 1.20.1 builder stood for (1.21.1's {@code LevelRenderer.buildClouds} takes the tesselator and begins on it itself). */
     public static Tesselator tesselatorOf(CompatBufferBuilder builder) {
         return builder != null && builder.tesselator != null ? builder.tesselator : Tesselator.getInstance();
     }
 
+    /** {@code Tesselator.getBuilder()}. */
     public static synchronized CompatBufferBuilder of(Tesselator tesselator) {
         return OF_TESSELATOR.computeIfAbsent(tesselator, CompatBufferBuilder::new);
     }
@@ -189,6 +201,15 @@ public class CompatBufferBuilder implements VertexConsumer {
         java.nio.ByteBuffer vertices;
         Vector3f[] points;
         VertexSorting sorting;
+
+        /** The state of quads another renderer sorted: their vertices, their centres and how they are drawn. */
+        static SortState of(java.nio.ByteBuffer vertices, Vector3f[] points, MeshData.DrawState drawState) {
+            SortState s = new SortState();
+            s.vertices = vertices;
+            s.points = points;
+            s.drawState = drawState;
+            return s;
+        }
     }
 
     /** {@code getSortState()}: the state of this batch (filled with its vertices when the batch ends sorted). */
@@ -526,7 +547,7 @@ public class CompatBufferBuilder implements VertexConsumer {
     }
 
     public boolean isBuilding() {
-        return real != null || finished != null;
+        return real != null || finished != null || emptyBatch;
     }
 
     /** 1.20.1 {@code end()} returned the {@code RenderedBuffer}; null when no vertex was written (1.21.1's {@code build()} contract). */
@@ -535,6 +556,11 @@ public class CompatBufferBuilder implements VertexConsumer {
             MeshData m = finished;
             finished = null;
             return m;
+        }
+        if (emptyBatch) {
+            emptyBatch = false;
+            EMPTY.set(new MeshData.DrawState(format, 0, 0, mode, VertexFormat.IndexType.SHORT));
+            return null;
         }
         MeshData mesh;
         if (restored != null) {
@@ -554,12 +580,21 @@ public class CompatBufferBuilder implements VertexConsumer {
             sortingPoints = null;
             sortState = null;
         }
+        if (mesh == null) EMPTY.set(new MeshData.DrawState(format, 0, 0, mode, VertexFormat.IndexType.SHORT));
         return mesh;
+    }
+
+    /** What the last builder of this thread that ended without a vertex was started with. */
+    private static final ThreadLocal<MeshData.DrawState> EMPTY = ThreadLocal.withInitial(() ->
+            new MeshData.DrawState(com.mojang.blaze3d.vertex.DefaultVertexFormat.BLOCK, 0, 0, VertexFormat.Mode.QUADS, VertexFormat.IndexType.SHORT));
+
+    static MeshData.DrawState emptyDrawState() {
+        return EMPTY.get();
     }
 
     /** {@code BufferBuilder.endOrDiscardIfEmpty()}: the mesh, or null when nothing was written (1.21.1's {@code build()} answers null for an empty mesh, and frees it). */
     public MeshData endOrDiscardIfEmpty() {
-        return real == null && finished == null && restored == null ? null : end();
+        return real == null && finished == null && restored == null && !emptyBatch ? null : end();
     }
 
     /** A read of 1.20.1's {@code BufferBuilder.building} field (mods widen it): whether a batch is open (stage D row). */
@@ -625,7 +660,7 @@ public class CompatBufferBuilder implements VertexConsumer {
     public void beginWith(java.nio.ByteBuffer data, VertexFormat format, int vertices) {
         if (real != null) dropBuilding();
         // 1.20.1 took the given buffer in place of its own, which a mod may have freed first (freeMemory): the data is copied into new memory then
-        if (own == null && tesselator == null) own = new ByteBufferBuilder(Math.max(256, vertices * format.getVertexSize()));
+        if (own == null && tesselator == null) own = new CollectedBuffer(Math.max(256, vertices * format.getVertexSize()));
         begin(VertexFormat.Mode.QUADS, format);
         java.nio.ByteBuffer slice = data.duplicate();
         slice.limit(Math.min(slice.limit(), slice.position() + vertices * format.getVertexSize()));

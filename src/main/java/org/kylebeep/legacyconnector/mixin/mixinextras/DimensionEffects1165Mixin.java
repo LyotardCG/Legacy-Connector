@@ -18,6 +18,7 @@ public abstract class DimensionEffects1165Mixin {
     @Inject(method = "getForType", at = @At("HEAD"), cancellable = true, require = 0)
     private static void legacyconnector$putByLegacyMod(ResourceLocation type, CallbackInfoReturnable<DimensionSpecialEffects> cir) {
         DimensionSpecialEffects own = DimensionEffects1165.put(type);
+        if (own == null) own = org.kylebeep.legacyconnector.v1_15_2.world.DimensionEffects1152.of(type);
         if (own != null) cir.setReturnValue(own);
     }
 }

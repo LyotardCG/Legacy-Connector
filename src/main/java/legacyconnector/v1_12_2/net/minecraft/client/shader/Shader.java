@@ -19,7 +19,49 @@ public class Shader {
     /** A pass of the named program (a post-processing shader of the game's resource manager) from one framebuffer into another. */
     public Shader(legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManager resourceManager, String programName, Framebuffer in, Framebuffer out)
             throws java.io.IOException {
-        this(new PostPass(net.minecraft.client.Minecraft.getInstance().getResourceManager(), programName, in.mcc$target(), out.mcc$target()));
+        this(programName, in, out, false);
+    }
+
+    /** A pass of a legacy group: the chain runs it through {@link #render}, which a mod's pass overrides to set its uniforms. */
+    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
+    private final class Pass extends PostPass {
+        Pass(String program, Framebuffer in, Framebuffer out, boolean linear) throws java.io.IOException {
+            super(net.minecraft.client.Minecraft.getInstance().getResourceManager(), program, in.mcc$target(), out.mcc$target(), linear);
+        }
+
+        @Override
+        public void process(float time) {
+            Shader.this.render(time);
+        }
+
+        void draw(float time) {
+            super.process(time);
+        }
+    }
+
+    Shader(String program, Framebuffer in, Framebuffer out, boolean linear) throws java.io.IOException {
+        // through Object: the verifier would load both client classes to check the assignment (a dedicated server refuses that)
+        this.mcc$pass = (PostPass) (Object) new Pass(program, in, out, linear);
+        this.manager = new ShaderManager(mcc$pass.getEffect());
+        this.framebufferIn = in;
+        this.framebufferOut = out;
+    }
+
+    PostPass mcc$pass() {
+        return mcc$pass;
+    }
+
+    /** The projection the pass is drawn with (the uniform ProjMat). */
+    public void setProjectionMatrix(legacyconnector.v1_12_2.org.lwjgl.util.vector.Matrix4f projectionMatrixIn) {
+        var m = projectionMatrixIn;
+        mcc$pass.setOrthoMatrix(new org.joml.Matrix4f(m.m00, m.m01, m.m02, m.m03, m.m10, m.m11, m.m12, m.m13, m.m20, m.m21, m.m22, m.m23, m.m30, m.m31,
+                m.m32, m.m33));
+    }
+
+    /** One more texture for the pass: a framebuffer (its colours) or a texture id. */
+    public void addAuxFramebuffer(String name, Object texture, int width, int height) {
+        if (texture instanceof Framebuffer fb) mcc$pass.addAuxAsset(name, () -> fb.mcc$target() == null ? fb.framebufferTexture : fb.mcc$target().getColorTextureId(), width, height);
+        else if (texture instanceof Integer id) mcc$pass.addAuxAsset(name, () -> id, width, height);
     }
 
     public ShaderManager getShaderManager() {
@@ -31,6 +73,7 @@ public class Shader {
     }
 
     public void render(float partialTicks) {
-        mcc$pass.process(partialTicks);
+        if (mcc$pass instanceof Pass own) own.draw(partialTicks);
+        else mcc$pass.process(partialTicks);
     }
 }

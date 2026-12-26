@@ -33,6 +33,8 @@ public final class Bee extends IBeeBase {
     Genome mate;
     int health, maxHealth, generation;
     boolean natural = true, analyzed;
+    /** Mated a bee of the other origin (natural with bred): Forestry's API of 1.4.7 to 1.6.4 asked for it, saved as "IM" there and here. */
+    private boolean irregularMating;
 
     public Bee(Genome genome) {
         this(genome, null);
@@ -62,6 +64,7 @@ public final class Bee extends IBeeBase {
         if (maxHealth <= 0) maxHealth = genome.getLifespan();
         natural = !nbt.hasKey("IsNatural") || nbt.getBoolean("IsNatural");
         generation = nbt.getInteger("Generation");
+        irregularMating = nbt.getBoolean("IM");
     }
 
     @Override
@@ -79,6 +82,7 @@ public final class Bee extends IBeeBase {
         nbt.setInteger("MaxH", maxHealth);
         nbt.setBoolean("IsNatural", natural);
         nbt.setInteger("Generation", generation);
+        if (irregularMating) nbt.setBoolean("IM", true);
     }
 
     // ---- IIndividual ----
@@ -111,6 +115,7 @@ public final class Bee extends IBeeBase {
         b.maxHealth = maxHealth;
         b.generation = generation;
         b.natural = natural;
+        b.irregularMating = irregularMating;
         b.analyzed = analyzed;
         return b;
     }
@@ -163,9 +168,13 @@ public final class Bee extends IBeeBase {
     public void mate(IIndividual drone) {
         if (drone != null && drone.getGenome() instanceof Genome g) mate = g.copy();
         else if (drone != null && drone.getGenome() != null) mate = new Genome(drone.getGenome().getChromosomes());
+        if (drone instanceof IBee bee) irregularMating = bee.isNatural() != natural;
     }
 
     // ---- IBee ----
+
+    /** Not in the 1.7.10 API: read by the 1.4.7 to 1.6.4 view of a bee (facade {@code IBee}). */
+    public boolean isIrregularMating() { return irregularMating; }
 
     @Override public boolean isNatural() { return natural; }
     @Override public void setIsNatural(boolean n) { natural = n; }

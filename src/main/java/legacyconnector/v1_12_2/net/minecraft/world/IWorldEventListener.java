@@ -24,8 +24,11 @@ public interface IWorldEventListener {
 
     void spawnParticle(int particleID, boolean ignoreRange, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, int... parameters);
 
-    void spawnParticle(int id, boolean ignoreRange, boolean minimiseParticleLevel, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed,
-            int... parameters);
+    /** 1.11 added this form; a listener made before it is told through the other one. */
+    default void spawnParticle(int id, boolean ignoreRange, boolean minimiseParticleLevel, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed,
+            int... parameters) {
+        spawnParticle(id, ignoreRange, x, y, z, xSpeed, ySpeed, zSpeed, parameters);
+    }
 
     void onEntityAdded(Entity entity);
 

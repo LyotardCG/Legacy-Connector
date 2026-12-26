@@ -1,6 +1,7 @@
 package legacyconnector.v1_12_2.net.minecraftforge.fml.common.event;
 
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.Loader;
+import org.kylebeep.legacyconnector.util.Declared;
 
 public class FMLPostInitializationEvent extends FMLStateEvent {
     @Override
@@ -19,14 +20,14 @@ public class FMLPostInitializationEvent extends FMLStateEvent {
             Class<?> clz = Class.forName(className, true, Loader.instance().getModClassLoader());
             Class<?>[] types = new Class<?>[arguments.length];
             for (int i = 0; i < arguments.length; i++) types[i] = arguments[i] == null ? Object.class : arguments[i].getClass();
-            for (var ctor : clz.getConstructors()) {
+            for (var ctor : Declared.publicConstructors(clz)) {
                 if (ctor.getParameterCount() != arguments.length) continue;
                 boolean fits = true;
                 Class<?>[] params = ctor.getParameterTypes();
                 for (int i = 0; i < params.length && fits; i++) fits = arguments[i] == null ? !params[i].isPrimitive() : wrap(params[i]).isInstance(arguments[i]);
                 if (fits) return java.util.Optional.of(ctor.newInstance(arguments));
             }
-            return java.util.Optional.of(clz.getConstructor(types).newInstance(arguments));
+            return java.util.Optional.of(Declared.publicConstructor(clz, types).newInstance(arguments));
         } catch (Exception | LinkageError e) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/1.12.2").warn("Cannot build the soft dependency proxy {} for {}: {}", className, modId, e.toString());
             return java.util.Optional.empty();

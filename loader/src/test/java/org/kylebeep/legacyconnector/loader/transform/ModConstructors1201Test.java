@@ -46,6 +46,17 @@ class ModConstructors1201Test implements Opcodes {
     }
 
     @Test
+    void aForge112MainClassIsNoModOfTheGame() {
+        // @Mod(modid = "old") has no value: FML's javafml provider fails on it with a NullPointerException (#730)
+        ClassNode old = mod("()V"), current = mod("()V");
+        old.visibleAnnotations.get(0).values = new java.util.ArrayList<>(List.of("modid", "old"));
+        current.visibleAnnotations.get(0).values = new java.util.ArrayList<>(List.of("value", "current"));
+        assertEquals(List.of("mod.Main"), ModConstructors1201.dropUnnamed(List.of(old, current)));
+        assertTrue(old.visibleAnnotations.isEmpty());
+        assertEquals(1, current.visibleAnnotations.size());
+    }
+
+    @Test
     void plainConstructorsAreUntouched() {
         ClassNode n = mod("(Lnet/neoforged/bus/api/IEventBus;)V");
         assertEquals(0, ModConstructors1201.apply(List.of(n)));

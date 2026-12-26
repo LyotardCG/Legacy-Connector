@@ -20,6 +20,18 @@ public class SPacketSetExperience implements Packet<INetHandlerPlayClient> {
         this.level = levelIn;
     }
 
+    public float getExperienceBar() {
+        return experienceBar;
+    }
+
+    public int getTotalExperience() {
+        return totalExperience;
+    }
+
+    public int getLevel() {
+        return level;
+    }
+
     public float mcc$experienceBar() {
         return experienceBar;
     }
@@ -35,12 +47,16 @@ public class SPacketSetExperience implements Packet<INetHandlerPlayClient> {
 
     @Override
     public void readPacketData(PacketBuffer buf) throws IOException {
-        // read by the modern client from the modern packet
+        experienceBar = buf.readFloat();
+        level = buf.readVarInt();
+        totalExperience = buf.readVarInt();
     }
 
     @Override
     public void writePacketData(PacketBuffer buf) throws IOException {
-        // written as the modern packet
+        buf.writeFloat(experienceBar);
+        buf.writeVarInt(level);
+        buf.writeVarInt(totalExperience);
     }
 
     /** Handled by the modern client as the modern packet. */

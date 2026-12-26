@@ -106,6 +106,11 @@ public final class LegacyMoonlightNetwork {
             this.name = name;
         }
 
+        /** The constructor of the library's 1.18.2 builds: the subclass of a nested copy calls it. */
+        protected LegacyMlChannel(ResourceLocation id) {
+            this(id.toString());
+        }
+
         public static LegacyMlBuilder builder(String name) {
             return new LegacyMlBuilder(name);
         }

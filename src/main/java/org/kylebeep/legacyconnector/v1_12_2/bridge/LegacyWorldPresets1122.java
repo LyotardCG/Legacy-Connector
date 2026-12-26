@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 import legacyconnector.v1_12_2.net.minecraft.world.WorldType;
 import org.kylebeep.legacyconnector.core.worldgen.LegacyWorldPresetPack;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * 1.12.2 mod world types (Forge's {@code new WorldType(name)}: Botania's skyblock, Lost Cities, TerraFirmaCraft, Biomes O' Plenty, ...) as
@@ -31,7 +32,7 @@ public final class LegacyWorldPresets1122 {
     public static boolean hasOwnGenerator(WorldType t) {
         if (t == null || t.mcc$owner == null) return false;
         try {
-            return t.getClass().getMethod("getChunkGenerator", legacyconnector.v1_12_2.net.minecraft.world.World.class, String.class)
+            return Declared.publicMethod(t.getClass(), "getChunkGenerator", legacyconnector.v1_12_2.net.minecraft.world.World.class, String.class)
                     .getDeclaringClass() != WorldType.class;
         } catch (ReflectiveOperationException | LinkageError e) {
             return false;
@@ -42,7 +43,7 @@ public final class LegacyWorldPresets1122 {
     public static boolean hasOwnBiomeProvider(WorldType t) {
         if (t == null) return false;
         try {
-            return t.getClass().getMethod("getBiomeProvider", legacyconnector.v1_12_2.net.minecraft.world.World.class).getDeclaringClass() != WorldType.class;
+            return Declared.publicMethod(t.getClass(), "getBiomeProvider", legacyconnector.v1_12_2.net.minecraft.world.World.class).getDeclaringClass() != WorldType.class;
         } catch (ReflectiveOperationException | LinkageError e) {
             return false;
         }

@@ -1,6 +1,6 @@
 package org.kylebeep.legacyconnector.v1_16_5.migrate;
 
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
 import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -12,6 +12,7 @@ import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 import org.kylebeep.legacyconnector.v1_20_1.migrate.MiscCompat;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201;
 import org.kylebeep.legacyconnector.v1_20_1.migrate.RoundCompat;
 
 /**
@@ -24,7 +25,7 @@ public final class Saved1165 {
     private Saved1165() {}
 
     private static final Map<Object, String> NAMES = Collections.synchronizedMap(new WeakHashMap<>());
-    private static final Map<Class<?>, Method> LOADS = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, MethodHandle> LOADS = new ConcurrentHashMap<>();
 
     /** After {@code super(name)}: the name the 1.16 data was built with. */
     public static void named(Object data, Object name) {
@@ -110,22 +111,15 @@ public final class Saved1165 {
 
     /** The mod's {@code load(CompoundTag)} (1.16's abstract {@code WorldSavedData.load}; 1.21.1's {@code SavedData} has no such method). */
     private static void load(Object data, CompoundTag tag) {
-        Method m = LOADS.computeIfAbsent(data.getClass(), c -> {
-            for (Class<?> k = c; k != null && k != Object.class; k = k.getSuperclass()) {
-                try {
-                    Method found = k.getDeclaredMethod("load", CompoundTag.class);
-                    found.setAccessible(true);
-                    return found;
-                } catch (NoSuchMethodException next) {
-                    // a superclass declares it
-                }
-            }
-            throw new IllegalStateException("Saved data class without load(CompoundTag): " + c.getName());
+        MethodHandle m = LOADS.computeIfAbsent(data.getClass(), c -> {
+            OwnMethods1201.Own own = OwnMethods1201.nearest(c, k -> true, "load", void.class, CompoundTag.class);
+            if (own == null) throw new IllegalStateException("Saved data class without load(CompoundTag): " + c.getName());
+            return own.handle();
         });
         try {
             m.invoke(data, tag);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Could not load saved data " + data.getClass().getName(), e.getCause() != null ? e.getCause() : e);
+        } catch (Throwable e) {
+            throw new IllegalStateException("Could not load saved data " + data.getClass().getName(), e);
         }
     }
 }

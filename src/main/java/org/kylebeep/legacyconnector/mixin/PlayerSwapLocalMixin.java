@@ -48,6 +48,12 @@ public abstract class PlayerSwapLocalMixin {
                 && PlayerSwapRuntime.call(this, SwapSlot.MOVE, type, pos, null) != PlayerSwapRuntime.NOT_HANDLED) ci.cancel();
     }
 
+    @Inject(method = "moveTowardsClosestSpace(DD)V", at = @At("HEAD"), cancellable = true, require = 0)
+    private void legacyconnector$swapPushOut(double x, double z, CallbackInfo ci) {
+        if (ClassSwaps.ACTIVE && PlayerSwapRuntime.wants(this, SwapSlot.PUSH_OUT)
+                && PlayerSwapRuntime.call(this, SwapSlot.PUSH_OUT, x, z, null) != PlayerSwapRuntime.NOT_HANDLED) ci.cancel();
+    }
+
     @Inject(method = "hurt", at = @At("HEAD"), cancellable = true, require = 0)
     private void legacyconnector$swapHurt(net.minecraft.world.damagesource.DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         if (!ClassSwaps.ACTIVE || !PlayerSwapRuntime.wants(this, SwapSlot.HURT)) return;

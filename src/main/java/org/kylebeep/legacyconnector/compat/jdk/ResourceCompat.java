@@ -37,7 +37,7 @@ public final class ResourceCompat {
         }
         // Legacy mods shared one class loader: a library class could read a resource of any other mod's jar.
         if (url == null && cls.getClassLoader() != null) url = fromLoader(cls, name, false);
-        return legacy(url);
+        return url == null ? gameUrl(loaderPath(cls, name)) : oldFont(loaderPath(cls, name), legacy(url));
     }
 
     public static URL getResource(ClassLoader loader, String name) {
@@ -47,7 +47,7 @@ public final class ResourceCompat {
             String lower = lowerAssets(name);
             if (lower != null) url = loader.getResource(lower);
         }
-        return legacy(url);
+        return url == null ? gameUrl(name) : oldFont(name, legacy(url));
     }
 
     public static java.io.InputStream getResourceAsStream(Class<?> cls, String name) {
@@ -58,9 +58,186 @@ public final class ResourceCompat {
             if (lower != null) in = cls.getResourceAsStream(lower);
         }
         if (in == null && cls.getClassLoader() != null) in = fromLoader(cls, name);
+        if (in != null) return oldFont(loaderPath(cls, name), in);
+        in = gameFile(loaderPath(cls, name));
         if (in == null) in = betaVanilla(cls, name);
         if (in == null && name.startsWith("/") && cls.getClassLoader() != null) in = vanillaFile(cls.getClassLoader(), name);
         return in;
+    }
+
+    private static final String GAME_ASSETS = "assets/minecraft/";
+    /** Root files of minecraft.jar up to 1.5.2 with another place now, or (same name) made by {@link ClientFiles#read}. */
+    private static final java.util.Map<String, String> OLD_ROOT_FILES = java.util.Map.of(
+            "title/splashes.txt", "texts/splashes.txt",
+            "title/win.txt", "texts/end.txt",
+            "gui/unknown_pack.png", "textures/misc/unknown_pack.png",
+            "terrain.png", "terrain.png",
+            "gui/items.png", "gui/items.png",
+            "font.txt", "font.txt",
+            "pack.png", "pack.png",
+            "lang/en_US.lang", "lang/en_US.lang");
+
+    /**
+     * {@code /font.txt} (up to 1.5.2): the characters chat and signs allowed, sixteen to a line in the order of the tiles of {@code /font/default.png}
+     * from the third row on; readers skip lines that start with {@code #}.
+     */
+    static final String FONT_TXT = String.join("\n",
+            " !\"#$%&'()*+,-./", "0123456789:;<=>?", "@ABCDEFGHIJKLMNO", "PQRSTUVWXYZ[\\]^_", "'abcdefghijklmno", "pqrstuvwxyz{|}~\u2302",
+            "\u00c7\u00fc\u00e9\u00e2\u00e4\u00e0\u00e5\u00e7\u00ea\u00eb\u00e8\u00ef\u00ee\u00ec\u00c4\u00c5",
+            "\u00c9\u00e6\u00c6\u00f4\u00f6\u00f2\u00fb\u00f9\u00ff\u00d6\u00dc\u00f8\u00a3\u00d8\u00d7\u0192",
+            "\u00e1\u00ed\u00f3\u00fa\u00f1\u00d1\u00aa\u00ba\u00bf\u00ae\u00ac\u00bd\u00bc\u00a1\u00ab\u00bb", "");
+
+    private static final Pattern OLD_GLYPH_PAGE = Pattern.compile("font/glyph_([0-9A-Fa-f]{2})\\.png");
+
+    /**
+     * The place below {@code assets/minecraft/} (1.7.10's layout) of a file of the game that a mod names by its class path, or null when the name is
+     * none of the game's. Up to 1.5.2 the files lay at the root of minecraft.jar ({@code font/default.png}, {@code font/glyph_sizes.bin},
+     * {@code font/glyph_1F.png}, {@code gui/items.png}), from 1.6 on under {@code assets/minecraft/}.
+     */
+    static String gamePath(String path) {
+        if (path == null) return null;
+        String bare = path.startsWith("/") ? path.substring(1) : path;
+        if (bare.startsWith(GAME_ASSETS)) return bare.length() == GAME_ASSETS.length() || bare.endsWith("/") ? null : bare.substring(GAME_ASSETS.length());
+        if (bare.equals("font/glyph_sizes.bin")) return bare;
+        String moved = OLD_ROOT_FILES.get(bare);
+        if (moved != null) return moved;
+        Matcher page = OLD_GLYPH_PAGE.matcher(bare);
+        if (page.matches()) return "textures/font/unicode_page_" + page.group(1).toLowerCase(java.util.Locale.ROOT) + ".png";
+        if (!bare.endsWith(".png")) return null;
+        try {
+            var loc = org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.location("/" + bare);
+            return loc == null || !loc.getResourceDomain().equals("minecraft") || loc.getResourcePath().startsWith("/") ? null : loc.getResourcePath();
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
+    /**
+     * A file of the old game that is not on the class path under the name asked for: the layer has it at its modern place, or rebuilds it (the unicode
+     * glyph sizes and pages, which 1.21 no longer ships). A mod's copy of the 1.4.7 font renderer read {@code /font/glyph_sizes.bin} and got null (#721).
+     * Client only, as the files were.
+     */
+    private static byte[] gameBytes(String path) {
+        String game = gamePath(path);
+        if (game == null || net.minecraftforge.fml.loading.FMLEnvironment.dist != net.minecraftforge.api.distmarker.Dist.CLIENT) return null;
+        try {
+            return ClientFiles.read(game);
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
+    /** Apart, so that a server never links the client class. */
+    private static final class ClientFiles {
+        static byte[] read(String game) {
+            return switch (game) {
+                case "font.txt" -> FONT_TXT.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                case "terrain.png", "gui/items.png" -> SHEETS.computeIfAbsent(game, g -> java.util.Optional.ofNullable(
+                        org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.vanillaSheet(g.equals("terrain.png"), ClientFiles::vanilla))).orElse(null);
+                case "pack.png" -> packIcon();
+                case "lang/en_US.lang" -> {
+                    var lang = net.minecraft.locale.Language.getInstance();
+                    yield org.kylebeep.legacyconnector.core.VanillaLangKeys.file(lang::has, k -> lang.getOrDefault(k, k))
+                            .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                }
+                default -> vanilla(game);
+            };
+        }
+
+        private static final java.util.Map<String, java.util.Optional<byte[]>> SHEETS = new java.util.concurrent.ConcurrentHashMap<>();
+
+        private static byte[] vanilla(String game) {
+            return org.kylebeep.legacyconnector.v1_7_10.client.LegacySprites.ModResources.vanilla(game);
+        }
+
+        /** The icon of the game's own resource pack, at the root of the client jar in every version. */
+        private static byte[] packIcon() {
+            var icon = net.minecraft.client.Minecraft.getInstance().getVanillaPackResources().getRootResource("pack.png");
+            if (icon == null) return null;
+            try (java.io.InputStream in = icon.get()) {
+                return in.readAllBytes();
+            } catch (IOException e) {
+                return null;
+            }
+        }
+
+        static byte[] fontPixels(String game, byte[] png) {
+            return org.kylebeep.legacyconnector.v1_7_10.client.LegacySprites.ModResources.legacyFontPixels("minecraft", game, png);
+        }
+    }
+
+    /** Whether the path is a font image of the game, which lies on the class path under its 1.6 to 1.12 name but has other clear pixels now. */
+    static boolean isGameFont(String path) {
+        if (path == null) return false;
+        String bare = path.startsWith("/") ? path.substring(1) : path;
+        return bare.startsWith(GAME_ASSETS + "textures/font/") && bare.endsWith(".png");
+    }
+
+    /**
+     * A font image found on the class path, with the clear pixels it had: they were black, today's are clear white, and a copy of the old font renderer that
+     * measures glyphs by colour finds every one full width. {@link #gameBytes} does the same for the files the class path lacks.
+     */
+    private static java.io.InputStream oldFont(String path, java.io.InputStream found) {
+        if (!isGameFont(path) || net.minecraftforge.fml.loading.FMLEnvironment.dist != net.minecraftforge.api.distmarker.Dist.CLIENT) return found;
+        byte[] png;
+        try (found) {
+            png = found.readAllBytes();
+        } catch (IOException e) {
+            return null;
+        }
+        try {
+            png = ClientFiles.fontPixels(gamePath(path), png);
+        } catch (RuntimeException | LinkageError e) {
+            // as the file is
+        }
+        return new java.io.ByteArrayInputStream(png);
+    }
+
+    private static URL oldFont(String path, URL found) {
+        if (!isGameFont(path) || net.minecraftforge.fml.loading.FMLEnvironment.dist != net.minecraftforge.api.distmarker.Dist.CLIENT) return found;
+        try (java.io.InputStream in = found.openStream()) {
+            byte[] png = in.readAllBytes(), old = ClientFiles.fontPixels(gamePath(path), png);
+            return java.util.Arrays.equals(png, old) ? found : bytesUrl(path, old);
+        } catch (IOException | RuntimeException | LinkageError e) {
+            return found;
+        }
+    }
+
+    private static java.io.InputStream gameFile(String path) {
+        byte[] bytes = gameBytes(path);
+        return bytes == null ? null : new java.io.ByteArrayInputStream(bytes);
+    }
+
+    private static URL gameUrl(String path) {
+        byte[] bytes = gameBytes(path);
+        return bytes == null ? null : bytesUrl(path, bytes);
+    }
+
+    /** A URL that opens as these bytes ({@code ImageIO.read(X.class.getResource("/font/default.png"))}). */
+    static URL bytesUrl(String path, byte[] bytes) {
+        try {
+            return new URL(null, "legacyconnector:/" + (path.startsWith("/") ? path.substring(1) : path), new java.net.URLStreamHandler() {
+                @Override
+                protected java.net.URLConnection openConnection(URL url) {
+                    return new java.net.URLConnection(url) {
+                        @Override
+                        public void connect() {}
+
+                        @Override
+                        public int getContentLength() {
+                            return bytes.length;
+                        }
+
+                        @Override
+                        public java.io.InputStream getInputStream() {
+                            return new java.io.ByteArrayInputStream(bytes);
+                        }
+                    };
+                }
+            });
+        } catch (MalformedURLException e) {
+            return null;
+        }
     }
 
     /**
@@ -145,7 +322,7 @@ public final class ResourceCompat {
             String lower = lowerAssets(name);
             if (lower != null) in = loader.getResourceAsStream(lower);
         }
-        return in;
+        return in != null ? oldFont(name, in) : gameFile(name);
     }
 
     /**
@@ -168,7 +345,7 @@ public final class ResourceCompat {
             URL converted = legacy(original);
             // the jar: form may name an entry the translated jar does not have (a manifest it dropped); a caller that reads every
             // META-INF/MANIFEST.MF (Logistics Pipes) treats the IOException as fatal, so such a URL stays in its readable union form
-            if (converted != original && !readable(converted)) converted = original;
+            if (converted != original && !isFolder(converted) && !readable(converted)) converted = original;
             out.add(converted);
         }
         return Collections.enumeration(out);
@@ -204,7 +381,7 @@ public final class ResourceCompat {
                 // keep the translated jar
             }
         }
-        if (!isArchive(file.getPath()) || mod != null && ("b1.7.3".equals(mod.version) || "1.2.5".equals(mod.version))) return file;
+        if (!isArchive(file.getPath()) || mod != null && ("b1.7.3".equals(mod.version) || org.kylebeep.legacyconnector.core.LegacyMods.isPre13(mod))) return file;
         try {
             return new URL("jar:" + file.toExternalForm() + "!/");
         } catch (MalformedURLException e) {
@@ -278,38 +455,75 @@ public final class ResourceCompat {
         return icons;
     }
 
+    /**
+     * A {@code union:} resource URL as the {@code jar:file:} URL a legacy mod opens, lists and branches on. The file it names is the one that
+     * holds the entry: the translated jar, or with the class-only cache the user's jar for the files the translation took over unchanged
+     * (under their names there). A resource neither holds (served from yet another layer) keeps its union URL, the only one that opens.
+     */
     static URL legacy(URL url) {
         if (url == null || !"union".equals(url.getProtocol())) return url;
         Matcher m = UNION.matcher(url.toString());
         if (!m.matches() || m.group(1).isEmpty()) return url;
         String entry = m.group(2) == null ? "/" : m.group(2);
-        // A union file system may serve a resource from another layer than the jar file it is named after (Beta mods' images
-        // are served beside their translated jar, which holds none): a jar:file: URL to an entry that jar lacks cannot be
-        // opened (ImageIO.read failed and the mod's texture animation never loaded), so such a resource keeps its union URL.
-        if (entry.length() > 1 && !entry.endsWith("/") && !jarHolds(m.group(1), entry.substring(1))) return url;
         try {
-            return new URL("jar:file:" + m.group(1) + "!" + entry);
-        } catch (MalformedURLException e) {
+            URL inJar = new URL("jar:file:" + m.group(1) + "!" + entry);
+            if (entry.length() == 1) return inJar;
+            String name = URI.create("file:" + entry).getPath().substring(1); // entry names are not percent-encoded
+            if (name.endsWith("/")) name = name.substring(0, name.length() - 1);
+            JarNames names = jarNames(m.group(1));
+            if (names == null || names.files.contains(name) || names.filled.contains(name)) return inJar;
+            Path jar = Path.of(URI.create("file:" + m.group(1)));
+            var original = org.kylebeep.legacyconnector.core.TranslatedJars.originalEntry(jar, name);
+            if (original != null) {
+                String path = new URI(null, null, "/" + original.name() + (entry.endsWith("/") ? "/" : ""), null).getRawPath();
+                return new URL("jar:" + original.jar().toUri().toURL() + "!" + path);
+            }
+            return names.empty.contains(name) ? inJar : url;
+        } catch (IOException | URISyntaxException | RuntimeException e) {
             return url;
         }
     }
 
-    /** The entry names of a jar file, read once per jar (null when it cannot be read: then every entry is assumed to be there). */
-    private static final java.util.Map<String, java.util.Optional<java.util.Set<String>>> JAR_ENTRIES = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The names a jar holds: its files, the folders with a file somewhere below them, and folder entries with none. */
+    private record JarNames(java.util.Set<String> files, java.util.Set<String> filled, java.util.Set<String> empty) {}
 
-    static boolean jarHolds(String encodedPath, String entry) {
-        var names = JAR_ENTRIES.computeIfAbsent(encodedPath, path -> {
-            try (var zip = new java.util.zip.ZipFile(new java.io.File(java.net.URI.create("file:" + path)))) {
-                java.util.Set<String> set = new java.util.HashSet<>();
-                zip.stream().forEach(e -> set.add(e.getName()));
-                return java.util.Optional.of(java.util.Set.copyOf(set));
-            } catch (java.io.IOException | RuntimeException e) {
+    /** Read once per jar; empty when it cannot be read as a zip. */
+    private static final java.util.Map<String, java.util.Optional<JarNames>> JAR_ENTRIES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The names of a jar, or null when it cannot be read (then every entry is assumed to be there). */
+    private static JarNames jarNames(String encodedPath) {
+        return JAR_ENTRIES.computeIfAbsent(encodedPath, path -> {
+            try (var zip = new java.util.zip.ZipFile(new java.io.File(URI.create("file:" + path)))) {
+                java.util.Set<String> files = new java.util.HashSet<>();
+                java.util.Set<String> filled = new java.util.HashSet<>();
+                java.util.Set<String> empty = new java.util.HashSet<>();
+                zip.stream().map(java.util.zip.ZipEntry::getName).forEach(name -> {
+                    if (name.endsWith("/")) {
+                        empty.add(name.substring(0, name.length() - 1));
+                        return;
+                    }
+                    files.add(name);
+                    for (int at = name.lastIndexOf('/'); at > 0 && filled.add(name.substring(0, at)); ) at = name.lastIndexOf('/', at - 1);
+                });
+                empty.removeAll(filled);
+                return java.util.Optional.of(new JarNames(files, filled, empty));
+            } catch (IOException | RuntimeException e) {
                 return java.util.Optional.empty();
             }
-        });
-        // a folder comes from the union file system without its trailing slash ("assets/mod/recipes"): the jar holds it as "assets/mod/recipes/"
-        // (translated jars write their folder entries). Kept as a union URL, mods that list their own folder through the jar (a jar: URL's
-        // JarFile) failed: they accept jar: and file: only. A folder with no entry of its own cannot be opened as a jar: URL and stays union.
-        return names.map(set -> set.contains(entry) || set.contains(entry + "/")).orElse(true);
+        }).orElse(null);
+    }
+
+    /** Whether a converted URL names a folder: it can be listed through its jar, but only a folder with an entry of its own opens as a stream. */
+    private static boolean isFolder(URL converted) {
+        String spec = converted.toString();
+        int bang = spec.indexOf("!/");
+        if (!spec.startsWith("jar:file:") || bang < 0) return false;
+        try {
+            String name = URI.create("file:" + spec.substring(bang + 1)).getPath().substring(1);
+            JarNames names = jarNames(spec.substring("jar:file:".length(), bang));
+            return names != null && names.filled.contains(name.endsWith("/") ? name.substring(0, name.length() - 1) : name);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 }

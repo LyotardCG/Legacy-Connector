@@ -101,6 +101,30 @@ public final class TRSRTransformation implements IModelState, ITransformation {
         return res;
     }
 
+    public static Vector3f lerp(javax.vecmath.Tuple3f from, javax.vecmath.Tuple3f to, float progress) {
+        Vector3f res = new Vector3f(from);
+        res.interpolate(from, to, progress);
+        return res;
+    }
+
+    public static Vector4f lerp(javax.vecmath.Tuple4f from, javax.vecmath.Tuple4f to, float progress) {
+        Vector4f res = new Vector4f(from);
+        res.interpolate(from, to, progress);
+        return res;
+    }
+
+    public static Quat4f slerp(Quat4f from, Quat4f to, float progress) {
+        Quat4f res = new Quat4f();
+        res.interpolate(from, to, progress);
+        return res;
+    }
+
+    /** The transform {@code progress} of the way from this one to {@code that}: each of the four parts on its own. */
+    public TRSRTransformation slerp(TRSRTransformation that, float progress) {
+        return new TRSRTransformation(lerp(getTranslation(), that.getTranslation(), progress), slerp(getLeftRot(), that.getLeftRot(), progress),
+                lerp(getScale(), that.getScale(), progress), slerp(getRightRot(), that.getRightRot(), progress));
+    }
+
     public TRSRTransformation compose(TRSRTransformation b) {
         if (isIdentity()) return b;
         if (b.isIdentity()) return this;

@@ -32,6 +32,12 @@ class RecipeListRemovalTest {
     /** A list with {@code vanilla} views first and {@code mods} mod entries (plain objects, so nothing is bridged). */
     @SuppressWarnings("unchecked")
     private static List<Object> list(List<IRecipe> vanilla, String... mods) throws Exception {
+        return lists(vanilla, mods).get(0);
+    }
+
+    /** The list, and the mods' own list behind it. */
+    @SuppressWarnings("unchecked")
+    private static List<List<Object>> lists(List<IRecipe> vanilla, String... mods) throws Exception {
         Class<?> recipeList = null;
         Class<?> withVanilla = null;
         for (Class<?> c : CraftingManager.class.getDeclaredClasses()) {
@@ -48,7 +54,7 @@ class RecipeListRemovalTest {
         wc.setAccessible(true);
         List<Object> list = (List<Object>) wc.newInstance(backing);
         sync(list, vanilla);
-        return list;
+        return List.of(list, (List<Object>) backing);
     }
 
     private static void sync(List<Object> list, List<IRecipe> vanilla) throws Exception {
@@ -73,6 +79,49 @@ class RecipeListRemovalTest {
         assertEquals(List.of("stick", "sword"), list.stream().map(Object::toString).toList());
         sync(list, vanilla);
         assertEquals(2, list.size(), "a later refresh does not bring the removed vanilla views back");
+    }
+
+    /** A mod remembers a recipe by its index; the vanilla part grows when a world's data packs load, and shrinks with some of them. */
+    @Test
+    void modRecipesKeepTheirPositionsWhenTheVanillaPartChanges() throws Exception {
+        List<IRecipe> loading = List.of(recipe("a"), recipe("b"));
+        List<Object> list = list(loading, "wand", "tools");
+        list.add("table");
+        assertEquals(4, list.size() - 1, "the index a mod stores right after adding");
+
+        sync(list, List.of(recipe("a"), recipe("b"), recipe("c"), recipe("d")));
+        assertEquals(List.of("a", "b", "wand", "tools", "table", "c", "d"), list.stream().map(Object::toString).toList());
+        list.add("late");
+        assertEquals("late", list.get(5));
+        list.remove(list.size() - 1);
+        assertEquals(List.of("a", "b", "wand", "tools", "table", "late", "c"), list.stream().map(Object::toString).toList());
+
+        sync(list, List.of(recipe("a")));
+        assertEquals("wand", list.get(2));
+        assertEquals("table", list.get(4));
+        assertEquals(6, list.size());
+    }
+
+    /** Applied Energistics of 1.6.4 keeps the list, registers recipes through GameRegistry in between and goes on adding to the kept list. */
+    @Test
+    void aKeptListTakesChangesAfterRecipesWereRegisteredAnotherWay() throws Exception {
+        List<List<Object>> both = lists(List.of(recipe("a"), recipe("b")), "wand");
+        List<Object> kept = both.get(0), registered = both.get(1);
+        registered.add("ore1");
+        registered.add("ore2");
+        kept.add("cell");
+        assertEquals(List.of("a", "b", "wand", "ore1", "ore2", "cell"), kept.stream().map(Object::toString).toList());
+
+        registered.add("ore3");
+        kept.add(3, "placed");
+        assertEquals(List.of("a", "b", "wand", "placed", "ore1", "ore2", "cell", "ore3"), kept.stream().map(Object::toString).toList());
+
+        registered.add(0, "first");
+        assertEquals("wand", kept.remove(2));
+        registered.add("last");
+        assertEquals("placed", kept.set(3, "table"));
+        assertEquals(List.of("first", "table", "ore1", "ore2", "cell", "ore3", "last"), registered);
+        assertEquals(List.of("a", "b", "first", "table", "ore1", "ore2", "cell", "ore3", "last"), kept.stream().map(Object::toString).toList());
     }
 
     @Test

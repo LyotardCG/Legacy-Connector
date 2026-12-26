@@ -34,6 +34,9 @@ public interface Host1122 {
     /** Vanilla lightning hit (thunderHit). */
     void mcc$superThunderHit(net.minecraft.server.level.ServerLevel level, net.minecraft.world.entity.LightningBolt bolt);
 
+    /** Vanilla push of two entities that touch (push). */
+    void mcc$superPush(net.minecraft.world.entity.Entity other);
+
     /** Vanilla placement of a passenger (positionRider). */
     void mcc$superPositionRider(net.minecraft.world.entity.Entity passenger);
 
@@ -42,6 +45,15 @@ public interface Host1122 {
 
     /** Vanilla client position interpolation (lerpTo). */
     void mcc$superLerpTo(double x, double y, double z, float yaw, float pitch, int steps);
+
+    /** Vanilla handling of the server's velocity packet (lerpMotion): what a mod's {@code setVelocity} reaches through {@code super}. */
+    void mcc$superLerpMotion(double x, double y, double z);
+
+    /** The vanilla middle-click stack (getPickResult). */
+    net.minecraft.world.item.ItemStack mcc$superPickResult();
+
+    /** The vanilla steering rider (getControllingPassenger). */
+    net.minecraft.world.entity.LivingEntity mcc$superControllingPassenger();
 
     /** Vanilla handling of an entity event byte (handleEntityEvent). */
     void mcc$superHandleEntityEvent(byte id);

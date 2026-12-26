@@ -12,11 +12,11 @@ import net.minecraft.client.renderer.block.model.BlockModel;
 import net.minecraft.client.resources.model.BlockStateModelLoader;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackResources;
-import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.GsonHelper;
 import org.kylebeep.legacyconnector.v1_19_2.migrate.PackResources1192;
+import org.kylebeep.legacyconnector.v1_19_2.migrate.UnlistedListing1192;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,7 +39,7 @@ public final class UnlistedAssets1192 {
     public static Map<ResourceLocation, BlockModel> models(Map<ResourceLocation, BlockModel> listed, ResourceManager resources) {
         List<PackResources> packs = unlistedPacks(resources);
         if (packs.isEmpty()) return listed;
-        return new Fallback<>(listed, file -> !has(packs, file) ? null : resources.getResource(file).map(r -> {
+        return new Fallback<>(listed, file -> !UnlistedListing1192.serves(packs, file) ? null : resources.getResource(file).map(r -> {
             try (Reader reader = r.openAsReader()) {
                 return BlockModel.fromStream(reader);
             } catch (Exception e) {
@@ -55,7 +55,7 @@ public final class UnlistedAssets1192 {
         List<PackResources> packs = unlistedPacks(resources);
         if (packs.isEmpty()) return listed;
         return new Fallback<>(listed, file -> {
-            if (!has(packs, file)) return null;
+            if (!UnlistedListing1192.serves(packs, file)) return null;
             List<BlockStateModelLoader.LoadedJson> out = new ArrayList<>();
             for (Resource r : resources.getResourceStack(file)) {
                 try (Reader reader = r.openAsReader()) {
@@ -76,19 +76,6 @@ public final class UnlistedAssets1192 {
             if (pack instanceof PackResources1192.Listing || pack instanceof PackResources1192.Listing1182) out.add(pack);
         });
         return out;
-    }
-
-    private static boolean has(List<PackResources> packs, ResourceLocation file) {
-        for (PackResources pack : packs) {
-            try {
-                if (pack.getNamespaces(PackType.CLIENT_RESOURCES).contains(file.getNamespace()) && pack.getResource(PackType.CLIENT_RESOURCES, file) != null) {
-                    return true;
-                }
-            } catch (RuntimeException e) {
-                // a pack that cannot answer has nothing here
-            }
-        }
-        return false;
     }
 
     static boolean isLegacy(Resource resource) {

@@ -33,54 +33,35 @@ public class ForgeChunkManager {
     private static final Map<String, Integer> ticketConstraints = new ConcurrentHashMap<>();
     private static final Map<String, Integer> chunkConstraints = new ConcurrentHashMap<>();
 
-    private static final String STORE_NAME = "legacyconnector_forced_chunk_tickets";
-    private static final Map<ServerLevel, Store> STORES = new ConcurrentHashMap<>();
+    private static final String VERSION = "1.7.10";
+    private static final Map<ServerLevel, org.kylebeep.legacyconnector.core.SavedTickets> STORES = new ConcurrentHashMap<>();
 
-    /** The tickets of one level as saved data: written from the live tickets on save, read back once when the server starts. */
-    private static final class Store extends net.minecraft.world.level.saveddata.SavedData {
-        net.minecraft.nbt.ListTag loaded;
-        boolean legacyForced;
-        ServerLevel owner;
-
-        @Override
-        public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag) {
-            net.minecraft.nbt.ListTag out = new net.minecraft.nbt.ListTag();
-            SetMultimap<ChunkCoordIntPair, Ticket> forced = owner == null ? null : FORCED.get(owner);
-            if (forced != null) {
-                Set<Ticket> tickets;
-                synchronized (forced) {
-                    tickets = new LinkedHashSet<>(forced.values());
-                }
-                for (Ticket t : tickets) {
-                    if (t.ticketType != Type.NORMAL) continue; // an entity ticket is bound again by its entity
-                    net.minecraft.nbt.CompoundTag e = new net.minecraft.nbt.CompoundTag();
-                    e.putString("mod", t.modId);
-                    e.putInt("depth", t.maxDepth);
-                    if (t.player != null) e.putString("player", t.player);
-                    e.put("data", t.modData.mcc$modern().copy());
-                    net.minecraft.nbt.ListTag chunks = new net.minecraft.nbt.ListTag();
-                    for (ChunkCoordIntPair c : t.requestedChunks) chunks.add(net.minecraft.nbt.LongTag.valueOf(net.minecraft.world.level.ChunkPos.asLong(c.chunkXPos, c.chunkZPos)));
-                    e.put("chunks", chunks);
-                    out.add(e);
-                }
-            }
-            tag.put("tickets", out);
-            tag.putBoolean("native", true); // the chunks are NeoForge forced chunks (older saves held them in the vanilla forced chunk list)
-            return tag;
+    /** The live tickets of one level, as they are saved. */
+    private static net.minecraft.nbt.ListTag liveTickets(ServerLevel level) {
+        net.minecraft.nbt.ListTag out = new net.minecraft.nbt.ListTag();
+        SetMultimap<ChunkCoordIntPair, Ticket> forced = FORCED.get(level);
+        if (forced == null) return out;
+        Set<Ticket> tickets;
+        synchronized (forced) {
+            tickets = new LinkedHashSet<>(forced.values());
         }
+        for (Ticket t : tickets) {
+            if (t.ticketType != Type.NORMAL) continue; // an entity ticket is bound again by its entity
+            net.minecraft.nbt.CompoundTag e = new net.minecraft.nbt.CompoundTag();
+            e.putString("mod", t.modId);
+            e.putInt("depth", t.maxDepth);
+            if (t.player != null) e.putString("player", t.player);
+            e.put("data", t.modData.mcc$modern().copy());
+            net.minecraft.nbt.ListTag chunks = new net.minecraft.nbt.ListTag();
+            for (ChunkCoordIntPair c : t.requestedChunks) chunks.add(net.minecraft.nbt.LongTag.valueOf(net.minecraft.world.level.ChunkPos.asLong(c.chunkXPos, c.chunkZPos)));
+            e.put("chunks", chunks);
+            out.add(e);
+        }
+        return out;
     }
 
-    private static Store store(ServerLevel level) {
-        return STORES.computeIfAbsent(level, l -> {
-            Store st = l.getDataStorage().computeIfAbsent(tag -> {
-                Store loaded = new Store();
-                loaded.loaded = tag.getList("tickets", 10);
-                loaded.legacyForced = !tag.getBoolean("native");
-                return loaded;
-            }, Store::new, STORE_NAME);
-            st.owner = l;
-            return st;
-        });
+    private static org.kylebeep.legacyconnector.core.SavedTickets store(ServerLevel level) {
+        return STORES.computeIfAbsent(level, l -> org.kylebeep.legacyconnector.core.SavedTickets.open(l.getDataStorage(), VERSION, () -> liveTickets(l)));
     }
 
     private static void markDirty(ServerLevel level) {
@@ -93,12 +74,10 @@ public class ForgeChunkManager {
 
     /** Hands the tickets a level saved to their mods' callbacks (Forge does it when a world loads). */
     private static void restoreTickets(ServerLevel level) {
-        Store st = store(level);
-        net.minecraft.nbt.ListTag saved = st.loaded;
-        st.loaded = null;
-        boolean migrate = st.legacyForced;
-        st.legacyForced = false;
-        if (saved == null || saved.isEmpty()) return;
+        var st = store(level);
+        boolean migrate = st.inVanillaList();
+        net.minecraft.nbt.ListTag saved = st.take(VERSION);
+        if (saved.isEmpty()) return;
         World world = World.mcc$wrap(level);
         Map<String, java.util.List<Ticket>> byMod = new java.util.LinkedHashMap<>();
         for (int i = 0; i < saved.size(); i++) {
@@ -133,14 +112,7 @@ public class ForgeChunkManager {
                 continue;
             }
             try {
-                if (callback instanceof OrderedLoadingCallback ordered) {
-                    java.util.List<Ticket> kept = ordered.ticketsLoaded(tickets, world, getMaxTicketLengthFor(entry.getKey()));
-                    if (kept == null) kept = tickets;
-                    for (Ticket t : tickets) if (!kept.contains(t)) releaseTicket(t);
-                    callback.ticketsLoaded(kept, world); // Forge hands the kept tickets to the plain callback too
-                } else {
-                    callback.ticketsLoaded(tickets, world);
-                }
+                hand(callback, tickets, world, getMaxTicketLengthFor(entry.getKey()));
             } catch (RuntimeException | LinkageError ex) {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/ChunkLoading").error("Chunk loading callback of {} failed on load", entry.getKey(), ex);
             }
@@ -162,6 +134,8 @@ public class ForgeChunkManager {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.level.LevelEvent.Save e) -> {
             if (e.getLevel() instanceof ServerLevel level && FORCED.containsKey(level)) markDirty(level);
         });
+        // a level unloaded on a mod's request and made again: as Forge at every WorldEvent.Load
+        org.kylebeep.legacyconnector.core.LevelUnloads.onReopened(ForgeChunkManager::restoreTickets);
         // perf.releaseUnloadedLevels: as Forge's unloadWorld, the tickets of an unloaded level go with it (they hold its world)
         org.kylebeep.legacyconnector.core.LevelReleases.onLevelUnload(level -> {
             if (level instanceof ServerLevel s) {
@@ -169,6 +143,34 @@ public class ForgeChunkManager {
                 STORES.remove(s);
             }
         });
+    }
+
+    /**
+     * As Forge: the mod's own tickets, then those it asked for in a player's name, each kind sorted out by its ordered callback (what that leaves out is released) and
+     * what is kept given to the plain one.
+     */
+    static void hand(LoadingCallback callback, java.util.List<Ticket> tickets, World world, int max) {
+        java.util.List<Ticket> own = new java.util.ArrayList<>();
+        com.google.common.collect.ListMultimap<String, Ticket> players = com.google.common.collect.ArrayListMultimap.create();
+        for (Ticket t : tickets) {
+            if (t.isPlayerTicket()) players.put(t.getPlayerName(), t);
+            else own.add(t);
+        }
+        if (!own.isEmpty()) {
+            java.util.List<Ticket> kept = callback instanceof OrderedLoadingCallback ordered ? ordered.ticketsLoaded(own, world, max) : own;
+            give(callback, own, kept, world);
+        }
+        if (!players.isEmpty()) {
+            java.util.List<Ticket> all = new java.util.ArrayList<>(players.values());
+            var kept = callback instanceof PlayerOrderedLoadingCallback ordered ? ordered.playerTicketsLoaded(players, world) : players;
+            give(callback, all, kept == null ? null : new java.util.ArrayList<>(kept.values()), world);
+        }
+    }
+
+    private static void give(LoadingCallback callback, java.util.List<Ticket> all, java.util.List<Ticket> kept, World world) {
+        if (kept == null) kept = all;
+        for (Ticket t : all) if (!kept.contains(t)) releaseTicket(t);
+        callback.ticketsLoaded(kept, world);
     }
 
     public interface LoadingCallback {
@@ -354,7 +356,9 @@ public class ForgeChunkManager {
 
     public static void setForcedChunkLoadingCallback(Object mod, LoadingCallback callback) {
         String id = modId(mod);
-        if (id != null && callback != null) CALLBACKS.put(id, callback);
+        if (id == null || callback == null) return;
+        CALLBACKS.put(id, callback);
+        org.kylebeep.legacyconnector.core.SavedTickets.owner(VERSION, id);
     }
 
     public static Ticket requestTicket(Object mod, World world, Type type) {

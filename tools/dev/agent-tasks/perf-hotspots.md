@@ -27,7 +27,7 @@ Pehkui scale lookups, pathfinding) under the hosts.
 | # | Layer frame | CPU share of loading | Note |
 |---|---|---|---|
 | 1 | `LegacyModLocator.findCandidates` (translation: ASM `ClassReader.readCode` 22% self; `LegacyCoreModTransformers.apply` 14%, `LegacyJarTransformer.transform` 16%, `LegacyRemapper.map` 6%) | 32% | 19 s of the 50 s cold start for 6 jars (Traincraft alone 11 s); once per jar content, cached afterwards |
-| 2 | `VanillaFlattening.item` (data fixers per (name, damage)) | 13% | already cached in `.legacyconnector/vanilla-items-*.txt`; the cold run pays it once (Thaumcraft preInit 6.4 s) |
+| 2 | `VanillaFlattening.item` (data fixers per (name, damage)) | 13% | gone since 2026-12-23: a table answers, the data fixers are not asked |
 | 3 | `LegacyCoreModTransformers.applyToVanilla` | 5% | runs even warm: re-reads vanilla classes to apply coremod patches; candidate for caching the patched result per mod set |
 | 4 | `GeneratedPack$1.openFull` | 5.7% | building the generated pack |
 

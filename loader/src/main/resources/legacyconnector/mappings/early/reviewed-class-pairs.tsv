@@ -1,0 +1,15 @@
+# Classes of 1.1 and 1.0 and of 1.4.7 with the same Calamus intermediary id and different Feather packages or names, reviewed (readable 1.1/1.0 name, readable 1.4.7 name; read for every source version other than 1.2.5, see Mc125Mappings).
+# Each is the same game class (the animals and villagers moved from entity/mob/animal to entity/mob/passive; McRegion's storage classes took the Anvil role in 1.2): the members that exist by name in both are 100% except
+# AnimalEntity, WolfEntity and VillagerEntity (the AI task system of 1.3 changed their fields).
+net/minecraft/entity/mob/Npc	net/minecraft/entity/mob/passive/Npc
+net/minecraft/entity/mob/VillagerEntity	net/minecraft/entity/mob/passive/VillagerEntity
+net/minecraft/entity/mob/animal/AnimalEntity	net/minecraft/entity/mob/passive/animal/AnimalEntity
+net/minecraft/entity/mob/animal/ChickenEntity	net/minecraft/entity/mob/passive/animal/ChickenEntity
+net/minecraft/entity/mob/animal/CowEntity	net/minecraft/entity/mob/passive/animal/CowEntity
+net/minecraft/entity/mob/animal/MooshroomEntity	net/minecraft/entity/mob/passive/animal/MooshroomEntity
+net/minecraft/entity/mob/animal/PigEntity	net/minecraft/entity/mob/passive/animal/PigEntity
+net/minecraft/entity/mob/animal/SheepEntity	net/minecraft/entity/mob/passive/animal/SheepEntity
+net/minecraft/entity/mob/animal/WolfEntity	net/minecraft/entity/mob/passive/animal/tameable/WolfEntity
+net/minecraft/world/chunk/storage/RegionChunkStorage	net/minecraft/world/chunk/storage/AnvilChunkStorage
+net/minecraft/world/chunk/storage/RegionChunkStorage__ChunkNbt	net/minecraft/world/chunk/storage/AnvilChunkStorage__ChunkNbt
+net/minecraft/world/storage/RegionWorldStorage	net/minecraft/world/storage/AnvilWorldStorage

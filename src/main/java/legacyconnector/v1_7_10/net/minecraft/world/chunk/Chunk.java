@@ -111,7 +111,8 @@ public class Chunk {
 
     public Chunk(World world, int x, int z) {
         this(world, x, z, null);
-        if (DETACHED.get() != null) {
+        // also the chunk of a mod's own stand-in world that stands for no level (it has nowhere else to keep its blocks)
+        if (DETACHED.get() != null || (world != null && getClass() == Chunk.class && world.mcc$levelObject() == null)) {
             // 1.7.10's fresh chunk: empty storage the generator fills (directly or through ExtendedBlockStorage).
             this.mcc$blocks = new Block[65536];
             this.mcc$meta = new byte[65536];
@@ -216,6 +217,9 @@ public class Chunk {
         this.mcc$blocks = blocks.clone();
         this.mcc$height = Math.max(1, blocks.length / 256);
         this.mcc$meta = meta == null ? new byte[blocks.length] : meta.clone();
+        // ... and only what is not air: a generator's leftover metadata at air never reached the chunk
+        for (int i = 0; meta != null && i < mcc$meta.length && i < blocks.length; i++)
+            if (mcc$meta[i] != 0 && (blocks[i] == null || blocks[i] == legacyconnector.v1_7_10.net.minecraft.init.Blocks.air)) mcc$meta[i] = 0;
         this.isTerrainPopulated = false;
         this.isLightPopulated = false;
     }
@@ -350,7 +354,7 @@ public class Chunk {
             mcc$meta[index(x, y, z)] = (byte) meta;
             return true;
         }
-        return worldObj.setBlockMetadataWithNotify(wx(x), y, wz(z), meta, 2);
+        return World.mcc$ownSetMetadata(worldObj, wx(x), y, wz(z), meta, 2);
     }
 
     /**
@@ -381,7 +385,7 @@ public class Chunk {
         if (block == null && !(worldObj.mcc$level() instanceof net.minecraft.world.level.Level)) {
             // a metadata-only write during generation changes the metadata of whatever stands there then, also a block a write before it
             // left queued past the region (as 1.7.10's storage kept the block id): never a write of the block read back now
-            worldObj.setBlockMetadataWithNotify(wx(x), y, wz(z), meta, 2);
+            World.mcc$ownSetMetadata(worldObj, wx(x), y, wz(z), meta, 2);
             return;
         }
         Block b = block != null ? block : getBlock(x, y, z);
@@ -391,7 +395,7 @@ public class Chunk {
             if (org.kylebeep.legacyconnector.v1_7_10.bridge.RawStorageWrites.write(live,
                     p, org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(b, m))) return;
         }
-        worldObj.setBlock(wx(x), y, wz(z), b, m, 2);
+        World.mcc$ownSetBlock(worldObj, wx(x), y, wz(z), b, m, 2);
     }
 
     public boolean func_150807_a(int x, int y, int z, Block block, int meta) {
@@ -402,14 +406,14 @@ public class Chunk {
             mcc$meta[i] = (byte) meta;
             return true;
         }
-        return worldObj.setBlock(wx(x), y, wz(z), block, meta, 2);
+        return World.mcc$ownSetBlock(worldObj, wx(x), y, wz(z), block, meta, 2);
     }
 
     public int getHeightValue(int x, int z) {
         if (mcc$blocks != null) {
-            for (int y = mcc$height - 1; y > 0; y--) {
+            for (int y = mcc$height - 1; y >= 0; y--) {
                 Block b = mcc$blocks[index(x, y, z)];
-                if (b != null && b != legacyconnector.v1_7_10.net.minecraft.init.Blocks.air) return y + 1;
+                if (b != null && b.getLightOpacity() != 0) return y + 1;
             }
             return 0;
         }
@@ -444,12 +448,13 @@ public class Chunk {
         return null;
     }
 
+    /** Not through the world provider: one that names biomes itself may read this very array, as vanilla's own answer did (1.7.10's chunk never asked it either). */
     private byte[] currentBiomeIds() {
         byte[] ids = new byte[256];
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 int wx = wx(x), wz = wz(z);
-                var biome = worldObj.getBiomeGenForCoords(wx, wz);
+                var biome = worldObj.getBiomeGenForCoordsBody(wx, wz);
                 ids[z << 4 | x] = (byte) (biome == null ? 1 : biome.biomeID);
             }
         }
@@ -523,7 +528,7 @@ public class Chunk {
             }
             return legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenBase.plains;
         }
-        return worldObj.getBiomeGenForCoords(wx(x), wz(z));
+        return worldObj.getBiomeGenForCoordsBody(wx(x), wz(z));
     }
 
     public TileEntity func_150806_e(int x, int y, int z) {
@@ -633,7 +638,10 @@ public class Chunk {
 
     /** The height rain and snow fall to in the column (local coordinates). */
     public int getPrecipitationHeight(int x, int z) {
-        if (mcc$blocks != null || worldObj == null) return getHeightValue(x, z);
+        if (mcc$blocks != null || worldObj == null) {
+            int top = getHeightValue(x, z);
+            return top == 0 ? org.kylebeep.legacyconnector.core.worldgen.WorldFloor.NO_BLOCK : top;
+        }
         return worldObj.getPrecipitationHeight(wx(x), wz(z));
     }
 
@@ -646,8 +654,10 @@ public class Chunk {
         if (worldObj != null && modern != null) worldObj.updateLightByType(legacyconnector.v1_7_10.net.minecraft.world.EnumSkyBlock.Sky, wx(x), y, wz(z));
     }
 
-    /** Light is stored by the modern light engine, which computes it from the blocks; a value set here is not kept. */
+    /** Light is stored by the modern light engine, which computes it from the blocks; a written block light has it look at the block again (see {@code World.setLightValue}). */
     public void setLightValue(legacyconnector.v1_7_10.net.minecraft.world.EnumSkyBlock type, int x, int y, int z, int value) {
+        if (type != legacyconnector.v1_7_10.net.minecraft.world.EnumSkyBlock.Block || worldObj == null || !(mcc$modern() instanceof net.minecraft.world.level.chunk.LevelChunk chunk)) return;
+        org.kylebeep.legacyconnector.core.network.LightRecheck.written(chunk.getLevel(), new net.minecraft.core.BlockPos(wx(x), y, wz(z)), value);
     }
 
     public TileEntity getTileEntityUnsafe(int x, int y, int z) {
@@ -726,6 +736,7 @@ public class Chunk {
         return worldObj.canBlockSeeTheSky(wx(x), y, wz(z));
     }
 
+    /** Nothing to compute: every write into the chunk already updates heights, sky light sources and light of the modern chunk ({@code RawStorageWrites} for sections). */
     public void generateSkylightMap() {
     }
 
@@ -772,7 +783,7 @@ public class Chunk {
         hasEntities = true;
         int section = (int) Math.floor(legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$posY(entity) / 16.0D);
         entityLists[Math.max(0, Math.min(entityLists.length - 1, section))].add(entity);
-        if (mcc$blocks == null && modern != null && worldObj != null) worldObj.spawnEntityInWorld(entity);
+        if (mcc$blocks == null && modern != null && worldObj != null) worldObj.mcc$addWithoutEvent(entity);
     }
 
     public int getSavedLightValue(legacyconnector.v1_7_10.net.minecraft.world.EnumSkyBlock type, int x, int y, int z) {
@@ -780,7 +791,7 @@ public class Chunk {
     }
 
     public boolean setBlockIDWithMetadata(int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.block.Block block, int meta) {
-        return worldObj.setBlock(wx(x), y, wz(z), block, meta, 2);
+        return func_150807_a(x, y, z, block, meta);
     }
 
     public void setBlockTileEntityInChunk(int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity tile) {

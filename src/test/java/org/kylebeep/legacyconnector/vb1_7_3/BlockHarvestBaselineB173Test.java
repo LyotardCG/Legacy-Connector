@@ -20,6 +20,9 @@ class BlockHarvestBaselineB173Test {
             ((RecordingWorld)world).events.add("drop");drops++;this.x=x;this.y=y;this.z=z;metadata=meta;this.chance=chance;
         }
     }
+    static class PlainBlock extends Block {
+        private PlainBlock(){super(253,legacyconnector.vb1_7_3.net.minecraft.block.material.Material.STONE);}
+    }
     static class DelegatingBlock extends DropBlock {
         @Override public void afterBreak(World world,PlayerEntity player,int x,int y,int z,int meta){super.afterBreak(world,player,x,y,z,meta);}
     }
@@ -54,5 +57,13 @@ class BlockHarvestBaselineB173Test {
         Class<?>[] signature={World.class,PlayerEntity.class,int.class,int.class,int.class,int.class};
         assertEquals(true,detection.invoke(null,block,"afterBreak",signature));
         assertEquals(false,detection.invoke(null,block(DropBlock.class),"afterBreak",signature));
+        Class<?>[] drops={World.class,int.class,int.class,int.class,int.class,float.class};
+        assertEquals(true,detection.invoke(null,block(DropBlock.class),"dropStacks",drops));
+        assertEquals(false,detection.invoke(null,blank(PlainBlock.class),"dropStacks",drops));
+    }
+    @Test void aBlocksOwnDropsAreCollectedAndNestedCollectionsStayApart(){
+        var world=new RecordingWorld();var outer=new ArrayList<Integer>();
+        var got=World.mcc$collectDrops(()->outer.add(World.mcc$collectDrops(()->world.mcc$dropStack(0,0,0,null)).size()));
+        assertEquals(List.of(0),outer);assertTrue(got.isEmpty());
     }
 }

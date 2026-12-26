@@ -12,6 +12,7 @@ public class BlockFire extends legacyconnector.v1_7_10.net.minecraft.block.Block
 
     protected BlockFire(legacyconnector.v1_7_10.net.minecraft.block.material.Material material) {
         super(material);
+        setTickRandomly(true);
     }
 
     protected BlockFire() {
@@ -131,6 +132,68 @@ public class BlockFire extends legacyconnector.v1_7_10.net.minecraft.block.Block
     /** 1.7.10's id-keyed {@code func_149842_a(blockId, encouragement, flammability)}: the same as {@link #setFireInfo} for the block with that id. */
     public void func_149842_a(int blockId, int encouragement, int flammability) {
         setFireInfo(Block.getBlockById(blockId), encouragement, flammability);
+    }
+
+    /**
+     * Phantom fields: 1.2.5 and 1.4.7 {@code chanceToEncourageFire} and {@code abilityToCatchFire}, the fire odds by block id (mods reach them by
+     * field position or name). Reading builds the array from the odds the game uses now; writing an array sets the odds of every block whose
+     * entry differs, in this table and in the modern fire block (so a mod that zeroes both arrays to stop fire spreading, and puts the saved
+     * copies back later, does that).
+     */
+    @Deprecated
+    private int[] chanceToEncourageFire;
+    @Deprecated
+    private int[] abilityToCatchFire;
+
+    public static int[] mcc$get$chanceToEncourageFire(BlockFire self) {
+        return mcc$oddsArray(0);
+    }
+
+    public static void mcc$set$chanceToEncourageFire(BlockFire self, int[] odds) {
+        mcc$applyOdds(self, odds, 0);
+    }
+
+    public static int[] mcc$get$abilityToCatchFire(BlockFire self) {
+        return mcc$oddsArray(1);
+    }
+
+    public static void mcc$set$abilityToCatchFire(BlockFire self, int[] odds) {
+        mcc$applyOdds(self, odds, 1);
+    }
+
+    /** {encouragement, flammability} of the block with that legacy id, or null for an empty id. */
+    private static int[] mcc$odds(int id) {
+        legacyconnector.v1_7_10.net.minecraft.block.Block block = Block.getBlockById(id);
+        net.minecraft.world.level.block.Block modern = block == null ? null : org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.modernBlock(block);
+        if (modern == null || modern == net.minecraft.world.level.block.Blocks.AIR) return null;
+        int[] info = FIRE_INFO.get(block);
+        if (info != null) return info.clone();
+        var state = modern.defaultBlockState();
+        var level = net.minecraft.world.level.EmptyBlockGetter.INSTANCE;
+        return new int[] {state.getFireSpreadSpeed(level, net.minecraft.core.BlockPos.ZERO, net.minecraft.core.Direction.UP),
+                state.getFlammability(level, net.minecraft.core.BlockPos.ZERO, net.minecraft.core.Direction.UP)};
+    }
+
+    private static int[] mcc$oddsArray(int which) {
+        int[] out = new int[legacyconnector.v1_6_4.net.minecraft.util.Ids.blockTableSize()];
+        for (int id = 1; id < out.length; id++) {
+            int[] odds = mcc$odds(id);
+            if (odds != null) out[id] = odds[which];
+        }
+        return out;
+    }
+
+    private static void mcc$applyOdds(BlockFire self, int[] array, int which) {
+        if (array == null) return;
+        var fire = (net.minecraft.world.level.block.FireBlock) net.minecraft.world.level.block.Blocks.FIRE;
+        for (int id = 1; id < array.length; id++) {
+            int[] odds = mcc$odds(id);
+            if (odds == null || odds[which] == array[id]) continue;
+            odds[which] = array[id];
+            legacyconnector.v1_7_10.net.minecraft.block.Block block = Block.getBlockById(id);
+            self.setFireInfo(block, odds[0], odds[1]);
+            fire.setFlammable(org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.modernBlock(block), odds[0], odds[1]);
+        }
     }
 
     public int getEncouragement(legacyconnector.v1_7_10.net.minecraft.block.Block block) {

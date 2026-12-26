@@ -24,4 +24,10 @@ public final class EntityPlayer {
     public static void mcc$set$playerCloakUrl(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer self, String url) {
         legacyconnector.v1_6_4.facade.net.minecraft.entity.Entity.mcc$set$cloakUrl(self, url);
     }
+
+    /** 1.0 to 1.2.5 {@code getCurrentPlayerStrVsBlock(block)}. */
+    public static float getCurrentPlayerStrVsBlock(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer self,
+            legacyconnector.v1_7_10.net.minecraft.block.Block block) {
+        return self.mcc$breakSpeed(block, 0);
+    }
 }

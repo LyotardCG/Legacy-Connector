@@ -61,12 +61,16 @@ public final class Pathing1165 {
     }
 
     /**
-     * {@code super.evaluateBlockPathType(level, canOpenDoors, canEnterDoors, pos, type)} (1.16 to 1.18; 1.19 dropped the door flags, the evaluator's own ones
-     * that the 1.16 caller passed): the door and rail adjustment, as the 1.20.1 three-argument form ({@code FacadeCompat.evaluateBlockPathType}).
+     * {@code super.evaluateBlockPathType(level, canOpenDoors, canEnterDoors, pos, type)}: the body of 1.16.5 to 1.19.2, with the flags it is given. 1.20.1
+     * read the evaluator's own flags and no longer took leaves for a blocked block ({@code FacadeCompat.evaluateBlockPathType}).
      */
     public static PathType evaluateBlockPathType(net.minecraft.world.level.pathfinder.WalkNodeEvaluator evaluator, BlockGetter level, boolean canOpenDoors,
             boolean canEnterDoors, BlockPos pos, PathType type) {
-        return org.kylebeep.legacyconnector.v1_20_1.migrate.FacadeCompat.evaluateBlockPathType(evaluator, level, pos, type);
+        if (type == PathType.DOOR_WOOD_CLOSED && canOpenDoors && canEnterDoors) type = PathType.WALKABLE_DOOR;
+        if (type == PathType.DOOR_OPEN && !canEnterDoors) type = PathType.BLOCKED;
+        if (type == PathType.RAIL && !(level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.BaseRailBlock)
+                && !(level.getBlockState(pos.below()).getBlock() instanceof net.minecraft.world.level.block.BaseRailBlock)) type = PathType.UNPASSABLE_RAIL;
+        return type == PathType.LEAVES ? PathType.BLOCKED : type;
     }
 
     // ------------------------------------------------------------------ mobs and navigation

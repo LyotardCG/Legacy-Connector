@@ -38,6 +38,14 @@ public class BlockFluidClassic extends BlockFluidBase {
         return quantaRemaining;
     }
 
+    /** The fuller the block, the brighter: a source gives 7/8 of the fluid's light. */
+    @Override
+    public int getLightValue(IBlockAccess world, int x, int y, int z) {
+        if (maxScaledLight == 0) return super.getLightValue(world, x, y, z);
+        int data = quantaPerBlock - world.getBlockMetadata(x, y, z) - 1;
+        return (int) (data / quantaPerBlockFloat * maxScaledLight);
+    }
+
     @Override
     public boolean canCollideCheck(int meta, boolean fullHit) {
         return fullHit && meta == 0;

@@ -51,8 +51,8 @@ public class ItemFishingRod extends Item {
 
     @Override
     public void registerIcons(IIconRegister register) {
-        itemIcon = register.registerIcon(getIconString() + "_uncast");
-        theIcon = register.registerIcon(getIconString() + "_cast");
+        itemIcon = register.registerIcon(org.kylebeep.legacyconnector.v1_7_10.Assets1710.partIcon(this, getIconString(), "_uncast", getIconString()));
+        theIcon = register.registerIcon(org.kylebeep.legacyconnector.v1_7_10.Assets1710.partIcon(this, getIconString(), "_cast", "fishing_rod_cast"));
     }
 
     /** The cast rod's icon. */

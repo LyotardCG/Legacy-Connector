@@ -33,6 +33,12 @@ public class GuiBossOverlay extends Gui {
         return out;
     }
 
+    /** Draws the bars at the top of the screen, as the game's HUD does. */
+    public void renderBossHealth() {
+        var gui = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.gui();
+        if (gui != null) modern().render(gui);
+    }
+
     public boolean shouldPlayEndBossMusic() {
         return modern().shouldPlayMusic();
     }

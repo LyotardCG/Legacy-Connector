@@ -36,22 +36,33 @@ public class EntityZombieHorse extends AbstractHorse {
 
     @Override
     protected SoundEvent getAmbientSound() {
+        if (mcc$hosted()) super.getAmbientSound();
         return legacy(SoundEvents.ZOMBIE_HORSE_AMBIENT);
     }
 
     @Override
     protected SoundEvent getHurtSound(DamageSource source) {
+        if (mcc$hosted()) super.getHurtSound(source);
         return legacy(SoundEvents.ZOMBIE_HORSE_HURT);
     }
 
     @Override
     protected SoundEvent getDeathSound() {
+        if (mcc$hosted()) super.getDeathSound();
         return legacy(SoundEvents.ZOMBIE_HORSE_DEATH);
     }
 
     @Override
-    public legacyconnector.v1_12_2.net.minecraft.entity.EntityAgeable createChild(legacyconnector.v1_12_2.net.minecraft.entity.EntityAgeable ageable) {
-        return new EntityZombieHorse(mcc$get$world(this));
+    protected void applyEntityAttributes() {
+        super.applyEntityAttributes();
+        getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH).setBaseValue(15.0D);
+        getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED).setBaseValue(0.20000000298023224D);
+        getEntityAttribute(JUMP_STRENGTH).setBaseValue(getModifiedJumpStrength());
+    }
+
+    @Override
+    public boolean processInteract(EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.util.EnumHand hand) {
+        return mcc$hosted() ? mcc$undeadInteract(player, hand) : super.processInteract(player, hand);
     }
 
     @Override

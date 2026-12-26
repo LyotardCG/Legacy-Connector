@@ -82,4 +82,9 @@ public abstract class EffectRenderer1182 implements IClientMobEffectExtensions {
     private static final class HudComponent extends LegacyGuiComponent {
         static final HudComponent INSTANCE = new HudComponent();
     }
+
+    /** Forge 37 to 40 {@code ForgeHooksClient.shouldRender(effect)}: whether the inventory lists it, asked of the effect's own renderer. */
+    public static boolean listed(MobEffectInstance effect) {
+        return IClientMobEffectExtensions.of(effect).isVisibleInInventory(effect);
+    }
 }

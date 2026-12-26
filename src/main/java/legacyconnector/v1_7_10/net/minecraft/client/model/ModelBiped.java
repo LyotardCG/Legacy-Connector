@@ -109,6 +109,7 @@ public class ModelBiped extends ModelBase {
             mcc$vanillaAngles(limbSwing, limbSwingAmount, age, headYaw, headPitch, scale, entity);
             mcc$seedModernPose();
             if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_POST.active()) org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_POST.fire(this, entity, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale);
+            mcc$seedModernPose();
             return;
         }
         // without the hook list (no 1.7.10 client jar to read the coremods against), Fisk's Heroes' pose hooks are called directly
@@ -117,12 +118,15 @@ public class ModelBiped extends ModelBase {
         mcc$vanillaAngles(limbSwing, limbSwingAmount, age, headYaw, headPitch, scale, entity);
         mcc$seedModernPose();
         if (heroPoses) org.kylebeep.legacyconnector.v1_7_10.compat.fiskheroes.FiskHeroesHooks.setRotationAngles(this, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale, entity);
+        mcc$seedModernPose();
     }
 
     /**
      * While armor is drawn on a wearer the six main parts take the wearer's modern pose (LegacyArmorPose draws them so), but a model that
      * copies the main parts' fields onto parts of its own after posing (Fisk's multi-layer suit: {@code sync()} copies rotation points and angles
      * onto the second-layer parts) would copy the legacy pose: arms through the suit, no crouch. The fields hold the modern pose from here on.
+     * Called before the coremods' end hooks, which read the fields, and again after them: the wearer's modern pose already holds what those hooks do
+     * (LegacyPlayerPose), so a hook that adds to the angles moved the copied parts twice as far as the main ones.
      */
     private void mcc$seedModernPose() {
         if (org.kylebeep.legacyconnector.client.LegacyArmorPose.modernOf(bipedHead) == null) return;
@@ -140,15 +144,18 @@ public class ModelBiped extends ModelBase {
         bipedHeadwear.rotateAngleZ = bipedHead.rotateAngleZ;
     }
 
-    private static void mcc$seed(ModelRenderer part) {
+    private void mcc$seed(ModelRenderer part) {
         var modern = org.kylebeep.legacyconnector.client.LegacyArmorPose.modernOf(part);
         if (modern == null) return;
-        part.rotationPointX = modern.x;
+        // head, body and legs keep the model's own sideways place, which LegacyArmorPose.transform adds
+        if (part == bipedRightArm || part == bipedLeftArm) part.rotationPointX = modern.x;
         part.rotationPointY = modern.y;
         part.rotationPointZ = modern.z;
         part.rotateAngleX = modern.xRot;
         part.rotateAngleY = modern.yRot;
         part.rotateAngleZ = modern.zRot;
+        org.kylebeep.legacyconnector.client.LegacyArmorPose.posed(part, !org.kylebeep.legacyconnector.client.LegacyArmorPose.atOrigin(part.rotationPointX,
+                part.rotationPointY, part.rotationPointZ, part.rotateAngleX, part.rotateAngleY, part.rotateAngleZ));
     }
 
     /** The vanilla pose alone, without the hooks coremods put around {@link #setRotationAngles}. */

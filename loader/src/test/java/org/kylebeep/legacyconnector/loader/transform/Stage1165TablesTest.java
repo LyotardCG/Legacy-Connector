@@ -73,6 +73,7 @@ class Stage1165TablesTest {
         Mc1201Tables t = Mc1201Tables.forSource("1.16.5");
         String options = "org/kylebeep/legacyconnector/v1_16_5/client/Options1165";
         assertEquals(options, t.calls.get("net/minecraft/client/Options.$get$renderDistance()I").helper());
+        assertEquals("setLocationFromBoundingbox", t.calls.get("net/minecraft/world/entity/Entity.setLocationFromBoundingbox()V").helperName());
         assertEquals("setFov", t.calls.get("net/minecraft/client/Options.$set$fov(D)V").helperName());
         assertEquals("withUnderlined", t.calls.get("net/minecraft/network/chat/Style.setUnderlined(Ljava/lang/Boolean;)Lnet/minecraft/network/chat/Style;").helperName());
         assertEquals("=args", t.calls.get("net/minecraft/world/entity/ai/goal/TemptGoal.<init>(Lnet/minecraft/world/entity/PathfinderMob;DZLnet/minecraft/world/item/crafting/Ingredient;)V").helper());

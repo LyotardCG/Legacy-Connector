@@ -1,0 +1,9 @@
+# Overrides of library methods (not Fabric API) whose shape changed; same format as mc-bridges.tsv.
+# Cardinal Components 6: reading, writing and copying a component got the registry lookup, the sync packets a buffer with registries
+org/ladysnake/cca/api/v3/component/Component	readFromNbt	(Lnet/minecraft/nbt/CompoundTag;)V	readFromNbt	(Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderLookup$Provider;)V	-	-	1
+org/ladysnake/cca/api/v3/component/Component	writeToNbt	(Lnet/minecraft/nbt/CompoundTag;)V	writeToNbt	(Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderLookup$Provider;)V	-	-	1
+org/ladysnake/cca/api/v3/component/CopyableComponent	copyFrom	(Lorg/ladysnake/cca/api/v3/component/Component;)V	copyFrom	(Lorg/ladysnake/cca/api/v3/component/Component;Lnet/minecraft/core/HolderLookup$Provider;)V	-	-	1
+org/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent	writeSyncPacket	(Lnet/minecraft/network/FriendlyByteBuf;Lnet/minecraft/server/level/ServerPlayer;)V	writeSyncPacket	(Lnet/minecraft/network/RegistryFriendlyByteBuf;Lnet/minecraft/server/level/ServerPlayer;)V	-	-	-
+org/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent	applySyncPacket	(Lnet/minecraft/network/FriendlyByteBuf;)V	applySyncPacket	(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V	-	-	-
+org/ladysnake/cca/api/v3/component/sync/ComponentPacketWriter	writeSyncPacket	(Lnet/minecraft/network/FriendlyByteBuf;Lnet/minecraft/server/level/ServerPlayer;)V	writeSyncPacket	(Lnet/minecraft/network/RegistryFriendlyByteBuf;Lnet/minecraft/server/level/ServerPlayer;)V	-	-	-
+org/ladysnake/cca/api/v3/entity/RespawnCopyStrategy	copyForRespawn	(Lorg/ladysnake/cca/api/v3/component/Component;Lorg/ladysnake/cca/api/v3/component/Component;ZZZ)V	copyForRespawn	(Lorg/ladysnake/cca/api/v3/component/Component;Lorg/ladysnake/cca/api/v3/component/Component;Lnet/minecraft/core/HolderLookup$Provider;ZZZ)V	0,1,3,4,5	-	2

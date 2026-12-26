@@ -21,4 +21,14 @@ class VanillaEntityClass1122Test {
         assertNotNull(arrow.getConstructor(legacyconnector.v1_12_2.net.minecraft.world.World.class));
         assertNull(Registries1122.vanillaEntityClassByName("monster.EntityMob"));
     }
+
+    /** Thaumcraft 6 gives the mobs their aspects by these names, and mods build "entity.NAME.name" from them. */
+    @Test void entriesAreNamedAsIn112() throws Exception {
+        assertEquals("Zombie", Registries1122.vanillaEntityName("zombie"));
+        assertEquals("LavaSlime", Registries1122.vanillaEntityName("magma_cube"));
+        assertEquals("PigZombie", Registries1122.vanillaEntityName("zombie_pigman"));
+        assertEquals("EvocationIllager", Registries1122.vanillaEntityName("evocation_illager"));
+        assertEquals("Ozelot", Registries1122.vanillaEntityName("ocelot"));
+        assertEquals("fox", Registries1122.vanillaEntityName("fox"), "a mob 1.12 did not have");
+    }
 }

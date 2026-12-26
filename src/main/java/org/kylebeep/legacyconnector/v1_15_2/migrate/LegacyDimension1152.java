@@ -16,8 +16,8 @@ import net.minecraft.world.phys.Vec3;
  * {@link DimensionType} and dropped the class. {@code world.getDimension()} answers a {@link View} of the level ({@link Dims1152#dimension}), which
  * reads the rules from the level's 1.21.1 dimension type.
  *
- * <p>A mod's own subclass (a 1.15 custom dimension) still links and can be constructed, but 1.21.1 never asks it for anything: 1.15 dimensions were
- * created by {@code ModDimension} factories, which 1.21.1's data-driven dimensions have no place for (see docs/wiki/Legacy-1.15.2.md, limits).
+ * <p>A mod's own subclass is made by its {@code ModDimension} for the level of its dimension ({@link #ofMod}); the dimension's type, generator and
+ * client effects come from it ({@code v1_15_2/world/ModDimensions1152}).
  */
 public abstract class LegacyDimension1152 {
     /** Vanilla's table (the same in 1.15.2 and 1.21.1), written out so this class's initialiser does not load DimensionType. */
@@ -30,7 +30,10 @@ public abstract class LegacyDimension1152 {
     protected final float[] brightnessRamp = new float[16];
     private final float[] sunriseCol = new float[4];
 
+    private final float ambient;
+
     protected LegacyDimension1152(Level level, LegacyDimensionType1152 type, float ambient) {
+        this.ambient = ambient;
         this.level = level;
         this.type = type;
         for (int i = 0; i <= 15; i++) {
@@ -38,6 +41,26 @@ public abstract class LegacyDimension1152 {
             float f1 = f / (4.0F - 3.0F * f);
             brightnessRamp[i] = net.minecraft.util.Mth.lerp(ambient, f1, 1.0F);
         }
+    }
+
+    /** 1.14.4's constructor: a dimension brighter than the overworld fills {@link #brightnessRamp} in {@link #updateLightRamp} instead of naming its light. */
+    protected LegacyDimension1152(Level level, LegacyDimensionType1152 type) {
+        this(level, type, 0.0F);
+        updateLightRamp();
+    }
+
+    /** 1.14.4's hook of the constructor (the ramp of a dimension without ambient light is there already). */
+    protected void updateLightRamp() {}
+
+    /** The light a place without any has: the constructor's last argument, or what a 1.14.4 dimension put at the ramp's start. */
+    public final float ambientLight() {
+        return Math.max(ambient, brightnessRamp[0]);
+    }
+
+    /** 1.15's day time of the overworld (0 at noon). */
+    public static float overworldTimeOfDay(long dayTime) {
+        double d = net.minecraft.util.Mth.frac(dayTime / 24000.0D - 0.25D);
+        return (float) (d * 2.0D + (0.5D - Math.cos(d * Math.PI) / 2.0D)) / 3.0F;
     }
 
     public LegacyDimensionType1152 getType() {
@@ -96,6 +119,15 @@ public abstract class LegacyDimension1152 {
         return brightnessRamp[Math.max(0, Math.min(15, light))];
     }
 
+    public float[] getBrightnessRamp() {
+        return brightnessRamp;
+    }
+
+    /** Forge's {@code canSleepAt}: a bed works where the dimension type says so, elsewhere it explodes. */
+    public SleepResult1152 canSleepAt(Player player, BlockPos pos) {
+        return level == null || level.dimensionType().bedWorks() ? SleepResult1152.ALLOW : SleepResult1152.BED_EXPLODES;
+    }
+
     public WorldBorder createWorldBorder() {
         return new WorldBorder();
     }
@@ -142,6 +174,24 @@ public abstract class LegacyDimension1152 {
         return MOON_BRIGHTNESS_PER_PHASE[getMoonPhase(time)];
     }
 
+    // Forge 28 (1.14.4) only: the light and colours of the sky, the level's own values unless a dimension overrides them (Forge 31 dropped these)
+
+    public float getSunBrightness(float partialTicks) {
+        return org.kylebeep.legacyconnector.v1_14_4.migrate.Env1144.skyBrightness(level, partialTicks);
+    }
+
+    public Vec3 getSkyColor(BlockPos cameraPos, float partialTicks) {
+        return org.kylebeep.legacyconnector.v1_14_4.migrate.Env1144.skyColorBody(level, cameraPos, partialTicks);
+    }
+
+    public Vec3 getCloudColor(float partialTicks) {
+        return org.kylebeep.legacyconnector.v1_14_4.migrate.Env1144.cloudColorBody(level, partialTicks);
+    }
+
+    public float getStarBrightness(float partialTicks) {
+        return org.kylebeep.legacyconnector.v1_14_4.migrate.Env1144.starBrightnessBody(level, partialTicks);
+    }
+
     public long getSeed() {
         return level instanceof net.minecraft.server.level.ServerLevel s ? s.getSeed() : 0L;
     }
@@ -179,7 +229,42 @@ public abstract class LegacyDimension1152 {
     }
 
     public int getSeaLevel() {
-        return level != null ? level.getSeaLevel() : 63;
+        return 63;
+    }
+
+    private org.kylebeep.legacyconnector.v1_15_2.world.LegacyRenderHandler1152 skyRenderer;
+    private org.kylebeep.legacyconnector.v1_15_2.world.LegacyRenderHandler1152 cloudRenderer;
+
+    /** Forge 1.15: what draws the sky instead of the game, null: the game. */
+    public org.kylebeep.legacyconnector.v1_15_2.world.LegacyRenderHandler1152 getSkyRenderer() {
+        return skyRenderer;
+    }
+
+    public void setSkyRenderer(org.kylebeep.legacyconnector.v1_15_2.world.LegacyRenderHandler1152 handler) {
+        this.skyRenderer = handler;
+        if (level != null && level.isClientSide) org.kylebeep.legacyconnector.v1_15_2.world.RenderHandlers1152.changed(this);
+    }
+
+    public org.kylebeep.legacyconnector.v1_15_2.world.LegacyRenderHandler1152 getCloudRenderer() {
+        return cloudRenderer;
+    }
+
+    public void setCloudRenderer(org.kylebeep.legacyconnector.v1_15_2.world.LegacyRenderHandler1152 handler) {
+        this.cloudRenderer = handler;
+        if (level != null && level.isClientSide) org.kylebeep.legacyconnector.v1_15_2.world.RenderHandlers1152.changed(this);
+    }
+
+    /** Forge 1.15: a player entered the level, or left it. */
+    public void onPlayerAdded(net.minecraft.server.level.ServerPlayer player) {}
+
+    public void onPlayerRemoved(net.minecraft.server.level.ServerPlayer player) {}
+
+    public boolean canDoLightning(net.minecraft.world.level.chunk.LevelChunk chunk) {
+        return true;
+    }
+
+    public boolean canDoRainSnowIce(net.minecraft.world.level.chunk.LevelChunk chunk) {
+        return true;
     }
 
     public double getHorizonHeight() {
@@ -201,16 +286,61 @@ public abstract class LegacyDimension1152 {
 
     // ------------------------------------------------------------------ the dimension of a 1.21.1 level
 
-    private static final Map<Level, View> VIEWS = java.util.Collections.synchronizedMap(new WeakHashMap<>());
+    /** Implemented (by a mixin) by levels: the dimension refers to its level, so a weak map kept every level of the session alive. */
+    public interface Holder {
+        LegacyDimension1152 legacyconnector$dimension();
+
+        void legacyconnector$dimension(LegacyDimension1152 dimension);
+    }
+
+    /** Where the layer's mixins are absent (unit tests). */
+    private static final Map<Level, LegacyDimension1152> WITHOUT_MIXIN = java.util.Collections.synchronizedMap(new WeakHashMap<>());
+
+    private static LegacyDimension1152 known(Level level) {
+        return level instanceof Holder h ? h.legacyconnector$dimension() : WITHOUT_MIXIN.get(level);
+    }
+
+    private static void keep(Level level, LegacyDimension1152 dimension) {
+        if (level instanceof Holder h) h.legacyconnector$dimension(dimension);
+        else WITHOUT_MIXIN.put(level, dimension);
+    }
+
+    /** The mod's own {@code Dimension} of a level of its dimension (made once per level), or null for any other level. */
+    public static LegacyDimension1152 ofMod(Level level) {
+        if (level == null || !LegacyDimensionType1152.anyOfMods()) return null;
+        LegacyDimension1152 known = known(level);
+        if (known != null && known.getType().getModType() != null) return known;
+        LegacyDimensionType1152 type = LegacyDimensionType1152.of(level);
+        if (type.getModType() == null) return null;
+        LegacyDimension1152 made = null;
+        try {
+            made = type.make(level);
+        } catch (RuntimeException | LinkageError e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/1.15.2").error("A 1.15 mod could not make its dimension {}", type.getRegistryName(), e);
+        }
+        if (made == null) made = new View(level, type);
+        keep(level, made);
+        return made;
+    }
 
     /** The {@code Dimension} of a level: its 1.21.1 dimension type answers the rules. */
     static LegacyDimension1152 viewOf(Level level) {
-        return VIEWS.computeIfAbsent(level, l -> {
-            if (l.dimension() == Level.NETHER) return new Nether(l, LegacyDimensionType1152.NETHER);
-            if (l.dimension() == Level.END) return new End(l, LegacyDimensionType1152.THE_END);
-            if (l.dimension() == Level.OVERWORLD) return new Overworld(l, LegacyDimensionType1152.OVERWORLD);
-            return new View(l, LegacyDimensionType1152.of(l));
-        });
+        LegacyDimension1152 own = ofMod(level);
+        if (own != null) return own;
+        LegacyDimension1152 view = known(level);
+        if (view != null) return view;
+        synchronized (WITHOUT_MIXIN) {
+            view = known(level);
+            if (view == null) keep(level, view = view(level));
+        }
+        return view;
+    }
+
+    private static View view(Level l) {
+        if (l.dimension() == Level.NETHER) return new Nether(l, LegacyDimensionType1152.NETHER);
+        if (l.dimension() == Level.END) return new End(l, LegacyDimensionType1152.THE_END);
+        if (l.dimension() == Level.OVERWORLD) return new Overworld(l, LegacyDimensionType1152.OVERWORLD);
+        return new View(l, LegacyDimensionType1152.of(l));
     }
 
     /** {@code world.getDimension()} of a 1.21.1 level. The three vanilla dimensions get their 1.15 subclass, so {@code instanceof} tests hold. */
@@ -223,7 +353,8 @@ public abstract class LegacyDimension1152 {
 
         @Override
         public ChunkGenerator createRandomLevelGenerator() {
-            return level instanceof net.minecraft.server.level.ServerLevel s ? s.getChunkSource().getGenerator() : null;
+            // a level under construction has no chunk source yet
+            return level instanceof net.minecraft.server.level.ServerLevel s && s.getChunkSource() != null ? s.getChunkSource().getGenerator() : null;
         }
 
         @Override
@@ -234,6 +365,11 @@ public abstract class LegacyDimension1152 {
         @Override
         public BlockPos getValidSpawnPosition(int x, int z, boolean checkValid) {
             return null;
+        }
+
+        @Override
+        public int getSeaLevel() {
+            return level.getSeaLevel();
         }
 
         @Override
@@ -294,8 +430,16 @@ public abstract class LegacyDimension1152 {
 
     /** 1.15's {@code end.TheEndDimension}. */
     public static class End extends View {
+        protected net.minecraft.world.level.dimension.end.EndDragonFight dragonFight;
+
         public End(Level level, LegacyDimensionType1152 type) {
             super(level, type);
+            this.dragonFight = level instanceof net.minecraft.server.level.ServerLevel l ? l.getDragonFight() : null;
+        }
+
+        /** The end's fight of this level, or null (a client, or an end without one). */
+        public net.minecraft.world.level.dimension.end.EndDragonFight getDragonFight() {
+            return dragonFight != null || !(level instanceof net.minecraft.server.level.ServerLevel l) ? dragonFight : l.getDragonFight();
         }
     }
 }

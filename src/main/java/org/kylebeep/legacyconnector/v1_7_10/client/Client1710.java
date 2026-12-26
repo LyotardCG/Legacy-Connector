@@ -21,6 +21,7 @@ public final class Client1710 {
         modBus.addListener(LegacyDepthMaskShader::register);
         modBus.addListener(LegacySkyFogShader::register);
         org.kylebeep.legacyconnector.core.glsl.FixedFunctionPrograms.install(modBus);
+        org.kylebeep.legacyconnector.core.client.SuffixedSprites.install(modBus);
         // an older mod's GLSL reads its own glFog parameters as gl_Fog (the frame's fog where it set none)
         org.kylebeep.legacyconnector.core.glsl.LegacyGlFog.source(false, () -> {
             LegacyFog.WorldFog own = LegacyFog.worldFog();
@@ -64,6 +65,7 @@ public final class Client1710 {
         LegacyParticles.register();
         LegacyMusic.register();
         // shortcut: dev self test not ported to Forge 1.20.1
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((org.kylebeep.legacyconnector.forge.compat.event.TickEvents.RenderFrameEvent.Pre e) -> LegacySoundSources.frame());
         if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.any()) { // development aid: the hook mixins inject with require = 0, so a miss is silent
             int[] ticks = {0};
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((org.kylebeep.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent.Post e) -> {
@@ -92,6 +94,12 @@ public final class Client1710 {
             org.kylebeep.legacyconnector.v1_7_10.Assets1710.postStitched();
         });
         RegisterClientExtensionsEvent.install(modBus);
+        // after the game's own listeners (the models are the new ones then): answers taken from the packs before are asked again
+        modBus.addListener((net.minecraftforge.client.event.RegisterClientReloadListenersEvent e) -> e.registerReloadListener(
+                (net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager -> {
+                    VanillaModelIcons.clear();
+                    ClasspathTextures.reloaded();
+                }));
         modBus.addListener(Client1710::onRegisterExtensions);
         modBus.addListener(Client1710::onRegisterItemColors);
         modBus.addListener(Client1710::onRegisterBlockColors);
@@ -214,14 +222,17 @@ public final class Client1710 {
             try {
                 boolean tintedBlock = item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock ib && ib.mcc$block() != null
                         && org.kylebeep.legacyconnector.v1_7_10.Assets1710.tinted(ib.mcc$block());
-                if (!tintedBlock && !org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.overrides(item, "getColorFromItemStack",
+                boolean colouredArmour = item instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemArmor armour && armour.mcc$coloured();
+                if (!tintedBlock && !colouredArmour && !org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.overrides(item, "getColorFromItemStack",
                         legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class, int.class)) continue;
             } catch (RuntimeException | LinkageError e) {
                 continue;
             }
             event.register((stack, tint) -> {
                 try {
-                    return 0xFF000000 | item.getColorFromItemStack(legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(stack), tint);
+                    var view = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(stack);
+                    var tinting = blockTint(item);
+                    return 0xFF000000 | (tinting != null ? tinting.getRenderColor(view.getItemDamage()) : item.getColorFromItemStack(view, tint));
                 } catch (RuntimeException | LinkageError e) {
                     // a failing colour answers white: say so once per item class, or a whole mod's items silently lose their tint
                     if (TINT_FAILED.add(item.getClass().getName())) {
@@ -231,6 +242,17 @@ public final class Client1710 {
                 }
             }, item.mcc$variants.values().toArray(new net.minecraft.world.item.Item[0]));
         }
+    }
+
+    /**
+     * The block whose render colour an item drawn as a 3D block takes, or null when the item's own colour counts. 1.2.5 to 1.7.10
+     * ({@code RenderBlocks.renderBlockAsItem}) set the colour of {@code Block.getRenderColor} right before drawing the block, over what
+     * {@code getColorFromItemStack} had set; that one is seen on flat icons only. Vanilla's grass block was the exception.
+     */
+    private static legacyconnector.v1_7_10.net.minecraft.block.Block blockTint(Item item) {
+        if (!(item instanceof ItemBlock ib) || ib.getSpriteNumber() != 0) return null;
+        var block = ib.mcc$block();
+        return block != null && block != legacyconnector.v1_7_10.net.minecraft.init.Blocks.grass && org.kylebeep.legacyconnector.v1_7_10.Assets1710.inventory3d(block) ? block : null;
     }
 
     private static void onRegisterExtensions(RegisterClientExtensionsEvent event) {
@@ -246,6 +268,19 @@ public final class Client1710 {
                 if (renderer == null) renderer = new LegacyChestItemRenderer();
                 return renderer;
             }
+
+            // Forge's Item.getFontRenderer: the tooltip and stack count in the item's own font
+            @Override
+            public net.minecraft.client.gui.Font getFont(net.minecraft.world.item.ItemStack stack, FontContext context) {
+                return LegacyFont1710.forItem(stack);
+            }
+
+            // Forge's Item.renderHelmetOverlay: what a worn helmet draws over the view (gas masks, goggles)
+            @Override
+            public void renderHelmetOverlay(net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player,
+                    net.minecraft.client.gui.GuiGraphics graphics, net.minecraft.client.DeltaTracker partial) {
+                HudEvents1710.helmetOverlay(stack, graphics, partial.getGameTimeDeltaPartialTick(false));
+            }
         };
         IClientItemExtensions custom = new IClientItemExtensions() {
             private BlockEntityWithoutLevelRenderer renderer;
@@ -254,6 +289,19 @@ public final class Client1710 {
             public BlockEntityWithoutLevelRenderer getCustomRenderer() {
                 if (renderer == null) renderer = new LegacyItemRenderer();
                 return renderer;
+            }
+
+            // Forge's Item.getFontRenderer: the tooltip and stack count in the item's own font
+            @Override
+            public net.minecraft.client.gui.Font getFont(net.minecraft.world.item.ItemStack stack, FontContext context) {
+                return LegacyFont1710.forItem(stack);
+            }
+
+            // Forge's Item.renderHelmetOverlay: what a worn helmet draws over the view (gas masks, goggles)
+            @Override
+            public void renderHelmetOverlay(net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player,
+                    net.minecraft.client.gui.GuiGraphics graphics, net.minecraft.client.DeltaTracker partial) {
+                HudEvents1710.helmetOverlay(stack, graphics, partial.getGameTimeDeltaPartialTick(false));
             }
         };
         for (var twin : org.kylebeep.legacyconnector.v1_7_10.bridge.TwinOreItems1710.all()) event.registerItem(custom, twin.item());

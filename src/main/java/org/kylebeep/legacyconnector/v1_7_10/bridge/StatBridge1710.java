@@ -89,4 +89,18 @@ public final class StatBridge1710 {
         Stat<ResourceLocation> modern = modern(stat);
         return modern == null ? -1 : player.getStats().getValue(modern);
     }
+
+    /** On a client of another server: the local player's value as that server last sent it, or -1. */
+    public static int clientValue(java.util.UUID player, StatBase stat) {
+        Stat<ResourceLocation> modern = modern(stat);
+        return modern == null || !net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() ? -1 : Client.value(player, modern);
+    }
+
+    /** Loaded on a client only. */
+    private static final class Client {
+        static int value(java.util.UUID id, Stat<ResourceLocation> stat) {
+            var player = net.minecraft.client.Minecraft.getInstance().player;
+            return player == null || !player.getUUID().equals(id) ? -1 : player.getStats().getValue(stat);
+        }
+    }
 }

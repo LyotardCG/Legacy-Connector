@@ -28,7 +28,7 @@ public final class Convert {
 
     public static Object itemToLegacy(ItemStack modern, LegacyVersion version) {
         return switch (version) {
-            case V1_7_10, V1_4_7, V1_5_2, V1_6_4, V1_2_5, V1_3_2, V1_7_2 -> modern == null ? null : legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(modern);
+            case V1_7_10, V1_4_7, V1_5_2, V1_6_4, V1_2_5, V1_3_2, V1_1, V1_0, V1_7_2 -> modern == null ? null : legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(modern);
             case V1_12_2, V1_11_2, V1_10_2, V1_9_4, V1_8_9 -> standIn1122(modern == null ? ItemStack.EMPTY : modern);
             case V1_20_1 -> modern == null ? ItemStack.EMPTY : modern; // the legacy stack IS the modern one
             case VB1_7_3 -> throw new UnsupportedOperationException("Beta 1.7.3 is not built for Forge 1.20.1"); // shortcut: Beta 1.7.3 is not built for Forge 1.20.1; restore when the Beta module is ported // null for empty, like Beta
@@ -68,7 +68,7 @@ public final class Convert {
 
     public static Optional<Object> blockToLegacy(BlockState state, LegacyVersion version) {
         return Optional.ofNullable(switch (version) {
-            case V1_7_10, V1_4_7, V1_5_2, V1_6_4, V1_2_5, V1_3_2, V1_7_2 -> BlockBridge.legacyBlock(state);
+            case V1_7_10, V1_4_7, V1_5_2, V1_6_4, V1_2_5, V1_3_2, V1_1, V1_0, V1_7_2 -> BlockBridge.legacyBlock(state);
             case V1_12_2, V1_11_2, V1_10_2, V1_9_4, V1_8_9 -> StatesBridge1122.legacyBlock(state);
             case V1_20_1 -> state.getBlock(); // the legacy block IS the modern one
             case VB1_7_3 -> throw new UnsupportedOperationException("Beta 1.7.3 is not built for Forge 1.20.1"); // shortcut: Beta 1.7.3 is not built for Forge 1.20.1; restore when the Beta module is ported
@@ -83,6 +83,8 @@ public final class Convert {
             case V1_6_4:
             case V1_2_5:
             case V1_3_2:
+            case V1_1:
+            case V1_0:
             case V1_7_2:
                 return OptionalInt.of(BlockBridge.legacyMeta(state));
             case V1_20_1:
@@ -143,7 +145,7 @@ public final class Convert {
 
     public static Object worldToLegacy(Level level, LegacyVersion version) {
         return switch (version) {
-            case V1_7_10, V1_4_7, V1_5_2, V1_6_4, V1_2_5, V1_3_2, V1_7_2 -> legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level);
+            case V1_7_10, V1_4_7, V1_5_2, V1_6_4, V1_2_5, V1_3_2, V1_1, V1_0, V1_7_2 -> legacyconnector.v1_7_10.net.minecraft.world.World.mcc$wrap(level);
             case V1_12_2, V1_11_2, V1_10_2, V1_9_4, V1_8_9 -> WorldBridge1122.wrap(level);
             case V1_20_1 -> level; // the legacy level IS the modern one
             case VB1_7_3 -> throw new UnsupportedOperationException("Beta 1.7.3 is not built for Forge 1.20.1"); // shortcut: Beta 1.7.3 is not built for Forge 1.20.1; restore when the Beta module is ported

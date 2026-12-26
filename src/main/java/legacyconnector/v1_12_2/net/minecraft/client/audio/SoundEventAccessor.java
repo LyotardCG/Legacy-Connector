@@ -47,7 +47,9 @@ public class SoundEventAccessor implements ISoundEventAccessor<Sound> {
             }
             return SoundHandler.MISSING_SOUND;
         }
-        return Sound.mcc$of(modern.getSound(net.minecraft.util.RandomSource.create()));
+        var picked = modern.getSound(net.minecraft.util.RandomSource.create());
+        // an event without sounds: mods compare the answer with this constant
+        return picked == net.minecraft.client.sounds.SoundManager.EMPTY_SOUND ? SoundHandler.MISSING_SOUND : Sound.mcc$of(picked);
     }
 
     public ResourceLocation getLocation() {

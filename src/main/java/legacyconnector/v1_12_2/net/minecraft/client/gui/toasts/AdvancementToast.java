@@ -14,7 +14,7 @@ public class AdvancementToast implements IToast {
 
     /** A modern advancement toast as this class (it entered a mod's own toast stack, {@link GuiToast#mcc$install}). */
     public static AdvancementToast mcc$of(net.minecraft.client.gui.components.toasts.AdvancementToast modern) {
-        AdvancementToast t = new AdvancementToast(null);
+        AdvancementToast t = new AdvancementToast(Advancement.mcc$of(modern.advancement));
         t.mcc$modern = modern;
         return t;
     }

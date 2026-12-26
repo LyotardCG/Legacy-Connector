@@ -1,7 +1,6 @@
 package legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes;
 
 import java.util.UUID;
-import net.minecraft.resources.ResourceLocation;
 
 public class AttributeModifier {
     private final double amount;
@@ -9,6 +8,14 @@ public class AttributeModifier {
     private final String name;
     private final UUID id;
     private boolean isSaved = true;
+    /** The id of the game's own modifier this one was read from; put back under another one the game could not take it off again. */
+    private UUID mcc$origin;
+
+    public AttributeModifier mcc$readFrom(UUID origin) {
+        this.mcc$origin = origin;
+        return this;
+    }
+
 
     public AttributeModifier(String name, double amount, int operation) {
         this(UUID.randomUUID(), name, amount, operation);
@@ -75,7 +82,7 @@ public class AttributeModifier {
             case 2 -> net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.MULTIPLY_TOTAL;
             default -> net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION;
         };
-        return new net.minecraft.world.entity.ai.attributes.AttributeModifier(id, name, amount, op);
+        return new net.minecraft.world.entity.ai.attributes.AttributeModifier(mcc$origin != null ? mcc$origin : id, name, amount, op);
     }
 
     public static AttributeModifier mcc$wrap(net.minecraft.world.entity.ai.attributes.AttributeModifier m) {

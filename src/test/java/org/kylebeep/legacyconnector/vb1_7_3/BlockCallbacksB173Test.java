@@ -25,6 +25,7 @@ class BlockCallbacksB173Test {
         @Override public int getBlockMeta(int x,int y,int z){return 3;}
         @Override public Material getMaterial(int x,int y,int z){return Material.STONE;}
         @Override public float method_1782(int x,int y,int z){return 1;}
+        @Override public legacyconnector.vb1_7_3.net.minecraft.world.biome.source.BiomeSource method_1781(){return null;}
         @Override public legacyconnector.vb1_7_3.net.minecraft.block.entity.BlockEntity getBlockEntity(int x,int y,int z){return null;}
     }
     static class Glass extends TranslucentBlock {Glass(){super(254,0,Material.GLASS,false);}}

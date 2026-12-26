@@ -17,6 +17,11 @@ public class NarratorChatListener1165 {
         if (narrator != null) narrator.sayNow(text);
     }
 
+    /** 1.17's and 1.18's form for a component: its text. */
+    public void sayNow(Component text) {
+        sayNow(text.getString());
+    }
+
     public void clear() {
         GameNarrator narrator = Minecraft.getInstance().getNarrator();
         if (narrator != null) narrator.clear();

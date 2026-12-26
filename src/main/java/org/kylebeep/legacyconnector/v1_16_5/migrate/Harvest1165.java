@@ -2,8 +2,7 @@ package org.kylebeep.legacyconnector.v1_16_5.migrate;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -38,6 +37,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.event.EventHooks;
 import org.kylebeep.legacyconnector.core.pack.GeneratedPack;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201;
 
 /**
  * Forge 36's harvest tools and levels (forward stage A1), translated into what 1.17+ uses instead:
@@ -47,6 +47,8 @@ import org.kylebeep.legacyconnector.core.pack.GeneratedPack;
  *       {@code getHarvestTool}/{@code getHarvestLevel} is asked for its default state);</li>
  *   <li>an item's {@code addToolType(ToolType, level)} and a digger's block set become its {@link Tool} component ({@link #legacyTool}): Forge 36's drop
  *       rule per tool type and level, and a digger's speed on its tool types' blocks and its block set;</li>
+ *   <li>an item class's own {@code getHarvestLevel(stack, tool, player, state)} (a tool whose level depends on the stack: a head, a mode, a charge) decides
+ *       at the harvest check ({@link #onHarvestCheck});</li>
  *   <li>the Forge 36 queries ({@code getHarvestTool}, {@code getToolTypes}, {@code getHarvestLevel}, {@code isToolEffective}) answer from that record, or
  *       from the tags for blocks no legacy mod made, and call a legacy class's own override when it has one.</li>
  * </ul>
@@ -130,17 +132,17 @@ public final class Harvest1165 {
 
     /** {@code block.getHarvestTool(state)}: the block's own override when a legacy class declares one. */
     public static ToolType1165 getHarvestTool(Block block, BlockState state) {
-        Method m = override(block.getClass(), "getHarvestTool", BlockState.class);
+        MethodHandle m = override(block.getClass(), "getHarvestTool", ToolType1165.class, BlockState.class);
         return m != null ? (ToolType1165) invoke(m, block, state) : baseHarvestTool(block, state);
     }
 
     public static int getHarvestLevel(Block block, BlockState state) {
-        Method m = override(block.getClass(), "getHarvestLevel", BlockState.class);
+        MethodHandle m = override(block.getClass(), "getHarvestLevel", int.class, BlockState.class);
         return m != null ? (Integer) invoke(m, block, state) : baseHarvestLevel(block, state);
     }
 
     public static boolean isToolEffective(Block block, BlockState state, ToolType1165 tool) {
-        Method m = override(block.getClass(), "isToolEffective", BlockState.class, ToolType1165.class);
+        MethodHandle m = override(block.getClass(), "isToolEffective", boolean.class, BlockState.class, ToolType1165.class);
         return m != null ? (Boolean) invoke(m, block, state, tool) : baseIsToolEffective(block, state, tool);
     }
 
@@ -159,6 +161,27 @@ public final class Harvest1165 {
     /** Forge 36 {@code ForgeHooks.canHarvestBlock}: the 1.17+ harvest check (correct tool when the block requires one, then the harvest event). */
     public static boolean canHarvestBlock(BlockState state, Player player, BlockGetter level, BlockPos pos) {
         return EventHooks.doPlayerHarvestCheck(player, state, level, pos);
+    }
+
+    /**
+     * Forge 36's {@code ForgeHooks.canHarvestBlock} for the held stack's own {@code getHarvestLevel} override: on a block that requires a tool and has a
+     * harvest tool, a level of 0 or more decides against the block's harvest level. Null when that rule does not decide (no override, no harvest tool, a
+     * negative level): the item's correct-tool answer stays, as Forge 36 fell back to {@code canHarvestBlock(stack, state)}.
+     */
+    static Boolean ownLevelHarvests(ItemStack stack, Player player, BlockState state) {
+        if (stack.isEmpty() || !state.requiresCorrectToolForDrops()) return null;
+        Item item = stack.getItem();
+        if (override(item.getClass(), "getHarvestLevel", int.class, ItemStack.class, ToolType1165.class, Player.class, BlockState.class) == null) return null;
+        ToolType1165 tool = getHarvestTool(state);
+        if (tool == null) return null;
+        int level = getHarvestLevel(item, stack, tool, player, state);
+        return level < 0 ? null : level >= getHarvestLevel(state);
+    }
+
+    /** Game bus listener of the runtime, first in line: other mods' listeners see Forge 36's answer, as they did there. */
+    public static void onHarvestCheck(net.neoforged.neoforge.event.entity.player.PlayerEvent.HarvestCheck event) {
+        Boolean own = ownLevelHarvests(event.getEntity().getMainHandItem(), event.getEntity(), event.getTargetBlock());
+        if (own != null) event.setCanHarvest(own);
     }
 
     // ------------------------------------------------------------------ items
@@ -397,12 +420,12 @@ public final class Harvest1165 {
 
     @SuppressWarnings("unchecked")
     public static Set<ToolType1165> getToolTypes(Item item, ItemStack stack) {
-        Method m = override(item.getClass(), "getToolTypes", ItemStack.class);
+        MethodHandle m = override(item.getClass(), "getToolTypes", Set.class, ItemStack.class);
         return m != null ? (Set<ToolType1165>) invoke(m, item, stack) : baseToolTypes(item, stack);
     }
 
     public static int getHarvestLevel(Item item, ItemStack stack, ToolType1165 tool, Player player, BlockState state) {
-        Method m = override(item.getClass(), "getHarvestLevel", ItemStack.class, ToolType1165.class, Player.class, BlockState.class);
+        MethodHandle m = override(item.getClass(), "getHarvestLevel", int.class, ItemStack.class, ToolType1165.class, Player.class, BlockState.class);
         return m != null ? (Integer) invoke(m, item, stack, tool, player, state) : baseHarvestLevel(item, stack, tool, player, state);
     }
 
@@ -415,8 +438,8 @@ public final class Harvest1165 {
     public static boolean canPerformAction(Item item, ItemStack stack, net.neoforged.neoforge.common.ItemAbility ability) {
         ToolType1165 type = digType(ability);
         if (type == null) return false;
-        Method own = override(item.getClass(), "getToolTypes", ItemStack.class);
-        if (own != null && !Set.class.isAssignableFrom(own.getReturnType())) own = null;
+        MethodHandle own = override(item.getClass(), "getToolTypes", Set.class, ItemStack.class);
+        if (own != null && !Set.class.isAssignableFrom(own.type().returnType())) own = null;
         if (own == null && !ITEMS.containsKey(item)) return false;
         Set<?> types = own != null ? (Set<?>) invoke(own, item, stack) : baseToolTypes(item, stack);
         return types != null && types.contains(type);
@@ -444,35 +467,22 @@ public final class Harvest1165 {
 
     private record Key(Class<?> owner, String name) {}
 
-    private static final Map<Key, Optional<Method>> OVERRIDES = new ConcurrentHashMap<>();
+    private static final Map<Key, Optional<MethodHandle>> OVERRIDES = new ConcurrentHashMap<>();
 
-    /** The method a legacy (non-Minecraft) class of {@code cls}'s hierarchy declares with that name and these parameters, or null. */
-    static Method override(Class<?> cls, String name, Class<?>... params) {
+    /** The method a legacy (non-Minecraft) class of {@code cls}'s hierarchy declares with that name, return type and parameters, or null. */
+    static MethodHandle override(Class<?> cls, String name, Class<?> returns, Class<?>... params) {
         return OVERRIDES.computeIfAbsent(new Key(cls, name), k -> {
             for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
                 if (c.getName().startsWith("net.minecraft.")) break;
-                try {
-                    Method m = c.getDeclaredMethod(name, params);
-                    m.setAccessible(true);
-                    return Optional.of(m);
-                } catch (NoSuchMethodException | RuntimeException e) {
-                    // not declared here
-                }
+                MethodHandle m = OwnMethods1201.declared(c, name, returns, params);
+                if (m != null) return Optional.of(m);
             }
             return Optional.empty();
         }).orElse(null);
     }
 
-    private static Object invoke(Method m, Object receiver, Object... args) {
-        try {
-            return m.invoke(receiver, args);
-        } catch (InvocationTargetException e) {
-            if (e.getCause() instanceof RuntimeException r) throw r;
-            if (e.getCause() instanceof Error r) throw r;
-            throw new IllegalStateException(e.getCause());
-        } catch (IllegalAccessException e) {
-            throw new IllegalStateException(e);
-        }
+    static Object invoke(MethodHandle m, Object receiver, Object... args) {
+        return OwnMethods1201.invoke(m, receiver, args);
     }
 
     /** {@code state.isToolEffective(tool)} called through Forge 36's {@code IForgeBlockState} (NeoForge's {@code IBlockStateExtension}). */
@@ -633,8 +643,8 @@ public final class Harvest1165 {
         Map<String, Set<String>> tags = new LinkedHashMap<>();
         for (Block block : BuiltInRegistries.BLOCK) {
             Harvest recorded = BLOCKS.get(block.properties());
-            boolean overrides = override(block.getClass(), "getHarvestTool", BlockState.class) != null
-                    || override(block.getClass(), "getHarvestLevel", BlockState.class) != null;
+            boolean overrides = override(block.getClass(), "getHarvestTool", ToolType1165.class, BlockState.class) != null
+                    || override(block.getClass(), "getHarvestLevel", int.class, BlockState.class) != null;
             if (recorded == null && !overrides) continue;
             ToolType1165 tool;
             int level;

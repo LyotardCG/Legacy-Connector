@@ -92,10 +92,11 @@ public abstract class EntityHanging extends Entity {
     }
 
     protected void updateBoundingBox() {
-        if (mcc$facing == null || mcc$hangingPosition == null || mcc$hanging() != null) return;
-        double x = mcc$hangingPosition.getX() + 0.5D;
-        double y = mcc$hangingPosition.getY() + 0.5D;
-        double z = mcc$hangingPosition.getZ() + 0.5D;
+        if (mcc$facing == null || mcc$hanging() != null) return;
+        BlockPos at = mcc$base$getHangingPosition();
+        double x = at.getX() + 0.5D;
+        double y = at.getY() + 0.5D;
+        double z = at.getZ() + 0.5D;
         double offsetW = offs(getWidthPixels());
         double offsetH = offs(getHeightPixels());
         x -= mcc$facing.getXOffset() * 0.46875D;
@@ -104,7 +105,7 @@ public abstract class EntityHanging extends Entity {
         EnumFacing ccw = mcc$facing.rotateYCCW();
         x += offsetW * ccw.getXOffset();
         z += offsetW * ccw.getZOffset();
-        setPosition(x, y, z);
+        super.setPosition(x, y, z); // not this class's: the block stays the one given, also for a picture centred on the edge of two blocks
         double w = getWidthPixels();
         double h = getHeightPixels();
         double d = getWidthPixels();
@@ -118,6 +119,25 @@ public abstract class EntityHanging extends Entity {
 
     private double offs(int pixels) {
         return pixels % 32 == 0 ? 0.5D : 0.0D;
+    }
+
+    /** 1.12: placing a hanging entity somewhere hangs it on the block there. */
+    @Override
+    public void setPosition(double x, double y, double z) {
+        super.setPosition(x, y, z);
+        mcc$movedTo(x, y, z);
+    }
+
+    @Override
+    public void setLocationAndAngles(double x, double y, double z, float yaw, float pitch) {
+        super.setLocationAndAngles(x, y, z, yaw, pitch);
+        mcc$movedTo(x, y, z);
+    }
+
+    private void mcc$movedTo(double x, double y, double z) {
+        if (mcc$hanging() != null) return;
+        mcc$hangingPosition = new BlockPos(x, y, z);
+        updateBoundingBox();
     }
 
     @Override
@@ -140,14 +160,15 @@ public abstract class EntityHanging extends Entity {
         // against the world the mod gave it: the modern check reads the real level, which from a generator thread waits on chunks that wait for it
         if (h != null && h.isAddedToWorld()) return h.survives();
         var m = mcc$entity;
-        if (m == null || mcc$facing == null || mcc$hangingPosition == null) return true;
+        if (m == null || mcc$facing == null) return true;
+        BlockPos at = mcc$hangingPosition != null ? mcc$hangingPosition : mcc$base$getHangingPosition();
         var given = mcc$get$world(this);
         net.minecraft.world.level.LevelAccessor level = given == null ? null : given.mcc$access();
         if (level == null) level = m.level();
         if (!level.noCollision(m)) return false;
         int w = Math.max(1, getWidthPixels() / 16);
         int hh = Math.max(1, getHeightPixels() / 16);
-        BlockPos behind = mcc$hangingPosition.offset(mcc$facing.getOpposite());
+        BlockPos behind = at.offset(mcc$facing.getOpposite());
         EnumFacing ccw = mcc$facing.rotateYCCW();
         for (int i = 0; i < w; ++i) {
             for (int j = 0; j < hh; ++j) {
@@ -261,10 +282,20 @@ public abstract class EntityHanging extends Entity {
         return mcc$base$getHangingPosition();
     }
 
-    /** The value of {@link #getHangingPosition()}, for the phantom field accessor (mods override the getter to read the field). */
+    /**
+     * The value of {@link #getHangingPosition()}, for the phantom field accessor (mods override the getter to read the field). Never null: 1.12
+     * kept the block up to date in setPosition, but on a client the game places the host itself, so a frame that was only sent to the client has
+     * no block of its own yet and hangs on the one it is in. Renderers start with this block: without it a mod's item frame was not drawn.
+     */
     private BlockPos mcc$base$getHangingPosition() {
         var h = mcc$hanging();
-        return h != null ? BlockPos.mcc$of(h.getPos()) : mcc$hangingPosition;
+        if (h != null) return BlockPos.mcc$of(h.getPos());
+        return mcc$hangingPosition != null ? mcc$hangingPosition : new BlockPos(mcc$x(), mcc$y(), mcc$z());
     }
 
+    /** It places itself while it reads its data. */
+    @Override
+    protected boolean shouldSetPosAfterLoading() {
+        return false;
+    }
 }

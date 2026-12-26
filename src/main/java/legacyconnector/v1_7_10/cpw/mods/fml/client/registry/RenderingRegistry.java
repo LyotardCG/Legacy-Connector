@@ -72,14 +72,41 @@ public class RenderingRegistry {
             legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess world, int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.block.Block block,
             int modelId) {
         ISimpleBlockRenderingHandler handler = BLOCK_HANDLERS.get(modelId);
-        return handler != null && handler.renderWorldBlock(world, x, y, z, block, modelId, renderer);
+        return handler != null && mcc$renderWorld(handler, renderer, world, x, y, z, block, modelId);
+    }
+
+    /**
+     * A mod's handler draws while no chunk thread draws: 1.7.10 had one thread for all of it, and handlers keep what they are about to draw in
+     * fields that the block, tile entity, item and entity drawing of the mod share. One mod's block covers even write the tiles of the next block
+     * into the row they last pointed at, so a second thread left dirt on every cobblestone cover until the game was restarted (#310).
+     */
+    public static boolean mcc$renderWorld(ISimpleBlockRenderingHandler handler, legacyconnector.v1_7_10.net.minecraft.client.renderer.RenderBlocks renderer,
+            legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess world, int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.block.Block block,
+            int modelId) {
+        boolean held = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.holdItemLock();
+        try {
+            return handler.renderWorldBlock(world, x, y, z, block, modelId, renderer);
+        } finally {
+            org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.releaseItemLock(held);
+        }
+    }
+
+    /** {@link #mcc$renderWorld} for the item form. */
+    public static void mcc$renderInventory(ISimpleBlockRenderingHandler handler, legacyconnector.v1_7_10.net.minecraft.client.renderer.RenderBlocks renderer,
+            legacyconnector.v1_7_10.net.minecraft.block.Block block, int metadata, int modelId) {
+        boolean held = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.holdItemLock();
+        try {
+            handler.renderInventoryBlock(block, metadata, modelId, renderer);
+        } finally {
+            org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.releaseItemLock(held);
+        }
     }
 
     /** Draws a block's item form with the handler registered for a render type. */
     public void renderInventoryBlock(legacyconnector.v1_7_10.net.minecraft.client.renderer.RenderBlocks renderer,
             legacyconnector.v1_7_10.net.minecraft.block.Block block, int metadata, int modelId) {
         ISimpleBlockRenderingHandler handler = BLOCK_HANDLERS.get(modelId);
-        if (handler != null) handler.renderInventoryBlock(block, metadata, modelId, renderer);
+        if (handler != null) mcc$renderInventory(handler, renderer, block, metadata, modelId);
     }
 
     public boolean renderItemAsFull3DBlock(int modelId) {

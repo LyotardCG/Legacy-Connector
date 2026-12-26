@@ -24,7 +24,7 @@ public interface RegistryLegacyNamesMixin {
     private <T> void legacyconnector$defaultedNames(CallbackInfoReturnable<Codec<T>> cir) {
         @SuppressWarnings("unchecked")
         Registry<T> self = (Registry<T>) (Object) this;
-        if (!(self instanceof DefaultedMappedRegistry<T> defaulted) || Forge1201Runtime.modIds().isEmpty()) return;
+        if (!(self instanceof DefaultedMappedRegistry<T> defaulted) || !Forge1201Runtime.needed()) return;
         cir.setReturnValue(ResourceLocation.CODEC.flatXmap(
                 id -> DataResult.success(defaulted.get(id)),
                 value -> {
@@ -38,7 +38,7 @@ public interface RegistryLegacyNamesMixin {
     private <T> void legacyconnector$defaultedHolderNames(CallbackInfoReturnable<Codec<Holder<T>>> cir) {
         @SuppressWarnings("unchecked")
         Registry<T> self = (Registry<T>) (Object) this;
-        if (!(self instanceof DefaultedMappedRegistry<T> defaulted) || Forge1201Runtime.modIds().isEmpty()) return;
+        if (!(self instanceof DefaultedMappedRegistry<T> defaulted) || !Forge1201Runtime.needed()) return;
         cir.setReturnValue(ResourceLocation.CODEC.flatXmap(
                 id -> DataResult.success(defaulted.getHolder(id).<Holder<T>>map(h -> h).orElseGet(() -> defaulted.getHolderOrThrow(ResourceKey.create(defaulted.key(), defaulted.getDefaultKey())))),
                 holder -> holder.unwrapKey().map(k -> DataResult.success(k.location())).orElseGet(() -> DataResult.error(() -> "Unregistered holder " + holder))));

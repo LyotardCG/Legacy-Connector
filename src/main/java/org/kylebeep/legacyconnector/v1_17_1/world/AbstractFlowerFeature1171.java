@@ -56,8 +56,10 @@ public abstract class AbstractFlowerFeature1171<U extends FeatureConfiguration> 
      * 1.16/1.17's {@code Feature.FLOWER} and {@code Feature.NO_BONEMEAL_FLOWER} were typed as flower features; 1.18 made them plain patch features.
      * A read of them answers this stand-in, whose {@code configured(config)} is the game feature's (a 1.17 patch configuration runs 1.17's patch).
      */
-    public static final AbstractFlowerFeature1171<FeatureConfiguration> FLOWER = new Vanilla(Feature.FLOWER);
-    public static final AbstractFlowerFeature1171<FeatureConfiguration> NO_BONEMEAL_FLOWER = new Vanilla(Feature.NO_BONEMEAL_FLOWER);
+    public static final AbstractFlowerFeature1171<FeatureConfiguration> FLOWER =
+            org.kylebeep.legacyconnector.v1_20_1.migrate.StandInNames.named(new Vanilla(Feature.FLOWER), "flower");
+    public static final AbstractFlowerFeature1171<FeatureConfiguration> NO_BONEMEAL_FLOWER =
+            org.kylebeep.legacyconnector.v1_20_1.migrate.StandInNames.named(new Vanilla(Feature.NO_BONEMEAL_FLOWER), "no_bonemeal_flower");
 
     public static AbstractFlowerFeature1171<FeatureConfiguration> flower() {
         return FLOWER;

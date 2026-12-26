@@ -26,8 +26,16 @@ public class BiomeInitLayer implements C0Transformer {
     private final int[][] weights = new int[5][];
     private final boolean[] modded = new boolean[5];
 
+    private final int fixedBiome;
+
     public BiomeInitLayer(boolean legacyDesert) {
+        this(legacyDesert, -1);
+    }
+
+    /** 1.14's and 1.15's: a world setting could name one biome for the whole layer (-1: none). */
+    public BiomeInitLayer(boolean legacyDesert, int fixedBiome) {
         this.legacyDesert = legacyDesert;
+        this.fixedBiome = fixedBiome;
         for (BiomeManager1165.BiomeType type : BiomeManager1165.BiomeType.values()) {
             int t = type.ordinal();
             List<int[]> entries = new ArrayList<>();
@@ -45,6 +53,7 @@ public class BiomeInitLayer implements C0Transformer {
 
     @Override
     public int apply(Context context, int value) {
+        if (fixedBiome >= 0) return fixedBiome;
         int special = (value & 3840) >> 8;
         value &= -3841;
         if (Layers.isOcean(value) || value == 14) return value;

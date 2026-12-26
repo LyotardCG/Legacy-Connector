@@ -32,7 +32,7 @@ class NeiForwardTest {
     @Test
     void arrayListShapedHandlerMethodsAreBridged() throws Exception {
         List<String> rows;
-        try (InputStream in = NeiForwardTest.class.getClassLoader().getResourceAsStream("legacyconnector/forward/1.5.2/bridge-methods.tsv")) {
+        try (InputStream in = NeiForwardTest.class.getClassLoader().getResourceAsStream("legacyconnector/forward/1.6.4/bridge-methods.tsv")) {
             rows = List.of(new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\r?\n"));
         }
         for (String row : List.of(

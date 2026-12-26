@@ -27,7 +27,6 @@ public class BlockTallGrass extends BlockBush implements IGrowable, IShearable {
     protected BlockTallGrass() {
         super(Material.VINE);
         setDefaultState(blockState.getBaseState().withProperty(TYPE, EnumType.DEAD_BUSH));
-        setSoundType(SoundType.PLANT);
     }
 
     @Override
@@ -171,5 +170,11 @@ public class BlockTallGrass extends BlockBush implements IGrowable, IShearable {
         static {
             for (EnumType t : values()) META_LOOKUP[t.getMeta()] = t;
         }
+    }
+
+    /** 1.8, client only: the green of a middling warm, wet biome. */
+    @Override
+    public int getBlockColor() {
+        return legacyconnector.v1_12_2.net.minecraft.world.ColorizerGrass.getGrassColor(0.5D, 1.0D);
     }
 }

@@ -1,0 +1,2 @@
+# Fields of vanilla classes only Fabric mods of 1.18.2 name with this type (Forge patched the declaration); the rows of ../1.19.2/mc-fields.tsv have the others.
+net/minecraft/core/Registry	POINT_OF_INTEREST_TYPE	Lnet/minecraft/core/DefaultedRegistry;	net/minecraft/core/registries/BuiltInRegistries.POINT_OF_INTEREST_TYPE	-	-

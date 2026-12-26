@@ -24,7 +24,6 @@ net/minecraft/world/level/levelgen/feature/structures/StructureTemplatePool$Proj
 # row named RegistryAccess$RegistryEntry, which on 1.21.1 is an unrelated (key, registry) record (Mc1201TablesAuditTest.stagesA1AndA2RenameAClassAlike)
 net/minecraft/core/RegistryAccess$RegistryHolder	net/minecraft/core/RegistryAccess	hand
 # tags (Tags1171): 1.18 replaced Tag by TagKey; 1.17's tag types become layer stand-ins over the host registries' tags
-net/minecraft/tags/Tag	org/kylebeep/legacyconnector/v1_17_1/migrate/Tag1171	hand
 net/minecraft/tags/Tag$Named	org/kylebeep/legacyconnector/v1_17_1/migrate/Tag1171$Named	hand
 net/minecraft/tags/TagCollection	org/kylebeep/legacyconnector/v1_17_1/migrate/TagCollection1171	hand
 net/minecraft/tags/TagContainer	org/kylebeep/legacyconnector/v1_17_1/migrate/TagContainer1171	hand
@@ -120,3 +119,75 @@ net/minecraft/tags/StaticTagHelper	org/kylebeep/legacyconnector/v1_17_1/migrate/
 net/minecraft/tags/StaticTags	org/kylebeep/legacyconnector/v1_17_1/migrate/StaticTagHelper1171$All	hand
 # registry write ops (round 10, fork A): 1.16/1.17's RegistryWriteOps (encoding against registries) is RegistryOps since 1.18; create(ops, registries) is the 1.19.2 stage's row
 net/minecraft/resources/RegistryWriteOps	net/minecraft/resources/RegistryOps	hand
+# members 1.17.1 still had, whose rows stood in an older stage only (tools/dev/audit_stage_rows.py)
+net/minecraft/util/WeighedRandom	org/kylebeep/legacyconnector/v1_16_5/migrate/WeighedRandom1165	hand
+net/minecraft/util/WeighedRandom$WeighedRandomItem	org/kylebeep/legacyconnector/v1_16_5/migrate/WeighedRandom1165$WeighedRandomItem	hand
+net/minecraft/server/ServerResources	org/kylebeep/legacyconnector/v1_16_5/migrate/ServerResources1165	hand
+net/minecraft/world/level/levelgen/surfacebuilders/ConfiguredSurfaceBuilder	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165	hand
+net/minecraft/world/level/levelgen/surfacebuilders/SurfaceBuilder	org/kylebeep/legacyconnector/v1_16_5/migrate/SurfaceBuilder1165	hand
+net/minecraft/world/level/levelgen/surfacebuilders/DefaultSurfaceBuilder	org/kylebeep/legacyconnector/v1_16_5/migrate/SurfaceBuilder1165	hand
+net/minecraft/world/level/levelgen/surfacebuilders/SurfaceBuilderBaseConfiguration	org/kylebeep/legacyconnector/v1_16_5/migrate/SurfaceBuilderConfig1165	hand
+net/minecraft/world/level/levelgen/surfacebuilders/SurfaceBuilderConfiguration	org/kylebeep/legacyconnector/v1_16_5/migrate/SurfaceBuilderConfiguration1165	hand
+net/minecraft/server/packs/resources/SimpleReloadableResourceManager	net/minecraft/server/packs/resources/ReloadableResourceManager	hand
+net/minecraft/world/level/levelgen/surfacebuilders/NetherCappedSurfaceBuilder	org/kylebeep/legacyconnector/v1_16_5/migrate/NetherCappedSurfaceBuilder1165	hand
+net/minecraft/world/level/chunk/ChunkBiomeContainer	org/kylebeep/legacyconnector/v1_16_5/world/ChunkBiomeContainer1165	hand
+net/minecraft/world/level/newbiome/area/Area	org/kylebeep/legacyconnector/v1_16_5/newbiome/area/Area	hand
+net/minecraft/world/level/newbiome/area/AreaFactory	org/kylebeep/legacyconnector/v1_16_5/newbiome/area/AreaFactory	hand
+net/minecraft/world/level/newbiome/area/LazyArea	org/kylebeep/legacyconnector/v1_16_5/newbiome/area/LazyArea	hand
+net/minecraft/world/level/newbiome/context/Context	org/kylebeep/legacyconnector/v1_16_5/newbiome/context/Context	hand
+net/minecraft/world/level/newbiome/context/BigContext	org/kylebeep/legacyconnector/v1_16_5/newbiome/context/BigContext	hand
+net/minecraft/world/level/newbiome/context/LazyAreaContext	org/kylebeep/legacyconnector/v1_16_5/newbiome/context/LazyAreaContext	hand
+net/minecraft/world/level/newbiome/layer/Layer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/Layer	hand
+net/minecraft/world/level/newbiome/layer/Layers	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/Layers	hand
+net/minecraft/world/level/newbiome/layer/AddEdgeLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/AddEdgeLayer	hand
+net/minecraft/world/level/newbiome/layer/ZoomLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/ZoomLayer	hand
+net/minecraft/world/level/newbiome/layer/IslandLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/IslandLayer	hand
+net/minecraft/world/level/newbiome/layer/OceanLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/OceanLayer	hand
+net/minecraft/world/level/newbiome/layer/SmoothLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/SmoothLayer	hand
+net/minecraft/world/level/newbiome/layer/AddIslandLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/AddIslandLayer	hand
+net/minecraft/world/level/newbiome/layer/AddMushroomIslandLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/AddMushroomIslandLayer	hand
+net/minecraft/world/level/newbiome/layer/AddDeepOceanLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/AddDeepOceanLayer	hand
+net/minecraft/world/level/newbiome/layer/RemoveTooMuchOceanLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/RemoveTooMuchOceanLayer	hand
+net/minecraft/world/level/newbiome/layer/RiverInitLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/RiverInitLayer	hand
+net/minecraft/world/level/newbiome/layer/RiverLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/RiverLayer	hand
+net/minecraft/world/level/newbiome/layer/RiverMixerLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/RiverMixerLayer	hand
+net/minecraft/world/level/newbiome/layer/RareBiomeSpotLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/RareBiomeSpotLayer	hand
+net/minecraft/world/level/newbiome/layer/RareBiomeLargeLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/RareBiomeLargeLayer	hand
+net/minecraft/world/level/newbiome/layer/AddSnowLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/AddSnowLayer	hand
+net/minecraft/world/level/newbiome/layer/traits/PixelTransformer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/traits/PixelTransformer	hand
+net/minecraft/world/level/newbiome/layer/traits/DimensionTransformer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/traits/DimensionTransformer	hand
+net/minecraft/world/level/newbiome/layer/traits/DimensionOffset0Transformer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/traits/DimensionOffset0Transformer	hand
+net/minecraft/world/level/newbiome/layer/traits/DimensionOffset1Transformer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/traits/DimensionOffset1Transformer	hand
+net/minecraft/world/level/newbiome/layer/traits/AreaTransformer0	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/traits/AreaTransformer0	hand
+net/minecraft/world/level/newbiome/layer/traits/AreaTransformer1	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/traits/AreaTransformer1	hand
+net/minecraft/world/level/newbiome/layer/traits/AreaTransformer2	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/traits/AreaTransformer2	hand
+net/minecraft/world/level/newbiome/layer/traits/CastleTransformer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/traits/CastleTransformer	hand
+net/minecraft/world/level/newbiome/layer/traits/BishopTransformer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/traits/BishopTransformer	hand
+net/minecraft/world/level/newbiome/layer/traits/C0Transformer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/traits/C0Transformer	hand
+net/minecraft/world/level/newbiome/layer/traits/C1Transformer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/traits/C1Transformer	hand
+net/minecraft/world/level/newbiome/layer/AddEdgeLayer$CoolWarm	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/AddEdgeLayer$CoolWarm	hand
+net/minecraft/world/level/newbiome/layer/AddEdgeLayer$HeatIce	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/AddEdgeLayer$HeatIce	hand
+net/minecraft/world/level/newbiome/layer/AddEdgeLayer$IntroduceSpecial	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/AddEdgeLayer$IntroduceSpecial	hand
+net/minecraft/world/level/newbiome/layer/Layers$Category	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/Layers$Category	hand
+net/minecraft/world/level/levelgen/synth/SurfaceNoise	org/kylebeep/legacyconnector/v1_16_5/world/SurfaceNoise1165	hand
+net/minecraft/world/level/levelgen/Decoratable	org/kylebeep/legacyconnector/v1_17_1/world/Decoratable1171	hand
+net/minecraft/world/level/biome/OverworldBiomeSource	org/kylebeep/legacyconnector/v1_16_5/world/OverworldBiomeSource1165	hand
+net/minecraft/world/level/levelgen/NoiseSlideSettings	org/kylebeep/legacyconnector/v1_16_5/world/NoiseSlideSettings1165	hand
+net/minecraft/world/level/levelgen/surfacebuilders/BadlandsSurfaceBuilder	org/kylebeep/legacyconnector/v1_16_5/migrate/BadlandsSurfaceBuilder1165	hand
+net/minecraft/world/level/biome/Biome$ClimateParameters	org/kylebeep/legacyconnector/v1_16_5/world/ClimateParameters1165	hand
+net/minecraft/world/level/biome/MultiNoiseBiomeSource$NoiseParameters	net/minecraft/world/level/levelgen/synth/NormalNoise$NoiseParameters	hand
+net/minecraft/world/level/levelgen/placement/DecoratedDecorator	org/kylebeep/legacyconnector/v1_17_1/world/FeatureDecorator1171	hand
+net/minecraft/world/level/levelgen/carver/UnderwaterCanyonWorldCarver	org/kylebeep/legacyconnector/v1_16_5/world/UnderwaterCanyonWorldCarver1165	hand
+net/minecraft/world/level/levelgen/carver/UnderwaterCaveWorldCarver	org/kylebeep/legacyconnector/v1_16_5/world/UnderwaterCaveWorldCarver1165	hand
+net/minecraft/util/RewindableStream	org/kylebeep/legacyconnector/v1_16_5/migrate/RewindableStream1165	hand
+net/minecraft/world/level/newbiome/layer/BiomeInitLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/BiomeInitLayer	hand
+net/minecraft/world/level/newbiome/layer/BiomeEdgeLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/BiomeEdgeLayer	hand
+net/minecraft/world/level/newbiome/layer/RegionHillsLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/RegionHillsLayer	hand
+net/minecraft/world/level/newbiome/layer/ShoreLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/ShoreLayer	hand
+net/minecraft/world/level/newbiome/layer/OceanMixerLayer	org/kylebeep/legacyconnector/v1_16_5/newbiome/layer/OceanMixerLayer	hand
+# the flower providers of 1.15 to 1.17 (1.18: noise providers inside the feature data)
+net/minecraft/world/level/levelgen/feature/stateproviders/PlainFlowerProvider	org/kylebeep/legacyconnector/v1_16_5/world/PlainFlowers1165	hand
+net/minecraft/world/level/levelgen/feature/stateproviders/ForestFlowerProvider	org/kylebeep/legacyconnector/v1_16_5/world/ForestFlowers1165	hand
+# the ticks of a chunk that is being generated
+net/minecraft/world/level/chunk/ProtoTickList	org/kylebeep/legacyconnector/v1_17_1/migrate/ProtoTickList1171	hand
+net/minecraft/world/level/levelgen/BaseStoneSource	org/kylebeep/legacyconnector/v1_17_1/world/BaseStoneSource1171	hand

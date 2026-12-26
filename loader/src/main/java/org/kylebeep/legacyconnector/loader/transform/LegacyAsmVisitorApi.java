@@ -25,7 +25,7 @@ final class LegacyAsmVisitorApi {
         ClassNode node = new ClassNode();
         new ClassReader(bytes).accept(node, 0);
         if (!upgrade(node)) return bytes;
-        ClassWriter writer = new ClassWriter(0);
+        ClassWriter writer = MethodMaximums.writer(node);
         node.accept(writer);
         return writer.toByteArray();
     }

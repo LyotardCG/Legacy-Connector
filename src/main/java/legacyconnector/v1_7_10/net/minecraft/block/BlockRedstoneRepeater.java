@@ -38,4 +38,29 @@ public class BlockRedstoneRepeater extends legacyconnector.v1_7_10.net.minecraft
                 || block == legacyconnector.v1_7_10.net.minecraft.init.Blocks.unpowered_comparator || block == legacyconnector.v1_7_10.net.minecraft.init.Blocks.powered_comparator;
         return diode ? world.isBlockProvidingPowerTo(x, y, z, side) : 0;
     }
+
+    /** Red dust over one of the two torches of a powered repeater. */
+    @Override
+    public void randomDisplayTick(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, java.util.Random random) {
+        if (mcc$vanilla != null) {
+            super.randomDisplayTick(world, x, y, z, random); // the game's own block shows its own
+            return;
+        }
+        if (!isRepeaterPowered) return;
+        int meta = world.getBlockMetadata(x, y, z);
+        int dir = getDirection(meta);
+        double px = x + 0.5F + (random.nextFloat() - 0.5F) * 0.2D;
+        double py = y + 0.4F + (random.nextFloat() - 0.5F) * 0.2D;
+        double pz = z + 0.5F + (random.nextFloat() - 0.5F) * 0.2D;
+        // the fixed torch, or the one that moves with the delay
+        double off = random.nextInt(2) == 0 ? -0.3125D : repeaterTorchOffset[(meta & 12) >> 2];
+        switch (dir) {
+            case 0 -> pz += off;
+            case 1 -> px -= off;
+            case 2 -> pz -= off;
+            case 3 -> px += off;
+            default -> { }
+        }
+        world.spawnParticle("reddust", px, py, pz, 0.0D, 0.0D, 0.0D);
+    }
 }

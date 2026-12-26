@@ -75,6 +75,13 @@ class MissingMappings1201Test {
     }
 
     @Test
+    void aModRenamedForItsReservedIdSavesTheNamesItsContentKeeps() {
+        java.util.function.UnaryOperator<String> original = id -> id.equals("reserved_legacy") ? "reserved" : id.equals("lib_l1201") ? "lib" : id;
+        assertEquals(Set.of("plain", "reserved_legacy", "reserved", "lib_l1201"),
+                MissingMappings1201.contentNamespaces(Set.of("plain", "reserved_legacy", "lib_l1201"), original, "lib"::equals));
+    }
+
+    @Test
     void savedAliasesComeBackWithoutAnEventAndGoWhenTheWorldCloses() {
         MissingMappings1201.apply(forgeSnapshot(OLD.toString()), event -> {
             for (MissingMappingsEvent.Mapping<net.minecraft.world.item.Item> m : event.getMappings(Registries.ITEM, "lcmmtest")) m.remap(Items.STICK);

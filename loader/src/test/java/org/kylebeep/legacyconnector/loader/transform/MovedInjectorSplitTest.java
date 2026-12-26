@@ -121,6 +121,48 @@ class MovedInjectorSplitTest implements Opcodes {
     }
 
     @Test
+    void aHandlerThatMovesToASubclassKeepsTheMixinsOwnField() {
+        // PortalMod: a private @Unique flag set by a tick hook of Player and read by the movement statistics hook, which is ServerPlayer's now
+        ClassNode n = mixin("m/PlayerMixin", PLAYER, "net/minecraft/world/entity/LivingEntity");
+        var flag = new org.objectweb.asm.tree.FieldNode(ACC_PRIVATE, "flag", "Z", null, null);
+        flag.visibleAnnotations = new ArrayList<>(List.of(new AnnotationNode("Lorg/spongepowered/asm/mixin/Unique;")));
+        n.fields.add(flag);
+        MethodNode tick = method(n, ACC_PRIVATE, "onTick", "(" + CI + ")V");
+        tick.instructions.insert(new org.objectweb.asm.tree.FieldInsnNode(PUTFIELD, "m/PlayerMixin", "flag", "Z"));
+        tick.instructions.insert(new InsnNode(ICONST_1));
+        tick.instructions.insert(new VarInsnNode(ALOAD, 0));
+        inject(tick, "tick", "HEAD", null);
+        MethodNode move = method(n, ACC_PRIVATE, "onMove", "(DDD" + CI + ")V");
+        move.instructions.insert(new InsnNode(POP));
+        move.instructions.insert(new org.objectweb.asm.tree.FieldInsnNode(GETFIELD, "m/PlayerMixin", "flag", "Z"));
+        move.instructions.insert(new VarInsnNode(ALOAD, 0));
+        inject(move, "checkMovementStatistics", "HEAD", null);
+        Mixin1201.Stats st = run(n);
+        ClassNode copy = st.addedNodes.get(0);
+        assertEquals(List.of(SERVER_PLAYER), targets(copy));
+        assertEquals(List.of(), copy.fields, "one field, the original's");
+        String shared = "lc$shared$m_PlayerMixin$flag";
+        assertEquals(shared, flag.name);
+        assertEquals(ACC_PUBLIC, flag.access);
+        assertEquals(List.of(), flag.visibleAnnotations, "Mixin must not rename it");
+        assertEquals(List.of("m/PlayerMixin." + shared), fields(tick));
+        MethodNode moved = copy.methods.stream().filter(m -> m.name.equals("onMove")).findFirst().orElseThrow();
+        assertEquals(List.of(PLAYER + "." + shared), fields(moved));
+        // the pass that defuses members 1.21.1 lacks knows the field
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(n);
+        h.add(copy);
+        new SoftLink1201(List.of(n, copy), h).apply(copy);
+        assertEquals(List.of(PLAYER + "." + shared), fields(moved));
+    }
+
+    private static List<String> fields(MethodNode m) {
+        List<String> out = new ArrayList<>();
+        for (AbstractInsnNode in : m.instructions) if (in instanceof org.objectweb.asm.tree.FieldInsnNode f) out.add(f.owner + "." + f.name);
+        return out;
+    }
+
+    @Test
     void staticMethodThatBecameAnInstanceMethodOfItsArgumentTakesTheInstance() {
         // Railways' NbtUtilsMixin: update(fixer, type, tag, v, nv) moved onto the type (DataFixTypes.update); readBlockState stays on NbtUtils
         ClassNode n = mixin("m/NbtUtilsMixin", "net/minecraft/nbt/NbtUtils", "java/lang/Object");
@@ -242,6 +284,10 @@ class MovedInjectorSplitTest implements Opcodes {
         String pre = "Lnet/neoforged/neoforge/client/event/RenderTooltipEvent$Pre;";
         ClassNode n = mixin("m/ScreenMixin", "net/minecraft/client/gui/screens/Screen", "java/lang/Object");
         MethodNode h = method(n, ACC_PRIVATE, "centerTitle", "(Lcom/mojang/blaze3d/vertex/PoseStack;Ljava/util/List;II" + CI + pre + ")V");
+        h.instructions.clear(); // it reads the event: a captured value nobody reads is left out
+        h.instructions.add(new VarInsnNode(ALOAD, 6));
+        h.instructions.add(new InsnNode(POP));
+        h.instructions.add(new InsnNode(RETURN));
         AnnotationNode a = inject(h, "renderTooltipInternal", "INVOKE", "Ljava/util/List;size()I");
         a.values.addAll(List.of("locals", new String[] {"Lorg/spongepowered/asm/mixin/injection/callback/LocalCapture;", "CAPTURE_FAILEXCEPTION"}));
         MethodNode width = method(n, ACC_PRIVATE, "setMinimumWidth", "(I)I");
@@ -273,6 +319,9 @@ class MovedInjectorSplitTest implements Opcodes {
                 "(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/Entity;" + CI + "Ljava/lang/Object;)V");
         AnnotationNode a = inject(h, "doPostDamageEffects", "TAIL", null);
         a.values.addAll(List.of("locals", new String[] {"Lorg/spongepowered/asm/mixin/injection/callback/LocalCapture;", "CAPTURE_FAILHARD"}));
+        // the handler reads the captured local (one that never does needs no capture and follows the row)
+        h.instructions.insert(new org.objectweb.asm.tree.InsnNode(org.objectweb.asm.Opcodes.POP));
+        h.instructions.insert(new org.objectweb.asm.tree.VarInsnNode(org.objectweb.asm.Opcodes.ALOAD, 3));
         run(n);
         assertTrue(n.methods.stream().noneMatch(m -> m.desc.startsWith("(Lnet/minecraft/server/level/ServerLevel;")), "no wrapper passes old locals on");
     }
@@ -294,6 +343,35 @@ class MovedInjectorSplitTest implements Opcodes {
         AnnotationNode at = (AnnotationNode) ((List<?>) moved.values.get(moved.values.indexOf("at") + 1)).get(0);
         assertEquals("INVOKE", at.values.get(at.values.indexOf("value") + 1));
         assertEquals("Lcom/mojang/blaze3d/vertex/PoseStack;pushPose()V", at.values.get(at.values.indexOf("target") + 1));
+    }
+
+    @Test
+    void injectAtTheRemovedFixedFunctionPushInRenderLevelMovesToTheDebugRendererCall() {
+        // a 1.16 library's renderLevel hook (its world render event): @Inject at RenderSystem.pushMatrix() sliced from BlockHitResult.getBlockPos to
+        // RenderSystem.multMatrix, the push before debugRenderer.render; 1.21.1 calls DebugRenderer.render there with no push
+        String old = "(Lcom/mojang/blaze3d/vertex/PoseStack;FJZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;"
+                + "Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;)V";
+        ClassNode n = mixin("m/LevelRendererMixin", "net/minecraft/client/renderer/LevelRenderer", "java/lang/Object");
+        MethodNode h = method(n, ACC_PUBLIC, "renderLevel", "(" + CI + ")V");
+        AnnotationNode a = inject(h, "renderLevel" + old, "INVOKE", "Lcom/mojang/blaze3d/systems/RenderSystem;pushMatrix()V");
+        AnnotationNode from = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/At;");
+        from.values = new ArrayList<>(List.of("value", "INVOKE", "target", "Lnet/minecraft/world/phys/BlockHitResult;getBlockPos()Lnet/minecraft/core/BlockPos;"));
+        AnnotationNode to = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/At;");
+        to.values = new ArrayList<>(List.of("value", "INVOKE", "target", "Lcom/mojang/blaze3d/systems/RenderSystem;multMatrix(Lorg/joml/Matrix4f;)V"));
+        AnnotationNode slice = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/Slice;");
+        slice.values = new ArrayList<>(List.of("from", from, "to", to));
+        a.values.addAll(List.of("slice", new ArrayList<>(List.of(slice))));
+        Mixin1201.Stats st = run(n);
+        assertTrue(st.dropped.isEmpty(), st.dropped.toString());
+        AnnotationNode moved = injectors(n).get(0);
+        AnnotationNode at = (AnnotationNode) ((List<?>) moved.values.get(moved.values.indexOf("at") + 1)).get(0);
+        assertEquals("INVOKE", at.values.get(at.values.indexOf("value") + 1));
+        assertEquals("Lnet/minecraft/client/renderer/debug/DebugRenderer;render(Lcom/mojang/blaze3d/vertex/PoseStack;"
+                + "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;DDD)V", at.values.get(at.values.indexOf("target") + 1));
+        // Mixin ends a slice whose "to" finds nothing at its start, which would leave the moved point out: the gone bound becomes the point, the
+        // bound 1.21.1 still has stays
+        assertEquals("Lnet/minecraft/world/phys/BlockHitResult;getBlockPos()Lnet/minecraft/core/BlockPos;", from.values.get(from.values.indexOf("target") + 1));
+        assertEquals(at.values.get(at.values.indexOf("target") + 1), to.values.get(to.values.indexOf("target") + 1));
     }
 
     @Test
@@ -335,5 +413,76 @@ class MovedInjectorSplitTest implements Opcodes {
         assertEquals(Boolean.TRUE, value(local, "argsOnly"));
         for (AbstractInsnNode in : handler.instructions) assertFalse(in instanceof org.objectweb.asm.tree.FieldInsnNode, "no field read left");
         assertTrue(moved.fields.isEmpty(), "the shadow is gone");
+    }
+
+    @Test
+    void modifyArgOfALoadingBarFillFollowsItsFillToTheNewOrderAndIndex() {
+        // 1.16 drew the bar's four borders, then its progress fill, with the static fill(PoseStack, x0, y0, x1, y1, colour); 1.21.1 draws the progress
+        // fill first with GuiGraphics.fill(x0, y0, x1, y1, colour). A colour hook of the progress fill (ordinal 4, index 5) is ordinal 0, index 4 there.
+        String overlay = "net/minecraft/client/gui/screens/LoadingOverlay";
+        String oldFill = "Lnet/minecraft/client/gui/screens/LoadingOverlay;fill(Lcom/mojang/blaze3d/vertex/PoseStack;IIIII)V";
+        ClassNode n = mixin("m/LoadingOverlayMixin", overlay, "java/lang/Object");
+        String[][] cases = {{"drawProgressBar(Lcom/mojang/blaze3d/vertex/PoseStack;IIIIF)V", "4", "0"}, {"drawProgressBar(Lcom/mojang/blaze3d/vertex/PoseStack;IIIIF)V", "0", "1"}};
+        List<AnnotationNode> made = new ArrayList<>();
+        for (int k = 0; k < cases.length; k++) {
+            MethodNode h = new MethodNode(ACC_PRIVATE, "colour" + k, "(I)I", null, null);
+            h.instructions.add(new VarInsnNode(ILOAD, 1));
+            h.instructions.add(new InsnNode(IRETURN));
+            h.maxLocals = 2;
+            h.maxStack = 1;
+            n.methods.add(h);
+            AnnotationNode a = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/ModifyArg;");
+            AnnotationNode point = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/At;");
+            point.values = new ArrayList<>(List.of("value", "INVOKE", "target", oldFill, "ordinal", Integer.valueOf(cases[k][1])));
+            a.values = new ArrayList<>(List.of("method", new ArrayList<Object>(List.of(cases[k][0])), "at", point, "index", 5));
+            h.invisibleAnnotations = new ArrayList<>(List.of(a));
+            made.add(a);
+        }
+        Mixin1201.Stats st = run(n);
+        assertTrue(st.dropped.isEmpty(), st.dropped.toString());
+        for (int k = 0; k < cases.length; k++) {
+            AnnotationNode a = made.get(k);
+            assertEquals(List.of("drawProgressBar(Lnet/minecraft/client/gui/GuiGraphics;IIIIF)V"), value(a, "method"));
+            assertEquals(4, value(a, "index"));
+            AnnotationNode at = (AnnotationNode) value(a, "at");
+            assertEquals("Lnet/minecraft/client/gui/GuiGraphics;fill(IIIII)V", value(at, "target"));
+            assertEquals(Integer.valueOf(cases[k][2]), value(at, "ordinal"));
+        }
+    }
+
+    @Test
+    void shadowOfTheOldFluidOnEyesTagGoesThroughTheHelpersAndItsAssignmentPointMovesToTheFluidType() {
+        // a 1.16 mixin of Entity reads its shadow of fluidOnEyes (one Tag<Fluid>; 1.21.1 holds a Set<TagKey<Fluid>> and NeoForge a fluid type) after
+        // updateFluidOnEyes assigned it (FIELD ordinal 1, shift AFTER)
+        String entity = "net/minecraft/world/entity/Entity";
+        String tag = "Lorg/kylebeep/legacyconnector/v1_17_1/migrate/Tag1171;";
+        ClassNode n = mixin("m/EntityMixin", entity, "java/lang/Object");
+        org.objectweb.asm.tree.FieldNode shadow = new org.objectweb.asm.tree.FieldNode(ACC_PROTECTED, "fluidOnEyes", tag, null, null);
+        shadow.invisibleAnnotations = new ArrayList<>(List.of(new AnnotationNode("Lorg/spongepowered/asm/mixin/Shadow;")));
+        n.fields.add(shadow);
+        MethodNode h = new MethodNode(ACC_PUBLIC, "onAssign", "(" + CI + ")V", null, null);
+        h.instructions.add(new VarInsnNode(ALOAD, 0));
+        h.instructions.add(new org.objectweb.asm.tree.FieldInsnNode(GETFIELD, "m/EntityMixin", "fluidOnEyes", tag));
+        h.instructions.add(new InsnNode(POP));
+        h.instructions.add(new InsnNode(RETURN));
+        h.maxLocals = 2;
+        h.maxStack = 2;
+        n.methods.add(h);
+        AnnotationNode a = inject(h, "updateFluidOnEyes()V", "FIELD", "Lnet/minecraft/world/entity/Entity;fluidOnEyes:" + tag);
+        AnnotationNode point = (AnnotationNode) ((List<?>) value(a, "at")).get(0);
+        point.values.addAll(List.of("ordinal", 1, "shift", new String[] {"Lorg/spongepowered/asm/mixin/injection/At$Shift;", "AFTER"}));
+        // a 1.16.5 jar goes through every forward stage (the $get$/$set$ rows are in 1.17.1's)
+        Mixin1201.Stats st = new Mixin1201.Stats();
+        Mixin1201.apply(n, Map.of(), new Mc1201Hierarchy(), Mc1201Tables.forSource("1.16.5"), st);
+        assertTrue(st.dropped.isEmpty(), st.dropped.toString());
+        assertEquals(1, injectors(n).size(), () -> "the injection stays: " + st.repair.notes);
+        assertEquals("Lnet/minecraft/world/entity/Entity;forgeFluidTypeOnEyes:Lnet/neoforged/neoforge/fluids/FluidType;", value(point, "target"));
+        assertEquals(1, value(point, "ordinal"));
+        boolean helper = false;
+        for (AbstractInsnNode in : h.instructions) {
+            assertFalse(in instanceof org.objectweb.asm.tree.FieldInsnNode, "no read of the old field left");
+            helper |= in instanceof MethodInsnNode mi && mi.name.equals("fluidOnEyes") && mi.owner.endsWith("/Tags1171");
+        }
+        assertTrue(helper, "the read goes to Tags1171.fluidOnEyes");
     }
 }

@@ -26,10 +26,11 @@ import org.objectweb.asm.tree.MethodNode;
  * than 1.20.1 did while the rest of the class stays on its own target ({@code MobEffect.applyEffectTick} ticked in six overrides, a method that moved to
  * a subclass). The copy keeps the {@code @Shadow} members the handlers reach (made into plain references on a superclass of the new targets by
  * {@link ShadowsToSuper}); it is not made when they reach an accessor, invoker, overwrite, a field of the mixin itself or a super call, which would not
- * mean the same in the copy.
+ * mean the same in the copy. When the new targets extend the old one, an instance field of the mixin is the same field there ({@link #shareFields}).
  */
 public final class InjectorCopy {
     static final String MIXIN = "Lorg/spongepowered/asm/mixin/Mixin;";
+    private static final String UNIQUE = "Lorg/spongepowered/asm/mixin/Unique;";
     static final String SHADOW = "Lorg/spongepowered/asm/mixin/Shadow;";
 
     private InjectorCopy() {
@@ -39,12 +40,61 @@ public final class InjectorCopy {
     public record Result(ClassNode copy, String refused) {
     }
 
+    /** Prefix of a mixin's own field that a split-off copy reads on the original's target ({@link #shareFields}). */
+    public static final String SHARED = "lc$shared$";
+
+    /** Whether a copy for subclasses of the mixin's target may share the field: a private one, which only the mixin's own code names. */
+    private static boolean shareable(ClassNode node, String name) {
+        for (FieldNode f : node.fields) {
+            if (f.name.equals(name)) return (f.access & Opcodes.ACC_PRIVATE) != 0 && (f.access & (Opcodes.ACC_STATIC | Opcodes.ACC_FINAL)) == 0;
+        }
+        return false;
+    }
+
+    /**
+     * The mixin's own fields the copy's handlers use live in the class the original mixin is merged into ({@code owner}, a superclass of the copy's
+     * targets): the copy names them there, and the original's become public under a name of their own (Mixin may rename a {@code @Unique} field that
+     * meets another one, which the copy would not learn).
+     */
+    public static int shareFields(ClassNode original, ClassNode copy, String owner) {
+        Set<String> shared = new HashSet<>();
+        for (Iterator<FieldNode> it = copy.fields.iterator(); it.hasNext(); ) {
+            FieldNode f = it.next();
+            if (has(f.visibleAnnotations, SHADOW) || has(f.invisibleAnnotations, SHADOW)) continue;
+            it.remove();
+            shared.add(f.name);
+        }
+        if (shared.isEmpty()) return 0;
+        String prefix = SHARED + original.name.replace('/', '_') + "$";
+        for (ClassNode node : List.of(original, copy)) {
+            for (MethodNode m : node.methods) {
+                for (AbstractInsnNode in : m.instructions) {
+                    if (!(in instanceof FieldInsnNode f) || !f.owner.equals(node.name) || !shared.contains(f.name)) continue;
+                    f.name = prefix + f.name;
+                    if (node == copy) f.owner = owner;
+                }
+            }
+        }
+        for (FieldNode f : original.fields) {
+            if (!shared.contains(f.name)) continue;
+            f.name = prefix + f.name;
+            f.access = f.access & ~Opcodes.ACC_PRIVATE | Opcodes.ACC_PUBLIC;
+            for (List<AnnotationNode> l : Arrays.asList(f.visibleAnnotations, f.invisibleAnnotations)) if (l != null) l.removeIf(a -> a.desc.equals(UNIQUE));
+        }
+        return shared.size();
+    }
+
     /**
      * The copy of {@code node} named {@code name}: an injector keeps the selectors {@code selectors} answers for it and its handler (null or empty: the
      * injector is not copied; it is handed the copy's annotation, so it must judge by content), and the class targets {@code targets} (internal names).
      * The original is not changed.
      */
     public static Result copy(ClassNode node, String name, BiFunction<MethodNode, AnnotationNode, List<String>> selectors, List<String> targets) {
+        return copy(node, name, selectors, targets, false);
+    }
+
+    /** {@code share}: the copy's targets will extend the mixin's, so handlers may use its own fields; the caller then calls {@link #shareFields}. */
+    public static Result copy(ClassNode node, String name, BiFunction<MethodNode, AnnotationNode, List<String>> selectors, List<String> targets, boolean share) {
         ClassNode copy = new ClassNode();
         node.accept(copy);
         copy.name = name;
@@ -79,7 +129,7 @@ public final class InjectorCopy {
             if (member != null) return new Result(null, "uses the " + member + " " + m.name);
             for (AbstractInsnNode in : m.instructions) {
                 if (in instanceof FieldInsnNode f && f.owner.equals(node.name)) {
-                    if (!shadowFields.contains(f.name)) return new Result(null, "uses the mixin's own field " + f.name);
+                    if (!shadowFields.contains(f.name) && !(share && shareable(node, f.name))) return new Result(null, "uses the mixin's own field " + f.name);
                     fieldsReached.add(f.name);
                 }
                 if (in instanceof MethodInsnNode c) {

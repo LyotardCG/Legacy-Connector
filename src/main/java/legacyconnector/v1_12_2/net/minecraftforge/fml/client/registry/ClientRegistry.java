@@ -28,6 +28,11 @@ public class ClientRegistry {
         legacyconnector.v1_12_2.net.minecraft.client.renderer.EntityRenderer.mcc$registerEntityShader(entityClass, shader);
     }
 
+    public static legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation getEntityShader(
+            Class<? extends legacyconnector.v1_12_2.net.minecraft.entity.Entity> entityClass) {
+        return legacyconnector.v1_12_2.net.minecraft.client.renderer.EntityRenderer.mcc$entityShader(entityClass);
+    }
+
     public static void registerKeyBinding(legacyconnector.v1_12_2.net.minecraft.client.settings.KeyBinding key) {
         if (key != null) legacyconnector.v1_12_2.net.minecraft.client.settings.KeyBinding.mcc$register(key);
     }

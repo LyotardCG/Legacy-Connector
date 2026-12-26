@@ -30,10 +30,10 @@ public final class LegacyGuiIcons {
     private static final int SIZE = 256;
 
     /** One sprite at its place on the old sheet: sprite path under {@code textures/gui/sprites/}, position and size in sheet pixels. */
-    record Cell(String sprite, int x, int y, int width, int height) {}
+    public record Cell(String sprite, int x, int y, int width, int height) {}
 
     /** Every cell of the old sheet that has a sprite now. */
-    static List<Cell> layout() {
+    public static List<Cell> layout() {
         List<Cell> cells = new ArrayList<>();
         cells.add(new Cell("hud/crosshair", 0, 0, 15, 15));
         // hearts: x = 16 + (type index * 2 + variant) * 9; variant 0 full, 1 half, 2 full blinking, 3 half blinking; y 0, hardcore 45
@@ -87,6 +87,10 @@ public final class LegacyGuiIcons {
         // the player list's ping bars: five bars at y 176, one bar less every 8 pixels, unknown at 216
         for (int bars = 5; bars >= 1; bars--) cells.add(new Cell("icon/ping_" + bars, 0, 176 + (5 - bars) * 8, 10, 8));
         cells.add(new Cell("icon/ping_unknown", 0, 216, 10, 8));
+        // beside them the server list's pinging animation
+        for (int n = 1; n <= 5; n++) cells.add(new Cell("server_list/pinging_" + n, 10, 168 + n * 8, 10, 8));
+        // the boss bar as it was before 1.9 gave it colors: its background is the jump bar cooldown row above (0, 74)
+        cells.add(new Cell("boss_bar/pink_progress", 0, 79, 182, 5));
         return cells;
     }
 
@@ -138,7 +142,12 @@ public final class LegacyGuiIcons {
 
     /** A sprite's PNG from the game's resources (resource packs included), else from the vanilla pack; null when neither has it. */
     private static byte[] sprite(String name) {
-        ResourceLocation id = ResourceLocation.withDefaultNamespace("textures/gui/sprites/" + name + ".png");
+        return texture("gui/sprites/" + name);
+    }
+
+    /** The PNG of a vanilla texture ({@code path} under {@code textures/}, without {@code .png}), read like {@link #sprite}. */
+    static byte[] texture(String path) {
+        ResourceLocation id = ResourceLocation.withDefaultNamespace("textures/" + path + ".png");
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         try {
             var resource = mc.getResourceManager().getResource(id);

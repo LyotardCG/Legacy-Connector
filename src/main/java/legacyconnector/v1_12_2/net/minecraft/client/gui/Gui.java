@@ -94,7 +94,9 @@ public class Gui {
     public void drawTexturedModalRect(int xCoord, int yCoord, legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureAtlasSprite textureSprite, int widthIn, int heightIn) {
         var gui = RenderContext.gui();
         if (gui == null || textureSprite == null) return;
-        var modern = textureSprite.mcc$modern();
+        // 1.12.2 always drew the bound texture with the sprite's uvs: a sprite the mod placed itself on a sheet of its own has none in the atlas
+        var modern = textureSprite.mcc$placedByMod() && !net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS.equals(RenderContext.texture())
+                ? null : textureSprite.mcc$modern();
         if (modern != null) {
             gui.blit(xCoord, yCoord, (int) zLevel, widthIn, heightIn, modern);
         } else {

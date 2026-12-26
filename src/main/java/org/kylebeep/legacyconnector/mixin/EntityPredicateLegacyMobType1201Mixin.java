@@ -15,10 +15,10 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * 1.20.1's Smite and Bane of Arthropods added damage when {@code getMobType()} answered undead or arthropod; 1.21.1's enchantments test the entity
- * type tags {@code sensitive_to_smite} and {@code sensitive_to_bane_of_arthropods} through an entity predicate. When such a tag predicate fails for an
- * entity whose put-back {@code getMobType()} answers that type ({@code LivingEntityMobTypeLegacy1201Mixin}: a 1.20.1 mod's injection, such as an
- * undeath effect), it passes. Other predicates, and entities without such an answer, are unchanged.
+ * 1.20.1's Smite, Bane of Arthropods and Impaling added damage when {@code getMobType()} answered undead, arthropod or water; 1.21.1's enchantments test
+ * the entity type tags {@code sensitive_to_smite}, {@code sensitive_to_bane_of_arthropods} and {@code sensitive_to_impaling} through an entity predicate. When
+ * such a tag predicate fails for an entity whose 1.20.1 {@code getMobType()} answers that type (a legacy mod's mob, or a mod's injection such as an undeath
+ * effect: {@code LegacyQueries1201.legacyMobType}), it passes. Other predicates, and entities without such an answer, are unchanged.
  */
 @Mixin(value = EntityPredicate.class, priority = 100)
 public abstract class EntityPredicateLegacyMobType1201Mixin {
@@ -32,7 +32,8 @@ public abstract class EntityPredicateLegacyMobType1201Mixin {
         var tag = predicate.types().unwrapKey().orElse(null);
         if (tag == null) return false;
         LegacyMobType wanted = tag.equals(EntityTypeTags.SENSITIVE_TO_SMITE) ? LegacyMobType.UNDEAD
-                : tag.equals(EntityTypeTags.SENSITIVE_TO_BANE_OF_ARTHROPODS) ? LegacyMobType.ARTHROPOD : null;
+                : tag.equals(EntityTypeTags.SENSITIVE_TO_BANE_OF_ARTHROPODS) ? LegacyMobType.ARTHROPOD
+                : tag.equals(EntityTypeTags.SENSITIVE_TO_IMPALING) ? LegacyMobType.WATER : null;
         return wanted != null && LegacyQueries1201.legacyMobType(living) == wanted;
     }
 }

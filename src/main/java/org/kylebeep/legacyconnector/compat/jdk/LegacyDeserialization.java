@@ -67,6 +67,12 @@ public final class LegacyDeserialization {
             "org.apache.commons.fileupload.", "org.apache.wicket.util.upload.", "com.vaadin.data.util.", "org.apache.click.control.",
             "org.apache.commons.configuration.", "org.apache.commons.configuration2.");
 
+    /** Far more than mods' data has: an array's elements are made before they are read, and nesting is read on the thread's stack. */
+    static final long MAX_ARRAY_BYTES = 64L << 20;
+    static final long MAX_DEPTH = 500; // nested lists overflow a default stack at about twice that
+    static final long MAX_REFERENCES = 10_000_000;
+    static final long MAX_STREAM_BYTES = 256L << 20;
+
     private static final Map<String, Boolean> WARNED = new ConcurrentHashMap<>();
     private static final AtomicInteger WARNINGS = new AtomicInteger();
     private static final int MAX_WARNINGS = 200;
@@ -181,6 +187,19 @@ public final class LegacyDeserialization {
         return deps != null && deps.contains(key);
     }
 
+    /** Which size limit a stream is over, or null. */
+    static String overLimit(ObjectInputFilter.FilterInfo info) {
+        if (info.depth() > MAX_DEPTH) return "objects nested deeper than " + MAX_DEPTH;
+        if (info.references() > MAX_REFERENCES) return "more than " + MAX_REFERENCES + " objects";
+        if (info.streamBytes() > MAX_STREAM_BYTES) return "more than " + MAX_STREAM_BYTES + " bytes";
+        long length = info.arrayLength();
+        if (length < 0) return null;
+        Class<?> element = info.serialClass() == null ? null : info.serialClass().getComponentType();
+        int size = element == long.class || element == double.class ? 8 : element == byte.class || element == boolean.class ? 1
+                : element == short.class || element == char.class ? 2 : 4;
+        return length > MAX_ARRAY_BYTES / size ? "an array of " + length + " elements" : null;
+    }
+
     private static boolean platformThrowable(Class<?> c) {
         String name = c.getName();
         if (c.getModule() == Object.class.getModule()) return !name.startsWith("sun.") && !name.startsWith("jdk.");
@@ -242,6 +261,13 @@ public final class LegacyDeserialization {
         return Set.copyOf(out);
     }
 
+    private static void reportLimit(String what, Class<?> caller, boolean logOnly) {
+        String name = caller == null ? "a legacy mod" : caller.getName();
+        if (WARNED.putIfAbsent(name + "|limit", Boolean.TRUE) != null || WARNINGS.incrementAndGet() > MAX_WARNINGS) return;
+        LOG.warn("{} serialized data for {}: {}. If this breaks a mod's own data, set {} = log (or off) in config/legacyconnector.properties",
+                logOnly ? "[deserialization filter, log only] Oversized" : "Refused oversized", name, what, SETTING);
+    }
+
     private static void report(Class<?> type, Class<?> caller, boolean logOnly) {
         String key = (caller == null ? "?" : caller.getName()) + "|" + type.getName();
         if (WARNED.putIfAbsent(key, Boolean.TRUE) != null || WARNINGS.incrementAndGet() > MAX_WARNINGS) return;
@@ -280,6 +306,11 @@ public final class LegacyDeserialization {
                 Status s = mod.checkInput(info);
                 if (s == Status.REJECTED) return s;
                 if (s == Status.ALLOWED) status = s;
+            }
+            String over = overLimit(info);
+            if (over != null) {
+                reportLimit(over, caller, logOnly);
+                if (!logOnly) return Status.REJECTED;
             }
             Class<?> type = info.serialClass();
             if (type == null) return status;

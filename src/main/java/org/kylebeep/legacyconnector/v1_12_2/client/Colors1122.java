@@ -178,7 +178,7 @@ public final class Colors1122 {
         // handler 1.9 introduced for it, for each block that overrides the method and has none
         try {
             for (Block b : Block.REGISTRY) {
-                if (b != null && BLOCKS.mcc$handler(b) == null && Block.MCC_COLOR18.get(b.getClass())) {
+                if (b != null && BLOCKS.mcc$handler(b) == null && (Block.MCC_COLOR18.get(b.getClass()) || leaves18(b))) {
                     BLOCKS.registerBlockColorHandler((state, access, pos, tint) -> access == null || pos == null ? 0xFFFFFF
                             : b.colorMultiplier(access, pos, tint) & 0xFFFFFF, b);
                 }
@@ -205,7 +205,7 @@ public final class Colors1122 {
         // 1.8 items tint their layers themselves (getColorFromItemStack(stack, renderPass)): the handler 1.9 introduced for it
         try {
             for (Item i : Item.REGISTRY) {
-                if (i != null && ITEMS.mcc$handlers().get(i) == null && Item.MCC_COLOR18.get(i.getClass())) {
+                if (i != null && ITEMS.mcc$handlers().get(i) == null && (Item.MCC_COLOR18.get(i.getClass()) || tinted18(i))) {
                     ITEMS.registerItemColorHandler((stack, tint) -> i.getColorFromItemStack(stack, tint) & 0xFFFFFF, i);
                 }
             }
@@ -217,6 +217,22 @@ public final class Colors1122 {
             if (modern.length > 0) event.register(modernItem(e.getValue()), modern);
         }
         itemsOpen = true;
+    }
+
+    /** Leaves of a 1.8 mod: the game's class answered the biome's foliage colour, and only a mod that wanted another one overrode it. */
+    private static boolean leaves18(Block block) {
+        return block instanceof legacyconnector.v1_12_2.net.minecraft.block.BlockLeaves && block.getRegistryName() != null
+                && org.kylebeep.legacyconnector.v1_12_2.Assets1122.source189(block.getRegistryName().getNamespace());
+    }
+
+    /**
+     * Items of a 1.8 mod whose game class tinted them: ItemArmor by getColor, the items of tinted blocks (ItemColored, ItemLeaves) by the block's getRenderColor.
+     * From 1.9 on only the game's own had handlers, a mod registers its own.
+     */
+    private static boolean tinted18(Item item) {
+        return (item instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemArmor || item instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemColored
+                || item instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemLeaves) && item.getRegistryName() != null
+                && org.kylebeep.legacyconnector.v1_12_2.Assets1122.source189(item.getRegistryName().getNamespace());
     }
 
     /** The game's colour of a state with no legacy handler (vanilla grass, leaves, water). */

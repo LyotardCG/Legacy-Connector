@@ -30,8 +30,7 @@ public class EnumRarity implements IRarity {
     public int compareTo(Object other) { return Integer.compare(ordinal, ((EnumRarity) other).ordinal); }
     public static EnumRarity[] values() { synchronized (ALL) { return ALL.toArray(new EnumRarity[0]); } }
     public static EnumRarity valueOf(String name) {
-        for (EnumRarity rarity : values()) if (rarity.name.equals(name)) return rarity;
-        throw new IllegalArgumentException("No enum constant " + name);
+        return org.kylebeep.legacyconnector.core.LegacyEnums.valueOf(EnumRarity.class, values(), EnumRarity::name, name);
     }
     @Override public String toString() { return name; }
 

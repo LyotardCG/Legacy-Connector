@@ -12,6 +12,11 @@ public class BiomeProviderSingle extends BiomeProvider {
         this.biome = biome;
     }
 
+    /** 1.8: with the rainfall everywhere; the biome's own counts since 1.9. */
+    public BiomeProviderSingle(Biome biome, float rainfall) {
+        this(biome);
+    }
+
     @Override
     public Biome getBiome(BlockPos pos) {
         return biome;

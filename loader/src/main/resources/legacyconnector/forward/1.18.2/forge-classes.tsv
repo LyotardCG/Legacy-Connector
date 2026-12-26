@@ -149,9 +149,7 @@ net/minecraftforge/client/model/data/ModelDataMap	net/minecraftforge/client/mode
 net/minecraftforge/client/model/data/ModelDataMap$Builder	net/minecraftforge/client/model/data/ModelData$Builder	hand
 net/minecraftforge/client/model/data/EmptyModelData	net/minecraftforge/client/model/data/ModelData	hand
 # events Forge 41 removed: runtime events the layer posts in their place (v1_18_2/client/Client1182)
-net/minecraftforge/client/event/TextureStitchEvent$Pre	org/kylebeep/legacyconnector/v1_18_2/client/TextureStitchPre1182	hand
 net/minecraftforge/client/event/ModelRegistryEvent	org/kylebeep/legacyconnector/v1_18_2/client/ModelRegistry1182	hand
-net/minecraftforge/client/event/RenderLevelLastEvent	org/kylebeep/legacyconnector/v1_18_2/client/RenderLevelLast1182	hand
 # Forge 40 fluid attributes (Forge 41 replaced them with FluidType): a layer class with Forge 40's members, answering a registered fluid type (Fluids1182)
 net/minecraftforge/fluids/FluidAttributes	org/kylebeep/legacyconnector/v1_18_2/fluids/FluidAttributes1182	hand
 net/minecraftforge/fluids/FluidAttributes$Builder	org/kylebeep/legacyconnector/v1_18_2/fluids/FluidAttributes1182$Builder	hand
@@ -251,3 +249,14 @@ net/minecraftforge/client/event/EntityViewRenderEvent$FogDensity	org/kylebeep/le
 net/minecraftforge/client/event/ScreenEvent$PotionShiftEvent	org/kylebeep/legacyconnector/v1_18_2/client/PotionShift1182	hand
 # Forge 40's ModelLoadingException, removed in Forge 41: the same unchecked exception
 net/minecraftforge/client/model/ModelLoadingException	org/kylebeep/legacyconnector/v1_18_2/client/model/ModelLoadingException1182	hand
+# what Forge for 1.18.2 still had, whose rows stood in an older stage only (tools/dev/audit_forge_rows.py)
+net/minecraftforge/client/ICloudRenderHandler	org/kylebeep/legacyconnector/v1_16_5/client/ICloudRenderHandler1165	hand
+net/minecraftforge/client/model/obj/MaterialLibrary	net/neoforged/neoforge/client/model/obj/ObjMaterialLibrary	hand
+net/minecraftforge/client/model/obj/MaterialLibrary$Material	net/neoforged/neoforge/client/model/obj/ObjMaterialLibrary$Material	hand
+net/minecraftforge/client/model/pipeline/VertexLighterFlat	org/kylebeep/legacyconnector/v1_16_5/client/pipeline/VertexLighterFlat1165	hand
+net/minecraftforge/client/model/pipeline/VertexLighterSmoothAo	org/kylebeep/legacyconnector/v1_16_5/client/pipeline/VertexLighterSmoothAo1165	hand
+net/minecraftforge/client/model/pipeline/BlockInfo	org/kylebeep/legacyconnector/v1_16_5/client/pipeline/BlockInfo1165	hand
+net/minecraftforge/client/ItemModelMesherForge	net/minecraft/client/renderer/ItemModelShaper	hand
+# nested classes whose outer class has a row in an earlier or this stage: the copy keeps the outer row from deciding
+net/minecraftforge/client/event/TextureStitchEvent$Pre	org/kylebeep/legacyconnector/v1_18_2/client/TextureStitchPre1182	hand
+net/minecraftforge/fluids/capability/TileFluidHandler	net/minecraftforge/fluids/capability/FluidHandlerBlockEntity	hand

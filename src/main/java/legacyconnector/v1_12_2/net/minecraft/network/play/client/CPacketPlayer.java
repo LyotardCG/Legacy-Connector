@@ -43,6 +43,21 @@ public class CPacketPlayer implements Packet<INetHandlerPlayServer> {
         return rotating ? pitch : defaultValue;
     }
 
+    /** 1.8: whether the packet turns the player. */
+    public boolean getRotating() {
+        return rotating;
+    }
+
+    /** 1.8: whether the packet moves the player. */
+    public boolean isMoving() {
+        return moving;
+    }
+
+    /** 1.8: a handler of the packet may take the movement out of it. */
+    public void setMoving(boolean isMoving) {
+        this.moving = isMoving;
+    }
+
     public boolean isOnGround() {
         return onGround;
     }

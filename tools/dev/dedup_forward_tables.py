@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Remove rows of the in-place forward tables that a later stage of every chain repeats.
 
-The in-place chain runs a suffix of 1.16.5 -> 1.17.1 -> 1.18.2 -> 1.19.2 -> 1.20.1 (ForwardStage.chainFrom), and every chain that holds a stage holds
+The in-place chain runs a suffix of 1.14.4 -> 1.15.2 -> 1.16.5 -> 1.17.1 -> 1.18.2 -> 1.19.2 -> 1.20.1 (ForwardStage.chainFrom), and every chain that holds a stage holds
 every later one. Mc1201Tables.loadChain merges calls and fields with the EARLIEST stage winning a key, and appends every stage's bridges. So:
 
 * a call or field row is redundant when the NEXT stage that has the same key has the same row: the merged table of every chain is unchanged without it;
@@ -17,8 +17,8 @@ import os
 import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'loader', 'src', 'main', 'resources', 'legacyconnector', 'forward')
-STAGES = ['1.16.5', '1.17.1', '1.18.2', '1.19.2', '1.20.1']
-PACKAGE = {'1.16.5': 'v1_16_5', '1.17.1': 'v1_17_1', '1.18.2': 'v1_18_2', '1.19.2': 'v1_19_2', '1.20.1': 'v1_20_1'}
+STAGES = ['1.14.4', '1.15.2', '1.16.5', '1.17.1', '1.18.2', '1.19.2', '1.20.1']
+PACKAGE = {'1.14.4': 'v1_14_4', '1.15.2': 'v1_15_2', '1.16.5': 'v1_16_5', '1.17.1': 'v1_17_1', '1.18.2': 'v1_18_2', '1.19.2': 'v1_19_2', '1.20.1': 'v1_20_1'}
 
 
 def helper_package(stage):

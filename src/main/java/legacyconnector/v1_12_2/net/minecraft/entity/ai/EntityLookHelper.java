@@ -49,9 +49,13 @@ public class EntityLookHelper {
         if (m != null && vanilla()) m.getLookControl().setLookAt(x, y, z, deltaYaw, deltaPitch);
     }
 
-    /** Turns the head towards the look position (the modern look control does this for the vanilla helper). */
+    /** Turns the head towards the look position. The mob does it each tick; a mod that calls it turns the head once more. */
     public void onUpdateLook() {
-        if (vanilla()) return;
+        if (vanilla()) {
+            Mob m = mob();
+            if (m != null) m.getLookControl().tick();
+            return;
+        }
         var l = entity;
         legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase.mcc$set$rotationPitch(l, 0.0F);
         if (isLooking) {

@@ -26,6 +26,20 @@ public final class ForgeRegistryWrapper<V> extends ForgeRegistry<V> {
     private final Registry<V> fixed;
     /** How the legacy registry sees the 1.21.1 registry's entries, or null: its entries are the 1.21.1 registry's ({@link ForgeRegistry.View}). */
     private final View view;
+    /** The default id only an older Forge gave this registry, or null: the game registry's answers ({@link ForgeRegistry#getDefaultKey}). */
+    private net.minecraft.resources.ResourceLocation olderDefault;
+
+    /** A handle for jars of an older version, whose Forge gave the registry a default the later ones do not. */
+    public static <V> ForgeRegistryWrapper<V> withDefault(Registry<V> registry, net.minecraft.resources.ResourceLocation defaultKey) {
+        ForgeRegistryWrapper<V> handle = new ForgeRegistryWrapper<>(registry);
+        handle.olderDefault = defaultKey;
+        return handle;
+    }
+
+    @Override
+    public net.minecraft.resources.ResourceLocation getDefaultKey() {
+        return olderDefault != null ? olderDefault : super.getDefaultKey();
+    }
 
     public ForgeRegistryWrapper(Registry<V> registry) {
         this(registry, (View) null);
@@ -247,6 +261,7 @@ public final class ForgeRegistryWrapper<V> extends ForgeRegistry<V> {
 
         @Override
         public void addOptionalTagDefaults(TagKey<V> name, Set<? extends Supplier<V>> defaults) {
+            org.kylebeep.legacyconnector.v1_20_1.migrate.Stubs1201.hit("ITagManager.addOptionalTagDefaults");
         }
 
         @Override

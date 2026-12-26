@@ -34,7 +34,8 @@ class BlockItem1165RowsTest {
     private static void migrate(ClassNode node) {
         Mc1201Hierarchy h = new Mc1201Hierarchy();
         h.add(node);
-        Mc1201Migration.apply(node, h, Mc1201Tables.load(ForwardStage.A1_1165));
+        // the chain, as a 1.16.5 jar gets it: a row stands in the newest stage whose source still has the member
+        Mc1201Migration.apply(node, h, Mc1201Tables.forSource("1.16.5"));
     }
 
     @Test
@@ -51,6 +52,26 @@ class BlockItem1165RowsTest {
         migrate(node);
         MethodInsnNode c = calls(m).get(0);
         assertEquals(HELPER + ".soulFireBase(Lnet/minecraft/world/level/block/Block;)Z", c.owner + "." + c.name + c.desc);
+    }
+
+    @Test
+    void aStackAwareHarvestOverrideAnswersTheCorrectToolCheck() {
+        String state = "Lnet/minecraft/world/level/block/state/BlockState;", aware = "(Lnet/minecraft/world/item/ItemStack;" + state + ")Z";
+        ClassNode node = modClass("mod/HeadedTool", "net/minecraft/world/item/Item");
+        for (String desc : List.of("(" + state + ")Z", aware)) {   // the stackless override is declared first
+            MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, desc.equals(aware) ? "canHarvestBlock" : "isCorrectToolForDrops", desc, null, null);
+            m.instructions.add(new InsnNode(Opcodes.ICONST_1));
+            m.instructions.add(new InsnNode(Opcodes.IRETURN));
+            m.maxStack = 1;
+            m.maxLocals = 3;
+            node.methods.add(m);
+        }
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(node);
+        Mc1201Migration.apply(node, h, Mc1201Tables.loadChain(ForwardStage.chainFrom("1.16.5")));
+        List<MethodNode> bridges = node.methods.stream().filter(m -> m.name.equals("isCorrectToolForDrops") && m.desc.equals(aware)).toList();
+        assertEquals(1, bridges.size(), "one method answers 1.21.1's check");
+        assertEquals("mod/HeadedTool.canHarvestBlock" + aware, calls(bridges.get(0)).stream().map(c -> c.owner + "." + c.name + c.desc).reduce("", String::concat));
     }
 
     @Test
@@ -154,5 +175,42 @@ class BlockItem1165RowsTest {
                 + "Lorg/kylebeep/legacyconnector/v1_19_2/migrate/LegacySimpleRecipeSerializer1192;").newDesc());
         assertTrue(t.bridges.stream().anyMatch(b -> b.owner().equals("net/minecraft/world/level/block/entity/ChestBlockEntity") && b.oldName().equals("signalOpenCount")
                 && b.newDesc().startsWith("(Lnet/minecraft/world/level/Level;")));
+    }
+
+    private static final String STACK = "(Lnet/minecraft/world/item/ItemStack;)";
+
+    private static MethodNode constant(String name, String ret, int constant, int returns) {
+        MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, name, STACK + ret, null, null);
+        m.instructions.add(new InsnNode(constant));
+        m.instructions.add(new InsnNode(returns));
+        m.maxStack = 2;
+        m.maxLocals = 2;
+        return m;
+    }
+
+    private static List<MethodInsnNode> barColor(ClassNode node) {
+        MethodNode found = null;
+        for (MethodNode m : node.methods) if (m.name.equals("getBarColor")) found = m;
+        return found == null ? null : calls(found);
+    }
+
+    /** #708: Forge 36's default bar colour followed getDurabilityForDisplay, also for a subclass of the item; an item's own colour stays. */
+    @Test
+    void theBarColourFollowsTheItemsOwnDurability() {
+        ClassNode charged = modClass("mod/Charged", "net/minecraft/world/item/Item");
+        charged.methods.add(constant("getDurabilityForDisplay", "D", Opcodes.DCONST_0, Opcodes.DRETURN));
+        ClassNode coloured = modClass("mod/Coloured", "mod/Charged");
+        coloured.methods.add(constant("getRGBDurabilityForDisplay", "I", Opcodes.ICONST_1, Opcodes.IRETURN));
+        ClassNode child = modClass("mod/ColouredChild", "mod/Coloured");
+        ClassNode plain = modClass("mod/Plain", "net/minecraft/world/item/Item");
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        List<ClassNode> all = List.of(child, coloured, charged, plain);
+        for (ClassNode n : all) h.add(n);
+        // the child first: its parent has no bridge yet
+        for (ClassNode n : all) Mc1201Migration.apply(n, h, Mc1201Tables.load(ForwardStage.A2_1171));
+        assertEquals("barColor", barColor(charged).get(0).name);
+        assertTrue(barColor(coloured).stream().anyMatch(i -> i.name.equals("getRGBDurabilityForDisplay")));
+        assertEquals(null, barColor(child));
+        assertEquals(null, barColor(plain));
     }
 }

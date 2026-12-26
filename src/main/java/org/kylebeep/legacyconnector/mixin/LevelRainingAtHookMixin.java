@@ -12,9 +12,10 @@ import org.kylebeep.legacyconnector.mixinplugin.CoremodHook;
 /**
  * Coremod hook site (generic, {@code CoremodSites1122.RAINING_AT}): 1.12.2 coremods put a hook last in {@code World.isRainingAt} that answers for a
  * position (rain shelters). A no-op without such a hook.
+ * <p>Priority 1100: a legacy mod overwrites {@code isRainingAt} (priority 1000), and Mixin refuses an injector of the same priority into it, which stops the game.
  */
 @CoremodHook
-@Mixin(Level.class)
+@Mixin(value = Level.class, priority = 1100)
 public abstract class LevelRainingAtHookMixin {
     @Inject(method = "isRainingAt", at = @At("RETURN"), cancellable = true, require = 0)
     private void legacyconnector$coremodRainingAt(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {

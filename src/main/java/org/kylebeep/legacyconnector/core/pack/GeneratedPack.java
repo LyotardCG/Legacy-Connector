@@ -48,6 +48,24 @@ public final class GeneratedPack implements PackResources {
      */
     private final TreeMap<String, Supplier<byte[]>> files = new TagFileMap();
 
+    /** The blockstate files ({@code namespace:blockstates/name.json}) of the resource pack built last. */
+    private static volatile Set<String> blockstates = Set.of();
+
+    private static Set<String> blockstateNames(Set<String> paths) {
+        String dir = PackType.CLIENT_RESOURCES.getDirectory() + "/";
+        Set<String> out = new java.util.HashSet<>();
+        for (String path : paths) {
+            int slash = path.startsWith(dir) ? path.indexOf('/', dir.length()) : -1;
+            if (slash > 0 && path.startsWith("/blockstates/", slash)) out.add(path.substring(dir.length(), slash) + ":" + path.substring(slash + 1));
+        }
+        return Set.copyOf(out);
+    }
+
+    /** Whether the generated resource pack holds this blockstate file, so that an old mod's file of the same name must not be read. */
+    static boolean hasBlockstate(ResourceLocation file) {
+        return blockstates.contains(file.toString());
+    }
+
     private GeneratedPack(String location, PackType type, boolean recipes) {
         this(location, type, recipes, false);
     }
@@ -108,13 +126,16 @@ public final class GeneratedPack implements PackResources {
     }
 
     private void build() {
+        if (recipes) recipesBuilt = true;
         if (type == PackType.CLIENT_RESOURCES) {
             GameResourcesFolderPack.setTranslatedBlockstates(Map.of());
             GeneratedTranslations.contribute(files);
         }
         List<Contributor> all = new java.util.ArrayList<>(recipes ? RECIPE_CONTRIBUTORS : CONTRIBUTORS);
         if (!recipes) all.addAll(LATE_CONTRIBUTORS);
-        BUILDING.incrementAndGet();
+        // a data pack holds no textures and is built on the server thread while the game draws: it must not put off what is drawn
+        boolean resources = type == PackType.CLIENT_RESOURCES;
+        if (resources) BUILDING.incrementAndGet();
         StringBuilder slow = new StringBuilder();
         long started = System.nanoTime();
         try {
@@ -129,12 +150,13 @@ public final class GeneratedPack implements PackResources {
                 if (ms >= 100) slow.append(' ').append(contributorName(c)).append('=').append(ms);
             }
         } finally {
-            BUILDING.decrementAndGet();
+            if (resources) BUILDING.decrementAndGet();
         }
         if (type == PackType.SERVER_DATA) org.kylebeep.legacyconnector.forge.compat.data.DataFormat120.apply(files);
         if (type == PackType.CLIENT_RESOURCES && !recipes) {
             addLegacyAtlasFolders(files);
             addLateAtlasSprites(files);
+            blockstates = blockstateNames(files.keySet());
         }
         LoggerFactory.getLogger("LegacyConnector/Pack").info("[LegacyConnector/Perf] {} pack built in {} ms; contributors over 100 ms:{}",
                 type == PackType.SERVER_DATA ? "data" : "asset", (System.nanoTime() - started) / 1_000_000, slow.isEmpty() ? " none" : slow);
@@ -243,6 +265,9 @@ public final class GeneratedPack implements PackResources {
     }
 
 
+    /** The recipe pack was built in this game (a singleplayer world's data, or an earlier join). */
+    private static volatile boolean recipesBuilt;
+
     private static String contributorName(Contributor c) {
         String n = c.getClass().getName();
         int lambda = n.indexOf("$$Lambda");
@@ -274,7 +299,7 @@ public final class GeneratedPack implements PackResources {
     private static final java.util.concurrent.atomic.AtomicInteger BUILDING = new java.util.concurrent.atomic.AtomicInteger();
 
     /**
-     * Whether a generated pack is being built right now. Legacy mods' TextureStitchEvent.Pre handlers run then (the sprites they
+     * Whether a generated resource pack (not a data pack) is being built right now. Legacy mods' TextureStitchEvent.Pre handlers run then (the sprites they
      * register become atlas sources), before the resources being reloaded are visible: a texture they bind or load at that
      * moment (OpenComputers preloads its model textures) could not be found (FileNotFoundException logged for files that exist).
      */
@@ -312,7 +337,15 @@ public final class GeneratedPack implements PackResources {
 
     public static void onAddPackFinders(AddPackFindersEvent event) {
         PackType type = event.getPackType();
-        String id = type == PackType.SERVER_DATA ? "legacyconnector_legacy_data" : "legacyconnector_legacy_assets";
+        if (type == PackType.SERVER_DATA && event.isTrusted()) {
+            // The client's known packs, asked on every join: files it need not be sent because it has them as well. A required pack is always selected
+            // there and was built in full on the main thread, though the server never names a generated pack as known and sends what is in it. The top
+            // pack is of no use there. Building the recipe pack also fills the tables a client reads the server's recipes by (RecipeBridge), so
+            // it is built if this game has not done so yet, or recipes changed since: once, for a client that joins a dedicated server.
+            if (!recipesBuilt || LegacyRecipeSync.changed()) addPack(event, "legacyconnector_legacy_recipes", "Legacy Connector: legacy mod recipes", type, true, Pack.Position.BOTTOM);
+            return;
+        }
+        String id = type == PackType.SERVER_DATA ? "legacyconnector_legacy_data" : GeneratedPackOrder.ASSETS;
         addPack(event, id, "Legacy Connector: legacy mod content", type, false, Pack.Position.TOP);
         if (type == PackType.CLIENT_RESOURCES) LegacyRuntimePacks1122.onAddPackFinders(event);
         if (type == PackType.SERVER_DATA) addPack(event, "legacyconnector_legacy_recipes", "Legacy Connector: legacy mod recipes", type, true, Pack.Position.BOTTOM);

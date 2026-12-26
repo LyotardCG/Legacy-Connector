@@ -18,10 +18,10 @@ public final class VanillaPayloads1710 {
             case "MC|ItemName" -> {
                 String name = data == null || data.length == 0 ? "" : net.minecraft.SharedConstants.filterText(new String(data, StandardCharsets.UTF_8));
                 if (name.length() > 30) return;
-                if (EntityPlayer.mcc$get$openContainer(player) instanceof legacyconnector.v1_7_10.net.minecraft.inventory.ContainerRepair repair) {
+                if (sp.containerMenu instanceof net.minecraft.world.inventory.AnvilMenu anvil) {
+                    if (anvil.stillValid(sp)) anvil.setItemName(name);
+                } else if (EntityPlayer.mcc$get$openContainer(player) instanceof legacyconnector.v1_7_10.net.minecraft.inventory.ContainerRepair repair) {
                     repair.updateItemName(name);
-                } else if (sp.containerMenu instanceof net.minecraft.world.inventory.AnvilMenu anvil && anvil.stillValid(sp)) {
-                    anvil.setItemName(name);
                 }
             }
             case "MC|TrSel" -> {

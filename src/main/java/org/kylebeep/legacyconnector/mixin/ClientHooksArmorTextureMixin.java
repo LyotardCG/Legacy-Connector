@@ -7,6 +7,7 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.client.ClientHooks;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.ArmorCompat;
 import org.kylebeep.legacyconnector.v1_20_1.migrate.Round7ClientCompat;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -24,10 +25,7 @@ public abstract class ClientHooksArmorTextureMixin {
     private static void legacyconnector$legacyArmorTexture(Entity entity, ItemStack armor, ArmorMaterial.Layer layer, boolean innerModel, EquipmentSlot slot,
             CallbackInfoReturnable<ResourceLocation> cir) {
         String type = null;
-        if (armor.getItem() instanceof ArmorItem a) {
-            var layers = a.getMaterial().value().layers();
-            if (layers.indexOf(layer) > 0) type = "overlay";
-        }
+        if (armor.getItem() instanceof ArmorItem a && ArmorCompat.isOverlay(a.getMaterial().value(), layer)) type = "overlay";
         String custom = Round7ClientCompat.legacyArmorTexture(armor.getItem(), armor, entity, slot, type);
         if (custom != null) {
             ResourceLocation id = ResourceLocation.tryParse(custom);

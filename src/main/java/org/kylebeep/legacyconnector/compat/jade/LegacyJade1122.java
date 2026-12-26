@@ -1,10 +1,16 @@
 package org.kylebeep.legacyconnector.compat.jade;
 
 import java.util.List;
+import legacyconnector.v1_12_2.mcp.mobius.waila.api.IWailaCommonAccessor;
 import legacyconnector.v1_12_2.mcp.mobius.waila.api.IWailaDataAccessor;
 import legacyconnector.v1_12_2.mcp.mobius.waila.api.IWailaEntityAccessor;
+import legacyconnector.v1_12_2.mcp.mobius.waila.api.IWailaTooltipRenderer;
+import legacyconnector.v1_12_2.mcp.mobius.waila.api.SpecialChars;
+import legacyconnector.v1_12_2.mcp.mobius.waila.api.event.WailaRenderEvent;
+import legacyconnector.v1_12_2.mcp.mobius.waila.api.impl.ConfigHandler;
 import legacyconnector.v1_12_2.mcp.mobius.waila.api.impl.ModuleRegistrar;
 import legacyconnector.v1_12_2.mcp.mobius.waila.api.impl.TipList;
+import legacyconnector.v1_12_2.mcp.mobius.waila.overlay.DisplayUtil;
 import legacyconnector.v1_12_2.net.minecraft.block.Block;
 import legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState;
 import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
@@ -35,6 +41,9 @@ import snownee.jade.api.ITooltip;
 import snownee.jade.api.IWailaClientRegistration;
 import snownee.jade.api.IWailaCommonRegistration;
 import snownee.jade.api.config.IPluginConfig;
+import snownee.jade.api.ui.IElement;
+import snownee.jade.api.ui.IElementHelper;
+import snownee.jade.api.ui.TooltipRect;
 
 /**
  * Waila (HWYLA) -> Jade bridge for 1.12.2 mods, Jade half (see {@link LegacyConnectorJadePlugin}): the providers the mods' {@code @WailaPlugin}
@@ -54,6 +63,11 @@ final class LegacyJade1122 {
         registration.registerBlockComponent(new Blocks(), net.minecraft.world.level.block.Block.class);
         registration.registerEntityComponent(new Entities(), net.minecraft.world.entity.Entity.class);
         LegacyJadeTop1122.registerClient(registration);
+        // the last thing looked at holds its level
+        org.kylebeep.legacyconnector.core.WorldStateReset.onClientLogout(() -> ModuleRegistrar.instance().mcc$looking(null));
+        registration.addBeforeRenderCallback((box, rect, graphics, accessor) -> before(rect, accessor));
+        registration.addAfterRenderCallback((box, rect, graphics, accessor) -> post(new WailaRenderEvent.Post(rect.rect.getX(), rect.rect.getY(),
+                rect.rect.getWidth(), rect.rect.getHeight())));
     }
 
     static void registerCommon(IWailaCommonRegistration registration) {
@@ -62,13 +76,80 @@ final class LegacyJade1122 {
         LegacyJadeTop1122.registerCommon(registration);
     }
 
+    /** Waila's setting and event before its box is drawn; true keeps Jade from drawing. A listener may move and resize the box. */
+    private static boolean before(TooltipRect at, snownee.jade.api.Accessor<?> jade) {
+        if (!ConfigHandler.instance().showTooltip()) return true;
+        IWailaCommonAccessor legacy = common(jade);
+        if (legacy == null) return false;
+        var rect = at.rect;
+        var event = new WailaRenderEvent.Pre(legacy, rect.getX(), rect.getY(), rect.getWidth(), rect.getHeight());
+        if (post(event)) return true;
+        rect.setX(event.getX());
+        rect.setY(event.getY());
+        rect.setWidth(event.getWidth());
+        rect.setHeight(event.getHeight());
+        return false;
+    }
+
+    private static boolean post(WailaRenderEvent event) {
+        try {
+            return legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
+        } catch (RuntimeException | LinkageError e) {
+            return false; // a broken listener must not break Jade
+        }
+    }
+
+    /** Waila's accessor for whatever Jade looks at (blocks and entities of any mod, as Waila's were), or null for other targets. */
+    private static IWailaCommonAccessor common(snownee.jade.api.Accessor<?> jade) {
+        try {
+            if (jade instanceof BlockAccessor b) {
+                TileEntity te = b.getBlockEntity() instanceof Legacy1122BlockEntity be ? be.legacy() : null;
+                return new Accessor(b, StatesBridge1122.legacyBlock(b.getBlockState()), te);
+            }
+            if (jade instanceof EntityAccessor e) return new EntityAccessorView(e, EntityBridge1122.wrap(e.getEntity()));
+        } catch (RuntimeException | LinkageError e) {
+            // no legacy view of it
+        }
+        return null;
+    }
+
+    /**
+     * One line of the tooltip. A line that names a mod's own renderer ({@code SpecialChars.getRenderString}) is parted at Waila's splitters and the
+     * renderer draws its part; the rest is text.
+     */
+    private static void addLine(ITooltip tooltip, String line) {
+        if (!line.contains(SpecialChars.RENDER)) {
+            LegacyConnectorJadePlugin.addLine(tooltip, line);
+            return;
+        }
+        boolean first = true;
+        for (String part : line.split(SpecialChars.WailaSplitter)) {
+            var render = SpecialChars.patternRender.matcher(part);
+            IElement element;
+            if (render.find()) {
+                IWailaTooltipRenderer renderer = ModuleRegistrar.instance().getTooltipRenderer(render.group("name"));
+                if (renderer == null) continue; // Waila drew nothing for a name nobody registered
+                String[] params = render.group("args").split("\\+,");
+                var looking = ModuleRegistrar.instance().mcc$looking();
+                element = new LegacyElement1122(() -> renderer.getSize(params, looking), () -> renderer.draw(params, looking));
+            } else {
+                String text = DisplayUtil.stripWailaSymbols(part);
+                if (text.isEmpty()) continue;
+                element = IElementHelper.get().text(Component.literal(text));
+            }
+            if (first) tooltip.add(element);
+            else tooltip.append(element);
+            first = false;
+        }
+    }
+
     private static void addLines(ITooltip tooltip, List<String> lines, String skipFirst) {
         boolean first = true;
         for (String line : lines) {
             boolean seed = first && line != null && line.equals(skipFirst);
             first = false;
             if (seed || line == null || line.isEmpty()) continue;
-            LegacyConnectorJadePlugin.addLine(tooltip, line);
+            addLine(tooltip, line);
         }
     }
 
@@ -89,6 +170,7 @@ final class LegacyJade1122 {
             TileEntity te = accessor.getBlockEntity() instanceof Legacy1122BlockEntity be ? be.legacy() : null;
             if (block == null && te == null) return;
             Accessor legacy = new Accessor(accessor, block, te);
+            reg.mcc$looking(legacy);
             try {
                 ItemStack stack = legacy.getStack();
                 for (var r : reg.stack) {
@@ -125,7 +207,8 @@ final class LegacyJade1122 {
             if (reg.entityHead.isEmpty() && reg.entityBody.isEmpty() && reg.entityTail.isEmpty()) return;
             Entity entity = EntityBridge1122.wrap(accessor.getEntity());
             if (entity == null) return;
-            IWailaEntityAccessor legacy = new EntityAccessorView(accessor, entity);
+            EntityAccessorView legacy = new EntityAccessorView(accessor, entity);
+            reg.mcc$looking(legacy);
             try {
                 String name = String.valueOf(entity.getName());
                 List<String> head = new TipList<>();
@@ -233,8 +316,23 @@ final class LegacyJade1122 {
         return serverData != null && serverData.contains(DATA_KEY) ? new NBTTagCompound(serverData.getCompound(DATA_KEY)) : null;
     }
 
-    /** Legacy view of a Jade block accessor. */
-    private record Accessor(BlockAccessor jade, Block block, TileEntity te) implements IWailaDataAccessor {
+    /** Legacy view of a Jade block accessor. Waila had one class for all three accessor interfaces, so mods may cast between them. */
+    private record Accessor(BlockAccessor jade, Block block, TileEntity te) implements IWailaCommonAccessor, IWailaDataAccessor, IWailaEntityAccessor {
+        @Override
+        public int getBlockID() {
+            return block == null ? 0 : Block.getIdFromBlock(block);
+        }
+
+        @Override
+        public String getBlockQualifiedName() {
+            return block == null ? "" : String.valueOf(block.getRegistryName());
+        }
+
+        @Override
+        public Entity getEntity() {
+            return null;
+        }
+
         @Override
         public World getWorld() {
             return WorldBridge1122.wrap(jade.getLevel());
@@ -314,7 +412,54 @@ final class LegacyJade1122 {
         }
     }
 
-    private record EntityAccessorView(EntityAccessor jade, Entity entity) implements IWailaEntityAccessor {
+    /** Legacy view of a Jade entity accessor; the block is air then, as in Waila. */
+    private record EntityAccessorView(EntityAccessor jade, Entity entity) implements IWailaCommonAccessor, IWailaDataAccessor, IWailaEntityAccessor {
+        @Override
+        public Block getBlock() {
+            return legacyconnector.v1_12_2.net.minecraft.init.Blocks.AIR;
+        }
+
+        @Override
+        public int getBlockID() {
+            return -1;
+        }
+
+        @Override
+        public String getBlockQualifiedName() {
+            return "";
+        }
+
+        @Override
+        public int getMetadata() {
+            return -1;
+        }
+
+        @Override
+        public IBlockState getBlockState() {
+            return getBlock().getDefaultState();
+        }
+
+        @Override
+        public TileEntity getTileEntity() {
+            return null;
+        }
+
+        @Override
+        public BlockPos getPosition() {
+            var p = jade.getEntity().blockPosition();
+            return new BlockPos(p.getX(), p.getY(), p.getZ());
+        }
+
+        @Override
+        public EnumFacing getSide() {
+            return null;
+        }
+
+        @Override
+        public ItemStack getStack() {
+            return ItemStack.EMPTY;
+        }
+
         @Override
         public World getWorld() {
             return WorldBridge1122.wrap(jade.getLevel());

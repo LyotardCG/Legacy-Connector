@@ -18,7 +18,10 @@ public class MinecraftForgeClient {
         ForgeClientEvents.highlight(handler);
     }
 
-    public static void registerRenderContextHandler(String texture, int subid, IRenderContextHandler handler) {}
+    public static void registerRenderContextHandler(String texture, int subid, IRenderContextHandler handler) {
+        legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient.mcc$renderContext(texture, subid,
+                handler == null ? null : handler::beforeRenderContext, handler == null ? null : handler::afterRenderContext);
+    }
 
     public static void registerTextureLoadHandler(ITextureLoadHandler handler) {}
 
@@ -39,7 +42,7 @@ public class MinecraftForgeClient {
     }
 
     public static void bindTexture(String texture, int subid) {
-        bindTexture(texture);
+        legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient.bindTexture(texture, subid);
     }
 
     /** Back to the game's block sheet: renderers draw vanilla tiles after a mod sheet (RedPower's gate torches took the gate sheet). */
@@ -77,6 +80,34 @@ public class MinecraftForgeClient {
                         renderer.renderItem(convert(type), stack, data);
                     }
                 });
+    }
+
+    private static final java.util.Map<Integer, ICustomItemRenderer> CUSTOM_RENDERERS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Forge 1.x's registration: the renderer draws a block shape, so every form uses the block helper transforms. */
+    public static void registerCustomItemRenderer(int itemId, ICustomItemRenderer renderer) {
+        if (renderer == null) return;
+        CUSTOM_RENDERERS.put(itemId, renderer);
+        registerItemRenderer(itemId, new IItemRenderer() {
+            @Override
+            public boolean handleRenderType(ItemStack item, ItemRenderType type) {
+                return type != ItemRenderType.FIRST_PERSON_MAP;
+            }
+
+            @Override
+            public boolean shouldUseRenderHelper(ItemRenderType type, ItemStack item, ItemRendererHelper helper) {
+                return true;
+            }
+
+            @Override
+            public void renderItem(ItemRenderType type, ItemStack item, Object... data) {
+                renderer.renderInventory((legacyconnector.v1_7_10.net.minecraft.client.renderer.RenderBlocks) data[0], itemId, item.getItemDamage());
+            }
+        });
+    }
+
+    public static ICustomItemRenderer getCustomItemRenderer(int itemId) {
+        return CUSTOM_RENDERERS.get(itemId);
     }
 
     private static IItemRenderer.ItemRenderType convert(legacyconnector.v1_7_10.net.minecraftforge.client.IItemRenderer.ItemRenderType type) {

@@ -11,6 +11,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.DamageRules1201;
 
 /**
  * A damage source a 1.19.2 mod made itself ({@code new DamageSource("myMod.laser").bypassArmor()}) or read from a {@code DamageSource.FALL}-style
@@ -86,6 +87,15 @@ public class LegacyDamageSource1192 extends DamageSource {
 
     @Override
     public boolean is(TagKey<DamageType> tag) {
+        return DamageRules1201.is(this, tag, tagged(tag));
+    }
+
+    /** Whether the source stands on a type of the game (its message id is one of the game's). */
+    public boolean vanillaType() {
+        return key.location().getNamespace().equals("minecraft");
+    }
+
+    private boolean tagged(TagKey<DamageType> tag) {
         Holder<DamageType> h = registered();
         // no world yet (a mod reading DamageSource.FALL.isBypassArmor() while it loads): the 1.19.2 flags; else the type's tags, plus a mod source's own flags
         if (h == null) return Damage1192.flag(this, tag);

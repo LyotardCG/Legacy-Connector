@@ -11,8 +11,11 @@ static	net/minecraftforge/fml/common/registry/GameRegistry	addShapelessRecipe	(L
 static	net/minecraft/item/crafting/CraftingManager	getInstance	()L{S}net/minecraft/item/crafting/CraftingManager;	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	craftingManager
 virtual	*	getRecipeList	()Ljava/util/List;	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	getRecipeList
 virtual	*	addRecipe	(L{S}net/minecraft/item/ItemStack;[Ljava/lang/Object;)L{S}net/minecraft/item/crafting/ShapedRecipes;	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	addRecipeShaped
-virtual	*	addShapelessRecipe	(L{S}net/minecraft/item/ItemStack;[Ljava/lang/Object;)L{S}net/minecraft/item/crafting/ShapelessRecipes;	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	addRecipeShapeless
-virtual	*	addRecipe	(L{S}net/minecraft/item/crafting/IRecipe;)V	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	addRecipeRecipe
+virtual	=net/minecraft/item/crafting/CraftingManager	addShapelessRecipe	(L{S}net/minecraft/item/ItemStack;[Ljava/lang/Object;)V	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	addRecipeShapeless
+virtual	=net/minecraft/item/crafting/CraftingManager	addRecipe	(L{S}net/minecraft/item/crafting/IRecipe;)V	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	addRecipeRecipe
+# --- fishing enchantments: asked of the angler until 1.11.2 (all of 1.8.9 to 1.11.2), of the rod in 1.12
+static	net/minecraft/enchantment/EnchantmentHelper	getLuckOfSeaModifier	(L{S}net/minecraft/entity/EntityLivingBase;)I	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	getLuckOfSeaModifier
+static	net/minecraft/enchantment/EnchantmentHelper	getLureModifier	(L{S}net/minecraft/entity/EntityLivingBase;)I	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	getLureModifier
 # --- super calls of the overridden 1.11 hooks (the bridge methods call the mod's override, so the shim's default must not call back)
 special	*	getSubItems	(L{S}net/minecraft/item/Item;L{S}net/minecraft/creativetab/CreativeTabs;L{S}net/minecraft/util/NonNullList;)V	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	superSubItems
 special	*	getSubBlocks	(L{S}net/minecraft/item/Item;L{S}net/minecraft/creativetab/CreativeTabs;L{S}net/minecraft/util/NonNullList;)V	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	superSubBlocks
@@ -23,3 +26,8 @@ special	*	renderTileEntityAt	(L{S}net/minecraft/tileentity/TileEntity;DDDFI)V	or
 virtual	*	renderTileEntityFast	(L{S}net/minecraft/tileentity/TileEntity;DDDFIL{S}net/minecraft/client/renderer/BufferBuilder;)V	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	renderTileEntityFast
 special	*	renderTileEntityFast	(L{S}net/minecraft/tileentity/TileEntity;DDDFIL{S}net/minecraft/client/renderer/BufferBuilder;)V	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	superRenderTileEntityFast
 virtual	*	getFunctionValue	(Ljava/lang/Class;Ljava/lang/Class;)Lcom/google/common/base/Optional;	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	imcFunction
+virtual	=net/minecraft/block/state/IBlockState	getMapColor	()L{S}net/minecraft/block/material/MapColor;	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	getMapColor
+virtual	=net/minecraft/block/state/IBlockProperties	getMapColor	()L{S}net/minecraft/block/material/MapColor;	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	getMapColor
+virtual	*	hasAchievement	(L{S}net/minecraft/stats/Achievement;)Z	org/kylebeep/legacyconnector/v1_11_2/bridge/Redirects1112	hasAchievement
+# the tooltip flag object is new in 1.12
+virtual	*	isShowAdvancedItemTooltips	()Z	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	isShowAdvancedItemTooltips

@@ -318,7 +318,6 @@ net/minecraftforge/client/gui/ForgeIngameGui	right_height	rightHeight	hand
 net/minecraftforge/registries/ForgeRegistries	DATA_SERIALIZERS	ENTITY_DATA_SERIALIZERS	hand
 net/minecraftforge/registries/ForgeRegistries$Keys	DATA_SERIALIZERS	ENTITY_DATA_SERIALIZERS	hand
 # Forge 40 ran a message consumer on the network thread (mods call enqueueWork themselves); Forge 41 named that consumerNetworkThread
-net/minecraftforge/network/simple/SimpleChannel$MessageBuilder	consumer	consumerNetworkThread	hand
 # Forge 40 RegistryObject.of / ofOptional are Forge 41's create / createOptional (same overloads; the entry-class one is a row of mc-calls)
 net/minecraftforge/registries/RegistryObject	of	create	hand
 net/minecraftforge/registries/RegistryObject	ofOptional	createOptional	hand
@@ -327,3 +326,5 @@ net/minecraftforge/event/entity/player/AnvilRepairEvent	getItemInput()Lnet/minec
 net/minecraftforge/event/entity/player/AnvilRepairEvent	getIngredientInput()Lnet/minecraft/world/item/ItemStack;	getRight	hand
 # ATM 7 lane (2026-12-18): IItemRenderProperties.DUMMY is IClientItemExtensions.DEFAULT (Forge 41 renamed it with the interface)
 net/minecraftforge/client/IItemRenderProperties	DUMMY	DEFAULT	hand
+# also in a later stage; kept here because a member row goes by the class name of its own stage, and this stage's forge-classes.tsv may rename the class
+net/minecraftforge/network/simple/SimpleChannel$MessageBuilder	consumer	consumerNetworkThread	hand

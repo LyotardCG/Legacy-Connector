@@ -46,6 +46,11 @@ import org.joml.Matrix4f;
  * <p>Render thread only, as the GUI is.
  */
 public final class Gui1192 {
+    /** {@code PackEntry.screen} up to 1.19.2: the screen its list is on. */
+    public static net.minecraft.client.gui.screens.Screen packEntryScreen(net.minecraft.client.gui.screens.packs.TransferableSelectionList.PackEntry entry) {
+        return entry.parent.screen;
+    }
+
     private Gui1192() {}
 
     // ------------------------------------------------------------------ the current GuiGraphics
@@ -107,6 +112,39 @@ public final class Gui1192 {
     /** {@link #graphics(PoseStack)} without a stack: the current graphics object, or a fresh one at the identity matrix. */
     static GuiGraphics graphics() {
         return graphics(null);
+    }
+
+    /** {@code Gui.renderTextureOverlay(texture, alpha)}: a texture over the whole screen (the frost of powder snow, mods' own vignettes). */
+    public static void textureOverlay(net.minecraft.client.gui.Gui gui, net.minecraft.resources.ResourceLocation texture, float alpha) {
+        GuiGraphics g = frameGraphics();
+        int width = g.guiWidth(), height = g.guiHeight();
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        g.setColor(1, 1, 1, alpha);
+        g.blit(texture, 0, 0, -90, 0, 0, width, height, width, height);
+        g.setColor(1, 1, 1, 1);
+        RenderSystem.depthMask(true);
+        RenderSystem.enableDepthTest();
+    }
+
+    /** {@code Gui.renderSpyglassOverlay(scale)}: the scope of the item in use in a square of the screen, black around it. */
+    public static void spyglassOverlay(net.minecraft.client.gui.Gui gui, float scale) {
+        GuiGraphics g = frameGraphics();
+        int width = g.guiWidth(), height = g.guiHeight();
+        int size = net.minecraft.util.Mth.floor(Math.min(width, height) * scale);
+        int left = (width - size) / 2, top = (height - size) / 2, right = left + size, bottom = top + size;
+        net.minecraft.world.entity.player.Player player = Minecraft.getInstance().player;
+        net.minecraft.world.item.ItemStack used = player == null ? net.minecraft.world.item.ItemStack.EMPTY : player.getUseItem();
+        RenderSystem.enableBlend();
+        g.blit(net.neoforged.neoforge.client.extensions.common.IClientItemExtensions.of(used).getScopeOverlayTexture(used), left, top, -90, 0, 0, size, size, size, size);
+        RenderSystem.disableBlend();
+        var type = net.minecraft.client.renderer.RenderType.guiOverlay();
+        g.fill(type, 0, bottom, width, height, -90, 0xFF000000);
+        g.fill(type, 0, 0, width, top, -90, 0xFF000000);
+        g.fill(type, 0, top, left, bottom, -90, 0xFF000000);
+        g.fill(type, right, top, width, bottom, -90, 0xFF000000);
     }
 
     // ------------------------------------------------------------------ blit offset (GuiComponent's z level, per object)
@@ -181,7 +219,9 @@ public final class Gui1192 {
         buf.addVertex(m, maxX, maxY, 0.0F).setColor(r, g, b, a);
         buf.addVertex(m, maxX, minY, 0.0F).setColor(r, g, b, a);
         buf.addVertex(m, minX, minY, 0.0F).setColor(r, g, b, a);
+        float[] aside = org.kylebeep.legacyconnector.v1_16_5.migrate.Render1165.beginVertexColor();
         BufferUploader.drawWithShader(buf.buildOrThrow());
+        org.kylebeep.legacyconnector.v1_16_5.migrate.Render1165.endVertexColor(aside);
         RenderSystem.disableBlend();
     }
 
@@ -202,7 +242,9 @@ public final class Gui1192 {
         buf.addVertex(m, x1, y1, z).setColor(r1, g1, b1, a1);
         buf.addVertex(m, x1, y2, z).setColor(r2, g2, b2, a2);
         buf.addVertex(m, x2, y2, z).setColor(r2, g2, b2, a2);
+        float[] aside = org.kylebeep.legacyconnector.v1_16_5.migrate.Render1165.beginVertexColor();
         BufferUploader.drawWithShader(buf.buildOrThrow());
+        org.kylebeep.legacyconnector.v1_16_5.migrate.Render1165.endVertexColor(aside);
         RenderSystem.disableBlend();
     }
 
@@ -340,10 +382,16 @@ public final class Gui1192 {
     }
 
     private static int text(Font font, PoseStack ps, String text, float x, float y, int color, boolean shadow) {
+        return text(font, ps, text, x, y, color, shadow, font.isBidirectional());
+    }
+
+    private static int text(Font font, PoseStack ps, String text, float x, float y, int color, boolean shadow, boolean bidirectional) {
         if (text == null) return 0;
         MultiBufferSource.BufferSource src = textSource();
-        int r = font.drawInBatch(text, x, y, color, shadow, matrix(ps), src, Font.DisplayMode.NORMAL, 0, 15728880);
+        int r = font.drawInBatch(text, x, y, color, shadow, matrix(ps), src, Font.DisplayMode.NORMAL, 0, 15728880, bidirectional);
+        float[] aside = org.kylebeep.legacyconnector.v1_16_5.migrate.Render1165.beginVertexColor();
         src.endBatch();
+        org.kylebeep.legacyconnector.v1_16_5.migrate.Render1165.endVertexColor(aside);
         return r;
     }
 
@@ -351,41 +399,88 @@ public final class Gui1192 {
         if (text == null) return 0;
         MultiBufferSource.BufferSource src = textSource();
         int r = font.drawInBatch(text, x, y, color, shadow, matrix(ps), src, Font.DisplayMode.NORMAL, 0, 15728880);
+        float[] aside = org.kylebeep.legacyconnector.v1_16_5.migrate.Render1165.beginVertexColor();
         src.endBatch();
+        org.kylebeep.legacyconnector.v1_16_5.migrate.Render1165.endVertexColor(aside);
         return r;
     }
 
     public static int draw(Font font, PoseStack ps, String text, float x, float y, int color) {
+        Integer own = OwnFonts1192.ask(font, String.class, ps, text, x, y, color, false);
+        return own != null ? own : drawBody(font, ps, text, x, y, color);
+    }
+
+    /** {@code super.draw(pose, text, x, y, color)}. */
+    public static int drawBody(Font font, PoseStack ps, String text, float x, float y, int color) {
         return text(font, ps, text, x, y, color, false);
     }
 
     public static int draw(Font font, PoseStack ps, FormattedCharSequence text, float x, float y, int color) {
+        Integer own = OwnFonts1192.ask(font, FormattedCharSequence.class, ps, text, x, y, color, false);
+        return own != null ? own : drawBody(font, ps, text, x, y, color);
+    }
+
+    /** {@code super.draw(pose, text, x, y, color)}. */
+    public static int drawBody(Font font, PoseStack ps, FormattedCharSequence text, float x, float y, int color) {
         return text(font, ps, text, x, y, color, false);
     }
 
     public static int draw(Font font, PoseStack ps, Component text, float x, float y, int color) {
+        Integer own = OwnFonts1192.ask(font, Component.class, ps, text, x, y, color, false);
+        return own != null ? own : drawBody(font, ps, text, x, y, color);
+    }
+
+    /** {@code super.draw(pose, text, x, y, color)}. */
+    public static int drawBody(Font font, PoseStack ps, Component text, float x, float y, int color) {
         return text(font, ps, text == null ? null : text.getVisualOrderText(), x, y, color, false);
     }
 
     public static int drawShadow(Font font, PoseStack ps, String text, float x, float y, int color) {
+        Integer own = OwnFonts1192.ask(font, String.class, ps, text, x, y, color, true);
+        return own != null ? own : drawShadowBody(font, ps, text, x, y, color);
+    }
+
+    /** {@code super.drawShadow(pose, text, x, y, color)}. */
+    public static int drawShadowBody(Font font, PoseStack ps, String text, float x, float y, int color) {
         return text(font, ps, text, x, y, color, true);
     }
 
     public static int drawShadow(Font font, PoseStack ps, FormattedCharSequence text, float x, float y, int color) {
+        Integer own = OwnFonts1192.ask(font, FormattedCharSequence.class, ps, text, x, y, color, true);
+        return own != null ? own : drawShadowBody(font, ps, text, x, y, color);
+    }
+
+    /** {@code super.drawShadow(pose, text, x, y, color)}. */
+    public static int drawShadowBody(Font font, PoseStack ps, FormattedCharSequence text, float x, float y, int color) {
         return text(font, ps, text, x, y, color, true);
     }
 
     public static int drawShadow(Font font, PoseStack ps, Component text, float x, float y, int color) {
+        Integer own = OwnFonts1192.ask(font, Component.class, ps, text, x, y, color, true);
+        return own != null ? own : drawShadowBody(font, ps, text, x, y, color);
+    }
+
+    /** {@code super.drawShadow(pose, text, x, y, color)}. */
+    public static int drawShadowBody(Font font, PoseStack ps, Component text, float x, float y, int color) {
         return text(font, ps, text == null ? null : text.getVisualOrderText(), x, y, color, true);
     }
 
-    /** {@code drawShadow(PoseStack, String, x, y, color, transparency)} (Forge's overload; the flag was the bidi switch). */
+    /** {@code drawShadow(PoseStack, String, x, y, color, bidirectional)} (the flag turns right-to-left letters into their joined shapes). */
     public static int drawShadow(Font font, PoseStack ps, String text, float x, float y, int color, boolean bidi) {
-        return text(font, ps, text, x, y, color, true);
+        Integer own = OwnFonts1192.askShadow(font, ps, text, x, y, color, bidi);
+        return own != null ? own : drawShadowBody(font, ps, text, x, y, color, bidi);
+    }
+
+    public static int drawShadowBody(Font font, PoseStack ps, String text, float x, float y, int color, boolean bidi) {
+        return text(font, ps, text, x, y, color, true, bidi);
     }
 
     /** {@code Font.drawWordWrap(FormattedText, x, y, lineWidth, color)}: 1.19.2 drew at the identity matrix, line by line. */
     public static void drawWordWrap(Font font, FormattedText text, int x, int y, int lineWidth, int color) {
+        if (!OwnFonts1192.askWordWrap(font, text, x, y, lineWidth, color)) drawWordWrapBody(font, text, x, y, lineWidth, color);
+    }
+
+    public static void drawWordWrapBody(Font font, FormattedText text, int x, int y, int lineWidth, int color) {
         for (FormattedCharSequence line : font.split(text, lineWidth)) {
             text(font, null, line, (float) x, (float) y, color, false);
             y += 9;
@@ -394,21 +489,87 @@ public final class Gui1192 {
 
     // ------------------------------------------------------------------ Screen
 
-    /** {@code Screen.renderBackground(PoseStack)}: asks for the background the 1.20.1 way (see {@code ClientCompat.renderBackground}). */
-    public static void renderBackground(Screen screen, PoseStack ps) {
-        org.kylebeep.legacyconnector.v1_20_1.migrate.ClientCompat.renderBackground(screen, graphics(ps));
+    /** The nearest {@code renderBackground} with these parameters a mod's screen class declares: a wheel menu that fades its background in, a window over another. */
+    private static ClassValue<java.util.Optional<java.lang.invoke.MethodHandle>> ownBackground(Class<?>... params) {
+        return new ClassValue<>() {
+            @Override
+            protected java.util.Optional<java.lang.invoke.MethodHandle> computeValue(Class<?> type) {
+                var own = org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201.nearest(type,
+                        org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201::belowTheGame, "renderBackground", void.class, params);
+                return own == null ? java.util.Optional.empty() : java.util.Optional.of(own.handle());
+            }
+        };
     }
 
-    /** {@code Screen.renderBackground(PoseStack, int vOffset)}: the offset only moved the dirt texture. */
+    private static final ClassValue<java.util.Optional<java.lang.invoke.MethodHandle>> OWN_BACKGROUND = ownBackground(PoseStack.class);
+    private static final ClassValue<java.util.Optional<java.lang.invoke.MethodHandle>> OWN_BACKGROUND_AT = ownBackground(PoseStack.class, int.class);
+
+    /** {@code screen.renderBackground(PoseStack)}, called on a type above the screen's own class: the screen's own method, else the game's. */
+    public static void renderBackground(Screen screen, PoseStack ps) {
+        var own = OWN_BACKGROUND.get(screen.getClass());
+        if (own.isEmpty()) backgroundBody(screen, ps);
+        else org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201.invoke(own.get(), screen, ps);
+    }
+
+    /** {@code super.renderBackground(PoseStack)}: 1.19.2's body, {@code this.renderBackground(pose, 0)}. */
+    public static void backgroundBody(Screen screen, PoseStack ps) {
+        renderBackground(screen, ps, 0);
+    }
+
+    /** {@code screen.renderBackground(PoseStack, int vOffset)}. */
     public static void renderBackground(Screen screen, PoseStack ps, int vOffset) {
-        renderBackground(screen, ps);
+        var own = OWN_BACKGROUND_AT.get(screen.getClass());
+        if (own.isEmpty()) backgroundBody(screen, ps, vOffset);
+        else org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201.invoke(own.get(), screen, ps, vOffset);
+    }
+
+    /** {@code super.renderBackground(PoseStack, int vOffset)}: asks for the background the 1.20.1 way ({@code ClientCompat.background}); the offset only moved the dirt texture. */
+    public static void backgroundBody(Screen screen, PoseStack ps, int vOffset) {
+        org.kylebeep.legacyconnector.v1_20_1.migrate.ClientCompat.background(screen, graphics(ps));
     }
 
     /** {@code Screen.renderDirtBackground(int vOffset)}. */
     public static void renderDirtBackground(Screen screen, int vOffset) {
-        org.kylebeep.legacyconnector.v1_20_1.migrate.ClientCompat.renderDirtBackground(screen, graphics());
+        org.kylebeep.legacyconnector.v1_20_1.migrate.MenuBackgrounds1201.drawDirt(graphics(), screen.width, screen.height, vOffset,
+                org.kylebeep.legacyconnector.v1_20_1.migrate.MenuDirt1192.of(screen));
     }
 
+    /** The nearest {@code getTooltipFromItem(ItemStack)} a mod's screen class declares: an instance method up to 1.19.4, which every item tooltip of the screen asked. */
+    private static final ClassValue<java.util.Optional<java.lang.invoke.MethodHandle>> OWN_TOOLTIP = new ClassValue<>() {
+        @Override
+        protected java.util.Optional<java.lang.invoke.MethodHandle> computeValue(Class<?> type) {
+            var own = org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201.nearest(type,
+                    org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201::belowTheGame, "getTooltipFromItem", List.class, ItemStack.class);
+            return own == null ? java.util.Optional.empty() : java.util.Optional.of(own.handle());
+        }
+    };
+
+    /** {@code screen.getTooltipFromItem(stack)}: the screen's own method, else the game's lines. */
+    public static List<Component> tooltipOfItem(Screen screen, ItemStack stack) {
+        var own = OWN_TOOLTIP.get(screen.getClass());
+        if (own.isEmpty()) return getTooltipFromItem(screen, stack);
+        try {
+            return tooltipLines((List<?>) own.get().invoke(screen, stack));
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The lines an old {@code getTooltipFromItem} answers as components: 1.15.2 screens answer strings. */
+    @SuppressWarnings("unchecked")
+    public static List<Component> tooltipLines(List<?> lines) {
+        for (Object line : lines) {
+            if (!(line instanceof String)) continue;
+            List<Component> out = new java.util.ArrayList<>(lines.size());
+            for (Object l : lines) out.add(l instanceof String text ? Component.literal(text) : (Component) l);
+            return out;
+        }
+        return (List<Component>) lines;
+    }
+
+    /** {@code super.getTooltipFromItem(stack)}: the game's lines. */
     public static List<Component> getTooltipFromItem(Screen screen, ItemStack stack) {
         return Screen.getTooltipFromItem(Minecraft.getInstance(), stack);
     }
@@ -418,59 +579,65 @@ public final class Gui1192 {
     }
 
     public static void renderTooltip(Screen screen, PoseStack ps, ItemStack stack, int x, int y) {
-        graphics(ps).renderTooltip(font(), stack, x, y);
+        if (!org.kylebeep.legacyconnector.v1_16_5.migrate.ItemTooltip1165.draw(screen, ps, stack, x, y, null)) itemTooltip(screen, ps, stack, x, y);
+    }
+
+    /** 1.19.2's body of {@code Screen.renderTooltip(pose, stack, x, y)}: the lines of {@code this.getTooltipFromItem(stack)} and the stack's image. */
+    public static void itemTooltip(Screen screen, PoseStack ps, ItemStack stack, int x, int y) {
+        if (OwnTooltips1192.onTheWayOfAnItem(screen.getClass())) OwnTooltips1192.ofItem(screen, ps, stack, tooltipOfItem(screen, stack), stack.getTooltipImage(), x, y);
+        else if (OWN_TOOLTIP.get(screen.getClass()).isEmpty()) graphics(ps).renderTooltip(font(), stack, x, y);
+        else graphics(ps).renderTooltip(font(), tooltipOfItem(screen, stack), stack.getTooltipImage(), stack, x, y);
     }
 
     public static void renderTooltip(Screen screen, PoseStack ps, List<Component> lines, Optional<TooltipComponent> image, int x, int y) {
-        graphics(ps).renderTooltip(font(), lines, image, x, y);
+        if (!OwnTooltips1192.ask(screen, OwnTooltips1192.Shape.IMAGE, ps, lines, image, x, y)) OwnTooltips1192.imageBody(screen, ps, lines, image, x, y);
     }
 
     public static void renderTooltip(Screen screen, PoseStack ps, List<Component> lines, Optional<TooltipComponent> image, int x, int y, ItemStack stack) {
-        graphics(ps).renderTooltip(font(), lines, image, stack, x, y);
+        if (!OwnTooltips1192.ask(screen, OwnTooltips1192.Shape.IMAGE_STACK, ps, lines, image, x, y, stack)) OwnTooltips1192.imageBody(screen, ps, lines, image, x, y, stack);
     }
 
     public static void renderTooltip(Screen screen, PoseStack ps, List<Component> lines, Optional<TooltipComponent> image, int x, int y, Font font) {
-        graphics(ps).renderTooltip(font == null ? font() : font, lines, image, x, y);
+        if (!OwnTooltips1192.ask(screen, OwnTooltips1192.Shape.IMAGE_FONT, ps, lines, image, x, y, font)) OwnTooltips1192.imageBody(screen, ps, lines, image, x, y, font);
     }
 
     public static void renderTooltip(Screen screen, PoseStack ps, List<Component> lines, Optional<TooltipComponent> image, int x, int y, Font font,
             ItemStack stack) {
-        graphics(ps).renderTooltip(font == null ? font() : font, lines, image, stack, x, y);
+        if (!OwnTooltips1192.ask(screen, OwnTooltips1192.Shape.IMAGE_FONT_STACK, ps, lines, image, x, y, font, stack)) OwnTooltips1192.imageBody(screen, ps, lines, image, x, y, font, stack);
     }
 
     public static void renderTooltip(Screen screen, PoseStack ps, Component text, int x, int y) {
-        graphics(ps).renderTooltip(font(), text, x, y);
+        if (!OwnTooltips1192.ask(screen, OwnTooltips1192.Shape.TEXT, ps, text, x, y)) OwnTooltips1192.textBody(screen, ps, text, x, y);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void renderTooltip(Screen screen, PoseStack ps, List lines, int x, int y) {
-        graphics(ps).renderTooltip(font(), (List<? extends FormattedCharSequence>) lines, x, y);
+        if (!OwnTooltips1192.ask(screen, OwnTooltips1192.Shape.LAID_OUT, ps, lines, x, y)) OwnTooltips1192.laidOutBody(screen, ps, lines, x, y);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void renderTooltip(Screen screen, PoseStack ps, List lines, int x, int y, Font font) {
-        graphics(ps).renderTooltip(font == null ? font() : font, (List<? extends FormattedCharSequence>) lines, x, y);
+        if (!OwnTooltips1192.ask(screen, OwnTooltips1192.Shape.LAID_OUT_FONT, ps, lines, x, y, font)) OwnTooltips1192.laidOutBody(screen, ps, lines, x, y, font);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void renderComponentTooltip(Screen screen, PoseStack ps, List lines, int x, int y) {
-        graphics(ps).renderComponentTooltip(font(), (List<? extends FormattedText>) lines, x, y, ItemStack.EMPTY);
+        if (!OwnTooltips1192.ask(screen, OwnTooltips1192.Shape.LINES, ps, lines, x, y)) OwnTooltips1192.linesBody(screen, ps, lines, x, y);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void renderComponentTooltip(Screen screen, PoseStack ps, List lines, int x, int y, ItemStack stack) {
-        graphics(ps).renderComponentTooltip(font(), (List<? extends FormattedText>) lines, x, y, stack == null ? ItemStack.EMPTY : stack);
+        if (!OwnTooltips1192.ask(screen, OwnTooltips1192.Shape.LINES_STACK, ps, lines, x, y, stack)) OwnTooltips1192.linesBody(screen, ps, lines, x, y, stack);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void renderComponentTooltip(Screen screen, PoseStack ps, List lines, int x, int y, Font font) {
-        graphics(ps).renderComponentTooltip(font == null ? font() : font, (List<? extends FormattedText>) lines, x, y, ItemStack.EMPTY);
+        if (!OwnTooltips1192.ask(screen, OwnTooltips1192.Shape.LINES_FONT, ps, lines, x, y, font)) OwnTooltips1192.linesBody(screen, ps, lines, x, y, font);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void renderComponentTooltip(Screen screen, PoseStack ps, List lines, int x, int y, Font font, ItemStack stack) {
-        graphics(ps).renderComponentTooltip(font == null ? font() : font, (List<? extends FormattedText>) lines, x, y,
-                stack == null ? ItemStack.EMPTY : stack);
+        if (!OwnTooltips1192.ask(screen, OwnTooltips1192.Shape.LINES_FONT_STACK, ps, lines, x, y, font, stack)) OwnTooltips1192.linesBody(screen, ps, lines, x, y, font, stack);
     }
 
     public static void renderComponentHoverEffect(Screen screen, PoseStack ps, Style style, int x, int y) {
@@ -578,6 +745,7 @@ public final class Gui1192 {
     public static boolean changeFocus(AbstractWidget widget, boolean forward) {
         if (!widget.active || !widget.visible) return false;
         widget.setFocused(!widget.isFocused());
+        Focus1192.tellFocused(widget, widget.isFocused());
         return widget.isFocused();
     }
 
@@ -732,5 +900,15 @@ public final class Gui1192 {
      */
     public static void drawAdvancementContents(net.minecraft.client.gui.screens.advancements.AdvancementTab tab, PoseStack poseStack) {
         tab.drawContents(graphics(poseStack), 0, 0);
+    }
+
+    /** 1.19.2's {@code TitleScreen.WarningLabel.render(poseStack, alpha)}. */
+    public static void renderWarningLabel(org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyWarningLabel1201 label, PoseStack ps, int alpha) {
+        label.render(graphics(ps), alpha);
+    }
+
+    /** The experience number: what the hooks of the old method answered when that is not the player's level, else 1.21.1's read, which a native mod may have changed. */
+    public static int shownLevel(int read, int hooked, int player) {
+        return Math.max(0, hooked) == Math.max(0, player) ? read : hooked;
     }
 }

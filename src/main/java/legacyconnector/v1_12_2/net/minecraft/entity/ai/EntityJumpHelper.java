@@ -17,9 +17,13 @@ public class EntityJumpHelper {
         if (getClass() == EntityJumpHelper.class && entity.mcc$entity instanceof Mob m) m.getJumpControl().jump();
     }
 
-    /** Hands the jump to the entity (the modern jump control does this for the vanilla helper). */
+    /** Hands the jump to the entity. The mob does it each tick, a mod may do it earlier. */
     public void doJump() {
-        if (getClass() == EntityJumpHelper.class) return;
+        if (getClass() == EntityJumpHelper.class && entity.mcc$entity instanceof Mob m) {
+            isJumping = false;
+            m.getJumpControl().tick();
+            return;
+        }
         entity.setJumping(isJumping);
         isJumping = false;
     }

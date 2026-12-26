@@ -10,7 +10,7 @@ import legacyconnector.v1_7_10.net.minecraftforge.common.IPlantable;
 
 /** A food that is also a seed (carrots, potatoes): planted on the soil it grows the crop block. */
 public class ItemSeedFood extends ItemFood implements IPlantable {
-    private final Block crop;
+    private Block crop;
     private final Block soil;
 
     public ItemSeedFood(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
@@ -25,9 +25,22 @@ public class ItemSeedFood extends ItemFood implements IPlantable {
         this.soil = soil;
     }
 
+    /** Vanilla's carrot and potato name their crop when asked (the blocks do not exist yet when items are created), as {@link ItemSeeds} does. */
+    private Block crop() {
+        if (crop == null && mcc$vanilla != null) {
+            crop = switch (mcc$vanilla.legacyName()) {
+                case "minecraft:carrot" -> legacyconnector.v1_7_10.net.minecraft.init.Blocks.carrots;
+                case "minecraft:potato" -> legacyconnector.v1_7_10.net.minecraft.init.Blocks.potatoes;
+                default -> null;
+            };
+        }
+        return crop;
+    }
+
     /** Vanilla 1.7.10: plants the crop on the top face of soil that sustains it, consuming one item. */
     @Override
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side, float hitX, float hitY, float hitZ) {
+        Block crop = crop();
         if (side != 1 || crop == null) return false;
         if (!player.canPlayerEdit(x, y, z, side, stack) || !player.canPlayerEdit(x, y + 1, z, side, stack)) return false;
         Block ground = world.getBlock(x, y, z);
@@ -44,7 +57,7 @@ public class ItemSeedFood extends ItemFood implements IPlantable {
 
     @Override
     public Block getPlant(IBlockAccess world, int x, int y, int z) {
-        return crop;
+        return crop();
     }
 
     @Override

@@ -60,11 +60,13 @@ public final class InjectionRepair {
             "Lcom/llamalad7/mixinextras/injector/ModifyExpressionValue;", "Lcom/llamalad7/mixinextras/injector/ModifyReceiver;",
             "Lcom/llamalad7/mixinextras/injector/WrapWithCondition;", "Lcom/llamalad7/mixinextras/injector/v2/WrapWithCondition;",
             "Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;", "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;");
-    private static final Pattern SELECTOR = Pattern.compile("^(L[^;]+;)?([A-Za-z0-9_$<>]+)(\\(.*)?$");
+    static final Pattern SELECTOR = Pattern.compile("^(L[^;]+;)?([A-Za-z0-9_$<>]+)(\\(.*)?$");
     private static final Pattern AT_TARGET = Pattern.compile("^L([^;]+);([A-Za-z0-9_$<>]+)(\\(.*|:.*)?$");
 
     /** What the proof found, summed over the mod. */
     public static final class Counts {
+        /** The game version the jar was built for ({@code S} rows with a {@code source=} condition). */
+        public String source = "1.20.1";
         public int exact;
         public int repaired;
         public int dropped;
@@ -72,6 +74,10 @@ public final class InjectionRepair {
         public int atExact;
         public int atRepaired;
         public int atDropped;
+        /** Injections whose gone target a {@code covered} row names: removed, but 1.21.1 does their work itself (no loss). */
+        public int covered;
+        /** One line per covered injection: {@code owner.name+descriptor TAB 1.21.1 member: proof}. */
+        public final List<String> coveredTargets = new ArrayList<>();
         /** Handlers that got parameters inserted (their class needs its frames recomputed). */
         public int handlersChanged;
         /** One line per repaired or dropped injection, for the compatibility report. */
@@ -80,7 +86,7 @@ public final class InjectionRepair {
         public final List<String> droppedTargets = new ArrayList<>();
 
         public String summary() {
-            return exact + " injection selector(s) exact in 1.21.1, " + repaired + " re-signed for added parameters, " + dropped + " dropped (target gone or not repairable), "
+            return exact + " injection selector(s) exact in 1.21.1, " + repaired + " re-signed for added parameters, " + dropped + " dropped (target gone or not repairable), " + (covered > 0 ? covered + " covered by 1.21.1 (removed, no loss), " : "")
                     + unproven + " not provable (kept); @At targets: " + atExact + " exact, " + atRepaired + " repaired, " + atDropped + " dropped";
         }
     }
@@ -154,19 +160,176 @@ public final class InjectionRepair {
     public static boolean run(ClassNode node, List<String> targets, HostIndex idx, Map<AnnotationNode, List<String>> hints, Counts counts) {
         List<String> hosts = new ArrayList<>();
         for (String t : targets) if (idx.hasClass(t)) hosts.add(t);
-        if (hosts.isEmpty()) return standInSelectors(node, targets, hints, counts) | standInCalls(node, targets, counts) | libraryCallShapes(node, counts);
+        if (hosts.isEmpty()) {
+            return standInSelectors(node, targets, hints, counts) | librarySelectors(node, targets, counts) | libraryAddedParameters(node, targets, counts) | standInCalls(node, targets, counts) | libraryCallShapes(node, counts);
+        }
         boolean changed = false;
+        SharedHooks shared = SharedHooks.of(node);
+        int firstNote = counts.notes.size();
         for (MethodNode handler : new ArrayList<>(node.methods)) {
-            List<AnnotationNode> injectors = injectorAnnotations(handler);
-            if (injectors.isEmpty()) continue;
-            if (headCaptures(node, handler, injectors, hosts, idx, hints, counts)) {
+            List<String> hooks = hookLines(handler);
+            if (hooks.isEmpty()) continue;
+            List<MethodNode> before = new ArrayList<>(node.methods);
+            try {
+                changed |= repair(node, handler, hosts, idx, hints, counts);
+            } catch (RuntimeException e) {
                 changed = true;
-                injectors = injectorAnnotations(handler);
-                if (injectors.isEmpty()) continue;
+                dropBroken(node, handler, hooks, before, e, counts);
             }
-            changed |= repairHandler(node, handler, injectors, hosts, idx, hints, counts);
+        }
+        changed |= shared.settle(counts, firstNote);
+        changed |= CapturedLocals1201.apply(node, hosts, counts);
+        for (MethodNode m : node.methods) if (TargetRemap.retired(m)) changed |= renameRetired(node, m, hosts, idx);
+        return changed;
+    }
+
+    /**
+     * A selector of a lambda that 1.21.1 only numbers otherwise ({@code lambda} rows of mixin-targets.tsv) gets the new name before anything is proven: the old
+     * name can be another lambda of the same shape there (the item properties: 1.18.2's fishing rod has the number of 1.21.1's crossbow).
+     */
+    private static boolean renumberedLambdas(ClassNode node, MethodNode handler, List<AnnotationNode> injectors, List<String> hosts,
+            Map<AnnotationNode, List<String>> hints, Counts counts) {
+        boolean changed = false;
+        for (AnnotationNode a : injectors) {
+            List<Object> methods = stringList(a, "method");
+            if (methods == null) continue;
+            List<String> hs = hints.getOrDefault(a, List.of());
+            List<Object> out = new ArrayList<>(methods);
+            boolean moved = false;
+            for (int i = 0; i < out.size(); i++) {
+                if (!(out.get(i) instanceof String sel) || !sel.contains("lambda$")) continue;
+                Matcher m = SELECTOR.matcher(sel);
+                if (!m.matches()) continue;
+                String desc = m.group(3) != null ? m.group(3) : i < hs.size() ? hs.get(i) : null;
+                if (desc == null) continue;
+                for (String owner : m.group(1) != null ? List.of(m.group(1).substring(1, m.group(1).length() - 1)) : hosts) {
+                    String now = TargetRemap.renumberedLambda(owner, m.group(2), desc, counts.source);
+                    if (now == null) continue;
+                    out.set(i, (m.group(1) == null ? "" : m.group(1)) + now + desc);
+                    counts.notes.add("Mixin " + node.name + "." + handler.name + ": the lambda " + m.group(2) + " of " + counts.source + " is " + now + " in 1.21.1");
+                    moved = true;
+                    break;
+                }
+            }
+            if (!moved) continue;
+            setList(a, "method", out);
+            changed = true;
         }
         return changed;
+    }
+
+    /**
+     * A {@code @ModifyConstant} of a constant that 1.21.1's method does not have, because the layer draws or computes there what the old method did: it goes to
+     * the layer's method that holds the constant ({@code constant} rows). The slice named places of the old body around the constant and goes. Only for a
+     * hook of one method that takes nothing but the constant.
+     */
+    private static boolean movedConstants(ClassNode node, MethodNode handler, List<String> hosts, Map<AnnotationNode, List<String>> hints, Counts counts) {
+        if (hosts.size() != 1 || Type.getArgumentTypes(handler.desc).length != 1) return false;
+        boolean changed = false;
+        for (AnnotationNode a : injectorAnnotations(handler)) {
+            List<Object> methods = stringList(a, "method");
+            if (!a.desc.equals(MODIFY_CONSTANT) || methods == null || methods.size() != 1) continue;
+            Matcher m = SELECTOR.matcher(String.valueOf(methods.get(0)));
+            if (!m.matches()) continue;
+            List<String> hs = hints.getOrDefault(a, List.of());
+            String desc = m.group(3) != null ? m.group(3) : hs.isEmpty() ? null : hs.get(0);
+            if (desc == null || !(value(a, "constant") instanceof List<?> constants) || constants.isEmpty()) continue;
+            String now = null;
+            for (Object c : constants) {
+                Object value = c instanceof AnnotationNode k && k.values != null && k.values.size() == 2 ? k.values.get(1) : null;
+                now = value == null ? null : TargetRemap.constantAt(hosts.get(0), m.group(2) + desc, value);
+                if (now == null) break;
+            }
+            if (now == null) continue;
+            setList(a, "method", new ArrayList<>(List.of(now)));
+            int slice = a.values.indexOf("slice");
+            if (slice >= 0) a.values.subList(slice, slice + 2).clear();
+            counts.notes.add("Mixin " + node.name + "." + handler.name + ": the constant of " + m.group(2) + " is asked of the layer's " + now.substring(0, now.indexOf('(')));
+            changed = true;
+        }
+        return changed;
+    }
+
+    private static boolean repair(ClassNode node, MethodNode handler, List<String> hosts, HostIndex idx, Map<AnnotationNode, List<String>> hints, Counts counts) {
+        boolean changed = movedConstants(node, handler, hosts, hints, counts);
+        changed |= renumberedLambdas(node, handler, injectorAnnotations(handler), hosts, hints, counts);
+        changed |= headCaptures(node, handler, injectorAnnotations(handler), hosts, idx, hints, counts);
+        List<AnnotationNode> injectors = injectorAnnotations(handler);
+        if (injectors.isEmpty()) return changed;
+        for (MethodNode bridge : InstanceToStatic.bridge(node, handler, injectors, hosts, idx, hints, counts)) {
+            changed = true;
+            repairHandler(node, bridge, injectorAnnotations(bridge), hosts, idx, hints, counts);
+        }
+        injectors = injectorAnnotations(handler);
+        return injectors.isEmpty() ? changed : changed | repairHandler(node, handler, injectors, hosts, idx, hints, counts);
+    }
+
+    /** {@code selector TAB injector} of every injection of a handler, as the mod wrote them. */
+    static List<String> hookLines(MethodNode handler) {
+        List<String> out = new ArrayList<>();
+        for (AnnotationNode a : injectorAnnotations(handler)) {
+            List<Object> methods = stringList(a, "method");
+            String kind = a.desc.substring(a.desc.lastIndexOf('/') + 1);
+            if (methods == null || methods.isEmpty()) out.add("?\t" + kind);
+            else for (Object o : methods) out.add(o + "\t" + kind);
+        }
+        return out;
+    }
+
+    /**
+     * The repair of one handler failed on something it did not expect: that handler alone goes, with what the repair added for it, and is reported as
+     * lost. An exception from here would fail the translation of the whole jar.
+     */
+    static void dropBroken(ClassNode node, MethodNode handler, List<String> hooks, List<MethodNode> before, RuntimeException e, Counts counts) {
+        String id = node.name + "." + handler.name + simple(handler.desc);
+        List<AnnotationNode> injectors = injectorAnnotations(handler);
+        node.methods.removeIf(m -> before.stream().noneMatch(b -> b == m));
+        for (List<AnnotationNode> l : Arrays.asList(handler.invisibleAnnotations, handler.visibleAnnotations)) {
+            if (l != null) l.removeIf(a -> injectors.contains(a) || a.desc.equals("Lorg/spongepowered/asm/mixin/injection/Group;"));
+        }
+        if (node.methods.contains(handler) && !hasMixinAnnotation(handler)) {
+            if (referenced(node, handler)) TargetRemap.retire(handler);
+            else node.methods.remove(handler);
+        }
+        for (String hook : hooks) {
+            String[] h = hook.split("\t");
+            String reason = "the repair of the handler " + handler.name + " failed (" + e + ")";
+            counts.dropped++;
+            counts.notes.add("Mixin " + id + ": injection into " + h[0] + " dropped: " + reason);
+            counts.droppedTargets.add("method\t" + h[0] + "\t" + reason.replace('\t', ' ').replace('\n', ' ') + "\t" + h[1]);
+        }
+    }
+
+    /**
+     * A handler whose annotation moved to a wrapper is merged into the target class as a plain method. When it is called like a method of that class (a
+     * hook of {@code renderLevel} that is itself called {@code setupRender}), every other mixin that selects the class's method by name alone may take it
+     * instead ("Invalid descriptor", the game does not start); {@code @Unique} does not help, as the descriptors differ. It gets a name of its own.
+     */
+    private static boolean renameRetired(ClassNode node, MethodNode handler, List<String> hosts, HostIndex idx) {
+        if (handler.name.startsWith("<")) return false;
+        boolean clash = false;
+        for (String host : hosts) {
+            HostIndex.Lookup l = idx.methods(host, handler.name);
+            clash |= l != null && !l.chain().isEmpty();
+        }
+        if (!clash) return false;
+        String old = handler.name;
+        String name = old + "$mcc1201old";
+        for (MethodNode m : node.methods) if (m.name.equals(name) && m.desc.equals(handler.desc)) return false;
+        for (MethodNode m : node.methods) {
+            for (AbstractInsnNode in = m.instructions.getFirst(); in != null; in = in.getNext()) {
+                if (in instanceof MethodInsnNode mi && mi.owner.equals(node.name) && mi.name.equals(old) && mi.desc.equals(handler.desc)) mi.name = name;
+                if (in instanceof InvokeDynamicInsnNode d) {
+                    for (int i = 0; i < d.bsmArgs.length; i++) {
+                        if (d.bsmArgs[i] instanceof Handle h && h.getOwner().equals(node.name) && h.getName().equals(old) && h.getDesc().equals(handler.desc)) {
+                            d.bsmArgs[i] = new Handle(h.getTag(), h.getOwner(), name, h.getDesc(), h.isInterface());
+                        }
+                    }
+                }
+            }
+        }
+        handler.name = name;
+        return true;
     }
 
     /**
@@ -182,10 +345,182 @@ public final class InjectionRepair {
                 String owner = atTargetOwner(injector);
                 if (owner == null || owner.startsWith("net/minecraft/") || owner.startsWith("com/mojang/") || owner.startsWith("net/neoforged/")
                         || owner.startsWith("net/minecraftforge/")) continue;
-                changed |= callShape(node, handler, injector, node.name + "." + handler.name + simple(handler.desc), counts);
+                changed |= callShape(node, handler, injector, node.name + "." + handler.name + simple(handler.desc), null, counts);
             }
         }
         return changed;
+    }
+
+    /**
+     * An {@code @Inject} into a class of a native library whose method the library's 1.21.1 build reshaped (Sodium's {@code DefaultChunkRenderer.render}
+     * gained a flag): the {@code M} row of that very class and of the arguments the handler captures gives the handler a wrapper of the new shape. The
+     * library is not in the host index, so the selector takes the row's full descriptor: with a build that has another shape the hook finds nothing,
+     * where a name alone fails "Invalid descriptor" and leaves the class half woven, which then does not verify.
+     */
+    private static boolean librarySelectors(ClassNode node, List<String> targets, Counts counts) {
+        if (targets.size() != 1) return false;
+        String owner = targets.get(0);
+        boolean changed = false;
+        for (MethodNode handler : new ArrayList<>(node.methods)) {
+            for (AnnotationNode a : injectorAnnotations(handler)) {
+                List<Object> methods = INJECT.equals(a.desc) ? stringList(a, "method") : null;
+                if (methods == null || methods.size() != 1 || !(methods.get(0) instanceof String sel)) continue;
+                Matcher m = SELECTOR.matcher(sel);
+                String old = capturedVoidDesc(handler);
+                if (!m.matches() || old == null) continue;
+                TargetRemap.Entry row = TargetRemap.method(owner, m.group(2), old);
+                if (row == null) continue;
+                String id = node.name + "." + handler.name + simple(handler.desc);
+                String now = m.group(2) + row.newDesc();
+                if (TargetRemap.wrap(node, handler, a, row)) {
+                    changed = true;
+                    setList(a, "method", new ArrayList<>(List.of(now)));
+                    counts.repaired++;
+                    counts.notes.add("Mixin " + id + ": injection into " + sel + " moved to " + now + " through a wrapper handler (the library's 1.21.1 build)");
+                    String[] kept = TargetRemap.perCall(owner, now);
+                    if (kept != null && emptyKeptResult(node, kept)) {
+                        counts.notes.add("Mixin " + id + ": " + kept[0].substring(0, kept[0].indexOf('(')) + " empties the result it keeps, so that " + m.group(2)
+                                + " runs every time as the mod expects");
+                    }
+                }
+                // left as it is: LibraryMixinFit1201 then gives the whole mixin class up, with one line in the report
+            }
+        }
+        return changed;
+    }
+
+    /**
+     * The hooks {@link #librarySelectors} does not wrap, of a library's method that gained parameters at its end ({@code M} rows whose new descriptor begins
+     * with the old one: Sodium's {@code SodiumWorldRenderer.renderBlockEntities}):
+     * <ul>
+     *   <li>a selector or an {@code @At} spelled with the old descriptor takes the new one. An injector whose handler captures parameters captures the
+     *   first ones, which stayed; {@code @WrapMethod} and {@code @WrapOperation} repeat all of them and are left as they are;</li>
+     *   <li>a {@code @Redirect} of a call of such a method gets the added arguments after the old ones, and hands them on where it calls the method itself
+     *   through a {@code @Shadow}, which gets the new descriptor. A shadow that anything else calls keeps its shape, and the redirect with it.</li>
+     * </ul>
+     */
+    public static boolean libraryAddedParameters(ClassNode node, List<String> targets, Counts counts) {
+        if (targets.size() != 1) return false;
+        String owner = targets.get(0);
+        boolean changed = false;
+        for (MethodNode handler : new ArrayList<>(node.methods)) {
+            for (AnnotationNode a : injectorAnnotations(handler)) {
+                if (WRAP_METHOD.equals(a.desc) || WRAP_OPERATION.equals(a.desc) || INJECT.equals(a.desc)) continue;
+                List<Object> methods = stringList(a, "method");
+                if (methods == null) continue;
+                Object v = null;
+                for (int i = 0; i + 1 < a.values.size(); i += 2) if ("at".equals(a.values.get(i))) v = a.values.get(i + 1);
+                AnnotationNode at = v instanceof AnnotationNode one ? one : v instanceof List<?> l && l.size() == 1 && l.get(0) instanceof AnnotationNode one ? one : null;
+                String point = at == null ? null : string(at, "target");
+                Matcher call = point == null ? null : AT_TARGET.matcher(point);
+                String added = call == null || !call.matches() || call.group(3) == null ? null : addedParameters(call.group(1), call.group(2), call.group(3));
+                if (added != null && REDIRECT.equals(a.desc) && !handOn(node, handler, call.group(1), call.group(2), call.group(3), added)) continue;
+                List<Object> now = new ArrayList<>();
+                for (Object o : methods) {
+                    Matcher m = SELECTOR.matcher(String.valueOf(o));
+                    String gained = !m.matches() || m.group(3) == null ? null : addedParameters(owner, m.group(2), m.group(3));
+                    now.add(gained == null ? o : (m.group(1) == null ? "" : m.group(1)) + m.group(2) + gained);
+                }
+                if (added == null && now.equals(methods)) continue;
+                if (added != null) setString(at, "target", "L" + call.group(1) + ";" + call.group(2) + added);
+                setList(a, "method", now);
+                counts.repaired++;
+                counts.notes.add("Mixin " + node.name + "." + handler.name + simple(handler.desc) + ": follows the parameters the library's 1.21.1 build added to "
+                        + (added != null ? call.group(2) : String.valueOf(methods.get(0)).replaceAll("\\(.*", "")));
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    /** The new descriptor of a library's method that only gained parameters at its end, by its {@code M} row; null otherwise. */
+    private static String addedParameters(String owner, String name, String old) {
+        if (!old.startsWith("(")) return null;
+        TargetRemap.Entry row = TargetRemap.method(owner, name, old);
+        if (row == null || row.newDesc().equals(old)) return null;
+        int end = old.indexOf(')');
+        return row.newDesc().startsWith(old.substring(0, end)) && row.newDesc().charAt(end) != ')' && row.newDesc().endsWith(old.substring(end)) ? row.newDesc() : null;
+    }
+
+    /** Gives a {@code @Redirect} handler of the call the arguments it gained, and its own calls of the method with them; false: nothing was changed. */
+    private static boolean handOn(ClassNode node, MethodNode handler, String owner, String name, String old, String now) {
+        Type[] had = Type.getArgumentTypes(old), has = Type.getArgumentTypes(now), args = Type.getArgumentTypes(handler.desc);
+        int first = startsWith(args, 0, had) ? 0 : args.length > 0 && args[0].getInternalName().equals(owner) && startsWith(args, 1, had) ? 1 : -1;
+        if (first < 0) return false;
+        MethodNode shadow = null;
+        for (MethodNode m : node.methods) {
+            if (!m.name.equals(name) || !m.desc.equals(old)) continue;
+            for (List<AnnotationNode> l : Arrays.asList(m.visibleAnnotations, m.invisibleAnnotations)) {
+                if (l != null && l.stream().anyMatch(s -> s.desc.equals("Lorg/spongepowered/asm/mixin/Shadow;"))) shadow = m;
+            }
+        }
+        List<MethodInsnNode> calls = new ArrayList<>();
+        if (shadow != null) {
+            for (MethodNode m : node.methods) {
+                for (AbstractInsnNode in : m.instructions) {
+                    if (in instanceof InvokeDynamicInsnNode d) {
+                        for (Object o : d.bsmArgs) if (o instanceof Handle h && h.getOwner().equals(node.name) && h.getName().equals(name) && h.getDesc().equals(old)) return false;
+                    }
+                    if (!(in instanceof MethodInsnNode c) || !c.owner.equals(node.name) || !c.name.equals(name) || !c.desc.equals(old)) continue;
+                    if (m != handler) return false;
+                    calls.add(c);
+                }
+            }
+        }
+        List<ParamAlignment.Insert> inserts = new ArrayList<>();
+        for (int i = had.length; i < has.length; i++) inserts.add(new ParamAlignment.Insert(first + had.length, has[i].getDescriptor()));
+        if (!HandlerResigner.resign(handler, inserts)) return false;
+        int slot = (handler.access & Opcodes.ACC_STATIC) != 0 ? 0 : 1;
+        for (int i = 0; i < first + had.length; i++) slot += args[i].getSize();
+        int width = 0;
+        for (MethodInsnNode c : calls) {
+            int at = slot;
+            for (int i = had.length; i < has.length; at += has[i].getSize(), i++) {
+                handler.instructions.insertBefore(c, new VarInsnNode(has[i].getOpcode(Opcodes.ILOAD), at));
+            }
+            width = at - slot;
+            c.desc = now;
+        }
+        handler.maxStack += width;
+        if (shadow != null && !calls.isEmpty()) {
+            shadow.desc = now;
+            shadow.signature = null;
+            shadow.parameters = null;
+        }
+        return true;
+    }
+
+    private static boolean startsWith(Type[] args, int from, Type[] with) {
+        if (args.length < from + with.length) return false;
+        for (int i = 0; i < with.length; i++) if (!args[from + i].equals(with[i])) return false;
+        return true;
+    }
+
+    private static final String EMPTY_KEPT = "legacyconnector$emptyKept$";
+
+    /**
+     * The hooked method runs only while the result its caller keeps is empty (Sodium 0.8 fills a region's draw batch once and draws it until the region
+     * changes; a mod that counted the frames there saw one): the mixin empties the result as its caller fetches it, which is what the old build did.
+     */
+    private static boolean emptyKeptResult(ClassNode node, String[] kept) {
+        String call = kept[1], reset = kept[2];
+        String type = Type.getReturnType(call.substring(call.indexOf('('))).getDescriptor();
+        String name = EMPTY_KEPT + call.substring(call.indexOf(';') + 1, call.indexOf('('));
+        for (MethodNode m : node.methods) if (m.name.equals(name)) return false;
+        MethodNode h = new MethodNode(Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC, name, "(" + type + ")" + type, null, null);
+        h.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, 0));
+        h.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, Type.getType(type).getInternalName(), reset, "()V", false));
+        h.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, 0));
+        h.instructions.add(new org.objectweb.asm.tree.InsnNode(Opcodes.ARETURN));
+        h.maxStack = 1;
+        h.maxLocals = 1;
+        AnnotationNode at = new AnnotationNode(AT);
+        at.values = new ArrayList<>(List.of("value", "INVOKE", "target", call));
+        AnnotationNode a = new AnnotationNode("Lcom/llamalad7/mixinextras/injector/ModifyExpressionValue;");
+        a.values = new ArrayList<>(List.of("method", new ArrayList<Object>(List.of(kept[0])), "at", new ArrayList<Object>(List.of(at))));
+        h.visibleAnnotations = new ArrayList<>(List.of(a));
+        node.methods.add(h);
+        return true;
     }
 
     /** The owner class of an injector's single {@code @At(target)} call, or null. */
@@ -264,7 +599,7 @@ public final class InjectionRepair {
         boolean changed = false;
         for (MethodNode handler : node.methods) {
             for (AnnotationNode injector : injectorAnnotations(handler)) {
-                if (injector.values == null || !STAND_IN_CALL_OK.contains(injector.desc)) continue;
+                if (injector.values == null) continue;
                 for (int i = 0; i + 1 < injector.values.size(); i += 2) {
                     if (!"at".equals(injector.values.get(i))) continue;
                     Object v = injector.values.get(i + 1);
@@ -278,6 +613,14 @@ public final class InjectionRepair {
                         if (!m.matches() || m.group(3) == null || !m.group(3).startsWith("(")) continue;
                         String moved = TargetRemap.standInCall(m.group(1), m.group(2), m.group(3));
                         if (moved == null) continue;
+                        if (!STAND_IN_CALL_OK.contains(injector.desc)) {
+                            String kindOf = injector.desc.substring(injector.desc.lastIndexOf('/') + 1, injector.desc.length() - 1);
+                            counts.atDropped++;
+                            counts.notes.add("Mixin " + node.name + "." + handler.name + ": @" + kindOf + " at " + target
+                                    + " is lost: the layer's stand-in makes this call without the object the handler takes");
+                            counts.droppedTargets.add("at\t" + m.group(1) + "." + m.group(2) + m.group(3) + "\tthe stand-in makes this call without its receiver\t" + kindOf);
+                            continue;
+                        }
                         setString(at, "target", moved);
                         counts.atRepaired++;
                         counts.notes.add("Mixin " + node.name + "." + handler.name + ": @At " + target + " follows the call to the stand-in: " + moved);
@@ -292,12 +635,20 @@ public final class InjectionRepair {
     private static boolean repairHandler(ClassNode node, MethodNode handler, List<AnnotationNode> injectors, List<String> hosts, HostIndex idx,
             Map<AnnotationNode, List<String>> hints, Counts counts) {
         String id = node.name + "." + handler.name + simple(handler.desc);
-        boolean trimmed = scopedRetarget(handler, injectors, hosts, hints, id, counts);
+        boolean trimmed = scopedRetarget(node, handler, injectors, hosts, hints, id, counts);
+        trimmed |= slicesFollowMovedPoints(injectors, idx, id, counts);
+        trimmed |= sliceBounds(handler, injectors, idx, id, counts);
         trimmed |= trimUnreadCaptures(handler, injectors, hosts, idx, id, counts);
         trimmed |= retypedOverload(handler, injectors, hosts, idx, id, counts);
         trimmed |= graphicsCaptures(handler, injectors, hosts, idx, id, counts);
         trimmed |= restoreLostLocals(handler, injectors, hosts, idx, id, counts);
-        if (retypedLocal(node, handler, injectors, hosts, idx, id, counts)) return true;
+        if (retypedLocal(node, handler, injectors, hosts, idx, id, counts)) {
+            // the injector sits on the wrapper now, whose method and point may have moved as well (ChatComponent.render); the wrapper's type has no V row
+            MethodNode w = node.methods.get(node.methods.size() - 1);
+            if (injectorAnnotations(w).contains(injectors.get(0))) repairHandler(node, w, injectors, hosts, idx, hints, counts);
+            return true;
+        }
+        if (removedParameter(node, handler, injectors, hosts, idx, hints, id, counts)) return true;
         // pass 1: judge every selector and @At; the handler is re-signed once, so all repairs of it must agree on the inserted parameters
         record Item(AnnotationNode a, List<Object> methods, List<Outcome> outcomes) {}
         List<Item> items = new ArrayList<>();
@@ -394,6 +745,14 @@ public final class InjectionRepair {
                         changed = true;
                     }
                     case DEAD -> {
+                        String cover = TargetRemap.covered(eff.target, null, handler, node);
+                        if (cover != null) {
+                            counts.covered++;
+                            counts.notes.add("Mixin " + id + ": injection into " + sel + " removed, covered by 1.21.1 (" + cover + ")");
+                            counts.coveredTargets.add(eff.target + "\t" + cover);
+                            changed = true;
+                            break;
+                        }
                         counts.dropped++;
                         counts.notes.add("Mixin " + id + ": injection into " + sel + " dropped: " + eff.reason);
                         counts.droppedTargets.add("method	" + (eff.target != null ? eff.target : String.valueOf(sel)) + "	" + eff.reason + "	" + it.a.desc.substring(it.a.desc.lastIndexOf('/') + 1));
@@ -407,23 +766,31 @@ public final class InjectionRepair {
             }
             if (kept.size() != it.methods.size() || changed) setList(it.a, "method", kept);
             // a wrapped or redirected call 1.21.1 makes on another receiver (W rows): a wrapper of the new call's shape takes the annotation
-            if (!dead.contains(it.a) && callShape(node, handler, it.a, id, counts)) changed = true;
+            if (!dead.contains(it.a) && callShape(node, handler, it.a, id, idx, counts)) changed = true;
             // the injection points
             if (atProof(it.a, handler, id, idx, counts, hosts)) changed = true;
             if (isDeadByAt(it.a)) dead.add(it.a);
             TargetRemap.Entry re = remaps.get(it.a);
             if (re != null && !dead.contains(it.a) && (it.methods.size() != 1
                     || !TargetRemap.wrap(node, handler, it.a, re))) {
-                // the selector moved but no wrapper fits the handler (parameters after the callback the row does not carry): say so, never drop silently
-                String reason = "the handler " + handler.name + " cannot be wrapped for " + re.newDesc() + " (its parameters after the callback do not fit the change)";
-                counts.repaired--;
-                counts.dropped++;
-                counts.notes.add("Mixin " + id + ": injection dropped: " + reason);
-                counts.droppedTargets.add("method\t" + (kept.isEmpty() ? String.valueOf(it.methods.get(0)) : String.valueOf(kept.get(0))) + "\t" + reason + "\t" + it.a.desc.substring(it.a.desc.lastIndexOf('/') + 1));
-                dead.add(it.a);
+                // the selector moved but no wrapper fits the handler (parameters after the callback the row does not carry, or an annotation that names
+                // other methods too, which keep the handler): say so, never drop silently
+                String reason = "the handler " + handler.name + " cannot be wrapped for " + re.newDesc()
+                        + (it.methods.size() != 1 ? " (its annotation names several methods)" : " (its parameters after the callback do not fit the change)");
+                List<Object> rest = new ArrayList<>(kept);
+                for (int i = 0; i < it.outcomes.size(); i++) {
+                    Outcome o = it.outcomes.get(i);
+                    if (o.kind != Kind.REMAP || !rest.remove(o.selector)) continue;
+                    counts.repaired--;
+                    counts.dropped++;
+                    counts.notes.add("Mixin " + id + ": injection into " + o.selector + " dropped: " + reason);
+                    counts.droppedTargets.add("method\t" + o.selector + "\t" + reason + "\t" + it.a.desc.substring(it.a.desc.lastIndexOf('/') + 1));
+                }
+                if (rest.isEmpty()) dead.add(it.a);
+                else setList(it.a, "method", rest);
             }
             List<TargetRemap.Entry> extraHeads = EXTRA_HEADS.remove(it.a);
-            if (extraHeads != null && re != null && !dead.contains(it.a)) wrapExtraHeads(node, handler, it.a, re, extraHeads, id, counts);
+            if (extraHeads != null && re != null && it.methods.size() == 1 && !dead.contains(it.a)) wrapExtraHeads(node, handler, it.a, re, extraHeads, id, counts);
         }
         if (resign && changed && HandlerResigner.resign(handler, handlerInserts)) counts.handlersChanged++;
         // the mirror case: a static handler of a target 1.21.1 made an instance method (DamageSource.playerAttack is DamageSources.playerAttack):
@@ -459,14 +826,23 @@ public final class InjectionRepair {
             if (handler.visibleAnnotations != null) handler.visibleAnnotations.remove(d);
             changed = true;
         }
-        if (!dead.isEmpty() && !hasMixinAnnotation(handler) && !referenced(node, handler)) node.methods.remove(handler);
+        if (!dead.isEmpty() && injectorAnnotations(handler).isEmpty()) {
+            // @Group only counts injectors: left alone it kept a dropped handler in the class, under a name that may be one of the target's own methods
+            for (List<AnnotationNode> l : Arrays.asList(handler.invisibleAnnotations, handler.visibleAnnotations)) {
+                if (l != null) l.removeIf(a -> a.desc.equals("Lorg/spongepowered/asm/mixin/injection/Group;"));
+            }
+            if (!hasMixinAnnotation(handler)) {
+                if (referenced(node, handler)) TargetRemap.retire(handler);
+                else node.methods.remove(handler);
+            }
+        }
         return changed || trimmed;
     }
 
     // ---- a @ModifyVariable at HEAD of a parameter of a reshaped method ------------------------------------------------------------
 
     /**
-     * A {@code @ModifyVariable} at {@code HEAD} that selects a parameter by its type (implicitly, or by {@code ordinal}; no index or name) of a method whose
+     * A {@code @ModifyVariable} at {@code HEAD} that selects a parameter by its type (implicitly, or by {@code ordinal}) or its variable {@code index} (no name) of a method whose
      * parameters 1.21.1 changed ({@code M} row of mixin-targets.tsv). The one path for this case of every version that ends at stage D.
      * <ul>
      * <li>The row keeps the parameter, and the new parameters hold its type in the same order: the same selection picks it, so only the selector moves.</li>
@@ -491,13 +867,16 @@ public final class InjectionRepair {
         if (ha.length != 1 || !ha[0].equals(ret)) return false;
         boolean changed = false;
         for (AnnotationNode a : injectors) {
-            if (!MODIFY_VARIABLE.equals(a.desc) || has(a, "index") || has(a, "name")) continue;
+            if (!MODIFY_VARIABLE.equals(a.desc) || has(a, "name")) continue;
+            Integer index = intValue(a, "index");
+            if (index == null && has(a, "index")) continue;
             List<Object> methods = stringList(a, "method");
             AnnotationNode at = singleAt(a);
             if (methods == null || methods.size() != 1 || !(methods.get(0) instanceof String sel) || at == null) continue;
             // a parameter-only selection (argsOnly) picks the same parameter at any point of the method: the kept-parameter case below applies to it too
             boolean head = "HEAD".equals(string(at, "value"));
-            if (!head && !Boolean.TRUE.equals(value(a, "argsOnly"))) continue;
+            // (a variable index names a parameter for certain at the head only)
+            if (!head && (index != null || !Boolean.TRUE.equals(value(a, "argsOnly")))) continue;
             Matcher m = SELECTOR.matcher(sel);
             if (!m.matches()) continue;
             Integer ordinal = intValue(a, "ordinal");
@@ -509,13 +888,14 @@ public final class InjectionRepair {
                 String old = m.group(3) != null ? m.group(3) : !hs.isEmpty() && hs.get(0) != null ? hs.get(0) : TargetRemap.uniqueOldDescriptor(owner, m.group(2), List.of(), supers);
                 TargetRemap.Entry e = old == null ? null : TargetRemap.method(owner, m.group(2), old, supers);
                 if (e == null) continue;
-                String newName = TargetRemap.renamed(owner, m.group(2), supers);
+                String newName = e.newName() != null ? e.newName() : TargetRemap.renamed(owner, m.group(2), supers);
                 HostIndex.Lookup lk = idx.methods(owner, newName);
                 if (lk.gone() || !lk.declared().contains(e.newDesc())) continue;
                 Type[] oldArgs = Type.getArgumentTypes(old);
                 if (e.argMap().size() != oldArgs.length) continue;
-                int p = nthOfType(oldArgs, ret, ord);
-                if (p < 0) continue;
+                boolean isStatic = (handler.access & Opcodes.ACC_STATIC) != 0;
+                int p = index != null ? argumentAt(oldArgs, index, isStatic) : nthOfType(oldArgs, ret, ord);
+                if (p < 0 || !oldArgs[p].equals(ret)) continue;
                 // a row that also converts the return value (Camera.getMaxZoom: double -> float) leaves the parameter to its rewrap flag; without one the
                 // @ModifyVariable is not repaired here
                 if ((e.valueAdapted() || e.returnConverted()) && e.rewrap(p) == null && e.rewrapSelf(p) == null) continue;
@@ -530,6 +910,15 @@ public final class InjectionRepair {
                     Type[] na = Type.getArgumentTypes(e.newDesc());
                     int i = Integer.parseInt(tok);
                     if (i < 0 || i >= na.length || !na[i].equals(ret)) continue;
+                    if (index != null) {
+                        setList(a, "method", new ArrayList<>(List.of(newSel)));
+                        setValue(a, "index", slotOf(na, i, isStatic));
+                        counts.repaired++;
+                        counts.notes.add(id + " reads parameter " + p + " (" + ret.getClassName() + ") by its variable, which 1.21.1 keeps as parameter " + i + "; it follows to "
+                                + newSel + " (variable " + slotOf(na, i, isStatic) + ")");
+                        changed = true;
+                        break;
+                    }
                     int newOrd = 0;
                     for (int j = 0; j < i; j++) if (na[j].equals(ret)) newOrd++;
                     boolean reordinal = nthOfType(na, ret, ord) != i;
@@ -597,6 +986,19 @@ public final class InjectionRepair {
         return changed;
     }
 
+    /** The parameter in local variable {@code slot} of a method, -1 when none starts there. */
+    private static int argumentAt(Type[] args, int slot, boolean isStatic) {
+        for (int i = 0; i < args.length; i++) if (slotOf(args, i, isStatic) == slot) return i;
+        return -1;
+    }
+
+    /** The local variable of parameter {@code i}. */
+    private static int slotOf(Type[] args, int i, boolean isStatic) {
+        int slot = isStatic ? 0 : 1;
+        for (int j = 0; j < i; j++) slot += args[j].getSize();
+        return slot;
+    }
+
     /** Takes the injector {@code from} off the handler and puts {@code to} on the added method, visible or invisible as the injector was. */
     private static void moveAnnotation(MethodNode handler, AnnotationNode from, MethodNode added, AnnotationNode to) {
         boolean visible = handler.visibleAnnotations != null && handler.visibleAnnotations.remove(from);
@@ -633,51 +1035,95 @@ public final class InjectionRepair {
     /** {@code hints}: the refmap's descriptors of the selectors ({@link #refmapHints}), for a name-only selector. */
     static boolean scopedRetarget(MethodNode handler, List<AnnotationNode> injectors, List<String> hosts, Map<AnnotationNode, List<String>> hints, String id,
             Counts counts) {
+        return scopedRetarget(null, handler, injectors, hosts, hints, id, counts);
+    }
+
+    private static boolean scopedRetarget(ClassNode node, MethodNode handler, List<AnnotationNode> injectors, List<String> hosts,
+            Map<AnnotationNode, List<String>> hints, String id, Counts counts) {
         boolean changed = false;
         Type modified = Type.getReturnType(handler.desc);
         for (AnnotationNode a : injectors) {
+            // a call named by its place alone gets its name first: a row may move it
+            AnnotationNode counted = singleAt(a);
+            if (counted != null && nameCountedCall(a, counted, hosts, counts.source)) {
+                counts.atRepaired++;
+                counts.notes.add("Mixin " + id + ": @At INVOKE counted all calls of the old method; it names the one it meant now, " + string(counted, "target"));
+                changed = true;
+            }
             if (INJECT.equals(a.desc)) {
                 List<String> hs = hints.getOrDefault(a, List.of());
-                changed |= scopedInject(a, hosts, hs.size() == 1 ? hs.get(0) : null, id, counts);
+                changed |= scopedInject(a, node, handler, hosts, hs.size() == 1 ? hs.get(0) : null, id, counts, capturesLocals(handler, a));
                 continue;
             }
-            if (REDIRECT.equals(a.desc) || MODIFY_EXPRESSION.equals(a.desc) || WRAP_OPERATION.equals(a.desc)) {
+            if (REDIRECT.equals(a.desc) || MODIFY_EXPRESSION.equals(a.desc) || WRAP_OPERATION.equals(a.desc) || CallShape1201.WRAP_WITH_CONDITION.contains(a.desc)) {
                 List<String> hs = hints.getOrDefault(a, List.of());
                 String hint = hs.size() == 1 ? hs.get(0) : null;
                 // into a method the layer puts back (scopedCall), else a @Redirect into another method 1.21.1 itself makes the call in (scopedRedirect)
-                changed |= scopedCall(a, hosts, hint, id, counts) || REDIRECT.equals(a.desc) && scopedRedirect(a, hosts, hint, id, counts)
+                changed |= scopedCall(a, hosts, hint, id, counts) || (REDIRECT.equals(a.desc) || !MODIFY_EXPRESSION.equals(a.desc) && !readsOldParameters(handler)) && scopedRedirect(handler, a, hosts, hint, id, counts)
                         || MODIFY_EXPRESSION.equals(a.desc) && scopedValue(handler, a, hosts, hint, id, counts);
+                continue;
+            }
+            if (MODIFY_VARIABLE.equals(a.desc)) {
+                // only into a put-back with the old method's own parameters: the handler may capture them, and argsOnly reads them
+                List<String> hs = hints.getOrDefault(a, List.of());
+                if (!STORE.equals(point(a)) || Type.getArgumentTypes(handler.desc).length == 1) changed |= scopedVariable(a, hosts, hs.size() == 1 ? hs.get(0) : null, id, counts);
                 continue;
             }
             if (!MODIFY_ARG.equals(a.desc)) continue;
             List<Object> methods = stringList(a, "method");
-            if (methods == null || methods.size() != 1 || !(methods.get(0) instanceof String sel)) continue;
             AnnotationNode at = singleAt(a);
             Integer index = intValue(a, "index");
             if (at == null) continue;
             String target = string(at, "target");
+            String sel = onlySelector(methods, hosts, target);
+            if (target == null || sel == null) continue;
             Matcher m = SELECTOR.matcher(sel);
-            if (target == null || !m.matches()) continue;
+            if (!m.matches()) continue;
             // a name-only selector: the refmap's descriptor picks the row, when the call moves into a method the layer adds (E row)
             List<String> hs = hints.getOrDefault(a, List.of());
-            String desc = m.group(3) != null ? m.group(3) : hs.size() == 1 ? hs.get(0) : null;
-            if (desc == null) continue;
+            String known = m.group(3) != null ? m.group(3) : hs.size() == 1 ? hs.get(0) : null;
             List<String> owners = m.group(1) != null ? List.of(m.group(1).substring(1, m.group(1).length() - 1)) : hosts;
             for (String owner : owners) {
-                TargetRemap.Scoped s = TargetRemap.scoped(owner, m.group(2), desc, target);
-                if (s == null) continue;
-                if (m.group(3) == null && !TargetRemap.emulated(owner, s.newName()).contains(s.newDesc())) continue;
+                // a bare name the refmap does not know (remap=false, a method of the loader): the one row of that name and call says which method it was
+                List<TargetRemap.Scoped> only = known != null ? List.of() : TargetRemap.scopedAll(owner, m.group(2), null, target, intValue(at, "ordinal"));
+                String desc = known != null ? known : only.size() == 1 ? only.get(0).oldDesc() : null;
+                if (desc == null) continue;
+                TargetRemap.Scoped s = TargetRemap.scoped(owner, m.group(2), desc, target, intValue(at, "ordinal"));
+                if (s == null || !TargetRemap.holds(s, counts.source, false)) continue;
+                // (a row of the same method: the name-only selector still names it)
+                if (m.group(3) == null && !s.anyLambda() && !s.newName().equals(m.group(2)) && !TargetRemap.emulated(owner, s.newName()).contains(s.newDesc())
+                        && !hostDeclares(owner, s.newName())) continue;
                 int open = s.atNew().indexOf('(');
                 if (open < 0) continue;
                 Type[] args = Type.getArgumentTypes(s.atNew().substring(open));
+                int oldOpen = target.indexOf('(');
+                Type[] oldArgs = oldOpen < 0 ? null : Type.getArgumentTypes(target.substring(oldOpen));
+                Integer newIndex = index;
                 if (index == null) {
                     // without an index Mixin picks the argument by its type: the same pick only when the call keeps its arguments
-                    int oldOpen = target.indexOf('(');
-                    if (oldOpen < 0 || !java.util.Arrays.equals(Type.getArgumentTypes(target.substring(oldOpen)), args)) continue;
-                } else if (index < 0 || index >= args.length || !args[index].equals(modified)) continue;
+                    if (oldArgs == null || !java.util.Arrays.equals(oldArgs, args)) continue;
+                } else {
+                    // a call that lost leading arguments and kept the rest in order (1.16's static fill(PoseStack, x0, y0, x1, y1, colour) is
+                    // GuiGraphics.fill(x0, y0, x1, y1, colour)): the same argument is that many places earlier
+                    if (oldArgs != null && oldArgs.length > args.length && index >= oldArgs.length - args.length && index < oldArgs.length
+                            && java.util.Arrays.equals(java.util.Arrays.copyOfRange(oldArgs, oldArgs.length - args.length, oldArgs.length), args))
+                        newIndex = index - (oldArgs.length - args.length);
+                    if (newIndex < 0 || newIndex >= args.length || !args[newIndex].equals(modified)) continue;
+                }
                 String prefix = m.group(1) == null ? "" : m.group(1);
-                setList(a, "method", new ArrayList<>(List.of(prefix + s.newName() + s.newDesc())));
+                setList(a, "method", new ArrayList<>(List.of(s.anyLambda() ? s.lambdaSelector() : prefix + s.newName() + declaredDesc(owner, s))));
                 setString(at, "target", s.atNew());
+                if (newIndex != null && !newIndex.equals(index)) setValue(a, "index", newIndex);
+                if (s.ordinal() != null) {
+                    // the row's point in the new body (1.21.1 draws the loading bar's fill before its four borders, 1.16 after them)
+                    for (int i = 0; at.values != null && i + 1 < at.values.size(); i += 2) {
+                        if (!"ordinal".equals(at.values.get(i))) continue;
+                        at.values.remove(i + 1);
+                        at.values.remove(i);
+                        break;
+                    }
+                    if (!"-".equals(s.ordinal())) at.values.addAll(List.of("ordinal", Integer.valueOf(s.ordinal())));
+                }
                 counts.notes.add("Mixin " + id + ": @ModifyArg into " + sel + " moved with its call to " + s.newName() + s.newDesc() + " at " + s.atNew());
                 String sources = TargetRemap.argsOnlySources(s);
                 if (sources != null && injectors.size() == 1) supplyArgsOnly(handler, sources, id, counts);
@@ -686,6 +1132,15 @@ public final class InjectionRepair {
             }
         }
         return changed;
+    }
+
+    /**
+     * The 1.21.1 descriptor of the method an {@code S} row moves a point into: an {@code M} row of that method rebuilds the row's parameters for an
+     * {@code @Inject}, whose handler takes them; a handler of the call alone only needs the method named as it is.
+     */
+    private static String declaredDesc(String owner, TargetRemap.Scoped s) {
+        TargetRemap.Entry e = TargetRemap.method(owner, s.newName(), s.newDesc());
+        return e == null || e.newName() != null || e.uncalled() ? s.newDesc() : e.newDesc();
     }
 
     /** An injector at the head of an old method with several {@code at=HEAD} rows: the rows after the first, until its main wrapper is made. */
@@ -755,13 +1210,27 @@ public final class InjectionRepair {
         List<String> owners = m.group(1) != null ? List.of(m.group(1).substring(1, m.group(1).length() - 1)) : hosts;
         for (String owner : owners) {
             TargetRemap.Scoped s = TargetRemap.scoped(owner, m.group(2), desc, target);
-            if (s == null || s.head()) continue;
-            int open = s.atNew().indexOf('('), oldOpen = target.indexOf('(');
-            if (open < 0 || oldOpen < 0 || !Type.getReturnType(s.atNew().substring(open)).equals(Type.getReturnType(target.substring(oldOpen)))) continue;
+            if (s == null || s.head() || TargetRemap.injectOnly(s) || !TargetRemap.holds(s, counts.source, false)) continue;
+            int open = s.atNew().indexOf('('), oldOpen = target.indexOf('('), colon = target.indexOf(':');
+            // a field read that is a getter's call now (Options.renderDebug): the handler takes the same value
+            boolean read = "FIELD".equals(string(at, "value")) && oldOpen < 0 && colon > 0;
+            if (open < 0 || oldOpen < 0 && !read) continue;
+            Type was = read ? Type.getType(target.substring(colon + 1)) : Type.getReturnType(target.substring(oldOpen));
+            if (!Type.getReturnType(s.atNew().substring(open)).equals(was)) continue;
             String prefix = m.group(1) == null ? "" : m.group(1);
-            setList(a, "method", new ArrayList<>(List.of(prefix + s.newName() + s.newDesc())));
+            String newDesc = declaredDesc(owner, s);
+            setList(a, "method", new ArrayList<>(List.of(prefix + s.newName() + newDesc)));
             setString(at, "target", s.atNew());
-            counts.notes.add("Mixin " + id + ": @ModifyExpressionValue in " + sel + " moved with its call to " + s.newName() + s.newDesc() + " at " + s.atNew());
+            if (read) {
+                setString(at, "value", "INVOKE");
+                for (int k = 0; at.values != null && k + 1 < at.values.size(); k += 2) {
+                    if (!"opcode".equals(at.values.get(k))) continue;
+                    at.values.remove(k + 1);
+                    at.values.remove(k);
+                    break;
+                }
+            }
+            counts.notes.add("Mixin " + id + ": @ModifyExpressionValue in " + sel + " moved with its call to " + s.newName() + newDesc + " at " + s.atNew());
             return true;
         }
         return false;
@@ -791,6 +1260,15 @@ public final class InjectionRepair {
         }
     }
 
+    /** Whether a handler's {@code @Local} names a variable of the old method by more than its type, or one of its parameters. */
+    private static boolean readsOldParameters(MethodNode handler) {
+        for (int p = 0; p < Type.getArgumentTypes(handler.desc).length; p++) {
+            AnnotationNode local = paramAnnotation(handler, p, "Lcom/llamalad7/mixinextras/sugar/Local;");
+            if (local != null && local.values != null && !local.values.isEmpty()) return true;
+        }
+        return false;
+    }
+
     private static AnnotationNode paramAnnotation(MethodNode m, int p, String desc) {
         for (List<AnnotationNode>[] all : Arrays.asList(m.invisibleParameterAnnotations, m.visibleParameterAnnotations)) {
             if (all == null || p >= all.length || all[p] == null) continue;
@@ -803,24 +1281,32 @@ public final class InjectionRepair {
      * A {@code @Redirect} of a call 1.21.1 still makes, but in another method of the same class ({@code S} row whose new call is the old one): the
      * selector moves to that method and the point takes the row's ordinal there. The handler keeps its signature, since the call is the same. 1.18.2
      * {@code LoomScreen.containerChanged} cast the result's item to {@code BannerItem} for the preview's base colour; 1.21.1 casts it in {@code renderBg}.
+     * A {@code @WrapOperation} or {@code @WrapWithCondition}, which takes nothing of the method but sugar, moves the same way.
      */
-    static boolean scopedRedirect(AnnotationNode a, List<String> hosts, String hint, String id, Counts counts) {
+    static boolean scopedRedirect(MethodNode handler, AnnotationNode a, List<String> hosts, String hint, String id, Counts counts) {
         List<Object> methods = stringList(a, "method");
         if (methods == null || methods.size() != 1 || !(methods.get(0) instanceof String sel)) return false;
         AnnotationNode at = singleAt(a);
         String target = at == null ? null : string(at, "target");
         Matcher m = SELECTOR.matcher(sel);
         if (target == null || !m.matches()) return false;
-        String desc = m.group(3) != null ? m.group(3) : hint;
-        if (desc == null) return false;
+        String known = m.group(3) != null ? m.group(3) : hint;
         List<String> owners = m.group(1) != null ? List.of(m.group(1).substring(1, m.group(1).length() - 1)) : hosts;
         Integer oldOrdinal = intValue(at, "ordinal");
         for (String owner : owners) {
+            // a bare name without a refmap: the one row of that name and call says which method it was
+            List<TargetRemap.Scoped> rows = known != null ? List.of() : TargetRemap.scopedAll(owner, m.group(2), null, target, oldOrdinal);
+            String desc = known != null ? known : rows.size() == 1 ? rows.get(0).oldDesc() : null;
+            if (desc == null) continue;
             TargetRemap.Scoped s = TargetRemap.scoped(owner, m.group(2), desc, target, oldOrdinal);
-            if (s == null || !s.atNew().equals(target)) continue;
+            if (s == null || !s.atNew().equals(target) || TargetRemap.injectOnly(s) || !TargetRemap.holds(s, counts.source, false)) continue;
             if (s.newName().equals(m.group(2)) && s.newDesc().equals(desc)) continue;
+            // a handler that takes nothing but the call's operands does not see what became of the method's parameters
+            int operands = target.indexOf('(') < 0 ? 0 : Type.getArgumentTypes(target.substring(target.indexOf('('))).length;
+            int own = Type.getArgumentTypes(handler.desc).length - operands - (WRAP_OPERATION.equals(a.desc) ? 1 : 0);
+            String newDesc = own <= 1 ? declaredDesc(owner, s) : s.newDesc();
             String prefix = m.group(1) == null ? "" : m.group(1);
-            setList(a, "method", new ArrayList<>(List.of(prefix + s.newName() + s.newDesc())));
+            setList(a, "method", new ArrayList<>(List.of(s.anyLambda() ? s.lambdaSelector() : prefix + s.newName() + newDesc)));
             if (s.ordinal() != null) {
                 for (int i = 0; at.values != null && i + 1 < at.values.size(); i += 2) {
                     if (!"ordinal".equals(at.values.get(i))) continue;
@@ -833,10 +1319,38 @@ public final class InjectionRepair {
                     at.values.addAll(List.of("ordinal", Integer.valueOf(s.ordinal())));
                 }
             }
-            counts.notes.add("Mixin " + id + ": @Redirect in " + sel + " moved with its call to " + s.newName() + s.newDesc());
+            counts.notes.add("Mixin " + id + ": @" + a.desc.substring(a.desc.lastIndexOf('/') + 1, a.desc.length() - 1) + " in " + sel + " moved with its call to " + s.newName() + newDesc);
             return true;
         }
         return false;
+    }
+
+    /** Whether a mixin class also injects at the head of the method. */
+    private static boolean hooksHead(ClassNode node, String method) {
+        for (MethodNode h : node.methods) {
+            for (AnnotationNode a : injectorAnnotations(h)) {
+                AnnotationNode at = INJECT.equals(a.desc) ? singleAt(a) : null;
+                List<Object> methods = at == null || !"HEAD".equals(string(at, "value")) ? null : stringList(a, "method");
+                if (methods == null) continue;
+                for (Object s : methods) {
+                    Matcher m = SELECTOR.matcher(String.valueOf(s));
+                    if (m.matches() && m.group(2).equals(method)) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** The descriptor of a bare selector without a refmap entry (names written into the class): that of the one method the layer puts back under the name. */
+    private static String onlyEmulated(String owner, String name) {
+        List<String> put = TargetRemap.emulated(owner, name);
+        return put.size() == 1 ? put.get(0) : null;
+    }
+
+    /** An {@code @Inject} handler that takes its callback alone: neither the target's parameters nor its locals. */
+    static boolean capturesNothing(AnnotationNode a, MethodNode handler) {
+        Type[] args = Type.getArgumentTypes(handler.desc);
+        return args.length == 1 && args[0].getInternalName().startsWith("org/spongepowered/asm/mixin/injection/callback/CallbackInfo") && value(a, "locals") == null;
     }
 
     /**
@@ -847,22 +1361,60 @@ public final class InjectionRepair {
      * {@code ItemRenderer.blitOffset} where 1.21.1 pushes the pose), the FIELD point becoming an INVOKE one.
      */
     static boolean scopedInject(AnnotationNode a, List<String> hosts, String hint, String id, Counts counts) {
+        return scopedInject(a, null, null, hosts, hint, id, counts, false);
+    }
+
+    private static final String SUGAR_LOCAL = "Lcom/llamalad7/mixinextras/sugar/Local;";
+
+    /** The handler reads variables of the method it is injected into: Mixin's local capture, or a MixinExtras {@code @Local} that is not a parameter. */
+    static boolean capturesLocals(MethodNode handler, AnnotationNode a) {
+        for (int i = 0; a.values != null && i + 1 < a.values.size(); i += 2)
+            if ("locals".equals(a.values.get(i)) && a.values.get(i + 1) instanceof String[] v && !"NO_CAPTURE".equals(v[1]) && !"PRINT".equals(v[1])) return true;
+        for (List<AnnotationNode>[] params : java.util.Arrays.asList(handler.visibleParameterAnnotations, handler.invisibleParameterAnnotations)) {
+            if (params == null) continue;
+            for (List<AnnotationNode> p : params) {
+                if (p == null) continue;
+                for (AnnotationNode n : p) {
+                    if (!SUGAR_LOCAL.equals(n.desc)) continue;
+                    int k = n.values == null ? -1 : n.values.indexOf("argsOnly");
+                    if (k < 0 || !Boolean.TRUE.equals(n.values.get(k + 1))) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    static boolean scopedInject(AnnotationNode a, ClassNode node, MethodNode handler, List<String> hosts, String hint, String id, Counts counts,
+            boolean capturesLocals) {
         List<Object> methods = stringList(a, "method");
         if (methods == null || methods.size() != 1 || !(methods.get(0) instanceof String sel)) return false;
         AnnotationNode at = singleAt(a);
         String target = at == null ? null : string(at, "target");
+        // the end of the old method (TAIL, RETURN) has no target; an S row calls it @END
+        boolean end = target == null && at != null && ("TAIL".equals(string(at, "value")) || "RETURN".equals(string(at, "value")));
+        if (end) target = "@END";
         Matcher m = SELECTOR.matcher(sel);
         if (target == null || !m.matches()) return false;
         // a name-only selector: the refmap's descriptor picks the row, and the selector stays (only a point inside the same method can move then), unless
         // the row moves the injection into a method the layer itself adds (E row), which the selector then names in full
-        String desc = m.group(3) != null ? m.group(3) : hint;
-        if (desc == null) return false;
+        String known = m.group(3) != null ? m.group(3) : hint;
+        String desc = known;
+        // a handler that takes nothing but its callback fits any new parameter list (the callback's kind follows the return type, which must stay); rows opt in
+        boolean capturesNothing = handler != null && capturesNothing(a, handler);
         List<String> owners = m.group(1) != null ? List.of(m.group(1).substring(1, m.group(1).length() - 1)) : hosts;
         Integer oldOrdinal = intValue(at, "ordinal");
+        // a mixin that pairs the end with the head of the same method (push and pop) keeps both where the head is
+        if (end && node != null && hooksHead(node, m.group(2))) return false;
         for (String owner : owners) {
             TargetRemap.Scoped s = null;
-            for (TargetRemap.Scoped r : TargetRemap.scopedAll(owner, m.group(2), desc, target, oldOrdinal)) {
-                if (r.newDesc().equals(desc)) {
+            if (known == null) desc = onlyEmulated(owner, m.group(2));
+            if (desc == null && !capturesNothing) continue;
+            List<TargetRemap.Scoped> rows = TargetRemap.scopedAll(owner, m.group(2), desc, target, oldOrdinal);
+            // without any descriptor the rows of two overloads cannot be told apart
+            if (desc == null && rows.stream().map(TargetRemap.Scoped::oldDesc).distinct().count() > 1) continue;
+            for (TargetRemap.Scoped r : rows) {
+                if (!TargetRemap.holds(r, counts.source, capturesLocals)) continue;
+                if (r.newDesc().equals(desc) || capturesNothing && TargetRemap.callbackOnly(r) && Type.getReturnType(r.newDesc()).equals(Type.getReturnType(r.oldDesc()))) {
                     s = r;
                     break;
                 }
@@ -896,6 +1448,10 @@ public final class InjectionRepair {
                         + " (1.21.1 hands the method what the old one built there; the captured locals come from its parameters)");
                 return true;
             }
+            if (end) {
+                counts.notes.add("Mixin " + id + ": @Inject at the end of " + sel + " moved to the end of " + s.newName() + " (1.21.1 does the last part of the old method there)");
+                return true;
+            }
             // several new points ("a|b"): 1.21.1 reaches one of them where 1.20.1 made the old call (the two branches of a condition); the copies
             // for the other points are made once the ordinal and shift below are set
             String[] points = s.atNew().split("\\|");
@@ -922,6 +1478,7 @@ public final class InjectionRepair {
                 }
             }
             if (points.length > 1) addPoints(a, at, points);
+            MOVED_POINT.put(a, points[0]);
             TargetRemap.captureAt(a, s);
             boolean toCall = "FIELD".equals(string(at, "value")) && s.atNew().contains("(");
             if (toCall) {
@@ -953,6 +1510,7 @@ public final class InjectionRepair {
         if (methods == null || methods.isEmpty()) return false;
         AnnotationNode at = singleAt(a);
         String target = at == null ? null : string(at, "target");
+        if (target == null && at != null) target = jumpPoint(at);
         if (target == null) return false;
         // a selector list may name the method among others (a lambda, another mapping's name): each entry that moves is replaced in place
         List<Object> out = new ArrayList<>(methods);
@@ -967,7 +1525,7 @@ public final class InjectionRepair {
             for (String owner : owners) {
                 TargetRemap.Scoped s = null;
                 for (TargetRemap.Scoped r : TargetRemap.scopedAll(owner, m.group(2), desc, target)) {
-                    if (!r.newName().equals(m.group(2)) && r.atNew().equals(target) && TargetRemap.emulated(owner, r.newName()).contains(r.newDesc())) {
+                    if (!r.newName().equals(m.group(2)) && !TargetRemap.injectOnly(r) && r.atNew().equals(target) && TargetRemap.emulated(owner, r.newName()).contains(r.newDesc())) {
                         s = r;
                         break;
                     }
@@ -983,6 +1541,100 @@ public final class InjectionRepair {
         }
         if (moved) setList(a, "method", out);
         return moved;
+    }
+
+    /** {@link #scopedCall} for a {@code @ModifyVariable}: not with an index (the put-back's slots are its own, unless the row says {@code slots}), and only when every row of the call keeps the old descriptor. */
+    static boolean scopedVariable(AnnotationNode a, List<String> hosts, String hint, String id, Counts counts) {
+        boolean byIndex = has(a, "index");
+        List<Object> methods = stringList(a, "method");
+        AnnotationNode at = singleAt(a);
+        String target = at == null ? null : string(at, "target");
+        if (byIndex && (target == null || STORE.equals(point(a)))) return false;
+        if (STORE.equals(point(a))) return scopedStore(a, hosts, hint, id, counts);
+        if (target == null || methods == null || methods.size() != 1 || !(methods.get(0) instanceof String sel)) return false;
+        Matcher m = SELECTOR.matcher(sel);
+        if (!m.matches()) return false;
+        String desc = m.group(3) != null ? m.group(3) : hint;
+        if (desc == null) return false;
+        List<String> owners = m.group(1) != null ? List.of(m.group(1).substring(1, m.group(1).length() - 1)) : hosts;
+        for (String owner : owners) {
+            for (TargetRemap.Scoped r : TargetRemap.scopedAll(owner, m.group(2), desc, target)) {
+                if (!r.newDesc().equals(desc) || byIndex && !TargetRemap.sameSlots(r)) return false;
+            }
+        }
+        return scopedCall(a, hosts, hint, id, counts);
+    }
+
+    /** How an {@code S} row names an {@code @At("JUMP")}: its opcode and ordinal ({@code @JUMP166#0}); null for another point or an incomplete one. */
+    private static String jumpPoint(AnnotationNode at) {
+        Integer opcode = intValue(at, "opcode"), ordinal = intValue(at, "ordinal");
+        return "JUMP".equals(string(at, "value")) && opcode != null && ordinal != null ? "@JUMP" + opcode + "#" + ordinal : null;
+    }
+
+    /** The old point of an {@code S} row for a {@code @ModifyVariable} at the store of the local with the row's old ordinal among those of its type. */
+    private static final String STORE = "@STORE";
+
+    /** What an {@code S} row names the injector's one point by: its target, {@link #STORE} for a variable's store, else null. */
+    public static String point(AnnotationNode a) {
+        AnnotationNode at = singleAt(a);
+        if (at == null) return null;
+        String target = string(at, "target");
+        return target == null && MODIFY_VARIABLE.equals(a.desc) && "STORE".equals(string(at, "value")) ? STORE : target;
+    }
+
+    /** The ordinal an {@code S} row's old ordinal is compared with: the point's, for a variable's store the variable's among those of its type. */
+    public static Integer pointOrdinal(AnnotationNode a) {
+        return STORE.equals(point(a)) ? intValue(a, "ordinal") : intValue(singleAt(a), "ordinal");
+    }
+
+    /**
+     * A {@code @ModifyVariable} at the store of a local whose computation 1.21.1 does in another method, where the local has another ordinal among those of
+     * its type ({@code S} row {@code @STORE}: column 8 the new ordinal, column 11 the old one). The caller has seen that the handler takes the value only.
+     */
+    private static boolean scopedStore(AnnotationNode a, List<String> hosts, String hint, String id, Counts counts) {
+        List<Object> methods = stringList(a, "method");
+        Integer ordinal = intValue(a, "ordinal");
+        if (ordinal == null || methods == null || methods.size() != 1 || !(methods.get(0) instanceof String sel)) return false;
+        Matcher m = SELECTOR.matcher(sel);
+        if (!m.matches()) return false;
+        String desc = m.group(3) != null ? m.group(3) : hint;
+        if (desc == null) return false;
+        List<String> owners = m.group(1) != null ? List.of(m.group(1).substring(1, m.group(1).length() - 1)) : hosts;
+        for (String owner : owners) {
+            TargetRemap.Scoped s = TargetRemap.scopedAll(owner, m.group(2), desc, STORE, ordinal).stream()
+                    .filter(r -> r.oldOrdinal() != null && r.ordinal() != null && TargetRemap.holds(r, counts.source, false)).findFirst().orElse(null);
+            if (s == null) continue;
+            setList(a, "method", new ArrayList<>(List.of((m.group(1) == null ? "" : m.group(1)) + s.newName() + s.newDesc())));
+            a.values.set(a.values.indexOf("ordinal") + 1, Integer.valueOf(s.ordinal()));
+            counts.notes.add("Mixin " + id + ": @ModifyVariable in " + sel + " moved with the store of its local to " + s.newName() + s.newDesc());
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * The one selector of the list, or in a list naming a method once per mapping (a lambda: {@code method_34827}, {@code lambda$static$0}, its SRG id) the
+     * one the hosts or an {@code S} row know; null when two different ones are known.
+     */
+    private static String onlySelector(List<Object> methods, List<String> hosts, String target) {
+        if (methods == null || methods.isEmpty()) return null;
+        if (methods.size() == 1) return methods.get(0) instanceof String s ? s : null;
+        String found = null;
+        for (Object o : methods) {
+            if (!(o instanceof String s)) return null;
+            Matcher m = SELECTOR.matcher(s);
+            if (!m.matches()) return null;
+            List<String> owners = m.group(1) != null ? List.of(m.group(1).substring(1, m.group(1).length() - 1)) : hosts;
+            boolean known = false;
+            for (String owner : owners) {
+                known |= hostDeclares(owner, m.group(2))
+                        || target != null && m.group(3) != null && !TargetRemap.scopedAll(owner, m.group(2), m.group(3), target).isEmpty();
+            }
+            if (!known || s.equals(found)) continue;
+            if (found != null) return null;
+            found = s;
+        }
+        return found;
     }
 
     /** Makes the injector's single {@code at} a list of points: {@code at} itself at the first target, a copy of it at each other. */
@@ -1015,7 +1667,32 @@ public final class InjectionRepair {
         return false;
     }
 
-    private static AnnotationNode singleAt(AnnotationNode a) {
+    private static final String COERCE = "Lorg/spongepowered/asm/mixin/injection/Coerce;";
+
+    /**
+     * Whether the handler's captured parameters are the target's: the same types, or a supertype where the parameter is marked {@code @Coerce} (Mixin's
+     * {@code Injector.canCoerce}; a mod that runs on several game versions takes {@code @Coerce Object}).
+     */
+    private static boolean takes(HostIndex idx, MethodNode handler, List<Type> captured, Type[] target) {
+        if (captured.size() != target.length) return false;
+        for (int i = 0; i < target.length; i++) {
+            Type c = captured.get(i), t = target[i];
+            if (c.equals(t)) continue;
+            if (!coerced(handler, i) || c.getSort() != Type.OBJECT || t.getSort() != Type.OBJECT) return false;
+            if (!c.getInternalName().equals("java/lang/Object") && !idx.allSupers(t.getInternalName()).contains(c.getInternalName())) return false;
+        }
+        return true;
+    }
+
+    private static boolean coerced(MethodNode handler, int parameter) {
+        for (List<AnnotationNode>[] all : java.util.Arrays.asList(handler.invisibleParameterAnnotations, handler.visibleParameterAnnotations)) {
+            if (all == null || parameter >= all.length || all[parameter] == null) continue;
+            for (AnnotationNode a : all[parameter]) if (COERCE.equals(a.desc)) return true;
+        }
+        return false;
+    }
+
+    static AnnotationNode singleAt(AnnotationNode a) {
         if (a.values == null) return null;
         for (int i = 0; i + 1 < a.values.size(); i += 2) {
             if (!"at".equals(a.values.get(i))) continue;
@@ -1026,7 +1703,7 @@ public final class InjectionRepair {
         return null;
     }
 
-    private static Integer intValue(AnnotationNode a, String key) {
+    static Integer intValue(AnnotationNode a, String key) {
         if (a.values == null) return null;
         for (int i = 0; i + 1 < a.values.size(); i += 2) if (key.equals(a.values.get(i)) && a.values.get(i + 1) instanceof Integer n) return n;
         return null;
@@ -1141,7 +1818,7 @@ public final class InjectionRepair {
      * A locals-capturing {@code @Inject} whose captured locals 1.21.1's target no longer stores ({@code L} rows of mixin-targets.tsv: 1.20.1's
      * {@code handleDisguisedChat} resolved the chat type into an {@code Optional} local, 1.21.1's packet carries it resolved): Mixin refuses the handler
      * ("Invalid descriptor"). The captured parameters go, the handler computes each value on entry with the row's helper from the target's parameters (into the
-     * slot the parameter had), and the injector captures no locals.
+     * slot the parameter had), and the injector captures no locals. A helper token that ends in {@code @this} takes the target instance instead.
      */
     static boolean restoreLostLocals(MethodNode handler, List<AnnotationNode> injectors, List<String> hosts, HostIndex idx, String id, Counts counts) {
         if (injectors.size() != 1 || !INJECT.equals(injectors.get(0).desc) || !hasLocalsCapture(injectors.get(0))) return false;
@@ -1174,6 +1851,7 @@ public final class InjectionRepair {
         for (int i = 0; i < lost.size(); i++) if (!ha[ta.length + 1 + i].getDescriptor().equals(lost.get(i)[0])) return false;
         if (hasParamAnnotations(handler, ta.length + 1, ha.length)) return false;
         boolean isStatic = (handler.access & Opcodes.ACC_STATIC) != 0;
+        if (isStatic && lost.stream().anyMatch(l -> l[1].endsWith("@this"))) return false;
         int[] slots = new int[ha.length];
         int slot = isStatic ? 0 : 1;
         for (int i = 0; i < ha.length; i++) {
@@ -1184,16 +1862,23 @@ public final class InjectionRepair {
         for (int i = 0; i < lost.size(); i++) {
             String helper = lost.get(i)[1];
             int dot = helper.lastIndexOf('.');
-            for (int p = 0; p < ta.length; p++) entry.add(new VarInsnNode(ta[p].getOpcode(Opcodes.ILOAD), slots[p]));
             Type local = Type.getType(lost.get(i)[0]);
-            entry.add(new MethodInsnNode(Opcodes.INVOKESTATIC, helper.substring(0, dot), helper.substring(dot + 1),
-                    Type.getMethodDescriptor(local, ta), false));
+            if (helper.endsWith("@this")) {
+                entry.add(new VarInsnNode(Opcodes.ALOAD, 0));
+                entry.add(new MethodInsnNode(Opcodes.INVOKESTATIC, helper.substring(0, dot), helper.substring(dot + 1, helper.length() - 5),
+                        "(Ljava/lang/Object;)" + local.getDescriptor(), false));
+            } else {
+                for (int p = 0; p < ta.length; p++) entry.add(new VarInsnNode(ta[p].getOpcode(Opcodes.ILOAD), slots[p]));
+                entry.add(new MethodInsnNode(Opcodes.INVOKESTATIC, helper.substring(0, dot), helper.substring(dot + 1),
+                        Type.getMethodDescriptor(local, ta), false));
+            }
             entry.add(new VarInsnNode(local.getOpcode(Opcodes.ISTORE), slots[ta.length + 1 + i]));
         }
         handler.instructions.insert(entry);
         Type[] kept = Arrays.copyOf(ha, ta.length + 1);
-        handler.desc = Type.getMethodDescriptor(Type.getReturnType(handler.desc), kept);
-        handler.signature = null;
+        String newDesc = Type.getMethodDescriptor(Type.getReturnType(handler.desc), kept);
+        handler.signature = SugarSignature.carry(handler.signature, handler.desc, newDesc);
+        handler.desc = newDesc;
         handler.parameters = null;
         if (handler.invisibleParameterAnnotations != null) handler.invisibleParameterAnnotations = Arrays.copyOf(handler.invisibleParameterAnnotations, kept.length);
         if (handler.visibleParameterAnnotations != null) handler.visibleParameterAnnotations = Arrays.copyOf(handler.visibleParameterAnnotations, kept.length);
@@ -1209,7 +1894,7 @@ public final class InjectionRepair {
         counts.repaired++;
         counts.handlersChanged++;
         counts.notes.add("Mixin " + id + ": injection into " + m.group(2) + " re-signed for 1.21.1: captured local(s) the method no longer stores ("
-                + String.join(", ", lost.stream().map(l -> Type.getType(l[0]).getClassName()).toList()) + ") are computed from its parameters on entry");
+                + String.join(", ", lost.stream().map(l -> Type.getType(l[0]).getClassName()).toList()) + ") are computed on entry");
         return true;
     }
 
@@ -1239,16 +1924,22 @@ public final class InjectionRepair {
      */
     static boolean retypedLocal(ClassNode node, MethodNode handler, List<AnnotationNode> injectors, List<String> hosts, HostIndex idx, String id, Counts counts) {
         if (injectors.size() != 1 || !MODIFY_VARIABLE.equals(injectors.get(0).desc)) return false;
+        // the wrapper itself, judged again for its selector and point: a row of one erased type (List to List) would wrap it once more, without end
+        if (handler.name.endsWith("$mcc1201local")) return false;
         AnnotationNode a = injectors.get(0);
-        if (has(a, "index") || has(a, "name") || Boolean.TRUE.equals(value(a, "argsOnly"))) return false;
+        if (has(a, "name") || Boolean.TRUE.equals(value(a, "argsOnly"))) return false;
+        if (localAsValue(handler, a, hosts, idx, id, counts)) return true;
+        Object slot = value(a, "index");
         Type[] ha = Type.getArgumentTypes(handler.desc);
         Type ret = Type.getReturnType(handler.desc);
         if (ha.length != 1 || !ha[0].equals(ret) || ret.getSort() != Type.OBJECT) return false;
         String[] t = singleTarget(a, hosts, idx);
         if (t == null) return false;
         String[] row = null;
-        for (String[] r : TargetRemap.retypedLocals(t[0], t[1], t[2])) if (r[0].equals(ret.getDescriptor())) row = r;
+        for (String[] r : TargetRemap.retypedLocals(t[0], t[1], t[2])) if (r[2] != null && r[0].equals(ret.getDescriptor())) row = r;
         if (row == null || hasParamAnnotations(handler, 0, 1)) return false;
+        // a variable named by its slot: only the slot the row gives (slot=old:new), as 1.21.1's slots are its own
+        if (slot instanceof Integer && (row[4] == null || !row[4].startsWith(slot + ":"))) return false;
         boolean isStatic = (handler.access & Opcodes.ACC_STATIC) != 0;
         Type oldT = ret;
         Type newT = Type.getType(row[1]);
@@ -1287,10 +1978,124 @@ public final class InjectionRepair {
         if (!moved) return false;
         TargetRemap.retire(handler);
         node.methods.add(w);
+        if (slot instanceof Integer) setValue(a, "index", Integer.parseInt(row[4].substring(row[4].indexOf(':') + 1).trim()));
+        // the wrapper is not in the walk over the class's handlers: its injection point is proven here
+        atProof(a, w, id, idx, counts, hosts);
         counts.repaired++;
         counts.handlersChanged++;
         counts.notes.add("Mixin " + id + ": @ModifyVariable of a " + oldT.getClassName() + " in " + t[1] + " goes through a wrapper of 1.21.1's "
                 + newT.getClassName() + " (converted for the handler and back)");
+        return true;
+    }
+
+    /**
+     * A {@code @ModifyVariable} at the assignment of a call's answer, where 1.21.1 goes on with that answer without keeping it in a local ({@code V} row with
+     * {@code value=<call>}: {@code ButtonBlock.checkPressed} kept the list of arrows until 1.19.2 and streams it at once now). The handler modifies the
+     * call's answer itself ({@code @ModifyExpressionValue}: the value first, then the target's parameters, as here), so what it answers is what the method
+     * goes on with. Only for the plain form that names no variable, of a target whose parameters are the old ones.
+     */
+    private static boolean localAsValue(MethodNode handler, AnnotationNode a, List<String> hosts, HostIndex idx, String id, Counts counts) {
+        AnnotationNode at = singleAt(a);
+        if (at == null || !"INVOKE_ASSIGN".equals(string(at, "value")) || has(a, "index") || has(a, "ordinal") || has(at, "shift") || has(at, "by")) return false;
+        String call = string(at, "target");
+        String[] t = singleTarget(a, hosts, idx);
+        if (call == null || t == null) return false;
+        String type = Type.getReturnType(handler.desc).getDescriptor();
+        for (String[] r : TargetRemap.retypedLocals(t[0], t[1], t[2])) {
+            if (r[2] != null || !r[0].equals(type) || !r[4].equals("value=" + call)) continue;
+            setString(at, "value", "INVOKE");
+            a.desc = MODIFY_EXPRESSION;
+            counts.repaired++;
+            counts.notes.add("Mixin " + id + ": @ModifyVariable of the local that kept the answer of " + call + " in " + t[1]
+                    + " modifies that answer (@ModifyExpressionValue), as 1.21.1 keeps it in no local");
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * An {@code @Inject} handler of a method that only lost parameters since (1.16's {@code ThrownPotion.dowseFire(pos, direction)}: the direction went, as
+     * vanilla never used it), when the handler never reads the lost ones: a wrapper takes the parameters 1.21.1 still passes and hands the handler a zero
+     * or null for those it does not look at. One declared method of the name, one possible alignment and no table row for it, or nothing is changed.
+     */
+    private static boolean removedParameter(ClassNode node, MethodNode handler, List<AnnotationNode> injectors, List<String> hosts, HostIndex idx,
+            Map<AnnotationNode, List<String>> hints, String id, Counts counts) {
+        if (injectors.size() != 1 || hosts.size() != 1 || !INJECT.equals(injectors.get(0).desc)) return false;
+        AnnotationNode a = injectors.get(0);
+        List<Object> methods = stringList(a, "method");
+        if (methods == null || methods.size() != 1 || !(methods.get(0) instanceof String text)) return false;
+        Matcher m = SELECTOR.matcher(text);
+        String owner = hosts.get(0);
+        if (!m.matches() || m.group(2).startsWith("<") || m.group(1) != null && !m.group(1).equals("L" + owner + ";")) return false;
+        List<String> hs = hints.getOrDefault(a, List.of());
+        String old = m.group(3) != null ? m.group(3) : hs.isEmpty() ? null : hs.get(0);
+        String name = m.group(2);
+        List<String> supers = idx.allSupers(owner);
+        if (old == null || !name.equals(TargetRemap.renamed(owner, name, supers))) return false;
+        HostIndex.Lookup lk = idx.methods(owner, name);
+        if (lk == null || lk.declared().size() != 1 || lk.chain().contains(old) || !TargetRemap.emulated(owner, name).isEmpty()) return false;
+        String now = lk.declared().iterator().next();
+        List<ParamAlignment.Insert> lost = ParamAlignment.pureInsertions(now, old);
+        Type[] before = ParamAlignment.args(old), ha = ParamAlignment.args(handler.desc);
+        if (lost == null || before == null || ha == null || ha.length != before.length + 1 || HandlerResigner.callbackIndex(ha) != before.length
+                || !Arrays.equals(before, Arrays.copyOf(ha, before.length)) || hasParamAnnotations(handler, 0, ha.length)) return false;
+        if (TargetRemap.uniqueOldDescriptor(owner, name, Arrays.asList(before), supers) != null) return false;
+        boolean isStatic = (handler.access & Opcodes.ACC_STATIC) != 0;
+        if (isStatic != Boolean.TRUE.equals(idx.isStatic(owner, name, now))) return false;
+        Type[] after = Type.getArgumentTypes(now);
+        boolean[] gone = new boolean[before.length];
+        for (int i = 0, kept = 0, l = 0; i < before.length; i++) {
+            // the insertions are listed in order, each with the number of kept parameters in front of it
+            if (l < lost.size() && lost.get(l).index() == kept && lost.get(l).desc().equals(before[i].getDescriptor())) {
+                gone[i] = true;
+                l++;
+            } else {
+                kept++;
+            }
+        }
+        int slot = isStatic ? 0 : 1;
+        for (int i = 0; i < before.length; slot += before[i++].getSize()) {
+            if (!gone[i]) continue;
+            for (AbstractInsnNode insn = handler.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                int v = insn instanceof VarInsnNode vi ? vi.var : insn instanceof org.objectweb.asm.tree.IincInsnNode ii ? ii.var : -1;
+                if (v >= slot && v < slot + before[i].getSize()) return false;
+            }
+        }
+        List<Type> args = new ArrayList<>(Arrays.asList(after));
+        args.add(ha[before.length]);
+        MethodNode w = new MethodNode(Opcodes.ACC_PRIVATE | (isStatic ? Opcodes.ACC_STATIC : 0), handler.name + "$lcLost",
+                Type.getMethodDescriptor(Type.VOID_TYPE, args.toArray(new Type[0])), null, null);
+        InsnList il = w.instructions;
+        int in = 0;
+        if (!isStatic) il.add(new VarInsnNode(Opcodes.ALOAD, in++));
+        for (int i = 0; i < ha.length; i++) {
+            if (i < gone.length && gone[i]) {
+                il.add(new InsnNode(switch (ha[i].getSort()) {
+                    case Type.OBJECT, Type.ARRAY -> Opcodes.ACONST_NULL;
+                    case Type.LONG -> Opcodes.LCONST_0;
+                    case Type.FLOAT -> Opcodes.FCONST_0;
+                    case Type.DOUBLE -> Opcodes.DCONST_0;
+                    default -> Opcodes.ICONST_0;
+                }));
+                continue;
+            }
+            il.add(new VarInsnNode(ha[i].getOpcode(Opcodes.ILOAD), in));
+            in += ha[i].getSize();
+        }
+        il.add(new MethodInsnNode(isStatic ? Opcodes.INVOKESTATIC : Opcodes.INVOKESPECIAL, node.name, handler.name, handler.desc, (node.access & Opcodes.ACC_INTERFACE) != 0));
+        il.add(new InsnNode(Opcodes.RETURN));
+        w.maxLocals = in;
+        w.maxStack = 1 + 2 * ha.length;
+        if (handler.visibleAnnotations != null && handler.visibleAnnotations.remove(a)) w.visibleAnnotations = new ArrayList<>(List.of(a));
+        else if (handler.invisibleAnnotations != null && handler.invisibleAnnotations.remove(a)) w.invisibleAnnotations = new ArrayList<>(List.of(a));
+        else return false;
+        methods.set(0, name + now);
+        TargetRemap.retire(handler);
+        node.methods.add(w);
+        counts.repaired++;
+        counts.handlersChanged++;
+        counts.notes.add("Mixin " + id + ": injection into " + text + " goes through a wrapper for 1.21.1's " + name + now
+                + " (the parameters it lost are never read by the handler)");
         return true;
     }
 
@@ -1401,9 +2206,10 @@ public final class InjectionRepair {
         handler.invisibleParameterAnnotations = truncate(handler.invisibleParameterAnnotations, lead + keep);
         if (handler.visibleParameterAnnotations != null) handler.visibleAnnotableParameterCount = lead + keep;
         if (handler.invisibleParameterAnnotations != null) handler.invisibleAnnotableParameterCount = lead + keep;
-        handler.desc = Type.getMethodDescriptor(Type.getReturnType(handler.desc), Arrays.copyOf(ha, lead + keep));
+        String newDesc = Type.getMethodDescriptor(Type.getReturnType(handler.desc), Arrays.copyOf(ha, lead + keep));
+        handler.signature = SugarSignature.carry(handler.signature, handler.desc, newDesc);
+        handler.desc = newDesc;
         handler.parameters = null;
-        handler.signature = null;
         if (pin) methods.set(0, (m.group(1) != null ? m.group(1) : "") + m.group(2) + target);
         counts.repaired++;
         counts.handlersChanged++;
@@ -1446,9 +2252,10 @@ public final class InjectionRepair {
         }
         handler.visibleParameterAnnotations = null;
         handler.invisibleParameterAnnotations = null;
-        handler.desc = Type.getMethodDescriptor(Type.getReturnType(handler.desc), ha[cb]);
+        String newDesc = Type.getMethodDescriptor(Type.getReturnType(handler.desc), ha[cb]);
+        handler.signature = SugarSignature.carry(handler.signature, handler.desc, newDesc);
+        handler.desc = newDesc;
         handler.parameters = null;
-        handler.signature = null;
         handler.maxLocals = Math.max(handler.maxLocals, to + 1);
         handler.maxStack = Math.max(handler.maxStack, 1);
         if (pin) methods.set(0, (m.group(1) != null ? m.group(1) : "") + m.group(2) + target);
@@ -1599,9 +2406,10 @@ public final class InjectionRepair {
         }
         handler.instructions.insert(entry);
         handler.maxStack = Math.max(handler.maxStack, 1);
-        handler.desc = Type.getMethodDescriptor(value, next);
+        String newDesc = Type.getMethodDescriptor(value, next);
+        handler.signature = SugarSignature.carry(handler.signature, handler.desc, newDesc);
+        handler.desc = newDesc;
         handler.parameters = null;
-        handler.signature = null;
         methods.set(0, (m.group(1) != null ? m.group(1) : "") + name + found);
         counts.repaired++;
         counts.handlersChanged++;
@@ -1649,9 +2457,10 @@ public final class InjectionRepair {
         }
         handler.instructions.insert(entry);
         handler.maxStack = Math.max(handler.maxStack, 1);
-        handler.desc = Type.getMethodDescriptor(Type.getReturnType(handler.desc), next);
+        String newDesc = Type.getMethodDescriptor(Type.getReturnType(handler.desc), next);
+        handler.signature = SugarSignature.carry(handler.signature, handler.desc, newDesc);
+        handler.desc = newDesc;
         handler.parameters = null;
-        handler.signature = null;
         counts.repaired++;
         counts.handlersChanged++;
         counts.notes.add("Mixin " + id + ": injection into " + text + " re-signed for 1.21.1: captured parameter(s) " + converted
@@ -1706,10 +2515,34 @@ public final class InjectionRepair {
             }
             // other layer types: no known view of a holder, so no conversion (the handler stays as it was)
             if (w.startsWith("org/kylebeep/") || w.startsWith("legacyconnector/")) return null;
+            // a holder is an entry of a registry: any other old type means another overload (new ItemStack(Holder<Item>) is not new ItemStack(CompoundTag),
+            // whose handler got an item for its tag: ClassCastException in every recipe)
+            if (!HOLDER_VALUES.contains(w)) return null;
             return new MethodInsnNode(Opcodes.INVOKEINTERFACE, now.getInternalName(), "value", "()Ljava/lang/Object;", true);
         }
         return null;
     }
+
+    /** The game's registry entry classes that 1.21.1 passes as a {@code Holder} somewhere: {@code Holder.value()} of one is the old parameter. */
+    private static final Set<String> HOLDER_VALUES = Set.of(
+            "net/minecraft/sounds/SoundEvent", "net/minecraft/world/damagesource/DamageType", "net/minecraft/world/effect/MobEffect",
+            "net/minecraft/world/entity/EntityType", "net/minecraft/world/entity/ai/attributes/Attribute",
+            "net/minecraft/world/entity/ai/village/poi/PoiType", "net/minecraft/world/entity/decoration/PaintingVariant",
+            "net/minecraft/world/item/ArmorMaterial", "net/minecraft/world/item/Instrument", "net/minecraft/world/item/Item",
+            "net/minecraft/world/item/JukeboxSong", "net/minecraft/world/item/alchemy/Potion", "net/minecraft/world/item/armortrim/TrimMaterial",
+            "net/minecraft/world/item/armortrim/TrimPattern", "net/minecraft/world/item/enchantment/Enchantment", "net/minecraft/world/level/biome/Biome",
+            "net/minecraft/world/level/biome/MultiNoiseBiomeSourceParameterList", "net/minecraft/world/level/block/Block",
+            "net/minecraft/world/level/block/entity/BannerPattern", "net/minecraft/world/level/block/entity/BlockEntityType",
+            "net/minecraft/world/level/dimension/DimensionType", "net/minecraft/world/level/gameevent/GameEvent",
+            "net/minecraft/world/level/levelgen/DensityFunction", "net/minecraft/world/level/levelgen/NoiseGeneratorSettings",
+            "net/minecraft/world/level/levelgen/carver/ConfiguredWorldCarver", "net/minecraft/world/level/levelgen/feature/ConfiguredFeature",
+            "net/minecraft/world/level/levelgen/flat/FlatLevelGeneratorPreset", "net/minecraft/world/level/levelgen/placement/PlacedFeature",
+            "net/minecraft/world/level/levelgen/presets/WorldPreset", "net/minecraft/world/level/levelgen/structure/Structure",
+            "net/minecraft/world/level/levelgen/structure/StructureSet", "net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool",
+            "net/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList",
+            "net/minecraft/world/level/levelgen/synth/NormalNoise$NoiseParameters", "net/minecraft/world/level/material/Fluid",
+            "net/minecraft/world/level/saveddata/maps/MapDecorationType", "net/minecraft/world/level/storage/loot/LootTable",
+            "net/minecraft/network/chat/ChatType");
 
     private static final String MIGRATE = "org/kylebeep/legacyconnector/v1_20_1/migrate/";
     private static final String PACKS_1192 = "org/kylebeep/legacyconnector/v1_19_2/migrate/Packs1192";
@@ -1745,7 +2578,7 @@ public final class InjectionRepair {
         if (desc != null && desc.indexOf(')') < 0) return Outcome.KEEP;
         List<String> owners = ownerPart != null ? List.of(ownerPart.substring(1, ownerPart.length() - 1)) : hosts;
         // a compiler-named method (lambda$new$5) keeps its selector, unless a table row names its 1.21.1 counterpart for the handler's arguments
-        if (unmappedOrSynthetic(name) && !movedIntoHost && !syntheticRow(owners, name, desc != null ? desc : hint != null ? hint : capturedVoidDesc(handler), idx)) return Outcome.KEEP;
+        if (unmappedOrSynthetic(name) && !movedIntoHost && !syntheticRow(owners, name, desc != null ? desc : hint != null ? hint : capturedVoidDesc(handler), idx)) return goneLambda(owners, name, desc != null ? desc : hint, idx);
         List<Outcome> outs = new ArrayList<>();
         for (String owner : owners) {
             HostIndex.Lookup lk = idx.hasClass(owner) ? idx.methods(owner, TargetRemap.renamed(owner, name, idx.allSupers(owner))) : null;
@@ -1757,6 +2590,21 @@ public final class InjectionRepair {
             }
         }
         return combine(outs);
+    }
+
+    /**
+     * A compiler-named method keeps its selector either way (another mixin may supply it, and nothing says where its work went), but when every target class is
+     * known and none declares it, the injection applies nowhere, and the report says so: Mixin itself is silent unless the mod asks for a count. A name whose
+     * descriptor is not known counts as there when any method has it. Lambdas are numbered anew per version: one that is there may still be another one.
+     */
+    private static Outcome goneLambda(List<String> owners, String name, String desc, HostIndex idx) {
+        if (!name.startsWith("lambda$") || owners.isEmpty()) return Outcome.KEEP;
+        for (String owner : owners) {
+            HostIndex.Lookup lk = idx.hasClass(owner) ? idx.methods(owner, name) : null;
+            if (lk == null || (desc == null ? !lk.declared().isEmpty() : lk.declared().contains(desc))) return Outcome.KEEP;
+        }
+        return Outcome.silent(owners.get(0).replace('/', '.') + " has no method " + name + (desc == null ? "" : desc) + " (a lambda of the old version)")
+                .at(owners.get(0) + "." + name + (desc == null ? "" : desc));
     }
 
     private static final Pattern UNMAPPED = Pattern.compile("^(m|f)_\\d+_$|^(method|field)_\\d+$|^func_\\d+_\\w+$");
@@ -1788,6 +2636,11 @@ public final class InjectionRepair {
         if ("<init>".equals(name) && INJECT.equals(injector)) {
             String old = desc != null ? desc : hint != null ? hint : capturedVoidDesc(handler);
             String moved = TargetRemap.movedConstructor(owner, old);
+            if (moved == null && desc != null && namesAnUnknownClass(idx, desc)) {
+                // a selector left in another mapping's names (<init>(Lnet/minecraft/nbt/NbtCompound;)V): the handler's own types were translated
+                old = capturedVoidDesc(handler);
+                moved = TargetRemap.movedConstructor(owner, old);
+            }
             if (moved != null && (lk.gone() || !lk.declared().contains(old))) return Outcome.repair((ownerPart == null ? "" : ownerPart) + moved + old, List.of());
         }
         Outcome o = oneInner(idx, injector, handler, owner, ownerPart, name, desc, hint, lk, a);
@@ -1796,11 +2649,26 @@ public final class InjectionRepair {
         if (!renamed.equals(name) && o.kind != Kind.DEAD && o.kind != Kind.REMAP) {
             // a pure rename (same descriptor, the proof found the method under its new name): the selector takes the new name; anything else needs an M row
             String prefix = ownerPart == null ? "" : ownerPart;
+            // a rename that also inverted or retyped the value (1.17 ChunkMap.noPlayersCloseForSpawning is 1.18's anyPlayerCloseEnoughForSpawning): the
+            // M row of the old name converts what the handler reads and sets, through a wrapper
+            String od = desc != null ? desc : hint != null ? hint : TargetRemap.uniqueOldDescriptor(owner, name, List.of(), idx.allSupers(owner));
+            TargetRemap.Entry vr = od == null || !(INJECT.equals(injector) || MODIFY_RETURN.equals(injector)) ? null
+                    : TargetRemap.method(owner, name, od, idx.allSupers(owner));
+            if (vr != null && (vr.valueAdapted() || vr.voidCancel() != null) && lk.declared().contains(vr.newDesc()))
+                return Outcome.remap(prefix + renamed + vr.newDesc(), vr);
             if (o.kind == Kind.EXACT || o.kind == Kind.KEEP) o = Outcome.repair(prefix + renamed + (desc == null ? "" : desc), List.of());
             else if (o.kind == Kind.REPAIR && o.selector.startsWith(prefix + name)) o = Outcome.repair(prefix + renamed + o.selector.substring((prefix + name).length()), o.inserts);
             else o = Outcome.dead("method " + name + " was renamed to " + renamed + " in 1.21.1 and no table row rebuilds its old parameters");
         }
         return o.kind == Kind.DEAD ? o.at(owner + "." + name + (desc != null ? desc : hint != null ? hint : "")) : o;
+    }
+
+    private static boolean namesAnUnknownClass(HostIndex idx, String desc) {
+        for (Type t : Type.getArgumentTypes(desc)) {
+            Type e = t.getSort() == Type.ARRAY ? t.getElementType() : t;
+            if (e.getSort() == Type.OBJECT && e.getInternalName().startsWith("net/minecraft/") && !idx.hasClass(e.getInternalName())) return true;
+        }
+        return false;
     }
 
     /** The descriptor of a void method taking the parameters an @Inject handler captures (those before its callback), or null without a callback. */
@@ -1833,7 +2701,78 @@ public final class InjectionRepair {
         return Outcome.remap(prefix + re.newName() + re.newDesc(), re);
     }
 
+    /**
+     * An {@code @Inject} at the edges of an old signature that an M row (no {@code name=}) retypes, into a class that only inherits the new one: the
+     * injection follows the row (its wrapper handler rebuilds the old arguments and return value) and the class gets the override that calls the inherited
+     * method ({@link #INHERITED_OVERRIDES}). Null when no row fits the handler, the new method is not inherited there, or it cannot be overridden.
+     */
+    private static Outcome inheritedByRow(HostIndex idx, MethodNode handler, String owner, String prefix, String name, String old, HostIndex.Lookup lk,
+            AnnotationNode a) {
+        Type[] ha = Type.getArgumentTypes(handler.desc);
+        int cb = HandlerResigner.callbackIndex(ha);
+        if (cb < 0 || hasLocalsCapture(a)) return null;
+        List<Type> captured = new ArrayList<>(Arrays.asList(ha).subList(0, cb));
+        boolean voidCb = ha[cb].getInternalName().endsWith("CallbackInfo");
+        TargetRemap.Entry re = TargetRemap.method(owner, name, old, idx.allSupers(owner));
+        if (re == null || re.newName() != null || !lk.chain().contains(re.newDesc()) || !isPrefix(captured, Arrays.asList(Type.getArgumentTypes(old)))
+                || captured.size() > re.argMap().size()
+                || !(re.returnConverted() ? !voidCb && Type.getReturnType(re.newDesc()).getSort() == Type.VOID : callbackFits(voidCb, re.newDesc()))) return null;
+        String from = idx.overridableFrom(owner, name, re.newDesc());
+        if (from == null) return null;
+        INHERITED_OVERRIDES.put(a, owner + "." + name + re.newDesc() + "\t" + from);
+        return Outcome.remap(prefix + name + re.newDesc(), re);
+    }
+
+    private static final String WRAP_METHOD = "Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;";
+
+    /** Whether a {@code @WrapMethod} handler (the method's parameters, then the operation) has the shape of one of the methods; Mixin refuses the class otherwise. */
+    private static boolean wrapsAny(MethodNode handler, java.util.Collection<String> declared) {
+        String shape = wrappedShape(handler);
+        return shape == null || declared.contains(shape);
+    }
+
+    /** The descriptor of the method a {@code @WrapMethod} handler wraps; null when its parameters do not say. */
+    private static String wrappedShape(MethodNode handler) {
+        Type[] ha = Type.getArgumentTypes(handler.desc);
+        int op = 0;
+        while (op < ha.length && !ha[op].getDescriptor().equals("Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;")) op++;
+        if (op == ha.length || hasParamAnnotations(handler, 0, op)) return null;
+        return Type.getMethodDescriptor(Type.getReturnType(handler.desc), Arrays.copyOf(ha, op));
+    }
+
+    /**
+     * Whether a {@code @ModifyReturnValue} handler takes a prefix of the parameters of {@code old} after the value and reads one that the row rebuilds. One
+     * it does not read needs no wrapper: the parameter is dropped from the handler.
+     */
+    private static boolean readsRebuilt(MethodNode handler, String old, TargetRemap.Entry re) {
+        if (re.overwriteOnly() || re.onlyIf() != null || re.instance() || re.newName() != null || !re.oldReturn().isEmpty()
+                || !Type.getReturnType(old).equals(Type.getReturnType(re.newDesc()))) return false;
+        Type[] ha = Type.getArgumentTypes(handler.desc), was = Type.getArgumentTypes(old);
+        if (ha.length < 2 || ha.length - 1 > was.length || re.argMap().size() != was.length || hasParamAnnotations(handler, 0, ha.length)) return false;
+        boolean reads = false;
+        int slot = ((handler.access & Opcodes.ACC_STATIC) != 0 ? 0 : 1) + ha[0].getSize();
+        for (int i = 1; i < ha.length; i++) {
+            if (!ha[i].equals(was[i - 1])) return false;
+            reads |= re.argMap().get(i - 1).indexOf('@') >= 0 && TargetRemap.readsSlot(handler, slot);
+            slot += ha[i].getSize();
+        }
+        return reads;
+    }
+
     private static Outcome oneInner(HostIndex idx, String injector, MethodNode handler, String owner, String ownerPart, String name, String desc, String hint, HostIndex.Lookup lk, AnnotationNode a) {
+        // NeoForge may keep the old overload beside the one the game calls now (HumanoidArmorLayer.renderArmorPiece): an injection there would never run
+        String uncalled = TargetRemap.uncalledOverload(owner, name, lk.declared(), idx.allSupers(owner));
+        if (uncalled != null && (desc == null ? hint == null || hint.equals(uncalled) : desc.equals(uncalled))) {
+            List<String> called = new ArrayList<>(lk.declared());
+            called.remove(uncalled);
+            // an injector without a callback, into the same method with parameters appended: its handler (sugar included, a value it shares with another
+            // hook of the mixin) fits as it is. Any number of them, the row names the overload
+            String now = TargetRemap.method(owner, name, uncalled, idx.allSupers(owner)).newDesc();
+            List<ParamAlignment.Insert> ins = INJECT.equals(injector) || WRAP_METHOD.equals(injector) ? null : appended(uncalled, now);
+            if (ins != null && !(MODIFY_VARIABLE.equals(injector) && (has(a, "index") || mirrorsType(handler, ins))) && HandlerResigner.localsSurvive(handler, ins))
+                return Outcome.repair((ownerPart == null ? "" : ownerPart) + name + now, List.of());
+            return oneInner(idx, injector, handler, owner, ownerPart, name, uncalled, hint, new HostIndex.Lookup(called, lk.chain(), lk.chainComplete()), a);
+        }
         String prefix = ownerPart == null ? "" : ownerPart;
         String original = prefix + name + (desc == null ? "" : desc);
         if (lk.gone()) {
@@ -1850,10 +2789,46 @@ public final class InjectionRepair {
             if (lk.chainComplete() && !lk.chain().isEmpty()) {
                 Outcome moved = INJECT.equals(injector) ? renamedByRow(idx, handler, owner, prefix, name, desc != null ? desc : hint, a) : null;
                 if (moved != null) return moved;
+                // an @Inject at the method's edges (head, returns) runs the same in an override that only calls the inherited method: the layer adds
+                // that override to the class beside the mod's mixin (Mixin1201.inheritedOverrides), where 1.16-1.20 declared the method itself
+                String d = desc != null ? desc : hint;
+                String from = INJECT.equals(injector) && d != null && lk.chain().contains(d) && atEdges(a) ? idx.overridableFrom(owner, name, d) : null;
+                if (from != null && TargetRemap.emulated(owner, name).isEmpty()) {
+                    INHERITED_OVERRIDES.put(a, owner + "." + name + d + "\t" + from);
+                    return Outcome.KEEP;
+                }
+                // the same, for an old signature an M row of the same name retypes (1.16 getMobsAt(Biome) -> List is getMobsAt(Holder) ->
+                // WeightedRandomList, which 1.21.1's noise generator only inherits): the row's wrapper handler lands in the override of the new one
+                Outcome retyped = INJECT.equals(injector) && d != null && !lk.chain().contains(d) && atEdges(a) && TargetRemap.emulated(owner, name).isEmpty()
+                        ? inheritedByRow(idx, handler, owner, prefix, name, d, lk, a) : null;
+                if (retyped != null) return retyped;
+                // a point inside the body (a call): the class gets a copy of the inherited method's 1.21.1 body, made at run time where Mixin reads the
+                // class above (LegacyMixinPlugin, inherited bodies), so the body's own calls are there to inject at. Only where an S row placed the point
+                // in that body (MOVED_POINT): the loader does not read 1.21.1 bodies, and an old call kept as it is may not be in the new one. A body
+                // the copy cannot carry (private members, super calls, lambdas) is refused at run time with a log line
+                String fromBody = d != null && lk.chain().contains(d) && MOVED_POINT.containsKey(a) && TargetRemap.emulated(owner, name).isEmpty()
+                        ? idx.overridableFrom(owner, name, d) : null;
+                if (fromBody != null) {
+                    INHERITED_OVERRIDES.put(a, owner + "." + name + d + "\t" + fromBody + "\t" + COPY);
+                    return Outcome.KEEP;
+                }
                 if (TargetRemap.emulated(owner, name).isEmpty())
-                    return Outcome.silent(owner.replace('/', '.') + " only inherits " + name + " (Mixin injects only into methods a class declares)").at(owner + "." + name + (desc != null ? desc : hint != null ? hint : ""));
+                    return Outcome.silent(owner.replace('/', '.') + " only inherits " + name + " (Mixin injects only into methods a class declares"
+                            + (d == null || !lk.chain().contains(d) ? "" : idx.overridableFrom(owner, name, d) == null
+                                    ? "; the inherited one is final, static or not visible there, so the class cannot declare it"
+                                    : INJECT.equals(injector) ? "; the point lies inside the body and no row places it in the inherited 1.21.1 body"
+                                    : "; a call or constant inside the body, which no row places in the inherited 1.21.1 body")
+                            + ")").at(owner + "." + name + (desc != null ? desc : hint != null ? hint : ""));
             }
             return Outcome.KEEP;
+        }
+        if (WRAP_METHOD.equals(injector) && !wrapsAny(handler, lk.declared())) {
+            // the shape an M row gives the 1.21.1 parameters of: a wrapper of the new shape runs the handler with the old ones (TargetRemap.wrapMethod)
+            String shape = wrappedShape(handler);
+            TargetRemap.Entry re = shape == null ? null : TargetRemap.method(owner, name, shape, idx.allSupers(owner));
+            if (re != null && lk.declared().contains(re.newDesc()) && TargetRemap.wrapsMethod(re, shape))
+                return Outcome.remap(prefix + TargetRemap.renamed(owner, name, idx.allSupers(owner)) + re.newDesc(), re);
+            return Outcome.dead("the parameters or the value of " + name + " changed in 1.21.1 and the method wrapper " + handler.name + " takes the old ones");
         }
         // a static target needs a static handler; an instance target takes either
         List<String> decl = new ArrayList<>();
@@ -1863,7 +2838,14 @@ public final class InjectionRepair {
         if (INJECT.equals(injector)) {
             String same = desc != null ? desc : lk.declared().size() == 1 ? lk.declared().get(0) : null;
             TargetRemap.Entry re = same == null || !lk.declared().contains(same) ? null : TargetRemap.method(owner, name, same, idx.allSupers(owner));
-            if (re != null && re.adapt() && re.newDesc().equals(same)) return Outcome.remap(prefix + name + same, re);
+            if (re != null && re.adapt() && re.newDesc().equals(same)) return Outcome.remap(prefix + TargetRemap.renamed(owner, name, idx.allSupers(owner)) + same, re);
+        }
+        // the same for a method wrapper whose row only narrows when the handler runs (Screen.renderDirtBackground over a world)
+        if (WRAP_METHOD.equals(injector)) {
+            String shape = wrappedShape(handler);
+            TargetRemap.Entry re = shape == null || !lk.declared().contains(shape) ? null : TargetRemap.method(owner, name, shape, idx.allSupers(owner));
+            if (re != null && re.adapt() && re.newDesc().equals(shape) && TargetRemap.wrapsMethod(re, shape))
+                return Outcome.remap(prefix + TargetRemap.renamed(owner, name, idx.allSupers(owner)) + shape, re);
         }
         if (desc != null && lk.declared().contains(desc)) return Outcome.EXACT;
         boolean inject = INJECT.equals(injector);
@@ -1880,11 +2862,22 @@ public final class InjectionRepair {
             TargetRemap.Entry re = o == null ? null : TargetRemap.method(owner, name, o, idx.allSupers(owner));
             if (re != null && re.valueAdapted() && lk.declared().contains(re.newDesc()))
                 return Outcome.remap(prefix + TargetRemap.renamed(owner, name, idx.allSupers(owner)) + re.newDesc(), re);
+            // the value is the same, and the handler reads an old parameter 1.21.1 reshaped: a wrapper rebuilds it from the row, as a @Redirect's does
+            if (re != null && readsRebuilt(handler, o, re) && lk.declared().contains(re.newDesc()) && !lk.declared().contains(o))
+                return Outcome.remap(prefix + name + re.newDesc(), re.capturing(1));
         }
         if (!inject) {
             // a name-only selector of a method 1.21.1 overloads: the translated jar has no refmap, so Mixin would take the first overload; the refmap's
             // descriptor, when 1.21.1 declares it, pins the one the mod meant (1.20 added LootTable.getRandomItemsRaw(LootParams, ..) beside (LootContext, ..))
             if (desc == null) {
+                // a @Redirect or @WrapOperation handler that also captures the target's old parameters is refused by 1.21.1's (Valkyrien Skies' block damage in
+                // renderLevel); one that takes the call's values alone fits as it is
+                String o = hint != null ? hint : TargetRemap.uniqueOldDescriptor(owner, name, List.of(), idx.allSupers(owner));
+                boolean variable = MODIFY_VARIABLE.equals(injector) && Type.getArgumentTypes(handler.desc).length > 1;
+                if ((REDIRECT.equals(injector) || WRAP_OPERATION.equals(injector) || variable) && o != null && !lk.declared().contains(o)) {
+                    Outcome moved = movedByTable(idx, injector, handler, a, owner, prefix, name, o, lk);
+                    if (moved != null && moved.entry() != null && moved.entry().capture() >= 0) return moved;
+                }
                 if (hint != null && lk.declared().size() > 1 && lk.declared().contains(hint)) return Outcome.repair(prefix + name + hint, List.of());
                 // no refmap entry either (a Forge method, remap=false): a @ModifyConstant handler takes the target's leading parameters after the value, and
                 // the one overload they fit is the one the mod meant (a put-back 1.20.1 method beside 1.21.1's: Forge's Sheep.onSheared(.., fortune) and
@@ -1903,6 +2896,8 @@ public final class InjectionRepair {
                 if (kept != null) return Outcome.repair(prefix + name + kept, List.of());
                 String widened = widenedOverload(injector, handler, desc, decl, idx::allSupers);
                 if (widened != null) return Outcome.repair(prefix + name + widened, List.of());
+                String drawn = seesNoGraphics(handler) ? graphicsOverload(desc, decl, Type.getReturnType(desc).getSort() == Type.VOID) : null;
+                if (drawn != null) return Outcome.repair(prefix + name + drawn, List.of());
                 return Outcome.dead("signature of " + name + desc + " changed in 1.21.1 and no overload is the old one with parameters added");
             }
             List<ParamAlignment.Insert> ins = ParamAlignment.pureInsertions(desc, c.get(0));
@@ -1926,9 +2921,19 @@ public final class InjectionRepair {
         boolean staleHint = desc == null && old != null && !lk.declared().contains(old) && TargetRemap.method(owner, name, old, idx.allSupers(owner)) == null;
         if ((old == null || staleHint) && !captured.isEmpty() && !lk.declared().isEmpty() && lk.declared().stream().noneMatch(d -> captured.equals(Arrays.asList(Type.getArgumentTypes(d))) && callbackFits(voidCb, d))) {
             String unique = TargetRemap.uniqueOldDescriptor(owner, name, captured, idx.allSupers(owner));
+            // the row of another version's method (1.16's void MapItemSavedData.load(tag) for a hook of 1.18.2's static one that answers the map)
+            if (unique != null && !callbackFits(voidCb, unique)) unique = null;
             if (unique != null || !staleHint) {
                 if (!localsCapture) old = unique;
                 remapOld = unique;
+            }
+        }
+        // no refmap, no captured parameter: the callback's old return type names the one old method, where every overload 1.21.1 has returns another type
+        if (old == null && captured.isEmpty() && !voidCb && !localsCapture && !lk.declared().isEmpty()) {
+            String returned = callbackReturnType(handler, cb);
+            if (returned != null && lk.declared().stream().allMatch(d -> !callbackFits(false, d) || returnConflicts(idx, returned, Type.getReturnType(d)))) {
+                String unique = TargetRemap.uniqueOldDescriptor(owner, name, captured, idx.allSupers(owner));
+                if (unique != null && Type.getReturnType(unique).getSort() == Type.OBJECT && Type.getReturnType(unique).getInternalName().equals(returned)) old = remapOld = unique;
             }
         }
         if (remapOld != null) {
@@ -1939,11 +2944,20 @@ public final class InjectionRepair {
             if (re == null) re = TargetRemap.method(owner, name, remapOld, idx.allSupers(owner));
             // a row that also renames the target (name=) is proved against the new name's overloads
             HostIndex.Lookup at = re != null && re.newName() != null ? idx.methods(owner, re.newName()) : lk;
+            // captured locals the handler never reads need not exist in the new body: it captures none, and the row applies as to any other handler
+            // (also where the row keeps locals: a list no Y row knows would be refused)
+            if (localsCapture && re != null && !LOCALS_CHECKED.containsKey(a) && at.declared().contains(re.newDesc())
+                    && dropUnreadCaptures(handler, a, cb + 1)) localsCapture = false;
             // the handler's parameters take a stand-in where the selector keeps the old class name (HostIndex.classOf)
             if (re != null && (!localsCapture || re.keepsLocals()) && at.declared().contains(re.newDesc()) && (isPrefix(captured, Arrays.asList(Type.getArgumentTypes(remapOld))) || isPrefix(captured, standIns(Type.getArgumentTypes(remapOld), idx)))
                     && (re.returnConverted() ? !voidCb && Type.getReturnType(re.newDesc()).getSort() == Type.VOID
-                            : callbackFits(voidCb, re.newDesc()) || voidCb && re.voidCancel() != null && re.oldReturn().isEmpty())
+                            : callbackFits(voidCb, re.newDesc()) || voidCb && (re.voidCancel() != null || re.cancelHook() != null) && re.oldReturn().isEmpty())
                     && captured.size() <= re.argMap().size()) {
+                // one annotation for several methods stays on the handler: one that takes nothing of the target needs no wrapper, only the selector
+                List<Object> named = stringList(a, "method");
+                if (named != null && named.size() > 1 && captured.isEmpty() && !localsCapture && re.flags().isEmpty() && re.oldReturn().isEmpty() && heads.isEmpty()
+                        && callbackFits(voidCb, re.newDesc()) && TargetRemap.sugarOnly(handler, cb, ha.length))
+                    return Outcome.repair(prefix + TargetRemap.renamed(owner, name, idx.allSupers(owner)) + re.newDesc(), List.of());
                 if (heads.size() > 1 && re == heads.get(0)) EXTRA_HEADS.put(a, heads.subList(1, heads.size()));
                 return Outcome.remap(prefix + (re.newName() != null ? re.newName() : TargetRemap.renamed(owner, name, idx.allSupers(owner))) + re.newDesc(), re);
             }
@@ -1960,12 +2974,12 @@ public final class InjectionRepair {
         }
         if (old == null) {
             if (captured.isEmpty()) return Outcome.EXACT;
-            for (String d : decl) if (callbackFits(voidCb, d) && captured.equals(Arrays.asList(Type.getArgumentTypes(d)))) {
+            for (String d : decl) if (callbackFits(voidCb, d) && takes(idx, handler, captured, Type.getArgumentTypes(d))) {
                 // Mixin takes all target parameters or none: a prefix is no valid handler. A name-only selector that 1.21.1 made ambiguous (a new overload,
                 // ClientLevel.playLocalSound(Entity, SoundEvent, ...) next to the old (double, double, double, ...)) would hit the overload the handler does not
                 // fit and fail the whole class: pin the one overload the handler captures.
                 List<String> fitting = new ArrayList<>();
-                for (String e : decl) if (callbackFits(voidCb, e) && captured.equals(Arrays.asList(Type.getArgumentTypes(e)))) fitting.add(e);
+                for (String e : decl) if (callbackFits(voidCb, e) && takes(idx, handler, captured, Type.getArgumentTypes(e))) fitting.add(e);
                 return decl.size() > 1 && fitting.size() == 1 ? finish(original, prefix + name + d, List.of()) : Outcome.EXACT;
             }
             List<String> cands = new ArrayList<>();
@@ -2007,7 +3021,14 @@ public final class InjectionRepair {
             // (the translated jar has no refmap)
             return lk.declared().size() > 1 ? Outcome.repair(prefix + name + old, List.of()) : Outcome.EXACT;
         }
-        if (!isPrefix(captured, Arrays.asList(oldArgs))) return Outcome.KEEP;
+        if (!isPrefix(captured, Arrays.asList(oldArgs))) {
+            // the refmap names a type the handler's own parameters were moved from (TextureAtlasSprite.Info): a constructor no overload of which takes what the
+            // handler takes cannot be hooked, and Mixin would leave out the whole class for it
+            boolean fits = localsCapture || captured.isEmpty() || !"<init>".equals(name) || !INJECT.equals(injector);
+            for (String d : lk.declared()) fits |= isPrefix(captured, Arrays.asList(Type.getArgumentTypes(d)));
+            return fits ? Outcome.KEEP : Outcome.dead("no constructor of " + owner.replace('/', '.') + " takes the handler's parameters " + paramText(captured)
+                    + " (1.21.1 builds it from other values)");
+        }
         Type oldReturn = Type.getReturnType(old);
         if (captured.isEmpty()) {
             if (desc == null) return Outcome.EXACT;
@@ -2105,21 +3126,38 @@ public final class InjectionRepair {
         if (at0 == null || !at0.declared().contains(re.newDesc()) || re.instance() || re.argMap().size() != Type.getArgumentTypes(desc).length) return null;
         Type[] ha = Type.getArgumentTypes(handler.desc);
         String selector = prefix + (re.newName() != null ? re.newName() : name) + re.newDesc();
+        // the layer's own copy of the old method (E row): only a class with a stand-in is spelled otherwise, so every point, local and capture is the old one
+        if (re.newName() == null && inOrder(re) && TargetRemap.emulated(owner, name).contains(re.newDesc()) && standInDescriptor(desc, idx).equals(re.newDesc()))
+            return Outcome.repair(selector, List.of());
         if (MODIFY_VARIABLE.equals(injector)) {
             if (headParameter(a, handler, desc, re)) return Outcome.repair(selector, List.of());
             Outcome followed = paramLocalsVariable(idx, handler, a, name, desc, re, selector);
             if (followed != null) return followed;
             // a @ModifyVariable of a value selected by type and ordinal only (no index, name or argsOnly; the handler takes the value alone) where the
             // row says the new body holds that type's variables in the old order (sameLocals): the same variable at the same point
-            if (ha.length != 1 || has(a, "index") || has(a, "name") || Boolean.TRUE.equals(value(a, "argsOnly")) || !re.sameLocals(ha[0])) return null;
+            // a handler that also takes the old parameters gets them from a wrapper (TargetRemap.wrapCapture), as a @Redirect's does; whether its point
+            // still exists (a call with a parameter added does) is judged with the other points
+            int slot = value(a, "index") instanceof Integer old ? re.movedSlot(old) : -1;
+            if (capturesOldParameters(handler, a, ha, desc, re)) {
+                if (slot >= 0) setValue(a, "index", slot);
+                return Outcome.remap(selector, re.capturing(1));
+            }
+            if (ha.length != 1 || has(a, "index") && slot < 0 || has(a, "name") || Boolean.TRUE.equals(value(a, "argsOnly")) || !re.sameLocals(ha[0])) return null;
             AnnotationNode mvAt = singleAt(a);
             String mvGone = callGone(idx, mvAt);
+            // a call an A row names anew is followed with the other points
+            if (mvGone != null && followedPoint(mvGone)) mvGone = null;
             if (mvGone != null) return Outcome.dead("signature of " + name + desc + " changed in 1.21.1, and the call " + mvGone + " the injector hooks is not made there");
+            if (slot >= 0) setValue(a, "index", slot);
             return Outcome.repair(selector, List.of());
         }
         if (!Type.getReturnType(desc).equals(Type.getReturnType(re.newDesc())) && MODIFY_RETURN.equals(injector)) return null;
         AnnotationNode at = singleAt(a);
         String gone = callGone(idx, at);
+        // a call with a W row is made in another shape: its wrapper is built once the selector has moved
+        boolean condition = CallShape1201.WRAP_WITH_CONDITION.contains(injector);
+        if (gone != null && (REDIRECT.equals(injector) || WRAP_OPERATION.equals(injector) || MODIFY_ARGS.equals(injector) || MODIFY_ARG.equals(injector) || condition)
+                && callShapeNatural(injector, at, name) >= 0) gone = null;
         if (gone != null) return Outcome.dead("signature of " + name + desc + " changed in 1.21.1, and the call " + gone + " the injector hooks is not made there");
         int natural = switch (injector) {
             case MODIFY_CONSTANT, MODIFY_ARGS, MODIFY_EXPRESSION, MODIFY_RETURN -> 1;
@@ -2131,17 +3169,63 @@ public final class InjectionRepair {
             }
             default -> -1;
         };
-        if (natural < 0 && (REDIRECT.equals(injector) || WRAP_OPERATION.equals(injector))) natural = callShapeNatural(injector, at, name);
+        if (natural < 0 && (REDIRECT.equals(injector) || WRAP_OPERATION.equals(injector) || condition)) natural = callShapeNatural(injector, at, name);
+        // a condition's wrapper hands over the call's own values only
+        if (condition && ha.length != natural) return null;
         if (natural < 0 && WRAP_OPERATION.equals(injector)) natural = bareNewNatural(idx, at, ha);
         if (natural < 0) return null;
         if (ha.length == natural) return Outcome.repair(selector, List.of());
-        // a @Redirect whose handler also captures the target's old parameters (Mixin hands them after the call's values): a wrapper of the new shape
-        // rebuilds them from the row (TargetRemap.wrapCapture); only plain captures of a prefix of the old parameters, no sugar
+        // captured parameters named by their type (@Local(argsOnly = true)): Mixin finds them in the new method as in the old one. No wrapper is made for them,
+        // so a row that only holds under a condition or for an @Overwrite does not move them
+        if (re.onlyIf() == null && !re.overwriteOnly() && argumentsByType(handler, natural, ha, Type.getArgumentTypes(desc), Type.getArgumentTypes(re.newDesc()), re.argMap())) return Outcome.repair(selector, List.of());
+        // a @Redirect or @WrapOperation whose handler also captures the target's old parameters (handed over after the call's values, and after the
+        // Operation): a wrapper of the new shape rebuilds them from the row (TargetRemap.wrapCapture); only plain captures of a prefix of the old parameters, no sugar
         Type[] oldArgs = Type.getArgumentTypes(desc);
         int captured = ha.length - natural;
-        if (!REDIRECT.equals(injector) || captured > oldArgs.length || handler.invisibleParameterAnnotations != null || handler.visibleParameterAnnotations != null) return null;
+        if (!REDIRECT.equals(injector) && !WRAP_OPERATION.equals(injector) || captured > oldArgs.length || handler.invisibleParameterAnnotations != null || handler.visibleParameterAnnotations != null) return null;
         for (int i = 0; i < captured; i++) if (!ha[natural + i].equals(oldArgs[i])) return null;
         return Outcome.remap(selector, re.capturing(natural));
+    }
+
+    /**
+     * Whether every parameter of the handler from {@code first} on is a {@code @Local(argsOnly = true)} without index, name or ordinal whose type one old and
+     * one new parameter have, and the row passes that old parameter on as that new one: the annotation picks the same value in the new method.
+     */
+    private static boolean argumentsByType(MethodNode handler, int first, Type[] ha, Type[] old, Type[] now, List<String> argMap) {
+        for (int p = first; p < ha.length; p++) {
+            boolean named = false;
+            for (List<AnnotationNode>[] all : Arrays.asList(handler.invisibleParameterAnnotations, handler.visibleParameterAnnotations)) {
+                if (all == null) continue;
+                if (all.length != ha.length) return false;
+                if (all[p] == null) continue;
+                for (AnnotationNode a : all[p]) named |= SUGAR_LOCAL.equals(a.desc) && a.values != null && a.values.equals(List.of("argsOnly", Boolean.TRUE));
+            }
+            int from = onlyIndex(old, ha[p]), to = onlyIndex(now, ha[p]);
+            if (!named || from < 0 || to < 0 || from >= argMap.size() || !argMap.get(from).trim().equals(String.valueOf(to))) return false;
+        }
+        return true;
+    }
+
+    /** The index of the one parameter of that type; -1 when there is none or several. */
+    private static int onlyIndex(Type[] args, Type type) {
+        int i = Arrays.asList(args).indexOf(type);
+        return i == Arrays.asList(args).lastIndexOf(type) ? i : -1;
+    }
+
+    /**
+     * A {@code @ModifyVariable} selecting a body variable by type and ordinal whose handler also takes a prefix of the target's old parameters
+     * ({@code DispenserBlock.dispenseFrom}: the behaviour, then the level and the position, which 1.21.1 has the state between). The row must say that the
+     * new body holds that type's variables in the old order (sameLocals), and no parameter may be of the type, so the selection cannot move. A selection by
+     * slot ({@code index}) needs the row to name the slot's new place ({@code vars=}).
+     */
+    private static boolean capturesOldParameters(MethodNode handler, AnnotationNode a, Type[] ha, String desc, TargetRemap.Entry re) {
+        Type[] old = Type.getArgumentTypes(desc);
+        if (ha.length < 2 || ha.length - 1 > old.length || !ha[0].equals(Type.getReturnType(handler.desc)) || !re.sameLocals(ha[0])) return false;
+        if (value(a, "index") instanceof Integer slot && slot >= 0 && re.movedSlot(slot) < 0) return false;
+        if (has(a, "name") || Boolean.TRUE.equals(value(a, "argsOnly")) || hasParamAnnotations(handler, 0, ha.length)) return false;
+        if (Arrays.asList(old).contains(ha[0]) || Arrays.asList(Type.getArgumentTypes(re.newDesc())).contains(ha[0])) return false;
+        for (int i = 1; i < ha.length; i++) if (!ha[i].equals(old[i - 1])) return false;
+        return true;
     }
 
     /**
@@ -2212,6 +3296,24 @@ public final class InjectionRepair {
         return new int[] {first < 0 ? slot : first, slot};
     }
 
+    /** Ends the locals capture of an {@code @Inject} whose handler never reads what it captured (parameters from {@code from} on); false: it reads some. */
+    private static boolean dropUnreadCaptures(MethodNode handler, AnnotationNode a, int from) {
+        if (annotated(handler.visibleParameterAnnotations) || annotated(handler.invisibleParameterAnnotations) || !unreadTrailingParameters(handler, from)) return false;
+        dropTrailingParameters(handler, from);
+        for (int i = 0; i + 1 < a.values.size(); i += 2) {
+            if (!"locals".equals(a.values.get(i))) continue;
+            a.values.remove(i + 1);
+            a.values.remove(i);
+            break;
+        }
+        return true;
+    }
+
+    private static boolean annotated(List<AnnotationNode>[] parameters) {
+        if (parameters != null) for (List<AnnotationNode> l : parameters) if (l != null && !l.isEmpty()) return true;
+        return false;
+    }
+
     /** Cuts the handler's parameters from index {@code from} on (unread, see {@link #unreadTrailingParameters}); its later locals move down. */
     private static void dropTrailingParameters(MethodNode handler, int from) {
         int[] range = trailingSlots(handler, from);
@@ -2226,8 +3328,9 @@ public final class InjectionRepair {
         }
         Type[] args = Type.getArgumentTypes(handler.desc);
         if (handler.parameters != null && handler.parameters.size() > from) handler.parameters.subList(from, handler.parameters.size()).clear();
-        handler.desc = Type.getMethodDescriptor(Type.getReturnType(handler.desc), Arrays.copyOf(args, from));
-        handler.signature = null;
+        String newDesc = Type.getMethodDescriptor(Type.getReturnType(handler.desc), Arrays.copyOf(args, from));
+        handler.signature = SugarSignature.carry(handler.signature, handler.desc, newDesc);
+        handler.desc = newDesc;
     }
 
     /**
@@ -2265,6 +3368,12 @@ public final class InjectionRepair {
         String tok = re.argMap().get(p).trim();
         if (!tok.matches("\\d+")) return false;
         return nthOfType(Type.getArgumentTypes(re.newDesc()), ha[0], ordinal) == Integer.parseInt(tok);
+    }
+
+    /** An {@code A} row gives the call's 1.21.1 name. */
+    private static boolean followedPoint(String target) {
+        Matcher m = AT_TARGET.matcher(target);
+        return m.matches() && m.group(3) != null && TargetRemap.at(m.group(1), m.group(2), m.group(3)) != null;
     }
 
     /** The target of an {@code INVOKE} point whose method is proven absent in 1.21.1 (no such descriptor on the owner or above), else null. */
@@ -2429,6 +3538,109 @@ public final class InjectionRepair {
      * Injectors an S row moved into a lambda the host declares ({@link #hostDeclares}): the selector names it with the old method's descriptor, and the
      * proof judges it like any vanilla method (the re-sign of a PoseStack parameter to the lambda's GuiGraphics), where other lambda names stay unjudged.
      */
+    /**
+     * Injections kept for a method the 1.21.1 class only inherits: annotation to "owner.name+desc TAB the class it inherits it from". The class gets an
+     * override calling the inherited method beside the mod's mixin ({@link #inheritedOverride}).
+     */
+    private static final Map<AnnotationNode, String> INHERITED_OVERRIDES = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** The override an injection kept by {@code INHERITED_OVERRIDES} needs ("owner.name+desc TAB inherited from"), or null. */
+    public static String inheritedOverride(AnnotationNode injector) {
+        return INHERITED_OVERRIDES.get(injector);
+    }
+
+    /** The third field of an {@link #inheritedOverride} entry whose point lies inside the body: the class needs a copy of the inherited body, not a super call. */
+    public static final String COPY = "copy";
+
+    /** Every point of the injector is the method's head, a return or its tail: places an override that only calls the inherited method also has. */
+    static boolean atEdges(AnnotationNode a) {
+        Object v = null;
+        for (int i = 0; a.values != null && i + 1 < a.values.size(); i += 2) if ("at".equals(a.values.get(i))) v = a.values.get(i + 1);
+        List<Object> ats = v instanceof AnnotationNode single ? List.of(single) : v instanceof List<?> l ? new ArrayList<>(l) : List.of();
+        if (ats.isEmpty()) return false;
+        for (Object o : ats) {
+            if (!(o instanceof AnnotationNode at)) return false;
+            String kind = string(at, "value");
+            if (!"HEAD".equals(kind) && !"RETURN".equals(kind) && !"TAIL".equals(kind)) return false;
+        }
+        return true;
+    }
+
+    /** {@code @Inject}s whose point an {@code S} row moved inside the method, with the new point's call: their slices follow ({@link #slicesFollowMovedPoints}). */
+    private static final Map<AnnotationNode, String> MOVED_POINT = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /**
+     * The slice of an injection whose point a row moved: a bound at a call 1.21.1 no longer has anywhere (the method is gone from the class and every
+     * class above it) cannot match, and Mixin then does not widen the slice: a {@code to} that finds nothing ends the slice at its start, a {@code from}
+     * that finds nothing starts it at its end (MethodSlice.find hands back the fail value), so the moved point falls outside and the injection applies
+     * nowhere. The old point lay between the bounds, so such a bound becomes the new point itself (a 1.16 world-render hook sliced from the block
+     * outline's {@code getBlockPos} to {@code RenderSystem.multMatrix}, around {@code pushMatrix}; 1.21.1 has no matrix stack calls there and draws the
+     * debug renderer where the hook moved). A bound 1.21.1 still has stays as it is.
+     */
+    private static boolean slicesFollowMovedPoints(List<AnnotationNode> injectors, HostIndex idx, String id, Counts counts) {
+        boolean changed = false;
+        for (AnnotationNode a : injectors) {
+            String point = MOVED_POINT.get(a);
+            Object v = point == null ? null : value(a, "slice");
+            List<Object> slices = v instanceof AnnotationNode one ? List.of(one) : v instanceof List<?> l ? castList(l) : List.of();
+            for (Object o : slices) {
+                if (!(o instanceof AnnotationNode slice)) continue;
+                for (String bound : List.of("from", "to")) {
+                    if (!(value(slice, bound) instanceof AnnotationNode at) || !AT.equals(at.desc)) continue;
+                    String target = string(at, "target");
+                    String kind = string(at, "value");
+                    if (target == null || !("INVOKE".equals(kind) || "INVOKE_ASSIGN".equals(kind))) continue;
+                    Matcher m = AT_TARGET.matcher(target);
+                    if (!m.matches() || m.group(3) == null || !m.group(3).startsWith("(") || !idx.hasClass(m.group(1))) continue;
+                    HostIndex.Lookup l = idx.methods(m.group(1), m.group(2));
+                    if (l == null || !l.chainComplete() || l.chain().contains(m.group(3))) continue;
+                    at.values = new ArrayList<>(List.of("value", "INVOKE", "target", point));
+                    counts.notes.add("Mixin " + id + ": slice " + bound + " " + target + " (gone in 1.21.1) is the moved point " + point);
+                    changed = true;
+                }
+            }
+        }
+        return changed;
+    }
+
+    /**
+     * The bounds of a slice name calls like an {@code @At}, and a bound that matches nothing leaves the slice empty: the injection applies nowhere and says
+     * nothing (Veil starts its frame at a call between {@code RenderSystem.clear} and {@code GameRenderer.render(float, long, boolean)}, which takes a
+     * {@code DeltaTracker} now: every frame ended without having begun). A bound only marks a place, so it follows the call to its 1.21.1 signature like the
+     * point of an {@code @Inject} does, and also when the class has one method of that name left. A bound nothing answers for stays as it is.
+     */
+    private static boolean sliceBounds(MethodNode handler, List<AnnotationNode> injectors, HostIndex idx, String id, Counts counts) {
+        boolean changed = false;
+        for (AnnotationNode a : injectors) {
+            Object v = value(a, "slice");
+            List<Object> slices = v instanceof AnnotationNode one ? List.of(one) : v instanceof List<?> l ? castList(l) : List.of();
+            for (Object o : slices) {
+                if (!(o instanceof AnnotationNode slice)) continue;
+                for (String bound : List.of("from", "to")) {
+                    if (!(value(slice, bound) instanceof AnnotationNode at) || !AT.equals(at.desc)) continue;
+                    String target = string(at, "target");
+                    Outcome found = target == null ? Outcome.KEEP : atOutcome(INJECT, handler, at, idx);
+                    String now = found.kind == Kind.REPAIR ? found.selector : found.kind == Kind.DEAD ? onlyOverload(target, idx) : null;
+                    if (now == null || now.equals(target)) continue;
+                    setString(at, "target", now);
+                    counts.atRepaired++;
+                    counts.notes.add("Mixin " + id + ": slice " + bound + " " + target + " is " + now + " in 1.21.1");
+                    changed = true;
+                }
+            }
+        }
+        return changed;
+    }
+
+    /** The call of an {@code @At} target as the only method of that name 1.21.1 has on the class or above it, or null. */
+    private static String onlyOverload(String target, HostIndex idx) {
+        Matcher m = AT_TARGET.matcher(target);
+        if (!m.matches() || m.group(3) == null || !m.group(3).startsWith("(") || !idx.hasClass(m.group(1))) return null;
+        HostIndex.Lookup l = idx.methods(m.group(1), m.group(2));
+        List<String> all = l == null || !l.chainComplete() ? List.of() : l.chain().stream().distinct().toList();
+        return all.size() == 1 ? "L" + m.group(1) + ";" + m.group(2) + all.get(0) : null;
+    }
+
     private static final Map<AnnotationNode, Boolean> MOVED_INTO_HOST = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
     /** The pose stack of a {@code GuiGraphics}, made the current graphics of the 1.19.2 GUI helpers. */
     static final String POSE_OF = "org/kylebeep/legacyconnector/v1_19_2/migrate/Gui1192.pose";
@@ -2459,6 +3671,15 @@ public final class InjectionRepair {
         return swapped ? out : null;
     }
 
+    /**
+     * Neither a pose stack nor a graphics object among the handler's parameters: such an injector (a value, constant, call or variable of a 1.19.2 GUI method)
+     * does not notice that the method's {@code PoseStack} is a {@code GuiGraphics} now. Both take one slot, so other variables keep theirs.
+     */
+    private static boolean seesNoGraphics(MethodNode handler) {
+        for (Type t : Type.getArgumentTypes(handler.desc)) if (isPose(t) || isGraphics(t)) return false;
+        return true;
+    }
+
     /** The one overload that is {@code oldDesc} with some {@code PoseStack} parameters now {@code GuiGraphics}, or null. */
     public static String graphicsOverload(String oldDesc, List<String> candidates, boolean voidCb) {
         Type[] o = Type.getArgumentTypes(oldDesc);
@@ -2484,6 +3705,17 @@ public final class InjectionRepair {
     private static List<String> additions(String oldDesc, List<String> candidates) {
         List<String> out = new ArrayList<>();
         for (String d : candidates) if (ParamAlignment.pureInsertions(oldDesc, d) != null) out.add(d);
+        return out;
+    }
+
+    /** The parameters {@code newDesc} has after all of {@code oldDesc}'s, or null when it is not the old descriptor with parameters appended. */
+    private static List<ParamAlignment.Insert> appended(String oldDesc, String newDesc) {
+        Type[] before = Type.getArgumentTypes(oldDesc);
+        Type[] after = Type.getArgumentTypes(newDesc);
+        if (after.length <= before.length || !Type.getReturnType(oldDesc).equals(Type.getReturnType(newDesc))
+                || !Arrays.equals(before, Arrays.copyOf(after, before.length))) return null;
+        List<ParamAlignment.Insert> out = new ArrayList<>();
+        for (int i = before.length; i < after.length; i++) out.add(new ParamAlignment.Insert(before.length, after[i].getDescriptor()));
         return out;
     }
 
@@ -2557,10 +3789,31 @@ public final class InjectionRepair {
     private static List<Type> standIns(Type[] args, HostIndex idx) {
         List<Type> out = new ArrayList<>(args.length);
         for (Type t : args) {
-            String s = t.getSort() == Type.OBJECT ? idx.classOf(t.getInternalName()) : null;
-            out.add(s != null ? Type.getObjectType(s) : t);
+            out.add(Type.getType(standInDescriptor(t.getDescriptor(), idx)));
         }
         return out;
+    }
+
+    /** Whether the row passes the new parameters as the old ones, each in its place. */
+    private static boolean inOrder(TargetRemap.Entry e) {
+        for (int i = 0; i < e.argMap().size(); i++) if (!String.valueOf(i).equals(e.argMap().get(i))) return false;
+        return true;
+    }
+
+    /** {@code desc} (a method's, or {@code :type} of a field) with every class the host maps to a stand-in replaced by it, array elements included. */
+    static String standInDescriptor(String desc, HostIndex idx) {
+        StringBuilder out = new StringBuilder(desc.length());
+        for (int i = 0; i < desc.length(); ) {
+            int semi = desc.charAt(i) == 'L' ? desc.indexOf(';', i) : -1;
+            if (semi < 0) {
+                out.append(desc.charAt(i++));
+                continue;
+            }
+            String cls = desc.substring(i + 1, semi), standIn = idx.classOf(cls);
+            out.append('L').append(standIn != null ? standIn : cls).append(';');
+            i = semi + 1;
+        }
+        return out.toString();
     }
 
     private static boolean isPrefix(List<Type> captured, List<Type> args) {
@@ -2569,7 +3822,7 @@ public final class InjectionRepair {
         return true;
     }
 
-    private static boolean hasLocalsCapture(AnnotationNode a) {
+    static boolean hasLocalsCapture(AnnotationNode a) {
         if (a.values == null) return false;
         for (int i = 0; i + 1 < a.values.size(); i += 2) {
             if ("locals".equals(a.values.get(i)) && a.values.get(i + 1) instanceof String[] e && e.length == 2 && !"NO_CAPTURE".equals(e[1])) return true;
@@ -2580,9 +3833,9 @@ public final class InjectionRepair {
     // ---- @At targets --------------------------------------------------------------------------------------------------------
 
     /** Repairs and prunes the {@code @At(target)} of an injector; returns true when something changed. */
-    private static boolean callShape(ClassNode node, MethodNode handler, AnnotationNode injector, String id, Counts counts) {
+    private static boolean callShape(ClassNode node, MethodNode handler, AnnotationNode injector, String id, HostIndex idx, Counts counts) {
         if (!CallShape1201.WRAP_OPERATION.equals(injector.desc) && !CallShape1201.REDIRECT.equals(injector.desc)
-                && !CallShape1201.MODIFY_EXPRESSION.equals(injector.desc) && !CallShape1201.MODIFY_ARG.equals(injector.desc)
+                && !CallShape1201.MODIFY_EXPRESSION.equals(injector.desc) && !CallShape1201.MODIFY_ARG.equals(injector.desc) && !MODIFY_ARGS.equals(injector.desc)
                 && !CallShape1201.WRAP_WITH_CONDITION.contains(injector.desc) || injector.values == null) return false;
         AnnotationNode at = null;
         for (int i = 0; i + 1 < injector.values.size(); i += 2) {
@@ -2605,10 +3858,16 @@ public final class InjectionRepair {
             }
         }
         Matcher m = target == null ? null : AT_TARGET.matcher(target);
-        if (m == null || !m.matches() || m.group(3) == null || !m.group(3).startsWith("(")) return false;
-        CallShape1201.Row row = TargetRemap.callShape(m.group(1), m.group(2), m.group(3));
+        if (m == null || !m.matches() || m.group(3) == null) return false;
+        String oldDesc = m.group(3);
+        CallShape1201.Row row = TargetRemap.callShape(m.group(1), m.group(2), oldDesc);
+        if (row == null && idx != null) {
+            // the @At keeps the old name of a class the layer stands in for (Mixin1201.mapDescriptor); a row over the stand-in, which the handler takes, names it
+            oldDesc = standInDescriptor(oldDesc, idx);
+            row = TargetRemap.callShape(m.group(1), m.group(2), oldDesc);
+        }
         if (row == null || row.scope() != null && !inScope(injector, row.scope())) return false;
-        if (!CallShape1201.wrap(node, handler, injector, m.group(1), m.group(3), row)) return false;
+        if (!CallShape1201.wrap(node, handler, injector, m.group(1), oldDesc, row)) return false;
         counts.atRepaired++;
         counts.notes.add("Mixin " + id + ": the wrapped call " + m.group(2) + m.group(3) + " is " + row.newName() + row.newDesc() + " of "
                 + row.newOwner().replace('/', '.') + " in 1.21.1: a wrapper of the new call rebuilds the old operands for the handler");
@@ -2633,10 +3892,10 @@ public final class InjectionRepair {
     private static int callShapeNatural(String injector, AnnotationNode at, String scopeMethod) {
         String target = at == null ? null : string(at, "target");
         Matcher m = target == null ? null : AT_TARGET.matcher(target);
-        if (m == null || !m.matches() || m.group(3) == null || !m.group(3).startsWith("(")) return -1;
+        if (m == null || !m.matches() || m.group(3) == null) return -1;
         CallShape1201.Row row = TargetRemap.callShape(m.group(1), m.group(2), m.group(3));
         if (row == null || row.scope() != null && !row.scope().equals(scopeMethod)) return -1;
-        int n = 1 + Type.getArgumentTypes(m.group(3)).length;
+        int n = (row.oldStatic() ? 0 : 1) + (m.group(3).startsWith(":") ? 0 : Type.getArgumentTypes(m.group(3)).length);
         return WRAP_OPERATION.equals(injector) ? n + 1 : n;
     }
 
@@ -2676,6 +3935,15 @@ public final class InjectionRepair {
                         changed = true;
                     }
                     case DEAD -> {
+                        String cover = coveredPoint(injector, handler, at, o);
+                        if (cover != null) {
+                            counts.covered++;
+                            counts.notes.add("Mixin " + id + ": injection point at " + string(at, "target") + " removed, covered by 1.21.1 (" + cover + ")");
+                            counts.coveredTargets.add("at " + (o.target != null ? o.target : string(at, "target")) + "\t" + cover);
+                            it.remove();
+                            changed = true;
+                            break;
+                        }
                         counts.atDropped++;
                         counts.notes.add("Mixin " + id + ": injection point dropped: " + o.reason);
                         counts.droppedTargets.add("at	" + (o.target != null ? o.target : string(at, "target")) + "	" + o.reason + "	" + injector.desc.substring(injector.desc.lastIndexOf('/') + 1));
@@ -2690,12 +3958,35 @@ public final class InjectionRepair {
         return changed;
     }
 
+    /** The proof of a {@code covered} row for a dead injection point: every method the injector names must have one ({@code in=method}). */
+    private static String coveredPoint(AnnotationNode injector, MethodNode handler, AnnotationNode at, Outcome o) {
+        String target = o.target;
+        if (target == null) {
+            Matcher m = string(at, "target") == null ? null : AT_TARGET.matcher(string(at, "target"));
+            if (m == null || !m.matches()) return null;
+            target = m.group(1) + "." + m.group(2) + (m.group(3) == null ? "" : m.group(3));
+        }
+        List<Object> methods = stringList(injector, "method");
+        if (methods == null || methods.isEmpty()) return null;
+        String proof = null;
+        for (Object sel : methods) {
+            Matcher m = SELECTOR.matcher(String.valueOf(sel));
+            if (!m.matches() || (proof = TargetRemap.covered(target, m.group(2), handler)) == null) return null;
+        }
+        return proof;
+    }
+
     private static boolean singleAtProof(AnnotationNode injector, MethodNode handler, AnnotationNode at, String id, HostIndex idx, Counts counts, List<String> hosts) {
         boolean changed = false;
         if (objectHolderSync(at)) {
             counts.atRepaired++;
             counts.notes.add("Mixin " + id + ": ObjectHolderRegistry.applyObjectHolders injection point moved to the end of each RegisterEvent dispatch");
             return true;
+        }
+        if (nameCountedCall(injector, at, hosts, counts.source)) {
+            counts.atRepaired++;
+            counts.notes.add("Mixin " + id + ": @At INVOKE counted all calls of the old method; it names the one it meant now, " + string(at, "target"));
+            changed = true;
         }
         if (pinOrdinal(injector, at, hosts)) {
             counts.atRepaired++;
@@ -2731,6 +4022,24 @@ public final class InjectionRepair {
             }
         }
         if (!shifted) at.visitEnum("shift", "Lorg/spongepowered/asm/mixin/injection/At$Shift;", "AFTER");
+        return true;
+    }
+
+    /**
+     * P rows of mixin-targets.tsv: an {@code @At("INVOKE")} without a target picks a call by its place among all calls of the method, which 1.21.1 changed
+     * (NeoForge asks {@code canSustainPlant} first in {@code ChorusFlowerBlock.canSurvive}): a {@code @Redirect} there would meet a call its handler does not
+     * fit, and Mixin would leave out the whole class.
+     */
+    static boolean nameCountedCall(AnnotationNode injector, AnnotationNode at, List<String> hosts, String source) {
+        Integer place = intValue(at, "ordinal");
+        if (place == null || has(at, "target") || !"INVOKE".equals(string(at, "value")) || hosts == null || hosts.size() != 1) return false;
+        List<Object> methods = stringList(injector, "method");
+        if (methods == null || methods.size() != 1 || !(methods.get(0) instanceof String sel)) return false;
+        Matcher m = SELECTOR.matcher(sel);
+        String[] call = m.matches() ? TargetRemap.countedCall(hosts.get(0), m.group(2), place, source) : null;
+        if (call == null) return false;
+        setValue(at, "target", call[0]);
+        setValue(at, "ordinal", Integer.valueOf(call[1]));
         return true;
     }
 
@@ -2785,7 +4094,12 @@ public final class InjectionRepair {
      */
     private static boolean sameShapeCall(String injector, MethodNode handler, String owner, String oldDesc, String moved, HostIndex idx) {
         String newDesc = moved.substring(moved.indexOf('('));
-        if (!newDesc.equals(oldDesc)) return false;
+        if (!newDesc.equals(oldDesc)) {
+            // a @ModifyArg of one argument: the only one of its type, at the same place in both calls
+            Type[] ha = Type.getArgumentTypes(handler.desc);
+            return injector.equals(MODIFY_ARG) && ha.length == 1 && ha[0].equals(Type.getReturnType(handler.desc))
+                    && soleArgument(oldDesc, ha[0]) >= 0 && soleArgument(oldDesc, ha[0]) == soleArgument(newDesc, ha[0]);
+        }
         if (injector.equals("Lorg/spongepowered/asm/mixin/injection/ModifyArg;")) return true;
         if (!injector.equals(WRAP_OPERATION)) return false;
         Boolean isStatic = idx.isStatic(owner, moved.substring(0, moved.indexOf('(')), newDesc);
@@ -2794,6 +4108,11 @@ public final class InjectionRepair {
         int op = -1;
         for (int i = 0; i < ha.length; i++) if (ha[i].getSort() == Type.OBJECT && ha[i].getInternalName().equals("com/llamalad7/mixinextras/injector/wrapoperation/Operation")) { op = i; break; }
         return op == Type.getArgumentTypes(oldDesc).length + (isStatic ? 0 : 1);
+    }
+
+    /** The place of the only argument of type {@code t}, or -1. */
+    private static int soleArgument(String desc, Type t) {
+        return nthOfType(Type.getArgumentTypes(desc), t, -1);
     }
 
     private static Outcome atOutcomeInner(String injector, MethodNode handler, AnnotationNode at, HostIndex idx) {
@@ -2815,8 +4134,12 @@ public final class InjectionRepair {
                     : Outcome.dead("call " + name + rest + " is made by the layer's stand-in as a static call (" + standIn + ") and this injector mirrors its receiver");
         }
         boolean mc = owner.startsWith("net/minecraft/") || owner.startsWith("com/mojang/blaze3d/") || owner.startsWith("net/neoforged/neoforge/");
-        if (!mc) return Outcome.KEEP;
-        if (!idx.hasClass(owner)) return Outcome.dead("class " + owner.replace('/', '.') + " does not exist in 1.21.1 (@At target " + name + ")");
+        // the event bus is a library: only an A row speaks for its calls (post answers the event now)
+        if (!mc) {
+            String bus = call && rest != null && injector.equals("Lorg/spongepowered/asm/mixin/injection/ModifyArg;") ? TargetRemap.at(owner, name, rest) : null;
+            return bus == null ? Outcome.KEEP : Outcome.repair("L" + owner + ";" + bus, List.of());
+        }
+        if (!idx.hasClass(owner) && !(call && rest != null && AT_SELECTOR_ONLY.contains(injector) && TargetRemap.at(owner, name, rest) != null)) return Outcome.dead("class " + owner.replace('/', '.') + " does not exist in 1.21.1 (@At target " + name + ")");
         if (field) {
             Boolean has = idx.hasField(owner, name);
             return Boolean.FALSE.equals(has) ? Outcome.dead("field " + name + " does not exist in " + owner.replace('/', '.') + " (1.21.1)") : Outcome.EXACT;
@@ -2838,6 +4161,10 @@ public final class InjectionRepair {
         if (lk.gone()) return Outcome.dead("method " + name + " does not exist in " + owner.replace('/', '.') + " (1.21.1)");
         if (lk.chain().contains(rest)) return Outcome.EXACT;
         if (!lk.chainComplete()) return Outcome.KEEP;
+        // the call of a method an M row re-signs: an @Inject only stands beside it (one that captures the host's locals counts on the old body)
+        TargetRemap.Entry row = INJECT.equals(injector) && injectorAnnotations(handler).stream().noneMatch(InjectionRepair::hasLocalsCapture)
+                ? TargetRemap.method(owner, name, rest, idx.allSupers(owner)) : null;
+        if (row != null && lk.chain().contains(row.newDesc())) return Outcome.repair("L" + owner + ";" + name + row.newDesc(), List.of());
         List<String> c = additions(rest, lk.chain());
         if (c.size() != 1) return Outcome.dead("call " + name + rest + " has another signature in 1.21.1 and no overload is the old one with parameters added");
         String newTarget = "L" + owner + ";" + name + c.get(0);
@@ -2905,7 +4232,7 @@ public final class InjectionRepair {
     }
 
     /** The mutable list value of an annotation key, or null (a single string is turned into a list). */
-    private static List<Object> stringList(AnnotationNode a, String key) {
+    static List<Object> stringList(AnnotationNode a, String key) {
         if (a.values == null) return null;
         for (int i = 0; i + 1 < a.values.size(); i += 2) {
             if (!key.equals(a.values.get(i))) continue;
@@ -2928,7 +4255,7 @@ public final class InjectionRepair {
         a.values.addAll(List.of(key, value));
     }
 
-    private static void setList(AnnotationNode a, String key, List<Object> value) {
+    static void setList(AnnotationNode a, String key, List<Object> value) {
         for (int i = 0; i + 1 < a.values.size(); i += 2) if (key.equals(a.values.get(i))) a.values.set(i + 1, value);
     }
 
@@ -2938,7 +4265,7 @@ public final class InjectionRepair {
         return false;
     }
 
-    private static String string(AnnotationNode a, String key) {
+    static String string(AnnotationNode a, String key) {
         if (a.values == null) return null;
         for (int i = 0; i + 1 < a.values.size(); i += 2) {
             if (!key.equals(a.values.get(i))) continue;

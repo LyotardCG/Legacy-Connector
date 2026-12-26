@@ -132,6 +132,12 @@ public final class Carvers1165 {
         return random.nextFloat() <= configured.config().probability;
     }
 
+    /** 1.14.4's {@code configuredCarver.carve(chunk, random, seaLevel, chunkX, chunkZ, x, z, carvingMask)}. */
+    public static boolean carve(ConfiguredWorldCarver<?> configured, ChunkAccess chunk, Random random, int seaLevel, int chunkX, int chunkZ, int originChunkX,
+            int originChunkZ, BitSet carvingMask) {
+        return carve(configured, chunk, WorldCarver1165.biomesOf(chunk), random, seaLevel, chunkX, chunkZ, originChunkX, originChunkZ, carvingMask);
+    }
+
     /** 1.16's {@code configuredCarver.carve(chunk, biomes, random, seaLevel, chunkX, chunkZ, x, z, carvingMask)}. */
     public static boolean carve(ConfiguredWorldCarver<?> configured, ChunkAccess chunk, Function<BlockPos, Biome> biomes, Random random, int seaLevel,
             int chunkX, int chunkZ, int originChunkX, int originChunkZ, BitSet carvingMask) {
@@ -144,6 +150,6 @@ public final class Carvers1165 {
             }
             return false;
         }
-        return carver.carve(chunk, biomes, random, seaLevel, chunkX, chunkZ, originChunkX, originChunkZ, carvingMask, configured.config());
+        return carver.carveStep(chunk, biomes, random, seaLevel, chunkX, chunkZ, originChunkX, originChunkZ, carvingMask, configured.config());
     }
 }

@@ -144,24 +144,76 @@ public abstract class EntityTameable extends EntityAnimal implements IEntityOwna
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound tag) {
+    public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         tag.setString("OwnerUUID", func_152113_b() == null ? "" : func_152113_b());
         tag.setBoolean("Sitting", isSitting());
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
+    public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
         String owner = tag.hasKey("OwnerUUID") ? tag.getString("OwnerUUID") : tag.getString("Owner");
         if (owner != null && !owner.isEmpty()) {
             func_152115_b(owner);
             setTamed(true);
         }
+        if (aiSit != null) aiSit.setSitting(tag.getBoolean("Sitting"));
         setSitting(tag.getBoolean("Sitting"));
     }
 
     public boolean func_142018_a(EntityLivingBase target, EntityLivingBase owner) {
         return true;
+    }
+
+    // the wolf's own members in Minecraft 1.0 and 1.1 (1.2 moved them up to this class; the loader names them mcc125$<Feather name>)
+
+    public boolean mcc125$isTame() {
+        return isTamed();
+    }
+
+    public void mcc125$setTame(boolean tame) {
+        setTamed(tame);
+    }
+
+    public boolean mcc125$isSitting() {
+        return isSitting();
+    }
+
+    public void mcc125$setSitting(boolean sitting) {
+        setSitting(sitting);
+    }
+
+    public String mcc125$getOwner() {
+        return getOwnerName();
+    }
+
+    public void mcc125$setOwner(String name) {
+        setOwner(name);
+    }
+
+    /** A tamed one is of its owner's team (since 1.6). */
+    @Override
+    public legacyconnector.v1_7_10.net.minecraft.scoreboard.Team getTeam() {
+        if (mcc$hosted() && isTamed() && !legacyconnector.v1_6_4.net.minecraft.util.Ids.before16(getClass())) {
+            EntityLivingBase owner = getOwner();
+            if (owner != null) return owner.getTeam();
+        }
+        return super.getTeam();
+    }
+
+    @Override
+    public boolean isOnSameTeam(EntityLivingBase other) {
+        if (mcc$hosted() && isTamed() && !legacyconnector.v1_6_4.net.minecraft.util.Ids.before16(getClass())) {
+            EntityLivingBase owner = getOwner();
+            if (other == owner) return true;
+            if (owner != null) return owner.isOnSameTeam(other);
+        }
+        return super.isOnSameTeam(other);
+    }
+
+    @Override
+    public boolean mcc$answers(String method) {
+        return method.equals("getTeam") || super.mcc$answers(method);
     }
 }

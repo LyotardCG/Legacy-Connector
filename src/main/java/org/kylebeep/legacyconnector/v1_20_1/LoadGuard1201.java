@@ -10,6 +10,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModLoadingContext;
 import net.neoforged.fml.event.IModBusEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
+import org.kylebeep.legacyconnector.core.LegacyConfig;
 import org.kylebeep.legacyconnector.core.Quarantine;
 import org.kylebeep.legacyconnector.core.flags.Flags;
 import org.kylebeep.legacyconnector.core.problems.LegacyProblems;
@@ -31,7 +32,6 @@ import org.slf4j.LoggerFactory;
 public final class LoadGuard1201 {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/LoadGuard");
     private static final Map<String, String> FAILED = new ConcurrentHashMap<>();
-    /** The failed mods put on the quarantine list (a link failure: left out on the next launch); the others are kept. */
     /** Mods whose loading failed on a missing API (package-private for tests). */
     static final java.util.Set<String> LEFT_OUT = ConcurrentHashMap.newKeySet();
     private static volatile boolean loadingDone;
@@ -60,11 +60,16 @@ public final class LoadGuard1201 {
         return Map.copyOf(FAILED);
     }
 
-    /** The failed mods left out on the next launch (a link failure), with their reasons; the rest of {@link #failed()} keep loading. */
+    /** The failed mods that cannot run here (a link failure; left out on the next launch when {@code quarantine.enabled} is on), with their reasons; the rest of {@link #failed()} keep loading. */
     public static Map<String, String> leftOut() {
         Map<String, String> out = new java.util.TreeMap<>();
         for (var e : FAILED.entrySet()) if (LEFT_OUT.contains(e.getKey())) out.put(e.getKey(), e.getValue());
         return out;
+    }
+
+    /** The end of a message about a mod that cannot run here: it is left out next time only when the quarantine list is on (off by default). */
+    static String nextLaunch(boolean quarantine) {
+        return quarantine ? " and is left out on the next launch (quarantine.enabled is on)" : "";
     }
 
     /** The failed mods whose failure was contained and that keep loading (not a missing API), with their reasons. */
@@ -304,6 +309,8 @@ public final class LoadGuard1201 {
             } catch (VirtualMachineError e) {
                 throw e;
             } catch (Throwable t) {
+                if (event instanceof net.neoforged.neoforge.event.LootTableLoadEvent loot && org.kylebeep.legacyconnector.v1_15_2.migrate.LootAfterStart1152
+                        .later(modId, Forge1201Runtime.sourceVersion(modId), loot, t, () -> listener.accept(event))) return;
                 if (event instanceof ContainedLegacyEvent) {
                     containedOnce(modId, event.getClass().getSimpleName(), t);
                     return;
@@ -446,6 +453,8 @@ public final class LoadGuard1201 {
             net.neoforged.fml.ModList.get().forEachModInOrder(container -> {
                 if (failed.contains(container.getModId())) return;
                 boolean inPost = false;
+                // as in the loop above: a native mod's handler can leave the log counter broken too, and the failure below has to be logged
+                org.kylebeep.legacyconnector.core.SafeLog.repairAfter("the code before " + container.getModId() + "'s " + event.getClass().getSimpleName());
                 try {
                     if (pre != null) pre.accept(container, event);
                     container.acceptEvent(phase, (Event & IModBusEvent) event);
@@ -453,6 +462,7 @@ public final class LoadGuard1201 {
                     if (post != null) post.accept(container, event);
                 } catch (RuntimeException | LinkageError t) {
                     String mod = container.getModId();
+                    org.kylebeep.legacyconnector.core.SafeLog.repairAfter(mod + " (" + event.getClass().getSimpleName() + ")");
                     if (loadingDone || !enabled() || !Forge1201Runtime.modIds().contains(mod)) throw t;
                     failed.add(mod);
                     fail(mod, event.getClass().getSimpleName(), t);
@@ -463,6 +473,8 @@ public final class LoadGuard1201 {
                             // the failure is already on this mod
                         }
                     }
+                } finally {
+                    org.kylebeep.legacyconnector.core.SafeLog.repairAfter(container.getModId() + " (" + event.getClass().getSimpleName() + ")");
                 }
             });
         }
@@ -480,13 +492,17 @@ public final class LoadGuard1201 {
         for (EventPriority phase : EventPriority.values()) {
             net.neoforged.fml.ModList.get().forEachModInOrder(container -> {
                 if (failed.contains(container.getModId())) return;
+                org.kylebeep.legacyconnector.core.SafeLog.repairAfter("the code before " + container.getModId() + "'s " + event.getClass().getSimpleName());
                 try {
                     container.acceptEvent(phase, (Event & IModBusEvent) event);
                 } catch (RuntimeException | LinkageError t) {
                     String mod = container.getModId();
+                    org.kylebeep.legacyconnector.core.SafeLog.repairAfter(mod + " (" + event.getClass().getSimpleName() + ")");
                     if (!Forge1201Runtime.modIds().contains(mod)) throw t;
                     failed.add(mod);
                     fail(mod, event.getClass().getSimpleName(), t);
+                } finally {
+                    org.kylebeep.legacyconnector.core.SafeLog.repairAfter(container.getModId() + " (" + event.getClass().getSimpleName() + ")");
                 }
             });
         }
@@ -528,7 +544,9 @@ public final class LoadGuard1201 {
      */
     public static java.util.Set<Object> containUnregistered(String registry, java.util.Collection<Object> pending) {
         if (Forge1201Runtime.modIds().isEmpty()) return java.util.Set.of();
-        return containUnregistered(registry, pending, LoadGuard1201::builderOf, Forge1201Runtime::sourceVersion);
+        return containUnregistered(registry, pending, LoadGuard1201::builderOf,
+                // the pipeline's own version says 1.18.2 for a 1.18 or 1.18.1 jar too, whose game had no intrusive holders yet
+                mod -> org.kylebeep.legacyconnector.util.LegacyCallers.exactSource(mod, Forge1201Runtime.sourceVersion(mod)));
     }
 
     static java.util.Set<Object> containUnregistered(String registry, java.util.Collection<Object> pending, java.util.function.Function<Object, String> modOf) {
@@ -608,11 +626,28 @@ public final class LoadGuard1201 {
         return mod.isEmpty() ? null : mod;
     }
 
+    private static final Map<String, String> HOSTED_OF_MODULE = new ConcurrentHashMap<>();
+
+    /**
+     * As {@link #translatedModOf}, also for a Fabric mod the layer translated: for rules of the 1.20.1 game itself, which held under either loader. Blame and
+     * containment stay with {@link #translatedModOf}, since Sinytra Connector loads the Fabric mods.
+     */
+    public static String hostedModOf(Class<?> c) {
+        String module = c.getModule().getName();
+        if (module == null) return null;
+        String mod = HOSTED_OF_MODULE.computeIfAbsent(module, m -> modOfModule(m, Forge1201Runtime.contentModIds()));
+        return mod.isEmpty() ? null : mod;
+    }
+
     private static String translatedModOfModule(String module) {
+        return modOfModule(module, Forge1201Runtime.modIds());
+    }
+
+    private static String modOfModule(String module, java.util.Set<String> ids) {
         try {
             for (var file : net.neoforged.fml.ModList.get().getModFiles()) {
                 if (!module.equals(file.moduleName())) continue;
-                for (var info : file.getMods()) if (Forge1201Runtime.modIds().contains(info.getModId())) return info.getModId();
+                for (var info : file.getMods()) if (ids.contains(info.getModId())) return info.getModId();
             }
         } catch (RuntimeException e) {
             // no mod list yet: not attributable
@@ -729,6 +764,15 @@ public final class LoadGuard1201 {
         return false;
     }
 
+    private static final java.util.regex.Pattern WRONG_SIDE =
+            java.util.regex.Pattern.compile("Attempted to load class (net/minecraft/client/\\S+) for invalid dist DEDICATED_SERVER");
+
+    /** The client class of the game whose load the loader refused on a dedicated server, or null when {@code root} is another failure. */
+    static String clientClassOnServer(Throwable root) {
+        java.util.regex.Matcher m = root.getMessage() == null ? null : WRONG_SIDE.matcher(root.getMessage());
+        return m != null && m.find() ? m.group(1).replace('/', '.') : null;
+    }
+
     static void fail(String modId, String eventName, Throwable t) {
         Throwable root = t;
         while (root.getCause() != null && root.getCause() != root) root = root.getCause();
@@ -754,7 +798,12 @@ public final class LoadGuard1201 {
         if (!org.kylebeep.legacyconnector.v1_20_1.migrate.FailureAttribution1201.isLinkFailure(t)) {
             // an exception in the mod's own code (not a missing API): contained, the mod is kept (it may come from another mod or from the layer)
             LegacyProblems.record(LegacyProblems.Kind.RUNTIME_ERROR, modId, eventName, root.toString());
-            if (first) LOG.error("Legacy {} mod {} threw in its {} handler; the failure is contained and the mod may be incomplete. It is not a missing API, "
+            String clientClass = clientClassOnServer(root);
+            if (first && clientClass != null) LOG.error("Legacy {} mod {} needs the client class {} in its {} handler, which a dedicated server does not have "
+                    + "(Forge's own dedicated servers had none of these classes either, so this version of the mod most likely works in single player only). The failure "
+                    + "is contained; the mod's content is missing on this server. Report it if this mod file does run on a dedicated server of Minecraft {}",
+                    version, modId, clientClass, eventName, version, t);
+            else if (first) LOG.error("Legacy {} mod {} threw in its {} handler; the failure is contained and the mod may be incomplete. It is not a missing API, "
                     + "so the mod is kept; if it repeats, report it with latest.log", version, modId, eventName, t);
             else LOG.error("Legacy {} mod {} threw again in its {} handler: {}", version, modId, eventName, root.toString());
             return;
@@ -762,8 +811,8 @@ public final class LoadGuard1201 {
         LegacyProblems.record(LegacyProblems.Kind.LOAD_FAILURE, modId, eventName, root.toString());
         LEFT_OUT.add(modId);
         if (first) {
-            LOG.error("Legacy {} mod {} cannot run here ({} in its {} handler); the failure is contained, the mod may be incomplete and is left out on the next launch",
-                    version, modId, root.getClass().getSimpleName(), eventName, t);
+            LOG.error("Legacy {} mod {} cannot run here ({} in its {} handler); the failure is contained, the mod may be incomplete{}{}",
+                    version, modId, root.getClass().getSimpleName(), eventName, org.kylebeep.legacyconnector.core.LibraryNeeds.notInstalled(version, t), nextLaunch(LegacyConfig.quarantineEnabled()), t);
             try {
                 Quarantine.recordNow(modId, reason);
             } catch (RuntimeException e) {

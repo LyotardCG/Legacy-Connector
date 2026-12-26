@@ -25,6 +25,7 @@ public final class AdvancementsB173 {
     public static synchronized List<Stat> all(){return List.copyOf(REGISTERED.values());}
     public static ResourceLocation idOf(Achievement achievement){
         if(achievement.mcc$vanilla&&achievement==Achievements.OPEN_INVENTORY)return ResourceLocation.withDefaultNamespace("story/root");
+        if(achievement.mcc$native!=null)return ResourceLocation.withDefaultNamespace(achievement.mcc$native);
         String name=achievement.stringId.replaceFirst("^achievement\\.","").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9/._-]","_");
         if(name.isEmpty())name="unnamed";
         return ResourceLocation.fromNamespaceAndPath(achievement.mcc$namespace,"beta/achievements/"+name+"_"+achievement.id);
@@ -36,7 +37,8 @@ public final class AdvancementsB173 {
     }
     static ResourceLocation categoryOf(Achievement achievement){var page=ACPage.mcc$pageOf(achievement);return page==null?rootOf(achievement.mcc$namespace):pageRoot(page);}
     static ResourceLocation parentOf(Achievement achievement){
-        if(achievement.mcc$vanilla&&achievement.parent!=null)return achievement.parent==Achievements.OPEN_INVENTORY?rootOf(achievement.mcc$namespace):idOf(achievement.parent);
+        // the layer's own do not hang in the game's tree, so not under one the game has
+        if(achievement.mcc$vanilla&&achievement.parent!=null)return achievement.parent.mcc$unmatched?idOf(achievement.parent):rootOf(achievement.mcc$namespace);
         return achievement.parent==null||achievement.parent.mcc$vanilla||ACPage.mcc$pageOf(achievement)!=ACPage.mcc$pageOf(achievement.parent)?categoryOf(achievement):idOf(achievement.parent);
     }
     public static void describe(Achievement achievement,String title,String description){
@@ -50,14 +52,15 @@ public final class AdvancementsB173 {
         Achievement vanillaRoot=Achievements.OPEN_INVENTORY;
         Map<ResourceLocation,String> roots=new LinkedHashMap<>();
         Map<ResourceLocation,String> titles=new LinkedHashMap<>();
-        // Beta's own achievements (open inventory, getting wood, ...) are vanilla's advancements already: only mods' achievements get a tab
-        for(Stat stat:all())if(stat instanceof Achievement achievement&&achievement!=vanillaRoot&&!achievement.mcc$vanilla&&!org.kylebeep.legacyconnector.core.LegacyLifecycle.isFailed(achievement.mcc$namespace)){
+        // mods' achievements get a tab, and so do Beta's own that the modern game has no advancement for; that one stays hidden until a mod
+        // awards one of them
+        for(Stat stat:all())if(stat instanceof Achievement achievement&&achievement!=vanillaRoot&&(!achievement.mcc$vanilla||achievement.mcc$unmatched)&&!org.kylebeep.legacyconnector.core.LegacyLifecycle.isFailed(achievement.mcc$namespace)){
             ResourceLocation id=idOf(achievement),parent=parentOf(achievement);
             var stack=achievement.icon==null?net.minecraft.world.item.ItemStack.EMPTY:StacksB173.toModern(achievement.icon);
             String icon=stack.isEmpty()?"minecraft:barrier":BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
             byte[] bytes=definition(achievement,parent,icon).toString().getBytes(StandardCharsets.UTF_8);
             out.put("data/"+id.getNamespace()+"/advancement/"+id.getPath()+".json",()->bytes);
-            if(parent.equals(categoryOf(achievement))){
+            if(parent!=null&&parent.equals(categoryOf(achievement))){
                 roots.putIfAbsent(parent,icon);var page=ACPage.mcc$pageOf(achievement);
                 if(page!=null)titles.put(parent,page.title);
             }
@@ -65,7 +68,8 @@ public final class AdvancementsB173 {
         for(var entry:roots.entrySet()){
             ResourceLocation id=entry.getKey();String namespace=id.getNamespace();var mod=org.kylebeep.legacyconnector.core.LegacyMods.find(namespace);
             String title=mod==null?namespace:mod.name();
-            byte[] bytes=rootDefinition(titles.getOrDefault(id,title+" (Beta 1.7.3)"),entry.getValue()).toString().getBytes(StandardCharsets.UTF_8);
+            var root=id.equals(rootOf(vanillaRoot.mcc$namespace))?hiddenRoot(entry.getValue()):rootDefinition(titles.getOrDefault(id,title+" (Beta 1.7.3)"),entry.getValue());
+            byte[] bytes=root.toString().getBytes(StandardCharsets.UTF_8);
             out.put("data/"+id.getNamespace()+"/advancement/"+id.getPath()+".json",()->bytes);
         }
     }
@@ -78,6 +82,13 @@ public final class AdvancementsB173 {
         JsonObject criteria=new JsonObject(),automatic=new JsonObject();automatic.addProperty("trigger","minecraft:tick");criteria.add("visible",automatic);json.add("criteria",criteria);
         return json;
     }
+    /** The tab of Beta's own achievements. It is never earned: the game shows a tab once anything in it is, and these are hidden until then. */
+    static JsonObject hiddenRoot(String icon){
+        JsonObject json=rootDefinition("Beta 1.7.3",icon);
+        json.getAsJsonObject("display").addProperty("description","Achievements of Beta 1.7.3");
+        json.getAsJsonObject("criteria").getAsJsonObject("visible").addProperty("trigger","minecraft:impossible");
+        return json;
+    }
     static JsonObject definition(Achievement achievement,ResourceLocation parent,String icon){
         JsonObject json=new JsonObject();if(parent!=null)json.addProperty("parent",parent.toString());
         JsonObject display=new JsonObject(),item=new JsonObject();item.addProperty("id",icon);display.add("icon",item);
@@ -85,6 +96,7 @@ public final class AdvancementsB173 {
         title.addProperty(achievement.mcc$title==null?"translate":"text",achievement.mcc$title==null?achievement.stringId:achievement.mcc$title);
         description.addProperty(achievement.mcc$description==null?"translate":"text",achievement.mcc$description==null?achievement.translationKey:achievement.mcc$description);
         display.add("title",title);display.add("description",description);display.addProperty("frame",achievement.isChallenge()?"challenge":"task");
+        if(achievement.mcc$unmatched)display.addProperty("hidden",true);
         display.addProperty("show_toast",true);display.addProperty("announce_to_chat",false);
         if(parent==null)display.addProperty("background","minecraft:textures/gui/advancements/backgrounds/stone.png");
         json.add("display",display);
@@ -98,13 +110,20 @@ public final class AdvancementsB173 {
         if(stat instanceof Achievement achievement){
             var advancement=player.getServer().getAdvancements().get(idOf(achievement));
             if(advancement!=null){
-                if(achievement==Achievements.OPEN_INVENTORY)for(String criterion:advancement.value().criteria().keySet())player.getAdvancements().award(advancement,criterion);
+                if(achievement==Achievements.OPEN_INVENTORY||achievement.mcc$native!=null)for(String criterion:advancement.value().criteria().keySet())player.getAdvancements().award(advancement,criterion);
                 else player.getAdvancements().award(advancement,CRITERION);
             }
             return;
         }
         if(StatisticsB173.increment(player,stat,amount))return;
         count(player.getPersistentData(),stat.mcc$namespace+":"+stat.id,amount);
+    }
+
+    /** What a player has of a statistic: the game's own counter, or the mod's. */
+    public static int count(ServerPlayer player,Stat stat){
+        net.minecraft.stats.Stat<?> nativeStat;
+        try{nativeStat=StatisticsB173.nativeStat(stat);}catch(RuntimeException error){nativeStat=null;}
+        return nativeStat!=null?player.getStats().getValue(nativeStat):counters(player.getPersistentData()).getInt(stat.mcc$namespace+":"+stat.id);
     }
 
     /** The mod statistics' counters, kept under {@code PlayerPersisted} (the part of a player's data the game copies to the respawned player). */

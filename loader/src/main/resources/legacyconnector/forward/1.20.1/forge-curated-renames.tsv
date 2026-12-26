@@ -179,3 +179,6 @@ cpw/mods/modlauncher/api/LamdbaExceptionUtils$BiConsumer_WithExceptions	legacyco
 cpw/mods/modlauncher/api/LamdbaExceptionUtils$Function_WithExceptions	legacyconnector/v1_20_1/cpw/mods/modlauncher/api/LamdbaExceptionUtils$Function_WithExceptions
 cpw/mods/modlauncher/api/LamdbaExceptionUtils$Supplier_WithExceptions	legacyconnector/v1_20_1/cpw/mods/modlauncher/api/LamdbaExceptionUtils$Supplier_WithExceptions
 cpw/mods/modlauncher/api/LamdbaExceptionUtils$Runnable_WithExceptions	legacyconnector/v1_20_1/cpw/mods/modlauncher/api/LamdbaExceptionUtils$Runnable_WithExceptions
+# Minecraft's own mod container was a nested class (a mod asks instanceof to list Minecraft's settings)
+net/minecraftforge/fml/mclanguageprovider/MinecraftModLanguageProvider$MinecraftModContainer	net/neoforged/fml/mclanguageprovider/MinecraftModContainer
+net/minecraftforge/client/loading/ForgeLoadingOverlay	net/neoforged/neoforge/client/loading/NeoForgeLoadingOverlay

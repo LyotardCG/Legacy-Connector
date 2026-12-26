@@ -55,7 +55,60 @@ public final class ClientMisc1192 {
     public static LanguageInfo getSelected(LanguageManager manager) {
         String code = manager.getSelected();
         LanguageInfo info = manager.getLanguage(code);
-        return info != null ? info : new LanguageInfo("US", code, false);
+        Selected selected = SELECTED.get(manager);
+        if (selected != null && selected.code.equals(code) && selected.english == manager.getLanguage("en_us")) return selected.info;
+        if (info != null) return info;
+        LanguageInfo english = manager.getLanguage("en_us");
+        return english != null ? english : new LanguageInfo("US", "English", false);
+    }
+
+    /**
+     * What a mod passed to {@link #setSelected}: 1.19.2 answered that very object until a reload took the listed one of its code, or
+     * the default (American English) for a code that is not listed. A reload reads new infos from the packs, so {@code english} is another one then.
+     */
+    private record Selected(String code, LanguageInfo english, LanguageInfo info) {}
+
+    private static final Map<LanguageManager, Selected> SELECTED = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    private static void select(LanguageManager manager, String code, LanguageInfo info) {
+        manager.setSelected(code);
+        SELECTED.put(manager, new Selected(code, manager.getLanguage("en_us"), info));
+    }
+
+    /**
+     * The codes of languages mods made, by identity: two infos with the same names are equal records. 1.19.2 compared infos by their code; a mod's own
+     * {@code equals}, {@code hashCode} or collection of infos compares names here (no known mod does).
+     */
+    private static final Map<LanguageInfo, String> CODES = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+
+    /** The code a mod made this info with, or null. */
+    public static String ownCode(LanguageInfo info) {
+        return info == null ? null : CODES.get(info);
+    }
+
+    /** {@code new LanguageInfo(code, region, name, bidirectional)}: the record lost the code, {@link #getCode} and {@link #setSelected} find it here. */
+    public static LanguageInfo newLanguage(String code, String region, String name, boolean bidirectional) {
+        LanguageInfo info = new LanguageInfo(region, name, bidirectional);
+        if (code != null) CODES.put(info, code);
+        return info;
+    }
+
+    /**
+     * {@code LanguageManager.setSelected(LanguageInfo)}: takes the code since 1.19.4, the one a mod made the info with or the key it is listed under. An info
+     * with neither (null for an unknown code) leaves the language as it is; 1.19.2 stored it and the next {@code getSelected()} answered it.
+     */
+    public static void setSelected(LanguageManager manager, LanguageInfo info) {
+        String own = info == null ? null : CODES.get(info);
+        if (own != null) {
+            select(manager, own, info);
+            return;
+        }
+        for (Map.Entry<String, LanguageInfo> e : manager.getLanguages().entrySet()) {
+            if (e.getValue().equals(info)) {
+                select(manager, e.getKey(), info);
+                return;
+            }
+        }
     }
 
     /**
@@ -78,8 +131,10 @@ public final class ClientMisc1192 {
         return out;
     }
 
-    /** {@code LanguageInfo.getCode()}: the info no longer carries its code; it is the key it is listed under. */
+    /** {@code LanguageInfo.getCode()}: the info no longer carries its code; it is the key it is listed under, or the one a mod made it with. */
     public static String getCode(LanguageInfo info) {
+        String own = CODES.get(info);
+        if (own != null) return own;
         var mc = net.minecraft.client.Minecraft.getInstance();
         LanguageManager manager = mc == null ? null : mc.getLanguageManager();
         if (manager != null) {

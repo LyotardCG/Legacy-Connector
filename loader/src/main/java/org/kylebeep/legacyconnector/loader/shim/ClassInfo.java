@@ -37,6 +37,14 @@ public final class ClassInfo {
      */
     public final Map<String, String> reshapedInvokers = new HashMap<>();
     /**
+     * Accessors of a peer jar's mixin accessor interface whose field 1.21.1 kept with another type ({@code Mixin1201.Retyped}, encoded): they leave the
+     * interface too. {@link #accessorsGone}: nothing of the interface applies any more, so it is out of its config and must not be loaded.
+     */
+    public final Map<String, String> retypedAccessors = new HashMap<>();
+    public boolean accessorsGone;
+    /** Accessors of a peer jar's mixin accessor interface that its translation renames ({@code AccessorNames1201}): {@code owner.name+desc} to the new name. */
+    public final Map<String, String> renamedAccessors = new HashMap<>();
+    /**
      * For a class of an in-place (Forge 1.16.5 to 1.20.1) peer jar: its own methods that its translation renamed because they collided with a game method
      * the class calls by SRG id ({@code SelfCallCollisions}), as {@code name+desc} in the jar's names before translation. Another jar of the set that calls
      * or overrides them follows the rename. Empty for every other class.
@@ -49,6 +57,9 @@ public final class ClassInfo {
      */
     public List<String> mixinTargets = List.of();
     public java.util.Set<String> mixinMethods = java.util.Set.of();
+    /** For a mixin class of an in-place peer jar: the interfaces it puts on its targets. For an interface, while a jar is scanned: its instance methods. */
+    public List<String> mixinInterfaces = List.of();
+    public java.util.Set<String> interfaceMethods = java.util.Set.of();
 
     public ClassInfo(String name, String superName, List<String> interfaces, int access) {
         this.name = name;
@@ -80,4 +91,10 @@ public final class ClassInfo {
         }
         return false;
     }
+
+    /**
+     * What reading this class of an in-place peer jar asked about the installed native mods ({@code kind TAB question} to the answer): a translation that looks
+     * the class up depends on those answers too ({@code TranslationDeps}).
+     */
+    public Map<String, String> asked = Map.of();
 }

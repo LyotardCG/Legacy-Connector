@@ -60,16 +60,71 @@ public final class Materials1192 {
 
     /** What 1.20 moved from the material into the properties, as Mojang converted its own blocks. */
     static BlockBehaviour.Properties apply(BlockBehaviour.Properties p, LegacyMaterial1192 m) {
-        if (m == LegacyMaterial1192.AIR || m == LegacyMaterial1192.STRUCTURAL_AIR) p.air();
+        // not p.air() for the material air: up to 1.19.2 only Properties.air() (to 1.15.2 the class AirBlock) made a state air. A light block of that material
+        // is a block to the chunk; taken for air it was not placed in a section with nothing else in it.
         if (m.isLiquid()) p.liquid();
         if (m.isReplaceable()) p.replaceable();
         if (m.isFlammable()) p.ignitedByLava();
-        if (!m.isSolid()) p.forceSolidOff();
+        // 1.19.2 asked the material wherever 1.21.1 asks state.isSolid(): fluids, signs, banners, hanging entities, portals, lakes, path finding, height maps.
+        // Left to the shape, a small or dynamic-shaped metal block was no longer solid and water washed it away. solid() below answers for the state.
+        if (m.isSolid()) p.forceSolidOn();
+        else p.forceSolidOff();
         if (m.getPushReaction() != PushReaction.NORMAL) p.pushReaction(m.getPushReaction());
+        conductor(p, m);
         NoteBlockInstrument instrument = instrument(m);
         if (instrument != null) p.instrument(instrument);
         BY_PROPERTIES.put(p, m);
         return p;
+    }
+
+    /**
+     * The default {@code isRedstoneConductor} of 1.16.5 to 1.19.2: {@code material.isSolidBlocking()} and a full collision shape. 1.21.1's asks the shape alone,
+     * so a mod's full cube of glass, ice or leaves conducted redstone. A mod that says its own answer does so afterwards.
+     */
+    private static void conductor(BlockBehaviour.Properties p, LegacyMaterial1192 m) {
+        if (!m.isSolidBlocking()) p.isRedstoneConductor((state, level, pos) -> false);
+    }
+
+    /**
+     * {@code BlockBehaviour.Properties.copy(block)} of 1.19.2: 1.20.1's copy but for the emissive rendering, which 1.19.2 left at its default, and the
+     * material of the source's properties. (The original reads {@code block.material} first and then writes {@code block.properties.material} over it: a
+     * material written to the block alone does not reach the copy.)
+     */
+    public static BlockBehaviour.Properties copy(BlockBehaviour source) {
+        LegacyMaterial1192 m = BY_PROPERTIES.get(source.properties());
+        if (m == null) m = GUESSED.computeIfAbsent((Block) source, Materials1192::classify);
+        BlockBehaviour.Properties p = org.kylebeep.legacyconnector.v1_20_1.migrate.MiscCompat.copyProperties(source).emissiveRendering((state, level, pos) -> false);
+        conductor(p, m);
+        sound(p, m, source);
+        BY_PROPERTIES.put(p, m);
+        return p;
+    }
+
+    /**
+     * The note block sound of a copy: {@code NoteBlockInstrument.byState} up to 1.19.2 gave the iron, gold, bone and other single blocks theirs, and any other
+     * block, also one made from their properties, the sound of its material. 1.21.1's copy takes the block's own. The guitar went by the wool tag, which is not
+     * known yet: a copy of wool keeps it.
+     */
+    private static void sound(BlockBehaviour.Properties p, LegacyMaterial1192 m, BlockBehaviour source) {
+        if (((Block) source).defaultBlockState().instrument() == NoteBlockInstrument.GUITAR) return;
+        NoteBlockInstrument of = instrument(m);
+        p.instrument(of != null ? of : NoteBlockInstrument.HARP);
+    }
+
+    /** {@link #copy} of 1.16.5 to 1.18.2, where the block and not its properties said how far a plant stands off the middle ({@code BlockAnswers1182}). */
+    public static BlockBehaviour.Properties copyInPlace(BlockBehaviour source) {
+        return copy(source).offsetType(BlockBehaviour.OffsetType.NONE);
+    }
+
+    /**
+     * 1.15.2's {@code Properties.copy}: the new properties have the material of the block they were copied from (what it moved into them is copied already),
+     * and no offset, as {@link #copyInPlace}.
+     */
+    public static BlockBehaviour.Properties copied(BlockBehaviour.Properties p, BlockBehaviour source) {
+        LegacyMaterial1192 m = material(source);
+        sound(p, m, source);
+        BY_PROPERTIES.put(p, m);
+        return p.offsetType(BlockBehaviour.OffsetType.NONE);
     }
 
     /** 1.19.2's NoteBlockInstrument.byState chose these from the material of the block below; 1.20 made them block properties. */
@@ -117,12 +172,93 @@ public final class Materials1192 {
         return LegacyMaterial1192.STONE;
     }
 
+    /** Materials written to a block or a state afterwards ({@link #setMaterial}, {@link #setStateMaterial}); most games never write one. */
+    private static final Map<Block, LegacyMaterial1192> SET_ON_BLOCK = new ConcurrentHashMap<>();
+    private static final Map<BlockBehaviour.BlockStateBase, LegacyMaterial1192> SET_ON_STATE = new ConcurrentHashMap<>();
+
     public static LegacyMaterial1192 getMaterial(BlockBehaviour.BlockStateBase state) {
-        return material(state.getBlock());
+        if (!SET_ON_STATE.isEmpty()) {
+            LegacyMaterial1192 set = SET_ON_STATE.get(state);
+            if (set != null) return set;
+        }
+        LegacyMaterial1192 m = BY_PROPERTIES.get(state.getBlock().properties());
+        // a state took its material when it was made: a later write to the block does not reach it
+        return m != null ? m : GUESSED.computeIfAbsent(state.getBlock(), Materials1192::classify);
+    }
+
+    /**
+     * A write of 1.19.2's {@code BlockBehaviour.material}. Its readers there ({@code canBeReplaced}, {@code getPistonPushReaction}) ask the state in 1.21.1,
+     * so what the game does with the block follows {@link #setStateMaterial}; mods that read the block's material get the new one.
+     */
+    public static void setMaterial(BlockBehaviour block, LegacyMaterial1192 material) {
+        SET_ON_BLOCK.put((Block) block, java.util.Objects.requireNonNull(material, "material"));
+    }
+
+    /**
+     * A write of 1.19.2's {@code BlockStateBase.material}: what 1.20 moved from the material into the state changes with it (liquid, replaceable, ignited by
+     * lava, solid, push reaction, and the note block sound where the material chose it). Unlike {@link #apply}, both answers of a flag are written, as the
+     * new material replaces the old one. The game works solid out again whenever tags load, and asks {@link #given} then: the properties, where a block says
+     * it for all its states, may be shared with other blocks.
+     */
+    public static void setStateMaterial(BlockBehaviour.BlockStateBase state, LegacyMaterial1192 material) {
+        SET_ON_STATE.put(state, java.util.Objects.requireNonNull(material, "material"));
+        var fields = (org.kylebeep.legacyconnector.mixin.BlockStateMaterialAccess1192) state;
+        fields.legacyconnector$setLiquid(material.isLiquid());
+        fields.legacyconnector$setReplaceable(material.isReplaceable());
+        fields.legacyconnector$setIgnitedByLava(material.isFlammable());
+        fields.legacyconnector$setPushReaction(material.getPushReaction());
+        fields.legacyconnector$setLegacySolid(fields.legacyconnector$calculateSolid()); // asks given()
+        NoteBlockInstrument sound = instrumentAfter(state.instrument(), material);
+        if (sound != state.instrument()) fields.legacyconnector$setInstrument(sound);
+    }
+
+    /**
+     * The material a mod gave this state, its block's properties, or the block it copied them from; null for a block of the game or of a newer mod. The state
+     * is solid and stops movement as that one says ({@code BlockStateSolidLegacy1192Mixin}).
+     */
+    public static LegacyMaterial1192 given(BlockBehaviour.BlockStateBase state) {
+        LegacyMaterial1192 set = SET_ON_STATE.isEmpty() ? null : SET_ON_STATE.get(state);
+        return set != null ? set : BY_PROPERTIES.get(state.getBlock().properties());
+    }
+
+    /**
+     * Whether a fluid may not flow into the state for its material: {@code FlowingFluid.canHoldFluid} of 1.14.4 to 1.19.2 refused these four before it asked
+     * whether the material stops movement. 1.21.1 names the game's own portals and the structure void instead, so water washed a mod's portal away.
+     */
+    public static boolean refusesFluid(BlockBehaviour.BlockStateBase state) {
+        LegacyMaterial1192 m = given(state);
+        return m == LegacyMaterial1192.PORTAL || m == LegacyMaterial1192.STRUCTURAL_AIR || m == LegacyMaterial1192.WATER_PLANT || m == LegacyMaterial1192.REPLACEABLE_WATER_PLANT;
+    }
+
+    /**
+     * Whether a village's iron golem may not stand on the state for its material: up to 1.19.2 it had to be solid blocking (not glass, ice, a cactus, ...).
+     * 1.21.1 names the game's own such blocks and asks whether the state is solid.
+     */
+    public static boolean refusesGolem(BlockBehaviour.BlockStateBase state) {
+        LegacyMaterial1192 m = given(state);
+        return m != null && !m.isSolidBlocking();
+    }
+
+    /**
+     * 1.19.2's {@code NoteBlockInstrument.byState} asked for single blocks and the wool tag first (clay, gold, ice, bone, ...) and for the material after
+     * that: an instrument only those give stays, one of the material's (or the harp, its answer for every other material) follows the new material.
+     */
+    static NoteBlockInstrument instrumentAfter(NoteBlockInstrument now, LegacyMaterial1192 material) {
+        return switch (now) {
+            case HARP, BASEDRUM, SNARE, HAT, BASS -> {
+                NoteBlockInstrument sound = instrument(material);
+                yield sound != null ? sound : NoteBlockInstrument.HARP;
+            }
+            default -> now;
+        };
     }
 
     /** {@code BlockBehaviour.material} (a protected field in 1.19.2). */
     public static LegacyMaterial1192 material(BlockBehaviour block) {
+        if (!SET_ON_BLOCK.isEmpty()) {
+            LegacyMaterial1192 set = SET_ON_BLOCK.get((Block) block);
+            if (set != null) return set;
+        }
         LegacyMaterial1192 m = BY_PROPERTIES.get(block.properties());
         if (m != null) return m;
         Block b = (Block) block;
@@ -136,6 +272,8 @@ public final class Materials1192 {
     static LegacyMaterial1192 classify(Block b) {
         BlockState s = b.defaultBlockState();
         if (s.isAir()) return LegacyMaterial1192.AIR;
+        LegacyMaterial1192 family = family(b);
+        if (family != null) return family;
         if (b instanceof LiquidBlock) {
             FluidState f = s.getFluidState();
             return f.getType().isSame(Fluids.LAVA) ? LegacyMaterial1192.LAVA : LegacyMaterial1192.WATER;
@@ -169,7 +307,44 @@ public final class Materials1192 {
         if (b instanceof PumpkinBlock || b instanceof CarvedPumpkinBlock || b == Blocks.MELON) return LegacyMaterial1192.VEGETABLE;
         if (b instanceof TurtleEggBlock || b instanceof SnifferEggBlock || b instanceof DragonEggBlock) return LegacyMaterial1192.EGG;
         if (b instanceof BarrierBlock) return LegacyMaterial1192.BARRIER;
+        if (b == Blocks.REDSTONE_LAMP) return LegacyMaterial1192.BUILDABLE_GLASS;
+        if (b == Blocks.BEACON) return LegacyMaterial1192.GLASS;
         return bySound(s);
+    }
+
+    /**
+     * Blocks whose sound, push reaction or super class suggest another material than 1.19.2 gave them, or null: every block of the game was compared with
+     * the material its line in 1.19.2's {@code Blocks} names (1.15.2's are the same where it had the block).
+     */
+    private static LegacyMaterial1192 family(Block b) {
+        if (b instanceof LightBlock) return LegacyMaterial1192.AIR;
+        if (b instanceof StructureVoidBlock) return LegacyMaterial1192.STRUCTURAL_AIR;
+        if (b instanceof EndPortalFrameBlock || b instanceof SpawnerBlock || b instanceof PointedDripstoneBlock) return LegacyMaterial1192.STONE;
+        if (b instanceof PressurePlateBlock && b.defaultBlockState().getSoundType() == SoundType.STONE) return LegacyMaterial1192.STONE;
+        if (b instanceof AbstractCauldronBlock || b instanceof BrewingStandBlock || b instanceof BellBlock || b instanceof CommandBlock || b instanceof StructureBlock
+                || b instanceof JigsawBlock || b == Blocks.LAPIS_BLOCK || b == Blocks.ANCIENT_DEBRIS) {
+            return LegacyMaterial1192.METAL;
+        }
+        if (b instanceof GrindstoneBlock || b == Blocks.LODESTONE) return LegacyMaterial1192.HEAVY_METAL;
+        if (b instanceof net.minecraft.world.level.block.piston.PistonHeadBlock) return LegacyMaterial1192.PISTON;
+        if (b instanceof ConduitBlock) return LegacyMaterial1192.GLASS;
+        if (b instanceof CandleCakeBlock) return LegacyMaterial1192.CAKE;
+        if (b instanceof InfestedBlock || b == Blocks.HONEYCOMB_BLOCK) return LegacyMaterial1192.CLAY;
+        if (b instanceof DirtPathBlock || b == Blocks.PODZOL || b == Blocks.SOUL_SOIL || b == Blocks.MUDDY_MANGROVE_ROOTS) return LegacyMaterial1192.DIRT;
+        if (b instanceof SoulSandBlock) return LegacyMaterial1192.SAND;
+        if (b == Blocks.NETHER_WART_BLOCK || b == Blocks.WARPED_WART_BLOCK || b == Blocks.SHROOMLIGHT) return LegacyMaterial1192.GRASS;
+        if (b instanceof AmethystClusterBlock) return LegacyMaterial1192.AMETHYST;
+        if (b instanceof SculkVeinBlock) return LegacyMaterial1192.SCULK;
+        if (b instanceof ButtonBlock || b instanceof RedstoneTorchBlock || b instanceof TripWireHookBlock || b instanceof EndRodBlock) return LegacyMaterial1192.DECORATION;
+        if (b instanceof CoralPlantBlock || b instanceof CoralFanBlock || b instanceof CoralWallFanBlock || b instanceof SeaPickleBlock) return LegacyMaterial1192.WATER_PLANT;
+        if (b instanceof DeadBushBlock) return LegacyMaterial1192.REPLACEABLE_PLANT;
+        if (b instanceof RootsBlock || b instanceof NetherSproutsBlock) return LegacyMaterial1192.REPLACEABLE_FIREPROOF_PLANT;
+        if (b instanceof ChorusPlantBlock || b instanceof ChorusFlowerBlock || b instanceof CocoaBlock || b instanceof SugarCaneBlock || b instanceof SporeBlossomBlock
+                || b instanceof BigDripleafBlock || b instanceof BigDripleafStemBlock || b instanceof SmallDripleafBlock || b == Blocks.MOSS_CARPET
+                || b instanceof GrowingPlantBlock && !(b instanceof KelpBlock || b instanceof KelpPlantBlock)) {
+            return LegacyMaterial1192.PLANT;
+        }
+        return null;
     }
 
     private static LegacyMaterial1192 bySound(BlockState s) {

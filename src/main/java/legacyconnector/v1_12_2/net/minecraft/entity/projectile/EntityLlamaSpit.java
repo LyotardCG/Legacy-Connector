@@ -9,6 +9,16 @@ public class EntityLlamaSpit extends legacyconnector.v1_12_2.net.minecraft.entit
         setSize(0.25F, 0.25F);
     }
 
+    /** Spit from the mouth of the llama. */
+    public EntityLlamaSpit(World world, legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityLlama llama) {
+        this(world);
+        mcc$set$owner(this, llama);
+        double ahead = (mcc$get$width(llama) + 1.0F) * 0.5D;
+        float yaw = legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase.mcc$get$renderYawOffset(llama) * 0.017453292F;
+        setPosition(mcc$get$posX(llama) - ahead * legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.sin(yaw), mcc$get$posY(llama) + llama.getEyeHeight() - 0.10000000149011612D,
+                mcc$get$posZ(llama) + ahead * legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.cos(yaw));
+    }
+
     /** Spit at a position with a motion (the client's spawn of a spit packet). */
     public EntityLlamaSpit(World world, double x, double y, double z, double motionX, double motionY, double motionZ) {
         this(world);
@@ -65,12 +75,18 @@ public class EntityLlamaSpit extends legacyconnector.v1_12_2.net.minecraft.entit
         if (m != null && m.getOwner() != null) {
             return org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(m.getOwner()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityLlama l ? l : null;
         }
+        // 1.12.2 looked for it within 15 blocks on the first tick after loading; here it is found when it is asked for
+        if (e.mcc$owner == null && e.ownerNbt != null && e.ownerNbt.hasUniqueId("OwnerUUID") && e.mcc$entity != null
+                && e.mcc$entity.level() instanceof net.minecraft.server.level.ServerLevel level
+                && org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(level.getEntity(e.ownerNbt.getUniqueId("OwnerUUID"))) instanceof legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityLlama llama) {
+            e.mcc$owner = llama;
+        }
         return e.mcc$owner;
     }
 
     public static void mcc$set$owner(EntityLlamaSpit e, legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityLlama v) {
         var m = e.mcc$self();
-        if (m != null) m.setOwner(v == null ? null : v.mcc$entity);
+        if (m != null) org.kylebeep.legacyconnector.core.entity.ProjectileOwner.set(m, v == null ? null : v.mcc$entity);
         e.mcc$owner = v;
     }
 
@@ -78,11 +94,23 @@ public class EntityLlamaSpit extends legacyconnector.v1_12_2.net.minecraft.entit
     protected void entityInit() {
     }
 
-    @Override
-    protected void readEntityFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
-    }
+    private legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound ownerNbt;
 
     @Override
     protected void writeEntityToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
+        var spitter = mcc$get$owner(this);
+        if (spitter == null) return;
+        var id = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound();
+        id.setUniqueId("OwnerUUID", spitter.getUniqueID());
+        tag.setTag("Owner", id);
+    }
+
+    @Override
+    protected void readEntityFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
+        if (!tag.hasKey("Owner", 10)) return;
+        ownerNbt = tag.getCompoundTag("Owner");
+        if (mcc$self() != null && ownerNbt.hasUniqueId("OwnerUUID")) mcc$reload(saved -> saved.putUUID("Owner", ownerNbt.getUniqueId("OwnerUUID")));
     }
 }

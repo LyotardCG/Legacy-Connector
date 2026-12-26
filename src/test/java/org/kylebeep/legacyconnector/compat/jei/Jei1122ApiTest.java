@@ -216,8 +216,12 @@ class Jei1122ApiTest {
     @Test
     void layoutsCarryTheScreenPositionAndCategoriesThatReadItAreRemembered() {
         java.util.List<String> seen = new java.util.ArrayList<>();
-        IRecipeWrapper placed = ingredients -> { };
-        IRecipeWrapper plain = ingredients -> { };
+        IRecipeWrapper placed = new IRecipeWrapper() {
+            @Override public void getIngredients(legacyconnector.v1_12_2.mezz.jei.api.ingredients.IIngredients ingredients) { }
+        };
+        IRecipeWrapper plain = new IRecipeWrapper() {
+            @Override public void getIngredients(legacyconnector.v1_12_2.mezz.jei.api.ingredients.IIngredients ingredients) { }
+        };
         legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeCategory<IRecipeWrapper> legacy = new legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeCategory<>() {
             @Override public String getUid() { return "mod.scene"; }
             @Override public String getTitle() { return "Scenes"; }
@@ -255,5 +259,12 @@ class Jei1122ApiTest {
         assertTrue(layout.fluids.slots.get(0).showCapacity);
         assertEquals(1000, layout.fluids.slots.get(1).capacity);
         assertFalse(layout.fluids.slots.get(1).showCapacity);
+    }
+
+    /** JEI's classes the tables for 1.9.4 to 1.11.2 rename to: the offline check knows only the game's and Forge's. */
+    @Test
+    void theClassesOlderJeiNamesPointTo() throws ClassNotFoundException {
+        for (String name : List.of("api.gui.IGuiIngredient", "plugins.vanilla.crafting.ShapelessRecipeWrapper"))
+            assertNotNull(Class.forName("legacyconnector.v1_12_2.mezz.jei." + name, false, getClass().getClassLoader()));
     }
 }

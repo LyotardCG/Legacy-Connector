@@ -64,11 +64,16 @@ public class TileEntityDispenser extends TileEntityLockableLoot {
     }
 
     @Override
+    protected Object mcc$viewed() {
+        return mcc$dispenser;
+    }
+
+    @Override
     public void readFromNBT(NBTTagCompound compound) {
         super.readFromNBT(compound);
         if (mcc$dispenser == null) stacks = NonNullList.withSize(getSizeInventory(), ItemStack.EMPTY);
-        if (!checkLootAndRead(compound)) ItemStackHelper.loadAllItems(compound, stacks);
-        if (compound.hasKey("CustomName", 8)) customName = compound.getString("CustomName");
+        if (!checkLootAndRead(compound)) org.kylebeep.legacyconnector.v1_12_2.bridge.ModernStackList1122.load(compound, stacks);
+        mcc$readName(compound);
     }
 
     @Override

@@ -55,6 +55,11 @@ public class TagBuilder1182 extends ArrayList<TagLoader.EntryWithSource> {
         return hosting() ? (Function) key -> new TagBuilder1182() : original;
     }
 
+    /** An empty entry list of the kind {@code TagLoader.load} makes: whatever the layer puts into the loader's map must be one of these. */
+    public static List<TagLoader.EntryWithSource> newList() {
+        return hosting() ? new TagBuilder1182() : new ArrayList<>();
+    }
+
     public static boolean hosting() {
         Boolean on = enabled;
         if (on == null) {
@@ -146,6 +151,13 @@ public class TagBuilder1182 extends ArrayList<TagLoader.EntryWithSource> {
      * own entry kinds), NeoForge's {@code remove} list likewise. {@code TagLoader.load} asks this when 1.21.1's {@code TagFile.CODEC} cannot read a file
      * (TagLoaderLegacyBuilderMixin); the vanilla error stands when this fails too.
      */
+    /**
+     * Forge 1.18.2's {@code ForgeHooks.deserializeTagAdditions(entries, json, all)}, which read a tag file's {@code remove} list: a place for its hooks, which
+     * take entries of kinds a mod adds out of the list. {@link #parseTagFile} reads the list itself, from the copy the hooks changed.
+     */
+    public static void deserializeTagAdditions(java.util.List<?> entries, JsonObject json, java.util.List<?> all) {
+    }
+
     public static DataResult<TagFile> parseTagFile(JsonElement json) {
         return parseTagFile(json, TagBuilder1182::parseEntry);
     }
@@ -153,7 +165,8 @@ public class TagBuilder1182 extends ArrayList<TagLoader.EntryWithSource> {
     static DataResult<TagFile> parseTagFile(JsonElement json, Function<JsonElement, TagEntry> entries) {
         try {
             if (!json.isJsonObject()) return DataResult.error(() -> "Not a tag file: " + json);
-            JsonObject obj = json.getAsJsonObject();
+            JsonObject obj = json.getAsJsonObject().deepCopy();
+            deserializeTagAdditions(new java.util.ArrayList<>(), obj, new java.util.ArrayList<>());
             boolean replace = obj.has("replace") && obj.get("replace").getAsBoolean();
             return DataResult.success(new TagFile(entries(obj, "values", entries), replace, entries(obj, "remove", entries)));
         } catch (RuntimeException e) {

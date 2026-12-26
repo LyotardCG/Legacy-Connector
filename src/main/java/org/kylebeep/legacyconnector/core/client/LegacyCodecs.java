@@ -34,7 +34,7 @@ public final class LegacyCodecs {
     }
 
     /** Ogg Vorbis through the game's Vorbis decoder. */
-    public static final class Ogg implements ICodec {
+    public static class Ogg implements ICodec {
         private com.mojang.blaze3d.audio.OggAudioStream stream;
         private AudioFormat format;
         private boolean reverse;
@@ -45,13 +45,21 @@ public final class LegacyCodecs {
         @Override
         public boolean initialize(URL url) {
             cleanup();
+            InputStream in = null;
             try {
-                InputStream in = url.openStream();
+                in = url.openStream();
                 stream = new com.mojang.blaze3d.audio.OggAudioStream(in);
                 format = stream.getFormat();
                 end = false;
                 return true;
             } catch (Exception e) {
+                if (in != null && stream == null) {
+                    try {
+                        in.close();
+                    } catch (java.io.IOException closing) {
+                        // nothing was read from it
+                    }
+                }
                 legacyconnector.v1_12_2.paulscode.sound.SoundSystemConfig.getLogger().errorMessage("CodecJOrbis", "Cannot open " + url + ": " + e, 0);
                 return false;
             }

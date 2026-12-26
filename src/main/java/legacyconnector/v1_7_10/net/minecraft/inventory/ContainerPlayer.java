@@ -8,9 +8,13 @@ import legacyconnector.v1_7_10.net.minecraft.entity.player.InventoryPlayer;
  * force a resync after changing the inventory ({@code detectAndSendChanges}); that maps to the modern menu.
  */
 public class ContainerPlayer extends Container {
+    public InventoryCrafting craftMatrix = new InventoryCrafting(this, 2, 2);
+    public IInventory craftResult = new InventoryCraftResult();
+    public boolean isLocalWorld;
     private final EntityPlayer owner;
 
     public ContainerPlayer(InventoryPlayer inventory, boolean local, EntityPlayer player) {
+        this.isLocalWorld = local;
         this.owner = player;
     }
 

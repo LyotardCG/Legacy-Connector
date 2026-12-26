@@ -12,6 +12,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import org.kylebeep.legacyconnector.core.LegacyModRecord;
 import org.kylebeep.legacyconnector.core.LegacyMods;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,7 +43,7 @@ public abstract class AbstractPlayerSwaps implements SwapAdapter {
         protected Set<String> computeValue(Class<?> type) {
             Set<String> names = new LinkedHashSet<>();
             for (Class<?> c = type; c != null && !c.getName().startsWith(shim()) && !c.getName().startsWith("java."); c = c.getSuperclass()) {
-                for (Method m : c.getDeclaredMethods()) {
+                for (Method m : Declared.methods(c)) {
                     if (!java.lang.reflect.Modifier.isStatic(m.getModifiers()) && !m.isSynthetic()) names.add(m.getName() + "/" + m.getParameterCount());
                 }
             }
@@ -138,7 +139,7 @@ public abstract class AbstractPlayerSwaps implements SwapAdapter {
             String one = desc.substring(start, i);
             wanted.add(one.startsWith("L") ? one.substring(1, one.length() - 1).replace('/', '.') : one);
         }
-        for (Constructor<?> c : cls.getDeclaredConstructors()) {
+        for (Constructor<?> c : Declared.constructors(cls)) {
             Class<?>[] types = c.getParameterTypes();
             if (types.length != wanted.size()) continue;
             boolean same = true;
@@ -214,7 +215,7 @@ public abstract class AbstractPlayerSwaps implements SwapAdapter {
     private boolean overridesShim(Class<?> cls, String name, int arity) {
         for (Class<?> c = cls.getSuperclass(); c != null; c = c.getSuperclass()) {
             if (!c.getName().startsWith(shim())) continue;
-            for (Method m : c.getDeclaredMethods()) if (m.getName().equals(name) && m.getParameterCount() == arity) return true;
+            for (Method m : Declared.methods(c)) if (m.getName().equals(name) && m.getParameterCount() == arity) return true;
         }
         return false;
     }

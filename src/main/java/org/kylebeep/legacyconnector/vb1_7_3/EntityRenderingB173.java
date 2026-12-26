@@ -20,7 +20,8 @@ public final class EntityRenderingB173 {
         double minU=Double.POSITIVE_INFINITY,minV=minU,maxU=Double.NEGATIVE_INFINITY,maxV=maxU;
         for(var v:vertices){minU=Math.min(minU,v.u());maxU=Math.max(maxU,v.u());minV=Math.min(minV,v.v());maxV=Math.max(maxV,v.v());}
         int column=(int)Math.floor(minU*16+1E-6),row=(int)Math.floor(minV*16+1E-6);
-        if(!Double.isFinite(minU+minV+maxU+maxV)||column<0||row<0||column>15||row>15||maxU*16>column+1+1E-6||maxV*16>row+1+1E-6)
+        // ModLoader here hands out indices past the sheet's 256 once it is full: they are rows of their own on the two mod sheets
+        if(!Double.isFinite(minU+minV+maxU+maxV)||column<0||row<0||column>15||row>15&&group==3||maxU*16>column+1+1E-6||maxV*16>row+1+1E-6)
             throw new IllegalArgumentException("Legacy sheet quad spans unsupported atlas cells");
         ResourceLocation sprite=group==3?org.kylebeep.legacyconnector.vb1_7_3.client.NativeIconsClientB173.sprite(row*16+column):AssetsB173.particleSprite(group,row*16+column);
         if(sprite==null)throw new IllegalArgumentException("Unknown legacy sheet cell "+group+":"+(row*16+column));

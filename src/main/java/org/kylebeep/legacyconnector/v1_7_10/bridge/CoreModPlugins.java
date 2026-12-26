@@ -10,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import legacyconnector.v1_7_10.com.gtnewhorizon.gtnhmixins.IEarlyMixinLoader;
 import legacyconnector.v1_7_10.cpw.mods.fml.relauncher.IFMLCallHook;
 import legacyconnector.v1_7_10.cpw.mods.fml.relauncher.IFMLLoadingPlugin;
 import net.minecraftforge.fml.loading.FMLPaths;
@@ -78,6 +79,10 @@ public final class CoreModPlugins {
             ordered = new ArrayList<>(constructed);
         }
         ordered.sort(java.util.Comparator.comparingInt(o -> (Integer) o[2]));
+        Set<String> loaded = coreModNames(plugins, loader);
+        for (Object[] o : ordered) {
+            if (o[1] instanceof IEarlyMixinLoader early) timed((String) o[0], loader, () -> askForMixins(early, loaded));
+        }
         for (Object[] o : ordered) {
             String name = (String) o[0];
             timed(name, loader, () -> {
@@ -85,6 +90,23 @@ public final class CoreModPlugins {
                 setUp(name, o[1], loader, gameDir, plugins);
             });
         }
+    }
+
+    /**
+     * GTNH Mixins asked each coremod for its mixins as the first thing after the coremods were made. The layer applies none of them, but mods set themselves up in
+     * that call: one reads all its config files there and nowhere else, and without it ran with every switch off.
+     */
+    static void askForMixins(IEarlyMixinLoader plugin, Set<String> loadedCoreMods) {
+        plugin.getMixinConfig();
+        plugin.getMixins(loadedCoreMods);
+    }
+
+    /** The names GTNH Mixins gave: what each plugin's toString has in front of "@" (its class name), and a library it knew by one of its classes. */
+    static Set<String> coreModNames(List<Object> plugins, ClassLoader loader) {
+        Set<String> out = new java.util.HashSet<>();
+        if (loader.getResource("codechicken/lib/asm/ModularASMTransformer.class") != null) out.add("codechicken.lib");
+        for (Object plugin : plugins) out.add(plugin.toString().split("@")[0]);
+        return out;
     }
 
     private interface Step {

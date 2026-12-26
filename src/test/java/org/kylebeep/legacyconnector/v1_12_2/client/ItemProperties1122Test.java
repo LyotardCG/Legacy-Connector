@@ -1,10 +1,8 @@
 package org.kylebeep.legacyconnector.v1_12_2.client;
 
 import legacyconnector.v1_12_2.net.minecraft.item.Item;
-import net.minecraft.SharedConstants;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeAll;
@@ -17,8 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class ItemProperties1122Test {
     @BeforeAll
     static void bootstrap() {
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
+        org.kylebeep.legacyconnector.GameForTests.boot();
     }
 
     @ParameterizedTest

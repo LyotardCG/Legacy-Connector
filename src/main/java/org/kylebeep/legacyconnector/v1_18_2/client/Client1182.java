@@ -82,6 +82,7 @@ public final class Client1182 {
             for (var key : ClientRegistry.drain()) e.register(key);
         });
         layerBus.addListener(Client1182::onTooltipFactories);
+        layerBus.addListener(org.kylebeep.legacyconnector.v1_13_2.migrate.ClientMenus1132::onRegisterScreens);
         // stacks mods added to the creative search trees (1.16-1.18 handed out trees that took them): search-only entries of the tabs
         layerBus.addListener(org.kylebeep.legacyconnector.v1_20_1.migrate.LegacySearchRegistry::addSearchEntries);
         layerBus.addListener(org.kylebeep.legacyconnector.v1_18_2.fluids.FluidClient1182::registerExtensions);
@@ -92,12 +93,17 @@ public final class Client1182 {
         layerBus.addListener((ModelEvent.RegisterGeometryLoaders e) -> {
             // not from the early registration before the legacy stitch event (geometryLoadersReady): that runs while the mods load, before client
             // setup, and handlers wait for their own client setup there (Patchouli's book models: the client hung); the model manager's reload posts it
-            if (!EARLY_LOADERS.get()) Buses1182.postEach(modIds, ModelRegistry1182::new, "ModelRegistryEvent");
+            if (!EARLY_LOADERS.get()) {
+                Buses1182.postEach(ModelRegistry1182.due(modIds), ModelRegistry1182::new, "ModelRegistryEvent");
+                org.kylebeep.legacyconnector.v1_18_2.client.model.ModelLoaderRegistry1182.freeze();
+            }
             org.kylebeep.legacyconnector.v1_18_2.client.model.ModelLoaderRegistry1182.register(e);
         });
         layerBus.addListener(org.kylebeep.legacyconnector.v1_18_2.client.model.ModelLoaderRegistry1182::registerListeners);
         layerBus.addListener((ModelEvent.RegisterAdditional e) -> ForgeModelBakery.during(e, () -> {}));
         NeoForge.EVENT_BUS.addListener(Client1182::onRenderLevelStage);
+        org.kylebeep.legacyconnector.client.WorldLastDepth.listens(org.kylebeep.legacyconnector.v1_14_4.client.RenderWorldLast1144::heard);
+        org.kylebeep.legacyconnector.client.WorldLastDepth.listens(org.kylebeep.legacyconnector.v1_13_2.client.RenderWorldLast1132::heard);
         // the stitch event runs when an atlas reads its definition (after the model reload registered the geometry loaders and posted
         // ModelRegistryEvent, and after client setup), not while the generated pack is built
         GeneratedPack.addLateAtlasSprites(ATLAS_DEFINITIONS, definition -> lateStitch(modIds, definition));
@@ -154,30 +160,43 @@ public final class Client1182 {
      * mods' client setup and after {@code ModelRegistryEvent} (the model loaders a mod registers there are known: IE parses its dynamic models with
      * them in its stitch handler). In 1.21.1 that is the moment the atlas reads its definition: the model reload has registered the geometry loaders
      * (with the legacy {@code ModelRegistryEvent}) before it schedules the atlases. On the first load the mods' client setup runs at the same time, so
-     * this waits for it. The sprites the mods add join the definition. One atlas at a time, as Forge stitched them.
+     * this waits for it. The sprites the mods add join the definition. One atlas at a time and in the old order, as Forge stitched them
+     * ({@link StitchOrder1182}).
      */
     static java.util.Collection<ResourceLocation> lateStitch(Collection<String> modIds, ResourceLocation definition) {
         if (SIDED_SETUP.getCount() > 0 && !com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) awaitSidedSetup(definition);
         synchronized (STITCH_LOCK) {
             geometryLoadersReady();
-            ResourceLocation location = null;
-            for (var atlas : atlases().entrySet()) if (atlas.getValue().equals(definition)) location = atlas.getKey();
-            TextureAtlas texture = location == null ? null : atlas(location);
-            if (texture == null) return java.util.List.of();
-            Set<ResourceLocation> sprites = new LinkedHashSet<>();
-            // Forge 40 stitched every fluid's textures into the block atlas
-            if (location.equals(TextureAtlas.LOCATION_BLOCKS)) org.kylebeep.legacyconnector.v1_18_2.fluids.FluidClient1182.addTextures(sprites);
-            org.kylebeep.legacyconnector.v1_20_1.migrate.PackPaths1201.duringEarlyClientEvent(() ->
-                    Buses1182.postEach(modIds, () -> new TextureStitchPre1182(texture, sprites), "TextureStitchEvent.Pre"));
-            for (var hook : EXTRA_PRE_STITCH) {
-                try {
-                    hook.accept(texture, sprites::add);
-                } catch (RuntimeException e) {
-                    LOG.warn("Extra pre-stitch callback threw for {}: {}", definition, e.toString());
-                }
-            }
-            return sprites;
+            return STITCH_ORDER.sprites(definition, atlas -> stitch(modIds, atlas));
         }
+    }
+
+    private static final StitchOrder1182 STITCH_ORDER = new StitchOrder1182();
+
+    /** Posts the stitch event for the atlas of {@code definition}: the sprites the mods add. */
+    private static java.util.Collection<ResourceLocation> stitch(Collection<String> modIds, ResourceLocation definition) {
+        ResourceLocation location = null;
+        for (var atlas : atlases().entrySet()) if (atlas.getValue().equals(definition)) location = atlas.getKey();
+        TextureAtlas texture = location == null ? null : atlas(location);
+        if (texture == null) return java.util.List.of();
+        Set<ResourceLocation> sprites = new LinkedHashSet<>();
+        // Forge 40 stitched every fluid's textures into the block atlas
+        if (location.equals(TextureAtlas.LOCATION_BLOCKS)) org.kylebeep.legacyconnector.v1_18_2.fluids.FluidClient1182.addTextures(sprites);
+        org.kylebeep.legacyconnector.v1_20_1.migrate.PackPaths1201.duringEarlyClientEvent(() ->
+                Buses1182.postEach(modIds, () -> new TextureStitchPre1182(texture, sprites), "TextureStitchEvent.Pre"));
+        for (var hook : EXTRA_PRE_STITCH) {
+            try {
+                hook.accept(texture, sprites::add);
+            } catch (RuntimeException e) {
+                LOG.warn("Extra pre-stitch callback threw for {}: {}", definition, e.toString());
+            }
+        }
+        try {
+            sprites.addAll(org.kylebeep.legacyconnector.v1_20_1.migrate.AtlasStitch1201.added(texture, sprites, Minecraft.getInstance().getResourceManager()));
+        } catch (RuntimeException e) {
+            LOG.warn("A mod's hook on the stitching of {} threw", definition, e);
+        }
+        return sprites;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -190,7 +209,12 @@ public final class Client1182 {
     private static void onRenderLevelStage(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
         float partialTick = e.getPartialTick().getGameTimeDeltaPartialTick(false);
-        NeoForge.EVENT_BUS.post(new RenderLevelLast1182(e.getLevelRenderer(), e.getPoseStack(), partialTick, e.getProjectionMatrix(), System.nanoTime()));
+        if (org.kylebeep.legacyconnector.v1_20_1.ZombieAid1201.Listeners.any(NeoForge.EVENT_BUS, RenderLevelLast1182.class)) {
+            org.kylebeep.legacyconnector.client.WorldLastCount.during(() -> NeoForge.EVENT_BUS.post(new RenderLevelLast1182(e.getLevelRenderer(),
+                    legacyconnector.v1_20_1.ForgeApiTailClient1201.levelStagePose(e), partialTick, e.getProjectionMatrix(), System.nanoTime())));
+        }
+        org.kylebeep.legacyconnector.v1_14_4.client.RenderWorldLast1144.post(e, partialTick);
+        org.kylebeep.legacyconnector.v1_13_2.client.RenderWorldLast1132.post(e, partialTick);
     }
 
     /**

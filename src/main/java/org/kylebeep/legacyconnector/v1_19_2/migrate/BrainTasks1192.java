@@ -16,13 +16,13 @@ public final class BrainTasks1192 {
     private BrainTasks1192() {}
 
     /** {@code new RunIf(predicate, task)}. */
-    public static BehaviorControl<LivingEntity> runIf(Predicate<LivingEntity> predicate, BehaviorControl<LivingEntity> task) {
-        return new RunIf(predicate, task, false);
+    public static RunIf1192 runIf(Predicate<LivingEntity> predicate, BehaviorControl<LivingEntity> task) {
+        return new RunIf1192(predicate, task, false);
     }
 
     /** {@code new RunIf(predicate, task, checkWhileRunningAlso)}. */
-    public static BehaviorControl<LivingEntity> runIf(Predicate<LivingEntity> predicate, BehaviorControl<LivingEntity> task, boolean checkWhileRunning) {
-        return new RunIf(predicate, task, checkWhileRunning);
+    public static RunIf1192 runIf(Predicate<LivingEntity> predicate, BehaviorControl<LivingEntity> task, boolean checkWhileRunning) {
+        return new RunIf1192(predicate, task, checkWhileRunning);
     }
 
     /** {@code new RunSometimes(task, interval)}. */
@@ -33,45 +33,6 @@ public final class BrainTasks1192 {
     /** {@code new RunSometimes(task, resetTicks, interval)}. */
     public static BehaviorControl<LivingEntity> runSometimes(BehaviorControl<LivingEntity> task, boolean resetTicks, UniformInt interval) {
         return new RunSometimes(task, resetTicks, interval);
-    }
-
-    /** 1.19.2's RunIf: the task starts only while the predicate holds; with {@code checkWhileRunning} it stops once it no longer does. */
-    static final class RunIf implements BehaviorControl<LivingEntity> {
-        private final Predicate<LivingEntity> predicate;
-        private final BehaviorControl<LivingEntity> task;
-        private final boolean checkWhileRunning;
-
-        RunIf(Predicate<LivingEntity> predicate, BehaviorControl<LivingEntity> task, boolean checkWhileRunning) {
-            this.predicate = predicate;
-            this.task = task;
-            this.checkWhileRunning = checkWhileRunning;
-        }
-
-        @Override
-        public Behavior.Status getStatus() {
-            return task.getStatus();
-        }
-
-        @Override
-        public boolean tryStart(ServerLevel level, LivingEntity entity, long gameTime) {
-            return predicate.test(entity) && task.tryStart(level, entity, gameTime);
-        }
-
-        @Override
-        public void tickOrStop(ServerLevel level, LivingEntity entity, long gameTime) {
-            if (checkWhileRunning && !predicate.test(entity)) task.doStop(level, entity, gameTime);
-            else task.tickOrStop(level, entity, gameTime);
-        }
-
-        @Override
-        public void doStop(ServerLevel level, LivingEntity entity, long gameTime) {
-            task.doStop(level, entity, gameTime);
-        }
-
-        @Override
-        public String debugString() {
-            return "RunIf: " + task.debugString();
-        }
     }
 
     /**

@@ -60,8 +60,21 @@ public class Achievement extends StatBase {
     }
 
     @Override
+    public legacyconnector.v1_7_10.net.minecraft.util.IChatComponent getStatName() {
+        var name = super.getStatName();
+        if (name != null) name.getChatStyle().setColor(getSpecial() ? legacyconnector.v1_7_10.net.minecraft.util.EnumChatFormatting.DARK_PURPLE
+                : legacyconnector.v1_7_10.net.minecraft.util.EnumChatFormatting.GREEN);
+        return name;
+    }
+
+    @Override
     public boolean isAchievement() {
         return true;
+    }
+
+    /** The description for the modern tooltip: as its key, so each player reads it in their own language; a formatter's words are made here. */
+    public net.minecraft.network.chat.Component mcc$description() {
+        return statStringFormatter != null ? net.minecraft.network.chat.Component.literal(getDescription()) : net.minecraft.network.chat.Component.translatable(achievementDescription);
     }
 
     public String getDescription() {

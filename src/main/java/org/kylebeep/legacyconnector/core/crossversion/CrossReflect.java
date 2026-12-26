@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Calls into a hosted mod's classes from fills ({@link CrossFills}), which cannot be compiled against them. Arguments are converted to the
@@ -25,10 +26,10 @@ public final class CrossReflect {
     /** {@code Class.getConstructor}/{@code getDeclaredConstructor} of a class that may be another version's. */
     public static Constructor<?> constructor(Class<?> owner, Class<?>[] types, boolean declared) throws NoSuchMethodException {
         try {
-            return declared ? owner.getDeclaredConstructor(types) : owner.getConstructor(types);
+            return declared ? Declared.constructor(owner, types) : Declared.publicConstructor(owner, types);
         } catch (NoSuchMethodException e) {
             var h = CrossCalls.reflected(owner, "<init>", types);
-            Constructor<?>[] all = owner.getDeclaredConstructors();
+            Constructor<?>[] all = Declared.constructors(owner);
             if (h == null || all.length == 0) throw e;
             ADAPTED.put(all[0], h);
             return all[0];
@@ -38,13 +39,13 @@ public final class CrossReflect {
     /** {@code Class.getMethod}/{@code getDeclaredMethod} of a class that may be another version's. */
     public static Method method(Class<?> owner, String name, Class<?>[] types, boolean declared) throws NoSuchMethodException {
         try {
-            return declared ? owner.getDeclaredMethod(name, types) : owner.getMethod(name, types);
+            return declared ? Declared.method(owner, name, types) : Declared.publicMethod(owner, name, types);
         } catch (NoSuchMethodException e) {
             var h = CrossCalls.reflected(owner, name, types);
             if (h == null) throw e;
             boolean isStatic = h.type().parameterCount() == (types == null ? 0 : types.length);
             for (Class<?> c = owner; c != null; c = c.getSuperclass()) {
-                for (Method m : c.getDeclaredMethods()) {
+                for (Method m : Declared.methods(c)) {
                     if (!m.getName().equals(name) || Modifier.isStatic(m.getModifiers()) != isStatic) continue;
                     ADAPTED.put(m, h);
                     return m;
@@ -193,12 +194,12 @@ public final class CrossReflect {
 
     private static Executable search(Class<?> owner, String name, boolean isStatic, List<Class<?>> args) {
         List<Executable> all = new ArrayList<>();
-        if (name.equals("<init>")) all.addAll(List.of(owner.getDeclaredConstructors()));
+        if (name.equals("<init>")) all.addAll(List.of(Declared.constructors(owner)));
         else {
             List<Class<?>> todo = new ArrayList<>(List.of(owner));
             for (int i = 0; i < todo.size(); i++) {
                 Class<?> c = todo.get(i);
-                for (Method m : c.getDeclaredMethods()) if (m.getName().equals(name) && Modifier.isStatic(m.getModifiers()) == isStatic && !m.isSynthetic()) all.add(m);
+                for (Method m : Declared.methods(c)) if (m.getName().equals(name) && Modifier.isStatic(m.getModifiers()) == isStatic && !m.isSynthetic()) all.add(m);
                 if (c.getSuperclass() != null) todo.add(c.getSuperclass());
                 todo.addAll(List.of(c.getInterfaces()));
             }

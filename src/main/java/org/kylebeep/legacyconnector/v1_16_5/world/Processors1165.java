@@ -73,4 +73,19 @@ public final class Processors1165 {
     private static StructureTemplatePool pool(ResourceKey<StructureTemplatePool> key) {
         return WorldgenData1165.vanilla().lookupOrThrow(Registries.TEMPLATE_POOL).getOrThrow(key).value();
     }
+
+    /**
+     * Up to 1.19.4 a {@link ProcessorRule} took the tag its block entity gets; since 1.20 it takes the change made to the tag: the given tag is added, and
+     * without one the rule leaves the tag alone, as 1.21.1's own constructor without that parameter does.
+     */
+    public static net.minecraft.world.level.levelgen.structure.templatesystem.rule.blockentity.RuleBlockEntityModifier tagModifier(
+            java.util.Optional<net.minecraft.nbt.CompoundTag> tag) {
+        if (tag.isEmpty()) return net.minecraft.world.level.levelgen.structure.templatesystem.rule.blockentity.Passthrough.INSTANCE;
+        return new net.minecraft.world.level.levelgen.structure.templatesystem.rule.blockentity.AppendStatic(tag.get());
+    }
+
+    /** {@code ProcessorRule.outputTag}: the tag the rule gives the block entity, null for none (a {@code RuleBlockEntityModifier} since 1.20). */
+    public static net.minecraft.nbt.CompoundTag outputTag(ProcessorRule rule) {
+        return rule.getOutputTag(net.minecraft.util.RandomSource.create(), null);
+    }
 }

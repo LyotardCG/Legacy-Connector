@@ -29,6 +29,12 @@ public class ContainerBeacon extends Container {
         for (int k = 0; k < 9; ++k) addSlotToContainer(new Slot(playerInventory, k, 36 + k * 18, 195));
     }
 
+    /** For a view of a modern menu ({@code Modern*Container1122}): no slots of its own. After the others: a mixin that names only {@code <init>} means the first. */
+    protected ContainerBeacon(IInventory view) {
+        this.tileBeacon = view;
+        this.beaconSlot = null;
+    }
+
     public IInventory getTileEntity() {
         return tileBeacon;
     }

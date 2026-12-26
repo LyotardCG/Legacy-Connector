@@ -1,6 +1,23 @@
 package legacyconnector.v1_7_10.net.minecraft.entity.monster;
 
+import legacyconnector.v1_6_4.net.minecraft.util.Ids;
+import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
+import legacyconnector.v1_7_10.net.minecraft.entity.EntityCreature;
+import legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase;
+import legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureAttribute;
+import legacyconnector.v1_7_10.net.minecraft.entity.IEntityLivingData;
+import legacyconnector.v1_7_10.net.minecraft.entity.SharedMonsterAttributes;
+import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
+import legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow;
+import legacyconnector.v1_7_10.net.minecraft.init.Items;
+import legacyconnector.v1_7_10.net.minecraft.item.Item;
+import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
+import legacyconnector.v1_7_10.net.minecraft.potion.Potion;
+import legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect;
+import legacyconnector.v1_7_10.net.minecraft.stats.AchievementList;
+import legacyconnector.v1_7_10.net.minecraft.util.DamageSource;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
+import legacyconnector.v1_7_10.net.minecraft.world.WorldProviderHell;
 
 /** 1.7.10 skeleton: the type (0 skeleton, 1 wither skeleton) lives in watcher slot 13. */
 public class EntitySkeleton extends EntityMob implements legacyconnector.v1_7_10.net.minecraft.entity.IRangedAttackMob {
@@ -36,14 +53,130 @@ public class EntitySkeleton extends EntityMob implements legacyconnector.v1_7_10
         setCurrentItemOrArmor(0, new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(legacyconnector.v1_7_10.net.minecraft.init.Items.bow));
     }
 
-    /** 1.7.10: a spawned skeleton gets its bow and the attack that goes with it. */
+    /** A spawned skeleton: in the Nether four of five are wither skeletons with a stone sword, the others get armour and a bow. */
     @Override
-    public legacyconnector.v1_7_10.net.minecraft.entity.IEntityLivingData onSpawnWithEgg(legacyconnector.v1_7_10.net.minecraft.entity.IEntityLivingData data) {
+    public IEntityLivingData onSpawnWithEgg(IEntityLivingData data) {
         data = super.onSpawnWithEgg(data);
-        addRandomArmor();
-        enchantEquipment();
-        setCombatTask();
+        if (!mcc$hosted()) {
+            addRandomArmor();
+            enchantEquipment();
+            setCombatTask();
+        } else if (!mcc$world().isRemote && !Ids.before16(getClass())) {
+            mcc$equip(0.55F * mcc$localDifficulty());
+        }
         return data;
+    }
+
+    /** 1.5.2 and older set a spawned mob up here, and a mod's own method took the place of this one. */
+    @Override
+    public void initCreature() {
+        if (mcc$hosted() && !mcc$world().isRemote && Ids.before16(getClass())) mcc$equip(mcc$oldPickUpChance());
+    }
+
+    private void mcc$equip(float pickUpChance) {
+        mcc$attacks();
+        if (World.mcc$get$provider(mcc$world()) instanceof WorldProviderHell && getRNG().nextInt(5) > 0) {
+            tasks.addTask(4, aiAttackOnCollide);
+            setSkeletonType(1);
+            setCurrentItemOrArmor(0, new ItemStack(Items.stone_sword));
+            if (!Ids.before16(getClass())) getEntityAttribute(SharedMonsterAttributes.attackDamage).setBaseValue(4.0D);
+        } else {
+            tasks.addTask(4, aiArrowAttack);
+            addRandomArmor();
+            enchantEquipment();
+        }
+        setCanPickUpLoot(rand.nextFloat() < pickUpChance);
+        mcc$wearPumpkin();
+    }
+
+    @Override
+    public boolean mcc$answers(String method) {
+        return switch (method) {
+            case "playStepSound", "updateRidden", "getYOffset" -> true;
+            default -> super.mcc$answers(method);
+        };
+    }
+
+    @Override
+    public void onLivingUpdate() {
+        if (mcc$hosted()) {
+            mcc$burnInDaylight();
+            if (mcc$world().isRemote && getSkeletonType() == 1) setSize(0.72F, 2.34F);
+        }
+        super.onLivingUpdate();
+    }
+
+    /** It faces the way its mount does. */
+    @Override
+    public void updateRidden() {
+        super.updateRidden();
+        if (mcc$get$ridingEntity(this) instanceof EntityCreature mount) mcc$set$renderYawOffset(this, mcc$get$renderYawOffset(mount));
+    }
+
+    @Override
+    public double getYOffset() {
+        return mcc$hosted() ? super.getYOffset() - 0.5D : super.getYOffset();
+    }
+
+    /** Shot by a player from 50 blocks away or more: the sniper achievement. */
+    @Override
+    public void onDeath(DamageSource source) {
+        super.onDeath(source);
+        if (mcc$hosted() && source.getSourceOfDamage() instanceof EntityArrow && source.getEntity() instanceof EntityPlayer player) {
+            double dx = mcc$get$posX(player) - mcc$get$posX(this), dz = mcc$get$posZ(player) - mcc$get$posZ(this);
+            if (dx * dx + dz * dz >= 2500.0D) player.triggerAchievement(AchievementList.snipeSkeleton);
+        }
+    }
+
+    @Override
+    public boolean attackEntityAsMob(Entity target) {
+        if (!super.attackEntityAsMob(target)) return false;
+        if (mcc$hosted() && getSkeletonType() == 1 && target instanceof EntityLivingBase living) living.addPotionEffect(new PotionEffect(Potion.wither.id, 200));
+        return true;
+    }
+
+    @Override
+    protected Item getDropItem() {
+        return Items.arrow;
+    }
+
+    @Override
+    protected void dropFewItems(boolean recentlyHit, int looting) {
+        boolean wither = getSkeletonType() == 1;
+        int n = wither ? rand.nextInt(3 + looting) - 1 : rand.nextInt(3 + looting);
+        for (int i = 0; i < n; i++) dropItem(wither ? Items.coal : Items.arrow, 1);
+        n = rand.nextInt(3 + looting);
+        for (int i = 0; i < n; i++) dropItem(Items.bone, 1);
+    }
+
+    @Override
+    protected void dropRareDrop(int looting) {
+        if (getSkeletonType() == 1) entityDropItem(new ItemStack(Items.skull, 1, 1), 0.0F);
+    }
+
+    @Override
+    public EnumCreatureAttribute getCreatureAttribute() {
+        return EnumCreatureAttribute.UNDEAD;
+    }
+
+    @Override
+    protected String getLivingSound() {
+        return "mob.skeleton.say";
+    }
+
+    @Override
+    protected String getHurtSound() {
+        return "mob.skeleton.hurt";
+    }
+
+    @Override
+    protected String getDeathSound() {
+        return "mob.skeleton.death";
+    }
+
+    @Override
+    protected void playStepSound(int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.block.Block block) {
+        playSound("mob.skeleton.step", 0.15F, 1.0F);
     }
 
     @Override
@@ -53,14 +186,14 @@ public class EntitySkeleton extends EntityMob implements legacyconnector.v1_7_10
     }
 
     @Override
-    protected void readEntityFromNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+    public void readEntityFromNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
         if (tag.hasKey("SkeletonType")) setSkeletonType(tag.getByte("SkeletonType"));
         setCombatTask();
     }
 
     @Override
-    protected void writeEntityToNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+    public void writeEntityToNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         tag.setByte("SkeletonType", (byte) getSkeletonType());
     }
@@ -72,11 +205,18 @@ public class EntitySkeleton extends EntityMob implements legacyconnector.v1_7_10
     }
 
     public int getSkeletonType() {
-        if (mcc$entity instanceof net.minecraft.world.entity.monster.AbstractSkeleton s && !mcc$hosted()) return s instanceof net.minecraft.world.entity.monster.WitherSkeleton ? 1 : 0;
+        if (mcc$entity instanceof net.minecraft.world.entity.monster.AbstractSkeleton s && !mcc$hosted())
+            return org.kylebeep.legacyconnector.core.EntityKinds.typeOf(s) == net.minecraft.world.entity.EntityType.WITHER_SKELETON ? 1 : 0;
         return dataWatcher.getWatchableObjectByte(13);
     }
 
+    /** A vanilla skeleton becomes the modern entity of that type; a mod's own keeps the value. */
     public void setSkeletonType(int type) {
+        if (mcc$entity instanceof net.minecraft.world.entity.monster.AbstractSkeleton s && !mcc$hosted()) {
+            if (type != getSkeletonType()) org.kylebeep.legacyconnector.core.EntityKinds.become(s, type == 1 ? net.minecraft.world.entity.EntityType.WITHER_SKELETON
+                    : net.minecraft.world.entity.EntityType.SKELETON, e -> org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.bind(this, e));
+            return;
+        }
         dataWatcher.updateObject(13, (byte) type);
         isImmuneToFire = type == 1;
         if (type == 1) setSize(0.72F, 2.34F);
@@ -86,6 +226,12 @@ public class EntitySkeleton extends EntityMob implements legacyconnector.v1_7_10
     private legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIArrowAttack aiArrowAttack;
     private legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIAttackOnCollide aiAttackOnCollide;
 
+    private void mcc$attacks() {
+        if (aiArrowAttack != null) return;
+        aiArrowAttack = new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIArrowAttack(this, 1.0D, 20, 60, 15.0F);
+        aiAttackOnCollide = new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIAttackOnCollide(this, EntityPlayer.class, 1.2D, false);
+    }
+
     /**
      * Picks the attack for what it holds: arrows with a bow, melee otherwise (a modern skeleton re-picks its own weapon goal).
      */
@@ -94,11 +240,7 @@ public class EntitySkeleton extends EntityMob implements legacyconnector.v1_7_10
             if (mcc$entity instanceof net.minecraft.world.entity.monster.AbstractSkeleton s) s.reassessWeaponGoal();
             return;
         }
-        if (aiArrowAttack == null) {
-            aiArrowAttack = new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIArrowAttack(this, 1.0D, 20, 60, 15.0F);
-            aiAttackOnCollide = new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIAttackOnCollide(this,
-                    legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class, 1.2D, false);
-        }
+        mcc$attacks();
         tasks.removeTask(aiAttackOnCollide);
         tasks.removeTask(aiArrowAttack);
         var held = getHeldItem();

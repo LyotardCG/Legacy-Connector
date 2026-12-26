@@ -1,3 +1,52 @@
+## Where it stands (2026-12-25)
+
+`./gradlew preflight1201 -PpreflightJar=<jar>` reads a Forge 1.20.1 jar without starting the game and writes one report (JSON and text). Report schema and analyzer: 1.18. The page below
+stops at schema 1.10B: it is the diary of November 2026, kept as history. Its "current" and "exact next action" lines are old. What the plan proposed falls into three parts.
+
+### 1. Static inventories and their correlation: there, with tests
+
+Each of these is read from the jar's bytes and compared with a list. None of it says that a mod works. "Test" is the class under `loader/src/test/.../tools/forge1201`.
+
+| What the report holds | Test |
+|---|---|
+| Identity, mod ids, dependencies with their ranges, hashes; TOML it cannot read is named, not left out | `Forge1201PreflightAnalyzerTest`, `Forge1201JarInspectorTest` |
+| Minecraft, Forge and library references of the bytecode (annotations, `invokedynamic`, dynamic constants up to a depth limit), SRG names made readable | `Forge1201PreflightAnalyzerTest`, `Forge1201SrgNameMappingsTest` |
+| The same references looked up in Minecraft 1.21.1, NeoForge and the shim | `Forge1201TargetApiVerifierTest`, `Forge1201MappingCatalogTest` |
+| Mixin configs, targets, handlers, selectors, `@At`, `@Slice` and `@Constant` | `Forge1201MixinAnalyzerTest` |
+| Refmaps: which entry belongs to which selector, by the exact owner and key; never another owner's | `Forge1201MixinAnalyzerTest` |
+| Mapping profile: whether a full, licensed path between two namespaces exists | `Forge1201MappingProfileValidatorTest` |
+| Access transformers and coremod scripts | `Forge1201AccessTransformerAnalyzerTest`, `Forge1201CoremodAnalyzerTest` |
+
+The runs by hand that the diary records (November) cover the schemas up to 1.10B. For 1.11 to 1.18 this page has no record of a run on a real jar; their evidence is the tests above.
+
+### 2. Jars inside jars: there, but not checked against real mods
+
+The code follows `META-INF/jarjar/` and `META-INF/jars/` in memory and reports metadata, classes, mixin configs, access transformers and coremods of each inner jar with its place. The tests
+(`Forge1201ArchiveGraphTest`, and the `nested` ones of `Forge1201PreflightAnalyzerTest`) use small jars they build themselves. **To check before anyone relies on it:** the report of a real mod
+with inner jars against a listing of that jar.
+
+What real jars look like (zip scan, 2026-12-25, not the analyzer):
+
+| | jars | with inner jars | inner jars | deepest level |
+|---|---|---|---|---|
+| ATM9 pack | 406 | 44 | 108 | 3 (one jar) |
+| 1.20.1 test collection | 380 | 82 | 291 | 3 (four jars) |
+
+* Depth (4), number (128) and size (32 MB, 64 MB unpacked) of inner jars: no jar of the two sets reaches a limit.
+* 16 MB of classes per inner jar: three inner jars of the collection are at or over it, so their references may be incomplete in the report: Kotlin for Forge 4.11.0 (inside Fragmentum), Groovy 4.0.13 (inside GroovyModLoader)
+  and a client library inside Verity.
+* An inner jar in another folder is not followed as one (one jar of the collection has one).
+
+### 3. Rewriting selectors and refmaps while the game loads: not part of this
+
+The analyzer changes nothing and nothing at run time reads its report. Moving a mod's mixin selectors to 1.21.1 is the translation's work (`loader/.../transform/mixin1201`, the tables
+`forward/1.20.1/mixin-targets.tsv`; [Mixin audit](Mixin-Audit.md)), with its own tests and runs. The Intermediary bridge below stayed an audit: it has no path from Forge's selectors to 1.21.1's names, and no table
+of it is used. The question whether the member name table may be redistributed (diary, 2026-11-15) is the maintainer's and is not answered here.
+
+---
+
+# History: the diary of November 2026
+
 **Current checkpoint — 2026-11-15 (Intermediary report reviewed; descriptor classification refined, test pending):** The user supplied the generated report. It records MCPConfig joined.tsrg SHA-256 `19ae000175bfb58e5b26406c31a0e501bfb40000b078fee2f00ea60a8c7ed453`, source Intermediary 1.20.1 SHA-256 `5a808bd1ebc4a9ee7d1c5900dbd2bf391586b536c3d86fbf2f972047faa2d165`, and target Intermediary 1.21.1 SHA-256 `83071b5b17866658463255f5f21430ade2a49ce2dd089dc3c14de1e93b99211c`. Counts: 7,413/7,436 source class joins; 7,011 source class IDs shared with target; 34,390/48,575 source method joins; 31,003/31,003 source field joins; 188 reused SRG method IDs across distinct Intermediary symbols; zero reported source/target ambiguities. The report counted 20,131 exact methods and 22,813 exact fields, but its descriptor-unresolved totals (11,330 method rows and 5,722 field rows at source; 10,076 method and 5,262 field rows at target) are **not reliable measures of missing Minecraft types**: code review found the parser marked every descriptor object type absent from Tiny as unresolved, including ordinary external/JDK types such as `java/lang/String` shown in the Tiny v1 format examples.
 
  A follow-up source-counter refinement in commit `0dbd61d72d9d246c73b7734e67b669c5efa6413d` records package-qualified external type occurrences even when the same descriptor also contains a separate unresolved type. This keeps the source external/unresolved counters independent.

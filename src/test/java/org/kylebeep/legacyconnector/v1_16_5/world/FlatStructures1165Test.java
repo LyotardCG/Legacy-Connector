@@ -75,6 +75,17 @@ class FlatStructures1165Test {
     }
 
     @Test
+    void aStructureThatIsNotMadeYetPlacesNothing() {
+        StructureFeature1171<NoneFeatureConfiguration> feature = feature();
+        ConfiguredStructureFeature1171<NoneFeatureConfiguration> configured = new ConfiguredStructureFeature1171<>(feature, NoneFeatureConfiguration.INSTANCE);
+        // 1.16's map was a HashMap: the put of a field its mod has not written yet went through
+        Structures1165.flatStructureFeatures().put(feature, null);
+        assertEquals(false, Structures1165.flatAllows(configured));
+        Structures1165.setFlatStructureFeatures(new HashMap<>(Structures1165.flatStructureFeatures()));
+        assertEquals(false, Structures1165.flatAllows(configured));
+    }
+
+    @Test
     void aSuperflatWorldListsTheFeaturesOfTheSetsItNames() {
         StructureFeature1171<NoneFeatureConfiguration> tower = feature(), ruin = feature();
         ConfiguredStructureFeature1171<NoneFeatureConfiguration> towerStructure = new ConfiguredStructureFeature1171<>(tower, NoneFeatureConfiguration.INSTANCE);

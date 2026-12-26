@@ -21,6 +21,10 @@ import org.joml.Quaternionf;
 public final class LegacyArmorPose {
     private static final Object[] LEGACY = new Object[6];
     private static final ModelPart[] MODERN = new ModelPart[6];
+    /** Parts the armor model has posed away from the origin since {@link #begin} (see {@link #posed}). */
+    private static final boolean[] POSED = new boolean[6];
+    /** Where 1.7.10 to 1.12.2 pivoted the six parts sideways, in the order of {@link #begin}. */
+    private static final float[] CLASSIC_X = {0.0F, 0.0F, -5.0F, 5.0F, -1.9F, 1.9F};
     private static boolean slim;
     private static boolean active;
 
@@ -63,6 +67,7 @@ public final class LegacyArmorPose {
         if (!active) return;
         java.util.Arrays.fill(LEGACY, null);
         java.util.Arrays.fill(MODERN, null);
+        java.util.Arrays.fill(POSED, false);
         active = false;
     }
 
@@ -73,17 +78,35 @@ public final class LegacyArmorPose {
         return null;
     }
 
+    /** Told by the biped model once it has posed a part: whether the pose turned or moved it at all. */
+    public static void posed(Object part, boolean away) {
+        if (!active || part == null) return;
+        for (int i = 0; i < 6; i++) if (LEGACY[i] == part) POSED[i] = away;
+    }
+
+    /** Whether a part's offset (in blocks) takes it so far away that a mod can only have meant to hide it. */
+    public static boolean outOfSight(float x, float y, float z) {
+        return Math.abs(x) >= 16.0F || Math.abs(y) >= 16.0F || Math.abs(z) >= 16.0F;
+    }
+
+    /** Whether a part's own rotation point and angles are all zero. */
+    public static boolean atOrigin(float x, float y, float z, float angleX, float angleY, float angleZ) {
+        return x == 0.0F && y == 0.0F && z == 0.0F && angleX == 0.0F && angleY == 0.0F && angleZ == 0.0F;
+    }
+
     /**
      * Called by a legacy model part in place of its own transform: when the part is one of the named armor parts, applies the matching modern
-     * part's pose (and the slim narrowing) and answers true.
+     * part's pose (and the slim narrowing) and answers true. {@code ownX} is the legacy part's own rotationPointX. {@code atOrigin}: the part's own
+     * fields are all zero. A part posed before and now at the origin was put there by a model that applied the pose itself ({@code postRender}, then
+     * its own movement, then the part at zero: a suit's opening faceplate); the wearer's pose on top turned it a second time.
      */
-    public static boolean transform(Object part, PoseStack pose, float scale) {
+    public static boolean transform(Object part, PoseStack pose, float scale, float ownX, boolean atOrigin) {
         if (!active || part == null) return false;
         int i = 0;
         while (i < 6 && LEGACY[i] != part) i++;
-        if (i == 6) return false;
+        if (i == 6 || atOrigin && POSED[i]) return false;
         ModelPart m = MODERN[i];
-        pose.translate(m.x * scale, m.y * scale, m.z * scale);
+        pose.translate(sideways(i, m.x, ownX) * scale, m.y * scale, m.z * scale);
         if (m.xRot != 0 || m.yRot != 0 || m.zRot != 0) pose.mulPose(new Quaternionf().rotationZYX(m.zRot, m.yRot, m.xRot));
         if (m.xScale != 1.0F || m.yScale != 1.0F || m.zScale != 1.0F) pose.scale(m.xScale, m.yScale, m.zScale);
         if (slim && (i == 2 || i == 3)) {
@@ -94,5 +117,14 @@ public final class LegacyArmorPose {
             pose.translate(-edge, 0.0F, 0.0F);
         }
         return true;
+    }
+
+    /**
+     * The sideways place of part {@code i}. The legacy pose set it for the arms only; head, body and legs stayed where the model had put them. Armor
+     * models whose leg part is an empty anchor in the middle, with the leg or boot boxes hung 1.9 to its side, got the wearer's 1.9 on top.
+     * A model that copied the wearer's place already is not moved a second time.
+     */
+    static float sideways(int i, float modernX, float ownX) {
+        return i == 2 || i == 3 || Math.abs(ownX - modernX) < 1.0E-3F ? modernX : modernX + (ownX - CLASSIC_X[i]);
     }
 }

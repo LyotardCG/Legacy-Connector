@@ -1,5 +1,7 @@
 # Overrides of methods that are final in 1.21.1 (Mc1201Migration.renameOverrides): owner TAB name TAB descriptor TAB new override point (- = disable the override)
 net/minecraft/world/entity/LivingEntity	getDimensions	(Lnet/minecraft/world/entity/Pose;)Lnet/minecraft/world/entity/EntityDimensions;	getDefaultDimensions
+# 1.20.1's getScale() was the factor of the size (a baby's 0.5); 1.21.1 gives that name to the scale attribute, so a mod's baby came out a quarter as big
+net/minecraft/world/entity/LivingEntity	getScale	()F	getAgeScale
 net/minecraft/world/entity/LivingEntity	canBreatheUnderwater	()Z	-
 net/minecraft/world/entity/decoration/HangingEntity	recalculateBoundingBox	()V	-
 net/minecraft/client/gui/components/AbstractWidget	render	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	renderWidget
@@ -15,12 +17,15 @@ net/minecraft/world/entity/Entity	onRemovedFromWorld	()V	onRemovedFromLevel
 net/minecraft/world/level/block/ChangeOverTimeBlock	onRandomTick	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V	changeOverTime
 net/minecraft/client/gui/components/AbstractSelectionList	renderList	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	renderListItems
 net/minecraft/world/level/pathfinder/NodeEvaluator	getGoal	(DDD)Lnet/minecraft/world/level/pathfinder/Target;	getTarget
-net/minecraft/world/entity/animal/horse/AbstractHorse	getInventorySize	()I	-
+# final in 1.21.1 and one slot smaller: the layer's mixin asks the override for the size (AbstractHorseLegacySlotsMixin)
+net/minecraft/world/entity/animal/horse/AbstractHorse	getInventorySize	()I	lc$inventorySize
 # LivingEntity.eat(Level, ItemStack) is final in 1.21.1 (it asks the stack for its food and calls eat(level, stack, food)): the old override is set aside and
 # mc-bridges.tsv answers the three-argument method with it; its super calls go to the three-argument method of the super class (mc-calls.tsv)
 net/minecraft/world/entity/LivingEntity	eat	(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;	-
 # Entity.handleNetherPortal() (G-97, G-100): the per-tick portal step is handlePortal in 1.21.1; a mob that kept out of portals by an empty override
 net/minecraft/world/entity/Entity	handleNetherPortal	()V	handlePortal
-# AbstractSelectionList.renderBackground(GuiGraphics) (G-18, G-76): the list's background hook is renderListBackground in 1.21.1 (calls: mc-calls.tsv);
-# a list that draws its own background (a map's waypoint list, a picker) drew it again in place of the menu list texture
-net/minecraft/client/gui/components/AbstractSelectionList	renderBackground	(Lnet/minecraft/client/gui/GuiGraphics;)V	renderListBackground
+# a potted plant that answers its own content; a pose stack of a mod (calls: mc-members.tsv)
+net/minecraft/world/level/block/FlowerPotBlock	getContent	()Lnet/minecraft/world/level/block/Block;	getPotted
+com/mojang/blaze3d/vertex/PoseStack	mulPoseMatrix	(Lorg/joml/Matrix4f;)V	mulPose
+# the horse's saddle flag after an inventory change: updateContainerEquipment() is syncSaddleToClients(), same body (mod horses override it and call super)
+net/minecraft/world/entity/animal/horse/AbstractHorse	updateContainerEquipment	()V	syncSaddleToClients

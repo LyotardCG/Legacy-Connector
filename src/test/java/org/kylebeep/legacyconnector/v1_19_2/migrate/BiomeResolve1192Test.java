@@ -28,6 +28,26 @@ class BiomeResolve1192Test {
         return VanillaRegistries.createLookup().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.PLAINS).value();
     }
 
+    /** BYG's biome sources hand an empty list to 1.16's constructor and fill the possibleBiomes field afterwards: the source answers what was added. */
+    @Test
+    void aSourceFillsTheListItMadeItselfWith() {
+        Object source = new Object();
+        List<?> kept = BiomeSources1192.biomes(new java.util.ArrayList<>());
+        BiomeSources1192.made(source, kept);
+        assertEquals(0, kept.size());
+        Biome first = plains(), second = plains();
+        List<Biome> field = BiomeSources1192.ownList(source);
+        assertTrue(field.addAll(List.of(first, second)));
+        assertEquals(List.of(first, second), BiomeSources1192.ownList(source));
+        assertEquals(2, kept.size());
+        assertTrue(((net.minecraft.core.Holder<?>) kept.get(1)).value() == second);
+        assertTrue(field.remove(0) == first);
+        assertEquals(1, BiomeSources1192.stream(kept).count());
+        var holders = List.of(net.minecraft.core.Holder.direct(first));
+        BiomeSources1192.made(holders, BiomeSources1192.biomes(holders));
+        assertTrue(BiomeSources1192.ownList(holders) == null, "a 1.18 source's holders are not this list");
+    }
+
     @Test
     void aCodeBiomeResolvesToTheEntryOfItsId() {
         ResourceKey<Biome> id = ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath("resolvetest", "code_biome"));

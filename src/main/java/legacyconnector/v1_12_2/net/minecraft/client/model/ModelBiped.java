@@ -213,6 +213,10 @@ public class ModelBiped extends ModelBase {
         copyModelAngles(bipedHead, bipedHeadwear);
         var anglesSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BIPED_ANGLES; // coremod hook site (no-op unless listed)
         if (anglesSite.listed() && anglesSite.active()) anglesSite.fire(this, entityIn, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, scaleFactor);
+        for (ModelRenderer part : new ModelRenderer[] {bipedHead, bipedBody, bipedRightArm, bipedLeftArm, bipedRightLeg, bipedLeftLeg}) {
+            if (part != null) org.kylebeep.legacyconnector.client.LegacyArmorPose.posed(part, !org.kylebeep.legacyconnector.client.LegacyArmorPose.atOrigin(
+                    part.rotationPointX, part.rotationPointY, part.rotationPointZ, part.rotateAngleX, part.rotateAngleY, part.rotateAngleZ));
+        }
     }
 
     @Override

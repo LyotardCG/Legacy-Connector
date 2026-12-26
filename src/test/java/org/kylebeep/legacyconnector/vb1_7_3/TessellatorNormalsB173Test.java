@@ -35,7 +35,9 @@ class TessellatorNormalsB173Test {
             var t=Tessellator.INSTANCE;GL11.glNormal3f(0,0,-1);t.startQuads();
             t.normal(1,0,0);t.vertex(0,0,0);t.vertex(1,0,0);t.normal(0,1,0);t.vertex(1,1,0);t.vertex(0,1,0);
             GL11.glNormal3f(-1,0,0);t.draw();var vertices=draws.getFirst().vertices();
-            normal(vertices.get(0),1,0,0);normal(vertices.get(1),1,0,0);normal(vertices.get(2),0,1,0);normal(vertices.get(3),0,1,0);
+            // Beta packed x times 128 into a byte (nw.b(FFF)): exactly +1 turns into -128, whose sign bits fill the other two
+            for(int i=0;i<2;i++)normal(vertices.get(i),-128/127F,-1/127F,-1/127F);
+            normal(vertices.get(2),0,1,0);normal(vertices.get(3),0,1,0);
             t.startQuads();quad();t.draw();for(var vertex:draws.getLast().vertices())normal(vertex,-1,0,0);
         }
     }

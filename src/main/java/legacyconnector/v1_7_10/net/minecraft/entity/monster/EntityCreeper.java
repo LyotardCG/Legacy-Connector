@@ -1,5 +1,12 @@
 package legacyconnector.v1_7_10.net.minecraft.entity.monster;
 
+import legacyconnector.v1_6_4.net.minecraft.util.Ids;
+import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
+import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
+import legacyconnector.v1_7_10.net.minecraft.init.Items;
+import legacyconnector.v1_7_10.net.minecraft.item.Item;
+import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
+import legacyconnector.v1_7_10.net.minecraft.util.DamageSource;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /**
@@ -159,7 +166,7 @@ public class EntityCreeper extends EntityMob {
     }
 
     @Override
-    protected void writeEntityToNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+    public void writeEntityToNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         if (dataWatcher.getWatchableObjectByte(17) == 1) tag.setBoolean("powered", true);
         tag.setShort("Fuse", (short) fuseTime);
@@ -168,11 +175,53 @@ public class EntityCreeper extends EntityMob {
     }
 
     @Override
-    protected void readEntityFromNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+    public void readEntityFromNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
         if (mcc$creeper() == null) dataWatcher.updateObject(17, (byte) (tag.getBoolean("powered") ? 1 : 0));
         if (tag.hasKey("Fuse")) fuseTime = tag.getShort("Fuse");
         if (tag.hasKey("ExplosionRadius")) explosionRadius = tag.getByte("ExplosionRadius");
         if (tag.getBoolean("ignited")) func_146079_cb();
+    }
+
+    @Override
+    public boolean mcc$answers(String method) {
+        return method.equals("getMaxSafePointTries") && !Ids.before16(getClass()) || super.mcc$answers(method);
+    }
+
+    /** It never bites: walking up to its target is all the attack task is for. */
+    @Override
+    public boolean attackEntityAsMob(Entity target) {
+        return true;
+    }
+
+    /** Flint and steel lights it (1.7). */
+    @Override
+    public boolean interact(EntityPlayer player) {
+        ItemStack held = player.getCurrentEquippedItem();
+        if (mcc$hosted() && !Ids.idEraClass(getClass()) && held != null && held.getItem() == Items.flint_and_steel) {
+            mcc$world().playSoundEffect(mcc$get$posX(this) + 0.5D, mcc$get$posY(this) + 0.5D, mcc$get$posZ(this) + 0.5D, "fire.ignite", 1.0F, rand.nextFloat() * 0.4F + 0.8F);
+            player.swingItem();
+            if (!mcc$world().isRemote) {
+                func_146079_cb();
+                held.damageItem(1, player);
+                return true;
+            }
+        }
+        return super.interact(player);
+    }
+
+    /** Killed by a skeleton, it drops one of the records from 13 to wait. */
+    @Override
+    public void onDeath(DamageSource source) {
+        super.onDeath(source);
+        if (mcc$hosted() && !mcc$world().isRemote && source.getEntity() instanceof EntitySkeleton) {
+            int first = Item.getIdFromItem(Items.record_13), last = Item.getIdFromItem(Items.record_wait);
+            dropItem(Item.getItemById(first + rand.nextInt(last - first + 1)), 1);
+        }
+    }
+
+    @Override
+    protected Item getDropItem() {
+        return Items.gunpowder;
     }
 }

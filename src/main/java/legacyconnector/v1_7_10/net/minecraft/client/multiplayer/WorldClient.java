@@ -92,4 +92,16 @@ public class WorldClient extends World {
         var level = mcc$fullLevel();
         if (level != null) level.setRainLevel(strength);
     }
+
+    /**
+     * 1.2.5 {@code WorldClient.removeEntities}: took the entities waiting to be unloaded and the dead ones out of the world and ended rides on them. The modern
+     * level drops a removed entity from its lists, its section and its listeners at once, so only a ride on one that is gone is left to end.
+     */
+    public void mcc125$removeEntities() {
+        var level = mcc$client();
+        if (level == null) return;
+        var riders = new java.util.ArrayList<net.minecraft.world.entity.Entity>();
+        for (var e : level.entitiesForRendering()) if (e.getVehicle() != null && e.getVehicle().isRemoved()) riders.add(e);
+        for (var e : riders) e.stopRiding();
+    }
 }

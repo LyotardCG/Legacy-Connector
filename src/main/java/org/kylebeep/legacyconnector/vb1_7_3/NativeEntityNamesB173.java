@@ -21,6 +21,15 @@ public final class NativeEntityNamesB173 {
         var type=view.mcc$modern.getType();if(type==null)return null;
         var id=BuiltInRegistries.ENTITY_TYPE.getKey(type);return id==null?null:alias(id.toString());
     }
+    /** The Beta name of a native entity id, or null. */
+    public static String name(String nativeId){return alias(nativeId);}
+    /** The native id a Beta entity name stands for: the names above, any other by its spelling ("CaveSpider" is minecraft:cave_spider); an id stays as it is. */
+    public static String nativeId(String name){
+        if(name.contains(":"))return name;
+        if(name.equals("Minecart"))return "minecraft:minecart";
+        for(var entry:NAMES.entrySet())if(entry.getValue().equals(name))return "minecraft:"+entry.getKey();
+        return "minecraft:"+name.replaceAll("([a-z])([A-Z])","$1_$2").toLowerCase(java.util.Locale.ROOT);
+    }
     static String alias(String nativeId){
         if(nativeId==null||!nativeId.startsWith("minecraft:"))return null;
         return NAMES.get(nativeId.substring("minecraft:".length()));

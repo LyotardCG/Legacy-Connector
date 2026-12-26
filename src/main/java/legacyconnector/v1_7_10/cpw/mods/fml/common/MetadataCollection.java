@@ -5,8 +5,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -17,8 +15,8 @@ public class MetadataCollection {
     public static MetadataCollection from(InputStream input, String sourceName) {
         MetadataCollection out = new MetadataCollection();
         if (input == null) return out;
-        try (InputStreamReader reader = new InputStreamReader(input, StandardCharsets.UTF_8)) {
-            JsonElement root = JsonParser.parseReader(reader);
+        try (input) {
+            JsonElement root = JsonParser.parseString(org.kylebeep.legacyconnector.core.OldText.decode(input.readAllBytes()));
             JsonArray list = root.isJsonArray() ? root.getAsJsonArray()
                     : root.isJsonObject() && root.getAsJsonObject().has("modList") ? root.getAsJsonObject().getAsJsonArray("modList") : new JsonArray();
             for (JsonElement e : list) {

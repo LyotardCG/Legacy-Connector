@@ -62,6 +62,7 @@ org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	TICK_RATE:Ljava/l
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	addPotionTooltip(Ljava/util/List;Ljava/util/List;F)V
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	addPotionTooltip(Lnet/minecraft/world/item/ItemStack;Ljava/util/List;F)V
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	attributeLines(Ljava/util/List;Ljava/util/List;)V
+org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	colorHooked()Z
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	effectLine(Lnet/minecraft/world/effect/MobEffectInstance;FLjava/util/List;)Lnet/minecraft/network/chat/Component;
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	getAllEffects(Lnet/minecraft/nbt/CompoundTag;)Ljava/util/List;
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	getAllEffects(Lnet/minecraft/world/item/alchemy/Potion;Ljava/util/Collection;)Ljava/util/List;
@@ -69,12 +70,16 @@ org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	getColor(Ljava/ut
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	getColor(Lnet/minecraft/world/item/ItemStack;)I
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	getColor(Lnet/minecraft/world/item/alchemy/Potion;)I
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	getCustomEffects(Lnet/minecraft/nbt/CompoundTag;)Ljava/util/List;
+org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	getCustomEffects(Lnet/minecraft/nbt/CompoundTag;Ljava/util/List;)V
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	getCustomEffects(Lnet/minecraft/world/item/ItemStack;)Ljava/util/List;
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	getMobEffects(Lnet/minecraft/world/item/ItemStack;)Ljava/util/List;
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	getPotion(Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/item/alchemy/Potion;
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	getPotion(Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/alchemy/Potion;
+org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	hookedColor:Ljava/lang/Boolean;
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	hookedList:Ljava/lang/Boolean;
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	hookedStack:Ljava/lang/Boolean;
+org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	legacyColor(Lnet/minecraft/world/item/ItemStack;I)I
+org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	legacyColor(Lnet/minecraft/world/item/alchemy/PotionContents;I)I
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	legacyTooltip(Lnet/minecraft/world/item/ItemStack;Ljava/util/function/Consumer;FF)Z
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	setCustomEffects(Lnet/minecraft/world/item/ItemStack;Ljava/util/Collection;)Lnet/minecraft/world/item/ItemStack;
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils	setPotion(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/alchemy/Potion;)Lnet/minecraft/world/item/ItemStack;
@@ -139,3 +144,12 @@ org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyWarningScreen	narration:Lnet/
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyWarningScreen	render(Lnet/minecraft/client/gui/GuiGraphics;IIF)V
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyWarningScreen	renderTitle(Lnet/minecraft/client/gui/GuiGraphics;)V
 org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyWarningScreen	stopShowing:Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyCheckbox;
+org/kylebeep/legacyconnector/v1_18_2/client/StandardChatListener1182	<init>(Lnet/minecraft/client/Minecraft;)V
+org/kylebeep/legacyconnector/v1_18_2/client/StandardChatListener1182	handle(Lorg/kylebeep/legacyconnector/v1_18_2/migrate/LegacyChatType1182;Lnet/minecraft/network/chat/Component;Ljava/util/UUID;)V
+org/kylebeep/legacyconnector/v1_18_2/client/StandardChatListener1182	around(Lorg/kylebeep/legacyconnector/v1_18_2/migrate/LegacyChatType1182;Lnet/minecraft/network/chat/Component;Ljava/util/UUID;Ljava/util/function/Consumer;)V
+org/kylebeep/legacyconnector/v1_18_2/client/StandardChatListener1182	enqueueMessage(Lnet/minecraft/network/chat/Component;)V
+org/kylebeep/legacyconnector/v1_18_2/client/StandardChatListener1182	adding:Ljava/util/function/Consumer;
+org/kylebeep/legacyconnector/v1_18_2/client/StandardChatListener1182	into:Lnet/minecraft/client/gui/components/ChatComponent;
+org/kylebeep/legacyconnector/v1_18_2/client/StandardChatListener1182	instance:Lorg/kylebeep/legacyconnector/v1_18_2/client/StandardChatListener1182;
+org/kylebeep/legacyconnector/v1_18_2/client/StandardChatListener1182	minecraft:Lnet/minecraft/client/Minecraft;
+org/kylebeep/legacyconnector/v1_18_2/client/StandardChatListener1182	pending:Ljava/util/function/Consumer;

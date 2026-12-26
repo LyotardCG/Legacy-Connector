@@ -34,6 +34,12 @@ public class BlockEndPortal extends BlockContainer {
         return END_PORTAL_AABB;
     }
 
+    /** Empty in 1.12.2: nothing stands on the portal, an entity falls into its box and is taken away. */
+    @Override
+    public void addCollisionBoxToList(IBlockState state, World worldIn, BlockPos pos, AxisAlignedBB entityBox, java.util.List<AxisAlignedBB> collidingBoxes,
+            Entity entityIn, boolean isActualState) {
+    }
+
     @Override
     public boolean isOpaqueCube(IBlockState state) {
         return false;
@@ -70,5 +76,16 @@ public class BlockEndPortal extends BlockContainer {
     @Override
     public BlockFaceShape getBlockFaceShape(IBlockAccess worldIn, IBlockState state, BlockPos pos, EnumFacing face) {
         return BlockFaceShape.UNDEFINED;
+    }
+
+    /** Smoke over the portal. */
+    @Override
+    public void randomDisplayTick(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState stateIn, legacyconnector.v1_12_2.net.minecraft.world.World worldIn,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, java.util.Random rand) {
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaSwap1122.superToVanilla(this)) return; // a swapped vanilla block's super call
+        double px = pos.getX() + rand.nextFloat();
+        double py = pos.getY() + 0.8F;
+        double pz = pos.getZ() + rand.nextFloat();
+        worldIn.spawnParticle(legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.SMOKE_NORMAL, px, py, pz, 0.0D, 0.0D, 0.0D);
     }
 }

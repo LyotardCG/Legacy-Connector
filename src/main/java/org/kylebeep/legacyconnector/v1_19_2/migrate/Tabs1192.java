@@ -1,5 +1,8 @@
 package org.kylebeep.legacyconnector.v1_19_2.migrate;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -31,6 +34,8 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.ModLoadingContext;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import org.kylebeep.legacyconnector.util.Declared;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -155,15 +160,15 @@ public final class Tabs1192 {
 
     // ------------------------------------------------------------------ the mod's own overrides
 
-    private record Overrides(@Nullable Method fill, @Nullable Method allowedIn, @Nullable Method creativeTabs) {}
+    private record Overrides(@Nullable MethodHandle fill, @Nullable MethodHandle allowedIn, @Nullable MethodHandle creativeTabs) {}
 
     private static final Map<Class<?>, Overrides> OVERRIDES = new ConcurrentHashMap<>();
-    private static final Map<Class<?>, Optional<Method>> BLOCK_FILL = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, Optional<MethodHandle>> BLOCK_FILL = new ConcurrentHashMap<>();
     private static final java.util.Set<Class<?>> UNLISTABLE = ConcurrentHashMap.newKeySet();
 
     private static Overrides overrides(Class<?> c) {
         return OVERRIDES.computeIfAbsent(c, k -> {
-            Method allowed = find(k, "allowedIn", 1);
+            MethodHandle allowed = find(k, "allowedIn", 1);
             if (allowed == null) allowed = find(k, "allowdedIn", 1);
             return new Overrides(find(k, "fillItemCategory", 2), allowed, find(k, "getCreativeTabs", 0));
         });
@@ -171,15 +176,21 @@ public final class Tabs1192 {
 
     /** The method a mod class (not Minecraft's) declares with that name and the old tab signature, nearest first. */
     @Nullable
-    static Method find(Class<?> c, String name, int params) {
+    static MethodHandle find(Class<?> c, String name, int params) {
         for (Class<?> k = c; k != null && k != Item.class && k != Block.class && k != Object.class; k = k.getSuperclass()) {
             Method[] declared;
             try {
-                declared = k.getDeclaredMethods();
+                declared = Declared.methods(k);
             } catch (RuntimeException | LinkageError e) {
                 // a class with a client-only method (an item colour handler) cannot list its methods on a dedicated server: the dist cleaner refuses
-                // the client class its signature names. That class's own overrides are not found; its superclasses still are.
+                // the client class its signature names. The one method asked for resolves alone.
                 if (UNLISTABLE.add(k)) LOG.debug("1.19.2 creative tabs: cannot list the methods of {}: {}", k.getName(), e.toString());
+                MethodHandle own = OwnMethods1201.resolved(k, name, switch (name) {
+                    case "fillItemCategory" -> MethodType.methodType(void.class, LegacyCreativeModeTab1192.class, NonNullList.class);
+                    case "allowedIn", "allowdedIn" -> MethodType.methodType(boolean.class, LegacyCreativeModeTab1192.class);
+                    default -> MethodType.methodType(Collection.class);
+                });
+                if (own != null) return own;
                 continue;
             }
             for (Method m : declared) {
@@ -193,8 +204,8 @@ public final class Tabs1192 {
                 if (!ok) continue;
                 try {
                     m.setAccessible(true);
-                    return m;
-                } catch (RuntimeException e) {
+                    return MethodHandles.lookup().unreflect(m);
+                } catch (IllegalAccessException | RuntimeException e) {
                     LOG.debug("1.19.2 creative tabs: cannot call {}.{}: {}", k.getName(), name, e.toString());
                     return null;
                 }
@@ -205,7 +216,7 @@ public final class Tabs1192 {
 
     /** {@code item.fillItemCategory(tab, items)}: the mod's override, else the 1.19.2 default. */
     public static void dispatchFill(Item item, LegacyCreativeModeTab1192 tab, NonNullList<ItemStack> items) {
-        Method m = overrides(item.getClass()).fill();
+        MethodHandle m = overrides(item.getClass()).fill();
         if (m == null) {
             fillItemCategory(item, tab, items);
             return;
@@ -214,36 +225,27 @@ public final class Tabs1192 {
     }
 
     public static boolean dispatchAllowedIn(Item item, LegacyCreativeModeTab1192 tab) {
-        Method m = overrides(item.getClass()).allowedIn();
+        MethodHandle m = overrides(item.getClass()).allowedIn();
         if (m == null) return allowedIn(item, tab);
         Object r = invoke(m, item, tab);
         return r instanceof Boolean b && b;
     }
 
     public static Collection<?> dispatchCreativeTabs(Item item) {
-        Method m = overrides(item.getClass()).creativeTabs();
+        MethodHandle m = overrides(item.getClass()).creativeTabs();
         if (m == null) return getCreativeTabs(item);
         Object r = invoke(m, item);
         return r instanceof Collection<?> c ? c : List.of();
     }
 
     public static void dispatchBlockFill(Block block, LegacyCreativeModeTab1192 tab, NonNullList<ItemStack> items) {
-        Method m = BLOCK_FILL.computeIfAbsent(block.getClass(), k -> Optional.ofNullable(find(k, "fillItemCategory", 2))).orElse(null);
+        MethodHandle m = BLOCK_FILL.computeIfAbsent(block.getClass(), k -> Optional.ofNullable(find(k, "fillItemCategory", 2))).orElse(null);
         if (m == null) fillItemCategory(block, tab, items);
         else invoke(m, block, tab, items);
     }
 
-    private static Object invoke(Method m, Object receiver, Object... args) {
-        try {
-            return m.invoke(receiver, args);
-        } catch (java.lang.reflect.InvocationTargetException e) {
-            Throwable cause = e.getCause();
-            if (cause instanceof RuntimeException re) throw re;
-            if (cause instanceof Error er) throw er;
-            throw new IllegalStateException(cause);
-        } catch (IllegalAccessException e) {
-            throw new IllegalStateException(e);
-        }
+    private static Object invoke(MethodHandle m, Object receiver, Object... args) {
+        return OwnMethods1201.invoke(m, receiver, args);
     }
 
     // ------------------------------------------------------------------ the tab side
@@ -348,15 +350,15 @@ public final class Tabs1192 {
         }
         for (LegacyCreativeModeTab1192 tab : tabs) {
             if (tab.modern != null) continue;
-            ResourceLocation id = tabId(tab.owner, tab.getLabel(), taken);
+            ResourceLocation id = tab.ownId != null && taken.add(tab.ownId) ? tab.ownId : tabId(tab.owner, tab.getLabel(), taken);
             event.register(Registries.CREATIVE_MODE_TAB, id, () -> {
                 CreativeModeTab.Builder b = CreativeModeTab.builder().title(tab.getDisplayName()).icon(tab::getIconItem)
                         .displayItems((params, output) -> {
-                            for (ItemStack stack : contents(tab)) output.accept(stack);
+                            List<ItemStack> listing = new ArrayList<>();
+                            for (ItemStack stack : contents(tab, listing)) output.accept(stack);
+                            org.kylebeep.legacyconnector.core.CreativeGaps.listed(id, listing);
                         });
-                if (tab.customBackground()) b.backgroundTexture(tab.getBackgroundImage());
-                if (!tab.showTitle()) b.hideTitle();
-                if (!tab.canScroll()) b.noScrollBar();
+                look(tab, b);
                 CreativeModeTab made = b.build();
                 tab.modern = made;
                 return made;
@@ -365,8 +367,44 @@ public final class Tabs1192 {
         registryDone = true;
     }
 
+    /** The panel as the tab's own methods describe it (Forge's getters, which a mod's tab overrides): search bar, image, title, scroll bar, colours. */
+    static void look(LegacyCreativeModeTab1192 tab, CreativeModeTab.Builder b) {
+        try {
+            if (tab.hasSearchBar()) b.withSearchBar(tab.getSearchbarWidth());
+            b.withSlotColor(tab.getSlotColor());
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("Creative tab {}: its search bar or slot colour is not used: {}", tab.getLabel(), e.toString());
+        }
+        org.kylebeep.legacyconnector.core.CreativeTabLook.apply(b, tab.getLabel(), new org.kylebeep.legacyconnector.core.CreativeTabLook.Look() {
+            @Override
+            public String background() {
+                return tab.getBackgroundImage().toString();
+            }
+
+            @Override
+            public boolean title() {
+                return tab.showTitle();
+            }
+
+            @Override
+            public boolean scrollBar() {
+                return tab.canScroll();
+            }
+
+            @Override
+            public int titleColor() {
+                return tab.getLabelColor();
+            }
+        });
+    }
+
     /** The stacks of a legacy tab: its {@code fillItemList}, one of each stack, count 1, as a 1.21.1 tab accepts them. */
     static List<ItemStack> contents(LegacyCreativeModeTab1192 tab) {
+        return contents(tab, null);
+    }
+
+    /** {@code listing} (or null) receives the same stacks with the empty ones the mod listed (a blank slot, see CreativeGaps). */
+    static List<ItemStack> contents(LegacyCreativeModeTab1192 tab, @Nullable List<ItemStack> listing) {
         NonNullList<ItemStack> list = NonNullList.create();
         try {
             tab.fillItemList(list);
@@ -376,9 +414,14 @@ public final class Tabs1192 {
         Set<ItemStack> seen = ItemStackLinkedSet.createTypeAndComponentsSet();
         List<ItemStack> out = new ArrayList<>();
         for (ItemStack s : list) {
-            if (s == null || s.isEmpty()) continue;
+            if (s == null || s.isEmpty()) {
+                if (listing != null) listing.add(ItemStack.EMPTY);
+                continue;
+            }
             ItemStack one = s.copyWithCount(1);
-            if (seen.add(one)) out.add(one);
+            if (!seen.add(one)) continue;
+            out.add(one);
+            if (listing != null) listing.add(one);
         }
         return out;
     }
@@ -425,7 +468,7 @@ public final class Tabs1192 {
         if (vanilla != null) putBackFills(event, vanilla);
     }
 
-    private static final Map<Class<?>, Optional<Method>> PUT_BACK_FILL = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, Optional<MethodHandle>> PUT_BACK_FILL = new ConcurrentHashMap<>();
 
     /**
      * Minecraft item classes whose 1.19.2 {@code fillItemCategory} the layer put back for legacy injections ({@code LegacyEnchantedBookFillMixin}): the
@@ -453,18 +496,18 @@ public final class Tabs1192 {
     }
 
     @Nullable
-    private static Method putBackFill(Class<?> c) {
+    private static MethodHandle putBackFill(Class<?> c) {
         return PUT_BACK_FILL.computeIfAbsent(c, k -> {
             for (Class<?> x = k; x != null && x != Item.class; x = x.getSuperclass()) {
                 if (!x.getName().startsWith("net.minecraft.")) continue;
-                for (Method m : x.getDeclaredMethods()) {
+                for (Method m : Declared.methods(x)) {
                     if (!m.getName().equals("fillItemCategory") || m.getParameterCount() != 2) continue;
                     Class<?>[] p = m.getParameterTypes();
                     if (!p[0].getName().equals(TAB) || p[1] != NonNullList.class) continue;
                     try {
                         m.setAccessible(true);
-                        return Optional.of(m);
-                    } catch (RuntimeException ex) {
+                        return Optional.of(MethodHandles.lookup().unreflect(m));
+                    } catch (IllegalAccessException | RuntimeException ex) {
                         return Optional.empty();
                     }
                 }

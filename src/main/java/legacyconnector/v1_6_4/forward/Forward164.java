@@ -85,6 +85,19 @@ public final class Forward164 {
         return legacyconnector.v1_7_10.net.minecraft.client.audio.SoundManager.INSTANCE;
     }
 
+    private static volatile boolean soundManagerReplaced;
+
+    /**
+     * {@code Minecraft.sndManager = ...}: 1.0 mods put a changed copy of the whole sound manager there, to add music of their own. Its engine is not there, so the layer's
+     * manager stays and keeps playing; only what the copy adds by itself is missing.
+     */
+    public static void setSndManager(legacyconnector.v1_7_10.net.minecraft.client.Minecraft mc, legacyconnector.v1_7_10.net.minecraft.client.audio.SoundManager manager) {
+        if (manager == null || manager == legacyconnector.v1_7_10.net.minecraft.client.audio.SoundManager.INSTANCE || soundManagerReplaced) return;
+        soundManagerReplaced = true;
+        org.slf4j.LoggerFactory.getLogger("LegacyConnector/Client").info("{} is not used as Minecraft's sound manager: the modern one plays the sounds, without what that copy adds",
+                manager.getClass().getName());
+    }
+
     private static legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation soundLocation(String name) {
         return new legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation(name == null ? "" : name);
     }
@@ -135,6 +148,15 @@ public final class Forward164 {
     /** 1.6.4 {@code GameSettings.soundVolume}: the master volume slider. */
     public static float soundVolume(legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings settings) {
         return settings.getSoundLevel(legacyconnector.v1_7_10.net.minecraft.client.audio.SoundCategory.MASTER);
+    }
+
+    /** 1.6.4 {@code GameSettings.fovSetting}: 0 for 70 degrees to 1 for 110. */
+    public static float fovSetting(legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings settings) {
+        return (legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings.mcc$get$fovSetting(settings) - 70.0F) / 40.0F;
+    }
+
+    public static void setFovSetting(legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings settings, float value) {
+        legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings.mcc$set$fovSetting(settings, 70.0F + value * 40.0F);
     }
 
     /** 1.6.4 {@code GameSettings.renderDistance}: 0 far (16 chunks), 1 normal (8), 2 short (4), 3 tiny (2). */
@@ -244,6 +266,11 @@ public final class Forward164 {
 
     public static legacyconnector.v1_7_10.net.minecraft.world.WorldServer worldServer(legacyconnector.v1_7_10.net.minecraft.world.World world) {
         return (legacyconnector.v1_7_10.net.minecraft.world.WorldServer) world;
+    }
+
+    /** 1.6.4 kept the difficulty as its number (0 peaceful to 3 hard); 1.7.10 as an enum. */
+    public static legacyconnector.v1_7_10.net.minecraft.world.EnumDifficulty difficulty(int id) {
+        return legacyconnector.v1_7_10.net.minecraft.world.EnumDifficulty.getDifficultyEnum(id);
     }
 
     /** 1.6.4 {@code new Achievement(id, name, ...)}: the stat id was derived from the name. */
@@ -462,6 +489,23 @@ public final class Forward164 {
     /** 1.6.4 {@code EntityFishHook.inTile}: the id of the block the bobber is stuck in (0 for none). */
     public static int fishHookInTile(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityFishHook hook) {
         return legacyconnector.v1_6_4.net.minecraft.util.Ids.blockId(hook.inTile);
+    }
+
+    /** 1.6.4 {@code EntityArrow.inTile}: the id of the block the arrow sticks in (0 for none). */
+    public static int arrowInTile(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow arrow) {
+        legacyconnector.v1_7_10.net.minecraft.block.Block block = arrow.mcc$inTile();
+        return block == null ? 0 : legacyconnector.v1_6_4.net.minecraft.util.Ids.blockId(block);
+    }
+
+    /** 1.6.4 {@code arrow.inTile = id}. */
+    public static void setArrowInTile(legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow arrow, int id) {
+        arrow.mcc$inTile(legacyconnector.v1_6_4.net.minecraft.util.Ids.blockOrAir(id));
+    }
+
+    /** 1.4.7 to 1.6.4 {@code ItemSeeds.blockType}: the id of the crop the seeds plant. */
+    public static int seedsBlockType(legacyconnector.v1_7_10.net.minecraft.item.ItemSeeds seeds) {
+        legacyconnector.v1_7_10.net.minecraft.block.Block crop = seeds.mcc$crop();
+        return crop == null ? 0 : legacyconnector.v1_6_4.net.minecraft.util.Ids.blockId(crop);
     }
 
     /** 1.6.4 {@code TileEntityPiston.getStoredBlockID()}: the id of the block the piston moves. */

@@ -40,7 +40,7 @@ public final class VanillaGeometry1122 {
         var p = pos == null ? net.minecraft.core.BlockPos.ZERO : new net.minecraft.core.BlockPos(pos.getX(), pos.getY(), pos.getZ());
         if (world instanceof legacyconnector.v1_12_2.net.minecraft.world.World w && pos != null) {
             var access = w.mcc$access();
-            if (access != null) {
+            if (access != null && !org.kylebeep.legacyconnector.core.worldgen.RegionChunks.outOfReach(access, p.getX(), p.getZ())) {
                 try {
                     BlockState there = access.getBlockState(p);
                     // the world's own state when it is this one (its connections, its power), else the flattened one there

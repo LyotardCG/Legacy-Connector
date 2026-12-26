@@ -75,18 +75,15 @@ public final class Round10Compat {
     // ---- PathType.getDanger -------------------------------------------------------------------------------------------------------------------
 
     /**
-     * {@code BlockPathTypes.getDanger()} (Forge): the type a path finder treats as "dangerous to stand next to", null for a safe one. APPROXIMATION: derived
-     * from the 1.21.1 constants (the danger variant of fire, powder snow, trapdoor and other damaging types; a type already a danger or damage type answers
-     * itself), because 1.21.1 keeps no such link.
+     * {@code BlockPathTypes.getDanger()}: Forge's own table (its patch of 1.17.1 to 1.20.1; the cactus types of 1.17.1 to 1.19.2 are the "other" ones here).
+     * Lava answers the damage of fire, and what is not listed answers null.
      */
     public static net.minecraft.world.level.pathfinder.PathType pathDanger(net.minecraft.world.level.pathfinder.PathType type) {
         if (type == null) return null;
         return switch (type) {
-            case LAVA, DAMAGE_FIRE -> net.minecraft.world.level.pathfinder.PathType.DANGER_FIRE;
-            case DAMAGE_OTHER, DAMAGE_CAUTIOUS -> net.minecraft.world.level.pathfinder.PathType.DANGER_OTHER;
-            case POWDER_SNOW -> net.minecraft.world.level.pathfinder.PathType.DANGER_POWDER_SNOW;
-            case TRAPDOOR -> net.minecraft.world.level.pathfinder.PathType.DANGER_TRAPDOOR;
-            case DANGER_FIRE, DANGER_OTHER, DANGER_POWDER_SNOW, DANGER_TRAPDOOR -> type;
+            case DAMAGE_FIRE, DANGER_FIRE -> net.minecraft.world.level.pathfinder.PathType.DANGER_FIRE;
+            case DAMAGE_OTHER, DANGER_OTHER -> net.minecraft.world.level.pathfinder.PathType.DANGER_OTHER;
+            case LAVA -> net.minecraft.world.level.pathfinder.PathType.DAMAGE_FIRE;
             default -> null;
         };
     }
@@ -268,8 +265,10 @@ public final class Round10Compat {
                 net.minecraft.world.inventory.InventoryMenu.EMPTY_ARMOR_SLOT_HELMET};
     }
 
-    /** {@code ProjectileUtil.getMobArrow(shooter, arrow, velocity)}: 1.21.1 also passes the weapon (none here). */
+    /** {@code ProjectileUtil.getMobArrow(shooter, arrow, velocity)}: 1.21.1 takes the enchantments from the weapon it is given (none here), 1.20.1 from the shooter. */
     public static net.minecraft.world.entity.projectile.AbstractArrow mobArrow(net.minecraft.world.entity.LivingEntity shooter, net.minecraft.world.item.ItemStack arrow, float velocity) {
-        return net.minecraft.world.entity.projectile.ProjectileUtil.getMobArrow(shooter, arrow, velocity, null);
+        net.minecraft.world.entity.projectile.AbstractArrow made = net.minecraft.world.entity.projectile.ProjectileUtil.getMobArrow(shooter, arrow, velocity, null);
+        Round16Compat.shootersEnchantments(made, shooter);
+        return made;
     }
 }

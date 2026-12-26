@@ -44,7 +44,7 @@ public final class Skulls1165 {
             SkullBlock.Type type = skull.getType();
             if (type == null || type instanceof SkullBlock.Types || done.contains(type)) continue;
             ResourceLocation id = BuiltInRegistries.BLOCK.getKey(block);
-            if (!"1.16.5".equals(Forge1201Runtime.sourceVersion(id.getNamespace()))) continue;
+            if (!Forge1201Runtime.upTo1165(id.getNamespace())) continue;
             done.add(type);
             LEGACY_TYPES.add(type);
             event.registerSkullModel(type, new SkullModel(event.getEntityModelSet().bakeLayer(ModelLayers.PLAYER_HEAD)));

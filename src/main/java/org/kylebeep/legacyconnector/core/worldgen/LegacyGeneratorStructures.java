@@ -39,9 +39,9 @@ import org.slf4j.LoggerFactory;
  * huts: written block by block from an {@code IWorldGenerator}) locatable with {@code /locate structure}, without changing generation.
  *
  * <p>Every legacy generator with a placed feature of its own ({@link LegacyGenerators}) gets a modern structure
- * {@code <mod>:legacy/<name>} ({@link LegacyGeneratorStructure}; the name is the generator's class without {@code _generator}, e.g.
- * {@code chromaticraft:legacy/pylon}; a mod's single world generator is {@code <mod>:legacy/structures}), with a structure set and the
- * biome tag {@code <mod>:has_structure/legacy/<name>} (the overworld, the Nether and the End). The game never lays out a start of it.
+ * {@code <mod>:<name>} ({@link LegacyGeneratorStructure}; the name is the generator's class without {@code _generator}, e.g.
+ * {@code chromaticraft:pylon}; a mod's single world generator is {@code <mod>:structures}), with a structure set and the
+ * biome tag {@code <mod>:has_structure/<name>} (the overworld, the Nether and the End). The game never lays out a start of it.
  * Instead, each run of the generator in a chunk's decoration is observed: the writes the legacy world makes ({@link #observeWrite}, from
  * {@link InPlaceStructureGuard#allowWrite}). When the run built a structure ({@value #BUILD_MIN_DEFAULT} or more blocks into air, water
  * or plants, of which at least {@value #MADE_MIN_DEFAULT} are not natural: not ground, ores, logs, leaves, plants or fluids, or block
@@ -106,15 +106,19 @@ public final class LegacyGeneratorStructures {
         if (LegacyGeneratorStructure.TYPE == null) return;
         boolean on = LegacyConfig.structuresLocatable();
         List<String> ids = new ArrayList<>();
+        Map<ResourceLocation, String> all = new java.util.LinkedHashMap<>();
         synchronized (STRUCTURES) {
             for (ResourceLocation feature : features) {
                 ResourceLocation id = STRUCTURES.computeIfAbsent(feature, LegacyGeneratorStructures::newId);
-                write(id, feature.toString(), on, out);
+                all.put(id, feature.toString());
                 ids.add(id.toString());
             }
         }
         // the structure classes inside the generators, each a structure of its own (LegacyStructureClasses)
-        LegacyStructureClasses.contribute(LegacyGeneratorStructures::taken, (id, generator) -> write(id, generator, on, out));
+        LegacyStructureClasses.contribute(LegacyGeneratorStructures::taken, all::put);
+        Map<ResourceLocation, ResourceLocation> buildings = LegacyStructureNames.buildings(all.keySet(), LegacyGeneratorStructures::ofTheGamesOwn);
+        all.forEach((id, generator) -> write(id, buildings.get(id), generator, on, out));
+        LegacyStructureNames.tags(buildings, out);
         if (on && !ids.isEmpty() && !announced) {
             announced = true;
             LOG.info("{} legacy world generator(s) are locatable structures (recorded where they build): {}", ids.size(), String.join(", ", ids));
@@ -134,24 +138,24 @@ public final class LegacyGeneratorStructures {
         String name = base.replaceAll("(_world)?_gen(erator)?$", "").replaceAll("^world_gen(erator)?_", "");
         if (name.startsWith(ns + "_")) name = name.substring(ns.length() + 1);
         if (name.isEmpty() || name.equals(ns) || name.equals("world") || name.equals("gen") || name.equals("generator")) name = "structures";
-        String path = "legacy/" + name + suffix;
-        ResourceLocation id = ResourceLocation.tryBuild(ns, path);
-        if (id == null) id = new ResourceLocation("legacyconnector", "legacy/generator");
-        String p = id.getPath();
-        for (int n = 2; taken(id); n++) id = id.withPath(p + "_" + n);
-        return id;
+        ResourceLocation id = LegacyStructureNames.id(ns, name + suffix, name + suffix, LegacyGeneratorStructures::taken);
+        return id != null ? id : LegacyStructureNames.id("legacyconnector", "generator", "generator", LegacyGeneratorStructures::taken);
     }
 
     /** An id already used by another generator, or by a legacy MapGenStructure made modern (LegacyStructureRegistry). */
     private static boolean taken(ResourceLocation id) {
-        if (STRUCTURES.containsValue(id)) return true;
+        return STRUCTURES.containsValue(id) || ofTheGamesOwn(id);
+    }
+
+    /** The id of a legacy MapGenStructure made modern: the game starts that one itself. */
+    private static boolean ofTheGamesOwn(ResourceLocation id) {
         for (LegacyStructureSource s : LegacyStructureRegistry.sources()) if (id.equals(s.id())) return true;
         return false;
     }
 
-    private static void write(ResourceLocation id, String generator, boolean on, Map<String, Supplier<byte[]>> out) {
+    private static void write(ResourceLocation id, ResourceLocation building, String generator, boolean on, Map<String, Supplier<byte[]>> out) {
         String ns = id.getNamespace(), path = id.getPath();
-        String tag = ns + ":has_structure/" + path;
+        ResourceLocation tag = LegacyStructureNames.biomes(building);
 
         JsonObject structure = new JsonObject();
         structure.addProperty("type", "legacyconnector:legacy_generator_structure");
@@ -193,7 +197,7 @@ public final class LegacyGeneratorStructures {
             values.add(optional("#minecraft:is_end"));
         }
         biomes.add("values", values);
-        put(out, "data/" + ns + "/tags/worldgen/biome/has_structure/" + path + ".json", biomes);
+        put(out, "data/" + ns + "/tags/worldgen/biome/" + tag.getPath() + ".json", biomes);
     }
 
     private static JsonObject optional(String id) {
@@ -381,6 +385,7 @@ public final class LegacyGeneratorStructures {
         ServerLevel level = region.getLevel();
         // the structure class that built it, if it has an id, else the generator's own
         ResourceLocation id = o.sub != null ? o.sub : o.structure;
+        if (ofTheGamesOwn(id)) return; // the game keeps that start itself
         if (!LegacyStructureRegistry.generatesIn(level, id)) return; // no such set here (superflat, a mod dimension)
         Structure structure = region.registryAccess().registry(Registries.STRUCTURE).map(r -> r.get(id)).orElse(null);
         if (structure == null) return;

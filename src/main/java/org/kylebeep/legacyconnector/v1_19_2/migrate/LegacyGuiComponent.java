@@ -24,7 +24,7 @@ public abstract class LegacyGuiComponent {
     public static final ResourceLocation GUI_ICONS_LOCATION = ResourceLocation.withDefaultNamespace("textures/gui/icons.png");
 
     /** The z level of this object's {@code blit} calls (1.19.2 {@code GuiComponent.blitOffset}). */
-    int blitOffset;
+    public int blitOffset;
 
     public LegacyGuiComponent() {}
 

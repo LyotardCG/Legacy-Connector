@@ -11,6 +11,9 @@ public class WorldGenSavannaTree extends WorldGenAbstractTree {
 
     @Override
     public boolean generate(World world, Random random, int x, int y, int z) {
-        return ModernFeature.tree(world, "acacia", random, x, y, z);
+        return ModernFeature.tree(world, "acacia", random, x, y, z, r -> {
+            r.nextInt(3);
+            r.nextInt(3);
+        });
     }
 }

@@ -33,8 +33,10 @@ public final class SecondView1710 {
         var camera = mc.getCameraEntity();
         if (camera == null) camera = mc.player;
         if (camera == null) return false;
-        BoundGlTarget target = BoundGlTarget.current();
+        com.mojang.blaze3d.pipeline.RenderTarget target = BoundGlTarget.current();
+        // a mod that wrote a picture's size draws into a corner of the game's own framebuffer and copies it out
+        if (target == null && org.kylebeep.legacyconnector.client.LegacyDisplaySize.written()) target = mc.getMainRenderTarget();
         if (target == null) return false;
-        return SecondWorldView.renderWorld(camera, partialTicks, target);
+        return org.kylebeep.legacyconnector.client.LegacyDisplaySize.renderWorld(camera, partialTicks, target, null);
     }
 }

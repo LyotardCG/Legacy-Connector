@@ -143,9 +143,9 @@ public final class Blocks1165 {
         }
     }
 
-    /** {@code block.spawnAfterBreak(state, level, pos, tool)}: 1.19 added whether experience drops (yes, as before); the state reaches the block's own. */
+    /** {@code block.spawnAfterBreak(state, level, pos, tool)}: 1.19 added whether experience drops (yes, as before). */
     public static void spawnAfterBreak(Block block, BlockState state, net.minecraft.server.level.ServerLevel level, BlockPos pos, ItemStack tool) {
-        state.spawnAfterBreak(level, pos, tool, true);
+        org.kylebeep.legacyconnector.v1_20_1.migrate.BlockCalls1201.spawnAfterBreak(block, state, level, pos, tool, true);
     }
 
     /** The experience flag {@code super.spawnAfterBreak(...)} gains (1.19): experience drops, as in 1.16. */
@@ -175,5 +175,11 @@ public final class Blocks1165 {
     /** {@code block.isPossibleToRespawnInThis()}: 1.20 asks with a state. */
     public static boolean isPossibleToRespawnInThis(Block block) {
         return block.isPossibleToRespawnInThis(block.defaultBlockState());
+    }
+
+    /** {@code super.isPossibleToRespawnInThis()}: the game's own rule, not the override that calls it. */
+    public static boolean superPossibleToRespawnInThis(Block block) {
+        var state = block.defaultBlockState();
+        return !state.isSolid() && !state.liquid();
     }
 }

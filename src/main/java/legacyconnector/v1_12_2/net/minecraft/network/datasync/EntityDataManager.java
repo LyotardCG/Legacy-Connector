@@ -122,8 +122,20 @@ public class EntityDataManager {
     }
 
     public synchronized <T> void setDirty(DataParameter<T> key) {
+        if (key instanceof org.kylebeep.legacyconnector.v1_12_2.entity.VanillaDataKey1122<T> v && v.handles(entity)) {
+            if (entity instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem item) item.mcc$resend();
+            return;
+        }
         getEntry(key).setDirty(true);
         dirty = true;
+    }
+
+    /** Removes the value kept here for {@code key} and returns it (null when there is none): the modern entity holds it from now on. */
+    @SuppressWarnings("unchecked")
+    public synchronized <T> T mcc$take(DataParameter<T> key) {
+        DataEntry<?> e = entries.remove(key.getId());
+        empty = entries.isEmpty();
+        return e == null ? null : (T) e.getValue();
     }
 
     public boolean isDirty() {
@@ -147,6 +159,18 @@ public class EntityDataManager {
             }
         }
         dirty = false;
+        return out;
+    }
+
+    /** The changed entries like {@link #getDirty}, but their marks stay. */
+    public synchronized List<DataEntry<?>> mcc$peekDirty() {
+        if (!dirty) return null;
+        List<DataEntry<?>> out = null;
+        for (DataEntry<?> e : entries.values()) {
+            if (!e.isDirty()) continue;
+            if (out == null) out = new ArrayList<>();
+            out.add(e.copy());
+        }
         return out;
     }
 
@@ -208,6 +232,23 @@ public class EntityDataManager {
     public synchronized void setClean() {
         dirty = false;
         for (DataEntry<?> e : entries.values()) e.setDirty(false);
+    }
+
+    /** The entry of a key itself (1.8's watched objects are these). */
+    public synchronized <T> DataEntry<T> mcc$entry(DataParameter<T> key) {
+        return getEntry(key);
+    }
+
+    /** 1.8: nothing counts as changed until the next change; the marks of the entries stay. */
+    public synchronized void mcc$forget() {
+        dirty = false;
+    }
+
+    /** Dirty only while an entry is (after marks were taken away one by one). */
+    public synchronized void mcc$settle() {
+        boolean any = false;
+        for (DataEntry<?> e : entries.values()) any |= e.isDirty();
+        dirty = any;
     }
 
     private boolean mcc$received;

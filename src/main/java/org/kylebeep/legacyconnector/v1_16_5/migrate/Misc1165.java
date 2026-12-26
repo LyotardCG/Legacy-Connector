@@ -102,13 +102,18 @@ public final class Misc1165 {
         inventory.player.containerMenu.setCarried(stack);
     }
 
-    /** Forge 36 {@code isAir(world, pos)}: 1.17 decides air by the block's properties only. */
+    /** Forge 28 to 36 {@code isAir(world, pos)}: whether the material is air, which a mod's light block may be without being air to the chunk ({@code isAir()}). */
     public static boolean isAir(BlockState state, BlockGetter level, BlockPos pos) {
-        return state.isAir();
+        return state.isAir() || org.kylebeep.legacyconnector.v1_19_2.migrate.Materials1192.given(state) == org.kylebeep.legacyconnector.v1_19_2.migrate.LegacyMaterial1192.AIR;
     }
 
     public static boolean isAir(Block block, BlockState state, BlockGetter level, BlockPos pos) {
-        return state.isAir();
+        return isAir(state, level, pos);
+    }
+
+    /** {@code LevelReader.isEmptyBlock(pos)}, which Forge 28 to 36 patched to ask {@code isAir(world, pos)}. The game's own calls ask 1.21.1's. */
+    public static boolean isEmptyBlock(net.minecraft.world.level.LevelReader level, BlockPos pos) {
+        return level.isEmptyBlock(pos) || isAir(level.getBlockState(pos), level, pos);
     }
 
     /** 1.16 {@code Slot.onTake} answered the stack it was given; 1.17's returns nothing. */
@@ -124,17 +129,8 @@ public final class Misc1165 {
 
     /** {@code block.hasTileEntity(state)}: the block's own override when a legacy class declares one. */
     public static boolean hasTileEntity(Block block, BlockState state) {
-        java.lang.reflect.Method m = Harvest1165.override(block.getClass(), "hasTileEntity", BlockState.class);
-        if (m == null) return baseHasTileEntity(block, state);
-        try {
-            return (Boolean) m.invoke(block, state);
-        } catch (java.lang.reflect.InvocationTargetException e) {
-            if (e.getCause() instanceof RuntimeException r) throw r;
-            if (e.getCause() instanceof Error r) throw r;
-            throw new IllegalStateException(e.getCause());
-        } catch (IllegalAccessException e) {
-            throw new IllegalStateException(e);
-        }
+        java.lang.invoke.MethodHandle m = Harvest1165.override(block.getClass(), "hasTileEntity", boolean.class, BlockState.class);
+        return m != null ? (Boolean) Harvest1165.invoke(m, block, state) : baseHasTileEntity(block, state);
     }
 
     /** 1.16 {@code Entity.hasPassenger(Class)}: 1.17+ replaced it with {@code hasPassenger(Predicate)}. */
@@ -206,6 +202,11 @@ public final class Misc1165 {
     /** {@code LivingEntity.knockback(float, double, double)}: the strength is a double since 1.17. */
     public static void knockback(LivingEntity entity, float strength, double x, double z) {
         entity.knockback(strength, x, z);
+    }
+
+    /** The strength a 1.16 {@code knockback} override gets. */
+    public static float strength(double strength) {
+        return (float) strength;
     }
 
     /** {@code ForgeHooks.getBurnTime(stack)}: Forge 37 added the recipe type; null is "any furnace". */
@@ -284,9 +285,17 @@ public final class Misc1165 {
         return item.getBarColor(stack);
     }
 
-    /** {@code super.getRGBDurabilityForDisplay(stack)}: Forge 36's default, green to red by the damage share. */
+    /** {@code super.getRGBDurabilityForDisplay(stack)}: Forge 36's default, green to red by the item's own getDurabilityForDisplay (now its bar width). */
     public static int getRGBDurabilityForDisplayDefault(Item item, ItemStack stack) {
-        return Mth.hsvToRgb(Math.max(0.0F, (float) (1.0 - getDurabilityForDisplayDefault(item, stack))) / 3.0F, 1.0F, 1.0F);
+        return Mth.hsvToRgb(Mth.clamp((float) (1.0 - getDurabilityForDisplay(item, stack)), 0.0F, 1.0F) / 3.0F, 1.0F, 1.0F);
+    }
+
+    /**
+     * {@code getBarColor} of an item that overrides getDurabilityForDisplay but no colour: Forge 36 coloured the bar from that value, 1.21.1 colours it from
+     * the damage, which an item that shows a charge does not have (its bar was red at any charge).
+     */
+    public static int barColor(Object item, ItemStack stack) {
+        return getRGBDurabilityForDisplayDefault((Item) item, stack);
     }
 
     /**
@@ -409,13 +418,12 @@ public final class Misc1165 {
      * own path without it ({@link org.kylebeep.legacyconnector.compat.optionalapi.OptionalApiProbe}).
      */
     public static boolean modListIsLoaded(net.neoforged.fml.ModList list, String modId) {
-        return org.kylebeep.legacyconnector.compat.optionalapi.OptionalApiProbe.compatible(list, modId)
-                && legacyconnector.v1_20_1.ForgeApiTail1201.modListIsLoaded(list, modId);
+        return EarlyMods1165.modListIsLoaded(list, modId);
     }
 
     /** {@code ModList.getModFileById(id)}: Forge 36 typed the answer as the implementation class, which NeoForge's is. */
     public static net.neoforged.fml.loading.moddiscovery.ModFileInfo modFileById(net.neoforged.fml.ModList list, String modId) {
-        return (net.neoforged.fml.loading.moddiscovery.ModFileInfo) legacyconnector.v1_20_1.ForgeApiTail1201.modListFileById(list, modId);
+        return EarlyMods1165.modFileById(list, modId);
     }
 
     /**
@@ -429,7 +437,7 @@ public final class Misc1165 {
 
     /** Forge 36's {@code ModFile.findResource(path)}: one slash-separated path; Forge 37 takes the path's segments ({@code findResource(String...)}). */
     public static java.nio.file.Path modFileFindResource(net.neoforged.fml.loading.moddiscovery.ModFile file, String path) {
-        return file.findResource(path.split("/"));
+        return EarlyMods1165.modFileFindResource(file, path);
     }
 
     /** {@code IForgeItem.getFontRenderer(stack)}: Forge 36's default, no font of the item's own (callers then use the game's). */
@@ -464,6 +472,17 @@ public final class Misc1165 {
     /** {@code new BoundingBox()} (1.16's {@code MutableBoundingBox()}, gone since 1.17): every coordinate 0, as the empty constructor left it. */
     public static net.minecraft.world.level.levelgen.structure.BoundingBox emptyBox() {
         return new net.minecraft.world.level.levelgen.structure.BoundingBox(0, 0, 0, 0, 0, 0);
+    }
+
+    /**
+     * {@code BoundingBox.getUnknownBox()} (1.16): the box around nothing, which grows with the first box it is expanded by. 1.21.1's constructor puts its
+     * corners in order, which would make it the box around everything.
+     */
+    public static net.minecraft.world.level.levelgen.structure.BoundingBox unknownBox() {
+        net.minecraft.world.level.levelgen.structure.BoundingBox box = emptyBox();
+        box.minX = box.minY = box.minZ = Integer.MAX_VALUE;
+        box.maxX = box.maxY = box.maxZ = Integer.MIN_VALUE;
+        return box;
     }
 
     /** {@code new BoundingBox(a, b)} (1.16): the box spanning both corners. */
@@ -601,9 +620,10 @@ public final class Misc1165 {
         return new java.util.ArrayList<>((java.util.List<Entity>) level.getEntities(test, (java.util.function.Predicate) predicate));
     }
 
-    /** {@code chunkSource.isEntityTickingChunk(pos)}: a server chunk that ticks; a client one always did. */
+    /** {@code chunkSource.isEntityTickingChunk(pos)}: a server chunk that ticks; a client one always did. One being saved that stays counts as ticking. */
     public static boolean isEntityTickingChunk(net.minecraft.world.level.chunk.ChunkSource source, ChunkPos pos) {
-        return !(source instanceof net.minecraft.server.level.ServerChunkCache cache) || cache.isPositionTicking(pos.toLong());
+        return !(source instanceof net.minecraft.server.level.ServerChunkCache cache) || cache.isPositionTicking(pos.toLong())
+                || org.kylebeep.legacyconnector.core.UnchangedChunkSaves.savedAndStays(source, pos);
     }
 
     // ---- batch 7 ------------------------------------------------------------------------------------------------------------------------------
@@ -759,6 +779,7 @@ public final class Misc1165 {
 
     /** Forge 36 {@code AddReloadListenerEvent.getDataPackRegistries()}. */
     public static ServerResources1165 serverResources(net.neoforged.neoforge.event.AddReloadListenerEvent event) {
+        ReloadOrder1165.posting(event);
         return ServerResources1165.current(event.getServerResources(), null);
     }
 
@@ -826,17 +847,6 @@ public final class Misc1165 {
 
     // ---- batch 10: found by the first 1.16.5 server run
 
-    /** 1.16's tree builder {@code heightmap(type)} and {@code maxWaterDepth(n)}: 1.17 trees have neither (dropped; the builder goes on). */
-    public static net.minecraft.world.level.levelgen.feature.configurations.TreeConfiguration.TreeConfigurationBuilder treeSettingDropped(
-            net.minecraft.world.level.levelgen.feature.configurations.TreeConfiguration.TreeConfigurationBuilder builder, Object ignored) {
-        return builder;
-    }
-
-    public static net.minecraft.world.level.levelgen.feature.configurations.TreeConfiguration.TreeConfigurationBuilder treeSettingDropped(
-            net.minecraft.world.level.levelgen.feature.configurations.TreeConfiguration.TreeConfigurationBuilder builder, int ignored) {
-        return builder;
-    }
-
     /** Forge 36 {@code FMLHandshakeHandler.biConsumerFor(ThreeConsumer)}: the handler's consumer of a login message. */
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static java.util.function.BiConsumer handshake(ThreeConsumer1165 consumer) {
@@ -867,7 +877,7 @@ public final class Misc1165 {
 
     /** Forge 36's {@code DyeColor.getTag()} (the item tag of the dye, {@code forge:dyes/<color>}): NeoForge's dye tag of that colour. */
     public static org.kylebeep.legacyconnector.v1_17_1.migrate.Tag1171.Named<Item> dyeTag(DyeColor color) {
-        return new org.kylebeep.legacyconnector.v1_17_1.migrate.NamedTag1171<>(color.getTag());
+        return org.kylebeep.legacyconnector.v1_17_1.migrate.NamedTag1171.of(color.getTag());
     }
 
     /** 1.16 {@code new ResourceLocation(String[] parts)} (a subclass's super call): an empty namespace is {@code minecraft}. */
@@ -1115,4 +1125,24 @@ public final class Misc1165 {
     public static net.minecraft.world.entity.EntityDimensions dimensionsForge(net.minecraft.world.entity.Entity entity, net.minecraft.world.entity.Pose pose) {
         return entity.getDimensions(pose);
     }
+
+    /** 1.16's {@code FishingBobberEntity.bringInHookedEntity()} (later {@code pullEntity(entity)}): pulls the hooked entity towards the angler. */
+    public static void bringInHookedEntity(net.minecraft.world.entity.projectile.FishingHook hook) {
+        net.minecraft.world.entity.Entity hooked = hook.getHookedIn();
+        if (hooked != null) hook.pullEntity(hooked);
+    }
+
+    /** {@code new CommandFunction(id, entries)} up to 1.16.5: each entry of the mod is one action; the queue of further steps is the game's own now. */
+    public static net.minecraft.commands.functions.CommandFunction<net.minecraft.commands.CommandSourceStack> commandFunction(
+            net.minecraft.resources.ResourceLocation id, FunctionEntry1165[] entries) {
+        java.util.List<net.minecraft.commands.execution.UnboundEntryAction<net.minecraft.commands.CommandSourceStack>> actions = new java.util.ArrayList<>();
+        for (FunctionEntry1165 entry : entries) {
+            actions.add((source, context, frame) -> entry.execute(source.getServer().getFunctions(), source, new java.util.ArrayDeque<>(), context.forkLimit()));
+        }
+        return new net.minecraft.commands.functions.PlainTextFunction<>(id, actions);
+    }
+
+    /** Forge's {@code block.beginLeaveDecay(state, level, pos)}: nothing but for leaves, which 1.13 and later tell by their neighbours. */
+    public static void beginLeaveDecay(net.minecraft.world.level.block.Block block, net.minecraft.world.level.block.state.BlockState state,
+            net.minecraft.world.level.LevelReader level, net.minecraft.core.BlockPos pos) {}
 }

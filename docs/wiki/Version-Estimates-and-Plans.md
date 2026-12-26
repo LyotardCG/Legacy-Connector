@@ -5,9 +5,14 @@ Estimates, corpus measurements and planning pages per legacy version and host ve
 | Page | What |
 |---|---|
 | [Legacy 1.20.1 estimate](Legacy-1.20.1-Estimate.md) | Effort, approach options and risks for supporting 1.20.1 Forge (and Sinytra) mods |
+| [Fabric 1.20.1 estimate](Fabric-1.20.1-Estimate.md) | Which Fabric mods of 1.20.1 to 1.16.5 no other build covers, and what they need of Fabric API, libraries and Minecraft |
+| [Fabric 1.19.2 design and state](Fabric-1.19.2-Estimate.md) | How a Fabric 1.19.2 mod takes the 1.19.2 stage and the Fabric 1.20.1 lane, names, Fabric API differences, offline results |
+| [Fabric 1.18.2 design and state](Fabric-1.18.2.md) | What a Fabric 1.18.2 mod adds to that, the measured Fabric API delta, libraries |
+| [Fabric 1.16.5 design and state](Fabric-1.16.5.md) | The same for Fabric 1.16.5: what its mods use of the old Fabric API, what stays open and for how many mods |
 | [Legacy 1.20.1 ATM 9 run](Legacy-1.20.1-ATM9-Run.md) | Offline link probe of the 506-jar All the Mods 9 pack (2026-11-07): counts, top blockers, abandoned versus native |
+| [Legacy 1.20.1 ATM 9 targets](Legacy-1.20.1-ATM9-Targets.md) | The pack's mods without an official NeoForge 1.21.1 build, by exact version, with what they need |
 | [Legacy 1.20.1 failure classes](Legacy-1.20.1-Failure-Classes.md) | Why the 231 failing ATM 9 jars fail: native builds, soft links, dependency APIs, a fairer rating, next tasks |
-| [Legacy 1.20.1 preflight analyzer](Legacy-1.20.1-Preflight-Analyzer.md) | Offline preflight analyzer for Forge 1.20.1 jars: report schema, slices, validation checkpoints |
+| [Legacy 1.20.1 preflight analyzer](Legacy-1.20.1-Preflight-Analyzer.md) | Offline preflight analyzer for Forge 1.20.1 jars: what is tested, what still needs a real jar, what is not its job; the diary of November 2026 |
 | [Legacy 1.20.1 client events](Legacy-1.20.1-Client-Events.md) | Every Forge 47 client event against NeoForge 1.21.1: mapping, member changes, open items |
 | [Legacy 1.20.1 fork porting notes](Legacy-1.20.1-Fork-Porting-Notes.md) | A contributor's independent 1.20.1 pipeline notes: scoped adapters, verifiers, pilot results |
 | [Legacy 1.20.1 corpus](Legacy-1.20.1-Corpus.md) | Measured gap report of 140 real Forge 1.20.1 jars (72 abandoned content mods): ranked unresolved symbols, mixins, cheap/medium/heavy, order of work |

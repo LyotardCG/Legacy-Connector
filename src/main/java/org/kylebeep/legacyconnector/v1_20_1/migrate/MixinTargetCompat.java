@@ -43,6 +43,16 @@ public final class MixinTargetCompat {
         return (argb >>> 24) / 255.0F;
     }
 
+    /** {@code renderHeart}'s {@code yOffset}, the texture row: 1.20.1 drew hardcore hearts 5 rows of 9 pixels below the others. */
+    public static int heartRow(boolean hardcore) {
+        return hardcore ? 45 : 0;
+    }
+
+    /** {@code setTame}'s argument, read back from the animal once it is set. */
+    public static boolean isTame(Object animal) {
+        return animal instanceof net.minecraft.world.entity.TamableAnimal t && t.isTame();
+    }
+
     /** The packed colour with a channel a mixin replaced ({@code rewrap} rows); unchanged while the channel's float is the one it was read as. */
     public static int withRed(int argb, float red) {
         return red == colorRed(argb) ? argb : argb & 0xFF00FFFF | channel(red) << 16;
@@ -187,6 +197,63 @@ public final class MixinTargetCompat {
         return new java.util.HashSet<>();
     }
 
+    /**
+     * {@code Operation} of 1.20.1's {@code model.renderToBuffer(pose, buffer, light, overlay, red, green, blue, alpha)} over the wrapped call with one packed
+     * colour; {@code argb}: the colour the game draws with, kept for every channel the handler passes back unchanged.
+     */
+    public static com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> modelDraw(com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original, int argb) {
+        return args -> original.call(args[0], args[1], args[2], args[3], args[4],
+                withAlpha(withBlue(withGreen(withRed(argb, (Float) args[5]), (Float) args[6]), (Float) args[7]), (Float) args[8]));
+    }
+
+    /** {@code Operation} of 1.19.4's {@code input.tick(slow)} over the wrapped {@code tick(slow, sneakingSpeed)}. */
+    public static com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> inputTick(com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original, float sneakingSpeed) {
+        return args -> original.call(args[0], args[1], sneakingSpeed);
+    }
+
+    /** The stack a 1.20.1 {@code addEatEffect(stack, level, entity)} hook got: what the entity is eating (1.21.1 hands over its food values alone). */
+    public static net.minecraft.world.item.ItemStack eatenStack(Object entity) {
+        return entity instanceof net.minecraft.world.entity.LivingEntity e ? e.getUseItem() : net.minecraft.world.item.ItemStack.EMPTY;
+    }
+
+    public static net.minecraft.world.level.Level levelOf(Object entity) {
+        return ((net.minecraft.world.entity.Entity) entity).level();
+    }
+
+    public static net.minecraft.world.entity.LivingEntity living(Object entity) {
+        return (net.minecraft.world.entity.LivingEntity) entity;
+    }
+
+    /** The empty bottle 1.20.1's {@code PotionUtils.setPotion(stack, potion)} filled where 1.21.1 calls {@code PotionContents.createItemStack(item, potion)}. */
+    public static net.minecraft.world.item.ItemStack stackOf(net.minecraft.world.item.Item item) {
+        return new net.minecraft.world.item.ItemStack(item);
+    }
+
+    public static net.minecraft.world.item.alchemy.Potion potionOf(net.minecraft.core.Holder<net.minecraft.world.item.alchemy.Potion> potion) {
+        return potion.value();
+    }
+
+    /** {@code Operation} of 1.20.1's {@code setPotion(stack, potion)}: fills the stack the handler passes, as the old call did (the new one makes its own). */
+    public static com.llamalad7.mixinextras.injector.wrapoperation.Operation<net.minecraft.world.item.ItemStack> setPotion(com.llamalad7.mixinextras.injector.wrapoperation.Operation<net.minecraft.world.item.ItemStack> original) {
+        return args -> {
+            net.minecraft.world.item.ItemStack stack = (net.minecraft.world.item.ItemStack) args[0];
+            net.minecraft.world.item.ItemStack made = original.call(stack.getItem(), net.minecraft.core.registries.BuiltInRegistries.POTION.wrapAsHolder((net.minecraft.world.item.alchemy.Potion) args[1]));
+            stack.set(net.minecraft.core.component.DataComponents.POTION_CONTENTS, made.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS));
+            return stack;
+        };
+    }
+
+    /** The loot a 1.18.2 {@code modifyLoot} hook took as a plain list: the same list, so what the hook adds or removes counts. */
+    public static java.util.List<?> lootList(it.unimi.dsi.fastutil.objects.ObjectArrayList<?> loot) {
+        return loot;
+    }
+
+    /** The loot a hook answered instead, as the {@code ObjectArrayList} 1.21.1 answers. */
+    public static Object lootAnswer(Object answer, Object original) {
+        if (answer == null || answer instanceof it.unimi.dsi.fastutil.objects.ObjectArrayList<?>) return answer;
+        return new it.unimi.dsi.fastutil.objects.ObjectArrayList<>((java.util.List<?>) answer);
+    }
+
     /** The int map id 1.20.1 passed (1.21.1: a {@code MapId}). */
     public static int mapIdInt(net.minecraft.world.level.saveddata.maps.MapId id) {
         return id.id();
@@ -257,6 +324,38 @@ public final class MixinTargetCompat {
     /** The seconds after a handler answered {@code level} for {@link #fishingSpeedLevel} of {@code seconds}: each level it added is 5 seconds more. */
     public static float fishingSpeedSeconds(int level, float seconds) {
         return seconds + (level - fishingSpeedLevel(seconds)) * 5.0F;
+    }
+
+    /** The attacker of 1.20.1's {@code EnchantmentHelper.getSweepingDamageRatio(entity)}: the player whose attribute 1.21.1's {@code Player.attack} reads. */
+    public static net.minecraft.world.entity.LivingEntity sweeper(net.minecraft.world.entity.player.Player player) {
+        return player;
+    }
+
+    /** {@code Operation} of 1.20.1's {@code getSweepingDamageRatio(entity)} (a {@code float}) over the wrapped attribute read (a {@code double}). */
+    public static com.llamalad7.mixinextras.injector.wrapoperation.Operation<Float> sweepRatio(com.llamalad7.mixinextras.injector.wrapoperation.Operation<Double> original,
+            net.minecraft.world.entity.player.Player player, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute) {
+        return args -> sweepShare(original.call(player, attribute));
+    }
+
+    /** {@code Operation} of 1.19.2's static {@code DamageSource.playerAttack(player)} (one operand) over the wrapped call on the level's sources. */
+    public static com.llamalad7.mixinextras.injector.wrapoperation.Operation<net.minecraft.world.damagesource.DamageSource> onSources(
+            com.llamalad7.mixinextras.injector.wrapoperation.Operation<net.minecraft.world.damagesource.DamageSource> original, net.minecraft.world.damagesource.DamageSources sources) {
+        return args -> original.call(sources, args[0]);
+    }
+
+    /** A redirected sweep share as the attribute's value. */
+    public static double sweepValue(float share) {
+        return share;
+    }
+
+    /** The attribute's value as the sweep share 1.20.1 answered. */
+    public static float sweepShare(double value) {
+        return (float) value;
+    }
+
+    /** The attribute's value after a handler answered {@code share} for it: untouched when the handler changed nothing. */
+    public static double sweepAnswer(float share, double value) {
+        return share == (float) value ? value : share;
     }
 
     /**
@@ -371,6 +470,37 @@ public final class MixinTargetCompat {
         return potion == null ? null : potion.value();
     }
 
+    /** 1.16-1.18.1 passed a {@code Biome}, 1.18.2+ pass its holder ({@code ChunkGenerator.getMobsAt}). */
+    public static net.minecraft.world.level.biome.Biome biomeOf(net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome) {
+        return biome == null ? null : biome.value();
+    }
+
+    /**
+     * A boolean whose meaning 1.21.1 inverted (1.16-1.17 {@code ChunkMap.noPlayersCloseForSpawning} is 1.18+ {@code anyPlayerCloseEnoughForSpawning}):
+     * the value in the other meaning (null stays null: no value yet at HEAD).
+     */
+    public static Object notBoolean(Object value) {
+        return value instanceof Boolean b ? (Object) !b : value;
+    }
+
+    /** {@link #notBoolean(Object)} for a value the handler set (the original value plays no part). */
+    public static Object notBoolean(Object value, Object original) {
+        return notBoolean(value);
+    }
+
+    /** 1.21.1's spawn list ({@code WeightedRandomList}) as the plain list 1.16 {@code getMobsAt} returned (null stays null: no value yet at HEAD). */
+    public static Object spawnsAsList(Object spawns) {
+        return spawns instanceof net.minecraft.util.random.WeightedRandomList<?> w ? w.unwrap() : spawns;
+    }
+
+    /** The handler's plain spawn list back as 1.21.1's weighted list (entries that are not spawner data are left out: the list holds nothing else). */
+    public static Object listAsSpawns(Object list, Object original) {
+        if (!(list instanceof java.util.List<?> l)) return list;
+        java.util.List<net.minecraft.world.level.biome.MobSpawnSettings.SpawnerData> out = new java.util.ArrayList<>(l.size());
+        for (Object o : l) if (o instanceof net.minecraft.world.level.biome.MobSpawnSettings.SpawnerData d) out.add(d);
+        return net.minecraft.util.random.WeightedRandomList.create(out);
+    }
+
     /** 1.20.1 passed a {@code MobEffect}, 1.21.1 passes its holder. */
     public static net.minecraft.world.effect.MobEffect effectOf(net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect) {
         return effect.value();
@@ -433,9 +563,22 @@ public final class MixinTargetCompat {
         return ((net.minecraft.server.ReloadableServerResources) resources).fullRegistries().get();
     }
 
+    /**
+     * 1.16 {@code TileEntity.load(BlockState, CompoundTag)} was handed the block state at the block entity's position (the chunk's state when a chunk
+     * loads it, the placed state otherwise); 1.17+ block entities hold that state themselves.
+     */
+    public static net.minecraft.world.level.block.state.BlockState blockStateOf(Object blockEntity) {
+        return ((net.minecraft.world.level.block.entity.BlockEntity) blockEntity).getBlockState();
+    }
+
     /** 1.20.1 {@code RegistryDataLoader.loadRegistryContents} was given the registry's key next to the registry. */
     public static net.minecraft.resources.ResourceKey<?> registryKey(net.minecraft.core.WritableRegistry<?> registry) {
         return registry.key();
+    }
+
+    /** The id 1.20.1's recipe constructors took; 1.21.1 keeps it beside the recipe. */
+    public static net.minecraft.resources.ResourceLocation noRecipeId() {
+        return null;
     }
 
     /** {@code renderLevel}'s {@code long finishNanoTime} (a frame limiter budget): gone in 1.21.1, no deadline. */
@@ -482,8 +625,18 @@ public final class MixinTargetCompat {
      * (unsorted quads). 1.21.1's {@code MeshData.indexBuffer()} answers null then; code that copies both buffers gets an empty one, as before.
      */
     public static java.nio.ByteBuffer meshIndexBuffer(com.mojang.blaze3d.vertex.MeshData mesh) {
-        java.nio.ByteBuffer b = mesh.indexBuffer();
-        return b != null ? b : NO_INDICES.duplicate();
+        java.nio.ByteBuffer b = mesh == null ? null : mesh.indexBuffer();
+        if (b == null) return NO_INDICES.duplicate();
+        CollectedBuffer.lend(mesh);
+        return b;
+    }
+
+    /** {@code RenderedBuffer.vertexBuffer()} called by a mod: the slice may outlive the mesh and its builder, so their memory stays (see {@link CollectedBuffer}).
+     * No bytes for the empty mesh (see {@link #meshIsEmpty}). */
+    public static java.nio.ByteBuffer meshVertexBuffer(@javax.annotation.Nullable com.mojang.blaze3d.vertex.MeshData mesh) {
+        if (mesh == null) return NO_INDICES.duplicate();
+        CollectedBuffer.lend(mesh);
+        return mesh.vertexBuffer();
     }
 
     /**
@@ -492,6 +645,29 @@ public final class MixinTargetCompat {
      */
     public static boolean meshIsEmpty(@javax.annotation.Nullable com.mojang.blaze3d.vertex.MeshData mesh) {
         return mesh == null || mesh.drawState().vertexCount() == 0;
+    }
+
+    /** {@code RenderedBuffer.drawState()}: no vertices for the empty mesh, in the format its builder was started with. */
+    public static com.mojang.blaze3d.vertex.MeshData.DrawState meshDrawState(@javax.annotation.Nullable com.mojang.blaze3d.vertex.MeshData mesh) {
+        return mesh != null ? mesh.drawState() : CompatBufferBuilder.emptyDrawState();
+    }
+
+    /** {@code RenderedBuffer.release()}: the empty mesh holds nothing. */
+    public static void meshClose(@javax.annotation.Nullable com.mojang.blaze3d.vertex.MeshData mesh) {
+        if (mesh != null) mesh.close();
+    }
+
+    /** {@code VertexBuffer.upload(RenderedBuffer)}: the empty mesh leaves the buffer with nothing to draw. 1.21.1's {@code upload} reads the null mesh. */
+    public static void uploadMesh(com.mojang.blaze3d.vertex.VertexBuffer buffer, @javax.annotation.Nullable com.mojang.blaze3d.vertex.MeshData mesh) {
+        if (mesh != null) buffer.upload(mesh);
+        else emptyBuffer(buffer);
+    }
+
+    /** What uploading an empty mesh did up to 1.20.1: what the buffer held before is not drawn any more, and drawing a buffer that never held anything works. */
+    public static void emptyBuffer(com.mojang.blaze3d.vertex.VertexBuffer buffer) {
+        buffer.indexCount = 0;
+        if (buffer.mode == null) buffer.mode = com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS;
+        if (buffer.indexType == null) buffer.indexType = com.mojang.blaze3d.vertex.VertexFormat.IndexType.SHORT;
     }
 
     /** Draw states of meshes that got their own index buffer ({@code MeshData.sortQuads}, see {@link #sequentialIndex}); by identity, held weakly. */
@@ -554,8 +730,63 @@ public final class MixinTargetCompat {
         return box instanceof net.minecraft.world.phys.AABB b ? b.inflate(1.0D, 0.25D, 1.0D) : box;
     }
 
+    /** {@code Y} row of {@code EnchantmentScreen.render}: 1.20.1's {@code Enchantment.byId(clue)}, null when there is none. */
+    public static LegacyEnchantment clueEnchantment(java.util.Optional<net.minecraft.core.Holder.Reference<net.minecraft.world.item.enchantment.Enchantment>> clue) {
+        return clue.isEmpty() ? null : LegacyEnchantments.legacy(clue.get());
+    }
+
+    /** {@code Y} row of {@code EnderEyeItem.use}: the same hit, held as its own type since 1.21. */
+    public static net.minecraft.world.phys.HitResult hit(net.minecraft.world.phys.BlockHitResult hit) {
+        return hit;
+    }
+
+    /** {@code Y} row of the bee's crop goal: up to 1.19.2 a flag said that the crop grows, 1.21.1 holds the grown state (null: it does not). */
+    public static boolean grows(net.minecraft.world.level.block.state.BlockState grown) {
+        return grown != null;
+    }
+
+    /** The age property the goal raises (null when the crop does not grow): the one in which the grown state differs. */
+    public static net.minecraft.world.level.block.state.properties.IntegerProperty grownProperty(net.minecraft.world.level.block.state.BlockState crop,
+            net.minecraft.world.level.block.state.BlockState grown) {
+        if (grown == null || grown.getBlock() != crop.getBlock()) return null;
+        for (var p : grown.getProperties()) {
+            if (p instanceof net.minecraft.world.level.block.state.properties.IntegerProperty i && !grown.getValue(i).equals(crop.getValue(i))) return i;
+        }
+        return null;
+    }
+
+    /** {@code Y} row of {@code WorldLoader.load}: the access 1.20.1 took from the layered one for the data packs' own registries. */
+    public static net.minecraft.core.RegistryAccess.Frozen belowReloadable(net.minecraft.core.LayeredRegistryAccess<net.minecraft.server.RegistryLayer> layers) {
+        return layers.getAccessForLoading(net.minecraft.server.RegistryLayer.RELOADABLE);
+    }
+
+    /** {@code Y} row of {@code RecipeManager.apply}: the empty map of types 1.20.1 had just made there; the recipes themselves arrive through the map by name. */
+    public static java.util.Map<Object, Object> recipesByType(com.google.common.collect.ImmutableMultimap.Builder<?, ?> byType) {
+        return new java.util.HashMap<>();
+    }
+
+    /** The slots of a smithing recipe as 1.20.1's container (template, base, addition). */
+    public static net.minecraft.world.Container smithingContainer(net.minecraft.world.item.crafting.SmithingRecipeInput input) {
+        return BridgeHelpers.container(input);
+    }
+
     public static LegacyEnchantment enchantmentOf(net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> enchantment) {
         return LegacyEnchantments.legacy(enchantment);
+    }
+
+    /** {@code Operation} of {@code enchantment.canEnchant(stack)} over the wrapped {@code stack.supportsEnchantment(holder)}. */
+    public static com.llamalad7.mixinextras.injector.wrapoperation.Operation<Boolean> canEnchant(
+            com.llamalad7.mixinextras.injector.wrapoperation.Operation<Boolean> original, net.minecraft.world.item.ItemStack stack,
+            net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> enchantment) {
+        // another enchantment than the one asked about answers for itself
+        return a -> a[0] == null || a[0].equals(enchantmentOf(enchantment)) ? original.call(a[1], enchantment)
+                : ((LegacyEnchantment) a[0]).canEnchant((net.minecraft.world.item.ItemStack) a[1]);
+    }
+
+    /** {@code Operation} of a call {@code (receiver, double, double, double)} over the wrapped one, which takes floats. */
+    public static com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> moveByFloats(
+            com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original) {
+        return a -> original.call(a[0], ((Number) a[1]).floatValue(), ((Number) a[2]).floatValue(), ((Number) a[3]).floatValue());
     }
 
     /** 1.20.1 passed a {@code GameEvent}, 1.21.1 passes its holder ({@code ServerLevel.gameEvent}, the vibration users' {@code canReceiveVibration}). */
@@ -642,9 +873,19 @@ public final class MixinTargetCompat {
     /** Forge 47's entry point of {@code entity} leaving {@code from} for {@code to}, as a 1.21.1 transition (see {@link #withDestinationLevel}). */
     static net.minecraft.world.level.portal.DimensionTransition entryPoint(net.minecraft.world.entity.Entity entity, net.minecraft.server.level.ServerLevel from,
             net.minecraft.server.level.ServerLevel to) {
+        return entryPoint(entity, from, to, true);
+    }
+
+    /**
+     * The same for a journey through the game's own teleporter ({@code vanilla}) or a mod's: only the game's shows a player who leaves the End the credits,
+     * a mod's brings the player to the world spawn. A transition whose level is {@code from} means that there is no entry point and the entity stays.
+     */
+    static net.minecraft.world.level.portal.DimensionTransition entryPoint(net.minecraft.world.entity.Entity entity, net.minecraft.server.level.ServerLevel from,
+            net.minecraft.server.level.ServerLevel to, boolean vanilla) {
         var sound = net.minecraft.world.level.portal.DimensionTransition.PLAY_PORTAL_SOUND;
         boolean player = entity instanceof net.minecraft.server.level.ServerPlayer;
-        switch (entryKind(from.dimension(), to.dimension(), player)) {
+        EntryKind kind = entryKind(from.dimension(), to.dimension(), player);
+        switch (kind == EntryKind.CREDITS && !vanilla ? EntryKind.WORLD_SPAWN : kind) {
             case CREDITS -> {
                 // Forge's ServerPlayer leaves the End through the win screen (1.21.1's showEndCredits does the same steps): the player is taken out of the
                 // level and comes back by respawning, so changeDimension stops at once
@@ -708,7 +949,8 @@ public final class MixinTargetCompat {
         double scale = net.minecraft.world.level.dimension.DimensionType.getTeleportationScale(from.dimensionType(), to.dimensionType());
         net.minecraft.core.BlockPos target = border.clampToBounds(entity.getX() * scale, entity.getY(), entity.getZ() * scale);
         // the portal block the entity came through (Forge's portalEntrancePos); an entity sent by code stands where it is
-        net.minecraft.core.BlockPos entrance = entity.portalProcess != null ? entity.portalProcess.getEntryPosition() : entity.blockPosition();
+        net.minecraft.core.BlockPos written = Round6Compat.portalEntrancePos(entity);
+        net.minecraft.core.BlockPos entrance = written != null ? written : entity.blockPosition();
         net.minecraft.world.level.block.state.BlockState entranceState = from.getBlockState(entrance);
         net.minecraft.BlockUtil.FoundRectangle exit;
         net.minecraft.world.level.portal.DimensionTransition.PostDimensionTransition post;
@@ -794,16 +1036,6 @@ public final class MixinTargetCompat {
 
     public static int chunkZ(net.minecraft.world.level.ChunkPos pos) {
         return pos.z;
-    }
-
-    private static final java.util.Set<String> PLUGIN_FAILURES = java.util.concurrent.ConcurrentHashMap.newKeySet();
-
-    /** A guarded mixin config plugin callback threw ({@code MixinPluginGuard1201}): logged once per callback, the callback answers "nothing applies". */
-    public static void pluginFailed(Throwable error, String callback) {
-        if (PLUGIN_FAILURES.add(callback)) {
-            System.err.println("[LegacyConnector] mixin config plugin callback " + callback + " threw " + error + "; the mod's mixins of that config are skipped, the game continues");
-            error.printStackTrace();
-        }
     }
 
     /**
@@ -898,6 +1130,33 @@ public final class MixinTargetCompat {
         return new net.minecraft.client.resources.PlayerSkin(s.texture(), s.textureUrl(), setCape ? cape : s.capeTexture(), setElytra ? elytra : s.elytraTexture(), s.model(), s.secure());
     }
 
+    /** The value a getter hook leaves ({@code TargetRemap.Entry.getter}): {@code converted} when it answered and that has a place, else the game's. */
+    public static Object answered(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<?> old, Object own, Object converted) {
+        return old.isCancelled() && converted != null ? converted : own;
+    }
+
+    public static Object textureOfSkin(Object skin) {
+        return skin(skin) == null ? null : skin(skin).texture();
+    }
+
+    public static Object skinWithTexture(Object texture, Object original) {
+        net.minecraft.client.resources.PlayerSkin s = skin(original);
+        return s == null || !(texture instanceof net.minecraft.resources.ResourceLocation t) ? null
+                : new net.minecraft.client.resources.PlayerSkin(t, s.textureUrl(), s.capeTexture(), s.elytraTexture(), s.model(), s.secure());
+    }
+
+    /** {@code getModelName()}: "default" or "slim". */
+    public static Object modelNameOfSkin(Object skin) {
+        return skin(skin) == null ? null : skin(skin).model().id();
+    }
+
+    /** Another name than those two (a mod's own player renderer) is the default model: 1.21.1 has no others. */
+    public static Object skinWithModelName(Object name, Object original) {
+        net.minecraft.client.resources.PlayerSkin s = skin(original);
+        return s == null || !(name instanceof String n) ? null : new net.minecraft.client.resources.PlayerSkin(s.texture(), s.textureUrl(), s.capeTexture(),
+                s.elytraTexture(), net.minecraft.client.resources.PlayerSkin.Model.byName(n), s.secure());
+    }
+
     public static Object capeOfSkin(Object skin) {
         return skin(skin) == null ? null : skin(skin).capeTexture();
     }
@@ -926,6 +1185,16 @@ public final class MixinTargetCompat {
     /** {@code Camera.getMaxZoom(double)} (1.20.1) became {@code getMaxZoom(float)}: the argument as the old double. */
     public static double floatToDouble(float value) {
         return value;
+    }
+
+    /** {@code SpectatorGui.onMouseScrolled(double)} (up to 1.20.1) takes the whole steps as an {@code int}: the argument as the old double. */
+    public static double intToDouble(int value) {
+        return value;
+    }
+
+    /** The ticks {@code Entity.igniteForTicks} gets after a hook of {@code setSecondsOnFire(seconds)} replaced the seconds it read; unchanged ones keep them. */
+    public static int withSecondsOnFire(int ticks, int seconds) {
+        return OverrideBridges1201.secondsOfTicks(ticks) == seconds ? ticks : seconds * 20;
     }
 
     /**
@@ -961,6 +1230,38 @@ public final class MixinTargetCompat {
     public static java.util.Optional<net.minecraft.network.chat.ChatType.Bound> disguisedChatType(
             net.minecraft.network.protocol.game.ClientboundDisguisedChatPacket packet) {
         return java.util.Optional.ofNullable(packet.chatType());
+    }
+
+    /** 1.16's reach attribute, as a redirect of its value in {@code ServerPlayerGameMode.handleBlockBreakAction} sees it. */
+    public static net.minecraft.world.entity.ai.attributes.AttributeInstance blockReach(net.minecraft.server.level.ServerPlayer player) {
+        return player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_INTERACTION_RANGE);
+    }
+
+    /** {@code Player.canInteractWithBlock(pos, slack)} with the reach a handler answered. */
+    public static boolean withinReach(double reach, net.minecraft.server.level.ServerPlayer player, net.minecraft.core.BlockPos pos, double slack) {
+        double d = reach + slack;
+        return new net.minecraft.world.phys.AABB(pos).distanceToSqr(player.getEyePosition()) < d * d;
+    }
+
+    /** The copy a handler made in place of {@code copyWithCount(count)}. */
+    public static net.minecraft.world.item.ItemStack withCount(net.minecraft.world.item.ItemStack copy, net.minecraft.world.item.ItemStack of, int count) {
+        if (copy != null && !copy.isEmpty() && copy != of) copy.setCount(count);
+        return copy;
+    }
+
+    /** Whether two stacks hold one item: {@code tagMatches} said nothing about the items. */
+    public static boolean sameItem(net.minecraft.world.item.ItemStack a, net.minecraft.world.item.ItemStack b) {
+        return a.is(b.getItem());
+    }
+
+    /** Local of {@code Entity.updateInWaterStateAndDoFluidPushing} up to 1.18.2: how strongly lava pushes in the entity's dimension. */
+    public static double lavaPush(Object entity) {
+        return ((net.minecraft.world.entity.Entity) entity).level().dimensionType().ultraWarm() ? 0.007 : 0.0023333333333333335;
+    }
+
+    /** Its second local: whether lava touches the entity. */
+    public static boolean touchesLava(Object entity) {
+        return ((net.minecraft.world.entity.Entity) entity).getFluidHeight(net.minecraft.tags.FluidTags.LAVA) > 0;
     }
 
     /** A retyped local (mixin-targets.tsv {@code V}): the recipe of a 1.21.1 recipe holder, for a handler of the 1.20.1 recipe local. */
@@ -1021,6 +1322,11 @@ public final class MixinTargetCompat {
 
     /** See {@link #noRealmsClient}. */
     public static net.minecraft.client.main.GameConfig noGameConfig() {
+        return null;
+    }
+
+    /** 1.20.1's lambda of {@code BlockStateBase.getOffset} took the offset function, 1.21.1's {@code getOffset} reads it itself: a hook of the offset gets none. */
+    public static net.minecraft.world.level.block.state.BlockBehaviour.OffsetFunction noOffsetFunction() {
         return null;
     }
 
@@ -1088,6 +1394,16 @@ public final class MixinTargetCompat {
         return source.getEntity() instanceof net.minecraft.world.entity.LivingEntity;
     }
 
+    /** Whether the hit asks the attacker's enchantments: the game's own, and a mod's call of doPostDamageEffects, not one of doPostHurtEffects. */
+    public static boolean asksAttacker(net.minecraft.world.damagesource.DamageSource source) {
+        return hasLivingAttacker(source) && org.kylebeep.legacyconnector.core.HitSide.ATTACKER.asked(source);
+    }
+
+    /** Whether the hit asks the hurt entity's enchantments: the game's own, and a mod's call of doPostHurtEffects. */
+    public static boolean asksHurt(net.minecraft.world.damagesource.DamageSource source) {
+        return hasLivingAttacker(source) && org.kylebeep.legacyconnector.core.HitSide.VICTIM.asked(source);
+    }
+
     public static net.minecraft.world.entity.Entity attackerOf(net.minecraft.world.damagesource.DamageSource source) {
         return source.getEntity();
     }
@@ -1140,14 +1456,69 @@ public final class MixinTargetCompat {
         cir.setReturnValue(true);
     }
 
-    /**
-     * 1.20.1 {@code EnchantmentHelper.selectEnchantment}/{@code getAvailableEnchantmentResults}'s treasure flag, from the candidates 1.21.1 passes instead:
-     * true when they include a treasure enchantment (loot that may roll one), false for the enchanting table's list. Reads the stream up, so only an
-     * {@code @Overwrite} row uses it ({@code overwriteOnly}).
-     */
-    public static boolean treasureOf(java.util.stream.Stream<net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment>> candidates) {
-        if (candidates == null) return false;
-        return candidates.anyMatch(h -> h.is(net.minecraft.tags.EnchantmentTags.TREASURE));
+    /** {@code cancel=} of {@code Block.playerWillDestroy}: it returned nothing and now answers the state to break, which a handler that cancelled left as it was. */
+    public static void stateUnchanged(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci, net.minecraft.world.level.block.state.BlockState state) {
+        if (ci.isCancelled() && ci instanceof org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<?> cir) {
+            @SuppressWarnings("unchecked")
+            var answer = (org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Object>) cir;
+            if (answer.getReturnValue() == null) answer.setReturnValue(state);
+        }
+    }
+
+    /** A size 1.21.1 passes as a vector, as the block position 1.16.5 took. */
+    public static net.minecraft.core.BlockPos blockPosOf(net.minecraft.core.Vec3i size) {
+        return new net.minecraft.core.BlockPos(size);
+    }
+
+    /** {@code retOld=}: the value as it is (the old return type was a wider one). */
+    public static Object same(Object value) {
+        return value;
+    }
+
+    /** {@code retNew=}: what the handler answered (the new return type is a wider one). */
+    public static Object replaced(Object value, Object original) {
+        return value;
+    }
+
+    /** {@code retOld=} of {@code BlockEntity.getUpdatePacket}: a packet of another kind is none the old method could answer. */
+    public static Object blockEntityPacket(Object packet) {
+        return packet instanceof net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket ? packet : null;
+    }
+
+    /** {@code retNew=} of {@code getControllingPassenger}: 1.21.1 lets only a living entity control a vehicle; a handler's other answer keeps the original. */
+    public static Object livingController(Object value, Object original) {
+        return value == null || value instanceof net.minecraft.world.entity.LivingEntity ? value : original;
+    }
+
+    /** The default texture Forge's armour texture hook was given, as text: the one of the armour layer. */
+    public static String layerTexture(net.minecraft.world.item.ArmorMaterial.Layer layer, boolean inner) {
+        return layer.texture(inner).toString();
+    }
+
+    /** The texture type of Forge's armour texture hook: null for the material's first layer, "overlay" for the others. */
+    public static String layerType(net.minecraft.world.item.ItemStack armor, net.minecraft.world.item.ArmorMaterial.Layer layer) {
+        return armor.getItem() instanceof net.minecraft.world.item.ArmorItem a && a.getMaterial().value().layers().indexOf(layer) > 0 ? "overlay" : null;
+    }
+
+    /** {@code retOld=}: a texture location as the text 1.20.1 answered. */
+    public static Object locationText(Object location) {
+        return location == null ? null : location.toString();
+    }
+
+    /** {@code retNew=}: the location a handler's text names; the original one when it is none. */
+    public static Object textLocation(Object text, Object original) {
+        net.minecraft.resources.ResourceLocation id = text == null ? null : net.minecraft.resources.ResourceLocation.tryParse(text.toString());
+        return id == null ? original : id;
+    }
+
+    /** {@code voidCancel=} of 1.20.1's {@code PlayerInfo.registerTextures}: a handler that cancelled kept the textures from loading, the player had a default skin. */
+    public static void defaultSkin(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<net.minecraft.client.resources.PlayerSkin> cir) {
+        if (cir.isCancelled()) cir.setReturnValue(net.minecraft.client.resources.DefaultPlayerSkin.get(net.minecraft.Util.NIL_UUID));
+    }
+
+    /** {@code voidCancel=} of a method that returned nothing and now answers whether it changed something: a handler that cancelled kept it from doing so. */
+    public static void unchanged(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
+        if (cir.isCancelled()) cir.setReturnValue(false);
     }
 
     /** 1.20.1 {@code EnchantmentHelper.getDamageProtection(armor, source)}'s armor: the entity's armor slots (1.21.1 passes the entity). */
@@ -1231,5 +1602,99 @@ public final class MixinTargetCompat {
             case FAIL -> net.minecraft.world.ItemInteractionResult.FAIL;
             case PASS -> net.minecraft.world.ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
         };
+    }
+
+    /** The block at an exact place (1.16 {@code ClientLevel.getSkyColor} took the camera's block, 1.17 its exact position). */
+    public static net.minecraft.core.BlockPos blockAt(net.minecraft.world.phys.Vec3 at) {
+        return net.minecraft.core.BlockPos.containing(at);
+    }
+
+    /** The data packs of a world configuration (1.16-1.19.2 passed them alone, 1.19.3 with the enabled features). */
+    public static net.minecraft.world.level.DataPackConfig dataPacksOf(net.minecraft.world.level.WorldDataConfiguration configuration) {
+        return configuration.dataPacks();
+    }
+
+    /** {@link #dataPacksOf} of a returned value; null stays null (nothing returned yet at the head). */
+    public static Object dataPacksOfResult(Object result) {
+        return result instanceof net.minecraft.world.level.WorldDataConfiguration c ? c.dataPacks() : result;
+    }
+
+    /** The data packs a handler answered, with the features the game had returned (the default ones when it had returned nothing yet). */
+    public static Object dataPacksResult(Object packs, Object original) {
+        if (!(packs instanceof net.minecraft.world.level.DataPackConfig d)) return packs;
+        return new net.minecraft.world.level.WorldDataConfiguration(d, original instanceof net.minecraft.world.level.WorldDataConfiguration c ? c.enabledFeatures()
+                : net.minecraft.world.level.WorldDataConfiguration.DEFAULT.enabledFeatures());
+    }
+
+    /** The player of a connection (1.20.2 sends chunks per connection, 1.16 per player). */
+    public static net.minecraft.server.level.ServerPlayer connectionPlayer(net.minecraft.server.network.ServerGamePacketListenerImpl connection) {
+        return connection.player;
+    }
+
+    /** 1.16 {@code ChunkMap.playerLoadedChunk} filled the two packets of a chunk into an array shared by its players; 1.21.1 makes one packet per player. */
+    public static net.minecraft.network.protocol.Packet<?>[] noChunkPackets() {
+        return new net.minecraft.network.protocol.Packet<?>[2];
+    }
+
+    /** The sound of 1.21.1's holder (1.19.2's {@code ServerLevel.playSeededSound} took the sound itself). */
+    public static net.minecraft.sounds.SoundEvent soundOf(net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> sound) {
+        return sound.value();
+    }
+
+    /**
+     * Whether 1.20.1's {@code Entity.handleNetherPortal} would be at work for this entity: 1.21.1's {@code handlePortal} also carries it through end portals and
+     * gateways, which 1.20.1 did in their blocks. True without a portal, since the old method ran every tick.
+     */
+    public static boolean notInEndPortal(Object entity) {
+        net.minecraft.world.entity.PortalProcessor p = ((net.minecraft.world.entity.Entity) entity).portalProcess;
+        return p == null || !p.isSamePortal((net.minecraft.world.level.block.Portal) net.minecraft.world.level.block.Blocks.END_PORTAL)
+                && !p.isSamePortal((net.minecraft.world.level.block.Portal) net.minecraft.world.level.block.Blocks.END_GATEWAY);
+    }
+
+    /** A handler's {@code Operation} of a call that took a {@code MobEffect}: the 1.21.1 call takes its holder. */
+    public static com.llamalad7.mixinextras.injector.wrapoperation.Operation<Object> effectCall(com.llamalad7.mixinextras.injector.wrapoperation.Operation<Object> original) {
+        return args -> original.call(args[0], args[1] == null ? null
+                : net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.wrapAsHolder((net.minecraft.world.effect.MobEffect) args[1]));
+    }
+
+    /** The effect 1.19.2's {@code calculateFallDamage} asked for. */
+    public static net.minecraft.world.effect.MobEffect jumpEffect() {
+        return net.minecraft.world.effect.MobEffects.JUMP.value();
+    }
+
+    /** The safe fall distance with the levels of the effect a hook answered in place of the entity's own jump boost, which the attribute holds. */
+    public static double safeFallFor(net.minecraft.world.effect.MobEffectInstance answered, net.minecraft.world.entity.LivingEntity entity,
+            net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute) {
+        return safeFall(entity.getAttributeValue(attribute), levels(answered), levels(entity.getEffect(net.minecraft.world.effect.MobEffects.JUMP)));
+    }
+
+    static double safeFall(double attribute, int answered, int own) {
+        return attribute + answered - own;
+    }
+
+    private static int levels(net.minecraft.world.effect.MobEffectInstance effect) {
+        return effect == null ? 0 : effect.getAmplifier() + 1;
+    }
+
+    /** An {@code IntList} of 1.21.1 as the {@code int[]} of 1.20.1. */
+    public static int[] ints(it.unimi.dsi.fastutil.ints.IntList list) {
+        return list == null ? null : list.toIntArray();
+    }
+
+    /** 1.21.1's found item (an optional {@code EnchantedItemInUse}) as 1.20.1's entry of slot and stack; null when none, as the old getter answered. */
+    public static Object enchantedEntry(Object optional) {
+        if (!(optional instanceof java.util.Optional<?> o) || !(o.orElse(null) instanceof net.minecraft.world.item.enchantment.EnchantedItemInUse in)) return null;
+        return new java.util.AbstractMap.SimpleImmutableEntry<>(in.inSlot(), in.itemStack());
+    }
+
+    /** The entry a handler answered: the found item itself when it is the same one. */
+    @SuppressWarnings("unchecked")
+    public static Object enchantedItem(Object result, Object original) {
+        if (!(result instanceof java.util.Map.Entry<?, ?> e)) return java.util.Optional.empty();
+        var in = (net.minecraft.world.item.enchantment.EnchantedItemInUse) ((java.util.Optional<Object>) original).orElse(null);
+        // (1.21.1 found nothing: there is no owner to break an item for)
+        if (in == null || in.owner() == null || in.inSlot() == e.getKey() && in.itemStack() == e.getValue()) return original;
+        return java.util.Optional.of(new net.minecraft.world.item.enchantment.EnchantedItemInUse((net.minecraft.world.item.ItemStack) e.getValue(),
+                (net.minecraft.world.entity.EquipmentSlot) e.getKey(), in.owner()));
     }
 }

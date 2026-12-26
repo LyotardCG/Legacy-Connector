@@ -21,6 +21,8 @@ public class ModelBox {
     public String boxName;
     /** The modern cube (client only: models are built by common code too). */
     ModelPart.Cube mcc$cube;
+    /** No thickness: two of its faces lie in one plane. */
+    final boolean mcc$flat;
 
     public ModelBox(ModelRenderer renderer, int texU, int texV, float x, float y, float z, int dx, int dy, int dz, float delta) {
         this(renderer, texU, texV, x, y, z, dx, dy, dz, delta, renderer.mirror);
@@ -33,6 +35,7 @@ public class ModelBox {
         posX2 = x + dx;
         posY2 = y + dy;
         posZ2 = z + dz;
+        mcc$flat = delta == 0.0F && (dx == 0 || dy == 0 || dz == 0);
         mcc$cube = net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()
                 ? new ModelPart.Cube(texU, texV, x, y, z, dx, dy, dz, delta, delta, delta, mirror, renderer.textureWidth, renderer.textureHeight,
                         EnumSet.allOf(Direction.class))

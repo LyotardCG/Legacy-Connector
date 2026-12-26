@@ -1,0 +1,5 @@
+# Super class of each stand-in mc-classes.tsv names, as in forward/1.19.2/stand-in-supers.tsv.
+org/kylebeep/legacyconnector/fabric/v1_19_2/LegacyItemGroupBuilder	java/lang/Object
+org/kylebeep/legacyconnector/fabric/v1_19_2/LegacyMaterialBuilder	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyMaterial1192$Builder
+org/kylebeep/legacyconnector/fabric/v1_19_2/LegacySpriteRegistryCallback	java/lang/Object
+org/kylebeep/legacyconnector/fabric/v1_19_2/LegacySpriteRegistry	java/lang/Object

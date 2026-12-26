@@ -28,6 +28,12 @@ public class ReflectionHelper {
         }
     }
 
+    public static class UnableToFindClassException extends RuntimeException {
+        public UnableToFindClassException(String[] names, Exception cause) {
+            super(cause);
+        }
+    }
+
     public static class UnableToFindFieldException extends RuntimeException {
         public UnableToFindFieldException(Exception cause) {
             super(cause);
@@ -268,14 +274,15 @@ public class ReflectionHelper {
     }
 
     public static Class<?> getClass(ClassLoader loader, String... classNames) {
+        Exception last = null;
         for (String name : classNames) {
             try {
                 return Class.forName(name, false, loader);
-            } catch (ClassNotFoundException e) {
-                // try the next name
+            } catch (Exception e) {
+                last = e; // try the next name
             }
         }
         org.kylebeep.legacyconnector.core.degraded.Ledgers.missClass(String.join("|", classNames));
-        throw new RuntimeException("Could not find any of " + java.util.Arrays.toString(classNames));
+        throw new UnableToFindClassException(classNames, last);
     }
 }

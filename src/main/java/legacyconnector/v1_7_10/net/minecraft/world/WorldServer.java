@@ -20,6 +20,12 @@ public class WorldServer extends World {
         super(mcc$levelOf(server, dimension));
     }
 
+    /** The same with the provider given: the real world of the provider's dimension, seen through that provider (a proxy of a loaded world hands on the world's own). */
+    public WorldServer(MinecraftServer server, legacyconnector.v1_7_10.net.minecraft.world.storage.ISaveHandler saveHandler, String name,
+            WorldProvider provider, WorldSettings settings, legacyconnector.v1_7_10.net.minecraft.profiler.Profiler profiler) {
+        super(mcc$levelOf(server, provider.dimensionId), provider);
+    }
+
     private static LevelAccessor mcc$levelOf(MinecraftServer server, int dimension) {
         WorldServer real = server == null ? null : server.worldServerForDimension(dimension);
         return real == null ? null : real.mcc$level();
@@ -88,7 +94,9 @@ public class WorldServer extends World {
     }
 
     public java.io.File getChunkSaveLocation() {
-        return getSaveHandler().getWorldDirectory();
+        if (!(mcc$fullLevel() instanceof ServerLevel s)) return getSaveHandler().getWorldDirectory();
+        return net.minecraft.world.level.dimension.DimensionType.getStorageFolder(s.dimension(),
+                s.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)).toFile(); // each dimension's own, as DIM-1 in the old game
     }
 
     /**
@@ -198,6 +206,11 @@ public class WorldServer extends World {
         return legacyconnector.v1_7_10.net.minecraft.entity.EntityList.stringToClassMapping.get(name);
     }
 
+    /** Sends particles to the players near: {@code count} of them spread by the offsets, or with count 0 one that flies along the offsets. */
     public void func_147487_a(String particle, double x, double y, double z, int count, double offsetX, double offsetY, double offsetZ, double speed) {
+        if (!(mcc$liveLevel() instanceof ServerLevel s)) return;
+        var options = org.kylebeep.legacyconnector.v1_7_10.bridge.SoundBridge.particle(particle, count == 0 ? offsetX * speed : 0.0D, count == 0 ? offsetY * speed : 0.0D,
+                count == 0 ? offsetZ * speed : 0.0D);
+        if (options != null) s.sendParticles(options, x, y, z, count, offsetX, offsetY, offsetZ, speed);
     }
 }

@@ -13,8 +13,9 @@ import java.util.zip.ZipFile;
  * read the tables of {@code legacyconnector/forward/1.9.4/} (the 1.9.4 to 1.10.2 stage, then the stages of 1.10.2 and 1.11.2) and the 1.9.4 MCP names.
  * See docs/wiki/Legacy-1.9.4.md.
  *
- * <p>A jar is only taken for 1.9.x when it says so (declared version, or the folder {@code mods/1.9.4/}): the 1.9 to 1.12 jars share almost all of their code
- * shape, so a class heuristic would claim 1.10 and 1.11 jars as well. A jar that also names 1.10 or a later version is left to the later version's recogniser
+ * <p>A jar that says something is only taken for 1.9.x when it says so (declared version, or the folder {@code mods/1.9.4/}): the 1.9 to 1.12 jars share almost
+ * all of their code shape, so a class heuristic would claim 1.10 and 1.11 jars as well. One that declares nothing is told by the SRG ids it uses
+ * ({@link SrgIdVersion1122}). A jar that also names 1.10 or a later version is left to the later version's recogniser
  * (the newest declared version wins: fewer stages to run).</p>
  *
  * <p>Switching it off ({@code versions.minecraft194=false}) keeps the old behaviour: such jars are translated as plain 1.12.2 jars.</p>

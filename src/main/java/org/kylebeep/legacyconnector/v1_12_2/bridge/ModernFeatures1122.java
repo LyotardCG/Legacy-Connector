@@ -28,7 +28,7 @@ public final class ModernFeatures1122 {
         WorldGenLevel level = level(world);
         if (level == null || !(world.mcc$levelObject() instanceof net.minecraft.server.level.ServerLevel server)) return false;
         try {
-            var random = net.minecraft.util.RandomSource.create(rand == null ? 0L : rand.nextLong());
+            var random = org.kylebeep.legacyconnector.core.worldgen.DrawnRandom.of(rand == null ? new Random(0L) : rand);
             return feature.place(config, level, server.getChunkSource().getGenerator(), random, new net.minecraft.core.BlockPos(pos.getX(), pos.getY(), pos.getZ()));
         } catch (RuntimeException e) {
             if (failures++ < 3) org.slf4j.LoggerFactory.getLogger("LegacyConnector/WorldGen").warn("Feature {} failed at {}: {}", feature, pos, e.toString());
@@ -42,7 +42,7 @@ public final class ModernFeatures1122 {
         try {
             var holder = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.CONFIGURED_FEATURE).getHolder(key);
             if (holder.isEmpty()) return false;
-            var random = net.minecraft.util.RandomSource.create(rand == null ? 0L : rand.nextLong());
+            var random = org.kylebeep.legacyconnector.core.worldgen.DrawnRandom.of(rand == null ? new Random(0L) : rand);
             return holder.get().value().place(level, server.getChunkSource().getGenerator(), random,
                     new net.minecraft.core.BlockPos(pos.getX(), pos.getY(), pos.getZ()));
         } catch (RuntimeException e) {

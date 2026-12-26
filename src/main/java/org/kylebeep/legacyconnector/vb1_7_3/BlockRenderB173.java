@@ -26,6 +26,8 @@ public final class BlockRenderB173 {
         try{return mod.getClass().getMethod("RenderInvBlock",BlockRenderManager.class,Block.class,int.class,int.class).getDeclaringClass()!=BaseMod.class?mod:null;}
         catch(ReflectiveOperationException e){return null;}
     }
+    /** ModLoader's {@code RenderBlockIsItemFull3D} for a mod's render id: drawn as a block in the inventory, not as a flat icon. */
+    public static boolean fullItem(int id){return RENDERERS.containsKey(id)&&FULL_3D.getOrDefault(id,true);}
     /** The mod registered for a ModLoader render id, or null. */
     public static BaseMod renderer(int id){return RENDERERS.get(id);}
     public static boolean hasRenderer(int id){return id==11 || RENDERERS.containsKey(id);}

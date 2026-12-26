@@ -66,6 +66,23 @@ public final class FmlChannelBridge {
                 LOG.error("The handshake handler of channel {} failed", e.getKey(), ex);
             }
         }
+        for (HandshakeListener l : HANDSHAKES) {
+            try {
+                l.action().accept(side, handler);
+            } catch (RuntimeException | LinkageError ex) {
+                LOG.error("The handshake handler of channel {} failed", l.channel(), ex);
+            }
+        }
+    }
+
+    private record HandshakeListener(String channel, java.util.function.BiConsumer<Side, legacyconnector.v1_7_10.net.minecraft.network.INetHandler> action) {
+    }
+
+    private static final java.util.List<HandshakeListener> HANDSHAKES = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Runs the action with every {@link #fireHandshake}, for a channel that has no FML pipeline to hear of it. */
+    public static void onHandshake(String channel, java.util.function.BiConsumer<Side, legacyconnector.v1_7_10.net.minecraft.network.INetHandler> action) {
+        HANDSHAKES.add(new HandshakeListener(channel, action));
     }
 
     public static boolean has(String name) {
@@ -78,7 +95,7 @@ public final class FmlChannelBridge {
         void receive(String channel, byte[] data, Side side, Object netHandler);
     }
 
-    private static final Map<String, RawReceiver> RAW = new ConcurrentHashMap<>();
+    private static final Map<String, RawReceiver> RAW = new ConcurrentHashMap<>(Map.of(Maps1710.CHANNEL, Maps1710::receive));
 
     /** Routes the bytes arriving on {@code channel} to {@code receiver} instead of an FML pipeline. */
     public static void registerRaw(String channel, RawReceiver receiver) {
@@ -141,7 +158,7 @@ public final class FmlChannelBridge {
                 server ? EntityPlayerMP.mcc$get$playerNetServerHandler((EntityPlayerMP) EntityBridge.wrap(context.player())) : NetHandlerPlayClient.INSTANCE,
                 dispatcher);
         // a player's packet is one explicit action: server-side handlers' reads load chunks as in 1.7.10 (World.MCC_LOAD_ON_READ)
-        context.enqueueWork(server ? () -> legacyconnector.v1_7_10.net.minecraft.world.World.mcc$loadingReads(delivery) : delivery);
+        context.enqueueWork(server ? () -> legacyconnector.v1_7_10.net.minecraft.world.World.mcc$request(context.player(), delivery) : delivery);
     }
 
     /** Feeds raw bytes into a side's pipeline (also used for tile entity description packets). */

@@ -64,6 +64,7 @@ hand-written shim of the old API plus bridges that turn legacy registrations int
 
 ## Verification (offline only; never start the game, a server or a client)
 
+- Before every hand-back: `python tools/dev/quick_check.py [base]` (10 to 20 s, no Gradle; finds what javac of the changed files does not show: accessor-only fields, static initialisers, removed shim members, switch page, tests against moved members; wiki Development, "Quick check before a hand-back"). Fix or explain every line; it does not replace the gate.
 - `tools/dev/gate.sh` (compile --rerun, generateShimIndex, check; one line per step, errors only). Use it, not raw Gradle. Gradle only with `-q`.
 - `./gradlew checkLegacyMod -q -PlegacyJar=a.jar,b.jar`: offline link + bytecode + resource check of local jars.
 - `tools/dev/verify.sh` if present (planned verification suites); `python -m unittest` in `tools/dev` for the Python tools.
@@ -75,6 +76,34 @@ hand-written shim of the old API plus bridges that turn legacy registrations int
 - Commit on the worktree branch, one per defect; message ends with
   `Co-Authored-By: Claude <noreply@anthropic.com>` and `Claude-Session: https://claude.ai/code/session_013WYWcaMHZ3xiptrnBVpgFk`. No push, no GitHub comments, no mod jars.
 - Final report: branch, commits, per issue root cause, fix, confidence, what is left, and how the lead verifies it in a game client.
+
+## Server checks owed (workers do not wait for a server)
+
+What a server run would have shown goes into your notes file under `## Server checks owed`, as a fenced block marked `checks`, one paragraph
+per check. The lead runs many notes together: `python tools/dev/owed_checks.py docs/agent-notes/worker-*.md` (`--list` shows the server starts
+without starting any). Check yours with `--list` before committing.
+
+```checks
+check: gone-blocks
+suite: dep164e
+expect: blocks_lost == 0
+control: blocks_fell > 0
+allow: blocks_ok
+
+check: my-mod-loads
+jar: 1.12.2 C:/absolute/path/MyMod-1.0.jar
+expect: mods_failed == 0
+expect-log: MyMod: registered \d+ tiles
+reject-log: NoSuchMethodError.*mymod
+control-log: Loading \d+ legacy mod
+```
+
+Keys: `check` (name), and exactly one of `suite` (a suite of `tools/dev/verify/suites`), `jar` (`<version> <path>`, repeat per jar) or `command`
+(a shell command from the repo root; exit 0 expected, log expectations on its output). Expectations: `expect: <metric> <op> <number>` (metrics
+of `verify.py`), `expect-log` / `reject-log` (regex over the game log and the compatibility report). `control` / `control-log` must hold or
+the check is INVALID (it measured nothing). `allow: <metric>` accepts that one regression. Optional: `launches`, `place`, `level-type` (as in a
+suite file), `order: <n>` (lower runs earlier; default 100), `alone: yes`, `search: <folder>` (more jar folders for a suite). A failed mod, lost jar, crash of the launch or a suite regression
+fails a check whatever it expects. Jar checks that expect only log lines and zero counts share one server start, so keep them that way.
 
 ## Costly mistakes to avoid
 

@@ -41,7 +41,21 @@ final class WorldgenRandom1182Pass {
         int n = 0;
         for (MethodNode m : node.methods) {
             if (m.instructions == null || m.instructions.size() == 0 || !mentions(m)) continue;
-            n += apply(node.name, m);
+            n += casts(m) + apply(node.name, m);
+        }
+        return n;
+    }
+
+    /**
+     * {@code (WorldgenRandom) random}, where the random is one the game handed out typed {@code Random} (a 1.14/1.15 structure's chunk check, a
+     * feature's): the view of a {@code RandomSource} is no {@code WorldgenRandom}, so the cast becomes a conversion ({@code Random1182.worldgen}).
+     */
+    private static int casts(MethodNode m) {
+        int n = 0;
+        for (AbstractInsnNode in : m.instructions.toArray()) {
+            if (in.getOpcode() != Opcodes.CHECKCAST || !((TypeInsnNode) in).desc.equals(WORLDGEN)) continue;
+            m.instructions.set(in, new MethodInsnNode(Opcodes.INVOKESTATIC, Random1182Pass.HELPER, "worldgen", "(Ljava/lang/Object;)L" + WORLDGEN + ";", false));
+            n++;
         }
         return n;
     }

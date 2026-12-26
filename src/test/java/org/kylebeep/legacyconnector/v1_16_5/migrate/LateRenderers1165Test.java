@@ -69,4 +69,13 @@ class LateRenderers1165Test {
         LateRenderers1165.addLayers(event, inOrder);
         assertEquals(List.of("broken", "layers [mod:golem]"), seen, "each listener once, at its priority; the late renderer is the event's only one");
     }
+
+    @Test
+    void aStandInGivesWay() {
+        var built = java.util.Map.of("orc", "nothing", "elf", "elf renderer");
+        assertEquals(java.util.Map.of("elf", "elf renderer"), LateRenderers1165.withoutStandIn(built, "orc", "nothing"::equals));
+        org.junit.jupiter.api.Assertions.assertSame(built, LateRenderers1165.withoutStandIn(built, "elf", "nothing"::equals));
+        org.junit.jupiter.api.Assertions.assertSame(built, LateRenderers1165.withoutStandIn(built, "ent", "nothing"::equals));
+        assertEquals("orc renderer", LateRenderers1165.with(LateRenderers1165.withoutStandIn(built, "orc", "nothing"::equals), "orc", () -> "orc renderer").get("orc"));
+    }
 }

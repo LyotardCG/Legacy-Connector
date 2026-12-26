@@ -59,6 +59,7 @@ public class RenderItemFrame extends Render<EntityItemFrame> {
     }
 
     private static boolean mcc$isMap(ItemStack stack) {
+        if (stack != null && stack.getItem() instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemMap) return true;
         var modern = Stacks1122.toModern(stack);
         return modern != null && modern.getItem() instanceof net.minecraft.world.item.MapItem;
     }
@@ -78,7 +79,7 @@ public class RenderItemFrame extends Render<EntityItemFrame> {
         ItemStack stack = itemFrame.getDisplayedItem();
         if (stack == null || stack.isEmpty()) return;
         var modern = Stacks1122.toModern(stack);
-        boolean map = modern != null && modern.getItem() instanceof net.minecraft.world.item.MapItem;
+        boolean map = mcc$isMap(stack);
         GlStateManager.pushMatrix();
         GlStateManager.disableLighting();
         int rotation = map ? itemFrame.getRotation() % 4 * 2 : itemFrame.getRotation();
@@ -89,7 +90,11 @@ public class RenderItemFrame extends Render<EntityItemFrame> {
                 GlStateManager.scale(0.0078125F, 0.0078125F, 0.0078125F);
                 GlStateManager.translate(-64.0F, -64.0F, 0.0F);
                 GlStateManager.translate(0.0F, 0.0F, -1.0F);
-                mcc$renderMap(modern);
+                if (org.kylebeep.legacyconnector.v1_12_2.bridge.Maps1122.mapItem(modern) != null) {
+                    org.kylebeep.legacyconnector.v1_12_2.client.MapDrawing1122.draw(stack, true);
+                } else {
+                    mcc$renderMap(modern);
+                }
             } else {
                 GlStateManager.scale(0.5F, 0.5F, 0.5F);
                 GlStateManager.pushAttrib();

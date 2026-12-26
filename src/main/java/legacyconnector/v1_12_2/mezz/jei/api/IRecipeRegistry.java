@@ -27,6 +27,8 @@ public interface IRecipeRegistry {
     void removeRecipe(Object recipe);
     java.util.List<legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeCategory> getRecipeCategories(java.util.List<String> recipeCategoryUids);
     java.util.List<legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeCategory> getRecipeCategories();
+    /** The categories with a recipe that takes (INPUT) or makes (OUTPUT) the focused ingredient. */
+    <V> java.util.List<legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeCategory> getRecipeCategories(legacyconnector.v1_12_2.mezz.jei.api.recipe.IFocus<V> focus);
     legacyconnector.v1_12_2.mezz.jei.api.recipe.transfer.IRecipeTransferHandler getRecipeTransferHandler(legacyconnector.v1_12_2.net.minecraft.inventory.Container container, legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeCategory recipeCategory);
 
     /** The category of a uid, or null. */

@@ -42,7 +42,12 @@ public class TextureManager {
     /** Told when an override appears, changes or goes (key, path or null): a server passes it on to its remote players. */
     public static volatile java.util.function.BiConsumer<String,String> LISTENER;
     /** An override a remote server reported: set without the listener. */
-    public static void mcc$remoteOverride(String key,String path){if(path==null||path.isEmpty())OVERRIDES.remove(key);else OVERRIDES.put(key,path);}
+    public static void mcc$remoteOverride(String key,String path){
+        if(path==null||path.isEmpty())OVERRIDES.remove(key);
+        else if(OVERRIDES.size()<MAX_REMOTE||OVERRIDES.containsKey(key))OVERRIDES.put(key,path);
+    }
+    /** More texture names than Beta and its mods have to replace. */
+    private static final int MAX_REMOTE=1024;
 
     /** The path of the texture standing in for {@code key} (a mod wrote another id under it), or null. */
     public static String override(String key){return OVERRIDES.get(key);}

@@ -22,12 +22,6 @@ net/minecraft/entity/IEntityMultiPart	attackEntityFromPart	(Lnet/minecraft/entit
 net/minecraft/item/Item	itemInteractionForEntity	(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/EntityLivingBase;)Z	itemInteractionForEntity	(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/entity/EntityLivingBase;)Z	0,2
 net/minecraft/entity/ai/EntityMoveHelper	setMoveTo	(DDDF)V	setMoveTo	(DDDD)V
 net/minecraft/entity/ai/EntityMoveHelper	getSpeed	()F	getSpeed	()D
-# NEI 1.4.7 / 1.5.2 recipe handlers (bridged to JEI): the API returned ArrayList where the shim (NEI 1.6/1.7's shape) returns List
-codechicken/nei/recipe/IRecipeHandler	getIngredientStacks	(I)Ljava/util/ArrayList;	getIngredientStacks	(I)Ljava/util/List;
-codechicken/nei/recipe/IRecipeHandler	getOtherStacks	(I)Ljava/util/ArrayList;	getOtherStacks	(I)Ljava/util/List;
-codechicken/nei/recipe/TemplateRecipeHandler$CachedRecipe	getIngredients	()Ljava/util/ArrayList;	getIngredients	()Ljava/util/List;
-codechicken/nei/recipe/TemplateRecipeHandler$CachedRecipe	getOtherStacks	()Ljava/util/ArrayList;	getOtherStacks	()Ljava/util/List;
-codechicken/nei/recipe/TemplateRecipeHandler$CachedRecipe	getCycledIngredients	(ILjava/util/ArrayList;)Ljava/util/ArrayList;	getCycledIngredients	(ILjava/util/List;)Ljava/util/List;
 # --- API gap round 2 (2026-11-17): Forge hooks of 1.4.7 and 1.5.2 blocks whose 1.7.10 form is another method (the call is rewritten too, so `super.` calls reach the shim's default)
 # a ladder was asked per World position; 1.7.10 also names the climbing entity (the old call passes null)
 net/minecraft/block/Block	isLadder	(Lnet/minecraft/world/World;III)Z	isLadder	(Lnet/minecraft/world/IBlockAccess;IIILnet/minecraft/entity/EntityLivingBase;)Z	0,1,2,3
@@ -35,3 +29,19 @@ net/minecraft/block/Block	isLadder	(Lnet/minecraft/world/World;III)Z	isLadder	(L
 net/minecraft/block/Block	isBlockSolidOnSide	(Lnet/minecraft/world/World;IIILnet/minecraftforge/common/ForgeDirection;)Z	isSideSolid	(Lnet/minecraft/world/IBlockAccess;IIILnet/minecraftforge/common/util/ForgeDirection;)Z
 # mob spawning on a block took the world, 1.7.10 an IBlockAccess
 net/minecraft/block/Block	canCreatureSpawn	(Lnet/minecraft/entity/EnumCreatureType;Lnet/minecraft/world/World;III)Z	canCreatureSpawn	(Lnet/minecraft/entity/EnumCreatureType;Lnet/minecraft/world/IBlockAccess;III)Z
+# the armour slots asked (stack, type); 1.6 also names the wearer (a call of the old form passes null)
+net/minecraft/item/Item	isValidArmor	(Lnet/minecraft/item/ItemStack;I)Z	isValidArmor	(Lnet/minecraft/item/ItemStack;ILnet/minecraft/entity/Entity;)Z	0,1
+# Forge 1.5.2's damage hooks each called a deprecated twin (getDamage -> getItemDamageFromStack ...), 1.6.4 dropped the twins: a mod's override of a twin answers the new hook.
+# Calls of a twin stay as they are: the shim Item still has them.
+net/minecraft/item/Item	getItemDamageFromStack	(Lnet/minecraft/item/ItemStack;)I	getDamage	(Lnet/minecraft/item/ItemStack;)I	declarations
+net/minecraft/item/Item	getItemDamageFromStackForDisplay	(Lnet/minecraft/item/ItemStack;)I	getDisplayDamage	(Lnet/minecraft/item/ItemStack;)I	declarations
+net/minecraft/item/Item	getItemMaxDamageFromStack	(Lnet/minecraft/item/ItemStack;)I	getMaxDamage	(Lnet/minecraft/item/ItemStack;)I	declarations
+net/minecraft/item/Item	isItemStackDamaged	(Lnet/minecraft/item/ItemStack;)Z	isDamaged	(Lnet/minecraft/item/ItemStack;)Z	declarations
+net/minecraft/item/Item	setItemDamageForStack	(Lnet/minecraft/item/ItemStack;I)V	setDamage	(Lnet/minecraft/item/ItemStack;I)V	declarations
+# the held item was passed to the selection box for Forge's highlight event only (an override gets null for it, a call drops it)
+net/minecraft/client/renderer/RenderGlobal	drawSelectionBox	(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/util/MovingObjectPosition;ILnet/minecraft/item/ItemStack;F)V	drawSelectionBox	(Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/util/MovingObjectPosition;IF)V	0,1,2,none,3
+# the player renderer took EntityPlayer up to 1.5.2, the client's AbstractClientPlayer since 1.6
+net/minecraft/client/renderer/entity/RenderPlayer	func_96450_a	(Lnet/minecraft/entity/player/EntityPlayer;DDDLjava/lang/String;FD)V	renderOffsetLivingLabel	(Lnet/minecraft/client/entity/AbstractClientPlayer;DDDLjava/lang/String;FD)V
+net/minecraft/client/renderer/entity/RenderPlayer	setArmorModel	(Lnet/minecraft/entity/player/EntityPlayer;IF)I	shouldRenderPass	(Lnet/minecraft/client/entity/AbstractClientPlayer;IF)I
+# a slot's background sheet was a path; see BridgeMethods.valueHelper
+net/minecraft/inventory/Slot	getBackgroundIconTexture	()Ljava/lang/String;	getBackgroundIconTexture	()Lnet/minecraft/util/ResourceLocation;

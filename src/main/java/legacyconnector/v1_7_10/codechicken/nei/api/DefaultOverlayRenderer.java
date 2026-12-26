@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.codechicken.nei.api;
 import java.util.List;
 import legacyconnector.v1_7_10.codechicken.nei.PositionedStack;
 
-/** The ghost-ingredient overlay NEI draws over a GUI's slots; JEI draws its own, so this only keeps the stacks. */
+/** The ghost ingredients NEI draws in a GUI's slots: copies of a recipe's stacks, moved to where the GUI has them. Drawn by {@code GhostRecipes}. */
 public class DefaultOverlayRenderer implements IRecipeOverlayRenderer {
     public final List<PositionedStack> ingreds;
     public final IStackPositioner positioner;
@@ -14,7 +14,9 @@ public class DefaultOverlayRenderer implements IRecipeOverlayRenderer {
     }
 
     public DefaultOverlayRenderer(List<PositionedStack> ingreds, IStackPositioner positioner) {
-        this.ingreds = ingreds;
+        java.util.ArrayList<PositionedStack> copies = new java.util.ArrayList<>();
+        for (PositionedStack stack : ingreds) if (stack != null) copies.add(stack.copy());
         this.positioner = positioner;
+        this.ingreds = positioner.positionStacks(copies);
     }
 }

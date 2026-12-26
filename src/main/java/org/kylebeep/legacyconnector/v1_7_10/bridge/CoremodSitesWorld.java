@@ -532,6 +532,18 @@ public final class CoremodSitesWorld {
         return left;
     }
 
+    /**
+     * EnchantmentDurability.negateDamage: whether Unbreaking spares a 1.7.10 stack one point of wear ({@code ItemStack.attemptDamageItem}); a
+     * coremod's hook in its place ({@link #SPARES_DAMAGE}) answers instead.
+     */
+    public static boolean sparesPoint(legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack, int unbreaking, java.util.Random random) {
+        if (SPARES_DAMAGE.active()) {
+            Object[] a = SPARES_DAMAGE.answer(stack, unbreaking, random);
+            if (a != null && a[0] instanceof Boolean spared) return spared;
+        }
+        return legacyconnector.v1_7_10.net.minecraft.enchantment.EnchantmentDurability.negateDamage(stack, unbreaking, random);
+    }
+
     /** The neighbour a fence or wall is about to ask about (set by the sturdy-face check the game runs just before). */
     private static final ThreadLocal<Object[]> NEIGHBOUR = new ThreadLocal<>();
 
@@ -560,7 +572,7 @@ public final class CoremodSitesWorld {
     public static final Site FIRE_PROTECTION = CoremodSites.site("fire protection level", new Class<?>[] {int.class, ENTITY}, "net/minecraft/enchantment/EnchantmentProtection.func_92093_a(Lnet/minecraft/entity/Entity;I)I#after:invokestatic net/minecraft/enchantment/EnchantmentHelper.func_77511_a(I[Lnet/minecraft/item/ItemStack;)I").returns(int.class);
 
     /** Entity.isInvisibleToPlayer, in place of "is it invisible". Values: entity, player; returns whether it is invisible to the player. */
-    public static final Site INVISIBLE_TO = CoremodSites.site("invisible to player", new Class<?>[] {ENTITY, PLAYER}, "net/minecraft/entity/Entity.func_98034_c(Lnet/minecraft/entity/player/EntityPlayer;)Z#replace:func_82150_aj()Z").returns(boolean.class);
+    public static final Site INVISIBLE_TO = CoremodSites.site("invisible to player", new Class<?>[] {ENTITY, PLAYER}, CoremodSites.withSwapped("net/minecraft/entity/Entity.func_98034_c(Lnet/minecraft/entity/player/EntityPlayer;)Z#replace:func_82150_aj()Z")).returns(boolean.class);
 
     /** EntityHorse.moveEntityWithHeading, at the start: false leaves the horse without the rider's steering. Value: the horse. */
     public static final Site RIDER_CONTROLS = CoremodSites.site("rider controls the mount", new Class<?>[] {LIVING}, "net/minecraft/entity/passive/EntityHorse.func_70612_e(FF)V#after:aload 0").returns(boolean.class);
@@ -979,7 +991,7 @@ public final class CoremodSitesWorld {
             java.util.Map.entry("net/minecraft/entity/monster/EntityEnderman.<clinit>()V#head", "endermen pick up what the enderman_holdable tag holds"),
             java.util.Map.entry("net/minecraft/init/Bootstrap$11.func_82487_b(Lnet/minecraft/dispenser/IBlockSource;Lnet/minecraft/item/ItemStack;)Lnet/minecraft/item/ItemStack;#replace:equals(Ljava/lang/Object;)Z", "1.21's dispenser behaviours"),
             java.util.Map.entry("net/minecraft/inventory/ContainerEnchantment.<init>(Lnet/minecraft/entity/player/InventoryPlayer;Lnet/minecraft/world/World;III)V#tail", "the enchanting slot holds a single item, as 1.21's enchanting table does"),
-            java.util.Map.entry("net/minecraft/nbt/NBTTagByteArray.toString()Ljava/lang/String;#head", "1.21 writes byte arrays as SNBT"),
+            java.util.Map.entry("net/minecraft/nbt/NBTTagByteArray.toString()Ljava/lang/String;#head", "a byte array prints only its size, as 1.7.10 wrote it"),
             java.util.Map.entry("net/minecraft/util/EntityDamageSource.func_151519_b(Lnet/minecraft/entity/EntityLivingBase;)Lnet/minecraft/util/IChatComponent;#after:aload 0", "1.21's death messages name the weapon"),
             java.util.Map.entry("net/minecraft/stats/StatList.<clinit>()V#tail", "an optional switch that leaves statistics out for speed; 1.21 keeps its statistics registry"),
             java.util.Map.entry("net/minecraft/stats/StatList.func_151176_b(Lnet/minecraft/entity/EntityList$EntityEggInfo;)Lnet/minecraft/stats/StatBase;#after:aload 0", "an optional switch that leaves statistics out for speed; 1.21 keeps its statistics registry"),

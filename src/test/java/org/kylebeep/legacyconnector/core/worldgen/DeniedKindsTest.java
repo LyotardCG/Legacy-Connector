@@ -1,0 +1,203 @@
+package org.kylebeep.legacyconnector.core.worldgen;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.WorldGenLevel;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.kylebeep.legacyconnector.core.worldgen.DeniedKinds.Kind;
+
+/** The two kinds a mod can deny: asked once per chunk, kept for that chunk's decoration only, and nothing at all without a listener. */
+class DeniedKindsTest {
+    @BeforeAll
+    static void bootstrap() throws Exception {
+        var dist = net.neoforged.fml.loading.FMLLoader.class.getDeclaredField("dist");
+        dist.setAccessible(true);
+        dist.set(null, net.neoforged.api.distmarker.Dist.CLIENT);
+        net.neoforged.fml.loading.LoadingModList.of(List.of(), List.of(), List.of(), List.of(), java.util.Map.of());
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+    }
+
+    private static final class Mod implements DeniedKinds.Source {
+        final List<String> posts = java.util.Collections.synchronizedList(new ArrayList<>());
+        boolean listens = true;
+        java.util.function.BiPredicate<Integer, Kind> denies = (x, kind) -> false;
+
+        @Override
+        public boolean listens() {
+            return listens;
+        }
+
+        @Override
+        public boolean denies(WorldGenLevel level, int chunkX, int chunkZ, Kind kind) {
+            posts.add(kind + " " + chunkX + "," + chunkZ);
+            return denies.test(chunkX, kind);
+        }
+    }
+
+    private final List<Mod> mods = new ArrayList<>();
+
+    private Mod mod() {
+        Mod mod = new Mod();
+        mods.add(mod);
+        DeniedKinds.addSource(mod);
+        return mod;
+    }
+
+    @AfterEach
+    void removeMods() {
+        mods.forEach(DeniedKinds::removeSource);
+    }
+
+    /** A level that answers nothing but {@code getLevel} (null); {@code strict} fails on every call. */
+    private static WorldGenLevel level(boolean strict) {
+        return (WorldGenLevel) Proxy.newProxyInstance(WorldGenLevel.class.getClassLoader(), new Class<?>[] {WorldGenLevel.class}, (proxy, method, args) -> {
+            if (strict || !method.getName().equals("getLevel")) throw new AssertionError("called " + method.getName());
+            return null;
+        });
+    }
+
+    /** The level fails on any call, so no random, seed, registry or block is read, and no answers are kept. */
+    @Test
+    void withoutAListenerNothingIsAskedOrKept() {
+        Mod mod = mod();
+        mod.listens = false;
+        WorldGenLevel level = level(true);
+        int[] runs = new int[1];
+        DeniedKinds.decorating(level, 2, 3, () -> {
+            runs[0]++;
+            assertFalse(DeniedKinds.holdsAnswers());
+            assertTrue(DeniedKinds.allow(null, level, new BlockPos(32, 0, 48)));
+            assertFalse(DeniedKinds.asked(mod, level, 2, 3, Kind.DUNGEON));
+        });
+        assertEquals(1, runs[0]);
+        assertEquals(List.of(), mod.posts);
+        assertFalse(DeniedKinds.holdsAnswers());
+    }
+
+    @Test
+    void aKindIsAskedOncePerChunk() {
+        Mod mod = mod();
+        mod.denies = (x, kind) -> kind == Kind.DUNGEON;
+        WorldGenLevel level = level(false);
+        DeniedKinds.decorating(level, 2, 3, () -> {
+            assertFalse(DeniedKinds.asked(mod, level, 2, 3, Kind.DUNGEON)); // no feature asked yet: the population events would post it
+            assertFalse(DeniedKinds.allow(Kind.DUNGEON, level, 2, 3));
+            assertFalse(DeniedKinds.allow(Kind.DUNGEON, level, 2, 3)); // the deep monster rooms
+            assertTrue(DeniedKinds.allow(Kind.ICE, level, 2, 3));
+            assertTrue(DeniedKinds.asked(mod, level, 2, 3, Kind.DUNGEON));
+        });
+        assertEquals(List.of("DUNGEON 2,3", "ICE 2,3"), mod.posts);
+        DeniedKinds.decorating(level, 4, 3, () -> assertFalse(DeniedKinds.allow(Kind.DUNGEON, level, 4, 3)));
+        assertEquals("DUNGEON 4,3", mod.posts.get(2));
+    }
+
+    /** Both hosted versions hear the kind; one denial is enough. */
+    @Test
+    void everyVersionIsAsked() {
+        Mod first = mod(), second = mod();
+        first.denies = (x, kind) -> true;
+        WorldGenLevel level = level(false);
+        DeniedKinds.decorating(level, 2, 3, () -> assertFalse(DeniedKinds.allow(Kind.ICE, level, 2, 3)));
+        assertEquals(List.of("ICE 2,3"), first.posts);
+        assertEquals(List.of("ICE 2,3"), second.posts);
+    }
+
+    @Test
+    void theAnswersEndWithTheDecorationAlsoWhenItThrows() {
+        Mod mod = mod();
+        mod.denies = (x, kind) -> true;
+        WorldGenLevel level = level(false);
+        assertThrows(IllegalStateException.class, () -> DeniedKinds.decorating(level, 2, 3, () -> {
+            assertFalse(DeniedKinds.allow(Kind.DUNGEON, level, 2, 3));
+            throw new IllegalStateException();
+        }));
+        assertFalse(DeniedKinds.holdsAnswers());
+        assertTrue(DeniedKinds.allow(Kind.DUNGEON, level, 2, 3)); // outside a decoration nothing is asked
+        assertEquals(1, mod.posts.size());
+    }
+
+    @Test
+    void aChunkDecoratedFromWithinAnotherHasItsOwnAnswers() {
+        Mod mod = mod();
+        mod.denies = (x, kind) -> x == 2;
+        WorldGenLevel level = level(false);
+        DeniedKinds.decorating(level, 2, 3, () -> {
+            assertFalse(DeniedKinds.allow(Kind.DUNGEON, level, 2, 3));
+            DeniedKinds.decorating(level, 9, 9, () -> assertTrue(DeniedKinds.allow(Kind.DUNGEON, level, 9, 9)));
+            assertFalse(DeniedKinds.allow(Kind.DUNGEON, level, 2, 3));
+        });
+        assertEquals(List.of("DUNGEON 2,3", "DUNGEON 9,9"), mod.posts);
+    }
+
+    @Test
+    void aFailingHandlerHasNotDeniedAndIsNotAskedAgain() {
+        Mod mod = mod();
+        mod.denies = (x, kind) -> {
+            throw new IllegalStateException("test");
+        };
+        WorldGenLevel level = level(false);
+        DeniedKinds.decorating(level, 2, 3, () -> {
+            assertTrue(DeniedKinds.allow(Kind.ICE, level, 2, 3));
+            assertTrue(DeniedKinds.allow(Kind.ICE, level, 2, 3));
+            assertTrue(DeniedKinds.asked(mod, level, 2, 3, Kind.ICE));
+        });
+        assertEquals(1, mod.posts.size());
+    }
+
+    /** C2ME decorates several chunks at once: eight are open at the same time here, every second one denied. */
+    @Test
+    void chunksDecoratedInParallelDoNotShareAnswers() throws Exception {
+        Mod mod = mod();
+        mod.denies = (x, kind) -> x % 2 == 0;
+        WorldGenLevel level = level(false);
+        var barrier = new CyclicBarrier(8);
+        var pool = Executors.newFixedThreadPool(8);
+        try {
+            var results = new ArrayList<java.util.concurrent.Future<Boolean>>();
+            for (int i = 0; i < 8; i++) {
+                int x = i;
+                results.add(pool.submit(() -> {
+                    boolean[] allowed = new boolean[1];
+                    DeniedKinds.decorating(level, x, 0, () -> {
+                        DeniedKinds.allow(Kind.DUNGEON, level, x, 0);
+                        try {
+                            barrier.await(20, TimeUnit.SECONDS);
+                        } catch (Exception e) {
+                            throw new IllegalStateException(e);
+                        }
+                        allowed[0] = DeniedKinds.allow(Kind.DUNGEON, level, x, 0);
+                    });
+                    return allowed[0] && !DeniedKinds.holdsAnswers();
+                }));
+            }
+            for (int i = 0; i < 8; i++) assertEquals(i % 2 == 1, results.get(i).get(30, TimeUnit.SECONDS));
+        } finally {
+            pool.shutdownNow();
+        }
+        assertEquals(8, mod.posts.size());
+    }
+
+    @Test
+    void onlyVanillasDungeonsAndIceAreKinds() {
+        assertEquals(Kind.DUNGEON, DeniedKinds.kindOf(ResourceLocation.parse("minecraft:monster_room")));
+        assertEquals(Kind.DUNGEON, DeniedKinds.kindOf(ResourceLocation.parse("minecraft:monster_room_deep")));
+        assertEquals(Kind.ICE, DeniedKinds.kindOf(ResourceLocation.parse("minecraft:freeze_top_layer")));
+        assertNull(DeniedKinds.kindOf(ResourceLocation.parse("minecraft:trees_plains")));
+        assertNull(DeniedKinds.kindOf(ResourceLocation.parse("othermod:monster_room")));
+    }
+}

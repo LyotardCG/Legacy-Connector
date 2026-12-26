@@ -112,6 +112,11 @@ public final class AbstractGaps1201 {
         return new MapId(id);
     }
 
+    /** The number of a map id. */
+    public static int mapNumber(MapId id) {
+        return id.id();
+    }
+
     // ------------------------------------------------------------------ LevelData (spawn position held as three coordinates in 1.20.1)
 
     private static final ClassValue<MethodHandle[]> SPAWN_GETTERS = new ClassValue<>() {
@@ -179,21 +184,11 @@ public final class AbstractGaps1201 {
 
     private static final ThreadLocal<Boolean> IN_RECALC = new ThreadLocal<>();
 
-    private static final ClassValue<Optional<Method>> DISABLED_RECALC = new ClassValue<>() {
+    private static final ClassValue<Optional<MethodHandle>> DISABLED_RECALC = new ClassValue<>() {
         @Override
-        protected Optional<Method> computeValue(Class<?> type) {
-            for (Class<?> c = type; c != null && c != HangingEntity.class; c = c.getSuperclass()) {
-                try {
-                    Method m = c.getDeclaredMethod("mcc$disabled$recalculateBoundingBox");
-                    m.setAccessible(true);
-                    return Optional.of(m);
-                } catch (NoSuchMethodException ignored) {
-                    // further up
-                } catch (RuntimeException e) {
-                    return Optional.empty();
-                }
-            }
-            return Optional.empty();
+        protected Optional<MethodHandle> computeValue(Class<?> type) {
+            return Optional.ofNullable(OwnMethods1201.nearest(type, c -> c != HangingEntity.class, "mcc$disabled$recalculateBoundingBox", void.class))
+                    .map(OwnMethods1201.Own::handle);
         }
     };
 
@@ -212,14 +207,14 @@ public final class AbstractGaps1201 {
      */
     public static AABB calculateBoundingBox(Object self, BlockPos pos, Direction direction) {
         HangingEntity entity = (HangingEntity) self;
-        Optional<Method> own = DISABLED_RECALC.get(self.getClass());
+        Optional<MethodHandle> own = DISABLED_RECALC.get(self.getClass());
         if (own.isPresent() && IN_RECALC.get() == null && pos.equals(entity.getPos()) && direction == entity.getDirection()) {
             IN_RECALC.set(Boolean.TRUE);
             try {
                 own.get().invoke(self);
                 return entity.getBoundingBox();
-            } catch (ReflectiveOperationException e) {
-                throw rethrow(e.getCause() != null ? e.getCause() : e);
+            } catch (Throwable e) {
+                throw rethrow(e);
             } finally {
                 IN_RECALC.remove();
             }
@@ -385,6 +380,8 @@ public final class AbstractGaps1201 {
     // ------------------------------------------------------------------ plumbing
 
     private static MethodHandle find(Class<?> type, String name, MethodType mt) {
+        OwnMethods1201.Own own = OwnMethods1201.nearest(type, c -> true, name, mt.returnType(), mt.parameterArray());
+        if (own != null) return own.handle();
         try {
             Method m = findMethod(type, name, mt.parameterArray());
             if (m == null || m.getReturnType() != mt.returnType()) return null;
@@ -395,17 +392,11 @@ public final class AbstractGaps1201 {
         }
     }
 
+    /** One an interface gives the class. */
     private static Method findMethod(Class<?> type, String name, Class<?>[] params) {
-        for (Class<?> c = type; c != null; c = c.getSuperclass()) {
-            try {
-                return c.getDeclaredMethod(name, params);
-            } catch (NoSuchMethodException ignored) {
-                // superclass
-            }
-        }
         try {
-            return type.getMethod(name, params);
-        } catch (NoSuchMethodException e) {
+            return org.kylebeep.legacyconnector.util.Declared.publicMethod(type, name, params);
+        } catch (NoSuchMethodException | LinkageError e) {
             return null;
         }
     }
@@ -414,5 +405,19 @@ public final class AbstractGaps1201 {
         if (t instanceof RuntimeException r) return r;
         if (t instanceof Error e) throw e;
         return new IllegalStateException(t);
+    }
+
+    /** {@code Hopper.isGridAligned()} (1.20.5): only the hopper block entity is; a mod's own hopper takes items as every hopper did. */
+    public static boolean isGridAligned(Object hopper) {
+        return false;
+    }
+
+    public static boolean tickTimeLogging(Object server) {
+        return false;
+    }
+
+    /** Asked only when {@link #tickTimeLogging} says so. */
+    public static net.minecraft.util.debugchart.SampleLogger tickTimeLogger(Object server) {
+        return null;
     }
 }

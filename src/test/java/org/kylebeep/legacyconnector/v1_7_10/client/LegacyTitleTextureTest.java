@@ -7,6 +7,12 @@ import java.awt.image.BufferedImage;
 import org.junit.jupiter.api.Test;
 
 class LegacyTitleTextureTest {
+    /** The texture lookup makes the 1.7.10 client object, which asks for the game folder: without one every later test of the run fails on it. */
+    @org.junit.jupiter.api.BeforeAll
+    static void gameFolder(@org.junit.jupiter.api.io.TempDir java.nio.file.Path gameDir) {
+        if (net.neoforged.fml.loading.FMLPaths.GAMEDIR.get() == null) net.neoforged.fml.loading.FMLPaths.loadAbsolutePaths(gameDir);
+    }
+
     @Test
     void onlyLegacyVanillaBindingsUseTheRebuiltTitle() {
         assertEquals("minecraft:textures/gui/title/legacy_minecraft.png",

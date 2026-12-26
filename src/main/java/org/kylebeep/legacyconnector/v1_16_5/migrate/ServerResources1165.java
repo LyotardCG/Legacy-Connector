@@ -147,4 +147,13 @@ public final class ServerResources1165 {
         RELOADED.set(packs);
         return initial;
     }
+
+    /** 1.17's {@code tagManager} field (mods read its registries): the reload's own tag manager, or one over the running server's registries. */
+    public static net.minecraft.tags.TagManager tagManager(ServerResources1165 self) {
+        ReloadableServerResources r = self.resources;
+        if (r != null) {
+            for (Object listener : r.listeners()) if (listener instanceof net.minecraft.tags.TagManager t) return t;
+        }
+        return new net.minecraft.tags.TagManager(self.server().registryAccess());
+    }
 }

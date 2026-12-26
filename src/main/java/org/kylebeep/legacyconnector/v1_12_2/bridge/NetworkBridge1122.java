@@ -92,7 +92,10 @@ public final class NetworkBridge1122 {
                 MessageContext ctx = toServer
                         ? new MessageContext(Side.SERVER, new NetHandlerPlayServer((EntityPlayerMP) EntityBridge1122.wrap(context.player())))
                         : new MessageContext(Side.CLIENT, null);
-                IMessage reply = handler.onMessage(message, ctx);
+                var answering = handler;
+                // 1.12 loaded the chunks the handler of a player's packet read (a waypoint teleport looks for the ground far away)
+                IMessage reply = toServer ? org.kylebeep.legacyconnector.core.worldgen.LegacySearches.request(
+                        context.player(), () -> answering.onMessage(message, ctx)) : handler.onMessage(message, ctx);
                 if (reply != null) context.reply(encode(reply));
             } catch (Exception e) {
                 org.kylebeep.legacyconnector.core.degraded.Ledgers.swallowed("legacy network message handler", type, e);

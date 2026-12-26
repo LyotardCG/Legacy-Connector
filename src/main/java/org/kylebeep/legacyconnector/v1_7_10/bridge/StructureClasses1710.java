@@ -15,6 +15,7 @@ import org.kylebeep.legacyconnector.core.LegacyModRecord;
 import org.kylebeep.legacyconnector.core.LegacyMods;
 import org.kylebeep.legacyconnector.core.worldgen.LegacyStructureClasses;
 import org.kylebeep.legacyconnector.core.worldgen.LegacyStructureClasses.Kind;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * The 1.7.10 family's structure classes ({@link LegacyStructureClasses}): mod classes built on {@code WorldGenerator} itself (not on the
@@ -82,14 +83,13 @@ public final class StructureClasses1710 implements LegacyStructureClasses.Family
             StructureBoundingBox b = c.getBoundingBox();
             // the whole footprint at once, every height: the live level takes writes anywhere
             StructureBoundingBox area = new StructureBoundingBox(b.minX, 0, b.minZ, b.maxX, 511, b.maxZ);
-            java.lang.reflect.Method own = ownBuild(c.getClass());
+            java.lang.invoke.MethodHandle own = ownBuild(c.getClass());
             if (own != null) {
                 // the component builds in its own method, which its mod's generator calls; the vanilla one is a stub there
                 try {
-                    built |= Boolean.TRUE.equals(own.invoke(c, world, rand));
-                } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-                    org.slf4j.LoggerFactory.getLogger("LegacyConnector/Structures").warn("Legacy structure piece {} failed to build", c.getClass().getName(),
-                            e instanceof java.lang.reflect.InvocationTargetException ite ? ite.getCause() : e);
+                    built |= Boolean.TRUE.equals(org.kylebeep.legacyconnector.util.OwnMethods.invoke(own, c, world, rand));
+                } catch (RuntimeException | LinkageError e) {
+                    org.slf4j.LoggerFactory.getLogger("LegacyConnector/Structures").warn("Legacy structure piece {} failed to build", c.getClass().getName(), e);
                 }
             } else {
                 built |= c.addComponentParts(world, rand, area);
@@ -103,24 +103,18 @@ public final class StructureClasses1710 implements LegacyStructureClasses.Family
      * class below {@code StructureComponent}): mods whose stand-alone structures are built by their own generator call that one, and
      * their override of the vanilla {@code (World, Random, StructureBoundingBox)} method does nothing. Null when the class has none.
      */
-    private static java.lang.reflect.Method ownBuild(Class<?> type) {
+    private static java.lang.invoke.MethodHandle ownBuild(Class<?> type) {
         for (Class<?> c = type; c != null && c != StructureComponent.class && c != Object.class; c = c.getSuperclass()) {
             if (c.getName().startsWith("legacyconnector.")) break; // the shim's own classes
-            try {
-                java.lang.reflect.Method m = c.getDeclaredMethod("addComponentParts", World.class, Random.class);
-                if (m.getReturnType() != boolean.class || java.lang.reflect.Modifier.isStatic(m.getModifiers())) continue;
-                m.setAccessible(true);
-                return m;
-            } catch (NoSuchMethodException | RuntimeException | LinkageError e) {
-                // the superclass
-            }
+            java.lang.invoke.MethodHandle own = org.kylebeep.legacyconnector.util.OwnMethods.own(c, "addComponentParts", World.class, Random.class);
+            if (own != null && own.type().returnType() == boolean.class) return own;
         }
         return null;
     }
 
     /** An instance by the first constructor of a known form, or null. */
     private static Object construct(Class<?> type, Random rand, int x, int y, int z, boolean generator) {
-        for (Constructor<?> k : type.getDeclaredConstructors()) {
+        for (Constructor<?> k : Declared.constructors(type)) {
             Object[] args = arguments(k.getParameterTypes(), rand, x, y, z, generator);
             if (args == null) continue;
             try {

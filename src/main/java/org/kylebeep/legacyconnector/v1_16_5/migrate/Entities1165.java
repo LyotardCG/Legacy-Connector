@@ -33,6 +33,12 @@ public final class Entities1165 {
         return () -> SoundEvents.BUCKET_EMPTY_FISH;
     }
 
+    /** {@code entity.setLocationFromBoundingbox()} (gone in 1.17): the position follows a box the mod moved (bottom centre); the box stays as it is. */
+    public static void setLocationFromBoundingbox(Entity entity) {
+        net.minecraft.world.phys.Vec3 at = entity.getBoundingBox().getBottomCenter();
+        entity.setPosRaw(at.x, at.y, at.z);
+    }
+
     /** {@code entity.setPosAndOldPos(x, y, z)}: the position, and the previous tick's positions set to it (no interpolation). */
     public static void setPosAndOldPos(Entity entity, double x, double y, double z) {
         entity.setPos(x, y, z);
@@ -290,7 +296,16 @@ public final class Entities1165 {
                     : java.util.List.of(net.minecraft.core.particles.ColorParticleOption.create(net.minecraft.core.particles.ParticleTypes.ENTITY_EFFECT, 0xFF000000 | colour)));
             return;
         }
+        if (value instanceof Integer type && key == catVariantKey()) {
+            data.set(key, org.kylebeep.legacyconnector.v1_18_2.migrate.CatTypes1182.variant(type));
+            return;
+        }
         data.set(key, value);
+    }
+
+    /** {@code Cat.DATA_TYPE_ID} held the number of the cat's type up to 1.18.2; 1.21.1's key of the same use holds the variant. */
+    private static net.minecraft.network.syncher.EntityDataAccessor<?> catVariantKey() {
+        return org.kylebeep.legacyconnector.mixin.CatVariantKeyAccessor.legacyconnector$variantKey();
     }
 
     /** {@code entityData.get(key)} in a 1.16 mod: the effect colour is the first coloured particle's (0 without one); any other key as is. */
@@ -303,7 +318,12 @@ public final class Entities1165 {
             }
             return 0;
         }
-        return data.get(key);
+        Object value = data.get(key);
+        if (value instanceof net.minecraft.core.Holder<?> h && key == catVariantKey()) {
+            return org.kylebeep.legacyconnector.v1_18_2.migrate.CatTypes1182.typeOf(
+                    ((net.minecraft.core.Holder<net.minecraft.world.entity.animal.CatVariant>) h).unwrapKey().orElse(null));
+        }
+        return value;
     }
 
     /** 1.16's {@code Entity.getIndirectPassengers()}: a new set of every passenger, theirs included; 1.17 answers the same entities as an {@code Iterable}. */
@@ -322,7 +342,7 @@ public final class Entities1165 {
     // ---- passengers of a vehicle removed by 1.16 code
 
     /** The direct passengers each vehicle had when 1.16 code removed it (weak keys; only vehicles that had any). */
-    private static final java.util.Map<Entity, List<Entity>> PASSENGERS_AT_REMOVAL = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private static final java.util.Map<Entity, List<Entity>> PASSENGERS_AT_REMOVAL = new com.google.common.collect.MapMaker().weakKeys().makeMap(); // by identity: both sides' objects of an entity are equal (same id)
 
     /**
      * 1.16's {@code Entity.remove()} only marked the entity removed: its passengers stayed on it until the world's next tick dismounted them, so a mod
@@ -347,5 +367,43 @@ public final class Entities1165 {
             if (kept != null) return kept;
         }
         return entity.getPassengers();
+    }
+
+    /** {@code entity.resetPos()} (gone since 1.17): out of the blocks it is in, upwards, and at rest; a player also stands up, healed. */
+    public static void resetPos(Entity entity) {
+        if (entity instanceof Player) entity.setPose(net.minecraft.world.entity.Pose.STANDING);
+        for (double y = entity.getY(); y > entity.level().getMinBuildHeight() && y < entity.level().getMaxBuildHeight(); y++) {
+            entity.setPos(entity.getX(), y, entity.getZ());
+            if (entity.level().noCollision(entity)) break;
+        }
+        entity.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        entity.setXRot(0.0F);
+        if (entity instanceof Player player) {
+            player.setHealth(player.getMaxHealth());
+            player.deathTime = 0;
+        }
+    }
+
+    /** The 1.17 answer for a 1.16 entity's own {@code isMovementNoisy()}: steps, swimming and landing are heard (and felt by sculk), or nothing is. */
+    public static Entity.MovementEmission movement(boolean noisy) {
+        return noisy ? Entity.MovementEmission.ALL : Entity.MovementEmission.NONE;
+    }
+
+    /** {@code getMovementEmission()} is protected. */
+    private static java.lang.reflect.Method emission;
+
+    /** {@code entity.isMovementNoisy()}, super calls included (the bridge of a mod's override passes those on, see {@code SuperCalls}). */
+    public static boolean isMovementNoisy(Entity entity) {
+        try {
+            java.lang.reflect.Method m = emission;
+            if (m == null) {
+                m = Entity.class.getDeclaredMethod("getMovementEmission");
+                m.setAccessible(true);
+                emission = m;
+            }
+            return ((Entity.MovementEmission) m.invoke(entity)).emitsAnything();
+        } catch (ReflectiveOperationException e) {
+            return true;
+        }
     }
 }

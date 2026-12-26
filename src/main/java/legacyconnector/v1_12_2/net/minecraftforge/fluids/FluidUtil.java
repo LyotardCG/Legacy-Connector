@@ -10,18 +10,19 @@ import legacyconnector.v1_12_2.net.minecraftforge.fluids.capability.IFluidTankPr
 
 /** Forge's fluid container helpers: an item's fluid handler (its own capability, or vanilla's buckets) and filled buckets. */
 public class FluidUtil {
-    /** The fluid handler of one item of the stack (a copy of count 1), or null when the item holds no fluid. */
+    /**
+     * The stack's own fluid handler, or null when the item holds no fluid: what it fills or drains is the given stack itself, whatever its count (a
+     * container that becomes another item answers it as {@code getContainer()}). A caller that wants one item of a stack copies it first.
+     */
     public static IFluidHandlerItem getFluidHandler(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return null;
-        ItemStack copy = stack.copy();
-        copy.setCount(1);
-        var provider = copy.getItem().initCapabilities(copy, copy.getTagCompound());
         var cap = CapabilityFluidHandler.FLUID_HANDLER_ITEM_CAPABILITY;
-        if (provider != null && cap != null && provider.hasCapability(cap, null)) {
-            IFluidHandlerItem handler = provider.getCapability(cap, null);
-            if (handler != null) return handler;
-        }
-        return bucketHandler(copy);
+        if (stack == null || cap == null || !stack.hasCapability(cap, null)) return null;
+        return stack.getCapability(cap, null);
+    }
+
+    /** A copy of one item of the stack, for the methods here that must not change the given one. */
+    private static ItemStack one(ItemStack stack) {
+        return stack == null || stack.isEmpty() ? ItemStack.EMPTY : legacyconnector.v1_12_2.net.minecraftforge.items.ItemHandlerHelper.copyStackWithSize(stack, 1);
     }
 
     /**
@@ -31,9 +32,8 @@ public class FluidUtil {
      */
     public static legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider bucketCapabilities(ItemStack stack) {
         if (stack == null || stack.isEmpty() || CapabilityFluidHandler.FLUID_HANDLER_ITEM_CAPABILITY == null) return null;
-        ItemStack copy = stack.copy();
-        copy.setCount(1);
-        if (bucketHandler(copy) == null) return null;
+        IFluidHandlerItem handler = bucketHandler(stack); // one for the stack, as Forge's: it remembers what it was filled with or drained to
+        if (handler == null) return null;
         return new legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider() {
             @Override
             public boolean hasCapability(legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.Capability<?> capability,
@@ -45,10 +45,7 @@ public class FluidUtil {
             @SuppressWarnings("unchecked")
             public <T> T getCapability(legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.Capability<T> capability,
                     legacyconnector.v1_12_2.net.minecraft.util.EnumFacing facing) {
-                if (capability != CapabilityFluidHandler.FLUID_HANDLER_ITEM_CAPABILITY) return null;
-                ItemStack one = stack.copy();
-                one.setCount(1);
-                return (T) bucketHandler(one);
+                return capability == CapabilityFluidHandler.FLUID_HANDLER_ITEM_CAPABILITY ? (T) handler : null;
             }
         };
     }
@@ -56,13 +53,13 @@ public class FluidUtil {
     /** Whether an item is a generated bucket of a fluid (asked for every stack that tests its capabilities). */
     private static final java.util.Map<legacyconnector.v1_12_2.net.minecraft.item.Item, Boolean> GENERATED_BUCKET = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private static IFluidHandlerItem bucketHandler(ItemStack copy) {
-        if (copy.getItem() == Items.BUCKET || copy.getItem() == Items.WATER_BUCKET || copy.getItem() == Items.LAVA_BUCKET) return new VanillaBucket(copy);
+    private static IFluidHandlerItem bucketHandler(ItemStack stack) {
+        if (stack.getItem() == Items.BUCKET || stack.getItem() == Items.WATER_BUCKET || stack.getItem() == Items.LAVA_BUCKET) return new VanillaBucket(stack);
         // a mod's own filled bucket of its fluid block (ItemBucket subclasses had no fluid capability in 1.12) and the generated buckets
-        if (copy.getItem() instanceof UniversalBucket
-                || GENERATED_BUCKET.computeIfAbsent(copy.getItem(), i -> org.kylebeep.legacyconnector.v1_12_2.bridge.FluidBridge1122
-                        .fluidOfBucket(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(copy).getItem()) != null)) {
-            return new legacyconnector.v1_12_2.net.minecraftforge.fluids.capability.wrappers.FluidBucketWrapper(copy);
+        if (stack.getItem() instanceof UniversalBucket
+                || GENERATED_BUCKET.computeIfAbsent(stack.getItem(), i -> org.kylebeep.legacyconnector.v1_12_2.bridge.FluidBridge1122
+                        .fluidOfBucket(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack.copy()).getItem()) != null)) {
+            return new legacyconnector.v1_12_2.net.minecraftforge.fluids.capability.wrappers.FluidBucketWrapper(stack);
         }
         return null;
     }
@@ -110,7 +107,7 @@ public class FluidUtil {
     /** Fills one item of the container stack from the handler; the filled container (count 1) on success. */
     public static FluidActionResult tryFillContainer(ItemStack container, IFluidHandler fluidSource, int maxAmount,
             legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player, boolean doFill) {
-        IFluidHandlerItem containerHandler = getFluidHandler(container);
+        IFluidHandlerItem containerHandler = getFluidHandler(one(container));
         if (containerHandler == null || fluidSource == null) return FluidActionResult.FAILURE;
         FluidStack simulated = tryFluidTransfer(containerHandler, fluidSource, maxAmount, false);
         if (simulated == null) return FluidActionResult.FAILURE;
@@ -125,7 +122,7 @@ public class FluidUtil {
     /** Empties one item of the container stack into the handler; the emptied container (count 1) on success. */
     public static FluidActionResult tryEmptyContainer(ItemStack container, IFluidHandler fluidDestination, int maxAmount,
             legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player, boolean doDrain) {
-        IFluidHandlerItem containerHandler = getFluidHandler(container);
+        IFluidHandlerItem containerHandler = getFluidHandler(one(container));
         if (containerHandler == null || fluidDestination == null) return FluidActionResult.FAILURE;
         FluidStack transfer = tryFluidTransfer(fluidDestination, containerHandler, maxAmount, doDrain);
         if (transfer == null) return FluidActionResult.FAILURE;
@@ -140,7 +137,7 @@ public class FluidUtil {
     public static FluidActionResult tryPlaceFluid(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player,
             legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos,
             ItemStack container, FluidStack resource) {
-        IFluidHandlerItem handler = getFluidHandler(container);
+        IFluidHandlerItem handler = getFluidHandler(one(container));
         if (handler == null || resource == null || resource.getFluid() == null || world == null || pos == null) return FluidActionResult.FAILURE;
         var fluidBlock = resource.getFluid().getBlock();
         if (fluidBlock == null || resource.amount < 1000) return FluidActionResult.FAILURE;
@@ -244,7 +241,7 @@ public class FluidUtil {
     }
 
     public static FluidStack getFluidContained(ItemStack container) {
-        IFluidHandlerItem handler = getFluidHandler(container);
+        IFluidHandlerItem handler = getFluidHandler(one(container));
         return handler == null ? null : handler.drain(Integer.MAX_VALUE, false);
     }
 
@@ -324,8 +321,7 @@ public class FluidUtil {
         boolean nonSolid = !material.isSolid();
         boolean replaceable = state.getBlock().isReplaceable(world, pos);
         if (!world.isAirBlock(pos) && !nonSolid && !replaceable) return false;
-        var level = world.mcc$level();
-        if (level != null && level.dimensionType().ultraWarm() && fluid.doesVaporize(resource)) {
+        if (legacyconnector.v1_12_2.net.minecraft.world.WorldProvider.mcc$waterVaporizes(world) && fluid.doesVaporize(resource)) {
             FluidStack result = fluidSource.drain(resource, true);
             if (result != null) {
                 result.getFluid().vaporize(player, world, pos, result);
@@ -355,7 +351,7 @@ public class FluidUtil {
         if (world == null || world.isRemote) return;
         var state = world.getBlockState(pos);
         var material = state.getMaterial();
-        if (!material.isSolid() && !material.isLiquid()) world.destroyBlock(pos, true);
+        if ((!material.isSolid() || state.getBlock().isReplaceable(world, pos)) && !material.isLiquid()) world.destroyBlock(pos, true);
     }
 
     /** Fills an empty container from the fluid block at a position (a source block of a mod fluid, vanilla water or lava). */

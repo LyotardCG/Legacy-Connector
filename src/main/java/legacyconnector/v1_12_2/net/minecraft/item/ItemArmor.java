@@ -160,8 +160,7 @@ public class ItemArmor extends Item {
         }
 
         public static ArmorMaterial valueOf(String name) {
-            for (ArmorMaterial v : values()) if (v.name().equals(name)) return v;
-            throw new IllegalArgumentException("No enum constant " + name);
+            return org.kylebeep.legacyconnector.core.LegacyEnums.valueOf(ArmorMaterial.class, values(), ArmorMaterial::name, name);
         }
     }
 
@@ -187,6 +186,13 @@ public class ItemArmor extends Item {
         if (material != ArmorMaterial.LEATHER) return 16777215;
         var display = stack.getSubCompound("display");
         return display != null && display.hasKey("color", 3) ? display.getInteger("color") : 10511680;
+    }
+
+    /** 1.8: the first layer of the icon has the armour's colour, the one over it none. Asked for the items of 1.8 mods only (Colors1122). */
+    @Override
+    public int getColorFromItemStack(ItemStack stack, int renderPass) {
+        int color = renderPass > 0 ? -1 : getColor(stack);
+        return color < 0 ? 16777215 : color;
     }
 
     public void removeColor(ItemStack stack) {

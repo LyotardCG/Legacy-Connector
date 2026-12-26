@@ -94,28 +94,10 @@ final class ProblemsClient {
     private static void logStuck(Object overlay, long seconds) {
         StringBuilder sb = new StringBuilder("the loading screen (" + overlay.getClass().getName() + ") has been up for " + seconds
                 + " s; if the game does not move on, the threads below hold it up:");
-        for (var e : Thread.getAllStackTraces().entrySet()) {
-            Thread th = e.getKey();
-            StackTraceElement[] st = e.getValue();
-            boolean render = th.getName().equals("Render thread");
-            boolean relevant = false;
-            if (!render && (th.getState() == Thread.State.BLOCKED || th.getState() == Thread.State.WAITING || th.getState() == Thread.State.TIMED_WAITING)) {
-                for (StackTraceElement f : st) {
-                    String c = f.getClassName();
-                    if (c.contains("ReloadInstance") || c.contains("ReloadListener") || c.contains("nonamecrackers") || c.startsWith("org.kylebeep")) {
-                        relevant = true;
-                        break;
-                    }
-                }
-            }
-            if (!render && !relevant) continue;
-            sb.append("\n  ").append(th.getName()).append(" [").append(th.getState()).append("]");
-            int n = 0;
-            for (StackTraceElement f : st) {
-                if (n++ >= 25) break;
-                sb.append("\n    at ").append(f);
-            }
-        }
+        Map<Thread, StackTraceElement[]> all = Thread.getAllStackTraces();
+        Thread render = null;
+        for (Thread t : all.keySet()) if (t.getName().equals("Render thread")) render = t;
+        sb.append(StuckThreads.describe(all, render));
         LOG.warn(sb.toString());
     }
 

@@ -1,6 +1,7 @@
 package legacyconnector.v1_7_10.net.minecraft.entity.item;
 
 import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
+import legacyconnector.v1_7_10.net.minecraft.util.MathHelper;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 import net.minecraft.world.entity.ExperienceOrb;
 
@@ -40,13 +41,58 @@ public class EntityXPOrb extends Entity {
         if (mcc$hosted()) setSize(0.5F, 0.5F);
     }
 
+    /** The player a hosted orb flies to, and the {@link #xpColor} at which it last looked for one. */
+    private legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer mcc$closestPlayer;
+    private int mcc$xpTargetColor;
+    /** A hosted orb takes five points of damage. */
+    private int xpOrbHealth = 5;
+
+    @Override
+    protected boolean canTriggerWalking() {
+        return false;
+    }
+
+    @Override
+    public boolean canAttackWithItem() {
+        return false;
+    }
+
+    @Override
+    public void dealFireDamage(int amount) {
+        attackEntityFrom(legacyconnector.v1_7_10.net.minecraft.util.DamageSource.inFire, amount);
+    }
+
+    @Override
+    public boolean attackEntityFrom(legacyconnector.v1_7_10.net.minecraft.util.DamageSource source, float amount) {
+        if (!mcc$hosted()) return super.attackEntityFrom(source, amount);
+        if (isEntityInvulnerable()) return false;
+        setBeenAttacked();
+        xpOrbHealth = (int) (xpOrbHealth - amount);
+        if (xpOrbHealth <= 0) setDead();
+        return false;
+    }
+
     @Override
     public void onUpdate() {
         super.onUpdate();
         if (!mcc$hosted()) return; // the modern orb ticks itself
         if (field_70532_c > 0) --field_70532_c;
         mcc$set$motionY(this, mcc$get$motionY(this) - 0.029999999329447746D);
-        var player = mcc$world().getClosestPlayerToEntity(this, 8.0D);
+        World world = mcc$world();
+        if (world.getBlock(MathHelper.floor_double(mcc$get$posX(this)), MathHelper.floor_double(mcc$get$posY(this)), MathHelper.floor_double(mcc$get$posZ(this))).getMaterial()
+                == legacyconnector.v1_7_10.net.minecraft.block.material.Material.lava) {
+            mcc$set$motionY(this, 0.20000000298023224D);
+            mcc$set$motionX(this, (rand.nextFloat() - rand.nextFloat()) * 0.2F);
+            mcc$set$motionZ(this, (rand.nextFloat() - rand.nextFloat()) * 0.2F);
+            playSound("random.fizz", 0.4F, 2.0F + rand.nextFloat() * 0.4F);
+        }
+        var box = mcc$entity.getBoundingBox();
+        pushOutOfBlocks(mcc$get$posX(this), (box.minY + box.maxY) / 2.0D, mcc$get$posZ(this));
+        if (mcc$xpTargetColor < xpColor - 20 + getEntityId() % 100) {
+            if (mcc$closestPlayer == null || mcc$closestPlayer.getDistanceSqToEntity(this) > 64.0D) mcc$closestPlayer = world.getClosestPlayerToEntity(this, 8.0D);
+            mcc$xpTargetColor = xpColor;
+        }
+        var player = mcc$closestPlayer;
         if (player != null) {
             double dx = (mcc$get$posX(player) - mcc$get$posX(this)) / 8.0D;
             double dy = (mcc$get$posY(player) + player.getEyeHeight() - mcc$get$posY(this)) / 8.0D;
@@ -62,7 +108,11 @@ public class EntityXPOrb extends Entity {
         }
         moveEntity(mcc$get$motionX(this), mcc$get$motionY(this), mcc$get$motionZ(this));
         boolean ground = mcc$entity.onGround();
-        double friction = ground ? 0.6D * 0.98D : 0.98D;
+        float friction = 0.98F;
+        if (ground) {
+            friction = world.getBlock(MathHelper.floor_double(mcc$get$posX(this)), MathHelper.floor_double(mcc$entity.getBoundingBox().minY) - 1,
+                    MathHelper.floor_double(mcc$get$posZ(this))).slipperiness * 0.98F;
+        }
         mcc$set$motionX(this, mcc$get$motionX(this) * friction);
         mcc$set$motionY(this, mcc$get$motionY(this) * 0.9800000190734863D * (ground ? -0.8999999761581421D : 1.0D));
         mcc$set$motionZ(this, mcc$get$motionZ(this) * friction);
@@ -72,19 +122,27 @@ public class EntityXPOrb extends Entity {
 
     @Override
     public void onCollideWithPlayer(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player) {
-        if (!mcc$hosted() || mcc$world().isRemote || field_70532_c > 0) return;
+        if (!mcc$hosted() || mcc$world().isRemote || field_70532_c != 0
+                || legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.mcc$get$xpCooldown(player) != 0) return;
+        if (legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
+                new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerPickupXpEvent(player, this))) return;
+        legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.mcc$set$xpCooldown(player, 2);
+        mcc$world().playSoundAtEntity(player, "random.orb", 0.1F, 0.5F * ((rand.nextFloat() - rand.nextFloat()) * 0.7F + 1.8F));
+        player.onItemPickup(this, 1);
         player.addExperience(mcc$ownValue);
         setDead();
     }
 
     @Override
     protected void readEntityFromNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        xpOrbHealth = tag.getShort("Health") & 255;
         mcc$ownAge = tag.getShort("Age");
         mcc$ownValue = tag.getShort("Value");
     }
 
     @Override
     protected void writeEntityToNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        tag.setShort("Health", (short) (byte) xpOrbHealth);
         tag.setShort("Age", (short) mcc$ownAge);
         tag.setShort("Value", (short) mcc$ownValue);
     }
@@ -152,5 +210,12 @@ public class EntityXPOrb extends Entity {
 
     public static int getXPSplit(int value) {
         return ExperienceOrb.getExperienceValue(value);
+    }
+
+    /** Half of full block light more than where it is. */
+    @Override
+    public int getBrightnessForRender(float partial) {
+        int light = super.getBrightnessForRender(partial);
+        return Math.min((light & 255) + 120, 240) | (light >> 16 & 255) << 16;
     }
 }

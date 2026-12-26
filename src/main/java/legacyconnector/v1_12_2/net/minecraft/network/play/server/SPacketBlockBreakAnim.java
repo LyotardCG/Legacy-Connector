@@ -20,12 +20,24 @@ public class SPacketBlockBreakAnim implements Packet<INetHandlerPlayClient> {
         this.progress = progressIn;
     }
 
+    public int getBreakerId() {
+        return breakerId;
+    }
+
     public int mcc$breakerId() {
         return breakerId;
     }
 
+    public legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos getPosition() {
+        return position;
+    }
+
     public legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos mcc$position() {
         return position;
+    }
+
+    public int getProgress() {
+        return progress;
     }
 
     public int mcc$progress() {

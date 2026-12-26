@@ -25,6 +25,13 @@ public class InventoryLargeChest implements ILockableContainer {
         else if (lowerChestIn.isLocked()) upperChestIn.setLockCode(lowerChestIn.getLockCode());
     }
 
+    /** Both halves as the game's own double chest has them, or null unless both are chests of the game. */
+    public net.minecraft.world.CompoundContainer mcc$gameChests() {
+        return upperChest instanceof legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity a && a.mcc$host instanceof net.minecraft.world.level.block.entity.ChestBlockEntity first
+                && lowerChest instanceof legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity b && b.mcc$host instanceof net.minecraft.world.level.block.entity.ChestBlockEntity second
+                ? new net.minecraft.world.CompoundContainer(first, second) : null;
+    }
+
     @Override
     public int getSizeInventory() {
         return upperChest.getSizeInventory() + lowerChest.getSizeInventory();

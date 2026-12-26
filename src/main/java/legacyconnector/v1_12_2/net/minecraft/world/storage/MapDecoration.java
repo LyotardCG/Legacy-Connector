@@ -34,6 +34,11 @@ public class MapDecoration {
         return rotation;
     }
 
+    /** Forge: draws the icon itself on the map being drawn (128x128 units); false leaves it to the map renderer. */
+    public boolean render(int index) {
+        return false;
+    }
+
     public boolean renderOnFrame() {
         return type.isRenderedOnFrame();
     }

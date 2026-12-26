@@ -1,0 +1,1137 @@
+# Blocks and items of the back-port mods (switches: switches.tsv) and the same thing in Minecraft 1.21.1. Columns: block or item; the mod; the mod's name; metadata
+# (* = all not named by another row; lists and ranges); the game's id, for a block with property values; an old vanilla block that uses its metadata the same way (the
+# other properties come from it); the mod's switches that add it.
+block	etfuturum	stone	1	minecraft:granite		enableStones
+block	etfuturum	stone	2	minecraft:polished_granite		enableStones
+block	etfuturum	stone	3	minecraft:diorite		enableStones
+block	etfuturum	stone	4	minecraft:polished_diorite		enableStones
+block	etfuturum	stone	5	minecraft:andesite		enableStones
+block	etfuturum	stone	6	minecraft:polished_andesite		enableStones
+block	etfuturum	stone	0	minecraft:stone		enableStones
+block	etfuturum	prismarine_block	0	minecraft:prismarine		enablePrismarine
+block	etfuturum	prismarine_block	1	minecraft:prismarine_bricks		enablePrismarine
+block	etfuturum	prismarine_block	2	minecraft:dark_prismarine		enablePrismarine
+block	etfuturum	sea_lantern	*	minecraft:sea_lantern		enablePrismarine
+block	etfuturum	daylight_detector_inverted	*	minecraft:daylight_detector[inverted=true]		enableInvertedSensor
+block	etfuturum	daylight_detector_inverted	0	minecraft:daylight_detector[inverted=true,power=0]		enableInvertedSensor
+block	etfuturum	daylight_detector	0	minecraft:daylight_detector[inverted=false,power=0]		enableInvertedSensor
+block	etfuturum	daylight_detector_inverted	1	minecraft:daylight_detector[inverted=true,power=1]		enableInvertedSensor
+block	etfuturum	daylight_detector	1	minecraft:daylight_detector[inverted=false,power=1]		enableInvertedSensor
+block	etfuturum	daylight_detector_inverted	2	minecraft:daylight_detector[inverted=true,power=2]		enableInvertedSensor
+block	etfuturum	daylight_detector	2	minecraft:daylight_detector[inverted=false,power=2]		enableInvertedSensor
+block	etfuturum	daylight_detector_inverted	3	minecraft:daylight_detector[inverted=true,power=3]		enableInvertedSensor
+block	etfuturum	daylight_detector	3	minecraft:daylight_detector[inverted=false,power=3]		enableInvertedSensor
+block	etfuturum	daylight_detector_inverted	4	minecraft:daylight_detector[inverted=true,power=4]		enableInvertedSensor
+block	etfuturum	daylight_detector	4	minecraft:daylight_detector[inverted=false,power=4]		enableInvertedSensor
+block	etfuturum	daylight_detector_inverted	5	minecraft:daylight_detector[inverted=true,power=5]		enableInvertedSensor
+block	etfuturum	daylight_detector	5	minecraft:daylight_detector[inverted=false,power=5]		enableInvertedSensor
+block	etfuturum	daylight_detector_inverted	6	minecraft:daylight_detector[inverted=true,power=6]		enableInvertedSensor
+block	etfuturum	daylight_detector	6	minecraft:daylight_detector[inverted=false,power=6]		enableInvertedSensor
+block	etfuturum	daylight_detector_inverted	7	minecraft:daylight_detector[inverted=true,power=7]		enableInvertedSensor
+block	etfuturum	daylight_detector	7	minecraft:daylight_detector[inverted=false,power=7]		enableInvertedSensor
+block	etfuturum	daylight_detector_inverted	8	minecraft:daylight_detector[inverted=true,power=8]		enableInvertedSensor
+block	etfuturum	daylight_detector	8	minecraft:daylight_detector[inverted=false,power=8]		enableInvertedSensor
+block	etfuturum	daylight_detector_inverted	9	minecraft:daylight_detector[inverted=true,power=9]		enableInvertedSensor
+block	etfuturum	daylight_detector	9	minecraft:daylight_detector[inverted=false,power=9]		enableInvertedSensor
+block	etfuturum	daylight_detector_inverted	10	minecraft:daylight_detector[inverted=true,power=10]		enableInvertedSensor
+block	etfuturum	daylight_detector	10	minecraft:daylight_detector[inverted=false,power=10]		enableInvertedSensor
+block	etfuturum	daylight_detector_inverted	11	minecraft:daylight_detector[inverted=true,power=11]		enableInvertedSensor
+block	etfuturum	daylight_detector	11	minecraft:daylight_detector[inverted=false,power=11]		enableInvertedSensor
+block	etfuturum	daylight_detector_inverted	12	minecraft:daylight_detector[inverted=true,power=12]		enableInvertedSensor
+block	etfuturum	daylight_detector	12	minecraft:daylight_detector[inverted=false,power=12]		enableInvertedSensor
+block	etfuturum	daylight_detector_inverted	13	minecraft:daylight_detector[inverted=true,power=13]		enableInvertedSensor
+block	etfuturum	daylight_detector	13	minecraft:daylight_detector[inverted=false,power=13]		enableInvertedSensor
+block	etfuturum	daylight_detector_inverted	14	minecraft:daylight_detector[inverted=true,power=14]		enableInvertedSensor
+block	etfuturum	daylight_detector	14	minecraft:daylight_detector[inverted=false,power=14]		enableInvertedSensor
+block	etfuturum	daylight_detector_inverted	15	minecraft:daylight_detector[inverted=true,power=15]		enableInvertedSensor
+block	etfuturum	daylight_detector	15	minecraft:daylight_detector[inverted=false,power=15]		enableInvertedSensor
+block	etfuturum	red_sandstone	0	minecraft:red_sandstone		enableRedSandstone
+block	etfuturum	red_sandstone	1	minecraft:chiseled_red_sandstone		enableRedSandstone
+block	etfuturum	red_sandstone	2	minecraft:cut_red_sandstone		enableRedSandstone
+block	etfuturum	brown_mushroom	*	minecraft:brown_mushroom_block		enableSilkMushroom
+block	etfuturum	red_mushroom	*	minecraft:red_mushroom_block		enableSilkMushroom
+block	etfuturum	coarse_dirt	*	minecraft:coarse_dirt		enableCoarseDirt
+block	etfuturum	banner	0	minecraft:white_banner[rotation=0]		enableBanners
+block	etfuturum	banner	1	minecraft:white_banner[rotation=1]		enableBanners
+block	etfuturum	banner	2	minecraft:white_banner[rotation=2]		enableBanners
+block	etfuturum	banner	3	minecraft:white_banner[rotation=3]		enableBanners
+block	etfuturum	banner	4	minecraft:white_banner[rotation=4]		enableBanners
+block	etfuturum	banner	5	minecraft:white_banner[rotation=5]		enableBanners
+block	etfuturum	banner	6	minecraft:white_banner[rotation=6]		enableBanners
+block	etfuturum	banner	7	minecraft:white_banner[rotation=7]		enableBanners
+block	etfuturum	banner	8	minecraft:white_banner[rotation=8]		enableBanners
+block	etfuturum	banner	9	minecraft:white_banner[rotation=9]		enableBanners
+block	etfuturum	banner	10	minecraft:white_banner[rotation=10]		enableBanners
+block	etfuturum	banner	11	minecraft:white_banner[rotation=11]		enableBanners
+block	etfuturum	banner	12	minecraft:white_banner[rotation=12]		enableBanners
+block	etfuturum	banner	13	minecraft:white_banner[rotation=13]		enableBanners
+block	etfuturum	banner	14	minecraft:white_banner[rotation=14]		enableBanners
+block	etfuturum	banner	15	minecraft:white_banner[rotation=15]		enableBanners
+item	etfuturum	banner	0	minecraft:white_banner		enableBanners
+item	etfuturum	banner	1	minecraft:orange_banner		enableBanners
+item	etfuturum	banner	2	minecraft:magenta_banner		enableBanners
+item	etfuturum	banner	3	minecraft:light_blue_banner		enableBanners
+item	etfuturum	banner	4	minecraft:yellow_banner		enableBanners
+item	etfuturum	banner	5	minecraft:lime_banner		enableBanners
+item	etfuturum	banner	6	minecraft:pink_banner		enableBanners
+item	etfuturum	banner	7	minecraft:gray_banner		enableBanners
+item	etfuturum	banner	8	minecraft:light_gray_banner		enableBanners
+item	etfuturum	banner	9	minecraft:cyan_banner		enableBanners
+item	etfuturum	banner	10	minecraft:purple_banner		enableBanners
+item	etfuturum	banner	11	minecraft:blue_banner		enableBanners
+item	etfuturum	banner	12	minecraft:brown_banner		enableBanners
+item	etfuturum	banner	13	minecraft:green_banner		enableBanners
+item	etfuturum	banner	14	minecraft:red_banner		enableBanners
+item	etfuturum	banner	15	minecraft:black_banner		enableBanners
+block	etfuturum	slime	*	minecraft:slime_block		enableSlimeBlock
+block	etfuturum	sponge	0	minecraft:sponge		enableSponge
+block	etfuturum	sponge	1	minecraft:wet_sponge		enableSponge
+block	etfuturum	beetroots	0	minecraft:beetroots[age=0]		enableBeetroot
+block	etfuturum	beetroots	1	minecraft:beetroots[age=0]		enableBeetroot
+block	etfuturum	beetroots	2	minecraft:beetroots[age=1]		enableBeetroot
+block	etfuturum	beetroots	3	minecraft:beetroots[age=1]		enableBeetroot
+block	etfuturum	beetroots	4	minecraft:beetroots[age=2]		enableBeetroot
+block	etfuturum	beetroots	5	minecraft:beetroots[age=2]		enableBeetroot
+block	etfuturum	beetroots	6	minecraft:beetroots[age=2]		enableBeetroot
+block	etfuturum	beetroots	7	minecraft:beetroots[age=3]		enableBeetroot
+block	etfuturum	purpur_block	*	minecraft:purpur_block		enableChorusBlocks
+block	etfuturum	purpur_pillar	0	minecraft:purpur_pillar[axis=y]		enableChorusBlocks
+block	etfuturum	purpur_pillar	4	minecraft:purpur_pillar[axis=x]		enableChorusBlocks
+block	etfuturum	purpur_pillar	8	minecraft:purpur_pillar[axis=z]		enableChorusBlocks
+block	etfuturum	bone	0	minecraft:bone_block[axis=y]		enableBoneBlock
+block	etfuturum	bone	4	minecraft:bone_block[axis=x]		enableBoneBlock
+block	etfuturum	bone	8	minecraft:bone_block[axis=z]		enableBoneBlock
+block	etfuturum	end_bricks	*	minecraft:end_stone_bricks		enableChorusBlocks
+block	etfuturum	grass_path	*	minecraft:dirt_path		enableGrassPath
+block	etfuturum	end_rod	0	minecraft:end_rod[facing=down]		enableChorusBlocks
+block	etfuturum	end_rod	1	minecraft:end_rod[facing=up]		enableChorusBlocks
+block	etfuturum	end_rod	2	minecraft:end_rod[facing=north]		enableChorusBlocks
+block	etfuturum	end_rod	3	minecraft:end_rod[facing=south]		enableChorusBlocks
+block	etfuturum	end_rod	4	minecraft:end_rod[facing=west]		enableChorusBlocks
+block	etfuturum	end_rod	5	minecraft:end_rod[facing=east]		enableChorusBlocks
+block	etfuturum	chorus_plant	*	minecraft:chorus_plant		enableChorusBlocks
+block	etfuturum	chorus_flower	0	minecraft:chorus_flower[age=0]		enableChorusBlocks
+block	etfuturum	chorus_flower	1	minecraft:chorus_flower[age=1]		enableChorusBlocks
+block	etfuturum	chorus_flower	2	minecraft:chorus_flower[age=2]		enableChorusBlocks
+block	etfuturum	chorus_flower	3	minecraft:chorus_flower[age=3]		enableChorusBlocks
+block	etfuturum	chorus_flower	4	minecraft:chorus_flower[age=4]		enableChorusBlocks
+block	etfuturum	chorus_flower	5	minecraft:chorus_flower[age=5]		enableChorusBlocks
+block	etfuturum	red_netherbrick	0	minecraft:red_nether_bricks		enableRedNetherBricks
+block	etfuturum	red_netherbrick	1	minecraft:cracked_nether_bricks		enableRedNetherBricks
+block	etfuturum	red_netherbrick	2	minecraft:chiseled_nether_bricks		enableRedNetherBricks
+block	etfuturum	ancient_debris	*	minecraft:ancient_debris		enableNetherite
+block	etfuturum	netherite_block	*	minecraft:netherite_block		enableNetherite
+block	etfuturum	nether_gold_ore	*	minecraft:nether_gold_ore		enableNetherGold
+block	etfuturum	blue_ice	*	minecraft:blue_ice		enableBlueIce
+block	etfuturum	smooth_stone	*	minecraft:smooth_stone		enableSmoothStone
+block	etfuturum	smooth_sandstone	*	minecraft:smooth_sandstone		enableSmoothSandStone
+block	etfuturum	smooth_red_sandstone	*	minecraft:smooth_red_sandstone		enableRedSandstone
+block	etfuturum	smooth_quartz	*	minecraft:smooth_quartz		enableSmoothQuartz
+block	etfuturum	quartz_bricks	*	minecraft:quartz_bricks		enableQuartzBricks
+block	etfuturum	log_stripped	0	minecraft:stripped_oak_log[axis=y]		enableStrippedLogs
+block	etfuturum	log_stripped	4	minecraft:stripped_oak_log[axis=x]		enableStrippedLogs
+block	etfuturum	log_stripped	8	minecraft:stripped_oak_log[axis=z]		enableStrippedLogs
+block	etfuturum	log_stripped	12	minecraft:stripped_oak_wood		enableStrippedLogs
+block	etfuturum	log_stripped	1	minecraft:stripped_spruce_log[axis=y]		enableStrippedLogs
+block	etfuturum	log_stripped	5	minecraft:stripped_spruce_log[axis=x]		enableStrippedLogs
+block	etfuturum	log_stripped	9	minecraft:stripped_spruce_log[axis=z]		enableStrippedLogs
+block	etfuturum	log_stripped	13	minecraft:stripped_spruce_wood		enableStrippedLogs
+block	etfuturum	log_stripped	2	minecraft:stripped_birch_log[axis=y]		enableStrippedLogs
+block	etfuturum	log_stripped	6	minecraft:stripped_birch_log[axis=x]		enableStrippedLogs
+block	etfuturum	log_stripped	10	minecraft:stripped_birch_log[axis=z]		enableStrippedLogs
+block	etfuturum	log_stripped	14	minecraft:stripped_birch_wood		enableStrippedLogs
+block	etfuturum	log_stripped	3	minecraft:stripped_jungle_log[axis=y]		enableStrippedLogs
+block	etfuturum	log_stripped	7	minecraft:stripped_jungle_log[axis=x]		enableStrippedLogs
+block	etfuturum	log_stripped	11	minecraft:stripped_jungle_log[axis=z]		enableStrippedLogs
+block	etfuturum	log_stripped	15	minecraft:stripped_jungle_wood		enableStrippedLogs
+block	etfuturum	log2_stripped	0	minecraft:stripped_acacia_log[axis=y]		enableStrippedLogs
+block	etfuturum	log2_stripped	4	minecraft:stripped_acacia_log[axis=x]		enableStrippedLogs
+block	etfuturum	log2_stripped	8	minecraft:stripped_acacia_log[axis=z]		enableStrippedLogs
+block	etfuturum	log2_stripped	12	minecraft:stripped_acacia_wood		enableStrippedLogs
+block	etfuturum	log2_stripped	1	minecraft:stripped_dark_oak_log[axis=y]		enableStrippedLogs
+block	etfuturum	log2_stripped	5	minecraft:stripped_dark_oak_log[axis=x]		enableStrippedLogs
+block	etfuturum	log2_stripped	9	minecraft:stripped_dark_oak_log[axis=z]		enableStrippedLogs
+block	etfuturum	log2_stripped	13	minecraft:stripped_dark_oak_wood		enableStrippedLogs
+block	etfuturum	bark	0	minecraft:oak_wood[axis=y]		enableBarkLogs
+block	etfuturum	bark	4	minecraft:oak_wood[axis=x]		enableBarkLogs
+block	etfuturum	bark	8	minecraft:oak_wood[axis=z]		enableBarkLogs
+block	etfuturum	bark	12	minecraft:oak_wood[axis=y]		enableBarkLogs
+block	etfuturum	bark	1	minecraft:spruce_wood[axis=y]		enableBarkLogs
+block	etfuturum	bark	5	minecraft:spruce_wood[axis=x]		enableBarkLogs
+block	etfuturum	bark	9	minecraft:spruce_wood[axis=z]		enableBarkLogs
+block	etfuturum	bark	13	minecraft:spruce_wood[axis=y]		enableBarkLogs
+block	etfuturum	bark	2	minecraft:birch_wood[axis=y]		enableBarkLogs
+block	etfuturum	bark	6	minecraft:birch_wood[axis=x]		enableBarkLogs
+block	etfuturum	bark	10	minecraft:birch_wood[axis=z]		enableBarkLogs
+block	etfuturum	bark	14	minecraft:birch_wood[axis=y]		enableBarkLogs
+block	etfuturum	bark	3	minecraft:jungle_wood[axis=y]		enableBarkLogs
+block	etfuturum	bark	7	minecraft:jungle_wood[axis=x]		enableBarkLogs
+block	etfuturum	bark	11	minecraft:jungle_wood[axis=z]		enableBarkLogs
+block	etfuturum	bark	15	minecraft:jungle_wood[axis=y]		enableBarkLogs
+block	etfuturum	bark2	0	minecraft:acacia_wood[axis=y]		enableBarkLogs
+block	etfuturum	bark2	4	minecraft:acacia_wood[axis=x]		enableBarkLogs
+block	etfuturum	bark2	8	minecraft:acacia_wood[axis=z]		enableBarkLogs
+block	etfuturum	bark2	12	minecraft:acacia_wood[axis=y]		enableBarkLogs
+block	etfuturum	bark2	1	minecraft:dark_oak_wood[axis=y]		enableBarkLogs
+block	etfuturum	bark2	5	minecraft:dark_oak_wood[axis=x]		enableBarkLogs
+block	etfuturum	bark2	9	minecraft:dark_oak_wood[axis=z]		enableBarkLogs
+block	etfuturum	bark2	13	minecraft:dark_oak_wood[axis=y]		enableBarkLogs
+block	etfuturum	wood_stripped	0	minecraft:stripped_oak_wood[axis=y]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood_stripped	4	minecraft:stripped_oak_wood[axis=x]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood_stripped	8	minecraft:stripped_oak_wood[axis=z]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood_stripped	12	minecraft:stripped_oak_wood[axis=y]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood_stripped	1	minecraft:stripped_spruce_wood[axis=y]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood_stripped	5	minecraft:stripped_spruce_wood[axis=x]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood_stripped	9	minecraft:stripped_spruce_wood[axis=z]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood_stripped	13	minecraft:stripped_spruce_wood[axis=y]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood_stripped	2	minecraft:stripped_birch_wood[axis=y]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood_stripped	6	minecraft:stripped_birch_wood[axis=x]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood_stripped	10	minecraft:stripped_birch_wood[axis=z]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood_stripped	14	minecraft:stripped_birch_wood[axis=y]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood_stripped	3	minecraft:stripped_jungle_wood[axis=y]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood_stripped	7	minecraft:stripped_jungle_wood[axis=x]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood_stripped	11	minecraft:stripped_jungle_wood[axis=z]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood_stripped	15	minecraft:stripped_jungle_wood[axis=y]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood2_stripped	0	minecraft:stripped_acacia_wood[axis=y]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood2_stripped	4	minecraft:stripped_acacia_wood[axis=x]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood2_stripped	8	minecraft:stripped_acacia_wood[axis=z]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood2_stripped	12	minecraft:stripped_acacia_wood[axis=y]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood2_stripped	1	minecraft:stripped_dark_oak_wood[axis=y]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood2_stripped	5	minecraft:stripped_dark_oak_wood[axis=x]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood2_stripped	9	minecraft:stripped_dark_oak_wood[axis=z]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	wood2_stripped	13	minecraft:stripped_dark_oak_wood[axis=y]		enableStrippedLogs,enableBarkLogs
+block	etfuturum	concrete	0	minecraft:white_concrete		enableConcrete
+block	etfuturum	concrete	1	minecraft:orange_concrete		enableConcrete
+block	etfuturum	concrete	2	minecraft:magenta_concrete		enableConcrete
+block	etfuturum	concrete	3	minecraft:light_blue_concrete		enableConcrete
+block	etfuturum	concrete	4	minecraft:yellow_concrete		enableConcrete
+block	etfuturum	concrete	5	minecraft:lime_concrete		enableConcrete
+block	etfuturum	concrete	6	minecraft:pink_concrete		enableConcrete
+block	etfuturum	concrete	7	minecraft:gray_concrete		enableConcrete
+block	etfuturum	concrete	8	minecraft:light_gray_concrete		enableConcrete
+block	etfuturum	concrete	9	minecraft:cyan_concrete		enableConcrete
+block	etfuturum	concrete	10	minecraft:purple_concrete		enableConcrete
+block	etfuturum	concrete	11	minecraft:blue_concrete		enableConcrete
+block	etfuturum	concrete	12	minecraft:brown_concrete		enableConcrete
+block	etfuturum	concrete	13	minecraft:green_concrete		enableConcrete
+block	etfuturum	concrete	14	minecraft:red_concrete		enableConcrete
+block	etfuturum	concrete	15	minecraft:black_concrete		enableConcrete
+block	etfuturum	concrete_powder	0	minecraft:white_concrete_powder		enableConcrete
+block	etfuturum	concrete_powder	1	minecraft:orange_concrete_powder		enableConcrete
+block	etfuturum	concrete_powder	2	minecraft:magenta_concrete_powder		enableConcrete
+block	etfuturum	concrete_powder	3	minecraft:light_blue_concrete_powder		enableConcrete
+block	etfuturum	concrete_powder	4	minecraft:yellow_concrete_powder		enableConcrete
+block	etfuturum	concrete_powder	5	minecraft:lime_concrete_powder		enableConcrete
+block	etfuturum	concrete_powder	6	minecraft:pink_concrete_powder		enableConcrete
+block	etfuturum	concrete_powder	7	minecraft:gray_concrete_powder		enableConcrete
+block	etfuturum	concrete_powder	8	minecraft:light_gray_concrete_powder		enableConcrete
+block	etfuturum	concrete_powder	9	minecraft:cyan_concrete_powder		enableConcrete
+block	etfuturum	concrete_powder	10	minecraft:purple_concrete_powder		enableConcrete
+block	etfuturum	concrete_powder	11	minecraft:blue_concrete_powder		enableConcrete
+block	etfuturum	concrete_powder	12	minecraft:brown_concrete_powder		enableConcrete
+block	etfuturum	concrete_powder	13	minecraft:green_concrete_powder		enableConcrete
+block	etfuturum	concrete_powder	14	minecraft:red_concrete_powder		enableConcrete
+block	etfuturum	concrete_powder	15	minecraft:black_concrete_powder		enableConcrete
+block	etfuturum	copper_ore	*	minecraft:copper_ore		enableCopper
+block	etfuturum	deepslate_copper_ore	*	minecraft:deepslate_copper_ore		enableCopper,enableDeepslate,enableDeepslateOres
+block	etfuturum	cornflower	*	minecraft:cornflower		enableCornflower
+block	etfuturum	lily_of_the_valley	*	minecraft:lily_of_the_valley		enableLilyOfTheValley
+block	etfuturum	wither_rose	*	minecraft:wither_rose		enableWitherRose
+block	etfuturum	lightning_rod	*	minecraft:lightning_rod		enableLightningRod
+block	etfuturum	sweet_berry_bush	0	minecraft:sweet_berry_bush[age=0]		enableSweetBerryBushes
+block	etfuturum	sweet_berry_bush	1	minecraft:sweet_berry_bush[age=1]		enableSweetBerryBushes
+block	etfuturum	sweet_berry_bush	2	minecraft:sweet_berry_bush[age=2]		enableSweetBerryBushes
+block	etfuturum	sweet_berry_bush	3	minecraft:sweet_berry_bush[age=3]		enableSweetBerryBushes
+block	etfuturum	copper_block	0	minecraft:copper_block		enableCopper
+block	etfuturum	copper_block	1	minecraft:exposed_copper		enableCopper
+block	etfuturum	copper_block	2	minecraft:weathered_copper		enableCopper
+block	etfuturum	copper_block	3	minecraft:oxidized_copper		enableCopper
+block	etfuturum	copper_block	4	minecraft:cut_copper		enableCopper
+block	etfuturum	copper_block	5	minecraft:exposed_cut_copper		enableCopper
+block	etfuturum	copper_block	6	minecraft:weathered_cut_copper		enableCopper
+block	etfuturum	copper_block	7	minecraft:oxidized_cut_copper		enableCopper
+block	etfuturum	copper_block	8	minecraft:waxed_copper_block		enableCopper
+block	etfuturum	copper_block	9	minecraft:waxed_exposed_copper		enableCopper
+block	etfuturum	copper_block	10	minecraft:waxed_weathered_copper		enableCopper
+block	etfuturum	copper_block	11	minecraft:waxed_oxidized_copper		enableCopper
+block	etfuturum	copper_block	12	minecraft:waxed_cut_copper		enableCopper
+block	etfuturum	copper_block	13	minecraft:waxed_exposed_cut_copper		enableCopper
+block	etfuturum	copper_block	14	minecraft:waxed_weathered_cut_copper		enableCopper
+block	etfuturum	copper_block	15	minecraft:waxed_oxidized_cut_copper		enableCopper
+block	etfuturum	chiseled_copper	0	minecraft:chiseled_copper		enableCopper
+block	etfuturum	chiseled_copper	1	minecraft:exposed_chiseled_copper		enableCopper
+block	etfuturum	chiseled_copper	2	minecraft:weathered_chiseled_copper		enableCopper
+block	etfuturum	chiseled_copper	3	minecraft:oxidized_chiseled_copper		enableCopper
+block	etfuturum	chiseled_copper	4	minecraft:waxed_chiseled_copper		enableCopper
+block	etfuturum	chiseled_copper	5	minecraft:waxed_exposed_chiseled_copper		enableCopper
+block	etfuturum	chiseled_copper	6	minecraft:waxed_weathered_chiseled_copper		enableCopper
+block	etfuturum	chiseled_copper	7	minecraft:waxed_oxidized_chiseled_copper		enableCopper
+block	etfuturum	copper_grate	0	minecraft:copper_grate		enableCopper
+block	etfuturum	copper_grate	1	minecraft:exposed_copper_grate		enableCopper
+block	etfuturum	copper_grate	2	minecraft:weathered_copper_grate		enableCopper
+block	etfuturum	copper_grate	3	minecraft:oxidized_copper_grate		enableCopper
+block	etfuturum	copper_grate	4	minecraft:waxed_copper_grate		enableCopper
+block	etfuturum	copper_grate	5	minecraft:waxed_exposed_copper_grate		enableCopper
+block	etfuturum	copper_grate	6	minecraft:waxed_weathered_copper_grate		enableCopper
+block	etfuturum	copper_grate	7	minecraft:waxed_oxidized_copper_grate		enableCopper
+block	etfuturum	copper_bulb	0	minecraft:copper_bulb[lit=false,powered=false]		enableCopper
+block	etfuturum	powered_copper_bulb	0	minecraft:copper_bulb[lit=false,powered=true]		enableCopper
+block	etfuturum	copper_bulb	1	minecraft:exposed_copper_bulb[lit=false,powered=false]		enableCopper
+block	etfuturum	powered_copper_bulb	1	minecraft:exposed_copper_bulb[lit=false,powered=true]		enableCopper
+block	etfuturum	copper_bulb	2	minecraft:weathered_copper_bulb[lit=false,powered=false]		enableCopper
+block	etfuturum	powered_copper_bulb	2	minecraft:weathered_copper_bulb[lit=false,powered=true]		enableCopper
+block	etfuturum	copper_bulb	3	minecraft:oxidized_copper_bulb[lit=false,powered=false]		enableCopper
+block	etfuturum	powered_copper_bulb	3	minecraft:oxidized_copper_bulb[lit=false,powered=true]		enableCopper
+block	etfuturum	copper_bulb	4	minecraft:copper_bulb[lit=true,powered=false]		enableCopper
+block	etfuturum	powered_copper_bulb	4	minecraft:copper_bulb[lit=true,powered=true]		enableCopper
+block	etfuturum	copper_bulb	5	minecraft:exposed_copper_bulb[lit=true,powered=false]		enableCopper
+block	etfuturum	powered_copper_bulb	5	minecraft:exposed_copper_bulb[lit=true,powered=true]		enableCopper
+block	etfuturum	copper_bulb	6	minecraft:weathered_copper_bulb[lit=true,powered=false]		enableCopper
+block	etfuturum	powered_copper_bulb	6	minecraft:weathered_copper_bulb[lit=true,powered=true]		enableCopper
+block	etfuturum	copper_bulb	7	minecraft:oxidized_copper_bulb[lit=true,powered=false]		enableCopper
+block	etfuturum	powered_copper_bulb	7	minecraft:oxidized_copper_bulb[lit=true,powered=true]		enableCopper
+block	etfuturum	copper_bulb	8	minecraft:waxed_copper_bulb[lit=false,powered=false]		enableCopper
+block	etfuturum	powered_copper_bulb	8	minecraft:waxed_copper_bulb[lit=false,powered=true]		enableCopper
+block	etfuturum	copper_bulb	9	minecraft:waxed_exposed_copper_bulb[lit=false,powered=false]		enableCopper
+block	etfuturum	powered_copper_bulb	9	minecraft:waxed_exposed_copper_bulb[lit=false,powered=true]		enableCopper
+block	etfuturum	copper_bulb	10	minecraft:waxed_weathered_copper_bulb[lit=false,powered=false]		enableCopper
+block	etfuturum	powered_copper_bulb	10	minecraft:waxed_weathered_copper_bulb[lit=false,powered=true]		enableCopper
+block	etfuturum	copper_bulb	11	minecraft:waxed_oxidized_copper_bulb[lit=false,powered=false]		enableCopper
+block	etfuturum	powered_copper_bulb	11	minecraft:waxed_oxidized_copper_bulb[lit=false,powered=true]		enableCopper
+block	etfuturum	copper_bulb	12	minecraft:waxed_copper_bulb[lit=true,powered=false]		enableCopper
+block	etfuturum	powered_copper_bulb	12	minecraft:waxed_copper_bulb[lit=true,powered=true]		enableCopper
+block	etfuturum	copper_bulb	13	minecraft:waxed_exposed_copper_bulb[lit=true,powered=false]		enableCopper
+block	etfuturum	powered_copper_bulb	13	minecraft:waxed_exposed_copper_bulb[lit=true,powered=true]		enableCopper
+block	etfuturum	copper_bulb	14	minecraft:waxed_weathered_copper_bulb[lit=true,powered=false]		enableCopper
+block	etfuturum	powered_copper_bulb	14	minecraft:waxed_weathered_copper_bulb[lit=true,powered=true]		enableCopper
+block	etfuturum	copper_bulb	15	minecraft:waxed_oxidized_copper_bulb[lit=true,powered=false]		enableCopper
+block	etfuturum	powered_copper_bulb	15	minecraft:waxed_oxidized_copper_bulb[lit=true,powered=true]		enableCopper
+block	etfuturum	deepslate	0	minecraft:deepslate[axis=y]		enableDeepslate
+block	etfuturum	deepslate	4	minecraft:deepslate[axis=x]		enableDeepslate
+block	etfuturum	deepslate	8	minecraft:deepslate[axis=z]		enableDeepslate
+block	etfuturum	cobbled_deepslate	*	minecraft:cobbled_deepslate		enableDeepslate
+block	etfuturum	polished_deepslate	*	minecraft:polished_deepslate		enableDeepslate
+block	etfuturum	deepslate_bricks	0	minecraft:deepslate_bricks		enableDeepslate
+block	etfuturum	deepslate_bricks	1	minecraft:cracked_deepslate_bricks		enableDeepslate
+block	etfuturum	deepslate_bricks	2	minecraft:deepslate_tiles		enableDeepslate
+block	etfuturum	deepslate_bricks	3	minecraft:cracked_deepslate_tiles		enableDeepslate
+block	etfuturum	deepslate_bricks	4	minecraft:chiseled_deepslate		enableDeepslate
+block	etfuturum	tuff	0	minecraft:tuff		enableTuff
+block	etfuturum	tuff	1	minecraft:polished_tuff		enableTuff
+block	etfuturum	tuff	2	minecraft:tuff_bricks		enableTuff
+block	etfuturum	tuff	3	minecraft:chiseled_tuff		enableTuff
+block	etfuturum	tuff	4	minecraft:chiseled_tuff_bricks		enableTuff
+block	etfuturum	raw_ore_block	0	minecraft:raw_copper_block		enableRawOres
+block	etfuturum	raw_ore_block	1	minecraft:raw_iron_block		enableRawOres
+block	etfuturum	raw_ore_block	2	minecraft:raw_gold_block		enableRawOres
+block	etfuturum	basalt	0	minecraft:basalt[axis=y]		enableBasalt
+block	etfuturum	basalt	4	minecraft:basalt[axis=x]		enableBasalt
+block	etfuturum	basalt	8	minecraft:basalt[axis=z]		enableBasalt
+block	etfuturum	basalt	1	minecraft:polished_basalt[axis=y]		enableBasalt
+block	etfuturum	basalt	5	minecraft:polished_basalt[axis=x]		enableBasalt
+block	etfuturum	basalt	9	minecraft:polished_basalt[axis=z]		enableBasalt
+block	etfuturum	smooth_basalt	*	minecraft:smooth_basalt		enableBasalt
+block	etfuturum	calcite	*	minecraft:calcite		enableCalcite
+block	etfuturum	amethyst_block	*	minecraft:amethyst_block		enableAmethyst
+block	etfuturum	budding_amethyst	*	minecraft:budding_amethyst		enableAmethyst
+block	etfuturum	tinted_glass	*	minecraft:tinted_glass		enableAmethyst
+block	etfuturum	mud	*	minecraft:mud		enableMud
+block	etfuturum	mangrove_roots	*	minecraft:mangrove_roots		enableMangroveBlocks
+block	etfuturum	moss_block	*	minecraft:moss_block		enableMossAzalea
+block	etfuturum	moss_carpet	*	minecraft:moss_carpet		enableMossAzalea
+block	etfuturum	amethyst_cluster_1	0	minecraft:small_amethyst_bud[facing=down]		enableAmethyst
+block	etfuturum	amethyst_cluster_1	1	minecraft:small_amethyst_bud[facing=up]		enableAmethyst
+block	etfuturum	amethyst_cluster_1	2	minecraft:small_amethyst_bud[facing=north]		enableAmethyst
+block	etfuturum	amethyst_cluster_1	3	minecraft:small_amethyst_bud[facing=south]		enableAmethyst
+block	etfuturum	amethyst_cluster_1	4	minecraft:small_amethyst_bud[facing=west]		enableAmethyst
+block	etfuturum	amethyst_cluster_1	5	minecraft:small_amethyst_bud[facing=east]		enableAmethyst
+block	etfuturum	amethyst_cluster_1	6	minecraft:medium_amethyst_bud[facing=down]		enableAmethyst
+block	etfuturum	amethyst_cluster_1	7	minecraft:medium_amethyst_bud[facing=up]		enableAmethyst
+block	etfuturum	amethyst_cluster_1	8	minecraft:medium_amethyst_bud[facing=north]		enableAmethyst
+block	etfuturum	amethyst_cluster_1	9	minecraft:medium_amethyst_bud[facing=south]		enableAmethyst
+block	etfuturum	amethyst_cluster_1	10	minecraft:medium_amethyst_bud[facing=west]		enableAmethyst
+block	etfuturum	amethyst_cluster_1	11	minecraft:medium_amethyst_bud[facing=east]		enableAmethyst
+block	etfuturum	amethyst_cluster_2	0	minecraft:large_amethyst_bud[facing=down]		enableAmethyst
+block	etfuturum	amethyst_cluster_2	1	minecraft:large_amethyst_bud[facing=up]		enableAmethyst
+block	etfuturum	amethyst_cluster_2	2	minecraft:large_amethyst_bud[facing=north]		enableAmethyst
+block	etfuturum	amethyst_cluster_2	3	minecraft:large_amethyst_bud[facing=south]		enableAmethyst
+block	etfuturum	amethyst_cluster_2	4	minecraft:large_amethyst_bud[facing=west]		enableAmethyst
+block	etfuturum	amethyst_cluster_2	5	minecraft:large_amethyst_bud[facing=east]		enableAmethyst
+block	etfuturum	amethyst_cluster_2	6	minecraft:amethyst_cluster[facing=down]		enableAmethyst
+block	etfuturum	amethyst_cluster_2	7	minecraft:amethyst_cluster[facing=up]		enableAmethyst
+block	etfuturum	amethyst_cluster_2	8	minecraft:amethyst_cluster[facing=north]		enableAmethyst
+block	etfuturum	amethyst_cluster_2	9	minecraft:amethyst_cluster[facing=south]		enableAmethyst
+block	etfuturum	amethyst_cluster_2	10	minecraft:amethyst_cluster[facing=west]		enableAmethyst
+block	etfuturum	amethyst_cluster_2	11	minecraft:amethyst_cluster[facing=east]		enableAmethyst
+block	etfuturum	packed_mud	0	minecraft:packed_mud		enableMud
+block	etfuturum	packed_mud	1	minecraft:mud_bricks		enableMud
+block	etfuturum	muddy_mangrove_roots	0	minecraft:muddy_mangrove_roots[axis=y]		enableMangroveBlocks
+block	etfuturum	muddy_mangrove_roots	4	minecraft:muddy_mangrove_roots[axis=x]		enableMangroveBlocks
+block	etfuturum	muddy_mangrove_roots	8	minecraft:muddy_mangrove_roots[axis=z]		enableMangroveBlocks
+block	etfuturum	azalea	0	minecraft:azalea		enableMossAzalea
+block	etfuturum	azalea	1	minecraft:flowering_azalea		enableMossAzalea
+block	etfuturum	azalea_leaves	0	minecraft:azalea_leaves[persistent=false,distance=1]		enableMossAzalea
+block	etfuturum	azalea_leaves	4	minecraft:azalea_leaves[persistent=true,distance=1]		enableMossAzalea
+block	etfuturum	azalea_leaves	8	minecraft:azalea_leaves[persistent=false,distance=1]		enableMossAzalea
+block	etfuturum	azalea_leaves	12	minecraft:azalea_leaves[persistent=true,distance=1]		enableMossAzalea
+block	etfuturum	azalea_leaves	1	minecraft:flowering_azalea_leaves[persistent=false,distance=1]		enableMossAzalea
+block	etfuturum	azalea_leaves	5	minecraft:flowering_azalea_leaves[persistent=true,distance=1]		enableMossAzalea
+block	etfuturum	azalea_leaves	9	minecraft:flowering_azalea_leaves[persistent=false,distance=1]		enableMossAzalea
+block	etfuturum	azalea_leaves	13	minecraft:flowering_azalea_leaves[persistent=true,distance=1]		enableMossAzalea
+block	etfuturum	leaves	0	minecraft:mangrove_leaves[persistent=false,distance=1]		enableMangroveBlocks,enableCherryBlocks
+block	etfuturum	leaves	4	minecraft:mangrove_leaves[persistent=true,distance=1]		enableMangroveBlocks,enableCherryBlocks
+block	etfuturum	leaves	8	minecraft:mangrove_leaves[persistent=false,distance=1]		enableMangroveBlocks,enableCherryBlocks
+block	etfuturum	leaves	12	minecraft:mangrove_leaves[persistent=true,distance=1]		enableMangroveBlocks,enableCherryBlocks
+block	etfuturum	leaves	1	minecraft:cherry_leaves[persistent=false,distance=1]		enableMangroveBlocks,enableCherryBlocks
+block	etfuturum	leaves	5	minecraft:cherry_leaves[persistent=true,distance=1]		enableMangroveBlocks,enableCherryBlocks
+block	etfuturum	leaves	9	minecraft:cherry_leaves[persistent=false,distance=1]		enableMangroveBlocks,enableCherryBlocks
+block	etfuturum	leaves	13	minecraft:cherry_leaves[persistent=true,distance=1]		enableMangroveBlocks,enableCherryBlocks
+block	etfuturum	deepslate_coal_ore	*	minecraft:deepslate_coal_ore		enableDeepslate,enableDeepslateOres
+block	etfuturum	deepslate_iron_ore	*	minecraft:deepslate_iron_ore		enableDeepslate,enableDeepslateOres
+block	etfuturum	deepslate_gold_ore	*	minecraft:deepslate_gold_ore		enableDeepslate,enableDeepslateOres
+block	etfuturum	deepslate_lapis_ore	*	minecraft:deepslate_lapis_ore		enableDeepslate,enableDeepslateOres
+block	etfuturum	deepslate_diamond_ore	*	minecraft:deepslate_diamond_ore		enableDeepslate,enableDeepslateOres
+block	etfuturum	deepslate_emerald_ore	*	minecraft:deepslate_emerald_ore		enableDeepslate,enableDeepslateOres
+block	etfuturum	deepslate_redstone_ore	*	minecraft:deepslate_redstone_ore[lit=false]		enableDeepslate,enableDeepslateOres
+block	etfuturum	deepslate_lit_redstone_ore	*	minecraft:deepslate_redstone_ore[lit=true]		enableDeepslate,enableDeepslateOres
+block	etfuturum	observer	0	minecraft:observer[facing=down,powered=false]		enableObservers
+block	etfuturum	observer	8	minecraft:observer[facing=down,powered=true]		enableObservers
+block	etfuturum	observer	1	minecraft:observer[facing=up,powered=false]		enableObservers
+block	etfuturum	observer	9	minecraft:observer[facing=up,powered=true]		enableObservers
+block	etfuturum	observer	2	minecraft:observer[facing=north,powered=false]		enableObservers
+block	etfuturum	observer	10	minecraft:observer[facing=north,powered=true]		enableObservers
+block	etfuturum	observer	3	minecraft:observer[facing=south,powered=false]		enableObservers
+block	etfuturum	observer	11	minecraft:observer[facing=south,powered=true]		enableObservers
+block	etfuturum	observer	4	minecraft:observer[facing=west,powered=false]		enableObservers
+block	etfuturum	observer	12	minecraft:observer[facing=west,powered=true]		enableObservers
+block	etfuturum	observer	5	minecraft:observer[facing=east,powered=false]		enableObservers
+block	etfuturum	observer	13	minecraft:observer[facing=east,powered=true]		enableObservers
+block	etfuturum	target	0	minecraft:target[power=0]		enableTarget
+block	etfuturum	light	0	minecraft:light[level=0]		enableLightBlock
+block	etfuturum	target	1	minecraft:target[power=1]		enableTarget
+block	etfuturum	light	1	minecraft:light[level=1]		enableLightBlock
+block	etfuturum	target	2	minecraft:target[power=2]		enableTarget
+block	etfuturum	light	2	minecraft:light[level=2]		enableLightBlock
+block	etfuturum	target	3	minecraft:target[power=3]		enableTarget
+block	etfuturum	light	3	minecraft:light[level=3]		enableLightBlock
+block	etfuturum	target	4	minecraft:target[power=4]		enableTarget
+block	etfuturum	light	4	minecraft:light[level=4]		enableLightBlock
+block	etfuturum	target	5	minecraft:target[power=5]		enableTarget
+block	etfuturum	light	5	minecraft:light[level=5]		enableLightBlock
+block	etfuturum	target	6	minecraft:target[power=6]		enableTarget
+block	etfuturum	light	6	minecraft:light[level=6]		enableLightBlock
+block	etfuturum	target	7	minecraft:target[power=7]		enableTarget
+block	etfuturum	light	7	minecraft:light[level=7]		enableLightBlock
+block	etfuturum	target	8	minecraft:target[power=8]		enableTarget
+block	etfuturum	light	8	minecraft:light[level=8]		enableLightBlock
+block	etfuturum	target	9	minecraft:target[power=9]		enableTarget
+block	etfuturum	light	9	minecraft:light[level=9]		enableLightBlock
+block	etfuturum	target	10	minecraft:target[power=10]		enableTarget
+block	etfuturum	light	10	minecraft:light[level=10]		enableLightBlock
+block	etfuturum	target	11	minecraft:target[power=11]		enableTarget
+block	etfuturum	light	11	minecraft:light[level=11]		enableLightBlock
+block	etfuturum	target	12	minecraft:target[power=12]		enableTarget
+block	etfuturum	light	12	minecraft:light[level=12]		enableLightBlock
+block	etfuturum	target	13	minecraft:target[power=13]		enableTarget
+block	etfuturum	light	13	minecraft:light[level=13]		enableLightBlock
+block	etfuturum	target	14	minecraft:target[power=14]		enableTarget
+block	etfuturum	light	14	minecraft:light[level=14]		enableLightBlock
+block	etfuturum	target	15	minecraft:target[power=15]		enableTarget
+block	etfuturum	light	15	minecraft:light[level=15]		enableLightBlock
+block	etfuturum	red_sandstone_slab	0	minecraft:red_sandstone_slab[type=bottom]		enableRedSandstone
+block	etfuturum	red_sandstone_slab	8	minecraft:red_sandstone_slab[type=top]		enableRedSandstone
+block	etfuturum	double_red_sandstone_slab	0,8	minecraft:red_sandstone_slab[type=double]		enableRedSandstone
+block	etfuturum	red_sandstone_slab	1	minecraft:cut_red_sandstone_slab[type=bottom]		enableRedSandstone
+block	etfuturum	red_sandstone_slab	9	minecraft:cut_red_sandstone_slab[type=top]		enableRedSandstone
+block	etfuturum	double_red_sandstone_slab	1,9	minecraft:cut_red_sandstone_slab[type=double]		enableRedSandstone
+block	etfuturum	purpur_slab	0	minecraft:purpur_slab[type=bottom]		enableChorusBlocks
+block	etfuturum	purpur_slab	8	minecraft:purpur_slab[type=top]		enableChorusBlocks
+block	etfuturum	double_purpur_slab	0,8	minecraft:purpur_slab[type=double]		enableChorusBlocks
+block	etfuturum	stone_slab	0	minecraft:stone_slab[type=bottom]		enableExtraVanillaSlabs
+block	etfuturum	stone_slab	8	minecraft:stone_slab[type=top]		enableExtraVanillaSlabs
+block	etfuturum	double_stone_slab	0,8	minecraft:stone_slab[type=double]		enableExtraVanillaSlabs
+block	etfuturum	stone_slab	1	minecraft:mossy_cobblestone_slab[type=bottom]		enableExtraVanillaSlabs
+block	etfuturum	stone_slab	9	minecraft:mossy_cobblestone_slab[type=top]		enableExtraVanillaSlabs
+block	etfuturum	double_stone_slab	1,9	minecraft:mossy_cobblestone_slab[type=double]		enableExtraVanillaSlabs
+block	etfuturum	stone_slab	2	minecraft:mossy_stone_brick_slab[type=bottom]		enableExtraVanillaSlabs
+block	etfuturum	stone_slab	10	minecraft:mossy_stone_brick_slab[type=top]		enableExtraVanillaSlabs
+block	etfuturum	double_stone_slab	2,10	minecraft:mossy_stone_brick_slab[type=double]		enableExtraVanillaSlabs
+block	etfuturum	stone_slab	3	minecraft:cut_sandstone_slab[type=bottom]		enableExtraVanillaSlabs
+block	etfuturum	stone_slab	11	minecraft:cut_sandstone_slab[type=top]		enableExtraVanillaSlabs
+block	etfuturum	double_stone_slab	3,11	minecraft:cut_sandstone_slab[type=double]		enableExtraVanillaSlabs
+block	etfuturum	stone_slab_2	0	minecraft:granite_slab[type=bottom]		enableStones
+block	etfuturum	stone_slab_2	8	minecraft:granite_slab[type=top]		enableStones
+block	etfuturum	double_stone_slab_2	0,8	minecraft:granite_slab[type=double]		enableStones
+block	etfuturum	stone_slab_2	1	minecraft:polished_granite_slab[type=bottom]		enableStones
+block	etfuturum	stone_slab_2	9	minecraft:polished_granite_slab[type=top]		enableStones
+block	etfuturum	double_stone_slab_2	1,9	minecraft:polished_granite_slab[type=double]		enableStones
+block	etfuturum	stone_slab_2	2	minecraft:diorite_slab[type=bottom]		enableStones
+block	etfuturum	stone_slab_2	10	minecraft:diorite_slab[type=top]		enableStones
+block	etfuturum	double_stone_slab_2	2,10	minecraft:diorite_slab[type=double]		enableStones
+block	etfuturum	stone_slab_2	3	minecraft:polished_diorite_slab[type=bottom]		enableStones
+block	etfuturum	stone_slab_2	11	minecraft:polished_diorite_slab[type=top]		enableStones
+block	etfuturum	double_stone_slab_2	3,11	minecraft:polished_diorite_slab[type=double]		enableStones
+block	etfuturum	stone_slab_2	4	minecraft:andesite_slab[type=bottom]		enableStones
+block	etfuturum	stone_slab_2	12	minecraft:andesite_slab[type=top]		enableStones
+block	etfuturum	double_stone_slab_2	4,12	minecraft:andesite_slab[type=double]		enableStones
+block	etfuturum	stone_slab_2	5	minecraft:polished_andesite_slab[type=bottom]		enableStones
+block	etfuturum	stone_slab_2	13	minecraft:polished_andesite_slab[type=top]		enableStones
+block	etfuturum	double_stone_slab_2	5,13	minecraft:polished_andesite_slab[type=double]		enableStones
+block	etfuturum	smooth_sandstone_slab	0	minecraft:smooth_sandstone_slab[type=bottom]		enableSmoothSandStone
+block	etfuturum	smooth_sandstone_slab	8	minecraft:smooth_sandstone_slab[type=top]		enableSmoothSandStone
+block	etfuturum	double_smooth_sandstone_slab	0,8	minecraft:smooth_sandstone_slab[type=double]		enableSmoothSandStone
+block	etfuturum	smooth_red_sandstone_slab	0	minecraft:smooth_red_sandstone_slab[type=bottom]		enableRedSandstone
+block	etfuturum	smooth_red_sandstone_slab	8	minecraft:smooth_red_sandstone_slab[type=top]		enableRedSandstone
+block	etfuturum	double_smooth_red_sandstone_slab	0,8	minecraft:smooth_red_sandstone_slab[type=double]		enableSmoothSandStone
+block	etfuturum	prismarine_slab	0	minecraft:prismarine_slab[type=bottom]		enablePrismarine
+block	etfuturum	prismarine_slab	8	minecraft:prismarine_slab[type=top]		enablePrismarine
+block	etfuturum	double_prismarine_slab	0,8	minecraft:prismarine_slab[type=double]		enablePrismarine
+block	etfuturum	prismarine_slab	1	minecraft:prismarine_brick_slab[type=bottom]		enablePrismarine
+block	etfuturum	prismarine_slab	9	minecraft:prismarine_brick_slab[type=top]		enablePrismarine
+block	etfuturum	double_prismarine_slab	1,9	minecraft:prismarine_brick_slab[type=double]		enablePrismarine
+block	etfuturum	prismarine_slab	2	minecraft:dark_prismarine_slab[type=bottom]		enablePrismarine
+block	etfuturum	prismarine_slab	10	minecraft:dark_prismarine_slab[type=top]		enablePrismarine
+block	etfuturum	double_prismarine_slab	2,10	minecraft:dark_prismarine_slab[type=double]		enablePrismarine
+block	etfuturum	smooth_quartz_slab	0	minecraft:smooth_quartz_slab[type=bottom]		enableSmoothQuartz
+block	etfuturum	smooth_quartz_slab	8	minecraft:smooth_quartz_slab[type=top]		enableSmoothQuartz
+block	etfuturum	double_smooth_quartz_slab	0,8	minecraft:smooth_quartz_slab[type=double]		enableSmoothQuartz
+block	etfuturum	red_netherbrick_slab	0	minecraft:red_nether_brick_slab[type=bottom]		enableRedNetherBricks
+block	etfuturum	red_netherbrick_slab	8	minecraft:red_nether_brick_slab[type=top]		enableRedNetherBricks
+block	etfuturum	double_red_netherbrick_slab	0,8	minecraft:red_nether_brick_slab[type=double]		enableRedNetherBricks
+block	etfuturum	end_brick_slab	0	minecraft:end_stone_brick_slab[type=bottom]		enableChorusBlocks
+block	etfuturum	end_brick_slab	8	minecraft:end_stone_brick_slab[type=top]		enableChorusBlocks
+block	etfuturum	double_end_brick_slab	0,8	minecraft:end_stone_brick_slab[type=double]		enableChorusBlocks
+block	etfuturum	deepslate_slab	0	minecraft:cobbled_deepslate_slab[type=bottom]		enableDeepslate
+block	etfuturum	deepslate_slab	8	minecraft:cobbled_deepslate_slab[type=top]		enableDeepslate
+block	etfuturum	double_deepslate_slab	0,8	minecraft:cobbled_deepslate_slab[type=double]		enableDeepslate
+block	etfuturum	deepslate_slab	1	minecraft:polished_deepslate_slab[type=bottom]		enableDeepslate
+block	etfuturum	deepslate_slab	9	minecraft:polished_deepslate_slab[type=top]		enableDeepslate
+block	etfuturum	double_deepslate_slab	1,9	minecraft:polished_deepslate_slab[type=double]		enableDeepslate
+block	etfuturum	deepslate_brick_slab	0	minecraft:deepslate_brick_slab[type=bottom]		enableDeepslate
+block	etfuturum	deepslate_brick_slab	8	minecraft:deepslate_brick_slab[type=top]		enableDeepslate
+block	etfuturum	double_deepslate_brick_slab	0,8	minecraft:deepslate_brick_slab[type=double]		enableDeepslate
+block	etfuturum	deepslate_brick_slab	1	minecraft:deepslate_tile_slab[type=bottom]		enableDeepslate
+block	etfuturum	deepslate_brick_slab	9	minecraft:deepslate_tile_slab[type=top]		enableDeepslate
+block	etfuturum	double_deepslate_brick_slab	1,9	minecraft:deepslate_tile_slab[type=double]		enableDeepslate
+block	etfuturum	tuff_slab	0	minecraft:tuff_slab[type=bottom]		enableDeepslate
+block	etfuturum	tuff_slab	8	minecraft:tuff_slab[type=top]		enableDeepslate
+block	etfuturum	double_tuff_slab	0,8	minecraft:tuff_slab[type=double]		enableDeepslate
+block	etfuturum	tuff_slab	1	minecraft:polished_tuff_slab[type=bottom]		enableDeepslate
+block	etfuturum	tuff_slab	9	minecraft:polished_tuff_slab[type=top]		enableDeepslate
+block	etfuturum	double_tuff_slab	1,9	minecraft:polished_tuff_slab[type=double]		enableDeepslate
+block	etfuturum	tuff_slab	2	minecraft:tuff_brick_slab[type=bottom]		enableDeepslate
+block	etfuturum	tuff_slab	10	minecraft:tuff_brick_slab[type=top]		enableDeepslate
+block	etfuturum	double_tuff_slab	2,10	minecraft:tuff_brick_slab[type=double]		enableDeepslate
+block	etfuturum	mud_brick_slab	0	minecraft:mud_brick_slab[type=bottom]		enableMud
+block	etfuturum	mud_brick_slab	8	minecraft:mud_brick_slab[type=top]		enableMud
+block	etfuturum	double_mud_brick_slab	0,8	minecraft:mud_brick_slab[type=double]		enableMud
+block	etfuturum	cut_copper_slab	0	minecraft:cut_copper_slab[type=bottom]		enableCopper
+block	etfuturum	cut_copper_slab	8	minecraft:cut_copper_slab[type=top]		enableCopper
+block	etfuturum	double_cut_copper_slab	0,8	minecraft:cut_copper_slab[type=double]		enableCopper
+block	etfuturum	cut_copper_slab	1	minecraft:exposed_cut_copper_slab[type=bottom]		enableCopper
+block	etfuturum	cut_copper_slab	9	minecraft:exposed_cut_copper_slab[type=top]		enableCopper
+block	etfuturum	double_cut_copper_slab	1,9	minecraft:exposed_cut_copper_slab[type=double]		enableCopper
+block	etfuturum	cut_copper_slab	2	minecraft:weathered_cut_copper_slab[type=bottom]		enableCopper
+block	etfuturum	cut_copper_slab	10	minecraft:weathered_cut_copper_slab[type=top]		enableCopper
+block	etfuturum	double_cut_copper_slab	2,10	minecraft:weathered_cut_copper_slab[type=double]		enableCopper
+block	etfuturum	cut_copper_slab	3	minecraft:oxidized_cut_copper_slab[type=bottom]		enableCopper
+block	etfuturum	cut_copper_slab	11	minecraft:oxidized_cut_copper_slab[type=top]		enableCopper
+block	etfuturum	double_cut_copper_slab	3,11	minecraft:oxidized_cut_copper_slab[type=double]		enableCopper
+block	etfuturum	cut_copper_slab	4	minecraft:waxed_cut_copper_slab[type=bottom]		enableCopper
+block	etfuturum	cut_copper_slab	12	minecraft:waxed_cut_copper_slab[type=top]		enableCopper
+block	etfuturum	double_cut_copper_slab	4,12	minecraft:waxed_cut_copper_slab[type=double]		enableCopper
+block	etfuturum	cut_copper_slab	5	minecraft:waxed_exposed_cut_copper_slab[type=bottom]		enableCopper
+block	etfuturum	cut_copper_slab	13	minecraft:waxed_exposed_cut_copper_slab[type=top]		enableCopper
+block	etfuturum	double_cut_copper_slab	5,13	minecraft:waxed_exposed_cut_copper_slab[type=double]		enableCopper
+block	etfuturum	cut_copper_slab	6	minecraft:waxed_weathered_cut_copper_slab[type=bottom]		enableCopper
+block	etfuturum	cut_copper_slab	14	minecraft:waxed_weathered_cut_copper_slab[type=top]		enableCopper
+block	etfuturum	double_cut_copper_slab	6,14	minecraft:waxed_weathered_cut_copper_slab[type=double]		enableCopper
+block	etfuturum	cut_copper_slab	7	minecraft:waxed_oxidized_cut_copper_slab[type=bottom]		enableCopper
+block	etfuturum	cut_copper_slab	15	minecraft:waxed_oxidized_cut_copper_slab[type=top]		enableCopper
+block	etfuturum	double_cut_copper_slab	7,15	minecraft:waxed_oxidized_cut_copper_slab[type=double]		enableCopper
+block	etfuturum	blackstone_slab	0	minecraft:blackstone_slab[type=bottom]		enableBlackstone
+block	etfuturum	blackstone_slab	8	minecraft:blackstone_slab[type=top]		enableBlackstone
+block	etfuturum	double_blackstone_slab	0,8	minecraft:blackstone_slab[type=double]		enableBlackstone
+block	etfuturum	blackstone_slab	1	minecraft:polished_blackstone_slab[type=bottom]		enableBlackstone
+block	etfuturum	blackstone_slab	9	minecraft:polished_blackstone_slab[type=top]		enableBlackstone
+block	etfuturum	double_blackstone_slab	1,9	minecraft:polished_blackstone_slab[type=double]		enableBlackstone
+block	etfuturum	blackstone_slab	2	minecraft:polished_blackstone_brick_slab[type=bottom]		enableBlackstone
+block	etfuturum	blackstone_slab	10	minecraft:polished_blackstone_brick_slab[type=top]		enableBlackstone
+block	etfuturum	double_blackstone_slab	2,10	minecraft:polished_blackstone_brick_slab[type=double]		enableBlackstone
+block	etfuturum	wood_slab	0	minecraft:crimson_slab[type=bottom]		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	wood_slab	8	minecraft:crimson_slab[type=top]		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	double_wood_slab	0,8	minecraft:crimson_slab[type=double]		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	wood_slab	1	minecraft:warped_slab[type=bottom]		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	wood_slab	9	minecraft:warped_slab[type=top]		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	double_wood_slab	1,9	minecraft:warped_slab[type=double]		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	wood_slab	2	minecraft:mangrove_slab[type=bottom]		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	wood_slab	10	minecraft:mangrove_slab[type=top]		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	double_wood_slab	2,10	minecraft:mangrove_slab[type=double]		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	wood_slab	3	minecraft:cherry_slab[type=bottom]		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	wood_slab	11	minecraft:cherry_slab[type=top]		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	double_wood_slab	3,11	minecraft:cherry_slab[type=double]		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	wood_slab	4	minecraft:bamboo_slab[type=bottom]		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	wood_slab	12	minecraft:bamboo_slab[type=top]		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	double_wood_slab	4,12	minecraft:bamboo_slab[type=double]		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	bamboo_mosaic_slab	0	minecraft:bamboo_mosaic_slab[type=bottom]		enableBambooBlocks
+block	etfuturum	bamboo_mosaic_slab	8	minecraft:bamboo_mosaic_slab[type=top]		enableBambooBlocks
+block	etfuturum	double_bamboo_mosaic_slab	0,8	minecraft:bamboo_mosaic_slab[type=double]		enableBambooBlocks
+block	etfuturum	prismarine_stairs	*	minecraft:prismarine_stairs	oak_stairs	enablePrismarine
+block	etfuturum	prismarine_stairs_brick	*	minecraft:prismarine_brick_stairs	oak_stairs	enablePrismarine
+block	etfuturum	prismarine_stairs_dark	*	minecraft:dark_prismarine_stairs	oak_stairs	enablePrismarine
+block	etfuturum	smooth_sandstone_stairs	*	minecraft:smooth_sandstone_stairs	oak_stairs	enableSmoothSandStone
+block	etfuturum	smooth_red_sandstone_stairs	*	minecraft:smooth_red_sandstone_stairs	oak_stairs	enableRedSandstone
+block	etfuturum	smooth_quartz_stairs	*	minecraft:smooth_quartz_stairs	oak_stairs	enableSmoothQuartz
+block	etfuturum	red_netherbrick_stairs	*	minecraft:red_nether_brick_stairs	oak_stairs	enableRedNetherBricks
+block	etfuturum	granite_stairs	*	minecraft:granite_stairs	oak_stairs	enableStones
+block	etfuturum	polished_granite_stairs	*	minecraft:polished_granite_stairs	oak_stairs	enableStones
+block	etfuturum	diorite_stairs	*	minecraft:diorite_stairs	oak_stairs	enableStones
+block	etfuturum	polished_diorite_stairs	*	minecraft:polished_diorite_stairs	oak_stairs	enableStones
+block	etfuturum	andesite_stairs	*	minecraft:andesite_stairs	oak_stairs	enableStones
+block	etfuturum	polished_andesite_stairs	*	minecraft:polished_andesite_stairs	oak_stairs	enableStones
+block	etfuturum	mossy_stone_brick_stairs	*	minecraft:mossy_stone_brick_stairs	oak_stairs	enableExtraVanillaStairs
+block	etfuturum	mossy_cobblestone_stairs	*	minecraft:mossy_cobblestone_stairs	oak_stairs	enableExtraVanillaStairs
+block	etfuturum	stone_stairs	*	minecraft:stone_stairs	oak_stairs	enableExtraVanillaStairs
+block	etfuturum	end_brick_stairs	*	minecraft:end_stone_brick_stairs	oak_stairs	enableChorusBlocks
+block	etfuturum	red_sandstone_stairs	*	minecraft:red_sandstone_stairs	oak_stairs	enableRedSandstone
+block	etfuturum	purpur_stairs	*	minecraft:purpur_stairs	oak_stairs	enableChorusBlocks
+block	etfuturum	cobbled_deepslate_stairs	*	minecraft:cobbled_deepslate_stairs	oak_stairs	enableDeepslate
+block	etfuturum	polished_deepslate_stairs	*	minecraft:polished_deepslate_stairs	oak_stairs	enableDeepslate
+block	etfuturum	deepslate_brick_stairs	*	minecraft:deepslate_brick_stairs	oak_stairs	enableDeepslate
+block	etfuturum	deepslate_tile_stairs	*	minecraft:deepslate_tile_stairs	oak_stairs	enableDeepslate
+block	etfuturum	tuff_stairs	*	minecraft:tuff_stairs	oak_stairs	enableTuff
+block	etfuturum	polished_tuff_stairs	*	minecraft:polished_tuff_stairs	oak_stairs	enableTuff
+block	etfuturum	tuff_brick_stairs	*	minecraft:tuff_brick_stairs	oak_stairs	enableTuff
+block	etfuturum	mud_brick_stairs	*	minecraft:mud_brick_stairs	oak_stairs	enableMud
+block	etfuturum	blackstone_stairs	*	minecraft:blackstone_stairs	oak_stairs	enableBlackstone
+block	etfuturum	polished_blackstone_stairs	*	minecraft:polished_blackstone_stairs	oak_stairs	enableBlackstone
+block	etfuturum	polished_blackstone_brick_stairs	*	minecraft:polished_blackstone_brick_stairs	oak_stairs	enableBlackstone
+block	etfuturum	bamboo_mosaic_stairs	*	minecraft:bamboo_mosaic_stairs	oak_stairs	enableBambooBlocks
+block	etfuturum	cut_copper_stairs	*	minecraft:cut_copper_stairs	oak_stairs	enableCopper
+block	etfuturum	exposed_cut_copper_stairs	*	minecraft:exposed_cut_copper_stairs	oak_stairs	enableCopper
+block	etfuturum	weathered_cut_copper_stairs	*	minecraft:weathered_cut_copper_stairs	oak_stairs	enableCopper
+block	etfuturum	oxidized_cut_copper_stairs	*	minecraft:oxidized_cut_copper_stairs	oak_stairs	enableCopper
+block	etfuturum	waxed_cut_copper_stairs	*	minecraft:waxed_cut_copper_stairs	oak_stairs	enableCopper
+block	etfuturum	waxed_exposed_cut_copper_stairs	*	minecraft:waxed_exposed_cut_copper_stairs	oak_stairs	enableCopper
+block	etfuturum	waxed_weathered_cut_copper_stairs	*	minecraft:waxed_weathered_cut_copper_stairs	oak_stairs	enableCopper
+block	etfuturum	waxed_oxidized_cut_copper_stairs	*	minecraft:waxed_oxidized_cut_copper_stairs	oak_stairs	enableCopper
+block	etfuturum	crimson_stairs	*	minecraft:crimson_stairs	oak_stairs	enableCrimsonBlocks
+block	etfuturum	warped_stairs	*	minecraft:warped_stairs	oak_stairs	enableWarpedBlocks
+block	etfuturum	mangrove_stairs	*	minecraft:mangrove_stairs	oak_stairs	enableMangroveBlocks
+block	etfuturum	cherry_stairs	*	minecraft:cherry_stairs	oak_stairs	enableCherryBlocks
+block	etfuturum	bamboo_stairs	*	minecraft:bamboo_stairs	oak_stairs	enableBambooBlocks
+block	etfuturum	stone_wall	0	minecraft:stone_brick_wall		enableExtraVanillaWalls
+block	etfuturum	stone_wall	1	minecraft:mossy_stone_brick_wall		enableExtraVanillaWalls
+block	etfuturum	stone_wall	2	minecraft:sandstone_wall		enableExtraVanillaWalls
+block	etfuturum	stone_wall	3	minecraft:brick_wall		enableExtraVanillaWalls
+block	etfuturum	nether_brick_wall	0	minecraft:nether_brick_wall		enableExtraVanillaWalls
+block	etfuturum	stone_wall_2	0	minecraft:granite_wall		enableStones
+block	etfuturum	stone_wall_2	1	minecraft:diorite_wall		enableStones
+block	etfuturum	stone_wall_2	2	minecraft:andesite_wall		enableStones
+block	etfuturum	red_sandstone_wall	0	minecraft:red_sandstone_wall		enableRedSandstone
+block	etfuturum	prismarine_wall	0	minecraft:prismarine_wall		enablePrismarine
+block	etfuturum	red_nether_brick_wall	0	minecraft:red_nether_brick_wall		enableRedNetherBricks
+block	etfuturum	end_brick_wall	0	minecraft:end_stone_brick_wall		enableChorusBlocks
+block	etfuturum	deepslate_wall	0	minecraft:cobbled_deepslate_wall		enableDeepslate
+block	etfuturum	deepslate_wall	1	minecraft:polished_deepslate_wall		enableDeepslate
+block	etfuturum	deepslate_brick_wall	0	minecraft:deepslate_brick_wall		enableDeepslate
+block	etfuturum	deepslate_brick_wall	1	minecraft:deepslate_tile_wall		enableDeepslate
+block	etfuturum	tuff_wall	0	minecraft:tuff_wall		enableTuff
+block	etfuturum	tuff_wall	1	minecraft:polished_tuff_wall		enableTuff
+block	etfuturum	tuff_wall	2	minecraft:tuff_brick_wall		enableTuff
+block	etfuturum	mud_brick_wall	0	minecraft:mud_brick_wall		enableMud
+block	etfuturum	blackstone_wall	0	minecraft:blackstone_wall		enableBlackstone
+block	etfuturum	blackstone_wall	1	minecraft:polished_blackstone_wall		enableBlackstone
+block	etfuturum	blackstone_wall	2	minecraft:polished_blackstone_brick_wall		enableBlackstone
+block	etfuturum	copper_door	*	minecraft:copper_door	wooden_door	enableCopper
+block	etfuturum	copper_trapdoor	*	minecraft:copper_trapdoor	trapdoor	enableCopper
+block	etfuturum	exposed_copper_door	*	minecraft:exposed_copper_door	wooden_door	enableCopper
+block	etfuturum	exposed_copper_trapdoor	*	minecraft:exposed_copper_trapdoor	trapdoor	enableCopper
+block	etfuturum	weathered_copper_door	*	minecraft:weathered_copper_door	wooden_door	enableCopper
+block	etfuturum	weathered_copper_trapdoor	*	minecraft:weathered_copper_trapdoor	trapdoor	enableCopper
+block	etfuturum	oxidized_copper_door	*	minecraft:oxidized_copper_door	wooden_door	enableCopper
+block	etfuturum	oxidized_copper_trapdoor	*	minecraft:oxidized_copper_trapdoor	trapdoor	enableCopper
+block	etfuturum	waxed_copper_door	*	minecraft:waxed_copper_door	wooden_door	enableCopper
+block	etfuturum	waxed_copper_trapdoor	*	minecraft:waxed_copper_trapdoor	trapdoor	enableCopper
+block	etfuturum	waxed_exposed_copper_door	*	minecraft:waxed_exposed_copper_door	wooden_door	enableCopper
+block	etfuturum	waxed_exposed_copper_trapdoor	*	minecraft:waxed_exposed_copper_trapdoor	trapdoor	enableCopper
+block	etfuturum	waxed_weathered_copper_door	*	minecraft:waxed_weathered_copper_door	wooden_door	enableCopper
+block	etfuturum	waxed_weathered_copper_trapdoor	*	minecraft:waxed_weathered_copper_trapdoor	trapdoor	enableCopper
+block	etfuturum	waxed_oxidized_copper_door	*	minecraft:waxed_oxidized_copper_door	wooden_door	enableCopper
+block	etfuturum	waxed_oxidized_copper_trapdoor	*	minecraft:waxed_oxidized_copper_trapdoor	trapdoor	enableCopper
+block	etfuturum	iron_trapdoor	*	minecraft:iron_trapdoor	trapdoor	enableIronTrapdoor
+block	etfuturum	magma	*	minecraft:magma_block		enableMagmaBlock
+block	etfuturum	barrel	0	minecraft:barrel[facing=down,open=false]		enableBarrel
+block	etfuturum	barrel	8	minecraft:barrel[facing=down,open=true]		enableBarrel
+block	etfuturum	barrel	1	minecraft:barrel[facing=up,open=false]		enableBarrel
+block	etfuturum	barrel	9	minecraft:barrel[facing=up,open=true]		enableBarrel
+block	etfuturum	barrel	2	minecraft:barrel[facing=north,open=false]		enableBarrel
+block	etfuturum	barrel	10	minecraft:barrel[facing=north,open=true]		enableBarrel
+block	etfuturum	barrel	3	minecraft:barrel[facing=south,open=false]		enableBarrel
+block	etfuturum	barrel	11	minecraft:barrel[facing=south,open=true]		enableBarrel
+block	etfuturum	barrel	4	minecraft:barrel[facing=west,open=false]		enableBarrel
+block	etfuturum	barrel	12	minecraft:barrel[facing=west,open=true]		enableBarrel
+block	etfuturum	barrel	5	minecraft:barrel[facing=east,open=false]		enableBarrel
+block	etfuturum	barrel	13	minecraft:barrel[facing=east,open=true]		enableBarrel
+block	etfuturum	lantern	0	minecraft:lantern[hanging=false]		enableLantern
+block	etfuturum	lantern	1	minecraft:lantern[hanging=true]		enableLantern
+block	etfuturum	soul_lantern	0	minecraft:soul_lantern[hanging=false]		enableLantern,enableSoulLighting
+block	etfuturum	soul_lantern	1	minecraft:soul_lantern[hanging=true]		enableLantern,enableSoulLighting
+block	etfuturum	soul_torch	1-4	minecraft:soul_wall_torch	torch	enableSoulLighting
+block	etfuturum	soul_torch	0,5	minecraft:soul_torch		enableSoulLighting
+block	etfuturum	smoker	2	minecraft:smoker[facing=north,lit=false]		enableSmoker
+block	etfuturum	smoker	3	minecraft:smoker[facing=south,lit=false]		enableSmoker
+block	etfuturum	smoker	4	minecraft:smoker[facing=west,lit=false]		enableSmoker
+block	etfuturum	smoker	5	minecraft:smoker[facing=east,lit=false]		enableSmoker
+block	etfuturum	lit_smoker	2	minecraft:smoker[facing=north,lit=true]		enableSmoker
+block	etfuturum	lit_smoker	3	minecraft:smoker[facing=south,lit=true]		enableSmoker
+block	etfuturum	lit_smoker	4	minecraft:smoker[facing=west,lit=true]		enableSmoker
+block	etfuturum	lit_smoker	5	minecraft:smoker[facing=east,lit=true]		enableSmoker
+block	etfuturum	blast_furnace	2	minecraft:blast_furnace[facing=north,lit=false]		enableBlastFurnace
+block	etfuturum	blast_furnace	3	minecraft:blast_furnace[facing=south,lit=false]		enableBlastFurnace
+block	etfuturum	blast_furnace	4	minecraft:blast_furnace[facing=west,lit=false]		enableBlastFurnace
+block	etfuturum	blast_furnace	5	minecraft:blast_furnace[facing=east,lit=false]		enableBlastFurnace
+block	etfuturum	lit_blast_furnace	2	minecraft:blast_furnace[facing=north,lit=true]		enableBlastFurnace
+block	etfuturum	lit_blast_furnace	3	minecraft:blast_furnace[facing=south,lit=true]		enableBlastFurnace
+block	etfuturum	lit_blast_furnace	4	minecraft:blast_furnace[facing=west,lit=true]		enableBlastFurnace
+block	etfuturum	lit_blast_furnace	5	minecraft:blast_furnace[facing=east,lit=true]		enableBlastFurnace
+# shulker_box has no row: its type (plain, iron, gold, ...) and colour are in its tag, a metadata value cannot tell a plain one from a metal one
+block	etfuturum	smithing_table	*	minecraft:smithing_table		enableSmithingTable
+block	etfuturum	fletching_table	*	minecraft:fletching_table		enableFletchingTable
+block	etfuturum	cartography_table	*	minecraft:cartography_table		enableCartographyTable
+block	etfuturum	composter	0	minecraft:composter[level=0]		enableComposter
+block	etfuturum	composter	1	minecraft:composter[level=1]		enableComposter
+block	etfuturum	composter	2	minecraft:composter[level=2]		enableComposter
+block	etfuturum	composter	3	minecraft:composter[level=3]		enableComposter
+block	etfuturum	composter	4	minecraft:composter[level=4]		enableComposter
+block	etfuturum	composter	5	minecraft:composter[level=5]		enableComposter
+block	etfuturum	composter	6	minecraft:composter[level=6]		enableComposter
+block	etfuturum	composter	7	minecraft:composter[level=7]		enableComposter
+block	etfuturum	composter	8	minecraft:composter[level=8]		enableComposter
+block	etfuturum	stonecutter	0	minecraft:stonecutter[facing=north]		enableStonecutter
+block	etfuturum	stonecutter	1	minecraft:stonecutter[facing=south]		enableStonecutter
+block	etfuturum	stonecutter	2	minecraft:stonecutter[facing=west]		enableStonecutter
+block	etfuturum	stonecutter	3	minecraft:stonecutter[facing=east]		enableStonecutter
+block	etfuturum	loom	0	minecraft:loom[facing=north]		enableLoom
+block	etfuturum	loom	1	minecraft:loom[facing=south]		enableLoom
+block	etfuturum	loom	2	minecraft:loom[facing=west]		enableLoom
+block	etfuturum	loom	3	minecraft:loom[facing=east]		enableLoom
+block	etfuturum	dripstone_block	*	minecraft:dripstone_block		enableDripstone
+block	etfuturum	pointed_dripstone	0	minecraft:pointed_dripstone[vertical_direction=down,thickness=tip]		enableDripstone
+block	etfuturum	pointed_dripstone	1	minecraft:pointed_dripstone[vertical_direction=down,thickness=frustum]		enableDripstone
+block	etfuturum	pointed_dripstone	2	minecraft:pointed_dripstone[vertical_direction=down,thickness=middle]		enableDripstone
+block	etfuturum	pointed_dripstone	3	minecraft:pointed_dripstone[vertical_direction=down,thickness=base]		enableDripstone
+block	etfuturum	pointed_dripstone	4	minecraft:pointed_dripstone[vertical_direction=down,thickness=tip_merge]		enableDripstone
+block	etfuturum	pointed_dripstone	5	minecraft:pointed_dripstone[vertical_direction=up,thickness=tip]		enableDripstone
+block	etfuturum	pointed_dripstone	6	minecraft:pointed_dripstone[vertical_direction=up,thickness=frustum]		enableDripstone
+block	etfuturum	pointed_dripstone	7	minecraft:pointed_dripstone[vertical_direction=up,thickness=middle]		enableDripstone
+block	etfuturum	pointed_dripstone	8	minecraft:pointed_dripstone[vertical_direction=up,thickness=base]		enableDripstone
+block	etfuturum	pointed_dripstone	9	minecraft:pointed_dripstone[vertical_direction=up,thickness=tip_merge]		enableDripstone
+block	etfuturum	honey_block	*	minecraft:honey_block		enableHoney
+block	etfuturum	honeycomb_block	*	minecraft:honeycomb_block		enableHoney
+block	etfuturum	beehive	2	minecraft:beehive[facing=north,honey_level=0]		enableBees
+block	etfuturum	beehive	8	minecraft:beehive[facing=north,honey_level=5]		enableBees
+block	etfuturum	beehive	3	minecraft:beehive[facing=south,honey_level=0]		enableBees
+block	etfuturum	beehive	9	minecraft:beehive[facing=south,honey_level=5]		enableBees
+block	etfuturum	beehive	4	minecraft:beehive[facing=west,honey_level=0]		enableBees
+block	etfuturum	beehive	10	minecraft:beehive[facing=west,honey_level=5]		enableBees
+block	etfuturum	beehive	5	minecraft:beehive[facing=east,honey_level=0]		enableBees
+block	etfuturum	beehive	11	minecraft:beehive[facing=east,honey_level=5]		enableBees
+block	etfuturum	bee_nest	2	minecraft:bee_nest[facing=north,honey_level=0]		enableBees
+block	etfuturum	bee_nest	8	minecraft:bee_nest[facing=north,honey_level=5]		enableBees
+block	etfuturum	bee_nest	3	minecraft:bee_nest[facing=south,honey_level=0]		enableBees
+block	etfuturum	bee_nest	9	minecraft:bee_nest[facing=south,honey_level=5]		enableBees
+block	etfuturum	bee_nest	4	minecraft:bee_nest[facing=west,honey_level=0]		enableBees
+block	etfuturum	bee_nest	10	minecraft:bee_nest[facing=west,honey_level=5]		enableBees
+block	etfuturum	bee_nest	5	minecraft:bee_nest[facing=east,honey_level=0]		enableBees
+block	etfuturum	bee_nest	11	minecraft:bee_nest[facing=east,honey_level=5]		enableBees
+block	etfuturum	chain	0	minecraft:chain[axis=y]		enableChain
+block	etfuturum	chain	1	minecraft:chain[axis=x]		enableChain
+block	etfuturum	chain	2	minecraft:chain[axis=z]		enableChain
+block	etfuturum	brewing_stand	0	minecraft:brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=false]		enableNewBrewingStand
+block	etfuturum	brewing_stand	1	minecraft:brewing_stand[has_bottle_0=true,has_bottle_1=false,has_bottle_2=false]		enableNewBrewingStand
+block	etfuturum	brewing_stand	2	minecraft:brewing_stand[has_bottle_0=false,has_bottle_1=true,has_bottle_2=false]		enableNewBrewingStand
+block	etfuturum	brewing_stand	3	minecraft:brewing_stand[has_bottle_0=true,has_bottle_1=true,has_bottle_2=false]		enableNewBrewingStand
+block	etfuturum	brewing_stand	4	minecraft:brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=true]		enableNewBrewingStand
+block	etfuturum	brewing_stand	5	minecraft:brewing_stand[has_bottle_0=true,has_bottle_1=false,has_bottle_2=true]		enableNewBrewingStand
+block	etfuturum	brewing_stand	6	minecraft:brewing_stand[has_bottle_0=false,has_bottle_1=true,has_bottle_2=true]		enableNewBrewingStand
+block	etfuturum	brewing_stand	7	minecraft:brewing_stand[has_bottle_0=true,has_bottle_1=true,has_bottle_2=true]		enableNewBrewingStand
+block	etfuturum	beacon	*	minecraft:beacon		enableNewBeacon
+block	etfuturum	enchantment_table	*	minecraft:enchanting_table		enableNewEnchantingTable
+block	etfuturum	anvil	*	minecraft:anvil	anvil	enableNewAnvil
+block	etfuturum	anvil	4-7	minecraft:chipped_anvil	anvil	enableNewAnvil
+block	etfuturum	anvil	8-11	minecraft:damaged_anvil	anvil	enableNewAnvil
+block	etfuturum	frosted_ice	0	minecraft:frosted_ice[age=0]		frostWalker
+block	etfuturum	frosted_ice	1	minecraft:frosted_ice[age=1]		frostWalker
+block	etfuturum	frosted_ice	2	minecraft:frosted_ice[age=2]		frostWalker
+block	etfuturum	frosted_ice	3	minecraft:frosted_ice[age=3]		frostWalker
+block	etfuturum	lava_cauldron	*	minecraft:lava_cauldron		enableLavaCauldrons
+block	etfuturum	bubble_column_up	*	minecraft:bubble_column[drag=false]		enableBubbleColumns
+block	etfuturum	bubble_column_down	*	minecraft:bubble_column[drag=true]		enableBubbleColumns
+block	etfuturum	blackstone	0	minecraft:blackstone		enableBlackstone
+block	etfuturum	blackstone	1	minecraft:polished_blackstone		enableBlackstone
+block	etfuturum	blackstone	2	minecraft:polished_blackstone_bricks		enableBlackstone
+block	etfuturum	blackstone	3	minecraft:cracked_polished_blackstone_bricks		enableBlackstone
+block	etfuturum	blackstone	4	minecraft:chiseled_polished_blackstone		enableBlackstone
+block	etfuturum	gilded_blackstone	*	minecraft:gilded_blackstone		enableBlackstone
+block	etfuturum	polished_blackstone_pressure_plate	*	minecraft:polished_blackstone_pressure_plate	stone_pressure_plate	enableBlackstone
+block	etfuturum	polished_blackstone_button	*	minecraft:polished_blackstone_button	stone_button	enableBlackstone
+block	etfuturum	soul_soil	*	minecraft:soul_soil		enableSoulSoil
+block	etfuturum	shroomlight	*	minecraft:shroomlight		enableCrimsonBlocks,enableWarpedBlocks
+block	etfuturum	nether_roots	0	minecraft:crimson_roots		enableCrimsonBlocks,enableWarpedBlocks
+block	etfuturum	nether_roots	1	minecraft:warped_roots		enableCrimsonBlocks,enableWarpedBlocks
+block	etfuturum	nether_fungus	0	minecraft:crimson_fungus		enableCrimsonBlocks,enableWarpedBlocks
+block	etfuturum	nether_fungus	1	minecraft:warped_fungus		enableCrimsonBlocks,enableWarpedBlocks
+block	etfuturum	nether_sprouts	*	minecraft:nether_sprouts		enableWarpedBlocks
+block	etfuturum	nether_wart	0	minecraft:nether_wart_block		enableWarpedBlocks,enableNetherwartBlock
+block	etfuturum	nether_wart	1	minecraft:warped_wart_block		enableWarpedBlocks,enableNetherwartBlock
+block	etfuturum	nylium	0	minecraft:crimson_nylium		enableCrimsonBlocks,enableWarpedBlocks
+block	etfuturum	nylium	1	minecraft:warped_nylium		enableCrimsonBlocks,enableWarpedBlocks
+block	etfuturum	weeping_vines	*	minecraft:weeping_vines		enableCrimsonBlocks
+block	etfuturum	twisting_vines	*	minecraft:twisting_vines		enableWarpedBlocks
+block	etfuturum	pink_petals	0	minecraft:pink_petals[flower_amount=1,facing=east]		enableCherryBlocks
+block	etfuturum	pink_petals	1	minecraft:pink_petals[flower_amount=2,facing=east]		enableCherryBlocks
+block	etfuturum	pink_petals	2	minecraft:pink_petals[flower_amount=3,facing=east]		enableCherryBlocks
+block	etfuturum	pink_petals	3	minecraft:pink_petals[flower_amount=4,facing=east]		enableCherryBlocks
+block	etfuturum	pink_petals	4	minecraft:pink_petals[flower_amount=1,facing=south]		enableCherryBlocks
+block	etfuturum	pink_petals	5	minecraft:pink_petals[flower_amount=2,facing=south]		enableCherryBlocks
+block	etfuturum	pink_petals	6	minecraft:pink_petals[flower_amount=3,facing=south]		enableCherryBlocks
+block	etfuturum	pink_petals	7	minecraft:pink_petals[flower_amount=4,facing=south]		enableCherryBlocks
+block	etfuturum	pink_petals	8	minecraft:pink_petals[flower_amount=1,facing=north]		enableCherryBlocks
+block	etfuturum	pink_petals	9	minecraft:pink_petals[flower_amount=2,facing=north]		enableCherryBlocks
+block	etfuturum	pink_petals	10	minecraft:pink_petals[flower_amount=3,facing=north]		enableCherryBlocks
+block	etfuturum	pink_petals	11	minecraft:pink_petals[flower_amount=4,facing=north]		enableCherryBlocks
+block	etfuturum	pink_petals	12	minecraft:pink_petals[flower_amount=1,facing=west]		enableCherryBlocks
+block	etfuturum	pink_petals	13	minecraft:pink_petals[flower_amount=2,facing=west]		enableCherryBlocks
+block	etfuturum	pink_petals	14	minecraft:pink_petals[flower_amount=3,facing=west]		enableCherryBlocks
+block	etfuturum	pink_petals	15	minecraft:pink_petals[flower_amount=4,facing=west]		enableCherryBlocks
+block	etfuturum	sapling	0	minecraft:mangrove_propagule[stage=0]		enableMangroveBlocks,enableCherryBlocks
+block	etfuturum	sapling	1	minecraft:cherry_sapling[stage=0]		enableMangroveBlocks,enableCherryBlocks
+block	etfuturum	sapling	8	minecraft:mangrove_propagule[stage=1]		enableMangroveBlocks,enableCherryBlocks
+block	etfuturum	sapling	9	minecraft:cherry_sapling[stage=1]		enableMangroveBlocks,enableCherryBlocks
+block	etfuturum	bamboo_sapling	*	minecraft:bamboo_sapling		enableBambooBlocks
+block	etfuturum	wood_planks	0	minecraft:crimson_planks		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	wood_planks	1	minecraft:warped_planks		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	wood_planks	2	minecraft:mangrove_planks		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	wood_planks	3	minecraft:cherry_planks		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	wood_planks	4	minecraft:bamboo_planks		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks
+block	etfuturum	crimson_stem	0	minecraft:crimson_stem[axis=y]		enableCrimsonBlocks
+block	etfuturum	crimson_stem	4	minecraft:crimson_stem[axis=x]		enableCrimsonBlocks
+block	etfuturum	crimson_stem	8	minecraft:crimson_stem[axis=z]		enableCrimsonBlocks
+block	etfuturum	crimson_stem	12	minecraft:crimson_hyphae		enableCrimsonBlocks
+block	etfuturum	crimson_stem	1	minecraft:crimson_hyphae[axis=y]		enableCrimsonBlocks
+block	etfuturum	crimson_stem	5	minecraft:crimson_hyphae[axis=x]		enableCrimsonBlocks
+block	etfuturum	crimson_stem	9	minecraft:crimson_hyphae[axis=z]		enableCrimsonBlocks
+block	etfuturum	crimson_stem	13	minecraft:crimson_hyphae		enableCrimsonBlocks
+block	etfuturum	crimson_stem	2	minecraft:stripped_crimson_stem[axis=y]		enableCrimsonBlocks
+block	etfuturum	crimson_stem	6	minecraft:stripped_crimson_stem[axis=x]		enableCrimsonBlocks
+block	etfuturum	crimson_stem	10	minecraft:stripped_crimson_stem[axis=z]		enableCrimsonBlocks
+block	etfuturum	crimson_stem	14	minecraft:stripped_crimson_hyphae		enableCrimsonBlocks
+block	etfuturum	crimson_stem	3	minecraft:stripped_crimson_hyphae[axis=y]		enableCrimsonBlocks
+block	etfuturum	crimson_stem	7	minecraft:stripped_crimson_hyphae[axis=x]		enableCrimsonBlocks
+block	etfuturum	crimson_stem	11	minecraft:stripped_crimson_hyphae[axis=z]		enableCrimsonBlocks
+block	etfuturum	crimson_stem	15	minecraft:stripped_crimson_hyphae		enableCrimsonBlocks
+block	etfuturum	warped_stem	0	minecraft:warped_stem[axis=y]		enableWarpedBlocks
+block	etfuturum	warped_stem	4	minecraft:warped_stem[axis=x]		enableWarpedBlocks
+block	etfuturum	warped_stem	8	minecraft:warped_stem[axis=z]		enableWarpedBlocks
+block	etfuturum	warped_stem	12	minecraft:warped_hyphae		enableWarpedBlocks
+block	etfuturum	warped_stem	1	minecraft:warped_hyphae[axis=y]		enableWarpedBlocks
+block	etfuturum	warped_stem	5	minecraft:warped_hyphae[axis=x]		enableWarpedBlocks
+block	etfuturum	warped_stem	9	minecraft:warped_hyphae[axis=z]		enableWarpedBlocks
+block	etfuturum	warped_stem	13	minecraft:warped_hyphae		enableWarpedBlocks
+block	etfuturum	warped_stem	2	minecraft:stripped_warped_stem[axis=y]		enableWarpedBlocks
+block	etfuturum	warped_stem	6	minecraft:stripped_warped_stem[axis=x]		enableWarpedBlocks
+block	etfuturum	warped_stem	10	minecraft:stripped_warped_stem[axis=z]		enableWarpedBlocks
+block	etfuturum	warped_stem	14	minecraft:stripped_warped_hyphae		enableWarpedBlocks
+block	etfuturum	warped_stem	3	minecraft:stripped_warped_hyphae[axis=y]		enableWarpedBlocks
+block	etfuturum	warped_stem	7	minecraft:stripped_warped_hyphae[axis=x]		enableWarpedBlocks
+block	etfuturum	warped_stem	11	minecraft:stripped_warped_hyphae[axis=z]		enableWarpedBlocks
+block	etfuturum	warped_stem	15	minecraft:stripped_warped_hyphae		enableWarpedBlocks
+block	etfuturum	mangrove_log	0	minecraft:mangrove_log[axis=y]		enableMangroveBlocks
+block	etfuturum	mangrove_log	4	minecraft:mangrove_log[axis=x]		enableMangroveBlocks
+block	etfuturum	mangrove_log	8	minecraft:mangrove_log[axis=z]		enableMangroveBlocks
+block	etfuturum	mangrove_log	12	minecraft:mangrove_wood		enableMangroveBlocks
+block	etfuturum	mangrove_log	1	minecraft:mangrove_wood[axis=y]		enableMangroveBlocks
+block	etfuturum	mangrove_log	5	minecraft:mangrove_wood[axis=x]		enableMangroveBlocks
+block	etfuturum	mangrove_log	9	minecraft:mangrove_wood[axis=z]		enableMangroveBlocks
+block	etfuturum	mangrove_log	13	minecraft:mangrove_wood		enableMangroveBlocks
+block	etfuturum	mangrove_log	2	minecraft:stripped_mangrove_log[axis=y]		enableMangroveBlocks
+block	etfuturum	mangrove_log	6	minecraft:stripped_mangrove_log[axis=x]		enableMangroveBlocks
+block	etfuturum	mangrove_log	10	minecraft:stripped_mangrove_log[axis=z]		enableMangroveBlocks
+block	etfuturum	mangrove_log	14	minecraft:stripped_mangrove_wood		enableMangroveBlocks
+block	etfuturum	mangrove_log	3	minecraft:stripped_mangrove_wood[axis=y]		enableMangroveBlocks
+block	etfuturum	mangrove_log	7	minecraft:stripped_mangrove_wood[axis=x]		enableMangroveBlocks
+block	etfuturum	mangrove_log	11	minecraft:stripped_mangrove_wood[axis=z]		enableMangroveBlocks
+block	etfuturum	mangrove_log	15	minecraft:stripped_mangrove_wood		enableMangroveBlocks
+block	etfuturum	cherry_log	0	minecraft:cherry_log[axis=y]		enableCherryBlocks
+block	etfuturum	cherry_log	4	minecraft:cherry_log[axis=x]		enableCherryBlocks
+block	etfuturum	cherry_log	8	minecraft:cherry_log[axis=z]		enableCherryBlocks
+block	etfuturum	cherry_log	12	minecraft:cherry_wood		enableCherryBlocks
+block	etfuturum	cherry_log	1	minecraft:cherry_wood[axis=y]		enableCherryBlocks
+block	etfuturum	cherry_log	5	minecraft:cherry_wood[axis=x]		enableCherryBlocks
+block	etfuturum	cherry_log	9	minecraft:cherry_wood[axis=z]		enableCherryBlocks
+block	etfuturum	cherry_log	13	minecraft:cherry_wood		enableCherryBlocks
+block	etfuturum	cherry_log	2	minecraft:stripped_cherry_log[axis=y]		enableCherryBlocks
+block	etfuturum	cherry_log	6	minecraft:stripped_cherry_log[axis=x]		enableCherryBlocks
+block	etfuturum	cherry_log	10	minecraft:stripped_cherry_log[axis=z]		enableCherryBlocks
+block	etfuturum	cherry_log	14	minecraft:stripped_cherry_wood		enableCherryBlocks
+block	etfuturum	cherry_log	3	minecraft:stripped_cherry_wood[axis=y]		enableCherryBlocks
+block	etfuturum	cherry_log	7	minecraft:stripped_cherry_wood[axis=x]		enableCherryBlocks
+block	etfuturum	cherry_log	11	minecraft:stripped_cherry_wood[axis=z]		enableCherryBlocks
+block	etfuturum	cherry_log	15	minecraft:stripped_cherry_wood		enableCherryBlocks
+block	etfuturum	bamboo_block	0	minecraft:bamboo_block[axis=y]		enableBambooBlocks
+block	etfuturum	bamboo_block	4	minecraft:bamboo_block[axis=x]		enableBambooBlocks
+block	etfuturum	bamboo_block	8	minecraft:bamboo_block[axis=z]		enableBambooBlocks
+block	etfuturum	bamboo_block	1	minecraft:stripped_bamboo_block[axis=y]		enableBambooBlocks
+block	etfuturum	bamboo_block	5	minecraft:stripped_bamboo_block[axis=x]		enableBambooBlocks
+block	etfuturum	bamboo_block	9	minecraft:stripped_bamboo_block[axis=z]		enableBambooBlocks
+block	etfuturum	bamboo	0	minecraft:bamboo[age=0,leaves=none,stage=0]		enableBambooBlocks
+block	etfuturum	bamboo	1	minecraft:bamboo[age=1,leaves=none,stage=0]		enableBambooBlocks
+block	etfuturum	bamboo	2	minecraft:bamboo[age=0,leaves=small,stage=0]		enableBambooBlocks
+block	etfuturum	bamboo	3	minecraft:bamboo[age=1,leaves=small,stage=0]		enableBambooBlocks
+block	etfuturum	bamboo	4	minecraft:bamboo[age=0,leaves=large,stage=0]		enableBambooBlocks
+block	etfuturum	bamboo	5	minecraft:bamboo[age=1,leaves=large,stage=0]		enableBambooBlocks
+block	etfuturum	bamboo	8	minecraft:bamboo[age=0,leaves=none,stage=1]		enableBambooBlocks
+block	etfuturum	bamboo	9	minecraft:bamboo[age=1,leaves=none,stage=1]		enableBambooBlocks
+block	etfuturum	bamboo	10	minecraft:bamboo[age=0,leaves=small,stage=1]		enableBambooBlocks
+block	etfuturum	bamboo	11	minecraft:bamboo[age=1,leaves=small,stage=1]		enableBambooBlocks
+block	etfuturum	bamboo	12	minecraft:bamboo[age=0,leaves=large,stage=1]		enableBambooBlocks
+block	etfuturum	bamboo	13	minecraft:bamboo[age=1,leaves=large,stage=1]		enableBambooBlocks
+block	etfuturum	bamboo_mosaic	*	minecraft:bamboo_mosaic		enableBambooBlocks
+block	etfuturum	wood_fence	0	minecraft:crimson_fence		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks,enableNewFences
+block	etfuturum	wood_fence	1	minecraft:warped_fence		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks,enableNewFences
+block	etfuturum	wood_fence	2	minecraft:mangrove_fence		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks,enableNewFences
+block	etfuturum	wood_fence	3	minecraft:cherry_fence		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks,enableNewFences
+block	etfuturum	wood_fence	4	minecraft:bamboo_fence		enableCrimsonBlocks,enableWarpedBlocks,enableMangroveBlocks,enableCherryBlocks,enableBambooBlocks,enableNewFences
+block	etfuturum	fence_spruce	*	minecraft:spruce_fence		enableVanillaFences
+block	etfuturum	button_spruce	*	minecraft:spruce_button	wooden_button	enableVanillaWoodRedstone
+block	etfuturum	pressure_plate_spruce	*	minecraft:spruce_pressure_plate	wooden_pressure_plate	enableVanillaWoodRedstone
+block	etfuturum	fence_gate_spruce	*	minecraft:spruce_fence_gate	fence_gate	enableVanillaGates
+block	etfuturum	door_spruce	*	minecraft:spruce_door	wooden_door	enableVanillaDoors
+block	etfuturum	trapdoor_spruce	*	minecraft:spruce_trapdoor	trapdoor	enableVanillaTrapdoors
+block	etfuturum	sign_spruce	*	minecraft:spruce_sign	standing_sign	enableVanillaSigns
+block	etfuturum	wall_sign_spruce	*	minecraft:spruce_wall_sign	wall_sign	enableVanillaSigns
+block	etfuturum	fence_birch	*	minecraft:birch_fence		enableVanillaFences
+block	etfuturum	button_birch	*	minecraft:birch_button	wooden_button	enableVanillaWoodRedstone
+block	etfuturum	pressure_plate_birch	*	minecraft:birch_pressure_plate	wooden_pressure_plate	enableVanillaWoodRedstone
+block	etfuturum	fence_gate_birch	*	minecraft:birch_fence_gate	fence_gate	enableVanillaGates
+block	etfuturum	door_birch	*	minecraft:birch_door	wooden_door	enableVanillaDoors
+block	etfuturum	trapdoor_birch	*	minecraft:birch_trapdoor	trapdoor	enableVanillaTrapdoors
+block	etfuturum	sign_birch	*	minecraft:birch_sign	standing_sign	enableVanillaSigns
+block	etfuturum	wall_sign_birch	*	minecraft:birch_wall_sign	wall_sign	enableVanillaSigns
+block	etfuturum	fence_jungle	*	minecraft:jungle_fence		enableVanillaFences
+block	etfuturum	button_jungle	*	minecraft:jungle_button	wooden_button	enableVanillaWoodRedstone
+block	etfuturum	pressure_plate_jungle	*	minecraft:jungle_pressure_plate	wooden_pressure_plate	enableVanillaWoodRedstone
+block	etfuturum	fence_gate_jungle	*	minecraft:jungle_fence_gate	fence_gate	enableVanillaGates
+block	etfuturum	door_jungle	*	minecraft:jungle_door	wooden_door	enableVanillaDoors
+block	etfuturum	trapdoor_jungle	*	minecraft:jungle_trapdoor	trapdoor	enableVanillaTrapdoors
+block	etfuturum	sign_jungle	*	minecraft:jungle_sign	standing_sign	enableVanillaSigns
+block	etfuturum	wall_sign_jungle	*	minecraft:jungle_wall_sign	wall_sign	enableVanillaSigns
+block	etfuturum	fence_acacia	*	minecraft:acacia_fence		enableVanillaFences
+block	etfuturum	button_acacia	*	minecraft:acacia_button	wooden_button	enableVanillaWoodRedstone
+block	etfuturum	pressure_plate_acacia	*	minecraft:acacia_pressure_plate	wooden_pressure_plate	enableVanillaWoodRedstone
+block	etfuturum	fence_gate_acacia	*	minecraft:acacia_fence_gate	fence_gate	enableVanillaGates
+block	etfuturum	door_acacia	*	minecraft:acacia_door	wooden_door	enableVanillaDoors
+block	etfuturum	trapdoor_acacia	*	minecraft:acacia_trapdoor	trapdoor	enableVanillaTrapdoors
+block	etfuturum	sign_acacia	*	minecraft:acacia_sign	standing_sign	enableVanillaSigns
+block	etfuturum	wall_sign_acacia	*	minecraft:acacia_wall_sign	wall_sign	enableVanillaSigns
+block	etfuturum	fence_dark_oak	*	minecraft:dark_oak_fence		enableVanillaFences
+block	etfuturum	button_dark_oak	*	minecraft:dark_oak_button	wooden_button	enableVanillaWoodRedstone
+block	etfuturum	pressure_plate_dark_oak	*	minecraft:dark_oak_pressure_plate	wooden_pressure_plate	enableVanillaWoodRedstone
+block	etfuturum	fence_gate_dark_oak	*	minecraft:dark_oak_fence_gate	fence_gate	enableVanillaGates
+block	etfuturum	door_dark_oak	*	minecraft:dark_oak_door	wooden_door	enableVanillaDoors
+block	etfuturum	trapdoor_dark_oak	*	minecraft:dark_oak_trapdoor	trapdoor	enableVanillaTrapdoors
+block	etfuturum	sign_dark_oak	*	minecraft:dark_oak_sign	standing_sign	enableVanillaSigns
+block	etfuturum	wall_sign_dark_oak	*	minecraft:dark_oak_wall_sign	wall_sign	enableVanillaSigns
+block	etfuturum	crimson_button	*	minecraft:crimson_button	wooden_button	enableCrimsonBlocks,enableNewWoodRedstone
+block	etfuturum	crimson_pressure_plate	*	minecraft:crimson_pressure_plate	wooden_pressure_plate	enableCrimsonBlocks,enableNewWoodRedstone
+block	etfuturum	crimson_fence_gate	*	minecraft:crimson_fence_gate	fence_gate	enableCrimsonBlocks,enableNewGates
+block	etfuturum	crimson_door	*	minecraft:crimson_door	wooden_door	enableCrimsonBlocks,enableNewDoors
+block	etfuturum	crimson_trapdoor	*	minecraft:crimson_trapdoor	trapdoor	enableCrimsonBlocks,enableNewTrapdoors
+block	etfuturum	crimson_sign	*	minecraft:crimson_sign	standing_sign	enableCrimsonBlocks,enableNewSigns
+block	etfuturum	crimson_wall_sign	*	minecraft:crimson_wall_sign	wall_sign	enableCrimsonBlocks,enableNewSigns
+block	etfuturum	warped_button	*	minecraft:warped_button	wooden_button	enableWarpedBlocks,enableNewWoodRedstone
+block	etfuturum	warped_pressure_plate	*	minecraft:warped_pressure_plate	wooden_pressure_plate	enableWarpedBlocks,enableNewWoodRedstone
+block	etfuturum	warped_fence_gate	*	minecraft:warped_fence_gate	fence_gate	enableWarpedBlocks,enableNewGates
+block	etfuturum	warped_door	*	minecraft:warped_door	wooden_door	enableWarpedBlocks,enableNewDoors
+block	etfuturum	warped_trapdoor	*	minecraft:warped_trapdoor	trapdoor	enableWarpedBlocks,enableNewTrapdoors
+block	etfuturum	warped_sign	*	minecraft:warped_sign	standing_sign	enableWarpedBlocks,enableNewSigns
+block	etfuturum	warped_wall_sign	*	minecraft:warped_wall_sign	wall_sign	enableWarpedBlocks,enableNewSigns
+block	etfuturum	mangrove_button	*	minecraft:mangrove_button	wooden_button	enableMangroveBlocks,enableNewWoodRedstone
+block	etfuturum	mangrove_pressure_plate	*	minecraft:mangrove_pressure_plate	wooden_pressure_plate	enableMangroveBlocks,enableNewWoodRedstone
+block	etfuturum	mangrove_fence_gate	*	minecraft:mangrove_fence_gate	fence_gate	enableMangroveBlocks,enableNewGates
+block	etfuturum	mangrove_door	*	minecraft:mangrove_door	wooden_door	enableMangroveBlocks,enableNewDoors
+block	etfuturum	mangrove_trapdoor	*	minecraft:mangrove_trapdoor	trapdoor	enableMangroveBlocks,enableNewTrapdoors
+block	etfuturum	mangrove_sign	*	minecraft:mangrove_sign	standing_sign	enableMangroveBlocks,enableNewSigns
+block	etfuturum	mangrove_wall_sign	*	minecraft:mangrove_wall_sign	wall_sign	enableMangroveBlocks,enableNewSigns
+block	etfuturum	cherry_button	*	minecraft:cherry_button	wooden_button	enableCherryBlocks,enableNewWoodRedstone
+block	etfuturum	cherry_pressure_plate	*	minecraft:cherry_pressure_plate	wooden_pressure_plate	enableCherryBlocks,enableNewWoodRedstone
+block	etfuturum	cherry_fence_gate	*	minecraft:cherry_fence_gate	fence_gate	enableCherryBlocks,enableNewGates
+block	etfuturum	cherry_door	*	minecraft:cherry_door	wooden_door	enableCherryBlocks,enableNewDoors
+block	etfuturum	cherry_trapdoor	*	minecraft:cherry_trapdoor	trapdoor	enableCherryBlocks,enableNewTrapdoors
+block	etfuturum	cherry_sign	*	minecraft:cherry_sign	standing_sign	enableCherryBlocks,enableNewSigns
+block	etfuturum	cherry_wall_sign	*	minecraft:cherry_wall_sign	wall_sign	enableCherryBlocks,enableNewSigns
+block	etfuturum	bamboo_button	*	minecraft:bamboo_button	wooden_button	enableBambooBlocks,enableNewWoodRedstone
+block	etfuturum	bamboo_pressure_plate	*	minecraft:bamboo_pressure_plate	wooden_pressure_plate	enableBambooBlocks,enableNewWoodRedstone
+block	etfuturum	bamboo_fence_gate	*	minecraft:bamboo_fence_gate	fence_gate	enableBambooBlocks,enableNewGates
+block	etfuturum	bamboo_door	*	minecraft:bamboo_door	wooden_door	enableBambooBlocks,enableNewDoors
+block	etfuturum	bamboo_trapdoor	*	minecraft:bamboo_trapdoor	trapdoor	enableBambooBlocks,enableNewTrapdoors
+block	etfuturum	bamboo_sign	*	minecraft:bamboo_sign	standing_sign	enableBambooBlocks,enableNewSigns
+block	etfuturum	bamboo_wall_sign	*	minecraft:bamboo_wall_sign	wall_sign	enableBambooBlocks,enableNewSigns
+block	etfuturum	white_bed	*	minecraft:white_bed	bed	enableDyedBeds
+block	etfuturum	orange_bed	*	minecraft:orange_bed	bed	enableDyedBeds
+block	etfuturum	magenta_bed	*	minecraft:magenta_bed	bed	enableDyedBeds
+block	etfuturum	light_blue_bed	*	minecraft:light_blue_bed	bed	enableDyedBeds
+block	etfuturum	yellow_bed	*	minecraft:yellow_bed	bed	enableDyedBeds
+block	etfuturum	lime_bed	*	minecraft:lime_bed	bed	enableDyedBeds
+block	etfuturum	pink_bed	*	minecraft:pink_bed	bed	enableDyedBeds
+block	etfuturum	gray_bed	*	minecraft:gray_bed	bed	enableDyedBeds
+block	etfuturum	light_gray_bed	*	minecraft:light_gray_bed	bed	enableDyedBeds
+block	etfuturum	cyan_bed	*	minecraft:cyan_bed	bed	enableDyedBeds
+block	etfuturum	purple_bed	*	minecraft:purple_bed	bed	enableDyedBeds
+block	etfuturum	blue_bed	*	minecraft:blue_bed	bed	enableDyedBeds
+block	etfuturum	brown_bed	*	minecraft:brown_bed	bed	enableDyedBeds
+block	etfuturum	green_bed	*	minecraft:green_bed	bed	enableDyedBeds
+block	etfuturum	black_bed	*	minecraft:black_bed	bed	enableDyedBeds
+block	etfuturum	white_glazed_terracotta	0	minecraft:white_glazed_terracotta[facing=south]		enableGlazedTerracotta
+block	etfuturum	white_glazed_terracotta	1	minecraft:white_glazed_terracotta[facing=west]		enableGlazedTerracotta
+block	etfuturum	white_glazed_terracotta	2	minecraft:white_glazed_terracotta[facing=north]		enableGlazedTerracotta
+block	etfuturum	white_glazed_terracotta	3	minecraft:white_glazed_terracotta[facing=east]		enableGlazedTerracotta
+block	etfuturum	orange_glazed_terracotta	0	minecraft:orange_glazed_terracotta[facing=south]		enableGlazedTerracotta
+block	etfuturum	orange_glazed_terracotta	1	minecraft:orange_glazed_terracotta[facing=west]		enableGlazedTerracotta
+block	etfuturum	orange_glazed_terracotta	2	minecraft:orange_glazed_terracotta[facing=north]		enableGlazedTerracotta
+block	etfuturum	orange_glazed_terracotta	3	minecraft:orange_glazed_terracotta[facing=east]		enableGlazedTerracotta
+block	etfuturum	magenta_glazed_terracotta	0	minecraft:magenta_glazed_terracotta[facing=south]		enableGlazedTerracotta
+block	etfuturum	magenta_glazed_terracotta	1	minecraft:magenta_glazed_terracotta[facing=west]		enableGlazedTerracotta
+block	etfuturum	magenta_glazed_terracotta	2	minecraft:magenta_glazed_terracotta[facing=north]		enableGlazedTerracotta
+block	etfuturum	magenta_glazed_terracotta	3	minecraft:magenta_glazed_terracotta[facing=east]		enableGlazedTerracotta
+block	etfuturum	light_blue_glazed_terracotta	0	minecraft:light_blue_glazed_terracotta[facing=south]		enableGlazedTerracotta
+block	etfuturum	light_blue_glazed_terracotta	1	minecraft:light_blue_glazed_terracotta[facing=west]		enableGlazedTerracotta
+block	etfuturum	light_blue_glazed_terracotta	2	minecraft:light_blue_glazed_terracotta[facing=north]		enableGlazedTerracotta
+block	etfuturum	light_blue_glazed_terracotta	3	minecraft:light_blue_glazed_terracotta[facing=east]		enableGlazedTerracotta
+block	etfuturum	yellow_glazed_terracotta	0	minecraft:yellow_glazed_terracotta[facing=south]		enableGlazedTerracotta
+block	etfuturum	yellow_glazed_terracotta	1	minecraft:yellow_glazed_terracotta[facing=west]		enableGlazedTerracotta
+block	etfuturum	yellow_glazed_terracotta	2	minecraft:yellow_glazed_terracotta[facing=north]		enableGlazedTerracotta
+block	etfuturum	yellow_glazed_terracotta	3	minecraft:yellow_glazed_terracotta[facing=east]		enableGlazedTerracotta
+block	etfuturum	lime_glazed_terracotta	0	minecraft:lime_glazed_terracotta[facing=south]		enableGlazedTerracotta
+block	etfuturum	lime_glazed_terracotta	1	minecraft:lime_glazed_terracotta[facing=west]		enableGlazedTerracotta
+block	etfuturum	lime_glazed_terracotta	2	minecraft:lime_glazed_terracotta[facing=north]		enableGlazedTerracotta
+block	etfuturum	lime_glazed_terracotta	3	minecraft:lime_glazed_terracotta[facing=east]		enableGlazedTerracotta
+block	etfuturum	pink_glazed_terracotta	0	minecraft:pink_glazed_terracotta[facing=south]		enableGlazedTerracotta
+block	etfuturum	pink_glazed_terracotta	1	minecraft:pink_glazed_terracotta[facing=west]		enableGlazedTerracotta
+block	etfuturum	pink_glazed_terracotta	2	minecraft:pink_glazed_terracotta[facing=north]		enableGlazedTerracotta
+block	etfuturum	pink_glazed_terracotta	3	minecraft:pink_glazed_terracotta[facing=east]		enableGlazedTerracotta
+block	etfuturum	gray_glazed_terracotta	0	minecraft:gray_glazed_terracotta[facing=south]		enableGlazedTerracotta
+block	etfuturum	gray_glazed_terracotta	1	minecraft:gray_glazed_terracotta[facing=west]		enableGlazedTerracotta
+block	etfuturum	gray_glazed_terracotta	2	minecraft:gray_glazed_terracotta[facing=north]		enableGlazedTerracotta
+block	etfuturum	gray_glazed_terracotta	3	minecraft:gray_glazed_terracotta[facing=east]		enableGlazedTerracotta
+block	etfuturum	light_gray_glazed_terracotta	0	minecraft:light_gray_glazed_terracotta[facing=south]		enableGlazedTerracotta
+block	etfuturum	light_gray_glazed_terracotta	1	minecraft:light_gray_glazed_terracotta[facing=west]		enableGlazedTerracotta
+block	etfuturum	light_gray_glazed_terracotta	2	minecraft:light_gray_glazed_terracotta[facing=north]		enableGlazedTerracotta
+block	etfuturum	light_gray_glazed_terracotta	3	minecraft:light_gray_glazed_terracotta[facing=east]		enableGlazedTerracotta
+block	etfuturum	cyan_glazed_terracotta	0	minecraft:cyan_glazed_terracotta[facing=south]		enableGlazedTerracotta
+block	etfuturum	cyan_glazed_terracotta	1	minecraft:cyan_glazed_terracotta[facing=west]		enableGlazedTerracotta
+block	etfuturum	cyan_glazed_terracotta	2	minecraft:cyan_glazed_terracotta[facing=north]		enableGlazedTerracotta
+block	etfuturum	cyan_glazed_terracotta	3	minecraft:cyan_glazed_terracotta[facing=east]		enableGlazedTerracotta
+block	etfuturum	purple_glazed_terracotta	0	minecraft:purple_glazed_terracotta[facing=south]		enableGlazedTerracotta
+block	etfuturum	purple_glazed_terracotta	1	minecraft:purple_glazed_terracotta[facing=west]		enableGlazedTerracotta
+block	etfuturum	purple_glazed_terracotta	2	minecraft:purple_glazed_terracotta[facing=north]		enableGlazedTerracotta
+block	etfuturum	purple_glazed_terracotta	3	minecraft:purple_glazed_terracotta[facing=east]		enableGlazedTerracotta
+block	etfuturum	blue_glazed_terracotta	0	minecraft:blue_glazed_terracotta[facing=south]		enableGlazedTerracotta
+block	etfuturum	blue_glazed_terracotta	1	minecraft:blue_glazed_terracotta[facing=west]		enableGlazedTerracotta
+block	etfuturum	blue_glazed_terracotta	2	minecraft:blue_glazed_terracotta[facing=north]		enableGlazedTerracotta
+block	etfuturum	blue_glazed_terracotta	3	minecraft:blue_glazed_terracotta[facing=east]		enableGlazedTerracotta
+block	etfuturum	brown_glazed_terracotta	0	minecraft:brown_glazed_terracotta[facing=south]		enableGlazedTerracotta
+block	etfuturum	brown_glazed_terracotta	1	minecraft:brown_glazed_terracotta[facing=west]		enableGlazedTerracotta
+block	etfuturum	brown_glazed_terracotta	2	minecraft:brown_glazed_terracotta[facing=north]		enableGlazedTerracotta
+block	etfuturum	brown_glazed_terracotta	3	minecraft:brown_glazed_terracotta[facing=east]		enableGlazedTerracotta
+block	etfuturum	green_glazed_terracotta	0	minecraft:green_glazed_terracotta[facing=south]		enableGlazedTerracotta
+block	etfuturum	green_glazed_terracotta	1	minecraft:green_glazed_terracotta[facing=west]		enableGlazedTerracotta
+block	etfuturum	green_glazed_terracotta	2	minecraft:green_glazed_terracotta[facing=north]		enableGlazedTerracotta
+block	etfuturum	green_glazed_terracotta	3	minecraft:green_glazed_terracotta[facing=east]		enableGlazedTerracotta
+block	etfuturum	red_glazed_terracotta	0	minecraft:red_glazed_terracotta[facing=south]		enableGlazedTerracotta
+block	etfuturum	red_glazed_terracotta	1	minecraft:red_glazed_terracotta[facing=west]		enableGlazedTerracotta
+block	etfuturum	red_glazed_terracotta	2	minecraft:red_glazed_terracotta[facing=north]		enableGlazedTerracotta
+block	etfuturum	red_glazed_terracotta	3	minecraft:red_glazed_terracotta[facing=east]		enableGlazedTerracotta
+block	etfuturum	black_glazed_terracotta	0	minecraft:black_glazed_terracotta[facing=south]		enableGlazedTerracotta
+block	etfuturum	black_glazed_terracotta	1	minecraft:black_glazed_terracotta[facing=west]		enableGlazedTerracotta
+block	etfuturum	black_glazed_terracotta	2	minecraft:black_glazed_terracotta[facing=north]		enableGlazedTerracotta
+block	etfuturum	black_glazed_terracotta	3	minecraft:black_glazed_terracotta[facing=east]		enableGlazedTerracotta
+block	etfuturum	crying_obsidian	*	minecraft:crying_obsidian		enableCryingObsidian
+block	etfuturum	sculk	*	minecraft:sculk		enableSculk
+block	etfuturum	sculk_catalyst	0	minecraft:sculk_catalyst[bloom=false]		enableSculk
+block	etfuturum	sculk_catalyst	1	minecraft:sculk_catalyst[bloom=true]		enableSculk
+block	etfuturum	barrier	*	minecraft:barrier		enableBarrier
+item	etfuturum	prismarine_shard	*	minecraft:prismarine_shard		enablePrismarine
+item	etfuturum	prismarine_crystals	*	minecraft:prismarine_crystals		enablePrismarine
+item	etfuturum	beetroot	*	minecraft:beetroot		enableBeetroot
+item	etfuturum	beetroot_seeds	*	minecraft:beetroot_seeds		enableBeetroot
+item	etfuturum	beetroot_soup	*	minecraft:beetroot_soup		enableBeetroot
+item	etfuturum	chorus_fruit	*	minecraft:chorus_fruit		enableChorusBlocks
+item	etfuturum	tipped_arrow	*	minecraft:tipped_arrow		enableTippedArrows
+item	etfuturum	lingering_potion	*	minecraft:lingering_potion		enableLingeringPotions
+item	etfuturum	dragon_breath	*	minecraft:dragon_breath		enableLingeringPotions
+item	etfuturum	elytra	*	minecraft:elytra		enableElytra
+item	etfuturum	end_crystal	*	minecraft:end_crystal		enableDragonRespawn
+item	etfuturum	netherite_scrap	*	minecraft:netherite_scrap		enableNetherite
+item	etfuturum	netherite_ingot	*	minecraft:netherite_ingot		enableNetherite
+item	etfuturum	netherite_helmet	*	minecraft:netherite_helmet		enableNetherite
+item	etfuturum	netherite_chestplate	*	minecraft:netherite_chestplate		enableNetherite
+item	etfuturum	netherite_leggings	*	minecraft:netherite_leggings		enableNetherite
+item	etfuturum	netherite_boots	*	minecraft:netherite_boots		enableNetherite
+item	etfuturum	netherite_pickaxe	*	minecraft:netherite_pickaxe		enableNetherite
+item	etfuturum	netherite_axe	*	minecraft:netherite_axe		enableNetherite
+item	etfuturum	netherite_hoe	*	minecraft:netherite_hoe		enableNetherite
+item	etfuturum	netherite_sword	*	minecraft:netherite_sword		enableNetherite
+item	etfuturum	totem_of_undying	*	minecraft:totem_of_undying		enableTotemUndying
+item	etfuturum	copper_ingot	*	minecraft:copper_ingot		enableCopper
+item	etfuturum	suspicious_stew	*	minecraft:suspicious_stew		enableSuspiciousStew
+item	etfuturum	sweet_berries	*	minecraft:sweet_berries		enableSweetBerryBushes
+item	etfuturum	shulker_shell	*	minecraft:shulker_shell		enableShulkerBoxes
+item	etfuturum	amethyst_shard	*	minecraft:amethyst_shard		enableAmethyst
+item	etfuturum	honeycomb	*	minecraft:honeycomb		enableHoney
+item	etfuturum	honey_bottle	*	minecraft:honey_bottle		enableHoney
+item	etfuturum	rabbit_stew	*	minecraft:rabbit_stew		enableRabbits
+item	etfuturum	mutton_raw	*	minecraft:mutton		enableMutton
+item	etfuturum	mutton_cooked	*	minecraft:cooked_mutton		enableMutton
+item	etfuturum	wooden_armorstand	*	minecraft:armor_stand		enableArmorStand
+item	etfuturum	rabbit_raw	*	minecraft:rabbit		enableRabbits
+item	etfuturum	rabbit_cooked	*	minecraft:cooked_rabbit		enableRabbits
+item	etfuturum	rabbit_foot	*	minecraft:rabbit_foot		enableRabbits
+item	etfuturum	rabbit_hide	*	minecraft:rabbit_hide		enableRabbits
+item	etfuturum	chorus_fruit_popped	*	minecraft:popped_chorus_fruit		enableChorusBlocks
+item	etfuturum	nugget_iron	*	minecraft:iron_nugget		enableIronNugget
+item	etfuturum	netherite_spade	*	minecraft:netherite_shovel		enableNetherite
+item	etfuturum	pigstep_record	*	minecraft:music_disc_pigstep		enablePigstep
+item	etfuturum	otherside_record	*	minecraft:music_disc_otherside		enableOtherside
+item	etfuturum	bamboo	*	minecraft:bamboo		enableBambooBlocks
+item	etfuturum	mangrove_oak_boat	*	minecraft:mangrove_boat		enableMangroveBlocks,enableNewBoats
+item	etfuturum	mangrove_chest_boat	*	minecraft:mangrove_chest_boat		enableMangroveBlocks,enableNewBoats
+item	etfuturum	bamboo_raft	*	minecraft:bamboo_raft		enableNewBoats
+item	etfuturum	bamboo_chest_raft	*	minecraft:bamboo_chest_raft		enableNewBoats
+item	etfuturum	oak_boat	*	minecraft:oak_boat		enableNewBoats
+item	etfuturum	oak_chest_boat	*	minecraft:oak_chest_boat		enableNewBoats
+item	etfuturum	spruce_boat	*	minecraft:spruce_boat		enableNewBoats
+item	etfuturum	spruce_chest_boat	*	minecraft:spruce_chest_boat		enableNewBoats
+item	etfuturum	birch_boat	*	minecraft:birch_boat		enableNewBoats
+item	etfuturum	birch_chest_boat	*	minecraft:birch_chest_boat		enableNewBoats
+item	etfuturum	jungle_boat	*	minecraft:jungle_boat		enableNewBoats
+item	etfuturum	jungle_chest_boat	*	minecraft:jungle_chest_boat		enableNewBoats
+item	etfuturum	acacia_boat	*	minecraft:acacia_boat		enableNewBoats
+item	etfuturum	acacia_chest_boat	*	minecraft:acacia_chest_boat		enableNewBoats
+item	etfuturum	dark_oak_boat	*	minecraft:dark_oak_boat		enableNewBoats
+item	etfuturum	dark_oak_chest_boat	*	minecraft:dark_oak_chest_boat		enableNewBoats
+item	etfuturum	cherry_boat	*	minecraft:cherry_boat		enableCherryBlocks,enableNewBoats
+item	etfuturum	cherry_chest_boat	*	minecraft:cherry_chest_boat		enableCherryBlocks,enableNewBoats
+item	etfuturum	item_sign_spruce	*	minecraft:spruce_sign		enableVanillaSigns
+item	etfuturum	item_sign_birch	*	minecraft:birch_sign		enableVanillaSigns
+item	etfuturum	item_sign_jungle	*	minecraft:jungle_sign		enableVanillaSigns
+item	etfuturum	item_sign_acacia	*	minecraft:acacia_sign		enableVanillaSigns
+item	etfuturum	item_sign_dark_oak	*	minecraft:dark_oak_sign		enableVanillaSigns
+item	etfuturum	raw_ore	0	minecraft:raw_copper		enableRawOres
+item	etfuturum	raw_ore	1	minecraft:raw_iron		enableRawOres
+item	etfuturum	raw_ore	2	minecraft:raw_gold		enableRawOres
+item	etfuturum	dye	0	minecraft:white_dye		enableNewDyes
+item	etfuturum	dye	1	minecraft:blue_dye		enableNewDyes
+item	etfuturum	dye	2	minecraft:brown_dye		enableNewDyes
+item	etfuturum	dye	3	minecraft:black_dye		enableNewDyes

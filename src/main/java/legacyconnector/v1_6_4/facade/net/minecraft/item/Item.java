@@ -38,19 +38,12 @@ public final class Item {
         self.iconIndex = 0;
     }
 
-    private static final ClassValue<java.lang.reflect.Method> ICON_FROM_DAMAGE = new ClassValue<>() {
+    private static final ClassValue<java.lang.invoke.MethodHandle> ICON_FROM_DAMAGE = new ClassValue<>() {
         @Override
-        protected java.lang.reflect.Method computeValue(Class<?> type) {
+        protected java.lang.invoke.MethodHandle computeValue(Class<?> type) {
             for (Class<?> c = type; c != null && c != legacyconnector.v1_7_10.net.minecraft.item.Item.class; c = c.getSuperclass()) {
-                try {
-                    java.lang.reflect.Method m = c.getDeclaredMethod("getIconFromDamage", int.class);
-                    if (m.getReturnType() == int.class) {
-                        m.setAccessible(true);
-                        return m;
-                    }
-                } catch (ReflectiveOperationException | RuntimeException ignored) {
-                    // not declared here: look further up
-                }
+                java.lang.invoke.MethodHandle m = org.kylebeep.legacyconnector.util.OwnMethods.own(c, "getIconFromDamage", int.class);
+                if (m != null && m.type().returnType() == int.class) return m;
             }
             return null;
         }
@@ -66,11 +59,11 @@ public final class Item {
      * item has the one tile it was given ({@code iconIndex}).
      */
     public static int getIconFromDamage(legacyconnector.v1_7_10.net.minecraft.item.Item self, int damage) {
-        java.lang.reflect.Method override = ICON_FROM_DAMAGE.get(self.getClass());
+        java.lang.invoke.MethodHandle override = ICON_FROM_DAMAGE.get(self.getClass());
         if (override != null) {
             try {
-                return (Integer) override.invoke(self, damage);
-            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                return (Integer) org.kylebeep.legacyconnector.util.OwnMethods.invoke(override, self, damage);
+            } catch (RuntimeException | LinkageError ignored) {
                 // fall back to the plain tile
             }
         }
@@ -1794,5 +1787,27 @@ public final class Item {
     /** 1.6.4 {@code Item.getStatName()}: the localized name the statistics screen shows. */
     public static String getStatName(legacyconnector.v1_7_10.net.minecraft.item.Item self) {
         return legacyconnector.v1_7_10.net.minecraft.util.StatCollector.translateToLocal(self.getUnlocalizedName() + ".name");
+    }
+
+    /** 1.4.7 {@code getIconIndex(stack, pass)}: the tile of one render pass, by default the one of the stack's damage. */
+    public static int getIconIndex(legacyconnector.v1_7_10.net.minecraft.item.Item self, legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack, int pass) {
+        return org.kylebeep.legacyconnector.v1_6_4.bridge.Redirects147.itemIconIndexFromDamagePass(self, stack.getItemDamage(), pass);
+    }
+
+    /**
+     * Forge for 1.2.5 to 1.4.7 {@code getIconIndex(stack, pass, player, usingItem, useRemaining)}: the tile while the player holds or uses the item. A mod item
+     * that has the method answers itself; the others show {@code getIconIndex(stack)}.
+     */
+    public static int getIconIndex(legacyconnector.v1_7_10.net.minecraft.item.Item self, legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack, int pass, legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player, legacyconnector.v1_7_10.net.minecraft.item.ItemStack usingItem, int useRemaining) {
+        java.lang.reflect.Method own = org.kylebeep.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.find(self, "getIconIndex", legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class, int.class,
+                legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class, legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class, int.class);
+        if (own != null) return (Integer) org.kylebeep.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.invoke(own, self, stack, pass, player, usingItem, useRemaining);
+        return mcc$super$getIconIndex(self, stack, pass, player, usingItem, useRemaining);
+    }
+
+    /** {@code super.getIconIndex(stack, pass, player, usingItem, useRemaining)} of an override: Forge's own answer (the plain form would call the override again). */
+    public static int mcc$super$getIconIndex(legacyconnector.v1_7_10.net.minecraft.item.Item self, legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack, int pass,
+            legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player, legacyconnector.v1_7_10.net.minecraft.item.ItemStack usingItem, int useRemaining) {
+        return org.kylebeep.legacyconnector.v1_6_4.bridge.Redirects147.itemIconIndexOfStack(self, stack);
     }
 }

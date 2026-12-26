@@ -24,6 +24,8 @@ public class WolfEntity extends AnimalEntity {
     }
     public boolean isInSittingPose(){return nativeWolf()?((net.minecraft.world.entity.TamableAnimal)mcc$modern).isInSittingPose():mcc$sitting;}
     public void setSitting(boolean sitting){if(nativeWolf())((net.minecraft.world.entity.TamableAnimal)mcc$modern).setInSittingPose(sitting);else mcc$sitting=sitting;}
+    /** A sitting wolf turns its head up and down more slowly. */
+    @Override protected int getMaxLookPitchChange(){return isInSittingPose()?20:super.getMaxLookPitchChange();}
     /** Beta's tail angle: raised when angry, lowered with lost health when tamed. */
     public float getTailAngle(){if(isAngry())return 1.5393804F;if(isTamed())return (0.55F-(20-health)*0.02F)*(float)Math.PI;return (float)Math.PI/5.0F;}
     /** Beta's wolf render helpers, answered by the native wolf's own animation state (a mod's wolf shows none). */

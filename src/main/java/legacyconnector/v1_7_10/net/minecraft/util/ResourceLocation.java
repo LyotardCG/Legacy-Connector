@@ -14,6 +14,8 @@ public class ResourceLocation {
      * of a mod's namespace (renderers bind the same constant every frame: a new modern location per bind otherwise).
      */
     public net.minecraft.resources.ResourceLocation mcc$texture;
+    /** {@code ClasspathTextures.generation()} when {@link #mcc$texture} was remembered. */
+    public int mcc$textureGeneration;
 
     public ResourceLocation(String domain, String path) {
         this.resourceDomain = domain;

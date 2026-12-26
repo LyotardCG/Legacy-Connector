@@ -114,11 +114,23 @@ public final class EntityEvents1122 {
 
     private static void registerUse(IEventBus bus) {
         bus.addListener((net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Start e) -> {
+            if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerUseItemEvent.Start.class) || !(living(e.getEntity()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player)) return;
+            var use = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerUseItemEvent.Start(player, stack(e.getItem()), e.getDuration());
+            if (post(use)) e.setCanceled(true);
+            else e.setDuration(use.duration);
+        });
+        bus.addListener((net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Start e) -> {
             var type = legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Start.class;
             if (!wants(type) || living(e.getEntity()) == null) return;
             var legacy = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Start(living(e.getEntity()), stack(e.getItem()), e.getDuration());
             if (post(legacy)) e.setCanceled(true);
             else e.setDuration(legacy.getDuration());
+        });
+        bus.addListener((net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Tick e) -> {
+            if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerUseItemEvent.Tick.class) || !(living(e.getEntity()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player)) return;
+            var use = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerUseItemEvent.Tick(player, stack(e.getItem()), e.getDuration());
+            if (post(use)) e.setCanceled(true);
+            else e.setDuration(use.duration);
         });
         bus.addListener((net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Tick e) -> {
             var type = legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Tick.class;
@@ -128,10 +140,22 @@ public final class EntityEvents1122 {
             else e.setDuration(legacy.getDuration());
         });
         bus.addListener((net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Stop e) -> {
+            if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerUseItemEvent.Stop.class) || !(living(e.getEntity()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player)) return;
+            var use = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerUseItemEvent.Stop(player, stack(e.getItem()), e.getDuration());
+            if (post(use)) e.setCanceled(true);
+        });
+        bus.addListener((net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Stop e) -> {
             var type = legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Stop.class;
             if (!wants(type) || living(e.getEntity()) == null) return;
             var legacy = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Stop(living(e.getEntity()), stack(e.getItem()), e.getDuration());
             if (post(legacy)) e.setCanceled(true);
+        });
+        bus.addListener((net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Finish e) -> {
+            if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerUseItemEvent.Finish.class) || !(living(e.getEntity()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player)) return;
+            var result = stack(e.getResultStack());
+            var use = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerUseItemEvent.Finish(player, stack(e.getItem()), e.getDuration(), result);
+            post(use);
+            if (use.result != result) e.setResultStack(Stacks1122.toModern(use.result));
         });
         bus.addListener((net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Finish e) -> {
             var type = legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Finish.class;
@@ -223,7 +247,9 @@ public final class EntityEvents1122 {
             if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.entity.EntityStruckByLightningEvent.class)) return;
             Entity entity = entity(e.getEntity());
             if (entity == null || !(entity(e.getLightning()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.effect.EntityLightningBolt bolt)) return;
-            if (post(new legacyconnector.v1_12_2.net.minecraftforge.event.entity.EntityStruckByLightningEvent(entity, bolt))) e.setCanceled(true);
+            boolean goneBefore = e.getEntity().isRemoved();
+            if (post(new legacyconnector.v1_12_2.net.minecraftforge.event.entity.EntityStruckByLightningEvent(entity, bolt)) || org.kylebeep.legacyconnector.core.StruckByLightning.leaveOut(e.getEntity(), goneBefore,
+                    e.getEntity() instanceof org.kylebeep.legacyconnector.v1_12_2.entity.Host1122, false)) e.setCanceled(true);
         });
     }
 
@@ -270,16 +296,7 @@ public final class EntityEvents1122 {
     // ------------------------------------------------------------------ players
 
     private static void registerPlayer(IEventBus bus) {
-        bus.addListener((net.minecraftforge.event.entity.player.EntityItemPickupEvent e) -> {
-            if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.EntityItemPickupEvent.class)) return;
-            // an item entity that was merged away has an empty stack; 1.12 never reported those
-            if (e.getItem().getItem().isEmpty()) return;
-            EntityPlayer p = player(e.getEntity());
-            if (p == null || !(entity(e.getItem()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem item)) return;
-            var legacy = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.EntityItemPickupEvent(p, item);
-            if (post(legacy) || legacy.getResult() == Event.Result.DENY) e.setCanceled(true);
-            else if (legacy.getResult() == Event.Result.ALLOW) e.setResult(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
-        });
+        bus.addListener((net.minecraftforge.event.entity.player.EntityItemPickupEvent e) -> Pickups1122.ask(e, EntityEvents1122::post));
         bus.addListener((net.minecraftforge.event.entity.player.PlayerXpEvent.PickupXp e) -> {
             if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerPickupXpEvent.class)) return;
             EntityPlayer p = player(e.getEntity());

@@ -10,6 +10,12 @@ import org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Item;
 public final class Stacks1122 {
     private Stacks1122() {}
 
+    /** The modern stack to put into the world: the raw metal for an ore block that only stands for it ({@link ItemStack#mcc$shownAsOre}). */
+    public static net.minecraft.world.item.ItemStack dropped(ItemStack stack) {
+        var modern = toModern(stack);
+        return stack != null && stack.mcc$shownAsOre ? org.kylebeep.legacyconnector.core.OldOreDrops.asNow(modern) : modern;
+    }
+
     public static net.minecraft.world.item.ItemStack toModern(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return net.minecraft.world.item.ItemStack.EMPTY;
         Item item = stack.getItem();
@@ -30,7 +36,9 @@ public final class Stacks1122 {
         // a subtype item that merely claims isDamageable (CoFH's multi-tier items, for the charge bar) has its metadata in the item, not in a damage the
         // modern item would clamp to its durability (every tier above Hardened became Hardened, #311)
         boolean subtypeItem = item.mcc$vanillaModern == null && item.getHasSubtypes() && ItemBridge1122.hasVariant(item, stack.getMetadata());
-        if ((item.isDamageable() || item.mcc$vanillaModern != null && modern.canBeDepleted()) && stack.getMetadata() > 0
+        if (item.mcc$stackView != null) {
+            if (stack.getTagCompound() != null) item.mcc$stackView.write(stack.getTagCompound().mcc$modern());
+        } else if ((item.isDamageable() || item.mcc$vanillaModern != null && modern.canBeDepleted()) && stack.getMetadata() > 0
                 && !(subtypeItem && !modern.canBeDepleted())) {
             out.setDamageValue(stack.getMetadata());
         }
@@ -63,6 +71,10 @@ public final class Stacks1122 {
             org.kylebeep.legacyconnector.core.data.CompatComponents.set(out, stack.getMetadata());
         if (tag != null && out.getItem() instanceof net.minecraft.world.item.SpawnEggItem) out = spawnEggToModern(tag.mcc$modern(), out);
         if (item.mcc$vanillaModern != null) out = org.kylebeep.legacyconnector.core.crossversion.CrossVersion.withForeignDamage("1.12.2", out, stack.getMetadata());
+        tagToModern(tag == null ? new net.minecraft.nbt.CompoundTag() : tag.mcc$modern(), out);
+        var capsType = org.kylebeep.legacyconnector.core.LegacyStackData.capsType();
+        var caps = capsType == null ? null : stack.mcc$capsToNbt();
+        if (caps != null) out.set(capsType, caps.mcc$modern());
         for (Hook hook : HOOKS) out = hook.toModern(stack, out);
         return out;
     }
@@ -142,8 +154,18 @@ public final class Stacks1122 {
         return root;
     }
 
-    /** Live views by the modern stack they stand for (modern stacks compare by identity). */
+    /** Views of stacks that cannot carry them ({@link org.kylebeep.legacyconnector.core.LegacyViewHolder}): only in a unit test, where no mixin runs. */
     private static final java.util.Map<net.minecraft.world.item.ItemStack, ItemStack> VIEWS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    private static ItemStack known(net.minecraft.world.item.ItemStack stack) {
+        return (Object) stack instanceof org.kylebeep.legacyconnector.core.LegacyViewHolder h ? (ItemStack) h.legacyconnector$legacyView() : VIEWS.get(stack);
+    }
+
+    private static void know(net.minecraft.world.item.ItemStack stack, ItemStack view) {
+        if ((Object) stack instanceof org.kylebeep.legacyconnector.core.LegacyViewHolder h) h.legacyconnector$legacyView(view);
+        else VIEWS.put(stack, view);
+    }
+
     /** Views whose tag legacy code may have changed since the last flush. */
     private static final java.util.Set<ItemStack> TOUCHED = java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
 
@@ -153,40 +175,27 @@ public final class Stacks1122 {
      */
     public static ItemStack view(net.minecraft.world.item.ItemStack stack) {
         if (stack == null || stack.isEmpty()) return ItemStack.EMPTY;
-        ItemStack view = VIEWS.get(stack);
-        if (view == null && WEAK_VIEWS != null) {
-            var ref = WEAK_VIEWS.get(stack);
-            view = ref == null ? null : ref.get();
+        ItemStack view = known(stack);
+        if (view != null && view.getItem() == legacyOf(stack.getItem())) {
+            if (view.mcc$backing() != stack) view.mcc$rebind(stack); // it followed another stack (its capabilities)
+            return view;
         }
-        if (view != null && view.getItem() == legacyOf(stack.getItem())) return view;
         view = fromModern(stack);
         if (view.isEmpty()) return view;
         view.mcc$bind(stack);
-        if (WEAK_VIEWS != null) {
-            VIEWS.remove(stack);
-            WEAK_VIEWS.put(stack, new java.lang.ref.WeakReference<>(view));
-        } else {
-            VIEWS.put(stack, view);
-        }
+        know(stack, view);
         return view;
     }
 
-    /**
-     * {@code perf.weakStackViews1122} (default off): views are held weakly, so a view nobody holds any more is collected with its
-     * modern stack (in {@link #VIEWS} a view keeps its stack, the key, so every stack ever viewed stayed in memory). A view that
-     * made capabilities ({@link #mcc$pin}) is held strongly as before: its providers may keep state that is not in the tag.
-     */
-    private static final java.util.Map<net.minecraft.world.item.ItemStack, java.lang.ref.WeakReference<ItemStack>> WEAK_VIEWS =
-            org.kylebeep.legacyconnector.core.LegacyConfig.perfWeakStackViews1122()
-                    ? java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>()) : null;
-
-    /** Keeps a view strongly from now on (it made capabilities). */
-    public static void mcc$pin(ItemStack view) {
-        if (WEAK_VIEWS == null) return;
-        var backing = view.mcc$backing();
-        if (backing == null || backing.isEmpty()) return;
-        var ref = WEAK_VIEWS.get(backing);
-        if (ref != null && ref.get() == view) VIEWS.put(backing, view);
+    /** Makes a legacy stack the live view of a modern one: what {@link #view} answers for it from now on, unless another legacy stack is already. */
+    public static void bind(ItemStack legacy, net.minecraft.world.item.ItemStack stack) {
+        var old = legacy.mcc$backing();
+        if (old != null && old != stack) {
+            legacy.mcc$commit();
+            if (known(old) == legacy) know(old, null); // that stack gets a view of its own when it is asked for again
+        }
+        legacy.mcc$bind(stack);
+        if (known(stack) == null) know(stack, legacy);
     }
 
     /** The legacy item a modern item stands for (null when it has none). */
@@ -210,6 +219,14 @@ public final class Stacks1122 {
         return toModern(stack);
     }
 
+    /** {@link #toModernLive} for slots the game reads many times per tick and frame: a view's tag is looked at only when something was written to it. */
+    public static net.minecraft.world.item.ItemStack toModernRead(ItemStack stack) {
+        var backing = stack == null ? null : stack.mcc$backing();
+        if (backing == null || backing.isEmpty() || stack.isEmpty()) return toModernLive(stack);
+        stack.mcc$commitWrites();
+        return backing;
+    }
+
     /**
      * A legacy mod that sets the damage of a stack of a subtype item (IC2 Classic's mower and Nano saber switch on and off that way) selects
      * another subtype, which is another modern item: the stack the view stands for becomes that item in place (1.12 changed the stack
@@ -230,6 +247,33 @@ public final class Stacks1122 {
         var access = (org.kylebeep.legacyconnector.mixin.ItemStackItemAccess) (Object) backing;
         access.legacyconnector$setItem(variant);
         access.legacyconnector$setDelegate(net.minecraftforge.registries.ForgeRegistries.ITEMS.getDelegateOrThrow(variant));
+    }
+
+    /**
+     * A mod of 1.8 to 1.11.2 gave the stack a slot holds another item ({@code stack.setItem}): the modern stack becomes that item in place and keeps its
+     * tag and other components, also while the mod has its count at 0 (used up, turned into the other item, count raised again).
+     */
+    public static void followItem(ItemStack view, net.minecraft.world.item.ItemStack backing) {
+        if (backing == net.minecraft.world.item.ItemStack.EMPTY) return;
+        int count = backing.getCount();
+        if (count <= 0) backing.setCount(1); // a stack of 0 hides its item and components
+        try {
+            if (backing.isEmpty()) return;
+            net.minecraft.world.item.ItemStack now = toModern(new ItemStack(view.getItem(), 1, view.mcc$rawDamage()));
+            if (now.isEmpty() || now.getItem() == backing.getItem()) return;
+            var patch = backing.getComponentsPatch();
+            var access = (org.kylebeep.legacyconnector.mixin.ItemStackItemAccess) (Object) backing;
+            access.legacyconnector$setItem(now.getItem());
+            access.legacyconnector$setComponents(net.minecraft.core.component.PatchedDataComponentMap.fromPatch(now.getItem().components(), patch));
+            var meta = legacyMetaType();
+            if (meta != null) {
+                Integer value = now.get(meta);
+                if (value == null) backing.remove(meta);
+                else backing.set(meta, value);
+            }
+        } finally {
+            if (count <= 0) backing.setCount(count);
+        }
     }
 
     public static void touched(ItemStack view) {
@@ -324,7 +368,10 @@ public final class Stacks1122 {
             }
             if (dataTag.isEmpty()) dataTag = null;
         }
+        dataTag = ItemTags1122.PARTS.show(stack, dataTag == null ? new net.minecraft.nbt.CompoundTag() : dataTag);
+        if (data == null && dataTag.isEmpty()) dataTag = null;
         ItemStack out = new ItemStack(legacy, stack.getCount(), meta);
+        if (dataTag != null && legacy.mcc$stackView != null) legacy.mcc$stackView.read(dataTag);
         if (dataTag != null) out.setTagCompound(new NBTTagCompound(dataTag));
         out.mcc$capKey(stack);
         out.mcc$deepslate = oreView != null || stack.getItem() instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.TwinOreItem1122;

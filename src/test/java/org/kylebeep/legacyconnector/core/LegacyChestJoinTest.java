@@ -64,8 +64,8 @@ class LegacyChestJoinTest {
         world.put(a, chest(Direction.NORTH)); // facing along the join: not valid for a pair
         var joined = LegacyChestJoin.join(b, chest(Direction.NORTH), world::get);
         assertNotNull(joined);
-        assertEquals(Direction.WEST, joined.self().getValue(ChestBlock.FACING));
-        assertEquals(Direction.WEST, joined.partner().getValue(ChestBlock.FACING));
+        assertEquals(Direction.EAST, joined.self().getValue(ChestBlock.FACING));
+        assertEquals(Direction.EAST, joined.partner().getValue(ChestBlock.FACING));
         assertEquals(a, b.relative(ChestBlock.getConnectedDirection(joined.self())));
         assertEquals(b, a.relative(ChestBlock.getConnectedDirection(joined.partner())));
     }

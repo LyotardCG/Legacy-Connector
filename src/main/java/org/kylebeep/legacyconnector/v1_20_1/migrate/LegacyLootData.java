@@ -62,6 +62,20 @@ public class LegacyLootData implements net.minecraft.server.packs.resources.Prep
         this.registries = holder == null ? null : () -> holder;
     }
 
+    /** A manager answering from a registry of loot tables (the ones a load just finished). */
+    public static LegacyLootData of(net.minecraft.core.Registry<LootTable> tables) {
+        return new LegacyLootData(new ReloadableServerRegistries.Holder(
+                new net.minecraft.core.RegistryAccess.ImmutableRegistryAccess(java.util.List.of(tables)).freeze()));
+    }
+
+    /** The resources of the loot load that ran last or is running (weak: a reload replaces them). */
+    private static volatile java.lang.ref.WeakReference<net.minecraft.server.packs.resources.ResourceManager> loading = new java.lang.ref.WeakReference<>(null);
+
+    /** The resources the current loot load reads; null before the first one. */
+    public static net.minecraft.server.packs.resources.ResourceManager loadingResources() {
+        return loading.get();
+    }
+
     private ReloadableServerRegistries.Holder holder() {
         return registries == null ? null : registries.get();
     }
@@ -167,6 +181,7 @@ public class LegacyLootData implements net.minecraft.server.packs.resources.Prep
     public static void applyTables(java.util.Map<ResourceLocation, com.google.gson.JsonElement> json,
             java.util.function.BiConsumer<ResourceLocation, com.google.gson.JsonElement> parse, net.minecraft.server.packs.resources.ResourceManager resources,
             com.mojang.serialization.DynamicOps<com.google.gson.JsonElement> ops) {
+        loading = new java.lang.ref.WeakReference<>(resources);
         run(new LegacyLootData(), json, parse, resources, ops);
     }
 
@@ -178,6 +193,7 @@ public class LegacyLootData implements net.minecraft.server.packs.resources.Prep
         java.util.Set<ResourceLocation> passed = new java.util.HashSet<>();
         step.tableParser = (id, table) -> {
             passed.add(id);
+            LootRegistryRefs.prune(table);
             parse.accept(id, table);
         };
         step.tables = new java.util.HashMap<>();

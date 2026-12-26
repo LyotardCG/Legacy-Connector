@@ -114,7 +114,7 @@ public class ItemMultiLayerBakedModel1165 implements BakedModel {
 
     @Override
     public BakedModel applyTransform(ItemDisplayContext context, PoseStack pose, boolean leftHand) {
-        return handlePerspective(context, pose);
+        return PerspectiveMapWrapper1165.mirrored(this, pose, leftHand, p -> handlePerspective(context, p));
     }
 
     public boolean isLayered() {

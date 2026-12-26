@@ -43,10 +43,15 @@ public final class Caps1201 {
         CapabilityDispatcher saved;
         /** The providers the event's listeners attached, by their names (Forge's dispatcher keys). */
         Map<net.minecraft.resources.ResourceLocation, ICapabilityProvider> byKey = Map.of();
+        /** What the event's listeners asked to be told when the object goes ({@code event.addListener(lazy::invalidate)}). */
+        List<Runnable> listeners = List.of();
+        /** The default item handler of a hosted container block entity, and the sided ones of a furnace (up, down, the sides), as Forge kept them in it. */
+        IItemHandler container;
+        IItemHandler[] furnace;
     }
 
     /**
-     * Implemented (by mixins) by entities, block entities, chunks and stacks: they carry their providers themselves. A provider usually refers back to
+     * Implemented (by mixins) by entities, block entities, chunks, levels and stacks: they carry their providers themselves. A provider usually refers back to
      * its object, so a map keyed weakly by the object kept every one of them alive for the rest of the session.
      */
     public interface Holder1201 {
@@ -55,11 +60,21 @@ public final class Caps1201 {
         void legacyconnector$caps(Object caps);
     }
 
-    /** Providers of the other objects (levels), by identity. */
-    private static final Map<Object, Attached> ATTACHED = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+    /**
+     * Providers of an object of a mod's own that asked for them ({@link #gather}), by identity. Forge kept nothing: the object holds the dispatcher it
+     * got, and with it these, so the map holds them weakly.
+     */
+    private static final Map<Object, Attached> ATTACHED = new com.google.common.collect.MapMaker().weakKeys().weakValues().makeMap();
+    /** The game's own objects where the layer's mixins are absent (unit tests). */
+    private static final Map<Object, Attached> WITHOUT_MIXIN = new com.google.common.collect.MapMaker().weakKeys().makeMap();
 
     private static Attached state(Object object) {
-        return object instanceof Holder1201 h ? (Attached) h.legacyconnector$caps() : ATTACHED.get(object);
+        return object instanceof Holder1201 h ? (Attached) h.legacyconnector$caps() : (gameObject(object) ? WITHOUT_MIXIN : ATTACHED).get(object);
+    }
+
+    private static boolean gameObject(Object o) {
+        return o instanceof ItemStack || o instanceof Entity || o instanceof BlockEntity || o instanceof net.minecraft.world.level.Level
+                || o instanceof net.minecraft.world.level.chunk.LevelChunk;
     }
 
     /** {@code obj.getCapability(cap, side)}. */
@@ -108,6 +123,21 @@ public final class Caps1201 {
         return superGetCapability(recv, cap, null);
     }
 
+    /** {@code blockEntity.getCapability(cap, side)} written against {@code BlockEntity} itself: what any receiver answers (see {@link #getCapability}). */
+    public static <T> LazyOptional<T> blockEntityGetCapability(BlockEntity recv, Capability<T> cap, Direction side) {
+        return getCapability(recv, cap, side);
+    }
+
+    /**
+     * {@code super.getCapability(cap, side)} naming {@code BlockEntity} itself: Forge's {@code BlockEntity.getCapability}, the attached capabilities only.
+     * {@code BaseContainerBlockEntity}'s default item handler ({@link #defaultContainerHandler}) was the override below it, so a mixin into
+     * {@code BaseContainerBlockEntity.getCapability} that answers {@code super.getCapability} for a container of its own (sided, through its faces) skips it,
+     * as on Forge; a super call naming {@code BaseContainerBlockEntity} or a mod class below it still gets it.
+     */
+    public static <T> LazyOptional<T> superBlockEntityGetCapability(BlockEntity recv, Capability<T> cap, Direction side) {
+        return nativeGet(recv, cap, side, false, false);
+    }
+
     /** Objects whose legacy capabilities a NeoForge provider of the layer is asking on this thread (see {@link #bridged}). */
     private static final ThreadLocal<java.util.Set<Object>> BRIDGING = ThreadLocal.withInitial(() -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
 
@@ -127,9 +157,13 @@ public final class Caps1201 {
         }
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private static <T> LazyOptional<T> nativeGet(Object recv, Capability<T> cap, Direction side, boolean askNeoForge) {
-        LazyOptional<T> container = defaultContainerHandler(recv, cap, side);
+        return nativeGet(recv, cap, side, askNeoForge, true);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static <T> LazyOptional<T> nativeGet(Object recv, Capability<T> cap, Direction side, boolean askNeoForge, boolean containerDefault) {
+        LazyOptional<T> container = containerDefault ? defaultContainerHandler(recv, cap, side) : null;
         if (container != null) return container;
         List<ICapabilityProvider> attached = attached(recv);
         if (attached != null) {
@@ -156,13 +190,6 @@ public final class Caps1201 {
         return LazyOptional.ofNullable((T) instance);
     }
 
-    /** The default item handlers of hosted container block entities (see {@link #defaultContainerHandler}), one per block entity as Forge kept it. */
-    private static final java.util.Map<BlockEntity, net.neoforged.neoforge.items.IItemHandler> CONTAINER_HANDLERS =
-            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-    /** The sided handlers of hosted furnaces (up, down, the sides), as Forge's {@code AbstractFurnaceBlockEntity} kept them. */
-    private static final java.util.Map<BlockEntity, net.neoforged.neoforge.items.IItemHandler[]> FURNACE_HANDLERS =
-            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-
     /**
      * Forge 1.19.2/1.20.1's {@code BaseContainerBlockEntity.getCapability}: {@code ITEM_HANDLER} answered by an unsided {@code InvWrapper} of the
      * container (until the block entity is removed), ahead of attached providers. A mod's container block entity that does not answer the capability
@@ -176,16 +203,23 @@ public final class Caps1201 {
                 || !(recv instanceof net.minecraft.world.level.block.entity.BaseContainerBlockEntity be) || be.isRemoved()) return null;
         net.minecraft.resources.ResourceLocation type = net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(be.getType());
         if (type == null || "minecraft".equals(type.getNamespace())) return null;
+        Attached held = record(be);
         if (side != null && be instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity furnace) {
-            net.neoforged.neoforge.items.IItemHandler[] sided = FURNACE_HANDLERS.computeIfAbsent(be, b -> new net.neoforged.neoforge.items.IItemHandler[] {
-                    new net.neoforged.neoforge.items.wrapper.SidedInvWrapper(furnace, Direction.UP),
-                    new net.neoforged.neoforge.items.wrapper.SidedInvWrapper(furnace, Direction.DOWN),
-                    new net.neoforged.neoforge.items.wrapper.SidedInvWrapper(furnace, Direction.NORTH)});
-            net.neoforged.neoforge.items.IItemHandler s = sided[side == Direction.UP ? 0 : side == Direction.DOWN ? 1 : 2];
+            IItemHandler s;
+            synchronized (held) {
+                if (held.furnace == null) held.furnace = new IItemHandler[] {
+                        new net.neoforged.neoforge.items.wrapper.SidedInvWrapper(furnace, Direction.UP),
+                        new net.neoforged.neoforge.items.wrapper.SidedInvWrapper(furnace, Direction.DOWN),
+                        new net.neoforged.neoforge.items.wrapper.SidedInvWrapper(furnace, Direction.NORTH)};
+                s = held.furnace[side == Direction.UP ? 0 : side == Direction.DOWN ? 1 : 2];
+            }
             return LazyOptional.of(() -> (T) s);
         }
-        net.neoforged.neoforge.items.IItemHandler h = CONTAINER_HANDLERS.computeIfAbsent(be, b -> new net.neoforged.neoforge.items.wrapper.InvWrapper(
-                (net.minecraft.world.Container) b));
+        IItemHandler h;
+        synchronized (held) {
+            if (held.container == null) held.container = new net.neoforged.neoforge.items.wrapper.InvWrapper(be);
+            h = held.container;
+        }
         return LazyOptional.of(() -> (T) h);
     }
 
@@ -203,23 +237,35 @@ public final class Caps1201 {
      */
     public static CapabilityDispatcher gather(Object object, ICapabilityProvider parent) {
         Map<net.minecraft.resources.ResourceLocation, ICapabilityProvider> caps = Map.of();
-        if (object != null) {
-            attached(object);
-            Attached a = state(object);
-            if (a != null) caps = a.byKey;
+        List<Runnable> listeners = List.of();
+        Attached a = record(object);
+        if (a != null) {
+            caps = a.byKey;
+            listeners = a.listeners;
         }
-        return caps.isEmpty() && parent == null ? null : new CapabilityDispatcher(caps, List.of(), parent);
+        return caps.isEmpty() && parent == null ? null : new CapabilityDispatcher(caps, listeners, parent).keeping(a);
+    }
+
+    /**
+     * Forge's {@code invalidateCaps()} of an object: the invalidation listeners that came with its attached providers run. An object nobody asked for a
+     * capability has none.
+     */
+    public static void invalidate(Object object) {
+        Attached a = state(object);
+        if (a != null) a.listeners.forEach(Runnable::run);
     }
 
     /** The providers of an object, attaching them on the first query (Forge did it when the object was created; stacks and block entities are too many to hook). */
     private static List<ICapabilityProvider> attached(Object recv) {
+        Attached a = record(recv);
+        return a == null ? null : a.providers;
+    }
+
+    /** The record, made on the first query. The caller must hold it: for a mod's own object the map does not ({@link #ATTACHED}). */
+    private static Attached record(Object recv) {
         if (recv == null || recv instanceof ItemStack stack && stack.isEmpty()) return null;
         Attached a = state(recv);
-        if (a == null) {
-            attach(recv);
-            a = state(recv);
-        }
-        return a == null ? null : a.providers;
+        return a == null ? attachNow(recv) : a;
     }
 
     /**
@@ -228,12 +274,15 @@ public final class Caps1201 {
      * translator puts an {@code instanceof} guard at the head of such handlers, {@code ForgeApi1201.busAddGenericListener} filters the rest.
      */
     public static <T> void attach(T object) {
-        if (state(object) != null) return;
+        if (state(object) == null) attachNow(object);
+    }
+
+    private static <T> Attached attachNow(T object) {
         Attached attached = new Attached();
         List<ICapabilityProvider> providers = attached.providers;
         // before the event: a handler asking for a capability of the object must not attach again
         if (object instanceof Holder1201 h) h.legacyconnector$caps(attached);
-        else ATTACHED.put(object, attached);
+        else (gameObject(object) ? WITHOUT_MIXIN : ATTACHED).put(object, attached);
         // a stack's saved provider data (Forge's capNBT): given to initCapabilities and restored once the providers are attached, as Forge did
         net.minecraft.nbt.CompoundTag savedCaps = object instanceof ItemStack stack ? stack.get(org.kylebeep.legacyconnector.core.data.CompatComponents.FORGE_CAPS.get()) : null;
         ICapabilityProvider parent = null;
@@ -241,31 +290,41 @@ public final class Caps1201 {
             Object made = init.initCapabilities(stack, savedCaps == null ? null : savedCaps.copy()); // typed Object: no cast, see asProvider
             if (made != null) providers.add(parent = asProvider(made));
         }
-        AttachCapabilitiesEvent<T> event = new AttachCapabilitiesEvent<>(object);
+        AttachCapabilitiesEvent<T> event = new AttachCapabilitiesEvent<>(baseClass(object), object);
         try {
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
         } catch (RuntimeException | LinkageError e) {
-            if (!warned) {
-                warned = true;
-                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Forge1201").warn("An AttachCapabilitiesEvent handler failed for {}: {}", object.getClass().getName(), e.toString());
-            }
+            CapsSave1201.warn("attach", object, e);
         }
         providers.addAll(event.getCapabilities().values());
         attached.byKey = new java.util.LinkedHashMap<>(event.getCapabilities());
+        attached.listeners = List.copyOf(event.getListeners());
         CapabilityDispatcher saved = new CapabilityDispatcher(event.getCapabilities(), List.of(), parent);
         if (saved.hasWriters()) {
             attached.saved = saved;
             if (savedCaps != null) {
                 try {
-                    saved.deserializeNBT(savedCaps.copy());
+                    Throwable failed = saved.mcc$load(savedCaps.copy());
+                    if (failed != null) CapsSave1201.warn("load", object, failed);
                 } catch (RuntimeException | LinkageError e) {
-                    if (!warned) {
-                        warned = true;
-                        org.slf4j.LoggerFactory.getLogger("LegacyConnector/Forge1201").warn("Could not restore the saved capabilities of {}: {}", object, e.toString());
-                    }
+                    CapsSave1201.warn("load", object, e);
                 }
             }
         }
+        return attached;
+    }
+
+    /**
+     * What the event is for, as Forge typed it (28 to 47): each game class that held capabilities named itself to {@code CapabilityProvider}, so a player's
+     * event is one of {@code Entity} and mods compare {@code getGenericType()} with that. An object of a mod's own is typed with its class.
+     */
+    static Class<?> baseClass(Object object) {
+        return object instanceof net.minecraft.world.entity.Entity ? net.minecraft.world.entity.Entity.class
+                : object instanceof ItemStack ? ItemStack.class
+                : object instanceof net.minecraft.world.level.block.entity.BlockEntity ? net.minecraft.world.level.block.entity.BlockEntity.class
+                : object instanceof net.minecraft.world.level.Level ? net.minecraft.world.level.Level.class
+                : object instanceof net.minecraft.world.level.chunk.LevelChunk ? net.minecraft.world.level.chunk.LevelChunk.class
+                : object.getClass();
     }
 
     private record HandlerProvider(Object made) implements ICapabilityProvider {
@@ -297,11 +356,45 @@ public final class Caps1201 {
                 stack.set(type, caps);
             }
         } catch (RuntimeException | LinkageError e) {
-            if (!warned) {
-                warned = true;
-                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Forge1201").warn("Could not save the capabilities of {}: {}", stack, e.toString());
+            CapsSave1201.warn("save", stack, e);
+        }
+    }
+
+    /**
+     * Whether two stacks of one item are the same as Forge 1.16.5 to 1.20.1 saw it ({@code isSameItemSameTags}, {@code ItemEntity.areMergable}): the same
+     * data, and attached providers that would save the same now. The {@code forge_caps} component only holds what was last written, so two stacks whose
+     * providers changed since then looked alike, merged, and one's data was gone. Null when neither stack has such data: the game's own answer stands.
+     */
+    public static Boolean sameStack(ItemStack a, ItemStack b) {
+        if (a == b || a.isEmpty() || b.isEmpty() || !org.kylebeep.legacyconnector.core.data.CompatComponents.FORGE_CAPS.isBound()) return null;
+        var type = org.kylebeep.legacyconnector.core.data.CompatComponents.FORGE_CAPS.get();
+        if (!hasSaved(a, type) && !hasSaved(b, type)) return null;
+        return a.getComponentsPatch().forget(t -> t == type).equals(b.getComponentsPatch().forget(t -> t == type)) && capsCompatible(a, b);
+    }
+
+    private static boolean hasSaved(ItemStack stack, net.minecraft.core.component.DataComponentType<?> type) {
+        Attached a = state(stack);
+        return a != null && a.saved != null || stack.has(type);
+    }
+
+    /** Forge's {@code areCapsCompatible} of two stacks. A stack nobody asked for a capability yet gets its providers now: Forge attached them when it was made. */
+    public static boolean capsCompatible(ItemStack a, ItemStack b) {
+        if (a == b) return true;
+        attached(a);
+        attached(b);
+        CapabilityDispatcher first = saved(a), second = saved(b);
+        if (first != null && second != null) {
+            try {
+                return first.areCompatible(second);
+            } catch (RuntimeException | LinkageError e) {
+                CapsSave1201.warn("compare", a, e);
+                return false; // two stacks too many are better than one item's data lost
             }
         }
+        if (first != null || second != null) return false;
+        // data of a mod that is not installed: kept in the component, and kept apart
+        var type = org.kylebeep.legacyconnector.core.data.CompatComponents.FORGE_CAPS.get();
+        return java.util.Objects.equals(a.get(type), b.get(type));
     }
 
     /** The serializable providers attached to an object, by their ids (what Forge saved as {@code ForgeCaps}), or null. */
@@ -310,7 +403,6 @@ public final class Caps1201 {
         return a == null ? null : a.saved;
     }
 
-    private static boolean warned;
     private static final ThreadLocal<Boolean> DELEGATING = new ThreadLocal<>();
 
     /**
@@ -323,15 +415,13 @@ public final class Caps1201 {
      */
     /** {@code o instanceof ICapabilityProvider} as Forge 1.20.1 answered it: a provider, or a game object Forge made one (see {@link #asProvider}). */
     public static boolean isProvider(Object o) {
-        return o instanceof ICapabilityProvider || o instanceof ItemStack || o instanceof Entity || o instanceof BlockEntity
-                || o instanceof net.minecraft.world.level.Level || o instanceof net.minecraft.world.level.chunk.LevelChunk;
+        return o instanceof ICapabilityProvider || gameObject(o);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static ICapabilityProvider asProvider(Object o) {
         if (o == null || o instanceof ICapabilityProvider) return (ICapabilityProvider) o;
-        if (o instanceof ItemStack || o instanceof Entity || o instanceof BlockEntity || o instanceof net.minecraft.world.level.Level
-                || o instanceof net.minecraft.world.level.chunk.LevelChunk) {
+        if (gameObject(o)) {
             return new ICapabilityProvider() {
                 @Override
                 public <T> LazyOptional<T> getCapability(Capability<T> cap, Direction side) {
@@ -369,5 +459,16 @@ public final class Caps1201 {
                 return LazyOptional.empty();
             }
         };
+    }
+
+    /** Forge's protected {@code getCapabilities()} of a mod's own block entity: the providers attached to it, null when there are none. */
+    public static CapabilityDispatcher blockEntityCapabilities(BlockEntity blockEntity) {
+        return gather(blockEntity, null);
+    }
+
+    /** Forge's protected {@code serializeCaps()} of a mod's own block entity: what its attached providers save, null when there are none. */
+    public static net.minecraft.nbt.CompoundTag blockEntitySerializeCaps(BlockEntity blockEntity) {
+        CapabilityDispatcher caps = gather(blockEntity, null);
+        return caps == null ? null : caps.serializeNBT();
     }
 }

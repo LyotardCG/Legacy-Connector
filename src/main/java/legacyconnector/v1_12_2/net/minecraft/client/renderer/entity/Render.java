@@ -48,7 +48,7 @@ public abstract class Render<T extends Entity> {
 
     /** The team colour of the glowing outline (white without a team). */
     protected int getTeamColor(T entityIn) {
-        return 16777215;
+        return entityIn != null && entityIn.mcc$entity != null ? entityIn.mcc$entity.getTeamColor() : 16777215;
     }
 
     protected void renderName(T entity, double x, double y, double z) {

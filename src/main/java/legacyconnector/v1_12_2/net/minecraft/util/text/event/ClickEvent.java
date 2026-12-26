@@ -35,6 +35,7 @@ public class ClickEvent {
         return "ClickEvent{action=" + action + ", value='" + value + "'}";
     }
 
+    /** The game's click event; null for the one it has no action for. */
     public net.minecraft.network.chat.ClickEvent mcc$modern() {
         net.minecraft.network.chat.ClickEvent.Action a = switch (action) {
             case OPEN_URL -> net.minecraft.network.chat.ClickEvent.Action.OPEN_URL;
@@ -42,7 +43,9 @@ public class ClickEvent {
             case RUN_COMMAND -> net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND;
             case SUGGEST_COMMAND -> net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND;
             case CHANGE_PAGE -> net.minecraft.network.chat.ClickEvent.Action.CHANGE_PAGE;
+            case TWITCH_USER_INFO -> null;
         };
+        if (a == null) return null;
         return new net.minecraft.network.chat.ClickEvent(a, value == null ? "" : value);
     }
 
@@ -51,7 +54,9 @@ public class ClickEvent {
         OPEN_FILE("open_file", false),
         RUN_COMMAND("run_command", true),
         SUGGEST_COMMAND("suggest_command", true),
-        CHANGE_PAGE("change_page", true);
+        CHANGE_PAGE("change_page", true),
+        /** 1.8's user info window of its Twitch chat, gone with it in 1.9: kept as a value, a click does nothing. Last here so that 1.12's order stays. */
+        TWITCH_USER_INFO("twitch_user_info", false);
 
         private static final Map<String, Action> NAME_MAPPING = new java.util.HashMap<>();
         private final boolean allowedInChat;

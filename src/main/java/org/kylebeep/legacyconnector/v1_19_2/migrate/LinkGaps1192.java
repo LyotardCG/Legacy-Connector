@@ -21,7 +21,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -55,7 +54,6 @@ import net.minecraft.world.level.block.JukeboxBlock;
 import net.minecraft.world.level.block.LecternBlock;
 import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.dimension.end.EndDragonFight;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.level.storage.WorldData;
@@ -119,10 +117,7 @@ public final class LinkGaps1192 {
 
     /** {@code WorldData.endDragonFightData()}: the fight's data in its 1.19.2 NBT form (1.21.1 keeps the record). */
     public static CompoundTag endDragonFightData(WorldData data) {
-        EndDragonFight.Data fight = data.endDragonFightData();
-        if (fight == null) return new CompoundTag();
-        return EndDragonFight.Data.CODEC.encodeStart(NbtOps.INSTANCE, fight).result()
-                .filter(CompoundTag.class::isInstance).map(CompoundTag.class::cast).orElseGet(CompoundTag::new);
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.DragonFightNbt1201.toTag(data.endDragonFightData());
     }
 
     /** {@code PlainVillagePools.bootstrap()} and the other village pools: 1.19.2 registered the vanilla pools in code; 1.21.1 loads them as data. */
@@ -779,9 +774,19 @@ public final class LinkGaps1192 {
      * crafting trigger; a holder that is a container gives its own items.
      */
     public static void awardUsedRecipes(net.minecraft.world.inventory.RecipeCraftingHolder holder, net.minecraft.world.entity.player.Player player) {
+        holder.awardUsedRecipes(player, containerItems(holder));
+    }
+
+    /** The items of a recipe holder that is a container (none for a crafting result, which holds only what was made, or for any other holder), which 1.21.1's {@code awardUsedRecipes} hands to the crafting trigger. */
+    public static List<net.minecraft.world.item.ItemStack> containerItems(net.minecraft.world.inventory.RecipeCraftingHolder holder) {
         List<net.minecraft.world.item.ItemStack> items = new java.util.ArrayList<>();
-        if (holder instanceof net.minecraft.world.Container c) for (int i = 0; i < c.getContainerSize(); i++) items.add(c.getItem(i));
-        holder.awardUsedRecipes(player, items);
+        if (holder instanceof net.minecraft.world.Container c && !(holder instanceof net.minecraft.world.inventory.ResultContainer)) for (int i = 0; i < c.getContainerSize(); i++) items.add(c.getItem(i));
+        return items;
+    }
+
+    /** The flag of a {@code ServerPlaceRecipe.clearGrid(boolean)} override, which 1.21.1 calls without one: see {@link LegacyGridClear}. */
+    public static boolean clearedForGhost(Object placer) {
+        return placer instanceof LegacyGridClear clear && clear.legacyconnector$clearedForGhost();
     }
 
     // ---- batch C: overrides and helper calls whose 1.19.2 form 1.21.1 changed
@@ -828,8 +833,46 @@ public final class LinkGaps1192 {
         return new net.minecraft.world.item.crafting.RecipeHolder(ResourceLocation.fromNamespaceAndPath("legacyconnector", "unlisted_recipe"), recipe);
     }
 
-    /** 1.19.2 {@code Fallable.getFallDamageSource()} (a falling-block source; 1.19.4 passes the falling entity): the source with no entity. */
+    /** Per class: a mod block's own {@code getFallDamageSource()}. */
+    private static final ClassValue<java.util.Optional<java.lang.invoke.MethodHandle>> OWN_FALL_DAMAGE = new ClassValue<>() {
+        @Override
+        protected java.util.Optional<java.lang.invoke.MethodHandle> computeValue(Class<?> type) {
+            var own = org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201.nearest(type,
+                    org.kylebeep.legacyconnector.v1_20_1.migrate.OwnMethods1201::belowTheGame, "getFallDamageSource",
+                    net.minecraft.world.damagesource.DamageSource.class);
+            return own == null ? java.util.Optional.empty() : java.util.Optional.of(own.handle());
+        }
+    };
+
+    /** 1.19.2 {@code fallable.getFallDamageSource()}: the block's own answer, else the default ({@link #superFallDamageSource}). */
     public static net.minecraft.world.damagesource.DamageSource fallDamageSource(net.minecraft.world.level.block.Fallable fallable) {
+        java.lang.invoke.MethodHandle own = OWN_FALL_DAMAGE.get(fallable.getClass()).orElse(null);
+        if (own == null) return superFallDamageSource(fallable);
+        try {
+            return (net.minecraft.world.damagesource.DamageSource) own.invoke(fallable);
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    /** The reader 1.19.2's {@code DiodeBlock} methods took: the level behind 1.21.1's signal getter. */
+    public static net.minecraft.world.level.LevelReader reader(net.minecraft.world.level.SignalGetter signals) {
+        return (net.minecraft.world.level.LevelReader) signals;
+    }
+
+    public static net.minecraft.world.level.SignalGetter signals(net.minecraft.world.level.LevelReader reader) {
+        return (net.minecraft.world.level.SignalGetter) reader;
+    }
+
+    /** The level {@code FlowingFluid.getNewLiquid} takes since 1.19.3; 1.19.2 passed the ticked level as a reader. */
+    public static net.minecraft.world.level.Level level(net.minecraft.world.level.LevelReader reader) {
+        return (net.minecraft.world.level.Level) reader;
+    }
+
+    /** 1.19.2's default {@code Fallable.getFallDamageSource()} (a falling-block source; 1.19.4 passes the falling entity): the source with no entity. */
+    public static net.minecraft.world.damagesource.DamageSource superFallDamageSource(net.minecraft.world.level.block.Fallable fallable) {
         net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
         return server == null ? null : server.overworld().damageSources().fallingBlock(null);
     }
@@ -986,4 +1029,15 @@ public final class LinkGaps1192 {
     public static void setQuaternionJ(org.joml.Quaternionf q, float v) { q.y = v; }
     public static void setQuaternionK(org.joml.Quaternionf q, float v) { q.z = v; }
     public static void setQuaternionR(org.joml.Quaternionf q, float v) { q.w = v; }
+
+    /** {@code EditBox.renderHighlight(x1, y1, x2, y2)} (1.16-1.19.2 drew it without a matrix argument): drawn with the frame's graphics. */
+    public static void editBoxHighlight(net.minecraft.client.gui.components.EditBox box, int x1, int y1, int x2, int y2) {
+        box.renderHighlight(Gui1192.frameGraphics(), x1, y1, x2, y2);
+    }
+
+    /** 1.19.2 {@code SingleItemRecipeBuilder.stonecutting(ingredient, result, count)}. */
+    public static net.minecraft.data.recipes.SingleItemRecipeBuilder stonecutting(net.minecraft.world.item.crafting.Ingredient ingredient,
+            net.minecraft.world.level.ItemLike result, int count) {
+        return net.minecraft.data.recipes.SingleItemRecipeBuilder.stonecutting(ingredient, net.minecraft.data.recipes.RecipeCategory.BUILDING_BLOCKS, result, count);
+    }
 }

@@ -46,6 +46,54 @@ public final class ItemLayerModel implements IModel {
         this(layers(model), model.createOverrides());
     }
 
+    /** Forge 1.8's baked form of the model: flat quads and nothing else (1.9 has {@link BakedItemModel}). */
+    public static class BakedModel implements IFlexibleBakedModel {
+        private final ImmutableList<BakedQuad> quads;
+        private final TextureAtlasSprite particle;
+        private final VertexFormat format;
+
+        public BakedModel(ImmutableList<BakedQuad> quads, TextureAtlasSprite particle, VertexFormat format) {
+            this.quads = quads;
+            this.particle = particle;
+            this.format = format;
+        }
+
+        @Override
+        public List<BakedQuad> getFaceQuads(EnumFacing side) {
+            return ImmutableList.of();
+        }
+
+        @Override
+        public List<BakedQuad> getGeneralQuads() {
+            return quads;
+        }
+
+        @Override
+        public boolean isAmbientOcclusion() {
+            return true;
+        }
+
+        @Override
+        public boolean isGui3d() {
+            return false;
+        }
+
+        @Override
+        public boolean isBuiltInRenderer() {
+            return false;
+        }
+
+        @Override
+        public TextureAtlasSprite getParticleTexture() {
+            return particle;
+        }
+
+        @Override
+        public VertexFormat getFormat() {
+            return format;
+        }
+    }
+
     private static ImmutableList<ResourceLocation> layers(legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelBlock model) {
         ImmutableList.Builder<ResourceLocation> builder = ImmutableList.builder();
         for (int i = 0; model.isTexturePresent("layer" + i); i++) builder.add(new ResourceLocation(model.resolveTextureName("layer" + i)));

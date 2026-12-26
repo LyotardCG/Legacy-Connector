@@ -35,6 +35,17 @@ public interface LegacyVillageSource {
         /** The footprint relative to the plot corner in a mode (0 to 3, rotations of the building), or null when it builds nothing there. */
         BoundingBox footprint(int mode);
 
+        /** This building made for one village: its memory holds the random it draws its look from. */
+        Building with(VillageBuildingMemory memory);
+
+        /**
+         * The paths the building's component finds in the village's piece list when it keeps the village's start: it builds along them, all around the
+         * village (a town wall). Empty for a building that stays on its plot.
+         */
+        default List<BoundingBox> pathsItFollows(List<BoundingBox> streets, List<BoundingBox> others) {
+            return List.of();
+        }
+
         /** The element of this building as added to one village: it knows the village's streets and other pieces. */
         StructurePoolElement inVillage(List<BoundingBox> streets, List<BoundingBox> others);
     }

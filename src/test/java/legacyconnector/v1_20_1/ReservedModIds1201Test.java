@@ -12,15 +12,15 @@ import org.junit.jupiter.api.Test;
 class ReservedModIds1201Test {
     @Test
     void reservedIdsAnswerTheirHostedId() {
-        assertEquals("computercraft_legacy", ForgeApiTail1201.reservedHostId("computercraft"));
-        assertEquals("journeymap_legacy", ForgeApiTail1201.reservedHostId("journeymap"));
-        assertEquals("computercraft_legacy", ForgeApiTail1201.reservedHostId("ComputerCraft"));
+        assertEquals("computercraft_legacy", Early1201.reservedHostId("computercraft"));
+        assertEquals("journeymap_legacy", Early1201.reservedHostId("journeymap"));
+        assertEquals("computercraft_legacy", Early1201.reservedHostId("ComputerCraft"));
     }
 
     @Test
     void otherIdsHaveNone() {
-        assertNull(ForgeApiTail1201.reservedHostId("create"));
-        assertNull(ForgeApiTail1201.reservedHostId("computercraft_legacy"));
-        assertNull(ForgeApiTail1201.reservedHostId(null));
+        assertNull(Early1201.reservedHostId("create"));
+        assertNull(Early1201.reservedHostId("computercraft_legacy"));
+        assertNull(Early1201.reservedHostId(null));
     }
 }

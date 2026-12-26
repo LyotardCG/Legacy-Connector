@@ -18,6 +18,11 @@ public class ContainerDispenser extends Container {
         for (int i1 = 0; i1 < 9; ++i1) addSlotToContainer(new Slot(playerInventory, i1, 8 + i1 * 18, 142));
     }
 
+    /** For a view of a modern menu ({@code Modern*Container1122}): no slots of its own. After the others: a mixin that names only {@code <init>} means the first. */
+    protected ContainerDispenser(IInventory view) {
+        this.dispenserInventory = view;
+    }
+
     @Override
     public boolean canInteractWith(EntityPlayer playerIn) {
         return dispenserInventory.isUsableByPlayer(playerIn);

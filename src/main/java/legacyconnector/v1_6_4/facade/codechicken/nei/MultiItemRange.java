@@ -30,4 +30,10 @@ public final class MultiItemRange {
         for (int id = first; id <= last; id++) add(self, id);
         return self;
     }
+
+    /** NEI 1.4.7 {@code add(block, firstDamage, lastDamage)}: every damage value of the range of the block's item (the id of both is the same). */
+    public static legacyconnector.v1_7_10.codechicken.nei.MultiItemRange add(legacyconnector.v1_7_10.codechicken.nei.MultiItemRange self, legacyconnector.v1_7_10.net.minecraft.block.Block block, int firstDamage, int lastDamage) {
+        // the original read block.blockID, so no block is an error there too
+        return add(self, Ids.blockId(java.util.Objects.requireNonNull(block)), firstDamage, lastDamage);
+    }
 }

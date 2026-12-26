@@ -80,6 +80,12 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_7
         return args;
     }
 
+    /** 1.62 above posY, the feet here. With the client's 0.12 a mod's {@code eyeHeight -= x} on the server lifted the eye by 1.5 blocks. */
+    @Override
+    public float getDefaultEyeHeight() {
+        return 1.62F;
+    }
+
     public ServerPlayer mcc$serverPlayer() {
         return (ServerPlayer) mcc$entity;
     }
@@ -97,7 +103,9 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_7
         return mcc$serverPlayer().getIpAddress();
     }
 
+    /** Has health, food and experience sent again. */
     public void setPlayerHealthUpdated() {
+        mcc$serverPlayer().resetSentInfo();
     }
 
     public void mountEntityAndWakeUp() {
@@ -109,16 +117,24 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_7
     }
 
     public void sendContainerToPlayer(Object container) {
-        mcc$serverPlayer().containerMenu.broadcastChanges();
+        sendContainerToPlayer(container instanceof legacyconnector.v1_7_10.net.minecraft.inventory.Container c ? c : null);
     }
 
     // ICrafting: mods cast the entries of Container.crafters to EntityPlayerMP, so the player is its own container listener.
+    /** Called when a container opens, whose menu sends its contents itself; {@link #sendContainerToPlayer} is the resend mods ask for. */
     @Override
     public void sendContainerAndContentsToPlayer(legacyconnector.v1_7_10.net.minecraft.inventory.Container container, java.util.List items) {
     }
 
+    /** A slot shown with something other than what it holds (the menu itself sends what the slots hold). */
     @Override
     public void sendSlotContents(legacyconnector.v1_7_10.net.minecraft.inventory.Container container, int slot, legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack) {
+        if (container == null || !(mcc$entity instanceof ServerPlayer sp) || sp.connection == null) return;
+        if (slot < 0 || slot >= container.inventorySlots.size()) return;
+        if (legacyconnector.v1_7_10.net.minecraft.item.ItemStack.areItemStacksEqual(stack, ((legacyconnector.v1_7_10.net.minecraft.inventory.Slot) container.inventorySlots.get(slot)).getStack())) return;
+        if (!(container.mcc$menu instanceof net.minecraft.world.inventory.AbstractContainerMenu menu) || sp.containerMenu != menu) return;
+        sp.connection.send(new net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket(menu.containerId, menu.incrementStateId(), slot,
+                legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(stack)));
     }
 
     @Override
@@ -128,8 +144,14 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_7
         }
     }
 
+    /**
+     * Sends every slot of the container again: mods call it when the client predicted something the server refused (an item that seems used up, a
+     * block placed for a moment), which a send of the changes alone does not put right, as nothing changed on the server.
+     */
     public void sendContainerToPlayer(legacyconnector.v1_7_10.net.minecraft.inventory.Container container) {
-        mcc$serverPlayer().containerMenu.broadcastChanges();
+        ServerPlayer player = mcc$serverPlayer();
+        if (container != null && container.mcc$menu instanceof net.minecraft.world.inventory.AbstractContainerMenu menu && menu == player.containerMenu) menu.sendAllDataToRemote();
+        else player.containerMenu.sendAllDataToRemote();
     }
 
     public void updateHeldItem() {
@@ -198,5 +220,20 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_7
     /** The time (milliseconds, game clock) of the player's last action, which the idle kick counts from. */
     public long getLastActiveTime() {
         return mcc$serverPlayer().getLastActionTime();
+    }
+
+    /** The server player's own key beside those of every player; the layer's own save leaves it to the modern player, its load applies it itself. */
+    @Override
+    public void writeEntityToNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        super.writeEntityToNBT(tag);
+        if (mcc$ownTag(tag) || !(mcc$entity instanceof ServerPlayer sp)) return;
+        tag.setInteger("playerGameType", sp.gameMode.getGameModeForPlayer().getId());
+    }
+
+    @Override
+    public void readEntityFromNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        super.readEntityFromNBT(tag);
+        if (mcc$ownTag(tag)) return;
+        org.kylebeep.legacyconnector.core.LegacyPlayerGameType.apply(mcc$entity, tag.mcc$modern());
     }
 }

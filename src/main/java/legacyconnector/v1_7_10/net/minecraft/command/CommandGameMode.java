@@ -13,6 +13,10 @@ public class CommandGameMode extends ServerCommandDelegate {
         super("gamemode", 2);
     }
 
+    CommandGameMode(String name) {
+        super(name, 2);
+    }
+
     @Override
     protected String[] mcc$translateArguments(String[] args) {
         if (args.length == 0) return args;
@@ -30,6 +34,16 @@ public class CommandGameMode extends ServerCommandDelegate {
             case "2", "a", "adventure" -> "adventure";
             case "3", "sp", "spectator" -> "spectator";
             default -> text;
+        };
+    }
+
+    /** 1.7.10's own form of it. */
+    protected legacyconnector.v1_7_10.net.minecraft.world.WorldSettings.GameType getGameModeFromCommand(ICommandSender sender, String text) {
+        return switch (getGameModeFromCommand(text)) {
+            case "survival" -> legacyconnector.v1_7_10.net.minecraft.world.WorldSettings.GameType.SURVIVAL;
+            case "creative" -> legacyconnector.v1_7_10.net.minecraft.world.WorldSettings.GameType.CREATIVE;
+            case "adventure" -> legacyconnector.v1_7_10.net.minecraft.world.WorldSettings.GameType.ADVENTURE;
+            default -> legacyconnector.v1_7_10.net.minecraft.world.WorldSettings.GameType.getByID(parseIntBounded(sender, text, 0, 2));
         };
     }
 

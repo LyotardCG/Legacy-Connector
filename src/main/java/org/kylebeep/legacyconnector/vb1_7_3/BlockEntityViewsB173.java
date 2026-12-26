@@ -31,6 +31,13 @@ public final class BlockEntityViewsB173 {
             view.cookTime=view.mcc$seenCook=org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaOps.getInt(furnace,FURNACE,"cookingProgress",0);
             remember(view,view);return view;
         }
+        if(nativeEntity instanceof net.minecraft.world.level.block.entity.DispenserBlockEntity dispenser){
+            var previous=TOUCHED.get().get(nativeEntity);if(previous!=null)return previous;
+            var view=new legacyconnector.vb1_7_3.net.minecraft.block.entity.DispenserBlockEntity();attachDispenser(view,dispenser);
+            for(int i=0;i<view.size()&&i<dispenser.getContainerSize();i++)view.mcc$fill(i,StacksB173.toLegacy(dispenser.getItem(i)));remember(view,view);return view;
+        }
+        if(nativeEntity instanceof net.minecraft.world.level.block.entity.JukeboxBlockEntity jukebox)
+            return TOUCHED.get().computeIfAbsent(nativeEntity,ignored->{var view=new legacyconnector.vb1_7_3.net.minecraft.block.entity.JukeboxBlockEntity();var pos=jukebox.getBlockPos();view.x=pos.getX();view.y=pos.getY();view.z=pos.getZ();view.world=World.mcc$wrap(jukebox.getLevel());view.mcc$host=jukebox;var record=StacksB173.toLegacy(jukebox.getTheItem());view.recordId=view.mcc$seenRecord=record==null?0:record.itemId;return view;});
         if(nativeEntity instanceof net.minecraft.world.level.block.entity.SpawnerBlockEntity spawner)
             return TOUCHED.get().computeIfAbsent(nativeEntity,ignored->{var view=new legacyconnector.vb1_7_3.net.minecraft.block.entity.MobSpawnerBlockEntity();var pos=spawner.getBlockPos();view.x=pos.getX();view.y=pos.getY();view.z=pos.getZ();view.world=World.mcc$wrap(spawner.getLevel());view.mcc$host=spawner;return view;});
         if(nativeEntity instanceof net.minecraft.world.level.block.piston.PistonMovingBlockEntity moving)
@@ -52,6 +59,11 @@ public final class BlockEntityViewsB173 {
     public static void flush(BlockEntity view){
         if(view instanceof legacyconnector.vb1_7_3.net.minecraft.block.entity.ChestBlockEntity chest&&view.mcc$host instanceof net.minecraft.world.level.block.entity.ChestBlockEntity nativeChest){flushSlots(view,chest,nativeChest);return;}
         if(view instanceof legacyconnector.vb1_7_3.net.minecraft.block.entity.FurnaceBlockEntity furnace&&view.mcc$host instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity nativeFurnace){flushSlots(view,furnace,nativeFurnace);flushTimes(furnace,nativeFurnace);return;}
+        if(view instanceof legacyconnector.vb1_7_3.net.minecraft.block.entity.DispenserBlockEntity dispenser&&view.mcc$host instanceof net.minecraft.world.level.block.entity.DispenserBlockEntity nativeDispenser){flushSlots(view,dispenser,nativeDispenser);return;}
+        if(view instanceof legacyconnector.vb1_7_3.net.minecraft.block.entity.JukeboxBlockEntity legacy&&view.mcc$host instanceof net.minecraft.world.level.block.entity.JukeboxBlockEntity jukebox){
+            if(legacy.recordId!=legacy.mcc$seenRecord){legacy.mcc$seenRecord=legacy.recordId;jukebox.setTheItem(legacy.recordId<=0?net.minecraft.world.item.ItemStack.EMPTY:StacksB173.toModern(new legacyconnector.vb1_7_3.net.minecraft.item.ItemStack(legacy.recordId,1,0)));jukebox.setChanged();}
+            return;
+        }
         if(view instanceof legacyconnector.vb1_7_3.net.minecraft.block.entity.MobSpawnerBlockEntity spawner){spawner.mcc$apply();return;}
         if(view instanceof SignBlockEntity legacy&&view.mcc$host instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign&&sign.getLevel()!=null&&!sign.getLevel().isClientSide){
             var text=sign.getFrontText();boolean changed=false;for(int i=0;i<4;i++){String line=legacy.texts[i]==null?"":legacy.texts[i];if(!line.equals(text.getMessage(i,false).getString())){text=text.setMessage(i,Component.literal(line));changed=true;}}
@@ -93,6 +105,9 @@ public final class BlockEntityViewsB173 {
     }
     public static void attachFurnace(legacyconnector.vb1_7_3.net.minecraft.block.entity.FurnaceBlockEntity view,net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity furnace){
         BASELINES.remove(view);var pos=furnace.getBlockPos();view.x=pos.getX();view.y=pos.getY();view.z=pos.getZ();if(furnace.getLevel()!=null)view.world=World.mcc$wrap(furnace.getLevel());view.mcc$host=furnace;TOUCHED.get().put(furnace,view);
+    }
+    public static void attachDispenser(legacyconnector.vb1_7_3.net.minecraft.block.entity.DispenserBlockEntity view,net.minecraft.world.level.block.entity.DispenserBlockEntity dispenser){
+        BASELINES.remove(view);var pos=dispenser.getBlockPos();view.x=pos.getX();view.y=pos.getY();view.z=pos.getZ();if(dispenser.getLevel()!=null)view.world=World.mcc$wrap(dispenser.getLevel());view.mcc$host=dispenser;TOUCHED.get().put(dispenser,view);
     }
     /** setBlockTileEntity may install a newly constructed chest before filling its inventory. */
     public static void attachChest(legacyconnector.vb1_7_3.net.minecraft.block.entity.ChestBlockEntity view,net.minecraft.world.level.block.entity.ChestBlockEntity chest){

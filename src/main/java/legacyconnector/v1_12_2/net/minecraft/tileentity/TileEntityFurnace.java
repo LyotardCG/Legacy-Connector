@@ -58,6 +58,11 @@ public class TileEntityFurnace extends TileEntityLockable implements ITickable, 
         mcc$refresh();
     }
 
+    /** The slots' list, for the array the field was up to 1.10.2 ({@code Redirects1102.furnaceStacks}). */
+    public NonNullList<ItemStack> mcc$stacks() {
+        return furnaceItemStacks;
+    }
+
     /** Copies a view's progress values from the modern furnace. */
     public void mcc$refresh() {
         if (mcc$data == null) return;
@@ -114,23 +119,48 @@ public class TileEntityFurnace extends TileEntityLockable implements ITickable, 
 
     @Override
     public boolean hasCustomName() {
+        if (mcc$furnace != null) furnaceCustomName = org.kylebeep.legacyconnector.core.TileNames.get(mcc$furnace);
         return furnaceCustomName != null && !furnaceCustomName.isEmpty();
     }
 
     public void setCustomInventoryName(String name) {
         this.furnaceCustomName = name;
+        org.kylebeep.legacyconnector.core.TileNames.set(mcc$furnace, name);
     }
 
     @Override
     public void readFromNBT(NBTTagCompound compound) {
         super.readFromNBT(compound);
         if (mcc$furnace == null) furnaceItemStacks = NonNullList.withSize(getSizeInventory(), ItemStack.EMPTY);
+        if (mcc$furnace != null) {
+            org.kylebeep.legacyconnector.v1_12_2.bridge.ModernStackList1122.load(compound, furnaceItemStacks);
+            if (compound.hasKey("CustomName", 8)) setCustomInventoryName(compound.getString("CustomName"));
+            if (compound.hasKey("BurnTime")) mcc$loadTimes(compound);
+            mcc$refresh();
+            return;
+        }
         ItemStackHelper.loadAllItems(compound, furnaceItemStacks);
         furnaceBurnTime = compound.getInteger("BurnTime");
         cookTime = compound.getInteger("CookTime");
         totalCookTime = compound.getInteger("CookTimeTotal");
         currentItemBurnTime = getItemBurnTime(furnaceItemStacks.get(1));
         if (compound.hasKey("CustomName", 8)) furnaceCustomName = compound.getString("CustomName");
+    }
+
+    /** The burn and cook times into the game's furnace, after its slots (a new input starts its cooking over), with the block lit as it burns. */
+    private void mcc$loadTimes(NBTTagCompound compound) {
+        int burn = compound.getInteger("BurnTime");
+        setField(0, burn);
+        setField(1, Math.max(burn, getItemBurnTime(furnaceItemStacks.get(1))));
+        setField(2, compound.getInteger("CookTime"));
+        // without a total the game's furnace would never finish: it keeps the one its input gave it
+        if (compound.getInteger("CookTimeTotal") > 0) setField(3, compound.getInteger("CookTimeTotal"));
+        var level = mcc$furnace.getLevel();
+        if (level == null || level.isClientSide) return;
+        var state = level.getBlockState(mcc$furnace.getBlockPos());
+        var lit = net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT;
+        if (state.hasProperty(lit) && state.getValue(lit) != burn > 0) level.setBlock(mcc$furnace.getBlockPos(), state.setValue(lit, burn > 0), 3);
+        mcc$furnace.setChanged();
     }
 
     @Override

@@ -19,7 +19,15 @@ public abstract class TileEntitySpecialRenderer<T extends TileEntity> {
             new ResourceLocation("textures/blocks/destroy_stage_9.png")};
     protected TileEntityRendererDispatcher rendererDispatcher;
 
+    /** The name of a named tile entity over its block while the crosshair is on it; renderers call this for their own name plate. */
     public void render(T te, double x, double y, double z, float partialTicks, int destroyStage, float alpha) {
+        var name = te.getDisplayName();
+        if (name == null || rendererDispatcher == null) return;
+        var hit = TileEntityRendererDispatcher.mcc$get$cameraHitResult(rendererDispatcher);
+        if (hit == null || !te.getPos().equals(hit.getBlockPos())) return;
+        setLightmapDisabled(true);
+        drawNameplate(te, name.getFormattedText(), x, y, z, 12);
+        setLightmapDisabled(false);
     }
 
     public void renderTileEntityFast(T te, double x, double y, double z, float partialTicks, int destroyStage, float partial, BufferBuilder buffer) {

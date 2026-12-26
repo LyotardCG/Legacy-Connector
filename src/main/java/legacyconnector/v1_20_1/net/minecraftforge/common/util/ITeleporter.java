@@ -16,10 +16,14 @@ public interface ITeleporter {
         return repositionEntity.apply(true);
     }
 
-    /** The arrival position, speed and rotation; the default is what the vanilla placement would answer. */
+    /**
+     * The arrival position, speed and rotation, null to stay. {@code defaultPortalInfo} is the game's own entry point (scaled coordinates and a portal for the
+     * Nether, the End's platform), which only the game's teleporter uses; a mod's without its own answer arrives at the same coordinates.
+     */
     default org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyPortalInfo getPortalInfo(Entity entity, ServerLevel destWorld,
             Function<ServerLevel, org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyPortalInfo> defaultPortalInfo) {
-        return defaultPortalInfo.apply(destWorld);
+        return isVanilla() ? defaultPortalInfo.apply(destWorld) : new org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyPortalInfo(entity.position(),
+                net.minecraft.world.phys.Vec3.ZERO, entity.getYRot(), entity.getXRot());
     }
 
     default boolean playTeleportSound(ServerPlayer player, ServerLevel sourceWorld, ServerLevel destWorld) {

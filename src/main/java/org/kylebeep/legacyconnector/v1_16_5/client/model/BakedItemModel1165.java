@@ -97,7 +97,7 @@ public class BakedItemModel1165 implements BakedModel {
 
     @Override
     public BakedModel applyTransform(ItemDisplayContext context, PoseStack pose, boolean leftHand) {
-        return handlePerspective(context, pose);
+        return PerspectiveMapWrapper1165.mirrored(this, pose, leftHand, p -> handlePerspective(context, p));
     }
 
     /** The inventory form of an untransformed {@link BakedItemModel1165}: its south-facing quads only. */
@@ -130,7 +130,7 @@ public class BakedItemModel1165 implements BakedModel {
 
         @Override
         public BakedModel applyTransform(ItemDisplayContext context, PoseStack pose, boolean leftHand) {
-            return handlePerspective(context, pose);
+            return PerspectiveMapWrapper1165.mirrored(this, pose, leftHand, p -> handlePerspective(context, p));
         }
     }
 }

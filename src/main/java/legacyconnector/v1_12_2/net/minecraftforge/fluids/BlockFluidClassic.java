@@ -190,7 +190,10 @@ public class BlockFluidClassic extends BlockFluidBase {
     @Override
     public int place(World world, BlockPos pos, FluidStack fluidStack, boolean doPlace) {
         if (fluidStack == null || fluidStack.amount < Fluid.BUCKET_VOLUME) return 0;
-        if (doPlace) world.setBlockState(pos, getDefaultState(), 11);
+        if (doPlace) {
+            FluidUtil.destroyBlockOnFluidPlacement(world, pos);
+            world.setBlockState(pos, getDefaultState(), 11);
+        }
         return Fluid.BUCKET_VOLUME;
     }
 }

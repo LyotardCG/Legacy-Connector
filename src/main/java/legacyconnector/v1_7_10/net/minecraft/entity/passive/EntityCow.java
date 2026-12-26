@@ -1,6 +1,10 @@
 package legacyconnector.v1_7_10.net.minecraft.entity.passive;
 
 import legacyconnector.v1_7_10.net.minecraft.entity.EntityAgeable;
+import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
+import legacyconnector.v1_7_10.net.minecraft.init.Items;
+import legacyconnector.v1_7_10.net.minecraft.item.Item;
+import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** 1.7.10 cow (and the base of mods' cattle). */
@@ -13,6 +17,7 @@ public class EntityCow extends EntityAnimal {
     public EntityCow(World world) {
         super(world);
         setSize(0.9F, 1.3F);
+        mcc$avoidWater();
         mcc$vanillaTasks();
     }
 
@@ -46,7 +51,33 @@ public class EntityCow extends EntityAnimal {
         return true;
     }
 
-    // 1.7.10 vanilla sounds: mods' subclasses (OreSpawn's cows...) inherit them
+    /** An empty bucket is filled with milk (not a creative player's). */
+    @Override
+    protected boolean interact(EntityPlayer player) {
+        if (!mcc$hosted()) return super.interact(player);
+        ItemStack held = player.inventory.getCurrentItem();
+        if (held == null || held.getItem() != Items.bucket
+                || legacyconnector.v1_7_10.net.minecraft.entity.player.PlayerCapabilities.mcc$get$isCreativeMode(player.capabilities)) return super.interact(player);
+        int count = ItemStack.mcc$get$stackSize(held);
+        ItemStack.mcc$set$stackSize(held, count - 1);
+        if (count == 1) mcc$setHeld(player, new ItemStack(Items.milk_bucket));
+        else if (!player.inventory.addItemStackToInventory(new ItemStack(Items.milk_bucket))) player.dropPlayerItemWithRandomChoice(new ItemStack(Items.milk_bucket, 1, 0), false);
+        return true;
+    }
+
+    @Override
+    protected Item getDropItem() {
+        return Items.leather;
+    }
+
+    @Override
+    protected void dropFewItems(boolean recentlyHit, int looting) {
+        int hides = rand.nextInt(3) + rand.nextInt(1 + looting);
+        for (int i = 0; i < hides; i++) dropItem(Items.leather, 1);
+        int meat = rand.nextInt(3) + 1 + rand.nextInt(1 + looting);
+        for (int i = 0; i < meat; i++) dropItem(isBurning() ? Items.cooked_beef : Items.beef, 1);
+    }
+
     @Override
     protected String getLivingSound() {
         return "mob.cow.say";
@@ -63,12 +94,17 @@ public class EntityCow extends EntityAnimal {
     }
 
     @Override
+    protected float getSoundVolume() {
+        return 0.4F;
+    }
+
+    @Override
     protected void playStepSound(int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.block.Block block) {
         playSound("mob.cow.step", 0.15F, 1.0F);
     }
 
     @Override
-    protected float getSoundVolume() {
-        return 0.4F;
+    public boolean mcc$answers(String method) {
+        return method.equals("playStepSound") || super.mcc$answers(method);
     }
 }

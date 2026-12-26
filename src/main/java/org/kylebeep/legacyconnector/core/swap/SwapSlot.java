@@ -58,7 +58,13 @@ public enum SwapSlot {
     /** EntityPlayer.addExhaustion ({@code Player.causeFoodExhaustion}): food exhaustion from any cause (a movement mod charges its own instead). */
     EXHAUSTION("addExhaustion", "causeFoodExhaustion"),
     /** EntityPlayer.addMovementStat ({@code Player.checkMovementStatistics}): the distance statistics and exhaustion of a move the server handled. */
-    MOVEMENT_STAT("addMovementStat", "checkMovementStatistics");
+    MOVEMENT_STAT("addMovementStat", "checkMovementStatistics"),
+    /** Entity.isSprinting ({@code Entity.isSprinting}). Only the 1.0 to 1.4.7 player hook API is dispatched here so far. */
+    SPRINTING("isSprinting", "isSprinting"),
+    /** Entity.canTriggerWalking: false for a walk without step sounds ({@code Player.getMovementEmission} none). Player hook API only. */
+    WALKING("canTriggerWalking", "getMovementEmission"),
+    /** EntityPlayerSP.pushOutOfBlocks ({@code LocalPlayer.moveTowardsClosestSpace}, which it leaves private: an override that wants the game's code lets it run). Player hook API only. */
+    PUSH_OUT("pushOutOfBlocks", "moveTowardsClosestSpace");
 
     public final String legacy;
     public final String modern;

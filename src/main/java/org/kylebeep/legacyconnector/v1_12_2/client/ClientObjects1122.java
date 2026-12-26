@@ -3,6 +3,7 @@ package org.kylebeep.legacyconnector.v1_12_2.client;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Makes the client singletons {@code Minecraft} hands out (render manager, entity renderer, render global, framebuffer...) without
@@ -42,7 +43,7 @@ public final class ClientObjects1122 {
             Class<?>[] params = best.getParameterTypes();
             Object[] values = new Object[params.length];
             for (int i = 0; i < params.length; i++) {
-                values[i] = i < args.length && (args[i] == null || box(params[i]).isInstance(args[i])) ? args[i] : zero(params[i]);
+                values[i] = i < args.length && (args[i] == null || Declared.boxed(params[i]).isInstance(args[i])) ? args[i] : zero(params[i]);
             }
             return type.cast(best.newInstance(values));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
@@ -53,21 +54,9 @@ public final class ClientObjects1122 {
 
     private static boolean accepts(Class<?>[] params, Object[] args) {
         for (int i = 0; i < params.length; i++) {
-            if (args[i] == null ? params[i].isPrimitive() : !box(params[i]).isInstance(args[i])) return false;
+            if (args[i] == null ? params[i].isPrimitive() : !Declared.boxed(params[i]).isInstance(args[i])) return false;
         }
         return true;
-    }
-
-    private static Class<?> box(Class<?> c) {
-        if (!c.isPrimitive()) return c;
-        if (c == int.class) return Integer.class;
-        if (c == boolean.class) return Boolean.class;
-        if (c == float.class) return Float.class;
-        if (c == double.class) return Double.class;
-        if (c == long.class) return Long.class;
-        if (c == short.class) return Short.class;
-        if (c == byte.class) return Byte.class;
-        return Character.class;
     }
 
     private static Object zero(Class<?> c) {

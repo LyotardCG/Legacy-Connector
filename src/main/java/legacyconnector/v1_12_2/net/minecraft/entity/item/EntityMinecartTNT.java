@@ -17,6 +17,11 @@ public class EntityMinecartTNT extends EntityMinecart {
     }
 
     @Override
+    public legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState getDefaultDisplayTile() {
+        return legacyconnector.v1_12_2.net.minecraft.init.Blocks.TNT.getDefaultState();
+    }
+
+    @Override
     public Type getType() {
         return Type.TNT;
     }
@@ -62,5 +67,21 @@ public class EntityMinecartTNT extends EntityMinecart {
             legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, float power) {
         return !isIgnited() || !legacyconnector.v1_12_2.net.minecraft.block.BlockRailBase.isRailBlock(state)
                 && !legacyconnector.v1_12_2.net.minecraft.block.BlockRailBase.isRailBlock(world, pos.up()) ? super.canExplosionDestroyBlock(explosion, world, pos, state, power) : false;
+    }
+
+    @Override
+    protected void writeEntityToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        super.writeEntityToNBT(tag);
+        if (mcc$cart() != null && mcc$ownTag(tag)) return;
+        tag.setInteger("TNTFuse", getFuseTicks());
+    }
+
+    @Override
+    protected void readEntityFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        super.readEntityFromNBT(tag);
+        if (mcc$cart() != null && mcc$ownTag(tag)) return;
+        if (!tag.hasKey("TNTFuse", 99)) return;
+        mcc$fuse = tag.getInteger("TNTFuse");
+        if (mcc$cart() != null) mcc$readKept(tag, "TNTFuse");
     }
 }

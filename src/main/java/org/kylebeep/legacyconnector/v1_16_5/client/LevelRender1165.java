@@ -94,7 +94,23 @@ public final class LevelRender1165 {
 
     /** 1.16 {@code GameRenderer.renderLevel(partialTicks, finishTimeNano, matrixStack)}: 1.21.1 builds the level's pose itself (1.16 passed a fresh one). */
     public static void renderLevel(GameRenderer renderer, float partialTicks, long finishTimeNano, PoseStack pose) {
-        renderer.renderLevel(deltaTracker(partialTicks));
+        org.kylebeep.legacyconnector.client.NestedLevelRender.wholeFrame(renderer, deltaTracker(partialTicks));
+    }
+
+    /**
+     * 1.15 to 1.20.1 {@code LevelRenderer.renderLevel(pose, partialTicks, finishTimeNano, blockOutline, camera, gameRenderer, lightTexture, projection)}
+     * called by a mod with a camera of its own (portals, mirrors), mostly inside the frame's own level render:
+     * {@link org.kylebeep.legacyconnector.client.NestedLevelRender}.
+     */
+    public static void renderLevel(LevelRenderer renderer, PoseStack pose, float partialTicks, long finishTimeNano, boolean blockOutline, Camera camera,
+            GameRenderer game, net.minecraft.client.renderer.LightTexture light, org.joml.Matrix4f projection) {
+        org.kylebeep.legacyconnector.client.NestedLevelRender.render(renderer, pose.last().pose(), deltaTracker(partialTicks), blockOutline, camera, game,
+                light, projection);
+    }
+
+    /** 1.13 and 1.14 {@code GameRenderer.renderLevel(partialTicks, finishTimeNano)}: the level seen by the game's camera, before 1.15 added a pose. */
+    public static void renderLevel(GameRenderer renderer, float partialTicks, long finishTimeNano) {
+        org.kylebeep.legacyconnector.client.NestedLevelRender.wholeFrame(renderer, deltaTracker(partialTicks));
     }
 
     /** The game's own frame timer, answering the given partial tick (what 1.16 handed through the frame as a float). */
@@ -215,6 +231,11 @@ public final class LevelRender1165 {
     /** 1.16 {@code ItemModelMesher.getParticleIcon(item)}: the particle sprite of the item's model. */
     public static TextureAtlasSprite getParticleIcon(ItemModelShaper shaper, ItemLike item) {
         return shaper.getItemModel(new ItemStack(item)).getParticleIcon(ModelData.EMPTY);
+    }
+
+    /** Until 1.16 {@code atlas.getTexture(name)} (MCP {@code getAtlasSprite}): the sprite of that name, the missing one for any other. */
+    public static TextureAtlasSprite getTexture(net.minecraft.client.renderer.texture.TextureAtlas atlas, String name) {
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.BakeTextures.atlasSprite(atlas, name == null ? null : ResourceLocation.parse(name));
     }
 
     /** 1.16 {@code Atlases.signTexture(type)}: the material of the wood type's sign on the sign sheet (the game's own when it has one). */

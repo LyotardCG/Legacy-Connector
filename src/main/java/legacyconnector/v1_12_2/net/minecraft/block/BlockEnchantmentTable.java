@@ -62,8 +62,9 @@ public class BlockEnchantmentTable extends BlockContainer {
         var level = worldIn.mcc$level();
         if (player == null || level == null) return true;
         var mp = org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
-        player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, p) -> new net.minecraft.world.inventory.EnchantmentMenu(id, inventory,
-                net.minecraft.world.inventory.ContainerLevelAccess.create(level, mp)), net.minecraft.network.chat.Component.translatable("container.enchant")));
+        var modern = new net.minecraft.world.SimpleMenuProvider((id, inventory, p) -> new net.minecraft.world.inventory.EnchantmentMenu(id, inventory,
+                net.minecraft.world.inventory.ContainerLevelAccess.create(level, mp)), net.minecraft.network.chat.Component.translatable("container.enchant"));
+        player.openMenu(org.kylebeep.legacyconnector.v1_12_2.gui.EnchantingTable1122.provider(modern, level, mp));
         return true;
     }
 
@@ -75,5 +76,24 @@ public class BlockEnchantmentTable extends BlockContainer {
     @Override
     public BlockFaceShape getBlockFaceShape(IBlockAccess worldIn, IBlockState state, BlockPos pos, EnumFacing face) {
         return face == EnumFacing.DOWN ? BlockFaceShape.SOLID : BlockFaceShape.UNDEFINED;
+    }
+
+    /** Letters fly in from the blocks two away that give enchanting power, unless something stands between. */
+    @Override
+    public void randomDisplayTick(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState stateIn, legacyconnector.v1_12_2.net.minecraft.world.World worldIn,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, java.util.Random rand) {
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaSwap1122.superToVanilla(this)) return; // a swapped vanilla block's super call
+        for (int i = -2; i <= 2; ++i) {
+            for (int j = -2; j <= 2; ++j) {
+                if (i > -2 && i < 2 && j == -1) j = 2;
+                if (rand.nextInt(16) != 0) continue;
+                for (int k = 0; k <= 1; ++k) {
+                    if (legacyconnector.v1_12_2.net.minecraftforge.common.ForgeHooks.getEnchantPower(worldIn, pos.add(i, k, j)) <= 0.0F) continue;
+                    if (!worldIn.isAirBlock(pos.add(i / 2, 0, j / 2))) break;
+                    worldIn.spawnParticle(legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.ENCHANTMENT_TABLE, pos.getX() + 0.5D, pos.getY() + 2.0D, pos.getZ() + 0.5D,
+                            i + rand.nextFloat() - 0.5D, k - rand.nextFloat() - 1.0F, j + rand.nextFloat() - 0.5D);
+                }
+            }
+        }
     }
 }

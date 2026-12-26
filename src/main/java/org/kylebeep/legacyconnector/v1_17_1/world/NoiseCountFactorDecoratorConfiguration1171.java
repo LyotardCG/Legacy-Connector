@@ -22,4 +22,14 @@ public class NoiseCountFactorDecoratorConfiguration1171 implements DecoratorConf
         this.noiseFactor = noiseFactor;
         this.noiseOffset = noiseOffset;
     }
+
+    /** 1.14's and 1.15's form, with the heightmap to place on (1.16 made that a decorator of its own; {@code LegacyDecorator1152} reads it). */
+    public NoiseCountFactorDecoratorConfiguration1171(int noiseToCountRatio, double noiseFactor, double noiseOffset,
+            net.minecraft.world.level.levelgen.Heightmap.Types heightmap) {
+        this(noiseToCountRatio, noiseFactor, noiseOffset);
+        this.heightmap = heightmap;
+    }
+
+    /** The heightmap a 1.14 or 1.15 mod named, or null. */
+    public net.minecraft.world.level.levelgen.Heightmap.Types heightmap;
 }

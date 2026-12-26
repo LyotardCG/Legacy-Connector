@@ -56,12 +56,12 @@ public final class Mc125Mappings {
         return tableFile(out, "1.2.5");
     }
 
-    /** The table of a source version ({@code 1.2.5} or {@code 1.3.2}) below the output folder. */
+    /** The table of a source version ({@code 1.2.5}, {@code 1.3.2}, or {@code 1.1} / {@code 1.0} through {@code --source}) below the output folder. */
     static Path tableFile(Path out, String version) {
         return out.resolve("legacyconnector/mappings/" + version + "/notch-to-147.tsv");
     }
 
-    /** A curated 1.2.5 table (reviewed pairs, aliases): 1.3.2 reads the same files (the Feather names it joins on are shared), no copy of its own. */
+    /** A curated 1.2.5 table (reviewed pairs, aliases): the other source versions read the same files (the Feather names it joins on are shared), no copy of its own. */
     private static InputStream curated(String name) {
         return Mc125Mappings.class.getResourceAsStream("/legacyconnector/mappings/1.2.5/" + name);
     }
@@ -168,11 +168,19 @@ public final class Mc125Mappings {
      * args: calamus1.2.5-client feather1.2.5-client calamus1.2.5-server feather1.2.5-server calamus1.4.7 feather1.4.7 outDir [calamus1.3.2 feather1.3.2]
      * (1.3.2 is one merged jar, not a client and a server: its table has only client rows {@code c}, which {@code Notch125To147} also uses for a server jar).
      */
-    public static void main(String[] args) throws IOException {
+    public static void main(String[] argv) throws IOException {
+        // optional leading "--source <version>": the first input is that version's Calamus/Feather (1.1, 1.0.0) instead of 1.2.5's; the reviewed lists below are keyed by
+        // readable names and shared by every source version
+        String source = "1.2.5";
+        String[] args = argv;
+        if (args.length >= 2 && args[0].equals("--source")) {
+            source = args[1];
+            args = java.util.Arrays.copyOfRange(args, 2, args.length);
+        }
         if (args.length == 2 && args[0].equals("--skip")) {
             // lenient bundle build whose inputs could not be fetched: leave no (possibly stale) table behind
-            Files.deleteIfExists(tableFile(Path.of(args[1]), "1.2.5"));
-            Files.deleteIfExists(tableFile(Path.of(args[1]), "1.3.2"));
+            Files.deleteIfExists(tableFile(Path.of(args[1]), source));
+            if (source.equals("1.2.5")) Files.deleteIfExists(tableFile(Path.of(args[1]), "1.3.2")); // written by the same run
             return;
         }
         if (args.length != 7 && args.length != 9) throw new IllegalArgumentException("usage: <calamus125c> <feather125c> <calamus125s> <feather125s> <calamus147> <feather147> <outDir> [<calamus132> <feather132>]");
@@ -187,6 +195,11 @@ public final class Mc125Mappings {
         java.util.Set<String> reviewedClasses = new java.util.HashSet<>();
         try (InputStream in = curated("reviewed-class-pairs.tsv")) {
             if (in != null) for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("" + LF)) if (!line.startsWith("#") && !line.isBlank()) reviewedClasses.add(line.replace("" + (char) 13, ""));
+        }
+        if (!source.equals("1.2.5")) {
+            try (InputStream in = Mc125Mappings.class.getResourceAsStream("/legacyconnector/mappings/early/reviewed-class-pairs.tsv")) {
+                if (in != null) for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("" + LF)) if (!line.startsWith("#") && !line.isBlank()) reviewedClasses.add(line.replace("" + (char) 13, ""));
+            }
         }
         java.util.Set<String> reviewed = new java.util.HashSet<>();
         try (InputStream in = curated("reviewed-name-changes.tsv")) {
@@ -210,15 +223,15 @@ public final class Mc125Mappings {
             by147.computeIfAbsent(m[0] + " " + m[1] + "|" + memberName(m, owner), k -> new ArrayList<>()).add(m);
         }
         Path out = Path.of(args[6]);
-        Files.createDirectories(tableFile(out).getParent());
+        Files.createDirectories(tableFile(out, source).getParent());
         if (args.length == 9) Files.createDirectories(tableFile(out, "1.3.2").getParent());
-        StringBuilder report = new StringBuilder("1.2.5 to 1.4.7 join (class, member name and descriptor in Feather names)\n");
+        StringBuilder report = new StringBuilder(source + " to 1.4.7 join (class, member name and descriptor in Feather names)\n");
         // one table per source version; the body below is indented for the single table it had before 1.3.2 was added
-        List<String> versions = new ArrayList<>(List.of("1.2.5"));
+        List<String> versions = new ArrayList<>(List.of(source));
         if (args.length == 9) versions.add("1.3.2");
         for (String sourceVersion : versions) {
         boolean merged = sourceVersion.equals("1.3.2");
-        report.append(sourceVersion.equals("1.2.5") ? "" : "\n######## " + sourceVersion + " to 1.4.7\n");
+        report.append(sourceVersion.equals(source) ? "" : "\n######## " + sourceVersion + " to 1.4.7\n");
         try (BufferedWriter table = Files.newBufferedWriter(tableFile(out, sourceVersion), StandardCharsets.UTF_8)) {
             String[] sides = merged ? new String[] {"c"} : new String[] {"c", "s"};
             for (int s = 0; s < sides.length; s++) {
@@ -438,7 +451,7 @@ public final class Mc125Mappings {
         Files.writeString(out.resolve("join-class-changes.tsv"), classChanges.toString(), StandardCharsets.UTF_8);
         Files.writeString(out.resolve("join-class-rejected.tsv"), classRejected.toString(), StandardCharsets.UTF_8);
         Files.writeString(out.resolve("join-name-rejected.tsv"), rejectedChanges.toString(), StandardCharsets.UTF_8);
-        System.out.println("1.2.5 to 1.4.7 join written to " + out.toAbsolutePath());
+        System.out.println(source + " to 1.4.7 join written to " + out.toAbsolutePath());
         System.out.print(report.substring(0, Math.min(report.length(), 600)));
     }
 }

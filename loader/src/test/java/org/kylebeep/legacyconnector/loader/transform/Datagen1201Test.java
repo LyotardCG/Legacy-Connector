@@ -13,6 +13,7 @@ import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.VarInsnNode;
 
 /** Data generation code is emptied; the rest of a jar stays as it was. */
 class Datagen1201Test implements Opcodes {
@@ -537,6 +538,37 @@ class Datagen1201Test implements Opcodes {
         assertEquals(1, stats.classes);
         assertEquals("net/neoforged/neoforge/common/loot/LootModifier", modifier.superName);
         assertEquals("java/lang/Object", provider.superName);
+    }
+
+    /** Paladin's Furniture writes its beds' loot tables at run time: the method was emptied, answered null and its whole loot table run failed. */
+    @Test
+    void aRunTimeLootTableOfOneStateValueIsKept() {
+        ClassNode tables = cls("m/runtime/Tables", "java/lang/Object");
+        String desc = "(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/block/state/properties/Property;Ljava/lang/Comparable;)"
+                + "Lnet/minecraft/world/level/storage/loot/LootTable$Builder;";
+        MethodNode bed = new MethodNode(ACC_PUBLIC | ACC_STATIC, "bed", desc, null, null);
+        for (int i = 0; i < 3; i++) bed.instructions.add(new VarInsnNode(ALOAD, i));
+        MethodInsnNode call = new MethodInsnNode(INVOKESTATIC, "net/minecraft/data/loot/BlockLoot", "createSinglePropConditionTable", desc, false);
+        bed.instructions.add(call);
+        bed.instructions.add(new InsnNode(ARETURN));
+        tables.methods.add(bed);
+        Datagen1201.apply(List.of(tables));
+        assertTrue(bed.instructions.contains(call));
+    }
+
+    /** Each helper the forward tables send to the layer is kept here, and each one kept here has its row (kept without one it would not link). */
+    @Test
+    void everyBlockLootHelperWithARowIsKept() throws Exception {
+        java.util.Set<String> rows = new java.util.TreeSet<>();
+        for (String stage : List.of("1.16.5", "1.17.1", "1.18.2", "1.19.2", "1.20.1")) {
+            try (var in = Datagen1201.class.getResourceAsStream("/legacyconnector/forward/" + stage + "/mc-calls.tsv")) {
+                for (String l : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\\R")) {
+                    String[] f = l.split("\t");
+                    if (f[0].equals("net/minecraft/data/loot/BlockLoot")) rows.add(f[1] + f[2]);
+                }
+            }
+        }
+        assertEquals(rows, new java.util.TreeSet<>(Datagen1201.BLOCK_LOOT_HELPERS));
     }
 
     /** Registrate 1.19's {@code defaultLoot()} is {@code loot(RegistrateBlockLootTables::dropSelf)}: an unbound reference to a method of 1.19.2's BlockLoot, gone in 1.19.3. */

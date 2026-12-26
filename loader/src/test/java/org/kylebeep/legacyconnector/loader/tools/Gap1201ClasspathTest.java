@@ -3,9 +3,15 @@ package org.kylebeep.legacyconnector.loader.tools;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.commons.ClassRemapper;
+import org.objectweb.asm.commons.Remapper;
 
 /**
  * The 1.20.1 gap report's target list takes libraries from a shared Gradle cache (the newest version there); the game's runtime class path decides:
@@ -31,5 +37,29 @@ class Gap1201ClasspathTest {
         String other = CACHE + "org.joml/joml/1.10.5/h/joml-1.10.5.jar";
         String kept = Gap1201.withoutOtherVersions(String.join(",", neo, jopt6, gson, other), List.of(jopt5, gson));
         assertEquals(String.join(",", neo, gson, other), kept);
+    }
+
+    /** The report runs without FML on its class path: a loader class it names whose supertypes are FML's stops every in-place probe at start-up. */
+    @Test
+    void noLoaderClassTheReportNamesExtendsAnFmlType() throws Exception {
+        TreeSet<String> named = new TreeSet<>();
+        try (var in = Gap1201.class.getResourceAsStream("Gap1201.class")) {
+            new ClassReader(in).accept(new ClassRemapper(new ClassWriter(0), new Remapper() {
+                @Override
+                public String map(String name) {
+                    if (name.startsWith("org/kylebeep/legacyconnector/loader/")) named.add(name);
+                    return name;
+                }
+            }), 0);
+        }
+        assertTrue(named.contains("org/kylebeep/legacyconnector/loader/ForgeLanguageProviders"), named.toString());
+        for (String name : named) {
+            try (var in = Gap1201.class.getResourceAsStream("/" + name + ".class")) {
+                ClassReader cr = new ClassReader(in);
+                List<String> supers = new java.util.ArrayList<>(List.of(cr.getInterfaces()));
+                supers.add(cr.getSuperName());
+                assertTrue(supers.stream().noneMatch(t -> t.startsWith("net/neoforged/")), name + " extends " + supers);
+            }
+        }
     }
 }

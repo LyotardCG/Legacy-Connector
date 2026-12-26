@@ -52,6 +52,31 @@ class LegacyApiLibraries1122Test {
         }
     }
 
+    /** The add-ons of a 1.10.2 pack are translated with 1.10.2's tables, and so is the library they call; a 1.12.2 one with none of them. */
+    @Test void aLibraryKeepsTheVersionItWasBuiltFor(@TempDir Path dir) throws Exception {
+        for (String version : new String[] {"1.10.2", "1.11.2", "1.12.2"}) {
+            Path mods = dir.resolve(version);
+            Path in = Files.createDirectories(mods.resolve("1.12.2/api")).resolve("example.jar");
+            try (var out = new ZipOutputStream(Files.newOutputStream(in))) {
+                ClassWriter cls = new ClassWriter(0);
+                cls.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "test/library/Example", null, "java/lang/Object", null);
+                var mod = cls.visitAnnotation("Lnet/minecraftforge/fml/common/Mod;", true);
+                mod.visit("modid", "example");
+                mod.visit("acceptedMinecraftVersions", "[" + version + "]");
+                mod.visitEnd();
+                cls.visitEnd();
+                out.putNextEntry(new ZipEntry("test/library/Example.class"));
+                out.write(cls.toByteArray());
+                out.closeEntry();
+            }
+            var jars = new ArrayList<LegacyJar>();
+            assertEquals(1, LegacyApiLibraries1122.discover(mods, mods.resolve("work"), Set.of("example"), jars).size(), version);
+            LegacyJar api = jars.getFirst();
+            assertEquals(LegacyVersion.V1_12_2, api.version, version);
+            assertEquals(version.equals("1.12.2") ? null : version, api.sourceVersion == null ? null : api.sourceVersion.id());
+        }
+    }
+
     @Test void loadForgeApiPackagesOutsideTheModEntrypointPackage(@TempDir Path dir) throws Exception {
         Path mods = dir.resolve("mods");
         Path api = Files.createDirectories(mods.resolve("1.12.2/api")).resolve("example.jar");

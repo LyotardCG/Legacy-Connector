@@ -235,7 +235,7 @@ public class Blocks {
     public static final legacyconnector.v1_12_2.net.minecraft.block.Block STRUCTURE_VOID = Vanilla1122.block("STRUCTURE_VOID");
     public static final legacyconnector.v1_12_2.net.minecraft.block.BlockTallGrass TALLGRASS = VanillaBlocks1122.block("TALLGRASS", new legacyconnector.v1_12_2.net.minecraft.block.BlockTallGrass() {});
     public static final legacyconnector.v1_12_2.net.minecraft.block.Block TNT = Vanilla1122.block("TNT");
-    public static final legacyconnector.v1_12_2.net.minecraft.block.Block TORCH = Vanilla1122.block("TORCH");
+    public static final legacyconnector.v1_12_2.net.minecraft.block.Block TORCH = VanillaBlocks1122.block("TORCH", new legacyconnector.v1_12_2.net.minecraft.block.BlockTorch() {});
     public static final legacyconnector.v1_12_2.net.minecraft.block.Block TRAPDOOR = VanillaBlocks1122.block("TRAPDOOR", new legacyconnector.v1_12_2.net.minecraft.block.BlockTrapDoor(legacyconnector.v1_12_2.net.minecraft.block.material.Material.WOOD) {});
     public static final legacyconnector.v1_12_2.net.minecraft.block.Block TRAPPED_CHEST = VanillaBlocks1122.block("TRAPPED_CHEST", new legacyconnector.v1_12_2.net.minecraft.block.BlockChest(legacyconnector.v1_12_2.net.minecraft.block.BlockChest.Type.TRAP) {});
     public static final legacyconnector.v1_12_2.net.minecraft.block.Block TRIPWIRE = Vanilla1122.block("TRIPWIRE");
@@ -243,7 +243,7 @@ public class Blocks {
     public static final legacyconnector.v1_12_2.net.minecraft.block.Block UNLIT_REDSTONE_TORCH = Vanilla1122.block("UNLIT_REDSTONE_TORCH");
     public static final legacyconnector.v1_12_2.net.minecraft.block.BlockRedstoneComparator UNPOWERED_COMPARATOR = VanillaBlocks1122.block("UNPOWERED_COMPARATOR", new legacyconnector.v1_12_2.net.minecraft.block.BlockRedstoneComparator(false));
     public static final legacyconnector.v1_12_2.net.minecraft.block.BlockRedstoneRepeater UNPOWERED_REPEATER = VanillaBlocks1122.block("UNPOWERED_REPEATER", new legacyconnector.v1_12_2.net.minecraft.block.BlockRedstoneRepeater(false) {});
-    public static final legacyconnector.v1_12_2.net.minecraft.block.Block VINE = Vanilla1122.block("VINE");
+    public static final legacyconnector.v1_12_2.net.minecraft.block.Block VINE = VanillaBlocks1122.block("VINE", new legacyconnector.v1_12_2.net.minecraft.block.BlockVine() {});
     public static final legacyconnector.v1_12_2.net.minecraft.block.Block WALL_BANNER = VanillaBlocks1122.block("WALL_BANNER", new legacyconnector.v1_12_2.net.minecraft.block.BlockBanner.BlockBannerHanging());
     public static final legacyconnector.v1_12_2.net.minecraft.block.Block WALL_SIGN = Vanilla1122.block("WALL_SIGN");
     public static final legacyconnector.v1_12_2.net.minecraft.block.BlockStaticLiquid WATER = VanillaBlocks1122.block("WATER", new legacyconnector.v1_12_2.net.minecraft.block.BlockStaticLiquid(legacyconnector.v1_12_2.net.minecraft.block.material.Material.WATER) {});

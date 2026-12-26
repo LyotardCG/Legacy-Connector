@@ -50,4 +50,13 @@ class CoremodBooleanCombineTest {
         assertEquals(3, boundSite("consumesCurrent", "iand", true).modify(0, 6));
         assertEquals(false, boundSite("permits", "iand", false).modify(0, false));
     }
+
+    @Test void syntheticHookDistinguishesNotBoundFromInvokedAndCombined() throws Exception {
+        var ctor = CoremodSites.Site.class.getDeclaredConstructor(String.class, Class[].class, String[].class);
+        ctor.setAccessible(true);
+        var unbound = ctor.newInstance("test", new Class<?>[]{int.class}, new String[0]);
+        assertEquals(6, unbound.modify(0, 6), "an unbound site must retain the host value");
+        assertEquals(2, boundSite("consumesCurrent", "iand_dup", true).modify(0, 6),
+                "the bound site's callback supplies 3 and the bridge combines it with 6");
+    }
 }

@@ -12,5 +12,30 @@ public class BiomeSwamp extends Biome {
         super(properties);
     }
 
+    @Override
+    public void addDefaultFlowers() {
+        addFlower(mcc$flower(net.minecraft.world.level.block.Blocks.BLUE_ORCHID), 10);
+    }
+
     protected static final legacyconnector.v1_12_2.net.minecraft.world.gen.NoiseGeneratorPerlin GRASS_COLOR_NOISE = Biome.GRASS_COLOR_NOISE;
+
+    /** Two fixed colours by the grass noise. */
+    static int mcc$grass(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        return GRASS_COLOR_NOISE.getValue((double) pos.getX() * 0.0225D, (double) pos.getZ() * 0.0225D) < -0.1D ? 5011004 : 6975545;
+    }
+
+    @Override
+    public int getGrassColorAtPos(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        return getModdedBiomeGrassColor(mcc$grass(pos));
+    }
+
+    @Override
+    public int getFoliageColorAtPos(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        return getModdedBiomeFoliageColor(6975545);
+    }
+
+    @Override
+    public String mcc$grassModifier(boolean own) {
+        return own ? null : "swamp";
+    }
 }

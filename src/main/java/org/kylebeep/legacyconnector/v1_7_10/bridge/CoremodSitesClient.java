@@ -61,6 +61,15 @@ public final class CoremodSitesClient {
     public static final Site TEXTURE_TICK = CoremodSites.site("texture animation tick",
             new Class<?>[] {legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.ITickable.class}, MC + "func_71407_l()V#replace:func_110550_d()V");
 
+    /**
+     * Minecraft.refreshResources: hooks add packs to the new list, behind the default packs (the player's follow), and right before the resource manager
+     * loads it (behind the player's: they win over everything). Value: the list.
+     */
+    public static final Site RESOURCE_PACKS = CoremodSites.site("resource packs refreshed", new Class<?>[] {java.util.ArrayList.class},
+            MC + "func_110436_a()V#after:astore 1");
+    public static final Site RESOURCE_PACKS_FORCED = CoremodSites.site("resource packs loaded", new Class<?>[] {java.util.ArrayList.class},
+            MC + "func_110436_a()V#after:getfield net/minecraft/client/Minecraft.field_110451_am Lnet/minecraft/client/resources/IReloadableResourceManager;");
+
     /** Minecraft.getAmbientMusicType: the hook answers the background music type. Value: the game. */
     public static final Site MUSIC_TYPE = CoremodSites.site("background music choice",
             new Class<?>[] {legacyconnector.v1_7_10.net.minecraft.client.Minecraft.class},

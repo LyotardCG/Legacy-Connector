@@ -77,4 +77,37 @@ public class EntityWitherSkeleton extends AbstractSkeleton {
     protected ResourceLocation getLootTable() {
         return new ResourceLocation("minecraft", "entities/wither_skeleton");
     }
+
+    /** A charged creeper's blast leaves its head. */
+    @Override
+    public void onDeath(DamageSource cause) {
+        super.onDeath(cause);
+        if (mcc$hosted() && !mcc$get$world(this).isRemote) {
+            mcc$leaveHead(cause, new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.SKULL, 1, 1));
+        }
+    }
+
+    /** Its stone sword is never enchanted. */
+    @Override
+    protected void setEnchantmentBasedOnDifficulty(legacyconnector.v1_12_2.net.minecraft.world.DifficultyInstance difficulty) {
+    }
+
+    @Override
+    public legacyconnector.v1_12_2.net.minecraft.entity.IEntityLivingData onInitialSpawn(legacyconnector.v1_12_2.net.minecraft.world.DifficultyInstance difficulty,
+            legacyconnector.v1_12_2.net.minecraft.entity.IEntityLivingData data) {
+        data = super.onInitialSpawn(difficulty, data);
+        if (mcc$hosted()) {
+            getEntityAttribute(SharedMonsterAttributes.ATTACK_DAMAGE).setBaseValue(4.0D);
+            setCombatTask();
+        }
+        return data;
+    }
+
+    /** Its arrows burn. */
+    @Override
+    protected legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntityArrow getArrow(float distanceFactor) {
+        var arrow = super.getArrow(distanceFactor);
+        arrow.setFire(100);
+        return arrow;
+    }
 }

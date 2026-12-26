@@ -19,8 +19,7 @@ public class WorldGenShrub extends WorldGenTrees {
     @Override
     public boolean generate(World worldIn, Random rand, BlockPos position) {
         while (position.getY() > 0) {
-            var s = mcc$modernAt(worldIn, position);
-            if (!s.isAir() && !(s.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock)) break;
+            if (!mcc$airOrLeaves(worldIn, position)) break;
             position = position.down();
         }
         if (!mcc$canSustain(worldIn, position)) return true;
@@ -35,8 +34,7 @@ public class WorldGenShrub extends WorldGenTrees {
                     int dz = z - position.getZ();
                     if (Math.abs(dx) != k || Math.abs(dz) != k || rand.nextInt(2) != 0) {
                         BlockPos p = new BlockPos(x, y, z);
-                        var s = mcc$modernAt(worldIn, p);
-                        if (s.isAir() || s.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock) setBlockAndNotifyAdequately(worldIn, p, leavesMetadata);
+                        if (mcc$airOrLeaves(worldIn, p)) setBlockAndNotifyAdequately(worldIn, p, leavesMetadata);
                     }
                 }
             }

@@ -1,0 +1,5 @@
+# see forward/1.16.5/forge-call-rewrites.tsv
+# the data of the loading event was the Level tag itself (forward/1.17.1/forge-call-rewrites.tsv has the root of later versions)
+net/neoforged/neoforge/event/level/ChunkDataEvent.getData()Lnet/minecraft/nbt/CompoundTag;	org/kylebeep/legacyconnector/core/ChunkLevelTag.dataTo1152
+net/neoforged/neoforge/event/level/ChunkDataEvent$Load.getData()Lnet/minecraft/nbt/CompoundTag;	org/kylebeep/legacyconnector/core/ChunkLevelTag.dataTo1152
+net/neoforged/neoforge/event/level/ChunkDataEvent$Save.getData()Lnet/minecraft/nbt/CompoundTag;	org/kylebeep/legacyconnector/core/ChunkLevelTag.dataTo1152

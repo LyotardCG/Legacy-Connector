@@ -62,12 +62,17 @@ public class TileEntityHopper extends TileEntityLockableLoot implements IHopper,
     }
 
     @Override
+    protected Object mcc$viewed() {
+        return mcc$hopper;
+    }
+
+    @Override
     public void readFromNBT(NBTTagCompound compound) {
         super.readFromNBT(compound);
         if (mcc$hopper == null) inventory = NonNullList.withSize(getSizeInventory(), ItemStack.EMPTY);
-        if (!checkLootAndRead(compound)) ItemStackHelper.loadAllItems(compound, inventory);
-        if (compound.hasKey("CustomName", 8)) customName = compound.getString("CustomName");
-        transferCooldown = compound.getInteger("TransferCooldown");
+        if (!checkLootAndRead(compound)) org.kylebeep.legacyconnector.v1_12_2.bridge.ModernStackList1122.load(compound, inventory);
+        mcc$readName(compound);
+        if (mcc$hopper == null || compound.hasKey("TransferCooldown")) setTransferCooldown(compound.getInteger("TransferCooldown"));
     }
 
     @Override
@@ -236,6 +241,74 @@ public class TileEntityHopper extends TileEntityLockableLoot implements IHopper,
             for (int j = 0; j < i && !stack.isEmpty(); ++j) stack = insertStack(source, destination, stack, j, direction);
         }
         return stack;
+    }
+
+    /** The dropped items a hopper at the position picks up: those lying in the block's column from its middle height up to one and a half blocks above that. */
+    public static java.util.List<legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem> getCaptureItems(World worldIn, double x, double y, double z) {
+        if (worldIn == null) return new java.util.ArrayList<>();
+        var box = new legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB(x - 0.5D, y, z - 0.5D, x + 0.5D, y + 1.5D, z + 0.5D);
+        return worldIn.getEntitiesWithinAABB(legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem.class, box,
+                legacyconnector.v1_12_2.net.minecraft.util.EntitySelectors.IS_ALIVE);
+    }
+
+    /** Moves a dropped item's stack into the inventory: true when all of it fitted (the item entity is gone then), else the rest stays on the ground. */
+    /** The form up to 1.10.2: no source inventory, and a hopper that takes an item always waits its eight ticks. */
+    public static ItemStack putStackInInventoryAllSlots(IInventory destination, ItemStack stack, EnumFacing direction) {
+        if (destination instanceof ISidedInventory sided && direction != null) {
+            int[] slots = sided.getSlotsForFace(direction);
+            for (int k = 0; k < slots.length && !stack.isEmpty(); ++k) stack = insertStack1102(destination, stack, slots[k], direction);
+        } else {
+            int i = destination.getSizeInventory();
+            for (int j = 0; j < i && !stack.isEmpty(); ++j) stack = insertStack1102(destination, stack, j, direction);
+        }
+        return stack.isEmpty() ? ItemStack.EMPTY : stack;
+    }
+
+    private static ItemStack insertStack1102(IInventory destination, ItemStack stack, int index, EnumFacing direction) {
+        ItemStack inSlot = destination.getStackInSlot(index);
+        if (!canInsertItemInSlot(destination, stack, index, direction)) return stack;
+        boolean moved = false;
+        if (inSlot.isEmpty()) {
+            destination.setInventorySlotContents(index, stack);
+            stack = ItemStack.EMPTY;
+            moved = true;
+        } else if (canCombine(inSlot, stack)) {
+            int n = Math.min(stack.getCount(), stack.getMaxStackSize() - inSlot.getCount());
+            stack.shrink(n);
+            inSlot.grow(n);
+            moved = n > 0;
+        }
+        if (moved) {
+            if (destination instanceof TileEntityHopper hopper) {
+                if (hopper.transferCooldown <= 1) hopper.setTransferCooldown(8);
+                destination.markDirty();
+            }
+            destination.markDirty();
+        }
+        return stack;
+    }
+
+    public static boolean putDropInInventoryAllSlots(IInventory source, IInventory destination, legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem entity) {
+        if (entity == null) return false;
+        ItemStack rest = putStackInInventoryAllSlots(source, destination, entity.getItem().copy(), null);
+        if (rest.isEmpty()) {
+            entity.setDead();
+            return true;
+        }
+        entity.setItem(rest);
+        return false;
+    }
+
+    /** The form up to 1.10.2, which did not name the inventory the item comes from. */
+    public static boolean putDropInInventoryAllSlots(IInventory destination, legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem entity) {
+        if (entity == null) return false;
+        ItemStack rest = putStackInInventoryAllSlots(destination, entity.getItem().copy(), null);
+        if (rest.isEmpty()) {
+            entity.setDead();
+            return true;
+        }
+        entity.setItem(rest);
+        return false;
     }
 
     private static boolean canInsertItemInSlot(IInventory inventoryIn, ItemStack stack, int index, EnumFacing side) {

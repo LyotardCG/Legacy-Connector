@@ -18,6 +18,26 @@ public final class ItemEntityAccess1122 {
 
     private static final Field AGE = find("age");
     private static final Field PICKUP_DELAY = find("pickupDelay");
+    private static final Field DATA_ITEM = find("DATA_ITEM");
+
+    /** Sends the stack to the clients again although it is the same object (its count or data changed in place). */
+    @SuppressWarnings("unchecked")
+    public static void resend(ItemEntity item) {
+        try {
+            if (DATA_ITEM != null) item.getEntityData().set((net.minecraft.network.syncher.EntityDataAccessor<net.minecraft.world.item.ItemStack>) DATA_ITEM.get(null), item.getItem(), true);
+        } catch (IllegalAccessException e) {
+            // the next change of the stack sends it
+        }
+    }
+
+    /** Whether this is the synced value that holds an item entity's stack. */
+    static boolean isStack(net.minecraft.network.syncher.EntityDataAccessor<?> accessor) {
+        try {
+            return DATA_ITEM != null && DATA_ITEM.get(null) == accessor;
+        } catch (IllegalAccessException e) {
+            return false;
+        }
+    }
 
     public static void setAge(ItemEntity item, int age) {
         try {

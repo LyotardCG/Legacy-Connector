@@ -20,7 +20,7 @@ public abstract class TileEntitySpecialRenderer {
     protected void bindTextureByName(String path) {
         ResourceLocation location = org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.location(path);
         if (location != null) bindTexture(location);
-        org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.noteTerrainSheet(path);
+        org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.noteVanillaSheet(this, path);
     }
 
     public void func_147497_a(TileEntityRendererDispatcher dispatcher) {

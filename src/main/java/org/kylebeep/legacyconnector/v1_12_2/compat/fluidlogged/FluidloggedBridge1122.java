@@ -73,8 +73,8 @@ public final class FluidloggedBridge1122 {
         if (installed) return;
         installed = true;
         boolean bridged = false;
-        for (String id : org.kylebeep.legacyconnector.core.flags.Flags.BRIDGED_MODS.get("").split(",")) {
-            if ("fluidlogged_api".equalsIgnoreCase(id.trim())) bridged = true;
+        for (String id : org.kylebeep.legacyconnector.core.LegacyMods.bridgedIds("1.12.2")) {
+            if ("fluidlogged_api".equalsIgnoreCase(id)) bridged = true;
         }
         if (bridged) org.kylebeep.legacyconnector.v1_12_2.bridge.HeldFluids1122.install();
     }

@@ -4,14 +4,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Development check for the coremod hook mixins of 1.12.2: the hook mixins inject with {@code require = 0} (a pack without the mods must not fail), so a
- * mixin that no longer matches its target is silent. This looks for the merged handler methods ({@code legacyconnector$coremod...}) in the target classes
+ * mixin that no longer matches its target is silent. This looks for the merged handler methods ({@code legacyconnector$coremod...}, or the method
+ * a mixin merges as a whole) in the target classes
  * and reports the ones that are missing. Runs in the client smoke test and the server probe.
  */
 public final class CoremodMixinCheck1122 {
-    private static final String[] COMMON = {
+    static final String[] COMMON = {
         "net.minecraft.world.level.Level=legacyconnector$coremodSignalLevel",
         "net.minecraft.world.entity.monster.Slime=legacyconnector$coremodSlimeChunk",
         "net.minecraft.world.entity.LivingEntity=legacyconnector$coremodSlipperiness,legacyconnector$coremodElytraFlag,legacyconnector$coremodElytraStack,legacyconnector$coremodElytraUpdate,legacyconnector$coremodTeleportStart,legacyconnector$coremodTeleportEnd,legacyconnector$coremodTeleportAllowed,legacyconnector$coremodItemUseFinished,legacyconnector$coremodArmorPieceHidden,legacyconnector$coremodG2bShieldBlocked,legacyconnector$coremodG2bTravel,legacyconnector$coremodModernSprintSet",
@@ -79,7 +81,7 @@ public final class CoremodMixinCheck1122 {
         "net.minecraft.world.inventory.CraftingMenu=legacyconnector$coremodR9eWorkbenchMade",
         "net.minecraft.world.level.block.DoorBlock=legacyconnector$coremodR9dDoorUsed,legacyconnector$coremodR9dDoorToggled,legacyconnector$coremodR9dDoorPowered,legacyconnector$coremodR9dLowerHalfBroken,legacyconnector$coremodR9dPartnerBelow,legacyconnector$coremodR9dHalfShape",
     };
-    private static final String[] CLIENT = {
+    static final String[] CLIENT = {
         "net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer=legacyconnector$coremodArmorHidden",
         "net.minecraft.client.multiplayer.ClientLevel=legacyconnector$coremodSkyColor,legacyconnector$coremodSkyScale,legacyconnector$coremodSkyFloor",
         "net.minecraft.client.renderer.LightTexture=legacyconnector$coremodSunBrightness",
@@ -142,7 +144,7 @@ public final class CoremodMixinCheck1122 {
             List<String> names = new ArrayList<>(List.of(parts[1].split(",")));
             try {
                 Class<?> target = Class.forName(parts[0], false, CoremodMixinCheck1122.class.getClassLoader());
-                for (var method : target.getDeclaredMethods()) names.removeIf(n -> method.getName().contains(n)); // Mixin may prefix a handler ("handler$...$name")
+                for (var method : Declared.methods(target)) names.removeIf(n -> method.getName().contains(n)); // Mixin may prefix a handler ("handler$...$name")
             } catch (ClassNotFoundException | LinkageError e) {
                 names.add("(class not loadable: " + e.getClass().getSimpleName() + ")");
             }

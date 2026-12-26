@@ -23,6 +23,7 @@ public class ExtendedMOP extends MovingObjectPosition implements Comparable<Exte
         super(mop.blockX, mop.blockY, mop.blockZ, mop.sideHit, mop.hitVec);
         this.typeOfHit = mop.typeOfHit;
         this.entityHit = mop.entityHit;
+        this.subHit = mop.subHit;
         this.dist = dist;
         setData(data);
     }
@@ -36,6 +37,12 @@ public class ExtendedMOP extends MovingObjectPosition implements Comparable<Exte
     @SuppressWarnings("unchecked")
     public <T> T getData() {
         return (T) data;
+    }
+
+    /** The data of an extended result, or the number a plain one carries. */
+    @SuppressWarnings("unchecked")
+    public static <T> T getData(MovingObjectPosition mop) {
+        return (T) (mop instanceof ExtendedMOP e ? e.data : (Object) mop.subHit);
     }
 
     public int compareTo(ExtendedMOP o) {

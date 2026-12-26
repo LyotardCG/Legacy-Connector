@@ -31,15 +31,15 @@ class ModsFolderListing1201Test {
         Path modsDir = mods.toAbsolutePath().normalize();
 
         File dir = mods.toFile();
-        File[] all = ForgeApiTail1201.withLegacyJars(dir, dir.listFiles(), f -> true, modsDir);
+        File[] all = Early1201.withLegacyJars(dir, dir.listFiles(), f -> true, modsDir);
         assertArrayEquals(new String[] {"1.20.1/lib.jar", "1.20.1/readme.txt", "mods/1.20.1", "mods/native.jar"}, names(all));
 
-        File[] jars = ForgeApiTail1201.withLegacyJars(dir, dir.listFiles(f -> f.getName().endsWith(".jar")), f -> f.getName().endsWith(".jar"), modsDir);
+        File[] jars = Early1201.withLegacyJars(dir, dir.listFiles(f -> f.getName().endsWith(".jar")), f -> f.getName().endsWith(".jar"), modsDir);
         assertArrayEquals(new String[] {"1.20.1/lib.jar", "mods/native.jar"}, names(jars));
 
         // the caller's own spelling of the folder is kept for the added entries
         File relative = new File(mods.toFile(), ".");
-        File[] viaDot = ForgeApiTail1201.withLegacyJars(relative, relative.listFiles(), f -> true, modsDir);
+        File[] viaDot = Early1201.withLegacyJars(relative, relative.listFiles(), f -> true, modsDir);
         assertEquals(4, viaDot.length);
     }
 
@@ -50,8 +50,8 @@ class ModsFolderListing1201Test {
         Path other = Files.createDirectories(game.resolve("config"));
         Files.createFile(other.resolve("a.toml"));
         File[] listed = other.toFile().listFiles();
-        assertSame(listed, ForgeApiTail1201.withLegacyJars(other.toFile(), listed, f -> true, mods.toAbsolutePath().normalize()));
-        assertSame(listed, ForgeApiTail1201.withLegacyJars(other.toFile(), listed, f -> true, null));
-        assertEquals(null, ForgeApiTail1201.withLegacyJars(game.resolve("absent").toFile(), null, f -> true, mods.toAbsolutePath().normalize()));
+        assertSame(listed, Early1201.withLegacyJars(other.toFile(), listed, f -> true, mods.toAbsolutePath().normalize()));
+        assertSame(listed, Early1201.withLegacyJars(other.toFile(), listed, f -> true, null));
+        assertEquals(null, Early1201.withLegacyJars(game.resolve("absent").toFile(), null, f -> true, mods.toAbsolutePath().normalize()));
     }
 }

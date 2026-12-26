@@ -37,19 +37,19 @@ cmd /kill @e[type=!player]
 cmd /fill -10 149 -16 10 156 4 minecraft:air
 wait 10
 cmd /fill -4 148 -4 4 148 4 minecraft:stone
-cmd /tp @s 0.5 150 0.5
+cmd /tp @s 0.5 149 0.5
 wait 30
 expect ^FACTORY malisisdoors: :: (function(){var r='FACTORY none';try{var B=Java.type('net.minecraft.core.registries.BuiltInRegistries');var P=Java.type('net.minecraft.core.BlockPos');var it=B.BLOCK.keySet().iterator();var key=null;while(it.hasNext()){var k=it.next();if(k.getNamespace()=='malisisdoors'&&k.getPath().toLowerCase().indexOf('factory')>=0){key=k;break;}}if(key==null)return 'FACTORY no block';var b=B.BLOCK.get(key);r=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){server.overworld().setBlock(new P(0,149,2),b.defaultBlockState(),3);return 'FACTORY '+key;}})).get();}catch(x){r='FACTORY err '+x;}log.info(r);return r;})()
-look 0 50
+look 0 30
 wait 10
 use
 wait 40
-expect ^SCREEN \S+ :: (function(){var r='SCREEN '+(mc.screen==null?'none':mc.screen.getClass().getName());log.info(r);return r;})()
+expect ^SCREEN org\.\S+LegacyScreen$ :: (function(){var r='SCREEN '+(mc.screen==null?'none':mc.screen.getClass().getName());log.info(r);return r;})()
 expect ^WIDTHS A=6 space=4 glyphs=[1-9] :: (function(){var r='WIDTHS none';try{var F=Java.type('legacyconnector.v1_7_10.net.minecraft.client.gui.FontRenderer');var c=F.class.getDeclaredField('charWidth');c.setAccessible(true);var g=F.class.getDeclaredField('glyphWidth');g.setAccessible(true);var cw=c.get(F.INSTANCE),gw=g.get(F.INSTANCE);var n=0;for(var i=0;i<gw.length;i++)if(gw[i]!=0)n++;r='WIDTHS A='+cw[65]+' space='+cw[32]+' glyphs='+n;}catch(x){r='WIDTHS err '+x;}log.info(r);return r;})()
 shot malisis-factory
 # A new factory has no door movement or sound (DoorFactoryTileEntity leaves both null and updateGui selects getId(null)), so both drop-downs
 # start empty, as in 1.7.10; selecting the first option draws its label through the same font path.
-expect ^SELECTED \S+ :: (function(){var r='SELECTED none';try{var s=mc.screen;var f=s.getClass().getDeclaredField('legacy');f.setAccessible(true);var g=f.get(s);var sf=g.getClass().getDeclaredField('selDoorMovement');sf.setAccessible(true);var sel=sf.get(g);var v=sel.selectFirst();r='SELECTED '+v;}catch(x){r='SELECTED err '+x;}log.info(r);return r;})()
+expect ^SELECTED (?!none|err|null)\S+$ :: (function(){var r='SELECTED none';try{var s=mc.screen;var f=s.getClass().getDeclaredField('legacy');f.setAccessible(true);var g=f.get(s);var sf=g.getClass().getDeclaredField('selDoorMovement');sf.setAccessible(true);var sel=sf.get(g);var v=sel.selectFirst();r='SELECTED '+v;}catch(x){r='SELECTED err '+x;}log.info(r);return r;})()
 wait 5
 shot malisis-select-chosen
 click 350 88
@@ -95,6 +95,74 @@ cmd /tp @s 0.5 149 -3.5
 look 0 -30
 wait 20
 shot hatch-below
+# The garage door (blocks stacked against a wall, opened by redstone) and a vault door (a custom door with the Door Factory's
+# vault movement, made by the factory's own CustomDoorItem.fromDoorFactory, placed on the floor, opened by hand). Both draw with
+# MalisisRenderer, like the rusty hatch.
+cmd /fill 5 149 -12 9 156 -4 minecraft:air
+cmd /fill 5 149 -10 9 153 -10 minecraft:stone
+expect ^GARAGE item :: (function(){var r='GARAGE none';try{r=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var C=Java.type('java.lang.Class');var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader();var w=Java.type('legacyconnector.v1_7_10.net.minecraft.world.World').mcc$wrap(server.overworld());var g=C.forName('net.malisis.doors.MalisisDoors$Blocks',true,L).getField('garageDoor').get(null);var it=Java.type('legacyconnector.v1_7_10.net.minecraft.item.Item').getItemFromBlock(g);var st=new (Java.type('legacyconnector.v1_7_10.net.minecraft.item.ItemStack'))(it,8);server.getPlayerList().getPlayers().get(0).getInventory().setItem(0,Java.type('legacyconnector.v1_7_10.net.minecraft.item.ItemStack').mcc$toModern(st));return 'GARAGE item';}})).get();}catch(x){r='GARAGE err '+x;}log.info(r);return r;})()
+cmd /tp @s 7.5 149 -7.5 180 0
+slot 0
+wait 10
+look 180 37
+wait 5
+use
+wait 5
+look 180 5
+wait 5
+use
+wait 5
+look 180 -30
+wait 5
+use
+wait 10
+expect ^GPLACED( \S+){2,} :: (function(){var r='GPLACED none';try{var P=Java.type('net.minecraft.core.BlockPos');var B=Java.type('net.minecraft.core.registries.BuiltInRegistries');r=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var lv=server.overworld();var out='';for(var y=149;y<=151;y++)for(var z=-9;z<=-8;z++){var s=lv.getBlockState(new P(7,y,z));var n=String(B.BLOCK.getKey(s.getBlock()));if(n.indexOf('malisisdoors:')==0)out+=' '+y+','+z+'='+n+(lv.getBlockEntity(new P(7,y,z))!=null?'+te':'');}return 'GPLACED'+(out==''?' nothing':out);}})).get();}catch(x){r='GPLACED err '+x;}log.info(r);return r;})()
+cmd /tp @s 7.5 149 -5.5 180 5
+wait 10
+shot garage-closed
+cmd /setblock 8 149 -9 minecraft:redstone_block
+wait 4
+shot garage-opening-04
+wait 6
+shot garage-opening-10
+wait 20
+expect ^GSTATE .*OPEN :: (function(){var r='GSTATE none';try{r=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var C=Java.type('java.lang.Class');var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader();var w=Java.type('legacyconnector.v1_7_10.net.minecraft.world.World').mcc$wrap(server.overworld());var out='';for(var y=149;y<=151;y++){var te=w.getTileEntity(7,y,-9);out+=' '+y+'='+(te==null?'-':te.getClass().getSimpleName()+(te.getState?':'+te.getState():''));}return 'GSTATE'+out;}})).get();}catch(x){r='GSTATE err '+x;}log.info(r);return r;})()
+shot garage-open
+# destroy: a plain /setblock tells the neighbours about the new block (air), and the door only listens to blocks that give power, as in 1.7.10
+cmd /setblock 8 149 -9 minecraft:air destroy
+wait 6
+shot garage-closing
+wait 40
+expect ^GSTATE( \d+=GarageDoorTileEntity:CLOSED){3}$ :: (function(){var r='GSTATE none';try{r=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var C=Java.type('java.lang.Class');var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader();var w=Java.type('legacyconnector.v1_7_10.net.minecraft.world.World').mcc$wrap(server.overworld());var out='';for(var y=149;y<=151;y++){var te=w.getTileEntity(7,y,-9);out+=' '+y+'='+(te==null?'-':te.getClass().getSimpleName()+(te.getState?':'+te.getState():''));}return 'GSTATE'+out;}})).get();}catch(x){r='GSTATE err '+x;}log.info(r);return r;})()
+shot garage-closed-again
+cmd /fill 5 149 -12 9 156 -4 minecraft:air
+expect ^VAULT item :: (function(){var r='VAULT none';try{r=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var C=Java.type('java.lang.Class');var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader();var w=Java.type('legacyconnector.v1_7_10.net.minecraft.world.World').mcc$wrap(server.overworld());var R=C.forName('net.malisis.doors.door.DoorRegistry',true,L);var mv=R.getMethod('getMovement',Java.type('java.lang.String').class).invoke(null,'vault_door');if(mv==null)return 'VAULT no movement';var snd=R.getMethod('listSounds').invoke(null).values().iterator().next();var F=C.forName('net.malisis.doors.entity.DoorFactoryTileEntity',true,L);var f=F.getConstructor().newInstance();f.setDoorMovement(mv);f.setDoorSound(snd);f.setOpeningTime(10);f.setCreate(true);var CI=C.forName('net.malisis.doors.door.item.CustomDoorItem',true,L);var IS=Java.type('legacyconnector.v1_7_10.net.minecraft.item.ItemStack');var stone=IS.mcc$wrap(new (Java.type('net.minecraft.world.item.ItemStack'))(Java.type('net.minecraft.world.item.Items').STONE));f.frameSlot.setItemStack(stone.copy());f.topMaterialSlot.setItemStack(stone);f.bottomMaterialSlot.setItemStack(stone.copy());var door=CI.getMethod('fromDoorFactory',F).invoke(null,f);if(door==null)return 'VAULT no door';server.getPlayerList().getPlayers().get(0).getInventory().setItem(0,IS.mcc$toModern(door));return 'VAULT item';}})).get();}catch(x){r='VAULT err '+x;}log.info(r);return r;})()
+cmd /tp @s 7.5 149 -5.5 180 0
+slot 0
+wait 10
+look 180 55
+wait 5
+use
+wait 10
+expect ^VPLACED( \S+){2,} :: (function(){var r='VPLACED none';try{var P=Java.type('net.minecraft.core.BlockPos');var B=Java.type('net.minecraft.core.registries.BuiltInRegistries');r=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var lv=server.overworld();var out='';for(var y=149;y<=150;y++)for(var z=-8;z<=-6;z++){var s=lv.getBlockState(new P(7,y,z));var n=String(B.BLOCK.getKey(s.getBlock()));if(n.indexOf('malisisdoors:')==0)out+=' '+y+','+z+'='+n+(lv.getBlockEntity(new P(7,y,z))!=null?'+te':'');}return 'VPLACED'+(out==''?' nothing':out);}})).get();}catch(x){r='VPLACED err '+x;}log.info(r);return r;})()
+cmd /tp @s 7.5 149 -4.5 180 0
+look 180 15
+wait 10
+shot vault-closed
+use
+wait 4
+shot vault-opening-04
+wait 8
+shot vault-opening-12
+wait 20
+expect ^VSTATE .*OPEN :: (function(){var r='VSTATE none';try{r=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var C=Java.type('java.lang.Class');var L=Java.type('java.lang.Thread').currentThread().getContextClassLoader();var w=Java.type('legacyconnector.v1_7_10.net.minecraft.world.World').mcc$wrap(server.overworld());var out='';for(var y=149;y<=150;y++){var te=w.getTileEntity(7,y,-7);out+=' '+y+'='+(te==null?'-':te.getClass().getSimpleName()+(te.getState?':'+te.getState():''));}return 'VSTATE'+out;}})).get();}catch(x){r='VSTATE err '+x;}log.info(r);return r;})()
+shot vault-open
+# The open vault leaves nothing under the crosshair to click: close it the way the door block's activation does.
+expect ^VCLOSE CLOSING|^VCLOSE CLOSED :: (function(){var r='VCLOSE none';try{r=server.submit(new (Java.type('java.util.function.Supplier'))({get:function(){var w=Java.type('legacyconnector.v1_7_10.net.minecraft.world.World').mcc$wrap(server.overworld());var te=w.getTileEntity(7,149,-7);if(te==null)return 'VCLOSE no te';te.openOrCloseDoor();return 'VCLOSE '+te.getState();}})).get();}catch(x){r='VCLOSE err '+x;}log.info(r);return r;})()
+wait 6
+shot vault-closing
+wait 30
+shot vault-closed-again
 logabsent A coremod hook failed \((block ray trace|extra collision boxes|item block may place|chunk block may change)
 logabsent Exception rendering|threw an error|RustyHatch\S* (failed|threw)
 logabsent MalisisFont|MinecraftFont\] Failed

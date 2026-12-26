@@ -88,8 +88,8 @@ class ModifierSubclasses1201Test {
         ClassNode sub = subclass();
         ClassNode outer = outer();
         Set<String> subs = Set.of(SUB);
-        assertTrue(ModifierSubclasses1201.apply(sub, subs::contains) > 0);
-        assertTrue(ModifierSubclasses1201.apply(outer, subs::contains) > 0);
+        assertTrue(ModifierSubclasses1201.apply(sub, subs::contains, (o, m) -> true) > 0);
+        assertTrue(ModifierSubclasses1201.apply(outer, subs::contains, (o, m) -> true) > 0);
         assertEquals(ModifierSubclasses1201.BASE, sub.superName);
         assertEquals(List.of(Opcodes.INVOKESPECIAL + " " + ModifierSubclasses1201.BASE + ".<init>"), calls(sub));
         // Object's super call is left alone; the construction is followed by the record
@@ -100,6 +100,6 @@ class ModifierSubclasses1201Test {
     @Test
     void aClassThatIsNotASubclassIsUntouched() {
         ClassNode outer = outer();
-        assertEquals(0, ModifierSubclasses1201.apply(outer, n -> false));
+        assertEquals(0, ModifierSubclasses1201.apply(outer, n -> false, (o, m) -> true));
     }
 }

@@ -1,0 +1,45 @@
+# Super class of each top-level stand-in class of org/kylebeep/legacyconnector/v1_14_4 that mc-classes.tsv or forge-classes.tsv renames a
+# 1.14.4 class to, as its source declares it (forward stage Z0). Columns: stand-in, super class.
+org/kylebeep/legacyconnector/v1_14_4/migrate/BlockLayer1144	java/lang/Enum
+org/kylebeep/legacyconnector/v1_14_4/migrate/CullFace1144	java/lang/Enum
+org/kylebeep/legacyconnector/v1_14_4/migrate/Profile1144	java/lang/Enum
+org/kylebeep/legacyconnector/v1_14_4/migrate/TreeFeature1144	net/minecraft/world/level/levelgen/feature/Feature
+org/kylebeep/legacyconnector/v1_14_4/migrate/ChestModel1144	net/minecraft/client/model/Model
+org/kylebeep/legacyconnector/v1_14_4/migrate/LargeChestModel1144	org/kylebeep/legacyconnector/v1_14_4/migrate/ChestModel1144
+org/kylebeep/legacyconnector/v1_14_4/migrate/BedModel1144	net/minecraft/client/model/Model
+org/kylebeep/legacyconnector/v1_14_4/client/model/TRSRTransformation1144	java/lang/Object
+org/kylebeep/legacyconnector/v1_14_4/client/model/ITransformation1144	java/lang/Object
+org/kylebeep/legacyconnector/v1_14_4/client/model/IModelState1144	java/lang/Object
+org/kylebeep/legacyconnector/v1_14_4/client/model/IModelPart1144	java/lang/Object
+org/kylebeep/legacyconnector/v1_14_4/client/model/BasicState1144	java/lang/Object
+org/kylebeep/legacyconnector/v1_14_4/client/model/SimpleModelState1144	java/lang/Object
+org/kylebeep/legacyconnector/v1_14_4/client/model/ModelStateComposition1144	java/lang/Object
+org/kylebeep/legacyconnector/v1_14_4/client/model/ICustomModelLoader1144	java/lang/Object
+org/kylebeep/legacyconnector/v1_14_4/client/model/ModelLoaderRegistry1144	java/lang/Object
+org/kylebeep/legacyconnector/v1_14_4/client/model/PerspectiveMapWrapper1144	org/kylebeep/legacyconnector/v1_16_5/client/model/PerspectiveMapWrapper1165
+org/kylebeep/legacyconnector/v1_14_4/client/model/BakedItemModel1144	org/kylebeep/legacyconnector/v1_16_5/client/model/BakedItemModel1165
+org/kylebeep/legacyconnector/v1_14_4/client/model/ItemLayerModel1144	java/lang/Object
+org/kylebeep/legacyconnector/v1_14_4/client/model/UnpackedBakedQuad1144	net/minecraft/client/renderer/block/model/BakedQuad
+org/kylebeep/legacyconnector/v1_14_4/client/FastRenderer1144	org/kylebeep/legacyconnector/v1_16_5/migrate/BlockEntityRenderer1165
+org/kylebeep/legacyconnector/v1_14_4/migrate/ConfigChangedEvent1144	net/neoforged/bus/api/Event
+org/kylebeep/legacyconnector/v1_14_4/migrate/FlowerFeature1144	org/kylebeep/legacyconnector/v1_17_1/world/AbstractFlowerFeature1171
+org/kylebeep/legacyconnector/v1_14_4/migrate/HellSpringConfiguration1144	java/lang/Object
+org/kylebeep/legacyconnector/v1_14_4/migrate/PillagerOutpostConfiguration1144	java/lang/Object
+org/kylebeep/legacyconnector/v1_14_4/migrate/RoundTree1144	org/kylebeep/legacyconnector/v1_14_4/migrate/TreeFeature1144
+org/kylebeep/legacyconnector/v1_14_4/migrate/FrustumData1144	java/lang/Object
+org/kylebeep/legacyconnector/v1_14_4/migrate/Frustum1144	org/kylebeep/legacyconnector/v1_14_4/migrate/FrustumData1144
+org/kylebeep/legacyconnector/v1_14_4/migrate/Specials1144	net/neoforged/neoforge/client/event/RenderLivingEvent
+org/kylebeep/legacyconnector/v1_14_4/migrate/Specials1144$Pre	org/kylebeep/legacyconnector/v1_14_4/migrate/Specials1144
+org/kylebeep/legacyconnector/v1_14_4/world/VoronoiZoom1144	java/lang/Enum
+org/kylebeep/legacyconnector/v1_14_4/client/model/ModelDynBucket1144	java/lang/Object
+org/kylebeep/legacyconnector/v1_14_4/client/RenderWorldLast1144	net/neoforged/bus/api/Event
+org/kylebeep/legacyconnector/v1_14_4/client/BannerTextures1144	java/lang/Object
+org/kylebeep/legacyconnector/v1_14_4/migrate/HugeMushroomConfiguration1144	java/lang/Object
+org/kylebeep/legacyconnector/v1_14_4/migrate/ChestSearch1144	java/lang/Object
+# client classes 1.15 dropped
+org/kylebeep/legacyconnector/v1_14_4/client/OldColorResolver1144	java/lang/Object
+org/kylebeep/legacyconnector/v1_14_4/client/EndCrystalModel1144	net/minecraft/client/model/EntityModel
+org/kylebeep/legacyconnector/v1_14_4/client/DefaultRenderer1144	net/minecraft/client/renderer/entity/EntityRenderer
+# a quad with another sprite
+org/kylebeep/legacyconnector/v1_14_4/client/BreakingQuad1144	net/minecraft/client/renderer/block/model/BakedQuad
+org/kylebeep/legacyconnector/v1_14_4/client/model/Attributes1144	java/lang/Object

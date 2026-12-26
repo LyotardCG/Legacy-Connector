@@ -9,29 +9,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Climate;
-import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList;
-import net.minecraftforge.fml.ModList;
-import org.kylebeep.legacyconnector.mixin.MultiNoiseBiomeSourceAccessor;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.server.ServerAboutToStartEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import org.kylebeep.legacyconnector.v1_16_5.world.OverworldSurface1165;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Places legacy mod biomes in the overworld by sharing the climate points of their vanilla analogs. TerraBlender is a required dependency
- * and the placement path: the biomes join its overworld layout as regions (the connector-owned multi-noise overlay below is only a
- * safety net for when the region registration itself fails).
- * Each legacy biome is modelled on a vanilla land biome (its "analog", chosen by the legacy family from the
- * legacy climate and type tags) and takes a share of that biome's parameter points, split along the humidity axis in
- * proportion to its legacy weight.
- * The regions use the same weighting algorithm as the safety-net overlay, which transforms the current overworld multi-noise
- * parameter list in place.
+ * Which legacy mod biomes belong in the overworld, and where: each is modelled on a vanilla land biome (its "analog", chosen by the legacy family from
+ * the legacy climate and type tags) and shares that biome's climate.
+ *
+ * <p>When TerraBlender is installed the biomes are TerraBlender regions ({@link #region}), which share the world with other mods' regions. Without it
+ * {@link OwnBiomePlacement} places them. Never both.
  */
 public final class BiomePlacement {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Biomes");
@@ -67,11 +62,6 @@ public final class BiomePlacement {
         return p.erosion().min() >= HILL_EROSION_MIN && p.erosion().max() <= HILL_EROSION_MAX;
     }
 
-    /** A placed entry's biome, or its hill variant where the point is hilly. */
-    private static ResourceKey<Biome> onTerrain(Entry e, Climate.ParameterPoint p) {
-        return e.hill() != null && hillyTerrain(p) ? e.hill() : e.biome();
-    }
-
     /**
      * A legacy biome with (almost) no relief (root height near sea level, height variation <= 0.1) only takes the analog's points where
      * the modern terrain is flat as well: erosion from 0.05 up (vanilla's erosion bands 4-6, where the terrain spline gives rolling
@@ -84,18 +74,12 @@ public final class BiomePlacement {
     /** Continentalness from 0.03 up (vanilla's mid-inland and far-inland bands): above the sea, not coast, near-inland or ocean floor (a flat city under water, #339). */
     public static final long FLAT_CONTINENTALNESS_MIN = 300L;
 
-    private static boolean flatTerrain(Climate.ParameterPoint p) {
+    static boolean flatTerrain(Climate.ParameterPoint p) {
         return p.erosion().min() >= FLAT_EROSION_MIN && p.continentalness().min() >= FLAT_CONTINENTALNESS_MIN;
-    }
-
-    private static boolean terrainAllows(Entry e, Climate.ParameterPoint p) {
-        return !e.flat() || flatTerrain(p);
     }
 
     private static final java.util.List<Supplier<List<Entry>>> suppliers = new java.util.concurrent.CopyOnWriteArrayList<>();
     private static boolean terraBlenderRegistered;
-    private static volatile MultiNoiseBiomeSource nativeSource;
-    private static volatile Climate.ParameterList<Holder<Biome>> nativeParameters;
 
     private BiomePlacement() {}
 
@@ -132,6 +116,8 @@ public final class BiomePlacement {
                 commonSetupDone = true;
             }
             registerTerraBlender();
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ServerAboutToStartEvent e) -> OwnBiomePlacement.bind(e.getServer()));
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> OwnBiomePlacement.clear());
             if (org.kylebeep.legacyconnector.core.NativeMods.isLoaded("terrablender")) {
                 try {
                     // looked up by name, as the region: 1.16 biomes' own surface builders in the overworld
@@ -142,94 +128,35 @@ public final class BiomePlacement {
                 } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                     LOG.warn("1.16 surface builders could not join the overworld's surface rules: {}", e.toString());
                 }
+            } else {
+                OverworldSurface1165.enable();
             }
         });
     }
 
-    /** Registers the TerraBlender regions (a required dependency). */
+    /** Registers the TerraBlender regions when TerraBlender is installed. */
     public static synchronized void registerTerraBlender() {
         if (terraBlenderRegistered || !commonSetupDone || !org.kylebeep.legacyconnector.core.NativeMods.isLoaded("terrablender")) return;
         List<Entry> list = entries();
         if (list.isEmpty() || org.kylebeep.legacyconnector.core.LegacyConfig.legacyBiomeFrequency() <= 0) return;
-        int total = 0;
-        for (Entry e : list) total += e.weight();
-        // TerraBlender's vanilla region has weight 10 by default: legacy biomes of total weight 30 make a region as common as it.
-        int weight = Math.max(1, Math.min(12, Math.round((float) (total / 3.0F * org.kylebeep.legacyconnector.core.LegacyConfig.legacyBiomeFrequency()))));
-        // One region per biome of the most crowded analog (a region's weight is at least 1, so many regions may add up to more).
-        int regions = regionCount(list);
-        weight = Math.max(weight, regions);
+        int[] weights = regionWeights(list, org.kylebeep.legacyconnector.core.LegacyConfig.legacyBiomeFrequency());
         try {
             // The bridge class is looked up by name so a failure to link TerraBlender's API is caught here instead of failing the mod.
             Class<?> region = Class.forName("org.kylebeep.legacyconnector.compat.terrablender.LegacyRegion", true,
                     BiomePlacement.class.getClassLoader());
-            for (int i = 0; i < regions; i++) {
-                region.getMethod("register", int.class, int.class, int.class)
-                        .invoke(null, i, regions, weight / regions + (i < weight % regions ? 1 : 0));
+            for (int i = 0; i < weights.length; i++) {
+                region.getMethod("register", int.class, int.class, int.class).invoke(null, i, weights.length, weights[i]);
                 terraBlenderRegistered = true;
             }
-            LOG.info("Legacy biomes: TerraBlender region registered (total weight {}, {} biome(s) over {} region(s))", weight, list.size(), regions);
+            LOG.info("Legacy biomes: TerraBlender region registered (total weight {}, {} biome(s) over {} region(s))",
+                    java.util.Arrays.stream(weights).sum(), list.size(), weights.length);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            LOG.warn("TerraBlender regions could not be registered; the safety-net biome overlay will be used: {}", e.toString());
+            LOG.error("TerraBlender regions could not be registered; legacy biomes will not generate in the overworld", e);
         }
     }
 
     public static boolean hasTerraBlenderRegion() {
         return terraBlenderRegistered;
-    }
-
-    /**
-     * Installs a connector-owned climate overlay on the actual overworld multi-noise source. The source's current entries are the
-     * base, so changes already made by other mods are retained. The custom legacy-world-type source uses its own layer stack and
-     * must not be bound here.
-     */
-    public static synchronized boolean bindNative(MinecraftServer server, MultiNoiseBiomeSource source) {
-        nativeSource = null;
-        nativeParameters = null;
-        if (terraBlenderRegistered || source == null) return false;
-
-        double frequency = org.kylebeep.legacyconnector.core.LegacyConfig.legacyBiomeFrequency();
-        List<Entry> available = entries();
-        if (frequency <= 0 || available.isEmpty()) return false;
-
-        Registry<Biome> registry = server.registryAccess().registryOrThrow(Registries.BIOME);
-        List<Entry> valid = available.stream()
-                .filter(e -> registry.containsKey(e.biome()) && registry.containsKey(e.analog()))
-                .map(e -> e.hill() == null || registry.containsKey(e.hill()) ? e : e.withHill(null))
-                .toList();
-        if (valid.isEmpty()) {
-            LOG.info("Legacy biome placement: no registered biome/analog pairs are available for the native overworld source");
-            return false;
-        }
-
-        try {
-            Climate.ParameterList<Holder<Biome>> base =
-                    ((MultiNoiseBiomeSourceAccessor) (Object) source).legacyconnector$parameters();
-            List<Pair<Climate.ParameterPoint, Holder<Biome>>> blended = blend(
-                    base.values(), valid,
-                    holder -> holder.unwrapKey().orElse(null),
-                    key -> registry.getHolder(key).orElseThrow(() -> new IllegalStateException("Missing biome holder " + key)),
-                    frequency);
-            nativeParameters = new Climate.ParameterList<>(blended);
-            nativeSource = source;
-            LOG.info("Legacy biomes: native overworld multi-noise overlay installed ({} biome(s), {} climate entries, frequency {})",
-                    valid.size(), blended.size(), frequency);
-            return true;
-        } catch (RuntimeException | LinkageError e) {
-            nativeParameters = null;
-            nativeSource = null;
-            LOG.error("Native legacy biome placement could not be installed; the original overworld biome source is preserved", e);
-            return false;
-        }
-    }
-
-    /** The replacement climate list is returned only for the exact source bound as this server's overworld. */
-    public static Climate.ParameterList<Holder<Biome>> nativeParametersFor(MultiNoiseBiomeSource source) {
-        return source == nativeSource ? nativeParameters : null;
-    }
-
-    public static synchronized void clearNative() {
-        nativeSource = null;
-        nativeParameters = null;
     }
 
     /** The vanilla overworld climate layout (parameter points to biome keys), independent of any registry. */
@@ -244,61 +171,28 @@ public final class BiomePlacement {
     public static final int ANALOG_WEIGHT = 20;
 
     /**
-     * {@code base} with the points of every analog shared among the legacy biomes modelled on it. The humidity interval of each
-     * such point is cut into consecutive pieces: the analog keeps {@code ANALOG_WEIGHT} parts, each legacy biome gets its weight
-     * (times {@code frequency}) in parts, and the pieces alternate analog / legacy / analog / legacy... so two legacy biomes of
-     * the same analog are never neighbours. Points of other biomes are kept as they are.
+     * The weight of each region the legacy biomes need, against 10 for TerraBlender's vanilla region: legacy biomes of total weight
+     * 30 take as much land as it. At most 12 in total, unless there are more regions than that (each weighs at least 1).
      */
-    public static <T> List<Pair<Climate.ParameterPoint, T>> blend(List<Pair<Climate.ParameterPoint, T>> base, List<Entry> entries,
-            Function<T, ResourceKey<Biome>> keyOf, Function<ResourceKey<Biome>, T> valueOf, double frequency) {
-        Map<ResourceKey<Biome>, List<Entry>> byAnalog = new LinkedHashMap<>();
-        entries.stream().sorted(Comparator.comparing(e -> e.biome().location()))
-                .forEach(e -> byAnalog.computeIfAbsent(e.analog(), k -> new ArrayList<>()).add(e));
-        Map<ResourceKey<Biome>, T> values = new HashMap<>();
-        List<Pair<Climate.ParameterPoint, T>> out = new ArrayList<>(base.size() + entries.size() * 64);
-        for (Pair<Climate.ParameterPoint, T> pair : base) {
-            ResourceKey<Biome> key = keyOf.apply(pair.getSecond());
-            List<Entry> group = key == null ? null : byAnalog.get(key);
-            if (group == null || frequency <= 0) {
-                out.add(pair);
-                continue;
-            }
-            Climate.ParameterPoint p = pair.getFirst();
-            group = group.stream().filter(e -> terrainAllows(e, p)).toList();
-            if (group.isEmpty()) {
-                out.add(pair);
-                continue;
-            }
-            long min = p.humidity().min();
-            long max = p.humidity().max();
-            int n = group.size();
-            if (max - min < 2L * n + 1) { // too narrow to cut: the analog keeps it
-                out.add(pair);
-                continue;
-            }
-            // the analog's weight is split into n+1 gaps around the legacy pieces
-            double legacyTotal = 0;
-            for (Entry e : group) legacyTotal += Math.max(1, e.weight()) * frequency;
-            double gap = ANALOG_WEIGHT / (double) (n + 1);
-            double total = legacyTotal + ANALOG_WEIGHT;
-            long span = max - min;
-            double cumulative = 0;
-            long lo = min;
-            for (int i = 0; i <= n; i++) {
-                cumulative += gap;
-                long hi = i == n ? max : Math.max(lo + 1, min + (long) (span * cumulative / total));
-                out.add(Pair.of(withHumidity(p, lo, hi), pair.getSecond()));
-                lo = hi;
-                if (i == n) break;
-                Entry e = group.get(i);
-                cumulative += Math.max(1, e.weight()) * frequency;
-                hi = Math.max(lo + 1, min + (long) (span * cumulative / total));
-                if (hi > max) hi = max;
-                out.add(Pair.of(withHumidity(p, lo, hi), values.computeIfAbsent(onTerrain(e, p), valueOf)));
-                lo = hi;
-            }
-        }
-        return out;
+    static int[] regionWeights(List<Entry> entries, double frequency) {
+        int total = 0;
+        for (Entry e : entries) total += e.weight();
+        int[] weights = new int[regionCount(entries)];
+        int weight = Math.max(weights.length, Math.max(1, Math.min(12, Math.round((float) (total / 3.0F * frequency)))));
+        for (int i = 0; i < weights.length; i++) weights[i] = weight / weights.length + (i < weight % weights.length ? 1 : 0);
+        return weights;
+    }
+
+    /** The entries whose biomes are in {@code registry} (a hill variant that is not is left out). */
+    static List<Entry> entries(Registry<Biome> registry) {
+        return entries().stream()
+                .filter(e -> registry.containsKey(e.biome()) && registry.containsKey(e.analog()))
+                .map(e -> e.hill() == null || registry.containsKey(e.hill()) ? e : e.withHill(null)).toList();
+    }
+
+    /** Region {@code index} of {@code count}: the vanilla overworld's climate layout with the legacy biomes this world knows in it. */
+    public static List<Pair<Climate.ParameterPoint, ResourceKey<Biome>>> overworldRegion(Registry<Biome> registry, int index, int count) {
+        return region(vanillaOverworld(), entries(registry), index, count, k -> k, k -> k, org.kylebeep.legacyconnector.core.LegacyConfig.legacyBiomeFrequency());
     }
 
     /** The most TerraBlender regions the legacy biomes are spread over (each holds a copy of the climate layout). */
@@ -322,28 +216,12 @@ public final class BiomePlacement {
     public static <T> List<Pair<Climate.ParameterPoint, T>> region(List<Pair<Climate.ParameterPoint, T>> base, List<Entry> entries,
             int index, int count, Function<T, ResourceKey<Biome>> keyOf, Function<ResourceKey<Biome>, T> valueOf, double frequency) {
         if (frequency <= 0 || entries.isEmpty()) return base;
-        Map<ResourceKey<Biome>, List<Entry>> byAnalog = new LinkedHashMap<>();
-        entries.stream().sorted(Comparator.comparing(e -> e.biome().location()))
-                .forEach(e -> byAnalog.computeIfAbsent(e.analog(), k -> new ArrayList<>()).add(e));
-        Map<ResourceKey<Biome>, List<ResourceKey<Biome>>> chosen = new HashMap<>();
+        Map<ResourceKey<Biome>, List<ResourceKey<Biome>>> chosen = chosen(entries, index, count, frequency);
         java.util.Set<ResourceKey<Biome>> flatBiomes = new java.util.HashSet<>();
         Map<ResourceKey<Biome>, ResourceKey<Biome>> hills = new HashMap<>();
         for (Entry e : entries) {
             if (e.flat()) flatBiomes.add(e.biome());
             if (e.hill() != null) hills.put(e.biome(), e.hill());
-        }
-        int turn = 0; // analogs start at different regions, so one region is not "everyone's first biome"
-        for (var group : byAnalog.entrySet()) {
-            List<Entry> list = group.getValue();
-            List<ResourceKey<Biome>> here = new ArrayList<>();
-            if (list.size() > count) {
-                for (int i = index; i < list.size(); i += count) here.add(list.get(i).biome());
-            } else {
-                ResourceKey<Biome> biome = slots(list, count, frequency).get((index + turn) % count);
-                if (biome != null) here.add(biome); // null: the analog keeps its points in this region
-            }
-            chosen.put(group.getKey(), here);
-            turn++;
         }
         Map<ResourceKey<Biome>, T> values = new HashMap<>();
         List<Pair<Climate.ParameterPoint, T>> out = new ArrayList<>(base.size());
@@ -366,6 +244,45 @@ public final class BiomePlacement {
             out.add(Pair.of(pair.getFirst(), values.computeIfAbsent(pick, valueOf)));
         }
         return out;
+    }
+
+    /** The biomes that take each analog's points in region {@code index} of {@code count} (an empty list: the analog keeps them). */
+    private static Map<ResourceKey<Biome>, List<ResourceKey<Biome>>> chosen(List<Entry> entries, int index, int count, double frequency) {
+        Map<ResourceKey<Biome>, List<Entry>> byAnalog = new LinkedHashMap<>();
+        entries.stream().sorted(Comparator.comparing(e -> e.biome().location()))
+                .forEach(e -> byAnalog.computeIfAbsent(e.analog(), k -> new ArrayList<>()).add(e));
+        Map<ResourceKey<Biome>, List<ResourceKey<Biome>>> chosen = new HashMap<>();
+        int turn = 0; // analogs start at different regions, so one region is not "everyone's first biome"
+        for (var group : byAnalog.entrySet()) {
+            List<Entry> list = group.getValue();
+            List<ResourceKey<Biome>> here = new ArrayList<>();
+            if (list.size() > count) {
+                for (int i = index; i < list.size(); i += count) here.add(list.get(i).biome());
+            } else {
+                ResourceKey<Biome> biome = slots(list, count, frequency).get((index + turn) % count);
+                if (biome != null) here.add(biome); // null: the analog keeps its points in this region
+            }
+            chosen.put(group.getKey(), here);
+            turn++;
+        }
+        return chosen;
+    }
+
+    /** The weight of TerraBlender's vanilla overworld region unless its config says otherwise. */
+    static final int VANILLA_REGION_WEIGHT = 10;
+
+    /** By analog, the share of its land each legacy biome has when TerraBlender places the biomes: without TerraBlender none gets less. */
+    static Map<ResourceKey<Biome>, Map<ResourceKey<Biome>, Double>> regionShares(List<Entry> entries, double frequency) {
+        int[] weights = regionWeights(entries, frequency);
+        double total = VANILLA_REGION_WEIGHT + java.util.Arrays.stream(weights).sum();
+        Map<ResourceKey<Biome>, Map<ResourceKey<Biome>, Double>> shares = new HashMap<>();
+        for (int i = 0; i < weights.length; i++) {
+            double land = weights[i] / total;
+            chosen(entries, i, weights.length, frequency).forEach((analog, here) -> {
+                for (ResourceKey<Biome> biome : here) shares.computeIfAbsent(analog, k -> new HashMap<>()).merge(biome, land / here.size(), Double::sum);
+            });
+        }
+        return shares;
     }
 
     /** {@code count} region slots of one analog ({@code null} = the analog itself): every legacy biome at least one, the rest by weight. */
@@ -392,10 +309,5 @@ public final class BiomePlacement {
             }
         }
         return slots;
-    }
-
-    private static Climate.ParameterPoint withHumidity(Climate.ParameterPoint p, long min, long max) {
-        return new Climate.ParameterPoint(p.temperature(), new Climate.Parameter(min, max), p.continentalness(), p.erosion(), p.depth(),
-                p.weirdness(), p.offset());
     }
 }

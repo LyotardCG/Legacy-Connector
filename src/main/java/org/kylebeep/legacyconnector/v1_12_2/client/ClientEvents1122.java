@@ -66,18 +66,51 @@ public final class ClientEvents1122 {
 
     public static void register() {
         var bus = net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+        org.kylebeep.legacyconnector.client.WorldLastDepth.listens(() -> wants(RenderWorldLastEvent.class));
         bus.addListener(ClientEvents1122::onHudPre);
+        bus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, true, net.minecraftforge.client.event.RenderGuiEvent.Pre.class, ClientEvents1122::onHudLeftOut);
         bus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, ClientEvents1122::onHudPost);
         bus.addListener(ClientEvents1122::onLayerPre);
         bus.addListener(ClientEvents1122::onLayerPost);
         bus.addListener(ClientEvents1122::onDebugText);
         bus.addListener(ClientEvents1122::onChatPosition);
+        Chat1122.listen();
         bus.addListener(ClientEvents1122::onBossBar);
+        org.kylebeep.legacyconnector.core.client.LegacyVillagerHat.register(bus);
+        org.kylebeep.legacyconnector.core.client.BossStatusBar.register(bus, new org.kylebeep.legacyconnector.core.client.BossStatusBar.Fields() {
+            @Override
+            public String name() {
+                return legacyconnector.v1_12_2.net.minecraft.entity.boss.BossStatus.bossName;
+            }
+
+            @Override
+            public float health() {
+                return legacyconnector.v1_12_2.net.minecraft.entity.boss.BossStatus.healthScale;
+            }
+
+            @Override
+            public int time() {
+                return legacyconnector.v1_12_2.net.minecraft.entity.boss.BossStatus.statusBarTime;
+            }
+
+            @Override
+            public boolean darkens() {
+                return legacyconnector.v1_12_2.net.minecraft.entity.boss.BossStatus.hasColorModifier;
+            }
+
+            @Override
+            public void set(String name, float health, int time) {
+                legacyconnector.v1_12_2.net.minecraft.entity.boss.BossStatus.bossName = name;
+                legacyconnector.v1_12_2.net.minecraft.entity.boss.BossStatus.healthScale = health;
+                legacyconnector.v1_12_2.net.minecraft.entity.boss.BossStatus.statusBarTime = time;
+            }
+        });
         bus.addListener(ClientEvents1122::onStage);
         bus.addListener(ClientEvents1122::onHighlight);
         // after the legacy highlight event: a handler that drew its own outline has canceled it
         bus.addListener(ClientEvents1122::onSelectedBox);
         bus.addListener(ClientEvents1122::onLivingPre);
+        bus.addListener(ClientEvents1122::onNameTag);
         bus.addListener(ClientEvents1122::onLivingPost);
         bus.addListener(ClientEvents1122::onPlayerPre);
         bus.addListener(ClientEvents1122::onPlayerPost);
@@ -101,6 +134,8 @@ public final class ClientEvents1122 {
         // packets an item's onBlockStartBreak sent outside a prediction still go out
         bus.addListener((org.kylebeep.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent.Pre e) -> org.kylebeep.legacyconnector.v1_12_2.bridge.StartBreak1122.flush());
         bus.addListener((org.kylebeep.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent.Post e) -> postPushOut());
+        bus.addListener((org.kylebeep.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent.Post e) -> ClientGui1122.tickManual());
+        bus.addListener((net.minecraftforge.client.event.ScreenEvent.Opening e) -> ClientGui1122.leaveAssigned(e.getNewScreen()));
         // Forge 1.20.1 has no SelectMusicEvent: drop vanilla's music sounds (plain SimpleSoundInstance; legacy ones are a subclass) while a mod's ticker owns the music
         bus.addListener((net.minecraftforge.client.event.sound.PlaySoundEvent e) -> {
             var s = e.getSound();
@@ -163,7 +198,7 @@ public final class ClientEvents1122 {
         if (pushed) RenderContext.pop();
     }
 
-    private static boolean post(Event event, String what) {
+    static boolean post(Event event, String what) {
         try {
             return MinecraftForge.EVENT_BUS.post(event);
         } catch (RuntimeException | LinkageError ex) {
@@ -187,37 +222,99 @@ public final class ClientEvents1122 {
 
     // ---------------------------------------------------------------- HUD
 
-    private static boolean wantsHud() {
-        // 1.12's renderGameOverlay (and its events) was skipped while the HUD is hidden (F1)
-        if (Minecraft.getInstance().options.hideGui && Minecraft.getInstance().screen == null) return false;
-        return wants(RenderGameOverlayEvent.Pre.class) || wants(RenderGameOverlayEvent.Post.class);
+    /** 1.12's renderGameOverlay (and its events) was skipped while the HUD is hidden (F1). */
+    private static boolean hudShown() {
+        return org.kylebeep.legacyconnector.core.client.HudShown.now();
+    }
+
+    /** Whether a mod listens to this phase of the HUD's events: most listen to one, and each of the game's layers asks for both. */
+    static boolean wantsHud(Class<? extends RenderGameOverlayEvent> phase) {
+        return hudShown() && wants(phase);
     }
 
     private static RenderGameOverlayEvent root(float partial) {
         return new RenderGameOverlayEvent(partial, new ScaledResolution(legacyMc()));
     }
 
+    /** GuiIngameForge.renderHelmet for an item of the layer: drawn with blending on, not while the HUD is hidden. */
+    static void helmetOverlay(net.minecraft.world.item.ItemStack worn, GuiGraphics graphics, float partial) {
+        if (!hudShown()) return;
+        var stack = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(worn);
+        if (stack == null || stack.isEmpty()) return;
+        RenderContext.beginGui(graphics);
+        try {
+            legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager.enableBlend();
+            legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager.blendFunc(770, 771);
+            stack.getItem().renderHelmetOverlay(stack, legacyconnector.v1_12_2.net.minecraft.client.Minecraft.mcc$get$player(legacyMc()),
+                    new ScaledResolution(legacyMc()), partial);
+        } catch (RuntimeException | LinkageError ex) {
+            org.kylebeep.legacyconnector.core.degraded.Ledgers.swallowed("1.12.2 helmet overlay", null, ex);
+            if (FAILURES.merge("helmet " + ex, 1, Integer::sum) == 1) {
+                LOG.warn("The helmet overlay of {} failed (reported once): {}", stack.getItem().getClass().getName(), ex.toString());
+            }
+        } finally {
+            RenderContext.end();
+        }
+    }
+
     private static void onHudPre(net.minecraftforge.client.event.RenderGuiEvent.Pre e) {
         GuiIngameForge.left_height = 39;
         GuiIngameForge.right_height = 39;
-        if (!wantsHud()) return;
-        RenderContext.beginGui(e.getGuiGraphics());
+        if (Hud1122.inUse()) return; // 1.12.2's event came from the game's HUD: only when the mod's draws that ({@link Hud1122#drawAll})
+        if (hudStart(e.getGuiGraphics(), e.getPartialTick())) e.setCanceled(true);
+    }
+
+    /** What GuiIngameForge.renderGameOverlay began with; true when a handler leaves the HUD out. */
+    static boolean hudStart(GuiGraphics graphics, float partial) {
+        GuiIngameForge.left_height = 39;
+        GuiIngameForge.right_height = 39;
+        if (!wantsHud(RenderGameOverlayEvent.Pre.class)) return false;
+        RenderContext.beginGui(graphics);
         try {
-            if (post(new RenderGameOverlayEvent.Pre(root(e.getPartialTick()), ElementType.ALL), "HUD")) e.setCanceled(true);
+            return post(new RenderGameOverlayEvent.Pre(root(partial), ElementType.ALL), "HUD");
+        } finally {
+            RenderContext.end();
+        }
+    }
+
+    /** 1.12.2 ended the render tick whether or not a handler left the HUD out; without the HUD nothing else posts it. */
+    private static void onHudLeftOut(net.minecraftforge.client.event.RenderGuiEvent.Pre e) {
+        if (e.isCanceled()) endFrame(e.getGuiGraphics(), e.getPartialTick());
+    }
+
+    /** The end of the render tick; with a screen open it comes in that screen's drawing instead (ScreenEvents1122). */
+    private static void endFrame(GuiGraphics graphics, float partial) {
+        if (Minecraft.getInstance().screen != null) return;
+        RenderContext.beginGui(graphics);
+        try {
+            org.kylebeep.legacyconnector.v1_12_2.bridge.EventBridge1122.renderTickEnd(partial);
         } finally {
             RenderContext.end();
         }
     }
 
     private static void onHudPost(net.minecraftforge.client.event.RenderGuiEvent.Post e) {
-        GuiGraphics graphics = e.getGuiGraphics();
+        float partial = e.getPartialTick();
+        if (!Hud1122.wasOwn()) hudEnd(e.getGuiGraphics(), partial);
+        raised(e.getGuiGraphics(), () -> endFrame(e.getGuiGraphics(), partial));
+    }
+
+    private static void raised(GuiGraphics graphics, Runnable drawing) {
         var pose = graphics.pose();
         pose.pushPose();
         pose.translate(0, 0, LEGACY_OVERLAY_Z);
         try {
-            float partial = e.getPartialTick();
+            drawing.run();
+        } finally {
+            pose.popPose();
+        }
+    }
+
+    /** What GuiIngameForge.renderGameOverlay ended with: the HUD text and its events. */
+    static void hudEnd(GuiGraphics graphics, float partial) {
+        raised(graphics, () -> {
             // 1.12 posted the HUD text every frame and drew what handlers added (on top of the debug screen's lines when it was open)
-            if (wants(RenderGameOverlayEvent.Text.class) && !Minecraft.getInstance().options.renderDebug) {
+            if (wantsHud(RenderGameOverlayEvent.Text.class) && !Minecraft.getInstance().options.renderDebug) {
                 ArrayList<String> left = new ArrayList<>();
                 ArrayList<String> right = new ArrayList<>();
                 RenderContext.beginGui(graphics);
@@ -229,29 +326,17 @@ public final class ClientEvents1122 {
                 }
                 if (!cancelled) drawText(graphics, left, right);
             }
-            if (wantsHud()) {
-                RenderContext.beginGui(graphics);
-                try {
-                    // GuiIngameForge.renderHUDText ended with post(TEXT) after the text lines; HUD overlays that draw below the hotbar
-                    // (the spell name under a wand) listen for exactly that element
-                    post(new RenderGameOverlayEvent.Post(root(partial), ElementType.TEXT), "HUD");
-                    post(new RenderGameOverlayEvent.Post(root(partial), ElementType.ALL), "HUD");
-                } finally {
-                    RenderContext.end();
-                }
+            if (!wantsHud(RenderGameOverlayEvent.Post.class)) return;
+            RenderContext.beginGui(graphics);
+            try {
+                // GuiIngameForge.renderHUDText ended with post(TEXT) after the text lines; HUD overlays that draw below the hotbar
+                // (the spell name under a wand) listen for exactly that element
+                post(new RenderGameOverlayEvent.Post(root(partial), ElementType.TEXT), "HUD");
+                post(new RenderGameOverlayEvent.Post(root(partial), ElementType.ALL), "HUD");
+            } finally {
+                RenderContext.end();
             }
-            // with a screen open the render tick ends in that screen's drawing instead (ScreenEvents1122)
-            if (Minecraft.getInstance().screen == null) {
-                RenderContext.beginGui(graphics);
-                try {
-                    org.kylebeep.legacyconnector.v1_12_2.bridge.EventBridge1122.renderTickEnd(partial);
-                } finally {
-                    RenderContext.end();
-                }
-            }
-        } finally {
-            pose.popPose();
-        }
+        });
     }
 
     private static void drawText(GuiGraphics graphics, List<String> left, List<String> right) {
@@ -300,8 +385,24 @@ public final class ClientEvents1122 {
         };
     }
 
+    /** Handlers that replace an element draw from the icon sheet without binding it (LegacyHudIcons); bound through 1.12.2's own texture manager. */
+    private static void bindIcons(ResourceLocation layer) {
+        if (!org.kylebeep.legacyconnector.core.client.LegacyHudIcons.drawnFromIcons(layer)) return;
+        try {
+            legacyMc().getTextureManager().bindTexture(GuiIngameForge.ICONS);
+        } catch (RuntimeException | LinkageError ex) {
+            // no sheet: the handler draws from what is bound
+        }
+    }
+
     private static void onLayerPre(net.minecraftforge.client.event.RenderGuiOverlayEvent.Pre e) {
+        if (Hud1122.leavesOut(e.getName())) return;
         ElementType type = LAYERS.get(e.getOverlay().id());
+        // an element a mod's HUD draws itself, with its events
+        if ((type == null || !switchedOff(type)) && HudElements1122.replaces(legacyMc().ingameGUI, e.getName(), e.getGuiGraphics(), hudShown() && (type == null || drawnForMode(type)))) {
+            e.setCanceled(true);
+            return;
+        }
         if (type == null) return;
         if (e.getOverlay().id().equals(VanillaGuiOverlay.SCOREBOARD.id()) && !GuiIngameForge.renderObjective) {
             e.setCanceled(true);
@@ -311,23 +412,52 @@ public final class ClientEvents1122 {
             e.setCanceled(true);
             return;
         }
-        if (!wantsHud() || !drawnForMode(type)) return;
+        if (!wantsHud(RenderGameOverlayEvent.Pre.class) || !drawnForMode(type)) {
+            if (type == ElementType.CROSSHAIRS && hudShown() && HudElements1122.hidesCrosshair(legacyMc().ingameGUI)) e.setCanceled(true);
+            return;
+        }
         RenderContext.beginGui(e.getGuiGraphics());
         try {
-            if (post(new RenderGameOverlayEvent.Pre(root(e.getPartialTick()), type), "HUD")) e.setCanceled(true);
+            bindIcons(e.getName());
+            var root = root(e.getPartialTick());
+            if (post(new RenderGameOverlayEvent.Pre(root, type), "HUD")) e.setCanceled(true);
+            else if (type == ElementType.CROSSHAIRS && HudElements1122.hidesCrosshair(legacyMc().ingameGUI)) {
+                e.setCanceled(true);
+                post(new RenderGameOverlayEvent.Post(root, type), "HUD"); // the element's events come with or without a crosshair
+            }
         } finally {
             RenderContext.end();
         }
     }
 
     private static void onLayerPost(net.minecraftforge.client.event.RenderGuiOverlayEvent.Post e) {
+        if (Hud1122.leavesOut(e.getName())) return;
         ElementType type = LAYERS.get(e.getOverlay().id());
-        if (type == null || !wantsHud() || !drawnForMode(type)) return;
+        if (type == null) return;
+        countRow(type);
+        if (!wantsHud(RenderGameOverlayEvent.Post.class) || !drawnForMode(type)) return;
         RenderContext.beginGui(e.getGuiGraphics());
         try {
+            if (type != ElementType.EXPERIENCE) bindIcons(e.getName()); // the level number left the font bound
             post(new RenderGameOverlayEvent.Post(root(e.getPartialTick()), type), "HUD");
         } finally {
             RenderContext.end();
+        }
+    }
+
+    /** GuiIngameForge added the room of each status row to {@code left_height}/{@code right_height} before the row's Post event; the modern layers do not. */
+    static void countRow(ElementType type) {
+        var player = Minecraft.getInstance().player;
+        var gameMode = Minecraft.getInstance().gameMode;
+        if (player == null || gameMode == null || !gameMode.canHurtPlayer()) return;
+        switch (type) {
+            case HEALTH -> GuiIngameForge.left_height += org.kylebeep.legacyconnector.core.client.LegacyHudRows.health(player);
+            case ARMOR -> GuiIngameForge.left_height += org.kylebeep.legacyconnector.core.client.LegacyHudRows.ARMOR;
+            case FOOD -> GuiIngameForge.right_height += org.kylebeep.legacyconnector.core.client.LegacyHudRows.food(player);
+            case HEALTHMOUNT -> GuiIngameForge.right_height += org.kylebeep.legacyconnector.core.client.LegacyHudRows.mountHealth(player);
+            case AIR -> GuiIngameForge.right_height += org.kylebeep.legacyconnector.core.client.LegacyHudRows.air(player);
+            default -> {
+            }
         }
     }
 
@@ -353,10 +483,11 @@ public final class ClientEvents1122 {
 
     private static void onChatPosition(net.minecraftforge.client.event.CustomizeGuiOverlayEvent.Chat e) {
         if (!wants(RenderGameOverlayEvent.Chat.class)) return;
-        var legacy = new RenderGameOverlayEvent.Chat(root(e.getPartialTick()), e.getPosX(), e.getPosY());
+        // 1.12.2 names the place 48 above the bottom edge, from which its chat goes 8 down; the modern one names the lower edge of the lines
+        var legacy = new RenderGameOverlayEvent.Chat(root(e.getPartialTick()), e.getPosX(), e.getPosY() - 8);
         post(legacy, "chat position");
         e.setPosX(legacy.getPosX());
-        e.setPosY(legacy.getPosY());
+        e.setPosY(legacy.getPosY() + 8);
     }
 
     private static void onBossBar(net.minecraftforge.client.event.CustomizeGuiOverlayEvent.BossEventProgress e) {
@@ -378,6 +509,7 @@ public final class ClientEvents1122 {
     private static void onStage(net.minecraftforge.client.event.RenderLevelStageEvent e) {
         if (e.getStage() == net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_SKY) {
             setCamera(e.getCamera().getPosition());
+            LegacyDimensionEffects1122.lowerSky(e);
             return;
         }
         if (e.getStage() != net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_LEVEL || !wants(RenderWorldLastEvent.class)) return;
@@ -399,12 +531,7 @@ public final class ClientEvents1122 {
         // 1.12 drew RenderWorldLastEvent relative to the view entity's interpolated feet (the camera transform held the eye height and the third-person
         // distance), and handlers subtract that position themselves (Techguns' particles take lastTickPos + (pos - lastTickPos) * partial):
         // relative to the eye, everything they drew was an eye height too high
-        var origin = cam;
-        var viewer = camera.getEntity();
-        if (viewer != null) {
-            origin = new net.minecraft.world.phys.Vec3(net.minecraft.util.Mth.lerp(partial, viewer.xOld, viewer.getX()),
-                    net.minecraft.util.Mth.lerp(partial, viewer.yOld, viewer.getY()), net.minecraft.util.Mth.lerp(partial, viewer.zOld, viewer.getZ()));
-        }
+        var origin = renderOrigin(camera, partial);
         setCamera(origin);
         var manager = legacyMc().getRenderManager();
         double[] saved = {Particle.interpPosX, Particle.interpPosY, Particle.interpPosZ};
@@ -422,12 +549,22 @@ public final class ClientEvents1122 {
         var pose = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.afterLevelPose(camera);
         pose.translate(origin.x - cam.x, origin.y - cam.y, origin.z - cam.z);
         RenderContext.beginWorld(pose, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        RenderContext.disableLightmap(); // as 1.12 had it here (EntityRenderer.disableLightmap after the particles, lighting off after the last entities)
+        RenderContext.setCull(true); // renderWorldPass had enabled GL_CULL_FACE again before dispatchRenderLast (see RenderEvents1710.worldLast)
         try {
-            draw.run();
+            org.kylebeep.legacyconnector.client.WorldLastDepth.draw(() -> {
+                try {
+                    RenderShift1122.worldLast = true;
+                    post(new RenderWorldLastEvent(legacyconnector.v1_12_2.net.minecraft.client.Minecraft.mcc$get$renderGlobal(legacyMc()), partial), "RenderWorldLastEvent");
+                } finally {
+                    RenderShift1122.worldLast = false;
+                }
+            }, () -> {
+                RenderContext.end();
+                buffers.endBatch();
+                org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.popIdentityModelView();
+            });
         } finally {
-            RenderContext.end();
-            buffers.endBatch();
-            org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.popIdentityModelView();
             setCamera(cam);
             Particle.interpPosX = saved[0];
             Particle.interpPosY = saved[1];
@@ -455,6 +592,7 @@ public final class ClientEvents1122 {
         // a handler that reads the render position (staticPlayerX/Y/Z, viewerPos) is in that frame too
         setCamera(new net.minecraft.world.phys.Vec3(cam.x + feet[0], cam.y + feet[1], cam.z + feet[2]));
         RenderContext.beginWorld(pose, e.getMultiBufferSource(), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        RenderContext.disableLightmap(); // 1.12 switched both off right before the outline
         try {
             if (post(legacy, "block highlight")) e.setCanceled(true);
         } finally {
@@ -486,7 +624,57 @@ public final class ClientEvents1122 {
                 net.minecraft.util.Mth.lerp(partial, entity.yo, entity.getY()) - cam.y, net.minecraft.util.Mth.lerp(partial, entity.zo, entity.getZ()) - cam.z};
     }
 
-    /** A pose at the camera (the modern pose is at the entity; legacy handlers translate by x/y/z themselves). */
+    /**
+     * Where 1.12 had its GL origin while it drew the world: the view entity's interpolated position (the camera transform held the eye height
+     * and the third-person distance). Handlers subtract that position themselves (Techguns' particles, LucraftCore's trail lines), so relative
+     * to the camera everything they drew was an eye height too high, and behind the camera in third person.
+     */
+    private static net.minecraft.world.phys.Vec3 renderOrigin(net.minecraft.client.Camera camera, float partial) {
+        var viewer = camera.getEntity();
+        if (viewer == null) return camera.getPosition();
+        return new net.minecraft.world.phys.Vec3(net.minecraft.util.Mth.lerp(partial, viewer.xOld, viewer.getX()),
+                net.minecraft.util.Mth.lerp(partial, viewer.yOld, viewer.getY()), net.minecraft.util.Mth.lerp(partial, viewer.zOld, viewer.getZ()));
+    }
+
+    /**
+     * The frame of an entity render event: the legacy origin with the camera statics on it, the entity's position {@code at} relative to
+     * it and a pose there. Closing puts the statics back.
+     */
+    private record EntityFrame(double[] at, com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.world.phys.Vec3 before, double[] viewer)
+            implements AutoCloseable {
+        static EntityFrame open(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.world.entity.Entity entity, float partial) {
+            var origin = renderOrigin(Minecraft.getInstance().gameRenderer.getMainCamera(), partial);
+            double[] at = {net.minecraft.util.Mth.lerp(partial, entity.xOld, entity.getX()) - origin.x,
+                    net.minecraft.util.Mth.lerp(partial, entity.yOld, entity.getY()) - origin.y,
+                    net.minecraft.util.Mth.lerp(partial, entity.zOld, entity.getZ()) - origin.z};
+            var before = new net.minecraft.world.phys.Vec3(
+                    legacyconnector.v1_12_2.net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher.staticPlayerX,
+                    legacyconnector.v1_12_2.net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher.staticPlayerY,
+                    legacyconnector.v1_12_2.net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher.staticPlayerZ);
+            var manager = legacyMc().getRenderManager();
+            double[] viewer = manager == null ? null : new double[] {manager.viewerPosX, manager.viewerPosY, manager.viewerPosZ};
+            setCamera(origin);
+            if (manager != null) {
+                manager.viewerPosX = origin.x;
+                manager.viewerPosY = origin.y;
+                manager.viewerPosZ = origin.z;
+            }
+            return new EntityFrame(at, atCamera(pose, at), before, viewer);
+        }
+
+        @Override
+        public void close() {
+            setCamera(before);
+            var manager = legacyMc().getRenderManager();
+            if (manager != null && viewer != null) {
+                manager.viewerPosX = viewer[0];
+                manager.viewerPosY = viewer[1];
+                manager.viewerPosZ = viewer[2];
+            }
+        }
+    }
+
+    /** A pose at the legacy origin (the modern pose is at the entity; legacy handlers translate by x/y/z themselves). */
     private static com.mojang.blaze3d.vertex.PoseStack atCamera(com.mojang.blaze3d.vertex.PoseStack pose, double[] at) {
         var out = new com.mojang.blaze3d.vertex.PoseStack();
         out.last().pose().set(pose.last().pose());
@@ -499,10 +687,9 @@ public final class ClientEvents1122 {
     private static final java.util.ArrayDeque<Boolean> LIVING_POSE_PUSHED = new java.util.ArrayDeque<>();
 
     private static void onLivingPre(net.minecraftforge.client.event.RenderLivingEvent.Pre<?, ?> e) {
-        if (!wants(RenderLivingEvent.Pre.class) && !wants(RenderLivingEvent.Specials.Pre.class)) return;
+        if (!wants(RenderLivingEvent.Pre.class)) return;
         if (!(EntityBridge1122.wrap(e.getEntity()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase living)) return;
         float partial = e.getPartialTick();
-        double[] at = relative(e.getEntity(), partial);
         var renderer = livingRenderer(e.getEntity(), living);
         // 1.12 posted this after RenderPlayer.setModelVisibilities had set the arm poses for the held items, and drew the model with what handlers
         // left there (Techguns raises both arms for its two-handed guns); the modern model draws the same poses
@@ -512,21 +699,25 @@ public final class ClientEvents1122 {
             biped.leftArmPose = legacyPose(humanoid.leftArmPose);
             biped.rightArmPose = legacyPose(humanoid.rightArmPose);
         }
-        var cam = atCamera(e.getPoseStack(), at);
+        var frame = EntityFrame.open(e.getPoseStack(), e.getEntity(), partial);
+        double[] at = frame.at();
+        var cam = frame.pose();
         var before = new org.joml.Matrix4f(cam.last().pose());
         org.joml.Matrix4f left;
         org.joml.Matrix3f leftNormal;
+        if (renderer != null) org.kylebeep.legacyconnector.core.client.LegacyShadows.remember(renderer, renderer.mcc$shadowSize());
         RenderContext.beginWorld(cam, e.getMultiBufferSource(), e.getPackedLight(), OverlayTexture.NO_OVERLAY);
-        try {
-            if (post(new RenderLivingEvent.Pre<>(living, renderer, partial, at[0], at[1], at[2]), "living render")) {
+        try (frame) {
+            boolean canceled = post(new RenderLivingEvent.Pre<>(living, renderer, partial, at[0], at[1], at[2]), "living render");
+            // also for a canceled render: the shadow is drawn apart from the model, as 1.12 drew it
+            if (renderer != null) org.kylebeep.legacyconnector.core.client.LegacyShadows.forward(e.getRenderer(), renderer, renderer.mcc$shadowSize());
+            if (canceled) {
                 e.setCanceled(true);
                 return;
             }
-            // what the Pre handlers left, read before the name-tag event (its handlers push their own label transforms, which 1.12 applied to
-            // the label only) and before RenderContext.end(), which pops every matrix a handler left pushed
+            // what the Pre handlers left, read before RenderContext.end(), which pops every matrix a handler left pushed
             left = new org.joml.Matrix4f(cam.last().pose());
             leftNormal = new org.joml.Matrix3f(cam.last().normal());
-            if (wants(RenderLivingEvent.Specials.Pre.class)) post(new RenderLivingEvent.Specials.Pre<>(living, renderer, at[0], at[1], at[2]), "living specials");
         } finally {
             RenderContext.end();
         }
@@ -596,18 +787,49 @@ public final class ClientEvents1122 {
         };
     }
 
+    /** The entity whose RenderLivingEvent.Specials.Pre was posted and not cancelled, until its Post (render thread only). */
+    private static net.minecraft.world.entity.LivingEntity specialsOpen;
+
+    /**
+     * RenderLivingEvent.Specials.Pre, which 1.12's renderName posted after the model for every living entity, whether or not it had a tag to show: a
+     * handler that cancels it hides the name tag. Post follows in {@link #onLivingPost}. The legacy renderer of a mod's own entity posts both itself.
+     */
+    private static void onNameTag(net.minecraftforge.client.event.RenderNameTagEvent e) {
+        specialsOpen = null;
+        if (!(e.getEntity() instanceof net.minecraft.world.entity.LivingEntity entity)
+                || !(e.getEntityRenderer() instanceof net.minecraft.client.renderer.entity.LivingEntityRenderer<?, ?>)) return;
+        boolean pre = wants(RenderLivingEvent.Specials.Pre.class);
+        if (!pre && !wants(RenderLivingEvent.Specials.Post.class)) return;
+        boolean hidden = false;
+        if (pre && EntityBridge1122.wrap(entity) instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase living) {
+            var frame = EntityFrame.open(e.getPoseStack(), entity, e.getPartialTick());
+            double[] at = frame.at();
+            RenderContext.beginWorld(frame.pose(), e.getMultiBufferSource(), e.getPackedLight(), OverlayTexture.NO_OVERLAY);
+            try (frame) {
+                hidden = post(new RenderLivingEvent.Specials.Pre<>(living, livingRenderer(entity, living), at[0], at[1], at[2]), "living specials");
+            } finally {
+                RenderContext.end();
+            }
+        }
+        if (hidden) e.setCanRender(net.minecraftforge.common.util.TriState.FALSE);
+        else specialsOpen = entity;
+    }
+
     private static void onLivingPost(net.minecraftforge.client.event.RenderLivingEvent.Post<?, ?> e) {
+        boolean specials = specialsOpen == e.getEntity() && wants(RenderLivingEvent.Specials.Post.class);
+        specialsOpen = null;
         if (!LIVING_POSE_PUSHED.isEmpty() && Boolean.TRUE.equals(LIVING_POSE_PUSHED.pop())) {
             e.getPoseStack().popPose();
         }
-        if (!wants(RenderLivingEvent.Post.class) && !wants(RenderLivingEvent.Specials.Post.class)) return;
+        if (!specials && !wants(RenderLivingEvent.Post.class)) return;
         if (!(EntityBridge1122.wrap(e.getEntity()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase living)) return;
         float partial = e.getPartialTick();
-        double[] at = relative(e.getEntity(), partial);
-        RenderContext.beginWorld(atCamera(e.getPoseStack(), at), e.getMultiBufferSource(), e.getPackedLight(), OverlayTexture.NO_OVERLAY);
-        try {
+        var frame = EntityFrame.open(e.getPoseStack(), e.getEntity(), partial);
+        double[] at = frame.at();
+        RenderContext.beginWorld(frame.pose(), e.getMultiBufferSource(), e.getPackedLight(), OverlayTexture.NO_OVERLAY);
+        try (frame) {
             var renderer = livingRenderer(e.getEntity(), living);
-            if (wants(RenderLivingEvent.Specials.Post.class)) post(new RenderLivingEvent.Specials.Post<>(living, renderer, at[0], at[1], at[2]), "living specials");
+            if (specials) post(new RenderLivingEvent.Specials.Post<>(living, renderer, at[0], at[1], at[2]), "living specials");
             post(new RenderLivingEvent.Post<>(living, renderer, partial, at[0], at[1], at[2]), "living render");
         } finally {
             RenderContext.end();
@@ -628,16 +850,30 @@ public final class ClientEvents1122 {
     }
 
     private static void onPlayerPre(net.minecraftforge.client.event.RenderPlayerEvent.Pre e) {
-        if (!wants(RenderPlayerEvent.Pre.class) && !wants(RenderPlayerEvent.Specials.Pre.class)) return;
+        if (!wants(RenderPlayerEvent.Pre.class) && !wants(RenderPlayerEvent.Specials.Pre.class)) {
+            // the legacy model keeps what a Post handler hid for the next player drawn (a mask that covers the head)
+            if ((wants(RenderPlayerEvent.Post.class) || wants(RenderPlayerEvent.Specials.Post.class)) && playerRenderer(e.getEntity()) instanceof
+                    legacyconnector.v1_12_2.net.minecraft.client.renderer.entity.RenderPlayer kept && kept.getMainModel() instanceof legacyconnector.v1_12_2.net.minecraft.client.model.ModelBiped biped) {
+                hideParts(biped, e.getRenderer().getModel());
+            }
+            return;
+        }
         if (!(EntityBridge1122.wrap(e.getEntity()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player)) return;
         float partial = e.getPartialTick();
-        double[] at = relative(e.getEntity(), partial);
         var renderer = playerRenderer(e.getEntity());
-        RenderContext.beginWorld(atCamera(e.getPoseStack(), at), e.getMultiBufferSource(), e.getPackedLight(), OverlayTexture.NO_OVERLAY);
-        try {
-            if (post(new RenderPlayerEvent.Pre(player, renderer, partial, at[0], at[1], at[2]), "player render")) {
+        if (renderer != null) org.kylebeep.legacyconnector.core.client.LegacyShadows.remember(renderer, renderer.mcc$shadowSize());
+        var frame = EntityFrame.open(e.getPoseStack(), e.getEntity(), partial);
+        double[] at = frame.at();
+        RenderContext.beginWorld(frame.pose(), e.getMultiBufferSource(), e.getPackedLight(), OverlayTexture.NO_OVERLAY);
+        try (frame) {
+            boolean canceled = post(new RenderPlayerEvent.Pre(player, renderer, partial, at[0], at[1], at[2]), "player render");
+            if (renderer != null) org.kylebeep.legacyconnector.core.client.LegacyShadows.forward(e.getRenderer(), renderer, renderer.mcc$shadowSize());
+            if (canceled) {
                 e.setCanceled(true);
                 return;
+            }
+            if (renderer != null && renderer.getMainModel() instanceof legacyconnector.v1_12_2.net.minecraft.client.model.ModelBiped biped) {
+                hideParts(biped, e.getRenderer().getModel());
             }
             if (wants(RenderPlayerEvent.Specials.Pre.class)) post(new RenderPlayerEvent.Specials.Pre(player, renderer, partial), "player specials");
         } finally {
@@ -645,14 +881,33 @@ public final class ClientEvents1122 {
         }
     }
 
+    /**
+     * Parts a {@code RenderPlayerEvent.Pre} handler hid with {@code isHidden} or by an offset out of sight. ({@code showModel} does not count: 1.12.2's
+     * RenderPlayer set it for every part after the event.)
+     */
+    private static void hideParts(legacyconnector.v1_12_2.net.minecraft.client.model.ModelBiped legacy, net.minecraft.client.model.PlayerModel<?> model) {
+        if (gone(legacy.bipedHead)) model.head.visible = false;
+        if (gone(legacy.bipedHeadwear)) model.hat.visible = false;
+        if (gone(legacy.bipedBody)) model.body.visible = model.jacket.visible = false;
+        if (gone(legacy.bipedRightArm)) model.rightArm.visible = model.rightSleeve.visible = false;
+        if (gone(legacy.bipedLeftArm)) model.leftArm.visible = model.leftSleeve.visible = false;
+        if (gone(legacy.bipedRightLeg)) model.rightLeg.visible = model.rightPants.visible = false;
+        if (gone(legacy.bipedLeftLeg)) model.leftLeg.visible = model.leftPants.visible = false;
+    }
+
+    private static boolean gone(legacyconnector.v1_12_2.net.minecraft.client.model.ModelRenderer part) {
+        return part != null && (part.isHidden || org.kylebeep.legacyconnector.client.LegacyArmorPose.outOfSight(part.offsetX, part.offsetY, part.offsetZ));
+    }
+
     private static void onPlayerPost(net.minecraftforge.client.event.RenderPlayerEvent.Post e) {
         if (!wants(RenderPlayerEvent.Post.class) && !wants(RenderPlayerEvent.Specials.Post.class)) return;
         if (!(EntityBridge1122.wrap(e.getEntity()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player)) return;
         float partial = e.getPartialTick();
-        double[] at = relative(e.getEntity(), partial);
         var renderer = playerRenderer(e.getEntity());
-        RenderContext.beginWorld(atCamera(e.getPoseStack(), at), e.getMultiBufferSource(), e.getPackedLight(), OverlayTexture.NO_OVERLAY);
-        try {
+        var frame = EntityFrame.open(e.getPoseStack(), e.getEntity(), partial);
+        double[] at = frame.at();
+        RenderContext.beginWorld(frame.pose(), e.getMultiBufferSource(), e.getPackedLight(), OverlayTexture.NO_OVERLAY);
+        try (frame) {
             if (wants(RenderPlayerEvent.Specials.Post.class)) post(new RenderPlayerEvent.Specials.Post(player, renderer, partial), "player specials");
             post(new RenderPlayerEvent.Post(player, renderer, partial, at[0], at[1], at[2]), "player render");
         } finally {
@@ -726,6 +981,12 @@ public final class ClientEvents1122 {
     private static legacyconnector.v1_12_2.net.minecraft.client.renderer.entity.RenderItemFrame itemFrameRenderer;
 
     private static void onItemInFrame(net.minecraftforge.client.event.RenderItemInFrameEvent e) {
+        boolean map = MapDrawing1122.turnFrame(e);
+        postItemInFrame(e);
+        if (map && !e.isCanceled()) MapDrawing1122.inFrame(e);
+    }
+
+    private static void postItemInFrame(net.minecraftforge.client.event.RenderItemInFrameEvent e) {
         if (!wants(legacyconnector.v1_12_2.net.minecraftforge.client.event.RenderItemInFrameEvent.class)) return;
         if (!(EntityBridge1122.wrap(e.getItemFrameEntity()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItemFrame frame)) return;
         if (itemFrameRenderer == null) itemFrameRenderer = new legacyconnector.v1_12_2.net.minecraft.client.renderer.entity.RenderItemFrame(legacyMc().getRenderManager(),
@@ -776,7 +1037,7 @@ public final class ClientEvents1122 {
     }
 
     /**
-     * 1.12's setupFog: FogDensity first (cancelled, the density makes exponential fog, drawn as linear fog reaching as far), then
+     * 1.12's setupFog: FogDensity first (cancelled, the density makes exponential fog), then
      * RenderFogEvent, whose handlers set the fog with GL fog calls (captured by {@link LegacyFog}).
      */
     private static void onFog(net.minecraftforge.client.event.ViewportEvent.RenderFog e) {
@@ -791,8 +1052,7 @@ public final class ClientEvents1122 {
             if (density) {
                 var event = new EntityViewRenderEvent.FogDensity(entityRenderer(), entity, state, e.getPartialTick(), 0.1F);
                 if (post(event, "fog density")) {
-                    e.setNearPlaneDistance(0.0F);
-                    e.setFarPlaneDistance(Math.min(e.getFarPlaneDistance(), LegacyFog.expEnd(event.getDensity())));
+                    LegacyFog.setExp(e, event.getDensity());
                     e.setCanceled(true);
                     return;
                 }
@@ -809,8 +1069,7 @@ public final class ClientEvents1122 {
                 e.setFarPlaneDistance(LegacyFog.end);
                 changed = true;
             } else if (!Float.isNaN(LegacyFog.density) && (LegacyFog.mode == LegacyFog.GL_EXP || LegacyFog.mode == LegacyFog.GL_EXP2)) {
-                e.setNearPlaneDistance(0.0F);
-                e.setFarPlaneDistance(Math.min(e.getFarPlaneDistance(), LegacyFog.expEnd(LegacyFog.density)));
+                LegacyFog.setExp(e, LegacyFog.density);
                 changed = true;
             }
             if (changed) e.setCanceled(true);
@@ -848,9 +1107,10 @@ public final class ClientEvents1122 {
         if (entity == null) return;
         var legacy = new EntityViewRenderEvent.CameraSetup(entityRenderer(), entity, stateAt(e.getCamera()), e.getPartialTick(), e.getYaw(), e.getPitch(), e.getRoll());
         post(legacy, "camera setup");
-        e.setYaw(legacy.getYaw());
-        e.setPitch(legacy.getPitch());
-        e.setRoll(legacy.getRoll());
+        // an angle that is no number would turn the whole picture black and never let the frustum search end (client/CameraWatch)
+        if (Float.isFinite(legacy.getYaw())) e.setYaw(legacy.getYaw());
+        if (Float.isFinite(legacy.getPitch())) e.setPitch(legacy.getPitch());
+        if (Float.isFinite(legacy.getRoll())) e.setRoll(legacy.getRoll());
     }
 
     private static void onFov(net.minecraftforge.client.event.ViewportEvent.ComputeFov e) {
@@ -859,7 +1119,7 @@ public final class ClientEvents1122 {
         if (entity == null) return;
         var legacy = new EntityViewRenderEvent.FOVModifier(entityRenderer(), entity, stateAt(e.getCamera()), e.getPartialTick(), (float) e.getFOV());
         post(legacy, "field of view");
-        e.setFOV(legacy.getFOV());
+        if (Float.isFinite(legacy.getFOV())) e.setFOV(legacy.getFOV());
     }
 
     // ---------------------------------------------------------------- tooltips, input, screenshots
@@ -867,10 +1127,8 @@ public final class ClientEvents1122 {
     /** The tooltip's lines as 1.12 formatted strings. */
     private static List<String> tooltipLines(net.minecraft.world.item.ItemStack stack) {
         List<String> out = new ArrayList<>();
-        Minecraft mc = Minecraft.getInstance();
         try {
-            var flag = mc.options.advancedItemTooltips ? net.minecraft.world.item.TooltipFlag.Default.ADVANCED : net.minecraft.world.item.TooltipFlag.Default.NORMAL;
-            for (var line : stack.getTooltipLines(mc.player, flag)) out.add(ClientGui1122.legacyText(line));
+            out.addAll(ClientGui1122.tooltipLines(stack));
         } catch (RuntimeException | LinkageError e) {
             // a tooltip that fails to build has no lines here
         }
@@ -879,8 +1137,9 @@ public final class ClientEvents1122 {
 
     private static void onTooltip(net.minecraftforge.client.event.RenderTooltipEvent.Pre e) {
         if (!wants(RenderTooltipEvent.Pre.class) || e.getItemStack().isEmpty()) return;
+        var font = e.getFont() instanceof LegacyFont1122 own ? own.legacy() : legacyconnector.v1_12_2.net.minecraft.client.gui.FontRenderer.mcc$INSTANCE;
         var legacy = new RenderTooltipEvent.Pre(Stacks1122.view(e.getItemStack()), tooltipLines(e.getItemStack()), e.getX(), e.getY(), e.getScreenWidth(),
-                e.getScreenHeight(), -1, legacyconnector.v1_12_2.net.minecraft.client.gui.FontRenderer.mcc$INSTANCE);
+                e.getScreenHeight(), -1, font);
         RenderContext.beginGui(e.getGraphics());
         try {
             if (post(legacy, "tooltip")) {
@@ -892,6 +1151,10 @@ public final class ClientEvents1122 {
         }
         e.setX(legacy.getX());
         e.setY(legacy.getY());
+        if (legacy.getFontRenderer() != null && legacy.getFontRenderer() != font) {
+            var chosen = LegacyFont1122.of(legacy.getFontRenderer());
+            e.setFont(chosen != null ? chosen : net.minecraft.client.Minecraft.getInstance().font);
+        }
     }
 
     private static void onTooltipColor(net.minecraftforge.client.event.RenderTooltipEvent.Color e) {
@@ -952,6 +1215,8 @@ public final class ClientEvents1122 {
     // ---------------------------------------------------------------- music
 
     private static boolean musicFailed;
+
+    private static boolean providerMusicFailed;
 
     private static legacyconnector.v1_12_2.net.minecraft.client.audio.MusicTicker replacedMusic() {
         return musicFailed || !Client1122.present() ? null : legacyMc().mcc$replacedMusicTicker();

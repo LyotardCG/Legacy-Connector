@@ -14,7 +14,7 @@ import legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 
 /** 1.12.2 cobweb: slows entities inside it to a crawl, no collision, drops string. */
-public class BlockWeb extends Block {
+public class BlockWeb extends Block implements legacyconnector.v1_12_2.net.minecraftforge.common.IShearable {
     public BlockWeb() {
         super(Material.WEB);
         setCreativeTab(legacyconnector.v1_12_2.net.minecraft.creativetab.CreativeTabs.DECORATIONS);
@@ -43,6 +43,16 @@ public class BlockWeb extends Block {
     @Override
     public Item getItemDropped(IBlockState state, Random rand, int fortune) {
         return legacyconnector.v1_12_2.net.minecraft.init.Items.STRING;
+    }
+
+    @Override
+    public boolean isShearable(legacyconnector.v1_12_2.net.minecraft.item.ItemStack item, IBlockAccess world, BlockPos pos) {
+        return true;
+    }
+
+    @Override
+    public java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> onSheared(legacyconnector.v1_12_2.net.minecraft.item.ItemStack item, IBlockAccess world, BlockPos pos, int fortune) {
+        return com.google.common.collect.Lists.newArrayList(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(Item.getItemFromBlock(this)));
     }
 
     @Override

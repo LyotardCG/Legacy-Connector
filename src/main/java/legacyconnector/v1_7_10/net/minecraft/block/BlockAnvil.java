@@ -55,7 +55,7 @@ public class BlockAnvil extends BlockFalling {
     public void registerBlockIcons(legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.IIconRegister register) {
         blockIcon = register.registerIcon("anvil_base");
         anvilIcons = new IIcon[anvilIconNames.length];
-        for (int i = 0; i < anvilIcons.length; ++i) anvilIcons[i] = register.registerIcon(getTextureName() + "_" + anvilIconNames[i]);
+        for (int i = 0; i < anvilIcons.length; ++i) anvilIcons[i] = register.registerIcon(anvilIconNames[i]);
     }
 
     @Override

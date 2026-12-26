@@ -217,6 +217,26 @@ public final class IdRegistry {
         return id;
     }
 
+    private final java.util.function.IntPredicate[] kept = new java.util.function.IntPredicate[Kind.values().length];
+
+    /** Ids the automatic search leaves alone (an open world's numbers); a request for one is still granted. */
+    synchronized void keep(Kind kind, java.util.function.IntPredicate ids) {
+        kept[kind.ordinal()] = ids;
+    }
+
+    /** The same table again, on its own from here on; {@link #keep} is not taken over. */
+    synchronized IdRegistry copy() {
+        IdRegistry out = new IdRegistry().logTo(log);
+        for (Kind k : Kind.values()) {
+            Table from = tables[k.ordinal()], to = out.tables[k.ordinal()];
+            System.arraycopy(from.slots, 0, to.slots, 0, k.size);
+            System.arraycopy(from.owner, 0, to.owner, 0, k.size);
+            to.ids.putAll(from.ids);
+            to.count = from.count;
+        }
+        return out;
+    }
+
     private boolean isFree(Table t, int id) {
         if (t.slots[id] != null) return false;
         // an id below 4096 is one slot shared by a block and its ItemBlock
@@ -227,7 +247,7 @@ public final class IdRegistry {
 
     private int freeId(Table t) {
         for (int id = t.kind.size - 1; id >= t.kind.firstModdedId; id--) {
-            if (isFree(t, id)) return id;
+            if (isFree(t, id) && (kept[t.kind.ordinal()] == null || !kept[t.kind.ordinal()].test(id))) return id;
         }
         return -1;
     }

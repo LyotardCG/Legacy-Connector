@@ -32,11 +32,21 @@ public final class TileEntityBridge1122 {
         BY_CLASS.putIfAbsent(cls, name);
     }
 
+    /** The ids of the layer's own view classes, which stand for block entities 1.12.2 did not have. */
+    static final String VIEW = "legacyconnector:view_";
     private static final Map<Class<?>, String> BY_CLASS = new HashMap<>();
 
     /** The registered name of a tile entity class (as it was registered, e.g. "modid:machine"), or null. */
     public static synchronized String nameOf(Class<?> cls) {
-        return BY_CLASS.get(cls);
+        String name = BY_CLASS.get(cls);
+        // TileEntity.getKey(te.getClass()): never null for a tile entity found in a world
+        return name != null || cls == null || !cls.getName().startsWith("org.kylebeep.legacyconnector.") ? name
+                : VIEW + cls.getSimpleName().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** The registered classes with their names, as they are now. */
+    public static synchronized Map<Class<?>, String> names() {
+        return new HashMap<>(BY_CLASS);
     }
 
     public static synchronized Class<? extends TileEntity> classOf(String name) {

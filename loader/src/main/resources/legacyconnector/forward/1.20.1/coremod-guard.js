@@ -2,7 +2,8 @@
 // ---- Legacy Connector: guard for a Forge 1.20.1 coremod patch on 1.21.1 code (appended to the converted script) ----
 // A patch that loads a local by its slot number (new VarInsnNode(ALOAD, 2)) and hands it to its own hook was written against the 1.20.1 method; in
 // 1.21.1 the same slot often holds a different type (ItemStack NBT became data components) and the patched game class fails verification, which stops
-// the game before any mod loads. Such a patch is undone here and logged; every other patch runs as written.
+// the game before any mod loads. A patch that wants the tag of a stack, where the slot now holds a component of that stack,
+// gets the tag from the stack; any other such patch is undone here and logged; every other patch runs as written.
 // A patch that inserts a call to a mod's own hook names the hook's 1.20.1 parameter types; where the layer gave a 1.20.1 game class a stand-in in
 // translated code (Enchantment is LegacyEnchantment there), the translated hook takes the stand-in. Handed a stand-in value (the patched class is
 // translated code), the call takes the stand-in too; handed anything else (a 1.21.1 game class), the call cannot link and the patch is undone.
@@ -12,6 +13,7 @@ var lcSubtypeTable = __LC_SUBTYPES__;
     var LC_Op = Java.type('org.objectweb.asm.Opcodes');
     var LC_Type = Java.type('org.objectweb.asm.Type');
     var LC_MethodNode = Java.type('org.objectweb.asm.tree.MethodNode');
+    var LC_Call = Java.type('org.objectweb.asm.tree.MethodInsnNode');
     var LC_Identity = Java.type('java.util.IdentityHashMap');
     var LC_ArrayList = Java.type('java.util.ArrayList');
     var LC_SUBTYPES = lcSubtypeTable;
@@ -112,6 +114,27 @@ var lcSubtypeTable = __LC_SUBTYPES__;
         return found;
     }
 
+    // what 1.20.1 read from a stack's tag, 1.21.1 reads as a data component: the parameter slot of the one stack whose component every store of the
+    // slot holds (slot = (Type) stack.get(DataComponents.X)), or -1. The tag the 1.20.1 method kept in the slot is that stack's.
+    function componentStack(m, owner, slot, old) {
+        var params = (LC_Type.getArgumentsAndReturnSizes(m.desc) >> 2) - ((m.access & LC_Op.ACC_STATIC) != 0 ? 1 : 0), found = -1;
+        for (var i = m.instructions.getFirst(); i != null; i = i.getNext()) {
+            if (!old.containsKey(i) || i.getOpcode() != LC_Op.ASTORE || i['var'] != slot) continue;
+            var cast = realBack(i.getPrevious());
+            var get = cast == null || cast.getOpcode() != LC_Op.CHECKCAST ? null : realBack(cast.getPrevious());
+            if (get == null || !isInvoke(get.getOpcode()) || get.owner != 'net/minecraft/world/item/ItemStack' || get.name != 'get') return -1;
+            var type = realBack(get.getPrevious());
+            var ld = type == null || type.getOpcode() != LC_Op.GETSTATIC ? null : realBack(type.getPrevious());
+            if (ld == null || ld.getOpcode() != LC_Op.ALOAD || ld['var'] >= params || slotType(m, owner, ld['var'], old) != 'net/minecraft/world/item/ItemStack') return -1;
+            if (found >= 0 && found != ld['var']) return -1;
+            found = ld['var'];
+        }
+        if (found < 0) return -1;
+        // the parameter still holds that stack where the patch runs
+        for (var i = m.instructions.getFirst(); i != null; i = i.getNext()) if (i.getOpcode() == LC_Op.ASTORE && i['var'] == found) return -1;
+        return found;
+    }
+
     function misfit(m, owner, old, name) {
         for (var i = m.instructions.getFirst(); i != null; i = i.getNext()) {
             if (old.containsKey(i) || i.getOpcode() != LC_Op.ALOAD) continue;
@@ -124,6 +147,14 @@ var lcSubtypeTable = __LC_SUBTYPES__;
             if (to >= 0) {
                 note(name, 'local ' + i['var'] + ' of ' + owner + '.' + m.name + ' is a ' + have + ' on 1.21.1; the ' + want + ' the patch passes is local ' + to + ' there, which it now loads');
                 i['var'] = to;
+                continue;
+            }
+            var stack = want == 'net/minecraft/nbt/CompoundTag' ? componentStack(m, owner, i['var'], old) : -1;
+            if (stack >= 0) {
+                note(name, 'local ' + i['var'] + ' of ' + owner + '.' + m.name + ' is a ' + have + ' read from the stack in local ' + stack + '; the patch gets that stack\'s tag');
+                i['var'] = stack;
+                m.instructions.insert(i, new LC_Call(LC_Op.INVOKESTATIC, 'org/kylebeep/legacyconnector/v1_20_1/migrate/ItemStackNbt', 'getTag',
+                        '(Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/nbt/CompoundTag;', false));
                 continue;
             }
             return 'local ' + i['var'] + ' of ' + owner + '.' + m.name + ' is a ' + have + ' on 1.21.1, the patch passes it as ' + want;

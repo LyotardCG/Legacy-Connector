@@ -36,10 +36,10 @@ versionRange = "${minecraft_version_range}"
 ordering = "NONE"
 side = "BOTH"
 
-# Legacy biomes are placed as a TerraBlender overworld region.
+# When installed, legacy biomes are placed as its regions; without it Legacy Connector places them itself (OwnBiomePlacement).
 [[dependencies."${mod_id}"]]
 modId = "terrablender"
-type = "required"
+type = "optional"
 versionRange = "[4.0,)"
 ordering = "NONE"
 side = "BOTH"
@@ -49,5 +49,14 @@ side = "BOTH"
 modId = "pehkui"
 type = "optional"
 versionRange = "[3.8,)"
+ordering = "NONE"
+side = "BOTH"
+
+# Extras before 0.2.0 were built against the package names of before nightly 712 and stop the start with a missing class; this names the reason.
+[[dependencies."${mod_id}"]]
+modId = "legacyconnector_extras"
+type = "incompatible"
+reason = "Legacy Connector Extras 0.2.0 or newer is needed"
+versionRange = "(,0.2.0)"
 ordering = "NONE"
 side = "BOTH"

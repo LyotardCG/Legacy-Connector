@@ -73,4 +73,21 @@ class Forge33DifferencesTest {
         RuntimeException e = assertThrows(RuntimeException.class, () -> MinecraftForge.registerAchievementPage(new AchievementPage("Forge33Test")));
         assertEquals("Duplicate achievement page name \"Forge33Test\"!", e.getMessage());
     }
+
+    static class EmptyChunkData {
+        public void onChunkSaveData(Object world, Object chunk, Object data) {}
+
+        public void onChunkLoadData(Object world, Object chunk, Object data) {
+            data.hashCode();
+        }
+    }
+
+    static class Inherits extends EmptyChunkData {}
+
+    /** The modern chunk save event is listened to only for a handler that writes something. */
+    @org.junit.jupiter.api.Test
+    void anEmptyChunkDataMethodIsRecognised() {
+        org.junit.jupiter.api.Assertions.assertFalse(ForgeEvents.hasBody(Inherits.class, "onChunkSaveData"));
+        org.junit.jupiter.api.Assertions.assertTrue(ForgeEvents.hasBody(Inherits.class, "onChunkLoadData"));
+    }
 }

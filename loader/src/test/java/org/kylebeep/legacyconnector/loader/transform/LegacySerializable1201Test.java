@@ -35,4 +35,33 @@ class LegacySerializable1201Test {
         assertFalse(iface.interfaces.contains(LEGACY));
         assertEquals(0, Forge1201Transformer.addLegacySerializable(List.of(handler), h), "added once");
     }
+
+    /** A library's interface that extended Forge's in 1.20.1 and extends NeoForge's now: the mod's methods without a provider are the ones it saves with. */
+    @Test
+    void implementerOfANativeLibrarysSerializableTypeGetsItToo(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws java.io.IOException {
+        java.nio.file.Path jar = dir.resolve("lib.jar");
+        try (var z = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(jar))) {
+            for (String[] c : new String[][] {{"lib/CastData", "net/neoforged/neoforge/common/util/INBTSerializable"}, {"lib/Plain", "java/lang/Runnable"}}) {
+                var w = new org.objectweb.asm.ClassWriter(0);
+                w.visit(Opcodes.V21, Opcodes.ACC_PUBLIC | Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT, c[0], null, "java/lang/Object", new String[] {c[1]});
+                w.visitEnd();
+                z.putNextEntry(new java.util.zip.ZipEntry(c[0] + ".class"));
+                z.write(w.toByteArray());
+            }
+            z.closeEntry();
+        }
+        NativeClasses1201.setJars(List.of(jar));
+        try {
+            ClassNode data = node("mod/SpellData", "java/lang/Object", Opcodes.ACC_PUBLIC), other = node("mod/Other", "java/lang/Object", Opcodes.ACC_PUBLIC);
+            data.interfaces.add("lib/CastData");
+            other.interfaces.add("lib/Plain");
+            Mc1201Hierarchy h = new Mc1201Hierarchy();
+            h.add(data);
+            h.add(other);
+            assertEquals(1, Forge1201Transformer.addLegacySerializable(List.of(data, other), h));
+            assertTrue(data.interfaces.contains(LEGACY));
+        } finally {
+            NativeClasses1201.setJars(List.of());
+        }
+    }
 }

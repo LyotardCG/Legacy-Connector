@@ -50,6 +50,15 @@ final class CollapsedTypeTests1201 extends ClassVisitor {
             "net/minecraftforge/client/model/data/ModelDataMap", "isModelDataMap",
             "net/minecraftforge/client/model/data/EmptyModelData", "isEmptyModelData");
 
+    private static final String SPRITE_TESTS = "org/kylebeep/legacyconnector/v1_19_2/client/MissingSprites1192";
+
+    /**
+     * Until 1.19.2 the missing texture was a sprite class of its own ({@code MissingTextureAtlasSprite extends TextureAtlasSprite}); since 1.19.3 it is an
+     * ordinary sprite and that class only makes its contents. {@code sprite instanceof MissingTextureAtlasSprite} (is this model or texture absent?) was
+     * false for every sprite, so mods drew the missing model instead of their fallback; the test asks for the sprite's name.
+     */
+    static final String MISSING_SPRITE = "net/minecraft/client/renderer/texture/MissingTextureAtlasSprite";
+
     private static final String COMPONENT_TESTS = "org/kylebeep/legacyconnector/v1_18_2/migrate/ComponentTests1182";
 
     /**
@@ -57,15 +66,27 @@ final class CollapsedTypeTests1201 extends ClassVisitor {
      * {@code as<Name>(Object)} cast in {@code ComponentTests1182}: the game's own components are plain {@code MutableComponent}s holding the
      * contents, so a test or cast of the stand-in class decides by the contents instead (a mod looking up a vanilla button by its translation key).
      */
-    static final Map<String, String> COMPONENT_TYPES = Map.of(
+    static final Map<String, String> COMPONENT_TYPES = Map.ofEntries(
             // as the pass sees them (it runs before the class map, which renames them to the stand-ins and the cast's return type with them)
-            "net/minecraft/network/chat/TranslatableComponent", "Translatable",
-            "net/minecraft/network/chat/TextComponent", "Text",
-            "net/minecraft/network/chat/KeybindComponent", "Keybind",
+            Map.entry("net/minecraft/network/chat/TranslatableComponent", "Translatable"),
+            Map.entry("net/minecraft/network/chat/TextComponent", "Text"),
+            Map.entry("net/minecraft/network/chat/KeybindComponent", "Keybind"),
+            Map.entry("net/minecraft/network/chat/ScoreComponent", "Score"),
+            Map.entry("net/minecraft/network/chat/SelectorComponent", "Selector"),
+            Map.entry("net/minecraft/network/chat/NbtComponent", "Nbt"),
+            Map.entry("net/minecraft/network/chat/NbtComponent$BlockNbtComponent", "BlockNbt"),
+            Map.entry("net/minecraft/network/chat/NbtComponent$EntityNbtComponent", "EntityNbt"),
+            Map.entry("net/minecraft/network/chat/NbtComponent$StorageNbtComponent", "StorageNbt"),
             // a jar whose names already are the stand-ins
-            "org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyTranslatableComponent1182", "Translatable",
-            "org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyTextComponent1182", "Text",
-            "org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyKeybindComponent1182", "Keybind");
+            Map.entry("org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyTranslatableComponent1182", "Translatable"),
+            Map.entry("org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyTextComponent1182", "Text"),
+            Map.entry("org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyKeybindComponent1182", "Keybind"),
+            Map.entry("org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyScoreComponent1182", "Score"),
+            Map.entry("org/kylebeep/legacyconnector/v1_18_2/migrate/LegacySelectorComponent1182", "Selector"),
+            Map.entry("org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyNbtComponent1182", "Nbt"),
+            Map.entry("org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyNbtComponent1182$Block", "BlockNbt"),
+            Map.entry("org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyNbtComponent1182$Entity", "EntityNbt"),
+            Map.entry("org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyNbtComponent1182$Storage", "StorageNbt"));
 
     /** The class as the jar names it to the layer's stand-in subclass of {@code Ingredient} its class literal names. */
     static final Map<String, String> LITERALS = Map.of(
@@ -167,6 +188,11 @@ final class CollapsedTypeTests1201 extends ClassVisitor {
                 String modelData = opcode == Opcodes.INSTANCEOF ? MODEL_DATA_TESTS.get(type) : null;
                 if (modelData != null) {
                     super.visitMethodInsn(Opcodes.INVOKESTATIC, MODEL_DATA_BOX, modelData, "(Ljava/lang/Object;)Z", false);
+                    count.incrementAndGet();
+                    return;
+                }
+                if (opcode == Opcodes.INSTANCEOF && type.equals(MISSING_SPRITE)) {
+                    super.visitMethodInsn(Opcodes.INVOKESTATIC, SPRITE_TESTS, "isMissing", "(Ljava/lang/Object;)Z", false);
                     count.incrementAndGet();
                     return;
                 }

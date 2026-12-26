@@ -100,6 +100,11 @@ final class ItemComponents1201 {
         return GENERIC_KEYS.contains(key) || VANILLA_ITEM_KEYS.contains(key);
     }
 
+    /** Whether Minecraft read this top-level key on a stack of {@code itemId}, or may have when the item is not known (null). */
+    static boolean readByMinecraft(String itemId, String key) {
+        return GENERIC_KEYS.contains(key) || VANILLA_ITEM_KEYS.contains(key) && (itemId == null || itemId.startsWith("minecraft:") || itemId.indexOf(':') < 0);
+    }
+
     // ---- the split ----------------------------------------------------------------------------------------------------------------
 
     /**
@@ -118,6 +123,7 @@ final class ItemComponents1201 {
             if (itemId == null && VANILLA_ITEM_KEYS.contains(key)) return null;
             boolean owned = GENERIC_KEYS.contains(key) || vanillaItem && VANILLA_ITEM_KEYS.contains(key);
             if (!owned) {
+                if (ModData1201.component(itemId, key, value, tag, components)) continue;
                 custom.put(key, value);
                 continue;
             }
@@ -136,6 +142,22 @@ final class ItemComponents1201 {
         }
         if (hideFlags != 0) hide(hideFlags, components);
         return new Split(components, new Compound(new LinkedHashMap<>(custom)), unmapped);
+    }
+
+    /** Tells the runtime that the custom data of a stack holds old keys of Minecraft's (runtime {@code v1_20_1.migrate.MisplacedTag1201}). */
+    static final String OLD_TAG_MARK = "legacyconnector:old_tag";
+
+    /**
+     * Marks the components of a stack that is made (a recipe result, an item a command gives) when their custom data holds the data of a placed block or an
+     * entity, which needs a type the loader cannot name: the runtime moves it when the stack is read. The mark tells it from a native mod's own data.
+     */
+    static void mark(JsonObject components) {
+        if (!components.has("minecraft:custom_data") || !components.get("minecraft:custom_data").isJsonPrimitive()) return;
+        Compound custom = Snbt1201.parseField(components.get("minecraft:custom_data"));
+        if (custom == null || custom.get("BlockEntityTag") == null && custom.get("EntityTag") == null) return;
+        LinkedHashMap<String, Tag> marked = new LinkedHashMap<>(custom.entries());
+        marked.put(OLD_TAG_MARK, new Num('b', java.math.BigDecimal.ONE));
+        components.addProperty("minecraft:custom_data", Snbt1201.write(new Compound(marked)));
     }
 
     /** The components of a stack with the mod's own keys as {@code minecraft:custom_data}, or null when the stack cannot be split without knowing its item. */

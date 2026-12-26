@@ -28,6 +28,14 @@ public final class CapabilityManager {
         mcc$markRegistered(type.getName());
     }
 
+    /** Forge 37 (1.17.1) {@code CapabilityManager.INSTANCE.register(Class)}: no storage and no factory any more; the event of Forge 38 came later. */
+    public <T> void register(Class<T> type) {
+        ensureBuiltins();
+        CAPABILITIES.computeIfAbsent(internal(type.getName()), Capability::new);
+        registered(type);
+        mcc$markRegistered(type.getName());
+    }
+
     /**
      * A type is registered: Forge 36 then filled every {@code @CapabilityInject} field (and called every annotated method) of that type, and only then
      * ({@code CapabilityInject1165}); targets that were waiting for it get it now.

@@ -385,3 +385,8 @@ fuzs/puzzleslib/api/event/v1/entity/player/ItemEntityEvents$Toss	EVENT	Lfuzs/puz
 # Jade 11 default storage providers (Jade 15: ItemStorageProvider/FluidStorageProvider.Extension; the calls on them go to JadeCompat, lib-calls.tsv)
 snownee/jade/addon/universal/ItemStorageProvider	INSTANCE	Lsnownee/jade/addon/universal/ItemStorageProvider;	-	none	JadeCompat.itemStorageDefault
 snownee/jade/addon/universal/FluidStorageProvider	INSTANCE	Lsnownee/jade/addon/universal/FluidStorageProvider;	-	none	JadeCompat.fluidStorageDefault
+# Iron's Spells 'n Spellbooks 1.21.1 (its registry fields: LibraryRegistryFields1201)
+io/redspace/ironsspellbooks/api/registry/SpellRegistry	REGISTRY	Ljava/util/function/Supplier;	-	Lnet/minecraft/core/Registry;	org/kylebeep/legacyconnector/v1_20_1/compat/ironsspells/IronsSpellsCompat.registry
+io/redspace/ironsspellbooks/api/registry/SchoolRegistry	REGISTRY	Ljava/util/function/Supplier;	-	Lnet/minecraft/core/Registry;	org/kylebeep/legacyconnector/v1_20_1/compat/ironsspells/IronsSpellsCompat.registry
+io/redspace/ironsspellbooks/registries/SoundRegistry	TRIAL_SPAWNER_SPAWN_MOB	Lnet/neoforged/neoforge/registries/DeferredHolder;	-	none	org/kylebeep/legacyconnector/v1_20_1/compat/ironsspells/IronsSpellsCompat.trialSpawnerSpawnMob
+io/redspace/ironsspellbooks/render/CinderousRarity	CINDEROUS_RARITY	Lnet/minecraft/world/item/Rarity;	-	none	org/kylebeep/legacyconnector/v1_20_1/compat/ironsspells/IronsSpellsCompat.cinderousRarity

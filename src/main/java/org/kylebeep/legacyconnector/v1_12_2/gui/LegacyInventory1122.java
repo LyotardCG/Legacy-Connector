@@ -71,6 +71,17 @@ public final class LegacyInventory1122 implements net.minecraft.world.Container 
         return inv == null || EntityBridge1122.wrap(player) instanceof EntityPlayer p && inv.isUsableByPlayer(p);
     }
 
+    /** A chest's lid, sound and number of users: 1.12.2's containers told the inventory when they were made and closed. */
+    @Override
+    public void startOpen(Player player) {
+        if (inv != null && EntityBridge1122.wrap(player) instanceof EntityPlayer p) inv.openInventory(p);
+    }
+
+    @Override
+    public void stopOpen(Player player) {
+        if (inv != null && EntityBridge1122.wrap(player) instanceof EntityPlayer p) inv.closeInventory(p);
+    }
+
     @Override
     public boolean canPlaceItem(int slot, net.minecraft.world.item.ItemStack stack) {
         return inv != null && inv.isItemValidForSlot(slot, Stacks1122.fromModern(stack));

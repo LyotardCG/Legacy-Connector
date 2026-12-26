@@ -33,6 +33,28 @@ public abstract class EntitySpellcasterIllager extends AbstractIllager {
         dataManager.register(SPELL, (byte) 0);
     }
 
+    @Override
+    protected void updateAITasks() {
+        super.updateAITasks();
+        if (spellTicks > 0) --spellTicks;
+    }
+
+    /** The coloured swirls at both hands while casting (a modern illager draws its own). */
+    @Override
+    public void onUpdate() {
+        super.onUpdate();
+        var world = mcc$get$world(this);
+        if (!mcc$hosted() || world == null || !world.isRemote || !isSpellcasting()) return;
+        double[] colour = getSpellType().particleSpeed;
+        float angle = mcc$get$renderYawOffset(this) * 0.017453292F
+                + legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.cos(mcc$get$ticksExisted(this) * 0.6662F) * 0.25F;
+        float x = legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.cos(angle), z = legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.sin(angle);
+        for (int side = 1; side >= -1; side -= 2) {
+            world.spawnParticle(legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.SPELL_MOB, mcc$get$posX(this) + side * (double) x * 0.6D, mcc$get$posY(this) + 1.8D,
+                    mcc$get$posZ(this) + side * (double) z * 0.6D, colour[0], colour[1], colour[2]);
+        }
+    }
+
     public boolean isSpellcasting() {
         if (mcc$illager() instanceof net.minecraft.world.entity.monster.SpellcasterIllager s) return s.isCastingSpell();
         Byte b = dataManager.get(SPELL);
@@ -171,13 +193,13 @@ public abstract class EntitySpellcasterIllager extends AbstractIllager {
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound tag) {
+    public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         tag.setInteger("SpellTicks", spellTicks);
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
+    public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
         spellTicks = tag.getInteger("SpellTicks");
     }

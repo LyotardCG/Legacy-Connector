@@ -46,6 +46,17 @@ public final class LegacyRecipes {
     }
 
     /**
+     * Crafting recipes that go behind vanilla's with the same grid (a legacy mod's recipe keeps its place towards other mods' recipes; a modern mod's goes
+     * last of all): the grid then makes the other recipe's item, and when
+     * no other recipe makes the first one's item it is crafted from the other item, in the ratio of the two recipes. {@code recipes} is asked with the
+     * recipe's id on every data pack load, for the recipes of every mod (Forge 1.20.1 mods too). A recipe that shares its grid with none stays as it
+     * is. Does nothing while the player has {@code recipes.sameGrid = false}. API 0.5.
+     */
+    public static void vanillaFirst(java.util.function.Predicate<ResourceLocation> recipes) {
+        if (recipes != null) org.kylebeep.legacyconnector.core.recipe.SameGridRecipes.putLast(recipes);
+    }
+
+    /**
      * Code run around the layer's one-time listing of legacy recipe handlers (NEI handlers shown in JEI/EMI while the game loads): {@code scope}
      * is called before each handler is listed and the returned {@code AutoCloseable} (null: nothing to undo) closed right after. For handlers
      * that show a recipe only when the player has unlocked it, which NEI asked on every lookup and the listing asks once, before anything is

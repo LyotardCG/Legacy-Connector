@@ -75,6 +75,7 @@ F	net/minecraft/client/renderer/tileentity/TileEntityRenderer	entityLivingPlayer
 F	net/minecraft/client/renderer/tileentity/TileEntitySpecialRenderer	tileEntityRenderer	field_147501_a
 M	net/minecraft/server/management/ServerConfigurationManager	getPlayerForUsername	(Ljava/lang/String;)Lnet/minecraft/entity/player/EntityPlayerMP;	getPlayerByUsername
 G	net/minecraft/client/Minecraft	sndManager	Lnet/minecraft/client/audio/SoundManager;	static	legacyconnector/v1_6_4/forward/Forward164	sndManager	(Lnet/minecraft/client/Minecraft;)Lnet/minecraft/client/audio/SoundManager;
+S	net/minecraft/client/Minecraft	sndManager	Lnet/minecraft/client/audio/SoundManager;	legacyconnector/v1_6_4/forward/Forward164	setSndManager	(Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/audio/SoundManager;)V
 G	net/minecraft/client/settings/GameSettings	soundVolume	F	static	legacyconnector/v1_6_4/forward/Forward164	soundVolume	(Lnet/minecraft/client/settings/GameSettings;)F
 G	net/minecraft/client/settings/GameSettings	renderDistance	I	static	legacyconnector/v1_6_4/forward/Forward164	renderDistance	(Lnet/minecraft/client/settings/GameSettings;)I
 R	net/minecraft/client/audio/SoundManager	playSoundFX	(Ljava/lang/String;FF)V	static	legacyconnector/v1_6_4/forward/Forward164	playSoundFX	(Lnet/minecraft/client/audio/SoundManager;Ljava/lang/String;FF)V
@@ -208,6 +209,9 @@ M	net/minecraft/client/gui/GuiButton	func_82252_a	()Z	isMouseOver
 F	net/minecraft/entity/projectile/EntityFishHook	bobber	caughtEntity
 M	net/minecraft/entity/projectile/EntityFishHook	catchFish	()I	handleHookRetraction
 G	net/minecraft/entity/projectile/EntityFishHook	inTile	I	static	legacyconnector/v1_6_4/forward/Forward164	fishHookInTile	(Lnet/minecraft/entity/projectile/EntityFishHook;)I
+G	net/minecraft/entity/projectile/EntityArrow	inTile	I	static	legacyconnector/v1_6_4/forward/Forward164	arrowInTile	(Lnet/minecraft/entity/projectile/EntityArrow;)I
+S	net/minecraft/entity/projectile/EntityArrow	inTile	I	legacyconnector/v1_6_4/forward/Forward164	setArrowInTile	(Lnet/minecraft/entity/projectile/EntityArrow;I)V
+G	net/minecraft/item/ItemSeeds	blockType	I	static	legacyconnector/v1_6_4/forward/Forward164	seedsBlockType	(Lnet/minecraft/item/ItemSeeds;)I
 R	net/minecraft/tileentity/TileEntityPiston	getStoredBlockID	()I	static	legacyconnector/v1_6_4/forward/Forward164	pistonStoredBlockId	(Lnet/minecraft/tileentity/TileEntityPiston;)I
 G	net/minecraft/stats/Achievement	statName	Ljava/lang/String;	static	legacyconnector/v1_6_4/forward/Forward164	statName	(Lnet/minecraft/stats/StatBase;)Ljava/lang/String;
 S	net/minecraft/world/World	difficultySetting	I	legacyconnector/v1_6_4/forward/Forward164	setDifficultySetting	(Lnet/minecraft/world/World;I)V
@@ -215,6 +219,8 @@ F	net/minecraft/entity/EntityHanging	xPosition	field_146063_b
 F	net/minecraft/entity/EntityHanging	yPosition	field_146064_c
 F	net/minecraft/entity/EntityHanging	zPosition	field_146062_d
 F	net/minecraft/client/gui/inventory/GuiContainer	field_94076_q	dragSplitting
+# the slots a held stack is dragged over (a set made with the screen); 1.7.10 gave it a new id
+F	net/minecraft/client/gui/inventory/GuiContainer	field_94077_p	dragSplittingSlots
 M	net/minecraft/client/renderer/RenderBlocks	renderBlockFluids	(Lnet/minecraft/block/Block;III)Z	renderBlockLiquid
 M	net/minecraft/tileentity/TileEntityPiston	getProgress	(F)F	func_145860_a
 M	net/minecraft/tileentity/TileEntityPiston	getOffsetX	(F)F	func_145865_b
@@ -253,6 +259,11 @@ S	net/minecraft/client/settings/GameSettings	chatVisibility	I	legacyconnector/v1
 # NetServerHandler took the 1.6.4 connection interface; EntityPlayerMP took the world and the name (also 1.5.2 and 1.4.7)
 C	net/minecraft/network/NetHandlerPlayServer	(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/network/INetworkManager;Lnet/minecraft/entity/player/EntityPlayerMP;)V	(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/network/NetworkManager;Lnet/minecraft/entity/player/EntityPlayerMP;)V	args	0	1:legacyconnector/v1_6_4/forward/Forward164#connection#(Lnet/minecraft/network/INetworkManager;)Lnet/minecraft/network/NetworkManager;	2
 C	net/minecraft/entity/player/EntityPlayerMP	(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/world/World;Ljava/lang/String;Lnet/minecraft/server/management/ItemInWorldManager;)V	(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/world/WorldServer;Lcom/mojang/authlib/GameProfile;Lnet/minecraft/server/management/ItemInWorldManager;)V	args	0	1:legacyconnector/v1_6_4/forward/Forward164#worldServer#(Lnet/minecraft/world/World;)Lnet/minecraft/world/WorldServer;	2:legacyconnector/v1_6_4/forward/Forward164#profile#(Ljava/lang/String;)Lcom/mojang/authlib/GameProfile;	3
+# the client player also takes the statistics (the shim's constructor does not use them), the client world its difficulty as an enum and no log agent
+C	net/minecraft/client/entity/EntityClientPlayerMP	(Lnet/minecraft/client/Minecraft;Lnet/minecraft/world/World;Lnet/minecraft/util/Session;Lnet/minecraft/client/network/NetHandlerPlayClient;)V	(Lnet/minecraft/client/Minecraft;Lnet/minecraft/world/World;Lnet/minecraft/util/Session;Lnet/minecraft/client/network/NetHandlerPlayClient;Lnet/minecraft/stats/StatFileWriter;)V	args	0	1	2	3	0:legacyconnector/v1_6_4/forward/Forward164#statFileWriter#(Lnet/minecraft/client/Minecraft;)Lnet/minecraft/stats/StatFileWriter;
+C	net/minecraft/client/multiplayer/WorldClient	(Lnet/minecraft/client/network/NetHandlerPlayClient;Lnet/minecraft/world/WorldSettings;IILnet/minecraft/profiler/Profiler;Lnet/minecraft/logging/ILogAgent;)V	(Lnet/minecraft/client/network/NetHandlerPlayClient;Lnet/minecraft/world/WorldSettings;ILnet/minecraft/world/EnumDifficulty;Lnet/minecraft/profiler/Profiler;)V	args	0	1	2	3:legacyconnector/v1_6_4/forward/Forward164#difficulty#(I)Lnet/minecraft/world/EnumDifficulty;	4
+# a server world over a given provider: a constructor a coremod wrote into WorldServer, for proxies of a loaded world
+C	net/minecraft/world/WorldServer	(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/world/storage/ISaveHandler;Ljava/lang/String;Lnet/minecraft/world/WorldProvider;Lnet/minecraft/world/WorldSettings;Lnet/minecraft/profiler/Profiler;Lnet/minecraft/logging/ILogAgent;)V	(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/world/storage/ISaveHandler;Ljava/lang/String;Lnet/minecraft/world/WorldProvider;Lnet/minecraft/world/WorldSettings;Lnet/minecraft/profiler/Profiler;)V	args	0	1	2	3	4	5
 # 1.7.10 rewrote NetServerHandler as NetHandlerPlayServer: every field took a new SRG id, so none matched by id; pairs from the two versions' own code
 # (tick counter, float kick timer, keep-alive bookkeeping, server, creative item spam counter, random, pending transaction map, first-move flag)
 F	net/minecraft/network/NetServerHandler	currentTicks	networkTickCount
@@ -269,3 +280,39 @@ F	net/minecraft/network/NetServerHandler	field_72584_h	field_147366_g
 F	net/minecraft/client/gui/GuiNewChat	field_73768_d	scrollPos
 F	net/minecraft/client/gui/GuiNewChat	field_73769_e	isScrolled
 F	net/minecraft/client/gui/GuiNewChat	field_96134_d	field_146253_i
+F	net/minecraft/block/StepSound	stepSoundVolume	volume
+F	net/minecraft/block/StepSound	stepSoundPitch	frequency
+# firework star: the Explosion tag and its tooltip lines
+M	net/minecraft/item/ItemFireworkCharge	func_92108_a	(Lnet/minecraft/item/ItemStack;Ljava/lang/String;)Lnet/minecraft/nbt/NBTBase;	func_150903_a
+M	net/minecraft/item/ItemFireworkCharge	func_92107_a	(Lnet/minecraft/nbt/NBTTagCompound;Ljava/util/List;)V	func_150902_a
+# the achievement map: window size, last mouse position, the map position (last tick, now, target), its bounds, the drag state
+F	net/minecraft/client/gui/achievement/GuiAchievements	achievementsPaneWidth	field_146555_f
+F	net/minecraft/client/gui/achievement/GuiAchievements	achievementsPaneHeight	field_146557_g
+F	net/minecraft/client/gui/achievement/GuiAchievements	mouseX	field_146563_h
+F	net/minecraft/client/gui/achievement/GuiAchievements	mouseY	field_146564_i
+F	net/minecraft/client/gui/achievement/GuiAchievements	field_74117_m	field_146569_s
+F	net/minecraft/client/gui/achievement/GuiAchievements	field_74115_n	field_146568_t
+F	net/minecraft/client/gui/achievement/GuiAchievements	guiMapX	field_146567_u
+F	net/minecraft/client/gui/achievement/GuiAchievements	guiMapY	field_146566_v
+F	net/minecraft/client/gui/achievement/GuiAchievements	field_74124_q	field_146565_w
+F	net/minecraft/client/gui/achievement/GuiAchievements	field_74123_r	field_146573_x
+F	net/minecraft/client/gui/achievement/GuiAchievements	guiMapTop	field_146572_y
+F	net/minecraft/client/gui/achievement/GuiAchievements	guiMapLeft	field_146571_z
+F	net/minecraft/client/gui/achievement/GuiAchievements	guiMapBottom	field_146559_A
+F	net/minecraft/client/gui/achievement/GuiAchievements	guiMapRight	field_146560_B
+F	net/minecraft/client/gui/achievement/GuiAchievements	isMouseButtonDown	field_146554_D
+F	net/minecraft/client/gui/achievement/GuiAchievements	achievementTextures	field_146561_C
+# 0 to 1 before 1.7: 70 degrees and up to 40 more
+G	net/minecraft/client/settings/GameSettings	fovSetting	F	static	legacyconnector/v1_6_4/forward/Forward164	fovSetting	(Lnet/minecraft/client/settings/GameSettings;)F
+S	net/minecraft/client/settings/GameSettings	fovSetting	F	legacyconnector/v1_6_4/forward/Forward164	setFovSetting	(Lnet/minecraft/client/settings/GameSettings;F)V
+# the villager's own createChild had an id without an MCP name up to 1.6.4 (EntityAgeable's was func_90011_a); 1.7.10 gave both the same one
+M	net/minecraft/entity/passive/EntityVillager	func_90012_b	(Lnet/minecraft/entity/EntityAgeable;)Lnet/minecraft/entity/passive/EntityVillager;	createChild
+# names that changed between 1.6.4 and 1.7.10 and that the heuristic did not pair (stand-in report, 2026-12-23)
+F	net/minecraft/block/BlockAnvil	field_82521_b	anvilRenderSide
+F	net/minecraft/block/BlockFluid	theIcon	field_149806_a
+M	net/minecraft/block/BlockSand	onFinishFalling	(Lnet/minecraft/world/World;IIII)V	playSoundWhenFallen
+M	net/minecraft/client/gui/GuiConfirmOpenLink	func_92026_h	()V	disableSecurityWarning
+M	net/minecraft/entity/item/EntityFallingSand	setIsAnvil	(Z)V	setHurtEntities
+M	net/minecraft/tileentity/TileEntitySign	func_142010_a	(Lnet/minecraft/entity/player/EntityPlayer;)V	func_145912_a
+M	net/minecraft/tileentity/TileEntitySign	func_142009_b	()Lnet/minecraft/entity/player/EntityPlayer;	func_145911_b
+M	net/minecraft/client/renderer/entity/RenderPlayer	func_96450_a	(Lnet/minecraft/client/entity/AbstractClientPlayer;DDDLjava/lang/String;FD)V	renderOffsetLivingLabel

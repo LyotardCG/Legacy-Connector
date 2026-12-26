@@ -34,6 +34,10 @@ class PlayerApiB173Test {
         public BrokenTick(ClientPlayerEntity player){super(player);}
         @Override public boolean onLivingUpdate(){throw new IllegalStateException("fixture tick failure");}
     }
+    public static class Healer extends PlayerBase {
+        public Healer(ClientPlayerEntity player){super(player);}
+        @Override public boolean heal(int amount){return true;}
+    }
     @BeforeEach @SuppressWarnings("unchecked") void isolateRegistry()throws Exception{
         var field=PlayerApiB173.class.getDeclaredField("REGISTERED");field.setAccessible(true);
         registry=(Set<Class<?>>)field.get(null);previous=List.copyOf(registry);registry.clear();CALLS.clear();Broken.attempts=0;
@@ -49,6 +53,14 @@ class PlayerApiB173Test {
         assertEquals(List.of("first tick","second tick"),CALLS.subList(4,6));
         var other=new Player();assertNotSame(PlayerAPI.getPlayerBase(player,First.class),PlayerAPI.getPlayerBase(other,First.class));
         assertNull(PlayerApiB173.currentPlayer());
+    }
+    @Test void aDistanceQuestionCopiesNoListAndSeesLaterRegistrations(){
+        assertSame(PlayerApiB173.registered(),PlayerApiB173.registered(),"a new list for each question");
+        assertFalse(PlayerApiB173.hasAbility("heal"));
+        PlayerAPI.RegisterPlayerBase(Healer.class);
+        assertTrue(PlayerApiB173.hasAbility("heal"));
+        PlayerAPI.RegisterPlayerBase(First.class);
+        assertEquals(List.of(Healer.class,First.class),List.copyOf(PlayerApiB173.registered()));
     }
     @Test void failedBaseAndFailedTickDoNotPreventOtherOriginalCallbacks(){
         PlayerAPI.RegisterPlayerBase(Broken.class);PlayerAPI.RegisterPlayerBase(BrokenTick.class);PlayerAPI.RegisterPlayerBase(Second.class);

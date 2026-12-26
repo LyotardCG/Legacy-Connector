@@ -71,9 +71,13 @@ public class EntityMoveHelper {
         moveStrafe = that.moveStrafe;
     }
 
-    /** The 1.12 ground movement towards the wanted position (the modern move control runs it for the vanilla helper). */
+    /** The 1.12 ground movement towards the wanted position. The mob's modern move control runs it each tick; a mod may run it once more. */
     public void onUpdateMoveHelper() {
-        if (vanilla()) return;
+        if (vanilla()) {
+            Mob m = mob();
+            if (m != null) m.getMoveControl().tick();
+            return;
+        }
         var attr = entity.getEntityAttribute(SharedMonsterAttributes.MOVEMENT_SPEED);
         double base = attr == null ? 0.25D : attr.getAttributeValue();
         if (action == Action.STRAFE) {

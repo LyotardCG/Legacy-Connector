@@ -1,0 +1,4 @@
+# 1.15.2 -> 1.16.5 (forward stage A0). Columns as in forward/1.20.1/mc-overrides.tsv; the methods of mc-members.tsv that mods override.
+net/minecraft/world/entity/player/Player	canDestroy	(Lnet/minecraft/world/level/block/state/BlockState;)Z	hasCorrectToolForDrops
+net/minecraft/world/entity/Entity	doSprintParticleEffect	()V	spawnSprintParticle
+net/minecraft/world/level/Level	canMineBlockBody	(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/core/BlockPos;)Z	mayInteract

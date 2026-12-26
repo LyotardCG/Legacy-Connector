@@ -96,6 +96,11 @@ public class EventBus implements IEventExceptionHandler {
         org.slf4j.LoggerFactory.getLogger("LegacyConnector/EventBus").error("Exception caught during firing event {}", event, throwable);
     }
 
+    /** Bridge helper: a server or world tick; a handler whose mod is generating a chunk at the moment runs a little later. */
+    public void mcc$postTick(Event event) {
+        delegate.postTick(event);
+    }
+
     /** Bridge helper: runs the action once a listener of the event type exists. */
     public void mcc$whenListened(Class<? extends Event> type, Runnable action) {
         delegate.whenListened(type, action);

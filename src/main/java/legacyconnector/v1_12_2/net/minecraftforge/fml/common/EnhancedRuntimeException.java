@@ -25,6 +25,22 @@ public abstract class EnhancedRuntimeException extends RuntimeException {
 
     protected abstract void printStackTrace(WrappedPrintStream stream);
 
+    /** Log4j prints an exception by its message and frames, without {@link #printStackTrace}: when it asks, the detail is part of the message. */
+    @Override
+    public String getMessage() {
+        String message = super.getMessage();
+        StackTraceElement[] stack = Thread.currentThread().getStackTrace();
+        if (stack.length <= 2 || !stack[2].getClassName().startsWith("org.apache.logging.log4j.")) return message;
+        StringBuilder out = new StringBuilder(message == null ? "" : message).append('\n');
+        printStackTrace(new WrappedPrintStream() {
+            @Override
+            public void println(String line) {
+                out.append(line).append('\n');
+            }
+        });
+        return out.toString();
+    }
+
     @Override
     public void printStackTrace(final PrintStream s) {
         printStackTrace(new WrappedPrintStream() {

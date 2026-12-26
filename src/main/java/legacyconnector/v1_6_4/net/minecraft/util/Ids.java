@@ -6,6 +6,7 @@ import legacyconnector.v1_7_10.net.minecraft.block.Block;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemBlock;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.NumbersIdEra;
 
 /**
  * The runtime id tables of 1.6.4 mods: one {@link IdRegistry} (filled with the vanilla ids on first use, then with what mods
@@ -29,10 +30,26 @@ public final class Ids {
         Item[] items;
         /** Block ids whose ItemBlock was not there yet when the block was claimed. */
         final List<Integer> pendingItemBlocks = new ArrayList<>();
+        /** What the layer gave a number to, not a mod: blocks and items of the modern game and of other mods. */
+        final java.util.Set<Object> chosen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        /** The numbers {@link #chosen} had while no world was open. */
+        java.util.Map<Object, Integer> start;
+        /** What the open world says of them, null while there is none. */
+        World world;
+        /** The same claims while mods load, numbered as builds did before worlds kept their numbers ({@link Ids#earlier}). Done with the first world. */
+        IdRegistry earlier;
     }
+
+    /** An open world's finished tables. */
+    private record World(org.kylebeep.legacyconnector.core.numbers.WorldNumbers blocks, org.kylebeep.legacyconnector.core.numbers.WorldNumbers items) {}
+
+    /** The worlds' tables by version, replaced as a whole. */
+    private static volatile java.util.Map<String, World> worlds = java.util.Map.of();
 
     private static final java.util.Map<String, Space> SPACES = new java.util.LinkedHashMap<>();
     private static final java.util.Map<Object, String> LOADER_VERSION = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Mods hosted as another version's (1.2.5 ones run as 1.4.7 mods): their own version, keyed as {@link #LOADER_VERSION}. */
+    private static final java.util.Map<Object, String> SOURCE_VERSION = new java.util.concurrent.ConcurrentHashMap<>();
     private static volatile String phaseVersion;
     private static Space current;
     private static String currentVersion;
@@ -56,6 +73,28 @@ public final class Ids {
         return previous;
     }
 
+    /** Marks a mod hosted as another version's (a 1.2.5 mod, hosted as 1.4.7) with its own version, for {@link #sourceVersionOnStack}. */
+    public static void markSource(String source, ClassLoader modLoader, Class<?> mainClass) {
+        if (mainClass != null && mainClass.getModule().isNamed()) SOURCE_VERSION.putIfAbsent(mainClass.getModule(), source);
+        else if (modLoader != null) SOURCE_VERSION.putIfAbsent(modLoader, source);
+    }
+
+    /**
+     * {@link #modVersionOnStack}, but a mod hosted as another version's answers its own ("1.2.5" for a 1.2.5 mod): what a mod counted
+     * when it read fields by position.
+     */
+    public static String sourceVersionOnStack() {
+        if (LOADER_VERSION.isEmpty()) return null;
+        return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(frames -> frames
+                .map(f -> {
+                    Class<?> c = f.getDeclaringClass();
+                    Object key = spaceKey(c);
+                    if (key == null || !LOADER_VERSION.containsKey(key)) return null;
+                    String source = SOURCE_VERSION.get(key);
+                    return source != null ? source : LOADER_VERSION.get(key);
+                }).filter(java.util.Objects::nonNull).findFirst().orElse(null));
+    }
+
     public static void leave(String previous) {
         phaseVersion = previous;
     }
@@ -75,6 +114,13 @@ public final class Ids {
     /** The legacy version ("1.6.4", "1.5.2", "1.4.7") of the mod a class belongs to, null for any other class. */
     public static String versionOf(Class<?> cls) {
         return cls.getClassLoader() == null ? null : versionOfClass(cls);
+    }
+
+    /** Whether a class belongs to a mod for 1.5.2 or older (those of 1.2.5 and 1.3.2 are hosted as 1.4.7). */
+    public static boolean before16(Class<?> cls) {
+        if (LOADER_VERSION.isEmpty()) return false;
+        String version = versionOf(cls);
+        return "1.5.2".equals(version) || "1.4.7".equals(version);
     }
 
     /** The version of the mod a class belongs to, null for any other class (JDK frames have no class loader: the map takes no null key). */
@@ -116,6 +162,17 @@ public final class Ids {
     private static synchronized IdRegistry reg() {
         String version = versionOfCaller();
         if (current != null && version.equals(currentVersion)) return registry;
+        Space space = space(version);
+        current = space;
+        currentVersion = version;
+        registry = space.registry;
+        blocks = space.blocks;
+        items = space.items;
+        pendingItemBlocks = space.pendingItemBlocks;
+        return registry;
+    }
+
+    private static Space space(String version) {
         Space space = SPACES.computeIfAbsent(version, v -> new Space());
         if (space.registry == null) {
             IdRegistry r = IdRegistry.vanilla(new ShimResolver());
@@ -126,17 +183,267 @@ public final class Ids {
             space.blocks = b;
             space.items = it;
             space.registry = r;
+            space.earlier = r.copy().logTo(message -> {});
             // chunk generators that work on block ids (MapGenBase.recursiveGenerate with a byte[]) read the same tables
             legacyconnector.v1_7_10.net.minecraft.world.gen.MapGenBase.mcc$blockById = Ids::block;
             legacyconnector.v1_7_10.net.minecraft.world.gen.MapGenBase.mcc$idOfBlock = Ids::claimedBlockId;
         }
-        current = space;
-        currentVersion = version;
-        registry = space.registry;
-        blocks = space.blocks;
-        items = space.items;
-        pendingItemBlocks = space.pendingItemBlocks;
-        return registry;
+        return space;
+    }
+
+    // ------------------------------------------------------------------ the open world's numbers
+
+    /** The versions that have a number table of their own here. */
+    public static synchronized java.util.Set<String> versions() {
+        var out = new java.util.TreeSet<>(LOADER_VERSION.values());
+        out.addAll(SPACES.keySet());
+        return out;
+    }
+
+    /** What has a number, by number: the layer's own choices, or everything else. For the modern side, which names them. */
+    public static synchronized java.util.Map<Integer, Object> numbered(String version, IdRegistry.Kind kind, boolean chosen) {
+        Space s = space(version);
+        java.util.Map<Integer, Object> out = new java.util.TreeMap<>();
+        for (int id = 1; id < kind.size; id++) {
+            if (!s.registry.isTaken(kind, id)) continue;
+            Object o = s.registry.get(kind, id);
+            if (o != null && s.chosen.contains(o)) {
+                if (chosen) out.put(id, o);
+            } else if (!chosen) {
+                // the place of the item of a block the layer numbered goes with the block
+                if (kind == IdRegistry.Kind.ITEM && id < IdRegistry.Kind.BLOCK.size && s.registry.block(id) != null && s.chosen.contains(s.registry.block(id))) continue;
+                out.put(id, o == null ? "" : o); // a number of the old game without an object
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The numbers a build from before worlds kept them gave while mods loaded: what no mod gave one took the highest free number the moment it was first
+     * asked for, and a mod's own whose number was taken by then went elsewhere. {@code chosen}: the layer's own choices, or those of the mods' own that
+     * stand elsewhere today. What was asked for later depended on the play, or on the order of a
+     * mod's walk through the furnace list, which is another at every start.
+     */
+    public static synchronized java.util.Map<Object, Integer> earlier(String version, boolean chosen) {
+        Space s = space(version);
+        var out = new java.util.IdentityHashMap<Object, Integer>();
+        if (s.earlier == null) return out;
+        var start = started(version);
+        for (IdRegistry.Kind kind : new IdRegistry.Kind[] {IdRegistry.Kind.BLOCK, IdRegistry.Kind.ITEM}) {
+            for (int id = 1; id < kind.size; id++) {
+                Object o = s.earlier.get(kind, id);
+                if (o == null || o instanceof Block != (kind == IdRegistry.Kind.BLOCK)) continue;
+                if (start.containsKey(o)) {
+                    if (chosen) out.put(o, id);
+                    continue;
+                }
+                if (chosen) {
+                    // a block's own item stood elsewhere where another of its items had been asked for first
+                    if (o instanceof ItemBlock ib && start.containsKey(ib.mcc$block()) && s.earlier.blockId(ib.mcc$block()) != id) out.put(o, id);
+                    continue;
+                }
+                // the item of a block the layer numbered goes with the block; some of the old game's things have two places
+                if (s.registry.idOf(kind, o) < 0 || s.registry.get(kind, id) == o || o instanceof ItemBlock ib && start.containsKey(ib.mcc$block())) continue;
+                out.put(o, id);
+            }
+        }
+        return out;
+    }
+
+    /** A claim the way builds made it before worlds kept their numbers; {@code instead}: what a mod cleared the place of. */
+    private static void claimEarlier(IdRegistry.Kind kind, Object o, int requested, Object instead) {
+        IdRegistry r = current.earlier;
+        if (r == null || current.start != null || current.world != null || r.idOf(kind, o) >= 0) return;
+        if (instead != null && r.idOf(kind, instead) >= 0) r.release(kind, r.idOf(kind, instead));
+        if (kind == IdRegistry.Kind.BLOCK) r.claimBlock(o, requested, "");
+        else r.claimItem(o, requested, "");
+    }
+
+    /** False when another item of the block has its place. */
+    private static boolean claimEarlierBlocksItem(Object block, Item item) {
+        IdRegistry r = current.earlier;
+        if (r == null || current.start != null || current.world != null || block == null || r.blockId(block) <= 0) return true;
+        return r.claimBlockItem(r.blockId(block), item);
+    }
+
+    /** What the layer chose before any world was open. */
+    public static synchronized java.util.Map<Object, Integer> started(String version) {
+        Space s = space(version);
+        if (s.start != null) return new java.util.IdentityHashMap<>(s.start);
+        var out = new java.util.IdentityHashMap<Object, Integer>();
+        for (Object o : s.chosen) out.put(o, o instanceof Block ? s.registry.blockId(o) : s.registry.itemId(o));
+        return out;
+    }
+
+    /**
+     * Uses a world's numbers, or with null those from before one was open. Mods' own keep the numbers their constructors and configs say; what the layer
+     * chose moves. The tables and lists are made anew and swapped at once: another thread sees the old or the new ones. {@code shown}: what stands in
+     * the lists from the start, because a mod asked for it in this world or while it loaded; the rest joins when it is asked for.
+     */
+    public static synchronized void useWorld(String version, org.kylebeep.legacyconnector.core.numbers.WorldNumbers b,
+            org.kylebeep.legacyconnector.core.numbers.WorldNumbers i, java.util.Map<Object, Integer> shown) {
+        Space old = space(version), s = new Space();
+        s.registry = old.registry.copy();
+        s.blocks = old.blocks.clone();
+        s.items = old.items.clone();
+        s.pendingItemBlocks.addAll(old.pendingItemBlocks);
+        s.start = started(version);
+        s.earlier = old.earlier;
+        for (Object o : old.chosen) drop(s, o);
+        s.world = b == null ? null : new World(b, i);
+        if (b != null) {
+            keep(s.registry, IdRegistry.Kind.BLOCK, b);
+            keep(s.registry, IdRegistry.Kind.ITEM, i);
+        }
+        var numbers = new java.util.IdentityHashMap<Object, Integer>(b == null ? s.start : shown);
+        SPACES.put(version, s);
+        var now = new java.util.HashMap<>(worlds);
+        if (s.world == null) now.remove(version);
+        else now.put(version, s.world);
+        worlds = java.util.Map.copyOf(now);
+        current = null; // the next question takes the new tables
+        String previous = phaseVersion;
+        phaseVersion = version;
+        try {
+            // blocks first: their items share the number
+            numbers.forEach((o, n) -> {
+                if (o instanceof Block block) choose(block, n);
+            });
+            numbers.forEach((o, n) -> {
+                // a second item of a block (bark, of the block of the logs) has a number of its own, not the block's
+                if (o instanceof Item item && !(item instanceof ItemBlock ib && ib.mcc$block() != null && reg().blockId(ib.mcc$block()) == n && claimBlocksItem(item, ib))) choose(item, n);
+            });
+        } finally {
+            phaseVersion = previous;
+        }
+    }
+
+    private static void keep(IdRegistry registry, IdRegistry.Kind kind, org.kylebeep.legacyconnector.core.numbers.WorldNumbers world) {
+        var ids = new java.util.BitSet(kind.size);
+        for (int n : world.saved().numbers().values()) if (n > 0 && n < kind.size) ids.set(n);
+        registry.keep(kind, ids::get);
+    }
+
+    /** Takes a number the layer chose back. */
+    private static void drop(Space s, Object o) {
+        IdRegistry.Kind kind = o instanceof Block ? IdRegistry.Kind.BLOCK : IdRegistry.Kind.ITEM;
+        int id = s.registry.idOf(kind, o);
+        s.chosen.remove(o);
+        if (id < 0 || !s.registry.release(kind, id)) return;
+        s.items[id] = null;
+        if (kind == IdRegistry.Kind.BLOCK) {
+            s.blocks[id] = null;
+            s.pendingItemBlocks.remove((Integer) id);
+        }
+    }
+
+    /**
+     * A mod's own number goes before one the layer chose: what has it moves. It got the number first only because another mod asked for it while this
+     * one had not made its content yet.
+     */
+    private static Object[] makeRoom(int id) {
+        if (id <= 0 || id >= items.length) return null;
+        Object block = id < blocks.length ? registry.block(id) : null, o = block != null ? block : registry.item(id);
+        if (o == null || !current.chosen.contains(o)) return null;
+        drop(current, o);
+        return new Object[] {o};
+    }
+
+    private static void again(Object[] moved) {
+        if (moved == null) return;
+        if (moved[0] instanceof Block block) choose(block, -1);
+        else choose((Item) moved[0], -1);
+    }
+
+    /** Gives {@code wanted} when it is free, else another number, to something no mod of this version gave one. */
+    private static synchronized int choose(Block block, int wanted) {
+        IdRegistry r = reg();
+        int id = r.blockId(block);
+        if (id >= 0) return id;
+        claimEarlier(IdRegistry.Kind.BLOCK, block, -1, null);
+        id = claimBlockInternal(block, r.isFreeId(IdRegistry.Kind.BLOCK, wanted) ? wanted : -1);
+        if (id >= 0) current.chosen.add(block);
+        return id;
+    }
+
+    private static synchronized int choose(Item item, int wanted) {
+        IdRegistry r = reg();
+        int id = r.itemId(item);
+        if (id >= 0) return id;
+        claimEarlier(IdRegistry.Kind.ITEM, item, -1, null);
+        // a world of an earlier build may give a block's number to another of its items; without one an item is never sent there (NumbersIdEra.first)
+        if (current.world != null && wanted > 0 && wanted < blocks.length && r.block(wanted) != null && r.claimBlockItem(wanted, item)) {
+            items[wanted] = item;
+            current.chosen.add(item);
+            return wanted;
+        }
+        id = claimItemInternal(item, r.isFreeId(IdRegistry.Kind.ITEM, wanted) ? wanted : -1);
+        if (id >= 0) current.chosen.add(item);
+        return id;
+    }
+
+    private static synchronized boolean claimBlocksItem(Item item, ItemBlock ib) {
+        int blockId = reg().blockId(ib.mcc$block());
+        if (blockId > 0 && another(ib)) {
+            // builds from before the tables gave the block's number to whichever of its items was asked for first
+            claimEarlierBlocksItem(ib.mcc$block(), item);
+            return false;
+        }
+        if (blockId <= 0 || !registry.claimBlockItem(blockId, item)) return false;
+        if (!claimEarlierBlocksItem(ib.mcc$block(), item)) claimEarlier(IdRegistry.Kind.ITEM, item, -1, null);
+        items[blockId] = item;
+        return true;
+    }
+
+    /**
+     * Whether a block of the old game has another item of its own: bark is an item of the logs' block. A block only the modern game has goes with its one
+     * item, whatever that is called (sweet berries).
+     */
+    private static boolean another(ItemBlock item) {
+        var block = item.mcc$block().mcc$vanilla;
+        return item.mcc$vanilla != null && block != null && block.legacyId() >= 0 && !item.mcc$vanilla.legacyName().equals(block.legacyName());
+    }
+
+    /** The item the open world has at this number, null for none (a block's own item goes with the block). */
+    private static Object worldsItem(int id) {
+        return current.world == null ? null : NumbersIdEra.at(current.world.items, id, false);
+    }
+
+    /** The number something without one gets: the open world's, else the one it has in every game ({@link NumbersIdEra#first}). */
+    private static int wanted(Object o) {
+        Integer n = ofWorld(o);
+        return n != null ? n : NumbersIdEra.first(o);
+    }
+
+    /** The number the open world has for it, null for none (an item with its block's number has none of its own). */
+    private static Integer ofWorld(Object o) {
+        World world = worlds.get(versionOfCaller());
+        String name = world == null ? null : NumbersIdEra.nameOf(o);
+        return name == null ? null : (o instanceof Block ? world.blocks : world.items).saved().numbers().get(name);
+    }
+
+    /** What the open world gave the number to and no mod asked for yet: it joins the lists. Outside this class's lock, the bridges have their own. */
+    private static Object ofWorld(int id, boolean block) {
+        var all = worlds;
+        if (all.isEmpty()) return null;
+        World world = all.get(versionOfCaller());
+        Object o = world == null ? null : NumbersIdEra.at(block ? world.blocks : world.items, id, block);
+        if (o == null) return null;
+        int now = o instanceof Block b ? choose(b, id) : choose((Item) o, id);
+        return now == id ? o : null;
+    }
+
+    /** Test hook: forgets every table, so that the next question makes the game's own again. */
+    static synchronized void forgetForTest() {
+        SPACES.clear();
+        worlds = java.util.Map.of();
+        phaseVersion = null;
+        current = null;
+        currentVersion = null;
+        registry = null;
+        blocks = null;
+        items = null;
+        pendingItemBlocks = new ArrayList<>();
     }
 
     /** Test hook: replaces the tables (a registry without the game). */
@@ -165,9 +472,13 @@ public final class Ids {
     }
 
     /** {@code Block.blocksList[id]}: null for air, an unused id or an id out of range. */
-    public static synchronized Block block(int id) {
-        reg();
-        return id > 0 && id < blocks.length ? blocks[id] : null;
+    public static Block block(int id) {
+        synchronized (Ids.class) {
+            reg();
+            if (id <= 0 || id >= blocks.length) return null;
+            if (blocks[id] != null || registry.isTaken(IdRegistry.Kind.BLOCK, id)) return blocks[id];
+        }
+        return (Block) ofWorld(id, true);
     }
 
     /**
@@ -196,12 +507,13 @@ public final class Ids {
     }
 
     /** Id of a block (0 for null and air); a block nobody claimed gets the next free one. */
-    public static synchronized int blockId(Block block) {
+    public static int blockId(Block block) {
         if (block == null) return 0;
-        IdRegistry r = reg();
-        int id = r.blockId(block);
-        if (id >= 0) return id;
-        return claimBlockInternal(block, -1);
+        synchronized (Ids.class) {
+            int id = reg().blockId(block);
+            if (id >= 0) return id;
+        }
+        return choose(block, wanted(block));
     }
 
     /** Id of a block that has one already, else -1 (never claims: for lookups on hot paths over every block). */
@@ -231,7 +543,9 @@ public final class Ids {
         reg();
         if (r().blockId(block) >= 0) return;
         noteConstructor(block);
+        Object[] moved = makeRoom(requestedId);
         claimBlockInternal(block, requestedId);
+        again(moved);
     }
 
     /** The mod whose loading phase constructed each block/item ({@code new Item(id)}, {@code new BlockQuarry(id)}): FML 1.4.7-1.6.4 gave an id to the active mod. */
@@ -244,7 +558,22 @@ public final class Ids {
      */
     private static void noteConstructor(Object obj) {
         var active = org.kylebeep.legacyconnector.v1_7_10.LegacyModContainer1710.active();
-        if (active != null && active.record() != null) CONSTRUCTED_BY.put(obj, active.record());
+        if (active != null && active.record() != null) {
+            CONSTRUCTED_BY.put(obj, active.record());
+        } else if (obj.getClass().getName().startsWith("legacyconnector.")) {
+            // static fields of the mod's main class (public static Item claw = new Item(1244)): its class is initialised before the mod is active,
+            // and an object of the shim's own class names no mod
+            var running = org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.runningMod();
+            if (running != null) CONSTRUCTED_IN.put(obj, running);
+        }
+    }
+
+    /** The mod whose static initialiser made an object of a shim class, see {@link #noteConstructor}. */
+    private static final java.util.Map<Object, org.kylebeep.legacyconnector.core.LegacyModRecord> CONSTRUCTED_IN = new java.util.IdentityHashMap<>();
+
+    /** The mod whose code made a shim-class block or item while no mod's phase ran, or null. */
+    public static synchronized org.kylebeep.legacyconnector.core.LegacyModRecord constructedIn(Object obj) {
+        return CONSTRUCTED_IN.get(obj);
     }
 
     /** The mod whose phase constructed a block/item (see {@link #noteConstructor}); null for objects made outside any mod's phase and vanilla content. */
@@ -267,6 +596,7 @@ public final class Ids {
                 cleared = held;
             }
         }
+        claimEarlier(IdRegistry.Kind.BLOCK, block, requested, cleared);
         String owner = ownerLabel(block);
         String holder = requested > 0 ? registry.holderOf(IdRegistry.Kind.BLOCK, requested) : null;
         int id = registry.claimBlock(block, requested, owner);
@@ -298,6 +628,7 @@ public final class Ids {
             if (had >= 0 && had != id) continue; // the same block at two ids (a mod's alias): the table keeps its own id
             if (held != null) registry.release(IdRegistry.Kind.BLOCK, id);
             if (!registry.isFreeId(IdRegistry.Kind.BLOCK, id)) continue; // a reserved vanilla id without an object: nothing to take over
+            claimEarlier(IdRegistry.Kind.BLOCK, stored, id, held);
             registry.claimBlock(stored, id, ownerLabel(stored));
             pendingItemBlocks.add(id);
             if (held instanceof Block original && original != stored) org.kylebeep.legacyconnector.v1_6_4.bridge.BlockSwaps164.replaced(original, stored);
@@ -317,7 +648,14 @@ public final class Ids {
 
     public static Item item(int id) {
         Item own = ownItem(id);
-        if (own != null || id < 4096) return own;
+        if (own != null) return own;
+        if (id > 0 && id < IdRegistry.Kind.ITEM.size && !taken(id)) {
+            // a block's item has the block's number
+            Item later = (Item) ofWorld(id, false);
+            if (later == null && id < IdRegistry.Kind.BLOCK.size && ofWorld(id, true) != null) later = ownItem(id);
+            if (later != null) return later;
+        }
+        if (id < 4096) return null;
         // Saved stacks of two formats reach a numeric reader (Railcraft's new ItemStack(id, ...)): the id of this id space (found above) and
         // the host's bridge id that 0.5.2 and earlier wrote (mod items 4096 and up, modern-only items 20000 and up); an id nobody
         // claimed here is read as the bridge id, outside the lock (ItemBridge has its own)
@@ -328,6 +666,10 @@ public final class Ids {
         }
     }
 
+    private static synchronized boolean taken(int id) {
+        return reg().isTaken(IdRegistry.Kind.ITEM, id);
+    }
+
     private static synchronized Item ownItem(int id) {
         reg();
         if (id < 0 || id >= items.length) return null;
@@ -336,19 +678,18 @@ public final class Ids {
     }
 
     /** Id of an item (0 for null); an ItemBlock has its block's id, any other unclaimed item gets a free one. */
-    public static synchronized int itemId(Item item) {
+    public static int itemId(Item item) {
         if (item == null) return 0;
-        IdRegistry r = reg();
-        int id = r.itemId(item);
-        if (id >= 0) return id;
-        if (item instanceof ItemBlock ib && ib.mcc$block() != null) {
-            int blockId = blockId(ib.mcc$block());
-            if (blockId > 0 && r.claimBlockItem(blockId, item)) {
-                items[blockId] = item;
-                return blockId;
-            }
+        synchronized (Ids.class) {
+            int id = reg().itemId(item);
+            if (id >= 0) return id;
         }
-        return claimItemInternal(item, -1);
+        Integer own = ofWorld(item);
+        if (own == null && item instanceof ItemBlock ib && ib.mcc$block() != null) {
+            int blockId = blockId(ib.mcc$block());
+            if (blockId > 0 && claimBlocksItem(item, ib)) return blockId;
+        }
+        return choose(item, wanted(item));
     }
 
     /** The claim an Item constructor makes: {@code super(id)} puts the item at {@code 256 + id} (an ItemBlock at its block's id). */
@@ -357,8 +698,18 @@ public final class Ids {
         if (r.itemId(item) >= 0) return;
         noteConstructor(item);
         int requested = constructorId + 256;
+        Object[] moved = makeRoom(requested);
+        try {
+            claimItemAt(item, requested, r);
+        } finally {
+            again(moved);
+        }
+    }
+
+    private static void claimItemAt(Item item, int requested, IdRegistry r) {
         if (requested < blocks.length && r.isTaken(IdRegistry.Kind.BLOCK, requested) && item instanceof ItemBlock) {
             if (r.claimBlockItem(requested, item)) {
+                claimEarlierBlocksItem(r.block(requested), item);
                 items[requested] = item;
                 return;
             }
@@ -379,6 +730,12 @@ public final class Ids {
             }
         }
         String owner = ownerLabel(item);
+        if (cleared != null && item instanceof ItemBlock && requested < blocks.length && registry.isTaken(IdRegistry.Kind.BLOCK, requested)) {
+            if (current.earlier != null && current.earlier.itemId(cleared) >= 0) current.earlier.release(IdRegistry.Kind.ITEM, current.earlier.itemId(cleared));
+            claimEarlierBlocksItem(registry.block(requested), item);
+        } else {
+            claimEarlier(IdRegistry.Kind.ITEM, item, requested, cleared);
+        }
         String holder = requested > 0 ? registry.holderOf(IdRegistry.Kind.ITEM, requested) : null;
         // an ItemBlock put in place of a mod's ItemBlock keeps its block's id (the id is the block's, not a free item id)
         int id = cleared != null && item instanceof ItemBlock && requested < blocks.length && registry.isTaken(IdRegistry.Kind.BLOCK, requested)
@@ -428,12 +785,14 @@ public final class Ids {
             Block b = blocks[blockId];
             Item ib = null;
             try {
-                ib = b == null ? null : ItemBridge.fromBlock(b);
+                ib = b == null ? null : worldsItem(blockId) instanceof Item other ? other : ItemBridge.fromBlock(b);
             } catch (RuntimeException ignored) {
                 // not registered yet
             }
-            if (ib != null && registry.claimBlockItem(blockId, ib)) items[blockId] = ib;
-            else if (ib == null) still.add(blockId);
+            if (ib != null && registry.claimBlockItem(blockId, ib)) {
+                items[blockId] = ib;
+                claimEarlierBlocksItem(b, ib);
+            } else if (ib == null) still.add(blockId);
         }
         pendingItemBlocks.clear();
         pendingItemBlocks.addAll(still);
@@ -492,13 +851,19 @@ public final class Ids {
     public static synchronized boolean blockIdFree(int id) {
         IdRegistry r = reg();
         if (id <= 0 || id >= blocks.length) return false;
-        return r.isFreeId(IdRegistry.Kind.BLOCK, id) || (blocks[id] == null && r.get(IdRegistry.Kind.BLOCK, id) != null && id != 0);
+        return r.isFreeId(IdRegistry.Kind.BLOCK, id) || chosenHas(id) || (blocks[id] == null && r.get(IdRegistry.Kind.BLOCK, id) != null && id != 0);
     }
 
     public static synchronized boolean itemIdFree(int id) {
         IdRegistry r = reg();
         if (id <= 0 || id >= items.length) return false;
-        return r.isFreeId(IdRegistry.Kind.ITEM, id);
+        return r.isFreeId(IdRegistry.Kind.ITEM, id) || chosenHas(id);
+    }
+
+    /** Whether only the layer's choice has the number: it moves when a mod wants it. */
+    private static boolean chosenHas(int id) {
+        Object block = id < blocks.length ? registry.block(id) : null, o = block != null ? block : registry.item(id);
+        return o != null && current.chosen.contains(o);
     }
 
     public static int blockTableSize() {

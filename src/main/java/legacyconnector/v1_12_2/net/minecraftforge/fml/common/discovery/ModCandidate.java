@@ -14,8 +14,43 @@ public class ModCandidate {
     private final Set<String> classList = new LinkedHashSet<>();
     private final List<String> packages = new ArrayList<>();
 
+    private final File classPathRoot;
+    private final ContainerType sourceType;
+    private final boolean classpath;
+    private final boolean isMinecraft;
+
     public ModCandidate(File modContainer) {
+        this(modContainer, modContainer, modContainer != null && modContainer.isDirectory() ? ContainerType.DIR : ContainerType.JAR);
+    }
+
+    public ModCandidate(File classPathRoot, File modContainer, ContainerType sourceType) {
+        this(classPathRoot, modContainer, sourceType, false, false);
+    }
+
+    public ModCandidate(File classPathRoot, File modContainer, ContainerType sourceType, boolean isMinecraft, boolean classpath) {
+        this.classPathRoot = classPathRoot;
         this.modContainer = modContainer;
+        this.sourceType = sourceType;
+        this.isMinecraft = isMinecraft;
+        this.classpath = classpath;
+    }
+
+    public File getClassPathRoot() {
+        return classPathRoot;
+    }
+
+    public ContainerType getSourceType() {
+        return sourceType;
+    }
+
+    /** The mods of the file ({@link ContainerType#findMods}). */
+    public List<ModContainer> explore(ASMDataTable table) {
+        return sourceType.findMods(this, table);
+    }
+
+    /** Notes a class file of the candidate by its path ({@code a/b/C.class}). */
+    public void addClassEntry(String name) {
+        mcc$addClass(name.substring(0, name.lastIndexOf('.')));
     }
 
     void mcc$addClass(String internalName) {
@@ -50,10 +85,10 @@ public class ModCandidate {
     }
 
     public boolean isClasspath() {
-        return false;
+        return classpath;
     }
 
     public boolean isMinecraftJar() {
-        return false;
+        return isMinecraft;
     }
 }

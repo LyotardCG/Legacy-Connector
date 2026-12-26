@@ -17,7 +17,7 @@ import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
  * </ul>
  */
 public final class Textures152 {
-    private static final Map<String, String> VANILLA = Map.ofEntries(
+    static final Map<String, String> VANILLA = Map.ofEntries(
             Map.entry("terrain.png", "textures/atlas/blocks.png"),
             Map.entry("gui/items.png", "textures/atlas/items.png"),
             Map.entry("gui/gui.png", "textures/gui/widgets.png"),
@@ -58,6 +58,34 @@ public final class Textures152 {
             Map.entry("mob/slime.png", "textures/entity/slime/slime.png"),
             Map.entry("mob/ghast.png", "textures/entity/ghast/ghast.png"),
             Map.entry("mob/blaze.png", "textures/entity/blaze.png"),
+            Map.entry("achievement/bg.png", "textures/gui/achievement/achievement_background.png"),
+            Map.entry("title/mclogo.png", "textures/gui/title/minecraft.png"),
+            Map.entry("gui/alchemy.png", "textures/gui/container/brewing_stand.png"),
+            Map.entry("gui/enchant.png", "textures/gui/container/enchanting_table.png"),
+            Map.entry("gui/repair.png", "textures/gui/container/anvil.png"),
+            Map.entry("gui/hopper.png", "textures/gui/container/hopper.png"),
+            Map.entry("gui/beacon.png", "textures/gui/container/beacon.png"),
+            Map.entry("item/xporb.png", "textures/entity/experience_orb.png"),
+            Map.entry("item/chests/trap_small.png", "textures/entity/chest/trapped.png"),
+            Map.entry("mob/pigzombie.png", "textures/entity/zombie_pigman.png"),
+            Map.entry("mob/cavespider.png", "textures/entity/spider/cave_spider.png"),
+            Map.entry("mob/redcow.png", "textures/entity/cow/red_mooshroom.png"),
+            Map.entry("mob/squid.png", "textures/entity/squid/squid.png"),
+            Map.entry("mob/lava.png", "textures/entity/slime/magmacube.png"),
+            Map.entry("mob/sheep_fur.png", "textures/entity/sheep/sheep_fur.png"),
+            Map.entry("mob/wolf_tame.png", "textures/entity/wolf/wolf_tame.png"),
+            Map.entry("mob/wolf_angry.png", "textures/entity/wolf/wolf_angry.png"),
+            Map.entry("mob/ozelot.png", "textures/entity/cat/ocelot.png"),
+            Map.entry("mob/cat_black.png", "textures/entity/cat/black.png"),
+            Map.entry("mob/cat_red.png", "textures/entity/cat/red.png"),
+            Map.entry("mob/cat_siamese.png", "textures/entity/cat/siamese.png"),
+            Map.entry("mob/villager_golem.png", "textures/entity/iron_golem/iron_golem.png"),
+            Map.entry("mob/snowman.png", "textures/entity/snow_golem.png"),
+            Map.entry("mob/saddle.png", "textures/entity/pig/pig_saddle.png"),
+            Map.entry("mob/ghast_fire.png", "textures/entity/ghast/ghast_shooting.png"),
+            Map.entry("mob/skeleton_wither.png", "textures/entity/skeleton/wither_skeleton.png"),
+            Map.entry("mob/wither.png", "textures/entity/wither/wither.png"),
+            Map.entry("mob/wither_invul.png", "textures/entity/wither/wither_invulnerable.png"),
             Map.entry("mob/bat.png", "textures/entity/bat.png"));
 
     private static final java.util.Map<String, Boolean> MISSING = new java.util.concurrent.ConcurrentHashMap<>();
@@ -89,14 +117,48 @@ public final class Textures152 {
     }
 
     /**
-     * After a renderer bound {@code path}: with the 1.4.7 terrain sheet bound, its raw tile UVs are positions in that 256x256 image, which
-     * the modern atlas is not (RedPower's pointer on a placed timer, drawn by a tile entity renderer, sampled a missing texture).
+     * After {@code renderer} (an entity or tile entity renderer) bound {@code path}: with a vanilla sheet of 1.4.7 and older bound, its raw tile UVs
+     * are positions in that 256x256 image, which the modern atlas is not (RedPower's pointer on a placed timer sampled a missing texture; a
+     * thrown item or rocket drawn from {@code /gui/items.png} showed the eight atlas sprites that lie there, #665).
      */
-    public static void noteTerrainSheet(String path) {
-        if (SpriteSheets147.TERRAIN.equals(path)) org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.setSheet(path);
+    public static void noteVanillaSheet(Object renderer, String path) {
+        if (isVanillaSheet(path) && drawsSheetTiles(org.kylebeep.legacyconnector.util.LegacyCallers.writtenFor(renderer.getClass()))) {
+            org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.setSheet(path);
+        }
     }
 
-    /** The location a 1.5.2 texture path names. */
+    /** Whether the path is one of the two sheets 1.5 replaced by stitched atlases of the same path. */
+    static boolean isVanillaSheet(String path) {
+        if (path == null || !path.endsWith(".png")) return false;
+        String sheet = SpriteSheets147.normalize(path);
+        return sheet.equals(SpriteSheets147.TERRAIN) || sheet.equals(SpriteSheets147.ITEMS);
+    }
+
+    /**
+     * Whether a mod written for this version draws a vanilla sheet by tile position. 1.5 bound its stitched atlases by the same two paths and drew
+     * with the UVs of an {@code Icon}, which are atlas positions already; 1.6 no longer binds by path. Empty (no translated jar): as 1.4.7.
+     */
+    static boolean drawsSheetTiles(String writtenFor) {
+        return writtenFor == null || !(writtenFor.startsWith("1.5") || writtenFor.startsWith("1.6") || writtenFor.startsWith("1.7"));
+    }
+
+    private static volatile Boolean mixed;
+
+    /**
+     * Whether the vanilla sheet just bound through the engine is a 1.5.2 mod's atlas, in a game that also has 1.4.7 mods (only there are raw UVs
+     * read as sheet positions, so only there the caller's version is looked up).
+     */
+    public static boolean boundAsAtlas(String path) {
+        if (!isVanillaSheet(path)) return false;
+        Boolean both = mixed;
+        if (both == null) {
+            var mods = org.kylebeep.legacyconnector.core.LegacyMods.ordered();
+            both = mods.stream().anyMatch(m -> "1.4.7".equals(m.version)) && mods.stream().anyMatch(m -> "1.5.2".equals(m.version));
+            mixed = both;
+        }
+        return both && !drawsSheetTiles(org.kylebeep.legacyconnector.util.LegacyCallers.callerWrittenFor());
+    }
+
     /**
      * Whether an entity of this class names its own skin by string path (1.5.2's {@code EntityLiving.texture} / {@code getTexture()}). Only jars
      * written for 1.5.2 or older do: 1.6 removed both, so a {@code String getTexture()} of a 1.6.4 or 1.7.10 entity is the mod's own helper (a mod

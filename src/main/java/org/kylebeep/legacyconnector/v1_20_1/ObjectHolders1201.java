@@ -12,6 +12,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.fml.ModList;
 import org.kylebeep.legacyconnector.core.StaticFields;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -89,7 +90,7 @@ public final class ObjectHolders1201 {
                     String value = str(a.annotationData().get("value"));
                     if (a.memberName().equals(className) || a.memberName().isEmpty()) {
                         // class level: public static fields (without an annotation of their own) are entries of the namespace in `value`
-                        for (Field f : owner.getDeclaredFields()) {
+                        for (Field f : Declared.fields(owner)) {
                             int m = f.getModifiers();
                             if (!Modifier.isStatic(m) || !Modifier.isPublic(m) || f.getType().isPrimitive()) continue;
                             if (hasOwnHolder(f)) continue;

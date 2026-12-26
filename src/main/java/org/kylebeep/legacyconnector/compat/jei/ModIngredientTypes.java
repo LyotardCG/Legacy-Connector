@@ -36,6 +36,10 @@ final class ModIngredientTypes {
         return cls == null ? null : BRIDGED.get(cls);
     }
 
+    static Collection<Bridged<?>> all() {
+        return BRIDGED.values();
+    }
+
     static void clear() {
         BRIDGED.clear();
     }
@@ -105,7 +109,14 @@ final class ModIngredientTypes {
 
         @Override
         public String getDisplayModId(V ingredient) {
-            return legacy.getModId(ingredient);
+            return legacy.getDisplayModId(ingredient);
+        }
+
+        /** What cheat mode gives for it. */
+        @Override
+        public net.minecraft.world.item.ItemStack getCheatItemStack(V ingredient) {
+            var stack = legacy.getCheatItemStack(ingredient);
+            return stack == null || stack.isEmpty() ? net.minecraft.world.item.ItemStack.EMPTY : org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
         }
 
         @Override
@@ -166,7 +177,7 @@ final class ModIngredientTypes {
             try {
                 var lines = legacy.getTooltip(legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft(), ingredient,
                         legacyconnector.v1_12_2.net.minecraft.client.util.ITooltipFlag.mcc$of(flag.isAdvanced()));
-                if (lines != null) for (String l : lines) out.add(Component.literal(l));
+                if (lines != null) out.addAll(org.kylebeep.legacyconnector.core.PrivateUseColors.components(lines));
             } catch (RuntimeException | LinkageError e) {
                 if (FAILED.add(legacy.getClass())) LOG.debug("1.12.2 JEI tooltip of {} failed: {}", legacy.getClass().getName(), e.toString());
             }

@@ -41,8 +41,8 @@ public final class LegacyRecipeSync {
         });
     }
 
-    private static void check(MinecraftServer server, boolean startup) {
-        if (reloading || (!startup && System.currentTimeMillis() - lastReload < MIN_INTERVAL_MS)) return;
+    /** Whether a legacy registry changed since the recipe pack last read it. */
+    static boolean changed() {
         boolean changed = false;
         for (BooleanSupplier s : SOURCES) {
             try {
@@ -51,7 +51,12 @@ public final class LegacyRecipeSync {
                 LOG.debug("Legacy recipe change check failed: {}", e.toString());
             }
         }
-        if (!changed) return;
+        return changed;
+    }
+
+    private static void check(MinecraftServer server, boolean startup) {
+        if (reloading || (!startup && System.currentTimeMillis() - lastReload < MIN_INTERVAL_MS)) return;
+        if (!changed()) return;
         reloading = true;
         lastReload = System.currentTimeMillis();
         LOG.info("Legacy recipes changed after the data packs loaded (scripts such as MineTweaker's); reloading data packs");

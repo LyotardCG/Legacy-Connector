@@ -11,6 +11,7 @@ public class BlockCompressedPowered extends BlockCompressed {
 
     public BlockCompressedPowered(MapColor color) {
         super(color);
+        setCreativeTab(legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs.tabRedstone);
     }
 
     @Override

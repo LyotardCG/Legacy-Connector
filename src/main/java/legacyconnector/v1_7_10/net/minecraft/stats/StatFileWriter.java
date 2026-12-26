@@ -69,7 +69,7 @@ public class StatFileWriter {
         }
         if (stat instanceof Achievement a && value > 0) {
             EntityPlayer owner = player != null ? player : mcc$serverPlayer();
-            if (owner != null && !owner.hasAchievementUnlocked(a)) owner.addStat(a, 1);
+            if (owner != null && !owner.hasAchievementUnlocked(a)) owner.mcc$count(a, 1);
         }
     }
 
@@ -82,7 +82,8 @@ public class StatFileWriter {
         if (stat == null) return 0;
         if (!(stat instanceof Achievement)) {
             var sp = mcc$modernPlayer(null);
-            int value = sp == null ? -1 : org.kylebeep.legacyconnector.v1_7_10.bridge.StatBridge1710.value(sp, stat);
+            int value = sp != null ? org.kylebeep.legacyconnector.v1_7_10.bridge.StatBridge1710.value(sp, stat)
+                    : mcc$player != null ? org.kylebeep.legacyconnector.v1_7_10.bridge.StatBridge1710.clientValue(mcc$player, stat) : -1;
             if (value >= 0) return value;
         }
         if (stat instanceof Achievement a && hasAchievementUnlocked(a)) return Math.max(1, mcc$values.getOrDefault(stat.statId, 0));

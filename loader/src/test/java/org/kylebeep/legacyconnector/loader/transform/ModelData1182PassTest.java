@@ -10,7 +10,10 @@ import org.junit.jupiter.api.Test;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.JumpInsnNode;
+import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.TypeInsnNode;
@@ -71,6 +74,42 @@ class ModelData1182PassTest {
         MethodInsnNode get = (MethodInsnNode) last(read, MethodInsnNode.class);
         assertEquals("(Ljava/lang/Object;L" + PROPERTY + ";)Ljava/lang/Object;", get.desc);
         assertEquals(Opcodes.INVOKESTATIC, get.getOpcode());
+    }
+
+    /** Flywheel's {@code VirtualEmptyModelData.is(data)}: {@code data == INSTANCE}, false for every box; models then answered no quads (Create's shafts). */
+    @Test
+    void aComparisonWithAModsOwnInstanceLooksIntoTheBox() {
+        ClassNode data = cls("x/OwnData", MD);
+        MethodNode is = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "is", "(L" + MD + ";)Z", null, null);
+        LabelNode no = new LabelNode();
+        is.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        is.instructions.add(new FieldInsnNode(Opcodes.GETSTATIC, "x/OwnData", "INSTANCE", "Lx/OwnData;"));
+        is.instructions.add(new JumpInsnNode(Opcodes.IF_ACMPNE, no));
+        is.instructions.add(new InsnNode(Opcodes.ICONST_1));
+        is.instructions.add(new InsnNode(Opcodes.IRETURN));
+        is.instructions.add(no);
+        is.instructions.add(new InsnNode(Opcodes.ICONST_0));
+        is.instructions.add(new InsnNode(Opcodes.IRETURN));
+        is.maxStack = 2;
+        is.maxLocals = 1;
+        data.methods.add(is);
+        // two other references in a method that sees model data stay as they are
+        MethodNode other = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "other", "(L" + MD + ";Ljava/lang/String;Ljava/lang/String;)V", null, null);
+        LabelNode end = new LabelNode();
+        other.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        other.instructions.add(new VarInsnNode(Opcodes.ALOAD, 2));
+        other.instructions.add(new JumpInsnNode(Opcodes.IF_ACMPEQ, end));
+        other.instructions.add(end);
+        other.instructions.add(new InsnNode(Opcodes.RETURN));
+        other.maxStack = 2;
+        other.maxLocals = 3;
+        data.methods.add(other);
+        Mc1201Hierarchy h = new Mc1201Hierarchy();
+        h.add(data);
+
+        ModelData1182Pass.apply(data, h);
+        assertEquals(List.of("ModelDataBox1182.unbox", "ModelDataBox1182.unbox"), calls(is));
+        assertEquals(List.of(), calls(other));
     }
 
     @Test

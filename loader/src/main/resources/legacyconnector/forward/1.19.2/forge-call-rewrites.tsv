@@ -45,3 +45,5 @@
 net/neoforged/neoforge/registries/DeferredRegister.register(Ljava/lang/String;Ljava/util/function/Supplier;)Lnet/neoforged/neoforge/registries/DeferredHolder;	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegisters1192.register
 # Forge 43 CraftingHelper.getIngredient(JsonElement) (1.19.3: an allowEmpty argument; the old one refused empty arrays)
 legacyconnector/v1_20_1/net/minecraftforge/common/crafting/CraftingHelper.getIngredient(Lcom/google/gson/JsonElement;)Lnet/minecraft/world/item/crafting/Ingredient;	org/kylebeep/legacyconnector/v1_19_2/migrate/Recipes1192.getIngredient
+# ForgeHooks.loadLootTable(gson, name, json, custom, lootTables): 1.20 dropped the manager
+net/neoforged/neoforge/common/CommonHooks.loadLootTable(Lcom/google/gson/Gson;Lnet/minecraft/resources/ResourceLocation;Lcom/google/gson/JsonElement;ZLorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyLootData;)Lnet/minecraft/world/level/storage/loot/LootTable;	org/kylebeep/legacyconnector/v1_19_2/migrate/Loot1192.loadLootTable

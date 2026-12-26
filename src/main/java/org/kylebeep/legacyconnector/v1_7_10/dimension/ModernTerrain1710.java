@@ -28,6 +28,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import org.kylebeep.legacyconnector.core.LegacyConfig;
 import org.kylebeep.legacyconnector.core.terrain.ModernTerrainShaper;
 import org.kylebeep.legacyconnector.core.terrain.TerrainBytecodeScan;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -65,7 +66,7 @@ public final class ModernTerrain1710 {
         @Override
         protected Boolean computeValue(Class<?> type) {
             try {
-                return type.getMethod("genTerrainBlocks", World.class, Random.class, Block[].class, byte[].class, int.class, int.class, double.class)
+                return Declared.publicMethod(type, "genTerrainBlocks", World.class, Random.class, Block[].class, byte[].class, int.class, int.class, double.class)
                         .getDeclaringClass() != BiomeGenBase.class;
             } catch (NoSuchMethodException | LinkageError e) {
                 return false;
@@ -163,7 +164,7 @@ public final class ModernTerrain1710 {
         if (ChunkProviderGenerate.class.isAssignableFrom(cls)) {
             List<String> overridden = new ArrayList<>();
             for (Class<?> c = cls; c != ChunkProviderGenerate.class; c = c.getSuperclass()) {
-                for (var m : c.getDeclaredMethods()) if (TERRAIN_METHODS.contains(m.getName())) overridden.add(c.getSimpleName() + "." + m.getName());
+                for (var m : org.kylebeep.legacyconnector.util.OwnMethods.of(c)) if (TERRAIN_METHODS.contains(m.name())) overridden.add(c.getSimpleName() + "." + m.name());
             }
             if (overridden.isEmpty()) return "candidate: ChunkProviderGenerate subclass that keeps its terrain";
             var markers = TerrainBytecodeScan.scan(cls, ChunkProviderGenerate.class, BIOME_METHODS, HEIGHT_FIELDS);
@@ -180,7 +181,7 @@ public final class ModernTerrain1710 {
         List<Class<?>> chain = new ArrayList<>();
         for (Class<?> c = provider.getClass(); c != null && c != Object.class; c = c.getSuperclass()) chain.add(0, c);
         for (Class<?> c : chain) { // declaration order, superclass first: the fallback order
-            for (Field f : c.getDeclaredFields()) {
+            for (Field f : Declared.fields(c)) {
                 if (Modifier.isStatic(f.getModifiers()) || !MapGenBase.class.isAssignableFrom(f.getType())) continue;
                 try {
                     f.setAccessible(true);
@@ -450,6 +451,7 @@ public final class ModernTerrain1710 {
                     synchronized (manager) {
                         BiomeGenBase[] biomes = manager.loadBlockGeneratorData(null, cx * 16, cz * 16, 16, 16);
                         if (biomes != null) System.arraycopy(biomes, 0, out, 0, Math.min(256, biomes.length));
+                        LegacyGeneration.tidy(manager);
                     }
                 }
             }

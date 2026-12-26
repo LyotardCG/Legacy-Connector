@@ -84,12 +84,29 @@ public final class DimensionTypes1165 {
     public static ChunkGenerator defaultNetherGenerator(Registry<Biome> biomes, Registry<NoiseGeneratorSettings> settings, long seed) {
         MultiNoiseBiomeSource source = MultiNoiseBiomeSource.createFromList(
                 new MultiNoiseBiomeSourceParameterList(MultiNoiseBiomeSourceParameterList.Preset.NETHER, biomes.asLookup()).parameters());
-        return new NoiseBasedChunkGenerator(source, settings.getHolderOrThrow(NoiseGeneratorSettings.NETHER));
+        return gamesOwn(new NoiseBasedChunkGenerator(source, settings.getHolderOrThrow(NoiseGeneratorSettings.NETHER)));
     }
 
     /** 1.16's {@code DimensionType.defaultEndGenerator(biomes, noiseSettings, seed)}: the end's biomes on the end noise settings. */
     public static ChunkGenerator defaultEndGenerator(Registry<Biome> biomes, Registry<NoiseGeneratorSettings> settings, long seed) {
-        return new NoiseBasedChunkGenerator(TheEndBiomeSource.create(biomes.asLookup()), settings.getHolderOrThrow(NoiseGeneratorSettings.END));
+        // a mod's mixin of 1.16's end source, with end biomes to place: the end is generated with that source
+        if (EndBiomeSource1165.changed() && !EndBiomeSource1165.others(biomes).isEmpty()) {
+            return new NoiseBasedChunkGenerator(new EndBiomeSource1165(biomes, seed), settings.getHolderOrThrow(NoiseGeneratorSettings.END));
+        }
+        return gamesOwn(new NoiseBasedChunkGenerator(TheEndBiomeSource.create(biomes.asLookup()), settings.getHolderOrThrow(NoiseGeneratorSettings.END)));
+    }
+
+    /** The generators the two methods above made for the game itself (by identity). */
+    private static final java.util.Set<ChunkGenerator> GAMES_OWN = java.util.Collections.newSetFromMap(new com.google.common.collect.MapMaker().weakKeys().makeMap());
+
+    private static ChunkGenerator gamesOwn(ChunkGenerator made) {
+        GAMES_OWN.add(made);
+        return made;
+    }
+
+    /** True for the game's own nether or end generator, false for one a mod's mixin of the two methods answered instead (BYG's biome sources). */
+    static boolean isGamesOwn(ChunkGenerator generator) {
+        return GAMES_OWN.contains(generator);
     }
 
     /**
@@ -129,5 +146,16 @@ public final class DimensionTypes1165 {
             if (key.isPresent()) return registry.getHolderOrThrow(key.get());
         }
         return Holder.direct(type);
+    }
+
+    /** 1.17's {@code DimensionType.create(...)}: 1.16's parts and the heights. A height the game does not take throws, as it did there. */
+    public static DimensionType create(OptionalLong fixedTime, boolean hasSkyLight, boolean hasCeiling, boolean ultraWarm, boolean natural, double coordinateScale,
+            boolean createDragonFight, boolean piglinSafe, boolean bedWorks, boolean respawnAnchorWorks, boolean hasRaids, int minY, int height, int logicalHeight,
+            BiomeZoomer1171 zoomer, ResourceLocation infiniburn, ResourceLocation effectsLocation, float ambientLight) {
+        DimensionType made = new DimensionType(fixedTime, hasSkyLight, hasCeiling, ultraWarm, natural, coordinateScale, bedWorks, respawnAnchorWorks, minY, height,
+                logicalHeight, TagKey.create(Registries.BLOCK, infiniburn), effectsLocation, ambientLight,
+                new DimensionType.MonsterSettings(piglinSafe, hasRaids, UniformInt.of(0, 7), 15));
+        LOST.put(made, new Lost(createDragonFight, zoomer == null ? FuzzyOffsetBiomeZoomer1171.INSTANCE : zoomer));
+        return made;
     }
 }

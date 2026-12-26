@@ -1,0 +1,26 @@
+package org.kylebeep.legacyconnector.mixin;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.LevelStorageSource;
+import org.kylebeep.legacyconnector.core.numbers.SavedNumbers;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Old blocks' and items' numbers go into every {@code level.dat} the game writes, also of a world it did not open. */
+@Mixin(LevelStorageSource.LevelStorageAccess.class)
+public abstract class LevelStorageAccessNumbersMixin {
+    @Shadow
+    @Final
+    LevelStorageSource.LevelDirectory levelDirectory;
+
+    @Inject(method = "saveLevelData", at = @At("HEAD"))
+    private void legacyconnector$numbers(CompoundTag tag, CallbackInfo ci) {
+        SavedNumbers.onLevelWrite(tag, levelDirectory.dataFile());
+        org.kylebeep.legacyconnector.core.WorldNotes.onLevelWrite(tag, levelDirectory.path(),
+                net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer() != null);
+    }
+}

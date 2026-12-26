@@ -8,6 +8,7 @@ import net.minecraft.network.chat.ComponentContents;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.contents.PlainTextContents;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * The class a mod's own text component becomes when it implemented 1.16-1.18.2's {@code MutableComponent} interface ({@code IFormattableTextComponent}
@@ -65,7 +66,7 @@ public class LegacyMutableComponent1182 extends MutableComponent {
         @Override
         protected MethodHandle computeValue(Class<?> type) {
             for (Class<?> c = type; c != null && c != LegacyMutableComponent1182.class; c = c.getSuperclass()) {
-                for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+                for (java.lang.reflect.Method m : Declared.methods(c)) {
                     if (!m.getName().equals("getContents") || m.getParameterCount() != 0 || m.getReturnType() != String.class) continue;
                     try {
                         m.setAccessible(true);

@@ -113,4 +113,10 @@ public class BlockGrass extends Block implements IGrowable {
     protected BlockStateContainer createBlockState() {
         return new BlockStateContainer(this, SNOWY);
     }
+
+    /** 1.8, client only: the green of a middling warm, wet biome. */
+    @Override
+    public int getBlockColor() {
+        return legacyconnector.v1_12_2.net.minecraft.world.ColorizerGrass.getGrassColor(0.5D, 1.0D);
+    }
 }

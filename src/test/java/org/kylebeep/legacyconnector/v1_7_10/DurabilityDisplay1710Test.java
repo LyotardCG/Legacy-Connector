@@ -36,10 +36,22 @@ class DurabilityDisplay1710Test {
         public int getMaxDamage(ItemStack stack) {
             return 160;
         }
+
+        @Override
+        public boolean isDamaged(ItemStack stack) {
+            return true;
+        }
     }
 
     @Test
     void defaultBarFollowsTheDisplayDamage() {
         assertEquals(0.25, new ChargedItem().getDurabilityForDisplay(null), 1e-9);
+    }
+
+    /** Forge asked the stack's maximum and the item's isDamaged: an item without a fixed maximum shows its bar (#708, the 1.7.10 side). */
+    @Test
+    void defaultBarShowsForAMaximumPerStack() {
+        org.junit.jupiter.api.Assertions.assertTrue(new ChargedItem().showDurabilityBar(null));
+        org.junit.jupiter.api.Assertions.assertFalse(new Item().showDurabilityBar(null));
     }
 }

@@ -19,6 +19,11 @@ public class StringTranslate {
     private static final Pattern numericVariablePattern = Pattern.compile("%(\\d+\\$)?[\\d\\.]*[df]");
     private long lastUpdateTimeInMilliseconds = System.currentTimeMillis();
 
+    /** The live table as the {@code Properties} older mods know. */
+    public java.util.Properties mcc$translateTable() {
+        return (java.util.Properties) translateTable;
+    }
+
     static StringTranslate getInstance() {
         return instance;
     }

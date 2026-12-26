@@ -31,9 +31,22 @@ public class LegacyDimensionType1152 {
     public static final LegacyDimensionType1152 NETHER = register(vanilla("the_nether"), -1, "_nether");
     public static final LegacyDimensionType1152 THE_END = register(vanilla("the_end"), 1, "_end");
 
+    /**
+     * What makes the {@code Dimension} of a level of this type: {@code (level, type) -> dimension}. The game's until a mod puts its own here (1.14 and
+     * 1.15 mods open the field with an access transformer). A mod dimension is made by whatever stands here; the three vanilla dimensions stay 1.21.1's
+     * data-driven ones, so a mod's factory for them is kept and can be read back, but does not generate them ({@code ModDimensions1152} logs that).
+     */
+    @SuppressWarnings("rawtypes")
+    public volatile java.util.function.BiFunction factory = new OwnFactory();
+
     private final ResourceKey<Level> key;
     private final int id;
     private final String fileSuffix;
+    private volatile org.kylebeep.legacyconnector.v1_15_2.world.LegacyModDimension1152 modType;
+    private volatile net.minecraft.network.FriendlyByteBuf data;
+    private volatile boolean modSkyLight = true;
+    /** The dimensions mods registered, in their order. */
+    private static final Map<ResourceLocation, LegacyDimensionType1152> OF_MODS = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
 
     protected LegacyDimensionType1152(ResourceKey<Level> key, int id, String fileSuffix) {
         this.key = key;
@@ -89,6 +102,7 @@ public class LegacyDimensionType1152 {
 
     /** 1.15's sky light flag: the level's dimension type when the level exists, else what the three vanilla dimensions had. */
     public boolean hasSkyLight() {
+        if (modType != null) return modSkyLight;
         ServerLevel l = level();
         if (l != null) return l.dimensionType().hasSkyLight();
         return this != NETHER && this != THE_END;
@@ -104,9 +118,62 @@ public class LegacyDimensionType1152 {
         return this == OVERWORLD || this == NETHER || this == THE_END;
     }
 
-    /** Forge 1.15: the {@code ModDimension} of a mod type; 1.21.1 dimensions are data, there is none. */
-    public Object getModType() {
-        return null;
+    /** Forge 1.15: the {@code ModDimension} of a type a mod registered, else null. */
+    public org.kylebeep.legacyconnector.v1_15_2.world.LegacyModDimension1152 getModType() {
+        return modType;
+    }
+
+    /** Forge 1.15: the data the mod registered the dimension with. */
+    public net.minecraft.network.FriendlyByteBuf getData() {
+        return data;
+    }
+
+    /** Forge 1.15's {@code DimensionManager.registerDimension}: the type of {@code name}, made by {@code dimension}. */
+    public static LegacyDimensionType1152 registerMod(ResourceLocation name, org.kylebeep.legacyconnector.v1_15_2.world.LegacyModDimension1152 dimension,
+            net.minecraft.network.FriendlyByteBuf data, boolean hasSkyLight) {
+        LegacyDimensionType1152 type = of(ResourceKey.create(Registries.DIMENSION, name));
+        if (type.isVanilla()) throw new IllegalArgumentException("Dimension " + name + " is the game's");
+        type.data = data;
+        type.modSkyLight = hasSkyLight;
+        type.modType = dimension;
+        OF_MODS.put(name, type);
+        return type;
+    }
+
+    /** The dimension this type's {@link #factory} makes for {@code level} (null while a mod dimension's type is asked for before its level exists). */
+    @SuppressWarnings("unchecked")
+    public LegacyDimension1152 make(Level level) {
+        return (LegacyDimension1152) factory.apply(level, this);
+    }
+
+    /** 1.15's own name of {@link #make}. */
+    public LegacyDimension1152 create(Level level) {
+        return make(level);
+    }
+
+    /** Whether a mod replaced the {@link #factory}. */
+    public boolean factoryReplaced() {
+        return !(factory instanceof OwnFactory);
+    }
+
+    /** The factory a type starts with: the {@code ModDimension}'s for a mod's type, else the level's 1.15 view. Untyped: this class's initialiser makes three. */
+    private static final class OwnFactory implements java.util.function.BiFunction<Object, Object, Object> {
+        @Override
+        public Object apply(Object level, Object type) {
+            org.kylebeep.legacyconnector.v1_15_2.world.LegacyModDimension1152 mod = ((LegacyDimensionType1152) type).modType;
+            if (mod != null) return mod.getFactory().apply((Level) level, (LegacyDimensionType1152) type);
+            return level == null ? null : LegacyDimension1152.viewOf((Level) level);
+        }
+    }
+
+    public static boolean anyOfMods() {
+        return !OF_MODS.isEmpty();
+    }
+
+    public static Map<ResourceLocation, LegacyDimensionType1152> ofMods() {
+        synchronized (OF_MODS) {
+            return new java.util.LinkedHashMap<>(OF_MODS);
+        }
     }
 
     /** The server level of this type, or null without a running server or when the server has no such level. */
@@ -142,7 +209,11 @@ public class LegacyDimensionType1152 {
     public static Iterable<LegacyDimensionType1152> getAllTypes() {
         List<LegacyDimensionType1152> out = new ArrayList<>();
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        if (server == null) return List.of(OVERWORLD, NETHER, THE_END);
+        if (server == null) {
+            out.addAll(List.of(OVERWORLD, NETHER, THE_END));
+            out.addAll(ofMods().values());
+            return out;
+        }
         for (ServerLevel l : server.getAllLevels()) out.add(of(l.dimension()));
         return out;
     }

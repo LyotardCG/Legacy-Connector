@@ -24,20 +24,20 @@ public final class WorldEntitySpawner {
         if (access == null || !access.getWorldBorder().isWithinBounds(new net.minecraft.core.BlockPos(pos.getX(), pos.getY(), pos.getZ()))) return false;
         var here = new net.minecraft.core.BlockPos(pos.getX(), pos.getY(), pos.getZ());
         var state = access.getBlockState(here);
-        switch (spawnPlacementTypeIn) {
-            case IN_WATER:
-                return state.getFluidState().is(net.minecraft.tags.FluidTags.WATER) && access.getBlockState(here.below()).getFluidState().is(net.minecraft.tags.FluidTags.WATER)
-                        && !access.getBlockState(here.above()).isCollisionShapeFullBlock(access, here.above());
-            case IN_AIR:
-                return !state.isCollisionShapeFullBlock(access, here) && state.getFluidState().isEmpty();
-            default:
-                var below = here.below();
-                if (!access.getBlockState(below).isFaceSturdy(access, below, net.minecraft.core.Direction.UP)) return false;
-                var belowBlock = access.getBlockState(below).getBlock();
-                return belowBlock != net.minecraft.world.level.block.Blocks.BEDROCK && belowBlock != net.minecraft.world.level.block.Blocks.BARRIER
-                        && !state.isCollisionShapeFullBlock(access, here) && state.getFluidState().isEmpty()
-                        && !access.getBlockState(here.above()).isCollisionShapeFullBlock(access, here.above());
+        // (compared, not switched on: a mod's added type is outside a switch map made before it)
+        if (spawnPlacementTypeIn == legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving.SpawnPlacementType.IN_WATER) {
+            return state.getFluidState().is(net.minecraft.tags.FluidTags.WATER) && access.getBlockState(here.below()).getFluidState().is(net.minecraft.tags.FluidTags.WATER)
+                    && !access.getBlockState(here.above()).isCollisionShapeFullBlock(access, here.above());
         }
+        if (spawnPlacementTypeIn == legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving.SpawnPlacementType.IN_AIR) {
+            return !state.isCollisionShapeFullBlock(access, here) && state.getFluidState().isEmpty();
+        }
+        var below = here.below();
+        if (!access.getBlockState(below).isFaceSturdy(access, below, net.minecraft.core.Direction.UP)) return false;
+        var belowBlock = access.getBlockState(below).getBlock();
+        return belowBlock != net.minecraft.world.level.block.Blocks.BEDROCK && belowBlock != net.minecraft.world.level.block.Blocks.BARRIER
+                && !state.isCollisionShapeFullBlock(access, here) && state.getFluidState().isEmpty()
+                && !access.getBlockState(here.above()).isCollisionShapeFullBlock(access, here.above());
     }
 
     public static boolean isValidEmptySpawnBlock(IBlockState state) {
@@ -60,7 +60,7 @@ public final class WorldEntitySpawner {
             var chunk = new net.minecraft.world.level.ChunkPos(pos);
             var holder = server.getBiome(pos);
             net.minecraft.world.level.NaturalSpawner.spawnMobsForChunkGeneration(server, holder, chunk,
-                    net.minecraft.util.RandomSource.create(randomIn == null ? 0L : randomIn.nextLong()));
+                    org.kylebeep.legacyconnector.core.worldgen.DrawnRandom.of(randomIn == null ? new Random(0L) : randomIn));
         } catch (RuntimeException e) {
             // generation must not fail for its creatures
         }

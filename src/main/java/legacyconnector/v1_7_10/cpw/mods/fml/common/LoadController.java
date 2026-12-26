@@ -40,9 +40,14 @@ public class LoadController {
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (var mod : org.kylebeep.legacyconnector.core.LegacyMods.ordered()) {
             if (!org.kylebeep.legacyconnector.core.LegacyMods.family(mod.version).equals("1.7.10") || !seen.add(mod.legacyId)) continue;
-            out.put(mod.legacyId, CHANNELS.computeIfAbsent(mod.legacyId, com.google.common.eventbus.EventBus::new));
+            out.put(mod.legacyId, mcc$channel(mod.legacyId));
         }
         return out.build();
+    }
+
+    /** The lifecycle channel of a mod (its container's {@code eventBus}). */
+    public static com.google.common.eventbus.EventBus mcc$channel(String modId) {
+        return CHANNELS.computeIfAbsent(modId, com.google.common.eventbus.EventBus::new);
     }
 
     /** After the mod's own handlers ran (FML registered its container first on the channel): the others subscribed to the channel hear the event. */
@@ -55,5 +60,18 @@ public class LoadController {
     public void errorOccurred(ModContainer mod, Throwable error) {
         String id = mod == null ? "unknown" : mod.getModId();
         org.apache.logging.log4j.LogManager.getLogger("LegacyConnector").error("Mod {} reported a loading error", id, error);
+    }
+
+    /** FML's {@code modStates}, as the last state of each mod id: every lifecycle event a mod went through leaves its state here. */
+    private static final java.util.Map<String, LoaderState.ModState> STATES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** A mod went through a lifecycle event (or failed one). */
+    public static void mcc$modState(String modId, LoaderState.ModState state) {
+        if (modId != null && state != null) STATES.put(modId, state);
+    }
+
+    /** FML's {@code getModState}: the last state the mod reached; a mod without any is AVAILABLE. */
+    LoaderState.ModState getModState(ModContainer mod) {
+        return STATES.getOrDefault(mod.getModId(), LoaderState.ModState.AVAILABLE);
     }
 }

@@ -30,6 +30,11 @@ public class SPacketEntity implements Packet<INetHandlerPlayClient> {
         return entityId;
     }
 
+    /** The entity the packet is about, null when the world does not have it. */
+    public legacyconnector.v1_12_2.net.minecraft.entity.Entity getEntity(legacyconnector.v1_12_2.net.minecraft.world.World worldIn) {
+        return worldIn.getEntityByID(entityId);
+    }
+
     public double getX() {
         return posX / 4096.0D;
     }

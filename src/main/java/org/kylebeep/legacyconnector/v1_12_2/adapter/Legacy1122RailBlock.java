@@ -456,6 +456,12 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     }
 
     @Override
+    public boolean shouldCheckWeakPower(BlockState state, net.minecraft.world.level.SignalGetter level, BlockPos pos, net.minecraft.core.Direction side) {
+        Legacy1122BlockCore c = core;
+        return c == null ? super.shouldCheckWeakPower(state, level, pos, side) : c.shouldCheckWeakPower(state, level, pos, side);
+    }
+
+    @Override
     public BlockState rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
         Legacy1122BlockCore c = core;
         return c == null ? super.rotate(state, rotation) : c.rotate(state, rotation);
@@ -484,6 +490,12 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     public float getEnchantPowerBonus(BlockState state, LevelReader level, BlockPos pos) {
         Legacy1122BlockCore c = core;
         return c == null ? super.getEnchantPowerBonus(state, level, pos) : c.getEnchantPowerBonus(state, level, pos);
+    }
+
+    @Override
+    public net.minecraft.world.level.material.MapColor getMapColor(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.world.level.material.MapColor defaultColor) {
+        Legacy1122BlockCore c = core;
+        return c == null ? super.getMapColor(state, level, pos, defaultColor) : c.getMapColor(state, level, pos, defaultColor);
     }
 
     @Override
@@ -560,6 +572,12 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     }
 
     @Override
+    public float getShadeBrightness(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos) {
+        Legacy1122BlockCore c = core;
+        return c == null ? super.getShadeBrightness(state, level, pos) : c.getShadeBrightness(state, level, pos);
+    }
+
+    @Override
     public int getLightBlock(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos) {
         Legacy1122BlockCore c = core;
         return c == null ? super.getLightBlock(state, level, pos) : c.getLightBlock(state, level, pos);
@@ -599,6 +617,31 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     public int getExpDrop(BlockState state, LevelReader level, net.minecraft.util.RandomSource random, BlockPos pos, int fortune, int silkTouch) {
         Legacy1122BlockCore c = core;
         return c == null ? super.getExpDrop(state, level, random, pos, fortune, silkTouch) : c.getExpDrop(state, level, random, pos, fortune, silkTouch);
+    }
+
+    @Override
+    public boolean isBed(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable LivingEntity sleeper) {
+        Legacy1122BlockCore c = core;
+        return c == null ? super.isBed(state, level, pos, sleeper) : c.isBed(state, level, pos, sleeper);
+    }
+
+    @Override
+    public net.minecraft.core.Direction getBedDirection(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos) {
+        Legacy1122BlockCore c = core;
+        return c == null ? super.getBedDirection(state, level, pos) : c.getBedDirection(state, level, pos);
+    }
+
+    @Override
+    public void setBedOccupied(BlockState state, Level level, BlockPos pos, LivingEntity sleeper, boolean occupied) {
+        Legacy1122BlockCore c = core;
+        if (c == null) super.setBedOccupied(state, level, pos, sleeper, occupied);
+        else c.setBedOccupied(state, level, pos, sleeper, occupied);
+    }
+
+    @Override
+    public java.util.Optional<net.minecraft.server.level.ServerPlayer.RespawnPosAngle> getRespawnPosition(BlockState state, net.minecraft.world.entity.EntityType<?> type, net.minecraft.world.level.LevelReader level, BlockPos pos, float yaw) {
+        Legacy1122BlockCore c = core;
+        return c == null ? super.getRespawnPosition(state, type, level, pos, yaw) : c.getRespawnPosition(state, type, level, pos, yaw);
     }
 
     /** Block's own (the core does not forward it), not BaseRailBlock's rail logic. */
@@ -818,6 +861,11 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     }
 
     @Override
+    public boolean mcc$super$shouldCheckWeakPower(BlockState state, net.minecraft.world.level.SignalGetter level, BlockPos pos, net.minecraft.core.Direction side) {
+        return super.shouldCheckWeakPower(state, level, pos, side);
+    }
+
+    @Override
     public BlockState mcc$super$rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
         return super.rotate(state, rotation);
     }
@@ -840,6 +888,11 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     @Override
     public float mcc$super$getEnchantPowerBonus(BlockState state, LevelReader level, BlockPos pos) {
         return super.getEnchantPowerBonus(state, level, pos);
+    }
+
+    @Override
+    public net.minecraft.world.level.material.MapColor mcc$super$getMapColor(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.world.level.material.MapColor defaultColor) {
+        return super.getMapColor(state, level, pos, defaultColor);
     }
 
     @Override
@@ -903,6 +956,16 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     }
 
     @Override
+    public boolean mcc$super$hasDynamicLightEmission(BlockState state) {
+        return super.hasDynamicLightEmission(state);
+    }
+
+    @Override
+    public float mcc$super$getShadeBrightness(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos) {
+        return super.getShadeBrightness(state, level, pos);
+    }
+
+    @Override
     public int mcc$super$getLightBlock(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos) {
         return super.getLightBlock(state, level, pos);
     }
@@ -935,5 +998,25 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     @Override
     public int mcc$super$getExpDrop(BlockState state, LevelReader level, net.minecraft.util.RandomSource random, BlockPos pos, int fortune, int silkTouch) {
         return super.getExpDrop(state, level, random, pos, fortune, silkTouch);
+    }
+
+    @Override
+    public boolean mcc$super$isBed(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable LivingEntity sleeper) {
+        return super.isBed(state, level, pos, sleeper);
+    }
+
+    @Override
+    public net.minecraft.core.Direction mcc$super$getBedDirection(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos) {
+        return super.getBedDirection(state, level, pos);
+    }
+
+    @Override
+    public void mcc$super$setBedOccupied(BlockState state, Level level, BlockPos pos, LivingEntity sleeper, boolean occupied) {
+        super.setBedOccupied(state, level, pos, sleeper, occupied);
+    }
+
+    @Override
+    public java.util.Optional<net.minecraft.server.level.ServerPlayer.RespawnPosAngle> mcc$super$getRespawnPosition(BlockState state, net.minecraft.world.entity.EntityType<?> type, net.minecraft.world.level.LevelReader level, BlockPos pos, float yaw) {
+        return super.getRespawnPosition(state, type, level, pos, yaw);
     }
 }

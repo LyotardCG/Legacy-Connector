@@ -7,6 +7,12 @@ import org.junit.jupiter.api.Test;
 
 /** Mod-domain texture paths with a leading slash normalize to that mod's asset namespace rather than classpath textures. */
 class TextureLocationsTest {
+    /** The texture lookup makes the 1.7.10 client object, which asks for the game folder: without one every later test of the run fails on it. */
+    @org.junit.jupiter.api.BeforeAll
+    static void gameFolder(@org.junit.jupiter.api.io.TempDir java.nio.file.Path gameDir) {
+        if (net.neoforged.fml.loading.FMLPaths.GAMEDIR.get() == null) net.neoforged.fml.loading.FMLPaths.loadAbsolutePaths(gameDir);
+    }
+
     @Test
     void modDomainLeadingSlashStripsSlashAndNormalizesInvalidChars() {
         ResourceLocation rl = TextureLocations.modern("examplemod", "/textures/desc/item#0.png");

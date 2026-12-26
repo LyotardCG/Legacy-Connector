@@ -4,6 +4,7 @@ import legacyconnector.v1_12_2.net.minecraft.block.material.MapColor;
 import legacyconnector.v1_12_2.net.minecraft.block.material.Material;
 import legacyconnector.v1_12_2.net.minecraft.creativetab.CreativeTabs;
 import legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /** 1.12.2 {@code Block}: a registry entry with a material, hardness/resistance, light and a creative tab. */
 public class Block extends IForgeRegistryEntry.Impl<Block> {
@@ -152,17 +153,28 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
         return this;
     }
 
+    /**
+     * 1.12.2's func_149739_a under both its MCP names (getUnlocalizedName, getTranslationKey in the last mappings): a mod overrides one of them,
+     * and every caller of the other must reach that override (IC2's blocks name themselves "ic2." in getTranslationKey, their items asked
+     * getUnlocalizedName and showed tile.resource.tin_block), as {@link legacyconnector.v1_12_2.net.minecraft.item.Item} does for items.
+     */
     public String getUnlocalizedName() {
+        if (org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "getTranslationKey")) return getTranslationKey();
+        return defaultTranslationKey();
+    }
+
+    public String getTranslationKey() {
+        if (org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "getUnlocalizedName")) return getUnlocalizedName();
+        return defaultTranslationKey();
+    }
+
+    private String defaultTranslationKey() {
         // vanilla blocks are never named by a constructor chain: use their 1.12 names (tile.oreIron), not "tile.null"
         if (unlocalizedName == null) {
             var rn = getRegistryName();
             if (rn != null && "minecraft".equals(rn.getNamespace())) unlocalizedName = org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaNames.unlocalized(true, rn.getPath());
         }
         return "tile." + unlocalizedName;
-    }
-
-    public String getTranslationKey() {
-        return getUnlocalizedName();
     }
 
     protected Block setSoundType(SoundType type) {
@@ -235,11 +247,12 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
         return lightValue;
     }
 
+    /** The block of a name or a number written as text; null for a name nothing has (the registry itself answers air for one). */
     public static Block getBlockFromName(String name) {
         if (name == null) return null;
-        // as 1.12: an unknown name is null, not the registry's default (air); mods test for null (ElevatorMod's camo "" became air = invisible)
         var key = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(name);
-        if (REGISTRY.containsKey(key)) return REGISTRY.getObject(key);
+        Block b = REGISTRY.getObject(key);
+        if (b != null && (key.equals(AIR_ID) || b != REGISTRY.getObject(AIR_ID))) return b;
         try {
             return getBlockById(Integer.parseInt(name));
         } catch (NumberFormatException e) {
@@ -363,12 +376,14 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     }
 
     public String getHarvestTool(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
-        return mcc$harvestTool[Math.max(0, mcc$harvestMeta(state))];
+        String set = mcc$harvestTool[Math.max(0, mcc$harvestMeta(state))];
+        return set != null || mcc$vanilla == null ? set : org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaTools1122.tool(mcc$vanilla.name);
     }
 
     public int getHarvestLevel(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
         int meta = Math.max(0, mcc$harvestMeta(state));
-        return mcc$harvestTool[meta] == null ? -1 : mcc$harvestLevel[meta];
+        if (mcc$harvestTool[meta] != null) return mcc$harvestLevel[meta];
+        return mcc$vanilla == null ? -1 : org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaTools1122.level(mcc$vanilla.name);
     }
 
 
@@ -407,7 +422,32 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
             var v = mcc$vanilla.integer(mcc$vmeta(state), "light");
             if (v != null) return v;
         }
+        return getLightValue();
+    }
+
+    /** 1.8.9's form without a state, which blocks of that version override: the 1.9+ form ends here. */
+    public int getLightValue() {
         return lightValue;
+    }
+
+    /** Forge 1.8.9's position form, which blocks of that version override (and ask through {@code super}): the state at the position's light. */
+    public int getLightValue(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        return getLightValue(world.getBlockState(pos));
+    }
+
+    private static final ClassValue<Boolean> MCC_LIGHT_BY_POSITION18 = new LightByPosition18();
+
+    /** Named, so that the anonymous classes of this file keep their numbers (check_shim_members.py). */
+    private static final class LightByPosition18 extends ClassValue<Boolean> {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            try {
+                return Declared.publicMethod(type, "getLightValue", legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess.class,
+                        legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos.class).getDeclaringClass() != Block.class;
+            } catch (NoSuchMethodException | LinkageError e) {
+                return false;
+            }
+        }
     }
 
     public boolean isOpaqueCube(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
@@ -550,8 +590,8 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     }
 
     protected static boolean isExceptionBlockForAttaching(Block attachBlock) {
-        return attachBlock instanceof BlockShulkerBox || attachBlock instanceof BlockLeaves || mcc$named(attachBlock, "beacon", "cauldron", "glass",
-                "glowstone", "ice", "sea_lantern", "stained_glass");
+        return attachBlock instanceof BlockShulkerBox || attachBlock instanceof BlockLeaves || attachBlock instanceof BlockTrapDoor
+                || mcc$named(attachBlock, "beacon", "cauldron", "glass", "glowstone", "ice", "sea_lantern", "stained_glass");
     }
 
     /** Whether a player may spawn inside the block (not solid, not liquid: signs, flowers). */
@@ -684,8 +724,8 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
 
     /** Forge: whether the block sets entities in it on fire (fire and lava). */
     public boolean isBurning(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
-        return this == legacyconnector.v1_12_2.net.minecraft.init.Blocks.FIRE || getMaterialLegacy() == legacyconnector.v1_12_2.net.minecraft.block.material.Material.LAVA
-                || getMaterialLegacy() == legacyconnector.v1_12_2.net.minecraft.block.material.Material.FIRE;
+        // Forge's default is false for every block, fire and lava too: who asks (path finding, isFlammableWithin) knows those by themselves
+        return false;
     }
 
     /** Forge: dyes the block (a block with a "color" property takes the colour), true when it changed. */
@@ -735,6 +775,7 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
 
     public void onFallenUpon(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.entity.Entity entity, float fallDistance) {
         if (org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaSwap1122.superToVanilla(this)) return; // a swapped vanilla block's super call
+        entity.fall(fallDistance, 1.0F); // the damage comes from here: a block that softens a fall calls this with less
     }
 
     /** 1.12: an entity landing on the block stops falling (blocks that bounce override this and call it when they do not). */
@@ -748,11 +789,16 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     }
 
     /**
-     * Whether the block may be placed here: the block there now can be replaced. Read through the world view (its generation region
+     * Whether the block may be placed here: the block there now says itself whether it can be replaced. Read through the world view (its generation region
      * while decorating: a read of the real level from a generation worker waited on the server thread for good).
      */
     public boolean canPlaceBlockAt(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
-        return world == null || world.mcc$state(pos.mcc$modern()).canBeReplaced();
+        return world == null || world.getBlockState(pos).getBlock().isReplaceable(world, pos);
+    }
+
+    /** Whether water next to this side falls faster (1.8's {@code isBlockSolid}, the same method). */
+    public boolean causesDownwardCurrent(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing side) {
+        return world.getBlockState(pos).getMaterial().isSolid();
     }
 
     public boolean canPlaceBlockOnSide(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing side) {
@@ -776,8 +822,11 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     public legacyconnector.v1_12_2.net.minecraft.item.Item getItemDropped(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, java.util.Random rand, int fortune) {
         if (mcc$vanilla != null && fortune == 0) {
             String d = mcc$vanilla.get(mcc$vmeta(state), "drop");
-            if (d != null) return d.equals("=") ? legacyconnector.v1_12_2.net.minecraft.item.Item.getItemFromBlock(this)
-                    : d.equals("-") ? legacyconnector.v1_12_2.net.minecraft.init.Items.AIR : legacyconnector.v1_12_2.net.minecraft.item.Item.getByNameOrId(d);
+            if (d != null) {
+                if (d.equals("=")) return legacyconnector.v1_12_2.net.minecraft.item.Item.getItemFromBlock(this);
+                var drop = d.equals("-") ? null : legacyconnector.v1_12_2.net.minecraft.item.Item.getByNameOrId(d);
+                return drop == null ? legacyconnector.v1_12_2.net.minecraft.init.Items.AIR : drop;
+            }
         }
         return legacyconnector.v1_12_2.net.minecraft.item.Item.getItemFromBlock(this);
     }
@@ -809,7 +858,11 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
         int count = quantityDropped(state, fortune, rand);
         for (int i = 0; i < count; i++) {
             legacyconnector.v1_12_2.net.minecraft.item.Item item = getItemDropped(state, rand, fortune);
-            if (item != null && item != legacyconnector.v1_12_2.net.minecraft.init.Items.AIR) out.add(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(item, 1, damageDropped(state)));
+            if (item != null && item != legacyconnector.v1_12_2.net.minecraft.init.Items.AIR) {
+                var drop = new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(item, 1, damageDropped(state));
+                drop.mcc$shownAsOre = mcc$modern instanceof net.minecraft.world.level.block.Block b && org.kylebeep.legacyconnector.core.OldOreDrops.droppedItself(b);
+                out.add(drop);
+            }
         }
         return out;
     }
@@ -846,7 +899,7 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
         double dy = world.rand.nextFloat() * 0.5F + 0.25D;
         double dz = world.rand.nextFloat() * 0.5F + 0.25D;
         var entity = org.kylebeep.legacyconnector.core.worldgen.GenerationSafe.itemEntity(level, pos.getX() + dx, pos.getY() + dy, pos.getZ() + dz,
-                org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack));
+                org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.dropped(stack));
         entity.setDefaultPickUpDelay();
         world.mcc$access().addFreshEntity(entity); // the region while a chunk generates
     }
@@ -854,6 +907,10 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     /** What a player who breaks the block gets: the silk touch stack or the drops (the modern block handles harvesting itself). */
     public void harvestBlock(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state,
             legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity te, legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
+        if (this instanceof BlockContainer container && container.mcc$namesDrop(te)) {
+            container.mcc$harvestNamed(world, player, pos, state, te, stack);
+            return;
+        }
         harvesters.set(player);
         try {
             if (mcc$modern instanceof net.minecraft.world.level.block.Block
@@ -1014,6 +1071,14 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     }
 
     public boolean canRenderInLayer(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.util.BlockRenderLayer layer) {
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.renderLayer(canRenderInLayer(layer), state, layer);
+    }
+
+    /**
+     * Forge 1.8.9 to 1.10.2: the form without a state, which blocks of those versions override. 1.12 asks the form with a state, whose default ends
+     * here, so their override decides the layer (else it drew solid).
+     */
+    public boolean canRenderInLayer(legacyconnector.v1_12_2.net.minecraft.util.BlockRenderLayer layer) {
         return getRenderLayer() == layer;
     }
 
@@ -1118,13 +1183,9 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
         }
     }
 
-    /** Blocks pistons and attached blocks never connect to (shulker boxes, leaves, glass, ...), as 1.12 listed them. */
+    /** What nothing hangs on although its side is solid: {@link #isExceptionBlockForAttaching} and pistons. Fences, walls and panes have longer lists of their own. */
     public static boolean isExceptBlockForAttachWithPiston(Block block) {
-        if (block == null || block.getRegistryName() == null) return false;
-        String name = block.getRegistryName().getPath();
-        return name.endsWith("shulker_box") || name.equals("leaves") || name.equals("leaves2") || name.equals("barrier") || name.equals("cauldron")
-                || name.equals("glass") || name.equals("beacon") || name.equals("sea_lantern") || name.equals("stained_glass") || name.equals("piston")
-                || name.equals("sticky_piston") || name.equals("piston_head") || name.equals("melon_block") || name.equals("pumpkin") || name.equals("lit_pumpkin");
+        return isExceptionBlockForAttaching(block) || mcc$named(block, "piston", "sticky_piston", "piston_head");
     }
 
     public boolean canEntitySpawn(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.entity.Entity entity) {
@@ -1185,10 +1246,8 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
         @Override
         protected Boolean computeValue(Class<?> c) {
             for (Class<?> k = c; k != null && k != Block.class && !k.getName().startsWith("legacyconnector."); k = k.getSuperclass()) {
-                for (java.lang.reflect.Method m : k.getDeclaredMethods()) {
-                    if ((m.getName().equals("getBoundingBox") || m.getName().equals("getCollisionBoundingBox")) && m.getParameterCount() == 3
-                            && m.getParameterTypes()[0] == legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState.class) return true;
-                }
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declaresAny(k, m -> (m.name().equals("getBoundingBox") || m.name().equals("getCollisionBoundingBox")) && m.count() == 3
+                        && m.takes(0, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState.class))) return true;
             }
             return false;
         }
@@ -1253,9 +1312,7 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
         @Override
         protected Boolean computeValue(Class<?> c) {
             for (Class<?> k = c; k != null && k != Block.class && !k.getName().startsWith("legacyconnector."); k = k.getSuperclass()) {
-                for (java.lang.reflect.Method m : k.getDeclaredMethods()) {
-                    if (m.getName().equals("setBlockBoundsBasedOnState") && m.getParameterCount() == 2) return true;
-                }
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declaresAny(k, m -> m.name().equals("setBlockBoundsBasedOnState") && m.count() == 2)) return true;
             }
             return false;
         }
@@ -1266,7 +1323,7 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     }
 
     public boolean canBeReplacedByLeaves(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
-        return !state.isFullCube();
+        return isAir(state, world, pos) || isLeaves(state, world, pos);
     }
 
     public float getAmbientOcclusionLightValue(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
@@ -1279,6 +1336,11 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
 
     public boolean isFullyOpaque(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
         return state.getMaterial().isOpaque() && state.isFullCube();
+    }
+
+    /** 1.8, client only: the block's tint without a world or metadata; white unless the block says otherwise. */
+    public int getBlockColor() {
+        return 16777215;
     }
 
     public legacyconnector.v1_12_2.net.minecraft.block.material.MapColor getMapColor(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
@@ -1397,23 +1459,23 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
         @Override
         protected Boolean computeValue(Class<?> c) {
             for (Class<?> k = c; k != null && k != Block.class && !k.getName().startsWith("legacyconnector."); k = k.getSuperclass()) {
-                for (java.lang.reflect.Method m : k.getDeclaredMethods()) {
-                    if (m.getName().equals("colorMultiplier") && m.getParameterCount() == 3
-                            && m.getParameterTypes()[0] == legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess.class) return true;
-                }
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declaresAny(k, m -> m.name().equals("colorMultiplier") && m.count() == 3
+                        && m.takes(0, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess.class))) return true;
             }
             return false;
         }
     };
 
-    /** 1.8: whether a block's class (below the shim's own classes) overrides {@link #getRenderType()}. */
+    /**
+     * 1.8: whether a 1.8 mod's block class (below the shim's own classes) overrides {@link #getRenderType()}. Only there: in a mod of 1.9 to 1.12 a
+     * method of that name is a leftover the game never called.
+     */
     public static final ClassValue<Boolean> MCC_RENDER18 = new ClassValue<>() {
         @Override
         protected Boolean computeValue(Class<?> c) {
+            if (c.getName().startsWith("legacyconnector.") || !org.kylebeep.legacyconnector.util.LegacyCallers.sourceVersion(c).startsWith("1.8")) return false;
             for (Class<?> k = c; k != null && k != Block.class && !k.getName().startsWith("legacyconnector."); k = k.getSuperclass()) {
-                for (java.lang.reflect.Method m : k.getDeclaredMethods()) {
-                    if (m.getName().equals("getRenderType") && m.getParameterCount() == 0 && m.getReturnType() == int.class) return true;
-                }
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declaresAny(k, m -> m.name().equals("getRenderType") && m.count() == 0 && m.returns(int.class))) return true;
             }
             return false;
         }
@@ -1486,10 +1548,8 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
         @Override
         protected Boolean computeValue(Class<?> c) {
             for (Class<?> k = c; k != null && k != Block.class && !k.getName().startsWith("legacyconnector."); k = k.getSuperclass()) {
-                for (java.lang.reflect.Method m : k.getDeclaredMethods()) {
-                    if (m.getName().equals("getCollisionBoundingBox") && m.getParameterCount() == 3
-                            && m.getParameterTypes()[0] == legacyconnector.v1_12_2.net.minecraft.world.World.class) return true;
-                }
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declaresAny(k, m -> m.name().equals("getCollisionBoundingBox") && m.count() == 3
+                        && m.takes(0, legacyconnector.v1_12_2.net.minecraft.world.World.class))) return true;
             }
             return false;
         }
@@ -1510,8 +1570,10 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
             if (faces != null) return faces[face.getIndex()];
         }
         Boolean vanilla = org.kylebeep.legacyconnector.v1_12_2.bridge.BlockFaces1122.vanillaSturdy(state, world, pos, face);
-        return vanilla == null || vanilla ? legacyconnector.v1_12_2.net.minecraft.block.state.BlockFaceShape.SOLID
-                : legacyconnector.v1_12_2.net.minecraft.block.state.BlockFaceShape.UNDEFINED;
+        if (vanilla == null || vanilla) return legacyconnector.v1_12_2.net.minecraft.block.state.BlockFaceShape.SOLID;
+        // a block 1.12.2 did not have (a cherry fence, a blackstone wall) holds in the middle what it holds there today
+        return mcc$vanilla == null && org.kylebeep.legacyconnector.v1_12_2.bridge.BlockFaces1122.holdsInTheMiddle(state, world, pos, face)
+                ? legacyconnector.v1_12_2.net.minecraft.block.state.BlockFaceShape.CENTER : legacyconnector.v1_12_2.net.minecraft.block.state.BlockFaceShape.UNDEFINED;
     }
 
     /** Forge: whether the side is solid (torches, levers attach): a vanilla block's modern face, else a normal cube or a solid top. */
@@ -1589,7 +1651,19 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     public void getDrops(legacyconnector.v1_12_2.net.minecraft.util.NonNullList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> drops,
             legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos,
             legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, int fortune) {
-        drops.addAll(mcc$defaultDrops(state, fortune));
+        java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> own = mcc$defaultDrops(state, fortune);
+        if (mcc$modern instanceof net.minecraft.world.level.block.Block ore && world instanceof legacyconnector.v1_12_2.net.minecraft.world.World w && pos != null)
+            mcc$ofDeepslate(own, ore, w.mcc$stateAtLegacy(pos));
+        drops.addAll(own);
+    }
+
+    /** An ore that drops itself, asked at a position where its deepslate form stands: the drop is that form, which legacy code reads as the ore. */
+    static void mcc$ofDeepslate(java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> drops, net.minecraft.world.level.block.Block ore,
+            net.minecraft.world.level.block.state.BlockState there) {
+        if (there == null || org.kylebeep.legacyconnector.core.flatten.VanillaFlattening.stoneOreItem(there.getBlock().asItem()) != ore.asItem()
+                || ore.asItem() == net.minecraft.world.item.Items.AIR) return;
+        var self = org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.legacyOf(ore.asItem());
+        for (var drop : drops) if (self != null && drop.getItem() == self) drop.mcc$deepslate = true;
     }
 
     /** Forge's older form: the drops as a new list. */
@@ -1604,7 +1678,7 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     /** Forge: the light the block gives at a position (its state's light by default). */
     public int getLightValue(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world,
             legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
-        return state.getLightValue();
+        return MCC_LIGHT_BY_POSITION18.get(getClass()) ? getLightValue(world, pos) : state.getLightValue();
     }
 
     public int getLightOpacity(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world,
@@ -1762,6 +1836,8 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
         if (mcc$named(plantBlock, "reeds") && mcc$named(this, "reeds")) return true;
         if (plantable instanceof BlockBush bush && bush.canSustainBush(state)) return true;
         if (plantType == null) return false;
+        // an added constant: a switch map made before it was added is too short for it
+        if (plantType.ordinal() > legacyconnector.v1_12_2.net.minecraftforge.common.EnumPlantType.Crop.ordinal()) return false;
         switch (plantType) {
             case Desert:
                 return mcc$named(this, "sand", "hardened_clay", "stained_hardened_clay");
@@ -1816,12 +1892,15 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
     /** Forge: whether a torch may stand on top (solid tops, fences, walls and glass). */
     public boolean canPlaceTorchOnTop(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world,
             legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
-        if (state.isTopSolid() || state.getBlockFaceShape(world, pos, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.UP)
-                == legacyconnector.v1_12_2.net.minecraft.block.state.BlockFaceShape.SOLID) {
-            return this != legacyconnector.v1_12_2.net.minecraft.init.Blocks.END_GATEWAY && this != legacyconnector.v1_12_2.net.minecraft.init.Blocks.LIT_PUMPKIN;
+        if (this == legacyconnector.v1_12_2.net.minecraft.init.Blocks.END_GATEWAY || this == legacyconnector.v1_12_2.net.minecraft.init.Blocks.LIT_PUMPKIN) return false;
+        if (state.isTopSolid() || this instanceof BlockFence || mcc$named(this, "glass", "stained_glass", "cobblestone_wall", "fence", "nether_brick_fence",
+                "spruce_fence", "birch_fence", "jungle_fence", "dark_oak_fence", "acacia_fence")) {
+            return true;
         }
-        return mcc$named(this, "glass", "stained_glass", "cobblestone_wall", "fence", "nether_brick_fence", "spruce_fence", "birch_fence", "jungle_fence",
-                "dark_oak_fence", "acacia_fence");
+        return switch (state.getBlockFaceShape(world, pos, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.UP)) {
+            case SOLID, CENTER, CENTER_BIG -> !isExceptionBlockForAttaching(this);
+            default -> false;
+        };
     }
 
     /** Forge: whether leaves next to the block stay (logs sustain them). */
@@ -2046,5 +2125,73 @@ public class Block extends IForgeRegistryEntry.Impl<Block> {
             return new legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d(0.6F, 0.1F, 0.0F);
         }
         return originalColor;
+    }
+
+    // ------------------------------------------------------------------ 1.8 forms
+
+    /** 1.8: the tint of the block's item and of a block without a place. */
+    public int getRenderColor(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
+        return org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.renderColor(this, state);
+    }
+
+    /** 1.8: the damage of the item the block at the position gives. */
+    public int getDamageValue(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        return damageDropped((legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState) org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.stateAt(this, world, pos));
+    }
+
+    /** 1.8's block bounds: what {@code setBlockBounds} set, else the outline of the default state. */
+    public double[] mcc$bounds18() {
+        double[] v = mcc$bounds18;
+        if (v != null) return v.clone();
+        try {
+            var b = mcc$vanilla != null ? mcc$vanillaBox(getDefaultState(), "bb") : null;
+            if (b != null && b.isPresent()) return new double[] {b.get().minX, b.get().minY, b.get().minZ, b.get().maxX, b.get().maxY, b.get().maxZ};
+        } catch (RuntimeException | LinkageError e) {
+            // a block that needs its place to answer: the full cube
+        }
+        return new double[] {0, 0, 0, 1, 1, 1};
+    }
+
+    /** 1.8: a write of one of the fields {@code minX} to {@code maxZ}. */
+    public void mcc$bound18(int index, double value) {
+        double[] v = mcc$bounds18();
+        v[index] = value;
+        mcc$bounds18 = v;
+    }
+
+    public double getBlockBoundsMinX() {
+        return mcc$bounds18()[0];
+    }
+
+    public double getBlockBoundsMinY() {
+        return mcc$bounds18()[1];
+    }
+
+    public double getBlockBoundsMinZ() {
+        return mcc$bounds18()[2];
+    }
+
+    public double getBlockBoundsMaxX() {
+        return mcc$bounds18()[3];
+    }
+
+    public double getBlockBoundsMaxY() {
+        return mcc$bounds18()[4];
+    }
+
+    public double getBlockBoundsMaxZ() {
+        return mcc$bounds18()[5];
+    }
+
+    /** 1.8: the opacity without a state. */
+    public int getLightOpacity() {
+        return getLightOpacity(getDefaultState());
+    }
+
+    /** Forge: the state an eye at the viewpoint is in (fluids and glass-like blocks answer another one); by default the block's own. */
+    public legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState getStateAtViewpoint(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state,
+            legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos,
+            legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d viewpoint) {
+        return state;
     }
 }

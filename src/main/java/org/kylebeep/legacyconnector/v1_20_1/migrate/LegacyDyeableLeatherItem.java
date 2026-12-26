@@ -67,4 +67,12 @@ public interface LegacyDyeableLeatherItem {
         dyeable.setColor(result, (r << 16) + (g << 8) + b);
         return result;
     }
+
+    /**
+     * Adds the items that implement the interface to {@code minecraft:dyeable}, before the item tags are built: up to 1.20.1 the dyeing recipe took every such
+     * item ({@code instanceof} in {@code ArmorDyeRecipe}, {@code HorseArmorLayer} and {@code VillagerTrades}), 1.21.1 those of the tag.
+     */
+    static void addToTag(java.util.Map<net.minecraft.resources.ResourceLocation, java.util.List<net.minecraft.tags.TagLoader.EntryWithSource>> tags) {
+        FoodMeat1201.addItems(tags, net.minecraft.tags.ItemTags.DYEABLE, item -> item instanceof LegacyDyeableLeatherItem);
+    }
 }

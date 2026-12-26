@@ -64,7 +64,7 @@ final class LevelHeight1165Pass {
     }
 
     /** BasicInterpreter keeping the declared type of every object value (BasicValue.REFERENCE_VALUE hides it); different types merge to unknown. */
-    private static final class TypedInterpreter extends BasicInterpreter {
+    static final class TypedInterpreter extends BasicInterpreter {
         TypedInterpreter() {
             super(Opcodes.ASM9);
         }
@@ -83,7 +83,7 @@ final class LevelHeight1165Pass {
         }
     }
 
-    private static String objectType(BasicValue v) {
+    static String objectType(BasicValue v) {
         // "null": the type of aconst_null (a slot cleared on the way to the call)
         return v != null && v.getType() != null && v.getType().getSort() == Type.OBJECT && !v.getType().getInternalName().equals("null")
                 ? v.getType().getInternalName() : null;

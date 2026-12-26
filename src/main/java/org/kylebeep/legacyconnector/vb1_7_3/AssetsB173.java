@@ -30,6 +30,7 @@ import net.minecraft.server.packs.PackType;
 import org.kylebeep.legacyconnector.core.LegacyMods;
 import org.kylebeep.legacyconnector.core.LegacyModRecord;
 import org.kylebeep.legacyconnector.core.pack.GeneratedPack;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -220,7 +221,7 @@ public final class AssetsB173 implements GeneratedPack.Contributor {
     /** Palette baked into the atlas for world-dependent face selection. */
     public static Map<Integer,String> worldTextures(Block block) { return WORLD_TEXTURES.getOrDefault(block,Map.of()); }
     public static boolean usesWorldTextures(Block block) {
-        try { return block.getClass().getMethod("getTextureId",legacyconnector.vb1_7_3.net.minecraft.world.BlockView.class,int.class,int.class,int.class,int.class).getDeclaringClass()!=Block.class; }
+        try { return Declared.publicMethod(block.getClass(), "getTextureId",legacyconnector.vb1_7_3.net.minecraft.world.BlockView.class,int.class,int.class,int.class,int.class).getDeclaringClass()!=Block.class; }
         catch(ReflectiveOperationException e){return false;}
     }
     private static final Map<Block,java.util.concurrent.locks.ReentrantLock> FACE_LOCKS = new java.util.concurrent.ConcurrentHashMap<>();
@@ -364,7 +365,7 @@ public final class AssetsB173 implements GeneratedPack.Contributor {
         put("assets/" + id.getNamespace() + "/blockstates/" + id.getPath() + ".json", state);
 
         var item = block.mcc$modern.asItem();
-        if (item != net.minecraft.world.item.Items.AIR) itemModels(block, mod, sheet, renderType,
+        if (item != net.minecraft.world.item.Items.AIR) itemModels(block, mod, sheet, renderType, opaque, layer,
                 usesWorldTextures(block) ? inventoryModels(block, mod, sheet, renderType, opaque, layer, id, metaModels) : metaModels, item);
     }
 
@@ -402,20 +403,26 @@ public final class AssetsB173 implements GeneratedPack.Contributor {
     }
 
     /**
-     * The block item's model: the block's own (metadata 0), or a flat icon for plants, crops and the like (render types 1, 2, 6: the
+     * The block item's model: Beta's item shape ({@link #itemShape}), or a flat icon for every render type Beta did not draw as a block (the
      * legacy item's {@code getIconFromDamage}). An item with subtypes gets an override per metadata on {@link LegacyB173BlockItem#META}
      * (every metadata, since overrides pick the last one whose threshold the value reaches).
      */
-    private void itemModels(Block block, LegacyModRecord mod, String sheet, int renderType, String[] metaModels, net.minecraft.world.item.Item item) {
+    private void itemModels(Block block, LegacyModRecord mod, String sheet, int renderType, boolean opaque, int layer, String[] metaModels, net.minecraft.world.item.Item item) {
         ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(item);
         Item legacy = block.id >= 0 && block.id < Item.ITEMS.length ? Item.ITEMS[block.id] : null;
         boolean subtypes = item instanceof LegacyB173BlockItem bi && bi.hasSubtypes();
-        boolean flat = renderType == 1 || renderType == 2 || renderType == 6;
+        boolean flat = !legacyconnector.vb1_7_3.net.minecraft.client.render.block.BlockRenderManager.isSideLit(renderType);
         String[] models = new String[16];
         String base = itemId.getNamespace() + ":item/b173/" + itemId.getPath() + "_m0";
         for (int meta = 0; meta < (subtypes ? 16 : 1); meta++) {
             if (!flat) {
-                models[meta] = metaModels[meta];
+                JsonObject shape = itemShape(block, mod, sheet, renderType, opaque, layer, meta);
+                if (shape == null) {
+                    models[meta] = metaModels[meta];
+                } else {
+                    models[meta] = itemId.getNamespace() + ":item/b173/" + itemId.getPath() + "_s" + meta;
+                    put("assets/" + itemId.getNamespace() + "/models/item/b173/" + itemId.getPath() + "_s" + meta + ".json", shape);
+                }
                 continue;
             }
             final int m = meta;
@@ -441,11 +448,11 @@ public final class AssetsB173 implements GeneratedPack.Contributor {
             }
         }
         if (item instanceof LegacyB173BlockItem && !flat && BlockRenderB173.inventoryRenderer(block) != null) {
-            // The mod draws this block as an item itself (RenderInvBlock): a custom item renderer, with a block's display transforms.
+            // The mod draws this block as an item itself (RenderInvBlock): a custom item renderer, with a block's display transforms and Beta's slot angle (see itemShape).
             JsonObject entity = new JsonObject();
             entity.addProperty("parent", "minecraft:builtin/entity");
-            entity.add("display", GSON.fromJson("{\"gui\":{\"rotation\":[30,225,0],\"translation\":[0,0,0],\"scale\":[0.625,0.625,0.625]},"
-                    + "\"ground\":{\"rotation\":[0,0,0],\"translation\":[0,3,0],\"scale\":[0.25,0.25,0.25]},"
+            entity.add("display", GSON.fromJson("{\"gui\":{\"rotation\":[30,315,0],\"translation\":[0,0,0],\"scale\":[0.625,0.625,0.625]},"
+                    + "\"ground\":" + (droppedLarge(block, renderType) ? DROPPED_LARGE : "{\"rotation\":[0,0,0],\"translation\":[0,3,0],\"scale\":[0.25,0.25,0.25]}") + ","
                     + "\"fixed\":{\"rotation\":[0,0,0],\"translation\":[0,0,0],\"scale\":[0.5,0.5,0.5]},"
                     + "\"thirdperson_righthand\":{\"rotation\":[75,45,0],\"translation\":[0,2.5,0],\"scale\":[0.375,0.375,0.375]},"
                     + "\"firstperson_righthand\":{\"rotation\":[0,45,0],\"translation\":[0,0,0],\"scale\":[0.4,0.4,0.4]},"
@@ -458,7 +465,7 @@ public final class AssetsB173 implements GeneratedPack.Contributor {
             itemModel = GSON.fromJson(models[0], JsonObject.class);
         } else {
             itemModel = new JsonObject();
-            itemModel.addProperty("parent", metaModels[0]);
+            itemModel.addProperty("parent", models[0]);
         }
         if (subtypes) {
             boolean differ = false;
@@ -477,6 +484,116 @@ public final class AssetsB173 implements GeneratedPack.Contributor {
             }
         }
         put("assets/" + itemId.getNamespace() + "/models/item/" + itemId.getPath() + ".json", itemModel);
+    }
+
+    /**
+     * The shape Beta drew a block item in, from the same boxes and icons as {@code BlockRenderManager.render}: the modern stairs and fence models
+     * stand the other way round and know one side icon. Beta's slot turned the block by 45 - 90 degrees about its height, a modern slot by 225, which
+     * shows side 2 where Beta showed side 3, the front of most machines. Null: a mod's own render type, or icons that cannot be asked without a world.
+     */
+    private JsonObject itemShape(Block block, LegacyModRecord mod, String sheet, int renderType, boolean opaque, int layer, int meta) {
+        if (renderType != 0 && renderType != 10 && renderType != 11 && renderType != 13 && renderType != 16) return null;
+        String[] tex = new String[6];
+        boolean seeThrough = false;
+        for (int side = 0; side < 6; side++) {
+            final int s = side;
+            int index = safe(() -> switch (renderType) {
+                case 10, 11, 13 -> block.getTexture(s);
+                case 16 -> block.getTexture(s, 1);
+                default -> block.getTexture(s, meta);
+            }, Integer.MIN_VALUE);
+            if (index == Integer.MIN_VALUE) return null;
+            tex[side] = texture(mod, sheet, index < 0 ? index & 255 : index, false);
+            seeThrough |= hasAlpha(tex[side]);
+        }
+        JsonObject model = GSON.fromJson("{\"parent\":\"minecraft:block/block\",\"display\":{\"gui\":{\"rotation\":[30,315,0],\"translation\":[0,0,0],\"scale\":[0.625,0.625,0.625]}}}", JsonObject.class);
+        if (droppedLarge(block, renderType)) model.getAsJsonObject("display").add("ground", GSON.fromJson(DROPPED_LARGE, JsonObject.class));
+        JsonObject textures = new JsonObject();
+        for (int i = 0; i < 6; i++) textures.addProperty(FACES[i], tex[i]);
+        textures.addProperty("particle", tex[2]);
+        model.add("textures", textures);
+        JsonArray elements = new JsonArray();
+        boolean tinted = BlockTintB173.hasColor(block);
+        if (renderType == 10 || renderType == 11) {
+            for (float[] b : renderType == 10 ? legacyconnector.vb1_7_3.net.minecraft.client.render.block.BlockRenderManager.ITEM_STAIRS
+                    : legacyconnector.vb1_7_3.net.minecraft.client.render.block.BlockRenderManager.ITEM_FENCE)
+                elements.add(boxElement(new double[] {b[0], b[1], b[2], b[3], b[4], b[5]}, tinted));
+        } else {
+            double[] box;
+            synchronized (block) {
+                double[] saved = {block.minX, block.minY, block.minZ, block.maxX, block.maxY, block.maxZ};
+                try {
+                    block.setupRenderBoundingBox();
+                    box = new double[] {block.minX, block.minY, block.minZ, block.maxX, block.maxY, block.maxZ};
+                } catch (RuntimeException | LinkageError e) {
+                    return null;
+                } finally {
+                    block.minX = saved[0]; block.minY = saved[1]; block.minZ = saved[2]; block.maxX = saved[3]; block.maxY = saved[4]; block.maxZ = saved[5];
+                }
+            }
+            if (renderType == 13) {
+                for (int side = 0; side < 6; side++) {
+                    double[] b = box.clone();
+                    int axis = side < 2 ? 1 : side < 4 ? 2 : 0;
+                    boolean low = side % 2 == 0;
+                    double inset = side < 2 ? 0 : legacyconnector.vb1_7_3.net.minecraft.client.render.block.BlockRenderManager.CACTUS_INSET;
+                    b[axis] = b[axis + 3] = low ? b[axis] + inset : b[axis + 3] - inset;
+                    JsonObject element = boxElement(b, tinted), faces = element.getAsJsonObject("faces"), one = new JsonObject();
+                    one.add(FACES[side], faces.get(FACES[side]));
+                    element.add("faces", one);
+                    elements.add(element);
+                }
+            } else {
+                elements.add(boxElement(box, tinted));
+            }
+        }
+        model.add("elements", elements);
+        if (layer == 1) model.addProperty("render_type", "minecraft:translucent");
+        else if (!opaque || seeThrough) model.addProperty("render_type", "minecraft:cutout");
+        return model;
+    }
+
+    private static final String DROPPED_LARGE = "{\"rotation\":[0,0,0],\"translation\":[0,3,0],\"scale\":[0.5,0.5,0.5]}";
+
+    /** Beta drew a dropped block at a quarter of its size, but at half of it when it is no full cube (the moving piston's type 16 excepted). */
+    private static boolean droppedLarge(Block block, int renderType) {
+        return renderType != 16 && !safeBool(block::isFullCube, true);
+    }
+
+    private static final String[] FACES = {"down", "up", "north", "south", "west", "east"};
+
+    /** A box with the texture on each side as Beta laid it: see {@link #faceUv}. */
+    static JsonObject boxElement(double[] box, boolean tinted) {
+        JsonObject element = new JsonObject();
+        element.add("from", vec(box[0], box[1], box[2]));
+        element.add("to", vec(box[3], box[4], box[5]));
+        JsonObject faces = new JsonObject();
+        for (int side = 0; side < 6; side++) {
+            JsonObject face = new JsonObject();
+            face.addProperty("texture", "#" + FACES[side]);
+            face.add("uv", faceUv(side, box));
+            if (tinted) face.addProperty("tintindex", 0);
+            faces.add(FACES[side], face);
+        }
+        element.add("faces", faces);
+        return element;
+    }
+
+    /**
+     * The texels Beta put on a face: those of the block's own bounds, on sides 2 and 5 mirrored within them, on the bottom running the same way as on the
+     * top; the whole tile along an axis where the bounds leave the block. A model without uv takes the opposite end of the tile on sides 2 and 5 and turns the bottom.
+     */
+    private static JsonArray faceUv(int side, double[] box) {
+        int across = side < 4 ? 0 : 2;
+        double[] u = texels(box[across], box[across + 3]), v = side < 2 ? texels(box[2], box[5]) : texels(box[1], box[4]);
+        double top = side < 2 ? v[0] : 16 - v[1], bottom = side < 2 ? v[1] : 16 - v[0];
+        JsonArray uv = new JsonArray();
+        for (double d : new double[] {u[0], side == 0 ? bottom : top, u[1], side == 0 ? top : bottom}) uv.add(Math.round(d * 100) / 100.0);
+        return uv;
+    }
+
+    private static double[] texels(double min, double max) {
+        return min < 0 || max > 1 ? new double[] {0, 16} : new double[] {min * 16, max * 16};
     }
 
     private static JsonObject blockModel(Block block,int renderType,String[] tex,boolean opaque,int layer,int meta) {
@@ -518,37 +635,25 @@ public final class AssetsB173 implements GeneratedPack.Contributor {
                 textures.addProperty("bottom",tex[0]);textures.addProperty("top",tex[1]);textures.addProperty("side",tex[2]);textures.addProperty("particle",tex[2]);
             }
             default -> {
-                String[] faces = {"down", "up", "north", "south", "west", "east"};
-                for (int i = 0; i < 6; i++) textures.addProperty(faces[i], tex[i]);
+                for (int i = 0; i < 6; i++) textures.addProperty(FACES[i], tex[i]);
                 textures.addProperty("particle", tex[2]);
-                double x0 = block.minX, y0 = block.minY, z0 = block.minZ, x1 = block.maxX, y1 = block.maxY, z1 = block.maxZ;
-                boolean full = x0 <= 0 && y0 <= 0 && z0 <= 0 && x1 >= 1 && y1 >= 1 && z1 >= 1 || x1 <= x0 || y1 <= y0 || z1 <= z0;
-                if (full && !tinted) {
-                    model.addProperty("parent", "minecraft:block/cube");
-                } else {
-                    if(full){x0=y0=z0=0;x1=y1=z1=1;}
-                    model.addProperty("parent", "minecraft:block/block");
-                    JsonObject element = new JsonObject();
-                    element.add("from", vec(x0, y0, z0));
-                    element.add("to", vec(x1, y1, z1));
-                    JsonObject fs = new JsonObject();
-                    boolean[] onEdge = {y0 <= 0, y1 >= 1, z0 <= 0, z1 >= 1, x0 <= 0, x1 >= 1};
-                    for (int i = 0; i < 6; i++) {
-                        JsonObject f = new JsonObject();
-                        f.addProperty("texture", "#" + faces[i]);
-                        if(tinted)f.addProperty("tintindex",0);
-                        final int face=i;
-                        if(safe(()->block.getTexture(face,meta),block.textureId)<0) {
-                            JsonArray uv=new JsonArray();for(int v:new int[]{16,0,0,16})uv.add(v);f.add("uv",uv);
-                        }
-                        if (onEdge[i]) f.addProperty("cullface", faces[i]);
-                        fs.add(faces[i], f);
+                double[] box = {block.minX, block.minY, block.minZ, block.maxX, block.maxY, block.maxZ};
+                if (box[3] <= box[0] || box[4] <= box[1] || box[5] <= box[2]) box = new double[] {0, 0, 0, 1, 1, 1};
+                boolean[] onEdge = {box[1] <= 0, box[4] >= 1, box[2] <= 0, box[5] >= 1, box[0] <= 0, box[3] >= 1};
+                model.addProperty("parent", "minecraft:block/block");
+                JsonObject element = boxElement(box, tinted);
+                for (int i = 0; i < 6; i++) {
+                    JsonObject f = element.getAsJsonObject("faces").getAsJsonObject(FACES[i]);
+                    final int face=i;
+                    if(renderType==7&&i>1&&safe(()->block.getTexture(face,meta),block.textureId)<0) {
+                        // a door's negative index: the side mirrored within its own bounds
+                        JsonArray uv=f.getAsJsonArray("uv"),flipped=new JsonArray();for(int v:new int[]{2,1,0,3})flipped.add(uv.get(v));f.add("uv",flipped);
                     }
-                    element.add("faces", fs);
-                    JsonArray elements = new JsonArray();
-                    elements.add(element);
-                    model.add("elements", elements);
+                    if (onEdge[i]) f.addProperty("cullface", FACES[i]);
                 }
+                JsonArray elements = new JsonArray();
+                elements.add(element);
+                model.add("elements", elements);
                 if (layer == 1) model.addProperty("render_type", "minecraft:translucent");
                 else if (!opaque) model.addProperty("render_type", "minecraft:cutout");
             }
@@ -557,11 +662,10 @@ public final class AssetsB173 implements GeneratedPack.Contributor {
         return model;
     }
 
+    /** A corner in model units; bounds may leave the block, as far as a model allows. */
     private static JsonArray vec(double x, double y, double z) {
         JsonArray a = new JsonArray();
-        a.add(Math.round(Math.max(0, Math.min(1, x)) * 1600) / 100.0);
-        a.add(Math.round(Math.max(0, Math.min(1, y)) * 1600) / 100.0);
-        a.add(Math.round(Math.max(0, Math.min(1, z)) * 1600) / 100.0);
+        for (double d : new double[] {x, y, z}) a.add(Math.round(Math.max(-1, Math.min(2, d)) * 1600) / 100.0);
         return a;
     }
 

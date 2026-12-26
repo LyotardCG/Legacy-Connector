@@ -1,10 +1,12 @@
 package org.kylebeep.legacyconnector.v1_7_10.bridge;
 
+import legacyconnector.v1_7_10.net.minecraft.dispenser.BehaviorDefaultDispenseItem;
 import legacyconnector.v1_7_10.net.minecraft.dispenser.IBehaviorDispenseItem;
 import legacyconnector.v1_7_10.net.minecraft.dispenser.IBlockSource;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity;
+import legacyconnector.v1_7_10.net.minecraft.util.EnumFacing;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 import net.minecraft.core.BlockSource;
 import net.minecraft.core.dispenser.DispenseItemBehavior;
@@ -52,16 +54,26 @@ public final class DispenserBridge {
         return WRAPPERS.computeIfAbsent(modern, ModernBehavior::new);
     }
 
-    /** A modern dispenser behaviour as a 1.7.10 one: runs on the real dispenser at the source's position. */
-    public static final class ModernBehavior implements IBehaviorDispenseItem {
+    /**
+     * A modern dispenser behaviour as a 1.7.10 one: runs on the real dispenser at the source's position. A {@code BehaviorDefaultDispenseItem}, as all but one
+     * of those the old game registered were (Bootstrap; the splash potion's is not): mods cast the water bucket's to it.
+     */
+    public static final class ModernBehavior extends BehaviorDefaultDispenseItem {
         final DispenseItemBehavior modern;
 
         ModernBehavior(DispenseItemBehavior modern) {
             this.modern = modern;
         }
 
+        // the modern behaviour makes its own sound and particles
         @Override
-        public ItemStack dispense(IBlockSource source, ItemStack stack) {
+        protected void playDispenseSound(IBlockSource source) {}
+
+        @Override
+        protected void spawnDispenseParticles(IBlockSource source, EnumFacing facing) {}
+
+        @Override
+        protected ItemStack dispenseStack(IBlockSource source, ItemStack stack) {
             if (source == null || stack == null || source.getWorld() == null
                     || !(source.getWorld().mcc$levelObject() instanceof net.minecraft.server.level.ServerLevel server)) return stack;
             var pos = new net.minecraft.core.BlockPos(source.getXInt(), source.getYInt(), source.getZInt());
@@ -77,7 +89,7 @@ public final class DispenserBridge {
                 return ItemStack.mcc$wrap(rest);
             } catch (RuntimeException e) {
                 // a behaviour that needs a real dispenser block entity: the default (drop the item) as 1.7.10 did for an unknown item
-                return new legacyconnector.v1_7_10.net.minecraft.dispenser.BehaviorDefaultDispenseItem().dispense(source, stack);
+                return new BehaviorDefaultDispenseItem().dispense(source, stack);
             }
         }
     }

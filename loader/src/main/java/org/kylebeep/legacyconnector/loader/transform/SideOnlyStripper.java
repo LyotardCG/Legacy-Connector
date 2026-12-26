@@ -189,6 +189,32 @@ public final class SideOnlyStripper {
     }
 
     /**
+     * Takes out every field and method that one of the annotations ({@code value} = an enum named after the side) gives to the other side, with the lambda
+     * bodies only they used: Fabric Loader's rule for {@code @Environment}. A field that code staying in the class still reads or writes stays, without its
+     * annotation: a client-only constant is set in the common static initializer, which ends with a NoSuchFieldError without the field, and a mixin's
+     * initializer runs in the game's class.
+     *
+     * @return how many members went or lost their annotation, without the lambda bodies
+     */
+    public static int removeOtherSide(ClassNode node, Set<String> descriptors, String side) {
+        List<MethodNode> removed = new ArrayList<>();
+        for (MethodNode m : node.methods) if (otherSide(m.visibleAnnotations, descriptors, side) || otherSide(m.invisibleAnnotations, descriptors, side)) removed.add(m);
+        node.methods.removeAll(removed);
+        if (!removed.isEmpty()) LAMBDAS_REMOVED.addAndGet(removeOrphanLambdas(node, removed));
+        Set<String> used = new HashSet<>();
+        for (MethodNode m : node.methods) used.addAll(ownFieldsUsed(node, m));
+        int fields = 0;
+        for (var i = node.fields.iterator(); i.hasNext(); ) {
+            var f = i.next();
+            if (!otherSide(f.visibleAnnotations, descriptors, side) && !otherSide(f.invisibleAnnotations, descriptors, side)) continue;
+            fields++;
+            if (!used.contains(f.name + ":" + f.desc)) i.remove();
+            else for (var as : java.util.Arrays.asList(f.visibleAnnotations, f.invisibleAnnotations)) if (as != null) as.removeIf(a -> descriptors.contains(a.desc));
+        }
+        return fields + removed.size();
+    }
+
+    /**
      * Other-side methods that code staying in the same class calls (to a fixed point), when neither their signature nor their body names a
      * client type: Shadow World's Blazure scratch builds itself with its {@code @SideOnly(CLIENT)} (World, x, y, z, ax, ay, az) constructor
      * from {@code onUpdate}, which threw NoSuchMethodError on a dedicated server (1.7.10 did the same there; singleplayer worked). Kept,

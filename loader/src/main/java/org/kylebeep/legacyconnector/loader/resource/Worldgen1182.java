@@ -14,13 +14,17 @@ import java.util.Set;
  *   <li>A disk's configuration {@code {state, radius, half_height, targets: [states]}}: 1.19.3 takes {@code {state_provider, target, radius,
  *       half_height}}. 1.18.2 replaced any block of a target's block with the state ({@code matching_blocks}); for a disk of a falling block it put
  *       sandstone (red sandstone under red sand) where the block would hang over air, as 1.21.1's vanilla sand disk does with a rule. The vanilla
- *       falling blocks are known here; a mod's own falling block is not (the data is converted before its blocks exist), so its disk gets no rule.</li>
+ *       falling blocks are known here; a mod's own falling block is not (the data is converted before its blocks exist), so its disk gets no rule.
+ *       A mod's own feature type may use the same configuration.</li>
  *   <li>{@code leave_vine} without a probability: 1.18.2 hung a vine on each free side with a chance of 1 in 4 (1.19 made it the parameter,
  *       vanilla's 0.25).</li>
  *   <li>A dimension's generator whose settings are written inline in the 1.18.2 form ({@link NoiseSettings1182}).</li>
  * </ul>
  */
 final class Worldgen1182 {
+    /** The layer's disk and ice patch of 1.18.2: with the check for water, and for a snow block, that 1.19 took out of the features. */
+    static final String DISK = "legacyconnector:disk_1182", ICE_PATCH = "legacyconnector:ice_patch_1171";
+
     private Worldgen1182() {}
 
     /** Rewrites in place; answers how many shapes were converted. */
@@ -33,8 +37,16 @@ final class Worldgen1182 {
         if (!(e instanceof JsonObject o)) return 0;
         for (Map.Entry<String, JsonElement> entry : o.entrySet()) n += convert(entry.getValue());
         String type = o.get("type") instanceof JsonPrimitive p && p.isString() ? p.getAsString() : "";
-        if ((type.equals("minecraft:disk") || type.equals("disk")) && o.get("config") instanceof JsonObject config && isOldDisk(config)) {
+        boolean ice = type.equals("minecraft:ice_patch") || type.equals("ice_patch");
+        if ((ice || type.equals("minecraft:disk") || type.equals("disk")) && o.get("config") instanceof JsonObject config && isOldDisk(config)) {
+            o.addProperty("type", ice ? ICE_PATCH : DISK);
             o.add("config", disk(config));
+            n++;
+        } else if (!type.isEmpty() && !type.startsWith("minecraft:") && type.contains(":") && o.get("config") instanceof JsonObject config && isOldDisk(config)
+                && config.has("radius") && config.has("half_height")) {
+            // a mod's feature with a disk's configuration (Twilight Forest's soil patches): the game's codec reads the new keys, a codec of the mod's own
+            // the old ones, which stay
+            disk(config).entrySet().forEach(key -> config.add(key.getKey(), key.getValue()));
             n++;
         }
         if ((type.equals("minecraft:leave_vine") || type.equals("leave_vine")) && !o.has("probability")) {

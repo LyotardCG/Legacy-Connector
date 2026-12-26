@@ -31,9 +31,24 @@ public final class Ticks164 {
         return DISPATCH.summary();
     }
 
+    /** FML's {@code scheduledClientTicks} / {@code scheduledServerTicks}: the side's handlers in calling order. */
+    public static java.util.List<legacyconnector.v1_6_4.cpw.mods.fml.common.IScheduledTickHandler> scheduled(Side side) {
+        return DISPATCH.list(side);
+    }
+
+    /** A mod put its own list there (to be called before the others). */
+    public static void setScheduled(Side side, java.util.List<?> handlers) {
+        DISPATCH.replace(side, handlers);
+        listenFor(side);
+    }
+
     public static void register(ITickHandler handler, Side side) {
         if (handler == null || side == null) return;
         DISPATCH.add(handler, side);
+        listenFor(side);
+    }
+
+    private static void listenFor(Side side) {
         for (Side s : Side.values()) {
             if (s != side) continue;
             boolean server = s == Side.SERVER;

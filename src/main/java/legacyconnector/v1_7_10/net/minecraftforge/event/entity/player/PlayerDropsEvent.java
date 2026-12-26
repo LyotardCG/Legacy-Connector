@@ -8,17 +8,13 @@ import legacyconnector.v1_7_10.net.minecraft.util.DamageSource;
 
 /** A player died and is about to drop {@link #drops} (graves and soulbound mods change them). */
 @Cancelable
-public class PlayerDropsEvent extends PlayerEvent {
-    public final DamageSource source;
-    public final ArrayList<EntityItem> drops;
-    public final int lootingLevel;
-    public final boolean recentlyHit;
+public class PlayerDropsEvent extends legacyconnector.v1_7_10.net.minecraftforge.event.entity.living.LivingDropsEvent {
+    public final EntityPlayer entityPlayer;
 
-    public PlayerDropsEvent(EntityPlayer player, DamageSource source, ArrayList<EntityItem> drops, boolean recentlyHit) {
-        super(player);
-        this.source = source;
-        this.drops = drops;
-        this.lootingLevel = 0;
-        this.recentlyHit = recentlyHit;
+    /** The looting level is that of a player who killed this one. */
+    public PlayerDropsEvent(EntityPlayer entity, DamageSource source, ArrayList<EntityItem> drops, boolean recentlyHit) {
+        super(entity, source, drops, source.getEntity() instanceof EntityPlayer killer
+                ? legacyconnector.v1_7_10.net.minecraft.enchantment.EnchantmentHelper.getLootingModifier(killer) : 0, recentlyHit, 0);
+        this.entityPlayer = entity;
     }
 }

@@ -87,7 +87,7 @@ public class GameData {
         return getWrapperDefaulted(type);
     }
 
-    /** {@link #getWrapper} typed as the defaulted registry (blocks and items default to air, potion types to empty; the others have no default). */
+    /** {@link #getWrapper} typed as the defaulted registry (blocks default to air, potion types to empty; the others have no default). */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static <V extends IForgeRegistryEntry<V>> legacyconnector.v1_12_2.net.minecraft.util.registry.RegistryNamespacedDefaultedByKey<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, V> getWrapperDefaulted(Class<V> type) {
         var registry = type == null ? null : legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.findRegistry((Class) type);

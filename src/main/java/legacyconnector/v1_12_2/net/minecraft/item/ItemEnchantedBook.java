@@ -36,6 +36,13 @@ public class ItemEnchantedBook extends Item {
         book.setTagInfo("StoredEnchantments", list);
     }
 
+    /** 1.8, client only: adds a book for every level of the enchantment. */
+    public void getAll(Enchantment enchantment, java.util.List<ItemStack> list) {
+        for (int level = enchantment.getMinLevel(); level <= enchantment.getMaxLevel(); level++) {
+            list.add(getEnchantedItemStack(new EnchantmentData(enchantment, level)));
+        }
+    }
+
     /** A book storing the enchantment. */
     public static ItemStack getEnchantedItemStack(EnchantmentData data) {
         return legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentHelper.mcc$enchantedBook(data);

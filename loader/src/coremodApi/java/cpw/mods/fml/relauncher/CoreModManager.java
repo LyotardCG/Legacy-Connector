@@ -19,6 +19,9 @@ public class CoreModManager {
     private static boolean deobfuscatedEnvironment = false;
     private static final List<String> ignoredModFiles = new ArrayList<>();
     private static final List<String> reparsedCoremods = new ArrayList<>();
+    private static final List<String> accessTransformers = new ArrayList<>();
+    /** The game folder; plugins read it by reflection to find their neighbours' jars. */
+    private static File mcDir = net.minecraft.launchwrapper.Launch.minecraftHome;
     private static final List<String> loadedCoremods = new ArrayList<>();
     private static List<FMLPluginWrapper> loadPlugins = new ArrayList<>();
 
@@ -32,8 +35,13 @@ public class CoreModManager {
         return ignoredModFiles.toArray(new String[0]);
     }
 
-    public static String[] getReparseableCoremods() {
-        return reparsedCoremods.toArray(new String[0]);
+    /** FML's live list; a String[] here made every plugin that asks for it fail (NoSuchMethodError), and its transformers were lost. */
+    public static List<String> getReparseableCoremods() {
+        return reparsedCoremods;
+    }
+
+    public static List<String> getAccessTransformers() {
+        return accessTransformers;
     }
 
     public static List<String> getLoadedCoremods() {

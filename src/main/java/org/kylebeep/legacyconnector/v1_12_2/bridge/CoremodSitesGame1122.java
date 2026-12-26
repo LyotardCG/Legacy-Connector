@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.Level;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Site;
 
@@ -510,7 +511,7 @@ public final class CoremodSitesGame1122 {
     private static float[] pair(Object values) {
         java.lang.reflect.Field[] f = VALUE_FIELDS.computeIfAbsent(values.getClass(), c -> {
             java.lang.reflect.Field hunger = null, saturation = null;
-            for (var field : c.getFields()) {
+            for (var field : Declared.publicFields(c)) {
                 if (java.lang.reflect.Modifier.isStatic(field.getModifiers())) continue;
                 if (hunger == null && field.getType() == int.class) hunger = field;
                 else if (saturation == null && field.getType() == float.class) saturation = field;
@@ -528,7 +529,7 @@ public final class CoremodSitesGame1122 {
     private static void learn(Object values) {
         if (valueConstructor != null || values == null) return;
         try {
-            valueConstructor = values.getClass().getConstructor(int.class, float.class);
+            valueConstructor = Declared.publicConstructor(values.getClass(), int.class, float.class);
         } catch (ReflectiveOperationException | RuntimeException e) {
             // no such constructor: additions without a food stay without values
         }
@@ -673,11 +674,14 @@ public final class CoremodSitesGame1122 {
 
     /** TileEntityChest: the number of slots (the constructors' list and getSizeInventory). */
     public static final Site CHEST_SIZE = CoremodSites.site("chest size", new Class<?>[0], CHEST + "<init>()V#const:27",
-            CHEST + "<init>(Lnet/minecraft/block/BlockChest$Type;)V#const:27", CHEST + "func_70302_i_()I#const:27").returns(int.class).plain();
+            CHEST + "<init>(Lnet/minecraft/block/BlockChest$Type;)V#const:27", CHEST + "func_70302_i_()I#const:27",
+            CoremodSites.SWAPPED + CHEST + "func_70302_i_()I#const:27").returns(int.class).plain();
     /** TileEntityChest.getInventoryStackLimit. */
-    public static final Site CHEST_STACK_LIMIT = CoremodSites.site("chest stack limit", new Class<?>[0], CHEST + "func_70297_j_()I#const:64").returns(int.class).plain();
+    public static final Site CHEST_STACK_LIMIT = CoremodSites.site("chest stack limit", new Class<?>[0],
+            CoremodSites.withSwapped(CHEST + "func_70297_j_()I#const:64")).returns(int.class).plain();
     /** EntityMinecartContainer.getInventoryStackLimit. */
-    public static final Site CART_STACK_LIMIT = CoremodSites.site("container minecart stack limit", new Class<?>[0], CART + "func_70297_j_()I#const:64")
+    public static final Site CART_STACK_LIMIT = CoremodSites.site("container minecart stack limit", new Class<?>[0],
+            CoremodSites.withSwapped(CART + "func_70297_j_()I#const:64"))
             .returns(int.class).plain();
     /** EntityMinecartContainer's constructors: the size of the slot list (36 in 1.12, of which a cart uses getSizeInventory). */
     public static final Site CART_SLOTS = CoremodSites.site("container minecart slot list", new Class<?>[0], CART + "<init>(Lnet/minecraft/world/World;)V#const:36",

@@ -7,7 +7,7 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
 public interface IFluidBlock {
     Fluid getFluid();
 
-    /** Places the fluid at a position; the amount placed. Forge 14.23 added it; older fluid blocks cannot be placed this way. */
+    /** Places the fluid at a position; the amount placed (0 for a block without the method: Forge added it during 1.12). */
     default int place(World world, BlockPos pos, FluidStack fluidStack, boolean doPlace) {
         return 0;
     }

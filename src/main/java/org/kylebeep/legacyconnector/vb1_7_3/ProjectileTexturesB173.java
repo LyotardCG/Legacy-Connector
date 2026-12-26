@@ -32,8 +32,9 @@ public final class ProjectileTexturesB173 {
                 String entity=null,renderer=null;
                 FieldInsnNode spriteField=null;
                 boolean itemTexture=false;
+                Integer tile=null;
                 for(var ins:m.instructions) {
-                    if(ins instanceof LdcInsnNode ldc && ldc.cst instanceof Type t) { entity=t.getInternalName();renderer=null;spriteField=null;itemTexture=false; }
+                    if(ins instanceof LdcInsnNode ldc && ldc.cst instanceof Type t) { entity=t.getInternalName();renderer=null;spriteField=null;itemTexture=false;tile=null; }
                     if(ins instanceof TypeInsnNode type && type.getOpcode()==Opcodes.NEW && entity!=null && renderer==null)renderer=type.desc;
                     if(ins instanceof FieldInsnNode field && field.getOpcode()==Opcodes.GETSTATIC && field.desc.equals("Llegacyconnector/vb1_7_3/net/minecraft/item/Item;"))spriteField=field;
                     if(ins instanceof MethodInsnNode call) {
@@ -41,10 +42,14 @@ public final class ProjectileTexturesB173 {
                             var previous=ins.getPrevious();while(previous!=null && previous.getOpcode()<0)previous=previous.getPrevious();
                             itemTexture=previous!=null && previous.getOpcode()==Opcodes.ICONST_0;
                         }
+                        // new ProjectileEntityRenderer(index): the tile itself, a constant or a field ModLoader.addOverride's answer was put in
+                        if(call.name.equals("<init>") && call.desc.equals("(I)V") && renderer!=null && call.owner.equals(renderer)
+                                && renderer.endsWith("/ProjectileEntityRenderer"))tile=tile(mod,ins);
                         if(call.getOpcode()==Opcodes.INVOKESTATIC && call.desc.contains("Ljava/util/Map;"))registrations(mod,call.owner,call.name,seen);
                         if(call.name.equals("put") && call.owner.equals("java/util/Map")) {
                             if(entity!=null && renderer!=null) {
                                 if(renderer.endsWith("/ProjectileEntityRenderer") && itemTexture && spriteField!=null) sprite(mod,entity,spriteField);
+                                else if(renderer.endsWith("/ProjectileEntityRenderer") && tile!=null)tileSprite(entity,tile);
                                 else if(renderer.startsWith("legacyconnector_b173/"))texture(mod,entity,renderer);
                             }
                             entity=null;renderer=null;
@@ -55,6 +60,38 @@ public final class ProjectileTexturesB173 {
         } catch(java.io.IOException | RuntimeException e) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/b1.7.3").debug("Could not inspect renderer registrations {}",owner,e);
         }
+    }
+    private static Integer tile(LegacyModRecord mod,AbstractInsnNode constructor) {
+        var argument=constructor.getPrevious();while(argument!=null && argument.getOpcode()<0)argument=argument.getPrevious();
+        if(argument instanceof IntInsnNode constant)return constant.operand;
+        if(argument instanceof LdcInsnNode constant && constant.cst instanceof Integer value)return value;
+        if(argument instanceof InsnNode constant && constant.getOpcode()>=Opcodes.ICONST_0 && constant.getOpcode()<=Opcodes.ICONST_5)return constant.getOpcode()-Opcodes.ICONST_0;
+        if(!(argument instanceof FieldInsnNode field) || field.getOpcode()!=Opcodes.GETSTATIC || !field.desc.equals("I"))return null;
+        try {
+            Class<?> owner=Class.forName(field.owner.replace('/','.'),false,mod.instance.getClass().getClassLoader());
+            if(owner.getModule()!=mod.instance.getClass().getModule())return null;
+            var declared=owner.getDeclaredField(field.name);
+            return declared.trySetAccessible()?declared.getInt(null):null;
+        } catch(ReflectiveOperationException | LinkageError e) {return null;}
+    }
+    /** The item sheet's tile is what an item shows: the item of that tile, a mod's own before the base game's (whose tiles a mod may share). */
+    private static void tileSprite(String entity,int tile) {
+        net.minecraft.world.item.ItemStack found=itemOf(tile);
+        if(!found.isEmpty())SPRITES.put(entity.replace('/','.'),found);
+    }
+    static net.minecraft.world.item.ItemStack itemOf(int tile) {
+        var items=legacyconnector.vb1_7_3.net.minecraft.item.Item.ITEMS;
+        for(boolean own:new boolean[]{true,false})for(int id=256;id<items.length;id++) {
+            var item=items[id];
+            if(item==null || own!=ContentB173.items().contains(item))continue;
+            if(item instanceof legacyconnector.vb1_7_3.net.minecraft.src.forge.ITextureProvider)continue; // a tile of its own sheet
+            try {
+                if(item.getTextureId(0)!=tile)continue;
+                var stack=StacksB173.toModern(id,1,0);
+                if(!stack.isEmpty())return stack;
+            } catch(RuntimeException | LinkageError failed) { /* an item that cannot name its tile now */ }
+        }
+        return net.minecraft.world.item.ItemStack.EMPTY;
     }
     private static void sprite(LegacyModRecord mod,String entity,FieldInsnNode field) {
         try {

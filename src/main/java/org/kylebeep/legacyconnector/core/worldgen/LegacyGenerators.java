@@ -56,6 +56,11 @@ public final class LegacyGenerators {
                 == org.kylebeep.legacyconnector.core.LegacyConfig.DeepMode.SHIFTED;
     }
 
+    /** Whether a generator's ores move down as one piece (one shifted pass) instead of being spread over several heights. */
+    public static boolean unspread(Generator g) {
+        return org.kylebeep.legacyconnector.core.LegacyConfig.deepUnspread(g.modId(), g.generator().getClass().getName());
+    }
+
     /** The shifted pass feature of a generator feature id ({@code <ns>:legacy_worldgen_deep/<name>}). */
     public static ResourceLocation deepId(ResourceLocation id) {
         return id.withPath(p -> p.replaceFirst("^legacy_worldgen/", "legacy_worldgen_deep/"));
@@ -213,7 +218,7 @@ public final class LegacyGenerators {
                 put(out, dir + "configured_feature/" + deep.getPath() + ".json",
                         "{\"type\":\"legacyconnector:legacy_generator_deep\",\"config\":{\"generator\":\"" + id + "\"}}");
                 StringBuilder deepIds = new StringBuilder();
-                for (int k = 0; k < OreSpread.featureCount(); k++) {
+                for (int k = 0; k < OreSpread.featureCount(unspread(e.getValue())); k++) {
                     ResourceLocation did = k == 0 ? deep : deep.withPath(deep.getPath() + "_s" + k);
                     put(out, dir + "placed_feature/" + did.getPath() + ".json",
                             "{\"feature\":\"" + deep + "\",\"placement\":[{\"type\":\"minecraft:height_range\",\"height\":{\"above_bottom\":" + k * OreSpread.step() + "}}]}");

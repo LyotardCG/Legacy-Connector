@@ -7,6 +7,8 @@ public class PlaySoundEvent extends SoundEvent {
     private final String name;
     private final ISound sound;
     private ISound result;
+    /** 1.8: the category the sound plays in (1.9 moved it to the sound). */
+    public final legacyconnector.v1_12_2.net.minecraft.util.SoundCategory category;
 
     public PlaySoundEvent(legacyconnector.v1_12_2.net.minecraft.client.audio.SoundManager manager, ISound sound) {
         this(sound);
@@ -16,6 +18,7 @@ public class PlaySoundEvent extends SoundEvent {
         this.sound = sound;
         this.name = sound == null || sound.getSoundLocation() == null ? "" : sound.getSoundLocation().getPath();
         this.result = sound;
+        this.category = sound == null ? null : sound.getCategory();
     }
 
     public String getName() {

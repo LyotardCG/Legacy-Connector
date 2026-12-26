@@ -40,6 +40,19 @@ class ServerGameHooksB173Test {
         state.invoke(mod,false,2,true,true,true,()->{count.incrementAndGet();return true;});
         state.invoke(mod,false,2,false,false,true,()->{throw new AssertionError("explicit registration is disabled");});assertEquals(2,count.get());
     }
+    @Test void hooksStayOutOfTheChunkTheirModGeneratesAndMakeUpForWorldTicks()throws InterruptedException{
+        var state=new ContentB173.ActorHooks();var mod=new Mod();var clocked=new AtomicInteger();var plain=new AtomicInteger();
+        org.kylebeep.legacyconnector.core.LegacyTickTurnsTest.whileGenerating(mod,false,()->{
+            for(int tick=0;tick<2;tick++){
+                state.invoke(mod,false,1,true,true,true,()->clocked.incrementAndGet()>0);
+                state.invoke(mod,true,1,true,false,true,()->plain.incrementAndGet()>0);
+            }
+            assertEquals(0,clocked.get());assertEquals(0,plain.get());
+        });
+        state.invoke(mod,false,1,true,true,true,()->clocked.incrementAndGet()>0);
+        state.invoke(mod,true,1,true,false,true,()->plain.incrementAndGet()>0);
+        assertEquals(3,clocked.get());assertEquals(1,plain.get(),"a hook of every frame is not made up for");
+    }
     @Test void clientPresentationContextIsBoundedAndCannotExposeMutableMetricStorage(){
         int[] metrics={-1,999};var context=new ServerGameHooksB173.Context(-100,100000,0,90000,-1,true,false,true,true,metrics);
         assertEquals(1,context.width());assertEquals(8192,context.height());assertEquals(1,context.guiWidth());assertEquals(8192,context.guiHeight());assertEquals(0,context.scale());

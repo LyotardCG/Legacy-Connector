@@ -11,4 +11,9 @@ public final class Vec3 {
     public static legacyconnector.v1_6_4.net.minecraft.util.Vec3Pool mcc$get$vec3dPool() {
         return legacyconnector.v1_6_4.net.minecraft.util.Vec3Pool.INSTANCE;
     }
+
+    /** 1.3.2 {@code Vec3.getVec3Pool()} (the loader names it {@code mcc125$<Feather name>}): that release's pool belonged to the thread, not to the world. */
+    public static legacyconnector.v1_6_4.net.minecraft.util.Vec3Pool mcc125$getPool() {
+        return legacyconnector.v1_6_4.net.minecraft.util.Vec3Pool.INSTANCE;
+    }
 }

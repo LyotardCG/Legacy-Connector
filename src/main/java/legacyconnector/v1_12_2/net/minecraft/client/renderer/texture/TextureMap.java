@@ -103,7 +103,46 @@ public class TextureMap extends AbstractTexture implements ITickableTextureObjec
         return sprite;
     }
 
+    /** The sprites whose class redraws them; the modern atlas animates all others. */
     public void updateAnimations() {
+        for (TextureAtlasSprite sprite : new java.util.ArrayList<>(listAnimatedSprites)) {
+            var atlas = Sprites1122.blockAtlas();
+            if (atlas != null) atlas.bind(); // anew for each: a sprite may have bound something else
+            try {
+                sprite.updateAnimation();
+            } catch (RuntimeException | LinkageError e) {
+                listAnimatedSprites.remove(sprite);
+                org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("a sprite redraws itself", e);
+            }
+        }
+    }
+
+    private boolean mcc$needsMipmaps;
+
+    /** Before the first tick after an atlas build: the smaller pictures of the sprites that redraw themselves, which a stitched sprite is not read back with. */
+    public void mcc$ownMipmaps(int level) {
+        if (!mcc$needsMipmaps) return;
+        mcc$needsMipmaps = false;
+        for (TextureAtlasSprite sprite : listAnimatedSprites) {
+            try {
+                sprite.generateMipmaps(level);
+            } catch (RuntimeException | LinkageError e) {
+                org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("making the mipmaps of a sprite", e);
+            }
+        }
+    }
+
+    /** Which sprites redraw themselves, asked once the atlas stands as 1.12.2 asked them. */
+    public void mcc$listOwnAnimations() {
+        listAnimatedSprites.clear();
+        for (TextureAtlasSprite sprite : mcc$registeredSprites()) {
+            try {
+                if (org.kylebeep.legacyconnector.v1_12_2.client.OwnSpriteTicks1122.own(sprite) && sprite.hasAnimationMetadata()) listAnimatedSprites.add(sprite);
+            } catch (RuntimeException | LinkageError e) {
+                org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("asking a sprite for its animation", e);
+            }
+        }
+        mcc$needsMipmaps = !listAnimatedSprites.isEmpty();
     }
 
     public TextureAtlasSprite registerSprite(ResourceLocation location) {
@@ -143,12 +182,37 @@ public class TextureMap extends AbstractTexture implements ITickableTextureObjec
         synchronized (this) {
             for (TextureAtlasSprite sprite : mapRegisteredSprites.values()) if (!superseded.contains(sprite)) superseded.add(sprite);
             mapRegisteredSprites.clear();
+            org.kylebeep.legacyconnector.v1_12_2.client.OwnSpriteTicks1122.clear();
             registeringSprites = true;
         }
         try {
             post.run();
         } finally {
             synchronized (this) { registeringSprites = false; }
+        }
+    }
+
+    /**
+     * Forge registered the sprites a sprite names in {@link TextureAtlasSprite#getDependencies} while it loaded the atlas, theirs included. Mods find
+     * them by name later without having registered them (Construct's Armory tints the plain part texture of a material that has no texture of its own).
+     */
+    public void mcc$registerDependencies() {
+        java.util.ArrayDeque<TextureAtlasSprite> open = new java.util.ArrayDeque<>(mcc$registeredSprites());
+        while (!open.isEmpty()) {
+            java.util.Collection<ResourceLocation> needed;
+            try {
+                needed = open.poll().getDependencies();
+            } catch (RuntimeException | LinkageError e) {
+                continue;
+            }
+            if (needed == null) continue;
+            for (ResourceLocation location : needed) {
+                if (location == null) continue;
+                synchronized (this) {
+                    if (mapRegisteredSprites.containsKey(location.toString())) continue;
+                }
+                open.add(registerSprite(location));
+            }
         }
     }
 
@@ -178,6 +242,7 @@ public class TextureMap extends AbstractTexture implements ITickableTextureObjec
             mapRegisteredSprites.put(name, entry);
         }
         Sprites1122.register(name);
+        org.kylebeep.legacyconnector.v1_12_2.client.OwnSpriteTicks1122.registered(entry);
         return true;
     }
 
@@ -238,6 +303,7 @@ public class TextureMap extends AbstractTexture implements ITickableTextureObjec
             }
         }
         initMissingImage();
+        mcc$listOwnAnimations();
     }
 
     // ---- gap batch (kept together at the end)

@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.net.minecraftforge.client.event;
 
 import legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Cancelable;
 import legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event;
-import legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderItemFrame;
+import legacyconnector.v1_7_10.net.minecraft.client.renderer.tileentity.RenderItemFrame;
 import legacyconnector.v1_7_10.net.minecraft.entity.item.EntityItemFrame;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 
@@ -17,5 +17,11 @@ public class RenderItemInFrameEvent extends Event {
         this.item = entityItemFrame == null ? null : entityItemFrame.getDisplayedItem();
         this.entityItemFrame = entityItemFrame;
         this.renderer = renderer;
+    }
+
+    /** With the class at its old place in the layer. */
+    @Deprecated
+    public RenderItemInFrameEvent(EntityItemFrame entityItemFrame, legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderItemFrame renderer) {
+        this(entityItemFrame, (RenderItemFrame) renderer);
     }
 }

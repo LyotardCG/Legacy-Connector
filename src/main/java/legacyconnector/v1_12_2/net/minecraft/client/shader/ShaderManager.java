@@ -66,7 +66,8 @@ public class ShaderManager {
         if (u == null) {
             var modern = mcc$effect.getUniform(name);
             if (modern == null) return null;
-            u = new ShaderUniform(name, 4, 1, this, modern);
+            // through Object: the verifier would load both client classes to check the argument (a dedicated server refuses that)
+            u = new ShaderUniform(name, 4, 1, this, (com.mojang.blaze3d.shaders.AbstractUniform) (Object) modern);
             mcc$uniforms.put(name, u);
         }
         return u;

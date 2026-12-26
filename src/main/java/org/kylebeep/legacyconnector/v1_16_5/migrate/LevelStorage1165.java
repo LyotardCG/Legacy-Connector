@@ -1,19 +1,16 @@
 package org.kylebeep.legacyconnector.v1_16_5.migrate;
 
-import com.mojang.serialization.DataResult;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.DataPackConfig;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.storage.ChunkStorage;
-import net.minecraft.world.level.dimension.end.EndDragonFight;
 import net.minecraft.world.level.storage.LevelStorageException;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraft.world.level.storage.LevelSummary;
@@ -50,10 +47,9 @@ public final class LevelStorage1165 {
         return icon == null ? null : icon.toFile();
     }
 
-    /** {@code WorldData.endDragonFightData()}: the dragon fight in 1.16's tag form (the record's own codec writes the same keys). */
+    /** {@code WorldData.endDragonFightData()}: the dragon fight in 1.16's tag form (with the keys mods added to it). */
     public static CompoundTag endDragonFightData(WorldData data) {
-        DataResult<net.minecraft.nbt.Tag> tag = EndDragonFight.Data.CODEC.encodeStart(NbtOps.INSTANCE, data.endDragonFightData());
-        return tag.result().filter(CompoundTag.class::isInstance).map(CompoundTag.class::cast).orElseGet(CompoundTag::new);
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.DragonFightNbt1201.toTag(data.endDragonFightData());
     }
 
     /** {@code WorldData.getDataPackConfig()}: the enabled and disabled data packs. */

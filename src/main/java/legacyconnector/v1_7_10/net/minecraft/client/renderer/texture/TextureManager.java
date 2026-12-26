@@ -5,7 +5,7 @@ import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 import org.kylebeep.legacyconnector.v1_7_10.client.TextureLocations;
 
 /** Binding a texture just records it in the render context; modern draw calls name their texture explicitly. */
-public class TextureManager implements ITickable {
+public class TextureManager implements ITickable, legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManagerReloadListener {
     /** Textures by location (1.7.10's map; mods look it up by reflection to replace or drop a texture). */
     private final java.util.Map mapTextureObjects = new java.util.HashMap();
     public static final TextureManager INSTANCE = new TextureManager();
@@ -53,7 +53,8 @@ public class TextureManager implements ITickable {
         }
         bindTexture(org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.location(path));
         // a 1.4.7 index sheet: tessellator UVs are tile positions of this image, not atlas UVs (IsbrhQuads maps them to the cut tiles)
-        if (path != null && path.indexOf(':') < 0 && path.endsWith(".png")) RenderContext.setSheet(path);
+        if (path != null && path.indexOf(':') < 0 && path.endsWith(".png")
+                && !org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.boundAsAtlas(path)) RenderContext.setSheet(path);
     }
 
     /** The last path given to {@code bindTexture(String)} or {@code getTexture(String)} (Animations147 learns an animated tile's sheet from it). */
@@ -61,6 +62,22 @@ public class TextureManager implements ITickable {
 
     /** 1.4.7: the texture pack list (RenderEngine.texturePack). */
     public legacyconnector.v1_6_4.net.minecraft.client.texturepacks.TexturePackList texturePack = new legacyconnector.v1_6_4.net.minecraft.client.texturepacks.TexturePackList();
+
+    /**
+     * Phantom field: 1.2.5 and 1.4.7 {@code RenderEngine.textureList}, the animated tiles ({@link #mcc$get$textureList}; mods reach it by field
+     * position or name and add their {@code TextureFX} to it).
+     */
+    @Deprecated
+    private java.util.List textureList;
+
+    public static java.util.List mcc$get$textureList(TextureManager engine) {
+        return org.kylebeep.legacyconnector.v1_6_4.bridge.Animations147.liveList();
+    }
+
+    /** Replacing the list registers the animations it holds (the layer keeps its own list). */
+    public static void mcc$set$textureList(TextureManager engine, java.util.List list) {
+        if (list != null) for (Object fx : list) org.kylebeep.legacyconnector.v1_6_4.bridge.Animations147.register(fx);
+    }
 
     /** 1.4.7 (RenderEngine.registerTextureFX): an animated tile. */
     public void registerTextureFX(legacyconnector.v1_6_4.net.minecraft.client.renderer.texturefx.TextureFX fx) {
@@ -286,6 +303,19 @@ public class TextureManager implements ITickable {
             return true;
         }
         return mcc$register(manager, location, modern, texture);
+    }
+
+    /**
+     * 1.7.10 loaded every known texture again. The game reloads its own ones itself, so only the texture objects mods registered are loaded here (a
+     * mod that calls this wants its own textures again).
+     */
+    @Override
+    public void onResourceManagerReload(legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManager manager) {
+        for (Object known : new java.util.ArrayList<Object>(mapTextureObjects.entrySet())) {
+            var entry = (java.util.Map.Entry<?, ?>) known;
+            if (entry.getValue() instanceof org.kylebeep.legacyconnector.v1_7_10.client.ModernTextureObject) continue;
+            loadTexture((ResourceLocation) entry.getKey(), (ITextureObject) entry.getValue());
+        }
     }
 
     /** Texture objects registered off the render thread or before the client's texture manager existed. */

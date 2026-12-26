@@ -146,6 +146,8 @@ public interface Legacy1122BlockHostBase {
 
     boolean mcc$super$canConnectRedstone(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable net.minecraft.core.Direction direction);
 
+    boolean mcc$super$shouldCheckWeakPower(BlockState state, net.minecraft.world.level.SignalGetter level, BlockPos pos, net.minecraft.core.Direction side);
+
     BlockState mcc$super$rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation);
 
     BlockState mcc$super$mirror(BlockState state, net.minecraft.world.level.block.Mirror mirror);
@@ -155,6 +157,8 @@ public interface Legacy1122BlockHostBase {
     void mcc$super$handlePrecipitation(BlockState state, Level level, BlockPos pos, net.minecraft.world.level.biome.Biome.Precipitation precipitation);
 
     float mcc$super$getEnchantPowerBonus(BlockState state, LevelReader level, BlockPos pos);
+
+    net.minecraft.world.level.material.MapColor mcc$super$getMapColor(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.world.level.material.MapColor defaultColor);
 
     boolean mcc$super$canEntityDestroy(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, Entity entity);
 
@@ -180,6 +184,10 @@ public interface Legacy1122BlockHostBase {
 
     int mcc$super$getLightEmission(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos);
 
+    boolean mcc$super$hasDynamicLightEmission(BlockState state);
+
+    float mcc$super$getShadeBrightness(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos);
+
     int mcc$super$getLightBlock(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos);
 
     float mcc$super$getFriction(BlockState state, LevelReader level, BlockPos pos, Entity entity);
@@ -198,6 +206,14 @@ public interface Legacy1122BlockHostBase {
         Legacy1122BlockCore c = mcc$core();
         return c != null && c.worldShaped();
     }
+
+    boolean mcc$super$isBed(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable LivingEntity sleeper);
+
+    net.minecraft.core.Direction mcc$super$getBedDirection(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos);
+
+    void mcc$super$setBedOccupied(BlockState state, Level level, BlockPos pos, LivingEntity sleeper, boolean occupied);
+
+    java.util.Optional<net.minecraft.server.level.ServerPlayer.RespawnPosAngle> mcc$super$getRespawnPosition(BlockState state, net.minecraft.world.entity.EntityType<?> type, net.minecraft.world.level.LevelReader level, BlockPos pos, float yaw);
 
     default Block legacy() {
         return mcc$core().legacy();

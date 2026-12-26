@@ -29,11 +29,12 @@ class LegacyScriptTagsTest {
                 lines[2],
                 "    event.add('#c:cobblestones', 'minecraft:stone')",
                 lines[4],
-                lines[5],
+                // a template literal without an expression is a plain string
+                "    let x = `c:pollen` /* \"forge:pollen\"",
                 lines[6],
                 lines[7],
         };
-        assertEquals(2, LegacyScriptTags.translate("server_scripts:test.js", lines, MAP));
+        assertEquals(3, LegacyScriptTags.translate("server_scripts:test.js", lines, MAP));
         assertArrayEquals(expected, lines);
     }
 
@@ -77,6 +78,31 @@ class LegacyScriptTagsTest {
         assertEquals(1, LegacyScriptTags.translate("x.js", lines, MAP));
         assertEquals("event.shaped('a', ['A'], {A: '4x #c:pollen'}) // '2x forge:pollen' stays: no #", lines[0]);
         assertEquals("let n = '2x forge:pollen'", lines[1]);
+    }
+
+    /**
+     * ATM9's ore processing and unification scripts build tags in template literals ({@code `#forge:ores/${material}`}, 71 of them): the fixed
+     * category is mapped; paths the table renames as a whole under it are asked at run time, so a value naming one gets its own name.
+     */
+    @Test
+    void aTemplateLiteralTagGetsItsCategoryMapped() {
+        java.util.function.Function<String, java.util.Map<String, String>> renamed = prefix -> prefix.equals("ingots/")
+                ? java.util.Map.of("ingots/brick", "bricks/normal", "ingots/nether_brick", "bricks/nether") : java.util.Map.of();
+        String[] lines = {
+                "    let oreTag = Ingredient.of(`#forge:ores/${material}`)",
+                "    ingredients: [{tag: `forge:storage_blocks/raw_${atm_ore}`}],",
+                "    let ingotTag = Ingredient.of(`#forge:ingots/${material}`)",
+                "    let a = `#forge:${kind}/iron`, b = `#forge:ores/${m}${n}_x`, c = `${n}x #forge:ores/${m}`, d = `forge:ores/${m.replace('}', '')}`",
+                "    console.log(`${material} does not have forge:dusts/${material}`)",
+        };
+        assertEquals(4, LegacyScriptTags.translate("x.js", lines, MAP, renamed));
+        assertEquals("    let oreTag = Ingredient.of(`#c:ores/${material}`)", lines[0]);
+        assertEquals("    ingredients: [{tag: `c:storage_blocks/raw_${atm_ore}`}],", lines[1]);
+        assertEquals("    let ingotTag = Ingredient.of(`#c:${(function(r){var t={\"brick\":\"bricks/normal\",\"nether_brick\":\"bricks/nether\"};"
+                + "return Object.prototype.hasOwnProperty.call(t,r)?t[r]:\"ingots/\"+r;})(\"\"+(material))}`)", lines[2]);
+        // the category is not fixed, a count prefix in a template, an expression with a brace, a sentence: left alone (b is one tag: mapped)
+        assertEquals("    let a = `#forge:${kind}/iron`, b = `#c:ores/${m}${n}_x`, c = `${n}x #forge:ores/${m}`, d = `forge:ores/${m.replace('}', '')}`", lines[3]);
+        assertEquals("    console.log(`${material} does not have forge:dusts/${material}`)", lines[4]);
     }
 
     /** KubeJS 1802 evaluates one source string: it is translated line by line, its line breaks (\r\n too) kept; an untouched script is the same string. */

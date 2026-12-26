@@ -117,9 +117,24 @@ public final class RemovedCalls1201 {
         return content == null ? 0 : content.pages().size();
     }
 
+    /** The boolean {@code FishingHookPredicate.inOpenWater}, which was false in {@code ANY}. */
+    public static boolean inOpenWater(net.minecraft.advancements.critereon.FishingHookPredicate predicate) {
+        return predicate.inOpenWater().orElse(false);
+    }
+
     /** {@code AbstractHorse.isWearingArmor()Z}: horse armor is body armor. */
     public static boolean isWearingArmor(AbstractHorse horse) {
         return horse.isWearingBodyArmor();
+    }
+
+    /** {@code Horse.equipArmor(player, stack)}: the horse puts one of the stack on, and a player who is not in creative mode loses it. */
+    public static void equipHorseArmor(AbstractHorse horse, net.minecraft.world.entity.player.Player player, net.minecraft.world.item.ItemStack stack) {
+        horse.equipBodyArmor(player, stack);
+    }
+
+    /** {@code PacketListener.shouldPropagateHandlingExceptions()}: true but for the server's game listener, which logs a packet's failure and goes on. */
+    public static boolean propagatesHandlingExceptions(net.minecraft.network.PacketListener listener) {
+        return !(listener instanceof net.minecraft.network.protocol.game.ServerGamePacketListener);
     }
 
     /** {@code BlockState.shouldSpawnParticlesOnBreak()Z}: renamed. */
@@ -217,16 +232,15 @@ public final class RemovedCalls1201 {
         return net.minecraft.world.level.block.entity.DecoratedPotPatterns.getPatternFromItem(item);
     }
 
-    /** {@code IForgeEntity.canUpdate()Z}: Forge's per-entity tick switch is gone; every entity ticks (its default answer). */
+    /** {@code IForgeEntity.canUpdate()Z}: whether the entity is ticked, see {@link EntityTickSwitch1201}. */
     public static boolean canUpdate(Entity entity) {
-        return true;
+        return EntityTickSwitch1201.get(entity);
     }
 
-    /**
-     * {@code IForgeEntity.canUpdate(boolean)}: switched the entity's world ticking off; NeoForge has no switch. Mods turn it off on display-only
-     * entities that are in no level (a mob drawn in a tooltip or a screen), which never tick anyway, so nothing is done.
-     */
-    public static void canUpdate(Entity entity, boolean value) {}
+    /** {@code IForgeEntity.canUpdate(boolean)}: switches the entity's ticking, see {@link EntityTickSwitch1201}. */
+    public static void canUpdate(Entity entity, boolean value) {
+        EntityTickSwitch1201.set(entity, value);
+    }
 
     private static volatile java.lang.reflect.Field nextTickTimeNanos;
 
@@ -484,8 +498,7 @@ public final class RemovedCalls1201 {
 
     /** {@code FluidStack.getChildTag(key)}: a compound of the stack's NBT (its custom data); null when the stack has none. */
     public static CompoundTag getChildTag(net.neoforged.neoforge.fluids.FluidStack stack, String key) {
-        var data = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
-        return data == null ? null : data.copyTag().getCompound(key);
+        return LiveFluidTag.getChildTag(stack, key);
     }
 
     /** {@code ItemPredicate.Builder.hasNbt(tag)}: the item's custom data must contain the tag. */
@@ -750,4 +763,25 @@ public final class RemovedCalls1201 {
         ((org.kylebeep.legacyconnector.mixin.PackSelectionAccess1201) pack).legacyconnector$setSelectionConfig(config);
     }
 
+
+    /** A 1.20.1 firework explosion tag ({@code Type}, {@code Colors}, {@code FadeColors}, {@code Trail}, {@code Flicker}) as 1.21.1's component. */
+    static net.minecraft.world.item.component.FireworkExplosion fireworkExplosion(CompoundTag e) {
+        return new net.minecraft.world.item.component.FireworkExplosion(net.minecraft.world.item.component.FireworkExplosion.Shape.byId(e.getByte("Type")),
+                new it.unimi.dsi.fastutil.ints.IntArrayList(e.getIntArray("Colors")), new it.unimi.dsi.fastutil.ints.IntArrayList(e.getIntArray("FadeColors")),
+                e.getBoolean("Trail"), e.getBoolean("Flicker"));
+    }
+
+    /**
+     * 1.20.1's static {@code FireworkStarItem.appendHoverText(explosionTag, tooltip)}: the shape name, colors, fade colors, trail and twinkle lines of an
+     * explosion tag (a recipe viewer's firework recipe). 1.21.1 writes the same lines from the explosion component ({@code FireworkExplosion.addToTooltip}).
+     */
+    public static void fireworkStarHoverText(CompoundTag explosionTag, java.util.List<net.minecraft.network.chat.Component> tooltip) {
+        if (explosionTag == null) return;
+        fireworkExplosion(explosionTag).addToTooltip(net.minecraft.world.item.Item.TooltipContext.EMPTY, tooltip::add, net.minecraft.world.item.TooltipFlag.NORMAL);
+    }
+
+    /** 1.20.1's {@code FireworkRocketItem.Shape.getName()}: the shape's name ({@code "small_ball"}, ...), 1.21.1's {@code getSerializedName()}. */
+    public static String fireworkShapeName(net.minecraft.world.item.component.FireworkExplosion.Shape shape) {
+        return shape.getSerializedName();
+    }
 }

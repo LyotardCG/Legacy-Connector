@@ -2,6 +2,7 @@ package legacyconnector.v1_7_10.net.minecraft.entity.projectile;
 
 import legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
+import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_7_10.net.minecraft.util.MovingObjectPosition;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 
@@ -43,6 +44,20 @@ public class EntityPotion extends EntityThrowable {
     public void setPotionDamage(int damage) {
         if (potionDamage == null) potionDamage = new ItemStack(legacyconnector.v1_7_10.net.minecraft.init.Items.potionitem, 1, 0);
         potionDamage.setItemDamage(damage);
+    }
+
+    @Override
+    public void readEntityFromNBT(NBTTagCompound tag) {
+        super.readEntityFromNBT(tag);
+        if (tag.hasKey("Potion", 10)) potionDamage = ItemStack.loadItemStackFromNBT(tag.getCompoundTag("Potion"));
+        else setPotionDamage(tag.getInteger("potionValue"));
+        if (potionDamage == null) setDead();
+    }
+
+    @Override
+    public void writeEntityToNBT(NBTTagCompound tag) {
+        super.writeEntityToNBT(tag);
+        if (potionDamage != null) tag.setTag("Potion", potionDamage.writeToNBT(new NBTTagCompound()));
     }
 
     @Override

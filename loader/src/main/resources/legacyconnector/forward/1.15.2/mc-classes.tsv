@@ -9,7 +9,7 @@ net/minecraft/world/entity/global/LightningBolt	net/minecraft/world/entity/Light
 net/minecraft/world/item/BlockPlaceContext	net/minecraft/world/item/context/BlockPlaceContext	gen
 net/minecraft/world/item/DirectionalPlaceContext	net/minecraft/world/item/context/DirectionalPlaceContext	gen
 net/minecraft/world/item/DirectionalPlaceContext$1	net/minecraft/world/item/context/DirectionalPlaceContext$1	gen
-net/minecraft/world/item/ItemPropertyFunction	net/minecraft/client/renderer/item/ItemPropertyFunction	gen
+net/minecraft/world/item/ItemPropertyFunction	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyItemProperty1152	hand
 net/minecraft/world/item/UseOnContext	net/minecraft/world/item/context/UseOnContext	gen
 net/minecraft/world/level/PortalForcer	net/minecraft/world/level/portal/PortalForcer	gen
 net/minecraft/world/level/biome/BiomeDefaultFeatures	net/minecraft/data/worldgen/BiomeDefaultFeatures	gen
@@ -18,7 +18,7 @@ net/minecraft/world/level/levelgen/feature/PlainVillagePools	net/minecraft/data/
 net/minecraft/world/level/levelgen/feature/SavannaVillagePools	net/minecraft/data/worldgen/SavannaVillagePools	gen
 net/minecraft/world/level/levelgen/feature/SnowyVillagePools	net/minecraft/data/worldgen/SnowyVillagePools	gen
 net/minecraft/world/level/levelgen/feature/TaigaVillagePools	net/minecraft/data/worldgen/TaigaVillagePools	gen
-net/minecraft/world/level/levelgen/placement/RangeDecoratorConfiguration	net/minecraft/world/level/levelgen/feature/configurations/RangeDecoratorConfiguration	gen
+net/minecraft/world/level/levelgen/placement/RangeDecoratorConfiguration	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyRange1152	hand
 net/minecraft/util/datafix/OminousBannerBlockEntityRenameFix	net/minecraft/util/datafix/fixes/OminousBannerBlockEntityRenameFix	gen
 net/minecraft/util/datafix/OminousBannerRenameFix	net/minecraft/util/datafix/fixes/OminousBannerRenameFix	gen
 # Block.Properties became AbstractBlock.Properties (Mojang: BlockBehaviour$Properties; 45 of 200 corpus jars)
@@ -58,3 +58,121 @@ net/minecraft/world/level/storage/loot/functions/LootItemConditionalFunction$Ser
 net/minecraft/world/level/storage/LevelStorage	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyLevelStorage1152	hand
 # 1.15's SitGoal (1.16 SitWhenOrderedToGoal): a stand-in whose wantToSit sets the mob's order
 net/minecraft/world/entity/ai/goal/SitGoal	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacySitGoal1152	hand
+# 1.15's Block.OffsetType (1.16 moved it to BlockBehaviour)
+net/minecraft/world/level/block/Block$OffsetType	net/minecraft/world/level/block/state/BlockBehaviour$OffsetType	hand
+# 1.15's decorator configurations 1.16 removed: stand-ins read by LegacyDecorator1152
+net/minecraft/world/level/levelgen/feature/configurations/CountRangeDecoratorConfiguration	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyCountRange1152	hand
+net/minecraft/world/level/levelgen/feature/configurations/ChanceRangeDecoratorConfiguration	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyChanceRange1152	hand
+net/minecraft/world/level/levelgen/placement/FrequencyDecoratorConfiguration	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyFrequency1152	hand
+net/minecraft/world/level/levelgen/placement/FrequencyChanceDecoratorConfiguration	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyFrequencyChance1152	hand
+# 1.15's ore filler enum: 1.16 takes a rule test where it took one of these
+net/minecraft/world/level/levelgen/feature/configurations/OreConfiguration$Predicates	net/minecraft/world/level/levelgen/structure/templatesystem/RuleTest	hand
+net/minecraft/world/level/block/LogBlock	net/minecraft/world/level/block/RotatedPillarBlock	hand
+net/minecraft/world/entity/monster/PigZombie	net/minecraft/world/entity/monster/ZombifiedPiglin	hand
+net/minecraft/commands/arguments/DimensionTypeArgument	net/minecraft/commands/arguments/DimensionArgument	hand
+net/minecraft/client/resources/UnopenedResourcePack	net/minecraft/server/packs/repository/Pack	hand
+net/minecraft/server/packs/repository/UnopenedPack$Position	net/minecraft/server/packs/repository/Pack$Position	hand
+net/minecraft/server/packs/repository/UnopenedPack$UnopenedPackConstructor	net/minecraft/server/packs/repository/Pack$PackConstructor	hand
+net/minecraft/server/packs/AbstractResourcePack	net/minecraft/server/packs/AbstractPackResources	hand
+net/minecraft/server/packs/FileResourcePack	net/minecraft/server/packs/FilePackResources	hand
+net/minecraft/server/packs/FolderResourcePack	net/minecraft/server/packs/FolderPackResources	hand
+net/minecraft/world/level/block/state/properties/AbstractProperty	net/minecraft/world/level/block/state/properties/Property	hand
+# --- world types and the tag manager (1.16: TagContainer, its collections plain TagCollections)
+net/minecraft/world/level/LevelType	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyLevelType1152	hand
+net/minecraft/tags/TagManager	org/kylebeep/legacyconnector/v1_17_1/migrate/TagContainer1171	hand
+net/minecraft/tags/SynchronizableTagCollection	org/kylebeep/legacyconnector/v1_17_1/migrate/TagCollection1171	hand
+# --- batch 12: 1.16 replaced the multi block packet by one per section and dropped the temperature category
+net/minecraft/network/protocol/game/ClientboundChunkBlocksUpdatePacket	net/minecraft/network/protocol/game/ClientboundSectionBlocksUpdatePacket	hand
+net/minecraft/network/protocol/game/ClientboundChunkBlocksUpdatePacket$BlockUpdate	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyBlocksUpdate1152	hand
+net/minecraft/world/level/biome/Biome$BiomeTempCategory	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyTempCategory1152	hand
+net/minecraft/realms/RealmsScreenProxy	net/minecraft/realms/RealmsScreen	hand
+# 1.15 trees: configurations of plain heights (1.16: trunk and foliage placers), the tree feature mods extend (LegacyTreeFeature1152, TreeParts1152)
+net/minecraft/world/level/levelgen/feature/configurations/SmallTreeConfiguration	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacySmallTree1152	hand
+net/minecraft/world/level/levelgen/feature/configurations/SmallTreeConfiguration$SmallTreeConfigurationBuilder	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacySmallTreeBuilder1152	hand
+net/minecraft/world/level/levelgen/feature/configurations/MegaTreeConfiguration	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyMegaTree1152	hand
+net/minecraft/world/level/levelgen/feature/configurations/MegaTreeConfiguration$MegaTreeConfigurationBuilder	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyMegaTreeBuilder1152	hand
+net/minecraft/world/level/levelgen/feature/configurations/TreeConfiguration$TreeConfigurationBuilder	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyTreeBuilder1152	hand
+net/minecraft/world/level/levelgen/feature/AbstractTreeFeature	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyTreeFeature1152	hand
+net/minecraft/world/level/levelgen/feature/AcaciaFeature	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyAcaciaTree1152	hand
+# --- batch 16: 1.15 chunk generators, biome sources, their types and settings (v1_15_2/world; ChunkGenerator and BiomeSource themselves stay the game's, a
+# mod's subclass is moved onto LegacyChunkGenerator1152 / LegacyBiomeSource1152 by SuperStandIn1165Pass)
+net/minecraft/world/level/chunk/ChunkGeneratorType	org/kylebeep/legacyconnector/v1_15_2/world/LegacyGeneratorType1152	hand
+net/minecraft/world/level/chunk/ChunkGeneratorFactory	org/kylebeep/legacyconnector/v1_15_2/world/LegacyGeneratorFactory1152	hand
+net/minecraft/world/level/levelgen/ChunkGeneratorSettings	org/kylebeep/legacyconnector/v1_15_2/world/LegacyGeneratorSettings1152	hand
+net/minecraft/world/level/levelgen/OverworldGeneratorSettings	org/kylebeep/legacyconnector/v1_15_2/world/LegacyOverworldSettings1152	hand
+net/minecraft/world/level/levelgen/NetherGeneratorSettings	org/kylebeep/legacyconnector/v1_15_2/world/LegacyNetherSettings1152	hand
+net/minecraft/world/level/levelgen/TheEndGeneratorSettings	org/kylebeep/legacyconnector/v1_15_2/world/LegacyEndSettings1152	hand
+net/minecraft/world/level/levelgen/DebugGeneratorSettings	org/kylebeep/legacyconnector/v1_15_2/world/LegacyDebugSettings1152	hand
+net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator	org/kylebeep/legacyconnector/v1_15_2/world/LegacyNoiseGenerator1152	hand
+net/minecraft/world/level/levelgen/OverworldLevelSource	org/kylebeep/legacyconnector/v1_15_2/world/LegacyOverworldGenerator1152	hand
+net/minecraft/world/level/levelgen/NetherLevelSource	org/kylebeep/legacyconnector/v1_15_2/world/LegacyNetherGenerator1152	hand
+net/minecraft/world/level/levelgen/TheEndLevelSource	org/kylebeep/legacyconnector/v1_15_2/world/LegacyEndGenerator1152	hand
+net/minecraft/world/level/biome/BiomeSourceType	org/kylebeep/legacyconnector/v1_15_2/world/LegacyBiomeSourceType1152	hand
+net/minecraft/world/level/biome/BiomeSourceSettings	org/kylebeep/legacyconnector/v1_15_2/world/LegacyBiomeSourceSettings1152	hand
+net/minecraft/world/level/biome/FixedBiomeSourceSettings	org/kylebeep/legacyconnector/v1_15_2/world/LegacyFixedSourceSettings1152	hand
+net/minecraft/world/level/biome/OverworldBiomeSourceSettings	org/kylebeep/legacyconnector/v1_15_2/world/LegacyOverworldSourceSettings1152	hand
+net/minecraft/world/level/biome/TheEndBiomeSourceSettings	org/kylebeep/legacyconnector/v1_15_2/world/LegacyEndSourceSettings1152	hand
+net/minecraft/world/level/biome/OverworldBiomeSource	org/kylebeep/legacyconnector/v1_15_2/world/LegacyOverworldSource1152	hand
+net/minecraft/world/level/biome/TheEndBiomeSource	org/kylebeep/legacyconnector/v1_15_2/world/LegacyEndSource1152	hand
+net/minecraft/world/level/levelgen/feature/RandomScatteredFeature	org/kylebeep/legacyconnector/v1_15_2/migrate/ScatteredFeature1152	hand
+net/minecraft/world/level/levelgen/feature/structures/StructureTemplatePools	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyTemplatePools1152	hand
+# --- batch 19: 1.15's COUNT_TOP_SOLID decorator class (a mod extends it)
+net/minecraft/world/level/levelgen/placement/CountTopSolidDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyTopSolid1152	hand
+# --- batch 20: a tag entry of given values (1.16: ElementEntry, by id)
+net/minecraft/tags/Tag$ValuesEntry	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyTagValues1152	hand
+# batch 21: the client locale object, the music situations
+net/minecraft/client/resources/language/Locale	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyLocale1152	hand
+net/minecraft/client/sounds/MusicManager$Music	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyMusic1152	hand
+# a texture of several images over one another (gone in 1.16)
+net/minecraft/client/renderer/texture/LayeredTexture	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyLayeredTexture1152	hand
+# 1.16 folded the armour layer's base class into it
+net/minecraft/client/renderer/entity/layers/AbstractArmorLayer	net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	hand
+net/minecraft/world/level/block/SoulsandBlock	net/minecraft/world/level/block/SoulSandBlock	hand
+# configurations 1.16 dropped or replaced by a more general one
+net/minecraft/world/level/levelgen/feature/configurations/VillageConfiguration	org/kylebeep/legacyconnector/v1_15_2/migrate/VillageConfiguration1152	hand
+net/minecraft/world/level/levelgen/feature/configurations/CountFeatureConfiguration	net/minecraft/world/level/levelgen/feature/configurations/CountConfiguration	hand
+net/minecraft/world/level/levelgen/feature/configurations/BuriedTreasureConfiguration	org/kylebeep/legacyconnector/v1_15_2/migrate/BuriedTreasureConfiguration1152	hand
+net/minecraft/world/level/levelgen/feature/configurations/SeagrassFeatureConfiguration	org/kylebeep/legacyconnector/v1_15_2/migrate/SeagrassConfiguration1152	hand
+net/minecraft/world/level/levelgen/feature/configurations/BlockBlobConfiguration	org/kylebeep/legacyconnector/v1_15_2/migrate/BlockBlobConfiguration1152	hand
+net/minecraft/world/level/levelgen/feature/configurations/FeatureRadiusConfiguration	org/kylebeep/legacyconnector/v1_15_2/migrate/FeatureRadiusConfiguration1152	hand
+net/minecraft/world/level/block/state/pattern/BlockPattern$PortalInfo	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyPatternPortalInfo1152	hand
+# 1.15's bedrock is a plain block with the properties it was given
+net/minecraft/world/level/block/BedrockBlock	net/minecraft/world/level/block/Block	hand
+# read from a Dynamic (Deserialized1152)
+net/minecraft/util/Deserializer	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDeserializer1152	hand
+# the base class of states joined its interface
+net/minecraft/world/level/block/state/AbstractStateHolder	net/minecraft/world/level/block/state/StateHolder	hand
+# the decorator classes themselves (a mod makes, holds or extends one), and the depth average configuration with its count
+net/minecraft/world/level/levelgen/placement/CountHeight64Decorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$CountHeight64	hand
+net/minecraft/world/level/levelgen/placement/CountHeightmapDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$CountHeightmap	hand
+net/minecraft/world/level/levelgen/placement/ForestRockPlacementDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$ForestRock	hand
+net/minecraft/world/level/levelgen/placement/ChanceHeightmapDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$ChanceHeightmap	hand
+net/minecraft/world/level/levelgen/placement/CountChanceHeightmapDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$CountChanceHeightmap	hand
+net/minecraft/world/level/levelgen/placement/CountWithExtraChanceHeightmapDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$CountExtraHeightmap	hand
+net/minecraft/world/level/levelgen/placement/nether/ChanceRangeDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$ChanceRange	hand
+net/minecraft/world/level/levelgen/placement/ChorusPlantPlacementDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$ChorusPlant	hand
+net/minecraft/world/level/levelgen/placement/nether/CountRangeDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$CountRange	hand
+net/minecraft/world/level/levelgen/placement/CountDepthAverageDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$CountDepthAverage	hand
+net/minecraft/world/level/levelgen/placement/MonsterRoomPlacementDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$Dungeons	hand
+net/minecraft/world/level/levelgen/placement/EndIslandPlacementDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$EndIsland	hand
+net/minecraft/world/level/levelgen/placement/CountBiasedRangeDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$CountBiasedRange	hand
+net/minecraft/world/level/levelgen/placement/CountVeryBiasedRangeDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$CountVeryBiasedRange	hand
+net/minecraft/world/level/levelgen/placement/nether/HellFireDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$HellFire	hand
+net/minecraft/world/level/levelgen/placement/nether/LightGemChanceDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$LightGemChance	hand
+net/minecraft/world/level/levelgen/placement/nether/RandomCountRangeDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$RandomCountRange	hand
+net/minecraft/world/level/levelgen/placement/CountHeightmap32Decorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$CountHeightmap32	hand
+net/minecraft/world/level/levelgen/placement/NoiseHeightmap32Decorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$NoiseHeightmap32	hand
+net/minecraft/world/level/levelgen/placement/TopSolidHeightMapRangeDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$TopSolidHeightmapRange	hand
+net/minecraft/world/level/levelgen/placement/ChanceTopSolidHeightmapDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$ChanceTopSolidHeightmap	hand
+net/minecraft/world/level/levelgen/placement/TopSolidHeightMapNoiseBasedDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$TopSolidHeightmapNoiseBiased	hand
+net/minecraft/world/level/levelgen/placement/CountHeighmapDoubleDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$CountHeightmapDouble	hand
+net/minecraft/world/level/levelgen/placement/ChanceHeightmapDoubleDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$ChanceHeightmapDouble	hand
+net/minecraft/world/level/levelgen/placement/CountChanceHeightmapDoubleDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$CountChanceHeightmapDouble	hand
+net/minecraft/world/level/levelgen/placement/NoiseHeightmapDoubleDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$NoiseHeightmapDouble	hand
+net/minecraft/world/level/levelgen/placement/ChancePassthroughDecorator	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDecorators1152$ChancePassthrough	hand
+net/minecraft/world/level/levelgen/placement/DepthAverageConfigation	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyDepthAverage1152	hand
+# an interface of arrows and throwables, since 1.16 their base class; what a dispenser shot was one of them
+net/minecraft/world/entity/projectile/Projectile	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyProjectile1152	hand
+net/minecraft/core/dispenser/AbstractProjectileDispenseBehavior	org/kylebeep/legacyconnector/v1_15_2/migrate/LegacyProjectileDispense1152	hand
+# the callback a vehicle places its rider with
+net/minecraft/world/entity/Entity$MoveCallback	net/minecraft/world/entity/Entity$MoveFunction	hand

@@ -251,9 +251,12 @@ public class Item {
         return maxDamage > 0 && !hasSubtypes;
     }
 
-    /** Forge: whether the damage bar shows (1.7.10 default: damageable and damaged). */
+    /**
+     * Forge: whether the damage bar shows. As Forge 1.7.10 ({@code stack.isItemDamaged()}): the stack has a maximum and the item says it is damaged; the
+     * maximum is the stack's, so items without a fixed one (charge in the tag, answered by getMaxDamage(stack) and isDamaged) get their bar too.
+     */
     public boolean showDurabilityBar(ItemStack stack) {
-        return isDamageable() && isDamaged(stack);
+        return getMaxDamage(stack) > 0 && isDamaged(stack);
     }
 
     /**
@@ -279,6 +282,38 @@ public class Item {
         // any other (an item with subtypes that counts something in its damage: a gun's spent ammunition) keeps it as its metadata, where
         // getItemDamage reads it back (as wear the modern stack had no room for it and it stayed 0)
         // (the stored-value path does both, and keeps the wildcard 32767 of a damageable stack)
+        stack.mcc$setLegacyDamage(Math.max(0, damage));
+    }
+
+    // Forge 1.5.2's deprecated twins of the five methods above. There each new form called its old one, so a 1.5.2 mod overrides or calls these; its overrides
+    // reach the new forms through forward/1.5.2/bridge-methods.tsv. 1.6.4 removed them: nothing here may call them.
+    /** Forge 1.5.2: the stack's itemDamage field, whatever item this is called on. */
+    @Deprecated
+    public int getItemDamageFromStack(ItemStack stack) {
+        return stack.mcc$legacyDamage();
+    }
+
+    /** Forge 1.5.2: the damage the bar shows; the itemDamage field by default. */
+    @Deprecated
+    public int getItemDamageFromStackForDisplay(ItemStack stack) {
+        return stack.mcc$legacyDamage();
+    }
+
+    /** Forge 1.5.2: the item's own maximum by default. */
+    @Deprecated
+    public int getItemMaxDamageFromStack(ItemStack stack) {
+        return getMaxDamage();
+    }
+
+    /** Forge 1.5.2: whether the itemDamage field is above 0 by default. */
+    @Deprecated
+    public boolean isItemStackDamaged(ItemStack stack) {
+        return stack.mcc$legacyDamage() > 0;
+    }
+
+    /** Forge 1.5.2: stores the itemDamage field, never below 0. */
+    @Deprecated
+    public void setItemDamageForStack(ItemStack stack, int damage) {
         stack.mcc$setLegacyDamage(Math.max(0, damage));
     }
 
@@ -330,7 +365,9 @@ public class Item {
     }
 
     protected String getIconString() {
-        return iconString == null ? "MISSING_ICON_ITEM_" + getIdFromItem(this) + "_" + unlocalizedName : iconString;
+        if (iconString != null) return iconString;
+        String own = mcc$vanilla != null ? null : org.kylebeep.legacyconnector.v1_7_10.Assets1710.defaultIcon152(this, unlocalizedName, getSpriteNumber() == 0);
+        return own != null ? own : "MISSING_ICON_ITEM_" + getIdFromItem(this) + "_" + unlocalizedName;
     }
 
     public CreativeTabs getCreativeTab() {
@@ -351,7 +388,7 @@ public class Item {
 
     private static boolean mcc$scanOverridesCreativeTabs(Class<?> type) {
         for (Class<?> c = type; c != null && c != Object.class && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
-            for (java.lang.reflect.Method m : c.getDeclaredMethods()) if (m.getName().equals("getCreativeTabs") && m.getParameterCount() == 0) return true;
+            if (org.kylebeep.legacyconnector.util.OwnMethods.declaresAny(c, m -> m.name().equals("getCreativeTabs") && m.count() == 0)) return true;
         }
         return false;
     }
@@ -407,8 +444,16 @@ public class Item {
         return null;
     }
 
+    /** Forge: draws over the view of a player who wears the item on the head, in first person. */
+    public void renderHelmetOverlay(ItemStack stack, legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player,
+            legacyconnector.v1_7_10.net.minecraft.client.gui.ScaledResolution resolution, float partialTicks, boolean hasScreen, int mouseX, int mouseY) {
+    }
+
     public boolean isValidArmor(ItemStack stack, int armorType, legacyconnector.v1_7_10.net.minecraft.entity.Entity entity) {
-        return this instanceof ItemArmor armor && armor.armorType == armorType;
+        if (this instanceof ItemArmor armor) return armor.armorType == armorType;
+        // vanilla's two blocks for the head
+        return armorType == 0 && (this == legacyconnector.v1_7_10.net.minecraft.init.Items.skull
+                || this == getItemFromBlock(legacyconnector.v1_7_10.net.minecraft.init.Blocks.pumpkin));
     }
 
     public String getArmorTexture(ItemStack stack, legacyconnector.v1_7_10.net.minecraft.entity.Entity entity, int slot, String type) {
@@ -418,7 +463,8 @@ public class Item {
 
     /** Forge 1.5/1.6 shape of {@link #getArmorTexture(ItemStack, legacyconnector.v1_7_10.net.minecraft.entity.Entity, int, String)}. */
     public String getArmorTexture(ItemStack stack, legacyconnector.v1_7_10.net.minecraft.entity.Entity entity, int slot, int layer) {
-        return null;
+        // up to 1.5.2 the item named its texture through an interface instead of overriding a method
+        return legacyconnector.v1_6_4.net.minecraftforge.common.IArmorTextureProvider.mcc$textureOf(this, stack);
     }
 
     public legacyconnector.v1_7_10.net.minecraft.client.model.ModelBiped getArmorModel(legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase entity,
@@ -509,7 +555,7 @@ public class Item {
     }
 
     public boolean canItemEditBlocks() {
-        return false;
+        return true;
     }
 
     public boolean isRepairable() {

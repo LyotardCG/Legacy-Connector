@@ -51,6 +51,9 @@ expect ^counted$ :: (function(){ var c=Java.type('org.kylebeep.legacyconnector.v
 expect ^invisible true seen true$ :: (function(){ var l=Java.type('org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge').wrap(mc.player); return 'invisible '+l.isInvisible()+' seen '+!l.isInvisibleToPlayer(l); })()
 expect ^replaced [1-9][0-9]* of [1-9][0-9]*$ :: (function(){ var P=java.lang.System.getProperties(); return 'replaced '+P.get('lc.cpm.replaced').get()+' of '+P.get('lc.cpm.all').get(); })()
 shot cpm-parts-invisible-team
+# the see-through head writes no depth: the red collar behind and beside the chin stays visible, with a shader pack too (73% of this box is red; 35% when
+# the head hid it)
+expect ^collar red true [0-9]+ of [1-9][0-9]*$ :: (function(){ var r='?'; mc.executeBlocking(function(){ try { var img=Java.type('net.minecraft.client.Screenshot').takeScreenshot(mc.getMainRenderTarget()); var f=img.getWidth()/640, red=0, n=0; for (var x=Math.floor(302*f);x<Math.floor(338*f);x++) for (var y=Math.floor(188*f);y<Math.floor(199*f);y++) { var c=img.getPixelRGBA(x,y), R=c&255, G=(c>>8)&255, B=(c>>16)&255; n++; if (R>1.5*G && R>1.5*B) red++; } img.close(); r='collar red '+(red>=0.6*n)+' '+red+' of '+n; } catch (e) { r='collar failed '+e; } }); return r; })()
 expect ^team hook drew 0 of [1-9][0-9]* fallback [1-9][0-9]*$ :: (function(){ var c=Java.type('org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites$Client').PLAYER_MODEL_RENDER.cancelCounts(); var f=Java.type('legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RendererLivingEntity').mcc$seeThroughDraws; var b=String(java.lang.System.getProperties().get('lc.cpm.counts')).split(','); java.lang.System.getProperties().put('lc.cpm.counts', [c[0], c[1], f].join(',')); return 'team hook drew '+(c[1]-b[1])+' of '+(c[0]-b[0])+' fallback '+(f-b[2]); })()
 cmd /effect clear @s minecraft:invisibility
 cmd /team leave @s

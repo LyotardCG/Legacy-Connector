@@ -24,7 +24,7 @@ SOURCES = {
     "1.16.5": dict(mcp="https://maven.minecraftforge.net/de/oceanlabs/mcp/mcp_config/1.16.5-20210115.111550/mcp_config-1.16.5-20210115.111550.zip",
                    forge="https://maven.minecraftforge.net/net/minecraftforge/forge/1.16.5-36.2.39/forge-1.16.5-36.2.39-universal.jar",
                    meta="https://piston-meta.mojang.com/v1/packages/fba9f7833e858a1257d810d21a3a9e3c967f9077/1.16.5.json"),
-    "1.14.4": dict(mcp="https://maven.minecraftforge.net/de/oceanlabs/mcp/mcp_config/1.14.4-20200514.083139/mcp_config-1.14.4-20200514.083139.zip",
+    "1.14.4": dict(mcp="https://maven.minecraftforge.net/de/oceanlabs/mcp/mcp_config/1.14.4-20201018.162339/mcp_config-1.14.4-20201018.162339.zip",
                    forge="https://maven.minecraftforge.net/net/minecraftforge/forge/1.14.4-28.2.26/forge-1.14.4-28.2.26-universal.jar",
                    meta="https://piston-meta.mojang.com/v1/packages/be146d5f66a3627ed0a87c234c4d8dde8ab35098/1.14.4.json"),
 }

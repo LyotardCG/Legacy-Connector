@@ -27,3 +27,30 @@ net/minecraft/block/Block	getMapColor	(Lnet/minecraft/block/state/IBlockState;)L
 # 1.12 added the partial ticks to a GUI list entry's drawing and renamed setSelected to updatePosition (with partial ticks)
 net/minecraft/client/gui/GuiListExtended$IGuiListEntry	drawEntry	(IIIIIIIZ)V	drawEntry	(IIIIIIIZF)V	0,1,2,3,4,5,6,7
 net/minecraft/client/gui/GuiListExtended$IGuiListEntry	setSelected	(III)V	updatePosition	(IIIF)V	0,1,2
+# up to 1.11 the hurt sound did not depend on the damage source
+net/minecraft/entity/EntityLivingBase	getHurtSound	()Lnet/minecraft/util/SoundEvent;	getHurtSound	(Lnet/minecraft/util/DamageSource;)Lnet/minecraft/util/SoundEvent;
+# Forge's model API took Guava's Function and Optional up to 1.11 and java.util's since 1.12 (the engine converts between them)
+net/minecraftforge/client/model/IModel	bake	(Lnet/minecraftforge/common/model/IModelState;Lnet/minecraft/client/renderer/vertex/VertexFormat;Lcom/google/common/base/Function;)Lnet/minecraft/client/renderer/block/model/IBakedModel;	bake	(Lnet/minecraftforge/common/model/IModelState;Lnet/minecraft/client/renderer/vertex/VertexFormat;Ljava/util/function/Function;)Lnet/minecraft/client/renderer/block/model/IBakedModel;
+net/minecraftforge/common/model/IModelState	apply	(Lcom/google/common/base/Optional;)Lcom/google/common/base/Optional;	apply	(Ljava/util/Optional;)Ljava/util/Optional;
+net/minecraftforge/client/model/ModelLoader	defaultTextureGetter	()Lcom/google/common/base/Function;	defaultTextureGetter	()Ljava/util/function/Function;
+net/minecraftforge/client/model/ItemLayerModel	getQuadsForSprite	(ILnet/minecraft/client/renderer/texture/TextureAtlasSprite;Lnet/minecraft/client/renderer/vertex/VertexFormat;Lcom/google/common/base/Optional;)Lcom/google/common/collect/ImmutableList;	getQuadsForSprite	(ILnet/minecraft/client/renderer/texture/TextureAtlasSprite;Lnet/minecraft/client/renderer/vertex/VertexFormat;Ljava/util/Optional;)Lcom/google/common/collect/ImmutableList;
+net/minecraftforge/client/model/obj/OBJModel$Group	applyTransform	(Lcom/google/common/base/Optional;)Ljava/util/LinkedHashSet;	applyTransform	(Ljava/util/Optional;)Ljava/util/LinkedHashSet;
+# the player whose tool it is came with 1.12 (all older versions share the row)
+net/minecraft/item/ItemStack	attemptDamageItem	(ILjava/util/Random;)Z	attemptDamageItem	(ILjava/util/Random;Lnet/minecraft/entity/player/EntityPlayerMP;)Z	0,1
+# list rows and sprites with a loader of their own: 1.12 added the partial ticks and the lookup of other sprites
+net/minecraft/client/gui/GuiSlot	drawSlot	(IIIIII)V	drawSlot	(IIIIIIF)V	0,1,2,3,4,5
+net/minecraft/client/renderer/texture/TextureAtlasSprite	load	(Lnet/minecraft/client/resources/IResourceManager;Lnet/minecraft/util/ResourceLocation;)Z	load	(Lnet/minecraft/client/resources/IResourceManager;Lnet/minecraft/util/ResourceLocation;Ljava/util/function/Function;)Z	0,1
+# 1.12 answers whether the click hit the text field
+net/minecraft/client/gui/GuiTextField	mouseClicked	(III)V	mouseClicked	(III)Z	0,1,2
+# the collision box took the World up to 1.11 (mods for 1.11.2 were built with that form too); all older versions share the row
+net/minecraft/block/Block	getCollisionBoundingBox	(Lnet/minecraft/block/state/IBlockState;Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/util/math/AxisAlignedBB;	getCollisionBoundingBox	(Lnet/minecraft/block/state/IBlockState;Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/util/math/AxisAlignedBB;			I,1
+# forms 1.12 changed that mods for 1.11.2 still use too
+net/minecraft/block/BlockFalling	onEndFalling	(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;)V	onEndFalling	(Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/state/IBlockState;Lnet/minecraft/block/state/IBlockState;)V	0,1
+net/minecraft/world/gen/structure/StructureComponent	readStructureFromNBT	(Lnet/minecraft/nbt/NBTTagCompound;)V	readStructureFromNBT	(Lnet/minecraft/nbt/NBTTagCompound;Lnet/minecraft/world/gen/structure/template/TemplateManager;)V	0
+net/minecraft/block/BlockFence	canConnectTo	(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;)Z	canConnectTo	(Lnet/minecraft/world/IBlockAccess;Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/util/EnumFacing;)Z	0,1	declarations
+# in 1.10.2 (read in a mod's class) the add callback took the entry, its id and the registry's slave maps; 1.12 passes the registry, the stage, the id, the entry and the one it replaced
+net/minecraftforge/registries/IForgeRegistry$AddCallback	onAdd	(Lnet/minecraftforge/registries/IForgeRegistryEntry;ILjava/util/Map;)V	onAdd	(Lnet/minecraftforge/registries/IForgeRegistryInternal;Lnet/minecraftforge/registries/RegistryManager;ILnet/minecraftforge/registries/IForgeRegistryEntry;Lnet/minecraftforge/registries/IForgeRegistryEntry;)V	3,2,0	declarations
+# up to 1.11.2 the pickup hook was also handed the stack, which it did not read (Forge 1.8.9 ForgeEventFactory.onItemPickup)
+net/minecraftforge/event/ForgeEventFactory	onItemPickup	(Lnet/minecraft/entity/item/EntityItem;Lnet/minecraft/entity/player/EntityPlayer;Lnet/minecraft/item/ItemStack;)I	onItemPickup	(Lnet/minecraft/entity/item/EntityItem;Lnet/minecraft/entity/player/EntityPlayer;)I	0,1,none
+# up to 1.11.2 a list drew its rows without the partial tick (func_148120_b; 1.12: func_192638_a)
+net/minecraft/client/gui/GuiSlot	drawSelectionBox	(IIII)V	drawSelectionBox	(IIIIF)V	0,1,2,3

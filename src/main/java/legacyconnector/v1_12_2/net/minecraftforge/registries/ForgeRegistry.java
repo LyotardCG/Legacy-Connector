@@ -23,8 +23,40 @@ public abstract class ForgeRegistry<V extends IForgeRegistryEntry<V>> implements
     /** Tells the add callbacks about a registered entry. */
     protected void mcc$added(V value) {
         if (mcc$addCallbacks.isEmpty()) return;
-        for (IForgeRegistry.AddCallback<V> c : mcc$addCallbacks) c.onAdd(this, RegistryManager.ACTIVE, getID(value), value, null);
+        for (IForgeRegistry.AddCallback<V> c : mcc$addCallbacks) {
+            try {
+                c.onAdd(this, RegistryManager.ACTIVE, getID(value), value, null);
+            } catch (AbstractMethodError e) {
+                if (mcc$implemented(c, "onAdd", IForgeRegistryInternal.class, RegistryManager.class, int.class, IForgeRegistryEntry.class, IForgeRegistryEntry.class)) throw e;
+                mcc$addCallbacks.remove(c);
+                mcc$oldShape("add", c);
+            }
+        }
     }
+
+    /** Whether the callback has the 1.12.2 method: an error of that kind came from inside it then, and is the mod's. */
+    static boolean mcc$implemented(Object callback, String name, Class<?>... params) {
+        try {
+            return !java.lang.reflect.Modifier.isAbstract(org.kylebeep.legacyconnector.util.Declared.publicMethod(callback.getClass(), name, params).getModifiers());
+        } catch (NoSuchMethodException e) {
+            return false;
+        } catch (LinkageError e) {
+            return true; // unknown: the error is told rather than hidden
+        }
+    }
+
+    /** A callback of an older Forge the loader has no bridge for: the registry works without it, as long as the mod does not need what it did. */
+    static void mcc$oldShape(String kind, Object callback) {
+        org.slf4j.LoggerFactory.getLogger("LegacyConnector/1.12.2").warn("The {} callback {} of a mod's registry has a shape older than 1.12 and is not called", kind, callback.getClass().getName());
+    }
+
+    /** Declared here, as in Forge: mods' mixins hook it (and cancel it, to keep an entry out). */
+    @Override
+    public void register(V value) {
+        mcc$register(value);
+    }
+
+    protected void mcc$register(V value) {}
 
     public abstract int getID(V value);
 
@@ -44,6 +76,27 @@ public abstract class ForgeRegistry<V extends IForgeRegistryEntry<V>> implements
     @Deprecated private com.google.common.collect.BiMap<Object, V> owners;
     /** Name aliases: an old name answers the entry of the new one. */
     private final java.util.Map<ResourceLocation, ResourceLocation> aliases = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The aliases as they are now, old name to new. */
+    public java.util.Map<ResourceLocation, ResourceLocation> mcc$aliases() {
+        return java.util.Map.copyOf(aliases);
+    }
+
+    /** An open world's name for what is called {@code to} now (Forge: {@code addAlias}); a name with an entry of its own keeps it. */
+    public boolean mcc$alias(ResourceLocation from, ResourceLocation to) {
+        if (from.equals(to) || from.equals(mcc$dealias(to))) return false;
+        aliases.put(from, to);
+        return true;
+    }
+
+    public void mcc$unalias(ResourceLocation from) {
+        aliases.remove(from);
+    }
+
+    /** Whether Forge kept the names of its entries in the world ({@code RegistryBuilder.disableSaving}). */
+    public boolean mcc$saved = true;
+    /** The builder's missing factory: what stands in for a name of the world that no mod registers. */
+    public IForgeRegistry.MissingFactory<V> mcc$missing;
+
     /** Entries replaced by a later registration under the same name. */
     private final com.google.common.collect.Multimap<ResourceLocation, V> overrides =
             com.google.common.collect.Multimaps.synchronizedMultimap(com.google.common.collect.ArrayListMultimap.create());

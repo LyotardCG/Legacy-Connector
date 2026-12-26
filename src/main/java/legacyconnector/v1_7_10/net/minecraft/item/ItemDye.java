@@ -43,16 +43,32 @@ public class ItemDye extends Item {
         return applyBonemeal(stack, world, x, y, z, null);
     }
 
-    /** The green growth particles over a block that was bone mealed ({@code count} 0 means 15). */
+    /** The green growth particles over a block that was bone mealed ({@code count} 0 means 15), over a whole block's height where there is only air. */
     public static void func_150918_a(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, int count) {
         if (count == 0) count = 15;
         legacyconnector.v1_7_10.net.minecraft.block.Block block = world.getBlock(x, y, z);
-        if (block == null || block.getMaterial() == legacyconnector.v1_7_10.net.minecraft.block.material.Material.air) return;
-        block.setBlockBoundsBasedOnState(world, x, y, z);
+        boolean air = block == null || block.getMaterial() == legacyconnector.v1_7_10.net.minecraft.block.material.Material.air;
+        if (!air) block.setBlockBoundsBasedOnState(world, x, y, z);
         java.util.Random rand = world.rand;
         for (int i = 0; i < count; ++i) {
-            world.spawnParticle("happyVillager", x + rand.nextFloat(), y + rand.nextFloat() * block.getBlockBoundsMaxY(), z + rand.nextFloat(),
-                    rand.nextGaussian() * 0.02D, rand.nextGaussian() * 0.02D, rand.nextGaussian() * 0.02D);
+            double vx = rand.nextGaussian() * 0.02D;
+            double vy = rand.nextGaussian() * 0.02D;
+            double vz = rand.nextGaussian() * 0.02D;
+            world.spawnParticle("happyVillager", x + rand.nextFloat(), y + rand.nextFloat() * (air ? 1.0D : block.getBlockBoundsMaxY()), z + rand.nextFloat(),
+                    vx, vy, vz);
         }
+    }
+
+    /** Dyes the fleece of an unshorn sheep; true for every sheep (the click is used up). */
+    @Override
+    public boolean itemInteractionForEntity(ItemStack stack, legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player,
+            legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase entity) {
+        if (!(entity instanceof legacyconnector.v1_7_10.net.minecraft.entity.passive.EntitySheep sheep)) return false;
+        int color = legacyconnector.v1_7_10.net.minecraft.block.BlockColored.func_150032_b(stack.getItemDamage());
+        if (!sheep.getSheared() && sheep.getFleeceColor() != color) {
+            sheep.setFleeceColor(color);
+            stack.mcc$setCount(stack.mcc$count() - 1);
+        }
+        return true;
     }
 }

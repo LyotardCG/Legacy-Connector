@@ -1,6 +1,7 @@
 package org.kylebeep.legacyconnector.loader.transform;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -59,6 +60,38 @@ class SubtypeArgLinkTest implements Opcodes {
             if (i instanceof MethodInsnNode c) calls.add(c.owner + "." + c.name + c.desc);
         }
         assertEquals(List.of(PISTON + ".determineOrientation(IL" + BASE + ";)I"), calls);
+    }
+
+    /** 1.3.2's {@code new EntityDragonPart(EntityDragonBase, ...)}: the owner is an {@code IEntityMultiPart} already and must not be replaced by null. */
+    @Test
+    void constructorTakesAnArgumentThatIsASubtypeOfItsParameter() {
+        String part = P7 + "entity/boss/EntityDragonPart", multi = P7 + "entity/IEntityMultiPart";
+        ClassInfo ctor = cls(part, "java/lang/Object");
+        ctor.methods.put("<init>(L" + multi + ";Ljava/lang/String;)V", ACC_PUBLIC);
+        Map<String, ClassInfo> shim = new HashMap<>();
+        ClassInfo boss = new ClassInfo(LIVING, "java/lang/Object", List.of(multi), ACC_PUBLIC);
+        for (ClassInfo c : List.of(cls("java/lang/Object", null), new ClassInfo(multi, "java/lang/Object", List.of(), ACC_PUBLIC | ACC_INTERFACE), boss, ctor)) shim.put(c.name, c);
+        Hierarchy h = new Hierarchy(new ShimIndex(shim), null, Map.of(), LegacyVersion.V1_7_10);
+        ClassNode n = new ClassNode();
+        n.version = V1_8;
+        n.access = ACC_PUBLIC;
+        n.name = "mod/Parts";
+        n.superName = "java/lang/Object";
+        MethodNode m = new MethodNode(ACC_PUBLIC | ACC_STATIC, "part", "(L" + LIVING + ";)V", null, null);
+        n.methods.add(m);
+        m.visitTypeInsn(NEW, part);
+        m.visitVarInsn(ALOAD, 0);
+        m.visitLdcInsn("body");
+        m.visitMethodInsn(INVOKESPECIAL, part, "<init>", "(L" + LIVING + ";Ljava/lang/String;)V", false);
+        m.visitInsn(RETURN);
+        m.visitMaxs(3, 1);
+        h.addLocal(ClassInfo.of(n));
+        ShimLinker.apply(n, h, new LinkReport(), new SynthDemand());
+
+        for (AbstractInsnNode i = m.instructions.getFirst(); i != null; i = i.getNext()) {
+            assertNotEquals(ACONST_NULL, i.getOpcode());
+            if (i instanceof MethodInsnNode c) assertEquals("(L" + multi + ";Ljava/lang/String;)V", c.desc);
+        }
     }
 
     @Test

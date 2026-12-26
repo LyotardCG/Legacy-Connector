@@ -54,6 +54,11 @@ public final class ClipMesh {
         return active(source, PLANES) > 0;
     }
 
+    /** The planes that are on now, written to {@code out} (six of four numbers); answers how many. */
+    public static int active(float[][] out) {
+        return active(source, out);
+    }
+
     /** How many planes are on now (written to {@code out}); 0 without a source. No allocation. */
     static int active(Planes planes, float[][] out) {
         return planes == null ? 0 : planes.planes(out);

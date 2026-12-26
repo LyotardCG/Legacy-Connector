@@ -134,8 +134,13 @@ public abstract class Entity {
     public void tick() {if(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.B173EntityHost host)host.mcc$baseTick();}
     /** Original base update (the part of tick every entity shares). */
     public void baseTick(){if(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.B173EntityHost host)host.mcc$baseTick();}
-    public boolean isOnFire(){return fireTicks>0;}
+    public boolean isOnFire(){return fireTicks>0||getFlag(0);}
     protected void damage(int amount){if(!fireImmune)damage(null,amount);}
+    /** Fire burns an entity through the helper above, which a mod overrides for an entity that does not burn. False: not overridden, or not fire. */
+    public final boolean mcc$fire(net.minecraft.world.damagesource.DamageSource source,float amount){
+        if(!source.is(net.minecraft.world.damagesource.DamageTypes.IN_FIRE)||!org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHosts.overrides(getClass(),"damage",int.class))return false;
+        damage(Math.max(1,Math.round(amount)));return true;
+    }
     protected void setOnFire(){if(!fireImmune){damage(null,4);fireTicks=600;}}
     protected void scheduleVelocityUpdate(){velocityModified=true;if(mcc$modern!=null)mcc$modern.hurtMarked=true;}
     protected void fall(double deltaY,boolean landed){
@@ -183,6 +188,17 @@ public abstract class Entity {
     public boolean isPushable(){return false;}
     public boolean hasVehicle(){return vehicle!=null;}
     /** Original additive impulse hook; subclasses can reject pushes by overriding it. */
+    /** Beta's {@code preparePlayerToSpawn}: up out of the blocks it stands in, standing still and looking ahead. */
+    protected void teleportTop() {
+        if (world == null) return;
+        while (y > 0 && y < 256) {
+            setPosition(x, y, z);
+            if (world.getEntityCollisions(this, boundingBox).isEmpty()) break;
+            y++;
+        }
+        velocityX = velocityY = velocityZ = 0;
+        pitch = 0;
+    }
     public void addVelocity(double x,double y,double z){velocityX+=x;velocityY+=y;velocityZ+=z;}
     /** Passenger update owns its one virtual tick and the vehicle's original placement callback. */
     public void tickRiding(){
@@ -244,10 +260,13 @@ public abstract class Entity {
     public boolean isInFluid(legacyconnector.vb1_7_3.net.minecraft.block.material.Material material){
         if(material==null||!material.isFluid())return false;
         if(mcc$modern!=null){
-            if(material==legacyconnector.vb1_7_3.net.minecraft.block.material.Material.WATER)return mcc$modern.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);
-            if(material==legacyconnector.vb1_7_3.net.minecraft.block.material.Material.LAVA)return mcc$modern.isEyeInFluid(net.minecraft.tags.FluidTags.LAVA);
-        }
-        if(world==null)return false;
+            if(material==legacyconnector.vb1_7_3.net.minecraft.block.material.Material.WATER&&mcc$modern.isEyeInFluid(net.minecraft.tags.FluidTags.WATER))return true;
+            if(material==legacyconnector.vb1_7_3.net.minecraft.block.material.Material.LAVA&&mcc$modern.isEyeInFluid(net.minecraft.tags.FluidTags.LAVA))return true;
+            if(world==null)return false;
+            // the game's own liquids are answered above, with their surface; a mod's liquid of the same material (oil) below, by its block
+            var liquid=mcc$modern.level().getFluidState(net.minecraft.core.BlockPos.containing(x,y+getEyeHeight(),z));
+            if(liquid.is(net.minecraft.tags.FluidTags.WATER)||liquid.is(net.minecraft.tags.FluidTags.LAVA))return false;
+        }else if(world==null)return false;
         double eye=y+getEyeHeight();int bx=(int)Math.floor(x),by=(int)Math.floor(eye),bz=(int)Math.floor(z);
         if(world.getBlockId(bx,by,bz)==0||world.getMaterial(bx,by,bz)!=material)return false;
         int metadata=world.getBlockMeta(bx,by,bz);if(metadata>=8)metadata=0;
@@ -399,7 +418,34 @@ public abstract class Entity {
     }
 
     public boolean isSneaking() {
-        return false;
+        return getFlag(1);
+    }
+
+    /** The bits original code set itself ({@link #setFlag}). */
+    private byte mcc$flags;
+    /**
+     * Beta's flag byte (data slot 0): 0 burning, 1 sneaking, 2 riding. Beta's server wrote bits 0 and 2 anew every tick from
+     * {@code fireTicks} and {@code vehicle} and sent them to the clients. Here the native entity carries both to the client, so these two are
+     * answered from the entity itself instead of from a data slot that would be sent a second time; the other bits are what
+     * {@link #setFlag} stored, which {@code AnimalRenderStateB173} sends to the clients.
+     */
+    protected boolean getFlag(int flag) {
+        boolean stored = (mcc$flags & 1 << flag) != 0;
+        return switch (flag) {
+            case 0 -> fireTicks > 0 || mcc$modern != null && mcc$modern.level() != null && mcc$modern.level().isClientSide() && mcc$modern.isOnFire();
+            case 1 -> stored || mcc$modern != null && mcc$modern.isShiftKeyDown();
+            case 2 -> vehicle != null || mcc$modern != null && mcc$modern.isPassenger();
+            default -> stored;
+        };
+    }
+    public final byte mcc$flags() {
+        return mcc$flags;
+    }
+    public final void mcc$flags(byte flags) {
+        mcc$flags = flags;
+    }
+    protected void setFlag(int flag, boolean on) {
+        mcc$flags = (byte) (on ? mcc$flags | 1 << flag : mcc$flags & ~(1 << flag));
     }
 
     public boolean isAlive() {

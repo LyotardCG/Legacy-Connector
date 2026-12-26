@@ -73,7 +73,7 @@ public class CanyonWorldCarver1165 extends WorldCarver1165 {
             yawChange += (random.nextFloat() - random.nextFloat()) * random.nextFloat() * 4.0F;
             if (random.nextInt(4) == 0) continue;
             if (!canReach(chunkX, chunkZ, x, z, s, end, thickness)) return;
-            carveSphere(chunk, biomes, seed, seaLevel, chunkX, chunkZ, x, y, z, horizontal, vertical, carvingMask);
+            sphere(chunk, biomes, seed, seaLevel, chunkX, chunkZ, x, y, z, horizontal, vertical, carvingMask);
         }
     }
 

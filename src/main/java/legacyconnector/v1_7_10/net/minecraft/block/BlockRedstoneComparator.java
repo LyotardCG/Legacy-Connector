@@ -5,7 +5,8 @@ package legacyconnector.v1_7_10.net.minecraft.block;
  * subclassing, legacy constructors, inherited default behaviour. Vanilla-specific logic is not ported yet.
  * Regenerate with tools/gen_vanilla_shims.py; replace with a hand-written class to add behaviour.
  */
-public class BlockRedstoneComparator extends legacyconnector.v1_7_10.net.minecraft.block.BlockRedstoneDiode {
+public class BlockRedstoneComparator extends legacyconnector.v1_7_10.net.minecraft.block.BlockRedstoneDiode
+        implements legacyconnector.v1_7_10.net.minecraft.block.ITileEntityProvider {
     public BlockRedstoneComparator(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
@@ -21,5 +22,10 @@ public class BlockRedstoneComparator extends legacyconnector.v1_7_10.net.minecra
     /** Whether the comparator is in subtract mode. */
     public boolean func_149969_d(int meta) {
         return (meta & 4) == 4;
+    }
+
+    @Override
+    public legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity createNewTileEntity(legacyconnector.v1_7_10.net.minecraft.world.World world, int meta) {
+        return new legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityComparator();
     }
 }

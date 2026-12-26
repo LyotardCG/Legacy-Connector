@@ -18,7 +18,10 @@ class SafePathsTest {
         for (String n : GOOD) assertEquals(new File("data", n), SafePaths.inside(new File("data"), n));
         assertEquals(dir.resolve("village/house.nbt"), SafePaths.inside(dir, "village/house.nbt"));
         for (String n : BAD) {
-            assertNull(SafePaths.inside(new File("data"), n), () -> "\"" + n + "\"");
+            // new File(folder, "/x") is below the folder: mods wrote names like that
+            File file = SafePaths.inside(new File("data"), n);
+            if (n != null && n.matches("[/\\\\]+[^/\\\\].*")) assertEquals(new File("data", n), file);
+            else assertNull(file, () -> "\"" + n + "\"");
             assertNull(SafePaths.inside(dir, n), () -> "\"" + n + "\"");
         }
         assertEquals(new File("data", "village.dat"), SafePaths.insideOrFlat(new File("data"), "village.dat"));

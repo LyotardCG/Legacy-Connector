@@ -176,7 +176,7 @@ public final class NativeCrossCalls {
             u.each((n, b) -> {
                 int slash = n.lastIndexOf('/');
                 if (n.endsWith(".class") && slash > 0 && !n.startsWith("META-INF/")) packages.add(n.substring(0, slash));
-                else if (n.startsWith("META-INF/jarjar/") && n.endsWith(".jar")) inner.add(n);
+                else if (NestedCopies1201.nestedJarPath(n)) inner.add(n);
             });
         } catch (IOException | RuntimeException e) {
             LOG.debug("Legacy Connector: could not read {}: {}", u.label(), e.toString());

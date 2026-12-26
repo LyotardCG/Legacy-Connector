@@ -1,0 +1,7 @@
+# Super class of each stand-in mc-classes.tsv names, as in forward/1.19.2/stand-in-supers.tsv.
+org/kylebeep/legacyconnector/fabric/v1_16_5/LegacyToolTags	java/lang/Object
+org/kylebeep/legacyconnector/fabric/v1_16_5/LegacyTagRegistry	java/lang/Object
+org/kylebeep/legacyconnector/fabric/v1_16_5/ClientSerializable	java/lang/Object
+org/kylebeep/legacyconnector/fabric/v1_16_5/ClientEntityRendererFactory	java/lang/Object
+org/kylebeep/legacyconnector/fabric/v1_16_5/ClientEntityRendererFactory$Context	java/lang/Object
+org/kylebeep/legacyconnector/fabric/v1_16_5/LegacyKeyBinding	net/minecraft/client/KeyMapping

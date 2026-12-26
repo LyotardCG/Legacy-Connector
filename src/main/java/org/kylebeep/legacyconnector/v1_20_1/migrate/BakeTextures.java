@@ -28,6 +28,26 @@ public final class BakeTextures {
         }
     }
 
+    /** Runs {@code body} with {@code sprites} as the bake's texture getter ({@link #sprite}). */
+    public static <T> T with(Function<Material, TextureAtlasSprite> sprites, java.util.function.Supplier<T> body) {
+        Function<Material, TextureAtlasSprite> previous = CURRENT.get();
+        CURRENT.set(sprites);
+        try {
+            return body.get();
+        } finally {
+            if (previous == null) CURRENT.remove();
+            else CURRENT.set(previous);
+        }
+    }
+
+    /** The sprite of a reload's stitched atlases, the atlas's missing sprite when it has none of that name (1.21.1's own texture getter of the bake). */
+    public static TextureAtlasSprite stitched(java.util.Map<net.minecraft.resources.ResourceLocation, net.minecraft.client.resources.model.AtlasSet.StitchResult> atlases,
+            Material material) {
+        var atlas = atlases.get(material.atlasLocation());
+        TextureAtlasSprite sprite = atlas.getSprite(material.texture());
+        return sprite != null ? sprite : atlas.missing();
+    }
+
     /** The texture getter of the bake whose legacy handler runs on this thread, or null. */
     public static Function<Material, TextureAtlasSprite> current() {
         return CURRENT.get();

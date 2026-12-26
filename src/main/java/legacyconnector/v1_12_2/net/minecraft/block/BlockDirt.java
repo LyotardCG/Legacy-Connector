@@ -22,7 +22,6 @@ public class BlockDirt extends Block {
         super(Material.GROUND);
         setDefaultState(blockState.getBaseState().withProperty(VARIANT, DirtType.DIRT).withProperty(SNOWY, false));
         setCreativeTab(CreativeTabs.BUILDING_BLOCKS);
-        setSoundType(SoundType.GROUND);
     }
 
     @Override

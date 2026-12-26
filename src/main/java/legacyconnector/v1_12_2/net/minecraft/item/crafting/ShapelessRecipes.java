@@ -30,7 +30,7 @@ public class ShapelessRecipes extends IForgeRegistryEntry.Impl<IRecipe> implemen
 
     private static NonNullList<Ingredient> mcc$ingredients(java.util.List<ItemStack> stacks) {
         NonNullList<Ingredient> out = NonNullList.create();
-        if (stacks != null) for (ItemStack s : stacks) out.add(Ingredient.fromStacks(s));
+        if (stacks != null) for (ItemStack s : stacks) out.add(Ingredient.fromStacks(org.kylebeep.legacyconnector.v1_10_2.bridge.ZeroSizeStacks1102.ingredient(s)));
         return out;
     }
 

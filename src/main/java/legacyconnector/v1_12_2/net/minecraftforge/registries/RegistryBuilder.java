@@ -45,7 +45,11 @@ public class RegistryBuilder<T extends IForgeRegistryEntry<T>> {
         return this;
     }
 
+    private boolean mcc$saved = true;
+
+    /** Forge kept no names of such a registry in the world: nobody is asked about what is gone from it. */
     public RegistryBuilder<T> disableSaving() {
+        mcc$saved = false;
         return this;
     }
 
@@ -76,7 +80,10 @@ public class RegistryBuilder<T extends IForgeRegistryEntry<T>> {
         return this;
     }
 
+    private IForgeRegistry.MissingFactory<T> mcc$missing;
+
     public RegistryBuilder<T> set(IForgeRegistry.MissingFactory<T> factory) {
+        mcc$missing = factory;
         return this;
     }
 
@@ -91,8 +98,17 @@ public class RegistryBuilder<T extends IForgeRegistryEntry<T>> {
     public IForgeRegistry<T> create() {
         var reg = Registries1122.custom(registryName, registryType, dummyFactory);
         if (!mcc$overrides) reg.mcc$disableOverrides();
+        reg.mcc$saved = mcc$saved;
+        reg.mcc$missing = mcc$missing;
         for (var c : addCallbacks) reg.mcc$addCallback(c);
-        for (var c : createCallbacks) c.onCreate(reg, RegistryManager.ACTIVE);
+        for (var c : createCallbacks) {
+            try {
+                c.onCreate(reg, RegistryManager.ACTIVE);
+            } catch (AbstractMethodError e) {
+                if (ForgeRegistry.mcc$implemented(c, "onCreate", IForgeRegistryInternal.class, RegistryManager.class)) throw e;
+                ForgeRegistry.mcc$oldShape("create", c);
+            }
+        }
         return reg;
     }
 }

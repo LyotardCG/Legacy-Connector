@@ -1,9 +1,12 @@
 package legacyconnector.v1_7_10.net.minecraft.client.shader;
 
+import java.util.ArrayList;
+import java.util.List;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureManager;
 import legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManager;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
 import net.minecraft.client.renderer.PostChain;
+import net.minecraft.client.renderer.PostPass;
 
 /**
  * A post-processing chain read from {@code shaders/post/<name>.json} (Thaumcraft's warp desaturation and blur), run by the
@@ -15,6 +18,8 @@ public class ShaderGroup {
 
     private final Framebuffer mainFramebuffer;
     private final String shaderGroupName;
+    /** The passes in the order they run. */
+    public final List<Shader> listShaders = new ArrayList<>();
     private PostChain mcc$chain;
     private int mainFramebufferWidth;
     private int mainFramebufferHeight;
@@ -56,12 +61,78 @@ public class ShaderGroup {
             var modern = new net.minecraft.resources.ResourceLocation(
                     org.kylebeep.legacyconnector.core.Ids.namespace(location.getResourceDomain()),
                     org.kylebeep.legacyconnector.core.Ids.normalizePath(location.getResourcePath()));
-            mcc$chain = new PostChain(mc.getTextureManager(), mc.getResourceManager(), target, modern);
+            // through Object: the verifier would load both client classes to check the assignment (a dedicated server refuses that)
+            mcc$chain = (PostChain) (Object) new Chain(mc, target, modern);
             mcc$chain.resize(target.width, target.height);
         } catch (Exception | LinkageError e) {
             LOG.warn("The post shader {} could not be loaded: {}", location, e.toString());
             mcc$chain = null;
+            listShaders.clear();
         }
+    }
+
+    /**
+     * The chain of a group legacy code made. The group makes every pass of the file through {@link #addShader}, as legacy Minecraft's did while its
+     * constructor read the file, so a mod's group makes passes of its own (for its own uniforms) there.
+     */
+    @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
+    private final class Chain extends PostChain {
+        Chain(net.minecraft.client.Minecraft mc, com.mojang.blaze3d.pipeline.RenderTarget target, net.minecraft.resources.ResourceLocation file)
+                throws java.io.IOException {
+            super(mc.getTextureManager(), mc.getResourceManager(), target, file);
+        }
+
+        // called from the super constructor: the enclosing instance is there already, fields of this class are not
+        @Override
+        public PostPass addPass(String name, com.mojang.blaze3d.pipeline.RenderTarget in, com.mojang.blaze3d.pipeline.RenderTarget out, boolean linear)
+                throws java.io.IOException {
+            mcc$chain = this;
+            mcc$linear = linear;
+            try {
+                Shader shader = ShaderGroup.this.addShader(name, mcc$view(in), mcc$view(out));
+                mcc$syncPasses();
+                return shader == null ? null : shader.mcc$pass();
+            } finally {
+                mcc$linear = false;
+            }
+        }
+    }
+
+    /** The filter of the pass being read from the file (legacy files have none). */
+    private boolean mcc$linear;
+
+    private Framebuffer mcc$view(com.mojang.blaze3d.pipeline.RenderTarget target) {
+        return target != null && mainFramebuffer != null && mainFramebuffer.mcc$target() == target ? mainFramebuffer : Framebuffer.mcc$wrap(target);
+    }
+
+    /** The chain runs what {@link #listShaders} holds: legacy Minecraft ran that list, and mods change it. */
+    private void mcc$syncPasses() {
+        List<PostPass> passes = mcc$passes(mcc$chain);
+        List<PostPass> now = new ArrayList<>();
+        for (Shader shader : listShaders) if (shader != null) now.add(shader.mcc$pass());
+        if (passes == null || passes.equals(now)) return;
+        passes.clear();
+        passes.addAll(now);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<PostPass> mcc$passes(PostChain chain) {
+        try {
+            var f = PostChain.class.getDeclaredField("passes");
+            f.setAccessible(true);
+            return (List<PostPass>) f.get(chain);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            LOG.debug("The passes of a post shader cannot be listed: {}", e.toString());
+            return null;
+        }
+    }
+
+    /** Adds a pass; the chain's file is read through here too. */
+    public Shader addShader(String programName, Framebuffer in, Framebuffer out) throws java.io.IOException {
+        if (mcc$chain == null || in == null || out == null) return null;
+        Shader shader = new Shader(programName, in, out, mcc$linear);
+        listShaders.add(shader);
+        return shader;
     }
 
     /** Frees the chain's framebuffers and programs. */
@@ -69,6 +140,7 @@ public class ShaderGroup {
         if (mcc$chain != null) {
             mcc$chain.close();
             mcc$chain = null;
+            listShaders.clear();
         }
     }
 
@@ -94,6 +166,7 @@ public class ShaderGroup {
         try {
             var target = net.minecraft.client.Minecraft.getInstance().getMainRenderTarget();
             if (target.width != mainFramebufferWidth || target.height != mainFramebufferHeight) createBindFramebuffers(target.width, target.height);
+            mcc$syncPasses();
             mcc$chain.process(delta);
             target.bindWrite(true);
         } catch (RuntimeException e) {

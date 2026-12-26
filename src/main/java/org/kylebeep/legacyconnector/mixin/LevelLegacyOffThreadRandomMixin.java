@@ -28,7 +28,7 @@ public abstract class LevelLegacyOffThreadRandomMixin {
     @Inject(method = "<init>", at = @At("RETURN"))
     private void legacyconnector$offThreadRandom(CallbackInfo ci) {
         if (!isClientSide || random instanceof org.kylebeep.legacyconnector.v1_20_1.OffThreadRandom
-                || org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.modIds().isEmpty()) return;
+                || !org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.needed()) return;
         random = new org.kylebeep.legacyconnector.v1_20_1.OffThreadRandom(random, Thread.currentThread());
     }
 }

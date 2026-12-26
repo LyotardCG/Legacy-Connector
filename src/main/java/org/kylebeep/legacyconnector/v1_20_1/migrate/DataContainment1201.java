@@ -19,7 +19,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
-import org.kylebeep.legacyconnector.core.flags.Flags;
 import org.kylebeep.legacyconnector.core.problems.LegacyProblems;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,7 +28,10 @@ import org.slf4j.LoggerFactory;
  * placed feature...) that does not decode fails the whole registry load: the world cannot be created, or opens in safe mode. 1.20.1 read much of this
  * data more leniently, so an entry the converter could not fix must not take the world down with it.
  *
- * <p>Strategy (drop, never substitute): an element of a legacy mod's pack that fails to decode is left out and recorded; when the load then still
+ * <p>An element that replaces one of a pack below it (a 1.17 mod's own copy of a vanilla biome) gives way to that one when it does not decode: left
+ * out altogether, vanilla's id would be missing, everything that names it would fail and no world would start.
+ *
+ * <p>Strategy otherwise (drop, never substitute): an element of a legacy mod's pack that fails to decode is left out and recorded; when the load then still
  * fails because other elements reference the missing one (unbound values at freeze), every element of a legacy pack whose JSON names a missing id
  * is left out as well, repeatedly, and the load runs again (bounded). Only packs of translated 1.20.1 mods are touched; the data of native mods,
  * vanilla and the user's data packs keep the vanilla behaviour (the load still fails for them). Every dropped element is logged once and recorded
@@ -40,6 +42,8 @@ public final class DataContainment1201 {
     private static final Pattern KEY = Pattern.compile("ResourceKey\\[([a-z0-9_.:/-]+) / ([a-z0-9_.:/-]+)]");
     /** Elements dropped so far: "registry|id" to the reason. Survives the retries of one load (and later loads, as the data is the same). */
     private static final Map<String, String> DROPPED = new ConcurrentHashMap<>();
+    /** Elements whose legacy version was passed over for the one of a pack below it: "registry|id" to the reason. Not missing, unlike the dropped ones. */
+    private static final Map<String, String> REPLACED = new ConcurrentHashMap<>();
     private static volatile Set<String> legacyPacks;
     /** The data packs {@code GeneratedPack} adds (legacy mod content only). */
     private static final Set<String> GENERATED_PACKS = Set.of("legacyconnector_legacy_data", "legacyconnector_legacy_recipes");
@@ -58,7 +62,7 @@ public final class DataContainment1201 {
         Set<String> ids = legacyPacks;
         if (ids == null) {
             ids = new HashSet<>();
-            for (String id : Flags.FORGE1201_MODS.get("").split(",")) if (!id.isBlank()) ids.add("mod/" + id.strip().toLowerCase(Locale.ROOT));
+            for (String id : org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.contentModIds()) ids.add("mod/" + id.toLowerCase(Locale.ROOT));
             legacyPacks = ids;
         }
         return ids.contains(sourcePackId.toLowerCase(Locale.ROOT));
@@ -66,6 +70,38 @@ public final class DataContainment1201 {
 
     public static boolean dropped(ResourceKey<?> key) {
         return !DROPPED.isEmpty() && DROPPED.containsKey(id(key));
+    }
+
+    /** True when an earlier load found that the legacy version of the element cannot be used and a pack below has another one. */
+    public static boolean replaced(ResourceKey<?> key) {
+        return !REPLACED.isEmpty() && REPLACED.containsKey(id(key));
+    }
+
+    /** The versions of the element in the packs below the one {@code failed} comes from, the nearest first. */
+    public static List<Resource> below(ResourceManager rm, ResourceKey<?> key, Resource failed) {
+        ResourceLocation file = FileToIdConverter.json(Registries.elementsDirPath(ResourceKey.createRegistryKey(key.registry()))).idToFile(key.location());
+        List<Resource> stack = rm.getResourceStack(file);
+        List<Resource> out = new ArrayList<>();
+        boolean under = false;
+        for (int i = stack.size() - 1; i >= 0; i--) {
+            Resource r = stack.get(i);
+            if (under) out.add(r);
+            else if (r.sourcePackId().equals(failed.sourcePackId())) under = true;
+        }
+        return out;
+    }
+
+    /** The element of a pack below was used in place of a legacy pack's. */
+    public static void replace(ResourceKey<?> key, Resource used, Throwable why) {
+        replace(key, used, root(why));
+    }
+
+    private static void replace(ResourceKey<?> key, Resource used, String reason) {
+        if (REPLACED.putIfAbsent(id(key), reason) != null) return;
+        String folder = key.registry().getPath();
+        LOG.warn("Legacy Connector: a legacy mod's version of {} {} cannot be loaded by Minecraft 1.21.1 ({}); the one of {} is used instead", folder, key.location(),
+                reason, used.sourcePackId());
+        LegacyProblems.record(LegacyProblems.Kind.DROPPED_DATA, key.location().getNamespace(), folder + "/" + key.location(), reason);
     }
 
     private static String id(ResourceKey<?> key) {
@@ -105,18 +141,18 @@ public final class DataContainment1201 {
         for (var d : DROPPED.keySet()) missing.add(d.substring(d.indexOf('|') + 1));
         for (var e : errors.entrySet()) missing.addAll(unboundIds(String.valueOf(e.getValue().getMessage())));
         if (missing.isEmpty()) return false;
-        record Entry(ResourceKey<?> key, String text) {}
+        record Entry(ResourceKey<?> key, Resource resource, String text) {}
         List<Entry> candidates = new ArrayList<>();
         for (var rd : registries) {
             FileToIdConverter conv = FileToIdConverter.json(Registries.elementsDirPath(rd.key()));
             for (var res : conv.listMatchingResources(rm).entrySet()) {
                 if (!legacyPack(res.getValue().sourcePackId())) continue;
                 ResourceKey<?> key = ResourceKey.create((ResourceKey) rd.key(), conv.fileToId(res.getKey()));
-                if (DROPPED.containsKey(id(key))) continue;
+                if (DROPPED.containsKey(id(key)) || REPLACED.containsKey(id(key))) continue;
                 try (Reader r = res.getValue().openAsReader()) {
                     java.io.StringWriter w = new java.io.StringWriter();
                     r.transferTo(w);
-                    candidates.add(new Entry(key, w.toString()));
+                    candidates.add(new Entry(key, res.getValue(), w.toString()));
                 } catch (Exception ignored) {
                     // unreadable: the loader reports it as it did
                 }
@@ -131,6 +167,12 @@ public final class DataContainment1201 {
                 String hit = names(c.text, missing);
                 if (hit == null) continue;
                 it.remove();
+                List<Resource> below = below(rm, c.key, c.resource);
+                if (!below.isEmpty()) {
+                    replace(c.key, below.get(0), "references " + hit + ", which is left out");
+                    any = true;
+                    continue;
+                }
                 DROPPED.put(id(c.key), "references " + hit + ", which is left out");
                 record(c.key, "references " + hit + ", which is left out");
                 missing.add(c.key.location().toString());

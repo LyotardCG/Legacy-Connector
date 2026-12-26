@@ -20,7 +20,7 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
  * 1.12.2 two-block plants (sunflower, lilac, double grass, large fern, rose bush, peony): the lower half stores the kind (bits 0-2),
  * the upper half only its own bit 3 and reads the kind from below.
  */
-public class BlockDoublePlant extends BlockBush implements IGrowable {
+public class BlockDoublePlant extends BlockBush implements IGrowable, legacyconnector.v1_12_2.net.minecraftforge.common.IShearable {
     public static final PropertyEnum<EnumPlantType> VARIANT = PropertyEnum.create("variant", EnumPlantType.class);
     public static final PropertyEnum<EnumBlockHalf> HALF = PropertyEnum.create("half", EnumBlockHalf.class);
     public static final PropertyEnum<EnumFacing> FACING = BlockHorizontal.FACING;
@@ -147,6 +147,26 @@ public class BlockDoublePlant extends BlockBush implements IGrowable {
     @Override
     public EnumOffsetType getOffsetType() {
         return EnumOffsetType.XZ;
+    }
+
+    @Override
+    public boolean isShearable(ItemStack item, IBlockAccess world, BlockPos pos) {
+        IBlockState state = world.getBlockState(pos);
+        EnumPlantType type = state.getValue(VARIANT);
+        return state.getValue(HALF) == EnumBlockHalf.LOWER && (type == EnumPlantType.FERN || type == EnumPlantType.GRASS);
+    }
+
+    @Override
+    public java.util.List<ItemStack> onSheared(ItemStack item, IBlockAccess world, BlockPos pos, int fortune) {
+        java.util.List<ItemStack> ret = new java.util.ArrayList<>();
+        EnumPlantType type = world.getBlockState(pos).getValue(VARIANT);
+        if (type == EnumPlantType.FERN) {
+            ret.add(new ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Blocks.TALLGRASS, 2, BlockTallGrass.EnumType.FERN.getMeta()));
+        }
+        if (type == EnumPlantType.GRASS) {
+            ret.add(new ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Blocks.TALLGRASS, 2, BlockTallGrass.EnumType.GRASS.getMeta()));
+        }
+        return ret;
     }
 
     public enum EnumBlockHalf implements IStringSerializable {

@@ -7,6 +7,7 @@ import net.minecraft.world.level.Level;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,7 +24,7 @@ public final class DimensionPhysics1710 {
     private static final ClassValue<Methods> METHODS = new ClassValue<>() {
         @Override
         protected Methods computeValue(Class<?> type) {
-            return new Methods(find(type, "getGravity"), find(type, "getFallDamageModifier"), find(type, "getSoundVolReductionAmount"));
+            return new Methods(Declared.openMethod(type, "getGravity"), Declared.openMethod(type, "getFallDamageModifier"), Declared.openMethod(type, "getSoundVolReductionAmount"));
         }
     };
 
@@ -34,13 +35,15 @@ public final class DimensionPhysics1710 {
     private DimensionPhysics1710() {}
 
     public static void register(IEventBus gameBus) {
-        gameBus.addListener((EntityJoinLevelEvent e) -> {
-            if (e.getEntity() instanceof LivingEntity living) applyGravity(living, e.getLevel());
-        });
+        gameBus.addListener((EntityJoinLevelEvent e) -> joined(e.getEntity(), e.getLevel()));
         gameBus.addListener((LivingFallEvent e) -> {
             Float modifier = number(e.getEntity().level(), Methods::fall);
             if (modifier != null && modifier >= 0) e.setDamageMultiplier(e.getDamageMultiplier() * modifier);
         });
+    }
+
+    static void joined(net.minecraft.world.entity.Entity entity, Level level) {
+        if (entity instanceof LivingEntity living) applyGravity(living, level);
     }
 
     private static void applyGravity(LivingEntity living, Level level) {
@@ -74,16 +77,6 @@ public final class DimensionPhysics1710 {
             Object value = m.invoke(provider);
             return value instanceof Number n ? n.floatValue() : null;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
-            return null;
-        }
-    }
-
-    private static Method find(Class<?> type, String name) {
-        try {
-            Method m = type.getMethod(name);
-            m.setAccessible(true);
-            return m;
-        } catch (ReflectiveOperationException | RuntimeException e) {
             return null;
         }
     }

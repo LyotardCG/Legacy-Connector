@@ -152,7 +152,7 @@ public class ItemRenderer {
 
     /**
      * As 1.7.10 (with Forge): the item in the caller's own space, which its renderer (RenderBiped.renderEquippedItems, a mod's entity renderer)
-     * has already moved to the hand. An IItemRenderer for the type draws it (moved by -0.5 for EQUIPPED_BLOCK, as ForgeHooksClient did), a 3D
+     * has already moved to the hand. An IItemRenderer for the type draws it (placed by ForgeHooksClient.renderEquippedItem), a 3D
      * block is a unit cube centred on the origin, anything else is the flat item turned by 1.7.10's fixed held-icon transform. No modern hand
      * transform is added: one on top of the caller's made held items small and upright.
      */
@@ -165,14 +165,11 @@ public class ItemRenderer {
             try {
                 var textures = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().getTextureManager();
                 textures.bindTexture(textures.getResourceLocation(stack.getItemSpriteNumber()));
-                if (custom.shouldUseRenderHelper(type, stack, legacyconnector.v1_7_10.net.minecraftforge.client.IItemRenderer.ItemRendererHelper.EQUIPPED_BLOCK)) {
-                    RenderContext.translate(-0.5F, -0.5F, -0.5F);
-                }
                 // render lock before the renderer's monitor, the order every thread keeps (LegacyItemRenderer)
                 boolean itemLock = RenderContext.holdItemLock();
                 try {
                     synchronized (custom) {
-                        custom.renderItem(type, stack, mcc$renderBlocks, entity);
+                        legacyconnector.v1_7_10.net.minecraftforge.client.ForgeHooksClient.renderEquippedItem(type, custom, mcc$renderBlocks, entity, stack);
                     }
                 } finally {
                     RenderContext.releaseItemLock(itemLock);

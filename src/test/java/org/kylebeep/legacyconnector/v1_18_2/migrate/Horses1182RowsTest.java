@@ -1,6 +1,7 @@
 package org.kylebeep.legacyconnector.v1_18_2.migrate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Method;
@@ -8,6 +9,8 @@ import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.Type;
 
@@ -48,5 +51,29 @@ class Horses1182RowsTest {
             checked++;
         }
         assertEquals(3, checked);
+    }
+
+    /** A mod's horse with its own rolls, as 1.19.2 and 1.18.2 wrote them. */
+    abstract static class Striped extends AbstractHorse {
+        Striped() {
+            super(null, null);
+        }
+
+        protected double generateRandomJumpStrength(RandomSource random) {
+            return 0.5;
+        }
+
+        protected float generateRandomMaxHealth() {
+            return 40;
+        }
+    }
+
+    /** A foal inherits through the rolls of the mod's own class; one the class does not declare is the game's old roll. */
+    @Test
+    void aFoalInheritsThroughTheModsOwnRolls() {
+        assertEquals(2, Horses1182.ownRollMethod(Striped.class, "generateRandomJumpStrength", double.class).type().parameterCount());
+        assertEquals(1, Horses1182.ownRollMethod(Striped.class, "generateRandomMaxHealth", float.class).type().parameterCount());
+        assertNull(Horses1182.ownRollMethod(Striped.class, "generateRandomSpeed", double.class));
+        assertEquals(25.0, Horses1182.mean(20, 15, 40));
     }
 }

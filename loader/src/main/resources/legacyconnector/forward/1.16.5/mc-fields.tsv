@@ -19,34 +19,8 @@ net/minecraft/world/item/Items	GRASS_PATH	Lnet/minecraft/world/item/Item;	DIRT_P
 # 1.16's cauldron level 0..3 for a mod's own blocks (vanilla's water cauldron keeps 1..3 through CauldronBlock.LEVEL below; Cauldron1165)
 net/minecraft/world/level/block/state/properties/BlockStateProperties	LEVEL_CAULDRON	Lnet/minecraft/world/level/block/state/properties/IntegerProperty;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/Cauldron1165.level
 net/minecraft/world/level/block/CauldronBlock	LEVEL	Lnet/minecraft/world/level/block/state/properties/IntegerProperty;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/Misc1165.cauldronLevel
-# 1.16 ConfiguredSurfaceBuilders (Mojang: data/worldgen/SurfaceBuilders) constants: named stand-ins (ConfiguredSurfaceBuilder1165)
-net/minecraft/data/worldgen/SurfaceBuilders	BADLANDS	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	BASALT_DELTAS	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	CRIMSON_FOREST	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	DESERT	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	END	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	ERODED_BADLANDS	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	FROZEN_OCEAN	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	FULL_SAND	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	GIANT_TREE_TAIGA	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	GRASS	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	GRAVELLY_MOUNTAIN	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	ICE_SPIKES	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	MOUNTAIN	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	MYCELIUM	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	NETHER	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	NOPE	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	OCEAN_SAND	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	SHATTERED_SAVANNA	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	SOUL_SAND_VALLEY	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	SWAMP	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	WARPED_FOREST	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/data/worldgen/SurfaceBuilders	WOODED_BADLANDS	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
 # 1.17 renamed the single-block replacement feature (1.16 used it for emerald ore; same configuration)
 net/minecraft/world/level/levelgen/feature/Feature	EMERALD_ORE	Lnet/minecraft/world/level/levelgen/feature/Feature;	REPLACE_SINGLE_BLOCK	Lnet/minecraft/world/level/levelgen/feature/Feature;	-
-# 1.18 dropped the underwater carvers (the ordinary ones reach water now)
-net/minecraft/world/level/levelgen/carver/WorldCarver	UNDERWATER_CANYON	Lnet/minecraft/world/level/levelgen/carver/WorldCarver;	CANYON	Lnet/minecraft/world/level/levelgen/carver/WorldCarver;	-
-net/minecraft/world/level/levelgen/carver/WorldCarver	UNDERWATER_CAVE	Lnet/minecraft/world/level/levelgen/carver/WorldCarver;	CAVE	Lnet/minecraft/world/level/levelgen/carver/WorldCarver;	-
 # batch wide-rows: 1.17 renamed the entity selector and brain memories (VISIBLE_LIVING_ENTITIES now holds NearestVisibleLivingEntities, not a list: brain calls translate it, Memories1165)
 net/minecraft/world/entity/EntitySelector	ATTACK_ALLOWED	Ljava/util/function/Predicate;	NO_CREATIVE_OR_SPECTATOR	-	-
 net/minecraft/world/entity/ai/memory/MemoryModuleType	VISIBLE_LIVING_ENTITIES	Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;	NEAREST_VISIBLE_LIVING_ENTITIES	-	-
@@ -54,16 +28,8 @@ net/minecraft/world/entity/ai/memory/MemoryModuleType	LIVING_ENTITIES	Lnet/minec
 net/minecraft/world/entity/ai/memory/MemoryModuleType	NEAREST_VISIBLE_TARGETABLE_PLAYER	Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;	NEAREST_VISIBLE_ATTACKABLE_PLAYER	-	-
 # rendering leftovers (session mc1165-render): 1.16 NO_TEXTURE was a TextureState; 1.17's is an EmptyTextureStateShard (NoTexture1165)
 net/minecraft/client/renderer/RenderStateShard	NO_TEXTURE	Lnet/minecraft/client/renderer/RenderStateShard$TextureStateShard;	-	none	org/kylebeep/legacyconnector/v1_16_5/client/NoTexture1165.noTexture
-# worldgen gaps of 2026-12-17: the superflat structure map (kept for mods; 1.18 superflat worlds list structure sets)
-net/minecraft/world/level/levelgen/flat/FlatLevelGeneratorSettings	STRUCTURE_FEATURES	Ljava/util/Map;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/Structures1165.flatStructureFeatures
-# worldgen gaps of 2026-12-17, server run 1: Forge 36's world type and surface builder registries (Registries1165)
-legacyconnector/v1_20_1/net/minecraftforge/registries/ForgeRegistries	WORLD_TYPES	Llegacyconnector/v1_20_1/net/minecraftforge/registries/IForgeRegistry;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/Registries1165.worldTypes
-legacyconnector/v1_20_1/net/minecraftforge/registries/ForgeRegistries	SURFACE_BUILDERS	Llegacyconnector/v1_20_1/net/minecraftforge/registries/IForgeRegistry;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/Registries1165.surfaceBuilders
 # STRUCTURE_FEATURES: every entry a 1.16/1.17 structure feature (a mod casts them); other structure types as views of their structures
 legacyconnector/v1_20_1/net/minecraftforge/registries/ForgeRegistries	STRUCTURE_FEATURES	Llegacyconnector/v1_20_1/net/minecraftforge/registries/IForgeRegistry;	-	none	org/kylebeep/legacyconnector/v1_17_1/world/structure/StructureFeatures1171.structureFeatures
-# worldgen gaps of 2026-12-17, server run 3: 1.16's surface builder registries (Registries1165)
-net/minecraft/data/BuiltinRegistries	CONFIGURED_SURFACE_BUILDER	Lnet/minecraft/core/Registry;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/Registries1165.configuredSurfaceBuilders
-net/minecraft/core/Registry	SURFACE_BUILDER	Lnet/minecraft/core/Registry;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/Registries1165.surfaceBuilderRegistry
 # batch block-item-members (2026-12-17): 1.16's shared Item.random (Items1165)
 net/minecraft/world/item/Item	random	Ljava/util/Random;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/Items1165.random
 # worldgen round 2 (2026-12-17): 1.16 loot range types by id (mods add their own through a static accessor; LootRanges1165 reports them)
@@ -73,12 +39,6 @@ net/minecraft/world/level/storage/loot/providers/number/NumberProvider	CONSTANT	
 net/minecraft/world/level/storage/loot/providers/number/NumberProvider	UNIFORM	Lnet/minecraft/resources/ResourceLocation;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/LootRanges1165.typeId
 net/minecraft/world/level/storage/loot/providers/number/NumberProvider	BINOMIAL	Lnet/minecraft/resources/ResourceLocation;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/LootRanges1165.typeId
 # worldgen round 2 (2026-12-17): 1.16 Carvers.X (the game's configured carvers; data since 1.18): the game's own carver, named by id in a biome (VanillaCarvers1165)
-net/minecraft/data/worldgen/Carvers	CAVE	Lnet/minecraft/world/level/levelgen/carver/ConfiguredWorldCarver;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/VanillaCarvers1165.field
-net/minecraft/data/worldgen/Carvers	CANYON	Lnet/minecraft/world/level/levelgen/carver/ConfiguredWorldCarver;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/VanillaCarvers1165.field
-net/minecraft/data/worldgen/Carvers	OCEAN_CAVE	Lnet/minecraft/world/level/levelgen/carver/ConfiguredWorldCarver;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/VanillaCarvers1165.field
-net/minecraft/data/worldgen/Carvers	UNDERWATER_CANYON	Lnet/minecraft/world/level/levelgen/carver/ConfiguredWorldCarver;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/VanillaCarvers1165.field
-net/minecraft/data/worldgen/Carvers	UNDERWATER_CAVE	Lnet/minecraft/world/level/levelgen/carver/ConfiguredWorldCarver;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/VanillaCarvers1165.field
-net/minecraft/data/worldgen/Carvers	NETHER_CAVE	Lnet/minecraft/world/level/levelgen/carver/ConfiguredWorldCarver;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/VanillaCarvers1165.field
 # batch other-mc-members (2026-12-17, round 3): 1.16's ProcessorLists constants were the lists; the world's list of the 1.19.3 key (ProcessorLists1165)
 # Client fields 1.17 to 1.21.1 removed, read directly or by static mixin accessors (session mc1165-forge-client): RemovedFields1165
 net/minecraft/client/renderer/blockentity/TheEndPortalRenderer	RENDER_TYPES	Ljava/util/List;	-	none	org/kylebeep/legacyconnector/v1_16_5/client/RemovedFields1165.endPortalLayers
@@ -87,59 +47,13 @@ net/minecraft/client/resources/model/ModelBakery	UNREFERENCED_TEXTURES	Ljava/uti
 net/minecraft/client/renderer/blockentity/SkullBlockRenderer	modelByType	Ljava/util/Map;	-	none	org/kylebeep/legacyconnector/v1_16_5/client/RemovedFields1165.skullModels
 # a mixin accessor of it (Botania's @Accessor("MODELS")) resolves through the refmap to 1.16's name, before the member rename
 net/minecraft/client/renderer/blockentity/SkullBlockRenderer	MODEL_BY_TYPE	Ljava/util/Map;	-	none	org/kylebeep/legacyconnector/v1_16_5/client/RemovedFields1165.skullModels
-# level, chunk and server round 3 (2026-12-17): 1.16's Chunk.EMPTY_SECTION (null)
-net/minecraft/world/level/chunk/LevelChunk	EMPTY_SECTION	Lnet/minecraft/world/level/chunk/LevelChunkSection;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/LevelChunks1165.emptySection
 # world generation data round 3 (2026-12-17): 1.16's ProcessorLists.X and <Village>Pools.START were registered objects; 1.21.1's are registry keys (WorldgenData1165)
-net/minecraft/data/worldgen/ProcessorLists	EMPTY	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	ZOMBIE_PLAINS	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	ZOMBIE_SAVANNA	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	ZOMBIE_SNOWY	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	ZOMBIE_TAIGA	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	ZOMBIE_DESERT	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	MOSSIFY_10_PERCENT	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	MOSSIFY_20_PERCENT	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	MOSSIFY_70_PERCENT	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	STREET_PLAINS	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	STREET_SAVANNA	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	STREET_SNOWY_OR_TAIGA	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	FARM_PLAINS	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	FARM_SAVANNA	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	FARM_SNOWY	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	FARM_TAIGA	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	FARM_DESERT	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	OUTPOST_ROT	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	BOTTOM_RAMPART	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	TREASURE_ROOMS	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	HOUSING	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	SIDE_WALL_DEGRADATION	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	STABLE_DEGRADATION	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	BASTION_GENERIC_DEGRADATION	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	RAMPART_DEGRADATION	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	ENTRANCE_REPLACEMENT	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	BRIDGE	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	ROOF	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	HIGH_WALL	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	HIGH_RAMPART	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	FOSSIL_COAL	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	FOSSIL_DIAMONDS	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/ProcessorLists	FOSSIL_ROT	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.processorList
-net/minecraft/data/worldgen/PlainVillagePools	START	Lnet/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.plainsStart
-net/minecraft/data/worldgen/DesertVillagePools	START	Lnet/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.desertStart
-net/minecraft/data/worldgen/SavannaVillagePools	START	Lnet/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.savannaStart
-net/minecraft/data/worldgen/SnowyVillagePools	START	Lnet/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.snowyStart
-net/minecraft/data/worldgen/TaigaVillagePools	START	Lnet/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/WorldgenData1165.taigaStart
 # world generation data round 3 (2026-12-17): 1.16's ConfiguredFeature.CODEC decoded Supplier<ConfiguredFeature>s (PoolElements1165)
-net/minecraft/world/level/levelgen/feature/ConfiguredFeature	CODEC	Lcom/mojang/serialization/Codec;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/PoolElements1165.configuredSupplierCodec
 # ConfiguredFeature.DIRECT_CODEC: 1.16 code decodes its own JSON in 1.16's form with plain ops (Features1165.directCodec converts it, adds the registries)
-net/minecraft/world/level/levelgen/feature/ConfiguredFeature	DIRECT_CODEC	Lcom/mojang/serialization/Codec;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/Features1165.directCodec
 # batch data-maps (2026-12-18, round 4, wide rows): 1.16 GiveGiftToHero.gifts (profession to loot table location); NeoForge gives the gifts
 # from its raid_hero_gifts data map, which the generated pack fills with what mods put here (DataMaps1165)
 net/minecraft/world/entity/ai/behavior/GiveGiftToHero	gifts	Ljava/util/Map;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/DataMaps1165.gifts
 # world generation round 5 (2026-12-18): 1.16's registry file codecs decoded Suppliers (RegistrySuppliers1165)
-net/minecraft/world/level/levelgen/NoiseGeneratorSettings	CODEC	Lcom/mojang/serialization/Codec;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/RegistrySuppliers1165.noiseSettingsCodec
-net/minecraft/world/level/dimension/DimensionType	CODEC	Lcom/mojang/serialization/Codec;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/RegistrySuppliers1165.dimensionTypeCodec
-net/minecraft/world/level/biome/Biome	CODEC	Lcom/mojang/serialization/Codec;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/RegistrySuppliers1165.biomeCodec
-net/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorType	LIST_CODEC	Lcom/mojang/serialization/Codec;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/RegistrySuppliers1165.processorListCodec
 # Forge 36's STATIC ForgeIngameGui members (left_height/right_height, renamed to leftHeight/rightHeight by the 1.18.2 rows, and the render* flags): a 1.16
 # static read goes to IngameGui1165 (the game's bar heights, the vanilla elements' enabled state); 1.18.2's instance fields stay as they are. Writes: $put$ rows in mc-calls.tsv
 org/kylebeep/legacyconnector/v1_18_2/client/gui/ForgeIngameGui1182	leftHeight	I	-	none	org/kylebeep/legacyconnector/v1_16_5/client/gui/IngameGui1165.leftHeight
@@ -161,39 +75,19 @@ org/kylebeep/legacyconnector/v1_18_2/client/gui/ForgeIngameGui1182	renderJumpBar
 org/kylebeep/legacyconnector/v1_18_2/client/gui/ForgeIngameGui1182	renderObjective	Z	-	none	org/kylebeep/legacyconnector/v1_16_5/client/gui/IngameGui1165.renderObjective
 # link gaps (tooling lane, 2026-12-18): Stats.PLAY_ONE_MINUTE (1.17: PLAY_TIME)
 net/minecraft/stats/Stats	PLAY_ONE_MINUTE	Lnet/minecraft/resources/ResourceLocation;	PLAY_TIME	Lnet/minecraft/resources/ResourceLocation;	-
-# 1.16 built-in dimension types (1.18 made them data): the game's own (RegistrySuppliers1165.dimensionType)
-net/minecraft/world/level/dimension/DimensionType	DEFAULT_NETHER	Lnet/minecraft/world/level/dimension/DimensionType;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/RegistrySuppliers1165.dimensionType
-net/minecraft/world/level/dimension/DimensionType	DEFAULT_OVERWORLD_CAVES	Lnet/minecraft/world/level/dimension/DimensionType;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/RegistrySuppliers1165.dimensionType
-# 1.16's NoiseGeneratorSettings.BUILTIN_OVERWORLD: the game's overworld settings
-net/minecraft/world/level/levelgen/NoiseGeneratorSettings	BUILTIN_OVERWORLD	Lnet/minecraft/world/level/levelgen/NoiseGeneratorSettings;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/NoiseSettings1165.builtinOverworld
-# rendering round 10 level (session mc1165-render): 1.16 BlockModel.LOGGER was a log4j logger (1.21.1's is slf4j and private)
-net/minecraft/client/renderer/block/model/BlockModel	LOGGER	Lorg/apache/logging/log4j/Logger;	-	none	org/kylebeep/legacyconnector/v1_16_5/client/LevelRender1165.blockModelLogger
 # rendering round 10 blaze3d (GL state): 1.16 GlStateManager.FOG (the fog 1.17 draws with, read when the mod reads it) and Forge 36's lastBrightnessX/Y (GlFixed1165)
 com/mojang/blaze3d/platform/GlStateManager	FOG	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/FogState1165;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/GlFixed1165.fog
 com/mojang/blaze3d/platform/GlStateManager	lastBrightnessX	F	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/GlFixed1165.lastBrightnessX
 com/mojang/blaze3d/platform/GlStateManager	lastBrightnessY	F	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/GlFixed1165.lastBrightnessY
-# round 10 worldgen: 1.16's Structure.SWAMP_HUT was typed as the hut's feature class (VanillaStructures1165.swampHut casts the layer's constant)
-org/kylebeep/legacyconnector/v1_17_1/world/structure/StructureFeature1171	SWAMP_HUT	Lorg/kylebeep/legacyconnector/v1_17_1/world/structure/SwamplandHutFeature1171;	-	Lorg/kylebeep/legacyconnector/v1_17_1/world/structure/StructureFeature1171;	org/kylebeep/legacyconnector/v1_16_5/world/VanillaStructures1165.swampHut
-# round 10 (fork B): 1.16 ConfiguredSurfaceBuilders.STONE (the stone shore's), and Biome.LOGGER
-net/minecraft/data/worldgen/SurfaceBuilders	STONE	Lorg/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165.named
-net/minecraft/world/level/biome/Biome	LOGGER	Lorg/apache/logging/log4j/Logger;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/BiomeMembers1165.logger
-# 1.16 FilePackResources.LOGGER (a zip pack mixin logs through it): log4j there, slf4j and package-private in 1.21.1
-net/minecraft/server/packs/FilePackResources	LOGGER	Lorg/apache/logging/log4j/Logger;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/PackFiles1165.filePackLogger
 # 1.16 bastion gilded blackstone rules (1.21.1 keeps them private) and the bastion and outpost start pools (1.21.1: keys of data pools; Processors1165)
-net/minecraft/data/worldgen/ProcessorLists	ADD_GILDED_BLACKSTONE	Lnet/minecraft/world/level/levelgen/structure/templatesystem/ProcessorRule;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/Processors1165.addGildedBlackstone
-net/minecraft/data/worldgen/ProcessorLists	REMOVE_GILDED_BLACKSTONE	Lnet/minecraft/world/level/levelgen/structure/templatesystem/ProcessorRule;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/Processors1165.removeGildedBlackstone
-net/minecraft/data/worldgen/BastionPieces	START	Lnet/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/Processors1165.bastionStart
-net/minecraft/data/worldgen/PillagerOutpostPools	START	Lnet/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/Processors1165.outpostStart
 # 1.16 Feature.NO_SURFACE_ORE: a marker the layer configures as the game's ore discarding on air exposure (Features1165)
 net/minecraft/world/level/levelgen/feature/Feature	NO_SURFACE_ORE	Lnet/minecraft/world/level/levelgen/feature/Feature;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/Features1165.noSurfaceOre
 # r10-other-mc: GameType.NOT_SET (the previous game mode of a player who never changed it) is null since 1.17
 net/minecraft/world/level/GameType	NOT_SET	Lnet/minecraft/world/level/GameType;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/OtherMc1165.notSet
 # removed screen fields (session mc1165-fc-screens, 2026-12-18): the selected creative tab's index (1.19.3 keeps the tab), the accessibility options
 net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	selectedTab	I	-	none	org/kylebeep/legacyconnector/v1_16_5/client/ScreenFields1165.selectedTab
-net/minecraft/client/gui/screens/options/AccessibilityOptionsScreen	OPTIONS	[Lorg/kylebeep/legacyconnector/v1_16_5/client/Option1165;	-	none	org/kylebeep/legacyconnector/v1_16_5/client/ScreenFields1165.accessibilityOptions
 # r10-block-item (1.16.5 round 10): static fields 1.17-1.21 removed: the axe's materials, the skull's session service
 net/minecraft/world/item/AxeItem	DIGGABLE_MATERIALS	Ljava/util/Set;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.axeMaterials
-net/minecraft/world/level/block/entity/SkullBlockEntity	sessionService	Lcom/mojang/authlib/minecraft/MinecraftSessionService;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.skullSessionService
 # r10-entity-ai: 1.16's Motive constants (painting variants; 1.19 a data registry: the vanilla variant of the name, Variants1165.motive)
 net/minecraft/world/entity/decoration/PaintingVariant	KEBAB	Lnet/minecraft/world/entity/decoration/PaintingVariant;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/Variants1165.motive
 net/minecraft/world/entity/decoration/PaintingVariant	AZTEC	Lnet/minecraft/world/entity/decoration/PaintingVariant;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/Variants1165.motive
@@ -221,22 +115,52 @@ net/minecraft/world/entity/decoration/PaintingVariant	PIGSCENE	Lnet/minecraft/wo
 net/minecraft/world/entity/decoration/PaintingVariant	BURNING_SKULL	Lnet/minecraft/world/entity/decoration/PaintingVariant;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/Variants1165.motive
 net/minecraft/world/entity/decoration/PaintingVariant	SKELETON	Lnet/minecraft/world/entity/decoration/PaintingVariant;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/Variants1165.motive
 net/minecraft/world/entity/decoration/PaintingVariant	DONKEY_KONG	Lnet/minecraft/world/entity/decoration/PaintingVariant;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/migrate/Variants1165.motive
-# world generation registries of the layer (round 10, fork A): Registry.DECORATOR and the surface builder registry keys (RegistryCodecs1165)
-net/minecraft/core/Registry	DECORATOR	Lnet/minecraft/core/Registry;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/RegistryCodecs1165.decorators
-net/minecraft/core/Registry	SURFACE_BUILDER_REGISTRY	Lnet/minecraft/resources/ResourceKey;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/RegistryCodecs1165.surfaceBuilderKey
-net/minecraft/core/Registry	CONFIGURED_SURFACE_BUILDER_REGISTRY	Lnet/minecraft/resources/ResourceKey;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/RegistryCodecs1165.configuredSurfaceBuilderKey
 
-# server levels and players (round 10, fork B): the user cache file constant (ServerLevels1165)
-net/minecraft/server/MinecraftServer	USERID_CACHE_FILE	Ljava/io/File;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/ServerLevels1165.userIdCacheFile
-# commands (round 10, fork B): 1.16's biome suggestions (LocateBiomeCommand1165)
-net/minecraft/commands/synchronization/SuggestionProviders	AVAILABLE_BIOMES	Lcom/mojang/brigadier/suggestion/SuggestionProvider;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/LocateBiomeCommand1165.availableBiomes
-# r21: 1.16 BlockStateProviderType.FOREST_FLOWER_PROVIDER: a unit type of vanilla's flower forest provider (ForestFlowerProvider1165)
-net/minecraft/world/level/levelgen/feature/stateproviders/BlockStateProviderType	FOREST_FLOWER_PROVIDER	Lnet/minecraft/world/level/levelgen/feature/stateproviders/BlockStateProviderType;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/ForestFlowerProvider1165.forestFlowerProvider
 # #659 group 4: protected statics 1.16 subclasses read through their own class. Entity's and Block's log4j LOGGER (private slf4j loggers since 1.17);
 # AxeItem.STRIPABLES (renamed STRIPPABLES; mc-members.tsv renames reads on AxeItem itself)
-net/minecraft/world/entity/Entity	LOGGER	Lorg/apache/logging/log4j/Logger;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/Misc1165.entityLogger
-net/minecraft/world/level/block/Block	LOGGER	Lorg/apache/logging/log4j/Logger;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/Misc1165.blockLogger
 net/minecraft/world/item/AxeItem	STRIPABLES	Ljava/util/Map;	STRIPPABLES	Ljava/util/Map;	-
 net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator	BIOME_WEIGHTS	[F	-	none	org/kylebeep/legacyconnector/v1_16_5/world/NoiseGenerator1165.biomeWeights
 # the loading screen background colour: an int in 1.16, a private IntSupplier in 1.21.1, following the monochrome-logo option (ClientCalls1165.brandBackground: the colour now)
 net/minecraft/client/gui/screens/LoadingOverlay	BRAND_BACKGROUND	I	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/ClientCalls1165.brandBackground
+# PickaxeItem.DIGGABLES / ShovelItem.DIGGABLES (block tags since 1.17), read through an access transformer or the field itself
+net/minecraft/world/item/PickaxeItem	DIGGABLES	Ljava/util/Set;	-	none	org/kylebeep/legacyconnector/v1_15_2/migrate/Removed1152.pickaxeBlocks
+net/minecraft/world/item/ShovelItem	DIGGABLES	Ljava/util/Set;	-	none	org/kylebeep/legacyconnector/v1_15_2/migrate/Removed1152.shovelBlocks
+net/minecraft/world/item/HoeItem	DIGGABLES	Ljava/util/Set;	-	none	org/kylebeep/legacyconnector/v1_15_2/migrate/Removed1152.hoeBlocks
+net/minecraft/world/item/AxeItem	OTHER_DIGGABLE_BLOCKS	Ljava/util/Set;	-	none	org/kylebeep/legacyconnector/v1_15_2/migrate/Removed1152.otherAxeBlocks
+# members 1.16.5 still had, whose rows stood in an older stage only (tools/dev/audit_stage_rows.py)
+net/minecraft/client/renderer/BlockEntityWithoutLevelRenderer	instance	Lnet/minecraft/client/renderer/BlockEntityWithoutLevelRenderer;	-	none	org/kylebeep/legacyconnector/v1_15_2/migrate/Client1152.itemStackRenderer
+# the configuration of a carver that needs none
+net/minecraft/world/level/levelgen/carver/CarverConfiguration	NONE	Lorg/kylebeep/legacyconnector/v1_16_5/world/NoneCarverConfiguration1165;	-	none	org/kylebeep/legacyconnector/v1_16_5/world/FeatureConfigs1165.noCarverConfiguration
+# 1.17 reduced the lava lake decorator to its sea level rule: until 1.16 it also chose the chunk, the square and the height
+org/kylebeep/legacyconnector/v1_17_1/world/FeatureDecorator1171	LAVA_LAKE	Lorg/kylebeep/legacyconnector/v1_17_1/world/FeatureDecorator1171;	org/kylebeep/legacyconnector/v1_17_1/world/FeatureDecorator1171.LAVA_LAKE_1165	-	-
+# and the dark oak's and the gateway's to the spots in the chunk and the height above the ground: until 1.16 they found the ground themselves
+org/kylebeep/legacyconnector/v1_17_1/world/FeatureDecorator1171	DARK_OAK_TREE	Lorg/kylebeep/legacyconnector/v1_17_1/world/FeatureDecorator1171;	org/kylebeep/legacyconnector/v1_17_1/world/FeatureDecorator1171.DARK_OAK_TREE_1165	-	-
+org/kylebeep/legacyconnector/v1_17_1/world/FeatureDecorator1171	END_GATEWAY	Lorg/kylebeep/legacyconnector/v1_17_1/world/FeatureDecorator1171;	org/kylebeep/legacyconnector/v1_17_1/world/FeatureDecorator1171.END_GATEWAY_1165	-	-
+# 1.17 dropped the outline texturing with the texture environments
+net/minecraft/client/renderer/RenderStateShard	OUTLINE_TEXTURING	Lnet/minecraft/client/renderer/RenderStateShard$TexturingStateShard;	-	none	org/kylebeep/legacyconnector/v1_16_5/client/OutlineTexturing1165.outlineTexturing
+# the ambient swirl did not fade in before 1.17
+net/minecraft/core/particles/ParticleTypes	AMBIENT_ENTITY_EFFECT	Lnet/minecraft/core/particles/SimpleParticleType;	-	none	org/kylebeep/legacyconnector/v1_20_1/migrate/EffectParticles1201.ambientEntityEffect1165
+# 1.16's trees of the game ask the ground themselves, each with its own height map (VanillaFeatures1171.tree1165); the other fields are the 1.17.1 stage's
+net/minecraft/data/worldgen/Features	ACACIA	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	BIRCH	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	BIRCH_BEES_0002	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	BIRCH_BEES_002	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	BIRCH_BEES_005	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	DARK_OAK	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	FANCY_OAK	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	FANCY_OAK_BEES_0002	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	FANCY_OAK_BEES_002	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	FANCY_OAK_BEES_005	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	JUNGLE_BUSH	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	JUNGLE_TREE	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	JUNGLE_TREE_NO_VINE	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	MEGA_JUNGLE_TREE	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	MEGA_PINE	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	MEGA_SPRUCE	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	OAK	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	OAK_BEES_0002	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	OAK_BEES_002	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	OAK_BEES_005	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	PINE	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	SPRUCE	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165
+net/minecraft/data/worldgen/Features	SUPER_BIRCH_BEES_0002	Lnet/minecraft/world/level/levelgen/feature/ConfiguredFeature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/VanillaFeatures1171.tree1165

@@ -30,6 +30,14 @@ public class ColourRGBA extends Colour {
         return colour.rgba();
     }
 
+    /** Darkens or brightens a packed 0xRRGGBBAA colour; the alpha stays. */
+    public static int multiplyC(int c, float f) {
+        int r = (int) ((c >>> 24) * f);
+        int g = (int) ((c >> 16 & 0xFF) * f);
+        int b = (int) ((c >> 8 & 0xFF) * f);
+        return r << 24 | g << 16 | b << 8 | c & 0xFF;
+    }
+
     /** Multiplies two packed 0xRRGGBBAA colours channel by channel. */
     public static int multiply(int c1, int c2) {
         if (c1 == 0xFFFFFFFF) return c2;

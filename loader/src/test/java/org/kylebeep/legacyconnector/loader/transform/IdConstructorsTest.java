@@ -113,6 +113,24 @@ class IdConstructorsTest implements Opcodes {
         assertEquals(List.of(link(h, "world/Plain") + ".<init>(Ljava/lang/String;)V"), calls(r.method()), "instructions untouched");
     }
 
+    /** A mod class over a vanilla item the shim lacks (ItemFirework): the id its super(id) gives reaches the id table from the synthesized constructor. */
+    @Test
+    void synthesizedItemConstructorClaimsTheId() {
+        Hierarchy h = hierarchy(LegacyVersion.V1_4_7, true);
+        MethodNode m = new MethodNode(ACC_PUBLIC, "<init>", "(I)V", null, null);
+        m.instructions = IdConstructors.superCall(link(h, "item/Item"), "(I)V", h);
+        String facade = LegacyVersion.V1_4_7.shimPrefix() + "facade/net/minecraft/item/Item", item = link(h, "item/Item");
+        assertEquals(List.of(item + ".<init>()V", facade + ".mcc$claimItemTexture(L" + item + ";)V", facade + ".mcc$claimId(L" + item + ";I)V"), calls(m));
+    }
+
+    @Test
+    void synthesizedConstructorOutsideTheIdVersionsIsLeftToTheClosestOne() {
+        Hierarchy h = hierarchy(LegacyVersion.V1_7_10, false);
+        assertNull(IdConstructors.superCall(link(h, "item/Item"), "(I)V", h), "1.7.10 has no numeric ids");
+        Hierarchy id = hierarchy(LegacyVersion.V1_6_4, false);
+        assertNull(IdConstructors.superCall(link(id, "world/Plain"), "(I)V", id), "neither a block nor an item");
+    }
+
     @Test
     void unknownOwnerIsLeftAlone() {
         Hierarchy h = hierarchy(LegacyVersion.V1_6_4, false);

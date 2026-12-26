@@ -62,6 +62,13 @@ class ShadowMapViews1201Test {
     }
 
     @Test
+    void playerRenderersReadThroughTheSkinNames() {
+        ClassNode n = mixin("playerRenderers", "Ljava/lang/String;");
+        Mixin1201.wrapShadowMapViews(n, List.of("net/minecraft/client/renderer/entity/EntityRenderDispatcher"), new Mc1201Hierarchy(), new ArrayList<>());
+        assertEquals("org/kylebeep/legacyconnector/v1_20_1/migrate/SkinMapView1201.of", after(n, "playerRenderers"));
+    }
+
+    @Test
     void aMapWhoseKeyDidNotChangeIsLeftAlone() {
         ClassNode n = mixin("unbakedCache", RL);
         Mixin1201.wrapShadowMapViews(n, List.of(BAKERY), new Mc1201Hierarchy(), new ArrayList<>());

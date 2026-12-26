@@ -1,8 +1,6 @@
 package org.kylebeep.legacyconnector.core.crossversion;
 
-import java.io.BufferedReader;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -13,6 +11,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,12 +30,23 @@ public final class CrossFills {
 
     private CrossFills() {}
 
+    /** The table's lines, {@code include} rows replaced by the lines of the resources they name (as the loader reads it); none when it is absent. */
+    static List<String> lines(String resource) throws java.io.IOException {
+        List<String> out = new ArrayList<>();
+        try (InputStream in = CrossFills.class.getResourceAsStream(resource)) {
+            if (in == null) return out;
+            for (String l : new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList()) {
+                if (l.startsWith("include\t")) out.addAll(lines("/" + l.substring("include\t".length()).strip()));
+                else out.add(l);
+            }
+        }
+        return out;
+    }
+
     private static Map<String, Map<String, String>> read() {
         Map<String, Map<String, String>> out = new HashMap<>();
-        try (InputStream in = CrossFills.class.getResourceAsStream(TABLE)) {
-            if (in == null) return out;
-            BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
-            for (String l; (l = r.readLine()) != null; ) {
+        try {
+            for (String l : lines(TABLE)) {
                 String[] c = l.split("\t");
                 if (c.length < 4 || !c[0].equals("members")) continue;
                 var members = out.computeIfAbsent(c[1], k -> new HashMap<>());
@@ -65,17 +75,15 @@ public final class CrossFills {
     }
 
     public static void install(String family) {
-        try (InputStream in = CrossFills.class.getResourceAsStream(TABLE)) {
-            if (in == null) return;
-            BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+        try {
             boolean active = false;
-            for (String l; (l = r.readLine()) != null; ) {
+            for (String l : lines(TABLE)) {
                 String[] c = l.split("\t");
                 if (c[0].equals("api")) {
                     active = apiActive(c, family, org.kylebeep.legacyconnector.core.flags.Flags.CROSS_VERSION_MODS.get(""));
                 } else if (active && c[0].equals("init")) {
                     try {
-                        Class.forName(c[1].replace('/', '.'), true, CrossFills.class.getClassLoader()).getMethod("install").invoke(null);
+                        Declared.publicMethod(Class.forName(c[1].replace('/', '.'), true, CrossFills.class.getClassLoader()), "install").invoke(null);
                     } catch (ReflectiveOperationException | LinkageError e) {
                         LOG.error("Legacy Connector: {} could not be set up", c[1], e);
                     }
@@ -97,7 +105,7 @@ public final class CrossFills {
         if (kind == CrossCalls.PUT_FIELD || kind == CrossCalls.PUT_STATIC) return null;
         Class<?> c = Class.forName(fill, true, CrossFills.class.getClassLoader());
         List<Method> fits = new ArrayList<>();
-        for (Method m : c.getDeclaredMethods()) {
+        for (Method m : Declared.methods(c)) {
             if (!m.getName().equals(name) || !Modifier.isStatic(m.getModifiers()) || !Modifier.isPublic(m.getModifiers()) || m.getParameterCount() != type.parameterCount()) continue;
             boolean ok = true;
             for (int i = 0; ok && i < type.parameterCount(); i++) {

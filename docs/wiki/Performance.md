@@ -59,10 +59,12 @@ none duplicates FerriteCore or ModernFix (they work on modern block states, mode
 - `perf.sweepDeadViews` (on): the 1.7.10 `NetworkManager` of a connection (holding its packet listener, player and on the client the
   level) is swept two sweeps after its channel closed; the modern container view of a legacy inventory once its block entity is
   removed or unloaded; the 1.12.2 view of a game block entity likewise.
-- `perf.weakStackViews1122` (off): 1.12.2 keeps one live view per modern item stack, and every stack it ever viewed stayed in
-  memory. With the switch on a view is held weakly unless it made capabilities (their providers may hold state that is not in the
-  tag); tag changes still pending are held by the flush list. Off by default: a mod that keeps a tag compound without its stack
-  and changes it later would see the change lost.
+- Item stack views of 1.12.2 (no switch; the former `perf.weakStackViews1122` is gone): the live view of a modern item stack and the capability
+  providers made for it are fields of that stack (`core/LegacyViewHolder`), as 1.20.1's providers are. They were map entries whose value
+  held the key, so every stack ever viewed stayed in memory with its tag until the game ended (computed from the fields: about 250 bytes without a
+  tag, 1 KB and more with one). View and stack are now collected together, and live as long as anybody holds one of them, as 1.12.2's one object did.
+- Legacy quads made for modern ones (1.12.2) are held softly, so those of an earlier resource reload go; the parsed model files of the
+  mods are dropped once the assets are generated.
 - `perf.releaseLoaderData` (on): the loader is an FML service whose classes live as long as the game. On a translation run it
   read the legacy hierarchy, method and field tables (about 3 MB of text per version, several times that as maps), MCP name tables
   and the class infos of every library class it linked against; they stayed for the whole session. They are dropped when
@@ -71,6 +73,39 @@ none duplicates FerriteCore or ModernFix (they work on modern block states, mode
 Profiles of an ATM10 client and server with about seven legacy mods (CPU samples, 2026-10-31) show the legacy layer in under
 3% of the allocating frames of the render thread and under 0.5% on the server thread: the heap of such a pack is the modern
 mods'. Heap histograms (`/spark heapsummary`) are what attributes the rest.
+
+### Cache ownership (non-rendering)
+
+This initial inventory describes current ownership and release rules, not measured heap retention. Dropping a cache reference is not proof that an object has been collected. Resource-reload and atlas caches are outside this inventory.
+
+| Cache | Owner and contents | Release or invalidation | Evidence and limits |
+|---|---|---|---|
+| Translated jars on disk | The loader's `LegacyModLocator` owns the per-run-directory `.legacyconnector/cache` outputs. This is separate from the in-memory mapping tables released by `perf.releaseLoaderData`. | A change in the source jar or applicable translation inputs (loader build, shim index, runtime classes read by coremods, or relevant mod-set answers) prevents reuse under the old key. This invalidation does not itself establish that the old artifact was deleted; shared-cache pruning is a separate policy. | Three-launch check (2026-12-25; NeoForge 1.21.1 Rev.5, same instance configuration): launches 1 and 2 had identical input digests for Airport, Illage & Spillage 1.2.8, and Terramity; launch 1 logged all three translations and launch 2 logged none, with matching cached jar hashes. Launch 3 changed Illage & Spillage to 1.2.0 (SHA-256 changed from `49a8793079506db804eb26748bc2f24f11756cf7167b51cc6c26e97bdd58e794` to `887746b4c8099b54ea0f93f7debe53e389d909958dbee449b4c57841007cafe7`) and logged translation of that jar; Airport and Terramity also translated again, consistent with changed 1.20.1 mod-set answers. Evidence: `review-evidance/Review each entry/{1st Launch,2nd Launch,3rd Launch}`. This confirms reuse on the unchanged second launch and no reuse of the old Illage & Spillage translation on the changed third launch; it does not establish deletion of the old artifact. |
+| Level and server wrappers | The shim's per-type view maps hold wrappers for modern levels; the 1.7.10 shim also caches modern server views. Their weak keys alone are not enough when a value holds its key alive. | With `perf.releaseUnloadedLevels`, `LevelReleases` invokes registered level-release actions at `LevelEvent.Unload`; the 1.7.10 server view is explicitly removed at `ServerStoppedEvent`. A released view is weakly retained for reuse while something else still holds it. | Source-reviewed only; no same-JVM world-switch or server-stop heap measurement. |
+| Legacy entity wrappers (1.7.10 and 1.12.2) | `EntityBridge` and `EntityBridge1122` hold cached views of modern entities. | `ViewSweeper` uses `ViewLiveness`: a non-player is eligible on removal or after two sweeps unattached; a player needs two sweeps with a removal reason other than a dimension change (`perf.sweepRemovedPlayers`). A level marked unloaded also makes its entity views eligible. | Source inspection of sweep predicates; this does not measure how many views survive a real world switch. |
+| 1.12.2 live item stack view and capability providers | In a game with mixins, `ItemStackLegacyViewMixin` stores the legacy view and provider array directly on the modern stack. `Stacks1122` and the 1.12.2 `ItemStack` shim populate these fields on demand. | A copied stack starts without either cached object. The original stack and view can be collected together when nothing else holds them. The separate tag-flush queue (`Stacks1122.TOUCHED`) holds views strongly until `flushViews()` drains it. | `WeakStackViews1122Test` checks tag/view reachability, not in-game collection of the entire stack/provider graph. No-mixin test fallback maps are not the game's ownership model. |
+| Legacy entity hook override lookups | `LegacyHosts` and `Hosts1122` own static `OverrideCache` instances. Their `ClassValue` entries hold method names, copies of parameter type arrays, and boolean answers per legacy class, not the entity being queried. | There is no world-unload reset or per-entry expiry. The association follows the class; the lookup can remain cached as long as that class is loaded. | Source inspection of `OverrideCache` and its callers; class unloading was not measured. |
+| Legacy world saved-data objects | The host's `DimensionDataStorage` caches a `LayerSavedData` per file name in that storage. Each holds live `Part` adapters by legacy version and the last serialized NBT, including parts never opened in that session. The shim's `MapStorage` wrappers keep their own loaded-data maps separately. | `LayerSavedData` has no explicit unload eviction; its lifetime follows the storage and any live references. Saving does not evict entries or discard unopened NBT. Server-side wrapper entries are released through `LevelReleases`; both client shims have logout cleanup for their in-memory loaded-data maps (1.7.10 `mcc$forget`, 1.12.2 `CLIENT.loadedDataMap.clear`). | Source-reviewed only for ownership and cleanup. `LayerSavedDataTest` checks preservation of unopened data using a temporary storage; it does not establish world unloading or heap collection in game. |
+
+### A whole 1.20.1 pack: ATM9 (2026-12-21)
+
+ATM9 (432 Forge 1.20.1 jars, all translated) needs a 12-14G heap on the layer; the pack's own recommendation on Forge is 10-12G.
+At 10G the client ran out of memory in the first resource reload. The live heap in a loaded world, from a heap dump read with
+Eclipse MAT and a referrer count, was 10.7 GB, nearly all of it the pack's content as 1.21.1 holds it:
+
+| Top-level dominator | Retained |
+|---|---|
+| 1.33M block states (state values, neighbour tables, shape caches; the count is the mods' own state-heavy blocks: posts, walls, pipes) | 2.16 GB |
+| Baked models: 314k simple (7.65M quads) and 492k multipart (their condition/model selectors: 10.6M `Optional`, 7.3M pairs) | 2.60 GB |
+| GregTech recipes | 0.68 GB |
+| JEI recipe manager and ingredient filter | 0.57 GB |
+| Classes and the class loader | 1.03 GB |
+| Model bakery, vanilla shaped recipes, model locations, voxel shapes, structure templates | 1.32 GB |
+
+No layer class is among the top-level dominators. The one layer-made cost the dump showed, a crafting-input map that grew by one
+entry per recipe tested, is fixed. A 1.21.1 item stack (with its component map) is about 1.3-1.8x the size of a Forge 1.20.1 one,
+roughly 0.3-0.5 GB more for the pack's 7.8M live stacks (mostly recipe ingredients). Not measured side by side on Forge: the
+comparison comes from object layout, not from a Forge heap dump.
 
 ## World generation writes and per-tick work
 
@@ -88,6 +123,11 @@ mods'. Heap histograms (`/spark heapsummary`) are what attributes the rest.
   button), a legacy command's `processCommand` and a teleporter's `placeInPortal`. There a read loads the chunk, as 1.7.10 did, so
   the player lands on the real ground (LOTR's map teleport, which reads `getTopSolidOrLiquidBlock` before it runs `/tp`; check:
   `tools/dev/server-scripts/scenarios/lotr-map-tp.js`). Tick code never gets the scope.
+- A legacy block write beside a chunk that is not loaded does not wait for it (`core/NeighbourUpdates`: 1.7.10, 1.12.2 and Beta worlds). The old
+  games loaded or generated the chunk of each neighbour they told about the change; the modern game waits on the server thread until the
+  generation threads are done with it (14.4 s for one fence while other terrain was generated, 12 ms now; more than a minute in a pack). The block
+  is placed at once; the neighbour update of a block in an unloaded chunk is made when that chunk is loaded (kept over a save). The write no
+  longer loads the chunk beside it. A write into a chunk that is itself not loaded still loads it. Client scenario: `edge-writes`.
 
 ## Chunk generation
 
@@ -122,6 +162,7 @@ ran and notes ScalableLux, whose lighting runs no legacy code):
 | --- | --- | --- |
 | A mod's chunk provider and chunk manager (noise arrays, layer caches, LOTR's `IntCache` copy, static randoms) | all dimensions of that mod | `LegacyGeneration.monitor(owner)`: one monitor per mod jar, held for every terrain, biome and populate call into that mod. Different mods' dimensions run in parallel. Locks are always taken in one order: the provider's jar monitor, the provider, the chunk manager's jar monitor (the shim's, for a mod using the shim `WorldChunkManager`), the chunk manager. A populate that reads a biome and a terrain fill that reads the chunk manager took the last two in opposite orders and deadlocked every worker (CandyCraft). Workers waiting at a monitor (or a mod's generator lock, or the terrain-event lock) take their turn nearest a player first (`GenerationTurns`): the legacy code still runs one call at a time, but an arriving player's chunks no longer queue behind the whole view distance (a fresh Alfheim arrival stood the server still for 5-10 s). The turn only orders callers; one that sees no progress for a second goes straight to the monitor |
 | A mod's IWorldGenerators (fields, caches: CustomOreGen's buffers, CoFH's feature lists) | all chunks and levels | `LegacyModLocks`: one lock per mod, held per generator call; the same lock serializes that mod's packet handlers and commands on the server thread. A worker never waits forever behind a server thread that holds it while it waits (it runs unlocked after 4 x 50 ms) |
+| A mod dimension's own `populate` against that mod's server and world tick handlers | all chunks of its dimensions | `LegacyModLocks.population` / `ticks`: a tick handler that finds its mod populating is put off to a following tick (`LegacyTickTurns`, in order, 250 ms at most), then the server thread waits for that chunk. Used by the event bus, 1.6.4's `ITickHandler`s, ModLoader's server tick hooks and Beta's hooks (these are skipped and make up for missed world ticks) |
 | A biome's decorator (`BiomeDecorator`: current world and chunk fields) | every dimension the biome generates in | `decorateChunk` is synchronized on the decorator: another thread waits instead of "Already decorating!!" |
 | The vanilla `IntCache` | everything | none needed: the shim hands out fresh arrays |
 | The World a generator sees | per thread | a generation region is bound to the World view per thread (`World.REGION`), block reads go through that region (the near chunks) or `GenerationFarReads` (farther chunks: the proto chunk at >= NOISE, else a shared base-column table; a noise generator's column height is found first and reads above it are air without the full column: Natura's clouds read the End's sky), never through the real level |
@@ -167,12 +208,58 @@ ModernFix, C2ME, ServerCore, AI-Improvements or Clumps (those optimize vanilla c
 | `perf.worldViewCache` | `World.mcc$wrap(level)` (every legacy block, tile and entity callback) looked the view up in a synchronized weak map. Real levels keep their view in a field (`LevelSlotMixin`); generation regions and other mods' copies of a level keep their own paths | The same view object the map holds |
 | `perf.entityViewCache` | `EntityBridge.wrap(entity)` (every legacy event and callback of every entity each tick) read a weak-keyed concurrent map; the view is now kept on the entity (`EntitySlotMixin`) | Set wherever the map is set; the map still records all views for saving extended properties and sweeping |
 | `perf.reuseBlockPos` | 1.7.10 `World.getBlock` and `getBlockMetadata` read through one `MutableBlockPos` per thread instead of allocating a `BlockPos` per call | Used only for one `getBlockState` of a chunk that is known to be loaded (no nested legacy code can run while the position is in use); vanilla passes mutable positions to `getBlockState` everywhere |
+| `perf.generationReads` | Every block read of a 1.7.10 world generator looked up the thread's generation region, the height shift of the deep pass and the chunk again (thread-locals and a counter shared by all workers). One run of a generator now looks them up once (`GenerationReads`); biomes beside the chunk being generated are remembered per 4x4 cell. A run holds its mod's lock, so this also shortens the wait of the other workers | The chunk object is remembered, never a block, so a write is seen by the next read. Everything but a plain read inside the region's 3x3 chunks takes the old path; a deep pass that begins or ends inside a run, the server thread and full levels use the old path altogether; the chunks are let go when the run ends |
+| `perf.screenRectangles` | A 1.7.10 screen that draws a map cell by cell made one render-type setup, upload and shader pass per cell (ChromatiCraft's biome painter: 16,641 a frame). Consecutive untextured rectangles of one type and depth share a batch (`GuiHold`) | Anything else that draws in the screen, and any state the render type does not carry (target, scissor, stencil, matrices, program), draws the batch first, so the order stays |
 | `perf.hookOverrideCache` | Entity hosts ask "does the legacy class override hook X" every tick (`isPushedByWater`, `updateRidden`, `decreaseAirSupply`, `collideWithEntity`, ...); the cache built a string key and a capturing lambda per call. Now a per-class table compared by parameter arrays (`OverrideCache`), and the hot callers pass constant parameter arrays | Same answers, computed by the same hierarchy walk |
 
 Checked and already cheap: the legacy event buses cache "has a listener for this event class" per class (cleared on register,
 unregister and handler disabling), and every per-tick bridge (`EntityTickEvent`, `PlayerTickEvent`, `LevelTickEvent`, the DragonAPI
 events) checks it before building a legacy event; legacy blocks are random-ticked only if `getTickRandomly()` is true (modern
 chunk sections skip random ticks for sections without such blocks).
+
+## When the server is slow: what the log says
+
+`core/ServerLagLog` (switch `legacyconnector.serverLagMs`, default 3000, 0 = off; see [Diagnostic switches](Diagnostic-Switches.md)) writes to
+`latest.log` (logger `LegacyConnector/Stall`) and to the section "Slow server" of `logs/legacyconnector-report.txt` once the server is more than
+three seconds behind, at most once a minute and eight times a game:
+
+- the busiest methods of the server thread as a tree (200 samples over five seconds);
+- the share of the samples per mod ("by mod": the mod whose code was nearest to where the thread was; "no mod": only the game and the layer), and
+  the leading methods of the mods, of the layer (shim and bridges) and of the game;
+- per level the entities, the block entities of ticking chunks, the loaded chunks and the most frequent entity types, then the number of legacy event
+  handlers and the heap in use, each with its value 30 s after the start of the session in brackets. "K in chunks that do not tick them" are entities
+  that only stand in loaded chunks at the edge: they cost no entity tick. A number that grows with the tick time names
+  what to look at. Handlers of mods for 1.14.4 and newer sit on NeoForge's own bus and are not counted.
+
+- the memory (`core/HeapWatch`): the most the game may use, how much of it is in use, and how many full collections there were since the last report
+  and how long they took. In a full collection the whole game stands still. When they took more than 5% of the time (over the last two minutes, or since the last report)
+  the line ends in "The game has too little memory"; that sentence is also logged by itself, without a server that lags, at most every
+  15 minutes. No busy method names this case: the ticks are cheap and the server falls behind all the same. The last line of
+  `logs/legacyconnector-degraded.txt` and the summary of a bug report bundle have the same numbers for the whole game.
+
+The levels are counted once per session and once per report; while the server keeps up nothing is sampled.
+
+Whether a server gets slower with time: `-Dlegacyconnector.serverLoadLog=1200` (`core/ServerLoadLog`) logs every 1200 ticks what a tick cost and
+the same counts, each with its number in the first period. The client scenarios `slow659-*` play ten such periods (three at one place, two in new land,
+five back at the first place) and compare the last two with the second and third; compare the scenarios with each other: `slow659-fisk-rotp`,
+each mod alone (`slow659-fisk`, `slow659-rotp`), and `slow659-nospawn` without natural spawning. `slow659-all` and `slow659-tf2` need a jar that
+is not on Modrinth and run only on a machine that has it.
+
+## What a legacy search for entities and a legacy frame cost
+
+- **Searches by class** (`World.getEntitiesWithinAABB` and its relatives, 1.7.10 and 1.12.2 shims; `core/EntityViewSearch`): the level is asked for the
+  modern class that can hold what is wanted (living entities, items), and an entity that hosts no legacy one is only wrapped when its view can be of
+  the class. A search for a mod's own class among 400 other entities wraps none of them; before, each was looked up and tested.
+- **Entities out of view** (1.12.2, `client/EntityView1122`): legacy entities pass the game's view test unasked, because Sodium and Entity Culling add tests to
+  it that cut large models off. 1.12's own test (the render box, half a block larger; the renderer's `shouldRender`) is made first, so mobs behind the player are not drawn.
+- **`RenderWorldLastEvent`** (`client/WorldLastDepth`, `DepthStandIn`): the depth without the translucent blocks is only copied while a handler has drawn
+  something in the last 100 frames, and only put in place when one begins to draw. Handlers of 1.7.10 and 1.12.2 mods that draw nothing cost no copy (four
+  full-screen copies a frame before); those of 1.13.2 and 1.14.4 mods still cost them, since nothing tells when they begin.
+- **Held stacks, equipment and inventory slots** (1.12.2, `entity/LiveStacks1122`): a slot keeps the legacy stack it handed out while it holds the same modern
+  stack, across ticks; a second read converts, copies and compares nothing (the tag only when something was written to it: `NBTBase.mcc$writes`), and
+  client and server each have their own lock. Before, each read compared the tag and every tick made all stacks anew; in a profile of a client with TF2 Stuff (#659) that was 29% of the
+  render thread. 1.7.10 stacks are views of the modern stack kept per thread and never had this.
+- **HUD events** (1.12.2): `RenderGameOverlayEvent.Pre` and `.Post` are each built only when a mod listens to that one.
 
 ## World load
 
@@ -251,7 +338,8 @@ AbyssalCraft, Atum, The Midnight, LLibrary, Forgelin) and removed without a swit
 - Package merge (`SplitPackageResolver`): a launch whose merged library and stripped jars exist reads no class at all; building them is parallel per jar, and a
   stripped jar is a byte copy of the translated jar with the shared classes deleted in place (no inflating and deflating of the resources). Cold: 9 s -> 1.2 s.
 - `VanillaFlattening.item` runs each (legacy name, damage) through the data fixers (about a millisecond each; Thaumcraft's crafting scan asks for thousands). The
-  answers are kept in `.legacyconnector/vanilla-items-<data version>.txt`. Thaumcraft's pre-initialization 4.3-5.2 s -> 0.3 s once the file exists.
+  answers are kept in `.legacyconnector/vanilla-items-<data version>.txt`. Thaumcraft's pre-initialization 4.3-5.2 s -> 0.3 s once the file exists. Since 2026-12-23 a bare
+  item does not go through the data fixers at all (flattening table plus later renames, `VanillaFlattening.upgradedItem`), and the file is no longer written.
 - 1.12.2 asset translation: existence checks of mod resources and parsed model JSON are cached by path for the translation run (each check walks the
   class loader's modules, which grows with the pack's mod count). 5.4 s -> 1.2 s in the test set.
 - Loading screen after "Legacy mods loaded" (client, 2026-12-08). Two causes, both general:
@@ -327,5 +415,3 @@ Found but not changed: `VillageAdditions` (worldgen, owned elsewhere) calls `Chu
 Legacy mods' `Path.toRealPath` and `File.getCanonicalPath/File` calls go through `compat/jdk/FileCompat`, which remembers each answer for 10 s: Windows asks the file system once per folder, and ChromatiCraft's dungeon generator resolved its save folder for every chunk under its generation lock (an 18 s arrival stall in Alfheim).
 
 ChromatiCraft's End overhaul works out every tendril and island of the world seed the first time it decorates an End chunk (about 13-16 s under its generation lock), so the first End arrival of a session stalls for that long. That is the mod's own behaviour and the layer leaves it as it is.
-
-Pehkui (embedded for legacy entity sizes) reads every scanned entity's interaction box scales in each entity lookup. Compat mixins (`mixin/compat/Pehkui*`, `compat/pehkui`) return `ScaleData.getScale(1)` straight from its cache when Pehkui has filled it (Pehkui fills it only once its own checks pass, so the value is the same), and keep a per-entity copy of the two box scales that Pehkui's cache invalidation clears.

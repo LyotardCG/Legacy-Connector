@@ -54,6 +54,24 @@ public final class ModLoaderHooks125 {
         }
 
         /**
+         * One server tick: every hook, each in its mod's turn (not while the mod generates a chunk on a worker), and drops the ones whose callback
+         * answered false. {@code call} handles its own exceptions: it may run on a later tick.
+         */
+        public void runInTurns(Predicate<M> call) {
+            List<M> snapshot;
+            synchronized (this) {
+                if (hooks.isEmpty()) return;
+                snapshot = new ArrayList<>(hooks.keySet());
+            }
+            boolean exact = Mc125Host.active();
+            for (M mod : snapshot) {
+                org.kylebeep.legacyconnector.core.LegacyTickTurns.run(mod.getClass(), () -> {
+                    if (contains(mod) && !call.test(mod) && exact) remove(mod);
+                });
+            }
+        }
+
+        /**
          * One tick: calls the hooks that are due and drops the ones whose callback answered false.
          *
          * @param clockChanged the world time differs from the one of the last tick (always true for a server tick)

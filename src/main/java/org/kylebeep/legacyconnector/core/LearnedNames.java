@@ -73,6 +73,14 @@ public final class LearnedNames {
         return off ? null : n.get(namespace + "\t" + derivedPath);
     }
 
+    /** The numbered path ({@code leaves_5}) a learned or former name of a subtype stands for, or null. */
+    public static synchronized String numbered(String namespace, String path) {
+        String start = namespace + "\t";
+        for (var e : names().entrySet()) if (e.getValue().equals(path) && e.getKey().startsWith(start)) return e.getKey().substring(start.length());
+        for (var e : FORMERS.entrySet()) if (e.getValue().contains(path) && e.getKey().startsWith(start)) return e.getKey().substring(start.length());
+        return null;
+    }
+
     /** Whether a learned name is in use by any entry (two subtypes never learn the same name). */
     public static synchronized boolean used(String namespace, String path) {
         for (var e : names().entrySet()) if (e.getValue().equals(path) && e.getKey().startsWith(namespace + "\t")) return true;

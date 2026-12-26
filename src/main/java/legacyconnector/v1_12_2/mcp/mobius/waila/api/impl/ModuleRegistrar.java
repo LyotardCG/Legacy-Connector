@@ -35,6 +35,8 @@ public class ModuleRegistrar implements IWailaRegistrar, IWailaConfigHandler {
     public final List<Registration<IWailaEntityProvider>> entityBody = new ArrayList<>();
     public final List<Registration<IWailaEntityProvider>> entityTail = new ArrayList<>();
     public final List<Registration<IWailaEntityProvider>> entityNbt = new ArrayList<>();
+    private final Map<String, IWailaTooltipRenderer> renderers = new HashMap<>();
+    private legacyconnector.v1_12_2.mcp.mobius.waila.api.IWailaCommonAccessor looking;
     private final Map<String, Boolean> config = new HashMap<>();
     private final Map<String, HashMap<String, String>> modules = new HashMap<>();
 
@@ -143,7 +145,20 @@ public class ModuleRegistrar implements IWailaRegistrar, IWailaConfigHandler {
 
     @Override
     public void registerTooltipRenderer(String name, IWailaTooltipRenderer renderer) {
-        // Jade draws its own tooltip
+        renderers.putIfAbsent(name, renderer); // Waila kept the first of a name
+    }
+
+    public IWailaTooltipRenderer getTooltipRenderer(String name) {
+        return renderers.get(name);
+    }
+
+    /** What the player looks at while the tooltip is made and drawn (Waila's one accessor object), for renderers that ask; null before the first. */
+    public legacyconnector.v1_12_2.mcp.mobius.waila.api.IWailaCommonAccessor mcc$looking() {
+        return looking;
+    }
+
+    public void mcc$looking(legacyconnector.v1_12_2.mcp.mobius.waila.api.IWailaCommonAccessor accessor) {
+        looking = accessor;
     }
 
     @Override

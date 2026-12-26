@@ -251,7 +251,7 @@ public final class SideBySide {
     /** Everything translations depend on, for cache keys. */
     public String fingerprint() {
         Map<String, String> m = new TreeMap<>();
-        for (Unit u : units()) m.put(u.version().id() + ":" + u.modId(), u.newId() + "=" + u.roots());
+        for (Unit u : units()) m.put(u.version().id() + ":" + u.modId(), u.newId() + "=" + new TreeSet<>(u.roots()));
         return "sbs" + m;
     }
 }

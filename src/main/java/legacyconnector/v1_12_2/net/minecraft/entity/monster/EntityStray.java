@@ -62,4 +62,9 @@ public class EntityStray extends AbstractSkeleton {
     protected ResourceLocation getLootTable() {
         return new ResourceLocation("minecraft", "entities/stray");
     }
+
+    @Override
+    public boolean getCanSpawnHere() {
+        return super.getCanSpawnHere() && (mcc$entity == null || mcc$get$world(this).canSeeSky(new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(this)));
+    }
 }

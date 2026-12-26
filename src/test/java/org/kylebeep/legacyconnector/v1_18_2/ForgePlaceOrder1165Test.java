@@ -19,6 +19,24 @@ class ForgePlaceOrder1165Test {
     }
 
     @Test
+    void soundsAndEntitiesComeAfterItems() {
+        for (ResourceKey<? extends Registry<?>> key : List.<ResourceKey<? extends Registry<?>>>of(Registries.SOUND_EVENT, Registries.ENTITY_TYPE)) {
+            assertEquals(true, Registry1182.AFTER_ITEMS_IN_FORGE_40.contains(key), key.toString());
+            assertEquals(false, Registry1182.AFTER_BLOCKS_IN_FORGE_40.contains(key), key.toString());
+        }
+    }
+
+    /** Forge named the registry {@code minecraft:motive}; NeoForge posts no event for paintings, so theirs goes out before the next one by name. */
+    @Test
+    void paintingsComeAfterItemsAtTheirForgeName() {
+        assertEquals(false, Registry1182.paintingsDueBefore(Registries.SOUND_EVENT, false), "before the items");
+        assertEquals(false, Registry1182.paintingsDueBefore(Registries.ITEM, true));
+        assertEquals(false, Registry1182.paintingsDueBefore(Registries.MENU, true), "minecraft:menu sorts before");
+        assertEquals(true, Registry1182.paintingsDueBefore(Registries.PARTICLE_TYPE, true));
+        assertEquals(true, Registry1182.paintingsDueBefore(Registries.FEATURE, true));
+    }
+
+    @Test
     void decoratorsAndBlockPlacersGoOutBeforeTheFeatureEventOnce() {
         Registry1182.FORGE_PLACE_POSTED.clear();
         try {

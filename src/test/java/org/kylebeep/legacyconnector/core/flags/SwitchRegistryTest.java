@@ -126,6 +126,26 @@ class SwitchRegistryTest {
         assertTrue(offenders.isEmpty(), "read the switch through Flags (runtime) or LoaderFlags (loader) and declare it there:\n" + String.join("\n", offenders));
     }
 
+    /** A TOGGLE that is not set is on: read as a FLAG, the depth for RenderWorldLastEvent was off for everyone. */
+    @Test
+    void aToggleIsOnUnlessItSaysFalse() {
+        for (Switch s : Flags.all()) if (s.type() == Switch.Type.TOGGLE) assertToggle(s.property(), s::on);
+        for (LoaderFlags s : LoaderFlags.values()) if (s.type() == LoaderFlags.Type.TOGGLE) assertToggle(s.property(), s::on);
+    }
+
+    private static void assertToggle(String property, java.util.function.BooleanSupplier on) {
+        String old = System.getProperty(property);
+        try {
+            System.clearProperty(property);
+            assertTrue(on.getAsBoolean(), property + " is on by default");
+            System.setProperty(property, "false");
+            assertFalse(on.getAsBoolean(), property + "=false turns it off");
+        } finally {
+            if (old == null) System.clearProperty(property);
+            else System.setProperty(property, old);
+        }
+    }
+
     @Test
     void accessorsKeepTheSemanticsOfTheCallsTheyReplace() {
         Flags flag = Flags.SOUND_DEBUG;

@@ -43,6 +43,18 @@ public record LegacyRawPayload(ResourceLocation id, byte[] data) implements Cust
         return TYPE;
     }
 
+    /** Takes raw packets by channel id before the listener's old call sees them (Fabric mods' receivers); true: the packet was its own. */
+    @FunctionalInterface
+    public interface Receiver {
+        boolean receive(LegacyRawPayload payload, IPayloadContext context);
+    }
+
+    private static final java.util.List<Receiver> RECEIVERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static void addReceiver(Receiver receiver) {
+        RECEIVERS.add(receiver);
+    }
+
     /** Called by the runtime on {@link RegisterPayloadHandlersEvent}. */
     public static void register(RegisterPayloadHandlersEvent event) {
         // play only: no legacyconnector payload in the configuration phase (SilentFailureChecks "network phases")
@@ -65,6 +77,7 @@ public record LegacyRawPayload(ResourceLocation id, byte[] data) implements Cust
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("LegacyConnector");
 
     private static void handle(LegacyRawPayload payload, IPayloadContext context) {
+        for (Receiver receiver : RECEIVERS) if (receiver.receive(payload, context)) return;
         if (deliver(payload, context.flow(), context.listener()) && REPORTED.first(payload.id().toString())) {
             LOGGER.info("A 1.20.1 mod sent raw packets on channel {}, which no 1.20.1 channel object of this side handles and no mod read; they are ignored"
                     + " as Forge 1.20.1 did", org.kylebeep.legacyconnector.core.network.PeerNames.shown(payload.id().toString()));
@@ -108,6 +121,7 @@ public record LegacyRawPayload(ResourceLocation id, byte[] data) implements Cust
 
     /** The channel id of a raw payload ({@code ClientboundCustomPayloadPacket.getIdentifier()} of 1.20.1). */
     public static ResourceLocation idOf(CustomPacketPayload payload) {
+        if (payload instanceof legacyconnector.v1_20_1.net.minecraftforge.network.RawChannels.WireBytes wire) return wire.channel();
         return payload instanceof LegacyRawPayload raw ? raw.id() : payload.type().id();
     }
 }

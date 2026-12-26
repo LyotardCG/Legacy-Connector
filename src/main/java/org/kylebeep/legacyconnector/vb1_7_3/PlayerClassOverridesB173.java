@@ -166,12 +166,23 @@ public final class PlayerClassOverridesB173 {
                 .forEach((key, path) -> send(player, 1, buf -> { buf.writeUtf(key, 256); buf.writeUtf(path, 512); }));
     }
 
+    /** The named class when it is a hosted mod's own player class, else null; it is not initialised here. */
+    static Class<?> playerClass(String name, ClassLoader loader) throws ClassNotFoundException {
+        Class<?> type = Class.forName(name, false, loader);
+        if (!ClientPlayerEntity.class.isAssignableFrom(type) || java.lang.reflect.Modifier.isAbstract(type.getModifiers())) return null;
+        return name.startsWith("legacyconnector.") || name.startsWith("org.kylebeep.legacyconnector.") ? null : type;
+    }
+
     /** Client: the server's player class becomes this player's own instance of that class. */
     private static void receiveClass(Player local, String className) {
         if (className.isEmpty()) { DONORS.remove(local.getUUID()); return; }
         for (var mod : ContentB173.loadedMods()) {
             try {
-                Class<?> type = Class.forName(className, true, mod.getClass().getClassLoader());
+                Class<?> type = playerClass(className, mod.getClass().getClassLoader());
+                if (type == null) {
+                    LOG.warn("{} is not a mod's player class; it is not used", org.kylebeep.legacyconnector.core.network.PeerNames.shown(className));
+                    return;
+                }
                 var ctor = type.getConstructor(legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.class, World.class,
                         legacyconnector.vb1_7_3.net.minecraft.client.util.Session.class, int.class);
                 var donor = (ClientPlayerEntity) ctor.newInstance(legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$instance(), World.mcc$wrap(local.level()), null, 0);

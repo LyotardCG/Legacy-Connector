@@ -6,6 +6,8 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 public class FMLLog {
+    public static final Logger log = LogManager.getLogger("FML");
+
     public static void log(String targetLog, Level level, String format, Object... data) {
         FMLRelaunchLog.log(targetLog, level, format, data);
     }

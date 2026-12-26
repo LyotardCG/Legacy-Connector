@@ -3,3 +3,9 @@
 virtual	*	getSkeletonType	()I	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	getSkeletonType
 virtual	*	setSkeletonType	(I)V	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	setSkeletonType
 virtual	*	setVillagerType	(I)V	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	setVillagerType
+# box outlines with whole number colours (1.9.4 bnl; 1.10 takes them as four floats)
+static	net/minecraft/client/renderer/RenderGlobal	drawSelectionBoundingBox	(L{S}net/minecraft/util/math/AxisAlignedBB;)V	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	drawSelectionBoundingBox
+static	net/minecraft/client/renderer/RenderGlobal	drawOutlinedBoundingBox	(L{S}net/minecraft/util/math/AxisAlignedBB;IIII)V	org/kylebeep/legacyconnector/v1_8_9/bridge/Client189	drawOutlinedBoundingBox
+# leaves grow into everything that is not a full block (Forge for 1.10 and later: only air and leaves)
+virtual	*	canBeReplacedByLeaves	(L{S}net/minecraft/block/state/IBlockState;L{S}net/minecraft/world/IBlockAccess;L{S}net/minecraft/util/math/BlockPos;)Z	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	canBeReplacedByLeaves
+special	*	canBeReplacedByLeaves	(L{S}net/minecraft/block/state/IBlockState;L{S}net/minecraft/world/IBlockAccess;L{S}net/minecraft/util/math/BlockPos;)Z	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	superCanBeReplacedByLeaves

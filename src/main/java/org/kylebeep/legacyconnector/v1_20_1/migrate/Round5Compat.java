@@ -81,12 +81,12 @@ public final class Round5Compat {
     }
 
     /**
-     * {@code Entity.changeDimension(level)}: 1.21.1 moves through a {@code DimensionTransition}. APPROXIMATION: the entity keeps its position, motion and
-     * rotation in the target level (no portal search or coordinate scaling, which the 1.20.1 call did for the vanilla portal destination).
+     * {@code Entity.changeDimension(level)} (1.16 to 1.20.1): the journey through the game's own teleporter. Into and out of the Nether the coordinates are
+     * scaled and a portal is searched there (a player gets a new one), the End has its platform, a player leaving it sees the credits; between two other
+     * dimensions the game knew no entry point, and the entity stayed (null).
      */
     public static net.minecraft.world.entity.Entity changeDimension(net.minecraft.world.entity.Entity entity, net.minecraft.server.level.ServerLevel level) {
-        return entity.changeDimension(new net.minecraft.world.level.portal.DimensionTransition(level, entity.position(), entity.getDeltaMovement(),
-                entity.getYRot(), entity.getXRot(), net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING));
+        return DimensionTravel1201.changeDimension(entity, level);
     }
 
     /** {@code Blocks.leaves(sound)} (private static in both versions, the 1.20.1 return type was the leaves block). */
@@ -100,6 +100,14 @@ public final class Round5Compat {
                 .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY);
         if (features != null && features.length > 0) p = p.requiredFeatures(features);
         return new net.minecraft.world.level.block.ButtonBlock(type, 30, p);
+    }
+
+    /** {@code Blocks.flowerPot(plant, requiredFeatures...)} (1.20.1's body; 1.21.1's takes the plant only and gives the pot the same properties). */
+    public static net.minecraft.world.level.block.FlowerPotBlock flowerPot(net.minecraft.world.level.block.Block plant, net.minecraft.world.flag.FeatureFlag[] features) {
+        net.minecraft.world.level.block.state.BlockBehaviour.Properties p = org.kylebeep.legacyconnector.core.host.HostProperties.block().instabreak().noOcclusion()
+                .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY);
+        if (features.length > 0) p = p.requiredFeatures(features);
+        return new net.minecraft.world.level.block.FlowerPotBlock(plant, p);
     }
 
     /** {@code Blocks.log(top, side)}. */
@@ -174,7 +182,7 @@ public final class Round5Compat {
     public static net.minecraft.nbt.CompoundTag merchantOffersTag(net.minecraft.world.item.trading.MerchantOffers offers) {
         net.minecraft.nbt.Tag tag = net.minecraft.world.item.trading.MerchantOffers.CODEC
                 .encodeStart(MigrateContext.provider().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), offers).getOrThrow();
-        return tag instanceof net.minecraft.nbt.CompoundTag compound ? compound : new net.minecraft.nbt.CompoundTag();
+        return Merchant1201.toTag(offers, tag instanceof net.minecraft.nbt.CompoundTag compound ? compound : new net.minecraft.nbt.CompoundTag());
     }
 
     /** The two stacks {@code customArrow} gained (the weapon and the ammunition): unknown to a 1.20.1 call, so empty. */

@@ -14,6 +14,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
 import org.kylebeep.legacyconnector.core.network.LegacyNetwork;
 import org.kylebeep.legacyconnector.core.network.LegacyPayload;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,7 +52,7 @@ public final class MixedViews1122 {
         protected Boolean computeValue(Class<?> type) {
             for (Class<?> c = type; c != null && c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
                 try {
-                    for (var m : c.getDeclaredMethods()) {
+                    for (var m : Declared.methods(c)) {
                         // only injector callbacks count (a parameter of Mixin's CallbackInfo types): code that runs inside the class's
                         // own methods; merged accessors or shadow stubs (on EntityLiving, so on every mob) need no forwarding
                         boolean callback = false;
@@ -60,7 +61,7 @@ public final class MixedViews1122 {
                         for (var a : m.getDeclaredAnnotations()) {
                             if (!a.annotationType().getName().equals(MIXIN_MERGED)) continue;
                             String mixin = mixinOf(a);
-                            if (mixin != null && !mixin.startsWith("org.kylebeep.")) return true;
+                            if (mixin != null && !mixin.startsWith("org.kylebeep.") && !LivingSteps1122.covers(c, mixin)) return true;
                         }
                     }
                 } catch (RuntimeException | LinkageError e) {
@@ -202,11 +203,14 @@ public final class MixedViews1122 {
         });
         game.addListener((net.minecraftforge.event.level.LevelEvent.Save e) -> saveAll());
         game.addListener((net.minecraftforge.event.server.ServerStoppingEvent e) -> saveAll());
-        game.addListener((net.minecraftforge.event.entity.EntityLeaveLevelEvent e) -> {
-            if (e.getLevel().isClientSide()) return;
-            Entity v = VIEWS.get(e.getEntity());
-            if (v != null) save(e.getEntity(), v);
-        });
+        game.addListener((net.minecraftforge.event.entity.EntityLeaveLevelEvent e) -> saveExisting(e.getEntity()));
+    }
+
+    /** Before an entity is written: what its mixed view, if it has one, wants kept. */
+    public static void saveExisting(net.minecraft.world.entity.Entity modern) {
+        if (!any) return;
+        Entity v = VIEWS.get(modern);
+        if (v != null) save(modern, v);
     }
 
     private static LegacyPayload payload(net.minecraft.world.entity.Entity modern, CompoundTag data) {

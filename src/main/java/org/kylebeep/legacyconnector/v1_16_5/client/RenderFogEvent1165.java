@@ -88,6 +88,11 @@ public class RenderFogEvent1165 extends net.neoforged.neoforge.client.event.View
         return fog.getMode();
     }
 
+    /** Forge 28's {@code getFogMode()}: the number 1.14's {@code FogRenderer.setupFog} was called with, -1 for the sky's fog and 0 for the terrain's. */
+    public int getFogMode() {
+        return fog.getMode() == FogRenderer.FogMode.FOG_SKY ? -1 : 0;
+    }
+
     public FogRenderer.FogMode getMode() {
         return fog.getMode();
     }

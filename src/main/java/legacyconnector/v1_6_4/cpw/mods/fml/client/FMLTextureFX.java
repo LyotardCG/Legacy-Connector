@@ -9,6 +9,7 @@ public class FMLTextureFX extends TextureFX implements ITextureFX {
     public int tileSizeMask = 15;
     public int tileSizeSquareMask = 255;
     public boolean errored;
+    protected java.util.logging.Logger log = legacyconnector.v1_6_4.facade.cpw.mods.fml.common.FMLLog.getLogger();
 
     public FMLTextureFX(int icon) {
         super(icon);
@@ -25,6 +26,7 @@ public class FMLTextureFX extends TextureFX implements ITextureFX {
         tileSizeSquare = tileSizeBase * tileSizeBase;
         tileSizeMask = tileSizeBase - 1;
         tileSizeSquareMask = tileSizeSquare - 1;
+        setErrored(false); // a new size is a new chance for a tile that failed
         setup();
     }
 

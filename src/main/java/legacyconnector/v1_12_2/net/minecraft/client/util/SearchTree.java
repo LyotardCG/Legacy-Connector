@@ -1,17 +1,74 @@
 package legacyconnector.v1_12_2.net.minecraft.client.util;
 
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.Function;
+import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 
 /**
- * 1.12's search tree: {@link #recalculate} rebuilds it from the game's contents. The modern game keeps its own search trees (JEI and the
- * creative tab search), so this one only answers empty results; mods (CraftTweaker) call {@code recalculate()} after changing recipes.
+ * 1.12's search tree: things found by their names, and by their ids too once the search text has a colon. What was {@link #add added} is found after
+ * {@link #recalculate}. The modern game keeps its own trees for the creative search and the recipe book, so those of {@link SearchTreeManager} are
+ * empty until a mod fills them.
  */
 public class SearchTree<T> implements ISearchTree<T> {
+    protected SuffixArray<T> byName = new SuffixArray<>();
+    protected SuffixArray<T> byId = new SuffixArray<>();
+    private final Function<T, Iterable<String>> nameFunc;
+    private final Function<T, Iterable<ResourceLocation>> idFunc;
+    private final List<T> contents = new ArrayList<>();
+    private Object2IntMap<T> numericContents = new Object2IntOpenHashMap<>();
+
+    public SearchTree(Function<T, Iterable<String>> names, Function<T, Iterable<ResourceLocation>> ids) {
+        nameFunc = names;
+        idFunc = ids;
+    }
+
+    /** A tree that finds nothing (not a 1.12 constructor). */
+    public SearchTree() {
+        this(t -> List.of(), t -> List.of());
+    }
+
     public void recalculate() {
+        byName = new SuffixArray<>();
+        byId = new SuffixArray<>();
+        for (T element : contents) index(element);
+        byName.generate();
+        byId.generate();
+    }
+
+    public void add(T element) {
+        numericContents.put(element, contents.size());
+        contents.add(element);
+        index(element);
+    }
+
+    private void index(T element) {
+        for (ResourceLocation id : idFunc.apply(element)) byId.add(element, id.toString().toLowerCase(Locale.ROOT));
+        for (String name : nameFunc.apply(element)) byName.add(element, name.toLowerCase(Locale.ROOT));
     }
 
     @Override
     public List<T> search(String searchText) {
-        return List.of();
+        List<T> named = byName.search(searchText);
+        if (searchText.indexOf(':') < 0) return named;
+        List<T> identified = byId.search(searchText);
+        return identified.isEmpty() ? named : merge(named, identified);
+    }
+
+    /** Both lists in the order things were added, one that is in both once. */
+    private List<T> merge(List<T> left, List<T> right) {
+        List<T> out = new ArrayList<>();
+        int l = 0, r = 0;
+        while (l < left.size() || r < right.size()) {
+            int c = l == left.size() ? 1 : r == right.size() ? -1 : left.get(l) == right.get(r) ? 0
+                    : Integer.compare(numericContents.getInt(left.get(l)), numericContents.getInt(right.get(r)));
+            out.add(c <= 0 ? left.get(l) : right.get(r));
+            if (c <= 0) l++;
+            if (c >= 0) r++;
+        }
+        return out;
     }
 }

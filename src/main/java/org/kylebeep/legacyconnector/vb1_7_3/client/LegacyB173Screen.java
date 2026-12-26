@@ -172,7 +172,7 @@ public class LegacyB173Screen extends AbstractContainerScreen<LegacyB173Menu> {
         if (remote != null) sendRemote("tick", tag -> {});
         if (!live()) return;
         try {
-            gui.tick();
+            gui.mcc$tick(() -> net.minecraft.client.Minecraft.getInstance().screen);
         } catch (RuntimeException | LinkageError e) {
             fail("updateScreen", e);
         }

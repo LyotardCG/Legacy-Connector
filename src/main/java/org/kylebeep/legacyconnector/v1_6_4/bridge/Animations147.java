@@ -64,6 +64,51 @@ public final class Animations147 {
         return ENTRIES.size();
     }
 
+    /**
+     * The registered animations as a live list: what a mod reaches as the render engine's {@code textureList} (1.2.5 and 1.4.7 code that adds a
+     * {@code TextureFX} to it directly, by field position or name). Adding registers the animation, removing unregisters it, reading lists the
+     * animations the layer animates each tick.
+     */
+    public static List<Object> liveList() {
+        return LIVE;
+    }
+
+    private static final List<Object> LIVE = new java.util.AbstractList<>() {
+        @Override
+        public Object get(int index) {
+            return ENTRIES.get(index).fx;
+        }
+
+        @Override
+        public int size() {
+            return ENTRIES.size();
+        }
+
+        @Override
+        public void add(int index, Object fx) {
+            register(fx);
+        }
+
+        @Override
+        public Object remove(int index) {
+            Object fx = get(index);
+            unregister(fx);
+            return fx;
+        }
+
+        @Override
+        public boolean remove(Object fx) {
+            boolean had = indexOf(fx) >= 0;
+            unregister(fx);
+            return had;
+        }
+
+        @Override
+        public void clear() {
+            ENTRIES.clear();
+        }
+    };
+
     public static final class Listener {
         @SubscribeEvent
         public void onTick(TickEvent.ClientTickEvent e) {
@@ -85,14 +130,52 @@ public final class Animations147 {
         TextureFX fx = e.fx;
         if (fx.imageData == null) fx.imageData = new byte[1024];
         fx.onTick();
-        if (e.sheet == null || e.lastIcon != fx.iconIndex) {
+        locate(e, fx.iconIndex);
+        place(mc, e);
+    }
+
+    /**
+     * One upload of an effect outside its tick ({@code RenderEngine.updateDynamicTexture}). What was drawn with the tile before the call is sent first, so it keeps
+     * the old picture. The original bound the effect's sheet when it was not the given texture, and answered the texture it left bound.
+     */
+    public static int update(TextureFX fx, int texture) {
+        Minecraft mc = Minecraft.getInstance();
+        if (fx == null || mc == null || !RenderSystem.isOnRenderThread()) return texture;
+        if (fx.imageData == null) return texture;
+        org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.flushPending();
+        int bound = texture;
+        if (fx.textureId != texture) {
+            fx.bindImage(TextureManager.INSTANCE);
+            bound = fx.textureId;
+        }
+        int tiles = Math.max(1, fx.tileSize);
+        for (int y = 0; y < tiles; y++) {
+            for (int x = 0; x < tiles; x++) {
+                Entry e = new Entry(fx);
+                e.frames = 1; // the tick reports a tile without a sprite, not this
+                locate(e, fx.iconIndex + x + y * 16);
+                place(mc, e);
+            }
+        }
+        return bound;
+    }
+
+    /** Finds the sheet and the sprite of a tile. */
+    private static void locate(Entry e, int icon) {
+        TextureFX fx = e.fx;
+        if (e.sheet == null || e.lastIcon != icon) {
             e.sheet = sheetOf(fx);
-            e.lastIcon = fx.iconIndex;
+            e.lastIcon = icon;
             boolean items = SpriteSheets147.ITEMS.equals(SpriteSheets147.normalize(e.sheet));
             // a block that never set blockIndexInTexture had tile 0 in 1.4.7 (the shim keeps -1 for blocks that register icons)
-            String id = SpriteSheets147.spriteId(e.sheet, Math.max(0, fx.iconIndex), !items);
+            String id = SpriteSheets147.spriteId(e.sheet, Math.max(0, icon), !items);
             e.sprite = ResourceLocation.tryParse(id);
         }
+    }
+
+    /** Uploads the effect's picture to the tile {@link #locate} found. */
+    private static void place(Minecraft mc, Entry e) {
+        TextureFX fx = e.fx;
         uploadToImage(mc, e);
         if (e.sprite == null) return;
         TextureAtlas atlas = org.kylebeep.legacyconnector.core.client.StitchedAtlases.blocks();
@@ -124,7 +207,7 @@ public final class Animations147 {
         int size = (int) Math.round(Math.sqrt(rgba.length / 4.0));
         int tile = pixels.getWidth() / 16;
         if (size <= 0 || size * size * 4 != rgba.length || tile <= 0 || pixels.getHeight() < tile * 16) return;
-        int index = Math.max(0, e.fx.iconIndex);
+        int index = Math.max(0, e.lastIcon);
         int x0 = (index & 15) * tile, y0 = (index >> 4) * tile;
         if (y0 + tile > pixels.getHeight()) return;
         for (int y = 0; y < tile; y++) {

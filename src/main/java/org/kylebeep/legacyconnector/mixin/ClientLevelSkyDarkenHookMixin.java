@@ -1,11 +1,11 @@
 package org.kylebeep.legacyconnector.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.kylebeep.legacyconnector.mixinplugin.CoremodHook;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.Constant;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.At;
 
 /**
  * Coremod hook sites (generic, {@code CoremodSites1122.SKY_BRIGHTNESS_SCALE}, {@code SKY_BRIGHTNESS_FLOOR}): 1.12.2 coremods replace the constants of
@@ -15,12 +15,12 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 @CoremodHook
 @Mixin(ClientLevel.class)
 public abstract class ClientLevelSkyDarkenHookMixin {
-    @ModifyConstant(method = "getSkyDarken", constant = @Constant(floatValue = 0.8F), require = 0)
+    @ModifyExpressionValue(method = "getSkyDarken", at = @At(value = "CONSTANT", args = "floatValue=0.8"), require = 0)
     private float legacyconnector$coremodSkyScale(float value) {
         return CoremodSites1122.SKY_BRIGHTNESS_SCALE.listed() ? CoremodSites1122.skyBrightnessConstant(CoremodSites1122.SKY_BRIGHTNESS_SCALE, value) : value;
     }
 
-    @ModifyConstant(method = "getSkyDarken", constant = @Constant(floatValue = 0.2F, ordinal = 1), require = 0)
+    @ModifyExpressionValue(method = "getSkyDarken", at = @At(value = "CONSTANT", args = "floatValue=0.2", ordinal = 1), require = 0)
     private float legacyconnector$coremodSkyFloor(float value) {
         return CoremodSites1122.SKY_BRIGHTNESS_FLOOR.listed() ? CoremodSites1122.skyBrightnessConstant(CoremodSites1122.SKY_BRIGHTNESS_FLOOR, value) : value;
     }

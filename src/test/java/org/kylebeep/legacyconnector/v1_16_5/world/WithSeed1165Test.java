@@ -44,7 +44,7 @@ class WithSeed1165Test {
     }
 
     @Test
-    void ownOverrideIsFoundBelowTheBase() throws Exception {
+    void ownOverrideIsFoundBelowTheBase() throws Throwable {
         var m = Levels1165.ownWithSeed(ModGenerator.class, Base.class);
         assertNotNull(m);
         assertEquals(42L, ((ModGenerator) m.invoke(new ModGenerator(0), 42L)).seed);

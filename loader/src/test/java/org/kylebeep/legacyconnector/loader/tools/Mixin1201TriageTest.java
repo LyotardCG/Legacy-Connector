@@ -176,4 +176,25 @@ class Mixin1201TriageTest {
         assertEquals("level", Mixin1201Triage.refmapMember("Lnet/minecraft/A;level:Lnet/minecraft/L;"));
         assertEquals("tick", Mixin1201Triage.refmapMember("tick()V"));
     }
+
+    /** An @At target that exists, but that the hooked method uses less often than the hook asks: the injector would find no point. */
+    @Test
+    void anInjectionPointTheMethodNoLongerHasIsReported() throws Exception {
+        String living = "net/minecraft/world/entity/LivingEntity", tick = "L" + living + ";tick()V";
+        ClassNode n = target();
+        MethodNode ai = n.methods.get(0);
+        ai.instructions.add(new org.objectweb.asm.tree.VarInsnNode(Opcodes.ALOAD, 0));
+        ai.instructions.add(new org.objectweb.asm.tree.MethodInsnNode(Opcodes.INVOKEVIRTUAL, living, "tick", "()V", false));
+        ai.instructions.add(new org.objectweb.asm.tree.InsnNode(Opcodes.RETURN));
+        ai.maxLocals = ai.maxStack = 1;
+        Path dir = Files.createDirectories(tmp.resolve("index"));
+        Files.write(dir.resolve("LivingEntity.class"), bytes(n));
+        Mixin1201Triage.loadIndex(dir);
+        List<String> on = List.of(living);
+        assertEquals(null, Mixin1201Triage.notCalled(on, List.of("aiStep"), tick, 0));
+        assertEquals(null, Mixin1201Triage.notCalled(on, List.of("L" + living + ";aiStep()V"), "L" + living + ";tick", 0));
+        assertEquals(living + ".aiStep()V", Mixin1201Triage.notCalled(on, List.of("aiStep()V"), tick, 1));
+        assertEquals(living + ".tick()V", Mixin1201Triage.notCalled(on, List.of("tick"), tick, 0));
+        assertEquals(null, Mixin1201Triage.notCalled(on, List.of("gone"), tick, 0), "the selector is the problem, reported on its own");
+    }
 }

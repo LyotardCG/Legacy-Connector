@@ -26,6 +26,9 @@ public final class OreDictBridge {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("LegacyConnector/OreDictionary");
     private static final Map<String, String> PREFIXES = new LinkedHashMap<>();
     private static final Map<String, String> SPECIAL = new LinkedHashMap<>();
+    /** The colours of the ore names, by dye metadata. */
+    private static final String[] ORE_COLORS = {"Black", "Red", "Green", "Brown", "Blue", "Purple", "Cyan", "LightGray", "Gray", "Pink", "Lime", "Yellow",
+            "LightBlue", "Magenta", "Orange", "White"};
 
     static {
         PREFIXES.put("ingot", "c:ingots/");
@@ -88,6 +91,8 @@ public final class OreDictBridge {
         SPECIAL.put("chest", "c:chests");
         SPECIAL.put("chestEnder", "c:chests/ender");
         SPECIAL.put("chestTrapped", "c:chests/trapped");
+        // stained glass is no storage block, which the prefix rule would make it
+        for (String color : ORE_COLORS) SPECIAL.put("blockGlass" + color, "legacyconnector:oredict/block_glass_" + snake(color));
     }
 
     private OreDictBridge() {}
@@ -361,6 +366,16 @@ public final class OreDictBridge {
         return out;
     }
 
+    /** Registers an item 1.7.10 did not have under an ore name. */
+    private static void modern(String name, Item item) {
+        try {
+            ItemStack s = ItemStack.mcc$wrap(new net.minecraft.world.item.ItemStack(item));
+            if (s != null && s.getItem() != null) OreDictionary.registerOre(name, s);
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("{} could not be registered as {}", item, name, e);
+        }
+    }
+
     /** The default vanilla entries Forge 1.7.10 registered itself, so legacy lookups during init see vanilla items. */
     public static void registerVanillaDefaults() {
         int w = OreDictionary.WILDCARD_VALUE;
@@ -413,13 +428,33 @@ public final class OreDictBridge {
         reg("blockDiamond", new ItemStack(Blocks.diamond_block));
         reg("blockEmerald", new ItemStack(Blocks.emerald_block));
         reg("blockRedstone", new ItemStack(Blocks.redstone_block));
+        // Copper is a vanilla metal now. Its tags bind long after mods look for ingotCopper while they load, and a mod that found none left its copper
+        // recipes out (a pickaxe's copper cluster could not be smelted, #721); as 1.12.2's dictionary has it (VanillaOres).
+        modern("oreCopper", net.minecraft.world.item.Items.COPPER_ORE);
+        modern("oreCopper", net.minecraft.world.item.Items.DEEPSLATE_COPPER_ORE);
+        if (org.kylebeep.legacyconnector.core.LegacyConfig.rawOresAsOres()) modern("oreCopper", net.minecraft.world.item.Items.RAW_COPPER);
+        modern("ingotCopper", net.minecraft.world.item.Items.COPPER_INGOT);
+        modern("blockCopper", net.minecraft.world.item.Items.COPPER_BLOCK);
         reg("blockLapis", new ItemStack(Blocks.lapis_block));
-        reg("blockGlass", new ItemStack(Blocks.glass));
-        reg("paneGlass", new ItemStack(Blocks.glass_pane));
+        reg("blockQuartz", new ItemStack(Blocks.quartz_block));
+        reg("blockCoal", new ItemStack(Blocks.coal_block));
+        reg("blockGlassColorless", new ItemStack(Blocks.glass));
+        reg("blockGlass", new ItemStack(Blocks.glass), new ItemStack(Blocks.stained_glass, 1, w));
+        reg("paneGlassColorless", new ItemStack(Blocks.glass_pane));
+        reg("paneGlass", new ItemStack(Blocks.glass_pane), new ItemStack(Blocks.stained_glass_pane, 1, w));
+        reg("ingotBrick", new ItemStack(Items.brick));
+        reg("ingotBrickNether", new ItemStack(Items.netherbrick));
+        reg("nuggetGold", new ItemStack(Items.gold_nugget));
+        reg("dye", new ItemStack(Items.dye, 1, w));
+        reg("record", new ItemStack(Items.record_13), new ItemStack(Items.record_cat), new ItemStack(Items.record_blocks), new ItemStack(Items.record_chirp),
+                new ItemStack(Items.record_far), new ItemStack(Items.record_mall), new ItemStack(Items.record_mellohi), new ItemStack(Items.record_stal),
+                new ItemStack(Items.record_strad), new ItemStack(Items.record_ward), new ItemStack(Items.record_11), new ItemStack(Items.record_wait));
         reg("chestWood", new ItemStack(Blocks.chest));
-        String[] dyes = {"Black", "Red", "Green", "Brown", "Blue", "Purple", "Cyan", "LightGray", "Gray", "Pink", "Lime", "Yellow", "LightBlue",
-                "Magenta", "Orange", "White"};
-        for (int i = 0; i < 16; i++) reg("dye" + dyes[i], new ItemStack(Items.dye, 1, i));
+        for (int i = 0; i < 16; i++) {
+            reg("dye" + ORE_COLORS[i], new ItemStack(Items.dye, 1, i));
+            reg("blockGlass" + ORE_COLORS[i], new ItemStack(Blocks.stained_glass, 1, 15 - i));
+            reg("paneGlass" + ORE_COLORS[i], new ItemStack(Blocks.stained_glass_pane, 1, 15 - i));
+        }
     }
 
     private static void reg(String name, ItemStack... stacks) {

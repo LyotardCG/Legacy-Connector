@@ -16,16 +16,28 @@ import org.junit.jupiter.api.Test;
  * builds it with the world's when nothing has yet).
  */
 class VanillaTabItems1192Test {
+    private static boolean madeTheModList;
+
     @org.junit.jupiter.api.BeforeAll
     static void bootstrap() throws Exception {
         Worldgen1192Test.bootstrap();
         // building 1.21.1's tab contents posts NeoForge's tab event, which walks the mod list (an empty one here, unless another test made one)
         if (net.neoforged.fml.ModList.get() == null) {
+            madeTheModList = true;
             net.neoforged.fml.ModList.of(java.util.List.of(), java.util.List.of());
             var set = net.neoforged.fml.ModList.class.getDeclaredMethod("setLoadedMods", java.util.List.class);
             set.setAccessible(true);
             set.invoke(net.neoforged.fml.ModList.get(), java.util.List.of());
         }
+    }
+
+    /** An empty list left behind has no "minecraft" either, which later tests' code asks a list for that is there. */
+    @org.junit.jupiter.api.AfterAll
+    static void forgetTheModList() throws Exception {
+        if (!madeTheModList) return;
+        var list = net.neoforged.fml.ModList.class.getDeclaredField("INSTANCE");
+        list.setAccessible(true);
+        list.set(null, null);
     }
 
     private static Set<String> ids(LegacyCreativeModeTab1192 tab) {

@@ -33,6 +33,17 @@ public final class PlayerSwaps1710 extends AbstractPlayerSwaps {
         }
     }
 
+    /** Whether a coremod's class or in-place change has the slot on this entity (the player hook API passes the call on to it). */
+    public static boolean handles(net.minecraft.world.entity.Entity entity, SwapSlot slot) {
+        Class<?> swapped = INSTANCE.swappedClass(entity);
+        return swapped != null && INSTANCE.overrides(swapped, slot);
+    }
+
+    /** Runs the slot's method on the legacy view: a coremod's code when it has any, else the shim's, which calls the game's. */
+    public static Object callView(net.minecraft.world.entity.Entity entity, SwapSlot slot, Object a, Object b, Object c) {
+        return INSTANCE.invoke(entity, slot, a, b, c);
+    }
+
     /** The view for {@code EntityBridge.create}: the swapped mod class, or null. */
     public static Entity view(net.minecraft.world.entity.Entity modern) {
         return (Entity) INSTANCE.swappedView(modern);
@@ -126,6 +137,7 @@ public final class PlayerSwaps1710 extends AbstractPlayerSwaps {
             case ACTION_STATE -> "updateEntityActionState";
             case EXHAUSTION -> "addExhaustion";
             case MOVEMENT_STAT -> "addMovementStat";
+            case SPRINTING, WALKING, PUSH_OUT -> null;
         };
     }
 

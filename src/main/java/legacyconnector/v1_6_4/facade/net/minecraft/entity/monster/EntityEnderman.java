@@ -11,4 +11,9 @@ public final class EntityEnderman {
         legacyconnector.v1_7_10.net.minecraft.block.Block block = self.getCarriedBlock();
         return block == null || block == legacyconnector.v1_7_10.net.minecraft.init.Blocks.air ? 0 : Ids.blockId(block);
     }
+
+    /** {@code setCarried(id)}: gives the enderman the block with that id (0: empty hands). The original kept the id as a byte, so only its low 8 bits count. */
+    public static void setCarried(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityEnderman self, int id) {
+        self.setCarriedBlock((id & 255) == 0 ? null : Ids.block(id & 255));
+    }
 }

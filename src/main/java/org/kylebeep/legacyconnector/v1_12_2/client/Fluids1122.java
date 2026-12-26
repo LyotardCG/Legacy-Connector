@@ -14,7 +14,6 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
 import org.kylebeep.legacyconnector.forge.compat.event.RegisterClientExtensionsEvent;
 import net.minecraftforge.fluids.FluidStack;
-import org.kylebeep.legacyconnector.v1_7_10.client.LegacyFog;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.FluidBridge1122;
 
 /**
@@ -25,6 +24,14 @@ import org.kylebeep.legacyconnector.v1_12_2.bridge.FluidBridge1122;
  */
 public final class Fluids1122 {
     private Fluids1122() {}
+
+    /**
+     * The fog density 1.12.2's {@code EntityRenderer.setupFog} gives a living viewer in the water material: 0.01 with water breathing, else 0.1 less 0.03
+     * a level of Respiration (now the oxygen bonus the enchantment adds).
+     */
+    static float waterDensity(boolean waterBreathing, double respiration) {
+        return waterBreathing ? 0.01F : Math.max(0.0F, 0.1F - (float) respiration * 0.03F);
+    }
 
     public static void onRegisterClientExtensions(RegisterClientExtensionsEvent event) {
         FluidBridge1122.fluidTypes().forEach((type, legacy) -> event.registerFluidType(new Extensions(legacy), type));
@@ -58,6 +65,34 @@ public final class Fluids1122 {
     public static void onItemColors(net.minecraftforge.client.event.RegisterColorHandlersEvent.Item event) {
         var buckets = FluidBridge1122.generatedBuckets().keySet().toArray(new net.minecraft.world.item.Item[0]);
         if (buckets.length > 0) event.register(new net.minecraftforge.client.model.DynamicFluidContainerModel.Colors(), buckets);
+        fluidBlockItemColors(event);
+    }
+
+    /**
+     * Items drawn by a {@code forge:fluid} blockstate variant (a fluid block as an item: IC2's fluids): Forge's ModelFluid coloured its item
+     * quad with the fluid's colour. Items the mod gave a colour handler of its own keep that one.
+     */
+    private static void fluidBlockItemColors(net.minecraftforge.client.event.RegisterColorHandlersEvent.Item event) {
+        var own = Colors1122.items().mcc$handlers();
+        int tinted = 0;
+        for (var item : org.kylebeep.legacyconnector.v1_12_2.bridge.ItemBridge1122.modItems()) {
+            if (own.containsKey(item)) continue;
+            for (int meta : org.kylebeep.legacyconnector.v1_12_2.bridge.ItemBridge1122.variants(item).keySet()) {
+                try {
+                    String name = org.kylebeep.legacyconnector.v1_12_2.Assets1122.fluidOfItemLocation(
+                            legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$model(item, meta));
+                    var fluid = name == null ? null : legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidRegistry.getFluid(name);
+                    var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.ItemBridge1122.modern(item, meta);
+                    if (fluid == null || modern == null || fluid.getColor() == 0xFFFFFFFF) continue;
+                    int color = (fluid.getColor() >>> 24) == 0 ? fluid.getColor() | 0xFF000000 : fluid.getColor();
+                    event.register((stack, tint) -> tint == 0 ? color : -1, modern);
+                    tinted++;
+                } catch (RuntimeException | LinkageError e) {
+                    RenderErrors1122.report("the fluid colour of an item of " + item.getRegistryName(), e);
+                }
+            }
+        }
+        if (tinted > 0) org.slf4j.LoggerFactory.getLogger("LegacyConnector/Fluids1122").info("{} 1.12.2 fluid block item(s) take their fluid's colour", tinted);
     }
 
     /** Adds the fluids' textures to the block atlas and writes the generated buckets' item models. */
@@ -153,14 +188,23 @@ public final class Fluids1122 {
             return color == null ? fluidFogColor : new org.joml.Vector3f(color[0], color[1], color[2]);
         }
 
-        /** 1.12 {@code setupFog}: exponential fog of density 0.1 inside the water material, 2.0 inside lava, the ordinary fog inside anything else. */
+        /**
+         * 1.12 {@code setupFog}: exponential fog inside the water material (density 0.1, thinner with Respiration or water breathing) and inside lava
+         * (2.0), the ordinary fog inside anything else.
+         */
         @Override
         public void modifyFogRender(net.minecraft.client.Camera camera, net.minecraft.client.renderer.FogRenderer.FogMode mode, float renderDistance,
                 float partialTick, float nearDistance, float farDistance, com.mojang.blaze3d.shaders.FogShape shape) {
             float density = org.kylebeep.legacyconnector.v1_12_2.bridge.FluidBridge1122.fogDensity(legacy);
             if (density <= 0.0F) return;
-            com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(0.0F);
-            com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(Math.min(farDistance, LegacyFog.expEnd(density)));
+            if (density == 0.1F && camera.getEntity() instanceof net.minecraft.world.entity.LivingEntity living) {
+                density = waterDensity(living.hasEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING),
+                        living.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.OXYGEN_BONUS));
+            }
+            float[] range = org.kylebeep.legacyconnector.core.glsl.ExpFogSource.range(false, density);
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(range[0]);
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(range[1]);
+            com.mojang.blaze3d.systems.RenderSystem.setShaderFogShape(com.mojang.blaze3d.shaders.FogShape.SPHERE);
         }
     }
 }

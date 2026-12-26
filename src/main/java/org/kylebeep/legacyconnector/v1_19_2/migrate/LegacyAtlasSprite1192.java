@@ -30,19 +30,70 @@ public class LegacyAtlasSprite1192 extends TextureAtlasSprite {
 
     protected LegacyAtlasSprite1192(TextureAtlas atlas, LegacySpriteInfo1192 info, int mipLevel, int atlasWidth, int atlasHeight, int x, int y,
             NativeImage image) {
-        super(atlas == null ? NO_ATLAS : atlas.location(), new SpriteContents(info.name(), new FrameSize(info.width(), info.height()), image,
-                ResourceMetadata.EMPTY), atlasWidth, atlasHeight, x, y);
+        super(atlas == null ? NO_ATLAS : atlas.location(), new Contents(info, image), atlasWidth, atlasHeight, x, y);
+        ((Contents) contents()).sprite = this;
+        // 1.19.2's constructor made the mip levels; a subclass's own reads mainImage for them (the size of its blended frame)
+        if (mipLevel > 0 && image != null) contents().increaseMipLevel(mipLevel);
+    }
+
+    /**
+     * The contents of such a sprite: 1.18.2 and 1.19.2 asked the sprite for its frames and transparent pixels (the shape of a flat item model), which a
+     * class overrides; 1.21.1 asks the contents.
+     */
+    private static final class Contents extends SpriteContents {
+        private LegacyAtlasSprite1192 sprite;
+
+        Contents(LegacySpriteInfo1192 info, NativeImage image) {
+            super(info.name(), new FrameSize(info.width(), info.height()), image, ResourceMetadata.EMPTY);
+        }
+
+        @Override
+        public java.util.stream.IntStream getUniqueFrames() {
+            return sprite == null ? super.getUniqueFrames() : sprite.getUniqueFrames();
+        }
+
+        @Override
+        public boolean isTransparent(int frame, int x, int y) {
+            return sprite == null ? super.isTransparent(frame, x, y) : sprite.isTransparent(frame, x, y);
+        }
+
+        java.util.stream.IntStream plainFrames() {
+            return super.getUniqueFrames();
+        }
+
+        boolean plainTransparent(int frame, int x, int y) {
+            return super.isTransparent(frame, x, y);
+        }
+    }
+
+    /** 1.19.2's {@code getUniqueFrames()}. */
+    public java.util.stream.IntStream getUniqueFrames() {
+        return contents() instanceof Contents own ? own.plainFrames() : contents().getUniqueFrames();
+    }
+
+    /** 1.19.2's {@code isTransparent(frame, x, y)}. */
+    public boolean isTransparent(int frame, int x, int y) {
+        return contents() instanceof Contents own ? own.plainTransparent(frame, x, y) : contents().isTransparent(frame, x, y);
+    }
+
+    /** Closes the mip levels the constructor made when the class shows other images; the texture's own image (level 0) belongs to who gave it. */
+    private static void closeMips(NativeImage[] made, NativeImage[] shown) {
+        for (int i = 1; i < made.length; i++) {
+            if (made[i] != null && !java.util.Arrays.asList(shown).contains(made[i])) made[i].close();
+        }
     }
 
     /**
      * Called when this sprite takes the place of {@code original} in an atlas (a 1.19.2 mixin replaced it in {@code getLoadedSprites}): the images the
      * class wrote become this sprite's contents. When they are the original's own images (1.19.2's copy of another sprite), this sprite takes the
-     * original's contents with their animation; otherwise the written images are uploaded for this sprite's frame.
+     * original's contents with their animation; otherwise the written images are uploaded for this sprite's frame. The original's contents
+     * answer for its frames and transparent pixels then; overrides of {@link #getUniqueFrames} and {@link #isTransparent} in the class are not asked.
      */
     public final void adopt(TextureAtlasSprite original) {
         // a sprite that animates itself from its own images (its class's animation writes them at each tick) keeps its own contents
         if (animatedTexture instanceof LegacyAnimatedTexture1192) return;
         if (mainImage == null || mainImage == contents().byMipLevel) return;
+        closeMips(contents().byMipLevel, mainImage);
         if (original != null && mainImage == original.contents().byMipLevel) contents = original.contents();
         else contents().byMipLevel = mainImage;
     }
@@ -52,15 +103,15 @@ public class LegacyAtlasSprite1192 extends TextureAtlasSprite {
      * wrote, else the contents' own. A class that copies another sprite (its images and this) takes that sprite's contents in {@link #adopt}, so the copy
      * keeps animating with the original.
      */
+    public static SpriteContents.AnimatedTexture animatedTexture(TextureAtlasSprite sprite) {
+        if (sprite instanceof LegacyAtlasSprite1192 legacy && legacy.animatedTexture != null) return legacy.animatedTexture;
+        return sprite.contents().animatedTexture;
+    }
+
     /** A read of 1.18.2-1.19.2's {@code sprite.mainImage}: the images a legacy sprite class wrote, else the contents' (1.19.3 moved them there). */
     public static NativeImage[] mainImage(TextureAtlasSprite sprite) {
         if (sprite instanceof LegacyAtlasSprite1192 legacy && legacy.mainImage != null) return legacy.mainImage;
         return sprite.contents().byMipLevel;
-    }
-
-    public static SpriteContents.AnimatedTexture animatedTexture(TextureAtlasSprite sprite) {
-        if (sprite instanceof LegacyAtlasSprite1192 legacy && legacy.animatedTexture != null) return legacy.animatedTexture;
-        return sprite.contents().animatedTexture;
     }
 
     /** Set while the atlas uploads the contents ({@link #uploadImages}): then {@link #upload} only lets the class write the images. */
@@ -76,6 +127,7 @@ public class LegacyAtlasSprite1192 extends TextureAtlasSprite {
         if (atlasUploading || images == null) return;
         int levels = Math.min(images.length, contents().byMipLevel.length);
         for (int i = 0; i < levels; i++) {
+            if (contents().width() >> i <= 0 || contents().height() >> i <= 0) break;
             if (images[i] == null) continue;
             images[i].upload(i, getX() >> i, getY() >> i, x >> i, y >> i, contents().width() >> i, contents().height() >> i, levels > 1, false);
         }

@@ -16,10 +16,6 @@ public class MultiIconTransformation extends UVTransformation {
         uv.v = icon.getInterpolatedV(uv.v * 16);
     }
 
-    public UVTransformation at(UV point) {
-        return this;
-    }
-
     public UVTransformation inverse() {
         throw new UnsupportedOperationException("MultiIconTransformation has no inverse");
     }

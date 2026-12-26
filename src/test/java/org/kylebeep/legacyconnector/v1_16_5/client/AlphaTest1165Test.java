@@ -81,4 +81,21 @@ class AlphaTest1165Test {
         assertEquals(Boolean.TRUE, AlphaTest1165.coreCutoff(format));
         assertEquals(AlphaTest1165.coreCutoff(com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR), AlphaTest1165.coreCutoff(format));
     }
+
+    @Test
+    void aModsOwnProgramIsTestedOnlyWhenTheModAskedForIt() {
+        AlphaTest1165.reset();
+        assertEquals(-1.0F, AlphaTest1165.ownProgramRef(), "the state the game leaves");
+        AlphaTest1165.cap(true); // glEnable(GL_ALPHA_TEST) around the draw
+        assertEquals(0.1F, AlphaTest1165.ownProgramRef(), 1e-6F);
+        AlphaTest1165.alphaFunc(GL_LESS, 0.5F);
+        assertEquals(-1.0F, AlphaTest1165.ownProgramRef(), "not a function the discard stands for");
+        AlphaTest1165.defaultAlphaFunc();
+        AlphaTest1165.cap(false);
+        assertEquals(-1.0F, AlphaTest1165.ownProgramRef());
+        AlphaTest1165.enable();
+        AlphaTest1165.enterRenderer();
+        assertEquals(-1.0F, AlphaTest1165.ownProgramRef());
+        AlphaTest1165.leaveRenderer();
+    }
 }

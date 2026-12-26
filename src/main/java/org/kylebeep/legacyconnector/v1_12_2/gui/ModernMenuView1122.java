@@ -34,6 +34,12 @@ public interface ModernMenuView1122 {
         return p == null ? ItemStack.EMPTY : Stacks1122.fromModern(modern.quickMoveStack(p, index));
     }
 
+    /** A numbered button of the menu (an enchanting offer): 1.12.2's {@code enchantItem}. */
+    static boolean button(AbstractContainerMenu modern, EntityPlayer player, int id) {
+        var p = modern(player);
+        return p != null && modern.clickMenuButton(p, id);
+    }
+
     /** A click as the player makes it: on the client through the game mode (the server is told), elsewhere on the menu directly. */
     static ItemStack click(Container view, AbstractContainerMenu modern, int slotId, int dragType, ClickType clickType, EntityPlayer player) {
         ItemStack before = slotId >= 0 && slotId < view.inventorySlots.size() ? view.inventorySlots.get(slotId).getStack().copy() : ItemStack.EMPTY;

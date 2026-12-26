@@ -11,13 +11,7 @@ import legacyconnector.v1_12_2.net.minecraftforge.common.BiomeDictionary.Type;
 import legacyconnector.v1_12_2.net.minecraftforge.common.BiomeManager;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.biome.Biomes;
-import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
-import net.minecraft.world.level.dimension.LevelStem;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.server.ServerAboutToStartEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
 import org.kylebeep.legacyconnector.core.worldgen.BiomePlacement;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,7 +19,7 @@ import org.slf4j.LoggerFactory;
 /**
  * 1.12.2 mod biomes in the default overworld, placed the way 1.7.10's are (wiki World-Generation): a biome a mod put in a
  * {@code BiomeManager} climate list (GenLayerBiome drew the overworld's biomes from those lists) becomes a climate point next to
- * a vanilla analog, through TerraBlender's region or the native multi-noise overlay. Weight = the sum of its entry weights.
+ * a vanilla analog, through BiomePlacement. Weight = the sum of its entry weights.
  * Biomes in no list belong to the mod's dimension or world type and are not placed.
  */
 public final class LegacyBiomeClimate1122 {
@@ -40,21 +34,6 @@ public final class LegacyBiomeClimate1122 {
         registered = true;
         BiomePlacement.setEntries(LegacyBiomeClimate1122::entries);
         LegacyBiomes1122.registerDecoration();
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ServerAboutToStartEvent e) -> bind(e.getServer()));
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent e) -> BiomePlacement.clearNative());
-    }
-
-    private static void bind(MinecraftServer server) {
-        BiomePlacement.clearNative();
-        try {
-            var stem = server.registryAccess().registryOrThrow(Registries.LEVEL_STEM).get(LevelStem.OVERWORLD);
-            if (stem == null || BiomePlacement.hasTerraBlenderRegion()) return;
-            if (stem.generator().getBiomeSource() instanceof MultiNoiseBiomeSource source && BiomePlacement.bindNative(server, source)) {
-                LOG.info("1.12.2 mod biomes placed through the native multi-noise overlay");
-            }
-        } catch (RuntimeException | LinkageError e) {
-            LOG.error("1.12.2 biome placement could not be set up; mod biomes may not generate in the overworld", e);
-        }
     }
 
     public static List<BiomePlacement.Entry> entries() {

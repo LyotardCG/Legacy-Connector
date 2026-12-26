@@ -10,6 +10,7 @@ import legacyconnector.vb1_7_3.net.minecraft.nbt.NbtCompound;
 import legacyconnector.vb1_7_3.net.minecraft.screen.ScreenHandler;
 import legacyconnector.vb1_7_3.net.minecraft.world.World;
 import net.minecraft.nbt.*;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /** Bounded context for original menu constructors using canonical inventories and captured scalar arguments. */
 final class RemoteMenuContextB173 {
@@ -108,7 +109,7 @@ final class RemoteMenuContextB173 {
             if(id.isEmpty()||!id.equals(nbt.getString("id"))||nbt.getInt("x")!=x||nbt.getInt("y")!=y||nbt.getInt("z")!=z)return null;
             var tile=world.getBlockEntity(x,y,z);
             if(tile==null||!id.equals(BlockEntity.mcc$idOf(tile.getClass())))return null;
-            for(var constructor:type.getConstructors()){
+            for(var constructor:Declared.publicConstructors(type)){
                 var parameters=constructor.getParameterTypes();
                 if(parameters.length!=2||parameters[0]!=PlayerInventory.class||!BlockEntity.class.isAssignableFrom(parameters[1])||!parameters[1].isInstance(tile))continue;
                 if(selected!=null)return null;

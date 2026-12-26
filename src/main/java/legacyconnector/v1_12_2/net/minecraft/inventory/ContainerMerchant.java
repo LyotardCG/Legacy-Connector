@@ -25,6 +25,13 @@ public class ContainerMerchant extends Container {
         for (int k = 0; k < 9; ++k) addSlotToContainer(new Slot(playerInventory, k, 8 + k * 18, 142));
     }
 
+    /** A view of an open modern trading menu: its slots are added by the view. */
+    protected ContainerMerchant(IMerchant merchant, InventoryMerchant inventory) {
+        this.merchant = merchant;
+        this.world = merchant.getWorld();
+        this.merchantInventory = inventory;
+    }
+
     public InventoryMerchant getMerchantInventory() {
         return merchantInventory;
     }

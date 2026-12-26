@@ -29,6 +29,28 @@ class LegacyHookTargetsTest {
         return n;
     }
 
+    /** The shape MixinExtras gives a handler with parameters of its own before the class's mixins apply (SugarInjector.wrapInjectorAnnotation). */
+    static void wrap(MethodNode handler, String parameter) {
+        AnnotationNode wrapper = new AnnotationNode("Lcom/llamalad7/mixinextras/sugar/impl/SugarWrapper;");
+        wrapper.values = new ArrayList<>(List.of("original", handler.visibleAnnotations.get(0), "signature", "",
+                "sugars", List.of(new AnnotationNode("Ljava/lang/Deprecated;"), new AnnotationNode(parameter))));
+        handler.visibleAnnotations = new ArrayList<>(List.of(wrapper));
+    }
+
+    /** A hook with a {@code @Share} or {@code @Local} parameter counts like any other, also inside two wrappers. */
+    @Test
+    void aHookMixinExtrasHasWrappedCounts() {
+        ClassNode n = mixin("Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;", "h", "()V", "onSheared" + FIVE);
+        wrap(n.methods.get(0), "Lcom/llamalad7/mixinextras/sugar/Share;");
+        LegacyHookTargets.record("test/Wrapped", n);
+        assertTrue(LegacyHookTargets.hooked("test/Wrapped", "onSheared", FIVE));
+        AnnotationNode outer = new AnnotationNode("Lcom/llamalad7/mixinextras/wrapper/factory/FactoryRedirectWrapper;");
+        outer.values = new ArrayList<>(List.of("original", n.methods.get(0).visibleAnnotations.get(0)));
+        n.methods.get(0).visibleAnnotations = new ArrayList<>(List.of(outer));
+        LegacyHookTargets.record("test/Twice", n);
+        assertTrue(LegacyHookTargets.hooked("test/Twice", "onSheared", FIVE));
+    }
+
     @Test
     void noTranslatedMixinKeepsTheModernPath() {
         assertFalse(LegacyHookTargets.hooked("test/NoHooks", "onSheared", FIVE));
@@ -55,6 +77,26 @@ class LegacyHookTargetsTest {
      * A put-back on another mod's class (JEI's fluid helper) is not applied at all in a pack where no translated mixin hooks the method it
      * restores: JEI's class stays as JEI built it. Once one hooks it, the put-back is kept. Put-backs not in the list are always kept.
      */
+    /** ItemStackNbt.loaded makes the old form of a stack only for a mod that hooks the put-back constructor. */
+    @Test
+    void theStackConstructorIsWatched() {
+        String owner = "net/minecraft/world/item/ItemStack", tag = "(Lnet/minecraft/nbt/CompoundTag;)V";
+        assertTrue(LegacyHookTargets.watched(owner));
+        assertFalse(LegacyHookTargets.hooked(owner, "lc$loaded", tag));
+        LegacyHookTargets.record(owner, mixin("Lorg/spongepowered/asm/mixin/injection/Inject;", "h", "()V", "lc$loaded" + tag));
+        assertTrue(LegacyHookTargets.hooked(owner, "lc$loaded", tag));
+    }
+
+    @Test
+    void aSelectorWithASpaceCounts() {
+        // MajruszLibrary writes "getMobLooting (L...;)I"
+        String looting = "(Lnet/minecraft/world/entity/LivingEntity;)I";
+        LegacyHookTargets.record("test/Spaced", mixin("Lorg/spongepowered/asm/mixin/injection/Inject;", "h", "()V", "getMobLooting " + looting));
+        assertTrue(LegacyHookTargets.hooked("test/Spaced", "getMobLooting", looting));
+        assertTrue(LegacyHookTargets.hooksAny("test/Spaced", java.util.Set.of("getMobLooting")));
+        assertFalse(LegacyHookTargets.hooksAny("test/Spaced", java.util.Set.of("getSweepingDamageRatio")));
+    }
+
     @Test
     void putBackOnAnotherModsClassIsDroppedUntilHooked() throws Exception {
         String jei = "org.kylebeep.legacyconnector.mixin.JeiFluidHelperTooltipLegacy1201Mixin";

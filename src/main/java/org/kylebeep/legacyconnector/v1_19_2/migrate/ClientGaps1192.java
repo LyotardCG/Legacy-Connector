@@ -85,9 +85,9 @@ public final class ClientGaps1192 {
         }
     }
 
-    /** {@code atlasSet.getSprite(material)}: the sprite of the material's atlas (what 1.19.2's set looked up; {@code Material.sprite()} does the same). */
+    /** {@code atlasSet.getSprite(material)}: the sprite of the material's atlas (what 1.19.2's set looked up; {@code Material.sprite()} does the same), the bake's own while models bake. */
     public static TextureAtlasSprite getSprite(AtlasSet ignored, Material material) {
-        return material.sprite();
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.BakeTextures.sprite(material);
     }
 
     // ------------------------------------------------------------------ models
@@ -316,18 +316,24 @@ public final class ClientGaps1192 {
      */
     public static void renderWidget(Object self, GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (!(self instanceof AbstractWidget w)) return;
-        Minecraft mc = Minecraft.getInstance();
-        PoseStack ps = Gui1192.pose(graphics);
         // a mod superclass's own drawing (its render/renderButton, bridged when that class is translated) wins over the default
         Method own = RENDER_BUTTON.get(w.getClass());
         if (own != null) {
             try {
-                own.invoke(w, ps, mouseX, mouseY, partialTick);
+                own.invoke(w, Gui1192.pose(graphics), mouseX, mouseY, partialTick);
             } catch (ReflectiveOperationException e) {
                 throw new RuntimeException(e.getCause() != null ? e.getCause() : e);
             }
             return;
         }
+        drawDefault(w, graphics, mouseX, mouseY, partialTick);
+    }
+
+    /** The body itself, which a class's own {@code render} or {@code renderButton} calls as its super method. */
+    public static void drawDefault(Object self, GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (!(self instanceof AbstractWidget w)) return;
+        Minecraft mc = Minecraft.getInstance();
+        PoseStack ps = Gui1192.pose(graphics);
         float alpha = alpha(w);
         int yImage = !w.active ? 0 : w.isHoveredOrFocused() ? 2 : 1;
         Method yi = Y_IMAGE.get(w.getClass());
@@ -351,7 +357,7 @@ public final class ClientGaps1192 {
                 throw new RuntimeException(e.getCause() != null ? e.getCause() : e);
             }
         }
-        int color = w.active ? 0xFFFFFF : 0xA0A0A0;
+        int color = w.getFGColor(); // Forge's patch of this line (1.16.5 to 1.19.2): the widget's own colour, else white or grey
         graphics.drawCenteredString(mc.font, w.getMessage(), w.getX() + w.getWidth() / 2, w.getY() + (w.getHeight() - 8) / 2,
                 color | Mth.ceil(alpha * 255.0F) << 24);
     }
@@ -400,12 +406,12 @@ public final class ClientGaps1192 {
 
     /** {@code player.commandSigned(command, preview)}: a command the client sends itself (signed by the 1.21.1 connection as needed). */
     public static void commandSigned(LocalPlayer player, String command, net.minecraft.network.chat.Component preview) {
-        player.connection.sendCommand(command);
+        player.connection.sendCommand(org.kylebeep.legacyconnector.v1_20_1.migrate.GiveLines1201.now(command));
     }
 
     /** {@code player.commandUnsigned(command)}: sent if it needs no signature; whether it was. */
     public static boolean commandUnsigned(LocalPlayer player, String command) {
-        return player.connection.sendUnsignedCommand(command);
+        return player.connection.sendUnsignedCommand(org.kylebeep.legacyconnector.v1_20_1.migrate.GiveLines1201.now(command));
     }
 
     /** {@code ConnectScreen.startConnecting(parent, mc, address, data)} (1.20 added the quick play flag). */
@@ -428,6 +434,10 @@ public final class ClientGaps1192 {
      */
     public static net.minecraft.client.renderer.texture.TextureAtlasSprite getSprite(net.minecraft.client.renderer.texture.TextureAtlas atlas,
             net.minecraft.resources.ResourceLocation name) {
+        // while models bake, the bake's own sprite: the atlas's is installed after the bake (null on the first load, the last pack's on a reload)
+        if (org.kylebeep.legacyconnector.v1_20_1.migrate.BakeTextures.current() != null) {
+            return org.kylebeep.legacyconnector.v1_20_1.migrate.BakeTextures.atlasSprite(atlas, name);
+        }
         try {
             return atlas.getSprite(name);
         } catch (IllegalStateException notStitched) {
@@ -437,8 +447,26 @@ public final class ClientGaps1192 {
 
     /**
      * {@code animatedTexture.close()} (1.17-1.19.2 freed the frame interpolation image there): 1.21.1's animation owns no image of its own (its
-     * ticker's buffers go with the ticker, the frames with {@code SpriteContents.close()}), so there is nothing to free.
+     * ticker's buffers go with the ticker, the frames with {@code SpriteContents.close()}), so there is nothing to free. An animation of a mod's own does.
      */
     public static void closeAnimation(Object animation) {
+        if (animation instanceof LegacyAnimatedTexture1192 legacy) legacy.close();
+    }
+
+    /** {@code LocalPlayer.sprintTime} up to 1.19.2: the ticks since the player last started or stopped sprinting. */
+    public static int sprintTime(net.minecraft.client.player.LocalPlayer player) {
+        return ((org.kylebeep.legacyconnector.v1_19_2.client.SprintTime1192) player).legacyconnector$getSprintTime();
+    }
+
+    public static void setSprintTime(net.minecraft.client.player.LocalPlayer player, int ticks) {
+        ((org.kylebeep.legacyconnector.v1_19_2.client.SprintTime1192) player).legacyconnector$setSprintTime(ticks);
+    }
+
+    /** {@code ItemCombinerScreen.renderErrorIcon} (1.19.4): a 1.19.2 screen drew the crossed arrow in its own {@code renderBg}. */
+    public static void renderErrorIcon(Object screen, GuiGraphics graphics, int x, int y) {}
+
+    /** {@code HumanoidMobRenderer.getTextureLocation}: the player texture 1.19.2's class answered for a renderer without one of its own. */
+    public static ResourceLocation humanoidTexture(Object renderer, net.minecraft.world.entity.Entity entity) {
+        return ResourceLocation.withDefaultNamespace("textures/entity/player/wide/steve.png");
     }
 }

@@ -40,6 +40,12 @@ public class ContainerHorseInventory extends Container {
         for (int col = 0; col < 9; col++) addSlotToContainer(new Slot(playerInventory, col, 8 + col * 18, 160));
     }
 
+    /** For a view of a modern menu ({@code ModernContainers1710}): no slots of its own. After the public one: a mixin that names only {@code <init>} means the first. */
+    protected ContainerHorseInventory(IInventory view, EntityHorse horse, boolean mcc$view) {
+        this.field_111243_a = view;
+        this.field_111242_f = horse;
+    }
+
     private static boolean isHorseArmor(ItemStack stack) {
         return stack != null && (stack.getItem() == Items.iron_horse_armor || stack.getItem() == Items.golden_horse_armor
                 || stack.getItem() == Items.diamond_horse_armor);

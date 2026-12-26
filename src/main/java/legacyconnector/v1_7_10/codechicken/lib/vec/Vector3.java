@@ -39,6 +39,11 @@ public class Vector3 implements Cloneable {
                 legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$posZ(e));
     }
 
+    /** Half way up the entity's box. */
+    public static Vector3 fromEntityCenter(legacyconnector.v1_7_10.net.minecraft.entity.Entity e) {
+        return fromEntity(e).add(0, legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$height(e) / 2 - e.yOffset, 0);
+    }
+
     public static Vector3 fromTileEntity(legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity e) {
         return new Vector3(e.xCoord, e.yCoord, e.zCoord);
     }
@@ -158,6 +163,73 @@ public class Vector3 implements Cloneable {
         return this;
     }
 
+    public Vector3 yCrossProduct() {
+        return set(-z, 0, x);
+    }
+
+    /** Where the line from here to {@code end} meets the plane x = px, or null when it runs along the plane. */
+    public Vector3 YZintercept(Vector3 end, double px) {
+        return intercept(end, px - x, end.x - x);
+    }
+
+    /** Where the line meets the plane y = py, or null. */
+    public Vector3 XZintercept(Vector3 end, double py) {
+        return intercept(end, py - y, end.y - y);
+    }
+
+    /** Where the line meets the plane z = pz, or null. */
+    public Vector3 XYintercept(Vector3 end, double pz) {
+        return intercept(end, pz - z, end.z - z);
+    }
+
+    /** Moves to the point {@code part / whole} of the way to the end; null outside the stretch, and unmoved when it starts on the plane. */
+    private Vector3 intercept(Vector3 end, double part, double whole) {
+        if (whole == 0) return null;
+        double d = part / whole;
+        if (Math.abs(d) <= 1e-5) return this;
+        return d < 0 || d > 1 ? null : lerp(end, d);
+    }
+
+    // Scala's operators
+
+    public Vector3 $tilde() {
+        return normalize();
+    }
+
+    public Vector3 unary_$tilde() {
+        return normalize();
+    }
+
+    public Vector3 $plus(Vector3 v) {
+        return add(v);
+    }
+
+    public Vector3 $minus(Vector3 v) {
+        return subtract(v);
+    }
+
+    public Vector3 $times(double d) {
+        return multiply(d);
+    }
+
+    public Vector3 $times(Vector3 v) {
+        return crossProduct(v);
+    }
+
+    public Vector3 $div(double d) {
+        return multiply(1 / d);
+    }
+
+    public double $dot$times(Vector3 v) {
+        return dotProduct(v);
+    }
+
+    /** Rotates by a quaternion. */
+    public Vector3 rotate(Quat q) {
+        q.rotate(this);
+        return this;
+    }
+
     public double angle(Vector3 v) {
         return Math.acos(copy().normalize().dotProduct(v.copy().normalize()));
     }
@@ -267,5 +339,35 @@ public class Vector3 implements Cloneable {
 
     public String toString() {
         return "Vector3(" + x + ", " + y + ", " + z + ")";
+    }
+
+    public Vector3(BlockCoord c) {
+        this(c.x, c.y, c.z);
+    }
+
+    public Vector3(double[] axes) {
+        this(axes[0], axes[1], axes[2]);
+    }
+
+    public static Vector3 fromAxes(double[] axes) {
+        return new Vector3(axes);
+    }
+
+    public double dotProduct(double dx, double dy, double dz) {
+        return dx * x + dy * y + dz * z;
+    }
+
+    /** The library's own form: turns this vector around, whatever the argument is. */
+    public Vector3 negate(Vector3 unused) {
+        return negate();
+    }
+
+    /** Equal but for rounding. */
+    public boolean equalsT(Vector3 v) {
+        return Math.abs(x - v.x) < 1.0E-5 && Math.abs(y - v.y) < 1.0E-5 && Math.abs(z - v.z) < 1.0E-5;
+    }
+
+    public void glVertex() {
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glVertex3d(x, y, z);
     }
 }

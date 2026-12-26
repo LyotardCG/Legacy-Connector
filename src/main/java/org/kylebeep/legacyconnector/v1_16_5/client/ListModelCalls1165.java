@@ -26,4 +26,11 @@ public final class ListModelCalls1165 {
     public static void accept(Object model, ModelPart part) {
         Parts1165.accept(model, part);
     }
+
+    /** {@code model.renderToBuffer(pose, buffer, light, overlay, red, green, blue, alpha)}: 1.21.1 takes one packed colour. */
+    public static void renderToBuffer(Object model, com.mojang.blaze3d.vertex.PoseStack pose, com.mojang.blaze3d.vertex.VertexConsumer buffer, int light, int overlay,
+            float red, float green, float blue, float alpha) {
+        ((net.minecraft.client.model.Model) model).renderToBuffer(pose, buffer, light, overlay,
+                net.minecraft.util.FastColor.ARGB32.colorFromFloat(alpha, red, green, blue));
+    }
 }

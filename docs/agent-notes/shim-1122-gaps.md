@@ -228,8 +228,8 @@ Toasts: every legacy toast shows as the modern advancement toast (maintainer's c
 replace is handed to the modern toast manager as a modern toast: `AdvancementToast` as the modern advancement toast; `SystemToast` as a
 modern toast in the advancement frame (yellow title, white subtitle, five seconds after its last update). `setDisplayedText`,
 `addOrUpdate` and `getToast` work on it, a lookup returns the mod's object, and 1.12's private fields (`title`, `subtitle`, `firstDrawTime`,
-`newDisplay`) follow it. The system row of the rebuilt 1.12 `toasts.png` is the advancement frame too, so mods' own toasts that draw
-that row look the same; mods' own toasts keep drawing themselves.
+`newDisplay`) follow it. The system row of the rebuilt 1.12 `toasts.png` is today's system toast (no pixel
+differs from 1.12.2's); mods' own toasts keep drawing themselves.
 
 Checked in a client (control scenario, NOPERF; bundle: BetterBuildersWands, Cathedral, Chisel, Patchouli, Platforms, ShetiphianCore,
 later Chisels & Bits):

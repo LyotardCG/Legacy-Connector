@@ -49,7 +49,7 @@ public final class NestedCopies1201 {
         try {
             tmp = Files.createTempFile("lc1201-nested-copy-", ".jar");
             Files.write(tmp, nested);
-            LegacyJar jar = LegacyJarInspector.inspect(tmp);
+            LegacyJar jar = LegacyJarInspector.inspectNested(tmp);
             if (jar == null || jar.version != LegacyVersion.V1_20_1 || jar.mods.isEmpty()) return null;
             Set<String> installed = LibraryBridges.installedModernIds();
             List<String> ids = new ArrayList<>();

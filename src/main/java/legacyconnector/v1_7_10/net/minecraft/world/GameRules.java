@@ -11,7 +11,7 @@ import net.minecraft.world.level.Level;
 /**
  * 1.7.10 game rules: string-keyed values. Rules vanilla still has ({@code doDaylightCycle}, {@code keepInventory},
  * ...) read and write the level's real rules; rules mods create ({@code addGameRule}) live in one table per server, shared by
- * every dimension as 1.7.10's were (secondary dimensions read the overworld's rules), and not saved with the world.
+ * every dimension as 1.7.10's were (secondary dimensions read the overworld's rules), and saved with the world (WorldNotes).
  * <p>
  * The modern {@code /gamerule} only knows registered rules, so a player cannot reach a mod's own rule. A mod's rule named after a
  * vanilla one ({@code <prefix>_doWeatherCycle}, {@code <prefix>doMobSpawning}: mods copied rules 1.7.10 lacked) therefore also answers
@@ -50,9 +50,23 @@ public class GameRules {
         this.level = level;
         Object server = level == null ? null : level.getServer();
         this.custom = server == null ? java.util.Collections.synchronizedMap(new TreeMap<>())
-                : CUSTOM_BY_SERVER.computeIfAbsent(server, s -> java.util.Collections.synchronizedMap(new TreeMap<>()));
+                : CUSTOM_BY_SERVER.computeIfAbsent(server, s -> java.util.Collections.synchronizedMap(mcc$saved()));
+        Map<String, String> before = server == null ? Map.of() : new TreeMap<>(custom);
+        if (level == null) {
+            // the rules of no world answer 1.7.10's defaults
+            for (String on : new String[] {"doFireTick", "mobGriefing", "doMobSpawning", "doMobLoot", "doTileDrops", "commandBlockOutput", "naturalRegeneration",
+                    "doDaylightCycle"}) custom.put(on, "true");
+            custom.put("keepInventory", "false");
+        }
         // 1.7.10 coremods added their own rules at the end of the constructor
         org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.gameRulesCreated(this);
+        before.forEach(this::addGameRule); // what the world has comes after the constructor's defaults
+    }
+
+    private static Map<String, String> mcc$saved() {
+        Map<String, String> saved = new TreeMap<>(org.kylebeep.legacyconnector.core.WorldNotes.rules());
+        saved.keySet().removeIf(name -> BOOLEANS.containsKey(name) || INTEGERS.containsKey(name));
+        return saved;
     }
 
     /** The rules of a level (one instance per level so mod-created rules persist across calls). */
@@ -69,6 +83,7 @@ public class GameRules {
 
     public void addGameRule(String name, String value) {
         custom.put(name, value);
+        if (level != null && level.getServer() != null) org.kylebeep.legacyconnector.core.WorldNotes.rule(name, value);
     }
 
     public void setOrCreateGameRule(String name, String value) {
@@ -83,7 +98,7 @@ public class GameRules {
                 // as vanilla: an unparsable value leaves the rule alone
             }
         } else {
-            custom.put(name, value);
+            addGameRule(name, value);
         }
     }
 

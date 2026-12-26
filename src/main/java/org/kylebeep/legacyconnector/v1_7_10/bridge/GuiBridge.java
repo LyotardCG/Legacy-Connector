@@ -94,21 +94,14 @@ public final class GuiBridge {
             return;
         }
         if (!(player.mcc$entity instanceof ServerPlayer sp)) return;
-        flushVehiclePassengers(sp);
         Object element = handler.getServerGuiElement(id, player, world, x, y, z);
         // Forge 3.x (Minecraft 1.2.5) had one getGuiElement for both sides and RedPower 2's answers the GuiContainer (its container inside) on the server as well: the
         // container is the server's, hosted by the menu, or the client's screen would run on a menu the server does not know (every slot click lost)
         if (element instanceof legacyconnector.v1_7_10.net.minecraft.client.gui.inventory.GuiContainer gc && gc.inventorySlots != null) element = gc.inventorySlots;
         if (element instanceof Container container) {
-            net.minecraftforge.network.NetworkHooks.openScreen(sp, new SimpleMenuProvider((windowId, inv, p) -> new LegacyMenu(menuType, windowId, inv, container, null), Component.empty()),
-                    buf -> {
-                        buf.writeUtf(record.legacyId);
-                        buf.writeVarInt(id);
-                        buf.writeInt(x);
-                        buf.writeInt(y);
-                        buf.writeInt(z);
-                    });
+            openContainer(sp, container, record.legacyId, id, x, y, z);
         } else {
+            flushVehiclePassengers(sp);
             ByteBuf buf = org.kylebeep.legacyconnector.core.network.LegacyBuffers.buffer();
             byte[] modId = record.legacyId.getBytes(StandardCharsets.UTF_8);
             buf.writeInt(modId.length).writeBytes(modId).writeInt(x).writeInt(y).writeInt(z);
@@ -116,6 +109,19 @@ public final class GuiBridge {
             buf.readBytes(data);
             PacketDistributor.sendToPlayer(sp, new LegacyPayload(FAMILY, "open", id, data));
         }
+    }
+
+    /** Opens a legacy container for the player; the client builds its half from the mod id, GUI id and position ({@link #clientMenu}). */
+    public static void openContainer(ServerPlayer sp, Container container, String modId, int id, int x, int y, int z) {
+        flushVehiclePassengers(sp);
+        sp.openMenu(new SimpleMenuProvider((windowId, inv, p) -> new LegacyMenu(menuType, windowId, inv, container, null), Component.empty()),
+                buf -> {
+                    buf.writeUtf(modId);
+                    buf.writeVarInt(id);
+                    buf.writeInt(x);
+                    buf.writeInt(y);
+                    buf.writeInt(z);
+                });
     }
 
     /** Syncs the player's current vehicle before sending an open-screen packet, since 1.21.1 batches passenger updates until tick end. */
@@ -136,7 +142,11 @@ public final class GuiBridge {
     public static void openManual(ServerPlayer sp, int currentWindowId, Container container) {
         if (container == null || menuType == null || sp instanceof net.minecraftforge.common.util.FakePlayer) return;
         if (container.mcc$menu instanceof LegacyMenu m && sp.containerMenu == m) return;
-        if (container instanceof legacyconnector.v1_7_10.net.minecraft.inventory.ContainerPlayer) return; // "close": the player's own container
+        if (container instanceof legacyconnector.v1_7_10.net.minecraft.inventory.ContainerPlayer) {
+            // "close": the player's own container again (the mod closed the other one itself), so the inventory takes clicks
+            sp.containerMenu = sp.inventoryMenu;
+            return;
+        }
         int id = container.windowId != 0 ? container.windowId : currentWindowId > 0 && currentWindowId <= 100 ? currentWindowId : sp.containerMenu.containerId % 100 + 1;
         if (sp.containerMenu != sp.inventoryMenu) sp.closeContainer();
         LegacyMenu menu = new LegacyMenu(menuType, id, sp.getInventory(), container, null);
@@ -146,7 +156,12 @@ public final class GuiBridge {
         buf.readBytes(data);
         PacketDistributor.sendToPlayer(sp, new LegacyPayload(FAMILY, "manual", 0, data));
         sp.containerMenu = menu;
-        sp.initMenu(menu);
+        menu.mcc$setOpening(true);
+        try {
+            sp.initMenu(menu);
+        } finally {
+            menu.mcc$setOpening(false);
+        }
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.player.PlayerContainerEvent.Open(sp, menu));
     }
 
@@ -173,6 +188,16 @@ public final class GuiBridge {
     }
 
     static void receive(LegacyPayload payload, IPayloadContext context) {
+        if ("resync".equals(payload.channel())) {
+            // the client took a manually opened menu after its first contents had arrived: send them again
+            if (context.flow().isServerbound() && context.player() instanceof ServerPlayer sp && payload.data().length >= 4) {
+                int id = org.kylebeep.legacyconnector.core.network.LegacyBuffers.wrap(payload.data()).readInt();
+                context.enqueueWork(() -> {
+                    if (sp.containerMenu instanceof LegacyMenu menu && menu.containerId == id) menu.sendAllDataToRemote();
+                });
+            }
+            return;
+        }
         if (!FMLEnvironment.dist.isClient() || context.flow() != net.minecraft.network.protocol.PacketFlow.CLIENTBOUND) return;
         ByteBuf buf = org.kylebeep.legacyconnector.core.network.LegacyBuffers.wrap(payload.data());
         context.enqueueWork(() -> {
@@ -201,6 +226,7 @@ public final class GuiBridge {
     /** Client-only half, in its own class so dedicated servers never load client classes. */
     static final class Client {
         static LegacyMenu createMenu(int windowId, Inventory inv, String modId, int id, int x, int y, int z) {
+            if (modId.equals(org.kylebeep.legacyconnector.v1_6_4.bridge.SingleWorldGuis.STAGED)) return org.kylebeep.legacyconnector.v1_6_4.bridge.SingleWorldGuis.clientMenu(windowId, inv, id);
             return org.kylebeep.legacyconnector.v1_7_10.client.ClientGui.createMenu(menuType, handlerFor(modId), windowId, inv, id, x, y, z);
         }
 

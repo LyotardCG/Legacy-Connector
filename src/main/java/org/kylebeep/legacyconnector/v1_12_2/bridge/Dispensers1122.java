@@ -101,16 +101,26 @@ public final class Dispensers1122 {
         return true;
     }
 
-    /** A modern dispenser behaviour as a legacy one: runs on the real dispenser at the source's position. */
-    public static final class ModernBehavior implements IBehaviorDispenseItem {
+    /**
+     * A modern dispenser behaviour as a legacy one: runs on the real dispenser at the source's position. A {@code BehaviorDefaultDispenseItem}, as all but the
+     * two potions' of those 1.12.2 registered were (Bootstrap): mods may cast to it.
+     */
+    public static final class ModernBehavior extends BehaviorDefaultDispenseItem {
         final DispenseItemBehavior modern;
 
         ModernBehavior(DispenseItemBehavior modern) {
             this.modern = modern;
         }
 
+        // the modern behaviour makes its own sound and particles
         @Override
-        public ItemStack dispense(IBlockSource source, ItemStack stack) {
+        protected void playDispenseSound(IBlockSource source) {}
+
+        @Override
+        protected void spawnDispenseParticles(IBlockSource source, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing facing) {}
+
+        @Override
+        protected ItemStack dispenseStack(IBlockSource source, ItemStack stack) {
             BlockSource modernSource = modernSource(source);
             if (modernSource == null || stack == null || stack.isEmpty()) return stack;
             try {

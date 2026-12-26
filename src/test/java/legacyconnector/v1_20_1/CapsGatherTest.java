@@ -97,4 +97,22 @@ class CapsGatherTest {
         assertNotNull(d);
         assertTrue(d.getCapability(ForgeCapabilities.ENERGY, null).isPresent());
     }
+
+    /** Forge typed the event with the class that held the capabilities: a handler comparing the type with {@code Entity} (1.14 mods do) attaches to players. */
+    @Test
+    void theEventIsForForgesBaseClass() throws ReflectiveOperationException {
+        java.lang.reflect.Field f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        f.setAccessible(true);
+        sun.misc.Unsafe unsafe = (sun.misc.Unsafe) f.get(null);
+        assertSame(net.minecraft.world.entity.Entity.class, Caps1201.baseClass(unsafe.allocateInstance(net.minecraft.server.level.ServerPlayer.class)));
+        assertSame(net.minecraft.world.level.block.entity.BlockEntity.class, Caps1201.baseClass(unsafe.allocateInstance(net.minecraft.world.level.block.entity.ChestBlockEntity.class)));
+        assertSame(net.minecraft.world.level.Level.class, Caps1201.baseClass(unsafe.allocateInstance(net.minecraft.server.level.ServerLevel.class)));
+
+        Class<?>[] type = new Class<?>[1];
+        NeoForge.EVENT_BUS.addListener((AttachCapabilitiesEvent<?> event) -> {
+            if (event.getObject() instanceof net.minecraft.world.entity.Entity) type[0] = event.getGenericType();
+        });
+        Caps1201.attach(unsafe.allocateInstance(net.minecraft.server.level.ServerPlayer.class));
+        assertSame(net.minecraft.world.entity.Entity.class, type[0]);
+    }
 }

@@ -20,4 +20,13 @@ class CuriosEmptyInventoryTest {
         assertNull(empty.getWearer());
         // getEquippedCurios answers an ItemStackHandler of no slots; ItemStack needs the game's bootstrap, so it is not asked here
     }
+
+    @Test
+    void aTooltipListTakesMoreLinesAndLeavesTheOriginalAlone() {
+        java.util.List<String> fixed = java.util.List.of("a");
+        @SuppressWarnings("unchecked") java.util.List<Object> lines = (java.util.List<Object>) CuriosCompat.mutable(fixed);
+        lines.add("b");
+        assertEquals(java.util.List.of("a", "b"), lines);
+        assertEquals(java.util.List.of("a"), fixed);
+    }
 }

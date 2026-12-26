@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Development check for the coremod hook mixins of 1.7.10 (the counterpart of {@code CoremodMixinCheck1122}): the hook mixins inject with
@@ -110,7 +111,7 @@ public final class CoremodMixinCheck1710 {
             List<String> names = new ArrayList<>(List.of(parts[1].split(",")));
             try {
                 Class<?> target = Class.forName(parts[0], false, CoremodMixinCheck1710.class.getClassLoader());
-                for (var method : target.getDeclaredMethods()) names.removeIf(n -> method.getName().contains(n)); // Mixin may prefix a handler ("handler$...$name")
+                for (var method : Declared.methods(target)) names.removeIf(n -> method.getName().contains(n)); // Mixin may prefix a handler ("handler$...$name")
             } catch (ClassNotFoundException | LinkageError e) {
                 names.add("(class not loadable: " + e.getClass().getSimpleName() + ")");
             }

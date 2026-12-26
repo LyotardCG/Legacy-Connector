@@ -15,6 +15,17 @@ public final class AL {
         }
     }
 
+    /** The context the game created (null without one). */
+    public static ALCcontext getContext() {
+        return isCreated() ? ALC10.alcGetCurrentContext() : null;
+    }
+
+    /** The device the game opened (null without one). */
+    public static ALCdevice getDevice() {
+        ALCcontext context = getContext();
+        return context == null ? null : ALC10.alcGetContextsDevice(context);
+    }
+
     public static void create() {
         // the game owns the context
     }

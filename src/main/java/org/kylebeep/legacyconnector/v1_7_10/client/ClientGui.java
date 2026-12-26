@@ -1,5 +1,6 @@
 package org.kylebeep.legacyconnector.v1_7_10.client;
 
+import io.netty.buffer.ByteBuf;
 import java.lang.reflect.Method;
 import legacyconnector.v1_7_10.cpw.mods.fml.common.network.IGuiHandler;
 import legacyconnector.v1_7_10.net.minecraft.client.gui.GuiScreen;
@@ -72,16 +73,19 @@ public final class ClientGui {
 
     public static void display(GuiScreen screen) {
         Minecraft mc = Minecraft.getInstance();
+        if (org.kylebeep.legacyconnector.v1_6_4.bridge.SingleWorldGuis.takes(screen)) return;
+        if (!mc.isSameThread()) {
+            // legacy code on the integrated server's thread (an item callback of a 1.2.5 mod): screens belong to the client's
+            mc.execute(() -> display(screen));
+            return;
+        }
         if (screen == null) {
             mc.setScreen(null);
             return;
         }
-        if (screen instanceof ModernViews1710.View view) {
-            mc.setScreen(view.modern());
-            return;
-        }
-        if (screen instanceof LegacyConfigScreens.ModernParent parent) {
-            mc.setScreen(parent.modern());
+        net.minecraft.client.gui.screens.Screen modern = ModernViews1710.modernOf(screen);
+        if (modern != null) {
+            mc.setScreen(modern);
             return;
         }
         net.minecraft.client.gui.screens.Screen vanilla = vanillaEquivalent(mc, screen);
@@ -91,8 +95,15 @@ public final class ClientGui {
             // GuiContainer draws just the buttons. The container keeps its own window id, as in 1.7.10.
             var inv = mc.player.getInventory();
             var menu = new LegacyMenu(GuiBridge.menuType(), gc.inventorySlots.windowId, inv, gc.inventorySlots, gc);
-            menu.mcc$setDetached(true);
+            boolean open = assigned != null && mc.player.containerMenu == assigned && assigned.legacy() == gc.inventorySlots;
+            menu.mcc$setDetached(!open);
+            if (open) {
+                // the mod made it the open container before it showed the screen
+                assigned = menu;
+                mc.player.containerMenu = menu;
+            }
             mc.setScreen(new LegacyContainerScreen(menu, inv, net.minecraft.network.chat.Component.empty()));
+            tickManual();
             return;
         }
         if (vanilla != null && vanilla == mc.screen) return; // the screen was opened while it was built (the connect screen)
@@ -132,6 +143,8 @@ public final class ClientGui {
                     ? new net.minecraft.client.gui.screens.ChatScreen(chat.mcc$defaultText()) : null;
             case "GuiScreenAddServer" -> screen instanceof legacyconnector.v1_7_10.net.minecraft.client.gui.GuiScreenAddServer add
                     ? add.mcc$modern(parent) : null;
+            // 1.6.4's list of Realms, before 1.7 moved it behind RealmsBridge
+            case "GuiScreenOnlineServers" -> new com.mojang.realmsclient.RealmsMainScreen(parent);
             case "GuiGameOver" -> new net.minecraft.client.gui.screens.DeathScreen(null, mc.level != null && mc.level.getLevelData().isHardcore());
             case "GuiShareToLan" -> new net.minecraft.client.gui.screens.ShareToLanScreen(parent);
             case "GuiSleepMP" -> mc.player == null || !mc.player.isSleeping() ? null : new net.minecraft.client.gui.screens.InBedChatScreen();
@@ -153,13 +166,30 @@ public final class ClientGui {
         if (!(screen instanceof legacyconnector.v1_7_10.net.minecraft.client.gui.MccParented parented)) return mc.screen;
         GuiScreen given = parented.mcc$parent();
         if (given == null) return null;
-        if (given instanceof ModernViews1710.View view) return view.modern();
-        if (given instanceof LegacyConfigScreens.ModernParent modern) return modern.modern();
+        net.minecraft.client.gui.screens.Screen modern = ModernViews1710.modernOf(given);
+        if (modern != null) return modern;
         if (mc.screen instanceof LegacyScreen open && open.legacy() == given) return mc.screen;
         // a container needs its menu to be shown again, which is gone once another screen opened
         if (given instanceof GuiContainer) return mc.screen;
         net.minecraft.client.gui.screens.Screen vanilla = vanillaEquivalent(mc, given);
         return vanilla != null ? vanilla : new LegacyScreen(given);
+    }
+
+    /** The modern screen for one a mod's GuiOpenEvent handler put in the place of {@code meant}, which is about to open. */
+    static net.minecraft.client.gui.screens.Screen inPlaceOf(net.minecraft.client.gui.screens.Screen meant, GuiScreen screen) {
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.client.gui.screens.Screen modern = ModernViews1710.modernOf(screen);
+        if (modern == null) modern = vanillaEquivalent(mc, screen);
+        if (modern != null) return modern;
+        if (!(screen instanceof GuiContainer gc) || gc.inventorySlots == null || mc.player == null) return new LegacyScreen(screen);
+        // 1.7.10: GuiContainer.initGui makes its container the player's open one, and that gets the window id of the screen it stands in for
+        int id = meant instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> s
+                && !(meant instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen) ? s.getMenu().containerId : gc.inventorySlots.windowId;
+        var inv = mc.player.getInventory();
+        LegacyMenu menu = new LegacyMenu(GuiBridge.menuType(), id, inv, gc.inventorySlots, gc);
+        assigned = null;
+        mc.player.containerMenu = menu;
+        return new LegacyContainerScreen(menu, inv, net.minecraft.network.chat.Component.empty());
     }
 
     /** The container of a container screen the client opened by itself and no server menu has claimed, or null. */
@@ -175,15 +205,111 @@ public final class ClientGui {
      * server's slot data, progress bars, clicks and closing find it.
      */
     public static void manualOpen(int windowId) {
+        MANUAL.opened(windowId, MANUAL_HOST);
+    }
+
+    /**
+     * A manually opened container waiting for the client's half: the server announces it when the mod assigns it, which can be before the mod sends the
+     * packet that makes the client build its screen or container.
+     */
+    private static final org.kylebeep.legacyconnector.core.client.ManualOpenWait MANUAL = new org.kylebeep.legacyconnector.core.client.ManualOpenWait();
+
+    private static final org.kylebeep.legacyconnector.core.client.ManualOpenWait.Host MANUAL_HOST = new org.kylebeep.legacyconnector.core.client.ManualOpenWait.Host() {
+        @Override
+        public boolean adopt(int windowId) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null) return false;
+            if (mc.screen instanceof LegacyContainerScreen cs && cs.getMenu().mcc$detached() && cs.getMenu().mcc$setWindowId(windowId)) {
+                cs.getMenu().mcc$setDetached(false);
+                mc.player.containerMenu = cs.getMenu();
+                replayBars(cs.getMenu(), windowId);
+                return true;
+            }
+            if (assigned == null || mc.player.containerMenu != assigned || !assigned.mcc$setWindowId(windowId)) return false;
+            replayBars(assigned, windowId);
+            return true;
+        }
+
+        @Override
+        public void resync(int windowId) {
+            ByteBuf buf = org.kylebeep.legacyconnector.core.network.LegacyBuffers.buffer().writeInt(windowId);
+            byte[] data = new byte[buf.readableBytes()];
+            buf.readBytes(data);
+            net.minecraftforge.network.PacketDistributor.sendToServer(new org.kylebeep.legacyconnector.core.network.LegacyPayload("1.7.10-gui", "resync", 0, data));
+        }
+
+        @Override
+        public void close(int windowId) {
+            // nothing took the menu (the mod's packet failed): tell the server so that its menu does not swallow the inventory clicks
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.getConnection() != null) mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundContainerClosePacket(windowId));
+        }
+    };
+
+    /** Each client tick, and when a container screen or an assigned container appears. */
+    public static void tickManual() {
+        var player = Minecraft.getInstance().player;
+        if (assigned != null && (player == null || player.containerMenu != assigned)) assigned = null; // closed, or another menu opened
+        MANUAL.tick(MANUAL_HOST);
+    }
+
+    /**
+     * The container a mod made the client player's open one by hand ({@code player.openContainer = container}, a plain field in 1.7.10): a screen of the
+     * mod's own that is no GuiContainer has nothing else that names it. Null when none is.
+     */
+    private static LegacyMenu assigned;
+
+    /**
+     * {@code player.openContainer = container} on the client ({@code container} null: back to the player's own). It becomes the player's open menu, so
+     * the mod reads it back with its window id, which its messages to the server carry; the server's id for it (see {@link #manualOpen}) is taken when
+     * it comes or when it came first.
+     */
+    public static void assignContainer(net.minecraft.world.entity.player.Player player, Container container) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && mc.screen instanceof LegacyContainerScreen cs && cs.getMenu().mcc$detached() && cs.getMenu().mcc$setWindowId(windowId)) {
-            cs.getMenu().mcc$setDetached(false);
-            mc.player.containerMenu = cs.getMenu();
-            replayBars(cs.getMenu(), windowId);
+        if (player == null || player != mc.player || GuiBridge.menuType() == null) return;
+        if (container == null) {
+            if (assigned != null && player.containerMenu == assigned) player.containerMenu = player.inventoryMenu;
+            assigned = null;
             return;
         }
-        // no screen to take the menu (the mod's packet failed): tell the server so that its menu does not swallow the inventory clicks
-        if (mc.getConnection() != null) mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundContainerClosePacket(windowId));
+        if (player.containerMenu instanceof LegacyMenu open && open.legacy() == container) return;
+        if (mc.screen instanceof LegacyContainerScreen cs && cs.getMenu().legacy() == container) return; // its menu takes the server's id
+        // id 0 is the inventory's: a container only the client knows must not take the inventory's slot updates
+        int id = container.windowId;
+        LegacyMenu menu = new LegacyMenu(GuiBridge.menuType(), id == 0 ? CLIENT_ONLY : id, player.getInventory(), container, null);
+        container.windowId = id;
+        assigned = menu;
+        player.containerMenu = menu;
+        tickManual();
+    }
+
+    private static final int CLIENT_ONLY = -3;
+
+    /**
+     * Another container screen opens ({@code next}): the player's inventory clicks go to its own menu again, and the server closes the mod's container that
+     * was open (by hand and its screen closed without {@code closeScreen}, or its screen gives way to the inventory: {@code LeftWindow}).
+     */
+    static void leaveAssigned(net.minecraft.client.gui.screens.Screen next) {
+        if (!org.kylebeep.legacyconnector.core.client.LeftWindow.showsInventory(next)) return;
+        assigned = null;
+        if (Minecraft.getInstance().player.containerMenu instanceof LegacyMenu left) org.kylebeep.legacyconnector.core.client.LeftWindow.leave(left);
+    }
+
+    /** The game's screen now. */
+    static Object open() {
+        return Minecraft.getInstance().screen;
+    }
+
+    /** A click on the player's open window, sent to the server as the game's own screens send them. */
+    public static void clickOpenMenu(int windowId, int slotId, int button, net.minecraft.world.inventory.ClickType type) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.gameMode != null && mc.player != null) mc.gameMode.handleInventoryMouseClick(windowId, slotId, button, type, mc.player);
+    }
+
+    /** The title of the window that shows {@code menu}, or null. */
+    public static String titleOf(net.minecraft.world.inventory.AbstractContainerMenu menu) {
+        return Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> s && s.getMenu() == menu
+                ? s.getTitle().getString() : null;
     }
 
     public static GuiScreen currentLegacyScreen() {

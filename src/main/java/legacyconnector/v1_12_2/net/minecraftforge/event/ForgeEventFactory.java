@@ -29,14 +29,59 @@ public class ForgeEventFactory {
                 new legacyconnector.v1_12_2.net.minecraftforge.event.world.BlockEvent.PortalSpawnEvent(world, pos, world.getBlockState(pos), size));
     }
 
-    /** Forge: posts AttachCapabilitiesEvent for a world and wraps what handlers attached (null when none attached anything). */
+    /** Forge: posts AttachCapabilitiesEvent for a world and wraps what handlers attached (null when none attached anything and there is no parent). */
     public static legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.CapabilityDispatcher gatherCapabilities(World world,
             legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider parent) {
         var bus = legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
         var event = new AttachCapabilitiesEvent.World(world);
         bus.post(event);
-        return event.getCapabilities().isEmpty() ? null
+        return event.getCapabilities().isEmpty() && parent == null ? null
                 : new legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.CapabilityDispatcher(event.getCapabilities(), parent);
+    }
+
+    /** 1.8, for a tile entity: what handlers attach to it, null when nothing. */
+    public static legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.CapabilityDispatcher gatherCapabilities(legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity tile) {
+        var event = new AttachCapabilitiesEvent.TileEntity(tile);
+        legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
+        return event.getCapabilities().isEmpty() ? null : new legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.CapabilityDispatcher(event.getCapabilities(), null);
+    }
+
+    /** 1.8, without the clicked point. */
+    public static legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerInteractEvent onPlayerInteract(EntityPlayer player, legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerInteractEvent.Action action, World world,
+            BlockPos pos, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing face) {
+        return onPlayerInteract(player, action, world, pos, face, null);
+    }
+
+    /**
+     * 1.8: asks the other mods about a click. A click on a block is the modern event of that kind (its handlers and the legacy ones both answer), a click
+     * at nothing the one for using the held item.
+     */
+    public static legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerInteractEvent onPlayerInteract(EntityPlayer player, legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerInteractEvent.Action action, World world,
+            BlockPos pos, legacyconnector.v1_12_2.net.minecraft.util.EnumFacing face, legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d localPos) {
+        if (action == legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK) {
+            var event = legacyconnector.v1_12_2.net.minecraftforge.common.ForgeHooks.onRightClickBlock(player, EnumHand.MAIN_HAND, pos, face, localPos);
+            // the original denied it before the handlers ran: what one of them chose stays
+            if (face == null && event.getUseBlock() == legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.DEFAULT) event.setUseBlock(legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.DENY);
+            return event;
+        }
+        if (action == legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerInteractEvent.Action.LEFT_CLICK_BLOCK) {
+            var event = legacyconnector.v1_12_2.net.minecraftforge.common.ForgeHooks.onLeftClickBlock(player, pos, face, localPos);
+            if (face == null && event.getUseBlock() == legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.DEFAULT) event.setUseBlock(legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.DENY);
+            return event;
+        }
+        var p = player == null ? null : player.mcc$player();
+        if (p == null) {
+            var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerInteractEvent(player, action, pos, face, world, localPos);
+            legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
+            return event;
+        }
+        var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickItem(player, EnumHand.MAIN_HAND);
+        var answer = net.minecraftforge.common.CommonHooks.onItemRightClick(p, net.minecraft.world.InteractionHand.MAIN_HAND);
+        if (answer != null) {
+            event.setCanceled(true);
+            event.setCancellationResult(EnumActionResult.mcc$of(answer));
+        }
+        return event;
     }
 
     private static net.minecraft.core.BlockPos pos(BlockPos p) {
@@ -164,22 +209,29 @@ public class ForgeEventFactory {
     public static int onItemPickup(legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem entityItem, EntityPlayer player) {
         var p = player(player);
         if (p == null || entityItem == null) return 0;
-        if (!(entityItem.mcc$modern() instanceof net.minecraft.world.entity.item.ItemEntity item)) {
-            // a mod's own item entity: there is no modern item entity to announce, legacy listeners are asked directly
+        var modern = entityItem.mcc$modern();
+        if (modern instanceof org.kylebeep.legacyconnector.v1_12_2.entity.Host1122 || !(modern instanceof net.minecraft.world.entity.item.ItemEntity)) {
+            // a mod's own item entity: the modern event passes hosts over (Pickups1122.ask), so the legacy listeners are asked here, after the modern ones
+            var asked = modern instanceof net.minecraft.world.entity.item.ItemEntity own ? EventHooks.fireItemPickupPre(own, p).canPickup() : net.minecraftforge.common.util.TriState.DEFAULT;
+            if (asked.isFalse()) return -1;
             var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.EntityItemPickupEvent(player, entityItem);
             if (legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event)) return -1;
-            return event.getResult() == legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.ALLOW ? 1 : 0;
+            return asked.isTrue() || event.getResult() == legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.ALLOW ? 1 : 0;
         }
-        return net.minecraftforge.event.ForgeEventFactory.onItemPickup(item, p);
+        return net.minecraftforge.event.ForgeEventFactory.onItemPickup((net.minecraft.world.entity.item.ItemEntity) modern, p);
     }
 
     /** The extra ticks a mod gives an expiring item entity (a negative number lets it despawn). */
     public static int onItemExpire(legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem entity, ItemStack item) {
         if (entity == null) return -1;
-        if (!(entity.mcc$modern() instanceof net.minecraft.world.entity.item.ItemEntity modern)) {
+        var modern = entity.mcc$modern() instanceof net.minecraft.world.entity.item.ItemEntity i ? i : null;
+        if (modern == null || entity.mcc$hosted()) {
             int life = item == null || item.isEmpty() ? 6000 : item.getItem().getEntityLifespan(item, entity.getEntityWorld());
             var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.item.ItemExpireEvent(entity, life);
-            return legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event) ? event.getExtraLife() : -1;
+            if (legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event)) return event.getExtraLife();
+            // modern listeners add ticks to an item's life; none added is "despawn" there
+            int extra = modern == null ? 0 : EventHooks.onItemExpire(modern);
+            return extra > 0 ? extra : -1;
         }
         return net.minecraftforge.event.ForgeEventFactory.onItemExpire(modern, modern.getItem());
     }
@@ -408,6 +460,21 @@ public class ForgeEventFactory {
         return event.getResult() != legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.DENY;
     }
 
+    /** Lets handlers add and remove the collision boxes {@code outList} holds; true when none are left. */
+    public static boolean gatherCollisionBoxes(World world, Entity entity, legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB aabb,
+            List<legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB> outList) {
+        mcc$bus().post(new legacyconnector.v1_12_2.net.minecraftforge.event.world.GetCollisionBoxesEvent(world, entity, aabb, outList));
+        return outList.isEmpty();
+    }
+
+    /** The level an enchantment table shows for one of its rows, after handlers had their say. */
+    public static int onEnchantmentLevelSet(World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, int enchantRow, int power, ItemStack itemStack,
+            int level) {
+        var event = new legacyconnector.v1_12_2.net.minecraftforge.event.enchanting.EnchantmentLevelSetEvent(world, pos, enchantRow, power, itemStack, level);
+        mcc$bus().post(event);
+        return event.getLevel();
+    }
+
     /** Posts the population event before ({@code pre}) or after a mod generator populates a chunk. */
     public static void onChunkPopulate(boolean pre, legacyconnector.v1_12_2.net.minecraft.world.gen.IChunkGenerator gen, World world, java.util.Random rand,
             int x, int z, boolean hasVillageGenerated) {
@@ -560,5 +627,53 @@ public class ForgeEventFactory {
     public static int onItemUseStart(EntityLivingBase entity, ItemStack item, int duration) {
         if (entity == null || !(entity.mcc$modern() instanceof net.minecraft.world.entity.LivingEntity living)) return duration;
         return net.minecraftforge.event.ForgeEventFactory.onItemUseStart(living, Stacks1122.toModern(item), duration);
+    }
+
+    /** A chat line the client is about to show: what handlers made of it, null when one cancelled it. */
+    public static legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent onClientChat(legacyconnector.v1_12_2.net.minecraft.util.text.ChatType type,
+            legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent message) {
+        var event = new legacyconnector.v1_12_2.net.minecraftforge.client.event.ClientChatReceivedEvent(type, message);
+        return legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event) ? null : event.getMessage();
+    }
+
+    /** A chat line the player is about to send: what handlers made of it, empty when one cancelled it. */
+    public static String onClientSendMessage(String message) {
+        return net.minecraftforge.client.ClientHooks.onClientSendMessage(message);
+    }
+
+    /**
+     * Asks whether a brew may happen; true when a handler cancelled it. The handlers see copies of the stacks. After a cancelled one the stand takes what they
+     * left in the event, and the brew counts as done (Post) when some place holds what it held before.
+     */
+    public static boolean onPotionAttemptBrew(legacyconnector.v1_12_2.net.minecraft.util.NonNullList<ItemStack> stacks) {
+        legacyconnector.v1_12_2.net.minecraft.util.NonNullList<ItemStack> seen = legacyconnector.v1_12_2.net.minecraft.util.NonNullList.withSize(stacks.size(), ItemStack.EMPTY);
+        for (int i = 0; i < seen.size(); i++) seen.set(i, stacks.get(i).copy());
+        if (!mcc$bus().post(new legacyconnector.v1_12_2.net.minecraftforge.event.brewing.PotionBrewEvent.Pre(seen))) return false;
+        boolean same = false;
+        for (int i = 0; i < stacks.size(); i++) {
+            same |= ItemStack.areItemStacksEqual(seen.get(i), stacks.get(i));
+            stacks.set(i, seen.get(i));
+        }
+        if (same) onPotionBrewed(stacks);
+        return true;
+    }
+
+    public static void onPotionBrewed(legacyconnector.v1_12_2.net.minecraft.util.NonNullList<ItemStack> stacks) {
+        mcc$bus().post(new legacyconnector.v1_12_2.net.minecraftforge.event.brewing.PotionBrewEvent.Post(stacks));
+    }
+
+    public static legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.ZombieEvent.SummonAidEvent fireZombieSummonAid(
+            legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityZombie zombie, World world, int x, int y, int z,
+            legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase attacker, double summonChance) {
+        var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.ZombieEvent.SummonAidEvent(zombie, world, x, y, z, attacker, summonChance);
+        legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
+        return event;
+    }
+
+    /** Posts {@code PlayerEvent.NameFormat}: the name handlers want shown for the player. */
+    public static String getPlayerDisplayName(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player, String username) {
+        var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerEvent.NameFormat(player, username);
+        legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event);
+        return event.getDisplayname();
     }
 }

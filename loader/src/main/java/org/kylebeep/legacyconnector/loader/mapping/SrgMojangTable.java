@@ -154,6 +154,10 @@ public final class SrgMojangTable {
             }
             // a 1.15.2 jar's ids are all 1.15.2's: its table wins over 1.16.5's wherever MCPConfig re-used an id (1.16.5's func_ ids are not renumbered later)
             if (chain.get(0).source().equals("1.15.2")) merged.putAll(loadVersion("1.15.2"));
+            // a 1.14.4 jar's ids are 1.14.4's: its table wins (MCPConfig 1.14.4 and 1.15.2 share most ids; the ones Mojang renamed got new ones)
+            if (chain.get(0).source().equals("1.14.4")) merged.putAll(loadVersion("1.14.4"));
+            // a 1.13.2 jar's ids are 1.13.2's: the joined table (SrgJoin1132) holds 1.14.4's names of the ids both versions have, and nothing for the rest
+            if (chain.get(0).source().equals("1.13.2")) merged.putAll(loadVersion("1.13.2"));
             return Collections.unmodifiableMap(merged);
         });
     }
@@ -174,6 +178,7 @@ public final class SrgMojangTable {
     }
 
     private static Map<String, String> loadVersion(String version) {
+        versionLoads++;
         Map<String, String> map = new HashMap<>(80_000);
         String resource = "legacyconnector/mappings/" + version + "/srg-mojang.tsv";
         try (InputStream in = SrgMojangTable.class.getClassLoader().getResourceAsStream(resource)) {
@@ -230,23 +235,43 @@ public final class SrgMojangTable {
         return result;
     }
 
+    private static final Map<String, java.util.Set<String>> IDS = new HashMap<>();
+    /** How often an older version's table was read from the jar (tests: a question per id must not read it again). */
+    private static int versionLoads;
+
+    public static synchronized int versionLoads() {
+        return versionLoads;
+    }
+
+    /** Every SRG id of {@code version}'s table (built in), read once and kept until {@link #releaseCaches}; empty when the build has no such table. */
+    public static synchronized java.util.Set<String> ids(String version) {
+        if (version.equals("1.20.1")) return load().keySet();
+        return IDS.computeIfAbsent(version, v -> java.util.Set.copyOf(loadVersion(v).keySet()));
+    }
+
     /** True when {@code version}'s table (built in) names the SRG id. */
-    public static synchronized boolean has(String version, String id) {
-        return loadVersion(version).containsKey(id);
+    public static boolean has(String version, String id) {
+        return ids(version).contains(id);
     }
 
     public static synchronized void releaseCaches() {
         table = null;
         CHAINS.clear();
         ONLY_IN.clear();
+        IDS.clear();
     }
 
     /**
-     * MCPConfig 1.14.4 and 1.15.2 hand one {@code func_} id to methods Mojang's 1.14/1.15 mappings name differently in different classes (the ids of a family
-     * of overrides; {@code func_175456_n}: {@code resetAmbientSoundTime} and {@code addBehaviourGoals}). The generator of those versions sets this property
-     * ({@code srgmojang.tolerateIdConflicts}): the first name wins and the clash counts as a duplicate id; every other version still fails on a conflict.
+     * MCPConfig 1.14.4 and 1.15.2 hand one {@code func_} id to methods Mojang's 1.14/1.15 mappings name differently in different classes ({@code func_175456_n}:
+     * {@code resetAmbientSoundTime} and {@code addBehaviourGoals}). The generator of those versions sets this property ({@code srgmojang.tolerateIdConflicts}):
+     * the bare id keeps the first name, and every owner's name is also written as {@code id@owner} (see {@link #OWNER_KEY}); every other version still fails.
      */
     private static final boolean TOLERATE_ID_CONFLICTS = Boolean.getBoolean("srgmojang.tolerateIdConflicts");
+    /** Separator of an owner-keyed row of a conflicting id: {@code func_175456_n@net/minecraft/entity/MobEntity}, the MCP class that declares that method. */
+    public static final char OWNER_KEY = '@';
+
+    /** The conflicting ids of the last {@link #generateDetailed}: id, owner, name (for the build log and the wiki list). */
+    public static volatile Map<String, Map<String, String>> lastConflicts = Map.of();
 
     /** Build step: {@code <joined.tsrg> <client.txt> <out.tsv> [coverage.properties]}. */
     public static void main(String[] args) throws IOException {
@@ -260,6 +285,12 @@ public final class SrgMojangTable {
         try (PrintWriter writer = new PrintWriter(Files.newBufferedWriter(output, StandardCharsets.UTF_8))) {
             result.table().forEach((key, value) -> writer.println(key + "\t" + value));
             if (writer.checkError()) throw new IOException("Could not write generated mapping table: " + output);
+        }
+        if (!lastConflicts.isEmpty()) { // the ids that name different methods per class: id TAB owner TAB name (wiki list; not packed)
+            Path list = output.resolveSibling(output.getFileName() + ".conflicts.tsv");
+            try (PrintWriter writer = new PrintWriter(Files.newBufferedWriter(list, StandardCharsets.UTF_8))) {
+                lastConflicts.forEach((id, owners) -> owners.forEach((owner, name) -> writer.println(id + "\t" + owner + "\t" + name)));
+            }
         }
         Coverage coverage = result.coverage();
         if (args.length == 5 && !result.classRenames().isEmpty()) { // EXPERIMENTAL 1.16.5 scoping: class rows (MCP -> Mojang) in the tsv format of the forward tables
@@ -300,6 +331,14 @@ public final class SrgMojangTable {
     }
 
     public static GenerationResult generateDetailed(Path tsrg, Path mojang) throws IOException {
+        return generateDetailed(tsrg, mojang, TOLERATE_ID_CONFLICTS);
+    }
+
+    /**
+     * {@code tolerateIdConflicts}: one id that names different methods keeps the first name under the bare id and adds {@code id@owner} rows for every owner
+     * (the MCP class of tsrg1 files, else the obfuscated class), instead of failing. The count is logged once.
+     */
+    public static GenerationResult generateDetailed(Path tsrg, Path mojang, boolean tolerateIdConflicts) throws IOException {
         if (tsrg == null || !Files.isRegularFile(tsrg)) {
             throw new IOException("Missing MCPConfig joined.tsrg input: " + tsrg);
         }
@@ -382,6 +421,8 @@ public final class SrgMojangTable {
         int matchedMethods = 0;
         int matchedFields = 0;
         int duplicateSrgIds = 0;
+        Map<String, String> firstOwner = new HashMap<>();                    // id -> owner of the name the bare id kept
+        Map<String, Map<String, String>> conflicts = new TreeMap<>();        // id -> owner -> name, for ids with more than one name
         String obfuscatedClass = null;
         String firstLine;
         try (BufferedReader head = Files.newBufferedReader(tsrg, StandardCharsets.UTF_8)) { firstLine = head.readLine(); }
@@ -431,11 +472,18 @@ public final class SrgMojangTable {
                 }
 
                 if (readableName == null) continue;
+                String owner = classNames.getOrDefault(obfuscatedClass, obfuscatedClass);
                 String previous = output.putIfAbsent(srg, readableName);
+                if (previous == null) firstOwner.put(srg, owner);
                 if (previous != null) {
-                    if (!previous.equals(readableName) && !TOLERATE_ID_CONFLICTS) {
-                        throw new IOException("Conflicting SRG id mappings at " + tsrg + ":" + lineNumber
-                                + " for " + srg + ": " + previous + " vs " + readableName);
+                    if (!previous.equals(readableName)) {
+                        if (!tolerateIdConflicts) {
+                            throw new IOException("Conflicting SRG id mappings at " + tsrg + ":" + lineNumber
+                                    + " for " + srg + ": " + previous + " vs " + readableName);
+                        }
+                        Map<String, String> byOwner = conflicts.computeIfAbsent(srg, k -> new TreeMap<>());
+                        byOwner.putIfAbsent(firstOwner.get(srg), previous);
+                        byOwner.putIfAbsent(owner, readableName);
                     }
                     duplicateSrgIds++;
                 }
@@ -450,6 +498,14 @@ public final class SrgMojangTable {
         if (output.isEmpty()) {
             throw new IOException("No SRG -> Mojang member mappings matched between " + tsrg + " and " + mojang);
         }
+        if (!conflicts.isEmpty()) {
+            for (Map.Entry<String, Map<String, String>> c : conflicts.entrySet()) {
+                for (Map.Entry<String, String> o : c.getValue().entrySet()) output.put(c.getKey() + OWNER_KEY + o.getKey(), o.getValue());
+            }
+            System.err.println("SrgMojangTable: " + conflicts.size() + " SRG ids name different methods in different classes (" + tsrg.getFileName()
+                    + "): the bare id keeps the first name, id" + OWNER_KEY + "owner rows carry each owner's");
+        }
+        lastConflicts = conflicts;
         Coverage coverage = new Coverage(
                 mojangClassRows, mojangMethodRows, mojangFieldRows,
                 joinedClassRows, joinedMethodRows, joinedFieldRows,

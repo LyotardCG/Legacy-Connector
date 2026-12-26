@@ -39,10 +39,16 @@ configurations {
     mcpconfig1171
     mcpconfig1165
     intermediary1201
+    intermediary1192
+    intermediary1182
+    intermediary1165
     intermediary1211
     betaIntermediary
     betaBiny
     // Minecraft 1.2.5 / 1.4.7 names (Ornithe Calamus + Feather, CC0), resolved only by the opt-in :loader:genMappings125
+    // Minecraft 1.4.5 and 1.5.1 (joined.srg of the Forge source zips), resolved only by genNeighbourMappings*
+    forge145
+    forge151
     mc125CalamusClient
     mc125FeatherClient
     mc125CalamusServer
@@ -85,6 +91,9 @@ dependencies {
     forge152 "net.minecraftforge:forge:${forge_1_5_2}:src@zip"
     // 1.4.7: the MCP 6.x names of Forge 6.6.2.534 (fml/conf of the source zip)
     forge147 "net.minecraftforge:forge:${forge_1_4_7}:src@zip"
+    // releases next to 1.4.7 and 1.5.2: only fml/conf/joined.srg is read
+    forge145 "net.minecraftforge:forge:1.4.5-6.4.2.448:src@zip"
+    forge151 "net.minecraftforge:forge:1.5.1-7.7.2.682:src@zip"
     mcp1710 "de.oceanlabs.mcp:mcp_stable:${mcp_1_7_10}@zip"
     mcp1122 "de.oceanlabs.mcp:mcp_stable:${mcp_1_12_2}@zip"
     mcp1112 "de.oceanlabs.mcp:mcp_stable:${mcp_1_11_2}@zip"
@@ -101,6 +110,10 @@ dependencies {
     // Versioned Fabric Intermediary maps provide stable candidate class/member IDs across Minecraft releases.
     // The bridge audit consumes only the Tiny mappings locally; it does not emit or package runtime mappings.
     intermediary1201("net.fabricmc:intermediary:1.20.1") { transitive = false }
+    // Fabric 1.19.2 mods (docs/wiki/Fabric-1.19.2-Estimate.md): their names, joined with Mojang's by genFabricNames1192
+    intermediary1192("net.fabricmc:intermediary:1.19.2") { transitive = false }
+    intermediary1182("net.fabricmc:intermediary:1.18.2") { transitive = false }
+    intermediary1165("net.fabricmc:intermediary:1.16.5") { transitive = false }
     intermediary1211("net.fabricmc:intermediary:1.21.1") { transitive = false }
     // Beta 1.7.3 mods use the obfuscated names: Babric intermediary (official client/server -> intermediary) chained with
     // biny (intermediary -> named), both CC0, into one table at build time (BetaMappings; never committed)
@@ -612,6 +625,74 @@ def extractFabricIntermediary1201 = tasks.register('extractFabricIntermediary120
     }
 }
 
+// Fabric 1.20.1 mods (docs/wiki/Fabric-1.20.1.md): intermediary (CC0) to Mojang names, derived at build time and packed into the loader, never committed
+def fabricNamesDir = layout.buildDirectory.dir('generated/fabric-names')
+def genFabricNames1201 = tasks.register('genFabricNames1201', JavaExec) {
+    dependsOn extractFabricIntermediary1201, fetchMojang1201, tasks.named('classes')
+    inputs.file(fabricIntermediary1201Tiny)
+    inputs.file(mojang1201)
+    outputs.dir(fabricNamesDir)
+    classpath = sourceSets.main.output
+    mainClass = 'org.kylebeep.legacyconnector.loader.fabric.FabricNameTable'
+    argumentProviders.add({
+        [fabricIntermediary1201Tiny.get().asFile.absolutePath, mojang1201.get().asFile.absolutePath,
+         fabricNamesDir.get().file('legacyconnector/mappings/fabric-1.20.1/intermediary-mojang.tsv').asFile.absolutePath]
+    } as CommandLineArgumentProvider)
+}
+tasks.named('jar') { dependsOn genFabricNames1201; from(fabricNamesDir) }
+sourceSets.main.runtimeClasspath += files(fabricNamesDir).builtBy(genFabricNames1201)
+// The same table for Fabric 1.19.2 mods (docs/wiki/Fabric-1.19.2-Estimate.md); a folder of its own, two tasks may not share one
+def fabricNamesDir1192 = layout.buildDirectory.dir('generated/fabric-names-1192')
+def mojangClient1192 = layout.buildDirectory.file('mojang-mappings/1.19.2-client.txt')
+def genFabricNames1192 = tasks.register('genFabricNames1192', JavaExec) {
+    dependsOn 'verifySrgMojangInputs1192', tasks.named('classes')
+    inputs.files(configurations.intermediary1192)
+    inputs.file(mojangClient1192)
+    outputs.dir(fabricNamesDir1192)
+    classpath = sourceSets.main.output
+    mainClass = 'org.kylebeep.legacyconnector.loader.fabric.FabricNameTable'
+    argumentProviders.add({
+        [configurations.intermediary1192.singleFile.absolutePath, mojangClient1192.get().asFile.absolutePath,
+         fabricNamesDir1192.get().file('legacyconnector/mappings/fabric-1.19.2/intermediary-mojang.tsv').asFile.absolutePath]
+    } as CommandLineArgumentProvider)
+}
+tasks.named('jar') { dependsOn genFabricNames1192; from(fabricNamesDir1192) }
+sourceSets.main.runtimeClasspath += files(fabricNamesDir1192).builtBy(genFabricNames1192)
+// The same table for Fabric 1.18.2 mods (docs/wiki/Fabric-1.18.2.md)
+def fabricNamesDir1182 = layout.buildDirectory.dir('generated/fabric-names-1182')
+def mojangClient1182 = layout.buildDirectory.file('mojang-mappings/1.18.2-client.txt')
+def genFabricNames1182 = tasks.register('genFabricNames1182', JavaExec) {
+    dependsOn 'verifySrgMojangInputs1182', tasks.named('classes')
+    inputs.files(configurations.intermediary1182)
+    inputs.file(mojangClient1182)
+    outputs.dir(fabricNamesDir1182)
+    classpath = sourceSets.main.output
+    mainClass = 'org.kylebeep.legacyconnector.loader.fabric.FabricNameTable'
+    argumentProviders.add({
+        [configurations.intermediary1182.singleFile.absolutePath, mojangClient1182.get().asFile.absolutePath,
+         fabricNamesDir1182.get().file('legacyconnector/mappings/fabric-1.18.2/intermediary-mojang.tsv').asFile.absolutePath]
+    } as CommandLineArgumentProvider)
+}
+tasks.named('jar') { dependsOn genFabricNames1182; from(fabricNamesDir1182) }
+sourceSets.main.runtimeClasspath += files(fabricNamesDir1182).builtBy(genFabricNames1182)
+// The same table for Fabric 1.16.5 mods (docs/wiki/Fabric-1.16.5.md)
+def fabricNamesDir1165 = layout.buildDirectory.dir('generated/fabric-names-1165')
+def mojangClient1165 = layout.buildDirectory.file('mojang-mappings/1.16.5-client.txt')
+def genFabricNames1165 = tasks.register('genFabricNames1165', JavaExec) {
+    dependsOn 'verifySrgMojangInputs1165', tasks.named('classes')
+    inputs.files(configurations.intermediary1165)
+    inputs.file(mojangClient1165)
+    outputs.dir(fabricNamesDir1165)
+    classpath = sourceSets.main.output
+    mainClass = 'org.kylebeep.legacyconnector.loader.fabric.FabricNameTable'
+    argumentProviders.add({
+        [configurations.intermediary1165.singleFile.absolutePath, mojangClient1165.get().asFile.absolutePath,
+         fabricNamesDir1165.get().file('legacyconnector/mappings/fabric-1.16.5/intermediary-mojang.tsv').asFile.absolutePath]
+    } as CommandLineArgumentProvider)
+}
+tasks.named('jar') { dependsOn genFabricNames1165; from(fabricNamesDir1165) }
+sourceSets.main.runtimeClasspath += files(fabricNamesDir1165).builtBy(genFabricNames1165)
+
 def extractFabricIntermediary1211 = tasks.register('extractFabricIntermediary1211') {
     inputs.files(configurations.intermediary1211)
     outputs.file(fabricIntermediary1211Tiny)
@@ -979,12 +1060,104 @@ tasks.register('genMappings125', JavaExec) {
         if (mc125Lenient && !table.isFile() && !rootProject.ext.mc125Warned) mc125Warn('the join did not produce a table')
     }
 }
+
+// Minecraft 1.1 and 1.0.0 (docs/wiki/Legacy-1.0-1.1-Estimate.md): the same join as genMappings125 with another first input, one table each
+// (legacyconnector/mappings/<version>/notch-to-147.tsv). Same flags as 1.2.5: -Pmappings125 (strict) or bundleJar (lenient) puts them into the jar.
+// 1.0's server side is 1.0.1: the server was re-released as 1.0.1 with another obfuscation right after 1.0.0 (the client stayed 1.0.0), and server builds of 1.0 mods use its names.
+def mcEarly = [
+        '11': [version: '1.1', inputs: [
+                mc11CalamusClient: '7ec45487e881d4a97997e1bef51ac75184136a679c01a046a61999066226379c',
+                mc11FeatherClient: '2c9131b7e7e8574d982d0c583c586bf4c9ab3f919371e86e2aaab2408f7431e7',
+                mc11CalamusServer: 'a7429b786d5eab90b9e8ccb2424e1384843c7300203a8888c4eca55ffa26ad6c',
+                mc11FeatherServer: 'c198b13a5818d2f81e5697f501f5882fc36af23386d299e4d56f385b2ce1761c']],
+        '10': [version: '1.0', inputs: [
+                mc10CalamusClient: 'ae711db352cb1447c675ba361a6bc31eea7fed937a6996b7ca2ef9e9c453d77b',
+                mc10FeatherClient: '0deb9bbc8927bc2dc621a995837cc6c7adabfd28a8d5736ba554cf0bd6a05301',
+                mc10CalamusServer: 'e0699cd83d7e7406be0d998be5f914cb406154b41f4e2cf97f783a36711b75c6',
+                mc10FeatherServer: '018e33b8d4ffcee1ec0085d2239bc53d60458e7a38f5a61a733f55d56179572e']]]
+mcEarly.each { key, cfg ->
+    def taskName = "genMappings${key}"
+    def outDir = layout.buildDirectory.dir("generated/mappings${key}")
+    def table = outDir.get().file("legacyconnector/mappings/${cfg.version}/notch-to-147.tsv").asFile
+    tasks.register(taskName, JavaExec) {
+        group = 'legacy'
+        description = "Joins Ornithe Calamus+Feather ${cfg.version == "1.0" ? "1.0.0" : cfg.version} (client, server; the 1.0 server is 1.0.1) with 1.4.7 into build/generated/mappings${key} (notch-to-147.tsv, join-report.txt)."
+        dependsOn tasks.named('classes')
+        classpath = sourceSets.main.output + configurations.runtimeClasspath
+        mainClass = 'org.kylebeep.legacyconnector.loader.mapping.Mc125Mappings'
+        outputs.dir(outDir)
+        ignoreExitValue = mc125Lenient
+        if (mc125Lenient) doFirst { table.delete() }
+        argumentProviders.add({
+            try {
+                def files = (cfg.inputs + [mc147Calamus: mc125Inputs.mc147Calamus, mc147Feather: mc125Inputs.mc147Feather]).collect { name, sha ->
+                    def f = configurations.getByName(name).singleFile
+                    def actual = java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString()
+                    if (actual != sha) throw new GradleException("${name}: ${f.name} has SHA-256 ${actual}, expected ${sha}")
+                    f.absolutePath
+                }
+                return ['--source', cfg.version] + files + [outDir.get().asFile.absolutePath]
+            } catch (Throwable t) {
+                if (!mc125Lenient) throw t
+                logger.warn("WARNING: the Minecraft ${cfg.version} name table is NOT in this build (${t.message ?: t.class.simpleName})")
+                return ['--source', cfg.version, '--skip', outDir.get().asFile.absolutePath]
+            }
+        } as CommandLineArgumentProvider)
+    }
+}
+// Minecraft 1.4.5 and 1.5.1, the releases next to 1.4.7 and 1.5.2: their obfuscated names to the supported release's, joined by SRG id (NeighbourMappings).
+// Same flags as 1.2.5; without the table such a jar is read with the supported release's names, as before.
+def neighbours = [
+        '145': [version: '1.4.5', base: '1.4.7', sha: '4c2b4c9d882c9bccc209ab0c0d17ade2a27ac7cecbbf8cd1580c9e6b98a079ad'],
+        '151': [version: '1.5.1', base: '1.5.2', sha: '1bab1051c21c0ec8bd937b072071beae42a2e7ba2252fd9a526ec8ff003832bc']]
+neighbours.each { key, cfg ->
+    def outDir = layout.buildDirectory.dir("generated/mappings${key}")
+    tasks.register("genNeighbourMappings${key}", JavaExec) {
+        group = 'legacy'
+        description = "Joins the names of Minecraft ${cfg.version} with ${cfg.base}'s by SRG id into build/generated/mappings${key}."
+        dependsOn tasks.named('classes')
+        classpath = sourceSets.main.output + configurations.runtimeClasspath
+        mainClass = 'org.kylebeep.legacyconnector.loader.mapping.NeighbourMappings'
+        inputs.property('sha', cfg.sha)
+        outputs.dir(outDir)
+        def input = null
+        onlyIf {
+            try {
+                def f = configurations.getByName("forge${key}").singleFile
+                def actual = java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString()
+                if (actual != cfg.sha) throw new GradleException("${f.name} has SHA-256 ${actual}, expected ${cfg.sha}")
+                input = f
+                return true
+            } catch (Throwable t) {
+                if (!mc125Lenient) throw t
+                delete outDir
+                logger.warn("WARNING: the Minecraft ${cfg.version} name table is NOT in this build (${t.message ?: t.class.simpleName})")
+                return false
+            }
+        }
+        argumentProviders.add({ [cfg.version, cfg.base, input.absolutePath, outDir.get().asFile.absolutePath] } as CommandLineArgumentProvider)
+    }
+}
 tasks.named('jar') { dependsOn genBetaMappings; from(betaMappingsDir) }
 // -Pmappings125 puts the 1.2.5 to 1.4.7 table into the loader jar (needed to host 1.2.5 jars at run time); a default build has none (1.2.5 jars are then reported as unsupported in that build)
 if (mc125Strict || mc125Lenient) {
     tasks.named('jar') {
         dependsOn tasks.named('genMappings125')
         from(layout.buildDirectory.dir('generated/mappings125')) { include 'legacyconnector/**' }
+    }
+    mcEarly.each { key, cfg ->
+        tasks.named('jar') {
+            dependsOn tasks.named("genMappings${key}")
+            from(layout.buildDirectory.dir("generated/mappings${key}")) { include 'legacyconnector/**' }
+        }
+        sourceSets.test.runtimeClasspath += files(layout.buildDirectory.dir("generated/mappings${key}")).builtBy(tasks.named("genMappings${key}"))
+        sourceSets.main.runtimeClasspath += files(layout.buildDirectory.dir("generated/mappings${key}")).builtBy(tasks.named("genMappings${key}"))
+    }
+    neighbours.each { key, cfg ->
+        def table = files(layout.buildDirectory.dir("generated/mappings${key}")).builtBy(tasks.named("genNeighbourMappings${key}"))
+        tasks.named('jar') { from(table) { include 'legacyconnector/**' } }
+        sourceSets.test.runtimeClasspath += table
+        sourceSets.main.runtimeClasspath += table
     }
     sourceSets.test.runtimeClasspath += files(layout.buildDirectory.dir('generated/mappings125')).builtBy(tasks.named('genMappings125'))
     // offline tools (checkLegacyMod, probe.py --mc 1.2.5) read the table from the classes directories, not the jar

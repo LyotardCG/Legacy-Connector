@@ -25,13 +25,14 @@ import net.minecraft.server.packs.repository.Pack;
  * (by reflection, then {@code refreshResources}), packs handed to {@code SimpleReloadableResourceManager.reloadResourcePack}
  * or to a domain's {@code FallbackResourceManager}, and repository entries a mod made active. Legacy lookups through the
  * game's resource manager find them first (the newest wins, as in 1.7.10), and {@code LegacyModPacks} serves them to the
- * modern game (textures, sounds). A mod's own jar pack is skipped: its assets are in the game already, translated.
+ * modern game (textures, sounds). The pack of a mod container is skipped: its assets are in the game already, translated, and what a custom
+ * pack class has beyond them is served by {@code LegacyModPacks}.
  */
 public final class LegacyResourcePacks {
     private LegacyResourcePacks() {}
 
     /**
-     * {@code Minecraft.defaultResourcePacks} (mods add to it by reflection). Kept here so lookups made before the client
+     * {@code Minecraft.defaultResourcePacks}, which is also FML's {@code resourcePackList} (mods add to it by reflection). Kept here so lookups made before the client
      * exists (or on a server) do not have to load the legacy Minecraft class.
      */
     public static final List DEFAULT_PACKS = java.util.Collections.synchronizedList(new ArrayList());
@@ -43,11 +44,60 @@ public final class LegacyResourcePacks {
         if (pack != null && !ADDED.contains(pack)) ADDED.add(pack);
     }
 
+    /** The packs FML made for mod containers: listed among the default packs for mods that look there, but not packs a mod added. */
+    private static final Set<Object> CONTAINERS = java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+
+    /** Marks the pack of a mod container. */
+    public static void container(Object pack) {
+        CONTAINERS.add(pack);
+    }
+
+    /** What coremod hooks in {@code Minecraft.refreshResources} added at the last resource load: behind the default packs, and behind the player's. */
+    private static volatile List<IResourcePack> hooked = List.of();
+    private static volatile List<IResourcePack> forced = List.of();
+
+    /** Asks the hooks again, as each {@code refreshResources} did (a resource load starts). */
+    public static void askHooks() {
+        hooked = added(org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesClient.RESOURCE_PACKS);
+        forced = added(org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesClient.RESOURCE_PACKS_FORCED);
+    }
+
+    private static List<IResourcePack> added(org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Site site) {
+        if (!site.listed() || !site.active()) return List.of();
+        ArrayList<Object> list = new ArrayList<>(java.util.Arrays.asList(DEFAULT_PACKS.toArray()));
+        Set<Object> before = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        before.addAll(list);
+        try {
+            site.fire(list);
+        } catch (RuntimeException | LinkageError e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/ModPacks").warn("A hook that adds resource packs failed", e);
+        }
+        List<IResourcePack> out = new ArrayList<>();
+        for (Object o : list) if (!before.contains(o)) add(out, o);
+        return List.copyOf(out);
+    }
+
+    /** The packs hooks put behind the player's, lowest priority first. */
+    public static List<IResourcePack> forced() {
+        return forced;
+    }
+
     /** Every pack mods added, lowest priority first. */
     public static List<IResourcePack> injected() {
+        List<IResourcePack> out = behindPlayers();
+        for (IResourcePack p : forced) {
+            out.remove(p);
+            out.add(p);
+        }
+        return out;
+    }
+
+    /** The added packs that lie below the player's, lowest priority first. */
+    public static List<IResourcePack> behindPlayers() {
         List<IResourcePack> out = new ArrayList<>();
         try {
             for (Object o : DEFAULT_PACKS.toArray()) add(out, o);
+            for (IResourcePack p : hooked) add(out, p);
             for (Object o : legacyconnector.v1_7_10.net.minecraft.client.resources.ResourcePackRepository.INSTANCE.mcc$modEntryPacks()) add(out, o);
         } catch (RuntimeException | LinkageError e) {
             // not on a client yet
@@ -58,7 +108,7 @@ public final class LegacyResourcePacks {
 
     private static void add(List<IResourcePack> out, Object o) {
         if (!(o instanceof IResourcePack pack) || o instanceof legacyconnector.v1_7_10.cpw.mods.fml.client.FMLContainerHolder
-                || o instanceof ModernPack || out.contains(pack)) return;
+                || o instanceof ModernPack || CONTAINERS.contains(o) || out.contains(pack)) return;
         out.add(pack);
     }
 
@@ -76,10 +126,10 @@ public final class LegacyResourcePacks {
         return null;
     }
 
-    /** The domains of all added packs. */
-    public static Set<String> domains() {
+    /** The domains of these packs. */
+    public static Set<String> domains(List<IResourcePack> packs) {
         Set<String> out = new HashSet<>();
-        for (IResourcePack pack : injected()) {
+        for (IResourcePack pack : packs) {
             try {
                 Set<?> domains = pack.getResourceDomains();
                 if (domains != null) for (Object d : domains) if (d instanceof String s) out.add(s);
@@ -199,8 +249,8 @@ public final class LegacyResourcePacks {
         private net.minecraft.server.packs.resources.IoSupplier<InputStream> rawEntry(String n) {
             java.io.File file = packFile(pack);
             if (file.isDirectory()) {
-                java.io.File f = new java.io.File(file, n);
-                return f.isFile() ? () -> new java.io.FileInputStream(f) : null;
+                java.io.File f = org.kylebeep.legacyconnector.core.SafePaths.inside(file, n);
+                return f != null && f.isFile() ? () -> new java.io.FileInputStream(f) : null;
             }
             if (!file.isFile()) return null;
             try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(file)) {

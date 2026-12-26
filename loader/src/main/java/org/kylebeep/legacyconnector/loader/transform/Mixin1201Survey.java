@@ -1,26 +1,21 @@
 package org.kylebeep.legacyconnector.loader.transform;
 
+import org.kylebeep.legacyconnector.loader.LegacyJarInspector;
 import org.kylebeep.legacyconnector.loader.LoaderFlags;
+import org.kylebeep.legacyconnector.loader.tools.Gap1201;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.zip.ZipEntry;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipFile;
-import org.kylebeep.legacyconnector.loader.mapping.SrgMojangTable;
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.commons.ClassRemapper;
-import org.objectweb.asm.commons.Remapper;
-import org.objectweb.asm.tree.ClassNode;
 
 /**
- * Offline measurement of the mixin target proof on local Forge 1.20.1 jars (no game, nothing written): how many injection selectors of their mixin
+ * Offline measurement of the mixin target proof on local Forge jars of the in-place pipeline (1.20.1 and older; no game): how many injection selectors of their mixin
  * classes are exact in 1.21.1, repaired by re-signing, dropped, or not provable, with the report lines of the repaired and dropped ones.
- * Classes get the class renames of the tables only (the full translation is not run).
+ * The jars go through the real translator as one mod set, so the numbers are the translator's own.
  *
  * <p>usage: {@code Mixin1201Survey <report.txt> <jar-or-dir>...}
  */
@@ -37,74 +32,43 @@ public final class Mixin1201Survey {
                 }
             } else jars.add(p);
         }
-        Mc1201Tables t = Mc1201Tables.get();
-        Map<String, String> srg = SrgMojangTable.load();
-        Remapper mapper = new Remapper() {
-            @Override
-            public String mapMethodName(String owner, String name, String descriptor) {
-                if (name.length() > 3 && name.charAt(1) == '_') {
-                    String m = srg.get(name);
-                    if (m != null) name = m;
-                }
-                return t.renamedMember(owner, name, descriptor);
-            }
-
-            @Override
-            public String mapFieldName(String owner, String name, String descriptor) {
-                if (name.length() > 3 && name.charAt(1) == '_') {
-                    String m = srg.get(name);
-                    if (m != null) name = m;
-                }
-                return t.renamedMember(owner, name, ":" + descriptor);
-            }
-
-            @Override
-            public String map(String name) {
-                String r = t.classes.get(name);
-                return r != null && !r.startsWith("org/kylebeep/") ? r : name;
-            }
-        };
         StringBuilder out = new StringBuilder();
         Mixin1201.Stats total = new Mixin1201.Stats();
         int jarsWithMixins = 0;
         int sampleSize = LoaderFlags.SURVEY_SAMPLE.getInt(30);
         Mixin1201.Stats sample = new Mixin1201.Stats();
+        List<Path> forge = new ArrayList<>();
         for (Path jar : jars) {
-            Mixin1201.Stats st = new Mixin1201.Stats();
-            try {
-                Map<String, byte[]> resources = new LinkedHashMap<>();
-                List<ClassNode> nodes = new ArrayList<>();
-                Mc1201Hierarchy h = new Mc1201Hierarchy();
-                try (ZipFile z = new ZipFile(jar.toFile())) {
-                    // a Fabric/Quilt-only jar (Yarn or intermediary names) is not a Forge mod: the layer never translates it, its mixins are no gap
-                    if (z.getEntry("META-INF/mods.toml") == null && z.getEntry("META-INF/neoforge.mods.toml") == null
-                            && (z.getEntry("fabric.mod.json") != null || z.getEntry("quilt.mod.json") != null)) {
-                        out.append(jar.getFileName()).append(": skipped (Fabric/Quilt jar)\n");
-                        continue;
-                    }
-                    for (var en = z.entries(); en.hasMoreElements(); ) {
-                        ZipEntry e = en.nextElement();
-                        if (e.isDirectory()) continue;
-                        if (e.getName().endsWith("refmap.json")) {
-                            try (InputStream in = z.getInputStream(e)) {
-                                resources.put(e.getName(), in.readAllBytes());
-                            }
-                        } else if (e.getName().endsWith(".class") && !e.getName().startsWith("META-INF/")) {
-                            try (InputStream in = z.getInputStream(e)) {
-                                ClassNode n = new ClassNode();
-                                new ClassReader(in).accept(new ClassRemapper(n, mapper), 0);
-                                nodes.add(n);
-                                h.add(n);
-                            } catch (RuntimeException ex) {
-                                // unreadable class: skipped
-                            }
-                        }
-                    }
+            try (ZipFile z = new ZipFile(jar.toFile())) {
+                // a Fabric/Quilt-only jar (Yarn or intermediary names) is not a Forge mod: the layer never translates it, its mixins are no gap
+                if (z.getEntry("META-INF/mods.toml") == null && z.getEntry("META-INF/neoforge.mods.toml") == null
+                        && (z.getEntry("fabric.mod.json") != null || z.getEntry("quilt.mod.json") != null)) {
+                    out.append(jar.getFileName()).append(": skipped (Fabric/Quilt jar)\n");
+                    continue;
                 }
-                st.refmaps = org.kylebeep.legacyconnector.loader.transform.mixin1201.Refmaps.parse(resources);
-                for (ClassNode n : nodes) if (Mixin1201.isMixin(n)) Mixin1201.apply(n, srg, h, t, st);
+                if (LegacyJarInspector.inspect(jar) == null) {
+                    out.append(jar.getFileName()).append(": skipped (no legacy mod)\n");
+                    continue;
+                }
+                if (Gap1201.nativeReplaced(jar)) {
+                    // never translated beside its native build: the tables rewrite its callers, and its own classes with them (one became java/lang/Object)
+                    out.append(jar.getFileName()).append(": skipped (replaced by its native 1.21.1 build)\n");
+                    continue;
+                }
+                forge.add(jar);
             } catch (IOException | RuntimeException e) {
                 out.append(jar.getFileName()).append(": ERROR ").append(e).append('\n');
+            }
+        }
+        // the translator itself, not a copy of its steps: refmap names, retyped classes, moved mixins and older versions' stages count as they do in the game
+        Map<Path, Mixin1201.Stats> stats = new ConcurrentHashMap<>();
+        List<Path> translated = Gap1201.translated(forge, (jar, r) -> stats.put(jar, r.mixins == null ? new Mixin1201.Stats() : r.mixins));
+        // -Pgap.translated.dir keeps them (for mixinCheck)
+        if (LoaderFlags.GAP_TRANSLATED_DIR.get() == null) for (Path t : translated) Files.deleteIfExists(t);
+        for (Path jar : forge) {
+            Mixin1201.Stats st = stats.get(jar);
+            if (st == null) {
+                out.append(jar.getFileName()).append(": ERROR not translated\n");
                 continue;
             }
             if (st.mixinClasses == 0) continue;

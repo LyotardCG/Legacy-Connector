@@ -8,6 +8,7 @@ import legacyconnector.v1_6_4.cpw.mods.fml.common.network.ITinyPacketHandler;
 import legacyconnector.v1_6_4.cpw.mods.fml.common.network.NetworkMod;
 import legacyconnector.v1_7_10.cpw.mods.fml.relauncher.Side;
 import org.kylebeep.legacyconnector.core.LegacyModRecord;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -46,7 +47,7 @@ public final class NetworkModHook {
         if (type == null || type == NetworkMod.NULL.class) return null;
         return instances.computeIfAbsent(type, t -> {
             try {
-                var ctor = t.getDeclaredConstructor();
+                var ctor = Declared.constructor(t);
                 ctor.setAccessible(true);
                 return ctor.newInstance();
             } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {

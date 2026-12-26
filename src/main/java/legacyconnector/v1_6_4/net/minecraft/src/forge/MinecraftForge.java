@@ -236,11 +236,39 @@ public class MinecraftForge {
     }
 
     public static OreQuery generateRecipes(Object... params) {
-        throw new UnsupportedOperationException("generateRecipes is not available");
+        return new OreQuery(params);
     }
 
-    /** Forge 3.x's recipe helper result (the layer has no use for it; the type exists so mods that name it link). */
-    public static class OreQuery {}
+    /**
+     * Every combination of a recipe's parameters in which a list (an ore class, {@code getOreClass("ingotCopper")}) stands for each of its entries in turn; the other parameters are
+     * passed through. Iterating gives one {@code Object[]} per combination, the last list changing fastest, and none at all while a list is empty.
+     */
+    public static class OreQuery implements Iterable<Object[]> {
+        private final Object[] params;
+
+        private OreQuery(Object[] params) {
+            this.params = params;
+        }
+
+        @Override
+        public java.util.Iterator<Object[]> iterator() {
+            List<Object[]> out = new ArrayList<>();
+            out.add(params.clone());
+            for (int i = 0; i < params.length; i++) {
+                if (!(params[i] instanceof java.util.Collection<?> choices)) continue;
+                List<Object[]> next = new ArrayList<>();
+                for (Object[] row : out) {
+                    for (Object choice : choices) {
+                        Object[] copy = row.clone();
+                        copy[i] = choice;
+                        next.add(copy);
+                    }
+                }
+                out = next;
+            }
+            return out.iterator();
+        }
+    }
 
     // ---- versions
 

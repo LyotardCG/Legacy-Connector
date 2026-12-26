@@ -16,11 +16,31 @@ public final class LegacyCallers {
                 .walk(s -> s.map(StackWalker.StackFrame::getDeclaringClass).anyMatch(LegacyCallers::fromTranslatedJar));
     }
 
-    /** True when the class is loaded from a translated jar of the loader's cache (not the layer's own jar). */
+    private static final String PROVENANCE = "META-INF/legacyconnector/provenance.json";
+    private static final java.util.Map<Module, Boolean> TRANSLATED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * True when the class is loaded from a translated jar (not the layer's own jar): one of the loader's cache, or a Fabric mod's. Sinytra Connector loads
+     * those from a copy of its own beside the game's mods, so only the provenance file in the jar tells. Read once per module.
+     */
     public static boolean fromTranslatedJar(Class<?> c) {
+        Module m = c.getModule();
+        if (!m.isNamed() || m.getLayer() == null) return false;
+        Boolean known = TRANSLATED.get(m);
+        if (known == null) TRANSLATED.put(m, known = inCache(m) || hasProvenance(m));
+        return known;
+    }
+
+    private static boolean hasProvenance(Module m) {
+        try (java.io.InputStream in = m.getResourceAsStream(PROVENANCE)) {
+            return in != null;
+        } catch (java.io.IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static boolean inCache(Module m) {
         try {
-            Module m = c.getModule();
-            if (!m.isNamed() || m.getLayer() == null) return false;
             Optional<URI> loc = m.getLayer().configuration().findModule(m.getName()).flatMap(r -> r.reference().location());
             if (loc.isEmpty()) return false;
             // FML's union file system: union:/<path>/.legacyconnector/cache/<translated jar>.jar%23<n>!/
@@ -44,15 +64,33 @@ public final class LegacyCallers {
         if (c == null || !c.getModule().isNamed()) return "";
         return SOURCE_VERSIONS.computeIfAbsent(c.getModule(), m -> {
             if (!fromTranslatedJar(c)) return "";
-            try (java.io.InputStream in = m.getResourceAsStream("META-INF/legacyconnector/provenance.json")) {
+            try (java.io.InputStream in = m.getResourceAsStream(PROVENANCE)) {
                 if (in == null) return "";
-                var o = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
-                if (o.has("sourceVersionDetail")) return o.get("sourceVersionDetail").getAsString();
-                return o.has("sourceVersion") ? o.get("sourceVersion").getAsString() : "";
+                return exactSource(com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject());
             } catch (java.io.IOException | RuntimeException e) {
                 return "";
             }
         });
+    }
+
+    /** The version of a provenance file, to the patch where the loader noted it: a 1.18 or 1.18.1 jar is hosted through the 1.18.2 stage. */
+    static String exactSource(com.google.gson.JsonObject provenance) {
+        if (provenance.has("sourceVersionDetail")) return provenance.get("sourceVersionDetail").getAsString();
+        return provenance.has("sourceVersion") ? provenance.get("sourceVersion").getAsString() : "";
+    }
+
+    /** {@link #exactSource} of the mod's jar, or {@code otherwise} when the mod or its provenance file is not found. Reads the file: for rare paths. */
+    public static String exactSource(String modId, String otherwise) {
+        var mods = net.minecraftforge.fml.ModList.get();
+        var file = mods == null ? null : mods.getModFileById(modId);
+        var path = file == null ? null : file.getFile().findResource("META-INF/legacyconnector/provenance.json");
+        if (path == null || !java.nio.file.Files.isRegularFile(path)) return otherwise;
+        try (var in = java.nio.file.Files.newBufferedReader(path)) {
+            String version = exactSource(com.google.gson.JsonParser.parseReader(in).getAsJsonObject());
+            return version.isEmpty() ? otherwise : version;
+        } catch (java.io.IOException | RuntimeException e) {
+            return otherwise;
+        }
     }
 
     private static final java.util.Map<Object, String> BUILT_BY = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
@@ -67,10 +105,64 @@ public final class LegacyCallers {
         if (v != null && !v.isEmpty()) BUILT_BY.put(value, v);
     }
 
+    /** The version the nearest translated jar on the current stack was written for ({@link #writtenFor}); empty when there is none. A stack walk. */
+    public static String callerWrittenFor() {
+        return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(s -> s.map(StackWalker.StackFrame::getDeclaringClass)
+                .filter(LegacyCallers::fromTranslatedJar).findFirst().map(LegacyCallers::writtenFor).orElse(""));
+    }
+
     /** The version {@link #noteBuilt} found for the object (the one its builder's jar was written for), else that of its class's jar. */
     public static String builtBy(Object value) {
         String v = BUILT_BY.get(value);
         return v != null ? v : writtenFor(value.getClass());
+    }
+
+    private static final java.util.Map<String, String> REGISTERED_BY = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * The Minecraft version the translated mod that owns a registry namespace was hosted from ({@code sourceVersion} of its provenance file), else the
+     * empty string: for a plain game object ({@code new Block(...)}) whose class tells nothing. Read once per namespace, after the mods are loaded.
+     */
+    public static String registeredBy(String namespace) {
+        return REGISTERED_BY.computeIfAbsent(namespace, id -> {
+            var mods = net.minecraftforge.fml.ModList.get();
+            var file = mods == null ? null : mods.getModFileById(id);
+            if (file == null) return "";
+            var path = file.getFile().findResource(PROVENANCE);
+            if (path == null || !java.nio.file.Files.isRegularFile(path)) return "";
+            try (var in = java.nio.file.Files.newBufferedReader(path)) {
+                var o = com.google.gson.JsonParser.parseReader(in).getAsJsonObject();
+                return o.has("sourceVersion") ? o.get("sourceVersion").getAsString() : "";
+            } catch (java.io.IOException | RuntimeException e) {
+                return "";
+            }
+        });
+    }
+
+    private static final java.util.Map<String, Boolean> IN_PLACE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * True when the mod that owns a registry namespace is a translated one hosted on Minecraft's own classes (1.13.2 to 1.20.1: {@code legacyVersion} of
+     * its provenance file is 1.20.1), not a native one and not one hosted on a shim. Kept only once the mods are loaded.
+     */
+    public static boolean hostedInPlace(String namespace) {
+        Boolean known = IN_PLACE.get(namespace);
+        if (known != null) return known;
+        var mods = net.minecraftforge.fml.ModList.get();
+        if (mods == null) return false;
+        boolean in = false;
+        var file = mods.getModFileById(namespace);
+        var path = file == null ? null : file.getFile().findResource("META-INF/legacyconnector/provenance.json");
+        if (path != null && java.nio.file.Files.isRegularFile(path)) {
+            try (var reader = java.nio.file.Files.newBufferedReader(path)) {
+                var o = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject();
+                in = o.has("legacyVersion") && o.get("legacyVersion").getAsString().equals("1.20.1");
+            } catch (java.io.IOException | RuntimeException e) {
+                in = false;
+            }
+        }
+        IN_PLACE.put(namespace, in);
+        return in;
     }
 
     private static final java.util.Map<Module, String> WRITTEN_FOR = new java.util.concurrent.ConcurrentHashMap<>();
@@ -84,7 +176,7 @@ public final class LegacyCallers {
         if (!source.isEmpty() || c == null || !c.getModule().isNamed()) return source;
         return WRITTEN_FOR.computeIfAbsent(c.getModule(), m -> {
             if (!fromTranslatedJar(c)) return "";
-            try (java.io.InputStream in = m.getResourceAsStream("META-INF/legacyconnector/provenance.json")) {
+            try (java.io.InputStream in = m.getResourceAsStream(PROVENANCE)) {
                 if (in == null) return "";
                 var o = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
                 return o.has("legacyVersion") ? o.get("legacyVersion").getAsString() : "";

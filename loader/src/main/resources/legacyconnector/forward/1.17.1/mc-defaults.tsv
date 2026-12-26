@@ -1,0 +1,11 @@
+# see forward/1.20.1/mc-defaults.tsv
+# --- Forge 36's default bar colour followed getDurabilityForDisplay; 1.21.1's follows the damage. An item with its own value and no colour of its own
+# (getRGBDurabilityForDisplay, bridged to getBarColor in mc-bridges.tsv) gets Forge's default back.
+net/minecraft/world/item/Item	getBarColor	(Lnet/minecraft/world/item/ItemStack;)I	org/kylebeep/legacyconnector/v1_16_5/migrate/Misc1165.barColor	getDurabilityForDisplay(Lnet/minecraft/world/item/ItemStack;)D
+# --- a mod's own level, what 1.18 added
+net/minecraft/world/level/LevelAccessor	nextSubTickCount	()J	org/kylebeep/legacyconnector/v1_16_5/migrate/OwnLevelGaps1165.nextSubTick	-
+net/minecraft/world/level/CollisionGetter	getEntityCollisions	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;	org/kylebeep/legacyconnector/v1_16_5/migrate/OwnLevelGaps1165.entityCollisions	-
+# --- a mod's own merchant: 1.18 asks isClientSide() where it asked for the level (the sound of a trade)
+net/minecraft/world/item/trading/Merchant	isClientSide	()Z	org/kylebeep/legacyconnector/v1_17_1/migrate/Merchants1171.isClientSide	-
+# --- a mod's own goal: ticked every tick, as up to 1.17.1 (since 1.18 the goal says so itself)
+net/minecraft/world/entity/ai/goal/Goal	requiresUpdateEveryTick	()Z	org/kylebeep/legacyconnector/v1_17_1/migrate/Goals1171.everyTick	-

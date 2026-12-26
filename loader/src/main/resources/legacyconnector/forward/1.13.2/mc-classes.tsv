@@ -1,0 +1,5 @@
+# Classes 1.14 dropped, under their 1.13.2 MCP name (no Mojang name exists): the layer's stand-ins. old TAB new TAB provenance (hand).
+net/minecraft/block/state/BlockFaceShape	org/kylebeep/legacyconnector/v1_13_2/migrate/BlockFaceShape1132	hand
+net/minecraft/world/IInteractionObject	org/kylebeep/legacyconnector/v1_13_2/migrate/InteractionObject1132	hand
+net/minecraft/item/ItemFood	org/kylebeep/legacyconnector/v1_13_2/migrate/Food1132	hand
+net/minecraft/entity/IEntityMultiPart	org/kylebeep/legacyconnector/v1_13_2/migrate/MultiPart1132	hand

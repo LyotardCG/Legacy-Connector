@@ -15,7 +15,8 @@ import net.minecraft.core.Direction;
  * Forge's pack/unpack treat them.
  */
 public final class Quads1122 {
-    private static final java.util.Map<net.minecraft.client.renderer.block.model.BakedQuad, BakedQuad> LEGACY =
+    /** Each legacy quad knows its modern one, the key: softly held, or the quads of every earlier resource reload would stay in memory. */
+    private static final java.util.Map<net.minecraft.client.renderer.block.model.BakedQuad, java.lang.ref.SoftReference<BakedQuad>> LEGACY =
             java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     private Quads1122() {}
@@ -112,7 +113,8 @@ public final class Quads1122 {
 
     /** The legacy quad (item format) of a modern one; cached per modern quad. */
     public static BakedQuad toLegacy(net.minecraft.client.renderer.block.model.BakedQuad quad) {
-        BakedQuad cached = LEGACY.get(quad);
+        var known = LEGACY.get(quad);
+        BakedQuad cached = known == null ? null : known.get();
         if (cached != null) return cached;
         int[] in = quad.getVertices();
         int[] out = new int[28];
@@ -124,7 +126,7 @@ public final class Quads1122 {
         }
         BakedQuad legacy = new BakedQuad(out, quad.getTintIndex(), facing(quad.getDirection()), legacySprite(quad.getSprite()), quad.isShade(), DefaultVertexFormats.ITEM);
         legacy.mcc$modern = quad;
-        LEGACY.put(quad, legacy);
+        LEGACY.put(quad, new java.lang.ref.SoftReference<>(legacy));
         return legacy;
     }
 

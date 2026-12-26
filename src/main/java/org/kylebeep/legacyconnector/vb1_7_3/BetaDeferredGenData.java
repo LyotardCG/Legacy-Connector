@@ -20,7 +20,8 @@ public final class BetaDeferredGenData extends SavedData {
     private static final String NAME="legacyconnector_beta_pending_generation";
     private static final Map<ServerLevel,BetaDeferredGenData> LIVE=new ConcurrentHashMap<>();
     private static boolean installed;
-    public record Entry(long sequence,BlockPos position,BlockState state,boolean attachment){}
+    /** {@code fromWalls}: the facing was taken from the walls (furnace, dispenser, single chest) and is judged again when the block is placed. */
+    public record Entry(long sequence,BlockPos position,BlockState state,boolean attachment,boolean fromWalls){}
     private final Map<Long,Entry> pending=new LinkedHashMap<>();
     private final Map<BlockPos,Integer> references=new LinkedHashMap<>();
     private final Map<BlockPos,java.util.LinkedHashSet<Long>> positionOrder=new LinkedHashMap<>();
@@ -100,14 +101,37 @@ public final class BetaDeferredGenData extends SavedData {
     public synchronized long record(BlockPos position,BlockState state,boolean attachment){
         return record(position,state,attachment,legacyconnector.vb1_7_3.net.minecraft.world.World.mcc$generationActive());
     }
-    synchronized long record(BlockPos position,BlockState state,boolean attachment,boolean building){
-        long id=++sequence;var key=position.immutable();pending.put(id,new Entry(id,key,state,attachment));references.merge(key,1,Integer::sum);pendingChunks.merge(net.minecraft.world.level.ChunkPos.asLong(key),1,Integer::sum);
+    /** A block write. */
+    public synchronized long recordBlock(BlockPos position,BlockState state,boolean fromWalls){
+        return record(position,state,false,fromWalls,legacyconnector.vb1_7_3.net.minecraft.world.World.mcc$generationActive());
+    }
+    synchronized long record(BlockPos position,BlockState state,boolean attachment,boolean building){return record(position,state,attachment,false,building);}
+    synchronized long record(BlockPos position,BlockState state,boolean attachment,boolean fromWalls,boolean building){
+        long id=++sequence;var key=position.immutable();pending.put(id,new Entry(id,key,state,attachment,fromWalls));references.merge(key,1,Integer::sum);pendingChunks.merge(net.minecraft.world.level.ChunkPos.asLong(key),1,Integer::sum);
         positionOrder.computeIfAbsent(key,p->new java.util.LinkedHashSet<>()).add(id);
         if(building){
             unready.add(id);BUILDING.get().computeIfAbsent(this,data->new java.util.ArrayList<>()).add(id);
         }
         setDirty();return id;
     }
+    /**
+     * Gives the last write waiting at a position another block; false when there is none, when a tile entity follows it, or when its population is
+     * complete (it may be placed at any moment).
+     */
+    public synchronized boolean replace(BlockPos position,BlockState state){return replace(position,state,false);}
+    public synchronized boolean replace(BlockPos position,BlockState state,boolean fromWalls){
+        var order=positionOrder.get(position);if(order==null||order.isEmpty())return false;
+        long id=order.getLast();var entry=pending.get(id);
+        if(entry==null||entry.attachment()||!unready.contains(id))return false;
+        pending.put(id,new Entry(id,entry.position(),state,false,fromWalls));setDirty();return true;
+    }
+    public synchronized BlockState state(long id){var entry=pending.get(id);return entry==null?null:entry.state();}
+    /** The mod wrote the facing the waiting block has already: the mark goes. */
+    public synchronized void keepFacing(BlockPos position){
+        var order=positionOrder.get(position);if(order==null)return;
+        for(long id:order){var entry=pending.get(id);if(entry!=null&&entry.fromWalls()){pending.put(id,new Entry(id,entry.position(),entry.state(),entry.attachment(),false));setDirty();}}
+    }
+    public synchronized boolean fromWalls(long id){var entry=pending.get(id);return entry!=null&&entry.fromWalls();}
     public synchronized boolean contains(BlockPos position){return references.containsKey(position);}
     public synchronized void tile(BlockPos position,CompoundTag tag){
         if(contains(position)){tiles.put(position.immutable(),tag.copy());setDirty();}
@@ -145,7 +169,7 @@ public final class BetaDeferredGenData extends SavedData {
             var value=entries.getCompound(i);long id=value.getLong("sequence");
             var position=BlockPos.of(value.getLong("position"));
             var state=NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(),value.getCompound("state"));
-            data.pending.put(id,new Entry(id,position,state,value.getBoolean("attachment")));data.sequence=Math.max(data.sequence,id);
+            data.pending.put(id,new Entry(id,position,state,value.getBoolean("attachment"),value.getBoolean("fromWalls")));data.sequence=Math.max(data.sequence,id);
             data.references.merge(position,1,Integer::sum);data.pendingChunks.merge(net.minecraft.world.level.ChunkPos.asLong(position),1,Integer::sum);
             data.positionOrder.computeIfAbsent(position,key->new java.util.LinkedHashSet<>()).add(id);
         }
@@ -167,7 +191,7 @@ public final class BetaDeferredGenData extends SavedData {
             if(unready.contains(entry.sequence()))continue;
             committedPositions.add(entry.position());
             var value=new CompoundTag();value.putLong("sequence",entry.sequence());value.putLong("position",entry.position().asLong());
-            value.put("state",NbtUtils.writeBlockState(entry.state()));value.putBoolean("attachment",entry.attachment());entries.add(value);
+            value.put("state",NbtUtils.writeBlockState(entry.state()));value.putBoolean("attachment",entry.attachment());if(entry.fromWalls())value.putBoolean("fromWalls",true);entries.add(value);
         }tag.put("pending",entries);
         var savedTiles=new ListTag();tiles.forEach((position,tile)->{if(committedPositions.contains(position)){var value=new CompoundTag();value.putLong("position",position.asLong());value.put("tile",tile.copy());savedTiles.add(value);}});tag.put("tiles",savedTiles);return tag;
     }

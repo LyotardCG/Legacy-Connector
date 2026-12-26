@@ -18,7 +18,10 @@ import org.kylebeep.legacyconnector.v1_12_2.bridge.FluidBridge1122;
 import net.minecraft.world.level.material.Fluid;
 import org.openzen.zencode.java.ZenCodeType;
 
-/** CraftTweaker 21 names that forward the pack's InWorldCrafting calls to its original 1.12 actions. */
+/**
+ * CraftTweaker 21 names that forward the pack's InWorldCrafting calls to its original 1.12 actions. No code calls this class: CraftTweaker finds it by its
+ * {@code @ZenRegister} annotations.
+ */
 public final class InWorldCrafting1122 {
     private static final String LEGACY_PREFIX = "legacyconnector_relocated.sbs_1_12_2.";
     private static final String CT_ITEM_STACK = "legacyconnector.v1_12_2.crafttweaker.api.item.IItemStack";

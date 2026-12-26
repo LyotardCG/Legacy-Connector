@@ -18,8 +18,16 @@ import net.minecraft.tags.TagKey;
 public final class NamedTag1171<T> implements Tag1171.Named<T> {
     private final TagKey<T> key;
 
-    public NamedTag1171(TagKey<T> key) {
+    /** One wrapper per key: 1.17 kept one object per named tag and mods compare tags with {@code ==}. */
+    private static final java.util.Map<TagKey<?>, NamedTag1171<?>> WRAPPERS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private NamedTag1171(TagKey<T> key) {
         this.key = Objects.requireNonNull(key);
+    }
+
+    @SuppressWarnings("unchecked")
+    public static <T> NamedTag1171<T> of(TagKey<T> key) {
+        return (NamedTag1171<T>) WRAPPERS.computeIfAbsent(key, k -> new NamedTag1171<>(k));
     }
 
     /**
@@ -28,7 +36,7 @@ public final class NamedTag1171<T> implements Tag1171.Named<T> {
      * through), so a tag bound from a string in code or a mod's own config finds the same values the data put there.
      */
     public static <T> NamedTag1171<T> of(ResourceKey<? extends Registry<T>> registry, ResourceLocation name) {
-        return new NamedTag1171<>(TagKey.create(registry, org.kylebeep.legacyconnector.v1_20_1.migrate.ConventionTags1201.map(name)));
+        return of(TagKey.create(registry, org.kylebeep.legacyconnector.v1_20_1.migrate.ConventionTags1201.map(name)));
     }
 
     public TagKey<T> key() {

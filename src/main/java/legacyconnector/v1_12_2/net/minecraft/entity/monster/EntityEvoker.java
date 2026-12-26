@@ -19,6 +19,17 @@ public class EntityEvoker extends EntitySpellcasterIllager {
     public EntityEvoker(World world) {
         super(world);
         setSize(0.6F, 1.95F);
+        experienceValue = 10;
+    }
+
+    /** Its vexes too, and illagers without a team. */
+    @Override
+    public boolean isOnSameTeam(legacyconnector.v1_12_2.net.minecraft.entity.Entity entity) {
+        if (entity == null) return false;
+        if (entity == this || super.isOnSameTeam(entity)) return true;
+        if (entity instanceof EntityVex vex) return isOnSameTeam(vex.getOwner());
+        return entity instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase living && living.getCreatureAttribute() == legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureAttribute.ILLAGER
+                && getTeam() == null && entity.getTeam() == null;
     }
 
     protected EntityEvoker(net.minecraft.world.entity.LivingEntity modern) {

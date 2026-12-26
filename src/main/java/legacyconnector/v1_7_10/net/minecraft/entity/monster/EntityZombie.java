@@ -1,6 +1,30 @@
 package legacyconnector.v1_7_10.net.minecraft.entity.monster;
 
+import legacyconnector.v1_6_4.net.minecraft.util.Ids;
+import legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event;
+import legacyconnector.v1_7_10.net.minecraft.command.IEntitySelector;
+import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
+import legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase;
+import legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureAttribute;
+import legacyconnector.v1_7_10.net.minecraft.entity.IEntityLivingData;
+import legacyconnector.v1_7_10.net.minecraft.entity.SharedMonsterAttributes;
+import legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.AttributeModifier;
+import legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityChicken;
+import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
+import legacyconnector.v1_7_10.net.minecraft.entity.player.InventoryPlayer;
+import legacyconnector.v1_7_10.net.minecraft.entity.player.PlayerCapabilities;
+import legacyconnector.v1_7_10.net.minecraft.init.Items;
+import legacyconnector.v1_7_10.net.minecraft.item.Item;
+import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
+import legacyconnector.v1_7_10.net.minecraft.potion.Potion;
+import legacyconnector.v1_7_10.net.minecraft.util.DamageSource;
+import legacyconnector.v1_7_10.net.minecraft.util.MathHelper;
+import legacyconnector.v1_7_10.net.minecraft.world.EnumDifficulty;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
+import legacyconnector.v1_7_10.net.minecraftforge.common.ForgeModContainer;
+import legacyconnector.v1_7_10.net.minecraftforge.event.ForgeEventFactory;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.MobSpawnType;
 
 /** 1.7.10 zombie state: baby flag in watcher slot 12, villager flag in slot 13. */
 public class EntityZombie extends EntityMob {
@@ -12,19 +36,20 @@ public class EntityZombie extends EntityMob {
     public EntityZombie(World world) {
         super(world);
         // 1.7.10's constructor: a mod's zombie (Thaumcraft's brainy zombies) adds to this task list instead of building it
-        getNavigator().setBreakDoors(true);
+        mcc$breakDoors();
+        // 1.6.4 and older: every zombie breaks doors, and the tasks behind that stand one place further up
+        boolean older = Ids.idEraClass(getClass());
+        int shift = older ? 1 : 0;
         tasks.addTask(0, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAISwimming(this));
-        tasks.addTask(1, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIBreakDoor(this));
-        tasks.addTask(2, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIAttackOnCollide(this,
-                legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class, 1.0D, false));
-        tasks.addTask(3, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIAttackOnCollide(this,
+        if (older) tasks.addTask(1, mcc$breakDoors);
+        tasks.addTask(2, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIAttackOnCollide(this, EntityPlayer.class, 1.0D, false));
+        tasks.addTask(4 - shift, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIAttackOnCollide(this,
                 legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityVillager.class, 1.0D, true));
-        tasks.addTask(4, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIMoveTowardsRestriction(this, 1.0D));
-        tasks.addTask(5, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIMoveThroughVillage(this, 1.0D, false));
-        tasks.addTask(6, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIWander(this, 1.0D));
-        tasks.addTask(7, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIWatchClosest(this,
-                legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class, 8.0F));
-        tasks.addTask(7, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAILookIdle(this));
+        tasks.addTask(5 - shift, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIMoveTowardsRestriction(this, 1.0D));
+        tasks.addTask(6 - shift, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIMoveThroughVillage(this, 1.0D, false));
+        tasks.addTask(7 - shift, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIWander(this, 1.0D));
+        tasks.addTask(8 - shift, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
+        tasks.addTask(8 - shift, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAILookIdle(this));
         targetTasks.addTask(1, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIHurtByTarget(this, true));
         targetTasks.addTask(2, new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAINearestAttackableTarget(this,
                 legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer.class, 0, true));
@@ -42,9 +67,9 @@ public class EntityZombie extends EntityMob {
     protected void applyEntityAttributes() {
         super.applyEntityAttributes();
         getEntityAttribute(legacyconnector.v1_7_10.net.minecraft.entity.SharedMonsterAttributes.followRange).setBaseValue(40.0D);
-        getEntityAttribute(legacyconnector.v1_7_10.net.minecraft.entity.SharedMonsterAttributes.movementSpeed).setBaseValue(0.23D);
+        getEntityAttribute(legacyconnector.v1_7_10.net.minecraft.entity.SharedMonsterAttributes.movementSpeed).setBaseValue(0.23000000417232513D);
         getEntityAttribute(legacyconnector.v1_7_10.net.minecraft.entity.SharedMonsterAttributes.attackDamage).setBaseValue(3.0D);
-        getAttributeMap().registerAttribute(field_110186_bp).setBaseValue(rand.nextDouble() * 0.1D);
+        getAttributeMap().registerAttribute(field_110186_bp).setBaseValue(rand.nextDouble() * ForgeModContainer.zombieSummonBaseChance);
     }
 
     @Override
@@ -56,40 +81,57 @@ public class EntityZombie extends EntityMob {
     }
 
     public boolean isVillager() {
-        if (mcc$entity instanceof net.minecraft.world.entity.monster.Zombie z && !mcc$hosted()) return z instanceof net.minecraft.world.entity.monster.ZombieVillager;
+        if (mcc$entity instanceof net.minecraft.world.entity.monster.Zombie z && !mcc$hosted())
+            return org.kylebeep.legacyconnector.core.EntityKinds.typeOf(z) == net.minecraft.world.entity.EntityType.ZOMBIE_VILLAGER;
         return dataWatcher.getWatchableObjectByte(13) == 1;
     }
 
-    private legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIBase mcc$breakDoors;
+    private final legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIBreakDoor mcc$breakDoors = new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIBreakDoor(this);
+    private boolean mcc$breaksDoors;
 
     /** {@code func_146070_a}: lets the zombie break doors down (adds or removes the break-door task). */
     public void func_146070_a(boolean breakDoors) {
-        getNavigator().setBreakDoors(breakDoors);
-        if (breakDoors) {
-            if (mcc$breakDoors == null) {
-                mcc$breakDoors = new legacyconnector.v1_7_10.net.minecraft.entity.ai.EntityAIBreakDoor(this);
-                tasks.addTask(1, mcc$breakDoors);
-            }
-        } else if (mcc$breakDoors != null) {
-            tasks.removeTask(mcc$breakDoors);
-            mcc$breakDoors = null;
-        }
+        if (mcc$zombie() != null) mcc$zombie().setCanBreakDoors(breakDoors);
+        if (mcc$breaksDoors == breakDoors) return;
+        mcc$breaksDoors = breakDoors;
+        if (breakDoors) tasks.addTask(1, mcc$breakDoors);
+        else tasks.removeTask(mcc$breakDoors);
     }
 
+    /** A vanilla zombie becomes a modern zombie villager (or back); a mod's own keeps the value. */
     public void setVillager(boolean villager) {
+        if (mcc$entity instanceof net.minecraft.world.entity.monster.Zombie z && !mcc$hosted()) {
+            if (villager != isVillager()) org.kylebeep.legacyconnector.core.EntityKinds.become(z, villager ? net.minecraft.world.entity.EntityType.ZOMBIE_VILLAGER
+                    : net.minecraft.world.entity.EntityType.ZOMBIE, e -> org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.bind(this, e));
+            return;
+        }
         dataWatcher.updateObject(13, (byte) (villager ? 1 : 0));
     }
 
     private float mcc$baseWidth = -1.0F;
     private float mcc$baseHeight;
 
-    /** {@code func_146069_a}: scales the size to the given fraction of the size it had the first time this was asked (babies 0.5). */
-    protected final void func_146069_a(float scale) {
-        if (mcc$baseWidth < 0.0F) {
-            mcc$baseWidth = mcc$get$width(this);
-            mcc$baseHeight = mcc$get$height(this);
+    /** 1.7.10 keeps the size of the grown zombie: the first one set is applied, a later one waits for the next {@link #func_146069_a} (1.6.4 and older: at once). */
+    @Override
+    public void setSize(float width, float height) {
+        if (!mcc$hosted() || Ids.idEraClass(getClass())) {
+            super.setSize(width, height);
+            return;
         }
-        setSize(mcc$baseWidth * scale, mcc$baseHeight * scale);
+        boolean sized = mcc$baseWidth > 0.0F && mcc$baseHeight > 0.0F;
+        mcc$baseWidth = width;
+        mcc$baseHeight = height;
+        if (!sized) func_146069_a(1.0F);
+    }
+
+    /** {@code func_146069_a}: the size of the grown zombie times {@code scale}. */
+    protected final void func_146069_a(float scale) {
+        if (mcc$hosted()) super.setSize(mcc$baseWidth * scale, mcc$baseHeight * scale);
+    }
+
+    /** {@code func_146071_k}: half the size for a child. */
+    public void func_146071_k(boolean child) {
+        func_146069_a(child ? 0.5F : 1.0F);
     }
 
     public boolean isChild() {
@@ -102,7 +144,228 @@ public class EntityZombie extends EntityMob {
             z.setBaby(child);
             return;
         }
+        boolean older = Ids.idEraClass(getClass());
+        if (Ids.before16(getClass())) child = true; // 1.5.2 and older made it a child whatever they were told
         dataWatcher.updateObject(12, (byte) (child ? 1 : 0));
+        if (mcc$world() != null && !mcc$world().isRemote) {
+            var speed = getEntityAttribute(SharedMonsterAttributes.movementSpeed);
+            speed.removeModifier(babySpeedBoostModifier);
+            if (child) speed.applyModifier(babySpeedBoostModifier);
+        }
+        if (!older) func_146071_k(child);
+    }
+
+    private static final java.util.UUID babySpeedBoostUUID = java.util.UUID.fromString("B9766B59-9566-4402-BC1F-2EE2A276D836");
+    private static final AttributeModifier babySpeedBoostModifier = new AttributeModifier(babySpeedBoostUUID, "Baby speed boost", 0.5D, 1);
+
+    /** 1.7.10: seldom (more often on hard) an iron sword or shovel on top of the armour. */
+    @Override
+    protected void addRandomArmor() {
+        super.addRandomArmor();
+        if (!mcc$hosted() || mcc$entity.level().isClientSide) return;
+        if (rand.nextFloat() >= (mcc$entity.level().getDifficulty() == net.minecraft.world.Difficulty.HARD ? 0.05F : 0.01F)) return;
+        setCurrentItemOrArmor(0, new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(rand.nextInt(3) == 0
+                ? legacyconnector.v1_7_10.net.minecraft.init.Items.iron_sword : legacyconnector.v1_7_10.net.minecraft.init.Items.iron_shovel));
+    }
+
+    /**
+     * A spawned zombie: the first of a group settles whether they are children and villagers; a child may ride a chicken. Then its gear and the bonuses, all by
+     * the local difficulty. 1.6.4 had neither the chickens nor the rule for doors.
+     */
+    @Override
+    public IEntityLivingData onSpawnWithEgg(IEntityLivingData data) {
+        data = super.onSpawnWithEgg(data);
+        World world = mcc$world();
+        if (!mcc$hosted() || world.isRemote || Ids.before16(getClass())) return data;
+        boolean older = Ids.idEraClass(getClass());
+        float tension = mcc$localDifficulty();
+        setCanPickUpLoot(rand.nextFloat() < 0.55F * tension);
+        if (data == null) data = new GroupData(world.rand.nextFloat() < (older ? 0.05F : ForgeModContainer.zombieBabyChance), world.rand.nextFloat() < 0.05F);
+        if (data instanceof GroupData group) {
+            if (group.field_142046_b) setVillager(true);
+            if (group.field_142048_a) {
+                setChild(true);
+                if (!older) mcc$mountChicken(world);
+            }
+        }
+        if (!older) func_146070_a(rand.nextFloat() < tension * 0.1F);
+        addRandomArmor();
+        enchantEquipment();
+        mcc$wearPumpkin();
+        getEntityAttribute(SharedMonsterAttributes.knockbackResistance).applyModifier(new AttributeModifier("Random spawn bonus", rand.nextDouble() * 0.05000000074505806D, 0));
+        double range = rand.nextDouble() * 1.5D * (older ? 1.0D : tension);
+        if (older || range > 1.0D) getEntityAttribute(SharedMonsterAttributes.followRange).applyModifier(new AttributeModifier("Random zombie-spawn bonus", range, 2));
+        if (rand.nextFloat() < tension * 0.05F) {
+            getEntityAttribute(field_110186_bp).applyModifier(new AttributeModifier("Leader zombie bonus", rand.nextDouble() * 0.25D + 0.5D, 0));
+            getEntityAttribute(SharedMonsterAttributes.maxHealth).applyModifier(new AttributeModifier("Leader zombie bonus", rand.nextDouble() * 3.0D + 1.0D, 2));
+            if (!older) func_146070_a(true);
+        }
+        return data;
+    }
+
+    private void mcc$mountChicken(World world) {
+        if (world.rand.nextFloat() < 0.05D) {
+            var near = world.selectEntitiesWithinAABB(EntityChicken.class, mcc$get$boundingBox(this).expand(5.0D, 3.0D, 5.0D), IEntitySelector.field_152785_b);
+            if (near.isEmpty()) return;
+            EntityChicken chicken = (EntityChicken) near.get(0);
+            chicken.func_152117_i(true);
+            mountEntity(chicken);
+        } else if (world.rand.nextFloat() < 0.05D) {
+            EntityChicken chicken = new EntityChicken(world);
+            chicken.setLocationAndAngles(mcc$get$posX(this), mcc$get$posY(this), mcc$get$posZ(this), mcc$get$rotationYaw(this), 0.0F);
+            mcc$setUp(chicken, MobSpawnType.JOCKEY);
+            chicken.func_152117_i(true);
+            world.spawnEntityInWorld(chicken);
+            mountEntity(chicken);
+        }
+    }
+
+    /** 1.5.2 and older set a spawned mob up here, and a mod's own method took the place of this one: no children and no bonuses yet. */
+    @Override
+    public void initCreature() {
+        if (!mcc$hosted() || mcc$world().isRemote || !Ids.before16(getClass())) return;
+        setCanPickUpLoot(rand.nextFloat() < mcc$oldPickUpChance());
+        if (mcc$world().rand.nextFloat() < 0.05F) setVillager(true);
+        addRandomArmor();
+        enchantEquipment();
+        mcc$wearPumpkin();
+    }
+
+    @Override
+    public boolean mcc$answers(String method) {
+        return method.equals("playStepSound") || super.mcc$answers(method);
+    }
+
+    /** A grown one burns by day; one that rides a chicken after a target steers it. */
+    @Override
+    public void onLivingUpdate() {
+        if (mcc$hosted()) {
+            if (!isChild()) mcc$burnInDaylight();
+            if (!Ids.idEraClass(getClass()) && getAttackTarget() != null && mcc$get$ridingEntity(this) instanceof EntityChicken chicken) {
+                chicken.getNavigator().setPath(getNavigator().getPath(), 1.5D);
+            }
+        }
+        super.onLivingUpdate();
+    }
+
+    /** A golden apple starts the cure of a weakened zombie villager. */
+    @Override
+    public boolean interact(EntityPlayer player) {
+        if (!mcc$hosted()) return super.interact(player);
+        ItemStack held = player.getCurrentEquippedItem();
+        if (held == null || held.getItem() != Items.golden_apple || held.getItemDamage() != 0 || !isVillager() || !isPotionActive(Potion.weakness)) return false;
+        if (!PlayerCapabilities.mcc$get$isCreativeMode(player.capabilities)) ItemStack.mcc$set$stackSize(held, ItemStack.mcc$get$stackSize(held) - 1);
+        if (ItemStack.mcc$get$stackSize(held) <= 0) player.inventory.setInventorySlotContents(InventoryPlayer.mcc$get$currentItem(player.inventory), null);
+        if (!mcc$world().isRemote) startConversion(rand.nextInt(2401) + 3600);
+        return true;
+    }
+
+    /** Hurt on hard, it may call another zombie from 7 to 40 blocks away (1.6 and later); mods decide with {@code SummonAidEvent}. */
+    @Override
+    public boolean attackEntityFrom(DamageSource source, float amount) {
+        if (!super.attackEntityFrom(source, amount)) return false;
+        if (!mcc$hosted() || Ids.before16(getClass())) return true;
+        EntityLivingBase target = getAttackTarget();
+        if (target == null && getEntityToAttack() instanceof EntityLivingBase living) target = living;
+        if (target == null && source.getEntity() instanceof EntityLivingBase living) target = living;
+        World world = mcc$world();
+        int x = Mth.floor(mcc$get$posX(this)), y = Mth.floor(mcc$get$posY(this)), z = Mth.floor(mcc$get$posZ(this));
+        var chance = getEntityAttribute(field_110186_bp);
+        var event = ForgeEventFactory.fireZombieSummonAid(this, world, x, y, z, target, chance.getAttributeValue());
+        if (event.getResult() == Event.Result.DENY) return true;
+        boolean allowed = event.getResult() == Event.Result.ALLOW;
+        if (!allowed && (target == null || World.mcc$get$difficultySetting(world) != EnumDifficulty.HARD || rand.nextFloat() >= chance.getAttributeValue())) return true;
+        if (world.isRemote) return true;
+        EntityZombie aid = allowed && event.customSummonedAid != null ? event.customSummonedAid : new EntityZombie(world);
+        for (int i = 0; i < 50; i++) {
+            int ax = x + mcc$away(), ay = y + mcc$away(), az = z + mcc$away();
+            if (!World.doesBlockHaveSolidTopSurface(world, ax, ay - 1, az) || world.getBlockLightValue(ax, ay, az) >= 10) continue;
+            aid.setPosition(ax, ay, az);
+            var box = mcc$get$boundingBox(aid);
+            if (!world.checkNoEntityCollision(box) || !world.getCollidingBoundingBoxes(aid, box).isEmpty() || world.isAnyLiquid(box)) continue;
+            world.spawnEntityInWorld(aid);
+            if (target != null) aid.setAttackTarget(target);
+            mcc$setUp(aid, MobSpawnType.REINFORCEMENT);
+            chance.applyModifier(new AttributeModifier("Zombie reinforcement caller charge", -0.05000000074505806D, 0));
+            aid.getEntityAttribute(field_110186_bp).applyModifier(new AttributeModifier("Zombie reinforcement callee charge", -0.05000000074505806D, 0));
+            break;
+        }
+        return true;
+    }
+
+    private int mcc$away() {
+        return MathHelper.getRandomIntegerInRange(rand, 7, 40) * MathHelper.getRandomIntegerInRange(rand, -1, 1);
+    }
+
+    /** A burning zombie with empty hands may set its victim on fire. */
+    @Override
+    public boolean attackEntityAsMob(Entity target) {
+        boolean hit = super.attackEntityAsMob(target);
+        if (hit && mcc$hosted()) {
+            int difficulty = World.mcc$get$difficultySetting(mcc$world()).getDifficultyId();
+            if (getHeldItem() == null && isBurning() && rand.nextFloat() < difficulty * 0.3F) target.setFire(2 * difficulty);
+        }
+        return hit;
+    }
+
+    @Override
+    public int getTotalArmorValue() {
+        return mcc$hosted() ? Math.min(super.getTotalArmorValue() + 2, 20) : super.getTotalArmorValue();
+    }
+
+    /** A child is worth two and a half times as much. */
+    @Override
+    protected int getExperiencePoints(EntityPlayer player) {
+        if (mcc$hosted() && isChild() && !Ids.idEraClass(getClass())) experienceValue = (int) (experienceValue * 2.5F);
+        return super.getExperiencePoints(player);
+    }
+
+    @Override
+    protected Item getDropItem() {
+        return Items.rotten_flesh;
+    }
+
+    @Override
+    protected void dropRareDrop(int looting) {
+        switch (rand.nextInt(3)) {
+            case 0 -> dropItem(Items.iron_ingot, 1);
+            case 1 -> dropItem(Items.carrot, 1);
+            default -> dropItem(Items.potato, 1);
+        }
+    }
+
+    @Override
+    public void handleHealthUpdate(byte state) {
+        if (state == 16 && mcc$hosted()) {
+            mcc$world().playSound(mcc$get$posX(this) + 0.5D, mcc$get$posY(this) + 0.5D, mcc$get$posZ(this) + 0.5D, "mob.zombie.remedy", 1.0F + rand.nextFloat(), rand.nextFloat() * 0.7F + 0.3F, false);
+        } else {
+            super.handleHealthUpdate(state);
+        }
+    }
+
+    @Override
+    public EnumCreatureAttribute getCreatureAttribute() {
+        return EnumCreatureAttribute.UNDEAD;
+    }
+
+    @Override
+    protected String getLivingSound() {
+        return "mob.zombie.say";
+    }
+
+    @Override
+    protected String getHurtSound() {
+        return "mob.zombie.hurt";
+    }
+
+    @Override
+    protected String getDeathSound() {
+        return "mob.zombie.death";
+    }
+
+    @Override
+    protected void playStepSound(int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.block.Block block) {
+        playSound("mob.zombie.step", 0.15F, 1.0F);
     }
 
     /** Ticks until a mod's zombie villager being cured turns back into a villager. */
@@ -229,5 +492,45 @@ public class EntityZombie extends EntityMob {
             this.field_142048_a = child;
             this.field_142046_b = villager;
         }
+    }
+
+    /** 1.7.10 and 1.6.4: not while it is being cured; 1.5.2 and older had no such rule. */
+    @Override
+    protected boolean canDespawn() {
+        return !isConverting() || legacyconnector.v1_6_4.net.minecraft.util.Ids.before16(getClass());
+    }
+
+    /** {@code func_146072_bX}: whether it breaks doors down. */
+    public boolean func_146072_bX() {
+        var z = mcc$zombie();
+        return z != null ? z.canBreakDoors() : mcc$breaksDoors;
+    }
+
+    private int mcc$conversionTime() {
+        var z = mcc$zombie();
+        if (z == null) return conversionTime;
+        var saved = new net.minecraft.nbt.CompoundTag(); // a private field of the modern class
+        z.addAdditionalSaveData(saved);
+        return saved.getInt("ConversionTime");
+    }
+
+    @Override
+    public void writeEntityToNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        super.writeEntityToNBT(tag);
+        if (mcc$keepsOwn(tag)) return;
+        if (isChild()) tag.setBoolean("IsBaby", true);
+        if (isVillager()) tag.setBoolean("IsVillager", true);
+        tag.setInteger("ConversionTime", isConverting() ? mcc$conversionTime() : -1);
+        tag.setBoolean("CanBreakDoors", func_146072_bX());
+    }
+
+    @Override
+    public void readEntityFromNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        super.readEntityFromNBT(tag);
+        if (mcc$keepsOwn(tag, "CanBreakDoors")) return;
+        if (tag.getBoolean("IsBaby")) setChild(true);
+        if (tag.getBoolean("IsVillager")) setVillager(true);
+        if (tag.hasKey("ConversionTime", 99) && tag.getInteger("ConversionTime") > -1) startConversion(tag.getInteger("ConversionTime"));
+        func_146070_a(tag.getBoolean("CanBreakDoors"));
     }
 }

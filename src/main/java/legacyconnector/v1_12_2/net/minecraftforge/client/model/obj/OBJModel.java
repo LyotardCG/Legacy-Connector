@@ -741,9 +741,10 @@ public class OBJModel implements IModel {
             this.faces = faces == null ? new LinkedHashSet<>() : faces;
         }
 
+        /** The faces under the transform: always copies, also without one (Forge bakes with the identity then), so a caller may change their vertices. */
         public LinkedHashSet<Face> applyTransform(Optional<TRSRTransformation> transform) {
             LinkedHashSet<Face> out = new LinkedHashSet<>();
-            for (Face f : faces) out.add(transform.isPresent() ? f.bake(transform.get()) : f);
+            for (Face f : faces) out.add(f.bake(transform.orElse(TRSRTransformation.identity())));
             return out;
         }
 
@@ -959,10 +960,10 @@ public class OBJModel implements IModel {
             Map<String, Boolean> visibility = modelState instanceof OBJState s ? s.visibilityMap : null;
             Set<Face> faces = new LinkedHashSet<>();
             for (Group g : model.matLib.getGroups().values()) {
+                // Forge asks the state whether the group is hidden: any answer hides it
+                if (modelState.apply(Optional.of(legacyconnector.v1_12_2.net.minecraftforge.common.model.Models.getHiddenModelPart(ImmutableList.of(g.getName())))).isPresent()) continue;
                 if (visibility != null && !visibility.isEmpty() && !visibility.getOrDefault(g.getName(), false)) continue;
-                Optional<TRSRTransformation> groupTransform = modelState.apply(Optional.of(g));
-                Optional<TRSRTransformation> t = groupTransform.isPresent() ? groupTransform : transform;
-                faces.addAll(g.applyTransform(t));
+                faces.addAll(g.applyTransform(transform));
             }
             for (Face f : faces) {
                 if (f.getVertices() == null) continue;

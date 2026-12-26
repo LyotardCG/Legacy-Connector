@@ -57,7 +57,18 @@ public final class LegacyResourceConverter {
         return this;
     }
 
-    /** Set for jars of 1.12.2 and later ({@link #convertSounds}). */
+    /** Set for 1.5.2 jars ({@link #animationMeta}). */
+    private boolean textAnimations;
+    /** Textures (path without extension) to the text of their 1.5.2 animation file. */
+    private final Map<String, byte[]> animationTexts = new LinkedHashMap<>();
+
+    /** Jars of 1.5.2: a texture is animated by a {@code .txt} file beside it ({@link #animationMeta}); 1.6 replaced it with the .mcmeta. */
+    public LegacyResourceConverter textAnimations(boolean text) {
+        this.textAnimations = text;
+        return this;
+    }
+
+    /** Set for jars written for 1.9 and later ({@link #convertSounds}). */
     public LegacyResourceConverter bareSoundsAreVanilla(boolean vanilla) {
         this.bareSoundsAreVanilla = vanilla;
         return this;
@@ -67,6 +78,22 @@ public final class LegacyResourceConverter {
      * @return true if the entry was consumed (written to the output, possibly renamed, or dropped on purpose).
      */
     public boolean accept(String path, byte[] data) {
+        return accept(path, data, true);
+    }
+
+    /**
+     * A 1.5.2 mod's block or item texture without a resource domain: {@code registerIcon("name")} read the class path file
+     * {@code /textures/blocks/name.png} (or {@code items}), which lay at the root of the mod's own archive. It becomes the same file of the
+     * {@code minecraft} namespace under its legacy folder only: a copy in {@code block/} or {@code item/} would replace the game's own texture of
+     * that name for everybody, while 1.5.2 read vanilla's file first. The caller keeps the original for code that reads it from the class path.
+     */
+    public void acceptRootTexture(String path, byte[] data) {
+        if (!path.startsWith("textures/blocks/") && !path.startsWith("textures/items/")) return;
+        String lower = path.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".png") || lower.endsWith(".txt")) accept("assets/minecraft/" + path, data, false);
+    }
+
+    private boolean accept(String path, byte[] data, boolean modernCopy) {
         if (path.equals("pack.mcmeta") || path.equals("pack.png")) {
             return true; // NeoForge synthesizes mod pack metadata; a pack_format 1 file only confuses it.
         }
@@ -79,6 +106,9 @@ public final class LegacyResourceConverter {
 
         String modern = normalizePath(path);
         if (modern.contains("/textures/")) sawTextures = true;
+        if (textAnimations && modern.endsWith(".txt") && (modern.contains("/textures/blocks/") || modern.contains("/textures/items/"))) {
+            animationTexts.putIfAbsent(modern.substring(0, modern.length() - ".txt".length()), data);
+        }
         if (isImagePath(modern)) {
             // legacy texture loading went through ImageIO, which reads JPEG, GIF and BMP too (AVP binds models/m577apc/apc02.jpg); the modern
             // NativeImage only reads PNG ("Bad PNG Signature"). Re-encoded as PNG under the same name, so code binding the old path still finds it.
@@ -156,6 +186,11 @@ public final class LegacyResourceConverter {
             // an empty placeholder file (an unused blockstate a mod left empty): the modern model manager logs a JsonNull error per file
             return true;
         } else if (modern.endsWith(".json") && (modern.contains("/models/") || modern.contains("/blockstates/"))) {
+            if (isTemplate(data)) {
+                // a text the mod reads itself and fills at run time (GregTech's frames: "side": "$TEXTURE$"): its own reads get it as it was written, for
+                // no name is replaced in a text whose names were made valid ids
+                output.putIfAbsent(RAW_ROOT + modern, data);
+            }
             data = lowercaseResourceRefs(data);
             if (modern.contains("/models/")) {
                 data = qualifySelfParent(data, modern);
@@ -168,9 +203,9 @@ public final class LegacyResourceConverter {
                 }
                 addVineModels(data);
             }
-            collectModelRefs(data);
+            VanillaModelShims.collect(data, modelRefs);
         }
-        if (modern.matches("assets/minecraft/textures/(blocks|items)/.+\\.png(\\.mcmeta)?")) {
+        if (modernCopy && modern.matches("assets/minecraft/textures/(blocks|items)/.+\\.png(\\.mcmeta)?")) {
             // a mod's own texture in the minecraft namespace (ConquestReforged's blocks/rebellion/..., Epic Knights' items/...): models name it by
             // the 1.21 folder and name (block/..., see vanillaTexture), so it is also written there; the original stays for code that binds the old path
             String rest = modern.substring("assets/minecraft/textures/".length());
@@ -214,7 +249,17 @@ public final class LegacyResourceConverter {
         }
     }
 
-    /** Folder (in the translated jar) holding JSON files from {@code models/} that are not models; the path below it is the original one. */
+    private static final java.util.regex.Pattern TEMPLATE_NAME = java.util.regex.Pattern.compile("\\$[A-Za-z0-9_]+\\$");
+
+    /** Whether a model or blockstate file holds names to be filled in ({@code $TEXTURE$}); no texture or model can be called that. */
+    static boolean isTemplate(byte[] json) {
+        return TEMPLATE_NAME.matcher(new String(json, java.nio.charset.StandardCharsets.UTF_8)).find();
+    }
+
+    /**
+     * Folder (in the translated jar) holding the original of JSON files the mod's own code reads in another form than the game: files from
+     * {@code models/} that are not models, templates; the path below it is the original one.
+     */
     public static final String RAW_ROOT = "legacyconnector_raw/";
 
     /** False for JSON whose top level is not an object: no model loader can read it (a model is always an object). */
@@ -241,27 +286,10 @@ public final class LegacyResourceConverter {
 
     /** Names of the models a blockstate variant or a model's parent/override use, for {@link VanillaModelShims}. */
     private final java.util.Set<String> modelRefs = new java.util.HashSet<>();
-    private static final java.util.regex.Pattern MODEL_REF = java.util.regex.Pattern.compile("\"(?:model|parent)\"\\s*:\\s*\"([^\"]+)\"");
 
-    private void collectModelRefs(byte[] data) {
-        java.util.regex.Matcher m = MODEL_REF.matcher(new String(data, StandardCharsets.UTF_8));
-        while (m.find()) modelRefs.add(m.group(1));
-    }
-
-    /**
-     * Writes the 1.12 vanilla models this jar names that 1.21.1 no longer has (see {@link VanillaModelShims}): a blockstate names them
-     * relative to {@code models/block/}, a parent by path; the minecraft namespace is vanilla's, anything else is the mod's.
-     */
+    /** Writes the vanilla models of old versions this jar names that 1.21.1 no longer has (see {@link VanillaModelShims}). */
     private void addVanillaModelShims() {
-        for (String ref : modelRefs) {
-            int colon = ref.indexOf(':');
-            if (colon >= 0 && !ref.startsWith("minecraft:")) continue;
-            String path = colon < 0 ? ref : ref.substring(colon + 1);
-            for (String candidate : new String[] {path, "block/" + path}) {
-                byte[] json = VanillaModelShims.json(candidate);
-                if (json != null) output.putIfAbsent("assets/minecraft/models/" + candidate + ".json", json);
-            }
-        }
+        VanillaModelShims.add(modelRefs, false, output);
     }
 
     /**
@@ -288,6 +316,36 @@ public final class LegacyResourceConverter {
                 // malformed metadata or image: left as it is
             }
         }
+    }
+
+    /**
+     * 1.5.2's animation file as an .mcmeta: {@code frame*ticks} or {@code frame} (one tick) entries, separated by commas and lines. An empty or
+     * unreadable file, and one of 600 entries or more, plays every square frame of the strip for one tick, as {@code TextureStitched} did.
+     */
+    static byte[] animationMeta(String text) {
+        JsonArray frames = new JsonArray();
+        try {
+            for (String line : text.split("\\R")) {
+                if (line.isBlank()) continue;
+                for (String entry : line.trim().split(",")) {
+                    int star = entry.indexOf('*');
+                    int index = Integer.parseInt(star > 0 ? entry.substring(0, star) : entry);
+                    if (index < 0) continue; // drew nothing new; the modern reader refuses the whole file
+                    JsonObject frame = new JsonObject();
+                    frame.addProperty("index", index);
+                    // the modern reader refuses a time below one tick
+                    frame.addProperty("time", star > 0 ? Math.max(1, Integer.parseInt(entry.substring(star + 1))) : 1);
+                    frames.add(frame);
+                }
+            }
+        } catch (NumberFormatException e) {
+            // the entries before the unreadable one count
+        }
+        JsonObject animation = new JsonObject();
+        if (!frames.isEmpty() && frames.size() < 600) animation.add("frames", frames);
+        JsonObject root = new JsonObject();
+        root.add("animation", animation);
+        return GSON.toJson(root).getBytes(StandardCharsets.UTF_8);
     }
 
     static boolean isImagePath(String path) {
@@ -407,6 +465,9 @@ public final class LegacyResourceConverter {
         emitSoundsJson(oldSounds, output, true);
         emitSoundsJson(fallbackSounds, output, false);
         breakOverrideCycles(output);
+        for (var text : animationTexts.entrySet()) {
+            if (output.containsKey(text.getKey() + ".png")) output.putIfAbsent(text.getKey() + ".png.mcmeta", animationMeta(new String(text.getValue(), StandardCharsets.UTF_8)));
+        }
         cropAnimationStrips(output);
         ctm.apply(output);
         // the legacy texture folders join the block atlas once, through the runtime's generated pack (GeneratedPack.addLegacyAtlasFolders):
@@ -945,6 +1006,12 @@ public final class LegacyResourceConverter {
             Map.entry("block/door_top_rh", "block/door_top_right"),
             Map.entry("block/slime", "block/slime_block"),
             Map.entry("block/grass", "block/grass_block"),
+            // names both versions have for different things
+            Map.entry("block/pumpkin", "block/carved_pumpkin"), Map.entry("item/pumpkin", "item/carved_pumpkin"),
+            Map.entry("block/stone_stairs", "block/cobblestone_stairs"), Map.entry("item/stone_stairs", "item/cobblestone_stairs"),
+            Map.entry("item/stone_slab", "item/smooth_stone_slab"), Map.entry("item/nether_brick", "item/nether_bricks"),
+            Map.entry("item/smooth_sandstone", "item/cut_sandstone"), Map.entry("item/smooth_red_sandstone", "item/cut_red_sandstone"),
+            Map.entry("item/tall_grass", "item/short_grass"), Map.entry("item/melon", "item/melon_slice"), Map.entry("item/grass", "item/grass_block"),
             Map.entry("block/wall_post", "block/template_wall_post"),
             Map.entry("block/wall_side", "block/template_wall_side"),
             Map.entry("block/fence_gate_closed", "block/template_fence_gate"),

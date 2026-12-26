@@ -17,7 +17,7 @@ public class ContextCapabilities {
             GL_ARB_texture_env_crossbar = false, GL_ARB_vertex_program = false, GL_ARB_fragment_program = false,
             GL_ARB_imaging = false, GL_ARB_depth_texture = true, GL_ARB_shadow = true, GL_ARB_point_sprite = true,
             GL_ARB_pixel_buffer_object = true, GL_ARB_vertex_array_object = false, GL_ARB_texture_float = true,
-            GL_ARB_texture_rg = true, GL_ARB_draw_buffers = true, GL_ARB_geometry_shader4 = false, GL_ARB_instanced_arrays = false,
+            GL_ARB_texture_rg = true, GL_ARB_texture_multisample = true, GL_ARB_draw_buffers = true, GL_ARB_geometry_shader4 = false, GL_ARB_instanced_arrays = false,
             GL_ARB_map_buffer_range = true, GL_ARB_uniform_buffer_object = true, GL_ARB_compatibility = false;
     public final boolean GL_EXT_blend_func_separate = true, GL_EXT_blend_minmax = true, GL_EXT_blend_subtract = true,
             GL_EXT_blend_color = true, GL_EXT_texture_filter_anisotropic = true, GL_EXT_texture_compression_s3tc = true,
@@ -34,4 +34,15 @@ public class ContextCapabilities {
             GL_ARB_timer_query = true, GL_ARB_texture_storage = true, GL_ARB_base_instance = true, GL_ARB_multi_draw_indirect = true,
             GL_ARB_buffer_storage = false, GL_ARB_shader_storage_buffer_object = false, GL_APPLE_vertex_array_object = false,
             GL_EXT_geometry_shader4 = false, GL_EXT_separate_shader_objects = false, GL_ATI_meminfo = false, GL_NVX_gpu_memory_info = false;
+    /** What the driver says of these: there are core contexts with and without them. */
+    public final boolean GL_ARB_framebuffer_sRGB = mcc$driver(c -> c.GL_ARB_framebuffer_sRGB), GL_EXT_framebuffer_sRGB = mcc$driver(c -> c.GL_EXT_framebuffer_sRGB),
+            GL_EXT_texture_mirror_clamp = mcc$driver(c -> c.GL_EXT_texture_mirror_clamp);
+
+    private static boolean mcc$driver(java.util.function.Predicate<org.lwjgl.opengl.GLCapabilities> extension) {
+        try {
+            return extension.test(org.lwjgl.opengl.GL.getCapabilities());
+        } catch (IllegalStateException e) {
+            return false; // asked on a thread without a context
+        }
+    }
 }

@@ -66,6 +66,6 @@ public class SPacketChangeGameState implements Packet<INetHandlerPlayClient> {
             case 10 -> net.minecraft.network.protocol.game.ClientboundGameEventPacket.GUARDIAN_ELDER_EFFECT;
             default -> null;
         };
-        return t == null ? null : new net.minecraft.network.protocol.game.ClientboundGameEventPacket(t, value);
+        return t == null ? null : org.kylebeep.legacyconnector.core.WinGameReturn.packet(t, value);
     }
 }

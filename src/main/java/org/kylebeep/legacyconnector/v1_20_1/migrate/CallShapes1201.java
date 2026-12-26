@@ -18,6 +18,11 @@ public final class CallShapes1201 {
         return value;
     }
 
+    /** {@code Operation} of {@code screen.render(poseStack, mouseX, mouseY, partialTick)} over the wrapped {@code screen.render(graphics, ...)}. */
+    public static Operation<Void> renderScreen(Operation<Void> original, GuiGraphics graphics) {
+        return args -> original.call(args[0], graphics, args[2], args[3], args[4]);
+    }
+
     /** {@code Operation} of {@code font.drawShadow(poseStack, text, x, y, color)} over the wrapped {@code graphics.drawString(font, text, x, y, color)}. */
     public static Operation<Integer> drawShadow(Operation<Integer> original, GuiGraphics graphics) {
         return args -> draw(original, graphics, args, null);

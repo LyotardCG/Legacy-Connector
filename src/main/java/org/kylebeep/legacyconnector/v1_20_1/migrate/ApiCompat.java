@@ -36,6 +36,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.neoforged.neoforge.common.CommonHooks;
+import org.kylebeep.legacyconnector.core.HitSide;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -176,12 +177,18 @@ public final class ApiCompat {
 
     /** {@code BlockEntity.invalidateCaps()}: capabilities are queried live now; the cache of NeoForge is told to forget the position. */
     public static void invalidateCaps(BlockEntity be) {
+        legacyconnector.v1_20_1.Caps1201.invalidate(be);
         Level level = be.getLevel();
         if (level != null && !level.isClientSide) be.invalidateCapabilities();
     }
 
-    /** {@code BlockEntity.reviveCaps()}, {@code Entity.invalidateCaps()}, {@code Entity.reviveCaps()}: capabilities have no lifecycle of their own any more. */
+    /** {@code BlockEntity.reviveCaps()}, {@code Entity.reviveCaps()}: capabilities have no lifecycle of their own any more. */
     public static void noCapsLifecycle(Object receiver) {}
+
+    /** {@code Entity.invalidateCaps()}, also as the {@code super} call of a mod's own: the listeners of attached providers are told. */
+    public static void invalidateEntityCaps(Object entity) {
+        legacyconnector.v1_20_1.Caps1201.invalidate(entity);
+    }
 
     private static volatile java.lang.reflect.Method upgradeHoverHook;
     private static volatile boolean upgradeHoverHookFailed;
@@ -296,8 +303,10 @@ public final class ApiCompat {
         return player.hasCorrectToolForDrops(state);
     }
 
+    /** {@code ForgeHooks.getCriticalHit}: the event of a critical hit, null when the hit is none (NeoForge returns the event in any case). */
     public static net.neoforged.neoforge.event.entity.player.CriticalHitEvent getCriticalHit(Player player, Entity target, boolean vanillaCritical, float damageModifier) {
-        return CommonHooks.fireCriticalHit(player, target, vanillaCritical, damageModifier);
+        var event = CommonHooks.fireCriticalHit(player, target, vanillaCritical, damageModifier);
+        return event.isCriticalHit() ? event : null;
     }
 
     public static PlayerInteractEvent.LeftClickBlock onLeftClickBlock(Player player, BlockPos pos, net.minecraft.core.Direction face) {
@@ -326,6 +335,9 @@ public final class ApiCompat {
     @SuppressWarnings("unchecked")
     public static <T extends net.minecraft.core.particles.ParticleOptions>
             LegacyParticleDeserializer<T> noDeserializer(net.minecraft.core.particles.ParticleType<T> type) {
+        // the mod's own deserializer, when the type was made with one
+        LegacyParticleDeserializer<?> own = PARTICLE_DESERIALIZERS.get(type);
+        if (own != null) return (LegacyParticleDeserializer<T>) own;
         return new LegacyParticleDeserializer<>() {
             @Override
             public T fromCommand(net.minecraft.core.particles.ParticleType<T> ignored,
@@ -390,6 +402,173 @@ public final class ApiCompat {
         return net.minecraft.network.codec.ByteBufCodecs.fromCodecWithRegistries(codec);
     }
 
+    /** The deserializer each 1.20.1 particle type was made with ({@code new ParticleType(overrideLimiter, deserializer)}; 1.21.1 takes only the flag). */
+    private static final java.util.Map<Object, LegacyParticleDeserializer<?>> PARTICLE_DESERIALIZERS =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** After {@code new ParticleType(flag, deserializer)} (a mod's subclass): the deserializer is kept for the type's stream codec and getDeserializer. */
+    public static void rememberParticleDeserializer(Object type, Object deserializer) {
+        if (type != null && deserializer instanceof LegacyParticleDeserializer<?> d) PARTICLE_DESERIALIZERS.put(type, d);
+    }
+
+    /** One map codec per legacy particle type built from its reader and writer (the type answers the same codec each time). */
+    private static final java.util.Map<Object, com.mojang.serialization.MapCodec<?>> PARTICLE_MAP_CODECS =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /**
+     * {@code codec()} of a mod's 1.20.1 particle type ({@code self:} row): the old codec as a map codec; when the mod answers the old codec with null
+     * (it sent its particles with its own writer and deserializer only), a map codec made of those, so commands and saved data (an area effect
+     * cloud's particle) can still name the particle.
+     */
+    @SuppressWarnings({"rawtypes"})
+    public static com.mojang.serialization.MapCodec particleMapCodecOf(Object self) {
+        com.mojang.serialization.Codec codec = ((LegacyParticleType) self).codec();
+        if (codec != null) return EntityCompat.toMapCodec(codec);
+        return PARTICLE_MAP_CODECS.computeIfAbsent(self, t -> legacyParticleMapCodec((net.minecraft.core.particles.ParticleType) t,
+                PARTICLE_DESERIALIZERS.get(t), MigrateContext::registries));
+    }
+
+    /**
+     * The map codec of a legacy particle type without a codec. Read: {@code {command:"<text>"}} is the 1.20.1 command text after the particle's name
+     * ({@code /particle mod:name{command:"1 0 0"}}), read by the type's deserializer as 1.20.1's {@code /particle mod:name 1 0 0} did; {@code {data:[B;...]}}
+     * is the particle's network form, read by the deserializer's {@code fromNetwork}. Written as {@code data} with the options' own
+     * {@code writeToNetwork}, so a saved particle reads back exactly.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static com.mojang.serialization.MapCodec<net.minecraft.core.particles.ParticleOptions> legacyParticleMapCodec(net.minecraft.core.particles.ParticleType type,
+            LegacyParticleDeserializer deserializer, java.util.function.Supplier<net.minecraft.core.RegistryAccess> registries) {
+        return new com.mojang.serialization.MapCodec<>() {
+            @Override
+            public <T> java.util.stream.Stream<T> keys(com.mojang.serialization.DynamicOps<T> ops) {
+                return java.util.stream.Stream.of(ops.createString("command"), ops.createString("data"));
+            }
+
+            @Override
+            public <T> com.mojang.serialization.DataResult<net.minecraft.core.particles.ParticleOptions> decode(com.mojang.serialization.DynamicOps<T> ops,
+                    com.mojang.serialization.MapLike<T> input) {
+                String name = type.getClass().getName();
+                if (deserializer == null) return com.mojang.serialization.DataResult.error(() -> "particle " + name + " has neither a codec nor a deserializer");
+                T command = input.get("command");
+                if (command != null) {
+                    return ops.getStringValue(command).flatMap(text -> {
+                        try {
+                            // 1.20.1 handed the reader positioned right after the name: deserializers expect the space before their arguments
+                            return com.mojang.serialization.DataResult.success(
+                                    (net.minecraft.core.particles.ParticleOptions) deserializer.fromCommand(type, new com.mojang.brigadier.StringReader(" " + text)));
+                        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException | RuntimeException e) {
+                            return com.mojang.serialization.DataResult.error(() -> "particle " + name + " command \"" + text + "\": " + e.getMessage());
+                        }
+                    });
+                }
+                T data = input.get("data");
+                if (data == null) return com.mojang.serialization.DataResult.error(() -> "particle " + name + " needs command or data");
+                return ops.getByteBuffer(data).flatMap(bytes -> {
+                    net.minecraft.network.RegistryFriendlyByteBuf buf = new net.minecraft.network.RegistryFriendlyByteBuf(
+                            io.netty.buffer.Unpooled.wrappedBuffer(bytes), registries.get());
+                    try {
+                        return com.mojang.serialization.DataResult.success((net.minecraft.core.particles.ParticleOptions) deserializer.fromNetwork(type, buf));
+                    } catch (RuntimeException e) {
+                        return com.mojang.serialization.DataResult.error(() -> "particle " + name + " data: " + e);
+                    } finally {
+                        buf.release();
+                    }
+                });
+            }
+
+            @Override
+            public <T> com.mojang.serialization.RecordBuilder<T> encode(net.minecraft.core.particles.ParticleOptions options, com.mojang.serialization.DynamicOps<T> ops,
+                    com.mojang.serialization.RecordBuilder<T> prefix) {
+                java.lang.invoke.MethodHandle write = PARTICLE_WRITE.get(options.getClass());
+                if (write == null) return prefix.withErrorsFrom(com.mojang.serialization.DataResult.error(
+                        () -> "particle options " + options.getClass().getName() + " cannot be written"));
+                net.minecraft.network.RegistryFriendlyByteBuf buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), registries.get());
+                try {
+                    write.invoke(options, buf);
+                    byte[] bytes = new byte[buf.readableBytes()];
+                    buf.readBytes(bytes);
+                    return prefix.add("data", ops.createByteList(java.nio.ByteBuffer.wrap(bytes)));
+                } catch (VirtualMachineError e) {
+                    throw e;
+                } catch (Throwable e) {
+                    return prefix.withErrorsFrom(com.mojang.serialization.DataResult.error(() -> "particle options " + options.getClass().getName() + ": " + e));
+                } finally {
+                    buf.release();
+                }
+            }
+
+            @Override
+            public String toString() {
+                return "LegacyParticleMapCodec";
+            }
+        };
+    }
+
+    /** The options class's own 1.20.1 {@code writeToNetwork(FriendlyByteBuf)}, or null. */
+    private static final ClassValue<java.lang.invoke.MethodHandle> PARTICLE_WRITE = new ClassValue<>() {
+        @Override
+        protected java.lang.invoke.MethodHandle computeValue(Class<?> type) {
+            OwnMethods1201.Own own = OwnMethods1201.nearest(type, c -> true, "writeToNetwork", void.class, net.minecraft.network.FriendlyByteBuf.class);
+            return own == null ? null : own.handle();
+        }
+    };
+
+    /**
+     * {@code streamCodec()} of a mod's 1.20.1 particle type ({@code self:} row): 1.20.1 sent particle options with the options' own
+     * {@code writeToNetwork} and read them with the type's deserializer ({@code fromNetwork}); the codec served commands and saved data only, and some
+     * mods answer it with null. That pair is the stream codec when the type was made with a deserializer and the options write themselves; otherwise
+     * the old codec, made registry-aware.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static net.minecraft.network.codec.StreamCodec particleStreamCodecOf(Object self) {
+        return legacyParticleStreamCodec((net.minecraft.core.particles.ParticleType) self, ((LegacyParticleType) self).codec(), PARTICLE_DESERIALIZERS.get(self));
+    }
+
+    /** The map codec of a particle type that only has a deserializer. */
+    public static com.mojang.serialization.MapCodec<net.minecraft.core.particles.ParticleOptions> particleMapCodec(net.minecraft.core.particles.ParticleType<?> type,
+            LegacyParticleDeserializer<?> deserializer) {
+        return legacyParticleMapCodec(type, deserializer, MigrateContext::registries);
+    }
+
+    /** The network codec of a particle type that only has a deserializer. */
+    @SuppressWarnings("unchecked")
+    public static net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, net.minecraft.core.particles.ParticleOptions> particleStreamCodec(
+            net.minecraft.core.particles.ParticleType<?> type, LegacyParticleDeserializer<?> deserializer) {
+        return legacyParticleStreamCodec(type, null, deserializer);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static net.minecraft.network.codec.StreamCodec legacyParticleStreamCodec(net.minecraft.core.particles.ParticleType type, com.mojang.serialization.Codec codec,
+            LegacyParticleDeserializer deserializer) {
+        if (deserializer == null) {
+            if (codec == null) throw new IllegalStateException("particle type " + type.getClass().getName() + " has neither a codec nor a deserializer");
+            return particleStreamCodec(codec);
+        }
+        net.minecraft.network.codec.StreamCodec fallback = codec == null ? null : particleStreamCodec(codec);
+        return new net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, net.minecraft.core.particles.ParticleOptions>() {
+            @Override
+            public net.minecraft.core.particles.ParticleOptions decode(net.minecraft.network.RegistryFriendlyByteBuf buf) {
+                return (net.minecraft.core.particles.ParticleOptions) deserializer.fromNetwork(type, buf);
+            }
+
+            @Override
+            public void encode(net.minecraft.network.RegistryFriendlyByteBuf buf, net.minecraft.core.particles.ParticleOptions options) {
+                java.lang.invoke.MethodHandle write = PARTICLE_WRITE.get(options.getClass());
+                if (write == null) {
+                    if (fallback == null) throw new IllegalStateException("particle options " + options.getClass().getName() + " cannot be written");
+                    fallback.encode(buf, options);
+                    return;
+                }
+                try {
+                    write.invoke(options, buf);
+                } catch (RuntimeException | Error e) {
+                    throw e;
+                } catch (Throwable e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        };
+    }
+
     /** The legacy grower behind each {@code TreeGrower} made for a sapling: asked for its feature when the tree grows (see {@code TreeGrowerLegacyMixin}). */
     private static final java.util.Map<net.minecraft.world.level.block.grower.TreeGrower, LegacyTreeGrower> LEGACY_GROWERS = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
@@ -435,12 +614,7 @@ public final class ApiCompat {
      * the same position in the other level.
      */
     public static Entity changeDimension(Entity entity, net.minecraft.server.level.ServerLevel level, legacyconnector.v1_20_1.net.minecraftforge.common.util.ITeleporter teleporter) {
-        LegacyPortalInfo same = new LegacyPortalInfo(entity.position(), entity.getDeltaMovement(), entity.getYRot(), entity.getXRot());
-        if (teleporter == null || !(entity.level() instanceof net.minecraft.server.level.ServerLevel current)) return entity.changeDimension(transition(level, same));
-        LegacyPortalInfo info = teleporter.getPortalInfo(entity, level, destination -> same);
-        if (info == null) info = same;
-        net.minecraft.world.level.portal.DimensionTransition transition = transition(level, info);
-        return teleporter.placeEntity(entity, current, level, entity.getYRot(), repositioned -> entity.changeDimension(transition));
+        return DimensionTravel1201.changeDimension(entity, level, teleporter);
     }
 
     /**
@@ -454,11 +628,6 @@ public final class ApiCompat {
             return teleporter.getPortalInfo(entity, destWorld, defaultPortalInfo);
         }
         return defaultPortalInfo.apply(destWorld);
-    }
-
-    private static net.minecraft.world.level.portal.DimensionTransition transition(net.minecraft.server.level.ServerLevel level, LegacyPortalInfo info) {
-        return new net.minecraft.world.level.portal.DimensionTransition(level, info.pos, info.speed, info.yRot, info.xRot,
-                net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING);
     }
 
     // ------------------------------------------------------------------ parameters that came or went
@@ -509,19 +678,13 @@ public final class ApiCompat {
 
     /** {@code ItemStack.getEnchantmentTags()}: the {@code Enchantments} list of the 1.20.1 stack tag. */
     public static net.minecraft.nbt.ListTag enchantmentTags(ItemStack stack) {
-        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
-        for (var e : stack.getEnchantments().entrySet()) {
-            CompoundTag tag = new CompoundTag();
-            e.getKey().unwrapKey().ifPresent(k -> tag.putString("id", k.location().toString()));
-            tag.putShort("lvl", (short) e.getIntValue());
-            list.add(tag);
-        }
-        return list;
+        CompoundTag tag = ItemStackNbt.getTag(stack); // the stack's own list, as in 1.20.1: an entry taken out of it leaves the stack
+        return tag == null ? new net.minecraft.nbt.ListTag() : tag.getList("Enchantments", net.minecraft.nbt.Tag.TAG_COMPOUND);
     }
 
-    /** {@code FoodProperties.Builder.meat()}: dogs eat what a tag says now; the flag is gone. */
+    /** {@code FoodProperties.Builder.meat()} ({@link FoodMeat1201}). */
     public static net.minecraft.world.food.FoodProperties.Builder foodMeat(net.minecraft.world.food.FoodProperties.Builder builder) {
-        return builder;
+        return FoodMeat1201.meat(builder);
     }
 
     public static double blockReach(Player player) {
@@ -572,7 +735,7 @@ public final class ApiCompat {
         return protection;
     }
 
-    /** {@code EnchantmentHelper.getDamageBonus(stack, mobType)}: sharpness, smite and bane of arthropods as 1.20.1 computed them. */
+    /** {@code EnchantmentHelper.getDamageBonus(stack, mobType)}: sharpness, smite and bane of arthropods as 1.20.1 computed them, and mods' own enchantments. */
     public static float damageBonus(ItemStack stack, LegacyMobType type) {
         net.minecraft.core.HolderLookup.Provider provider = MigrateContext.provider();
         var enchantments = provider.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
@@ -584,19 +747,54 @@ public final class ApiCompat {
         } else if (type == LegacyMobType.ARTHROPOD) {
             bonus += stack.getEnchantments().getLevel(enchantments.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.BANE_OF_ARTHROPODS)) * 2.5f;
         }
+        for (var e : stack.getEnchantments().entrySet()) {
+            LegacyEnchantment own = LegacyEnchantmentViews.modEnchantment(e.getKey().value());
+            if (own != null) bonus += own.getDamageBonus(e.getIntValue(), type, stack);
+        }
         return bonus;
     }
 
-    /** {@code EnchantmentHelper.doPostDamageEffects(attacker, target)}: the post attack effects of the attacker's gear. */
+    /** {@code EnchantmentHelper.doPostDamageEffects(attacker, target)}: what the attacker's enchantments do after a hit, not the target's. */
     public static void doPostDamageEffects(LivingEntity attacker, Entity target) {
-        if (attacker.level() instanceof net.minecraft.server.level.ServerLevel level) {
-            DamageSource source = attacker instanceof Player p ? attacker.damageSources().playerAttack(p) : attacker.damageSources().mobAttack(attacker);
-            net.minecraft.world.item.enchantment.EnchantmentHelper.doPostAttackEffects(level, target, source);
+        if (attacker != null && target != null && attacker.level() instanceof net.minecraft.server.level.ServerLevel level) {
+            DamageSource source = attackBy(attacker);
+            HitSide.ATTACKER.only(source, () -> net.minecraft.world.item.enchantment.EnchantmentHelper.doPostAttackEffects(level, target, source));
         }
     }
 
-    /** {@code EnchantmentHelper.doPostHurtEffects(victim, attacker)}: thorns and friends run inside {@code hurt} in 1.21.1. */
+    /**
+     * A mod's own call of {@code EnchantmentHelper.doPostHurtEffects(victim, attacker)}: what the hurt entity's enchantments do (Thorns). 1.21.1's {@code hurt}
+     * does not run them, the attacker's code does. A handler that stands in for the call of {@code Player.attack} and makes it itself adds nothing: there
+     * the game runs them.
+     */
+    public static void postHurtEffects(LivingEntity victim, Entity attacker) {
+        if (victim == null || victim == PLAYER_HITS.get() || !(victim.level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        DamageSource source = attacker instanceof LivingEntity living ? attackBy(living)
+                : attacker == null ? victim.damageSources().generic() : victim.damageSources().source(net.minecraft.world.damagesource.DamageTypes.GENERIC, attacker);
+        HitSide.VICTIM.only(source, () -> net.minecraft.world.item.enchantment.EnchantmentHelper.doPostAttackEffectsWithItemSource(level, victim, source, null));
+    }
+
+    private static DamageSource attackBy(LivingEntity attacker) {
+        return attacker instanceof Player p ? attacker.damageSources().playerAttack(p) : attacker.damageSources().mobAttack(attacker);
+    }
+
+    private static final ThreadLocal<LivingEntity> PLAYER_HITS = new ThreadLocal<>();
+
+    /** Runs the place in {@code Player.attack} where 1.20.1 made the call for {@code victim}. */
+    public static void atPlayerHit(Entity victim, Runnable place) {
+        LivingEntity before = PLAYER_HITS.get();
+        PLAYER_HITS.set(victim instanceof LivingEntity living ? living : null);
+        try {
+            place.run();
+        } finally {
+            if (before == null) PLAYER_HITS.remove();
+            else PLAYER_HITS.set(before);
+        }
+    }
+
+    /** The call of 1.20.1's {@code Player.attack}, for mods' injectors at it ({@code PlayerPostHurtEffectsLegacy1201Mixin}): it does nothing itself. */
     public static void doPostHurtEffects(LivingEntity victim, Entity attacker) {}
+
     /**
      * Forge 1.20.1's {@code LoadingFailedException.getErrors()} (the class is NeoForge's {@code ModLoadingException} now, which holds issues): one
      * exception per issue, as Forge listed one per failed mod. A mod that reads the client mod loader's error (null while loading went well) checks this.

@@ -18,7 +18,7 @@ public class PlayerDropsEvent extends legacyconnector.v1_12_2.net.minecraftforge
     private final EntityPlayer entityPlayer;
 
     public PlayerDropsEvent(EntityPlayer entity, DamageSource source, java.util.List<legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem> drops, boolean recentlyHit) {
-        super(entity, source, drops, 0, recentlyHit);
+        super(entity, source, drops, legacyconnector.v1_12_2.net.minecraftforge.common.ForgeHooks.getLootingLevel(entity, source.getTrueSource(), source), recentlyHit);
         this.entityPlayer = entity;
     }
 

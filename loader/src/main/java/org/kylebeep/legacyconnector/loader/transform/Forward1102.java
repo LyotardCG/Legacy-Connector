@@ -59,8 +59,10 @@ public final class Forward1102 {
             if (m.instructions == null || m.instructions.size() == 0) continue;
             boolean override = (m.access & (Opcodes.ACC_STATIC | Opcodes.ACC_PRIVATE)) == 0 && !m.name.startsWith("<") && overridesShim(node, m, h);
             if (override) count += entry(m, n);
+            SpillSlots spill = new SpillSlots(m);
             for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                 if (insn instanceof MethodInsnNode call && !call.owner.startsWith("[")) {
+                    spill.next();
                     AbstractInsnNode last = call(m, call, h, n);
                     if (last != null) {
                         insn = last;
@@ -82,6 +84,7 @@ public final class Forward1102 {
                     }
                 }
             }
+            spill.close();
         }
         return count;
     }

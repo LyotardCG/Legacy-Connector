@@ -13,6 +13,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.IStringSerializable;
 import legacyconnector.v1_12_2.net.minecraft.util.NonNullList;
 import legacyconnector.v1_12_2.net.minecraft.util.Rotation;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
+import legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 
 /** 1.12.2 quartz blocks: plain, chiseled, or a pillar along y, x or z (metadata 0-4); pillars turn to the face they are placed on. */
@@ -20,9 +21,14 @@ public class BlockQuartz extends Block {
     public static final PropertyEnum<EnumType> VARIANT = PropertyEnum.create("variant", EnumType.class);
 
     public BlockQuartz() {
-        super(Material.ROCK, MapColor.QUARTZ);
+        super(Material.ROCK);
         setDefaultState(blockState.getBaseState().withProperty(VARIANT, EnumType.DEFAULT));
         setCreativeTab(CreativeTabs.BUILDING_BLOCKS);
+    }
+
+    @Override
+    public MapColor getMapColor(IBlockState state, IBlockAccess worldIn, BlockPos pos) {
+        return MapColor.QUARTZ;
     }
 
     @Override

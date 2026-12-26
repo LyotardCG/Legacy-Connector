@@ -77,9 +77,9 @@ class HookActorStateB173Test {
         SharedLedgerHelper.remaining.clear();SharedLedgerHelper.remaining.add(1000D);SharedLedgerHelper.lastTime=0;SharedLedgerHelper.now=50;
         LedgerClockCaller.ticks=0;LedgerHook.oldHierarchyCounter=0;PoisonHelper.poisonTime=0;PoisonHelper.clock=0;PoisonHelper.sharedConfig=23;
         UUID first=UUID.randomUUID(),second=UUID.randomUUID();var types=List.<Class<?>>of(LedgerHook.class);
-        try(var scope=HookActorStateB173.open(first,types)){new LedgerHook().OnTickInGame(null);assertEquals(1,LedgerHook.oldHierarchyCounter);assertEquals(23,PoisonHelper.poisonTime);}
+        try(var scope=HookActorStateB173.open(first,types)){new LedgerHook().OnTickInGame((Minecraft)null);assertEquals(1,LedgerHook.oldHierarchyCounter);assertEquals(23,PoisonHelper.poisonTime);}
         assertEquals(50,SharedLedgerHelper.lastTime);assertEquals(950D,SharedLedgerHelper.remaining.getFirst());
-        try(var scope=HookActorStateB173.open(second,types)){assertEquals(0,PoisonHelper.poisonTime);new LedgerHook().OnTickInGame(null);assertEquals(1,LedgerHook.oldHierarchyCounter);}
+        try(var scope=HookActorStateB173.open(second,types)){assertEquals(0,PoisonHelper.poisonTime);new LedgerHook().OnTickInGame((Minecraft)null);assertEquals(1,LedgerHook.oldHierarchyCounter);}
         assertEquals(950D,SharedLedgerHelper.remaining.getFirst(),"Shared ledger must not lose another full elapsed interval for the second actor");
         assertEquals(2,LedgerClockCaller.ticks);assertEquals(0,LedgerHook.oldHierarchyCounter);
         try(var scope=HookActorStateB173.open(first,types)){assertEquals(23,PoisonHelper.poisonTime);assertEquals(1,PoisonHelper.clock);}
@@ -97,7 +97,7 @@ class HookActorStateB173Test {
     @Test void finalMapAndArrayReferencesKeepTheirCoordinatingHelperScalarShared(){
         assertTrue(HookActorStateB173.fields(MapArrayHook.class).isEmpty());
         MapArrayHelper.shared.clear();MapArrayHelper.totals[0]=0;MapArrayHelper.ticks=0;
-        for(int i=0;i<2;i++)try(var scope=HookActorStateB173.open(UUID.randomUUID(),List.of(MapArrayHook.class))){new MapArrayHook().OnTickInGame(null);}
+        for(int i=0;i<2;i++)try(var scope=HookActorStateB173.open(UUID.randomUUID(),List.of(MapArrayHook.class))){new MapArrayHook().OnTickInGame((Minecraft)null);}
         assertEquals(2,MapArrayHelper.ticks);assertEquals(2,MapArrayHelper.shared.get("all"));assertEquals(2,MapArrayHelper.totals[0]);
     }
     static class DormantLedgerHelper {
@@ -118,9 +118,9 @@ class HookActorStateB173Test {
         var names=HookActorStateB173.fields(HelperHook.class).stream().map(java.lang.reflect.Field::getName).collect(java.util.stream.Collectors.toSet());
         assertEquals(Set.of("poisonTime","clock","motion","rotation","label","realm"),names);
         var first=UUID.randomUUID();var second=UUID.randomUUID();var types=List.<Class<?>>of(HelperHook.class);
-        try(var scope=HookActorStateB173.open(first,types)){new HelperHook().OnTickInGame(null);assertEquals(23,PoisonHelper.poisonTime);}
+        try(var scope=HookActorStateB173.open(first,types)){new HelperHook().OnTickInGame((Minecraft)null);assertEquals(23,PoisonHelper.poisonTime);}
         PoisonHelper.sharedConfig=7;
-        try(var scope=HookActorStateB173.open(second,types)){assertEquals(0,PoisonHelper.poisonTime);assertNull(PoisonHelper.label);new HelperHook().OnTickInGame(null);assertEquals(7,PoisonHelper.poisonTime);}
+        try(var scope=HookActorStateB173.open(second,types)){assertEquals(0,PoisonHelper.poisonTime);assertNull(PoisonHelper.label);new HelperHook().OnTickInGame((Minecraft)null);assertEquals(7,PoisonHelper.poisonTime);}
         try(var scope=HookActorStateB173.open(first,types)){assertEquals(23,PoisonHelper.poisonTime);assertEquals(1,PoisonHelper.clock);assertEquals(.25,PoisonHelper.motion);assertEquals(-.5,PoisonHelper.rotation);assertEquals("poison",PoisonHelper.label);assertEquals(7,PoisonHelper.sharedConfig);}
         assertEquals(2,PoisonHelper.constructorRegistry);assertEquals(31,PoisonHelper.constant);assertEquals(0,PoisonHelper.poisonTime);
     }
@@ -217,7 +217,7 @@ class HookActorStateB173Test {
     @Test void twoActorsAndNeutralCallbacksNeverBorrowAnotherActorsDerivedScalars(){
         UUID first=UUID.randomUUID(),second=UUID.randomUUID();var types=List.<Class<?>>of(Original.class);
         try(var scope=HookActorStateB173.open(first,types)){
-            assertFalse(Original.enabled);assertNull(Original.label);new Original().OnTickInGame(null);Original.label="first";
+            assertFalse(Original.enabled);assertNull(Original.label);new Original().OnTickInGame((Minecraft)null);Original.label="first";
         }
         assertFalse(Original.enabled);assertNull(Original.label);assertFalse(Parent.inherited);assertEquals(17,Original.counter);
         try(var scope=HookActorStateB173.open(second,types)){

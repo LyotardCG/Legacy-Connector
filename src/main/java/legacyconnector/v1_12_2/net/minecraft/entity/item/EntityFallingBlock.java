@@ -306,28 +306,42 @@ public class EntityFallingBlock extends Entity {
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound tag) {
-        if (mcc$falling() != null) return;
+    protected void writeEntityToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        if (mcc$falling() != null && mcc$ownTag(tag)) return;
         IBlockState state = getBlock();
-        if (state != null) {
-            var id = legacyconnector.v1_12_2.net.minecraft.block.Block.REGISTRY.getNameForObject(state.getBlock());
-            tag.setString("Block", id == null ? "" : id.toString());
-            tag.setByte("Data", (byte) state.getBlock().getMetaFromState(state));
-        }
-        tag.setInteger("Time", mcc$fallTime);
-        tag.setBoolean("DropItem", mcc$shouldDropItem);
-        tag.setBoolean("HurtEntities", mcc$hurtEntities);
-        if (mcc$tileEntityData != null) tag.setTag("TileEntityData", mcc$tileEntityData);
+        var block = state == null ? legacyconnector.v1_12_2.net.minecraft.init.Blocks.AIR : state.getBlock();
+        var id = legacyconnector.v1_12_2.net.minecraft.block.Block.REGISTRY.getNameForObject(block);
+        tag.setString("Block", id == null ? "" : id.toString());
+        tag.setByte("Data", (byte) (state == null ? 0 : block.getMetaFromState(state)));
+        tag.setInteger("Time", mcc$get$fallTime(this));
+        tag.setBoolean("DropItem", mcc$get$shouldDropItem(this));
+        tag.setBoolean("HurtEntities", mcc$get$hurtEntities(this));
+        tag.setFloat("FallHurtAmount", mcc$get$fallHurtAmount(this));
+        tag.setInteger("FallHurtMax", mcc$get$fallHurtMax(this));
+        if (mcc$get$tileEntityData(this) != null) tag.setTag("TileEntityData", mcc$get$tileEntityData(this));
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
-        if (mcc$falling() != null) return;
-        var block = legacyconnector.v1_12_2.net.minecraft.block.Block.getBlockFromName(tag.getString("Block"));
-        if (block != null) mcc$fallTile = block.getStateFromMeta(tag.getByte("Data") & 255);
-        mcc$fallTime = tag.getInteger("Time");
-        if (tag.hasKey("DropItem", 99)) mcc$shouldDropItem = tag.getBoolean("DropItem");
-        mcc$hurtEntities = tag.getBoolean("HurtEntities");
-        if (tag.hasKey("TileEntityData", 10)) mcc$tileEntityData = tag.getCompoundTag("TileEntityData");
+    protected void readEntityFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        if (mcc$falling() != null && mcc$ownTag(tag)) return;
+        int data = tag.getByte("Data") & 255;
+        var block = tag.hasKey("Block", 8) ? legacyconnector.v1_12_2.net.minecraft.block.Block.getBlockFromName(tag.getString("Block"))
+                : legacyconnector.v1_12_2.net.minecraft.block.Block.getBlockById(tag.hasKey("TileID", 99) ? tag.getInteger("TileID") : tag.getByte("Tile") & 255);
+        // a block that is gone falls as sand, as air does
+        if (block == null || block.getDefaultState().getMaterial() == legacyconnector.v1_12_2.net.minecraft.block.material.Material.AIR) mcc$set$fallTile(this, legacyconnector.v1_12_2.net.minecraft.init.Blocks.SAND.getDefaultState());
+        else mcc$set$fallTile(this, block.getStateFromMeta(data));
+        mcc$set$fallTime(this, tag.getInteger("Time"));
+        if (tag.hasKey("HurtEntities", 99)) {
+            mcc$set$hurtEntities(this, tag.getBoolean("HurtEntities"));
+            // the layer's saves from before had no amounts
+            if (tag.hasKey("FallHurtAmount") || !mcc$ownTag(tag)) {
+                mcc$set$fallHurtAmount(this, tag.getFloat("FallHurtAmount"));
+                mcc$set$fallHurtMax(this, tag.getInteger("FallHurtMax"));
+            }
+        } else if (block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.ANVIL) {
+            mcc$set$hurtEntities(this, true);
+        }
+        if (tag.hasKey("DropItem", 99)) mcc$set$shouldDropItem(this, tag.getBoolean("DropItem"));
+        if (tag.hasKey("TileEntityData", 10)) mcc$set$tileEntityData(this, tag.getCompoundTag("TileEntityData"));
     }
 }

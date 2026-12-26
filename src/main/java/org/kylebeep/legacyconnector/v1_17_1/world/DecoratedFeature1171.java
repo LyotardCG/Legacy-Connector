@@ -20,7 +20,7 @@ import java.util.stream.Stream;
  * which runs them as 1.21.1's placed feature does. A biome gets it as a placed feature with the modifiers ({@link Features1171#placed}).
  */
 public final class DecoratedFeature1171 extends Feature<DecoratedFeature1171.Config> {
-    public static final DecoratedFeature1171 INSTANCE = new DecoratedFeature1171();
+    public static final DecoratedFeature1171 INSTANCE = org.kylebeep.legacyconnector.v1_20_1.migrate.StandInNames.named(new DecoratedFeature1171(), "decorated");
 
     public record Config(Holder<ConfiguredFeature<?, ?>> feature, List<PlacementModifier> placement) implements FeatureConfiguration {
         public static final Codec<Config> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -45,6 +45,16 @@ public final class DecoratedFeature1171 extends Feature<DecoratedFeature1171.Con
         return () -> config.feature().value();
     }
 
+    /** 1.15's {@code config.feature}: the configured feature itself. */
+    public static ConfiguredFeature<?, ?> feature1152(Config config) {
+        return config.feature().value();
+    }
+
+    /** 1.15's {@code new DecoratedFeatureConfiguration(feature, decorator)}. */
+    public static Config config1152(ConfiguredFeature<?, ?> feature, ConfiguredDecorator1171 decorator) {
+        return new Config(Holder.direct(feature), decorator.modifiers());
+    }
+
     /** 1.16/1.17's {@code config.decorator}: the placement, as one decorator. */
     public static ConfiguredDecorator1171 decorator1171(Config config) {
         return ConfiguredDecorator1171.of(config.placement().toArray(new PlacementModifier[0]));
@@ -58,5 +68,36 @@ public final class DecoratedFeature1171 extends Feature<DecoratedFeature1171.Con
     public boolean place(FeaturePlaceContext<Config> context) {
         Config c = context.config();
         return new PlacedFeature(c.feature(), c.placement()).place(context.level(), context.chunkGenerator(), context.random(), context.origin());
+    }
+
+    /** {@code Feature.DECORATED}. */
+    public static Feature<?> decoratedFeature() {
+        return INSTANCE;
+    }
+
+    /**
+     * 1.15's {@code Feature.DECORATED_FLOWER}: configured, it is a decorated feature like the others. It is an object of its own, never equal to a decorated
+     * feature's {@code feature}: a mod that collects the flowers of a biome by that comparison casts their inner feature to a flower feature.
+     */
+    public static Feature<?> decoratedFlower() {
+        return Flower.INSTANCE;
+    }
+
+    private static final class Flower extends Feature<Config> implements Features1171.SelfConfigured {
+        static final Flower INSTANCE = org.kylebeep.legacyconnector.v1_20_1.migrate.StandInNames.named(new Flower(), "decorated_flower");
+
+        private Flower() {
+            super(Config.CODEC);
+        }
+
+        @Override
+        public ConfiguredFeature<?, ?> configure(FeatureConfiguration config) {
+            return new ConfiguredFeature<>(DecoratedFeature1171.INSTANCE, (Config) config);
+        }
+
+        @Override
+        public boolean place(FeaturePlaceContext<Config> context) {
+            return DecoratedFeature1171.INSTANCE.place(context);
+        }
     }
 }

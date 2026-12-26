@@ -321,7 +321,7 @@ class Forge1201ApiTest {
     @Test
     void getCapabilityOnAnyReceiverGoesToTheCapabilityHelper() {
         String desc = "(" + CAP + "Lnet/minecraft/core/Direction;)" + LAZY;
-        ClassNode node = with(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "net/minecraft/world/level/block/entity/BlockEntity", "getCapability", desc, false));
+        ClassNode node = with(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, "net/minecraft/world/level/block/entity/ChestBlockEntity", "getCapability", desc, false));
         assertEquals(1, ForgeApiRewrites1201.apply(node));
         MethodInsnNode call = firstCall(node);
         assertEquals("legacyconnector/v1_20_1/Caps1201", call.owner);
@@ -411,11 +411,54 @@ class Forge1201ApiTest {
     }
 
     @Test
+    void getCapabilityOfAModInterfaceThatOnlyDeclaresItIsLeftAlone() {
+        // Integrated Dynamics' INetwork.getCapability(cap): the class behind it (Network) is no provider either
+        String desc = "(" + CAP + ")" + LAZY;
+        ClassNode net = new ClassNode();
+        net.access = Opcodes.ACC_PUBLIC | Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT;
+        net.name = "my/INetwork";
+        net.superName = "java/lang/Object";
+        net.methods.add(new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT, "getCapability", desc, null, null));
+        ClassNode wide = new ClassNode();
+        wide.access = net.access;
+        wide.name = "my/IWideNetwork";
+        wide.superName = "java/lang/Object";
+        wide.interfaces.add("my/INetwork");
+        for (String owner : new String[] {"my/INetwork", "my/IWideNetwork"}) {
+            ClassNode node = with(new MethodInsnNode(Opcodes.INVOKEINTERFACE, owner, "getCapability", desc, true));
+            var h = new Mc1201Hierarchy().add(net).add(wide).add(node);
+            assertEquals(0, ForgeApiRewrites1201.apply(node, java.util.Set.<String>of()::contains, (o, d) -> false, h));
+            assertEquals(owner, firstCall(node).owner);
+        }
+        // an interface of the mod without the method (its implementations are block entities) still goes to the helper
+        ClassNode plain = new ClassNode();
+        plain.access = net.access;
+        plain.name = "my/IPlain";
+        plain.superName = "java/lang/Object";
+        ClassNode node = with(new MethodInsnNode(Opcodes.INVOKEINTERFACE, "my/IPlain", "getCapability", desc, true));
+        assertEquals(1, ForgeApiRewrites1201.apply(node, java.util.Set.<String>of()::contains, (o, d) -> false, new Mc1201Hierarchy().add(plain).add(node)));
+    }
+
+    @Test
     void superCallOfAMinecraftParentUsesTheSuperHelper() {
         String desc = "(" + CAP + "Lnet/minecraft/core/Direction;)" + LAZY;
-        ClassNode node = with(new MethodInsnNode(Opcodes.INVOKESPECIAL, "net/minecraft/world/level/block/entity/BlockEntity", "getCapability", desc, false));
+        ClassNode node = with(new MethodInsnNode(Opcodes.INVOKESPECIAL, "net/minecraft/world/level/block/entity/BaseContainerBlockEntity", "getCapability", desc, false));
         assertEquals(1, ForgeApiRewrites1201.apply(node));
         assertEquals("superGetCapability", firstCall(node).name);
+    }
+
+    @Test
+    void aSuperCallNamingBlockEntityItselfSkipsTheContainerDefault() {
+        // Forge's BaseContainerBlockEntity.getCapability overrode BlockEntity's: a mixin into the former answering super.getCapability wants the latter
+        String owner = "net/minecraft/world/level/block/entity/BlockEntity", desc = "(" + CAP + "Lnet/minecraft/core/Direction;)" + LAZY;
+        ClassNode sup = with(new MethodInsnNode(Opcodes.INVOKESPECIAL, owner, "getCapability", desc, false));
+        assertEquals(1, ForgeApiRewrites1201.apply(sup));
+        assertEquals("legacyconnector/v1_20_1/Caps1201", firstCall(sup).owner);
+        assertEquals("superBlockEntityGetCapability", firstCall(sup).name);
+        assertEquals("(L" + owner + ";" + CAP + "Lnet/minecraft/core/Direction;)" + LAZY, firstCall(sup).desc);
+        ClassNode call = with(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, owner, "getCapability", desc, false));
+        assertEquals(1, ForgeApiRewrites1201.apply(call));
+        assertEquals("blockEntityGetCapability", firstCall(call).name);
     }
 
     @Test
@@ -685,6 +728,20 @@ class Forge1201ApiTest {
     }
 
     @Test
+    void playerEventsThatNeoForgeMadePlainEventsStayPlayerEvents() {
+        // a mod casts them to LivingEvent (or takes their entity): the layer's own classes, posted by PlayerItemEvents1201, not NeoForge's events
+        String pkg = "net/minecraftforge/event/entity/player/", own = "legacyconnector/v1_20_1/" + pkg;
+        java.util.Map<String, org.kylebeep.legacyconnector.loader.shim.ClassInfo> shim = new java.util.HashMap<>();
+        List<String> events = List.of("PlayerEvent$ItemPickupEvent", "BonemealEvent", "EntityItemPickupEvent");
+        for (String event : events) {
+            assertTrue(Files.exists(Path.of("..", "src/main/java", own + event + ".java")) || Files.exists(Path.of("src/main/java", own + event + ".java")), event);
+            shim.put(own + event, null);
+        }
+        Forge1201Transformer transformer = new Forge1201Transformer(new ShimIndex(shim));
+        for (String event : events) assertEquals(own + event, transformer.mapClass(pkg + event));
+    }
+
+    @Test
     void renameTablesHaveNoCarriageReturnsAndSensibleTargets() throws IOException {
         for (String f : List.of("forge-event-renames.tsv", "forge-fml-renames.tsv", "forge-curated-renames.tsv", "forge-call-rewrites.tsv", "forge-members.tsv")) {
             try (InputStream in = Forge1201ApiTest.class.getClassLoader().getResourceAsStream("legacyconnector/forward/1.20.1/" + f)) {
@@ -727,7 +784,7 @@ class Forge1201ApiTest {
         assertEquals(1, ForgeApiRewrites1201.apply(node));
         MethodInsnNode rewritten = firstCall(node);
         assertEquals(Opcodes.INVOKESTATIC, rewritten.getOpcode());
-        assertEquals("legacyconnector/v1_20_1/ForgeApi1201", rewritten.owner);
+        assertEquals("legacyconnector/v1_20_1/Early1201", rewritten.owner);
         assertEquals("artifactVersionToString", rewritten.name);
         assertEquals(descriptor, rewritten.desc);
     }

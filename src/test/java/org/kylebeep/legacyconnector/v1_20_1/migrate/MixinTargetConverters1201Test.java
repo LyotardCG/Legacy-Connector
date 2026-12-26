@@ -80,11 +80,12 @@ class MixinTargetConverters1201Test {
                     }
                 }
                 if (!usable) continue;
-                Type want = oldArgs[i];
+                Type want = oldArgs[i].getSort() == Type.ARRAY ? oldArgs[i].getElementType() : oldArgs[i];
+                String array = "[".repeat(oldArgs[i].getSort() == Type.ARRAY ? oldArgs[i].getDimensions() : 0);
                 if (want.getSort() == Type.OBJECT && standIns.containsKey(want.getInternalName())) {
                     want = Type.getObjectType(standIns.get(want.getInternalName()));
                 }
-                String desc = d.append(')').append(want.getDescriptor()).toString();
+                String desc = d.append(')').append(array).append(want.getDescriptor()).toString();
                 checked++;
                 if (!methods.computeIfAbsent(cls, MixinTargetConverters1201Test::staticMethods).contains(helper.substring(dot + 1) + desc)) {
                     wrong.add(f[1] + "." + f[2] + " argument " + i + ": " + helper + desc);

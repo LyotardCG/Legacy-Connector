@@ -61,7 +61,7 @@ public final class Level1165 {
      * {@code level.blockEntitiesToUnload} (1.16 {@code tileEntitiesToBeRemoved}): 1.16's {@code unload(chunk)} put the chunk's block entities there and
      * the next block entity tick told each that its chunk unloaded ({@code onChunkUnloaded}) and stopped ticking it. 1.17+ does that in the chunk's own
      * unload ({@code clearAllBlockEntities}), which a level subclass overriding {@code unload} without calling it skips; an add here does it at once
-     * (1.21.1's order: {@code onChunkUnloaded}, then {@code setRemoved}). The set itself stays empty, as 1.16's was after that tick.
+     * ({@code onChunkUnloaded}, then as {@link BlockEntity1165#leaveWithChunk} says). The set itself stays empty, as 1.16's was after that tick.
      */
     public static Set<BlockEntity> blockEntitiesToUnload(Level level) {
         return UNLOAD_QUEUE;
@@ -72,7 +72,7 @@ public final class Level1165 {
         public boolean add(BlockEntity be) {
             if (be == null || be.isRemoved()) return false;
             be.onChunkUnloaded();
-            be.setRemoved();
+            BlockEntity1165.leaveWithChunk(be, BlockEntity::setRemoved);
             return true;
         }
 

@@ -18,7 +18,14 @@ public class StructureVillagePieces {
     public static void registerVillagePieces() {
         MapGenStructureIO.registerStructureComponent(House1.class, "ViBH");
         MapGenStructureIO.registerStructureComponent(Field1.class, "ViDF");
+        MapGenStructureIO.registerStructureComponent(Field2.class, "ViF");
+        MapGenStructureIO.registerStructureComponent(Hall.class, "ViPH");
+        MapGenStructureIO.registerStructureComponent(House4Garden.class, "ViSH");
+        MapGenStructureIO.registerStructureComponent(WoodHut.class, "ViSmH");
         MapGenStructureIO.registerStructureComponent(Church.class, "ViST");
+        MapGenStructureIO.registerStructureComponent(House2.class, "ViS");
+        MapGenStructureIO.registerStructureComponent(Torch.class, "ViL");
+        MapGenStructureIO.registerStructureComponent(House3.class, "ViTRH");
         MapGenStructureIO.registerStructureComponent(Path.class, "ViSR");
         MapGenStructureIO.registerStructureComponent(Well.class, "ViW");
         MapGenStructureIO.registerStructureComponent(Start.class, "ViStart");
@@ -55,6 +62,28 @@ public class StructureVillagePieces {
         list.add(path);
         start.pendingRoads.add(path);
         return path;
+    }
+
+    /**
+     * The houses a village of a size may have, how often each comes and how many there may be, with those of mods; the numbers are drawn from
+     * {@code random} in 1.12.2's order. The list is for mods that ask: the layer's villages are the game's own with the mods' houses added, so the kinds
+     * nothing else needed (the small and the large house, the hut, the butcher's and the smith's house, the small field) are here with their names, sizes and
+     * saved values, and build nothing.
+     */
+    public static List<PieceWeight> getStructureVillageWeightedPieceList(Random random, int size) {
+        List<PieceWeight> list = new ArrayList<>();
+        list.add(new PieceWeight(House4Garden.class, 4, legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.getInt(random, 2 + size, 4 + size * 2)));
+        list.add(new PieceWeight(Church.class, 20, legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.getInt(random, size, 1 + size)));
+        list.add(new PieceWeight(House1.class, 20, legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.getInt(random, size, 2 + size)));
+        list.add(new PieceWeight(WoodHut.class, 3, legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.getInt(random, 2 + size, 5 + size * 3)));
+        list.add(new PieceWeight(Hall.class, 15, legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.getInt(random, size, 2 + size)));
+        list.add(new PieceWeight(Field1.class, 3, legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.getInt(random, 1 + size, 4 + size)));
+        list.add(new PieceWeight(Field2.class, 3, legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.getInt(random, 2 + size, 4 + size * 2)));
+        list.add(new PieceWeight(House2.class, 15, legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.getInt(random, 0, 1 + size)));
+        list.add(new PieceWeight(House3.class, 8, legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.getInt(random, size, 3 + size * 2)));
+        legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.addExtraVillageComponents(list, random, size);
+        list.removeIf(weight -> weight.villagePiecesLimit == 0);
+        return list;
     }
 
     /** How often and how many times a kind of village house may be placed. */
@@ -188,8 +217,14 @@ public class StructureVillagePieces {
                 entity.moveTo(j + 0.5D, k, l + 0.5D, 0.0F, 0.0F);
                 if ((Object) entity instanceof net.minecraft.world.entity.Mob mob) mob.setPersistenceRequired();
                 var forge = this.chooseForgeProfession(i, null);
+                if (forge == null) {
+                    // 1.8 and 1.9 pieces choose by number
+                    int id = this.chooseProfession(i, -1);
+                    if (id >= 0) forge = legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.getById(id);
+                }
                 if (forge != null && forge.mcc$modern() != null && entity instanceof net.minecraft.world.entity.npc.Villager villager) {
                     villager.setVillagerData(villager.getVillagerData().setProfession(forge.mcc$modern()));
+                    org.kylebeep.legacyconnector.core.entity.LegacyProfessions.keep(villager);
                 }
                 if (access instanceof net.minecraft.world.level.ServerLevelAccessor server && (Object) entity instanceof net.minecraft.world.entity.Mob mob) {
                     mob.finalizeSpawn(server, server.getCurrentDifficultyAt(entity.blockPosition()), net.minecraft.world.entity.MobSpawnType.STRUCTURE, null, null);
@@ -554,7 +589,7 @@ public class StructureVillagePieces {
 
         @Override
         protected int chooseProfession(int villagersSpawnedIn, int currentVillagerProfession) {
-            return villagersSpawnedIn == 0 ? 4 : super.chooseProfession(villagersSpawnedIn, currentVillagerProfession);
+            return 1;
         }
     }
 
@@ -667,6 +702,257 @@ public class StructureVillagePieces {
                     this.replaceAirAndLiquidDownwards(worldIn, dirt, x, -1, z, sbb);
                 }
             }
+            return true;
+        }
+    }
+
+    /** A small house, with a ladder to its roof or not. */
+    public static class House4Garden extends Village {
+        private boolean isRoofAccessible;
+
+        public House4Garden() {
+        }
+
+        public House4Garden(Start start, int type, Random rand, StructureBoundingBox box, EnumFacing facing) {
+            super(start, type);
+            this.setCoordBaseMode(facing);
+            this.boundingBox = box;
+            this.isRoofAccessible = rand.nextBoolean();
+        }
+
+        public static House4Garden createPiece(Start start, List<StructureComponent> list, Random rand, int x, int y, int z, EnumFacing facing, int type) {
+            StructureBoundingBox box = StructureBoundingBox.getComponentToAddBoundingBox(x, y, z, 0, 0, 0, 5, 6, 5, facing);
+            return StructureComponent.findIntersecting(list, box) == null ? new House4Garden(start, type, rand, box, facing) : null;
+        }
+
+        @Override
+        protected void writeStructureToNBT(NBTTagCompound tagCompound) {
+            super.writeStructureToNBT(tagCompound);
+            tagCompound.setBoolean("Terrace", this.isRoofAccessible);
+        }
+
+        @Override
+        protected void readStructureFromNBT(NBTTagCompound tagCompound, legacyconnector.v1_12_2.net.minecraft.world.gen.structure.template.TemplateManager manager) {
+            super.readStructureFromNBT(tagCompound, manager);
+            this.isRoofAccessible = tagCompound.getBoolean("Terrace");
+        }
+
+        /** Builds nothing: see {@link #getStructureVillageWeightedPieceList}. */
+        @Override
+        public boolean addComponentParts(World worldIn, Random randomIn, StructureBoundingBox sbb) {
+            return true;
+        }
+    }
+
+    /** A log hut, tall or low, with a table in one of two places or none. */
+    public static class WoodHut extends Village {
+        private boolean isTallHouse;
+        private int tablePosition;
+
+        public WoodHut() {
+        }
+
+        public WoodHut(Start start, int type, Random rand, StructureBoundingBox box, EnumFacing facing) {
+            super(start, type);
+            this.setCoordBaseMode(facing);
+            this.boundingBox = box;
+            this.isTallHouse = rand.nextBoolean();
+            this.tablePosition = rand.nextInt(3);
+        }
+
+        public static WoodHut createPiece(Start start, List<StructureComponent> list, Random rand, int x, int y, int z, EnumFacing facing, int type) {
+            StructureBoundingBox box = StructureBoundingBox.getComponentToAddBoundingBox(x, y, z, 0, 0, 0, 4, 6, 5, facing);
+            return canVillageGoDeeper(box) && StructureComponent.findIntersecting(list, box) == null ? new WoodHut(start, type, rand, box, facing) : null;
+        }
+
+        @Override
+        protected void writeStructureToNBT(NBTTagCompound tagCompound) {
+            super.writeStructureToNBT(tagCompound);
+            tagCompound.setInteger("T", this.tablePosition);
+            tagCompound.setBoolean("C", this.isTallHouse);
+        }
+
+        @Override
+        protected void readStructureFromNBT(NBTTagCompound tagCompound, legacyconnector.v1_12_2.net.minecraft.world.gen.structure.template.TemplateManager manager) {
+            super.readStructureFromNBT(tagCompound, manager);
+            this.tablePosition = tagCompound.getInteger("T");
+            this.isTallHouse = tagCompound.getBoolean("C");
+        }
+
+        /** Builds nothing: see {@link #getStructureVillageWeightedPieceList}. */
+        @Override
+        public boolean addComponentParts(World worldIn, Random randomIn, StructureBoundingBox sbb) {
+            return true;
+        }
+    }
+
+    /** The butcher's house with its pen. */
+    public static class Hall extends Village {
+        public Hall() {
+        }
+
+        public Hall(Start start, int type, Random rand, StructureBoundingBox box, EnumFacing facing) {
+            super(start, type);
+            this.setCoordBaseMode(facing);
+            this.boundingBox = box;
+        }
+
+        public static Hall createPiece(Start start, List<StructureComponent> list, Random rand, int x, int y, int z, EnumFacing facing, int type) {
+            StructureBoundingBox box = StructureBoundingBox.getComponentToAddBoundingBox(x, y, z, 0, 0, 0, 9, 7, 11, facing);
+            return canVillageGoDeeper(box) && StructureComponent.findIntersecting(list, box) == null ? new Hall(start, type, rand, box, facing) : null;
+        }
+
+        /** Builds nothing: see {@link #getStructureVillageWeightedPieceList}. */
+        @Override
+        public boolean addComponentParts(World worldIn, Random randomIn, StructureBoundingBox sbb) {
+            return true;
+        }
+
+        @Override
+        protected int chooseProfession(int villagersSpawnedIn, int currentVillagerProfession) {
+            return villagersSpawnedIn == 0 ? 4 : super.chooseProfession(villagersSpawnedIn, currentVillagerProfession);
+        }
+    }
+
+    /** The small field. */
+    public static class Field2 extends Village {
+        private net.minecraft.world.level.block.Block cropTypeA = net.minecraft.world.level.block.Blocks.WHEAT;
+        private net.minecraft.world.level.block.Block cropTypeB = net.minecraft.world.level.block.Blocks.WHEAT;
+
+        public Field2() {
+        }
+
+        public Field2(Start start, int type, Random rand, StructureBoundingBox box, EnumFacing facing) {
+            super(start, type);
+            this.setCoordBaseMode(facing);
+            this.boundingBox = box;
+            this.cropTypeA = Field1.mcc$randomCrop(rand);
+            this.cropTypeB = Field1.mcc$randomCrop(rand);
+        }
+
+        @Override
+        protected void writeStructureToNBT(NBTTagCompound tagCompound) {
+            super.writeStructureToNBT(tagCompound);
+            tagCompound.setString("CA", Field1.mcc$name(cropTypeA));
+            tagCompound.setString("CB", Field1.mcc$name(cropTypeB));
+        }
+
+        @Override
+        protected void readStructureFromNBT(NBTTagCompound tagCompound, legacyconnector.v1_12_2.net.minecraft.world.gen.structure.template.TemplateManager manager) {
+            super.readStructureFromNBT(tagCompound, manager);
+            this.cropTypeA = Field1.mcc$crop(tagCompound.getString("CA"));
+            this.cropTypeB = Field1.mcc$crop(tagCompound.getString("CB"));
+        }
+
+        public static Field2 createPiece(Start start, List<StructureComponent> list, Random rand, int x, int y, int z, EnumFacing facing, int type) {
+            StructureBoundingBox box = StructureBoundingBox.getComponentToAddBoundingBox(x, y, z, 0, 0, 0, 7, 4, 9, facing);
+            return canVillageGoDeeper(box) && StructureComponent.findIntersecting(list, box) == null ? new Field2(start, type, rand, box, facing) : null;
+        }
+
+        /** Builds nothing: see {@link #getStructureVillageWeightedPieceList}. */
+        @Override
+        public boolean addComponentParts(World worldIn, Random randomIn, StructureBoundingBox sbb) {
+            return true;
+        }
+    }
+
+    /** The smith's house. */
+    public static class House2 extends Village {
+        private boolean hasMadeChest;
+
+        public House2() {
+        }
+
+        public House2(Start start, int type, Random rand, StructureBoundingBox box, EnumFacing facing) {
+            super(start, type);
+            this.setCoordBaseMode(facing);
+            this.boundingBox = box;
+        }
+
+        public static House2 createPiece(Start start, List<StructureComponent> list, Random rand, int x, int y, int z, EnumFacing facing, int type) {
+            StructureBoundingBox box = StructureBoundingBox.getComponentToAddBoundingBox(x, y, z, 0, 0, 0, 10, 6, 7, facing);
+            return canVillageGoDeeper(box) && StructureComponent.findIntersecting(list, box) == null ? new House2(start, type, rand, box, facing) : null;
+        }
+
+        @Override
+        protected void writeStructureToNBT(NBTTagCompound tagCompound) {
+            super.writeStructureToNBT(tagCompound);
+            tagCompound.setBoolean("Chest", this.hasMadeChest);
+        }
+
+        @Override
+        protected void readStructureFromNBT(NBTTagCompound tagCompound, legacyconnector.v1_12_2.net.minecraft.world.gen.structure.template.TemplateManager manager) {
+            super.readStructureFromNBT(tagCompound, manager);
+            this.hasMadeChest = tagCompound.getBoolean("Chest");
+        }
+
+        /** Builds nothing: see {@link #getStructureVillageWeightedPieceList}. */
+        @Override
+        public boolean addComponentParts(World worldIn, Random randomIn, StructureBoundingBox sbb) {
+            return true;
+        }
+
+        @Override
+        protected int chooseProfession(int villagersSpawnedIn, int currentVillagerProfession) {
+            return 3;
+        }
+    }
+
+    /** The large house. */
+    public static class House3 extends Village {
+        public House3() {
+        }
+
+        public House3(Start start, int type, Random rand, StructureBoundingBox box, EnumFacing facing) {
+            super(start, type);
+            this.setCoordBaseMode(facing);
+            this.boundingBox = box;
+        }
+
+        public static House3 createPiece(Start start, List<StructureComponent> list, Random rand, int x, int y, int z, EnumFacing facing, int type) {
+            StructureBoundingBox box = StructureBoundingBox.getComponentToAddBoundingBox(x, y, z, 0, 0, 0, 9, 7, 12, facing);
+            return canVillageGoDeeper(box) && StructureComponent.findIntersecting(list, box) == null ? new House3(start, type, rand, box, facing) : null;
+        }
+
+        /** Builds nothing: see {@link #getStructureVillageWeightedPieceList}. */
+        @Override
+        public boolean addComponentParts(World worldIn, Random randomIn, StructureBoundingBox sbb) {
+            return true;
+        }
+    }
+
+    /** The lamp post: three fences, a block of black wool and a torch on each side of it. */
+    public static class Torch extends Village {
+        public Torch() {
+        }
+
+        public Torch(Start start, int type, Random rand, StructureBoundingBox box, EnumFacing facing) {
+            super(start, type);
+            this.setCoordBaseMode(facing);
+            this.boundingBox = box;
+        }
+
+        public static StructureBoundingBox findPieceBox(Start start, List<StructureComponent> list, Random rand, int x, int y, int z, EnumFacing facing) {
+            StructureBoundingBox box = StructureBoundingBox.getComponentToAddBoundingBox(x, y, z, 0, 0, 0, 3, 4, 2, facing);
+            return StructureComponent.findIntersecting(list, box) != null ? null : box;
+        }
+
+        @Override
+        public boolean addComponentParts(World worldIn, Random randomIn, StructureBoundingBox sbb) {
+            if (this.averageGroundLvl < 0) {
+                this.averageGroundLvl = this.getAverageGroundLevel(worldIn, sbb);
+                if (this.averageGroundLvl < 0) return true;
+                this.boundingBox.offset(0, this.averageGroundLvl - this.boundingBox.maxY + 4 - 1, 0);
+            }
+            IBlockState air = mcc$of(net.minecraft.world.level.block.Blocks.AIR);
+            IBlockState fence = this.getBiomeSpecificBlockState(mcc$of(net.minecraft.world.level.block.Blocks.OAK_FENCE));
+            this.fillWithBlocks(worldIn, sbb, 0, 0, 0, 2, 3, 1, air, air, false);
+            for (int y = 0; y < 3; y++) this.setBlockState(worldIn, fence, 1, y, 0, sbb);
+            this.setBlockState(worldIn, mcc$of(net.minecraft.world.level.block.Blocks.BLACK_WOOL), 1, 3, 0, sbb);
+            this.placeTorch(worldIn, EnumFacing.EAST, 2, 3, 0, sbb);
+            this.placeTorch(worldIn, EnumFacing.NORTH, 1, 3, 1, sbb);
+            this.placeTorch(worldIn, EnumFacing.WEST, 0, 3, 0, sbb);
+            this.placeTorch(worldIn, EnumFacing.SOUTH, 1, 3, -1, sbb);
             return true;
         }
     }

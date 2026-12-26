@@ -57,16 +57,19 @@ public final class LegacyConnectorEmiPlugin implements EmiPlugin {
             for (int[] a : org.kylebeep.legacyconnector.client.LegacyWidgets.areas(screen)) out.accept(new dev.emi.emi.api.widget.Bounds(a[0], a[1], a[2], a[3]));
         });
         if (!NeiBridge.emiNative()) return; // the real JEI is installed: EMI shows the JEI half's categories
-        // stacks hidden by NEI plugins and subtypes their items stopped listing after init; before anything that can give up
-        for (ItemStack hidden : NeiBridge.hiddenItems()) {
-            registry.removeEmiStacks(s -> sameLegacyStack(s.getItemStack(), hidden));
-        }
+        boolean configs = true;
         try {
             NeiBridge.loadConfigs();
         } catch (RuntimeException | LinkageError e) {
             LOG.warn("NEI configs could not be loaded for EMI: {}", e.toString());
-            return;
+            configs = false;
         }
+        // stacks hidden by NEI plugins (they do it in their configs, so after those) and subtypes their items stopped listing after init
+        for (ItemStack hidden : NeiBridge.hiddenItems()) {
+            registry.removeEmiStacks(s -> sameLegacyStack(s.getItemStack(), hidden));
+        }
+        if (!configs) return;
+        Map<String, EmiRecipeCategory> shown = new java.util.HashMap<>();
         legacyComparisons(registry);
         List<Category> lookupOnly = new ArrayList<>();
         int categories = 0, recipes = 0;
@@ -83,6 +86,7 @@ public final class LegacyConnectorEmiPlugin implements EmiPlugin {
                         for (ItemStack catalyst : group.catalysts) if (!catalyst.isEmpty()) registry.addWorkstation(group, EmiStack.of(catalyst));
                     }
                     group.registered++;
+                    shown.put(NeiBridge.keyName(handler), group);
                     List<ItemStack> tables = NeiBridge.tables(handler);
                     for (NeiBridge.Recipe r : listed) {
                         registry.addRecipe(new Recipe(group, r, tables));
@@ -93,6 +97,7 @@ public final class LegacyConnectorEmiPlugin implements EmiPlugin {
                 Category c = category(handler, listed);
                 if (c == null) continue;
                 registry.addCategory(c);
+                shown.put(NeiBridge.keyName(handler), c);
                 categories++;
                 for (ItemStack catalyst : c.catalysts) {
                     if (!catalyst.isEmpty()) registry.addWorkstation(c, EmiStack.of(catalyst));
@@ -117,6 +122,8 @@ public final class LegacyConnectorEmiPlugin implements EmiPlugin {
             LOG.warn("Could not list the legacy crafting stations: {}", e.toString());
         }
         NeiBridge.emiPluginRan();
+        NeiBridge.lookupOpener = EmiViewer::show;
+        NeiBridge.viewer = new EmiViewer(shown);
         if (!lookupOnly.isEmpty()) registry.addDeferredRecipes(add -> lookupRecipes(lookupOnly, add));
         LOG.info("NEI -> EMI: {} categories, {} recipes ({} handlers answer only item lookups)", categories, recipes, lookupOnly.size());
     }
@@ -126,7 +133,7 @@ public final class LegacyConnectorEmiPlugin implements EmiPlugin {
      * interpreter does, so a recipe for one subtype is not shown for the others.
      */
     private static void legacyComparisons(EmiRegistry registry) {
-        Comparison byMeta = Comparison.compareData(s -> s.getItemStack().get(CompatComponents.legacyMeta()));
+        Comparison byMeta = Comparison.compareData(s -> org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyItemHolder.recipeSubtype(s.getItemStack()));
         for (net.minecraft.world.item.Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
             if (item instanceof org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyItemHolder) registry.setDefaultComparison(item, byMeta);
         }

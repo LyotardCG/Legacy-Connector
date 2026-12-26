@@ -27,9 +27,10 @@ import org.kylebeep.legacyconnector.loader.shim.ClassInfo;
  *
  * <p>Questions are recorded on the translating thread (a jar is translated on one thread; {@link #during} binds the recorder). Kinds:
  * {@code peer} (a class of another legacy jar of the set, answered by the stamps of the jars that hold it), {@code native-info},
- * {@code native-presence}, {@code native-libpkg} (the native 1.21.1 mods, {@link NativeClasses1201}), {@code fallback} (the 1.20.1 library
+ * {@code native-declared}, {@code native-calls}, {@code native-presence}, {@code native-nowhere}, {@code native-overwrites}, {@code native-libpkg} (the native 1.21.1 mods, {@link NativeClasses1201}), {@code fallback} (the 1.20.1 library
  * fallback roots, {@link Mc1201Tables}). A translation that reads a whole set (iterates the peer classes) cannot list its questions: it is
- * marked {@link #whole} and is valid only for the same full mod-set digest, as before.
+ * marked {@link #whole} and is valid only for the same full mod-set digest, as before. No translation does that today; a new pass has to ask by name.
+ * The questions about the set and the launch are answered by {@code SetAnswers1201}, where each kind says why its answer is complete.
  */
 public final class TranslationDeps {
     private static final ThreadLocal<TranslationDeps> CURRENT = new ThreadLocal<>();
@@ -62,6 +63,40 @@ public final class TranslationDeps {
         }
     }
 
+    /** What {@code work} asked, by {@code kind TAB question}; a recorder that is running already records it as well. */
+    static Map<String, String> asked(Runnable work) {
+        TranslationDeps outer = CURRENT.get(), own = new TranslationDeps(null);
+        CURRENT.set(own);
+        try {
+            work.run();
+        } finally {
+            if (outer == null) CURRENT.remove();
+            else CURRENT.set(outer);
+        }
+        if (outer != null) own.answers.forEach(outer.answers::putIfAbsent);
+        return own.answers.isEmpty() ? Map.of() : Map.copyOf(own.answers);
+    }
+
+    /** What this recorder was asked, by {@code kind TAB question}. */
+    public Map<String, String> answers() {
+        return new TreeMap<>(answers);
+    }
+
+    /** A looked-up class of another jar: what reading it depended on, the asking translation depends on too. */
+    public static void inherit(ClassInfo info) {
+        TranslationDeps d = CURRENT.get();
+        if (d != null && info != null) info.asked.forEach(d.answers::putIfAbsent);
+    }
+
+    /** A short stand-in for a long answer (96 bits: two different ones do not meet by accident, as they can with {@code hashCode}). */
+    public static String digest(String text) {
+        try {
+            return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)), 0, 12);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** True while a translation with a recorder runs on this thread (callers skip building an answer otherwise). */
     public static boolean active() {
         return CURRENT.get() != null;
@@ -71,7 +106,12 @@ public final class TranslationDeps {
     public static void record(String kind, String question, Supplier<String> answer) {
         TranslationDeps d = CURRENT.get();
         if (d == null) return;
-        d.answers.computeIfAbsent(kind + "\t" + question, k -> clean(answer.get()));
+        d.answer(kind + "\t" + question, answer);
+    }
+
+    /** The answer is built outside the map: building one may ask questions itself, which {@code computeIfAbsent} answers with an exception. */
+    private void answer(String key, Supplier<String> answer) {
+        if (!answers.containsKey(key)) answers.putIfAbsent(key, clean(answer.get()));
     }
 
     /** The translation read a whole set: its questions cannot be listed. */
@@ -89,7 +129,7 @@ public final class TranslationDeps {
         return new RecordingPeers(all, this);
     }
 
-    private static String clean(String s) {
+    public static String clean(String s) {
         return s == null ? "-" : s.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ');
     }
 
@@ -155,7 +195,7 @@ public final class TranslationDeps {
      * The peer classes as the translation sees them. {@code get}, {@code containsKey} and {@code keySet().contains} are questions; anything
      * that walks the set (entrySet, values, keySet iteration, size) reads it whole.
      */
-    private static final class RecordingPeers extends AbstractMap<String, ClassInfo> {
+    private static final class RecordingPeers extends AbstractMap<String, ClassInfo> implements PeerMixins {
         private final Map<String, ClassInfo> all;
         private final TranslationDeps deps;
 
@@ -165,7 +205,16 @@ public final class TranslationDeps {
         }
 
         private void asked(Object key) {
-            if (key instanceof String name && deps.whole == null) deps.answers.computeIfAbsent("peer\t" + name, k -> clean(deps.peerAnswer(name)));
+            if (key instanceof String name && deps.whole == null) deps.answer("peer\t" + name, () -> deps.peerAnswer(name));
+            ClassInfo info = all.get(key);
+            if (info != null) info.asked.forEach(deps.answers::putIfAbsent);
+        }
+
+        @Override
+        public Set<String> adding(String target, String member) {
+            String question = PeerMixins.question(target, member);
+            if (deps.whole == null) deps.answer("mixin-adds\t" + question, () -> deps.peers == null ? null : deps.peers.answer("mixin-adds", question));
+            return PeerMixins.of(all).adding(target, member);
         }
 
         @Override

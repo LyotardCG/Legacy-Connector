@@ -1,6 +1,7 @@
 package org.kylebeep.legacyconnector.loader.transform;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.util.Map;
 import javax.script.Invocable;
@@ -14,6 +15,7 @@ import org.objectweb.asm.tree.JumpInsnNode;
 import org.objectweb.asm.tree.LabelNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.TypeInsnNode;
 import org.objectweb.asm.tree.VarInsnNode;
 import org.openjdk.nashorn.api.scripting.NashornScriptEngineFactory;
 
@@ -21,7 +23,8 @@ import org.openjdk.nashorn.api.scripting.NashornScriptEngineFactory;
  * A 1.20.1 coremod patch that loads a local by its 1.20.1 slot number, run through both guards in Nashorn: a local of a subclass of the hook's type is
  * that type (Voidscape's light texture hooks take the Level, 1.21.1 keeps a ClientLevel there), and a value that moved to another slot is followed there
  * when exactly one local holds the hook's type and was stored on the straight path before the patch (Voidscape's cape hook: the chest ItemStack moved from
- * slot 11 to 12 when 1.21.1 put the PlayerSkin in 11).
+ * slot 11 to 12 when 1.21.1 put the PlayerSkin in 11). A slot that held a stack's tag and holds a component of that stack now gives the stack's tag
+ * (Twilight Forest's book title hook).
  */
 class JsCoremodSlotCarry1201Test {
     private static final String ITEM_STACK = "net/minecraft/world/item/ItemStack";
@@ -118,5 +121,51 @@ class JsCoremodSlotCarry1201Test {
         transform(script("isRaining", 2, "net/minecraft/world/level/Level"), m);
         VarInsnNode load = loadBeforeHook(m);
         assertEquals(2, load == null ? -1 : load.var, "a ClientLevel is a Level: the patch runs as written");
+    }
+
+    /**
+     * WrittenBookItem.getName, cut down: 1.20.1 kept {@code stack.getTag()} in slot 2, 1.21.1 keeps {@code stack.get(WRITTEN_BOOK_CONTENT)} there
+     * (both read from the game's class files). {@code newStack} puts another stack in the parameter first.
+     */
+    private static MethodNode bookName(boolean newStack) {
+        String content = "net/minecraft/world/item/component/WrittenBookContent";
+        MethodNode m = new MethodNode(Opcodes.ACC_PUBLIC, "getName", "(L" + ITEM_STACK + ";)Z", null, null);
+        m.maxLocals = 3;
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 1));
+        m.instructions.add(new FieldInsnNode(Opcodes.GETSTATIC, "net/minecraft/core/component/DataComponents", "WRITTEN_BOOK_CONTENT",
+                "Lnet/minecraft/core/component/DataComponentType;"));
+        m.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, ITEM_STACK, "get", "(Lnet/minecraft/core/component/DataComponentType;)Ljava/lang/Object;", false));
+        m.instructions.add(new TypeInsnNode(Opcodes.CHECKCAST, content));
+        m.instructions.add(new VarInsnNode(Opcodes.ASTORE, 2));
+        if (newStack) {
+            m.instructions.add(new FieldInsnNode(Opcodes.GETSTATIC, ITEM_STACK, "EMPTY", "L" + ITEM_STACK + ";"));
+            m.instructions.add(new VarInsnNode(Opcodes.ASTORE, 1));
+        }
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 2));
+        m.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, content, "resolved", "()Z", false));
+        m.instructions.add(new InsnNode(Opcodes.IRETURN));
+        return m;
+    }
+
+    @Test
+    void theTagOfAStackWhoseComponentIsInTheSlotComesFromTheStack() throws Exception {
+        MethodNode m = bookName(false);
+        transform(script("resolved", 2, "net/minecraft/nbt/CompoundTag"), m);
+        MethodInsnNode tag = null;
+        for (AbstractInsnNode n : m.instructions) {
+            if (n instanceof MethodInsnNode c && c.name.equals("hook") && c.getPrevious() instanceof MethodInsnNode p) tag = p;
+        }
+        assertEquals("org/kylebeep/legacyconnector/v1_20_1/migrate/ItemStackNbt.getTag(L" + ITEM_STACK + ";)Lnet/minecraft/nbt/CompoundTag;",
+                tag == null ? null : tag.owner + "." + tag.name + tag.desc);
+        assertEquals(1, ((VarInsnNode) tag.getPrevious()).var, "the stack the component was read from");
+    }
+
+    @Test
+    void theTagIsNotTakenFromAStackThatWasReplaced() throws Exception {
+        MethodNode m = bookName(true);
+        transform(script("resolved", 2, "net/minecraft/nbt/CompoundTag"), m);
+        for (AbstractInsnNode n : m.instructions) {
+            if (n instanceof MethodInsnNode c) assertNotEquals("hook", c.name, "the parameter no longer holds the book: the patch is undone");
+        }
     }
 }

@@ -8,6 +8,8 @@ public final class Compat1710 {
 
     /** Run before the ore dictionary tags and recipes are generated. */
     public static void beforeRecipes() {
+        // both look through every item for RedPower 2's 1.2.5 classes, which makes the 1.7.10 form of the whole vanilla item list first (seconds of a start)
+        if (!org.kylebeep.legacyconnector.core.LegacyMods.hasFamily("1.7.10")) return;
         org.kylebeep.legacyconnector.compat.mods.redpower.RedPowerOreNames.register();
         org.kylebeep.legacyconnector.compat.mods.redpower.RedPowerCopper.register();
     }

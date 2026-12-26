@@ -769,4 +769,71 @@ class SoftLink1201Test implements Opcodes {
         assertEquals(Set.of("mod/Screen.init(L" + SUB + ";)V", "mod/Screen.render(L" + SUB + ";)I"), s.stats.symbolSites.get("field " + SUB + ".layoutX:I"));
         assertEquals(Set.of(SUB + ".layoutX:I"), s.stats.missingFields);
     }
+
+    @Test
+    void aFailingStatementOfAMixinsStaticInitializerIsLeftOutAlone() throws Exception {
+        // Copycats' CatMixin: puts a texture into a map 1.21.1 no longer has (read as null), then makes a value of its own
+        ClassNode c = cls("mod/mixin/StaticMixin", "java/lang/Object");
+        c.visitAnnotation("Lorg/spongepowered/asm/mixin/Mixin;", false);
+        c.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PRIVATE | ACC_STATIC | ACC_FINAL, "OWN", "Ljava/lang/Object;", null, null));
+        c.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PRIVATE | ACC_STATIC | ACC_FINAL, "SCREEN", "Ljava/lang/Object;", null, null));
+        c.fields.add(new org.objectweb.asm.tree.FieldNode(ACC_PUBLIC | ACC_STATIC | ACC_FINAL, "LAST", "Ljava/lang/String;", null, null));
+        MethodNode init = new MethodNode(ACC_STATIC, "<clinit>", "()V", null, null);
+        c.methods.add(init);
+        init.visitInsn(ACONST_NULL);
+        init.visitLdcInsn("key");
+        init.visitLdcInsn("texture");
+        init.visitMethodInsn(INVOKEINTERFACE, "java/util/Map", "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", true);
+        init.visitInsn(POP);
+        // Drippy's MixinLoadingOverlay: an object whose class cannot be made here
+        init.visitTypeInsn(NEW, GONE);
+        init.visitInsn(DUP);
+        init.visitMethodInsn(INVOKESPECIAL, GONE, "<init>", "()V", false);
+        init.visitFieldInsn(PUTSTATIC, c.name, "SCREEN", "Ljava/lang/Object;");
+        init.visitLdcInsn("made");
+        init.visitFieldInsn(PUTSTATIC, c.name, "LAST", "Ljava/lang/String;");
+        init.visitInsn(RETURN);
+        init.maxStack = 3;
+        link(c).apply(c);
+        assertEquals(4, c.methods.size(), "the put, the object that cannot be made, and the null it leaves");
+        assertTrue((c.fields.get(0).access & ACC_FINAL) != 0 && (c.fields.get(2).access & ACC_FINAL) != 0, "only a field written from a guard is no longer final");
+        assertTrue((c.fields.get(1).access & ACC_FINAL) == 0);
+
+        // it runs: the class loads, the failures are reported (the object fails twice: at its new and at its constructor), the last value is there
+        ClassNode runtime = cls(SoftLink1201.RUNTIME, "java/lang/Object");
+        MethodNode failed = new MethodNode(ACC_PUBLIC | ACC_STATIC, "initFailed", "(Ljava/lang/Throwable;Ljava/lang/String;)V", null, null);
+        failed.visitLdcInsn("lc.test.initFailed");
+        failed.visitLdcInsn("lc.test.initFailed");
+        failed.visitLdcInsn("");
+        failed.visitMethodInsn(INVOKESTATIC, "java/lang/System", "getProperty", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;", false);
+        failed.visitLdcInsn("x");
+        failed.visitMethodInsn(INVOKEVIRTUAL, "java/lang/String", "concat", "(Ljava/lang/String;)Ljava/lang/String;", false);
+        failed.visitMethodInsn(INVOKESTATIC, "java/lang/System", "setProperty", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;", false);
+        failed.visitInsn(POP);
+        failed.visitInsn(RETURN);
+        runtime.methods.add(failed);
+        MethodNode fail = new MethodNode(ACC_PUBLIC | ACC_STATIC, "fail", "(Ljava/lang/String;)V", null, null);
+        fail.visitTypeInsn(NEW, "java/lang/IllegalStateException");
+        fail.visitInsn(DUP);
+        fail.visitMethodInsn(INVOKESPECIAL, "java/lang/IllegalStateException", "<init>", "()V", false);
+        fail.visitInsn(ATHROW);
+        runtime.methods.add(fail);
+        ClassLoader loader = new ClassLoader(null) {
+            @Override
+            protected Class<?> findClass(String name) throws ClassNotFoundException {
+                for (ClassNode n : List.of(c, runtime)) if (n.name.replace('/', '.').equals(name)) {
+                    org.objectweb.asm.ClassWriter w = new org.objectweb.asm.ClassWriter(org.objectweb.asm.ClassWriter.COMPUTE_MAXS);
+                    n.accept(w);
+                    return defineClass(name, w.toByteArray(), 0, w.toByteArray().length);
+                }
+                throw new ClassNotFoundException(name);
+            }
+        };
+        try {
+            assertEquals("made", Class.forName("mod.mixin.StaticMixin", true, loader).getField("LAST").get(null));
+            assertEquals("xxx", System.getProperty("lc.test.initFailed"));
+        } finally {
+            System.clearProperty("lc.test.initFailed");
+        }
+    }
 }

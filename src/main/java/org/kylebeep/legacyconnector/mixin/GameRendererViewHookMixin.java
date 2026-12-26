@@ -23,9 +23,12 @@ import org.spongepowered.asm.mixin.injection.At;
  *
  * <p>{@code CoremodSites.Client.VIEW_BOB_DISTANCE} and {@code VIEW_BOB_AMOUNT}: 1.7.10 coremods passed values of {@code setupViewBobbing} through hooks
  * (the walked distance, the sway factor 0.5, the bob height); 1.21's {@code bobView} computes the bob the same way, with the same reads.</p>
+ *
+ * <p>Above the default priority: a mod's {@code @Overwrite} of {@code bobView} (spb-revamped) is a merged method, and Mixin lets only a mixin of a
+ * higher priority inject into one. At the same priority the whole {@code GameRenderer} failed to load, whatever {@code require} says.</p>
  */
 @CoremodHook
-@Mixin(GameRenderer.class)
+@Mixin(value = GameRenderer.class, priority = 1100)
 public abstract class GameRendererViewHookMixin {
     @WrapOperation(method = "renderLevel", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/GameRenderer;getProjectionMatrix(D)Lorg/joml/Matrix4f;"), require = 0)

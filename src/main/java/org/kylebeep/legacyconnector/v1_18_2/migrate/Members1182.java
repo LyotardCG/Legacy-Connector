@@ -90,14 +90,20 @@ public final class Members1182 {
     public static void setPaintingMotive(Painting painting, PaintingVariant variant) {
         if (variant == null) return;
         Registry<PaintingVariant> registry = painting.level().registryAccess().registryOrThrow(Registries.PAINTING_VARIANT);
-        Holder<PaintingVariant> holder = holderOf(registry, variant);
+        Holder<PaintingVariant> holder = paintingHolder(registry, variant);
         if (holder != null) {
             painting.setVariant(holder);
         } else {
             // a variant the level does not have cannot be saved or synced (the painting's codec names registry entries)
-            warnOnce("painting:" + variant, "Legacy Connector: a 1.18.2 mod set a painting to a variant the world does not have ({}); the painting keeps its own",
+            warnOnce("painting:" + variant, "Legacy Connector: an older mod set a painting to a variant the world does not have ({}); the painting keeps its own",
                     variant);
         }
+    }
+
+    /** The world's entry of a variant (null: it has none). A mod's own variant from its registry event is not in the world, which has a copy with the picture's id. */
+    static Holder<PaintingVariant> paintingHolder(Registry<PaintingVariant> registry, PaintingVariant variant) {
+        var own = org.kylebeep.legacyconnector.v1_19_2.migrate.WorldgenData1192.idOf(Registries.PAINTING_VARIANT, variant);
+        return own != null && registry.containsKey(own) ? registry.getHolderOrThrow(ResourceKey.create(Registries.PAINTING_VARIANT, own)) : holderOf(registry, variant);
     }
 
     private static <T> Holder<T> holderOf(Registry<T> registry, T value) {
@@ -113,6 +119,7 @@ public final class Members1182 {
 
     /** {@code PoiType.getName()}: the type's name was its registry path (the vanilla types and Forge 40's registered ones alike). */
     public static String poiName(PoiType type) {
+        if (type == null) return "unemployed"; // PoiTypes1182.none: UNEMPLOYED (a NITWIT cannot be told from it)
         var id = BuiltInRegistries.POINT_OF_INTEREST_TYPE.getKey(type);
         return id == null ? "" : id.getPath();
     }
@@ -239,20 +246,9 @@ public final class Members1182 {
 
     // ------------------------------------------------------------------ entities, blocks, saves, the server's player game mode
 
-    /** 1.18.2's cat types by number (Cat.TYPE_*: 0 tabby to 10 all black); 1.19 made them data entries. */
-    private static final List<ResourceKey<net.minecraft.world.entity.animal.CatVariant>> CAT_TYPES = List.of(
-            net.minecraft.world.entity.animal.CatVariant.TABBY, net.minecraft.world.entity.animal.CatVariant.BLACK,
-            net.minecraft.world.entity.animal.CatVariant.RED, net.minecraft.world.entity.animal.CatVariant.SIAMESE,
-            net.minecraft.world.entity.animal.CatVariant.BRITISH_SHORTHAIR, net.minecraft.world.entity.animal.CatVariant.CALICO,
-            net.minecraft.world.entity.animal.CatVariant.PERSIAN, net.minecraft.world.entity.animal.CatVariant.RAGDOLL,
-            net.minecraft.world.entity.animal.CatVariant.WHITE, net.minecraft.world.entity.animal.CatVariant.JELLIE,
-            net.minecraft.world.entity.animal.CatVariant.ALL_BLACK);
-
     /** {@code cat.setCatType(n)}: as 1.18.2, a number out of range picks one of the first ten types at random. */
     public static void setCatType(net.minecraft.world.entity.animal.Cat cat, int type) {
-        if (type < 0 || type >= CAT_TYPES.size()) type = cat.getRandom().nextInt(10);
-        ResourceKey<net.minecraft.world.entity.animal.CatVariant> key = CAT_TYPES.get(type);
-        cat.level().registryAccess().registryOrThrow(Registries.CAT_VARIANT).getHolder(key).ifPresent(cat::setVariant);
+        ((CatTypes1182.Numbered) cat).setCatType(type);
     }
 
     /** 1.18.2's {@code CaveVines.use(state, level, pos)}: 1.19 added the entity that picked the berries (the game event's source); none was known. */

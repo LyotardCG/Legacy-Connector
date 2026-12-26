@@ -12,6 +12,26 @@ public final class CraftTweakerAPI {
 
     private CraftTweakerAPI() {}
 
+    /** Everything that names CraftTweaker 21's action type: the verifier loads it with the class that uses it, so this class would not link without the mod. */
+    private static final class Native {
+        static void apply(IAction original) {
+            NativeAction action = new NativeAction(original);
+            try {
+                com.blamejared.crafttweaker.api.CraftTweakerAPI.apply(action);
+                return;
+            } catch (UnsupportedOperationException error) {
+                // CT 21 refuses actions outside a script run. In 1.12 add-ons also applied them
+                // from Forge lifecycle callbacks, where the operation was synchronous.
+                if (!"Unable to apply an action outside of a script run".equals(error.getMessage())) throw error;
+            }
+            Logger logger = action.logger();
+            if (!action.validate(logger)) return;
+            String description = action.describe();
+            if (description != null && !description.isEmpty()) logger.info(description);
+            action.apply();
+        }
+    }
+
     private record NativeAction(IAction original) implements com.blamejared.crafttweaker.api.action.base.IAction {
         @Override public void apply() { original.apply(); }
         @Override public String describe() { return original.describe(); }
@@ -37,20 +57,7 @@ public final class CraftTweakerAPI {
             original.apply();
             return;
         }
-        NativeAction action = new NativeAction(original);
-        try {
-            com.blamejared.crafttweaker.api.CraftTweakerAPI.apply(action);
-            return;
-        } catch (UnsupportedOperationException error) {
-            // CT 21 refuses actions outside a script run. In 1.12 add-ons also applied them
-            // from Forge lifecycle callbacks, where the operation was synchronous.
-            if (!"Unable to apply an action outside of a script run".equals(error.getMessage())) throw error;
-        }
-        Logger logger = action.logger();
-        if (!action.validate(logger)) return;
-        String description = action.describe();
-        if (description != null && !description.isEmpty()) logger.info(description);
-        action.apply();
+        Native.apply(original);
     }
 
     public static void logInfo(String message) { logger().info(message); }

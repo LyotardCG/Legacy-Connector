@@ -48,9 +48,9 @@ public final class Forward152 {
         return nav.tryMoveToEntityLiving(target, speed);
     }
 
-    /** {@code world.getAllCollidingBoundingBoxes(box)}: every block and entity box, no entity excluded. */
+    /** {@code world.getAllCollidingBoundingBoxes(box)}: the block boxes only, for no entity (its 1.5.2 body is 1.7.10's func_147461_a). */
     public static List getAllCollidingBoundingBoxes(World world, AxisAlignedBB box) {
-        return world.getCollidingBoundingBoxes(null, box);
+        return world.func_147461_a(box);
     }
 
     /** {@code BlockPistonBase.determineOrientation(world, x, y, z, player)} (static, the placing entity was an EntityPlayer). */

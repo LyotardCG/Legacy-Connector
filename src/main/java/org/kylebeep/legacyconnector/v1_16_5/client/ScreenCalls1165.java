@@ -31,7 +31,7 @@ public final class ScreenCalls1165 {
         Minecraft mc = Minecraft.getInstance();
         if (text == null || text.isEmpty() || mc.player == null) return;
         if (addToChat) mc.gui.getChat().addRecentChat(text);
-        if (text.startsWith("/")) mc.player.connection.sendCommand(text.substring(1));
+        if (text.startsWith("/")) mc.player.connection.sendCommand(org.kylebeep.legacyconnector.v1_20_1.migrate.GiveLines1201.now(text.substring(1)));
         else mc.player.connection.sendChat(text);
     }
 

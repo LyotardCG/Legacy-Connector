@@ -30,6 +30,44 @@ final class OldSprite1192Pass {
     static final String ANIMATION_CTOR = "(Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;Ljava/util/List;ILjava/lang/Object;)V";
     private static final String ANIMATION_CTOR_HEAD = "(Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;Ljava/util/List;IL";
 
+    static final String INTERPOLATION = "net/minecraft/client/renderer/texture/SpriteContents$InterpolationData";
+    static final String INTERPOLATION_BASE = "org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyInterpolationData1192";
+
+    /**
+     * A jar with a class of its own on 1.19.2's {@code InterpolationData} (its frames blend another way): 1.21.1's class is final and has another
+     * constructor, so the jar's classes name the layer's {@code LegacyInterpolationData1192} throughout. Its mixins keep the game's class, which is what
+     * they apply to. Returns the number of classes changed.
+     */
+    static int ownInterpolation(java.util.List<ClassNode> nodes) {
+        if (nodes.stream().noneMatch(n -> INTERPOLATION.equals(n.superName))) return 0;
+        var names = new org.objectweb.asm.commons.SimpleRemapper(INTERPOLATION, INTERPOLATION_BASE);
+        int changed = 0;
+        for (int i = 0; i < nodes.size(); i++) {
+            ClassNode node = nodes.get(i);
+            if (Mixin1201.isMixin(node) || !names(node, INTERPOLATION)) continue;
+            ClassNode renamed = new ClassNode();
+            node.accept(new org.objectweb.asm.commons.ClassRemapper(renamed, names));
+            nodes.set(i, renamed);
+            changed++;
+        }
+        return changed;
+    }
+
+    /** Whether the class names that type in its super class, a member's descriptor or its code. */
+    private static boolean names(ClassNode node, String type) {
+        if (type.equals(node.superName) || node.fields.stream().anyMatch(f -> f.desc.contains(type))) return true;
+        for (MethodNode m : node.methods) {
+            if (m.desc.contains(type)) return true;
+            for (AbstractInsnNode in : m.instructions) {
+                if (in instanceof MethodInsnNode c && (c.owner.contains(type) || c.desc.contains(type))
+                        || in instanceof org.objectweb.asm.tree.FieldInsnNode f && (f.owner.contains(type) || f.desc.contains(type))
+                        || in instanceof org.objectweb.asm.tree.TypeInsnNode t && t.desc.contains(type)
+                        || in instanceof org.objectweb.asm.tree.InvokeDynamicInsnNode d && (d.desc.contains(type) || java.util.Arrays.toString(d.bsmArgs).contains(type))) return true;
+            }
+        }
+        return false;
+    }
+
     /** Returns the number of super calls moved to the layer's base (0 when the class is not such a sprite). */
     static int apply(ClassNode node) {
         if (ANIMATION.equals(node.superName) || OLD_ANIMATION.equals(node.superName)) return animation(node);

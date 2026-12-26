@@ -12,4 +12,10 @@ public class BiomeGenJungle extends BiomeGenBase {
         if (!edge) this.theBiomeDecorator.treesPerChunk = 50;
         else this.theBiomeDecorator.treesPerChunk = 2;
     }
+
+    /** Jungle trees and shrubs; the edge has no giant ones. */
+    @Override
+    public legacyconnector.v1_7_10.net.minecraft.world.gen.feature.WorldGenAbstractTree func_150567_a(java.util.Random rand) {
+        return org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaTrees1710.jungle(field_150614_aC, rand, worldGeneratorBigTree);
+    }
 }

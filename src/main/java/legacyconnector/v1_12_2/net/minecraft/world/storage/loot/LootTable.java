@@ -78,6 +78,8 @@ public class LootTable {
 
     public boolean mcc$hasCompleteSnapshot() { return mcc$snapshotValid; }
 
+    public List<LootPool> mcc$pools() { return Collections.unmodifiableList(pools); }
+
     /** The modern table: the one this views, or one built from the legacy pools. */
     public net.minecraft.world.level.storage.loot.LootTable mcc$modern() {
         if (mcc$modern != null && !mcc$staged) return mcc$modern;

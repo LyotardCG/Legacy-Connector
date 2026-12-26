@@ -25,6 +25,7 @@ import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Overworld of a 1.12.2 world type that has no generator of its own but whose mod swaps dimension 0's world provider for its own while the server
@@ -54,7 +55,7 @@ public class SwitchGenerator1122 extends NoiseBasedChunkGenerator {
         @Override
         protected Boolean computeValue(Class<?> type) {
             try {
-                return !type.getMethod("createChunkGenerator").getDeclaringClass().getName().startsWith("legacyconnector.");
+                return !Declared.publicMethod(type, "createChunkGenerator").getDeclaringClass().getName().startsWith("legacyconnector.");
             } catch (ReflectiveOperationException | LinkageError e) {
                 return false;
             }

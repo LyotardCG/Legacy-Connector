@@ -49,4 +49,34 @@ class LootTypeSerializer1201Test {
         assertEquals(2.0F, assertInstanceOf(ConstantValue.class, read.min()).value());
         assertEquals(5.0F, assertInstanceOf(ConstantValue.class, read.max()).value());
     }
+
+    /** 1.14 to 1.16: a mod's function asks its context for a {@code RandomValueBounds}, and its JSON gives a plain number. */
+    @Test
+    void aNumberIsARangeWhereTheSerializerAsksForOne() {
+        Object[] read = new Object[2];
+        LootCompat.codec(new LegacyLootSerializer<Object>() {
+            @Override
+            public void serialize(JsonObject json, Object value, com.google.gson.JsonSerializationContext context) {}
+
+            @Override
+            public Object deserialize(JsonObject json, com.google.gson.JsonDeserializationContext context) {
+                read[0] = net.minecraft.util.GsonHelper.getAsObject(json, "power", context, UniformGenerator.class);
+                read[1] = net.minecraft.util.GsonHelper.getAsObject(json, "count", context, UniformGenerator.class);
+                return json;
+            }
+        }).codec().parse(com.mojang.serialization.JsonOps.INSTANCE, com.google.gson.JsonParser.parseString("{\"power\": 3, \"count\": {\"min\": 1, \"max\": 4}}")).getOrThrow();
+        assertEquals(UniformGenerator.between(3.0F, 3.0F), read[0]);
+        assertEquals(UniformGenerator.between(1.0F, 4.0F), read[1]);
+    }
+
+    /** 1.17 to 1.20.1: the bounds of a range may be providers themselves; the range adapter of 1.16 must not flatten them to numbers. */
+    @Test
+    void aRangeOfProvidersKeepsThemWhenItIsWritten() {
+        var adapter = new org.kylebeep.legacyconnector.v1_16_5.migrate.RandomValueBoundsSerializer1165();
+        UniformGenerator nested = new UniformGenerator(UniformGenerator.between(1.0F, 2.0F), ConstantValue.exactly(9.0F));
+        assertEquals(nested, adapter.deserialize(adapter.serialize(nested, UniformGenerator.class, null), UniformGenerator.class, null));
+        UniformGenerator plain = UniformGenerator.between(1.0F, 4.0F);
+        assertEquals("{\"min\":1.0,\"max\":4.0}", adapter.serialize(plain, UniformGenerator.class, null).toString());
+        assertEquals(plain, adapter.deserialize(adapter.serialize(plain, UniformGenerator.class, null), UniformGenerator.class, null));
+    }
 }

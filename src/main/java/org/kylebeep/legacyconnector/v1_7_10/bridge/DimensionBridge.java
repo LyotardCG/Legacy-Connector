@@ -3,6 +3,7 @@ package org.kylebeep.legacyconnector.v1_7_10.bridge;
 import legacyconnector.v1_7_10.net.minecraft.world.WorldProvider;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import org.kylebeep.legacyconnector.core.LevelUnloads;
 
 /** Legacy numeric dimension ids: 0 overworld, -1 nether, 1 end, other dimensions by hashed id. */
 public final class DimensionBridge {
@@ -12,6 +13,8 @@ public final class DimensionBridge {
         id = legacyconnector.v1_7_10.net.minecraftforge.common.DimensionManager.mcc$resolve(id);
         ServerLevel loaded = loadedInternal(server, id);
         if (loaded != null) return loaded;
+        // the Nether or the End, closed on a mod's request: made again for who asks for it
+        if (id == -1 || id == 1) return server.getLevel(id == 1 ? net.minecraft.world.level.Level.END : net.minecraft.world.level.Level.NETHER);
         // a mod dimension registered while the server runs: its world is created on first use, as in 1.7.10
         return org.kylebeep.legacyconnector.v1_7_10.dimension.RuntimeDimensions.getOrCreate(server, id);
     }
@@ -25,9 +28,9 @@ public final class DimensionBridge {
     public static ServerLevel loadedInternal(MinecraftServer server, int id) {
         if (server == null) return null; // no server runs yet (mods loading)
         if (id == 0) return server.overworld();
-        if (id == -1) return server.getLevel(net.minecraft.world.level.Level.NETHER);
-        if (id == 1) return server.getLevel(net.minecraft.world.level.Level.END);
-        ServerLevel named = server.getLevel(org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyDimensions.levelKey(id));
+        if (id == -1) return LevelUnloads.loaded(server, net.minecraft.world.level.Level.NETHER);
+        if (id == 1) return LevelUnloads.loaded(server, net.minecraft.world.level.Level.END);
+        ServerLevel named = LevelUnloads.loaded(server, org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyDimensions.levelKey(id));
         if (named != null) return named;
         for (ServerLevel level : server.getAllLevels()) {
             if (WorldProvider.mcc$internalId(level.dimension()) == id) return level;

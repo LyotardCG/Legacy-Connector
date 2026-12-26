@@ -17,11 +17,14 @@ import java.util.regex.Pattern;
  * GeckoLib animation files ({@code assets/<ns>/animations/*.animation.json}) of 1.20.1 mods whose vectors hold an easing name where a
  * number belongs ({@code "vector": ["linear", "linear", "linear"]}, a Blockbench export mistake, also {@code "scale": "linear"}).
  * GeckoLib 4.4 on 1.20.1 read such a component as an unknown Molang variable, which is 0; GeckoLib 4.9 on 1.21.1 fails the expression
- * ("Failed to parse expression 'linear'") and the animation does not load. The component becomes 0, which is what the old library computed.
+ * ("Failed to parse expression 'linear'") and the animation does not load. The component becomes 0, which is what the old library computed; a name inside a
+ * sum ({@code "-2+linear"}) becomes 0 there.
  */
 final class GeckoAnimations1201 {
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
-    private static final Pattern EASING = Pattern.compile("linear|constant|step|catmullrom|bezier|ease(?:In|Out|InOut)[A-Z][A-Za-z]*");
+    private static final String NAMES = "linear|constant|step|catmullrom|bezier|ease(?:In|Out|InOut)[A-Z][A-Za-z]*";
+    /** A name that stands alone: no part of a longer word, a query ({@code query.step}) or a function call. */
+    private static final Pattern EASING = Pattern.compile("(?<![\\w.])(?:" + NAMES + ")(?![\\w.]|\\s*\\()");
     private static final String[] CHANNELS = {"rotation", "position", "scale"};
 
     private GeckoAnimations1201() {}
@@ -50,8 +53,9 @@ final class GeckoAnimations1201 {
                 for (String ch : CHANNELS) {
                     JsonElement v = b.get(ch);
                     if (v == null) continue;
-                    if (isEasingName(v)) {
-                        b.add(ch, new JsonPrimitive(0));
+                    JsonPrimitive number = withoutEasingNames(v);
+                    if (number != null) {
+                        b.add(ch, number);
                         changed = true;
                     } else {
                         changed |= fixIn(v);
@@ -62,8 +66,13 @@ final class GeckoAnimations1201 {
         return changed ? GSON.toJson(root).getBytes(StandardCharsets.UTF_8) : null;
     }
 
-    private static boolean isEasingName(JsonElement e) {
-        return e.isJsonPrimitive() && e.getAsJsonPrimitive().isString() && EASING.matcher(e.getAsString().trim()).matches();
+    /** The value with 0 for each easing name in it, or null when it has none. */
+    private static JsonPrimitive withoutEasingNames(JsonElement e) {
+        if (!e.isJsonPrimitive() || !e.getAsJsonPrimitive().isString()) return null;
+        String text = e.getAsString().trim();
+        String fixed = EASING.matcher(text).replaceAll("0");
+        if (fixed.equals(text)) return null;
+        return fixed.equals("0") ? new JsonPrimitive(0) : new JsonPrimitive(fixed);
     }
 
     /** Replaces the easing names inside a channel value (vectors, keyframes, pre/post parts); the easing keys keep their names. */
@@ -73,8 +82,9 @@ final class GeckoAnimations1201 {
             JsonArray a = e.getAsJsonArray();
             for (int i = 0; i < a.size(); i++) {
                 JsonElement x = a.get(i);
-                if (isEasingName(x)) {
-                    a.set(i, new JsonPrimitive(0));
+                JsonPrimitive number = withoutEasingNames(x);
+                if (number != null) {
+                    a.set(i, number);
                     changed = true;
                 } else {
                     changed |= fixIn(x);
@@ -84,8 +94,9 @@ final class GeckoAnimations1201 {
             for (Map.Entry<String, JsonElement> en : e.getAsJsonObject().entrySet()) {
                 String k = en.getKey();
                 if (k.equals("easing") || k.equals("lerp_mode") || k.equals("easingArgs")) continue;
-                if (isEasingName(en.getValue())) {
-                    en.setValue(new JsonPrimitive(0));
+                JsonPrimitive number = withoutEasingNames(en.getValue());
+                if (number != null) {
+                    en.setValue(number);
                     changed = true;
                 } else {
                     changed |= fixIn(en.getValue());

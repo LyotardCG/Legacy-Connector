@@ -107,13 +107,20 @@ public final class FmlChannelBridge1122 {
 
     private static void receive(LegacyPayload payload, IPayloadContext context) {
         boolean server = context.player() instanceof ServerPlayer;
-        context.enqueueWork(() -> deliver(payload.channel(), payload.data(), server ? Side.SERVER : Side.CLIENT,
+        Runnable deliver = () -> deliver(payload.channel(), payload.data(), server ? Side.SERVER : Side.CLIENT,
                 server ? new NetHandlerPlayServer((EntityPlayerMP) EntityBridge1122.wrap(context.player())) : MessageContext.clientHandler(),
-                legacyconnector.v1_12_2.net.minecraft.network.NetworkManager.mcc$of(context.connection())));
+                legacyconnector.v1_12_2.net.minecraft.network.NetworkManager.mcc$of(context.connection()));
+        // a player's packet: what its handler reads is loaded, as in 1.12
+        context.enqueueWork(server ? () -> org.kylebeep.legacyconnector.core.worldgen.LegacySearches.request(context.player(), deliver) : deliver);
     }
 
     public static void deliver(String channelName, byte[] data, Side side, Object netHandler) {
         deliver(channelName, data, side, netHandler, null);
+    }
+
+    /** The channel names of a REGISTER payload: UTF-8, a zero byte between two names. */
+    static java.util.Set<String> channelNames(byte[] data) {
+        return com.google.common.collect.ImmutableSet.copyOf(new String(data, java.nio.charset.StandardCharsets.UTF_8).split("\0"));
     }
 
     private static void deliver(String channelName, byte[] data, Side side, Object netHandler, legacyconnector.v1_12_2.net.minecraft.network.NetworkManager manager) {
@@ -123,6 +130,14 @@ public final class FmlChannelBridge1122 {
             packet.setDispatcher(new legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.handshake.NetworkDispatcher(h, side));
         }
         packet.setTarget(side);
+        if (manager != null && (channelName.equals("REGISTER") || channelName.equals("UNREGISTER"))) {
+            try {
+                legacyconnector.v1_12_2.net.minecraftforge.fml.common.FMLCommonHandler.instance().fireNetRegistrationEvent(manager, channelNames(data), channelName, side);
+            } catch (RuntimeException | LinkageError e) {
+                LOG.error("A mod failed on the other side's channel names", e);
+            }
+            return;
+        }
         FMLEventChannel eventChannel = EVENT_CHANNELS.get(channelName);
         if (eventChannel != null) {
             FMLNetworkEvent.CustomPacketEvent<?> event = side == Side.SERVER ? new FMLNetworkEvent.ServerCustomPacketEvent(manager, packet)

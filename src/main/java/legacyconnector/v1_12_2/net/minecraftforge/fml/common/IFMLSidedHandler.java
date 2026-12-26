@@ -18,6 +18,10 @@ public interface IFMLSidedHandler {
     default void showGuiScreen(Object clientGuiElement) {
     }
 
+    /** Lets the window answer the system while the game's own loop is held up (client only). */
+    default void processWindowMessages() {
+    }
+
     default void queryUser(Object query) {
     }
 }

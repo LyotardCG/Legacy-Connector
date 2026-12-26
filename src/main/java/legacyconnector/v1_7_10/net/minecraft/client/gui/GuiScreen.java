@@ -28,6 +28,7 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
     protected int touchValue;
 
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        if (org.kylebeep.legacyconnector.v1_7_10.client.ModernViews1710.drawGame(this)) return; // the game's own screen, in a mod's version of it
         for (int i = 0; i < buttonList.size(); ++i) ((GuiButton) buttonList.get(i)).drawButton(mc, mouseX, mouseY);
         for (Object l : labelList) {
             if (l instanceof GuiLabel label) label.drawLabel(mc, mouseX, mouseY);
@@ -58,15 +59,17 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
     }
 
     protected void drawHoveringText(List lines, int x, int y) {
+        drawHoveringText(lines, x, y, fontRendererObj);
+    }
+
+    /** Forge: a tooltip in a font of the caller's; null is the game's. */
+    protected void drawHoveringText(List lines, int x, int y, FontRenderer font) {
         var gui = RenderContext.gui();
         if (gui == null || lines.isEmpty()) return;
         List<net.minecraft.network.chat.Component> components = new ArrayList<>();
         for (Object o : lines) components.add(org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyText.literal(String.valueOf(o)));
-        gui.renderComponentTooltip(net.minecraft.client.Minecraft.getInstance().font, components, x, y);
-    }
-
-    protected void drawHoveringText(List lines, int x, int y, FontRenderer font) {
-        drawHoveringText(lines, x, y);
+        var own = org.kylebeep.legacyconnector.v1_7_10.client.LegacyFont1710.of(font);
+        gui.renderComponentTooltip(own != null ? own : net.minecraft.client.Minecraft.getInstance().font, components, x, y);
     }
 
     protected void mouseClicked(int mouseX, int mouseY, int button) {
@@ -128,7 +131,33 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
     public void initGui() {
     }
 
+    /**
+     * 1.7.10 called this every tick before {@link #updateScreen} to take the waiting mouse and key events. The hosting screen dispatches the
+     * events; it makes this call too, because a mod's override does its own work in it (a map screen that sets the
+     * distance to scroll back to 0 scrolled on forever after one drag).
+     */
     public void handleInput() {
+        org.kylebeep.legacyconnector.core.client.MouseQueue.GAME.deliver();
+        mcc$input.take();
+    }
+
+    /** Mouse events the hosting screen passes on; a screen with its own {@code handleInput} gets them inside it, as in the original game. */
+    public final org.kylebeep.legacyconnector.core.client.TickInput mcc$input = new org.kylebeep.legacyconnector.core.client.TickInput(this, GuiScreen.class, "handleInput");
+
+    /**
+     * One tick of the screen: {@link #handleInput}, then {@link #updateScreen} unless the input handling opened or closed a screen ({@code current}:
+     * the game's screen now).
+     */
+    public void mcc$tick(java.util.function.Supplier<Object> current) {
+        Object before = current.get();
+        org.kylebeep.legacyconnector.core.client.MouseQueue.GAME.beginHandling(before);
+        try {
+            handleInput();
+        } finally {
+            org.kylebeep.legacyconnector.core.client.MouseQueue.GAME.endHandling();
+        }
+        mcc$input.take(); // an override that does not call this class
+        if (current.get() == before) updateScreen();
     }
 
     /**
@@ -139,6 +168,14 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
     public void handleMouseInput() {
         int x;
         int y;
+        if (!mcc$dispatching && org.kylebeep.legacyconnector.core.client.MouseQueue.GAME.taken() != null) {
+            // a mod passes on an event it took from the queue: the screen has it once, a screen of the game in the game's own way
+            if (org.kylebeep.legacyconnector.core.client.MouseQueue.GAME.taken().seen()) return;
+            if (this instanceof org.kylebeep.legacyconnector.v1_7_10.client.ModernViews1710.View) {
+                org.kylebeep.legacyconnector.core.client.MouseQueue.GAME.deliverTaken();
+                return;
+            }
+        }
         if (mcc$dispatching) {
             x = mcc$eventX;
             y = mcc$eventY;
@@ -174,19 +211,29 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
 
     public void drawDefaultBackground() {
         drawWorldBackground(0);
+        org.kylebeep.legacyconnector.v1_7_10.client.LegacyBackgrounds.drawn(this);
     }
 
     public void drawWorldBackground(int tint) {
         var gui = RenderContext.gui();
         if (gui == null) return;
-        gui.fillGradient(0, 0, width, height, -1072689136, -804253680);
+        if (net.minecraft.client.Minecraft.getInstance().level != null) gui.fillGradient(0, 0, width, height, -1072689136, -804253680);
+        else drawBackground(tint);
         // drawn now, its depth (z=0) kept as 1.7.10 kept it: screens draw behind it with GL_GEQUAL to mark the area they clip to
         // (the Thaumonomicon's research map at z=-200; see RenderContext.mcc$beginScreenDepth)
         RenderContext.mcc$flushGui(gui);
     }
 
+    /**
+     * The options background tiled over the screen (1.7.10's dirt image is the dirt block texture now). As in 1.7.10 the world background asks
+     * for this one when no world is open, never the other way round: a screen's own drawWorldBackground may call it.
+     */
     public void drawBackground(int tint) {
-        drawWorldBackground(tint);
+        var gui = RenderContext.gui();
+        if (gui == null) return;
+        gui.setColor(0.25F, 0.25F, 0.25F, 1.0F);
+        gui.blit(new net.minecraft.resources.ResourceLocation("textures/block/dirt.png"), 0, 0, 0.0F, (float) tint, width, height, 32, 32);
+        gui.setColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     public boolean doesGuiPauseGame() {

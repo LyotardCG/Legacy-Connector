@@ -231,6 +231,9 @@ final class Random1182Pass {
                     if (convertField(m, f, h)) n++;
                 } else if (insn instanceof InvokeDynamicInsnNode indy && lambda(indy)) {
                     if (convertLambda(node, indy, h, added)) n++;
+                } else if (insn instanceof TypeInsnNode cast && cast.getOpcode() == Opcodes.CHECKCAST && cast.desc.equals("java/util/Random") && supplied(cast)) {
+                    m.instructions.set(cast, new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "supplied", "(Ljava/lang/Object;)" + RANDOM, false));
+                    n++;
                 }
                 insn = next;
             }
@@ -238,6 +241,13 @@ final class Random1182Pass {
         node.methods.addAll(added);
         n += bridges(node, h, tables);
         return n;
+    }
+
+    /** The cast of what a {@code Supplier<Random>} answered: a renderer's supplier gives a {@code RandomSource}, and no descriptor says so. */
+    private static boolean supplied(TypeInsnNode cast) {
+        AbstractInsnNode before = cast.getPrevious();
+        while (before != null && before.getOpcode() < 0) before = before.getPrevious();
+        return before instanceof MethodInsnNode get && get.owner.equals("java/util/function/Supplier") && get.name.equals("get");
     }
 
     private static boolean lambda(InvokeDynamicInsnNode indy) {

@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.OreList1122;
 import legacyconnector.v1_12_2.net.minecraft.block.Block;
 import legacyconnector.v1_12_2.net.minecraft.item.Item;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
@@ -22,7 +23,7 @@ public class OreDictionary {
     private static final Map<String, Integer> NAME_TO_ID = new HashMap<>();
     /** Index = ore id, like Forge's field of the same name (mods remove an ore by reflection: RebornCore's OreUtil.remove replaces the list at the id). */
     private static final List<NonNullList<ItemStack>> idToStack = new ArrayList<>();
-    /** Forge's read-only copies of the same lists, and its other names of the two maps (CraftTweaker reads them by reflection, #393). */
+    /** Forge's second table of the same lists, and its other names of the two maps (CraftTweaker reads them by reflection, #393). */
     @SuppressWarnings("unused")
     private static final List<NonNullList<ItemStack>> idToStackUn = idToStack;
     @SuppressWarnings("unused")
@@ -30,8 +31,12 @@ public class OreDictionary {
     @SuppressWarnings("unused")
     private static final Map<String, Integer> nameToId = NAME_TO_ID;
 
+    /** The stacks Forge registered itself, by identity. */
+    private static final java.util.Set<ItemStack> FORGES = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
     static {
         VanillaOres.register();
+        for (var list : idToStack) FORGES.addAll(OreList1122.registered(list));
         // modern ore blocks join the dictionary once tags are bound, as in the 1.7.10 one
         org.kylebeep.legacyconnector.v1_12_2.bridge.ModernOres1122.init();
     }
@@ -52,7 +57,7 @@ public class OreDictionary {
             ItemStack stack = mcc$stackOfKey(key);
             if (stack == null) return;
             synchronized (OreDictionary.class) {
-                for (var list : idToStack) list.removeIf(s -> s != null && !s.isEmpty() && s.getItem() == stack.getItem() && s.getItemDamage() == stack.getItemDamage());
+                for (var list : idToStack) OreList1122.registered(list).removeIf(s -> s != null && !s.isEmpty() && s.getItem() == stack.getItem() && s.getItemDamage() == stack.getItemDamage());
             }
         });
     }
@@ -68,7 +73,7 @@ public class OreDictionary {
     private static synchronized Map<Integer, List<Integer>> mcc$stackTable() {
         Map<Integer, List<Integer>> out = new HashMap<>();
         for (int oreId = 0; oreId < idToStack.size(); oreId++) {
-            for (ItemStack ore : idToStack.get(oreId)) {
+            for (ItemStack ore : OreList1122.registered(idToStack.get(oreId))) {
                 if (ore == null || ore.isEmpty() || ore.getItem() == null) continue;
                 int item = legacyconnector.v1_12_2.net.minecraft.item.Item.getIdFromItem(ore.getItem());
                 int key = ore.getItemDamage() == WILDCARD_VALUE ? item : item | ((ore.getItemDamage() + 1) << 16);
@@ -85,7 +90,7 @@ public class OreDictionary {
             id = ID_TO_NAME.size();
             ID_TO_NAME.add(name);
             NAME_TO_ID.put(name, id);
-            idToStack.add(NonNullList.create());
+            idToStack.add(new OreList1122(name, new ArrayList<>()));
         }
         return id;
     }
@@ -122,7 +127,7 @@ public class OreDictionary {
         if (foreign.isEmpty()) return own;
         java.util.LinkedHashSet<Integer> ids = new java.util.LinkedHashSet<>();
         for (int id : own) ids.add(id);
-        for (String name : foreign) ids.add(getOreID(name));
+        for (String name : foreign) if (!mcc$tookOut(name, stack)) ids.add(getOreID(name));
         return ids.stream().mapToInt(Integer::intValue).toArray();
     }
 
@@ -130,7 +135,7 @@ public class OreDictionary {
         if (stack == null || stack.isEmpty()) return new int[0];
         List<Integer> ids = new ArrayList<>();
         for (int oreId = 0; oreId < idToStack.size(); oreId++) {
-            for (ItemStack ore : idToStack.get(oreId)) {
+            for (ItemStack ore : OreList1122.registered(idToStack.get(oreId))) {
                 if (!ore.isEmpty() && itemMatches(ore, stack, false)) {
                     ids.add(oreId);
                     break;
@@ -142,32 +147,69 @@ public class OreDictionary {
         return out;
     }
 
+    /** The name's list itself, as Forge answers: the same object each time, see {@link OreList1122}. */
     public static NonNullList<ItemStack> getOres(String name) {
         return getOres(name, true);
     }
 
     public static NonNullList<ItemStack> getOres(String name, boolean alwaysCreateEntry) {
-        NonNullList<ItemStack> out = NonNullList.create();
+        Integer id;
         synchronized (OreDictionary.class) {
-            Integer id = alwaysCreateEntry ? Integer.valueOf(getOreID(name)) : NAME_TO_ID.get(name);
-            if (id != null) for (ItemStack s : idToStack.get(id)) if (!s.isEmpty()) out.add(s);
+            id = alwaysCreateEntry ? Integer.valueOf(getOreID(name)) : NAME_TO_ID.get(name);
         }
-        // what other legacy versions registered under the name (CrossOreDict), as 1.12.2 stacks; outside the lock (the other versions lock theirs)
-        org.kylebeep.legacyconnector.v1_12_2.bridge.CrossVersion1122.addForeignOres(name, out);
-        // modern items carrying the name's tag (any modern mod's copper ingot for ingotCopper), once tags are bound
-        org.kylebeep.legacyconnector.v1_12_2.bridge.ModernOres1122.addTagged(name, out);
-        if (out.isEmpty()) org.kylebeep.legacyconnector.core.degraded.Ledgers.missName("ore", String.valueOf(name));
+        // a name only another version or a modern tag knows gets no id by being asked for
+        NonNullList<ItemStack> out = id != null ? mcc$list(id) : new OreList1122(name, new ArrayList<>());
+        if (out.isEmpty()) {
+            org.kylebeep.legacyconnector.core.degraded.Ledgers.missName("ore", String.valueOf(name));
+            if (id == null) return EMPTY_LIST;
+        }
         return out;
     }
 
-    /** The ore id's stacks, with what other versions and modern tags have under its name, as {@link #getOres(String)} (the 1.7.10 dictionary answers both alike). */
+    private static synchronized NonNullList<ItemStack> mcc$list(int id) {
+        NonNullList<ItemStack> list = idToStack.get(id);
+        if (list instanceof OreList1122) return list;
+        // a mod put a list of its own at the id
+        NonNullList<ItemStack> own = new OreList1122(ID_TO_NAME.get(id), list);
+        idToStack.set(id, own);
+        return own;
+    }
+
+    /** Whether a mod took a stack that another version or a modern tag gives the name out of the name's list. */
+    private static synchronized boolean mcc$tookOut(String name, ItemStack stack) {
+        Integer id = NAME_TO_ID.get(name);
+        return id != null && idToStack.get(id) instanceof OreList1122 list && list.tookOut(stack);
+    }
+
+    /** The ore id's list, as {@link #getOres(String)}. */
     public static NonNullList<ItemStack> getOres(Integer id) {
-        String name;
         synchronized (OreDictionary.class) {
-            if (id == null || id < 0 || id >= idToStack.size()) return NonNullList.create();
-            name = ID_TO_NAME.get(id);
+            return id == null || id < 0 || id >= idToStack.size() ? EMPTY_LIST : mcc$list(id);
         }
-        return getOres(name, false);
+    }
+
+    /** Whether a stack of {@link #getOres(String)} matches, without building that list: a grid asks every ore recipe of the registry. */
+    public static boolean mcc$matches(String name, ItemStack input) {
+        synchronized (OreDictionary.class) {
+            Integer id = NAME_TO_ID.get(name);
+            if (id != null) for (ItemStack s : OreList1122.registered(idToStack.get(id))) if (!s.isEmpty() && itemMatches(s, input, false)) return true;
+        }
+        if (mcc$tookOut(name, input)) return false;
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.CrossVersion1122.matchesForeign(name, input)
+                || org.kylebeep.legacyconnector.v1_12_2.bridge.ModernOres1122.matches(name, input);
+    }
+
+    /** Whether the stack has the name because a mod registered it, not from Forge's own list. */
+    public static synchronized boolean mcc$addedByMod(String name, ItemStack input) {
+        Integer id = NAME_TO_ID.get(name);
+        if (id == null) return false;
+        boolean added = false;
+        for (ItemStack s : OreList1122.registered(idToStack.get(id))) {
+            if (s.isEmpty() || !itemMatches(s, input, false)) continue;
+            if (FORGES.contains(s)) return false;
+            added = true;
+        }
+        return added;
     }
 
     public static boolean itemMatches(ItemStack target, ItemStack input, boolean strict) {
@@ -190,11 +232,14 @@ public class OreDictionary {
     }
 
     public static void registerOre(String name, ItemStack ore) {
+        ore = org.kylebeep.legacyconnector.v1_10_2.bridge.ZeroSizeStacks1102.ingredient(ore);
         if (ore == null || ore.isEmpty()) return;
         int id = getOreID(name);
         synchronized (OreDictionary.class) {
-            for (ItemStack have : idToStack.get(id)) if (ItemStack.areItemsEqual(have, ore)) return;
-            idToStack.get(id).add(ore.copy());
+            List<ItemStack> registered = OreList1122.registered(idToStack.get(id));
+            for (ItemStack have : registered) if (ItemStack.areItemsEqual(have, ore)) return;
+            registered.add(ore.copy());
+            if (idToStack.get(id) instanceof OreList1122 list) list.registering(ore);
         }
         org.kylebeep.legacyconnector.core.crossversion.CrossOreDict.changed("1.12.2");
         MinecraftForge.EVENT_BUS.post(new OreRegisterEvent(name, ore));
@@ -204,7 +249,7 @@ public class OreDictionary {
         Map<String, List<ItemStack>> out = new LinkedHashMap<>();
         for (int i = 0; i < idToStack.size(); i++) {
             List<ItemStack> live = new ArrayList<>();
-            for (ItemStack s : idToStack.get(i)) if (!s.isEmpty()) live.add(s);
+            for (ItemStack s : OreList1122.registered(idToStack.get(i))) if (!s.isEmpty()) live.add(s);
             out.put(ID_TO_NAME.get(i), live);
         }
         return out;

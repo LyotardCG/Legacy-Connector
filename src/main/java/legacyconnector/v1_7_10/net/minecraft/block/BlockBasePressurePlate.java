@@ -70,7 +70,10 @@ public class BlockBasePressurePlate extends Block {
 
     @Override
     public void onNeighborBlockChange(World world, int x, int y, int z, Block neighbor) {
-        if (mcc$vanilla != null) return;
+        if (mcc$vanilla != null) {
+            super.onNeighborBlockChange(world, x, y, z, neighbor);
+            return;
+        }
         if (!World.doesBlockHaveSolidTopSurface(world, x, y - 1, z) && !BlockFence.func_149825_a(world.getBlock(x, y - 1, z))) {
             dropBlockAsItem(world, x, y, z, world.getBlockMetadata(x, y, z), 0);
             world.setBlockToAir(x, y, z);
@@ -90,7 +93,11 @@ public class BlockBasePressurePlate extends Block {
 
     @Override
     public void onEntityCollidedWithBlock(World world, int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.entity.Entity entity) {
-        if (mcc$vanilla != null || world.isRemote) return;
+        if (mcc$vanilla != null) {
+            super.onEntityCollidedWithBlock(world, x, y, z, entity);
+            return;
+        }
+        if (world.isRemote) return;
         int power = getPowerFromMeta(world.getBlockMetadata(x, y, z));
         if (power == 0) setStateIfMobInteractsWithPlate(world, x, y, z, power);
     }

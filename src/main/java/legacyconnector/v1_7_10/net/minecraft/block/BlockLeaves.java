@@ -147,7 +147,27 @@ public class BlockLeaves extends legacyconnector.v1_7_10.net.minecraft.block.Blo
         world.setBlockToAir(x, y, z);
     }
 
-    /** Hook for extra drops of a decaying leaf (the oak's apples): nothing by default. */
+    /** Forge: the sapling, and what {@code func_150124_c} spawns (one time in 200, more often with fortune). */
+    @Override
+    public java.util.ArrayList<legacyconnector.v1_7_10.net.minecraft.item.ItemStack> getDrops(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z,
+            int metadata, int fortune) {
+        var drops = super.getDrops(world, x, y, z, metadata, fortune);
+        if (mcc$vanilla != null || world == null) return drops;
+        int chance = fortune > 0 ? Math.max(40, 200 - (10 << fortune)) : 200;
+        if (captureDrops.get()) {
+            func_150124_c(world, x, y, z, metadata, chance); // a caller collects already: it gets them
+            return drops;
+        }
+        captureDrops(true);
+        try {
+            func_150124_c(world, x, y, z, metadata, chance);
+        } finally {
+            drops.addAll(captureDrops(false));
+        }
+        return drops;
+    }
+
+    /** Hook for extra drops of a leaf that is broken or decays (the oak's apples): nothing by default. */
     protected void func_150124_c(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, int meta, int chance) {
     }
 
@@ -212,6 +232,19 @@ public class BlockLeaves extends legacyconnector.v1_7_10.net.minecraft.block.Blo
         } else {
             dropBlockAsItem(world, x, y, z, world.getBlockMetadata(x, y, z), 0);
             world.setBlockToAir(x, y, z);
+        }
+    }
+
+    /** Rain drips through leaves with open space below. */
+    @Override
+    public void randomDisplayTick(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, java.util.Random random) {
+        if (mcc$vanilla != null) {
+            super.randomDisplayTick(world, x, y, z, random); // the game's own block shows its own
+            return;
+        }
+        if (world.canLightningStrikeAt(x, y + 1, z) && !legacyconnector.v1_7_10.net.minecraft.world.World.doesBlockHaveSolidTopSurface(world, x, y - 1, z)
+                && random.nextInt(15) == 1) {
+            world.spawnParticle("dripWater", x + random.nextFloat(), y - 0.05D, z + random.nextFloat(), 0.0D, 0.0D, 0.0D);
         }
     }
 }

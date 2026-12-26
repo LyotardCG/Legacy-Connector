@@ -13,6 +13,7 @@ import net.minecraft.world.level.Level;
 import net.minecraftforge.eventbus.api.IEventBus;
 import org.kylebeep.legacyconnector.core.LegacyLifecycle;
 import org.kylebeep.legacyconnector.core.registry.LegacyRegistrar;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /** First mob family: registered CowEntity subclasses, using native cow AI with supported original callbacks. */
 public final class MobsB173 {
@@ -55,12 +56,12 @@ public final class MobsB173 {
     }
     /** Reject inherited custom simulation too; do not replace an unsupported AI with a silent inert approximation. */
     public static String unsupportedBehaviour(Class<?> type){
-        for(Class<?> c=type;c!=null&&!api(c);c=c.getSuperclass())for(Method method:c.getDeclaredMethods()){
+        for(Class<?> c=type;c!=null&&!api(c);c=c.getSuperclass())for(Method method:Declared.methods(c)){
             if(Modifier.isStatic(method.getModifiers())||method.isSynthetic()||method.isBridge())continue;
             if(UNSUPPORTED_BEHAVIOUR.contains(method.getName()))return c.getSimpleName()+"."+method.getName();
             if(SUPPORTED.contains(method.getName()))continue;
             for(Class<?> parent=c.getSuperclass();parent!=null&&parent!=Object.class;parent=parent.getSuperclass())try{
-                parent.getDeclaredMethod(method.getName(),method.getParameterTypes());
+                Declared.method(parent, method.getName(),method.getParameterTypes());
                 if(api(parent))return c.getSimpleName()+"."+method.getName();
             }catch(NoSuchMethodException ignored){}
         }
@@ -87,7 +88,7 @@ public final class MobsB173 {
     }
     private static Method override(Class<?> type,String name,Class<?>... arguments){
         for(Class<?> c=type;c!=null&&!api(c);c=c.getSuperclass())try{
-            Method method=c.getDeclaredMethod(name,arguments);method.setAccessible(true);return method;
+            Method method=Declared.method(c, name,arguments);method.setAccessible(true);return method;
         }catch(NoSuchMethodException ignored){}
         return null;
     }
@@ -101,7 +102,7 @@ public final class MobsB173 {
             // not a refusal: AnimalsB173 hosts a cow-family class with behaviour the native cow cannot take (nativeCow is false then),
             // and reports its own refusals; a WARN here read as "not hosted" for a mob that is hosted (a farm cow that overrides setPosition)
             if(reason!=null){LOG.debug("Beta cow-family mob {} goes to the animal host: {}",legacy.getName(),reason);continue;}
-            try{legacy.getConstructor(World.class);}catch(NoSuchMethodException e){reject(legacy,"missing public World constructor");continue;}
+            try{Declared.publicConstructor(legacy, World.class);}catch(NoSuchMethodException e){reject(legacy,"missing public World constructor");continue;}
             String path=registration.name().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9/._-]+","_");
             if(path.isEmpty())path="entity_"+registration.id();
             ResourceLocation id=ResourceLocation.fromNamespaceAndPath(registration.mod().modernId,path);

@@ -3,6 +3,7 @@ package org.kylebeep.legacyconnector.vb1_7_3;
 import legacyconnector.vb1_7_3.net.minecraft.entity.Entity;
 import legacyconnector.vb1_7_3.net.minecraft.entity.LivingEntity;
 import legacyconnector.vb1_7_3.net.minecraft.world.World;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /** Admission for registered and unregistered original entity classes, independent of names. */
 public final class NeutralEntitiesB173 {
@@ -38,8 +39,8 @@ public final class NeutralEntitiesB173 {
     }
     private static java.lang.reflect.Constructor<? extends Entity> restoreConstructor(Class<?> type)throws NoSuchMethodException{
         var entity=type.asSubclass(Entity.class);
-        try{return entity.getConstructor(World.class);}
-        catch(NoSuchMethodException missing){return entity.getConstructor(World.class,double.class,double.class,double.class);}
+        try{return Declared.publicConstructor(entity, World.class);}
+        catch(NoSuchMethodException missing){return Declared.publicConstructor(entity, World.class,double.class,double.class,double.class);}
     }
     public static Entity restore(String name,net.minecraft.world.level.Level level){
         Class<? extends Entity> type=savedType(name);if(type==null)return null;

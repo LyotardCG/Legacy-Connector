@@ -32,6 +32,13 @@ public class ContainerWorkbench extends Container {
         for (int l = 0; l < 9; ++l) addSlotToContainer(new Slot(playerInventory, l, 8 + l * 18, 142));
     }
 
+    /** A view of an open modern crafting table: its slots, grid and result are the view's. */
+    protected ContainerWorkbench(World worldIn, BlockPos posIn) {
+        this.world = worldIn;
+        this.pos = posIn;
+        this.player = null;
+    }
+
     @Override
     public void onCraftMatrixChanged(IInventory inventoryIn) {
         slotChangedCraftingGrid(world, player, craftMatrix, craftResult);

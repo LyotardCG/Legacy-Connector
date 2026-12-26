@@ -15,8 +15,9 @@ virtual	*	sendStatusMessage	(L{S}net/minecraft/util/text/ITextComponent;)V	org/k
 virtual	*	getInput	()Ljava/util/ArrayList;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	shapelessInput
 virtual	*	displayAllRelevantItems	(Ljava/util/List;)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	displayAllRelevantItems
 virtual	*	getSubCompound	(Ljava/lang/String;Z)L{S}net/minecraft/nbt/NBTTagCompound;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	getSubCompound
-virtual	*	isShowAdvancedItemTooltips	()Z	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	isShowAdvancedItemTooltips
 static	net/minecraftforge/common/ForgeHooks	defaultRecipeGetRemainingItems	(L{S}net/minecraft/inventory/InventoryCrafting;)[L{S}net/minecraft/item/ItemStack;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	defaultRecipeGetRemainingItems
+static	net/minecraftforge/common/BiomeDictionary	registerBiomeType	(L{S}net/minecraft/world/biome/Biome;[L{S}net/minecraftforge/common/BiomeDictionary$Type;)Z	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	registerBiomeType
+static	net/minecraftforge/common/BiomeDictionary	getBiomesForType	(L{S}net/minecraftforge/common/BiomeDictionary$Type;)[L{S}net/minecraft/world/biome/Biome;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	getBiomesForType
 static	net/minecraftforge/common/BiomeDictionary	getTypesForBiome	(L{S}net/minecraft/world/biome/Biome;)[L{S}net/minecraftforge/common/BiomeDictionary$Type;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	getTypesForBiome
 # --- 1.11 split skeletons, zombies and elder guardians into entity classes: the 1.10 'type' calls read the class
 virtual	*	getSkeletonType	()L{S}net/minecraft/entity/monster/SkeletonType;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	getSkeletonType
@@ -26,7 +27,28 @@ virtual	*	setZombieType	(L{S}net/minecraft/entity/monster/ZombieType;)V	org/kyle
 virtual	*	isVillager	()Z	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	isZombieVillager
 virtual	*	isElder	()Z	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	isElder
 virtual	*	setElder	(Z)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	setElder
+virtual	*	setElder	()V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	setElder
+virtual	*	getHorseType	()I	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	getHorseType
+virtual	*	setHorseType	(I)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	setHorseType
+virtual	*	getType	()L{S}net/minecraft/entity/passive/HorseType;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	horseType
+virtual	*	setType	(L{S}net/minecraft/entity/passive/HorseType;)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	setHorseType
+# --- the chest of a donkey or mule, asked of the one horse class of 1.10 (casts and instanceof: transform/Horses1102)
+virtual	=net/minecraft/entity/passive/EntityHorse	isChested	()Z	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	isChested
+virtual	=net/minecraft/entity/passive/EntityHorse	setChested	(Z)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	setChested
 # --- banners
 virtual	*	getPatternID	()Ljava/lang/String;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	bannerPatternId
 virtual	*	setItemValues	(L{S}net/minecraft/item/ItemStack;)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	bannerSetItemValues
 static	net/minecraft/tileentity/TileEntityBanner	setBaseColorAndPatterns	(L{S}net/minecraft/nbt/NBTTagCompound;IL{S}net/minecraft/nbt/NBTTagList;)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	setBaseColorAndPatterns
+# --- path finding: the node type lookup is an instance method of 1.12, 1.9.4 jars call it statically
+static	net/minecraft/pathfinding/WalkNodeProcessor	getPathNodeType	(L{S}net/minecraft/world/IBlockAccess;III)L{S}net/minecraft/pathfinding/PathNodeType;	{S}net/minecraft/pathfinding/WalkNodeProcessor	mcc$nodeType
+# --- FluidUtil answered a stack or a boolean until 1.11 (FluidActionResult), and its item handler worked on the stack itself
+static	net/minecraftforge/fluids/FluidUtil	getFluidHandler	(L{S}net/minecraft/item/ItemStack;)L{S}net/minecraftforge/fluids/capability/IFluidHandler;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	fluidHandlerOf
+static	net/minecraftforge/fluids/FluidUtil	tryFillContainer	(L{S}net/minecraft/item/ItemStack;L{S}net/minecraftforge/fluids/capability/IFluidHandler;IL{S}net/minecraft/entity/player/EntityPlayer;Z)L{S}net/minecraft/item/ItemStack;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	tryFillContainer
+static	net/minecraftforge/fluids/FluidUtil	tryEmptyContainer	(L{S}net/minecraft/item/ItemStack;L{S}net/minecraftforge/fluids/capability/IFluidHandler;IL{S}net/minecraft/entity/player/EntityPlayer;Z)L{S}net/minecraft/item/ItemStack;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	tryEmptyContainer
+static	net/minecraftforge/fluids/FluidUtil	tryFillContainerAndStow	(L{S}net/minecraft/item/ItemStack;L{S}net/minecraftforge/fluids/capability/IFluidHandler;L{S}net/minecraftforge/items/IItemHandler;IL{S}net/minecraft/entity/player/EntityPlayer;)Z	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	tryFillContainerAndStow
+static	net/minecraftforge/fluids/FluidUtil	tryEmptyContainerAndStow	(L{S}net/minecraft/item/ItemStack;L{S}net/minecraftforge/fluids/capability/IFluidHandler;L{S}net/minecraftforge/items/IItemHandler;IL{S}net/minecraft/entity/player/EntityPlayer;)Z	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	tryEmptyContainerAndStow
+static	net/minecraftforge/fluids/FluidUtil	interactWithFluidHandler	(L{S}net/minecraft/item/ItemStack;L{S}net/minecraftforge/fluids/capability/IFluidHandler;L{S}net/minecraft/entity/player/EntityPlayer;)Z	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	interactWithFluidHandler
+static	net/minecraftforge/fluids/FluidUtil	tryPickUpFluid	(L{S}net/minecraft/item/ItemStack;L{S}net/minecraft/entity/player/EntityPlayer;L{S}net/minecraft/world/World;L{S}net/minecraft/util/math/BlockPos;L{S}net/minecraft/util/EnumFacing;)L{S}net/minecraft/item/ItemStack;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	tryPickUpFluid
+static	net/minecraftforge/fluids/FluidUtil	tryPlaceFluid	(L{S}net/minecraft/entity/player/EntityPlayer;L{S}net/minecraft/world/World;L{S}net/minecraftforge/fluids/FluidStack;L{S}net/minecraft/util/math/BlockPos;)Z	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	tryPlaceFluid
+# a player's click on an entity took the stack up to 1.10.2 (zs.a(rw,adz,qr)); 1.11 reads the held one (interactOn)
+virtual	*	interact	(L{S}net/minecraft/entity/Entity;L{S}net/minecraft/item/ItemStack;L{S}net/minecraft/util/EnumHand;)L{S}net/minecraft/util/EnumActionResult;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	interact

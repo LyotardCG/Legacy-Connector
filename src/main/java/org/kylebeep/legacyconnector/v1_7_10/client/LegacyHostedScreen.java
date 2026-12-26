@@ -17,7 +17,7 @@ import org.kylebeep.legacyconnector.v1_7_10.gui.LegacyMenu;
  * dragging a held stack over slots to split it, and double-clicking to gather it. The pickup click the GUI sends with a stack on the mouse
  * waits for the button's release, which then sends it as it was, as a drag split, or as a collect.
  */
-public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
+public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> implements ScreenGuard.Host {
     private final GuiScreen legacy;
     private boolean failed;
     private final boolean addSlotGestures;
@@ -34,6 +34,11 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
         super(menu, inventory, title);
         this.legacy = (GuiScreen) menu.clientGui();
         this.addSlotGestures = LegacyMenu.isPreDragEraClass(legacy.getClass());
+    }
+
+    @Override
+    public Object mcc$hosted() {
+        return legacy;
     }
 
     /** The container a screen keeps in its own field (not a GuiContainer's {@code inventorySlots}), or null. */
@@ -320,7 +325,7 @@ public class LegacyHostedScreen extends AbstractContainerScreen<LegacyMenu> {
     protected void containerTick() {
         super.containerTick();
         keyPairing.flush(this::sendKey);
-        if (!failed) failed = !ScreenGuard.run(this, legacy::updateScreen);
+        if (!failed) failed = !ScreenGuard.run(this, () -> legacy.mcc$tick(ClientGui::open));
     }
 
     @Override

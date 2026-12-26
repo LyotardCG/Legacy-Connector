@@ -53,7 +53,10 @@ public class PlayerControllerMP {
         return null;
     }
 
+    /** Tells the server what a creative player put into a slot of the own inventory (-1: thrown out). Nothing outside creative mode. */
     public void sendSlotPacket(ItemStack stack, int slot) {
+        var m = mode();
+        if (m != null) m.handleCreativeModeItemAdd(ItemStack.mcc$toModern(stack), slot);
     }
 
     /** Tells the server which hotbar slot is selected (the modern game does it every tick; mods call it right after changing the slot). */
@@ -65,7 +68,11 @@ public class PlayerControllerMP {
     /** A left click on a block in creative mode: breaks it at once (as the game's creative click does). */
     public static void clickBlockCreative(legacyconnector.v1_7_10.net.minecraft.client.Minecraft mc, PlayerControllerMP controller, int x, int y, int z,
             int side) {
-        controller.clickBlock(x, y, z, side);
+        // 1.7.10: puts out a fire on that side, else breaks the block at once; clickBlock calls this, not the other way round
+        var world = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.mcc$get$theWorld(mc);
+        var player = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.mcc$get$thePlayer(mc);
+        if (world != null && world.extinguishFire(player, x, y, z, side)) return;
+        controller.onPlayerDestroyBlock(x, y, z, side);
     }
 
     public float getBlockReachDistance() {
@@ -231,5 +238,11 @@ public class PlayerControllerMP {
     /** 1.2.5's constructor (the connection handler came with 1.3): mods subclass the controller and construct it like the game did. */
     public PlayerControllerMP(legacyconnector.v1_7_10.net.minecraft.client.Minecraft mc) {
         this(mc, null);
+    }
+
+    /** Whether the block is the one being dug and the held tool still the one the digging began with (private in 1.7.10, opened by access transformers of mods). */
+    public boolean sameToolAndBlock(int x, int y, int z) {
+        var m = mode();
+        return m != null && local() != null && m.sameDestroyTarget(new net.minecraft.core.BlockPos(x, y, z));
     }
 }

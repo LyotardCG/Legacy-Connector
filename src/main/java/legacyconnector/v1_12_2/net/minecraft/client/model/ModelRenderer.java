@@ -126,7 +126,8 @@ public class ModelRenderer {
 
     private void transform(PoseStack pose, float scale) {
         // a legacy armor part takes the pose of the wearer's modern model (LegacyArmorPose)
-        if (org.kylebeep.legacyconnector.client.LegacyArmorPose.transform(this, pose, scale)) return;
+        if (org.kylebeep.legacyconnector.client.LegacyArmorPose.transform(this, pose, scale, rotationPointX,
+                org.kylebeep.legacyconnector.client.LegacyArmorPose.atOrigin(rotationPointX, rotationPointY, rotationPointZ, rotateAngleX, rotateAngleY, rotateAngleZ))) return;
         pose.translate(rotationPointX * scale, rotationPointY * scale, rotationPointZ * scale);
         if (rotateAngleX != 0 || rotateAngleY != 0 || rotateAngleZ != 0) pose.mulPose(new Quaternionf().rotationZYX(rotateAngleZ, rotateAngleY, rotateAngleX));
     }
@@ -141,10 +142,17 @@ public class ModelRenderer {
         }
         var buffer = RenderContext.modelBuffer();
         int light = RenderContext.vertexLight(), overlay = RenderContext.overlay(), color = RenderContext.argb();
-        boolean ownDraw = false;
+        boolean ownDraw = false, apart = RenderContext.flatBoxesApart(), flat = false;
         for (ModelBox box : cubeList) {
             if (ModelBox.mcc$drawsItself(box)) ownDraw = true;
+            else if (apart && box.mcc$flat) flat = true;
             else if (box.mcc$cube != null) box.mcc$cube.compile(pose.last(), buffer, light, overlay, (color >> 16 & 255) / 255.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, (color >>> 24) / 255.0F);
+        }
+        if (flat) { // after the others: it ends the buffer they were written to
+            var flats = RenderContext.flatModelBuffer();
+            for (ModelBox box : cubeList) {
+                if (box.mcc$flat && box.mcc$cube != null && !ModelBox.mcc$drawsItself(box)) box.mcc$cube.compile(pose.last(), flats, light, overlay, color);
+            }
         }
         if (rescale) pose.popPose();
         // a box that overrides render (a mod's extruded-texture or custom-shaped box) draws itself through the buffer, as 1.12's

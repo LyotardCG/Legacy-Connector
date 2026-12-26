@@ -160,10 +160,25 @@ public final class Mcp1165Names {
      */
     public int renameJar(Map<String, byte[]> classes, Map<String, byte[]> resources) {
         int changed = 0;
-        for (Map.Entry<String, byte[]> e : classes.entrySet()) {
-            byte[] renamed = renameClass(e.getValue());
-            if (!java.util.Arrays.equals(renamed, e.getValue())) changed++;
-            e.setValue(renamed);
+        // the superclasses of the jar's own classes (MCP names): a mod class that extends a game class asks the game class's rows for a conflicting id
+        Map<String, String> supers = new java.util.HashMap<>();
+        if (members.keySet().stream().anyMatch(k -> k.indexOf(org.kylebeep.legacyconnector.loader.mapping.SrgMojangTable.OWNER_KEY) > 0)) {
+            for (byte[] data : classes.values()) {
+                ClassReader r = new ClassReader(data);
+                if (r.getSuperName() != null) supers.put(r.getClassName(), r.getSuperName());
+            }
+        }
+        JAR_SUPERS.set(supers);
+        OWN_NAMES.set(ownNames(classes));
+        try {
+            for (Map.Entry<String, byte[]> e : classes.entrySet()) {
+                byte[] renamed = renameClass(e.getValue());
+                if (!java.util.Arrays.equals(renamed, e.getValue())) changed++;
+                e.setValue(renamed);
+            }
+        } finally {
+            JAR_SUPERS.remove();
+            OWN_NAMES.remove();
         }
         for (Map.Entry<String, byte[]> e : resources.entrySet()) {
             String name = e.getKey();
@@ -300,7 +315,7 @@ public final class Mcp1165Names {
      * {@code ReflectedFieldStandIns1165Test}): a reflection on one of these is not missing even though the game class has no such field.
      */
     public static final java.util.Set<String> REFLECTED_FIELD_STAND_INS = java.util.Set.of("legacy$serverResources", "capNBT", "tooltipFont",
-            "blockRenderChecks", "locations", "STRUCTURE_FEATURES", "legacy$accessor", "toolClasses", "ister");
+            "blockRenderChecks", "locations", "STRUCTURE_FEATURES", "legacy$accessor", "toolClasses", "ister", "dataPackRegistries", "effects");
 
     /** A whole 1.16 SRG id ({@code field_202247_j}, {@code func_70071_h_}). */
     public static final Pattern SRG_ID = Pattern.compile("(?:func|field)_\\d+_[A-Za-z]+_?");
@@ -324,8 +339,8 @@ public final class Mcp1165Names {
         if (r != null) return r;
         List<Map<String, Set<String>>> out = new ArrayList<>();
         for (ForwardStage stage : ForwardStage.ALL) {
-            // stage A0 renames 1.15.2's names: a 1.16.5 jar's strings never meet them
-            if (stage.source().equals("1.15.2") && !version.equals("1.15.2")) { out.add(new HashMap<>()); continue; }
+            // a stage in front of the jar's own version renames names the jar's strings never meet
+            if (!ForwardStage.chainFrom(version).contains(stage)) { out.add(new HashMap<>()); continue; }
             Map<String, Set<String>> renames = new HashMap<>();
             byte[] table = stage.read("mc-members.tsv");
             if (table != null) {
@@ -432,6 +447,84 @@ public final class Mcp1165Names {
         return null;
     }
 
+    /**
+     * The name of a conflicting id for the class {@code owner} (an MCP name): the row {@code id@owner}, else the first superclass that has one ({@link #superOf}); null
+     * when the id has no owner rows or the owner cannot decide (the caller falls back to the bare id's first name).
+     */
+    String byOwner(String owner, String id) {
+        for (int depth = 0; owner != null && depth < 32; depth++) {
+            String m = members.get(id + org.kylebeep.legacyconnector.loader.mapping.SrgMojangTable.OWNER_KEY + owner);
+            if (m != null) return m;
+            java.util.function.Function<String, String> sup = superOf;
+            owner = sup != null ? sup.apply(owner) : JAR_SUPERS.get() == null ? null : JAR_SUPERS.get().get(owner);
+        }
+        return null;
+    }
+
+    /** Superclass lookup (MCP names) for {@link #byOwner}; null: the owner must match the declaring class exactly. */
+    volatile java.util.function.Function<String, String> superOf;
+
+    /** The superclasses of the jar being renamed (its own classes only), per thread. */
+    private static final ThreadLocal<Map<String, String>> JAR_SUPERS = new ThreadLocal<>();
+
+    /** New names of a mod's own methods that would meet a renamed game method ({@link #ownNames}): {@code owner.name(desc)}, and {@code owner.name} for lambdas; per thread. */
+    private static final ThreadLocal<Map<String, String>> OWN_NAMES = new ThreadLocal<>();
+
+    /**
+     * A mod class that overrides {@code func_73866_w_()} and has a method {@code init()} of its own holds two methods {@code init()V} once the id has Mojang's
+     * name, and does not load ({@code ClassFormatError}). The mod's own method moves out of the way ({@code mod$init}), in that class, its subclasses and every
+     * class of the jar it shares the method with (an interface that declares it, that interface's other implementations), so overriding and calls stay as they were.
+     */
+    Map<String, String> ownNames(Map<String, byte[]> classes) {
+        record Methods(List<String> parents, Set<String> own) {}
+        Map<String, Methods> jar = new HashMap<>();
+        Map<String, Set<String>> clashes = new HashMap<>();   // "init()V" to the classes that have both methods
+        for (byte[] data : classes.values()) {
+            ClassReader r = new ClassReader(data);
+            Set<String> own = new HashSet<>(), renamed = new HashSet<>();
+            r.accept(new ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                @Override
+                public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                    String to = remapper.member(r.getClassName(), name);
+                    if (to.equals(name)) own.add(name + descriptor);
+                    else renamed.add(to + remapper.mapMethodDesc(descriptor));
+                    return null;
+                }
+            }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            List<String> parents = new ArrayList<>(List.of(r.getInterfaces()));
+            if (r.getSuperName() != null) parents.add(r.getSuperName());
+            jar.put(r.getClassName(), new Methods(parents, own));
+            if (!renamed.isEmpty()) {
+                for (String m : own) {
+                    int paren = m.indexOf('(');
+                    if (renamed.contains(m.substring(0, paren) + remapper.mapMethodDesc(m.substring(paren)))) clashes.computeIfAbsent(m, k -> new HashSet<>()).add(r.getClassName());
+                }
+            }
+        }
+        Map<String, String> out = new HashMap<>();
+        clashes.forEach((method, in) -> {
+            Set<String> family = new HashSet<>(in);
+            for (int size = 0; size != family.size(); ) {
+                size = family.size();
+                jar.forEach((c, m) -> { if (m.parents.stream().anyMatch(family::contains)) family.add(c); });
+                List<String> up = new ArrayList<>(family);
+                Set<String> seen = new HashSet<>(up);
+                for (int i = 0; i < up.size(); i++) {
+                    Methods m = jar.get(up.get(i));
+                    if (m == null) continue;
+                    if (m.own.contains(method)) family.add(up.get(i));
+                    for (String parent : m.parents) if (seen.add(parent)) up.add(parent);
+                }
+            }
+            String name = method.substring(0, method.indexOf('('));
+            for (String c : family) {
+                out.put(c + "." + method, "mod$" + name);
+                out.put(c + "." + name, "mod$" + name);
+            }
+        });
+        return out;
+    }
+
     private final class Names extends Remapper {
         @Override
         public String map(String internalName) {
@@ -441,16 +534,24 @@ public final class Mcp1165Names {
 
         @Override
         public String mapMethodName(String owner, String name, String descriptor) {
-            return member(name);
+            Map<String, String> own = OWN_NAMES.get();
+            String moved = own == null || own.isEmpty() ? null : own.get(owner + "." + name + descriptor);
+            return moved != null ? moved : member(owner, name);
         }
 
         @Override
         public String mapFieldName(String owner, String name, String descriptor) {
-            return member(name);
+            return member(owner, name);
         }
 
         @Override
         public String mapInvokeDynamicMethodName(String name, String descriptor) {
+            Map<String, String> own = OWN_NAMES.get();
+            if (own != null && !own.isEmpty()) {
+                org.objectweb.asm.Type made = org.objectweb.asm.Type.getReturnType(descriptor);   // a lambda's interface
+                String moved = made.getSort() == org.objectweb.asm.Type.OBJECT ? own.get(made.getInternalName() + "." + name) : null;
+                if (moved != null) return moved;
+            }
             return member(name);
         }
 
@@ -461,8 +562,14 @@ public final class Mcp1165Names {
         }
 
         private String member(String name) {
+            return member(null, name);
+        }
+
+        /** The Mojang name of an id; a conflicting id (one id, different names per declaring class, MCPConfig 1.14.4 and 1.15.2) by the call's owner and its superclasses. */
+        private String member(String owner, String name) {
             if (name.length() > 6 && (name.startsWith("func_") || name.startsWith("field_"))) {
-                String m = members.get(name);
+                String m = owner == null ? null : byOwner(owner, name);
+                if (m == null) m = members.get(name);
                 if (m != null) return m;
             }
             return name;

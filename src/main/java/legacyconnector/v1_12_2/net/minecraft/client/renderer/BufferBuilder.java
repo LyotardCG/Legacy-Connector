@@ -283,6 +283,11 @@ public class BufferBuilder {
         return v < 0 ? 0 : Math.min(v, 255);
     }
 
+    /** An opaque colour. */
+    public void putColorRGBA(int index, int red, int green, int blue) {
+        putColorRGBA(index, red, green, blue, 255);
+    }
+
     public void putColorRGBA(int index, int red, int green, int blue, int alpha) {
         if (LITTLE) rawIntBuffer.put(index, alpha << 24 | blue << 16 | green << 8 | red);
         else rawIntBuffer.put(index, red << 24 | green << 16 | blue << 8 | alpha);

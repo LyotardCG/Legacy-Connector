@@ -39,6 +39,9 @@ import net.minecraftforge.registries.RegisterEvent;
  * biome configs) made none at all before, and a registrar that builds a mod's noise settings from that mod's blocks finds them registered by the
  * mod's own block handler (Structure Gel and Blue Skies' Everbright). A handler that does not ask for those registries ignores them, as on Forge.
  * <p>
+ * The same goes for the other registries Forge posted an event for that are data in 1.21.1 ({@code DataDrivenEntries1201.EVENT_KEYS}: painting variants,
+ * banner patterns): their events come last, and what a handler registers becomes a data pack entry.
+ * <p>
  * Forge posted the block event first. A handler that only reads the event's key, to time work it queued at the block event (the loader routes such
  * reads through {@link #timingKey}: a 1.19.2 block-set library builds its wood types from the registered blocks and registers every mod's queued
  * wood-type blocks when the fluid event comes, and their items at the item event), ran on Forge once all blocks were there. NeoForge posts fluids,
@@ -242,7 +245,17 @@ public final class RegisterOrder1201 {
         } catch (RuntimeException | LinkageError e) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Forge1201").warn("No 1.19.2 world generation register events: {}", e.toString());
         }
+        for (var key : org.kylebeep.legacyconnector.v1_20_1.migrate.DataDrivenEntries1201.EVENT_KEYS) {
+            RegisterEvent event = newEvent(key, emptyRegistry(key));
+            if (event != null) events.add(event);
+        }
         return dataEvents = List.copyOf(events);
+    }
+
+    /** The registry object of a data registry's event (the entries themselves go to {@code DataDrivenEntries1201}). */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Registry<?> emptyRegistry(ResourceKey<? extends Registry<?>> key) {
+        return new net.minecraft.core.MappedRegistry((ResourceKey) key, com.mojang.serialization.Lifecycle.stable());
     }
 
     /** Delivers the held events: registry by registry in Forge's order, each to the listeners in the order they had it. */

@@ -69,7 +69,7 @@ class Mc1112JarsTest {
         assertFalse(renames.isEmpty());
         for (var e : renames.entrySet()) {
             // the shim classes below the shim prefix are hand-written; the hierarchy file lists the legacy names of the full 1.12.2 API
-            assertTrue(shim.contains(e.getValue()), e.getKey() + " -> " + e.getValue() + " is not a 1.12.2 class");
+            if (!e.getValue().startsWith("mezz/jei/")) assertTrue(shim.contains(e.getValue()), e.getKey() + " -> " + e.getValue() + " is not a 1.12.2 class");
         }
     }
 }

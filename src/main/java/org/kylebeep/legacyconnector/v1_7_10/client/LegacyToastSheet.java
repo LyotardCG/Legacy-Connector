@@ -15,6 +15,8 @@ import org.slf4j.LoggerFactory;
  */
 public final class LegacyToastSheet {
     public static final ResourceLocation LOCATION = new ResourceLocation("textures/gui/toasts.png");
+    /** The sprites of the four backgrounds from the top: each is the 1.12.2 row pixel for pixel. */
+    static final String[] ROWS = {"advancement", "recipe", "system", "tutorial"};
     private static boolean done;
 
     private LegacyToastSheet() {}
@@ -25,19 +27,19 @@ public final class LegacyToastSheet {
         done = true;
         try {
             NativeImage sheet = new NativeImage(NativeImage.Format.RGBA, 256, 256, true);
-            // the system row is the advancement frame too: every legacy toast shows as the modern advancement toast
-            String[] rows = {"advancement", "recipe", "advancement", "tutorial"};
-            for (int row = 0; row < rows.length; row++) put(sheet, "toast/" + rows[row], 0, row * 32);
+            for (int row = 0; row < ROWS.length; row++) put(sheet, "toast/" + ROWS[row], 0, row * 32);
             // the tutorial toasts' icons, 20x20 from (176, 0)
             String[] icons = {"movement_keys", "mouse", "tree", "recipe_book", "wooden_planks"};
             for (int i = 0; i < icons.length; i++) put(sheet, "toast/" + icons[i], 176 + i % 3 * 20, i / 3 * 20);
+            put(sheet, "toast/social_interactions", 216, 20);
+            put(sheet, "toast/right_click", 236, 20);
             Minecraft.getInstance().getTextureManager().register(LOCATION, new DynamicTexture(sheet));
         } catch (RuntimeException e) {
             LoggerFactory.getLogger("LegacyConnector/Gui").warn("Could not compose the legacy toasts sheet: {}", e.toString());
         }
     }
 
-    private static void put(NativeImage sheet, String sprite, int x, int y) {
+    static void put(NativeImage sheet, String sprite, int x, int y) {
         ResourceLocation file = new ResourceLocation("textures/gui/sprites/" + sprite + ".png");
         var resource = Minecraft.getInstance().getResourceManager().getResource(file);
         if (resource.isEmpty()) return;

@@ -74,4 +74,10 @@ public class EntityHusk extends EntityZombie {
     protected ResourceLocation getLootTable() {
         return new ResourceLocation("minecraft", "entities/husk");
     }
+
+    /** A charged creeper's blast leaves no head of a husk. */
+    @Override
+    protected legacyconnector.v1_12_2.net.minecraft.item.ItemStack getSkullDrop() {
+        return legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY;
+    }
 }

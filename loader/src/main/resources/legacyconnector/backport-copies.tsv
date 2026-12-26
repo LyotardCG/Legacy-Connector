@@ -1,0 +1,5 @@
+# Mods that load, but whose copies of content Minecraft 1.21.1 has itself are switched off (mods.disableBackportCopies in config/legacyconnector.properties).
+# Such a mod also brings content of its own, so it is not on the list of left-out mods (backport-mods.tsv). What exactly goes is in the runtime's
+# compat/backport tables; they belong to the mod versions that were compared with the game: another version keeps its copies, with a line in the report.
+# id (lower case legacy mod id) TAB Minecraft versions TAB compared mod versions, as the jar declares them TAB what the copies are
+etfuturum	1.7.10	2.6.2	blocks, items, mobs, enchantments and rules of Minecraft 1.8 to 1.20

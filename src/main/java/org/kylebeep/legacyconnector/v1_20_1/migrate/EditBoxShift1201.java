@@ -28,4 +28,24 @@ public final class EditBoxShift1201 {
         if (value) SHIFT.put(box, Boolean.TRUE);
         else SHIFT.remove(box);
     }
+
+    /** A mod's text box with its own {@code moveCursorTo(pos)}. */
+    public interface CursorTo {
+        void moveCursorTo(int pos);
+    }
+
+    /**
+     * 1.21.1's {@code moveCursorTo(pos, select)} of such a box (every move of the cursor ends there, as it did in {@code moveCursorTo(pos)}): the mod's method
+     * runs, and its {@code super.moveCursorTo(pos)} finds {@code select} as the box's {@code shiftPressed}.
+     */
+    public static void moveCursorTo(Object self, int pos, boolean select) {
+        EditBox box = (EditBox) self;
+        boolean before = shiftPressed(box);
+        setShiftPressed(box, select);
+        try {
+            ((CursorTo) self).moveCursorTo(pos);
+        } finally {
+            setShiftPressed(box, before);
+        }
+    }
 }

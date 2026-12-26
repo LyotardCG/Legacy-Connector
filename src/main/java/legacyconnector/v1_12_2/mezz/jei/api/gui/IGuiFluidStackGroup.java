@@ -8,5 +8,9 @@ public interface IGuiFluidStackGroup extends IGuiIngredientGroup<legacyconnector
 
     @Override
     void set(int slotIndex, java.util.List<legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack> fluidStacks);
+    /** JEI 2 and 3 took any collection. */
+    default void set(int slotIndex, java.util.Collection<legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack> fluidStacks) {
+        set(slotIndex, (java.util.List<legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack>) (fluidStacks == null ? null : new java.util.ArrayList<>(fluidStacks)));
+    }
     void init(int slotIndex, boolean input, int xPosition, int yPosition, int width, int height, int capacityMb, boolean showCapacity, IDrawable overlay);
 }

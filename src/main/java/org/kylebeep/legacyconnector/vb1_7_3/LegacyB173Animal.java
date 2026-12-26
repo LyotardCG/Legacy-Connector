@@ -13,6 +13,7 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /** Neutral physics/navigation host. All legacy simulation phases enter through original virtual callbacks. */
 public final class LegacyB173Animal extends PathfinderMob implements B173LivingHost, Saddleable, net.neoforged.neoforge.entity.IEntityWithComplexSpawn {
@@ -55,7 +56,7 @@ public final class LegacyB173Animal extends PathfinderMob implements B173LivingH
     public net.minecraft.world.phys.Vec3 lastPreTravelVelocity(){return preTravelVelocity;}
     public LegacyB173Animal(EntityType<? extends PathfinderMob> type,Level level,LivingEntity original){
         super(type,level);
-        try{legacy=original!=null?original:(LivingEntity)AnimalsB173.info(type).registration().type().getConstructor(World.class).newInstance(World.mcc$wrap(level));}
+        try{legacy=original!=null?original:(LivingEntity)Declared.publicConstructor(AnimalsB173.info(type).registration().type(), World.class).newInstance(World.mcc$wrap(level));}
         catch(ReflectiveOperationException e){throw new IllegalStateException("Beta animal constructor failed",e);}
         legacy.mcc$modern=this;legacy.world=World.mcc$wrap(level);
         setYHeadRot(legacy.yaw);yHeadRotO=legacy.prevYaw;
@@ -124,7 +125,7 @@ public final class LegacyB173Animal extends PathfinderMob implements B173LivingH
     private static final ClassValue<Boolean> ENVELOPE=new ClassValue<>(){
         @Override protected Boolean computeValue(Class<?> type){
             for(Class<?> c=type;c!=null&&!c.getName().startsWith("legacyconnector.");c=c.getSuperclass())
-                for(var m:c.getDeclaredMethods())if((m.getName().equals("write")||m.getName().equals("read"))&&m.getParameterCount()==1
+                for(var m:Declared.methods(c))if((m.getName().equals("write")||m.getName().equals("read"))&&m.getParameterCount()==1
                         &&m.getParameterTypes()[0]==legacyconnector.vb1_7_3.net.minecraft.nbt.NbtCompound.class&&!m.isBridge()
                         &&!java.lang.reflect.Modifier.isStatic(m.getModifiers()))return true;
             return false;
@@ -254,8 +255,8 @@ public final class LegacyB173Animal extends PathfinderMob implements B173LivingH
     private boolean[] fluidOverrides(){
         return FLUID_OVERRIDES.computeIfAbsent(legacy.getClass(),c->{
             boolean lava=false,water=false;
-            try{lava=c.getMethod("isTouchingLava").getDeclaringClass()!=legacyconnector.vb1_7_3.net.minecraft.entity.Entity.class;}catch(ReflectiveOperationException e){}
-            try{water=c.getMethod("isSubmergedInWater").getDeclaringClass()!=legacyconnector.vb1_7_3.net.minecraft.entity.Entity.class;}catch(ReflectiveOperationException e){}
+            try{lava=Declared.publicMethod(c, "isTouchingLava").getDeclaringClass()!=legacyconnector.vb1_7_3.net.minecraft.entity.Entity.class;}catch(ReflectiveOperationException e){}
+            try{water=Declared.publicMethod(c, "isSubmergedInWater").getDeclaringClass()!=legacyconnector.vb1_7_3.net.minecraft.entity.Entity.class;}catch(ReflectiveOperationException e){}
             return new boolean[]{lava,water};
         });
     }
@@ -427,7 +428,7 @@ public final class LegacyB173Animal extends PathfinderMob implements B173LivingH
     @Override public boolean hurt(DamageSource source,float amount){if(legacy==null||level().isClientSide)return super.hurt(source,amount);DamageSource previous=damageSource;damageSource=source;boolean[] result={false};try{autonomous(()->{
         var direct=source.getDirectEntity();
         var attacker=direct instanceof LegacyB173VanillaArrow?source.getEntity():direct!=null?direct:source.getEntity();
-        result[0]=legacy.damage(EntityViewsB173.wrap(attacker),(int)Math.ceil(amount));
+        result[0]=legacy.mcc$fire(source,amount)||legacy.damage(EntityViewsB173.wrap(attacker),(int)Math.ceil(amount));
     });return result[0];}finally{damageSource=previous;}}
     public boolean baseDamage(legacyconnector.vb1_7_3.net.minecraft.entity.Entity attacker,int amount){if(level().isClientSide)return false;flushView();DamageSource source=damageSource!=null?damageSource:attacker!=null&&attacker.mcc$modern instanceof net.minecraft.world.entity.LivingEntity living?damageSources().mobAttack(living):damageSources().generic();boolean result=super.hurt(source,amount);syncView();return result;}
     @Override public void knockback(double strength,double x,double z){if(legacy==null||level().isClientSide){super.knockback(strength,x,z);return;}syncView();callback(()->legacy.applyKnockback(EntityViewsB173.wrap(damageSource==null?null:damageSource.getEntity()),0,x,z));}

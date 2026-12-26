@@ -1,0 +1,30 @@
+# Mods that bring features of newer Minecraft versions to an old one, and whose features Minecraft 1.21.1 has itself. They are not loaded by default
+# (mods.loadBackports in config/legacyconnector.properties loads them): the game has the same content, and both side by side double it.
+# A mod is listed only when every feature it back-ports is in Minecraft 1.21.1 as a normal world has it (not behind an experimental feature flag):
+# one that also brings something of 1.21.2 or later stays loaded, because nothing else provides that here.
+# The same holds for a mod with behaviour of its own that the game lacks (a working fletching table, a trader, links to other mods' crops or bolts).
+# The answer belongs to the versions that were compared with the game, so they are listed; another version of the mod loads, with a line in the report.
+# Read by the loader (BackportMods) and by tools/compat/engine_mods.py for the compatibility site.
+# id (lower case legacy mod id) TAB Minecraft versions TAB display names ("|"-separated, optional) TAB compared mod versions, as the jar declares them
+# (comma separated) TAB what it brings TAB content of its own that is lost with it (optional; both are shown in the report and on the site)
+backtonew	1.7.10	Back To New	r1.0.0	blocks and items of Minecraft 1.8 to 1.20
+crafter	1.7.10,1.12.2,1.16.5,1.18.2,1.19.2,1.20.1		1.0.0,1.0.0.1,1.0.1.6,1.0.1.8	the crafter
+cavesnotcliffs	1.12.2	Caves Not Cliffs	2.0.8	the Caves & Cliffs update (Minecraft 1.17)	slab, stairs and wall of calcite
+mace_backport	1.12.2,1.14.4,1.15.2,1.16.5,1.17.1,1.18.2,1.19.2,1.20.1		1.0.3.0,2.0.3.0,3.1.3.0,5.1.1.1,8.1.7.2,8.1.8.0	the mace
+tuff	1.14.4,1.15.2	TuffBlocks	1.2-1.14.4,1.2-1.15.2	the tuff blocks
+cavesandcliffs	1.16.5	Caves and Cliffs Backport	1.16.5-7.2.0	the Caves & Cliffs update (Minecraft 1.17)	vertical slabs for Quark
+futurecherry	1.16.5	Future Cherry	0.0.3	the cherry wood set
+paintings_backport	1.16.5,1.18.2,1.19.2,1.20.1	1.21 Paintings backport	1.0.0	the paintings of Minecraft 1.21
+paintingsmod	1.18.2,1.19.2,1.20.1	1.21 Paintings for 1.20.1	1.0.0,1.0.5	the paintings of Minecraft 1.21
+tricky_trials_music_backport	1.17.1,1.18.2	Tricky Trials Music Backport	1.0.0	the music discs of Minecraft 1.21
+discbackport	1.20.1	21discbackport	1.0.0	the music discs of Minecraft 1.21
+bamboo	1.17.1,1.18.2,1.19.2	Bamboo 1.20 backport	1.1	the bamboo wood set (Minecraft 1.20)	a spawn egg
+wildbackport	1.18.2	TheWildBackport	1.2.3,1.2.4	the Wild Update (Minecraft 1.19)
+copperandtuffbackport	1.18.2,1.19.2		1.0,1.2	the copper and tuff blocks of Minecraft 1.21
+new_120_content	1.19.2	Trails&Tails Update Backport	2.0	the Trails & Tales update (Minecraft 1.20)
+mace_port	1.19.2,1.20.1	Mace Combat Backport	3.0.4	the mace, heavy core and wind charge
+trickytrialsbackport	1.20.1	Tricky Trials Backport	2026.1	the Tricky Trials update (Minecraft 1.21)
+minecrafttopiks_tuff_blocks	1.20.1	MinecraftTop4ik's Tuff Blocks Backport	1.0.0	the tuff blocks
+potions_backport	1.20.1	Potions backport	1.0.0	the potions of Minecraft 1.21
+infestationbackport	1.20.1	Potion of Infestation Backport	1.0.1	the Potion of Infestation
+oozing_backport	1.20.1	Oozing Backport	1.0	the Potion of Oozing

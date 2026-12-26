@@ -51,6 +51,40 @@ class BiomeRows1165Test {
     }
 
     @Test
+    void villagersDressForTheBiomeOfTheirName() {
+        var biomes = net.minecraft.data.registries.VanillaRegistries.createLookup().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME);
+        java.util.function.Function<net.minecraft.resources.ResourceKey<Biome>, net.minecraft.core.Holder<Biome>> world = k -> biomes.get(k).orElse(null);
+        var type = net.minecraft.world.entity.npc.VillagerType.PLAINS;
+        assertSame(net.minecraft.world.entity.npc.VillagerType.DESERT,
+                Biomes1165.villagerType(java.util.Optional.of(net.minecraft.world.level.biome.Biomes.DESERT), world));
+        assertSame(net.minecraft.world.entity.npc.VillagerType.SNOW,
+                Biomes1165.villagerType(java.util.Optional.of(net.minecraft.world.level.biome.Biomes.SNOWY_PLAINS), world));
+        assertSame(type, Biomes1165.villagerType(java.util.Optional.empty(), world));
+        // a biome this world does not have, and no world at all
+        assertSame(type, Biomes1165.villagerType(java.util.Optional.of(net.minecraft.world.level.biome.Biomes.DESERT), k -> null));
+    }
+
+    @Test
+    void aRenamedBiomeIsFoundByItsOldName() {
+        var biome = net.minecraft.core.registries.Registries.BIOME;
+        assertEquals(net.minecraft.world.level.biome.Biomes.SNOWY_PLAINS, Biomes1165.currentKey(net.minecraft.resources.ResourceKey.create(biome,
+                net.minecraft.resources.ResourceLocation.parse("minecraft:snowy_tundra"))));
+        for (String kept : List.of("minecraft:desert", "mod:snowy_tundra")) {
+            var key = net.minecraft.resources.ResourceKey.create(biome, net.minecraft.resources.ResourceLocation.parse(kept));
+            assertEquals(key, Biomes1165.currentKey(key));
+        }
+    }
+
+    @Test
+    void aProcessorRuleGivesItsBlockEntityTheTag() {
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        tag.putString("LootTable", "mod:chest");
+        var random = net.minecraft.util.RandomSource.create(0);
+        assertEquals(tag, Processors1165.tagModifier(java.util.Optional.of(tag)).apply(random, null));
+        org.junit.jupiter.api.Assertions.assertNull(Processors1165.tagModifier(java.util.Optional.empty()).apply(random, null));
+    }
+
+    @Test
     void playerSpawnFlagFollowsTheBuilder() {
         MobSpawnSettings.Builder friendly = Biomes1165.setPlayerCanSpawn(new MobSpawnSettings.Builder());
         assertTrue(BiomeMembers1165.playerSpawnFriendly(BiomeMembers1165.buildSpawns(friendly)));

@@ -85,7 +85,7 @@ public final class LegacyBlocks {
         org.kylebeep.legacyconnector.api.internal.BlockReadAs.put(from, to, version);
     }
 
-    /** What 1.7.10 code places instead of a block ({@link #onLegacyPlace}). */
+    /** What legacy code places instead of a block ({@link #onLegacyPlace}). */
     @FunctionalInterface
     public interface Placement {
         /** The state to place at {@code pos} instead of {@code state}; {@code null} places nothing (the handler did what the block stood for). */
@@ -94,15 +94,22 @@ public final class LegacyBlocks {
 
     /**
      * Replaces what legacy code places when it sets {@code block} (the modern block of a legacy block, see {@link #fromLegacy(Object, int)})
-     * through the legacy {@code World.setBlock}: a mechanic another mod or version now carries (one mod's gas becoming another's aura value).
-     * Only that call is affected; modern code and the world's own placement are not. 1.7.10 family (1.2.5 to 1.7.10); returns false (and
-     * registers nothing) for other versions. A placement that throws places the block as it was. API 0.5.
+     * through the legacy {@code World.setBlock} ({@code World.setBlockState} in 1.12.2): a mechanic another mod or version now carries (one mod's
+     * gas becoming another's aura value), or an ore that shall not generate. While a legacy generator makes a new chunk the level is a
+     * {@link net.minecraft.server.level.WorldGenRegion} and the call comes from a generation thread. Only that call is affected; modern code, the
+     * world's own placement and blocks a mod writes straight into chunk storage are not. 1.2.5 to 1.7.10 and, apart from them, 1.8.9 to 1.12.2;
+     * returns false (and registers nothing) for other versions. A block has one placement per family, the last one registered. A placement that
+     * throws places the block as it was. API 0.5.
      */
     public static boolean onLegacyPlace(net.minecraft.world.level.block.Block block, LegacyVersion version, Placement placement) {
         if (block == null || placement == null) return false;
         switch (version) {
-            case V1_7_10, V1_7_2, V1_6_4, V1_5_2, V1_4_7, V1_2_5, V1_3_2 -> {
+            case V1_7_10, V1_7_2, V1_6_4, V1_5_2, V1_4_7, V1_2_5, V1_3_2, V1_1, V1_0 -> {
                 org.kylebeep.legacyconnector.api.internal.LegacyPlacements.register(block, placement);
+                return true;
+            }
+            case V1_12_2, V1_11_2, V1_10_2, V1_9_4, V1_8_9 -> {
+                org.kylebeep.legacyconnector.api.internal.LegacyPlacements.register1122(block, placement);
                 return true;
             }
             default -> {

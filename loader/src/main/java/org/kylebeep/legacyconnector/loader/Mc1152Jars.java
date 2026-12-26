@@ -44,6 +44,7 @@ public final class Mc1152Jars {
      *   <li>a {@code minecraft} range that contains a 1.15 version and no 1.16 or later one ({@code [1.15.2,1.16)}, {@code 1.15.2});</li>
      *   <li>a range that holds 1.15 and later versions ({@code [1.15,)}, {@code [1.15.2,1.16]}), or no range (or a wide one) and Forge 31 or older, with classes
      *   that use an MCP class or SRG method 1.16 removed ({@link #classEvidence}) and none only 1.16 has: a lax Forge range alone is no evidence;</li>
+     *   <li>a range that names 1.14 only, with classes that use methods 1.15 added ({@link Mc1144Jars#idSince115});</li>
      *   <li>no other evidence and the file sitting in {@code mods/1.15.2/}.</li>
      * </ol>
      * A range that holds 1.16 as well ({@code [1.15.2,)}) without 1.15 classes is left to {@link Mc1165Jars}.
@@ -55,8 +56,13 @@ public final class Mc1152Jars {
         if (!wide) {
             boolean has115 = names115(mc);
             boolean later = Mc1165Jars.names116(mc) || laterThan116(mc);
-            if (!has115) return null;
+            boolean stale = !has115 && !later && Mc1144Jars.names114(mc);   // the range of the 1.14 build, never raised
+            if (!has115 && !stale) return null;
             if (Mc1165Jars.only116(zip) != null || Mc1165Jars.mojangApi(zip) != null) return null;
+            if (stale) {
+                String id = Mc1144Jars.idSince115(zip);
+                return id != null ? "classes use " + id + " (a method Minecraft 1.15 added), mods.toml still says minecraft " + mc.strip() : null;
+            }
             if (!later) return "mods.toml depends on minecraft " + mc.strip();
             // a range that holds 1.15 and later versions ([1.15,), [1.15.2,1.16]): the classes decide, as for no range
             String marker = classEvidence(zip);
@@ -80,14 +86,21 @@ public final class Mc1152Jars {
             "net/minecraft/client/renderer/Vector3f", "net/minecraft/client/renderer/Vector4f", "net/minecraft/client/renderer/Matrix4f",
             "net/minecraft/client/renderer/Quaternion", "net/minecraft/world/dimension/Dimension", "net/minecraft/world/biome/Biome$SpawnListEntry",
             "net/minecraft/entity/ai/attributes/IAttributeInstance", "net/minecraft/entity/ai/attributes/AbstractAttributeMap",
-            "net/minecraft/tags/ItemTags$Wrapper", "net/minecraft/tags/BlockTags$Wrapper", "com/mojang/datafixers/Dynamic"};
+            "net/minecraft/tags/ItemTags$Wrapper", "net/minecraft/tags/BlockTags$Wrapper", "com/mojang/datafixers/Dynamic",
+            "net/minecraft/fluid/IFluidState", "net/minecraft/world/WorldType", "net/minecraft/world/storage/WorldInfo"};
 
     /**
      * SRG method ids of 1.15 that 1.16 does not have (its text, font and block entity methods took new signatures and ids): the commonest in a 200-jar
      * 1.15.2 corpus, which also catches the jars that name no 1.15-only class (GUI and HUD mods). A 1.16 build references none of them.
      */
     static final java.util.Set<String> SRG_ONLY_115 = java.util.Set.of("func_150254_d", "func_175063_a", "func_180425_c", "func_211126_b", "func_211708_a",
-            "func_78271_c", "func_199885_a", "func_150238_a", "func_150257_a", "func_150258_a", "func_145839_a", "func_186058_p");
+            "func_78271_c", "func_199885_a", "func_150238_a", "func_150257_a", "func_150258_a", "func_145839_a", "func_186058_p",
+            // with its descriptor: sendMessage(text) kept its id when 1.16 added the sender to it
+            "func_145747_a(Lnet/minecraft/util/text/ITextComponent;)V",
+            // with its owner: Forge 32 moved the command dispatcher from the server starting event to RegisterCommandsEvent
+            "net/minecraftforge/fml/event/server/FMLServerStartingEvent.getCommandDispatcher()Lcom/mojang/brigadier/CommandDispatcher;",
+            // 1.16 made the firework's particle ask for the client's world
+            "net/minecraft/client/particle/FireworkParticle$Starter.<init>(Lnet/minecraft/world/World;DDDDDDLnet/minecraft/client/particle/ParticleManager;Lnet/minecraft/nbt/CompoundNBT;)V");
 
     /** Why the jar's classes are 1.15 ones (a removed MCP class, else a removed SRG method id they call or override), or null. */
     static String classEvidence(ZipFile zip) throws IOException {
@@ -99,6 +112,11 @@ public final class Mc1152Jars {
 
     /** The first id of {@link #SRG_ONLY_115} a class of the jar calls (a member reference) or declares, or null. */
     static String srg115(ZipFile zip) throws IOException {
+        return srgMember(zip, SRG_ONLY_115);
+    }
+
+    /** The first of {@code ids} a class of the jar calls (a member reference) or declares, or null ({@link Mc1144Jars} asks with 1.14's); an entry may carry its descriptor, and its owner too. */
+    static String srgMember(ZipFile zip, java.util.Set<String> ids) throws IOException {
         for (java.util.Enumeration<? extends java.util.zip.ZipEntry> en = zip.entries(); en.hasMoreElements(); ) {
             java.util.zip.ZipEntry e = en.nextElement();
             if (e.isDirectory() || !e.getName().endsWith(".class") || e.getName().startsWith("META-INF/")) continue;
@@ -106,27 +124,34 @@ public final class Mc1152Jars {
             try (java.io.InputStream in = zip.getInputStream(e)) {
                 bytes = in.readAllBytes();
             }
-            String id = srg115(bytes);
+            String id = srgMember(bytes, ids);
             if (id != null) return id;
         }
         return null;
     }
 
-    static String srg115(byte[] bytes) {
+    static String srgMember(byte[] bytes, java.util.Set<String> ids) {
         try {
             org.objectweb.asm.ClassReader cr = new org.objectweb.asm.ClassReader(bytes);
             char[] buf = new char[cr.getMaxStringLength()];
             for (int i = 1; i < cr.getItemCount(); i++) {
                 int offset = cr.getItem(i);
+                if (offset > 0 && bytes[offset - 1] == 10) {   // CONSTANT_Methodref: owner.name(descriptor)
+                    int nameAndType = cr.getItem(cr.readUnsignedShort(offset + 2));
+                    String member = cr.readClass(offset, buf) + "." + cr.readUTF8(nameAndType, buf) + cr.readUTF8(nameAndType + 2, buf);
+                    if (ids.contains(member)) return member;
+                    continue;
+                }
                 if (offset <= 0 || bytes[offset - 1] != 12) continue;   // CONSTANT_NameAndType: the member's name
                 String name = cr.readUTF8(offset, buf);
-                if (SRG_ONLY_115.contains(name)) return name;
+                if (ids.contains(name)) return name;
+                if (ids.contains(name + cr.readUTF8(offset + 2, buf))) return name;
             }
             String[] found = new String[1];
             cr.accept(new org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
                 @Override
                 public org.objectweb.asm.MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
-                    if (found[0] == null && SRG_ONLY_115.contains(name)) found[0] = name;
+                    if (found[0] == null && (ids.contains(name) || ids.contains(name + descriptor))) found[0] = name;
                     return null;
                 }
             }, org.objectweb.asm.ClassReader.SKIP_CODE | org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);

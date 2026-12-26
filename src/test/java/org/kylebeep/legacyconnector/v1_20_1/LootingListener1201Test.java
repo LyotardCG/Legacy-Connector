@@ -24,6 +24,7 @@ class LootingListener1201Test {
     void onlyTheListenerNamesTheEvent() throws Exception {
         assertFalse(names(Forge1201Events.class), "Forge1201Events must not name the event");
         assertFalse(names(Forge1201Events.Looting.class), "the guard must not name the event");
+        assertFalse(names(LootingLevels1201.class), "the hooks of older builds must not name the event");
         assertTrue(names(Forge1201Events.Looting.Listener.class));
     }
 

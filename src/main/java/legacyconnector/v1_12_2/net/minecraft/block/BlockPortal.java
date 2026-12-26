@@ -1,5 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.block;
 
+import legacyconnector.v1_12_2.net.minecraft.block.state.pattern.BlockPattern;
 import java.util.Random;
 import legacyconnector.v1_12_2.net.minecraft.block.material.Material;
 import legacyconnector.v1_12_2.net.minecraft.block.properties.PropertyEnum;
@@ -133,6 +134,41 @@ public class BlockPortal extends BlockBreakable {
         return BlockFaceShape.UNDEFINED;
     }
 
+    /**
+     * The portal around the position as a pattern: its corner, which way is out (the side with more air in front of it) and its size. One block looking
+     * north when there is no portal.
+     */
+    public static BlockPattern.PatternHelper createPatternHelper(World worldIn, BlockPos p_181089_1_) {
+        EnumFacing.Axis across = EnumFacing.Axis.Z;
+        Size size = new Size(worldIn, p_181089_1_, EnumFacing.Axis.X);
+        var cache = BlockPattern.createLoadingCache(worldIn, true);
+        if (!size.isValid()) {
+            across = EnumFacing.Axis.X;
+            size = new Size(worldIn, p_181089_1_, EnumFacing.Axis.Z);
+        }
+        if (!size.isValid()) return new BlockPattern.PatternHelper(p_181089_1_, EnumFacing.NORTH, EnumFacing.UP, cache, 1, 1, 1);
+        int[] filled = new int[EnumFacing.AxisDirection.values().length];
+        for (EnumFacing.AxisDirection side : EnumFacing.AxisDirection.values()) {
+            BlockPattern.PatternHelper seen = mcc$seenFrom(size, side, across, cache);
+            for (int i = 0; i < size.getWidth(); ++i) {
+                for (int j = 0; j < size.getHeight(); ++j) {
+                    IBlockState before = seen.translateOffset(i, j, 1).getBlockState();
+                    if (before != null && before.getMaterial() != Material.AIR) ++filled[side.ordinal()];
+                }
+            }
+        }
+        EnumFacing.AxisDirection out = EnumFacing.AxisDirection.POSITIVE;
+        for (EnumFacing.AxisDirection side : EnumFacing.AxisDirection.values()) if (filled[side.ordinal()] < filled[out.ordinal()]) out = side;
+        return mcc$seenFrom(size, out, across, cache);
+    }
+
+    private static BlockPattern.PatternHelper mcc$seenFrom(Size size, EnumFacing.AxisDirection side, EnumFacing.Axis across,
+            com.google.common.cache.LoadingCache<BlockPos, legacyconnector.v1_12_2.net.minecraft.block.state.BlockWorldState> cache) {
+        BlockPos top = size.bottomLeft.up(size.getHeight() - 1);
+        BlockPos corner = size.rightDir.rotateYCCW().getAxisDirection() == side ? top : top.offset(size.rightDir, size.getWidth() - 1);
+        return new BlockPattern.PatternHelper(corner, EnumFacing.getFacingFromAxis(side, across), EnumFacing.UP, cache, size.getWidth(), size.getHeight(), 1);
+    }
+
     /** A portal frame along an axis: its inside size (2-21 wide, 3-21 high), its bottom-left corner and how many portal blocks fill it. */
     public static class Size {
         protected final World world;
@@ -237,6 +273,34 @@ public class BlockPortal extends BlockBreakable {
                     world.setBlockState(p.up(j), legacyconnector.v1_12_2.net.minecraft.init.Blocks.PORTAL.getDefaultState().withProperty(BlockPortal.AXIS, axis), 2);
                 }
             }
+        }
+    }
+
+    /** The portal hum now and then, and four particles drawn in from both sides of the sheet. */
+    @Override
+    public void randomDisplayTick(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState stateIn, legacyconnector.v1_12_2.net.minecraft.world.World worldIn,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, java.util.Random rand) {
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaSwap1122.superToVanilla(this)) return; // a swapped vanilla block's super call
+        if (rand.nextInt(100) == 0) {
+            worldIn.playSound(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.BLOCK_PORTAL_AMBIENT,
+                    legacyconnector.v1_12_2.net.minecraft.util.SoundCategory.BLOCKS, 0.5F, rand.nextFloat() * 0.4F + 0.8F, false);
+        }
+        for (int i = 0; i < 4; ++i) {
+            double px = pos.getX() + rand.nextFloat();
+            double py = pos.getY() + rand.nextFloat();
+            double pz = pos.getZ() + rand.nextFloat();
+            double vx = (rand.nextFloat() - 0.5D) * 0.5D;
+            double vy = (rand.nextFloat() - 0.5D) * 0.5D;
+            double vz = (rand.nextFloat() - 0.5D) * 0.5D;
+            int side = rand.nextInt(2) * 2 - 1;
+            if (worldIn.getBlockState(pos.west()).getBlock() != this && worldIn.getBlockState(pos.east()).getBlock() != this) {
+                px = pos.getX() + 0.5D + 0.25D * side;
+                vx = rand.nextFloat() * 2.0F * side;
+            } else {
+                pz = pos.getZ() + 0.5D + 0.25D * side;
+                vz = rand.nextFloat() * 2.0F * side;
+            }
+            worldIn.spawnParticle(legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.PORTAL, px, py, pz, vx, vy, vz);
         }
     }
 }

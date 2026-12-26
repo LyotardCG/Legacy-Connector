@@ -37,9 +37,37 @@ public abstract class NBTBase {
         return mcc$modern().getAsString();
     }
 
+    /**
+     * The text 1.7.10 gave a tag, which its own reader ({@link JsonToNBT}) and mods read again: no quotes around names or in strings, a list's elements
+     * with their numbers, a comma after the last one. The modern spelling is another, and the tooltip of an item written with it could not be read.
+     */
     @Override
     public String toString() {
-        return mcc$modern().toString();
+        return mcc$text(mcc$modern());
+    }
+
+    private static String mcc$text(Tag tag) {
+        if (tag instanceof CompoundTag compound) {
+            StringBuilder out = new StringBuilder("{");
+            for (String key : compound.getAllKeys()) {
+                // the layer's own names in an item's tag (ItemBridge.writeLegacyNBT): the text could not be read with a colon in a name, the number says the item
+                if (!key.startsWith("mcc:")) out.append(key).append(':').append(mcc$text(compound.get(key))).append(',');
+            }
+            return out.append('}').toString();
+        }
+        if (tag instanceof ListTag list) {
+            StringBuilder out = new StringBuilder("[");
+            for (int i = 0; i < list.size(); i++) out.append(i).append(':').append(mcc$text(list.get(i))).append(',');
+            return out.append(']').toString();
+        }
+        if (tag instanceof StringTag) return '"' + tag.getAsString() + '"';
+        if (tag instanceof ByteArrayTag bytes) return "[" + bytes.size() + " bytes]";
+        if (tag instanceof IntArrayTag ints) {
+            StringBuilder out = new StringBuilder("[");
+            for (int i : ints.getAsIntArray()) out.append(i).append(',');
+            return out.append(']').toString();
+        }
+        return tag.toString(); // numbers are written as they were
     }
 
     @Override

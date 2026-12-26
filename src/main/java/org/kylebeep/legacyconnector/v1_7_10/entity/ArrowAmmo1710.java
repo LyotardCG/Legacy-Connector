@@ -1,7 +1,6 @@
 package org.kylebeep.legacyconnector.v1_7_10.entity;
 
 import java.util.Map;
-import java.util.WeakHashMap;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -23,7 +22,8 @@ public final class ArrowAmmo1710 {
     /** The arrow a player used up last, with the game time it happened: the bow spawns its arrow in the same tick. */
     private record Used(ItemStack ammo, long time) {}
 
-    private static final Map<Player, Used> USED = new WeakHashMap<>();
+    /** By identity: {@code Entity.equals} compares the id, which the server's and the client's object of a player share. */
+    private static final Map<Player, Used> USED = new com.google.common.collect.MapMaker().weakKeys().makeMap();
 
     /** Whether legacy code asked for the vanilla arrow (the one ammunition item 1.7.10 had). */
     public static boolean isArrowQuery(legacyconnector.v1_7_10.net.minecraft.item.Item item) {

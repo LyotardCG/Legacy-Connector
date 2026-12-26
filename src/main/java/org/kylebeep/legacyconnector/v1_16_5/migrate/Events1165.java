@@ -84,9 +84,17 @@ public final class Events1165 {
      * {@code ForgeEventFactory.onPlaySoundAtEntity(entity, sound, category, volume, pitch)}: Forge 36 posted {@code PlaySoundAtEntityEvent} and returned
      * it, and the mod played what it ended with (or nothing when it was cancelled). NeoForge's own event is posted, which native listeners see and
      * from which the legacy event is posted to legacy listeners ({@link PlaySoundAtEntity1165}); the legacy event returned carries the result.
+     * <p>
+     * Forge 36's event only stored the entity, and vanilla itself passed none for a sound at a position ({@code Level.playSound(player, x, y, z, ..)}
+     * without a player), so mods do too. NeoForge's event reads the entity's level: without an entity (or a sound) only the legacy event is posted.
      */
     public static PlaySoundAtEntity1165 onPlaySoundAtEntity(net.minecraft.world.entity.Entity entity, net.minecraft.sounds.SoundEvent sound,
             net.minecraft.sounds.SoundSource category, float volume, float pitch) {
+        if (entity == null || sound == null) {
+            PlaySoundAtEntity1165 legacy = new PlaySoundAtEntity1165(entity, sound, category, volume, pitch);
+            NeoForge.EVENT_BUS.post(legacy);
+            return legacy;
+        }
         net.neoforged.neoforge.event.PlayLevelSoundEvent.AtEntity event = EventHooks.onPlaySoundAtEntity(entity,
                 net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), category, volume, pitch);
         PlaySoundAtEntity1165 result = new PlaySoundAtEntity1165(entity, event.getSound() == null ? null : event.getSound().value(), event.getSource(),

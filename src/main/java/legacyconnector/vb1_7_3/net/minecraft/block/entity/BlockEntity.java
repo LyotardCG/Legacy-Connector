@@ -103,6 +103,14 @@ public class BlockEntity {
         return world == null ? 0 : world.getBlockMeta(x, y, z);
     }
 
+    /**
+     * Beta's {@code getDescriptionPacket}: what a server sends a player who gets this tile's chunk or whose copy of the tile changed; null
+     * for nothing.
+     */
+    public legacyconnector.vb1_7_3.net.minecraft.network.packet.Packet createUpdatePacket() {
+        return null;
+    }
+
     public void markDirty() {
         if (mcc$host != null) mcc$host.setChanged();
     }

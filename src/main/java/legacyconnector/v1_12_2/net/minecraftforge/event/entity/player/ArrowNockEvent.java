@@ -9,17 +9,21 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Cancelable;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event;
 
-/** A player starts drawing a bow (set an action to replace what happens). */
+/** A player starts drawing a bow (set an action to replace what happens). Cancelable up to 1.8; 1.12.2 dropped the mark but still asked for it. */
+@Cancelable
 public class ArrowNockEvent extends PlayerEvent {
     private final ItemStack bow;
     private final EnumHand hand;
     private final World world;
     private final boolean hasAmmo;
     private legacyconnector.v1_12_2.net.minecraft.util.ActionResult<ItemStack> action;
+    /** 1.8: what the player holds afterwards when the event is cancelled; the bow until a mod sets it. */
+    public ItemStack result;
 
     public ArrowNockEvent(EntityPlayer player, ItemStack bow, EnumHand hand, World world, boolean hasAmmo) {
         super(player);
         this.bow = bow;
+        this.result = bow;
         this.hand = hand;
         this.world = world;
         this.hasAmmo = hasAmmo;
@@ -47,5 +51,10 @@ public class ArrowNockEvent extends PlayerEvent {
 
     public void setAction(legacyconnector.v1_12_2.net.minecraft.util.ActionResult<ItemStack> action) {
         this.action = action;
+    }
+
+    /** 1.8: there was one hand, and whether there is ammunition was not told. */
+    public ArrowNockEvent(EntityPlayer player, ItemStack bow) {
+        this(player, bow, EnumHand.MAIN_HAND, player.getEntityWorld(), true);
     }
 }

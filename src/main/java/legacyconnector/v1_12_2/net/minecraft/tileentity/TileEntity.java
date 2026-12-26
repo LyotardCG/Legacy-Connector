@@ -7,9 +7,10 @@ import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 import legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.Capability;
 import legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /** A 1.12.2 tile entity, hosted by a modern block entity once it is placed. */
-public abstract class TileEntity implements ICapabilityProvider {
+public abstract class TileEntity implements legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilitySerializable<NBTTagCompound> {
     protected World world;
     protected BlockPos pos = BlockPos.ORIGIN;
     protected boolean tileEntityInvalid;
@@ -55,7 +56,7 @@ public abstract class TileEntity implements ICapabilityProvider {
 
     /** Writes the registered id, the position and Forge's custom data, as 1.12 did. */
     public NBTTagCompound writeToNBT(NBTTagCompound compound) {
-        String id = org.kylebeep.legacyconnector.v1_12_2.bridge.TileEntityBridge1122.nameOf(getClass());
+        String id = org.kylebeep.legacyconnector.v1_12_2.bridge.TileViews1122.idOf(this, mcc$host);
         if (id != null) compound.setString("id", id);
         compound.setInteger("x", pos.getX());
         compound.setInteger("y", pos.getY());
@@ -114,8 +115,11 @@ public abstract class TileEntity implements ICapabilityProvider {
         return pass == 0;
     }
 
+    /** Whether the block's model shows no cracks while it is broken: chests, signs and skulls are drawn by their tile entity's renderer. */
     public boolean canRenderBreaking() {
-        return false;
+        Block block = getBlockType();
+        return block instanceof legacyconnector.v1_12_2.net.minecraft.block.BlockChest || block instanceof legacyconnector.v1_12_2.net.minecraft.block.BlockEnderChest
+                || block instanceof legacyconnector.v1_12_2.net.minecraft.block.BlockSign || block instanceof legacyconnector.v1_12_2.net.minecraft.block.BlockSkull;
     }
 
     public boolean hasFastRenderer() {
@@ -134,10 +138,12 @@ public abstract class TileEntity implements ICapabilityProvider {
         return false;
     }
 
+    @Override
     public NBTTagCompound serializeNBT() {
         return writeToNBT(new NBTTagCompound());
     }
 
+    @Override
     public void deserializeNBT(NBTTagCompound nbt) {
         readFromNBT(nbt);
     }
@@ -153,7 +159,7 @@ public abstract class TileEntity implements ICapabilityProvider {
         var cls = org.kylebeep.legacyconnector.v1_12_2.bridge.TileEntityBridge1122.classOf(compound.getString("id"));
         if (cls == null) return null;
         try {
-            var ctor = cls.getDeclaredConstructor();
+            var ctor = Declared.constructor(cls);
             ctor.setAccessible(true);
             TileEntity te = ctor.newInstance();
             te.setWorld(world);
@@ -177,6 +183,14 @@ public abstract class TileEntity implements ICapabilityProvider {
     /** The packet that tells clients about this tile entity when it changes; none by default (the update tag is sent). */
     public legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketUpdateTileEntity getUpdatePacket() {
         return null;
+    }
+
+    /**
+     * 1.8.9's {@code getDescriptionPacket}, which could answer any packet (a mod's own channel packet too). The game asks this one: a 1.8 tile entity
+     * overrides it (the 1.8.9 member table gives it this name, so a leftover method of a later mod is not taken for it), for any other it is the update packet.
+     */
+    public legacyconnector.v1_12_2.net.minecraft.network.Packet mcc$getDescriptionPacket() {
+        return getUpdatePacket();
     }
 
     /** Receives the packet {@link #getUpdatePacket} made, on the client. */
@@ -224,9 +238,15 @@ public abstract class TileEntity implements ICapabilityProvider {
     public void onChunkUnload() {
     }
 
+    /**
+     * Whether a state change of the block gives it a new tile entity. Forge's default: the game's own only for another block, a mod's for every other
+     * state unless it overrides this ({@code Legacy1122BlockEntity} keeps one the block would only replace by its like).
+     */
     public boolean shouldRefresh(World world, BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState oldState,
             legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState newState) {
-        return oldState.getBlock() != newState.getBlock();
+        String name = getClass().getName();
+        boolean vanilla = name.startsWith("legacyconnector.") || name.startsWith("org.kylebeep.legacyconnector.");
+        return vanilla ? oldState.getBlock() != newState.getBlock() : oldState != newState;
     }
 
     /** The name shown for this tile entity (container titles); none for plain tile entities. */
@@ -270,6 +290,35 @@ public abstract class TileEntity implements ICapabilityProvider {
                     org.kylebeep.legacyconnector.v1_12_2.bridge.TileEntityBridge1122.registerClass(value, key.toString());
                 }
             };
+
+    // the game's own
+    static {
+        register("furnace", TileEntityFurnace.class);
+        register("chest", TileEntityChest.class);
+        register("ender_chest", TileEntityEnderChest.class);
+        register("jukebox", legacyconnector.v1_12_2.net.minecraft.block.BlockJukebox.TileEntityJukebox.class);
+        register("dispenser", TileEntityDispenser.class);
+        register("dropper", TileEntityDropper.class);
+        register("sign", TileEntitySign.class);
+        register("mob_spawner", TileEntityMobSpawner.class);
+        register("noteblock", TileEntityNote.class);
+        register("piston", TileEntityPiston.class);
+        register("enchanting_table", TileEntityEnchantmentTable.class);
+        register("end_portal", TileEntityEndPortal.class);
+        register("beacon", TileEntityBeacon.class);
+        register("skull", TileEntitySkull.class);
+        register("daylight_detector", TileEntityDaylightDetector.class);
+        register("hopper", TileEntityHopper.class);
+        register("comparator", TileEntityComparator.class);
+        register("flower_pot", TileEntityFlowerPot.class);
+        register("banner", TileEntityBanner.class);
+        register("structure_block", TileEntityStructure.class);
+        register("end_gateway", TileEntityEndGateway.class);
+        register("command_block", TileEntityCommandBlock.class);
+        register("shulker_box", TileEntityShulkerBox.class);
+        register("bed", TileEntityBed.class);
+        register("brewing_stand", TileEntityBrewingStand.class);
+    }
 
     /** Places a legacy view of a game block entity at its world and position (see {@code TileViews1122}). */
     public void mcc$bind(World worldIn, BlockPos posIn, net.minecraft.world.level.block.entity.BlockEntity host) {
@@ -339,6 +388,27 @@ public abstract class TileEntity implements ICapabilityProvider {
         return org.kylebeep.legacyconnector.v1_12_2.bridge.OldFluidHandlers1122.of(this, facing);
     }
 
+    /** What mods keep on a view of one of the game's block entities: their attached capabilities' data and {@code getTileData()}. */
+    public final NBTTagCompound mcc$saveAttached() {
+        NBTTagCompound tag = new NBTTagCompound();
+        if (customTileData != null && !customTileData.getKeySet().isEmpty()) tag.setTag("ForgeData", customTileData);
+        mcc$writeCaps(tag);
+        return tag;
+    }
+
+    public final void mcc$loadAttached(NBTTagCompound tag) {
+        if (tag.hasKey("ForgeData", 10)) this.customTileData = tag.getCompoundTag("ForgeData");
+        if (tag.hasKey("ForgeCaps", 10)) mcc$readCaps(tag.getCompoundTag("ForgeCaps"));
+    }
+
+    /** What a capability or property could not read, saved again as it was. */
+    private final org.kylebeep.legacyconnector.core.UnreadData mcc$unread = new org.kylebeep.legacyconnector.core.UnreadData();
+
+    private static net.minecraft.nbt.Tag mcc$saved(legacyconnector.v1_12_2.net.minecraftforge.common.util.INBTSerializable<?> s) {
+        var nbt = s.serializeNBT();
+        return nbt == null ? null : nbt.mcc$modern();
+    }
+
     /** Writes the serializable attached capabilities under "ForgeCaps" (1.12 layout). */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void mcc$writeCaps(NBTTagCompound compound) {
@@ -348,8 +418,8 @@ public abstract class TileEntity implements ICapabilityProvider {
         attached.forEach((key, p) -> {
             if (!(p instanceof legacyconnector.v1_12_2.net.minecraftforge.common.util.INBTSerializable s)) return;
             try {
-                var nbt = s.serializeNBT();
-                if (nbt != null) caps.setTag(key.toString(), (legacyconnector.v1_12_2.net.minecraft.nbt.NBTBase) nbt);
+                var nbt = mcc$unread.write(key.toString(), () -> mcc$saved(s));
+                if (nbt != null) caps.setTag(key.toString(), legacyconnector.v1_12_2.net.minecraft.nbt.NBTBase.mcc$wrap(nbt, null));
             } catch (RuntimeException | LinkageError e) {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/TileEntities").warn("Saving capability {} of {} failed: {}", key, getClass().getName(), e.toString());
             }
@@ -360,12 +430,14 @@ public abstract class TileEntity implements ICapabilityProvider {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void mcc$readCaps(NBTTagCompound caps) {
         mcc$caps().forEach((key, p) -> {
-            if (!(p instanceof legacyconnector.v1_12_2.net.minecraftforge.common.util.INBTSerializable s) || !caps.hasKey(key.toString())) return;
-            try {
-                s.deserializeNBT(caps.getTag(key.toString()));
-            } catch (RuntimeException | LinkageError e) {
-                org.slf4j.LoggerFactory.getLogger("LegacyConnector/TileEntities").warn("Loading capability {} of {} failed: {}", key, getClass().getName(), e.toString());
+            if (!(p instanceof legacyconnector.v1_12_2.net.minecraftforge.common.util.INBTSerializable s)) return;
+            if (!caps.hasKey(key.toString())) {
+                mcc$unread.forget(key.toString());
+                return;
             }
+            var saved = caps.getTag(key.toString());
+            Throwable e = mcc$unread.read(key.toString(), saved.mcc$modern(), () -> s.deserializeNBT(saved), () -> mcc$saved(s));
+            if (e != null) org.slf4j.LoggerFactory.getLogger("LegacyConnector/TileEntities").warn("Loading capability {} of {} failed: {}", key, getClass().getName(), e.toString());
         });
     }
 
@@ -376,5 +448,10 @@ public abstract class TileEntity implements ICapabilityProvider {
             legacyconnector.v1_12_2.net.minecraft.crash.CrashReportCategory.addBlockInfo(reportCategory, pos, getBlockType(), getBlockMetadata());
             reportCategory.addDetail("Actual block", () -> String.valueOf(world.getBlockState(pos)));
         }
+    }
+
+    /** 1.8: a tile entity from saved data, its world set later. */
+    public static TileEntity createAndLoadEntity(NBTTagCompound compound) {
+        return create(null, compound);
     }
 }

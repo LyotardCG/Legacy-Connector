@@ -55,6 +55,11 @@ public class Framebuffer {
         return main;
     }
 
+    /** A view of a target the shim does not own (a post chain's temporary target): never resized or deleted through it. */
+    static Framebuffer mcc$wrap(RenderTarget target) {
+        return target == null ? null : new Framebuffer(target);
+    }
+
     /** The modern target (null before it was created). */
     public RenderTarget mcc$target() {
         return mcc$target;

@@ -97,4 +97,31 @@ class BiomeSourceSuper1192PassTest implements Opcodes {
         n.superName = "java/lang/Object";
         assertEquals(0, BiomeSourceSuper1192Pass.apply(n));
     }
+
+    /** A mixin's constructor is never merged into its target: only the call it could not link changes, and the target keeps its own answer. */
+    @Test
+    void aMixinOfABiomeSourceGetsNoMembers() {
+        ClassNode n = new ClassNode();
+        n.version = V17;
+        n.access = ACC_PUBLIC | ACC_ABSTRACT;
+        n.name = "test/EndBiomeSourceMixin";
+        n.superName = BiomeSourceSuper1192Pass.BIOME_SOURCE;
+        n.invisibleAnnotations = new java.util.ArrayList<>(java.util.List.of(new org.objectweb.asm.tree.AnnotationNode("Lorg/spongepowered/asm/mixin/Mixin;")));
+        MethodNode init = new MethodNode(ACC_PROTECTED, "<init>", "(Ljava/util/List;)V", null, null);
+        init.instructions.add(new VarInsnNode(ALOAD, 0));
+        init.instructions.add(new VarInsnNode(ALOAD, 1));
+        init.instructions.add(new MethodInsnNode(INVOKESPECIAL, BiomeSourceSuper1192Pass.BIOME_SOURCE, "<init>", "(Ljava/util/List;)V", false));
+        init.instructions.add(new InsnNode(RETURN));
+        init.maxLocals = 2;
+        init.maxStack = 2;
+        n.methods.add(init);
+        assertTrue(BiomeSourceSuper1192Pass.apply(n) > 0);
+        assertEquals(1, n.methods.size());
+        assertEquals(0, n.fields.size());
+        boolean noArg = false;
+        for (AbstractInsnNode i : init.instructions) if (i instanceof MethodInsnNode c && c.name.equals("<init>") && c.desc.equals("()V")) noArg = true;
+        assertTrue(noArg);
+        // nothing is stored in the field the class does not get
+        for (AbstractInsnNode i : init.instructions) assertTrue(!(i instanceof org.objectweb.asm.tree.FieldInsnNode));
+    }
 }

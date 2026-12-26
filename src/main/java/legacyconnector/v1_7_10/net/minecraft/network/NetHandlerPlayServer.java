@@ -190,6 +190,11 @@ public class NetHandlerPlayServer implements legacyconnector.v1_7_10.net.minecra
      * Handles a right-click as if the client had sent it: with the held item in the air (direction 255), or on a block
      * within reach (activating it or using the item on it), then tells the client the blocks' real state.
      */
+    /** A chat line or command as if the player had typed it (mods hand their own chat packet over here). */
+    public void processChatMessage(legacyconnector.v1_7_10.net.minecraft.network.play.client.C01PacketChatMessage packet) {
+        org.kylebeep.legacyconnector.core.TypedChat.process(playerEntity.mcc$serverPlayer(), packet.getMessage());
+    }
+
     /**
      * Handles a dig or drop packet as if the client had sent it (status 0 start, 1 abort, 2 finish, 3 drop the stack, 4 drop one item,
      * 5 release the used item): the modern player listener does the work.

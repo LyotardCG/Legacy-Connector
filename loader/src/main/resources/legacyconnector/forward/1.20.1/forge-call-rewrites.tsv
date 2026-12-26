@@ -16,13 +16,16 @@ net/neoforged/neoforge/registries/DeferredHolder.stream()Ljava/util/stream/Strea
 net/neoforged/neoforge/registries/RegisterEvent.getForgeRegistry()Llegacyconnector/v1_20_1/net/minecraftforge/registries/IForgeRegistry;	registerEventForgeRegistry
 net/neoforged/neoforge/registries/GameData.checkPrefix(Ljava/lang/String;Z)Lnet/minecraft/resources/ResourceLocation;	gameDataCheckPrefix
 # capabilities: any receiver (block entity, entity, stack, level, a mod's own provider); super.getCapability of a Minecraft parent becomes superGetCapability
+# a call naming BlockEntity itself: the same, but its super form is Forge's BlockEntity.getCapability (attached capabilities, without
+# BaseContainerBlockEntity's default item handler, which overrode it)
+net/minecraft/world/level/block/entity/BlockEntity.getCapability(Llegacyconnector/v1_20_1/net/minecraftforge/common/capabilities/Capability;Lnet/minecraft/core/Direction;)Llegacyconnector/v1_20_1/net/minecraftforge/common/util/LazyOptional;	blockEntityGetCapability
 *.getCapability(Llegacyconnector/v1_20_1/net/minecraftforge/common/capabilities/Capability;Lnet/minecraft/core/Direction;)Llegacyconnector/v1_20_1/net/minecraftforge/common/util/LazyOptional;	getCapability
 *.getCapability(Llegacyconnector/v1_20_1/net/minecraftforge/common/capabilities/Capability;)Llegacyconnector/v1_20_1/net/minecraftforge/common/util/LazyOptional;	getCapability
 # event bus
 net/neoforged/bus/api/IEventBus.register(Ljava/lang/Object;)V	busRegister
 net/neoforged/bus/api/IEventBus.unregister(Ljava/lang/Object;)V	busUnregister
 # Forge's MavenVersionStringHelper class is absent in 1.21.1; preserve the 1.20.1 artifact-version string conversion
-net/neoforged/neoforge/common/util/MavenVersionStringHelper.artifactVersionToString(Lorg/apache/maven/artifact/versioning/ArtifactVersion;)Ljava/lang/String;	artifactVersionToString
+net/neoforged/neoforge/common/util/MavenVersionStringHelper.artifactVersionToString(Lorg/apache/maven/artifact/versioning/ArtifactVersion;)Ljava/lang/String;	Early.artifactVersionToString
 # resource packs: Forge returned the concrete legacy PathPackResources; NeoForge returns a supplier
 net/neoforged/neoforge/resource/ResourcePackLoader.createPackForMod(Lnet/neoforged/neoforgespi/language/IModFileInfo;)Llegacyconnector/v1_20_1/net/minecraftforge/resource/PathPackResources;	createPackForMod
 # mod loading
@@ -119,7 +122,6 @@ net/neoforged/neoforge/event/entity/player/CriticalHitEvent.getDamageModifier()F
 net/neoforged/neoforge/event/entity/living/LivingChangeTargetEvent.setNewTarget(Lnet/minecraft/world/entity/LivingEntity;)V	Tail.changeTargetSet
 net/neoforged/neoforge/event/entity/living/LivingChangeTargetEvent.getNewTarget()Lnet/minecraft/world/entity/LivingEntity;	Tail.changeTargetGet
 net/neoforged/neoforge/event/entity/living/MobEffectEvent$Remove.getEffect()Lnet/minecraft/world/effect/MobEffect;	Tail.removeEffect
-net/neoforged/neoforge/event/entity/player/BonemealEvent.getBlock()Lnet/minecraft/world/level/block/state/BlockState;	Tail.bonemealBlock
 net/neoforged/neoforge/event/entity/EntityEvent$Size.setNewEyeHeight(F)V	Tail.sizeSetNewEyeHeight
 net/neoforged/neoforge/event/entity/EntityEvent$Size.getNewEyeHeight()F	Tail.sizeGetNewEyeHeight
 net/neoforged/neoforge/client/event/RenderGuiEvent$Post.getPartialTick()F	TailClient.guiPartialTick
@@ -141,6 +143,7 @@ net/neoforged/neoforge/client/event/RenderGuiEvent.getWindow()Lcom/mojang/blaze3
 net/neoforged/neoforge/client/event/RenderHighlightEvent.getPartialTick()F	TailClient.highlightPartialTick
 net/neoforged/neoforge/client/event/RenderHighlightEvent$Entity.getPartialTick()F	TailClient.highlightPartialTick
 net/neoforged/neoforge/client/event/RenderLevelStageEvent.getPartialTick()F	TailClient.levelStagePartialTick
+net/neoforged/neoforge/client/event/RenderLevelStageEvent.getPoseStack()Lcom/mojang/blaze3d/vertex/PoseStack;	TailClient.levelStagePose
 net/neoforged/neoforge/client/event/ScreenEvent$MouseScrolled.getScrollDelta()D	TailClient.scrollDelta
 net/neoforged/neoforge/client/event/InputEvent$MouseScrollingEvent.getScrollDelta()D	TailClient.inputScrollDelta
 net/neoforged/neoforge/client/event/ScreenEvent$MouseButtonPressed$Post.wasHandled()Z	TailClient.pressedHandled
@@ -157,6 +160,7 @@ net/neoforged/neoforge/energy/EnergyStorage.serializeNBT()Lnet/minecraft/nbt/Tag
 net/neoforged/neoforge/energy/EnergyStorage.deserializeNBT(Lnet/minecraft/nbt/Tag;)V	Tail.energyDeserialize
 net/neoforged/neoforge/items/ItemHandlerHelper.canItemStacksStackRelaxed(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z	Tail.canItemStacksStackRelaxed
 net/neoforged/neoforge/fluids/FluidStack.getRawFluid()Lnet/minecraft/world/level/material/Fluid;	Tail.fluidGetRawFluid
+net/neoforged/neoforge/fluids/FluidStack.updateEmpty()V	Tail.fluidUpdateEmpty
 net/neoforged/neoforge/event/entity/player/PlayerInteractEvent$LeftClickBlock.getUseBlock()Llegacyconnector/v1_20_1/net/minecraftforge/eventbus/api/Event$Result;	Tail.leftClickGetUseBlock
 net/neoforged/neoforge/event/entity/player/PlayerInteractEvent$LeftClickBlock.getUseItem()Llegacyconnector/v1_20_1/net/minecraftforge/eventbus/api/Event$Result;	Tail.leftClickGetUseItem
 net/neoforged/neoforge/event/entity/player/PlayerInteractEvent$LeftClickBlock.setUseBlock(Llegacyconnector/v1_20_1/net/minecraftforge/eventbus/api/Event$Result;)V	Tail.leftClickSetUseBlock
@@ -190,6 +194,12 @@ net/neoforged/bus/api/IEventBus.addListener(Lnet/neoforged/bus/api/EventPriority
 # JDK reflection: Early1201 names no game class (it runs while Mixin prepares; a game class defined then misses its mixins)
 java/lang/reflect/Field.get(Ljava/lang/Object;)Ljava/lang/Object;	Early.fieldGet
 java/lang/reflect/Field.set(Ljava/lang/Object;Ljava/lang/Object;)V	Early.fieldSet
+# a stand-in for a game field 1.21.1 no longer has answers what the field was (mods walk getDeclaredFields() by type, name or modifier)
+java/lang/reflect/Field.getType()Ljava/lang/Class;	Early.fieldGetType
+java/lang/reflect/Field.getName()Ljava/lang/String;	Early.fieldGetName
+java/lang/reflect/Field.getModifiers()I	Early.fieldGetModifiers
+# Java 8 took UUID parts that are too long and cut them; Java 21 refuses the string
+java/util/UUID.fromString(Ljava/lang/String;)Ljava/util/UUID;	org/kylebeep/legacyconnector/compat/jdk/UuidCompat.fromString
 # Item.maxDamage / maxStackSize (default data components now) reached by reflection: the lookup answers a stand-in field (ComponentFields1201)
 java/lang/reflect/Field.getInt(Ljava/lang/Object;)I	Early.fieldGetInt
 java/lang/reflect/Field.setInt(Ljava/lang/Object;I)V	Early.fieldSetInt
@@ -218,17 +228,22 @@ net/neoforged/neoforge/event/EventHooks.fireBlockGrowFeature(Lnet/minecraft/worl
 net/minecraft/stats/Stats.makeCustomStat(Ljava/lang/String;Lnet/minecraft/stats/StatFormatter;)Lnet/minecraft/resources/ResourceLocation;	Tail.makeCustomStat
 net/minecraft/world/level/storage/loot/BuiltInLootTables.all()Ljava/util/Set;	Tail.builtInLootTableIds
 net/minecraft/world/item/crafting/Ingredient$Value.serialize()Lcom/google/gson/JsonObject;	Tail.ingredientValueSerialize
-net/neoforged/fml/ModList.isLoaded(Ljava/lang/String;)Z	Tail.modListIsLoaded
-# a mod id with - or . (Forge 1.16 allowed them) loads under its valid form; the original id still finds the container (Tail.fmlId)
-net/neoforged/fml/ModList.getModContainerById(Ljava/lang/String;)Ljava/util/Optional;	Tail.modContainerById
-net/neoforged/fml/ModList.getModFileById(Ljava/lang/String;)Lnet/neoforged/neoforgespi/language/IModFileInfo;	Tail.modListFileById
-net/neoforged/neoforgespi/language/ModFileScanData.getTargets()Ljava/util/Map;	Tail.scanDataTargets
+net/neoforged/fml/ModList.isLoaded(Ljava/lang/String;)Z	Early.modListIsLoaded
+# a mod id with - or . (Forge 1.16 allowed them) loads under its valid form; the original id still finds the container (Early.fmlId)
+net/neoforged/fml/ModList.getModContainerById(Ljava/lang/String;)Ljava/util/Optional;	Early.modContainerById
+net/neoforged/fml/ModList.getModFileById(Ljava/lang/String;)Lnet/neoforged/neoforgespi/language/IModFileInfo;	Early.modListFileById
+net/neoforged/neoforgespi/language/ModFileScanData.getTargets()Ljava/util/Map;	Early.scanDataTargets
+# Forge's own mod read through its mod info (ModList lookups of "forge" find NeoForge's): display name and version as Forge 1.20.1's
+net/neoforged/neoforgespi/language/IModInfo.getDisplayName()Ljava/lang/String;	Early.modInfoDisplayName
+net/neoforged/neoforgespi/language/IModInfo.getVersion()Lorg/apache/maven/artifact/versioning/ArtifactVersion;	Early.modInfoVersion
 # a legacy mod's annotation scan never sees the layer's own classes (plugins written for the native builds of the same libraries)
-net/neoforged/fml/ModList.getAllScanData()Ljava/util/List;	Tail.allScanData
-net/neoforged/fml/ModList.getModContainerByObject(Ljava/lang/Object;)Ljava/util/Optional;	Tail.modContainerByObject
+net/neoforged/fml/ModList.getAllScanData()Ljava/util/List;	Early.allScanData
+net/neoforged/fml/ModList.getModContainerByObject(Ljava/lang/Object;)Ljava/util/Optional;	Early.modContainerByObject
 net/neoforged/fml/loading/FMLLoader.getLaunchHandler()Lnet/neoforged/fml/loading/targets/CommonLaunchHandler;	Early.launchHandler
 # a translated jar is a released build: FMLLoader.isProduction() is true for it, also in a development run of the layer
 net/neoforged/fml/loading/FMLLoader.isProduction()Z	Early.isProduction
+# the method behind FMLEnvironment.naming (1.20.1/mc-fields.tsv): "srg"
+net/neoforged/fml/loading/FMLLoader.getNaming()Ljava/lang/String;	Early.naming
 # a register under a registry 1.21.1 made data driven (enchantments) registers into the layer's legacy registry
 net/neoforged/neoforge/registries/DeferredRegister.create(Lnet/minecraft/resources/ResourceKey;Ljava/lang/String;)Lnet/neoforged/neoforge/registries/DeferredRegister;	createDeferredKey
 net/neoforged/neoforge/registries/DeferredRegister.createOptional(Lnet/minecraft/resources/ResourceKey;Ljava/lang/String;)Lnet/neoforged/neoforge/registries/DeferredRegister;	createDeferredOptional
@@ -275,10 +290,10 @@ net/neoforged/neoforge/client/event/RegisterParticleProvidersEvent.registerSpeci
 net/neoforged/bus/api/BusBuilder.setTrackPhases(Z)Lnet/neoforged/bus/api/BusBuilder;	busBuilderTrackPhases
 net/neoforged/bus/api/BusBuilder.useModLauncher()Lnet/neoforged/bus/api/BusBuilder;	busBuilderUseModLauncher
 # Forge 1.20.1 loaded every jar from mods/, 1.20.1 jars sit in mods/1.20.1/ here: a listing of the mods folder includes them (mods finding their own jar)
-java/io/File.listFiles()[Ljava/io/File;	Tail.fileListFiles
-java/io/File.listFiles(Ljava/io/FileFilter;)[Ljava/io/File;	Tail.fileListFiles
-java/io/File.listFiles(Ljava/io/FilenameFilter;)[Ljava/io/File;	Tail.fileListFiles
-java/nio/file/Files.list(Ljava/nio/file/Path;)Ljava/util/stream/Stream;	Tail.filesList
+java/io/File.listFiles()[Ljava/io/File;	Early.fileListFiles
+java/io/File.listFiles(Ljava/io/FileFilter;)[Ljava/io/File;	Early.fileListFiles
+java/io/File.listFiles(Ljava/io/FilenameFilter;)[Ljava/io/File;	Early.fileListFiles
+java/nio/file/Files.list(Ljava/nio/file/Path;)Ljava/util/stream/Stream;	Early.filesList
 # DataPackRegistryEvent.NewRegistry.dataPackRegistry(key, codec, networkCodec): keeps the network codec and sends the registry in full, as 1.20.1 did (a 1.21.1 client would read known packs' JSON with it)
 net/neoforged/neoforge/registries/DataPackRegistryEvent$NewRegistry.dataPackRegistry(Lnet/minecraft/resources/ResourceKey;Lcom/mojang/serialization/Codec;Lcom/mojang/serialization/Codec;)V	Tail.dataPackRegistryFullSync
 # ForgeHooks.loadLootTable(gson, name, json, custom): read through the 1.21.1 loot table codec
@@ -342,3 +357,5 @@ net/neoforged/neoforge/event/EventHooks.gatherCapabilities(Ljava/lang/Class;Lleg
 net/neoforged/neoforge/event/EventHooks.gatherCapabilities(Ljava/lang/Class;Llegacyconnector/v1_20_1/net/minecraftforge/common/capabilities/ICapabilityProvider;Llegacyconnector/v1_20_1/net/minecraftforge/common/capabilities/ICapabilityProvider;)Llegacyconnector/v1_20_1/net/minecraftforge/common/capabilities/CapabilityDispatcher;	gatherCapabilities
 # the living tick event: NeoForge fires it from the level before tick(), so a mod's copy of the tick sees it passed (not cancelled, not fired twice)
 net/neoforged/neoforge/common/CommonHooks.onLivingTick(Lnet/minecraft/world/entity/LivingEntity;)Z	Tail.onLivingTick
+# the loading context of the active container's language (Forge up to 1.20.1)
+net/neoforged/fml/ModLoadingContext.extension()Ljava/lang/Object;	org/kylebeep/legacyconnector/v1_20_1/migrate/ForgeMembers1201.contextExtension

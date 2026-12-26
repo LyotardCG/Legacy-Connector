@@ -18,6 +18,11 @@ public final class WorldClient1122 {
         return level instanceof net.minecraft.client.multiplayer.ClientLevel c ? c.getCloudColor(partialTicks) : new net.minecraft.world.phys.Vec3(1.0D, 1.0D, 1.0D);
     }
 
+    /** The render distance set in the options, in chunks. */
+    public static int viewDistance() {
+        return net.minecraft.client.Minecraft.getInstance().options.renderDistance().get();
+    }
+
     /** {@code WorldClient.addEntityToWorld}: the legacy entity's modern entity (hosted if needed) joins the client level under the id. */
     public static void addEntity(legacyconnector.v1_12_2.net.minecraft.world.World world, int id, legacyconnector.v1_12_2.net.minecraft.entity.Entity entity) {
         if (!(world.mcc$level() instanceof net.minecraft.client.multiplayer.ClientLevel client)) return;
@@ -55,6 +60,17 @@ public final class WorldClient1122 {
         if (modern == null) return null;
         client.removeEntity(id, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
         return EntityBridge1122.wrap(modern);
+    }
+
+    /** Starts a record at the position (null stops the one playing there), as 1.12's client renderer did. */
+    public static void playRecord(legacyconnector.v1_12_2.net.minecraft.util.SoundEvent sound, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc == null) return;
+        if (!mc.isSameThread()) {
+            mc.execute(() -> playRecord(sound, pos));
+            return;
+        }
+        legacyconnector.v1_12_2.net.minecraft.client.renderer.RenderGlobal.mcc$instance().playRecord(sound, pos);
     }
 
     /** Rebuilds the render sections of a block range. */

@@ -93,11 +93,15 @@ public final class CheckJar {
         }
     }
 
+    /** As in the game ({@code LibraryBridges}): the real library is in the set, so the layer's stand-in is not used. */
+    private static boolean holdsCodeChickenLib(List<LegacyJar> jars) {
+        return jars.stream().anyMatch(j -> j.fileName().toLowerCase(java.util.Locale.ROOT).startsWith("codechickenlib") || LibraryBridges.isLegacyCodeChickenLib(j.path));
+    }
+
     public static void main(String[] args) throws Exception {
         BytecodeCheck.probeMissingAssign = !"false".equalsIgnoreCase(LoaderFlags.CHECK_VERIFY.get());
         // the bridges that need no modern mod (CoFH RF) are always active in the game: the shim replaces the shaded copies of their API
-        LegacyVersion.setBridgedRoots(org.kylebeep.legacyconnector.loader.LibraryBridges.KNOWN.stream().filter(b -> b.modernModId() == null)
-                .map(org.kylebeep.legacyconnector.loader.LibraryBridges.Bridge::apiRoot).toList());
+        LegacyVersion.setBridges(org.kylebeep.legacyconnector.loader.LibraryBridges.KNOWN.stream().filter(b -> b.modernModId() == null).toList());
         ShimIndex index;
         try (InputStream in = Files.newInputStream(Path.of(args[0]))) {
             index = ShimIndex.read(in);
@@ -130,8 +134,16 @@ public final class CheckJar {
         // an archive that only wraps mod archives (Smart Moving, MineFactory Reloaded) or holds several install roots (an SMP and an SSP folder) is several mods, as the game would load it / a user would install it
         Path expanded = ToolTemp.createDirectory("legacyconnector-check-expanded");
         List<String> flat = new ArrayList<>();
+        // -PcheckRate=<file>: only these jars are translated and reported, the rest of the set answers for its classes and mod ids (a fork rated in a further pass of the probe)
+        String rateList = LoaderFlags.CHECK_RATE.get();
+        java.util.Set<String> rate = rateList == null || rateList.isBlank() || "unset".equals(rateList) ? null
+                : new java.util.HashSet<>(Files.readAllLines(Path.of(rateList)).stream().filter(l -> !l.isBlank()).toList());
+        java.util.Set<String> ratedNames = new java.util.HashSet<>();
         for (String jarArg : jarArgs) {
-            for (Path p : expand(Path.of(jarArg), expanded)) flat.add(p.toString());
+            for (Path p : expand(Path.of(jarArg), expanded)) {
+                flat.add(p.toString());
+                if (rate == null || rate.contains(jarArg)) ratedNames.add(p.getFileName().toString());
+            }
         }
         for (String jarArg : flat) {
             Path jarPath = Path.of(jarArg);
@@ -172,7 +184,7 @@ public final class CheckJar {
         // Minecraft 1.2.5 client + server builds likewise
         Map<LegacyJar, String> otherBuilds125 = org.kylebeep.legacyconnector.loader.Mc125Builds.select(jars, "CLIENT");
         for (var e : otherBuilds125.entrySet()) {
-            System.out.println(e.getKey().fileName() + " [1.2.5]: not loaded with this set: " + e.getValue());
+            System.out.println(e.getKey().fileName() + " [" + (e.getKey().sourceVersion != null ? e.getKey().sourceVersion.id() : "1.2.5") + "]: not loaded with this set: " + e.getValue());
             records.add(record(e.getKey(), "skipped", e.getValue(), null, 0));
         }
         jars.removeAll(otherBuilds125.keySet());
@@ -188,22 +200,27 @@ public final class CheckJar {
         // As in a pack with Jade, JEI, Curios and Patchouli installed: bridged libraries are not translated, their API is relocated into the shim
         // (-Pbridges=false checks the legacy jars as plain mods instead).
         if (!"false".equalsIgnoreCase(LoaderFlags.CHECK_BRIDGES.get())) {
-            boolean realCcl = jars.stream().anyMatch(j -> j.fileName().toLowerCase(java.util.Locale.ROOT).startsWith("codechickenlib"));
+            boolean realCcl = holdsCodeChickenLib(jars);
             List<LibraryBridges.Bridge> bridges = LibraryBridges.KNOWN.stream().filter(b -> !(realCcl && "codechicken/lib/".equals(b.apiRoot()))).toList();
-            LegacyVersion.setBridgedRoots(bridges.stream().map(LibraryBridges.Bridge::apiRoot).toList());
+            LegacyVersion.setBridges(bridges);
             for (LegacyJar jar : List.copyOf(jars)) {
                 LibraryBridges.Bridge replaced = LibraryBridges.replacing(jar, bridges);
                 if (replaced != null) {
                     System.out.println(jar.fileName() + ": replaced by the " + replaced.configKey() + " bridge");
                     jars.remove(jar);
+                    // the site says what stands for it (JEI 4: the modern JEI); an API built into the layer (Redstone Flux) has no mod to name
+                    JsonObject r = record(jar, "obsolete", "replaced by " + (replaced.modernModId() == null ? "the layer" : replaced.modernModId()), null, 0);
+                    if (replaced.modernModId() != null) r.addProperty("bridge", replaced.modernModId());
+                    records.add(r);
                 }
             }
+            LegacyVersion.setHostedRoots(LibraryBridges.hostedRoots(jars, bridges));
         }
         // required dependencies that are not in the set (a jar that FML would not have started)
         Map<LegacyJar, List<String>> missingDeps = new java.util.LinkedHashMap<>();
         {
             List<LibraryBridges.Bridge> inUse = "false".equalsIgnoreCase(LoaderFlags.CHECK_BRIDGES.get()) ? List.of()
-                    : LibraryBridges.KNOWN.stream().filter(b -> !(jars.stream().anyMatch(j -> j.fileName().toLowerCase(java.util.Locale.ROOT).startsWith("codechickenlib"))
+                    : LibraryBridges.KNOWN.stream().filter(b -> !(holdsCodeChickenLib(jars)
                             && "codechicken/lib/".equals(b.apiRoot()))).toList();
             List<String> apiIds = jars.stream().flatMap(j -> j.apis.stream()).map(a -> a[0]).toList();
             java.util.Set<String> have = LegacyDependencies.presentIds(jars, inUse, java.util.Set.of(), apiIds);
@@ -229,6 +246,7 @@ public final class CheckJar {
             org.kylebeep.legacyconnector.loader.SideBySide.setCurrent(org.kylebeep.legacyconnector.loader.SideBySidePlanner.plan(
                     jars, java.util.Set.of(), new java.util.Properties(), units).plan());
             units.forEach(u -> System.out.println("API library " + u.modId() + ": " + u.roots()));
+            org.kylebeep.legacyconnector.loader.transform.compat.TinkersLoaded1122.prepare(jars, false);
         }
         // a set of several legacy versions: each version's copy of a shared package and the calls between them, as in the game
         if (jars.stream().map(j -> j.version.family()).distinct().count() > 1 && !"false".equalsIgnoreCase(LoaderFlags.CROSS_VERSION.get())) {
@@ -242,7 +260,7 @@ public final class CheckJar {
             shared.done();
             if (!shared.isEmpty()) transformer.crossVersion(shared);
             var fit = org.kylebeep.legacyconnector.loader.transform.CrossVersionFit.compute(jars, null,
-                    () -> CheckJar.class.getResourceAsStream("/" + org.kylebeep.legacyconnector.loader.transform.CrossFillTable.RESOURCE));
+                    org.kylebeep.legacyconnector.loader.transform.CrossFillTable.table(name -> CheckJar.class.getResourceAsStream("/" + name)));
             transformer.crossVersionFit(fit);
             System.out.println("cross-version: these count as loaded (family:mod): " + fit.fit());
             fit.notes().forEach(x -> System.out.println("cross-version: " + x));
@@ -277,7 +295,9 @@ public final class CheckJar {
         }
         Map<LegacyVersion, java.util.Set<String>> peerNames = new EnumMap<>(LegacyVersion.class);
         for (LegacyJar jar : jars) {
-            if (jar.version == LegacyVersion.V1_12_2 && LibraryBridges.obsoleteReason(jar) == null)
+            // every shim version, as LegacyModLocator.scanPeers does in the game: with a real CodeChickenLib in the set, a 1.7.10 jar scanned without its class
+            // names got the shim copy's types in its signatures, and every jar calling it was rated by a gap that does not exist (1.20.1 scans ignore the names)
+            if (jar.version != LegacyVersion.V1_20_1 && LibraryBridges.obsoleteReason(jar) == null)
                 peerNames.computeIfAbsent(jar.version, v -> new java.util.HashSet<>()).addAll(transformer.originalClassNames(jar));
         }
         Map<LegacyVersion, org.kylebeep.legacyconnector.loader.transform.PeerClasses> peerSets = new EnumMap<>(LegacyVersion.class);
@@ -312,6 +332,7 @@ public final class CheckJar {
         // here); the checks below and the report keep the jars' order. -Dlegacyconnector.translationThreads=N sets the threads (1 = one at a time).
         Map<LegacyJar, Path> outJars = new java.util.IdentityHashMap<>();
         int n = 0;
+        if (rate != null) jars.removeIf(j -> !ratedNames.contains(j.fileName())); // everything above has read the whole set
         for (LegacyJar jar : jars) {
             if (LibraryBridges.obsoleteReason(jar) == null) outJars.put(jar, out.resolve("out-" + (n++) + ".jar"));
         }
@@ -361,6 +382,7 @@ public final class CheckJar {
                 Files.copy(outJar, Path.of(keep).resolve(jar.fileName().replaceAll("[^A-Za-z0-9._-]", "_") + ".translated.jar"),
                         java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
+            if (jsonPath != null) rec.add("stubbedSuperOnly", superOnly(outJar, result.links.stubbedMembers.keySet()));
             verifyBytecode(index, jar, outJar, peers.get(jar.version), rec);
             auditJar(index, liveness, jar, outJar, rec);
             originals.add(jar.existing());
@@ -375,6 +397,8 @@ public final class CheckJar {
             if (!"-q".equals(LoaderFlags.CHECK_QUIET.get(""))) System.out.print(result.links.render());
         }
         }
+        // each jar linked against its own classes first; what a pack holding two of the jars would break in their shared packages is listed beside that
+        sharedConflicts(outJars, recordsByOutJar);
         checkAssets(recordsByOutJar, originals);
         if (!"false".equalsIgnoreCase(LoaderFlags.CHECK_VERIFY.get())) {
             System.out.println("verify: " + VERIFY_TOTALS[0] + " classes, " + VERIFY_TOTALS[1] + " methods, " + VERIFY_TOTALS[2] + " findings in " + VERIFY_TOTALS[3] + " groups (all jars)");
@@ -395,6 +419,11 @@ public final class CheckJar {
             });
         }
         if (jsonPath != null) {
+            if (rate != null) {
+                JsonArray rated = new JsonArray();
+                for (var r : records) if (ratedNames.contains(r.getAsJsonObject().get("jar").getAsString())) rated.add(r);
+                records = rated;
+            }
             Gson gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
             Files.writeString(Path.of(jsonPath), gson.toJson(records) + "\n");
         }
@@ -406,6 +435,45 @@ public final class CheckJar {
         }
         // -Dlegacyconnector.check.verify.fail=true: a non-zero exit code when the bytecode verification found anything (CI use)
         if ("true".equalsIgnoreCase(LoaderFlags.CHECK_VERIFY_FAIL.get()) && VERIFY_TOTALS[2].get() > 0) System.exit(1);
+    }
+
+    /** The conflicts of the translated jars' shared packages ({@code SplitPackageResolver.conflicts}), printed and added to the records as "sharedConflicts". */
+    private static void sharedConflicts(Map<LegacyJar, Path> outJars, Map<Path, JsonObject> records) {
+        List<Path> translated = new ArrayList<>();
+        Map<Path, java.util.Set<String>> ids = new java.util.HashMap<>();
+        Map<Path, LegacyJar> jarOf = new java.util.HashMap<>();
+        for (var e : outJars.entrySet()) {
+            if (records.containsKey(e.getValue())) jarOf.put(e.getValue(), e.getKey());
+        }
+        for (Path p : records.keySet()) { // the set's order
+            if (!jarOf.containsKey(p) || !Files.isRegularFile(p)) continue;
+            translated.add(p);
+            ids.put(p, new java.util.HashSet<>(jarOf.get(p).mods.stream().map(m -> m.legacyId).filter(java.util.Objects::nonNull).toList()));
+        }
+        try {
+            for (var c : org.kylebeep.legacyconnector.loader.SplitPackageResolver.conflicts(translated, ids)) {
+                String with = jarOf.get(c.servedBy()).fileName();
+                System.out.println(conflictLine(jarOf.get(c.jar()).fileName(), with, c.members()));
+                records.get(c.jar()).asMap().computeIfAbsent("sharedConflicts", k -> new JsonArray()).getAsJsonArray().add(conflictJson(with, c.members()));
+            }
+        } catch (IOException | RuntimeException e) {
+            System.out.println("Shared package check failed: " + e);
+        }
+    }
+
+    static String conflictLine(String jar, String with, List<String> members) {
+        return "shared packages: " + jar + " together with " + with + ": the game serves the copy of " + with + ", which lacks " + members.size() + " member(s) it uses: "
+                + String.join(", ", members.subList(0, Math.min(3, members.size()))) + (members.size() > 3 ? ", ..." : "");
+    }
+
+    private static JsonObject conflictJson(String with, List<String> members) {
+        JsonObject o = new JsonObject();
+        o.addProperty("with", with);
+        o.addProperty("count", members.size());
+        JsonArray examples = new JsonArray();
+        members.stream().limit(5).forEach(examples::add);
+        o.add("members", examples);
+        return o;
     }
 
     /**
@@ -475,13 +543,25 @@ public final class CheckJar {
             r.addProperty("unresolved", links.errorCount());
             r.addProperty("synthesizedClasses", links.synthesizedClasses.size());
             r.addProperty("synthesizedMembers", links.stubbedMembers.size());
-            r.add("missing", members(links.missingClasses, links.missingShimMembers, links.missingLibraryMembers));
+            r.add("missing", members(links.missingClasses, links.missingShimMembers, links.missingLibraryMembers, links.missingLwjglClasses));
             // legacy API the layer generated as empty stubs: it links but does nothing, so it is a gap in behaviour (tools/compat/missing_report.py)
             r.add("stubbed", members(links.stubbedMembers));
             // calls to @Optional.Method members removed for an absent mod: guarded optional integrations, not failures
             r.add("optional", members(links.optionalMembers));
         }
         return r;
+    }
+
+    /** The stubbed methods the jar only reaches as {@code super.x()} from its own override of x ({@code tools/compat/copy_survey.py}). */
+    private static JsonArray superOnly(Path outJar, java.util.Set<String> stubbed) {
+        JsonArray a = new JsonArray();
+        if (stubbed.isEmpty()) return a;
+        try {
+            org.kylebeep.legacyconnector.loader.tools.copysurvey.SuperCalls.only(outJar, stubbed).forEach(m -> a.add(m.replace('/', '.')));
+        } catch (IOException | RuntimeException e) {
+            System.out.println(outJar.getFileName() + ": super calls unreadable: " + e);
+        }
+        return a;
     }
 
     /** Every reference of the groups (the site's notes only show the first few; tools/compat/missing_report.py ranks all of them). */

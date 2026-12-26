@@ -6,6 +6,8 @@ import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 public abstract class WorldSavedData implements legacyconnector.v1_12_2.net.minecraftforge.common.util.INBTSerializable<NBTTagCompound> {
     public final String mapName;
     private boolean dirty;
+    /** Set when a mod took the data out of its storage's list ({@code MapStorage.loadedDataList}): it is not written any more. */
+    boolean mcc$unsaved;
 
     public WorldSavedData(String name) {
         this.mapName = name;

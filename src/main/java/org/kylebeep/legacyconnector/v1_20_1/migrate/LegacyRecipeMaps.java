@@ -24,6 +24,30 @@ public final class LegacyRecipeMaps {
 
     private static final Set<String> WARNED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
+    /**
+     * Types a mod put into the by-type map without a recipe, and the by-name map they were put beside: a mod marks a manager it has added its recipes to
+     * by such an entry and asks for it every tick. New recipes (a reload) replace the by-name map, which ends the entries as it did in the old map.
+     */
+    private record EmptyTypes(Object byName, Set<RecipeType<?>> types) {}
+
+    private static final Map<RecipeManager, EmptyTypes> EMPTY_TYPES = new com.google.common.collect.MapMaker().weakKeys().makeMap();
+
+    private static Set<RecipeType<?>> emptyTypes(RecipeManager manager) {
+        EmptyTypes e = EMPTY_TYPES.get(manager);
+        return e == null || e.byName() != manager.byName ? Set.of() : e.types();
+    }
+
+    private static void keepType(RecipeManager manager, RecipeType<?> type) {
+        if (type == null) return;
+        synchronized (manager) {
+            // writable from here on, so that a recipe added later does not replace the map
+            if (!(manager.byName instanceof HashMap)) manager.byName = new LinkedHashMap<>(manager.byName);
+            EmptyTypes e = EMPTY_TYPES.get(manager);
+            if (e == null || e.byName() != manager.byName) EMPTY_TYPES.put(manager, e = new EmptyTypes(manager.byName, java.util.concurrent.ConcurrentHashMap.newKeySet()));
+            e.types().add(type);
+        }
+    }
+
     /** {@code RecipeManager.recipes} (field read). */
     public static Map<RecipeType<?>, Map<ResourceLocation, Recipe<?>>> recipes(RecipeManager manager) {
         return new ByType(manager);
@@ -82,9 +106,19 @@ public final class LegacyRecipeMaps {
         store.accept(out);
         synchronized (manager) {
             if (!(manager.byType instanceof ArrayListMultimap)) manager.byType = ArrayListMultimap.create(manager.byType);
-            for (RecipeHolder<?> h : added) manager.byType.put(h.value().getType(), h);
+            // in front of the data pack's recipes: the mod filled the builders before those were parsed, and the first match of a type is crafted
+            Map<RecipeType<?>, java.util.List<RecipeHolder<?>>> first = new LinkedHashMap<>();
+            for (RecipeHolder<?> h : added) first.computeIfAbsent(h.value().getType(), t -> new java.util.ArrayList<>()).add(h);
+            first.forEach((type, holders) -> ((ArrayListMultimap) manager.byType).get(type).addAll(0, holders));
         }
         org.slf4j.LoggerFactory.getLogger("LegacyConnector/Recipes").info("{} recipe(s) a legacy mod added to the recipe manager as plain recipes were stored as holders", added.size());
+    }
+
+    /** After {@code RecipeManager.recipes = map}: the map's types without recipes stay in it. */
+    static void keepEmptyTypes(RecipeManager manager, Map<?, ?> map) {
+        for (Map.Entry<?, ?> e : map.entrySet()) {
+            if (e.getKey() instanceof RecipeType<?> type && e.getValue() instanceof Map<?, ?> m && m.isEmpty()) keepType(manager, type);
+        }
     }
 
     /** Adds {@code recipe} as {@code id} to the manager, replacing a recipe of that id. */
@@ -164,7 +198,7 @@ public final class LegacyRecipeMaps {
 
         @Override
         public Map<ResourceLocation, Recipe<?>> get(Object key) {
-            return key instanceof RecipeType<?> type && manager.byType.containsKey(type) ? new ById(manager, type) : null;
+            return key instanceof RecipeType<?> type && (manager.byType.containsKey(type) || emptyTypes(manager).contains(type)) ? new ById(manager, type) : null;
         }
 
         @Override
@@ -182,7 +216,9 @@ public final class LegacyRecipeMaps {
         @Override
         public Map<ResourceLocation, Recipe<?>> put(RecipeType<?> type, Map<ResourceLocation, Recipe<?>> recipes) {
             Map<ResourceLocation, Recipe<?>> old = get(type);
-            recipes.forEach((id, recipe) -> add(manager, id, recipe));
+            // a view of this very manager put back changes nothing
+            if (!(recipes instanceof ById view && view.manager == manager && view.type == type)) recipes.forEach((id, recipe) -> add(manager, id, recipe));
+            if (!manager.byType.containsKey(type)) keepType(manager, type);
             return old;
         }
 
@@ -190,6 +226,7 @@ public final class LegacyRecipeMaps {
         public Set<Entry<RecipeType<?>, Map<ResourceLocation, Recipe<?>>>> entrySet() {
             Map<RecipeType<?>, Map<ResourceLocation, Recipe<?>>> now = new LinkedHashMap<>();
             for (RecipeType<?> type : manager.byType.keySet()) now.put(type, new ById(manager, type));
+            for (RecipeType<?> type : emptyTypes(manager)) now.putIfAbsent(type, new ById(manager, type));
             return now.entrySet();
         }
     }

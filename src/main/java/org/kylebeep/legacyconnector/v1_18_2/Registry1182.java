@@ -67,6 +67,13 @@ public final class Registry1182 {
         // a 1.16 mod's RegistryEvent.Register<ForgeWorldType> registers into it, and its types become world presets (WorldTypePresets1165)
         TYPES.put(ResourceKey.createRegistryKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("legacyconnector", "world_type_1165")),
                 org.kylebeep.legacyconnector.v1_16_5.migrate.ForgeWorldType1165.class);
+        // Forge 31's dimension maker registries (Registries1152, spelled out for the same reason)
+        TYPES.put(ResourceKey.createRegistryKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("legacyconnector", "mod_dimension_1152")),
+                org.kylebeep.legacyconnector.v1_15_2.world.LegacyModDimension1152.class);
+        TYPES.put(ResourceKey.createRegistryKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("legacyconnector", "chunk_generator_type_1152")),
+                org.kylebeep.legacyconnector.v1_15_2.world.LegacyGeneratorType1152.class);
+        TYPES.put(ResourceKey.createRegistryKey(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("legacyconnector", "biome_source_type_1152")),
+                org.kylebeep.legacyconnector.v1_15_2.world.LegacyBiomeSourceType1152.class);
         // Forge 36's surface builder registry: no registry in 1.21.1, only its legacy event (SurfaceBuilders1165)
         TYPES.put(org.kylebeep.legacyconnector.v1_16_5.world.SurfaceBuilders1165.KEY, org.kylebeep.legacyconnector.v1_16_5.migrate.SurfaceBuilder1165.class);
         // Forge 36/37's decorator registry (Features1171.DECORATOR_KEY, spelled out so this class does not initialize Features1171): mods filed their
@@ -149,7 +156,7 @@ public final class Registry1182 {
      * Only the legacy event moves: deferred registers and native mods keep NeoForge's order, and the registries stay open until every event has been posted.
      */
     static final List<ResourceKey<? extends Registry<?>>> AFTER_BLOCKS_IN_FORGE_40 =
-            List.of(Registries.ATTRIBUTE, Registries.FLUID, Registries.MOB_EFFECT, Registries.SOUND_EVENT);
+            List.of(Registries.ATTRIBUTE, Registries.FLUID, Registries.MOB_EFFECT);
 
     private static final List<ResourceKey<? extends Registry<?>>> HELD = new ArrayList<>();
     private static boolean blocksPosted;
@@ -158,9 +165,10 @@ public final class Registry1182 {
      * Registries NeoForge fires between blocks and items whose 1.16.5/1.18.2 event came after the item event (Forge 36 and 40: blocks, items, then
      * the rest). A mod's entity type handler that reads one of its items ({@code RegistryObject.get()} of a deferred register: an entity's drop or
      * a projectile's item) found it registered on Forge and an unbound value here. The legacy event goes out with the first register event after
-     * the item event, when every mod bus has had its items; deferred registers and native mods keep NeoForge's order.
+     * the item event, when every mod bus has had its items; deferred registers and native mods keep NeoForge's order. Sound events, which NeoForge fires
+     * before blocks, were among the rest too (Forge 25 to 40): an instrument mod's sound handler names its sounds after its items.
      */
-    static final List<ResourceKey<? extends Registry<?>>> AFTER_ITEMS_IN_FORGE_40 = List.of(Registries.ENTITY_TYPE);
+    static final List<ResourceKey<? extends Registry<?>>> AFTER_ITEMS_IN_FORGE_40 = List.of(Registries.ENTITY_TYPE, Registries.SOUND_EVENT);
 
     private static final List<ResourceKey<? extends Registry<?>>> HELD_FOR_ITEMS = new ArrayList<>();
     private static boolean itemsPosted;
@@ -206,6 +214,7 @@ public final class Registry1182 {
         // Forge 36/40 sorted the events after blocks and items by registry name: minecraft:worldgen/biome came before every other worldgen registry
         // (carvers, features, structure features, tree decorators...), whose handlers may read the mod's biomes (a structure's biome set)
         if (key.location().getPath().startsWith("worldgen/") && !key.equals(Registries.BIOME)) postBiomesOnce(modIds);
+        if (paintingsDueBefore(key, itemsPosted)) postPaintingsOnce(modIds);
         // the layer's registries for Forge 36/37 worldgen registries 1.21.1 lacks: their legacy event at their Forge name's place
         for (ResourceKey<? extends Registry<?>> early : dueBefore(key)) postWhole(early, modIds);
         if (FORGE_NAMES.containsKey(key)) {
@@ -293,7 +302,9 @@ public final class Registry1182 {
         for (ResourceKey<? extends Registry<?>> held : stillHeld) postLegacy(held, modIds);
         // no LOW phase of a registry event follows: the late part of what is still pending goes out now
         postLate(modIds);
+        org.kylebeep.legacyconnector.v1_15_2.migrate.LegacyStructures1152.registerStructures();
         postBiomesOnce(modIds);
+        postPaintingsOnce(modIds);
         ResourceKey key = WORLD_TYPES;
         net.minecraft.core.MappedRegistry<Object> own = new net.minecraft.core.MappedRegistry<>(key, com.mojang.serialization.Lifecycle.stable());
         ForgeRegistryWrapper registry = new ForgeRegistryWrapper(own);
@@ -310,6 +321,27 @@ public final class Registry1182 {
         }
         org.kylebeep.legacyconnector.v1_18_2.world.WorldPresets1182.offer(types);
         org.slf4j.LoggerFactory.getLogger("LegacyConnector/1.18.2").info("1.18.2 world types offered as world presets: {}", types.keySet());
+    }
+
+    /** Whether the painting event's place in Forge's order (after the items, by its name then, {@code minecraft:motive}) comes before {@code key}'s. */
+    static boolean paintingsDueBefore(ResourceKey<? extends Registry<?>> key, boolean afterItems) {
+        return afterItems && !key.equals(Registries.ITEM) && key.location().toString().compareTo("minecraft:motive") > 0;
+    }
+
+    private static boolean paintingsPosted;
+
+    /**
+     * Forge 28 to 40's {@code RegistryEvent.Register<Motive>} (before 1.17 {@code PaintingType}), once: paintings are data in 1.21.1, so NeoForge posts no
+     * event for them. What a handler registers becomes a data file ({@code BuiltinRegistries1192.registerData}).
+     */
+    private static void postPaintingsOnce(Collection<String> modIds) {
+        synchronized (HELD) {
+            if (paintingsPosted) return;
+            paintingsPosted = true;
+        }
+        postWhole(Registries.PAINTING_VARIANT, modIds);
+        int added = org.kylebeep.legacyconnector.v1_19_2.migrate.WorldgenData1192.recorded(Registries.PAINTING_VARIANT).size();
+        if (added > 0) org.slf4j.LoggerFactory.getLogger("LegacyConnector/1.18.2").info("Paintings registered at their registry event: {} (written as data)", added);
     }
 
     private static boolean biomesPosted;

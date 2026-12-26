@@ -64,4 +64,31 @@ class EntityAi1165Test {
     void noPoiTypeForProfessionsWithoutAJob() {
         assertNull(org.kylebeep.legacyconnector.v1_18_2.migrate.PoiTypes1182.none());
     }
+
+    /** The pairs Mojang's own particles have in 1.16.5 and 1.17.1. */
+    @Test
+    void particleGravityAsMojangConvertedIt() {
+        assertEquals(0.0125F, org.kylebeep.legacyconnector.v1_16_5.client.Particles1165.gravity(-5.0E-4F), 1.0E-7F);
+        assertEquals(1.25F, org.kylebeep.legacyconnector.v1_16_5.client.Particles1165.gravity(-0.05F), 1.0E-6F);
+        assertEquals(-0.1F, org.kylebeep.legacyconnector.v1_16_5.client.Particles1165.gravity(0.004D), 1.0E-7F);
+    }
+
+    /** As 1.21.1's own constructor of a type with place and movement leaves it. */
+    @Test
+    void aFireballIsPlacedAndMoves() throws Exception {
+        var fireball = org.kylebeep.legacyconnector.Allocated.of(net.minecraft.world.entity.projectile.LargeFireball.class);
+        fireball.accelerationPower = 0.1D;
+        assertEquals(net.minecraft.world.entity.EntityType.FIREBALL, EntityAi1165.fireballType());
+        Class<?> entity = net.minecraft.world.entity.Entity.class;
+        var zero = net.minecraft.world.phys.Vec3.ZERO;
+        org.kylebeep.legacyconnector.Allocated.set(fireball, entity, "position", zero);
+        org.kylebeep.legacyconnector.Allocated.set(fireball, entity, "deltaMovement", zero);
+        org.kylebeep.legacyconnector.Allocated.set(fireball, entity, "blockPosition", net.minecraft.core.BlockPos.ZERO);
+        org.kylebeep.legacyconnector.Allocated.set(fireball, entity, "chunkPosition", net.minecraft.world.level.ChunkPos.ZERO);
+        org.kylebeep.legacyconnector.Allocated.set(fireball, entity, "levelCallback", net.minecraft.world.level.entity.EntityInLevelCallback.NULL);
+        org.kylebeep.legacyconnector.Allocated.set(fireball, entity, "dimensions", net.minecraft.world.entity.EntityType.FIREBALL.getDimensions());
+        EntityAi1165.placeFireball(fireball, 1, 2, 3, 0, 0, -5);
+        assertEquals(new net.minecraft.world.phys.Vec3(1, 2, 3), fireball.position());
+        assertEquals(new net.minecraft.world.phys.Vec3(0, 0, -0.1D), fireball.getDeltaMovement());
+    }
 }

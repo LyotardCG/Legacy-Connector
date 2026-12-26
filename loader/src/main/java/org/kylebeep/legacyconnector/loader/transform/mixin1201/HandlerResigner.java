@@ -148,9 +148,10 @@ public final class HandlerResigner {
         if (handler.invisibleParameterAnnotations != null) handler.invisibleAnnotableParameterCount = newArgs.size();
         shiftFormalParameterTypeAnnotations(handler.visibleTypeAnnotations, sorted);
         shiftFormalParameterTypeAnnotations(handler.invisibleTypeAnnotations, sorted);
-        handler.desc = Type.getMethodDescriptor(ret, newArgs.toArray(new Type[0]));
+        String newDesc = Type.getMethodDescriptor(ret, newArgs.toArray(new Type[0]));
+        handler.signature = SugarSignature.carry(handler.signature, handler.desc, newDesc);
+        handler.desc = newDesc;
         handler.parameters = null;
-        handler.signature = null;
         int total = 0;
         for (int w : insWidth) total += w;
         handler.maxLocals += total;

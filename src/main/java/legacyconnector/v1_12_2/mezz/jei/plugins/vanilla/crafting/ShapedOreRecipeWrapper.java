@@ -8,6 +8,22 @@ public class ShapedOreRecipeWrapper implements legacyconnector.v1_12_2.mezz.jei.
         this.recipe = recipe;
     }
 
+    /** JEI for 1.9.4. */
+    public ShapedOreRecipeWrapper(legacyconnector.v1_12_2.net.minecraftforge.oredict.ShapedOreRecipe recipe) {
+        this.recipe = recipe;
+    }
+
+    /** JEI 2 and 3: one entry per slot; mods' own wrappers pass these on. */
+    @Override
+    public java.util.List getInputs() {
+        return new java.util.ArrayList<>(recipe.getIngredients());
+    }
+
+    @Override
+    public java.util.List getOutputs() {
+        return java.util.List.of(recipe.getRecipeOutput());
+    }
+
     @Override
     public void getIngredients(legacyconnector.v1_12_2.mezz.jei.api.ingredients.IIngredients ingredients) {
         java.util.List<java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack>> inputs = new java.util.ArrayList<>();

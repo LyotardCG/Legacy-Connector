@@ -57,6 +57,57 @@ public class NetHandlerPlayServer implements legacyconnector.v1_12_2.net.minecra
 
     private static java.lang.reflect.Field aboveGround;
 
+    /** A chat line or command as if the player had typed it (mods hand their own chat packet over here). */
+    @Override
+    public void processChatMessage(legacyconnector.v1_12_2.net.minecraft.network.play.client.CPacketChatMessage packet) {
+        var m = modern();
+        if (m != null) org.kylebeep.legacyconnector.core.TypedChat.process(m.player, packet.getMessage());
+    }
+
+    /** A packet a mod hands over as if the player had sent it is handled as the modern packet it describes, on the server thread. */
+    @SuppressWarnings("unchecked")
+    private void mcc$handle(Packet<?> packet) {
+        var m = modern();
+        if (m == null) return;
+        if (!m.player.server.isSameThread()) {
+            m.player.server.execute(() -> mcc$handle(packet));
+            return;
+        }
+        var described = packet.mcc$modern();
+        if (described != null) ((net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ServerGamePacketListener>) described).handle(m);
+    }
+
+    @Override
+    public void processUseEntity(legacyconnector.v1_12_2.net.minecraft.network.play.client.CPacketUseEntity packet) {
+        var m = modern();
+        if (m == null) return;
+        if (!m.player.server.isSameThread()) {
+            m.player.server.execute(() -> processUseEntity(packet));
+            return;
+        }
+        var described = packet.mcc$modern(m.player.isShiftKeyDown()); // the modern packet sets the player's sneaking, 1.12.2's did not touch it
+        if (described != null) described.handle(m);
+    }
+
+    @Override
+    public void handleAnimation(legacyconnector.v1_12_2.net.minecraft.network.play.client.CPacketAnimation packet) {
+        mcc$handle(packet);
+    }
+
+    @Override
+    public void processClickWindow(legacyconnector.v1_12_2.net.minecraft.network.play.client.CPacketClickWindow packet) {
+        mcc$handle(packet);
+    }
+
+    @Override
+    public void processClientSettings(legacyconnector.v1_12_2.net.minecraft.network.play.client.CPacketClientSettings packet) {
+        var m = modern();
+        if (m == null) return;
+        // keeps the player's settings 1.12.2's packet does not know (text filtering, being listed)
+        if (m.player.server.isSameThread()) player.handleClientSettings(packet);
+        else m.player.server.execute(() -> player.handleClientSettings(packet));
+    }
+
     private static java.lang.reflect.Field aboveGroundField() throws ReflectiveOperationException {
         if (aboveGround == null) {
             java.lang.reflect.Field f = net.minecraft.server.network.ServerGamePacketListenerImpl.class.getDeclaredField("aboveGroundTickCount");
@@ -249,6 +300,105 @@ public class NetHandlerPlayServer implements legacyconnector.v1_12_2.net.minecra
     public void update() {
         var p = player == null ? null : player.mcc$serverPlayer();
         if (p != null && p.connection != null && p instanceof net.minecraftforge.common.util.FakePlayer) p.connection.tick();
+    }
+
+    /** Hands over a movement packet a mod builds for its player. */
+    public void processPlayer(legacyconnector.v1_12_2.net.minecraft.network.play.client.CPacketPlayer packet) {
+        var m = modern();
+        if (m != null && packet != null && packet.mcc$modern() instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket move) m.handleMovePlayer(move);
+    }
+
+    /** Phantom fields, 1.8: the movement check's state under its old names; redirected to the accessors below. */
+    @Deprecated
+    public boolean hasMoved;
+    @Deprecated
+    public double lastPosX;
+    @Deprecated
+    public double lastPosY;
+    @Deprecated
+    public double lastPosZ;
+    /** Unnamed in 1.8: the tick the server last put the player back or took its movement. */
+    @Deprecated
+    public int field_175090_f;
+    @Deprecated
+    public long lastSentPingPacket;
+
+    /** False while the server waits for the client to confirm a teleport. */
+    public static boolean mcc$get$hasMoved(NetHandlerPlayServer h) {
+        return h.modernGet("awaitingPositionFromClient", null) == null;
+    }
+
+    /** False makes the server wait: a client that knows of no teleport gets one after a second, as in 1.8. */
+    public static void mcc$set$hasMoved(NetHandlerPlayServer h, boolean moved) {
+        h.modernSet("awaitingPositionFromClient",
+                moved ? null : new net.minecraft.world.phys.Vec3(mcc$get$lastPosX(h), mcc$get$lastPosY(h), mcc$get$lastPosZ(h)));
+    }
+
+    public static double mcc$get$lastPosX(NetHandlerPlayServer h) {
+        return (Double) h.modernGet("lastGoodX", 0.0D);
+    }
+
+    public static void mcc$set$lastPosX(NetHandlerPlayServer h, double v) {
+        h.modernSet("lastGoodX", v);
+    }
+
+    public static double mcc$get$lastPosY(NetHandlerPlayServer h) {
+        return (Double) h.modernGet("lastGoodY", 0.0D);
+    }
+
+    public static void mcc$set$lastPosY(NetHandlerPlayServer h, double v) {
+        h.modernSet("lastGoodY", v);
+    }
+
+    public static double mcc$get$lastPosZ(NetHandlerPlayServer h) {
+        return (Double) h.modernGet("lastGoodZ", 0.0D);
+    }
+
+    public static void mcc$set$lastPosZ(NetHandlerPlayServer h, double v) {
+        h.modernSet("lastGoodZ", v);
+    }
+
+    /** The modern handler counts its own ticks, {@link #networkTickCount} answers the server's: the value is given in those. */
+    public static int mcc$get$field_175090_f(NetHandlerPlayServer h) {
+        return mcc$get$networkTickCount(h) - (Integer) h.modernGet("tickCount", 0) + (Integer) h.modernGet("awaitingTeleportTime", 0);
+    }
+
+    public static void mcc$set$field_175090_f(NetHandlerPlayServer h, int tick) {
+        h.modernSet("awaitingTeleportTime", tick - mcc$get$networkTickCount(h) + (Integer) h.modernGet("tickCount", 0));
+    }
+
+    private static final java.lang.reflect.Field KEEP_ALIVE_TIME = keepAliveTime();
+
+    private static java.lang.reflect.Field keepAliveTime() {
+        try {
+            var f = net.minecraft.server.network.ServerCommonPacketListenerImpl.class.getDeclaredField("keepAliveTime");
+            f.setAccessible(true);
+            return f;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** The tick the last keep-alive went out; the modern handler notes the time in milliseconds. */
+    public static long mcc$get$lastSentPingPacket(NetHandlerPlayServer h) {
+        var m = h.modern();
+        long now = mcc$get$networkTickCount(h);
+        try {
+            return m == null || KEEP_ALIVE_TIME == null ? now : now - (net.minecraft.Util.getMillis() - KEEP_ALIVE_TIME.getLong(m)) / 50L;
+        } catch (IllegalAccessException e) {
+            return now;
+        }
+    }
+
+    /** An old tick only made 1.8 send the next one at once; the modern handler would throw the player out for it, so it goes back 14 of its 15 seconds at most. */
+    public static void mcc$set$lastSentPingPacket(NetHandlerPlayServer h, long tick) {
+        var m = h.modern();
+        long ago = Math.max(0L, Math.min(14_000L, (mcc$get$networkTickCount(h) - tick) * 50L));
+        try {
+            if (m != null && KEEP_ALIVE_TIME != null) KEEP_ALIVE_TIME.setLong(m, net.minecraft.Util.getMillis() - ago);
+        } catch (IllegalAccessException e) {
+            // the time stays
+        }
     }
 
     /** Phantom fields: where the player stood when this tick's movement checks began (the modern handler's own). */

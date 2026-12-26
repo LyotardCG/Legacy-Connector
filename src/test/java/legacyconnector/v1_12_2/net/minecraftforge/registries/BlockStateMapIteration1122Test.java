@@ -13,6 +13,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import org.junit.jupiter.api.Test;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122;
 
+@org.junit.jupiter.api.extension.ExtendWith(org.kylebeep.legacyconnector.NumberTablesReset.class)
 class BlockStateMapIteration1122Test {
     @org.junit.jupiter.api.BeforeAll
     static void bootstrap() throws Exception {

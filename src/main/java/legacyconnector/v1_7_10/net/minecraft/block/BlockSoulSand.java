@@ -14,8 +14,6 @@ public class BlockSoulSand extends Block {
 
     public BlockSoulSand() {
         super(Material.sand);
-        setHardness(0.5F);
-        setStepSound(soundTypeSand);
         setCreativeTab(CreativeTabs.tabBlock);
     }
 

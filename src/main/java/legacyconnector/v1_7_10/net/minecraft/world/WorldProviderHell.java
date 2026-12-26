@@ -19,6 +19,12 @@ public class WorldProviderHell extends WorldProvider {
         return legacyconnector.v1_7_10.net.minecraft.util.Vec3.createVectorHelper(0.2D, 0.03D, 0.03D);
     }
 
+    /** Never quite dark, whatever the dimension's id: a mod's world built on this class has the Nether's light. */
+    @Override
+    protected void generateLightBrightnessTable() {
+        mcc$brightnessTable(0.1F);
+    }
+
     @Override
     public legacyconnector.v1_7_10.net.minecraft.world.chunk.IChunkProvider createChunkGenerator() {
         return worldObj == null ? null : new legacyconnector.v1_7_10.net.minecraft.world.gen.ChunkProviderHell(worldObj, worldObj.getSeed());

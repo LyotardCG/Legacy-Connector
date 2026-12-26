@@ -63,8 +63,12 @@ public final class LegacyJukeboxSongs {
 
     /** The {@code jukebox_song} JSON of a disc: sound event id, description line, length in seconds, comparator output (0 to 15). */
     static JsonObject song(ResourceLocation id, LegacyRecordItem disc) {
-        ResourceLocation sound = BuiltInRegistries.SOUND_EVENT.getKey(disc.getSound());
-        if (sound == null) throw new IllegalStateException("the sound event of " + id + " is not registered");
+        net.minecraft.sounds.SoundEvent event = disc.getSound();
+        if (event == null) throw new IllegalStateException("disc " + id + " has no sound event");
+        ResourceLocation registered = BuiltInRegistries.SOUND_EVENT.getKey(event);
+        // up to 1.20.1 a disc played its SoundEvent object by its location, registered or not (a mod may only construct it); 1.21.1's song names the
+        // event by id or holds it inline, as an unregistered one has to be
+        ResourceLocation sound = registered != null ? registered : event.getLocation();
         int length = disc.getLengthInTicks();
         if (!disc.isLengthGiven()) {
             // 1.16 to 1.18 discs had no length: the jukebox played until the sound ended, so the song lasts as long as its sound file
@@ -72,7 +76,16 @@ public final class LegacyJukeboxSongs {
             if (fromFile > 0) length = fromFile;
             else LOG.info("disc {}: the length of sound {} could not be read, {} s stands in", id, sound, length / 20);
         }
-        return song(sound, disc.getDescriptionId() + ".desc", length, disc.getAnalogOutput());
+        JsonObject json = song(sound, disc.getDescriptionId() + ".desc", length, disc.getAnalogOutput());
+        if (registered == null) json.add("sound_event", inlineSoundEvent(sound));
+        return json;
+    }
+
+    /** A sound event written inline ({@code SoundEvent.DIRECT_CODEC}): the event of that location with the default range. */
+    static JsonObject inlineSoundEvent(ResourceLocation location) {
+        JsonObject inline = new JsonObject();
+        inline.addProperty("sound_id", location.toString());
+        return inline;
     }
 
     /** Ticks of the first sound file of a sound event (its {@code sounds.json} entry in a mod's assets, an Ogg Vorbis file), rounded up; 0 when unknown. */

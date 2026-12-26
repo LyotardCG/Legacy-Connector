@@ -10,6 +10,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import legacyconnector.v1_20_1.net.minecraftforge.network.ChannelIds;
 import legacyconnector.v1_20_1.net.minecraftforge.network.NetworkDirection;
 import legacyconnector.v1_20_1.net.minecraftforge.network.NetworkEvent;
 import legacyconnector.v1_20_1.net.minecraftforge.network.LoginExchange;
@@ -22,7 +23,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
- * Forge 1.20.1's {@code SimpleChannel} over NeoForge 1.21.1's payload system. A channel is one payload type (the channel's name as its id); a message is
+ * Forge 1.20.1's {@code SimpleChannel} over NeoForge 1.21.1's payload system. A channel is one payload type (its id from the channel's name: {@link ChannelIds}); a message is
  * the message index plus whatever the mod's own encoder writes, so the mod's {@code encode}/{@code decode} methods work unchanged. The payload types are
  * registered when NeoForge fires {@link RegisterPayloadHandlersEvent} ({@link #registerAll}); messages may be added to a channel until then and after.
  */
@@ -43,7 +44,8 @@ public class SimpleChannel {
     public SimpleChannel(ResourceLocation name, Supplier<String> version, Predicate<String> clientAccepts, Predicate<String> serverAccepts) {
         this.name = name;
         this.version = version.get();
-        this.type = new CustomPacketPayload.Type<>(name);
+        this.type = new CustomPacketPayload.Type<>(ChannelIds.payloadId(name));
+        ChannelIds.created(name);
         // NetworkDirection.buildPacket: bytes a mod encoded itself (with encodeMessage) become a payload of this channel
         legacyconnector.v1_20_1.net.minecraftforge.network.RawChannels.register(name, (data, index) -> {
             byte[] bytes = new byte[data.readableBytes()];
@@ -229,6 +231,11 @@ public class SimpleChannel {
             return type;
         }
 
+        @Override
+        public ResourceLocation channel() {
+            return name;
+        }
+
         /** The bytes Forge's packet held: the message index, then the encoded message. */
         @Override
         public byte[] wireBytes() {
@@ -253,7 +260,7 @@ public class SimpleChannel {
 
     /** Called by the runtime on {@link RegisterPayloadHandlersEvent}: registers every channel created so far. */
     public static void registerAll(RegisterPayloadHandlersEvent event) {
-        for (SimpleChannel c : toRegister()) c.register(event);
+        for (SimpleChannel c : toRegister()) ChannelIds.register(c.name, () -> c.register(event));
     }
 
     /**
@@ -287,7 +294,7 @@ public class SimpleChannel {
         // A channel with login messages (markAsLoginPacket / buildLoginPacketList, on it or a sibling; added by then: NeoForge fires this event after the
         // setup events) is also registered for the configuration phase, where its login exchange happens (LoginExchange), as Forge sent them during login.
         // Every other channel stays play-only, so a join through a proxy or from a client without the mod sees no extra configuration-phase channel.
-        var registrar = event.registrar(version).optional();
+        var registrar = event.registrar(ChannelIds.version(version)).optional();
         if (siblings.stream().allMatch(c -> c.loginMessages.isEmpty())) registrar.playBidirectional(type, codec, this::handle);
         else registrar.commonBidirectional(type, codec, this::handle);
     }
@@ -451,17 +458,20 @@ public class SimpleChannel {
 
     public void sendToServer(Object message) {
         logFlightTrace("sendToServer", message, "client-to-server");
+        if (ChannelIds.refused(name)) return;
         net.neoforged.neoforge.network.PacketDistributor.sendToServer(wrap(message));
     }
 
     public void send(PacketDistributor.PacketTarget target, Object message) {
         logFlightTrace("send-target", message, target.getClass().getName());
+        if (ChannelIds.refused(name)) return;
         target.send(wrap(message));
     }
 
     /** {@code channel.sendTo(msg, connection, direction)}: straight to one connection. */
     public <MSG> void sendTo(MSG message, net.minecraft.network.Connection manager, NetworkDirection direction) {
         logFlightTrace("sendTo", message, direction.name());
+        if (ChannelIds.refused(name)) return;
         Payload payload = wrap(message);
         manager.send(direction == NetworkDirection.PLAY_TO_SERVER || direction == NetworkDirection.LOGIN_TO_SERVER
                 ? new net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket(payload)
@@ -481,7 +491,7 @@ public class SimpleChannel {
 
     /** Forge 1.20.1's answer from the connection's channel list: whether the other side has this channel (NeoForge negotiates the payload types the same way). */
     public boolean isRemotePresent(net.minecraft.network.Connection manager) {
-        return net.neoforged.neoforge.network.registration.NetworkRegistry.hasChannel(manager, null, name);
+        return net.neoforged.neoforge.network.registration.NetworkRegistry.hasChannel(manager, null, ChannelIds.payloadId(name));
     }
 
     /** {@code channel.messageBuilder(Msg.class, id).encoder(..).decoder(..).consumerMainThread(..).add()}. */

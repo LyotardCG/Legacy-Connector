@@ -38,6 +38,55 @@ public final class StatesBridge1122 {
         return Vanilla1122.standInBlock(state.getBlock());
     }
 
+    /** A legacy block took the place of another one for the same modern block: the states are looked up again. */
+    static void forgetLegacy() {
+        LEGACY_CHANGES.incrementAndGet(); // before the clear: an answer still being made is dropped by its own thread
+        TO_LEGACY.clear();
+        DIMS_LIGHT.clear();
+    }
+
+    /**
+     * Whether a state takes light away in 1.12.2 (its light opacity is not 0), for the states whose answer never changes: the game's own blocks.
+     * {@link #ASK} for all others. Kept by state, not by position, so no block written to a world can make an answer wrong.
+     */
+    private static final Map<BlockState, Object> DIMS_LIGHT = new ConcurrentHashMap<>();
+    private static final Object ASK = new Object();
+
+    /**
+     * Whether a block counts in 1.12's height map: its 1.12.2 light opacity there (a mod's block is asked with the world, as a loaded chunk did), or
+     * the modern one of a block 1.12.2 never had. {@code shift}: how far legacy heights lie above the modern position.
+     */
+    public static boolean dimsLight(legacyconnector.v1_12_2.net.minecraft.world.World world, net.minecraft.world.level.BlockGetter blocks, BlockState state,
+            net.minecraft.core.BlockPos p, int shift) {
+        if (state.isAir()) return false;
+        // read-as pairings and replaced blocks are looked at every time: both may come later than the first question
+        boolean own = org.kylebeep.legacyconnector.api.internal.BlockReadAs.as1122(state) == state && VanillaSwap1122.swapOf(state.getBlock()) == null
+                && !(state.getBlock() instanceof Legacy1122Block);
+        Object known = own ? DIMS_LIGHT.get(state) : ASK;
+        if (known instanceof Boolean b) return b;
+        int changes = LEGACY_CHANGES.get();
+        IBlockState legacy = toLegacy(state);
+        boolean modern = legacy == null || legacy.getBlock().mcc$vanilla == null && legacy.getBlock() instanceof Vanilla1122.VanillaBlock;
+        boolean dims = (modern ? state.getLightBlock(blocks, p) : world == null ? legacy.getLightOpacity()
+                : legacy.getLightOpacity(world, new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(p.getX(), p.getY() - shift, p.getZ()))) != 0;
+        if (known == null) {
+            boolean fixed = modern ? state.getBlock().getClass().getName().startsWith("net.minecraft.") && !state.getBlock().hasDynamicShape()
+                    : gamesOwn(legacy.getBlock()) && legacy.getBlock().mcc$vanilla.integer(VanillaTable1122.meta(legacy.getBlock(), legacy), "opacity") != null;
+            Object answer = fixed ? (Object) dims : ASK;
+            DIMS_LIGHT.put(state, answer);
+            if (LEGACY_CHANGES.get() != changes) DIMS_LIGHT.remove(state, answer); // looked up while a block was replaced
+        }
+        return dims;
+    }
+
+    /** A block of the shim's own classes with 1.12.2's values: a mod's setLightOpacity does not change what it answers. */
+    private static boolean gamesOwn(Block block) {
+        return block.mcc$vanilla != null && (block.getClass().getName().startsWith("legacyconnector.v1_12_2.net.minecraft.") || block instanceof Vanilla1122.VanillaBlock);
+    }
+
+    /** Counts {@link #forgetLegacy} calls. */
+    private static final java.util.concurrent.atomic.AtomicInteger LEGACY_CHANGES = new java.util.concurrent.atomic.AtomicInteger();
+
     public static IBlockState toLegacy(BlockState state) {
         state = org.kylebeep.legacyconnector.api.internal.BlockReadAs.as1122(state); // an addon's read-as pairing (LegacyBlocks.readAs)
         // a vanilla block a mod replaced in the registry (VanillaSwap1122): the mod's block's state of the same metadata
@@ -94,9 +143,11 @@ public final class StatesBridge1122 {
     private static IBlockState vanillaToLegacy(BlockState state) {
         Object known = TO_LEGACY.get(state);
         if (known != null) return known == NONE ? null : (IBlockState) known;
+        int changes = LEGACY_CHANGES.get();
         IBlockState out = null;
         try {
-            int key = VanillaFlattening.nearestLegacyKey(state);
+            // mods compare with Blocks.LAVA and Blocks.WATER (So Many Enchantments' cooled lava counts the lava around it, #717)
+            int key = VanillaFlattening.settledKey(VanillaFlattening.nearestLegacyKey(state));
             String name = key < 0 ? null : VanillaFlattening.legacyName(key >> 4);
             if (name != null) {
                 Block block = Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(name));
@@ -108,7 +159,9 @@ public final class StatesBridge1122 {
         } catch (RuntimeException | LinkageError e) {
             out = null;
         }
-        TO_LEGACY.put(state, out == null ? NONE : out);
+        Object answer = out == null ? NONE : out;
+        TO_LEGACY.put(state, answer);
+        if (LEGACY_CHANGES.get() != changes) TO_LEGACY.remove(state, answer); // looked up while a block was replaced
         return out;
     }
 
@@ -220,6 +273,35 @@ public final class StatesBridge1122 {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static IBlockState withValue(IBlockState state, legacyconnector.v1_12_2.net.minecraft.block.properties.IProperty property, Comparable value) {
         return state.withProperty(property, value);
+    }
+
+    /**
+     * A legacy block object that stands for blocks of another mod: its states are the modern ones given per item metadata (the first one for a metadata
+     * without one), turned the way the legacy state is where the modern block has a property of the same name. It is no registered block of its own.
+     */
+    public static void bindStates(Block legacy, Map<Integer, BlockState> byMeta) {
+        BlockState first = byMeta.values().iterator().next();
+        VanillaBlocks1122.bind(legacy, first.getBlock());
+        for (IBlockState state : legacy.getBlockState().getValidStates()) {
+            BlockState modern = first;
+            try {
+                modern = byMeta.getOrDefault(legacy.damageDropped(state), first);
+            } catch (RuntimeException | LinkageError e) {
+                // a block whose drop needs its registered item: the first one
+            }
+            for (var e : state.getProperties().entrySet()) modern = withNamed(modern, e.getKey().getName(), String.valueOf(e.getValue()));
+            TO_MODERN.put(state, modern);
+        }
+    }
+
+    /** The state with the property of this name set to the value of this name, or as it is when it has none such. */
+    private static BlockState withNamed(BlockState state, String property, String value) {
+        var p = state.getBlock().getStateDefinition().getProperty(property);
+        return p == null ? state : withNamed(state, p, value.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    private static <T extends Comparable<T>> BlockState withNamed(BlockState state, net.minecraft.world.level.block.state.properties.Property<T> property, String value) {
+        return property.getValue(value).map(v -> state.setValue(property, v)).orElse(state);
     }
 
     public static BlockState toModern(IBlockState state) {

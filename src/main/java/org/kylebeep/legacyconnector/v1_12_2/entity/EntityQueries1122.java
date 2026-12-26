@@ -14,20 +14,21 @@ public final class EntityQueries1122 {
     @SuppressWarnings("unchecked")
     public static <T> List<T> within(net.minecraft.world.level.Level level, AxisAlignedBB box, Class<? extends T> cls, Entity except,
             java.util.function.Predicate<? super T> filter) {
-        List<T> out = new ArrayList<>();
-        if (level == null || box == null) return out;
+        List<Object> out = new ArrayList<>();
+        if (level == null || box == null) return (List<T>) out;
         var exceptModern = except == null ? null : except.mcc$entity;
-        for (var modern : level.getEntities(exceptModern, box.mcc$modern())) {
-            Entity view = EntityBridge1122.wrap(modern);
-            if (view == null || cls != null && !cls.isInstance(view)) continue;
-            T t = (T) view;
+        Class<?> type = cls == null ? Entity.class : cls;
+        var base = EntityBridge1122.modernBase(type);
+        if (base == net.minecraft.world.entity.Entity.class) out.addAll(level.getEntities(exceptModern, box.mcc$modern()));
+        else level.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(base), box.mcc$modern(), e -> e != exceptModern && !e.isSpectator(), out);
+        org.kylebeep.legacyconnector.core.EntityViewSearch.keep(out, type, EntityBridge1122.wanted(type), EntityBridge1122.SEARCH, null, t -> {
             try {
-                if (filter == null || filter.test(t)) out.add(t);
+                return filter == null || filter.test((T) t);
             } catch (RuntimeException | LinkageError e) {
-                // a mod's filter that cannot handle this entity
+                return false; // a mod's filter that cannot handle this entity
             }
-        }
-        return out;
+        });
+        return (List<T>) out;
     }
 
     /** The nearest of {@link #within} to {@code to}, or null. */

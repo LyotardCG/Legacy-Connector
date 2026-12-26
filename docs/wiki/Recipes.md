@@ -10,6 +10,10 @@ they are changed like any mod's recipes:
   `ic2:shaped/macerator` or `legacytest:shaped/minecraft/diamond`. 1.12.2 recipes keep their registry name
   (`<mod>:<name>_code`); 1.12.2 smelting is `legacyconnector:smelting_1122/<output item>`. A file at the same path in a world
   data pack replaces the recipe; `{"neoforge:conditions":[{"type":"neoforge:false"}]}` removes it.
+- **1.12.2 ingredients:** ore names become tags, a list of ore names, items and stacks with NBT keeps every part (a plain list, or
+  `neoforge:compound` when a part has NBT), and an ingredient class of the mod's own is asked itself (`legacyconnector:legacy_ingredient`, which
+  names the legacy recipe and slot; its `stacks` are only what recipe viewers show). A stack with
+  NBT (`minecraft:item_nbt`) is asked the same way: item, metadata and exactly that tag.
 - **KubeJS:** `event.remove({id: 'ic2:shaped/macerator'})`, `event.remove({mod: 'ic2'})`, `event.replaceInput(...)` and so on
   work as for modern mods.
 - **MineTweaker 3 (1.7.10):** the legacy jar loads and runs its `scripts/*.zs` against the legacy recipe lists;
@@ -17,6 +21,12 @@ they are changed like any mod's recipes:
   the server starts (after data packs loaded), so the data packs are reloaded once when a script changed the recipes;
   `/minetweaker reload` is picked up the same way within a few seconds. For 1.12.2, recipes removed from the legacy recipe
   registry or smelting list are left out the same way (CraftTweaker 1.12 itself is not tested yet).
+- **Vanilla crafting recipes a 1.12.2 mod replaces or removes:** when `RegistryEvent.Register<IRecipe>` runs, the recipe registry holds the
+  game's recipes under their 1.12.2 names, and the recipe files of all mods are loaded already, as in Forge for 1.12.2. A recipe registered
+  under a `minecraft:` name takes the place of the game's (a data pack addresses it at the modern recipe's id), and a removed one is disabled
+  as described below. Mods that look for the game's recipes standing in the way of theirs therefore find them (`GameRecipes1122`; names in
+  `game-recipes.tsv`). The firework entry stands for the three firework recipes of today; banner
+  patterns are in it too, but the crafting table no longer makes them (the loom does).
 - **Vanilla crafting recipes a legacy mod removes (1.7.10 and older):** `CraftingManager.getRecipeList()` holds the vanilla crafting
   recipes as views. A mod that removes one (TConstruct 1.6.4 takes out the sticky piston recipe and adds its own) takes it out of the
   game: the generated pack overrides that recipe's file with `{"neoforge:conditions":[{"type":"neoforge:false"}]}`, and a removal
@@ -67,6 +77,31 @@ the generated pack that asks for one of them by item takes the tag, so any of th
   `BlockLeaves`, `BlockLog`, `BlockBush`, `ItemFood`, `ItemSeeds`/`IPlantable`); modern items from their modern classes. Code:
   `core/recipe/SameThings`. The groups are logged at start-up ("Same thing from different mods, ...").
 - Switch: `oreDictionary.sameThings` (off by default; not tested in a game client) in [Configuration](Configuration.md).
+
+## Two recipes with the same grid
+
+A mod for 1.7.10 may add what Minecraft added later (four prismarine shards make its own prismarine), or two mods of different versions use one grid for different things. The game
+takes the first recipe that matches, in the order of a hash map, so one of the two items could not be crafted, and which one was chance. After each data pack load the layer
+(`core/recipe/SameGridRecipes`, `EqualGrids`) compares every shaped and shapeless crafting recipe of a legacy mod with all others and fixes the order:
+
+1. vanilla's recipes for items 1.7.10 had, which stood in front of the mods' in its recipe list, and every recipe with an ingredient 1.7.10 did not have (a mod's "any planks" recipe must not
+   take the slab of a newer wood)
+2. mods of 1.7.10 and older, in the order of the old recipe list with shaped recipes first (Forge's `RecipeSorter`)
+3. vanilla's recipes for items 1.12.2 had, then mods of 1.8.9 to 1.12.2 in the order they registered
+4. everything else (newer vanilla recipes, modern mods)
+
+An addon can put legacy recipes behind all of vanilla's with `LegacyRecipes.vanillaFirst`; between two old mods, and between an old and a modern mod, the order stays as above.
+
+The recipe that goes second loses nothing when it also takes other ingredients or its item has another recipe. Otherwise the layer adds an exchange, `legacyconnector:same_grid/<mod>/<item>`:
+the item the grid makes becomes the other one, in the ratio of the two recipes. There is no exchange when its own grid is taken, or when other crafting recipes would turn it into items from
+nothing. Two mods of one version that already clashed in the old game keep their old order without an exchange. Each pair is one line in the log ("Same crafting grid: ..."); a line with
+"NO recipe" names an item that cannot be crafted.
+
+- Which of today's items the old versions had: `legacyconnector/old-items.tsv`, written by `tools/gen_old_items.py`.
+- Not compared: recipes whose matching is a mod's own code, special recipes, and machines. The check against items from nothing looks at crafting recipes only.
+- Forge's sorter also put a mod's recipe classes in an order the mod could register; the layer does not.
+- Crafting tables of legacy mods that ask `CraftingManager` follow the same order.
+- Switch: `recipes.sameGrid` (on) in [Configuration](Configuration.md).
 
 ## Legacy ZenScript through KubeJS
 

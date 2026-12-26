@@ -10,19 +10,23 @@ import net.minecraft.core.particles.SimpleParticleType;
 /**
  * Stand-ins for 1.20.1's {@code SpellParticle.MobProvider} and {@code SpellParticle.AmbientMobProvider}, which 1.21.1 dropped (the mob effect
  * particle takes its colour from a {@code ColorParticleOption} now). As in 1.20.1, a simple particle type's speed arguments are the particle's
- * red, green and blue; the ambient one is drawn at alpha 0.15. A mod registering its own particle type with one of them got nothing but a
+ * red, green and blue; the ambient one starts at alpha 0.15. A mod registering its own particle type with one of them got nothing but a
  * missing class before.
  */
 public class LegacySpellParticle extends SpellParticle {
     LegacySpellParticle(ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, SpriteSet sprites) {
         super(level, x, y, z, xSpeed, ySpeed, zSpeed, sprites);
+        // 1.20.1 faded every swirl towards alpha 1; 1.21.1 fades towards the alpha set last (0 when the player looked through a spyglass at first)
+        float first = alpha;
+        setAlpha(1.0F);
+        alpha = first;
     }
 
     /** The particle a 1.20.1 mob provider made: speeds as colour, and alpha when the provider set one. */
     static Particle colored(ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, SpriteSet sprites, float alpha) {
         LegacySpellParticle particle = new LegacySpellParticle(level, x, y, z, xSpeed, ySpeed, zSpeed, sprites);
         particle.setColor((float) xSpeed, (float) ySpeed, (float) zSpeed);
-        if (alpha < 1.0F) particle.setAlpha(alpha);
+        if (alpha < 1.0F) particle.alpha = alpha; // where it starts
         return particle;
     }
 
@@ -51,6 +55,20 @@ public class LegacySpellParticle extends SpellParticle {
         @Override
         public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
             return colored(level, x, y, z, xSpeed, ySpeed, zSpeed, sprite, 0.15F);
+        }
+    }
+
+    /** {@code AmbientMobProvider} of 1.14.4 to 1.16.5, whose particle did not fade: it stays at alpha 0.15. */
+    public static class AmbientMobProvider1165 extends AmbientMobProvider {
+        public AmbientMobProvider1165(SpriteSet sprites) {
+            super(sprites);
+        }
+
+        @Override
+        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
+            Particle particle = super.createParticle(type, level, x, y, z, xSpeed, ySpeed, zSpeed);
+            ((LegacySpellParticle) particle).setAlpha(0.15F); // in 1.21.1 also what the tick fades towards
+            return particle;
         }
     }
 }

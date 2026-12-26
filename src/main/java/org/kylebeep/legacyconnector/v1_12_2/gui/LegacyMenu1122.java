@@ -43,11 +43,7 @@ public class LegacyMenu1122 extends AbstractContainerMenu {
     /** True if a class below the shim overrides the named method. */
     public static boolean overrides(Object obj, String name, Class<?>... params) {
         for (Class<?> c = obj.getClass(); c != null && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
-            try {
-                c.getDeclaredMethod(name, params);
-                return true;
-            } catch (NoSuchMethodException ignored) {
-            }
+            if (org.kylebeep.legacyconnector.util.OwnMethods.declares(c, name, params)) return true;
         }
         return false;
     }

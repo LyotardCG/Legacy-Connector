@@ -62,6 +62,41 @@ public final class ModernAccess1122 {
         }
     }
 
+    private static final java.lang.reflect.Method SET_SHARED_FLAG = method(net.minecraft.world.entity.Entity.class, "setSharedFlag", int.class, boolean.class);
+
+    /** One of the synced flags every entity has. */
+    public static void setSharedFlag(net.minecraft.world.entity.Entity e, int flag, boolean value) {
+        try {
+            if (SET_SHARED_FLAG != null && e != null) SET_SHARED_FLAG.invoke(e, flag, value);
+        } catch (ReflectiveOperationException ex) {
+            // the flag stays
+        }
+    }
+
+    private static final java.lang.reflect.Method SET_LIVING_FLAG = method(LivingEntity.class, "setLivingEntityFlag", int.class, boolean.class);
+
+    /** The synced flag for "is using an item", without starting or stopping a use. */
+    public static void setUsingItemFlag(LivingEntity e, boolean using) {
+        try {
+            if (SET_LIVING_FLAG != null) SET_LIVING_FLAG.invoke(e, 1, using);
+        } catch (ReflectiveOperationException ex) {
+            // the flag stays
+        }
+    }
+
+    private static final Field STRAFE_TARGET = find(net.minecraft.world.entity.boss.enderdragon.phases.DragonStrafePlayerPhase.class, "attackTarget");
+
+    /** Whom the dragon follows in its strafing phase, null outside of it. */
+    public static LivingEntity dragonTarget(net.minecraft.world.entity.boss.enderdragon.EnderDragon dragon) {
+        try {
+            var phase = dragon.getPhaseManager().getCurrentPhase();
+            return STRAFE_TARGET != null && phase instanceof net.minecraft.world.entity.boss.enderdragon.phases.DragonStrafePlayerPhase
+                    ? (LivingEntity) STRAFE_TARGET.get(phase) : null;
+        } catch (IllegalAccessException ex) {
+            return null;
+        }
+    }
+
     private static final Field DEAD = find(LivingEntity.class, "dead");
     private static final Field ANIM_STEP = find(LivingEntity.class, "animStep");
     private static final Field ANIM_STEP_O = find(LivingEntity.class, "animStepO");
@@ -129,6 +164,36 @@ public final class ModernAccess1122 {
         setInt(NO_JUMP_DELAY, e, v);
     }
 
+    private static final Field LERP_STEPS = find(LivingEntity.class, "lerpSteps");
+    private static final Field[] LERP = {find(LivingEntity.class, "lerpX"), find(LivingEntity.class, "lerpY"), find(LivingEntity.class, "lerpZ"),
+            find(LivingEntity.class, "lerpYRot"), find(LivingEntity.class, "lerpXRot")};
+
+    /** LivingEntity.lerpSteps (1.12 newPosRotationIncrements: ticks left until the entity is where the server said). */
+    public static int lerpSteps(LivingEntity e) {
+        return getInt(LERP_STEPS, e);
+    }
+
+    public static void setLerpSteps(LivingEntity e, int v) {
+        setInt(LERP_STEPS, e, v);
+    }
+
+    /** What the entity moves to: 0-2 the position, 3 the yaw, 4 the pitch (LivingEntity.lerpX ... lerpXRot; 1.12 interpTargetX ... interpTargetPitch). */
+    public static double lerpTarget(LivingEntity e, int part) {
+        try {
+            return LERP[part] == null ? 0.0D : LERP[part].getDouble(e);
+        } catch (IllegalAccessException ex) {
+            return 0.0D;
+        }
+    }
+
+    public static void setLerpTarget(LivingEntity e, int part, double v) {
+        try {
+            if (LERP[part] != null) LERP[part].setDouble(e, v);
+        } catch (IllegalAccessException ex) {
+            // keeps the modern value
+        }
+    }
+
     private static final Field LAST_HURT = find(LivingEntity.class, "lastHurt");
 
     /** LivingEntity.lastHurt: the damage of the last hit (the invulnerability window compares the next hit against it; legacy EntityLivingBase.lastDamage). */
@@ -149,7 +214,7 @@ public final class ModernAccess1122 {
         setBoolean(DEAD, e, v);
     }
 
-    /** LivingEntity.animStep / animStepO (1.12 onGroundSpeedFactor / prevOnGroundSpeedFactor). */
+    /** LivingEntity.animStep / animStepO (1.12 movedDistance / prevMovedDistance). */
     public static float animStep(LivingEntity e, boolean previous) {
         return getFloat(previous ? ANIM_STEP_O : ANIM_STEP, e);
     }

@@ -262,10 +262,46 @@ public class TextureUtil {
         }
     }
 
-    /** Resets the filter state a mod changed with {@link #func_152777_a}; nothing to restore here. */
+    private static int field_147958_e = -1;
+    private static int field_147956_f = -1;
+    /** The texture {@link #func_152777_a} changed, and the filters legacy code had given it before (null: none). */
+    private static net.minecraft.client.renderer.texture.AbstractTexture mcc$filtered;
+    private static int[] mcc$filtersBefore;
+
+    /** Gives the bound texture back the filters it had before {@link #func_152777_a}. */
     public static void func_147945_b() {
+        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread() || field_147958_e < 0 || field_147956_f < 0) return;
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MIN_FILTER, field_147958_e);
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MAG_FILTER, field_147956_f);
+        if (org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.bindCurrentTextureToGl() == mcc$filtered) {
+            org.kylebeep.legacyconnector.v1_7_10.client.LegacyTextureFilters.restore(mcc$filtered, mcc$filtersBefore);
+        }
+        field_147958_e = field_147956_f = -1;
+        mcc$filtered = null;
+        mcc$filtersBefore = null;
     }
 
+    /**
+     * Sets the bound texture's filters and remembers the ones it had. The game's own atlases keep theirs: every draw of the game sets them, and a mod
+     * that never gives them back (1.7.10 set the atlas anew each frame) would leave the whole world without its mipmaps. The anisotropy is left out,
+     * a setting the game no longer has.
+     */
     public static void func_152777_a(boolean blur, boolean mipmap, float anisotropy) {
+        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return;
+        var texture = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.bindCurrentTextureToGl();
+        if (texture == null || texture instanceof net.minecraft.client.renderer.texture.TextureAtlas) return;
+        field_147958_e = GL11C.glGetTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MIN_FILTER);
+        field_147956_f = GL11C.glGetTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MAG_FILTER);
+        mcc$filtered = texture;
+        mcc$filtersBefore = org.kylebeep.legacyconnector.v1_7_10.client.LegacyTextureFilters.of(texture);
+        int[] filters = mcc$filters(blur, mipmap);
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MIN_FILTER, filters[0]);
+        legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MAG_FILTER, filters[1]);
+    }
+
+    /** The minifying and the magnifying filter. */
+    static int[] mcc$filters(boolean blur, boolean mipmap) {
+        return blur ? new int[] {mipmap ? GL11C.GL_LINEAR_MIPMAP_LINEAR : GL11C.GL_LINEAR, GL11C.GL_LINEAR}
+                : new int[] {mipmap ? GL11C.GL_NEAREST_MIPMAP_LINEAR : GL11C.GL_NEAREST, GL11C.GL_NEAREST};
     }
 }

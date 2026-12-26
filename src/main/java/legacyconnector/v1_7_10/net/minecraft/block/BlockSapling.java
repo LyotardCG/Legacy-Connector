@@ -24,6 +24,25 @@ public class BlockSapling extends legacyconnector.v1_7_10.net.minecraft.block.Bl
         setCreativeTab(legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs.tabDecorations);
     }
 
+    /** One set for every sapling, as in 1.7.10: a subclass that registers none shows the icons registered last. */
+    private static final legacyconnector.v1_7_10.net.minecraft.util.IIcon[] mcc$icons = new legacyconnector.v1_7_10.net.minecraft.util.IIcon[field_149882_a.length];
+
+    @Override
+    public legacyconnector.v1_7_10.net.minecraft.util.IIcon getIcon(int side, int meta) {
+        if (mcc$vanilla != null || blockIndexInTexture >= 0) return super.getIcon(side, meta);
+        int type = Math.max(0, Math.min(meta & 7, 5));
+        return mcc$icons[type] != null ? mcc$icons[type] : mcc$vanillaIcon("sapling_" + field_149882_a[type]);
+    }
+
+    @Override
+    public void registerBlockIcons(legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.IIconRegister register) {
+        if (mcc$vanilla != null) {
+            super.registerBlockIcons(register);
+            return;
+        }
+        for (int i = 0; i < mcc$icons.length; i++) mcc$icons[i] = register.registerIcon(getTextureName() + "_" + field_149882_a[i]);
+    }
+
     @Override
     public void updateTick(World world, int x, int y, int z, Random random) {
         if (mcc$vanilla != null) {

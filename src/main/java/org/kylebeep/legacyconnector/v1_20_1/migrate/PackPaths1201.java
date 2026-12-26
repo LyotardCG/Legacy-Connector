@@ -14,6 +14,7 @@ import net.minecraft.server.packs.resources.IoSupplier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceProvider;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * A {@code PackResources} written for 1.20.1 serves data under the 1.20.1 directory names ({@code recipes}, {@code tags/items}, {@code loot_tables} ...);
@@ -300,8 +301,8 @@ public final class PackPaths1201 {
         try {
             List<?> out = (List<?>) h.invoke("data/" + location.getNamespace() + "/" + toLegacy(location.getPath()), bytes);
             for (Object o : out) {
-                java.lang.reflect.Method path = o.getClass().getMethod("path");
-                if (modern.equals(path.invoke(o))) return (byte[]) o.getClass().getMethod("data").invoke(o);
+                java.lang.reflect.Method path = Declared.publicMethod(o.getClass(), "path");
+                if (modern.equals(path.invoke(o))) return (byte[]) Declared.publicMethod(o.getClass(), "data").invoke(o);
             }
         } catch (Throwable notConverted) {
             // served as the mod wrote it
@@ -328,5 +329,10 @@ public final class PackPaths1201 {
             }
         }
         return convert;
+    }
+
+    /** {@code FilePackResources.SPLITTER}: the path splitter of the 1.20.1 class (a private constant that 1.21.1 no longer has). */
+    public static com.google.common.base.Splitter filePackSplitter() {
+        return com.google.common.base.Splitter.on('/').omitEmptyStrings().limit(3);
     }
 }

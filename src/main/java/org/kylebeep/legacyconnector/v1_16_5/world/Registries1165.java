@@ -29,6 +29,7 @@ public final class Registries1165 {
 
     public static void register(IEventBus modBus) {
         modBus.addListener((NewRegistryEvent e) -> e.register(WORLD_TYPES));
+        TreeGround1165.register(modBus);
         // dimension types and dimensions 1.16 mods add in code, written as data (a mod's mixins of the 1.16 methods run there)
         ModDimensions1165.install();
     }

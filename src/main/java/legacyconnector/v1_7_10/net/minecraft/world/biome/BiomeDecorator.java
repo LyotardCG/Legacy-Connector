@@ -69,6 +69,7 @@ public class BiomeDecorator {
     /** {@code count} veins at heights spread evenly between the bounds. */
     protected void genStandardOre1(int count, legacyconnector.v1_7_10.net.minecraft.world.gen.feature.WorldGenerator gen, int minY, int maxY) {
         if (maxY <= minY) return;
+        count = mcc$left(gen, count);
         for (int i = 0; i < count; i++) {
             int x = chunk_X + randomGenerator.nextInt(16);
             int y = randomGenerator.nextInt(maxY - minY) + minY;
@@ -80,6 +81,7 @@ public class BiomeDecorator {
     /** {@code count} veins at heights clustered around {@code center} (a triangle of width 2 * spread). */
     protected void genStandardOre2(int count, legacyconnector.v1_7_10.net.minecraft.world.gen.feature.WorldGenerator gen, int center, int spread) {
         if (spread <= 0) return;
+        count = mcc$left(gen, count);
         for (int i = 0; i < count; i++) {
             int x = chunk_X + randomGenerator.nextInt(16);
             int y = randomGenerator.nextInt(spread) + randomGenerator.nextInt(spread) + (center - spread);
@@ -90,24 +92,82 @@ public class BiomeDecorator {
 
     /**
      * Vanilla's ore pass (dirt, gravel, coal, iron, gold, redstone, diamond and lapis veins), each gated by Forge's ore event. The
-     * modern overworld has its own ores; mods call this from their dimensions' decorators.
+     * modern overworld has its own ores; mods call this from their dimensions' decorators. A mod's overworld biome keeps those modern ores (each
+     * asks the ore event by itself), so its decorator leaves the same veins out here and makes only the ones the mod put in their place.
      */
     protected void generateOres() {
         var bus = legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.ORE_GEN_BUS;
         bus.post(new legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.Pre(currentWorld, randomGenerator, chunk_X, chunk_Z));
-        if (ore(dirtGen, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.GenerateMinable.EventType.DIRT)) genStandardOre1(20, dirtGen, 0, 256);
-        if (ore(gravelGen, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.GenerateMinable.EventType.GRAVEL)) genStandardOre1(10, gravelGen, 0, 256);
-        if (ore(coalGen, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.GenerateMinable.EventType.COAL)) genStandardOre1(20, coalGen, 0, 128);
-        if (ore(ironGen, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.GenerateMinable.EventType.IRON)) genStandardOre1(20, ironGen, 0, 64);
-        if (ore(goldGen, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.GenerateMinable.EventType.GOLD)) genStandardOre1(2, goldGen, 0, 32);
-        if (ore(redstoneGen, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.GenerateMinable.EventType.REDSTONE)) genStandardOre1(8, redstoneGen, 0, 16);
-        if (ore(diamondGen, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.GenerateMinable.EventType.DIAMOND)) genStandardOre1(1, diamondGen, 0, 16);
-        if (ore(lapisGen, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.GenerateMinable.EventType.LAPIS)) genStandardOre2(1, lapisGen, 16, 16);
+        if (ore(dirtGen, legacyconnector.v1_7_10.net.minecraft.init.Blocks.dirt, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.GenerateMinable.EventType.DIRT)) genStandardOre1(20, dirtGen, 0, 256);
+        if (ore(gravelGen, legacyconnector.v1_7_10.net.minecraft.init.Blocks.gravel, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.GenerateMinable.EventType.GRAVEL)) genStandardOre1(10, gravelGen, 0, 256);
+        if (ore(coalGen, legacyconnector.v1_7_10.net.minecraft.init.Blocks.coal_ore, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.GenerateMinable.EventType.COAL)) genStandardOre1(20, coalGen, 0, 128);
+        if (ore(ironGen, legacyconnector.v1_7_10.net.minecraft.init.Blocks.iron_ore, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.GenerateMinable.EventType.IRON)) genStandardOre1(20, ironGen, 0, 64);
+        if (ore(goldGen, legacyconnector.v1_7_10.net.minecraft.init.Blocks.gold_ore, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.GenerateMinable.EventType.GOLD)) genStandardOre1(2, goldGen, 0, 32);
+        if (ore(redstoneGen, legacyconnector.v1_7_10.net.minecraft.init.Blocks.redstone_ore, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.GenerateMinable.EventType.REDSTONE)) genStandardOre1(8, redstoneGen, 0, 16);
+        if (ore(diamondGen, legacyconnector.v1_7_10.net.minecraft.init.Blocks.diamond_ore, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.GenerateMinable.EventType.DIAMOND)) genStandardOre1(1, diamondGen, 0, 16);
+        if (ore(lapisGen, legacyconnector.v1_7_10.net.minecraft.init.Blocks.lapis_ore, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.GenerateMinable.EventType.LAPIS)) genStandardOre2(1, lapisGen, 16, 16);
         bus.post(new legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.Post(currentWorld, randomGenerator, chunk_X, chunk_Z));
     }
 
-    private boolean ore(legacyconnector.v1_7_10.net.minecraft.world.gen.feature.WorldGenerator gen,
+    /** What {@link #generateOres} makes, in the order of {@link #mcc$gamesOwn}. */
+    private static final int[] MCC$COUNTS = {20, 10, 20, 20, 2, 8, 1, 1};
+    /** What is left of those in the chunk being decorated: the modern ores make them. */
+    private int[] mcc$games = MCC$COUNTS.clone();
+    private int mcc$gamesX, mcc$gamesZ;
+
+    /**
+     * How many of {@code count} veins are left to make. A mod's overworld biome keeps the modern ores, which stand for 1.7.10's own numbers (those of
+     * {@link #generateOres}): of a vein the game makes too only what the mod wants beyond those, over all its calls for the chunk (the game's pass, then
+     * five veins more, makes five), also when it has a copy of the ore pass.
+     */
+    private int mcc$left(legacyconnector.v1_7_10.net.minecraft.world.gen.feature.WorldGenerator gen, int count) {
+        int kind = mcc$gamesOwn(gen);
+        if (kind < 0) return count;
+        if (mcc$gamesX != chunk_X || mcc$gamesZ != chunk_Z) {
+            mcc$games = MCC$COUNTS.clone();
+            mcc$gamesX = chunk_X;
+            mcc$gamesZ = chunk_Z;
+        }
+        int used = Math.min(mcc$games[kind], Math.max(0, count));
+        mcc$games[kind] -= used;
+        return count - used;
+    }
+
+    /** Whether the modern ores stand for this decorator's: not once the game's own pass, which they are, has been asked for in the chunk. */
+    private static boolean mcc$modernOres() {
+        var vanilla = org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeFeature.vanillaPass();
+        return org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeFeature.running() && (vanilla == null || !vanilla.made);
+    }
+
+    /**
+     * A mod's biome in the place of a vanilla one first has the game's biome it was built around decorate the chunk, then
+     * itself. The modern biome makes what that first pass made, so of it only the events go out. True when this was that pass.
+     */
+    private boolean mcc$gamesPass(World world, Random rand, BiomeGenBase biome, int cx, int cz) {
+        var vanilla = org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeFeature.vanillaPass();
+        if (vanilla == null || vanilla.made || biome == null || biome.mcc$owner != null || biome.theBiomeDecorator != this) return false;
+        vanilla.made = true;
+        org.kylebeep.legacyconnector.v1_7_10.bridge.TerrainEvents1710.decoration(world, rand, cx, cz, !(this instanceof BiomeEndDecorator));
+        return true;
+    }
+
+    /** Which of the game's veins this is, made by the modern ores of the mod's overworld biome being decorated; -1 for a mod's own and in another dimension. */
+    private static int mcc$gamesOwn(legacyconnector.v1_7_10.net.minecraft.world.gen.feature.WorldGenerator gen) {
+        if (!mcc$modernOres()
+                || !(gen instanceof legacyconnector.v1_7_10.net.minecraft.world.gen.feature.WorldGenMinable vein)) return -1;
+        legacyconnector.v1_7_10.net.minecraft.block.Block[] own = {legacyconnector.v1_7_10.net.minecraft.init.Blocks.dirt, legacyconnector.v1_7_10.net.minecraft.init.Blocks.gravel, legacyconnector.v1_7_10.net.minecraft.init.Blocks.coal_ore, legacyconnector.v1_7_10.net.minecraft.init.Blocks.iron_ore,
+                legacyconnector.v1_7_10.net.minecraft.init.Blocks.gold_ore, legacyconnector.v1_7_10.net.minecraft.init.Blocks.redstone_ore, legacyconnector.v1_7_10.net.minecraft.init.Blocks.diamond_ore, legacyconnector.v1_7_10.net.minecraft.init.Blocks.lapis_ore};
+        for (int i = 0; i < own.length; i++) if (vein.mcc$inStone(own[i])) return i;
+        return -1;
+    }
+
+    private boolean ore(legacyconnector.v1_7_10.net.minecraft.world.gen.feature.WorldGenerator gen, legacyconnector.v1_7_10.net.minecraft.block.Block vanilla,
             legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.GenerateMinable.EventType type) {
+        if (mcc$modernOres()
+                && gen instanceof legacyconnector.v1_7_10.net.minecraft.world.gen.feature.WorldGenMinable vein && vein.mcc$inStone(vanilla)) {
+            mcc$left(gen, Integer.MAX_VALUE); // the modern ores make them, and ask the event themselves
+            return false;
+        }
         return gen != null && legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.TerrainGen.generateOre(currentWorld, randomGenerator, gen, chunk_X, chunk_Z, type);
     }
 
@@ -118,10 +178,14 @@ public class BiomeDecorator {
      */
     public synchronized void decorateChunk(World world, Random random, BiomeGenBase biome, int chunkX, int chunkZ) {
         if (currentWorld != null) throw new RuntimeException("Already decorating!!");
+        if (mcc$gamesPass(world, random, biome, chunkX, chunkZ)) return;
         this.currentWorld = world;
         this.randomGenerator = random;
         this.chunk_X = chunkX;
         this.chunk_Z = chunkZ;
+        mcc$games = MCC$COUNTS.clone();
+        mcc$gamesX = chunkX;
+        mcc$gamesZ = chunkZ;
         try {
             if (OVERRIDES_DECORATE.get(getClass())) {
                 mcc$current = biome;
@@ -143,12 +207,7 @@ public class BiomeDecorator {
         @Override
         protected Boolean computeValue(Class<?> type) {
             for (Class<?> c = type; c != null && c != BiomeDecorator.class; c = c.getSuperclass()) {
-                try {
-                    c.getDeclaredMethod("decorate");
-                    return true;
-                } catch (NoSuchMethodException e) {
-                    // keep looking up the hierarchy
-                }
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declares(c, "decorate")) return true;
             }
             return false;
         }
@@ -175,7 +234,9 @@ public class BiomeDecorator {
         // vanilla's ore pass came next; the modern biome makes the ores, but mods generate theirs from its events (Fisk's ores)
         // A mod dimension's generator never runs the modern biome's own features (ores, sand and clay discs, flowers, springs...): the
         // legacy decorator makes them as 1.7.10 did. The vanilla dimensions and the overworld presets still get them from the modern biome.
-        boolean own = ownsDecoration(world);
+        // The same goes for a biome in a vanilla one's place whose first pass was the game's (mcc$gamesPass): this second one is all its own.
+        var vanilla = org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeFeature.vanillaPass();
+        boolean own = ownsDecoration(world) || vanilla != null && vanilla.made;
         if (own) {
             generateOres();
             sandAndClay(world, rand, cx, cz);
@@ -184,6 +245,8 @@ public class BiomeDecorator {
             ores.post(new legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.Pre(world, rand, cx, cz));
             ores.post(new legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.OreGenEvent.Post(world, rand, cx, cz));
         }
+        // the modern biome makes these; mods generate theirs from the events (Botania's flowers on FLOWERS)
+        if (!own) decorations(world, rand, cx, cz, "SAND", "CLAY", "SAND_PASS2");
         int trees = treesPerChunk;
         if (rand.nextInt(10) == 0) trees++;
         if (trees > 0 && legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.TerrainGen.decorate(world, rand, cx, cz,
@@ -202,6 +265,7 @@ public class BiomeDecorator {
                 }
             }
         }
+        if (!own) decorations(world, rand, cx, cz, "BIG_SHROOM", "FLOWERS");
         if (grassPerChunk > 0 && legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.TerrainGen.decorate(world, rand, cx, cz,
                 legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.DecorateBiomeEvent.Decorate.EventType.GRASS)) {
             for (int i = 0; i < grassPerChunk; i++) {
@@ -215,6 +279,7 @@ public class BiomeDecorator {
             }
         }
         if (own) smallFeatures(world, rand, cx, cz, biome);
+        else decorations(world, rand, cx, cz, "DEAD_BUSH", "LILYPAD", "SHROOM", "REED", "PUMPKIN", "CACTUS", "LAKE");
         bus.post(new legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.DecorateBiomeEvent.Post(world, rand, cx, cz));
     }
 
@@ -228,6 +293,10 @@ public class BiomeDecorator {
         } catch (RuntimeException | LinkageError e) {
             return false;
         }
+    }
+
+    private void decorations(World w, Random r, int cx, int cz, String... types) {
+        for (String type : types) decorates(w, r, cx, cz, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.DecorateBiomeEvent.Decorate.EventType.valueOf(type));
     }
 
     private boolean decorates(World w, Random r, int cx, int cz, legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.DecorateBiomeEvent.Decorate.EventType t) {

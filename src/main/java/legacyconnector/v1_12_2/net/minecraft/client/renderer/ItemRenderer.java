@@ -24,6 +24,32 @@ public class ItemRenderer {
         return instance;
     }
 
+    /** Phantom: the item renderer the held items are drawn with (redirected to {@link #mcc$get$itemRenderer}). */
+    @Deprecated
+    public RenderItem itemRenderer;
+
+    public static RenderItem mcc$get$itemRenderer(ItemRenderer r) {
+        return (r.mc == null ? Minecraft.getMinecraft() : r.mc).getRenderItem();
+    }
+
+    /** The game has one item renderer. */
+    public static void mcc$set$itemRenderer(ItemRenderer r, RenderItem value) {
+    }
+
+    /** Draws what covers the view: the block the player's head is in, water, fire (the game's own, so its events are posted too). */
+    public void renderOverlays(float partialTicks) {
+        var game = net.minecraft.client.Minecraft.getInstance();
+        var pose = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.pose();
+        if (game.player == null || !com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return;
+        GlStateManager.disableAlpha();
+        try {
+            net.minecraft.client.renderer.ScreenEffectRenderer.renderScreenEffect(game, pose == null ? new com.mojang.blaze3d.vertex.PoseStack() : pose);
+        } catch (RuntimeException e) {
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing the view's overlays", e);
+        }
+        GlStateManager.enableAlpha();
+    }
+
     public void renderItem(EntityLivingBase entityIn, ItemStack heldStack, ItemCameraTransforms.TransformType transform) {
         renderItemSide(entityIn, heldStack, transform, false);
     }
@@ -52,8 +78,23 @@ public class ItemRenderer {
         if (hand != null) net.minecraft.client.Minecraft.getInstance().gameRenderer.itemInHandRenderer.itemUsed(hand.mcc$modern());
     }
 
-    /** The modern hand renderer ticks itself. */
+    /** Empty: the modern hand renderer ticks itself, and a mod that calls this as well does not speed the hand up. */
     public void updateEquippedItem() {
+    }
+
+    /**
+     * Phantom: the hotbar slot whose item the first-person hand shows, -1 before the first one ({@link #mcc$get$equippedItemSlot}). Forge moved
+     * it into its hooks after 1.8, and NeoForge keeps it there.
+     */
+    @Deprecated
+    public int equippedItemSlot;
+
+    public static int mcc$get$equippedItemSlot(ItemRenderer r) {
+        return org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.getInt(net.minecraftforge.client.ClientHooks.class, null, "slotMainHand");
+    }
+
+    public static void mcc$set$equippedItemSlot(ItemRenderer r, int value) {
+        org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.set(net.minecraftforge.client.ClientHooks.class, null, "slotMainHand", value);
     }
 
     /** Phantom: the stack the first-person hand shows in the main hand (the modern hand renderer's). */

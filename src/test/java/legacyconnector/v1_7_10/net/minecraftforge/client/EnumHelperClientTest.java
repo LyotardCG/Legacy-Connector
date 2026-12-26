@@ -3,6 +3,7 @@ package legacyconnector.v1_7_10.net.minecraftforge.client;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -23,7 +24,7 @@ class EnumHelperClientTest {
         assertEquals(77, type.getID());
         assertEquals("ecttype", type.getName());
         assertSame(type, WorldSettings.GameType.getByID(77));
-        assertSame(type, EnumHelperClient.addGameType("ECT_GAME_TYPE", 77, "ecttype"));
+        assertNotSame(type, EnumHelperClient.addGameType("ECT_GAME_TYPE", 77, "ecttype")); // Forge appends one per call
     }
 
     @Test

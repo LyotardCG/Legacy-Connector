@@ -43,7 +43,7 @@ public final class ModDimensions1182 {
     }
 
     /** The game's own dimension types (overworld, its caves variant, nether, end), as 1.21.1 bootstraps them. */
-    static MappedRegistry<DimensionType> gamesTypes() {
+    public static MappedRegistry<DimensionType> gamesTypes() {
         MappedRegistry<DimensionType> out = new MappedRegistry<>(Registries.DIMENSION_TYPE, Lifecycle.stable());
         net.minecraft.data.worldgen.DimensionTypes.bootstrap(new BootstrapContext<>() {
             @Override

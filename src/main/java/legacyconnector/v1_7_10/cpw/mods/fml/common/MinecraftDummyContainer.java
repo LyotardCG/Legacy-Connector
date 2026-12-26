@@ -24,4 +24,11 @@ public class MinecraftDummyContainer extends DummyModContainer {
     public VersionRange getStaticVersionRange() {
         return staticRange;
     }
+
+    private static final java.util.Map<String, MinecraftDummyContainer> MCC$OF = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Minecraft as a mod of an older version, hosted on this shim, was given it (the loader puts the mod's version at the call); the same object each time. */
+    public static MinecraftDummyContainer mcc$of(String version) {
+        return MCC$OF.computeIfAbsent(version, MinecraftDummyContainer::new);
+    }
 }

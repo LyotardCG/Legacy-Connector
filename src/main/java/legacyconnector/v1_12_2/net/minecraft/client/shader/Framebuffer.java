@@ -142,6 +142,19 @@ public class Framebuffer {
 
     private volatile boolean mcc$stencilPending;
 
+    /** Phantom: {@link #isStencilEnabled}. */
+    @Deprecated
+    public boolean stencilEnabled;
+
+    public static boolean mcc$get$stencilEnabled(Framebuffer f) {
+        return f.isStencilEnabled();
+    }
+
+    /** Switching it on adds the stencil at once (1.12.2 did with the next createFramebuffer); a target's stencil is never taken away again. */
+    public static void mcc$set$stencilEnabled(Framebuffer f, boolean value) {
+        if (value) f.enableStencil();
+    }
+
     public boolean isStencilEnabled() {
         return mcc$target != null && (mcc$target.isStencilEnabled() || mcc$stencilPending);
     }

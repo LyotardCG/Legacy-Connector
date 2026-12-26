@@ -38,6 +38,30 @@ public class SoundType {
         this.fallSound = fallSound;
     }
 
+    /** Phantom, 1.8: the name in {@code dig.<name>} and {@code step.<name>}; redirected to {@link #mcc$get$soundName}. */
+    @Deprecated
+    public String soundName;
+    private String mcc$name18;
+
+    public static String mcc$get$soundName(SoundType t) {
+        if (t.mcc$name18 != null) return t.mcc$name18;
+        // the vanilla constants of 1.8 (metal and glass were "stone" too; a sound type of 1.9's shape had no name)
+        if (t == STONE || t == METAL || t == GLASS) return "stone";
+        if (t == WOOD) return "wood";
+        if (t == GROUND) return "gravel";
+        if (t == PLANT) return "grass";
+        if (t == CLOTH) return "cloth";
+        if (t == SAND) return "sand";
+        if (t == SNOW) return "snow";
+        if (t == LADDER) return "ladder";
+        if (t == ANVIL) return "anvil";
+        return t == SLIME ? "slime" : null;
+    }
+
+    public static void mcc$set$soundName(SoundType t, String name) {
+        t.mcc$name18 = name;
+    }
+
     private static SoundType vanilla(String name, float volume, float pitch, SoundEvent b, SoundEvent s, SoundEvent p, SoundEvent h, SoundEvent f) {
         SoundType t = new SoundType(volume, pitch, b, s, p, h, f);
         t.mcc$modern = switch (name) {
@@ -67,9 +91,9 @@ public class SoundType {
         if (mcc$modern != null) return mcc$modern;
         var converted = mcc$converted;
         if (converted == null) {
-            converted = new net.minecraftforge.common.util.ForgeSoundType(volume, pitch, () -> mcc$event(breakSound, net.minecraft.sounds.SoundEvents.STONE_BREAK),
-                    () -> mcc$event(stepSound, net.minecraft.sounds.SoundEvents.STONE_STEP), () -> mcc$event(placeSound, net.minecraft.sounds.SoundEvents.STONE_PLACE),
-                    () -> mcc$event(hitSound, net.minecraft.sounds.SoundEvents.STONE_HIT), () -> mcc$event(fallSound, net.minecraft.sounds.SoundEvents.STONE_FALL));
+            converted = new net.minecraftforge.common.util.ForgeSoundType(volume, pitch, () -> mcc$event(getBreakSound(), net.minecraft.sounds.SoundEvents.STONE_BREAK),
+                    () -> mcc$event(getStepSound(), net.minecraft.sounds.SoundEvents.STONE_STEP), () -> mcc$event(getPlaceSound(), net.minecraft.sounds.SoundEvents.STONE_PLACE),
+                    () -> mcc$event(getHitSound(), net.minecraft.sounds.SoundEvents.STONE_HIT), () -> mcc$event(getFallSound(), net.minecraft.sounds.SoundEvents.STONE_FALL));
             mcc$converted = converted;
         }
         return converted;
@@ -111,5 +135,11 @@ public class SoundType {
 
     public SoundEvent getFallSound() {
         return fallSound;
+    }
+
+    /** 1.8: the sounds of a name ({@code dig.<name>} and {@code step.<name>}); a mod's subclass may name them itself. */
+    public SoundType(String name, float volume, float frequency) {
+        this(volume, frequency, org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.sound("dig." + name), org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.sound("step." + name), org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.sound("dig." + name), org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.sound("step." + name), org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.sound("step." + name));
+        this.mcc$name18 = name;
     }
 }

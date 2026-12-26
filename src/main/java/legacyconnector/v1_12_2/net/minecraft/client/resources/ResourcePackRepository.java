@@ -89,6 +89,13 @@ public class ResourcePackRepository {
         }
     }
 
+    private static net.minecraft.server.packs.repository.Pack listed(File file) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc == null || file.getParentFile() == null) return null;
+        boolean inPacksFolder = file.getParentFile().getAbsoluteFile().toPath().normalize().equals(mc.getResourcePackDirectory().toAbsolutePath().normalize());
+        return inPacksFolder ? modern().getPack("file/" + file.getName()) : null;
+    }
+
     /** One pack the player can choose. */
     public class Entry {
         final net.minecraft.server.packs.repository.Pack pack;
@@ -104,9 +111,22 @@ public class ResourcePackRepository {
             this.resources = legacyPack;
         }
 
-        /** A pack in a folder or zip file. */
+        /** A pack in a folder or zip file; one the game lists too is the game's pack, so it can be chosen. */
         public Entry(File file) {
-            this(file.isDirectory() ? new FolderResourcePack(file) : new FileResourcePack(file));
+            this.pack = listed(file);
+            if (pack == null) this.resources = file.isDirectory() ? new FolderResourcePack(file) : new FileResourcePack(file);
+        }
+
+        /** Phantom: the pack behind the entry. */
+        @Deprecated
+        public IResourcePack reResourcePack;
+
+        public static IResourcePack mcc$get$reResourcePack(Entry e) {
+            return e.getResourcePack();
+        }
+
+        public static void mcc$set$reResourcePack(Entry e, IResourcePack value) {
+            e.resources = value;
         }
 
         /** Opens the pack (read its metadata and icon). */

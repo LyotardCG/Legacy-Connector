@@ -50,10 +50,13 @@ public final class BuildHeightRewriter {
     /** Number of comparisons rewritten in the class. */
     public static int apply(ClassNode node, Hierarchy hierarchy, LegacyVersion version) {
         if (version.family() == LegacyVersion.V1_12_2) {
-            // 1.12.2 code takes positions as BlockPos (no int heights to widen), but (int) posY truncates there too
-            int floored = 0;
-            for (MethodNode m : node.methods) if (m.instructions != null) floored += floorPosY(m);
-            return floored;
+            // 1.12.2 code takes positions as BlockPos (no int heights to widen), but (int) posY truncates there too, and an entity that ends itself at
+            // posY < 0 does so on the ground of a flat world (Galacticraft's rockets, #336)
+            int entityHeights = 0;
+            for (MethodNode m : node.methods) {
+                if (m.instructions != null) entityHeights += floorPosY(m) + voidPosY(m, BuildHeightRewriter::readsEntityY, PosHeightChecks.HELPER_1122, "java/lang/Object");
+            }
+            return entityHeights;
         }
         if (version.family() != LegacyVersion.V1_7_10) return 0;
         String world = version.linkPrefix() + "net/minecraft/world/World";
@@ -66,7 +69,7 @@ public final class BuildHeightRewriter {
         for (MethodNode m : node.methods) {
             if (m.instructions == null || m.instructions.size() == 0) continue;
             rewritten += floorPosY(m);
-            rewritten += voidPosY(m, entity);
+            rewritten += voidPosY(m, BuildHeightRewriter::readsEntityY, HELPER, entity);
             rewritten += voidViewY(m);
             // IGuiHandler's (id, player, world, x, y, z): y is a marker there, not a height (Railcraft's entity GUIs pass x = entity id, y = -1)
             if (m.name.equals("getServerGuiElement") || m.name.equals("getClientGuiElement")) continue;
@@ -385,12 +388,12 @@ public final class BuildHeightRewriter {
      * Shifts negative {@code Entity.posY} void-threshold checks (e.g. {@code this.posY > -10.0D}) by the world's real
      * build bottom so projectiles and entities remain valid below {@code y = 0} in modern worlds.
      */
-    private static int voidPosY(MethodNode m, String entityInternalName) {
+    private static int voidPosY(MethodNode m, java.util.function.Predicate<AbstractInsnNode> readsHeight, String helper, String receiverType) {
         int n = 0;
         InsnList insns = m.instructions;
-        String desc = "(L" + entityInternalName + ";D)D";
+        String desc = "(L" + receiverType + ";D)D";
         for (AbstractInsnNode insn = insns.getFirst(); insn != null; insn = insn.getNext()) {
-            if (!readsEntityY(insn)) continue;
+            if (!readsHeight.test(insn)) continue;
             if (!(insn.getPrevious() instanceof VarInsnNode prev) || prev.getOpcode() != Opcodes.ALOAD) continue;
             // a constant below the bottom (-10.0), or the plain 0 (dconst_0: Galacticraft's rockets kill themselves at posY < 0, which on a flat world
             // whose ground is at -60 was the whole world)
@@ -409,7 +412,7 @@ public final class BuildHeightRewriter {
             InsnList replacement = new InsnList();
             replacement.add(new VarInsnNode(Opcodes.ALOAD, prev.var));
             replacement.add(new LdcInsnNode(d));
-            MethodInsnNode call = new MethodInsnNode(Opcodes.INVOKESTATIC, HELPER, "shiftBottom", desc, false);
+            MethodInsnNode call = new MethodInsnNode(Opcodes.INVOKESTATIC, helper, "shiftBottom", desc, false);
             replacement.add(call);
             insns.insert(constant, replacement);
             insns.remove(constant);
@@ -460,6 +463,23 @@ public final class BuildHeightRewriter {
             n++;
         }
         return n;
+    }
+
+    /**
+     * The same thresholds in a mod for Minecraft 1.17.1 or older on the in-place pipeline: the height is {@code getY()}, or the field {@code y} up to
+     * 1.14.4. The helper answers 0 for a receiver without a level (a vector's {@code y}), so the number stays there.
+     */
+    static int voidHeightsModern(ClassNode node) {
+        int n = 0;
+        for (MethodNode m : node.methods) {
+            if (m.instructions != null) n += voidPosY(m, BuildHeightRewriter::readsModernY, PosHeightChecks.HELPER_1165, "java/lang/Object");
+        }
+        return n;
+    }
+
+    private static boolean readsModernY(AbstractInsnNode insn) {
+        if (insn instanceof MethodInsnNode c) return c.getOpcode() == Opcodes.INVOKEVIRTUAL && c.name.equals("getY") && c.desc.equals("()D");
+        return insn instanceof FieldInsnNode f && f.getOpcode() == Opcodes.GETFIELD && f.desc.equals("D") && (f.name.equals("y") || f.name.equals("posY"));
     }
 
     /** A read of an entity's height: the field, or (once the linker made it a virtual field) its {@code mcc$get$} accessor. */

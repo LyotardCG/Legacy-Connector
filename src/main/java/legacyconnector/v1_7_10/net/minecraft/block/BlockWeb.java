@@ -8,6 +8,7 @@ public class BlockWeb extends Block {
 
     public BlockWeb() {
         super(legacyconnector.v1_7_10.net.minecraft.block.material.Material.web);
+        setCreativeTab(legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs.tabDecorations);
     }
 
     @Override

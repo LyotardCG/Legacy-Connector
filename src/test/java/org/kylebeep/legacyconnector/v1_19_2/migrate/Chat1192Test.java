@@ -47,6 +47,17 @@ class Chat1192Test {
         assertTrue(new LegacyChatMessageContent1192("hi", Component.literal("hi").withStyle(s -> s.withBold(true))).isDecorated());
     }
 
+    /** Handlers ask every chat line for its message and that one for its signer: a system line has both, from nobody (the nil id). */
+    @Test
+    void aSystemLineHasAMessageFromTheSystem() {
+        Component line = Component.literal("Saved ").append(Component.literal("the game").withStyle(s -> s.withBold(true)));
+        PlayerChatMessage message = ProbeClientGaps1192.playerChatMessage(new net.neoforged.neoforge.client.event.ClientChatReceivedEvent.System(line, false));
+        assertTrue(message.isSystem());
+        assertEquals("Saved the game", message.signedContent());
+        assertEquals(line, message.decoratedContent());
+        assertEquals(net.minecraft.Util.NIL_UUID, LegacyMessageSigner1192.of(message).profileId());
+    }
+
     @Test
     void previewIsPulledOnceForItsMessage() {
         LegacyChatPreviewCache1192 cache = new LegacyChatPreviewCache1192();

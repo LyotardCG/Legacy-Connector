@@ -40,7 +40,7 @@ public class CaveWorldCarver1165 extends WorldCarver1165 {
             int branches = 1;
             if (random.nextInt(4) == 0) {
                 float thickness = 1.0F + random.nextFloat() * 6.0F;
-                genRoom(chunk, biomes, random.nextLong(), seaLevel, originChunkX, originChunkZ, x, y, z, thickness, 0.5, carvingMask);
+                room(chunk, biomes, random.nextLong(), seaLevel, originChunkX, originChunkZ, x, y, z, thickness, 0.5, carvingMask);
                 branches += random.nextInt(4);
             }
             for (int k = 0; k < branches; k++) {
@@ -48,7 +48,7 @@ public class CaveWorldCarver1165 extends WorldCarver1165 {
                 float pitch = (random.nextFloat() - 0.5F) / 4.0F;
                 float thickness = getThickness(random);
                 int length = range - random.nextInt(range / 4);
-                genTunnel(chunk, biomes, random.nextLong(), seaLevel, originChunkX, originChunkZ, x, y, z, thickness, yaw, pitch, 0, length, getYScale(),
+                tunnel(chunk, biomes, random.nextLong(), seaLevel, originChunkX, originChunkZ, x, y, z, thickness, yaw, pitch, 0, length, getYScale(),
                         carvingMask);
             }
         }
@@ -77,12 +77,38 @@ public class CaveWorldCarver1165 extends WorldCarver1165 {
         return random.nextInt(random.nextInt(120) + 8);
     }
 
+    /** A room, in the shape the mod's class wrote it ({@link #older}). */
+    private void room(ChunkAccess chunk, Function<BlockPos, Biome> biomes, long seed, int seaLevel, int chunkX, int chunkZ, double x, double y, double z,
+            float radius, double yScale, BitSet carvingMask) {
+        if ((older & ROOM) != 0) genRoom(chunk, seed, seaLevel, chunkX, chunkZ, x, y, z, radius, yScale, carvingMask);
+        else genRoom(chunk, biomes, seed, seaLevel, chunkX, chunkZ, x, y, z, radius, yScale, carvingMask);
+    }
+
+    /** 1.14.4's {@code genRoom(...)}. */
+    protected void genRoom(ChunkAccess chunk, long seed, int seaLevel, int chunkX, int chunkZ, double x, double y, double z, float radius, double yScale,
+            BitSet carvingMask) {
+        genRoom(chunk, biomesOf(chunk), seed, seaLevel, chunkX, chunkZ, x, y, z, radius, yScale, carvingMask);
+    }
+
+    /** A tunnel, in the shape the mod's class wrote it. */
+    private void tunnel(ChunkAccess chunk, Function<BlockPos, Biome> biomes, long seed, int seaLevel, int chunkX, int chunkZ, double x, double y, double z,
+            float thickness, float yaw, float pitch, int start, int end, double yScale, BitSet carvingMask) {
+        if ((older & TUNNEL) != 0) genTunnel(chunk, seed, seaLevel, chunkX, chunkZ, x, y, z, thickness, yaw, pitch, start, end, yScale, carvingMask);
+        else genTunnel(chunk, biomes, seed, seaLevel, chunkX, chunkZ, x, y, z, thickness, yaw, pitch, start, end, yScale, carvingMask);
+    }
+
+    /** 1.14.4's {@code genTunnel(...)}. */
+    protected void genTunnel(ChunkAccess chunk, long seed, int seaLevel, int chunkX, int chunkZ, double x, double y, double z, float thickness, float yaw,
+            float pitch, int start, int end, double yScale, BitSet carvingMask) {
+        genTunnel(chunk, biomesOf(chunk), seed, seaLevel, chunkX, chunkZ, x, y, z, thickness, yaw, pitch, start, end, yScale, carvingMask);
+    }
+
     /** 1.16's {@code genRoom(...)}: one sphere. */
     protected void genRoom(ChunkAccess chunk, Function<BlockPos, Biome> biomes, long seed, int seaLevel, int chunkX, int chunkZ, double x, double y,
             double z, float radius, double yScale, BitSet carvingMask) {
         double horizontal = 1.5 + Mth.sin((float) Math.PI / 2F) * radius;
         double vertical = horizontal * yScale;
-        carveSphere(chunk, biomes, seed, seaLevel, chunkX, chunkZ, x + 1.0, y, z, horizontal, vertical, carvingMask);
+        sphere(chunk, biomes, seed, seaLevel, chunkX, chunkZ, x + 1.0, y, z, horizontal, vertical, carvingMask);
     }
 
     /** 1.16's {@code genTunnel(...)}: a winding tunnel of spheres that may split in two. */
@@ -108,15 +134,15 @@ public class CaveWorldCarver1165 extends WorldCarver1165 {
             pitchChange += (random.nextFloat() - random.nextFloat()) * random.nextFloat() * 2.0F;
             yawChange += (random.nextFloat() - random.nextFloat()) * random.nextFloat() * 4.0F;
             if (i == split && thickness > 1.0F) {
-                genTunnel(chunk, biomes, random.nextLong(), seaLevel, chunkX, chunkZ, x, y, z, random.nextFloat() * 0.5F + 0.5F, yaw - (float) Math.PI / 2F,
+                tunnel(chunk, biomes, random.nextLong(), seaLevel, chunkX, chunkZ, x, y, z, random.nextFloat() * 0.5F + 0.5F, yaw - (float) Math.PI / 2F,
                         pitch / 3.0F, i, end, 1.0, carvingMask);
-                genTunnel(chunk, biomes, random.nextLong(), seaLevel, chunkX, chunkZ, x, y, z, random.nextFloat() * 0.5F + 0.5F, yaw + (float) Math.PI / 2F,
+                tunnel(chunk, biomes, random.nextLong(), seaLevel, chunkX, chunkZ, x, y, z, random.nextFloat() * 0.5F + 0.5F, yaw + (float) Math.PI / 2F,
                         pitch / 3.0F, i, end, 1.0, carvingMask);
                 return;
             }
             if (random.nextInt(4) != 0) {
                 if (!canReach(chunkX, chunkZ, x, z, i, end, thickness)) return;
-                carveSphere(chunk, biomes, seed, seaLevel, chunkX, chunkZ, x, y, z, horizontal, vertical, carvingMask);
+                sphere(chunk, biomes, seed, seaLevel, chunkX, chunkZ, x, y, z, horizontal, vertical, carvingMask);
             }
         }
     }

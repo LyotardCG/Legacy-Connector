@@ -11,6 +11,7 @@ import java.lang.invoke.MethodType;
 public final class VanillaBiomeIds {
     private static volatile boolean looked;
     private static MethodHandle current;
+    private static MethodHandle old;
 
     private VanillaBiomeIds() {
     }
@@ -34,12 +35,23 @@ public final class VanillaBiomeIds {
         return id != null && handle() != null && current(id) == null;
     }
 
+    /** The name a vanilla biome had before 1.18 ({@code nether}: also the 1.14 and 1.15 name of the Nether's), the id itself for any other. */
+    public static String old(String id, boolean nether) {
+        if (handle() == null || id == null) return id;
+        try {
+            return (String) old.invokeExact(id, nether);
+        } catch (Throwable t) {
+            return id;
+        }
+    }
+
     private static MethodHandle handle() {
         if (looked) return current;
         synchronized (VanillaBiomeIds.class) {
             if (!looked) {
                 try {
                     Class<?> c = Class.forName("org.kylebeep.legacyconnector.loader.resource.VanillaBiomes", true, VanillaBiomeIds.class.getClassLoader());
+                    old = MethodHandles.publicLookup().findStatic(c, "old", MethodType.methodType(String.class, String.class, boolean.class));
                     current = MethodHandles.publicLookup().findStatic(c, "current", MethodType.methodType(String.class, String.class));
                 } catch (ReflectiveOperationException | LinkageError e) {
                     current = null; // no loader table: ids are kept as they are

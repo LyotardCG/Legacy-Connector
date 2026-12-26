@@ -59,6 +59,38 @@ public final class ConventionTags1201 {
         return r != null ? r : location;
     }
 
+    private static volatile MethodHandle pathsUnder;
+    private static volatile boolean pathsUnderLooked;
+
+    /**
+     * The {@code forge:} tag paths under {@code prefix} (a path without namespace, {@code ingots/}) that the data converter renames as a whole,
+     * each with its {@code c:} path ({@code ingots/brick} -> {@code bricks/normal}); empty when there are none or the loader table is absent.
+     */
+    @SuppressWarnings("unchecked")
+    public static Map<String, String> wholePathsUnder(String prefix) {
+        if (!pathsUnderLooked) {
+            synchronized (ConventionTags1201.class) {
+                if (!pathsUnderLooked) {
+                    try {
+                        Class<?> c = Class.forName("org.kylebeep.legacyconnector.loader.resource.DataConverter1201", true, ConventionTags1201.class.getClassLoader());
+                        pathsUnder = MethodHandles.publicLookup().findStatic(c, "tagPathsUnder", MethodType.methodType(Map.class, String.class));
+                    } catch (ReflectiveOperationException | LinkageError e) {
+                        pathsUnder = null;
+                    }
+                    pathsUnderLooked = true;
+                }
+            }
+        }
+        MethodHandle h = pathsUnder;
+        if (h == null || prefix == null) return Map.of();
+        try {
+            Map<String, String> r = (Map<String, String>) h.invokeExact(prefix);
+            return r == null ? Map.of() : r;
+        } catch (Throwable t) {
+            return Map.of();
+        }
+    }
+
     private static MethodHandle mapTagHandle() {
         if (mapTagLooked) return mapTag;
         synchronized (ConventionTags1201.class) {
@@ -89,7 +121,7 @@ public final class ConventionTags1201 {
 
     /** {@code BlockTags.create(forge:x)}. */
     public static TagKey<Block> blockTag(ResourceLocation location) {
-        return BlockTags.create(map(location));
+        return BlockTags.create(removedVanilla(net.minecraft.core.registries.Registries.BLOCK, map(location)));
     }
 
     /** {@code FluidTags.create(forge:x)}. */

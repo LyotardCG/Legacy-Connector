@@ -208,6 +208,16 @@ public final class CallGaps1201 {
      * player constructor does for the same purpose, a move to the spawn spot {@code adjustSpawnLocation} picks.
      */
     public static void fudgeSpawnLocation(net.minecraft.server.level.ServerPlayer player, net.minecraft.server.level.ServerLevel level) {
+        if (player instanceof SpawnFudge f) f.fudgeSpawnLocation(level); // through the put-back method, where mods hook it
+        else moveToSpawn(player, level);
+    }
+
+    /** What the layer's mixin gives {@code ServerPlayer}: the put-back method. */
+    public interface SpawnFudge {
+        void fudgeSpawnLocation(net.minecraft.server.level.ServerLevel level);
+    }
+
+    private static void moveToSpawn(net.minecraft.server.level.ServerPlayer player, net.minecraft.server.level.ServerLevel level) {
         player.moveTo(player.adjustSpawnLocation(level, level.getSharedSpawnPos()).getBottomCenter(), 0.0F, 0.0F);
     }
 }

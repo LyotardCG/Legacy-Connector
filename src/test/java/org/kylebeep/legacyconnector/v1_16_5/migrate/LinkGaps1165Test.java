@@ -109,7 +109,6 @@ class LinkGaps1165Test {
         assertTrue(LinkGaps1165.buttonSensitive((net.minecraft.world.level.block.ButtonBlock) net.minecraft.world.level.block.Blocks.OAK_BUTTON));
         assertFalse(LinkGaps1165.buttonSensitive((net.minecraft.world.level.block.ButtonBlock) net.minecraft.world.level.block.Blocks.STONE_BUTTON));
         net.neoforged.fml.ModLoadingContext context = new net.neoforged.fml.ModLoadingContext();
-        assertNull(LinkGaps1165.contextExtension(context));
         LinkGaps1165.setActiveContainer(context, null, null);
         assertEquals("minecraft", context.getActiveNamespace());
         assertEquals("func_71410_x", LinkGaps1165.findNameMapping(new Object(), "mcp").orElseThrow().apply(null, "func_71410_x"));

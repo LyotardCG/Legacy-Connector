@@ -215,7 +215,7 @@ public final class Registries1182 {
     public static legacyconnector.v1_20_1.net.minecraftforge.registries.IForgeRegistry managerRegistry(
             legacyconnector.v1_20_1.net.minecraftforge.registries.RegistryManager manager, Class<?> type) {
         ResourceKey key = keyOf(type);
-        return key == null ? null : manager.getRegistry(key);
+        return key == null ? null : managerRegistryByName(manager, key.location());
     }
 
     /**
@@ -227,6 +227,10 @@ public final class Registries1182 {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static legacyconnector.v1_20_1.net.minecraftforge.registries.ForgeRegistry managerRegistryByName(
             legacyconnector.v1_20_1.net.minecraftforge.registries.RegistryManager manager, net.minecraft.resources.ResourceLocation name) {
+        // the types whose registry had a default only until Forge 40: the handle ForgeRegistries.POI_TYPES answers these jars
+        if (net.minecraft.core.registries.Registries.POINT_OF_INTEREST_TYPE.location().equals(name)) {
+            return (legacyconnector.v1_20_1.net.minecraftforge.registries.ForgeRegistry) PoiTypes1182.forgeRegistry();
+        }
         return hadForgeRegistry(name) ? manager.getRegistry(name) : null;
     }
 

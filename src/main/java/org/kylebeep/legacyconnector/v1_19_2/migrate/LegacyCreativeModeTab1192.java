@@ -63,6 +63,9 @@ public abstract class LegacyCreativeModeTab1192 {
     /** The namespace of the mod that made the tab (the mod being constructed), or null for the vanilla constants. */
     @Nullable
     final String owner;
+    /** The id the mod gave the tab, or null. */
+    @Nullable
+    ResourceLocation ownId;
     /** The registered 1.21.1 tab, once there is one. */
     volatile CreativeModeTab modern;
 
@@ -73,6 +76,12 @@ public abstract class LegacyCreativeModeTab1192 {
 
     public LegacyCreativeModeTab1192(int index, String label) {
         this(index, label, false);
+    }
+
+    /** A tab the mod gave an id (Fabric API's item group builder), which is its id in the registry; its label is {@code <namespace>.<path>}. */
+    protected LegacyCreativeModeTab1192(ResourceLocation id) {
+        this(-1, id.getNamespace() + "." + id.getPath());
+        this.ownId = id;
     }
 
     LegacyCreativeModeTab1192(int index, String label, boolean vanilla) {
@@ -117,6 +126,16 @@ public abstract class LegacyCreativeModeTab1192 {
         return recipeFolderName == null ? langId : recipeFolderName;
     }
 
+    /** 1.15's label getter. */
+    public String getLangId() {
+        return langId;
+    }
+
+    /** 1.15's title key (a tab overriding it gets {@link #getDisplayName()} from it: a bridge row of that stage). */
+    public String getName() {
+        return "itemGroup." + langId;
+    }
+
     public Component getDisplayName() {
         return displayName;
     }
@@ -147,11 +166,6 @@ public abstract class LegacyCreativeModeTab1192 {
     public ResourceLocation getBackgroundImage() {
         return backgroundLocation != null ? backgroundLocation
                 : ResourceLocation.withDefaultNamespace("textures/gui/container/creative_inventory/tab_" + backgroundSuffix);
-    }
-
-    /** True when the mod changed the background (the real tab then gets it). */
-    boolean customBackground() {
-        return backgroundLocation != null || !"items.png".equals(backgroundSuffix);
     }
 
     public LegacyCreativeModeTab1192 setRecipeFolderName(String name) {

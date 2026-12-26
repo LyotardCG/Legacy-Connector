@@ -80,6 +80,11 @@ public class BlockRedstoneWire extends Block {
     }
 
     @Override
+    public AxisAlignedBB getCollisionBoundingBox(IBlockState blockState, IBlockAccess worldIn, BlockPos pos) {
+        return NULL_AABB;
+    }
+
+    @Override
     public boolean isOpaqueCube(IBlockState state) {
         return false;
     }
@@ -296,5 +301,22 @@ public class BlockRedstoneWire extends Block {
         public String getName() {
             return name;
         }
+    }
+
+    /** Dust in the colour of the wire while it carries power. */
+    @Override
+    public void randomDisplayTick(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState stateIn, legacyconnector.v1_12_2.net.minecraft.world.World worldIn,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, java.util.Random rand) {
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaSwap1122.superToVanilla(this)) return; // a swapped vanilla block's super call
+        int power = stateIn.getValue(POWER);
+        if (power == 0) return;
+        double px = pos.getX() + 0.5D + (rand.nextFloat() - 0.5D) * 0.2D;
+        double py = pos.getY() + 0.0625F;
+        double pz = pos.getZ() + 0.5D + (rand.nextFloat() - 0.5D) * 0.2D;
+        float f = power / 15.0F;
+        float red = f * 0.6F + 0.4F;
+        float green = Math.max(0.0F, f * f * 0.7F - 0.5F);
+        float blue = Math.max(0.0F, f * f * 0.6F - 0.7F);
+        worldIn.spawnParticle(legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.REDSTONE, px, py, pz, red, green, blue);
     }
 }

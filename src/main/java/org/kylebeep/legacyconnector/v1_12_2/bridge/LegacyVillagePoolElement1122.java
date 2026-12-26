@@ -32,6 +32,7 @@ import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import org.kylebeep.legacyconnector.core.worldgen.VillageAdditions;
+import org.kylebeep.legacyconnector.core.worldgen.VillageBuildingMemory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -55,7 +56,9 @@ public final class LegacyVillagePoolElement1122 extends StructurePoolElement {
             Codec.STRING.fieldOf("village").forGetter(e -> e.village),
             BoundingBox.CODEC.listOf().optionalFieldOf("streets", List.of()).forGetter(e -> e.streets),
             BoundingBox.CODEC.listOf().optionalFieldOf("buildings", List.of()).forGetter(e -> e.buildings),
-            projectionCodec()).apply(i, LegacyVillagePoolElement1122::new));
+            VillageBuildingMemory.CODEC.optionalFieldOf("memory").forGetter(e -> e.memory.toSave()),
+            projectionCodec()).apply(i, (handler, village, streets, buildings, memory, projection) ->
+                    new LegacyVillagePoolElement1122(handler, village, streets, buildings, memory.orElseGet(VillageBuildingMemory::new), projection)));
 
     public static StructurePoolElementType<LegacyVillagePoolElement1122> TYPE;
 
@@ -64,6 +67,7 @@ public final class LegacyVillagePoolElement1122 extends StructurePoolElement {
     /** The village this piece was added to: its streets and other pieces, handed to the component as the legacy component list. */
     private final List<BoundingBox> streets;
     private final List<BoundingBox> buildings;
+    private final VillageBuildingMemory memory;
 
     public LegacyVillagePoolElement1122(String handler, String village, StructureTemplatePool.Projection projection) {
         this(handler, village, List.of(), List.of(), projection);
@@ -71,7 +75,13 @@ public final class LegacyVillagePoolElement1122 extends StructurePoolElement {
 
     public LegacyVillagePoolElement1122(String handler, String village, List<BoundingBox> streets, List<BoundingBox> buildings,
             StructureTemplatePool.Projection projection) {
+        this(handler, village, streets, buildings, new VillageBuildingMemory(), projection);
+    }
+
+    LegacyVillagePoolElement1122(String handler, String village, List<BoundingBox> streets, List<BoundingBox> buildings,
+            VillageBuildingMemory memory, StructureTemplatePool.Projection projection) {
         super(projection);
+        this.memory = memory;
         this.handler = handler;
         this.village = village;
         this.streets = List.copyOf(streets);
@@ -79,7 +89,12 @@ public final class LegacyVillagePoolElement1122 extends StructurePoolElement {
     }
 
     public LegacyVillagePoolElement1122 inVillage(List<BoundingBox> villageStreets, List<BoundingBox> villageBuildings) {
-        return new LegacyVillagePoolElement1122(handler, village, villageStreets, villageBuildings, getProjection());
+        return new LegacyVillagePoolElement1122(handler, village, villageStreets, villageBuildings, memory, getProjection());
+    }
+
+    /** This building made for one village, with a memory of its own. */
+    public LegacyVillagePoolElement1122 with(VillageBuildingMemory made) {
+        return new LegacyVillagePoolElement1122(handler, village, streets, buildings, made, getProjection());
     }
 
     /** The key a handler is saved under: its class and its component's class (one handler class may build several components). */
@@ -198,6 +213,17 @@ public final class LegacyVillagePoolElement1122 extends StructurePoolElement {
         return out;
     }
 
+    /** The paths its component finds in the village's list. */
+    List<BoundingBox> paths() {
+        List<BoundingBox> out = new ArrayList<>();
+        for (StructureComponent c : standIns(start(new Random(0)), 0)) {
+            if (!(c instanceof StructureVillagePieces.Path)) continue;
+            StructureBoundingBox b = c.getBoundingBox();
+            out.add(new BoundingBox(b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ));
+        }
+        return out;
+    }
+
     private BoundingBox nearest(BoundingBox b) {
         BoundingBox best = null;
         long bestGap = Long.MAX_VALUE;
@@ -217,19 +243,29 @@ public final class LegacyVillagePoolElement1122 extends StructurePoolElement {
     private static final java.util.Map<String, java.util.Optional<BoundingBox>> SHAPES = new java.util.concurrent.ConcurrentHashMap<>();
 
     private BoundingBox shape(int mode) {
+        if (memory.seed() != null) return memory.box(mode, () -> measure(mode));
         String k = handler + "|" + village + "|" + mode;
         var known = SHAPES.get(k);
         if (known == null) {
-            BoundingBox union = null;
-            for (StructureComponent c : build(0, PLAN_Y, 0, mode, handler.hashCode(), false).parts()) {
-                StructureBoundingBox b = c.getBoundingBox();
-                BoundingBox m = new BoundingBox(b.minX, b.minY - PLAN_Y, b.minZ, b.maxX, b.maxY - PLAN_Y, b.maxZ);
-                union = union == null ? m : BoundingBox.encapsulatingBoxes(List.of(union, m)).orElse(union);
-            }
-            known = java.util.Optional.ofNullable(union);
+            known = java.util.Optional.ofNullable(measure(mode));
             SHAPES.putIfAbsent(k, known);
         }
         return known.orElse(null);
+    }
+
+    private BoundingBox measure(int mode) {
+        BoundingBox union = null;
+        for (StructureComponent c : build(0, PLAN_Y, 0, mode, seed(), false).parts()) {
+            StructureBoundingBox b = c.getBoundingBox();
+            BoundingBox m = new BoundingBox(b.minX, b.minY - PLAN_Y, b.minZ, b.maxX, b.maxY - PLAN_Y, b.maxZ);
+            union = union == null ? m : BoundingBox.encapsulatingBoxes(List.of(union, m)).orElse(union);
+        }
+        return union;
+    }
+
+    /** Without a village (the startup list, a piece an older version saved) every building of a handler is made with the same random. */
+    private long seed() {
+        return memory.seed() == null ? handler.hashCode() : memory.seed();
     }
 
     public BoundingBox footprint(int mode) {
@@ -294,33 +330,86 @@ public final class LegacyVillagePoolElement1122 extends StructurePoolElement {
         if (shape(mode) == null) return false;
         // planned high enough for the "minY > 10" village test however low the street lies (#105)
         int planY = PLAN_Y + Math.max(0, -offset.getY());
-        Group group = build(offset.getX(), offset.getY() + planY, offset.getZ(), mode, handler.hashCode(), true);
-        if (group.parts().isEmpty()) return false;
         StructureBoundingBox chunk = new StructureBoundingBox(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ());
         Random rand = new Random(random.nextLong());
         // village self test: the mod blocks this piece sets itself in this chunk (not what neighbouring chunks' features put in its box)
         BoundingBox pieceBox = getBoundingBox(manager, offset, rotation);
         var counted = org.kylebeep.legacyconnector.core.worldgen.VillagePieceCount.before(level, pieceBox, box);
-        // planned at PLAN_Y: down to the street the jigsaw put it on (the village's stand-ins too, which components may keep)
-        for (StructureComponent c : group.list()) c.getBoundingBox().offset(0, -planY, 0);
-        int ground = group.parts().get(0).getBoundingBox().minY;
         // legacy code that runs during generation reads and writes through the generation region, never the real level
         World world = WorldBridge1122.wrap(level);
         try {
-            for (StructureComponent component : group.parts()) {
-                if (component instanceof StructureVillagePieces.Village v) v.mcc$setGroundLevel(ground);
-                if (!component.getBoundingBox().intersectsWith(chunk)) continue;
-                try {
-                    component.addComponentParts(world, rand, chunk);
-                } catch (RuntimeException | LinkageError e) {
-                    if (REPORTED.incrementAndGet() <= 12) LOG.warn("1.12.2 village building {} failed at {}", component.getClass().getName(), offset, e);
+            boolean any = memory.place(level, new VillageBuildingMemory.Parts<StructureComponent>() {
+                @Override
+                public List<StructureComponent> make(Long seed) {
+                    return standing(offset, planY, mode);
                 }
-            }
+
+                @Override
+                public boolean touches(StructureComponent part) {
+                    return part.getBoundingBox().intersectsWith(chunk);
+                }
+
+                @Override
+                public boolean place(StructureComponent part) {
+                    try {
+                        return part.addComponentParts(world, rand, chunk);
+                    } catch (RuntimeException | LinkageError e) {
+                        if (REPORTED.incrementAndGet() <= 12) LOG.warn("1.12.2 village building {} failed at {}", part.getClass().getName(), offset, e);
+                        return true;
+                    }
+                }
+
+                @Override
+                public CompoundTag save(StructureComponent part) {
+                    return dataOf(part);
+                }
+
+                @Override
+                public void load(StructureComponent part, CompoundTag data) {
+                    readBack(part, data, world);
+                }
+            });
+            if (!any) return false;
         } finally {
             WorldBridge1122.mcc$releaseRegion();
         }
         org.kylebeep.legacyconnector.core.worldgen.VillagePieceCount.after(level, offset, rotation, counted);
         return true;
+    }
+
+    /**
+     * The components on their plot, as the old game had them before the first chunk: planned at {@link #PLAN_Y}, then moved down to the street the jigsaw
+     * put them on (the village's stand-ins too, which components may keep), and told their ground.
+     */
+    private List<StructureComponent> standing(BlockPos offset, int planY, int mode) {
+        Group group = build(offset.getX(), offset.getY() + planY, offset.getZ(), mode, seed(), true);
+        if (group.parts().isEmpty()) return List.of();
+        for (StructureComponent c : group.list()) c.getBoundingBox().offset(0, -planY, 0);
+        int ground = group.parts().get(0).getBoundingBox().minY;
+        for (StructureComponent c : group.parts()) if (c instanceof StructureVillagePieces.Village v) v.mcc$setGroundLevel(ground);
+        return group.parts();
+    }
+
+    /** What the component saves of itself with the world, or null (a mod's piece without a name in MapGenStructureIO cannot be saved, or it fails). */
+    static CompoundTag dataOf(StructureComponent part) {
+        try {
+            if (legacyconnector.v1_12_2.net.minecraft.world.gen.structure.MapGenStructureIO.getStructureComponentName(part) == null) return null;
+            CompoundTag data = part.createStructureBaseNBT().mcc$modern().copy();
+            data.putInt("mcc:bias", part.mcc$yBias());
+            return data;
+        } catch (RuntimeException | LinkageError e) {
+            LOG.debug("1.12.2 village building {} could not be saved: {}", part.getClass().getName(), e.toString());
+            return null;
+        }
+    }
+
+    static void readBack(StructureComponent part, CompoundTag data, World world) {
+        try {
+            part.readStructureBaseNBT(world, new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound(data.copy()));
+            part.mcc$yBias(data.getInt("mcc:bias"));
+        } catch (RuntimeException | LinkageError e) {
+            LOG.warn("1.12.2 village building {} could not read its data: {}", part.getClass().getName(), e.toString());
+        }
     }
 
     @Override

@@ -26,7 +26,6 @@ public class BlockSapling extends BlockBush implements IGrowable {
     protected BlockSapling() {
         setDefaultState(blockState.getBaseState().withProperty(TYPE, BlockPlanks.EnumType.OAK).withProperty(STAGE, 0));
         setCreativeTab(CreativeTabs.DECORATIONS);
-        setSoundType(SoundType.PLANT);
     }
 
     @Override

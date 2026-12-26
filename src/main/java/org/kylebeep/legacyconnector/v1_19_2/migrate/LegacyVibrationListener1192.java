@@ -174,12 +174,34 @@ public class LegacyVibrationListener1192 implements GameEventListener, Vibration
         return listenerRange;
     }
 
+    /** The 1.19.2 message being handled, for {@link #dispatch}: 1.18.2's parameters do not hold all of it. */
+    private GameEventMessage1192 pending;
+
     /**
-     * 1.19.2's entry point: a 1.19.2 hook into it sees the message first. Declared before 1.21.1's overload on purpose: a 1.19.2 mixin names the method
-     * without a descriptor ({@code method = "handleGameEvent"}), and Mixin takes the first method of that name.
+     * 1.18.2's entry point ({@code handleGameEvent(level, event, entity, position)}): its hooks see every event that reaches the listener, and may refuse it.
+     * Declared before the other two on purpose: a 1.18.2 mixin names the method without a descriptor, and Mixin takes the first method of that name (1.19.2's
+     * hooks move to {@code VibrationSystem.Listener}, mixin-targets.tsv).
      */
+    public boolean handleGameEvent(Level level, GameEvent event, @Nullable Entity entity, BlockPos pos) {
+        return dispatch(level, event, entity, pos, pending);
+    }
+
+    /** The listener's own work, after the hooks; {@code message} is null when a 1.18.2 mod called {@code handleGameEvent} itself. */
+    protected boolean dispatch(Level level, GameEvent event, @Nullable Entity entity, BlockPos pos, @Nullable GameEventMessage1192 message) {
+        if (!(level instanceof ServerLevel server)) return false;
+        if (message != null) return delegate.handleGameEvent(server, holder(message.gameEvent()), message.context(), message.source());
+        return delegate.handleGameEvent(server, holder(event), GameEvent.Context.of(entity), Vec3.atCenterOf(pos));
+    }
+
+    /** 1.19.2's entry point. */
     public boolean handleGameEvent(ServerLevel level, GameEventMessage1192 message) {
-        return delegate.handleGameEvent(level, holder(message.gameEvent()), message.context(), message.source());
+        GameEventMessage1192 before = pending;
+        pending = message;
+        try {
+            return handleGameEvent((Level) level, message.gameEvent(), message.context().sourceEntity(), BlockPos.containing(message.source()));
+        } finally {
+            pending = before; // (a hook that refuses the event leaves before dispatch)
+        }
     }
 
     @Override

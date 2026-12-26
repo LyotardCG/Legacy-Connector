@@ -17,8 +17,14 @@ public class WorldClient extends World {
 
     private ChunkProviderClient clientChunkProvider;
 
+    /** The connection the world came over (field_73035_a). Null only for a world that came over none: another mod's copy of a world, or a mod's own world made without a handler. */
+    public legacyconnector.v1_12_2.net.minecraft.client.network.NetHandlerPlayClient connection;
+
     public WorldClient(net.minecraft.world.level.Level level) {
         super(level);
+        // set here and not looked up: WorldEvent.Load handlers read it before the game has taken the new level, and it stays after a disconnect
+        this.connection = level == null || org.kylebeep.legacyconnector.core.VirtualLevels.isVirtual(level) ? null
+                : legacyconnector.v1_12_2.net.minecraft.client.network.NetHandlerPlayClient.mcc$INSTANCE;
     }
 
     /**
@@ -29,6 +35,7 @@ public class WorldClient extends World {
             int dimension, legacyconnector.v1_12_2.net.minecraft.world.EnumDifficulty difficulty, legacyconnector.v1_12_2.net.minecraft.profiler.Profiler profilerIn) {
         super(null, new legacyconnector.v1_12_2.net.minecraft.world.storage.WorldInfo(settings, "MpServer"),
                 legacyconnector.v1_12_2.net.minecraftforge.common.DimensionManager.createProviderFor(dimension), profilerIn, true);
+        this.connection = netHandler;
         var provider = getProvider();
         if (provider != null) provider.setWorld(this);
     }
@@ -63,6 +70,26 @@ public class WorldClient extends World {
         if (type == null) return;
         var options = type.mcc$modern(xSpeed, ySpeed, zSpeed, parameters);
         if (options != null) mcc$level().addParticle(options, ignoreRange, x, y, z, xSpeed, ySpeed, zSpeed);
+    }
+
+    /** 1.8: gives a thousand random blocks within 16 of the place a chance to show their particles, and barriers theirs to who builds with them. */
+    public void doVoidFogParticles(int posX, int posY, int posZ) {
+        java.util.Random random = new java.util.Random();
+        var modern = net.minecraft.client.Minecraft.getInstance();
+        boolean showBarriers = modern.player != null && modern.gameMode != null
+                && modern.gameMode.getPlayerMode() == net.minecraft.world.level.GameType.CREATIVE
+                && modern.player.getMainHandItem().is(net.minecraft.world.item.Items.BARRIER);
+        for (int i = 0; i < 1000; i++) {
+            int x = posX + rand.nextInt(16) - rand.nextInt(16);
+            int y = posY + rand.nextInt(16) - rand.nextInt(16);
+            int z = posZ + rand.nextInt(16) - rand.nextInt(16);
+            var pos = new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(x, y, z);
+            var state = getBlockState(pos);
+            state.getBlock().randomDisplayTick(state, this, pos, random);
+            if (showBarriers && state.getBlock() == legacyconnector.v1_12_2.net.minecraft.init.Blocks.BARRIER) {
+                spawnParticle(legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.BARRIER, x + 0.5F, y + 0.5F, z + 0.5F, 0.0D, 0.0D, 0.0D);
+            }
+        }
     }
 
     /** Sends a packet to the server over the game's connection (added by area W: {@code World.sendPacketToServer}). */

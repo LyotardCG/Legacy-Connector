@@ -247,6 +247,9 @@ public class BlockPos extends Vec3i {
      * and needs no locking, so released ones are simply dropped.
      */
     public static final class PooledMutableBlockPos extends MutableBlockPos {
+        /** Whether the position was given back; a mod that brings a pool of its own reads it. */
+        private boolean released;
+
         private PooledMutableBlockPos(int x, int y, int z) {
             super(x, y, z);
         }
@@ -268,10 +271,15 @@ public class BlockPos extends Vec3i {
         }
 
         public void release() {
+            released = true;
         }
 
         @Override
         public PooledMutableBlockPos setPos(int xIn, int yIn, int zIn) {
+            if (released) {
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/BlockPos").error("PooledMutableBlockPosition modified after it was released.", new Throwable());
+                released = false;
+            }
             super.setPos(xIn, yIn, zIn);
             return this;
         }

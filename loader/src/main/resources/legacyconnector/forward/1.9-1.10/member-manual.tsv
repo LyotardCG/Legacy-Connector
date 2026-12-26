@@ -2,3 +2,18 @@
 # EntityList.NAME_TO_CLASS / CLASS_TO_NAME were the string-keyed maps of the entity registry; the helper's maps are live views of the 1.12 registry (old vanilla names mapped)
 G	net/minecraft/entity/EntityList	NAME_TO_CLASS	Ljava/util/Map;	sfield	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	NAME_TO_CLASS
 G	net/minecraft/entity/EntityList	CLASS_TO_NAME	Ljava/util/Map;	sfield	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	CLASS_TO_NAME
+# shapes 1.8.9, 1.9.x and 1.10.x jars share (moved from forward/1.8.9): door constants were typed Block, GenLayerBiome took the settings text
+C	net/minecraft/world/gen/layer/GenLayerBiome	(JLnet/minecraft/world/gen/layer/GenLayer;Lnet/minecraft/world/WorldType;Ljava/lang/String;)V	(JLnet/minecraft/world/gen/layer/GenLayer;Lnet/minecraft/world/WorldType;Lnet/minecraft/world/gen/ChunkGeneratorSettings;)V	args	0	1	2	3:org/kylebeep/legacyconnector/v1_8_9/bridge/Worldgen189#settings#(Ljava/lang/String;)Lnet/minecraft/world/gen/ChunkGeneratorSettings;
+G	net/minecraft/init/Blocks	ACACIA_DOOR	Lnet/minecraft/block/Block;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Blocks189	ACACIA_DOOR
+G	net/minecraft/init/Blocks	BIRCH_DOOR	Lnet/minecraft/block/Block;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Blocks189	BIRCH_DOOR
+G	net/minecraft/init/Blocks	DARK_OAK_DOOR	Lnet/minecraft/block/Block;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Blocks189	DARK_OAK_DOOR
+G	net/minecraft/init/Blocks	IRON_DOOR	Lnet/minecraft/block/Block;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Blocks189	IRON_DOOR
+G	net/minecraft/init/Blocks	JUNGLE_DOOR	Lnet/minecraft/block/Block;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Blocks189	JUNGLE_DOOR
+G	net/minecraft/init/Blocks	OAK_DOOR	Lnet/minecraft/block/Block;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Blocks189	OAK_DOOR
+G	net/minecraft/init/Blocks	SPRUCE_DOOR	Lnet/minecraft/block/Block;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Blocks189	SPRUCE_DOOR
+# 1.11 renamed the camera offset and closed the pop animation's counter
+M	net/minecraft/client/renderer/ActiveRenderInfo	getPosition	()Lnet/minecraft/util/math/Vec3d;	getCameraPosition
+G	net/minecraft/item/ItemStack	animationsToGo	I	=	getAnimationsToGo	()I
+S	net/minecraft/item/ItemStack	animationsToGo	I	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	setAnimationsToGo	(Lnet/minecraft/item/ItemStack;I)V
+# TileEntity.classToNameMap was the string-keyed tile entity registry up to 1.10.2 (aqk.g; 1.11: REGISTRY); the helper's map is a live view of it
+G	net/minecraft/tileentity/TileEntity	classToNameMap	Ljava/util/Map;	sfield	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	TILE_CLASS_TO_NAME

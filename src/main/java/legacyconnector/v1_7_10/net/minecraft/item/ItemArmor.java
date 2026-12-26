@@ -189,6 +189,43 @@ public class ItemArmor extends legacyconnector.v1_7_10.net.minecraft.item.Item {
         return 10511680;
     }
 
+    private static final String[] mcc$OVERLAYS = {"leather_helmet_overlay", "leather_chestplate_overlay", "leather_leggings_overlay", "leather_boots_overlay"};
+    private legacyconnector.v1_7_10.net.minecraft.util.IIcon mcc$overlay;
+
+    /** Leather is drawn in two layers: the dyed icon and vanilla's undyed trimmings (all versions: the overlay is vanilla's for a mod's armour too). */
+    @Override
+    public boolean requiresMultipleRenderPasses() {
+        return mcc$vanilla == null ? material == ArmorMaterial.CLOTH : super.requiresMultipleRenderPasses();
+    }
+
+    @Override
+    public void registerIcons(legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.IIconRegister register) {
+        super.registerIcons(register);
+        if (material == ArmorMaterial.CLOTH && armorType >= 0 && armorType < 4) mcc$overlay = register.registerIcon(mcc$OVERLAYS[armorType]);
+    }
+
+    @Override
+    public legacyconnector.v1_7_10.net.minecraft.util.IIcon getIconFromDamageForRenderPass(int damage, int pass) {
+        if (pass == 1 && mcc$vanilla == null && material == ArmorMaterial.CLOTH) {
+            // 1.4.7: the trimmings are nine rows below the icon in the sprite sheet
+            if (iconIndex >= 0 && iconIndex + 144 < 256) return org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.mcc$icon(this, iconIndex + 144);
+            if (iconIndex < 0 && mcc$overlay != null) return mcc$overlay;
+        }
+        return super.getIconFromDamageForRenderPass(damage, pass);
+    }
+
+    /** The first layer of the icon has the armour's colour ({@link #getColor}, which mods override for robes of their own), the one over it none. */
+    @Override
+    public int getColorFromItemStack(ItemStack stack, int pass) {
+        int color = pass > 0 ? -1 : getColor(stack);
+        return color < 0 ? 16777215 : color;
+    }
+
+    /** Whether {@link #getColor} can say a colour: leather, or a class with an answer of its own. */
+    public boolean mcc$coloured() {
+        return material == ArmorMaterial.CLOTH || org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.overrides(this, "getColor", ItemStack.class);
+    }
+
     public void func_82813_b(ItemStack stack, int color) {
         if (mcc$vanilla != null) {
             // vanilla leather armour keeps its dye in the modern component (what the client tints it by)

@@ -136,13 +136,19 @@ public final class BlockItem1165 {
 
     /**
      * 1.16's static {@code BubbleColumnBlock.growColumn(level, pos, dragDown)}: a column block at a still water source (1.17 grows the whole column
-     * from the block below with {@code updateColumn}); the column's own updates carry it upwards, as in 1.16.
+     * from the block below with {@code updateColumn}). 1.16's column block grew the next one above it when it was placed ({@code onPlace}, which a chunk calls
+     * for a server's level only, not for a generation region), pulling the same way; 1.21.1's does not, so the rest of the column is placed here.
      */
     public static void growColumn(LevelAccessor level, BlockPos pos, boolean dragDown) {
+        boolean onPlace = level instanceof Level && !level.isClientSide();
+        BlockState column = Blocks.BUBBLE_COLUMN.defaultBlockState().setValue(BubbleColumnBlock.DRAG_DOWN, dragDown);
+        while (columnCanExistIn(level, pos) && level.setBlock(pos, column, 2) && onPlace) pos = pos.above();
+    }
+
+    /** 1.16's {@code BubbleColumnBlock.canExistIn(level, pos)}. */
+    private static boolean columnCanExistIn(LevelAccessor level, BlockPos pos) {
         FluidState fluid = level.getFluidState(pos);
-        if (level.getBlockState(pos).is(Blocks.WATER) && fluid.getAmount() >= 8 && fluid.isSource()) {
-            level.setBlock(pos, Blocks.BUBBLE_COLUMN.defaultBlockState().setValue(BubbleColumnBlock.DRAG_DOWN, dragDown), 2);
-        }
+        return level.getBlockState(pos).is(Blocks.WATER) && fluid.getAmount() >= 8 && fluid.isSource();
     }
 
     /** 1.16's {@code door.setOpen(level, state, pos, open)}: 1.19 added the entity that opened it (none: a mod's machine or redstone logic). */
@@ -189,11 +195,6 @@ public final class BlockItem1165 {
                 LegacyMaterial1192.BAMBOO, LegacyMaterial1192.VEGETABLE);
     }
 
-    /** 1.16's {@code new WoodType(name)} (a mod's subclass's super call): the wood type with oak's block set and sounds, as {@code WoodType.create} gives. */
-    public static BlockSetType woodSetType(String name) {
-        return BlockSetType.OAK;
-    }
-
     /** {@code new ItemFrameItem(properties)} (1.16; 1.17 added the frame's entity type): the item frame. */
     public static EntityType<net.minecraft.world.entity.decoration.ItemFrame> itemFrameType(Object properties) {
         return EntityType.ITEM_FRAME;
@@ -219,19 +220,15 @@ public final class BlockItem1165 {
 
     /** After a 1.16 stem constructor: a mod stem that answers {@code getSeedItem()} gets that seed once items are registered. */
     public static void stemSeedLater(Object stem, Object fruit) {
-        try {
-            java.lang.reflect.Method m = stem.getClass().getMethod("getSeedItem");
-            if (!Item.class.isAssignableFrom(m.getReturnType())) return;
-            org.kylebeep.legacyconnector.v1_20_1.migrate.MiscCompat.stemSeedLater(stem, (Supplier<Object>) () -> {
-                try {
-                    return m.invoke(stem);
-                } catch (ReflectiveOperationException e) {
-                    return null;
-                }
-            });
-        } catch (NoSuchMethodException | RuntimeException e) {
-            // no seed method of its own: 1.16's default seed stands
-        }
+        org.kylebeep.legacyconnector.util.OwnMethods.Found own = org.kylebeep.legacyconnector.util.OwnMethods.find(stem.getClass(), "getSeedItem", java.lang.invoke.MethodType.methodType(Item.class));
+        if (own == null) return; // no seed method of its own: 1.16's default seed stands
+        org.kylebeep.legacyconnector.v1_20_1.migrate.MiscCompat.stemSeedLater(stem, (Supplier<Object>) () -> {
+            try {
+                return org.kylebeep.legacyconnector.util.OwnMethods.invoke(own.handle(), stem);
+            } catch (RuntimeException e) {
+                return null;
+            }
+        });
     }
 
     // ---- saplings and tree growers -----------------------------------------------------------------------------------------------------------
@@ -634,7 +631,7 @@ public final class BlockItem1165 {
     }
 
     public static FoodProperties itemFood(Item item) {
-        return item.components().get(DataComponents.FOOD);
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.FoodMeat1201.ofItem(item);
     }
 
     public static void setItemFood(Item item, FoodProperties food) {
@@ -792,14 +789,11 @@ public final class BlockItem1165 {
             menu.sendAllDataToRemote();
             return;
         }
-        try {
-            // a mod's own listener still answers its 1.16 method
-            java.lang.reflect.Method own = listener.getClass().getMethod("refreshContainer", AbstractContainerMenu.class, NonNullList.class);
-            own.invoke(listener, menu, items);
-            return;
-        } catch (NoSuchMethodException ignored) {
-            // a listener of the game or of a modern mod
-        } catch (ReflectiveOperationException | RuntimeException e) {
+        // a mod's own listener still answers its 1.16 method; one of the game or of a modern mod has none
+        org.kylebeep.legacyconnector.util.OwnMethods.Found own = org.kylebeep.legacyconnector.util.OwnMethods.find(listener.getClass(), "refreshContainer",
+                java.lang.invoke.MethodType.methodType(void.class, AbstractContainerMenu.class, NonNullList.class));
+        if (own != null) {
+            org.kylebeep.legacyconnector.util.OwnMethods.invoke(own.handle(), listener, menu, items);
             return;
         }
         for (int i = 0; i < items.size(); i++) listener.slotChanged(menu, i, items.get(i));
@@ -829,12 +823,8 @@ public final class BlockItem1165 {
      */
     public static Level merchantLevel(Merchant merchant) {
         if (merchant instanceof Entity entity) return entity.level();
-        try {
-            java.lang.reflect.Method m = merchant.getClass().getMethod("getLevel");
-            if (Level.class.isAssignableFrom(m.getReturnType())) return (Level) m.invoke(merchant);
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-            // no such method
-        }
+        org.kylebeep.legacyconnector.util.OwnMethods.Found own = org.kylebeep.legacyconnector.util.OwnMethods.find(merchant.getClass(), "getLevel", java.lang.invoke.MethodType.methodType(Level.class));
+        if (own != null) return (Level) org.kylebeep.legacyconnector.util.OwnMethods.invoke(own.handle(), merchant);
         Player player = merchant.getTradingPlayer();
         return player == null ? null : player.level();
     }

@@ -12,6 +12,8 @@ public class WorldGenBigTree extends WorldGenAbstractTree {
 
     @Override
     public boolean generate(World worldIn, Random rand, BlockPos position) {
-        return org.kylebeep.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(worldIn, net.minecraft.data.worldgen.features.TreeFeatures.FANCY_OAK, rand, position);
+        // as 1.12.2: one number of the mod's random, also when the tree finds no place; the shape comes from a random of the tree's own
+        Random own = new Random(rand.nextLong());
+        return mcc$modernTree(worldIn, net.minecraft.data.worldgen.features.TreeFeatures.FANCY_OAK, own, position);
     }
 }

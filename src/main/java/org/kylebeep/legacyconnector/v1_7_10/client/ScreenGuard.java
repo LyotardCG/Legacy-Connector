@@ -11,6 +11,7 @@ public final class ScreenGuard {
 
     /** Classes of the legacy screens that failed this session. */
     private static final java.util.Set<String> BROKEN = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static int failures;
 
     private ScreenGuard() {}
 
@@ -38,12 +39,18 @@ public final class ScreenGuard {
         }
     }
 
+    /** How many times a screen was closed because its code failed. */
+    static int failures() {
+        return failures;
+    }
+
     /** Runs legacy GUI code; on failure logs it, closes the screen and tells the player. Returns false then. */
     public static boolean run(Object screen, Runnable code) {
         try {
             code.run();
             return true;
         } catch (RuntimeException | LinkageError e) {
+            failures++;
             LOG.error("The legacy GUI {} failed and was closed", screen.getClass().getName(), e);
             if (screen instanceof Host host && host.mcc$hosted() != null) BROKEN.add(host.mcc$hosted().getClass().getName());
             var mc = Minecraft.getInstance();

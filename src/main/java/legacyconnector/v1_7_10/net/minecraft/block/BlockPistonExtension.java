@@ -11,6 +11,8 @@ public class BlockPistonExtension extends legacyconnector.v1_7_10.net.minecraft.
 
     protected BlockPistonExtension(legacyconnector.v1_7_10.net.minecraft.block.material.Material material) {
         super(material);
+        setStepSound(soundTypePiston);
+        setHardness(0.5F);
     }
 
     public BlockPistonExtension() {

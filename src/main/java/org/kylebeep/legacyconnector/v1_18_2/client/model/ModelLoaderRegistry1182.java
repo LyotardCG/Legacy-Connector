@@ -54,15 +54,18 @@ public final class ModelLoaderRegistry1182 {
     private static final List<IModelLoader1182<?>> LISTENERS_PENDING = new ArrayList<>();
     private static final Set<String> LOGGED_FAILURES = ConcurrentHashMap.newKeySet();
     private static boolean listenersOpen = true;
+    private static boolean frozen;
 
     private ModelLoaderRegistry1182() {}
 
     public static synchronized void registerLoader(ResourceLocation id, IModelLoader1182<?> loader) {
-        if (LOADERS.putIfAbsent(id, loader) != null) {
-            LOG.warn("Model loader {} registered twice; the first one stays", id);
-            return;
-        }
-        addToBuiltTable(id, loader);
+        // after the first ModelRegistryEvent Forge refused every loader; the layer still takes new ones, but none in the place of one in use
+        if (frozen && LOADERS.containsKey(id)) return;
+        // Forge kept them in a map: a second one under the same id took the first one's place
+        IModelLoader1182<?> replaced = LOADERS.put(id, loader);
+        if (replaced == loader) return;
+        if (replaced != null) LISTENERS_PENDING.remove(replaced);
+        addToBuiltTable(id, loader, replaced != null);
         if (listenersOpen) {
             LISTENERS_PENDING.add(loader);
         } else if (Minecraft.getInstance() != null && Minecraft.getInstance().getResourceManager() instanceof ReloadableResourceManager manager) {
@@ -120,6 +123,11 @@ public final class ModelLoaderRegistry1182 {
         }
     }
 
+    /** After the first {@code ModelRegistryEvent}. */
+    public static synchronized void freeze() {
+        frozen = true;
+    }
+
     /** {@code RegisterClientReloadListenersEvent}: the loaders registered before it are reload listeners from the first reload on. */
     public static synchronized void registerListeners(RegisterClientReloadListenersEvent event) {
         for (IModelLoader1182<?> loader : LISTENERS_PENDING) event.registerReloadListener(loader);
@@ -146,13 +154,13 @@ public final class ModelLoaderRegistry1182 {
     }
 
     /** A loader registered after NeoForge built its table (a mod registering in {@code ModelRegistryEvent}): added to the table of this reload. */
-    private static void addToBuiltTable(ResourceLocation id, IModelLoader1182<?> loader) {
+    private static void addToBuiltTable(ResourceLocation id, IModelLoader1182<?> loader, boolean replace) {
         try {
             Field field = GeometryLoaderManager.class.getDeclaredField("LOADERS");
             field.setAccessible(true);
             @SuppressWarnings("unchecked")
             Map<ResourceLocation, IGeometryLoader<?>> built = (Map<ResourceLocation, IGeometryLoader<?>>) field.get(null);
-            if (built == null || built.containsKey(id)) return;
+            if (built == null || built.containsKey(id) && !replace) return;
             Map<ResourceLocation, IGeometryLoader<?>> copy = new LinkedHashMap<>(built);
             copy.put(id, wrap(id, loader));
             field.set(null, com.google.common.collect.ImmutableMap.copyOf(copy));

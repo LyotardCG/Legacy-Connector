@@ -9,23 +9,22 @@ public class TransformationList extends Transformation {
     private Matrix4 mat;
 
     public TransformationList(Transformation... transforms) {
-        ArrayList<Transformation> all = new ArrayList<>();
-        for (Transformation t : transforms) {
-            if (t instanceof TransformationList l) all.addAll(l.transformations);
-            else all.add(t);
+        for (Transformation t : transforms) append(t);
+    }
+
+    /** Adds at the end, joined with the last one where the two make a single transformation. */
+    private void append(Transformation t) {
+        if (t instanceof TransformationList l) {
+            for (Transformation part : new ArrayList<>(l.transformations)) append(part);
+            return;
         }
-        for (Transformation t : all) {
-            if (t.isRedundant()) continue;
-            if (!transformations.isEmpty()) {
-                Transformation merged = transformations.get(transformations.size() - 1).merge(t);
-                if (merged != null) {
-                    transformations.set(transformations.size() - 1, merged);
-                    if (merged.isRedundant()) transformations.remove(transformations.size() - 1);
-                    continue;
-                }
-            }
-            transformations.add(t);
-        }
+        if (t.isRedundant()) return;
+        mat = null;
+        int last = transformations.size() - 1;
+        Transformation merged = last < 0 ? null : transformations.get(last).merge(t);
+        if (merged == null) transformations.add(t);
+        else if (merged.isRedundant()) transformations.remove(last);
+        else transformations.set(last, merged);
     }
 
     public Matrix4 compile() {
@@ -54,8 +53,28 @@ public class TransformationList extends Transformation {
         m.multiply(compile());
     }
 
-    public Transformation with(Transformation t) {
-        return t.isRedundant() ? this : new TransformationList(this, t);
+    /** Adds the transformation to the end of this list, which is returned (the library's lists grow; others make a new list). */
+    @Override
+    public TransformationList with(Transformation t) {
+        append(t);
+        return this;
+    }
+
+    /** Puts the transformation in front of this list, which is returned. */
+    public TransformationList prepend(Transformation t) {
+        ArrayList<Transformation> rest = new ArrayList<>(transformations);
+        transformations.clear();
+        mat = null;
+        append(t);
+        for (Transformation r : rest) append(r);
+        return this;
+    }
+
+    /** The matrix that applies the list from its end to its start. */
+    public Matrix4 reverseCompile() {
+        Matrix4 m = new Matrix4();
+        for (Transformation t : transformations) t.apply(m);
+        return m;
     }
 
     public Transformation inverse() {
@@ -69,7 +88,8 @@ public class TransformationList extends Transformation {
     }
 
     public void glApply() {
-        for (Transformation t : transformations) t.glApply();
+        // each multiplies the current matrix from the right, so what is called last acts on the vertices first
+        for (int i = transformations.size() - 1; i >= 0; i--) transformations.get(i).glApply();
     }
 
     public String toString() {

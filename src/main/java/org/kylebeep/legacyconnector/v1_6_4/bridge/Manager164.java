@@ -5,20 +5,25 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
 import legacyconnector.v1_6_4.net.minecraft.network.INetworkManager;
+import legacyconnector.v1_6_4.net.minecraft.network.MemoryConnection;
+import legacyconnector.v1_6_4.net.minecraft.network.TcpConnection;
 import legacyconnector.v1_7_10.net.minecraft.client.network.NetHandlerPlayClient;
 import legacyconnector.v1_7_10.net.minecraft.network.INetHandler;
 import legacyconnector.v1_7_10.net.minecraft.network.NetHandlerPlayServer;
 import legacyconnector.v1_7_10.net.minecraft.network.NetworkManager;
 import legacyconnector.v1_7_10.net.minecraft.network.Packet;
 
-/** A 1.6.4 {@link INetworkManager} over the 1.7.10 shim's connection and handler: one per connection, sending through its handler. */
-public final class Manager164 implements INetworkManager {
+/**
+ * A 1.6.4 {@link INetworkManager} over the 1.7.10 shim's connection and handler: one per connection, sending through its handler.
+ * {@link #of} gives the kind of connection it is, {@code MemoryConnection} or {@code TcpConnection}: mods cast to them.
+ */
+public class Manager164 implements INetworkManager {
     private static final Map<NetworkManager, Manager164> BY_CONNECTION = Collections.synchronizedMap(new WeakHashMap<>());
 
     private final NetworkManager connection;
     private INetHandler handler;
 
-    private Manager164(NetworkManager connection, INetHandler handler) {
+    protected Manager164(NetworkManager connection, INetHandler handler) {
         this.connection = connection;
         this.handler = handler;
     }
@@ -38,7 +43,7 @@ public final class Manager164 implements INetworkManager {
 
     public static Manager164 of(NetworkManager connection, INetHandler handler) {
         if (connection == null || connection == NetworkManager.MCC_DUMMY) return new Manager164(connection, handler);
-        Manager164 m = BY_CONNECTION.computeIfAbsent(connection, c -> new Manager164(c, handler));
+        Manager164 m = BY_CONNECTION.computeIfAbsent(connection, c -> c.isLocalChannel() ? new MemoryConnection(c, handler) : new TcpConnection(c, handler));
         if (m.handler == null) m.handler = handler;
         return m;
     }

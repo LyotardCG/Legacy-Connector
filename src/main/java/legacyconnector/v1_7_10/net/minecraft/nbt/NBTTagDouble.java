@@ -32,22 +32,22 @@ public class NBTTagDouble extends NBTBase.NBTPrimitive {
 
     @Override
     public long getLong() {
-        return (long) data;
+        return (long) Math.floor(data);
     }
 
     @Override
     public int getInt() {
-        return (int) data;
+        return legacyconnector.v1_7_10.net.minecraft.util.MathHelper.floor_double(data);
     }
 
     @Override
     public short getShort() {
-        return (short) data;
+        return (short) (legacyconnector.v1_7_10.net.minecraft.util.MathHelper.floor_double(data) & 65535);
     }
 
     @Override
     public byte getByte() {
-        return (byte) data;
+        return (byte) (legacyconnector.v1_7_10.net.minecraft.util.MathHelper.floor_double(data) & 255);
     }
 
     @Override

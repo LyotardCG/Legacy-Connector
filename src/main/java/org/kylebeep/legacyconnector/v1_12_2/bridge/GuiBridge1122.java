@@ -151,6 +151,8 @@ public final class GuiBridge1122 {
         String modId = buf.readUtf();
         int id = buf.readVarInt();
         int x = buf.readInt(), y = buf.readInt(), z = buf.readInt();
+        if (org.kylebeep.legacyconnector.v1_12_2.gui.EnchantingTable1122.ID.equals(modId)) return Client.enchantingTable(windowId, inv);
+        if (org.kylebeep.legacyconnector.v1_12_2.gui.HorseWindow1122.ID.equals(modId)) return Client.horse(windowId, inv, id, x, buf.readUtf());
         return Client.createMenu(windowId, inv, modId, id, x, y, z);
     }
 
@@ -170,6 +172,16 @@ public final class GuiBridge1122 {
     }
 
     static void receive(LegacyPayload payload, IPayloadContext context) {
+        if ("resync".equals(payload.channel())) {
+            // the client's screen took a manually opened menu after its first contents had arrived: send them again
+            if (context.flow().isServerbound() && context.player() instanceof ServerPlayer sp && payload.data().length >= 4) {
+                int id = org.kylebeep.legacyconnector.core.network.LegacyBuffers.wrap(payload.data()).readInt();
+                context.enqueueWork(() -> {
+                    if (sp.containerMenu instanceof LegacyMenu1122 menu && menu.containerId == id) menu.sendAllDataToRemote();
+                });
+            }
+            return;
+        }
         if (!FMLEnvironment.dist.isClient() || context.flow() != net.minecraft.network.protocol.PacketFlow.CLIENTBOUND) return;
         ByteBuf buf = org.kylebeep.legacyconnector.core.network.LegacyBuffers.wrap(payload.data());
         context.enqueueWork(() -> {
@@ -205,6 +217,14 @@ public final class GuiBridge1122 {
 
     /** Client-only half, in its own class so dedicated servers never load client classes. */
     static final class Client {
+        static LegacyMenu1122 enchantingTable(int windowId, Inventory inv) {
+            return org.kylebeep.legacyconnector.v1_12_2.client.ClientGui1122.enchantingTable(menuType, windowId, inv);
+        }
+
+        static LegacyMenu1122 horse(int windowId, Inventory inv, int entity, int slots, String title) {
+            return org.kylebeep.legacyconnector.v1_12_2.client.ClientGui1122.horse(menuType, windowId, inv, entity, slots, title);
+        }
+
         static LegacyMenu1122 createMenu(int windowId, Inventory inv, String modId, int id, int x, int y, int z) {
             return org.kylebeep.legacyconnector.v1_12_2.client.ClientGui1122.createMenu(menuType, handlerFor(modId), windowId, inv, id, x, y, z);
         }

@@ -49,4 +49,23 @@ class WorldgenRandom1182PassTest {
         // the int argument above the converted value was spilled to a new local and reloaded
         assertTrue(m.maxLocals > 2);
     }
+
+    /** {@code ((WorldgenRandom) random).nextInt()} on a parameter typed Random: the view the game hands out is converted, not cast. */
+    @Test
+    void aCastOfARandomBecomesAConversion() {
+        ClassNode c = new ClassNode();
+        c.name = "m/Tower";
+        MethodNode m = new MethodNode(Opcodes.ACC_STATIC, "check", "(Ljava/util/Random;)V", null, null);
+        m.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        m.instructions.add(new org.objectweb.asm.tree.TypeInsnNode(Opcodes.CHECKCAST, WorldgenRandom1182Pass.WORLDGEN));
+        m.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, WorldgenRandom1182Pass.WORLDGEN, "nextInt", "()I", false));
+        m.instructions.add(new InsnNode(Opcodes.POP));
+        m.instructions.add(new InsnNode(Opcodes.RETURN));
+        m.maxLocals = 1;
+        m.maxStack = 1;
+        c.methods.add(m);
+
+        assertEquals(1, WorldgenRandom1182Pass.apply(c));
+        assertTrue(m.instructions.get(1) instanceof MethodInsnNode call && call.name.equals("worldgen") && call.owner.equals(Random1182Pass.HELPER));
+    }
 }

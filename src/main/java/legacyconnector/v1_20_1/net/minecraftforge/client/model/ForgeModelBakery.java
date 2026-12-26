@@ -82,11 +82,24 @@ public final class ForgeModelBakery {
         throw new ClassCastException(value.getClass().getName() + " cannot be cast to " + ForgeModelBakery.class.getName());
     }
 
+    private static volatile java.lang.ref.WeakReference<ModelBakery> latest = new java.lang.ref.WeakReference<>(null);
+
+    /** A bakery that loads its models: {@code instance()} is it from here on, as Forge's was from its constructor on, not only when its models are baked. */
+    public static void loading(ModelBakery bakery) {
+        if (latest.get() != bakery) latest = new java.lang.ref.WeakReference<>(bakery);
+    }
+
     /** The game's model bakery behind this instance (null before the first model load). */
     public ModelBakery bakery() {
         if (bakery != null) return bakery;
+        ModelBakery loading = latest.get();
+        if (loading != null) return loading;
         Minecraft mc = Minecraft.getInstance();
-        return mc == null || mc.getModelManager() == null ? null : mc.getModelManager().getModelBakery();
+        try {
+            return mc == null || mc.getModelManager() == null ? null : mc.getModelManager().getModelBakery();
+        } catch (NullPointerException beforeTheFirstLoad) {
+            return null; // NeoForge's getter refuses to answer null
+        }
     }
 
     /**
@@ -133,6 +146,11 @@ public final class ForgeModelBakery {
         return baker(location).bake(location, state, sprites);
     }
 
+    /** Forge 37 to 40 {@code bake(location, state, sprites)}: baked with the caller's sprites. */
+    public BakedModel bake(ResourceLocation location, ModelState state, Function<Material, TextureAtlasSprite> sprites) {
+        return getBakedModel(location, state, sprites);
+    }
+
     /** {@code bake(location, state)} with the atlases' sprites. */
     public BakedModel bake(ResourceLocation location, ModelState state) {
         ModelBaker baker = baker(location);
@@ -156,10 +174,45 @@ public final class ForgeModelBakery {
         if (current != null) org.kylebeep.legacyconnector.v1_20_1.migrate.ModelLocationCompat.registerAdditional(current, model);
     }
 
-    /** The models mods asked for with {@link #addSpecialModel}. */
-    public static synchronized Set<ResourceLocation> specialModels() {
-        return Set.copyOf(SPECIAL);
+    /**
+     * The models mods asked for with {@link #addSpecialModel}, as Forge 36-40's live set: a mod that adds to it (Integrated Dynamics adds the sub-models
+     * of its variable model while its geometry is read) asks for that model, as {@link #addSpecialModel} does. Iteration walks a snapshot.
+     */
+    public static Set<ResourceLocation> specialModels() {
+        return SPECIAL_VIEW;
     }
+
+    private static final Set<ResourceLocation> SPECIAL_VIEW = new java.util.AbstractSet<>() {
+        @Override
+        public java.util.Iterator<ResourceLocation> iterator() {
+            synchronized (ForgeModelBakery.class) {
+                return java.util.List.copyOf(SPECIAL).iterator();
+            }
+        }
+
+        @Override
+        public int size() {
+            synchronized (ForgeModelBakery.class) {
+                return SPECIAL.size();
+            }
+        }
+
+        @Override
+        public boolean contains(Object o) {
+            synchronized (ForgeModelBakery.class) {
+                return SPECIAL.contains(o);
+            }
+        }
+
+        @Override
+        public boolean add(ResourceLocation model) {
+            synchronized (ForgeModelBakery.class) {
+                if (SPECIAL.contains(model)) return false;
+                addSpecialModel(model);
+                return true;
+            }
+        }
+    };
 
     /**
      * The models mods asked for with {@link #addSpecialModel} (static, as jars linked against this shim call it). Forge 37 to 40 had an instance method of

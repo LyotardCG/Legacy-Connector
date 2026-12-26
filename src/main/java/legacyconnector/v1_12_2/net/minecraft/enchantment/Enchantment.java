@@ -21,6 +21,31 @@ public abstract class Enchantment extends IForgeRegistryEntry.Impl<Enchantment> 
         return org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.ENCHANTMENTS.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(location));
     }
 
+    /** 1.8, unnamed there: the names of all enchantments. */
+    public static java.util.Set<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation> func_181077_c() {
+        mcc$vanilla();
+        return REGISTRY.getKeys();
+    }
+
+    /** Phantom, up to 1.8: the enchantments by numeric id; redirected to {@link #mcc$get$enchantmentsList}. */
+    @Deprecated
+    public static Enchantment[] enchantmentsList;
+    /** Phantom, up to 1.8: the enchantments by name; redirected to {@link #mcc$get$locationEnchantments}. */
+    @Deprecated
+    public static java.util.Map<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, Enchantment> locationEnchantments;
+
+    /** 256 places by id, null where no enchantment is. A copy: 1.8 registered through the constructor, not by writing here. */
+    public static Enchantment[] mcc$get$enchantmentsList() {
+        Enchantment[] all = new Enchantment[256];
+        for (int i = 0; i < all.length; i++) all[i] = getEnchantmentByID(i);
+        return all;
+    }
+
+    public static java.util.Map<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, Enchantment> mcc$get$locationEnchantments() {
+        mcc$vanilla();
+        return org.kylebeep.legacyconnector.v1_8_9.bridge.RegistryMaps189.byName(REGISTRY);
+    }
+
     public static Enchantment getEnchantmentByID(int id) {
         mcc$vanilla();
         return REGISTRY.getObjectById(id);
@@ -82,12 +107,12 @@ public abstract class Enchantment extends IForgeRegistryEntry.Impl<Enchantment> 
         return false;
     }
 
-    /** Whether the enchantment fits the item (its type's rule). */
+    /** Whether the enchantment fits the item (anvil, books). Forge since 1.8: the enchanting table's rule, unless the enchantment widens or narrows it. */
     public boolean canApply(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
-        return type != null && type.canEnchantItem(stack.getItem());
+        return canApplyAtEnchantingTable(stack);
     }
 
-    /** Forge: whether the enchanting table may put it on the stack. */
+    /** Forge: whether the enchanting table may put it on the stack; asks the item, whose answer is the enchantment type's rule. */
     public boolean canApplyAtEnchantingTable(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
         return stack.getItem().canApplyAtEnchantingTable(stack, this);
     }
@@ -174,5 +199,16 @@ public abstract class Enchantment extends IForgeRegistryEntry.Impl<Enchantment> 
             case "bane_of_arthropods" -> creatureType == legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureAttribute.ARTHROPOD ? (float) level * 2.5F : 0.0F;
             default -> 0.0F;
         };
+    }
+
+    /** 1.8: an enchantment registered itself when it was made; the weight becomes the nearest rarity, the slots follow from the type. */
+    protected Enchantment(int id, legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation name, int weight, EnumEnchantmentType type) {
+        this(org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.rarity(weight), type, org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.enchantmentSlots(type));
+        setRegistryName(org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.ownName(name));
+        org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.ENCHANTMENTS.register(this);
+    }
+
+    /** 1.8 Forge: books of every registered enchantment are listed. */
+    public static void addToBookList(Enchantment enchantment) {
     }
 }

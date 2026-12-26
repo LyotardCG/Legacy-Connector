@@ -7,7 +7,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import com.mojang.blaze3d.systems.RenderSystem;
+import org.kylebeep.legacyconnector.core.glsl.GlslTranslator;
 import org.kylebeep.legacyconnector.core.glsl.LegacyPrograms;
+import org.kylebeep.legacyconnector.core.glsl.LegacyShaderSources;
 import org.kylebeep.legacyconnector.v1_20_1.migrate.ShaderCompat1201;
 import org.lwjgl.opengl.ARBShaderObjects;
 import org.lwjgl.opengl.GL11;
@@ -36,6 +38,9 @@ public final class RawPrograms1165 {
     private static final class Prog {
         final int twin;
         volatile boolean rawDraws;
+        /** Where the real program takes the alpha test's reference ({@link GlslTranslator#RAW_ALPHA}), -1 when it has none, and what it holds. */
+        int alphaLocation = -1;
+        float alpha;
         final List<int[]> handles = new ArrayList<>(); // handle -> {real location, twin location}
         final Map<String, Integer> byName = new ConcurrentHashMap<>();
 
@@ -81,13 +86,14 @@ public final class RawPrograms1165 {
     }
 
     public static void glShaderSource(int shader, CharSequence source) {
-        ShaderCompat1201.glShaderSource(shader, source);
+        ShaderCompat1201.glShaderSource(shader, tested(shader, source));
         Integer t = SHADER_TWIN.get(shader);
         if (t != null) LegacyPrograms.shaderSource(t, source);
     }
 
     public static void glShaderSource(int shader, CharSequence... sources) {
-        ShaderCompat1201.glShaderSource(shader, sources);
+        if (sources == null || sources.length == 0) ShaderCompat1201.glShaderSource(shader, sources);
+        else ShaderCompat1201.glShaderSource(shader, tested(shader, join(sources)));
         Integer t = SHADER_TWIN.get(shader);
         if (t != null) LegacyPrograms.shaderSource(t, join(sources));
     }
@@ -95,6 +101,18 @@ public final class RawPrograms1165 {
     /** LWJGL's unchecked {@code nglShaderSource} (a mod's own pointer array, Flywheel 0.2's {@code GlCompat}): as {@link #glShaderSource(int, CharSequence...)}. */
     public static void nglShaderSource(int shader, int count, long strings, long lengths) {
         glShaderSource(shader, ShaderCompat1201.sources(count, strings, lengths));
+    }
+
+    /** The source for the real shader: a legacy fragment stage is translated here, with GL's alpha test after it (core profile: none). */
+    private static CharSequence tested(int shader, CharSequence source) {
+        if (source == null || !on() || GL20.glGetShaderi(shader, GL20.GL_SHADER_TYPE) != GL20.GL_FRAGMENT_SHADER) return source;
+        return testedFragment("raw shader " + shader, source.toString());
+    }
+
+    static String testedFragment(String name, String source) {
+        if (!LegacyShaderSources.isLegacy(source)) return source;
+        String translated = LegacyShaderSources.translate(false, name, source);
+        return translated.equals(source) ? source : GlslTranslator.withRawAlphaTest(translated);
     }
 
     public static void glShaderSourceARB(int shader, CharSequence source) {
@@ -209,6 +227,8 @@ public final class RawPrograms1165 {
         Prog p = PROGRAMS.get(program);
         if (p == null) return;
         p.relinked();
+        p.alphaLocation = GL20.glGetProgrami(program, GL20.GL_LINK_STATUS) == 0 ? -1 : GL20.glGetUniformLocation(program, GlslTranslator.RAW_ALPHA);
+        p.alpha = 0.0F;
         LegacyPrograms.link(p.twin);
         LegacyPrograms.drawsThroughBufferUploader(p.twin);
     }
@@ -246,6 +266,7 @@ public final class RawPrograms1165 {
     }
 
     private static void use(int program) {
+        if (org.kylebeep.legacyconnector.core.glsl.UniformCache.ON) org.kylebeep.legacyconnector.core.glsl.UniformCache.rawProgram();
         if (!RenderSystem.isOnRenderThread()) return;
         Prog p = program == 0 ? null : PROGRAMS.get(program);
         current = p == null ? 0 : program;
@@ -256,11 +277,14 @@ public final class RawPrograms1165 {
 
     public static int glGetUniformLocation(int program, CharSequence name) {
         int real = GL20.glGetUniformLocation(program, name);
+        // a name GLSL 1.50 took for itself (uniform sampler2D texture;) has another one in the translated source
+        if (real < 0 && name != null) real = GL20.glGetUniformLocation(program, GlslTranslator.RENAMED + name);
         return handle(program, name, real);
     }
 
     public static int glGetUniformLocationARB(int program, CharSequence name) {
         int real = ARBShaderObjects.glGetUniformLocationARB(program, name);
+        if (real < 0 && name != null) real = ARBShaderObjects.glGetUniformLocationARB(program, GlslTranslator.RENAMED + name);
         return handle(program, name, real);
     }
 
@@ -458,6 +482,32 @@ public final class RawPrograms1165 {
             p.rawDraws = true;
             LegacyPrograms.use(0);
         }
+        if (p != null) alphaTest(p);
+    }
+
+    /** GL's alpha test for a draw with the real program, which is bound. */
+    private static void alphaTest(Prog p) {
+        if (p.alphaLocation < 0) return;
+        float ref = AlphaTest1165.ownProgramRef(), value = ref < 0.0F ? 0.0F : ref + 1.0F;
+        if (p.alpha == value) return;
+        p.alpha = value;
+        GL20.glUniform1f(p.alphaLocation, value);
+    }
+
+    /**
+     * A kept vertex buffer drawn ({@code VertexBuffer.draw}) while a mod's raw program is bound. 1.16 drew it with that program, whatever it was; the
+     * game's shaders would replace it. A program that reads only attributes of its own, which the mod has pointed at the buffer, draws as it is; one
+     * that reads {@code gl_Vertex} and the like needs its twin for the buffer's format. Answers whether the buffer was drawn.
+     */
+    public static boolean drawKept(com.mojang.blaze3d.vertex.VertexBuffer buffer) {
+        int cur = current;
+        Prog p = cur == 0 || !RenderSystem.isOnRenderThread() ? null : PROGRAMS.get(cur);
+        if (p == null || buffer.getFormat() == null || !LegacyPrograms.readsOwnVertices(p.twin)) return false;
+        buffer.bind();
+        GL20.glUseProgram(cur); // a game shader applied in between has unbound it
+        alphaTest(p);
+        buffer.draw(); // the buffer stays bound: the mod switches its attributes off in it and unbinds it, as in 1.16
+        return true;
     }
 
     public static void glDrawArrays(int mode, int first, int count) {

@@ -51,6 +51,20 @@ class FluidStackWire1201Test {
         assertEquals(42, buf.readVarInt(), "the reader consumed exactly what the writer wrote");
     }
 
+    /** {@code stack.writeToPacket(buf)} into a buffer the mod made itself, which knows no registries (Ender IO's synced slots). */
+    @Test
+    void aPlainBufferIsWrittenAndRead() {
+        var buf = new net.minecraft.network.FriendlyByteBuf(Unpooled.buffer());
+        legacyconnector.v1_20_1.ForgeApi1201.fluidWriteToPacket(new FluidStack(Fluids.WATER, 250), buf);
+        legacyconnector.v1_20_1.ForgeApi1201.fluidWriteToPacket(FluidStack.EMPTY, buf);
+        buf.writeVarInt(42);
+        FluidStack water = legacyconnector.v1_20_1.ForgeApi1201.fluidReadFromPacket(buf);
+        assertEquals(Fluids.WATER, water.getFluid());
+        assertEquals(250, water.getAmount());
+        assertTrue(legacyconnector.v1_20_1.ForgeApi1201.fluidReadFromPacket(buf).isEmpty());
+        assertEquals(42, buf.readVarInt());
+    }
+
     @Test
     void writtenThroughTheBufferClassReadThroughTheExtension() {
         var buf = buffer();

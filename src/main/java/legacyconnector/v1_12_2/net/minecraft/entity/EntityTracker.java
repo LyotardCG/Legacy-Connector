@@ -20,8 +20,9 @@ public class EntityTracker {
         this.world = world;
     }
 
+    /** Null while this thread generates a chunk: nobody sees an entity made there yet, and the level's player lists are the server thread's. */
     private net.minecraft.server.level.ServerLevel mcc$level() {
-        return world == null ? null : world.mcc$serverLevel();
+        return world != null && world.mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel s ? s : null;
     }
 
     public static Set<EntityTrackerEntry> mcc$get$entries(EntityTracker t) {

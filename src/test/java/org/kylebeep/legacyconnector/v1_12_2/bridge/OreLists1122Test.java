@@ -1,0 +1,108 @@
+package org.kylebeep.legacyconnector.v1_12_2.bridge;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import legacyconnector.v1_12_2.net.minecraft.init.Items;
+import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
+import legacyconnector.v1_12_2.net.minecraft.util.NonNullList;
+import legacyconnector.v1_12_2.net.minecraftforge.oredict.OreDictionary;
+import legacyconnector.v1_12_2.net.minecraftforge.oredict.OreIngredient;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/** An ore name's list is the dictionary's own: one object, with what comes later, and what is taken out of it is no longer the ore. */
+class OreLists1122Test {
+    @BeforeAll
+    static void bootstrap() throws Exception {
+        EnchantmentRules1122Test.bootstrap();
+    }
+
+    @Test
+    void aListKeptEarlyHasWhatIsRegisteredLater() {
+        var kept = OreDictionary.getOres("testKeptEarly");
+        assertTrue(kept.isEmpty());
+        OreDictionary.registerOre("testKeptEarly", Items.STICK);
+        assertSame(kept, OreDictionary.getOres("testKeptEarly"));
+        assertSame(kept, OreDictionary.getOres("testKeptEarly", false));
+        assertEquals(1, kept.size());
+        assertSame(Items.STICK, kept.get(0).getItem());
+    }
+
+    /** CraftTweaker's MCOreDictEntry.getFromIngredient. */
+    @Test
+    void anIngredientsNameIsFoundByItsList() throws Exception {
+        OreDictionary.registerOre("testByList", Items.APPLE);
+        OreDictionary.registerOre("testByListToo", Items.APPLE);
+        var field = OreIngredient.class.getDeclaredField("ores");
+        field.setAccessible(true);
+        Object ores = field.get(new OreIngredient("testByList"));
+        assertSame(OreDictionary.getOres("testByList", false), ores);
+        assertNotSame(OreDictionary.getOres("testByListToo", false), ores);
+    }
+
+    /** CraftTweaker's ActionOreDictRemoveItem: the stack found in one answer is removed from the next. */
+    @Test
+    void whatIsTakenOutIsNoLongerTheOre() {
+        OreDictionary.registerOre("testTakenOut", Items.STICK);
+        OreDictionary.registerOre("testTakenOut", Items.APPLE);
+        var ingredient = new OreIngredient("testTakenOut");
+        assertTrue(ingredient.apply(new ItemStack(Items.STICK)));
+        ItemStack stick = OreDictionary.getOres("testTakenOut").iterator().next();
+        assertTrue(OreDictionary.getOres("testTakenOut", false).remove(stick));
+        assertFalse(ingredient.apply(new ItemStack(Items.STICK)));
+        assertTrue(ingredient.apply(new ItemStack(Items.APPLE)));
+        assertEquals(1, ingredient.getMatchingStacks().length);
+        int id = OreDictionary.getOreID("testTakenOut");
+        assertFalse(java.util.Arrays.stream(OreDictionary.getOreIDs(new ItemStack(Items.STICK))).anyMatch(i -> i == id));
+        OreDictionary.registerOre("testTakenOut", Items.STICK);
+        assertTrue(ingredient.apply(new ItemStack(Items.STICK)));
+    }
+
+    @Test
+    void writesReachTheDictionary() {
+        var list = OreDictionary.getOres("testWrites");
+        list.add(new ItemStack(Items.STICK));
+        list.add(new ItemStack(Items.APPLE));
+        assertEquals(2, OreDictionary.mcc$registrations().get("testWrites").size());
+        list.set(0, new ItemStack(Items.DIAMOND));
+        assertSame(Items.DIAMOND, list.get(0).getItem());
+        assertSame(Items.APPLE, list.get(1).getItem());
+        list.removeIf(s -> s.getItem() == Items.APPLE);
+        assertEquals(1, list.size());
+        list.clear();
+        assertTrue(list.isEmpty());
+        assertTrue(OreDictionary.mcc$registrations().get("testWrites").isEmpty());
+    }
+
+    /** RebornCore's OreUtil.remove and CraftTweaker's mirror put another list at the id. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void aListPutInItsPlaceCounts() throws Exception {
+        var field = OreDictionary.class.getDeclaredField("idToStack");
+        field.setAccessible(true);
+        var table = (List<NonNullList<ItemStack>>) field.get(null);
+        OreDictionary.registerOre("testReplaced", Items.STICK);
+        NonNullList<ItemStack> other = NonNullList.create();
+        other.add(new ItemStack(Items.APPLE));
+        table.set(OreDictionary.getOreID("testReplaced"), other);
+        assertSame(Items.APPLE, OreDictionary.getOres("testReplaced").get(0).getItem());
+        assertSame(OreDictionary.getOres("testReplaced"), OreDictionary.getOres("testReplaced"));
+        OreDictionary.registerOre("testReplaced", Items.DIAMOND);
+        assertArrayEquals(new Object[] {Items.APPLE, Items.DIAMOND}, OreDictionary.getOres("testReplaced").stream().map(ItemStack::getItem).toArray());
+        OreDictionary.registerOre("testMirrored", Items.STICK);
+        table.set(OreDictionary.getOreID("testMirrored"), table.get(OreDictionary.getOreID("testReplaced")));
+        assertSame(OreDictionary.getOres("testReplaced"), OreDictionary.getOres("testMirrored"));
+    }
+
+    @Test
+    void anUnknownNameHasTheSharedEmptyList() {
+        assertSame(OreDictionary.EMPTY_LIST, OreDictionary.getOres("testNobodyHasThis", false));
+        assertFalse(OreDictionary.doesOreNameExist("testNobodyHasThis"));
+    }
+}

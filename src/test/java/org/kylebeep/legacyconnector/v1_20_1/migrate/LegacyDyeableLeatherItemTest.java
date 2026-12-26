@@ -60,6 +60,17 @@ class LegacyDyeableLeatherItemTest {
     }
 
     @Test
+    void itemsOfAnOldInterfaceJoinTheTagBesideItsOwn() {
+        var tag = net.minecraft.tags.ItemTags.DYEABLE;
+        var tags = new java.util.HashMap<net.minecraft.resources.ResourceLocation, List<net.minecraft.tags.TagLoader.EntryWithSource>>();
+        LegacyDyeableLeatherItem.addToTag(tags);
+        assertTrue(tags.isEmpty()); // none of the game's items is a legacy one
+        FoodMeat1201.addItems(tags, tag, item -> item == Items.LEATHER_BOOTS);
+        FoodMeat1201.addItems(tags, tag, item -> item == Items.STICK);
+        assertEquals(List.of("minecraft:leather_boots", "minecraft:stick"), tags.get(tag.location()).stream().map(e -> e.entry().getId().toString()).toList());
+    }
+
+    @Test
     void aLegacyDyeableItemIsDyedOutsideTheDyeableTag() throws Exception {
         ItemStack lens = new ItemStack(lens(), 3);
         ItemStack red = LegacyDyeableLeatherItem.dyeArmor(lens, List.of(DyeItem.byColor(DyeColor.RED)));

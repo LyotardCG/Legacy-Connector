@@ -1,0 +1,67 @@
+package org.kylebeep.legacyconnector.v1_20_1.migrate;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.world.level.dimension.end.EndDragonFight;
+import org.junit.jupiter.api.Test;
+
+/** The dragon fight in its saved form up to 1.19.4, and the keys a mod adds to it on the way through level.dat. */
+class DragonFightNbt1201Test {
+    private static EndDragonFight.Data fight() {
+        return new EndDragonFight.Data(false, true, true, false, Optional.of(new UUID(1, 2)), Optional.of(new BlockPos(3, 64, -5)), Optional.of(List.of(4, 0, 9)));
+    }
+
+    @Test
+    void theOldTagRoundTrips() {
+        CompoundTag tag = DragonFightNbt1201.toTag(fight());
+        assertEquals(-5, tag.getCompound("ExitPortalLocation").getInt("Z"));
+        assertEquals(fight(), DragonFightNbt1201.toData(tag));
+    }
+
+    @Test
+    void aWorldWithoutAFightHasAnEmptyTag() {
+        assertTrue(DragonFightNbt1201.toTag(EndDragonFight.Data.DEFAULT).isEmpty());
+        assertTrue(DragonFightNbt1201.toData(new CompoundTag()).dragonKilled());
+    }
+
+    @Test
+    void whatASaveHookAddsIsReadBackByTheConstructorHook() {
+        EndDragonFight.Data data = fight();
+        CompoundTag returned = (CompoundTag) DragonFightNbt1201.savedTag(data);
+        returned.putInt("TimesKilled", 3);
+        DragonFightNbt1201.savedData(returned, data);
+        // level.dat: the game's own form with the mod's key beside it
+        CompoundTag saved = (CompoundTag) EndDragonFight.Data.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
+        DragonFightNbt1201.writeAdded(data, saved);
+        assertEquals(3, saved.getInt("TimesKilled"));
+        EndDragonFight.Data read = EndDragonFight.Data.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        assertEquals(data, read);
+        assertFalse(DragonFightNbt1201.toTag(read).contains("TimesKilled"), "equal records do not share the keys");
+        DragonFightNbt1201.keepAdded(read, saved);
+        assertEquals(3, DragonFightNbt1201.toTag(read).getInt("TimesKilled"));
+    }
+
+    @Test
+    void aReplacedReturnValueBecomesTheRecord() {
+        EndDragonFight.Data data = fight();
+        CompoundTag other = DragonFightNbt1201.toTag(data);
+        other.putBoolean("DragonKilled", false);
+        assertFalse(((EndDragonFight.Data) DragonFightNbt1201.savedData(other, data)).dragonKilled());
+    }
+
+    @Test
+    void theDefaultRecordKeepsNoKeys() {
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("TimesKilled", 1);
+        DragonFightNbt1201.keepAdded(EndDragonFight.Data.DEFAULT, tag);
+        assertTrue(DragonFightNbt1201.toTag(EndDragonFight.Data.DEFAULT).isEmpty());
+    }
+}

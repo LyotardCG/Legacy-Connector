@@ -81,10 +81,10 @@ public final class DimensionWeather extends SavedData {
     }
 
     /** The level whose weather a command run from {@code source} changes: its own dimension when that has weather of its own. */
-    public static ServerLevel commandLevel(net.minecraft.server.MinecraftServer server, net.minecraft.commands.CommandSourceStack source) {
+    public static ServerLevel commandLevel(ServerLevel overworld, net.minecraft.commands.CommandSourceStack source) {
         ServerLevel here = source == null ? null : source.getLevel();
         if (here != null && here.getLevelData() instanceof Holder holder && holder.legacyconnector$ownWeather() != null) return here;
-        return server.overworld();
+        return overworld;
     }
 
     private static DimensionWeather load(CompoundTag tag, HolderLookup.Provider registries) {

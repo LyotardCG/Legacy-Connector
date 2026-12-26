@@ -83,4 +83,23 @@ public class EntityBat extends EntityAmbientCreature {
     protected ResourceLocation getLootTable() {
         return new ResourceLocation("minecraft", "entities/bat");
     }
+
+    @Override
+    public void writeEntityToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        super.writeEntityToNBT(tag);
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
+        tag.setByte("BatFlags", (byte) (getIsBatHanging() ? 1 : 0));
+    }
+
+    @Override
+    public void readEntityFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        super.readEntityFromNBT(tag);
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
+        setIsBatHanging((tag.getByte("BatFlags") & 1) != 0);
+    }
+
+    @Override
+    public float getEyeHeight() {
+        return mcc$hosted() ? mcc$get$height(this) / 2.0F : super.getEyeHeight();
+    }
 }

@@ -27,6 +27,7 @@ import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.WorldGenBridge;
 import org.slf4j.Logger;
@@ -150,8 +151,12 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         return own != null ? LegacyDimensions.provider(own, dimension) : LegacyDimensions.provider(dimension);
     }
 
+    /** The generator could not be made while the dimension was only a placeholder (LegacyDimensions.placeholderId): tried again once a mod registers it. */
+    private boolean failedAsPlaceholder;
+
     /** The mod's chunk provider (created once, from the provider of the generator's level). */
     private synchronized IChunkProvider legacy() {
+        if (failed && failedAsPlaceholder && !LegacyDimensions.placeholderId(dimension)) failed = failedAsPlaceholder = false; // registered since
         if (legacy == null && !failed && !creating) {
             var provider = worldProvider();
             if (provider != null) {
@@ -169,7 +174,8 @@ public class LegacyChunkGenerator extends ChunkGenerator {
                         legacyconnector.v1_7_10.net.minecraft.world.gen.ChunkProviderServer.mcc$set$currentChunkProvider(server, legacy);
                     }
                 } catch (RuntimeException | LinkageError e) {
-                    LOG.error("The chunk generator of dimension {} could not be created", org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyDimensions.label(dimension), e);
+                    failedAsPlaceholder = LegacyDimensions.placeholderFailed(dimension, e);
+                    if (!failedAsPlaceholder) LOG.error("The chunk generator of dimension {} could not be created", LegacyDimensions.label(dimension), e);
                     failed = true;
                 } finally {
                     creating = false;
@@ -184,6 +190,28 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         return CompletableFuture.supplyAsync(() -> fill(chunk, false), Util.backgroundExecutor());
     }
 
+    private org.kylebeep.legacyconnector.core.worldgen.TerrainRandom terrainRandom;
+    private IChunkProvider terrainRandomOf;
+
+    /** What is known of the provider's random numbers; under the provider's lock. */
+    private org.kylebeep.legacyconnector.core.worldgen.TerrainRandom terrainRandom(IChunkProvider provider) {
+        if (terrainRandomOf != provider) {
+            terrainRandomOf = provider;
+            terrainRandom = new org.kylebeep.legacyconnector.core.worldgen.TerrainRandom();
+        }
+        return terrainRandom;
+    }
+
+    private World legacyWorld() {
+        var wp = worldProvider();
+        return wp == null ? null : wp.worldObj;
+    }
+
+    private long chunkSeed(int cx, int cz) {
+        World world = legacyWorld();
+        return org.kylebeep.legacyconnector.core.worldgen.TerrainRandom.seed(world == null ? 0L : world.getSeed(), cx, cz);
+    }
+
     /**
      * The legacy {@code provideChunk} of one chunk, copied into the modern chunk. {@code additive}: only into air (the legacy
      * terrain is added to terrain something else generated, see {@link LegacyEndChunkGenerator}).
@@ -191,7 +219,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
     ChunkAccess fill(ChunkAccess chunk, boolean additive) {
         IChunkProvider provider = legacy();
         if (provider == null) {
-            diagnose("has no legacy chunk provider (generator creation failed or the world provider is missing): empty chunks");
+            if (!LegacyDimensions.placeholderId(dimension)) diagnose("has no legacy chunk provider (generator creation failed or the world provider is missing): empty chunks");
             return chunk;
         }
         int cx = chunk.getPos().x, cz = chunk.getPos().z;
@@ -217,7 +245,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
                             synchronized (biomeLock(provider)) {
                                 Chunk.mcc$beginDetached();
                                 try {
-                                    generated = provider.provideChunk(cx, cz);
+                                    generated = terrainRandom(provider).terrain(provider, chunkSeed(cx, cz), () -> provider.provideChunk(cx, cz));
                                 } finally {
                                     Chunk.mcc$endDetached();
                                 }
@@ -227,7 +255,8 @@ public class LegacyChunkGenerator extends ChunkGenerator {
                 }
             }
         } catch (RuntimeException | LinkageError e) {
-            LOG.error("Dimension {} failed to generate chunk {},{}", org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyDimensions.label(dimension), cx, cz, e);
+            if (diagnosed == null) diagnosed = "terrain threw " + e;
+            org.kylebeep.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "terrain of dimension " + LegacyDimensions.label(dimension), provider, "chunk " + cx + "," + cz, e);
             return chunk;
         }
         if (generated == null || !generated.mcc$hasArrays()) {
@@ -250,7 +279,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
                     Block block = blocks[column | y];
                     if (block == null) continue;
                     BlockState state = BlockBridge.toModern(block, meta[column | y] & 15);
-                    if (state.isAir()) continue;
+                    if (state.isAir() && org.kylebeep.legacyconnector.v1_7_10.adapter.AirWithMetadata.metadata(state) == 0) continue;
                     pos.set((cx << 4) + x, y, (cz << 4) + z);
                     if (additive && !chunk.getBlockState(pos).isAir()) continue;
                     chunk.setBlockState(pos, state, false);
@@ -305,18 +334,34 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         chunk.setBlockState(pos.set(worldX, min, worldZ), net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState(), false);
     }
 
-    private volatile boolean diagnosed;
+    private volatile String diagnosed;
+
+    /** Why chunks of this dimension came out without the mod's terrain, or null when nothing went wrong (a void world is one on purpose then). */
+    public String mcc$emptyBecause() {
+        return diagnosed;
+    }
 
     /** One line per dimension, never per chunk. */
     private void diagnose(String what) {
-        if (diagnosed) return;
-        diagnosed = true;
+        if (diagnosed != null) return;
+        diagnosed = what;
         LOG.warn("Dimension {} {}", org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyDimensions.label(dimension), what);
     }
 
     @Override
     public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structures) {
-        populate(level, chunk, true);
+        if (!(level instanceof net.minecraft.server.level.WorldGenRegion region)) {
+            populate(level, chunk, true);
+        } else if (!org.kylebeep.legacyconnector.core.worldgen.PopulationOrder.populate(this,
+                org.kylebeep.legacyconnector.core.worldgen.PopulationOrder.Game.V1_7_10, region, chunk, (own, c) -> populate(own, c, true))) {
+            // populated with a neighbour already; what other chunks have put into it since goes in now
+            LevelAccessor previous = World.mcc$enterRegion(level);
+            try {
+                org.kylebeep.legacyconnector.v1_7_10.bridge.DeferredGenWrites.applyDuringGeneration(level, chunk.getPos().x, chunk.getPos().z);
+            } finally {
+                World.mcc$leaveRegion(previous);
+            }
+        }
     }
 
     private static final ThreadLocal<Boolean> LOCATING = ThreadLocal.withInitial(() -> Boolean.FALSE);
@@ -351,7 +396,8 @@ public class LegacyChunkGenerator extends ChunkGenerator {
             for (var entry : byName.entrySet()) {
                 legacyconnector.v1_7_10.net.minecraft.world.ChunkPosition at;
                 try {
-                    at = provider.findClosestStructure(world, entry.getKey(), pos.getX(), pos.getY(), pos.getZ());
+                    at = org.kylebeep.legacyconnector.core.worldgen.LegacySearches.run(provider, entry.getKey(), pos.getX(), pos.getZ(), true,
+                            () -> provider.findClosestStructure(world, entry.getKey(), pos.getX(), pos.getY(), pos.getZ()));
                 } catch (RuntimeException | LinkageError failure) {
                     org.kylebeep.legacyconnector.core.degraded.Ledgers.swallowed("legacy findClosestStructure", provider, failure);
                     continue;
@@ -405,7 +451,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         @Override
         protected Boolean computeValue(Class<?> type) {
             try {
-                Class<?> declaring = type.getMethod("findClosestStructure", World.class, String.class, int.class, int.class, int.class).getDeclaringClass();
+                Class<?> declaring = Declared.publicMethod(type, "findClosestStructure", World.class, String.class, int.class, int.class, int.class).getDeclaringClass();
                 return !declaring.getName().startsWith("legacyconnector.") && !declaring.getName().startsWith("org.kylebeep.");
             } catch (ReflectiveOperationException | LinkageError e) {
                 return false;
@@ -422,7 +468,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         @Override
         protected Boolean computeValue(Class<?> type) {
             try {
-                Class<?> declaring = type.getMethod("getSeed").getDeclaringClass();
+                Class<?> declaring = Declared.publicMethod(type, "getSeed").getDeclaringClass();
                 return !declaring.getName().startsWith("legacyconnector.") && !declaring.getName().startsWith("org.kylebeep.");
             } catch (ReflectiveOperationException | LinkageError e) {
                 return false;
@@ -487,7 +533,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
         if (overridesRecreate == 0) {
             boolean own = false;
             try {
-                Class<?> declaring = provider.getClass().getMethod("recreateStructures", int.class, int.class).getDeclaringClass();
+                Class<?> declaring = Declared.publicMethod(provider.getClass(), "recreateStructures", int.class, int.class).getDeclaringClass();
                 own = !declaring.getName().startsWith("legacyconnector.") && !declaring.getName().startsWith("org.kylebeep.");
             } catch (ReflectiveOperationException | LinkageError ignored) {
                 // no such method: nothing to call
@@ -531,37 +577,44 @@ public class LegacyChunkGenerator extends ChunkGenerator {
 
     void populate(WorldGenLevel level, ChunkAccess chunk, boolean worldGenerators) {
         IChunkProvider provider = legacy();
+        // a placeholder without a provider is no world of any mod: other mods' generators would ask its provider for the missing dimension
+        if (provider == null && LegacyDimensions.placeholderId(dimension)) return;
         LevelAccessor previous = World.mcc$enterRegion(level);
         try {
             try {
                 org.kylebeep.legacyconnector.v1_7_10.bridge.EventBridge1710.earlyLoad(level, chunk.getPos().x, chunk.getPos().z);
             } catch (RuntimeException | LinkageError e) {
-                LOG.warn("Dimension {}: chunk load events failed before chunk {}: {}", dimension, chunk.getPos(), e.toString());
+                org.kylebeep.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "chunk load events of dimension " + dimension, null, "chunk " + chunk.getPos(), e);
             }
-            boolean intercepted = false;
+            boolean[] stopped = {false};
             // blocks that populators of neighbouring chunks wrote into this one earlier (a tree that grew across the border) go in first,
             // as 1.7.10 wrote them into the chunk the moment it was generated; waiting for the chunk's load placed them late or, after a restart, never
             org.kylebeep.legacyconnector.v1_7_10.bridge.DeferredGenWrites.applyDuringGeneration(level, chunk.getPos().x, chunk.getPos().z);
             if (provider != null) {
                 try {
-                    try (org.kylebeep.legacyconnector.core.worldgen.GenerationTurns.Turn turn267 = LegacyGeneration.turn(LegacyGeneration.monitor(provider), dimension, chunk.getPos().x, chunk.getPos().z)) { // nearest a player first
-                        synchronized (LegacyGeneration.monitor(provider)) {
-                            synchronized (provider) {
-                                synchronized (LegacyGeneration.monitor(biomeLock(provider))) { // the manager's module monitor, in the one order every path takes
-                                    synchronized (biomeLock(provider)) {
-                                        provider.populate(provider, chunk.getPos().x, chunk.getPos().z);
-                                        ModernTerrain1710 modern = decidedModern();
-                                        if (modern != null) modern.populated.incrementAndGet();
-                                        intercepted = intercept(chunk.getPos().x, chunk.getPos().z, provider);
+                    org.kylebeep.legacyconnector.core.LegacyModLocks.population(provider, mcc$boundLevel(), chunk.getPos().x, chunk.getPos().z, () -> {
+                        try (org.kylebeep.legacyconnector.core.worldgen.GenerationTurns.Turn turn267 = LegacyGeneration.turn(LegacyGeneration.monitor(provider), dimension, chunk.getPos().x, chunk.getPos().z)) { // nearest a player first
+                            synchronized (LegacyGeneration.monitor(provider)) {
+                                synchronized (provider) {
+                                    synchronized (LegacyGeneration.monitor(biomeLock(provider))) { // the manager's module monitor, in the one order every path takes
+                                        synchronized (biomeLock(provider)) {
+                                            World shared = legacyWorld();
+                                            org.kylebeep.legacyconnector.core.worldgen.TerrainRandom.population(provider, chunkSeed(chunk.getPos().x, chunk.getPos().z), shared == null ? null : shared.rand);
+                                            provider.populate(provider, chunk.getPos().x, chunk.getPos().z);
+                                            ModernTerrain1710 modern = decidedModern();
+                                            if (modern != null) modern.populated.incrementAndGet();
+                                            stopped[0] = intercept(chunk.getPos().x, chunk.getPos().z, provider);
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
+                    });
                 } catch (RuntimeException | LinkageError e) {
-                    LOG.error("Dimension {} failed to populate chunk {}", org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyDimensions.label(dimension), chunk.getPos(), e);
+                    org.kylebeep.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "population of dimension " + LegacyDimensions.label(dimension), provider, "chunk " + chunk.getPos(), e);
                 }
             }
+            boolean intercepted = stopped[0];
             // Chunk.populateChunk ran the mods' IWorldGenerators right after the provider's populate, in every dimension
             // (Thaumcraft's Outer Lands maze, ores and structures other mods add to a mod's dimension).
             // a coremod's check before that pass (ChunkProviderServer.populate) may skip it for the chunk
@@ -604,7 +657,7 @@ public class LegacyChunkGenerator extends ChunkGenerator {
             try {
                 skip |= i.intercept(world, chunkX, chunkZ, provider);
             } catch (RuntimeException | LinkageError e) {
-                LOG.error("Population hook {} failed in dimension {} at chunk {},{}", i, dimension, chunkX, chunkZ, e);
+                org.kylebeep.legacyconnector.core.worldgen.GenerationFailures.report(LOG, "population hook of dimension " + dimension, i, "chunk " + chunkX + "," + chunkZ, e);
             }
         }
         return skip;
@@ -727,7 +780,8 @@ public class LegacyChunkGenerator extends ChunkGenerator {
                             synchronized (biomeLock(provider)) {
                                 Chunk.mcc$beginDetached();
                                 try {
-                                    generated = provider.provideChunk(cx, cz);
+                                    // in the middle of this provider's populate: its random goes on where it was
+                                    generated = org.kylebeep.legacyconnector.core.worldgen.OwnRandoms.run(provider, chunkSeed(cx, cz), () -> provider.provideChunk(cx, cz));
                                 } finally {
                                     Chunk.mcc$endDetached();
                                 }

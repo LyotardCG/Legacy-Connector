@@ -51,6 +51,8 @@ final class BundledLibraries {
     /** A set of library jars that belong together. */
     /** Marks, in a jar's usage, a group whose packages the jar carries itself. */
     static final String OWN = "own:";
+    /** Marks a group to which the jar adds a few classes of its own; the translated jar does not keep them, the bundled copy takes them in. */
+    static final String ADDS = "adds:";
 
     record Group(String id, String description, List<String> filePrefixes, List<String> usage, boolean always, boolean compatibleWithOthers) {}
 
@@ -146,13 +148,13 @@ final class BundledLibraries {
             Map<LegacyJar, Set<String>> usage = new LinkedHashMap<>();
             Map<String, Map<String, String>> ownCopies = new LinkedHashMap<>(); // group id -> package a legacy jar carries itself -> that jar
             Map<String, Path> carrierPaths = new LinkedHashMap<>();
+            Map<String, List<Path>> adders = new LinkedHashMap<>(); // group id -> the legacy jars that add classes to it
             Properties cache = loadUsageCache(cacheDir);
             boolean cacheChanged = false;
             // the jars not in the usage cache are scanned in parallel first (each reads its own jar)
             Map<LegacyJar, String> keys = new java.util.HashMap<>();
             for (LegacyJar jar : legacy) {
-                Path p = jar.existing();
-                keys.put(jar, p.toAbsolutePath() + "|" + safeSize(p) + "|" + safeMtime(p) + "|g" + GROUPS.size() + "|own2");
+                keys.put(jar, usageKey(jar.existing()));
             }
             Map<LegacyJar, Set<String>> scanned = new java.util.concurrent.ConcurrentHashMap<>();
             legacy.parallelStream().filter(jar -> cache.getProperty(keys.get(jar)) == null).forEach(jar -> scanned.put(jar, scanUsage(jar.existing())));
@@ -181,6 +183,11 @@ final class BundledLibraries {
                 // would put one package in two modules, which stops the game at module resolution
                 for (var it = used.iterator(); it.hasNext(); ) {
                     String u = it.next();
+                    if (u.startsWith(ADDS)) {
+                        it.remove();
+                        adders.computeIfAbsent(u.substring(ADDS.length()), k -> new ArrayList<>()).add(jar.existing());
+                        continue;
+                    }
                     if (!u.startsWith(OWN)) continue;
                     it.remove();
                     int colon = u.indexOf(':', OWN.length());
@@ -263,10 +270,16 @@ final class BundledLibraries {
                     Files.createDirectories(libDir);
                     deleteStaleLibDirs(cacheDir, libDir);
                     for (String f : byGroup.get(g)) {
-                        // a copy without the carried packages gets a name of its own (what it leaves out decides its contents)
-                        Path target = libDir.resolve(carried.isEmpty() ? f
-                                : f.substring(0, f.length() - 4) + "-without-" + Integer.toHexString(new TreeSet<>(carried.keySet()).hashCode()) + ".jar");
-                        if (!Files.exists(target)) writeLibrary(read(f), target, carried.keySet());
+                        Map<String, byte[]> added = additions(read(f), g, adders.getOrDefault(g.id, List.of()));
+                        // a copy that differs from the bundled one gets a name of its own (what it leaves out and takes in decides its contents)
+                        String variant = (carried.isEmpty() ? "" : "-without-" + Integer.toHexString(new TreeSet<>(carried.keySet()).hashCode()))
+                                + (added.isEmpty() ? "" : "-with-" + contentId(added));
+                        Path target = libDir.resolve(f.substring(0, f.length() - 4) + variant + ".jar");
+                        if (!Files.exists(target)) writeLibrary(read(f), target, carried.keySet(), added);
+                        if (!added.isEmpty()) {
+                            notes.add(g.description + ": takes in " + added.size() + " class(es) that legacy mods add to its packages");
+                            LOG.info("Legacy Connector: {} takes in the classes legacy mods add to its packages: {}", f, added.keySet());
+                        }
                         keep.add(target);
                         pipeline.addPath(target);
                     }
@@ -372,28 +385,76 @@ final class BundledLibraries {
         return "(version unknown: no version file in the jar)";
     }
 
-    /** Writes the library, leaving out the classes of {@code without} (packages, internal names). */
+    /**
+     * The classes the jars add to packages of this library file (OpenComputers has one in {@code com.typesafe.config.impl} that uses the package's
+     * internals). On the old game's single class path they simply were part of the package. A class the library has itself stays the library's.
+     */
+    static Map<String, byte[]> additions(byte[] library, Group g, List<Path> jars) throws IOException {
+        if (jars.isEmpty()) return Map.of();
+        Set<String> present = new HashSet<>();
+        Set<String> packages = new HashSet<>();
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(library))) {
+            for (ZipEntry e; (e = in.getNextEntry()) != null; ) {
+                present.add(e.getName());
+                addPackage(packages, e.getName());
+            }
+        }
+        Map<String, byte[]> out = new java.util.TreeMap<>();
+        for (Path jar : jars) {
+            try (ZipFile zip = new ZipFile(jar.toFile())) {
+                Enumeration<? extends ZipEntry> en = zip.entries();
+                while (en.hasMoreElements()) {
+                    ZipEntry e = en.nextElement();
+                    String n = e.getName();
+                    int slash = n.lastIndexOf('/');
+                    if (slash < 0 || !n.endsWith(".class") || g.usage.stream().noneMatch(n::startsWith)) continue;
+                    if (present.contains(n) || out.containsKey(n) || !packages.contains(n.substring(0, slash))) continue;
+                    try (InputStream in = zip.getInputStream(e)) {
+                        out.put(n, in.readAllBytes());
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String contentId(Map<String, byte[]> entries) {
+        java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+        entries.forEach((name, data) -> {
+            crc.update(name.getBytes(StandardCharsets.UTF_8));
+            crc.update(data);
+        });
+        return Long.toHexString(crc.getValue());
+    }
+
     static void writeLibrary(byte[] jar, Path target, Set<String> without) throws IOException {
+        writeLibrary(jar, target, without, Map.of());
+    }
+
+    /** Writes the library, leaving out the classes of {@code without} (packages, internal names) and taking in the entries of {@code added}. */
+    static void writeLibrary(byte[] jar, Path target, Set<String> without, Map<String, byte[]> added) throws IOException {
         Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(jar)); OutputStream os = Files.newOutputStream(tmp)) {
             Manifest m = new Manifest();
+            ArchiveBudget budget = new ArchiveBudget();
             Map<String, byte[]> entries = new LinkedHashMap<>();
             ZipEntry e;
             while ((e = in.getNextEntry()) != null) {
                 if (e.isDirectory()) continue;
                 String n = e.getName();
                 if (n.equals("META-INF/MANIFEST.MF")) {
-                    m = new Manifest(new ByteArrayInputStream(in.readAllBytes()));
+                    m = new Manifest(new ByteArrayInputStream(budget.read(in)));
                     continue;
                 }
                 if (n.startsWith("META-INF/") && (n.endsWith(".SF") || n.endsWith(".RSA") || n.endsWith(".DSA") || n.endsWith(".EC"))) continue;
                 int slash = n.lastIndexOf('/');
                 if (slash > 0 && n.endsWith(".class") && without.contains(n.substring(0, slash))) continue;
-                entries.put(n, in.readAllBytes());
+                entries.put(n, budget.read(in));
             }
             if (m.getMainAttributes().getValue(Attributes.Name.MANIFEST_VERSION) == null) m.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
             m.getMainAttributes().putValue("FMLModType", "GAMELIBRARY");
             m.getEntries().clear();
+            added.forEach(entries::putIfAbsent);
             try (JarOutputStream jos = new JarOutputStream(os, m)) {
                 for (var en : entries.entrySet()) {
                     ZipEntry z = new ZipEntry(en.getKey());
@@ -444,6 +505,7 @@ final class BundledLibraries {
                     String name = p.getFileName().toString();
                     if (name.toLowerCase().startsWith("legacyconnector") || excluded.contains(p.toAbsolutePath().normalize())) continue;
                     try (ZipFile zip = new ZipFile(p.toFile())) {
+                        ArchiveBudget budget = ArchiveBudget.inMemory();
                         Set<String> pk = new HashSet<>();
                         Enumeration<? extends ZipEntry> en = zip.entries();
                         while (en.hasMoreElements()) {
@@ -451,7 +513,7 @@ final class BundledLibraries {
                             String n = e.getName();
                             if (isNestedLibraryJar(n)) {
                                 try (InputStream in = zip.getInputStream(e)) {
-                                    for (String s : packages(in.readAllBytes())) out.putIfAbsent(s, name + " (nested " + n.substring(n.lastIndexOf('/') + 1) + ")");
+                                    for (String s : packages(budget.read(in))) out.putIfAbsent(s, name + " (nested " + n.substring(n.lastIndexOf('/') + 1) + ")");
                                 }
                             } else {
                                 addPackage(pk, n);
@@ -497,6 +559,7 @@ final class BundledLibraries {
         List<Group> open = new ArrayList<>(GROUPS);
         List<Group> own = new ArrayList<>();
         for (Group g : GROUPS) if (g.compatibleWithOthers) own.add(g);
+        List<String> ownClasses = new ArrayList<>();
         try (ZipFile zip = new ZipFile(jar.toFile())) {
             Enumeration<? extends ZipEntry> en = zip.entries();
             while (en.hasMoreElements() && !(open.isEmpty() && own.isEmpty())) {   // own: every entry name is looked at
@@ -505,7 +568,10 @@ final class BundledLibraries {
                 if (!n.endsWith(".class") || n.startsWith("META-INF/")) continue;
                 for (Group g : own) {
                     int slash = n.lastIndexOf('/');
-                    if (slash > 0 && g.usage.stream().anyMatch(n::startsWith)) out.add(OWN + g.id + ":" + n.substring(0, slash));
+                    if (slash > 0 && g.usage.stream().anyMatch(n::startsWith)) {
+                        out.add(OWN + g.id + ":" + n.substring(0, slash));
+                        ownClasses.add(n);
+                    }
                 }
                 if (open.isEmpty()) continue;
                 byte[] data;
@@ -522,6 +588,11 @@ final class BundledLibraries {
                         }
                     }
                 }
+            }
+            // a few classes of a library that translation takes out of the jar: the jar does not provide those packages, it adds to them
+            List<String> partial = org.kylebeep.legacyconnector.loader.transform.LegacyJarTransformer.partialLibraryCopies(ownClasses);
+            for (Group g : own) {
+                if (partial.containsAll(g.usage) && out.removeIf(u -> u.startsWith(OWN + g.id + ":"))) out.add(ADDS + g.id);
             }
         } catch (IOException | RuntimeException e) {
             // unreadable: assume it may use everything rather than break it
@@ -558,6 +629,11 @@ final class BundledLibraries {
         }
     }
 
+    /** The usage cache's key of a jar; the last part changes with what {@link #scanUsage} records. */
+    private static String usageKey(Path p) {
+        return p.toAbsolutePath() + "|" + safeSize(p) + "|" + safeMtime(p) + "|g" + GROUPS.size() + "|own3";
+    }
+
     private static Properties loadUsageCache(Path cacheDir) {
         Properties p = new Properties();
         Path f = cacheDir.resolve("library-usage.properties");
@@ -576,7 +652,7 @@ final class BundledLibraries {
         Properties out = new Properties();
         for (LegacyJar jar : current) {
             Path p = jar.existing();
-            String key = p.toAbsolutePath() + "|" + safeSize(p) + "|" + safeMtime(p) + "|g" + GROUPS.size();
+            String key = usageKey(p);
             String v = all.getProperty(key);
             if (v != null) out.setProperty(key, v);
         }

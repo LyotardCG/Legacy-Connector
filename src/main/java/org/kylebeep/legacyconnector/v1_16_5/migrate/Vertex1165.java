@@ -106,11 +106,15 @@ public final class Vertex1165 {
      * (a mod drawing its own buffers after {@code renderType.setupRenderState()}) the state picks its program for the buffer's own vertex format, as
      * {@code BufferUploader} draws do ({@code LegacyDrawHook}); the shader the state set for its declared format would read attributes the buffer
      * does not have. A shader of another format than the buffer's reads the buffer's attributes by name, and GL's current value for those the buffer
-     * lacks, as 1.16's fixed-function draw did ({@link VertexAttributes1165}).
+     * lacks, as 1.16's fixed-function draw did ({@link VertexAttributes1165}). While a mod's own program is bound, that program draws
+     * ({@code RawPrograms1165.drawKept}, or the program's shader for the buffer's format).
      */
     public static void draw(VertexBuffer buffer, Matrix4f matrix, int glMode) {
+        if (org.kylebeep.legacyconnector.v1_16_5.client.RawPrograms1165.drawKept(buffer)) return;
         if (buffer.getFormat() != null) org.kylebeep.legacyconnector.core.glsl.LegacyDrawHook.beforeDraw(buffer.getFormat());
-        ShaderInstance shader = RenderSystem.getShader();
+        // a mod's program bound now draws, as BufferUploader's draws do; else the game's shader
+        ShaderInstance own = org.kylebeep.legacyconnector.core.glsl.LegacyPrograms.shaderForUploaderDraw(buffer.getFormat());
+        ShaderInstance shader = own != null ? own : RenderSystem.getShader();
         if (shader == null) {
             Supplier<ShaderInstance> forFormat = buffer.getFormat() == null ? null : Render1165.shaderFor(buffer.getFormat());
             shader = forFormat != null ? forFormat.get() : null;
@@ -200,7 +204,7 @@ public final class Vertex1165 {
      */
     public static ByteBuffer buffer(CompatBufferBuilder builder) {
         MeshData mesh = org.kylebeep.legacyconnector.v1_18_2.migrate.Render1182.peekEnded(builder);
-        return mesh != null ? mesh.vertexBuffer() : ByteBuffer.allocateDirect(0).order(java.nio.ByteOrder.nativeOrder());
+        return mesh != null ? org.kylebeep.legacyconnector.v1_20_1.migrate.MixinTargetCompat.meshVertexBuffer(mesh) : ByteBuffer.allocateDirect(0).order(java.nio.ByteOrder.nativeOrder());
     }
 
     public static Pair<MeshData.DrawState, ByteBuffer> popNextBuffer(CompatBufferBuilder builder) {

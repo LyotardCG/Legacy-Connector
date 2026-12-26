@@ -35,6 +35,25 @@ public final class MinecraftForgeClient {
         return legacyconnector.v1_20_1.net.minecraftforge.client.textures.TextureAtlasSpriteLoaderManager.get(name);
     }
 
+    private static final Map<net.minecraft.resources.ResourceLocation, java.util.function.Supplier<com.mojang.blaze3d.platform.NativeImage>> IMAGE_LAYERS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Forge 28 and 31: an image made in code for a layer of a layered texture. */
+    public static void registerImageLayerSupplier(net.minecraft.resources.ResourceLocation name,
+            java.util.function.Supplier<com.mojang.blaze3d.platform.NativeImage> supplier) {
+        IMAGE_LAYERS.put(name, supplier);
+    }
+
+    /** Forge 28 and 31: the registered image of that name, else the texture file. */
+    public static com.mojang.blaze3d.platform.NativeImage getImageLayer(net.minecraft.resources.ResourceLocation name,
+            net.minecraft.server.packs.resources.ResourceManager resources) throws java.io.IOException {
+        var supplier = IMAGE_LAYERS.get(name);
+        if (supplier != null) return supplier.get();
+        try (java.io.InputStream in = resources.open(name)) {
+            return com.mojang.blaze3d.platform.NativeImage.read(in);
+        }
+    }
+
     /** The chunk layer the current thread meshes (set by the bridge of a 1.18.2 model's {@code getQuads}), or null. */
     public static RenderType getRenderType() {
         return Render1182.currentLayer();

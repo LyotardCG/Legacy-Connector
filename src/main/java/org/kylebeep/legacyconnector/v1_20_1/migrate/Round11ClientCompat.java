@@ -1,6 +1,5 @@
 package org.kylebeep.legacyconnector.v1_20_1.migrate;
 
-import com.google.common.base.Splitter;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.Optional;
@@ -142,11 +141,6 @@ public final class Round11ClientCompat {
         if (n != null) listener.onUpdateAdvancementProgress(n, progress);
     }
 
-    /** {@code FilePackResources.SPLITTER}: the path splitter of the 1.20.1 class (a private constant that 1.21.1 no longer has). */
-    public static Splitter filePackSplitter() {
-        return Splitter.on('/').omitEmptyStrings().limit(3);
-    }
-
     /** {@code BeaconRenderer.renderBeaconBeam(..., float[] colours, ...)}: the colour is one packed int in 1.21.1. */
     public static void beaconBeam(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, net.minecraft.resources.ResourceLocation texture,
             float partialTick, float textureScale, long gameTime, int yOffset, int height, float[] colors, float beamRadius, float glowRadius) {
@@ -165,22 +159,22 @@ public final class Round11ClientCompat {
 
     /** {@code Options.renderFpsChart} / {@code renderDebugCharts}: the debug overlay keeps these flags now (the profiler chart is 1.20.1's {@code renderDebugCharts}). */
     public static boolean getRenderFpsChart(net.minecraft.client.Options options) {
-        var overlay = Minecraft.getInstance().getDebugOverlay();
+        var overlay = org.kylebeep.legacyconnector.core.client.DebugScreen.overlay();
         return overlay != null && overlay.showFpsCharts();
     }
 
     public static void setRenderFpsChart(net.minecraft.client.Options options, boolean show) {
-        var overlay = Minecraft.getInstance().getDebugOverlay();
+        var overlay = org.kylebeep.legacyconnector.core.client.DebugScreen.overlay();
         if (overlay != null && overlay.showFpsCharts() != show) overlay.toggleFpsCharts();
     }
 
     public static boolean getRenderDebugCharts(net.minecraft.client.Options options) {
-        var overlay = Minecraft.getInstance().getDebugOverlay();
+        var overlay = org.kylebeep.legacyconnector.core.client.DebugScreen.overlay();
         return overlay != null && overlay.showProfilerChart();
     }
 
     public static void setRenderDebugCharts(net.minecraft.client.Options options, boolean show) {
-        var overlay = Minecraft.getInstance().getDebugOverlay();
+        var overlay = org.kylebeep.legacyconnector.core.client.DebugScreen.overlay();
         if (overlay != null && overlay.showProfilerChart() != show) overlay.toggleProfilerChart();
     }
 }

@@ -9,10 +9,12 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glEnable(int p0) {
+        if (p0 != 3042 && p0 != 3553) org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle(); // blending and textures are in the drawing type
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glEnable(p0);
     }
 
     public static void glDisable(int p0) {
+        if (p0 != 3042 && p0 != 3553) org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle(); // blending and textures are in the drawing type
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glDisable(p0);
     }
 
@@ -79,6 +81,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glClear(int p0) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glClear(p0);
     }
 
@@ -237,6 +240,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glColorMask(boolean p0, boolean p1, boolean p2, boolean p3) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glColorMask(p0, p1, p2, p3);
     }
 
@@ -299,30 +303,37 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glDrawArrays(int p0, int p1, int p2) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glDrawArrays(p0, p1, p2);
     }
 
     public static void glDrawBuffer(int p0) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glDrawBuffer(p0);
     }
 
     public static void glDrawElements(int p0, int p1, int p2, long p3) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glDrawElements(p0, p1, p2, p3);
     }
 
     public static void glDrawElements(int p0, int p1, java.nio.ByteBuffer p2) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glDrawElements(p0, p1, p2);
     }
 
     public static void glDrawElements(int p0, java.nio.ByteBuffer p1) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glDrawElements(p0, p1);
     }
 
     public static void glDrawElements(int p0, java.nio.ShortBuffer p1) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glDrawElements(p0, p1);
     }
 
     public static void glDrawElements(int p0, java.nio.IntBuffer p1) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glDrawElements(p0, p1);
     }
 
@@ -906,6 +917,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glLogicOp(int p0) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("GL11.glLogicOp", p0);
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glLogicOp(p0);
     }
@@ -1099,10 +1111,12 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glPolygonMode(int p0, int p1) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glPolygonMode(p0, p1);
     }
 
     public static void glPolygonOffset(float p0, float p1) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glPolygonOffset(p0, p1);
     }
 
@@ -1247,10 +1261,12 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glReadBuffer(int p0) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glReadBuffer(p0);
     }
 
     public static void glReadPixels(int p0, int p1, int p2, int p3, int p4, int p5, java.nio.ByteBuffer p6) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) {
             org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
             org.lwjgl.opengl.GL11.glReadPixels(p0, p1, p2, p3, p4, p5, p6);
@@ -1258,6 +1274,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glReadPixels(int p0, int p1, int p2, int p3, int p4, int p5, long p6) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) {
             org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
             org.lwjgl.opengl.GL11.glReadPixels(p0, p1, p2, p3, p4, p5, p6);
@@ -1265,6 +1282,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glReadPixels(int p0, int p1, int p2, int p3, int p4, int p5, java.nio.ShortBuffer p6) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) {
             org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
             org.lwjgl.opengl.GL11.glReadPixels(p0, p1, p2, p3, p4, p5, p6);
@@ -1272,6 +1290,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glReadPixels(int p0, int p1, int p2, int p3, int p4, int p5, java.nio.IntBuffer p6) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) {
             org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
             org.lwjgl.opengl.GL11.glReadPixels(p0, p1, p2, p3, p4, p5, p6);
@@ -1279,6 +1298,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glReadPixels(int p0, int p1, int p2, int p3, int p4, int p5, java.nio.FloatBuffer p6) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) {
             org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
             org.lwjgl.opengl.GL11.glReadPixels(p0, p1, p2, p3, p4, p5, p6);
@@ -1339,6 +1359,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glScissor(int p0, int p1, int p2, int p3) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("GL11.glScissor", p0, p1, p2, p3);
         if (!RenderSystem.isOnRenderThread()) return;
         // the geometry batched under the previous box is drawn under it (legacy draws are drawn later; a box applies at once)
@@ -1364,14 +1385,17 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glStencilFunc(int p0, int p1, int p2) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glStencilFunc(p0, p1, p2);
     }
 
     public static void glStencilMask(int p0) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glStencilMask(p0);
     }
 
     public static void glStencilOp(int p0, int p1, int p2) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) org.lwjgl.opengl.GL11.glStencilOp(p0, p1, p2);
     }
 
@@ -1525,7 +1549,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
 
     public static void glTexEnvi(int p0, int p1, int p2) {
         if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("GL11.glTexEnvi", p0, p1, p2);
-        // not in the core profile
+        org.kylebeep.legacyconnector.v1_7_10.client.ConstantMix.set(p0, p1, p2);
     }
 
     public static void glTexEnviv(int p0, int p1, java.nio.IntBuffer p2) {
@@ -1534,11 +1558,11 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
 
     public static void glTexEnvf(int p0, int p1, float p2) {
         if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("GL11.glTexEnvf", p0, p1, p2);
-        // not in the core profile
+        org.kylebeep.legacyconnector.v1_7_10.client.ConstantMix.set(p0, p1, (int) p2);
     }
 
     public static void glTexEnvfv(int p0, int p1, java.nio.FloatBuffer p2) {
-        // not in the core profile
+        org.kylebeep.legacyconnector.v1_7_10.client.ConstantMix.set(p0, p1, p2);
     }
 
     public static void glTexGeni(int p0, int p1, int p2) {
@@ -1614,6 +1638,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glCopyTexImage1D(int p0, int p1, int p2, int p3, int p4, int p5, int p6) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) {
             org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
             org.lwjgl.opengl.GL11.glCopyTexImage1D(p0, p1, p2, p3, p4, p5, p6);
@@ -1621,6 +1646,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glCopyTexImage2D(int p0, int p1, int p2, int p3, int p4, int p5, int p6, int p7) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) {
             org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
             org.lwjgl.opengl.GL11.glCopyTexImage2D(p0, p1, p2, p3, p4, p5, p6, p7);
@@ -1628,6 +1654,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glCopyTexSubImage1D(int p0, int p1, int p2, int p3, int p4, int p5) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) {
             org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
             org.lwjgl.opengl.GL11.glCopyTexSubImage1D(p0, p1, p2, p3, p4, p5);
@@ -1635,6 +1662,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glCopyTexSubImage2D(int p0, int p1, int p2, int p3, int p4, int p5, int p6, int p7) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) {
             org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
             org.lwjgl.opengl.GL11.glCopyTexSubImage2D(p0, p1, p2, p3, p4, p5, p6, p7);
@@ -1830,6 +1858,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glViewport(int p0, int p1, int p2, int p3) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("GL11.glViewport", p0, p1, p2, p3);
         if (RenderSystem.isOnRenderThread()) {
             org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
@@ -2231,6 +2260,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glReadPixels(int p0, int p1, int p2, int p3, int p4, int p5, short[] p6) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) {
             org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
             org.lwjgl.opengl.GL11.glReadPixels(p0, p1, p2, p3, p4, p5, p6);
@@ -2238,6 +2268,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glReadPixels(int p0, int p1, int p2, int p3, int p4, int p5, int[] p6) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) {
             org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
             org.lwjgl.opengl.GL11.glReadPixels(p0, p1, p2, p3, p4, p5, p6);
@@ -2245,6 +2276,7 @@ public class GL11Guard extends org.lwjgl.opengl.GL11 {
     }
 
     public static void glReadPixels(int p0, int p1, int p2, int p3, int p4, int p5, float[] p6) {
+        org.kylebeep.legacyconnector.v1_7_10.client.GuiHold.settle();
         if (RenderSystem.isOnRenderThread()) {
             org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
             org.lwjgl.opengl.GL11.glReadPixels(p0, p1, p2, p3, p4, p5, p6);

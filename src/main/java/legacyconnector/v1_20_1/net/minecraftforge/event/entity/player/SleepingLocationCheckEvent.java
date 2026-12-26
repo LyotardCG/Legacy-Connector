@@ -11,7 +11,6 @@ import net.neoforged.neoforge.event.entity.living.LivingEvent;
  */
 public class SleepingLocationCheckEvent extends LivingEvent {
     private final BlockPos sleepingLocation;
-    private Event$Result result = Event$Result.DEFAULT;
 
     public SleepingLocationCheckEvent(LivingEntity sleeper, BlockPos sleepingLocation) {
         super(sleeper);
@@ -22,12 +21,13 @@ public class SleepingLocationCheckEvent extends LivingEvent {
         return sleepingLocation;
     }
 
+    /** A translated handler's {@code setResult} is kept by the layer ({@code ForgeApi1201.eventSetResult}), so the answer is there. */
     public Event$Result getResult() {
-        return result;
+        return legacyconnector.v1_20_1.ForgeApi1201.eventGetResult(this);
     }
 
     public void setResult(Event$Result result) {
-        this.result = result;
+        legacyconnector.v1_20_1.ForgeApi1201.eventSetResult(this, result);
     }
 
     public boolean hasResult() {

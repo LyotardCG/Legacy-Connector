@@ -10,6 +10,12 @@ public abstract class AbstractClientPlayer extends legacyconnector.v1_12_2.net.m
         super(world, profile);
     }
 
+    /** The name a downloaded skin of this player is kept under. */
+    public static legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation getLocationSkin(String username) {
+        return new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(
+                "skins/" + legacyconnector.v1_12_2.net.minecraft.util.StringUtils.stripControlCodes(username));
+    }
+
     /** Phantom: the elytra's x rotation of the player model (the modern client player's {@code elytraRotX}). */
     @Deprecated
     public float rotateElytraX;

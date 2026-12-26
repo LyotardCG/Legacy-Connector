@@ -27,7 +27,6 @@ import legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge;
 import legacyconnector.v1_7_10.net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import legacyconnector.v1_7_10.net.minecraftforge.event.entity.living.LivingAttackEvent;
 import legacyconnector.v1_7_10.net.minecraftforge.event.entity.living.LivingDeathEvent;
-import legacyconnector.v1_7_10.net.minecraftforge.event.entity.living.LivingDropsEvent;
 import legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.EntityInteractEvent;
 import legacyconnector.v1_7_10.net.minecraftforge.event.entity.living.LivingEvent;
 import legacyconnector.v1_7_10.net.minecraftforge.event.entity.living.LivingFallEvent;
@@ -68,21 +67,6 @@ public final class EventBridge1710 {
 
     /** Players whose data file NeoForge reported loading since they last logged in. */
     private static final java.util.Set<String> LOADED_FROM_FILE = java.util.concurrent.ConcurrentHashMap.newKeySet();
-
-    /** Vanilla shears, or a legacy item that is (extends) the shim's ItemShears or declares the "shears" tool class. */
-    private static boolean isShears(net.minecraft.world.item.ItemStack stack) {
-        var item = stack.getItem();
-        if (item instanceof net.minecraft.world.item.ShearsItem) return true;
-        if (!(item instanceof org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyItemHolder h)
-                || !(h.legacyItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.Item legacy)) return false;
-        if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemShears) return true;
-        try {
-            var classes = legacy.getToolClasses(ItemStack.mcc$wrap(stack));
-            return classes != null && classes.contains("shears");
-        } catch (RuntimeException | LinkageError e) {
-            return false;
-        }
-    }
 
     /**
      * 1.7.10's ItemBow.onPlayerStoppedUsing posted ArrowLooseEvent before it looked for arrows, so handlers fire with mod ammo only
@@ -159,7 +143,15 @@ public final class EventBridge1710 {
         // 1.7.10 had no armor stand: every non-player living entity was a mob, and handlers act on that (a worn jetpack flies its mob)
         if (l instanceof net.minecraft.world.entity.decoration.ArmorStand) return false;
         EntityLivingBase view = (EntityLivingBase) EntityBridge.wrap(l);
-        boolean cancelled = forge().post(new LivingEvent.LivingUpdateEvent(view));
+        // posted before the base update set prevPos; the server placed its players with setPositionAndRotation (prevPos = pos) each tick
+        boolean before = !(l instanceof net.minecraft.server.level.ServerPlayer);
+        if (before) view.mcc$beginEventTick();
+        boolean cancelled;
+        try {
+            cancelled = forge().post(new LivingEvent.LivingUpdateEvent(view));
+        } finally {
+            if (before) view.mcc$endEventTick();
+        }
         view.mcc$syncPreviousEquipment();
         return cancelled;
     }
@@ -177,21 +169,36 @@ public final class EventBridge1710 {
                 (net.minecraftforge.event.TagsUpdatedEvent e) -> OreDictBridge.tagsChanged());
         DimensionHooks1710.register(gameBus);
         // ---- FML bus: ticks
+        gameBus.addListener((net.minecraftforge.event.server.ServerStoppingEvent e) -> org.kylebeep.legacyconnector.core.event.ReflectiveEventBus.dropWaitingTicks());
         gameBus.addListener((ServerTickEvent.Pre e) -> {
-            if (wants(fml(), TickEvent.ServerTickEvent.class)) fml().post(new TickEvent.ServerTickEvent(TickEvent.Phase.START));
+            if (wants(fml(), TickEvent.ServerTickEvent.class)) fml().mcc$postTick(new TickEvent.ServerTickEvent(TickEvent.Phase.START));
         });
         gameBus.addListener((ServerTickEvent.Post e) -> {
-            if (wants(fml(), TickEvent.ServerTickEvent.class)) fml().post(new TickEvent.ServerTickEvent(TickEvent.Phase.END));
+            if (wants(fml(), TickEvent.ServerTickEvent.class)) fml().mcc$postTick(new TickEvent.ServerTickEvent(TickEvent.Phase.END));
         });
         gameBus.addListener((LevelTickEvent.Pre e) -> worldTick(e.getLevel(), TickEvent.Phase.START));
         gameBus.addListener((LevelTickEvent.Post e) -> worldTick(e.getLevel(), TickEvent.Phase.END));
         gameBus.addListener((PlayerTickEvent.Pre e) -> {
-            if (wants(fml(), TickEvent.PlayerTickEvent.class)) fml().post(new TickEvent.PlayerTickEvent(TickEvent.Phase.START, player(e.getEntity())));
+            if (!wants(fml(), TickEvent.PlayerTickEvent.class)) return;
+            var player = player(e.getEntity());
+            // before EntityPlayer.onUpdate: prevPos is still the previous tick's start (on the server the player was just placed, prevPos = pos)
+            boolean before = e.getEntity().level().isClientSide();
+            if (before) player.mcc$beginEventTick();
+            try {
+                fml().post(new TickEvent.PlayerTickEvent(TickEvent.Phase.START, player));
+            } finally {
+                if (before) player.mcc$endEventTick();
+            }
         });
         gameBus.addListener((PlayerTickEvent.Post e) -> armorTick(e.getEntity()));
+        // EntityPlayerMP.onUpdate told the open container's listeners about changed slots
+        gameBus.addListener((PlayerTickEvent.Post e) -> {
+            if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp) org.kylebeep.legacyconnector.v1_7_10.gui.ModernContainers1710.tick(sp.containerMenu);
+        });
         gameBus.addListener((PlayerTickEvent.Post e) -> specialArmorDisplay(e.getEntity()));
         gameBus.addListener((PlayerTickEvent.Post e) -> {
             if (wants(fml(), TickEvent.PlayerTickEvent.class)) fml().post(new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player(e.getEntity())));
+            if (e.getEntity().level().isClientSide() && EntityBridge.existing(e.getEntity()) instanceof EntityPlayer p) p.mcc$endTick();
         });
 
         // ---- Forge bus: player data files (Thaumcraft keeps research in <uuid>.thaum next to the player's .dat)
@@ -269,8 +276,11 @@ public final class EventBridge1710 {
             }
         });
         gameBus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.ItemPickupEvent e) -> {
+            if (e.getItemEntity() instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost) return; // EntityItem.onCollideWithPlayer posts its own
             if (wants(fml(), PlayerEvent.ItemPickupEvent.class)) {
-                fml().post(new PlayerEvent.ItemPickupEvent(player(e.getEntity()), (EntityItem) EntityBridge.wrap(e.getOriginalEntity())));
+                EntityItem item = (EntityItem) EntityBridge.wrap(e.getOriginalEntity());
+                item.mcc$pickedUp(e.getStack());
+                fml().post(new PlayerEvent.ItemPickupEvent(player(e.getEntity()), item));
             }
         });
 
@@ -306,6 +316,7 @@ public final class EventBridge1710 {
             forge().post(new PlayerInteractEvent(player(e.getEntity()), PlayerInteractEvent.Action.RIGHT_CLICK_AIR,
                     p.getX(), p.getY(), p.getZ(), -1, World.mcc$wrap(e.getLevel())));
         });
+        gameBus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, org.kylebeep.legacyconnector.v1_7_10.entity.AnimalItems1710::rightClick);
         // 1.7.10's ItemBucket posted FillBucketEvent for every bucket use (Aether II lights its portal with a water bucket on glowstone);
         // 1.21.1 has no such event, so a vanilla bucket's right click asks the legacy handlers with the block the bucket would hit
         gameBus.addListener((net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickItem e) -> {
@@ -384,6 +395,7 @@ public final class EventBridge1710 {
                 START_BREAK.set(false);
             }
         });
+        gameBus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, Shears1710::beforeBreak);
         gameBus.addListener((net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent e) -> {
             if (!wants(forge(), BlockEvent.PlaceEvent.class) || !(e.getEntity() instanceof net.minecraft.world.entity.player.Player pl)) return;
             var p = e.getPos();
@@ -394,39 +406,32 @@ public final class EventBridge1710 {
         });
         gameBus.addListener((org.kylebeep.legacyconnector.forge.compat.event.BlockDropsEvent e) -> {
             var p = e.getPos();
-            // Shears on a block that is shearable the legacy way (leaves, tall grass, vines) drop what the block says.
-            if (isShears(e.getTool())
-                    && BlockBridge.legacyBlock(e.getState()) instanceof legacyconnector.v1_7_10.net.minecraftforge.common.IShearable shearable) {
-                try {
-                    var view = BlockAccessView.of(e.getLevel());
-                    ItemStack tool = ItemStack.mcc$wrap(e.getTool());
-                    if (shearable.isShearable(tool, view, p.getX(), p.getY(), p.getZ())) {
-                        var sheared = shearable.onSheared(tool, view, p.getX(), p.getY(), p.getZ(), 0);
-                        e.getDrops().clear();
-                        if (sheared != null) {
-                            for (ItemStack s : sheared) {
-                                var modern = s == null ? net.minecraft.world.item.ItemStack.EMPTY : s.mcc$modern();
-                                if (!modern.isEmpty()) e.getDrops().add(new net.minecraft.world.entity.item.ItemEntity(e.getLevel(), p.getX() + 0.5D, p.getY() + 0.5D, p.getZ() + 0.5D, modern));
-                            }
-                        }
-                    }
-                } catch (RuntimeException | LinkageError ex) {
-                    org.slf4j.LoggerFactory.getLogger("LegacyConnector/Shears").warn("Shearing {} failed: {}", e.getState(), ex.toString());
-                }
-            }
+            Shears1710.addDrops(e);
             if (!wants(forge(), BlockEvent.HarvestDropsEvent.class)) return;
             java.util.ArrayList<ItemStack> stacks = new java.util.ArrayList<>();
-            for (var item : e.getDrops()) stacks.add(ItemStack.mcc$wrap(item.getItem()));
+            // iron and gold ore dropped themselves in this version: shown so, and the raw metal again if no handler touches it
+            for (var item : e.getDrops()) {
+                var before = org.kylebeep.legacyconnector.core.OldOreDrops.asBefore(e.getState(), item.getItem());
+                ItemStack shown = ItemStack.mcc$wrap(before != null ? before : item.getItem());
+                if (before != null && shown != null) shown.mcc$shownAsOre = true;
+                stacks.add(shown);
+            }
+            int fortune = 0;
             boolean silk = false;
+            if (!e.getTool().isEmpty()) {
+                var enchantments = e.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+                fortune = e.getTool().getEnchantmentLevel(enchantments.getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.BLOCK_FORTUNE));
+                silk = e.getTool().getEnchantmentLevel(enchantments.getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH)) > 0;
+            }
             BlockEvent.HarvestDropsEvent legacy = new BlockEvent.HarvestDropsEvent(p.getX(), p.getY(), p.getZ(), World.mcc$wrap(e.getLevel()),
-                    BlockBridge.legacyBlock(e.getState()), BlockBridge.legacyMeta(e.getState()), 0, 1.0F, stacks,
+                    BlockBridge.legacyBlock(e.getState()), BlockBridge.legacyMeta(e.getState()), fortune, 1.0F, stacks,
                     e.getBreaker() instanceof net.minecraft.world.entity.player.Player pl ? player(pl) : null, silk);
             forge().post(legacy);
             // Handlers edit the list of stacks; the modern drops are rebuilt from it.
             e.getDrops().clear();
             for (ItemStack s : legacy.drops) {
                 if (s == null) continue;
-                var modern = s.mcc$modern();
+                var modern = ItemStack.mcc$dropped(s);
                 if (modern.isEmpty() || legacy.dropChance < 1.0F && e.getLevel().random.nextFloat() > legacy.dropChance) continue;
                 e.getDrops().add(new net.minecraft.world.entity.item.ItemEntity(e.getLevel(), p.getX() + 0.5D, p.getY() + 0.5D, p.getZ() + 0.5D, modern));
             }
@@ -467,6 +472,7 @@ public final class EventBridge1710 {
             var pos = e.getPosition().orElse(net.minecraft.core.BlockPos.ZERO);
             var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed(player(e.getEntity()),
                     BlockBridge.legacyBlock(e.getState()), BlockBridge.legacyMeta(e.getState()), e.getOriginalSpeed(), pos.getX(), pos.getY(), pos.getZ());
+            legacy.newSpeed = e.getNewSpeed(); // what other mods made of it so far
             if (forge().post(legacy)) e.setCanceled(true);
             else e.setNewSpeed(legacy.newSpeed);
         });
@@ -511,23 +517,25 @@ public final class EventBridge1710 {
         });
         gameBus.addListener((net.minecraftforge.event.ServerChatEvent e) -> {
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.ServerChatEvent.class)) return;
-            var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.ServerChatEvent(
-                    (legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP) EntityBridge.wrap(e.getPlayer()), e.getRawText(), null);
+            var player = (legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP) EntityBridge.wrap(e.getPlayer());
+            String text = org.kylebeep.legacyconnector.v1_6_4.bridge.ChatListeners164.text(e);
+            var line = org.kylebeep.legacyconnector.core.ChatLines.line(e);
+            var component = line != null
+                    ? new legacyconnector.v1_7_10.net.minecraft.util.ChatComponentTranslation("%s", legacyconnector.v1_7_10.net.minecraft.util.IChatComponent.mcc$fromModern(line))
+                    : new legacyconnector.v1_7_10.net.minecraft.util.ChatComponentTranslation("chat.type.text", player.getFormattedCommandSenderName(),
+                            legacyconnector.v1_7_10.net.minecraftforge.common.ForgeHooks.newChatWithLinks(text));
+            var given = component.mcc$toModern();
+            var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.ServerChatEvent(player, text, component);
             if (forge().post(legacy)) e.setCanceled(true);
+            else org.kylebeep.legacyconnector.core.ChatLines.answer(e, given, legacy.component == null ? null : legacy.component.mcc$toModern());
         });
+        org.kylebeep.legacyconnector.core.ChatLines.listen();
         gameBus.addListener((net.minecraftforge.event.entity.item.ItemTossEvent e) -> {
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.entity.item.ItemTossEvent.class)) return;
             var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.entity.item.ItemTossEvent((EntityItem) EntityBridge.wrap(e.getEntity()), player(e.getPlayer()));
             if (forge().post(legacy)) e.setCanceled(true);
         });
-        gameBus.addListener((net.minecraftforge.event.entity.player.EntityItemPickupEvent e) -> {
-            if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.EntityItemPickupEvent.class)) return;
-            // an item entity that was merged away has an empty stack; 1.7.10 never reported those, and handlers read the stack unchecked
-            if (e.getItem().getItem().isEmpty()) return;
-            var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.EntityItemPickupEvent(player(e.getEntity()), (EntityItem) EntityBridge.wrap(e.getItem()));
-            if (forge().post(legacy) || legacy.getResult() == Event.Result.DENY) e.setCanceled(true);
-            else if (legacy.getResult() == Event.Result.ALLOW) e.setResult(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
-        });
+        gameBus.addListener(EventBridge1710::askPickup);
         gameBus.addListener((net.minecraftforge.event.AnvilUpdateEvent e) -> {
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.AnvilUpdateEvent.class)) return;
             var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.AnvilUpdateEvent(ItemStack.mcc$wrap(e.getLeft()), ItemStack.mcc$wrap(e.getRight()),
@@ -569,21 +577,30 @@ public final class EventBridge1710 {
             bus.post(event);
             if (event.getResult() == Event.Result.DENY) e.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
         });
+        // the colours of biomes: a lookup asks the legacy mods only once one of them listens
+        forge().mcc$whenListened(legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.BiomeEvent.GetGrassColor.class,
+                () -> org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.add(org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.Kind.GRASS, BiomeColors1710.LANE));
+        forge().mcc$whenListened(legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.BiomeEvent.GetFoliageColor.class,
+                () -> org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.add(org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.Kind.FOLIAGE, BiomeColors1710.LANE));
+        forge().mcc$whenListened(legacyconnector.v1_7_10.net.minecraftforge.event.terraingen.BiomeEvent.GetWaterColor.class,
+                () -> org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.add(org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeColors.Kind.WATER, BiomeColors1710.LANE));
         // like Save: hook the modern event only once a 1.7.10 mod listens (other mods, ByePregen and C2ME among them, look for ChunkDataEvent listeners)
         forge().mcc$whenListened(legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkDataEvent.Load.class, () -> gameBus.addListener((net.minecraftforge.event.level.ChunkDataEvent.Load e) -> {
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkDataEvent.Load.class) || !(e.getLevel() instanceof net.minecraft.world.level.Level level)) return;
-            forge().post(new legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkDataEvent.Load(
+            org.kylebeep.legacyconnector.core.ChunkLevelTag.during(e.getData(), data -> forge().post(new legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkDataEvent.Load(
                     new legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk(World.mcc$wrap(level), e.getChunk()),
-                    new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound(e.getData())));
+                    new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound(data))));
         }));
         // a modern ChunkDataEvent.Save listener makes C2ME turn off optimizations: only hook it once a 1.7.10 mod listens
+        forge().mcc$whenListened(legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkDataEvent.Save.class, org.kylebeep.legacyconnector.core.UnchangedChunkSaves::listen);
         forge().mcc$whenListened(legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkDataEvent.Save.class, () -> gameBus.addListener((net.minecraftforge.event.level.ChunkDataEvent.Save e) -> {
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkDataEvent.Save.class) || !(e.getLevel() instanceof net.minecraft.world.level.Level level)
                     // a chunk still generating never got its load event, but one a legacy provider made is a whole chunk to its mod
                     || !(e.getChunk() instanceof net.minecraft.world.level.chunk.LevelChunk) && !legacyTerrain(level, e.getChunk())) return;
-            forge().post(new legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkDataEvent.Save(
-                    new legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk(World.mcc$wrap(level), e.getChunk()),
-                    new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound(e.getData())));
+            org.kylebeep.legacyconnector.core.UnchangedChunkSaves.saving(e.getChunk(), () -> org.kylebeep.legacyconnector.core.ChunkLevelTag.during(e.getData(),
+                    data -> forge().post(new legacyconnector.v1_7_10.net.minecraftforge.event.world.ChunkDataEvent.Save(
+                            new legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk(World.mcc$wrap(level), e.getChunk()),
+                            new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound(data)))));
         }));
         gameBus.addListener((net.minecraftforge.event.level.ExplosionEvent.Start e) -> {
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.world.ExplosionEvent.Start.class)) return;
@@ -601,14 +618,12 @@ public final class EventBridge1710 {
             if (legacy.getResult() == Event.Result.ALLOW) e.setResult(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
             else if (legacy.getResult() == Event.Result.DENY) e.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
         });
-        // 1.21's bow zoom (vanilla gives it to its own bow only): a legacy bow narrows the view while drawn, by vanilla's formula
-        gameBus.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGH, (net.minecraftforge.client.event.ComputeFovModifierEvent e) -> {
-            var p = e.getPlayer();
-            if (!p.isUsingItem() || !(p.getUseItem().getItem() instanceof org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyItemAdapter adapter)
-                    || !(adapter.legacyItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBow)) return;
-            float drawn = p.getTicksUsingItem() / 20.0F;
-            drawn = drawn > 1.0F ? 1.0F : drawn * drawn;
-            e.setNewFovModifier(e.getNewFovModifier() * (1.0F - drawn * 0.15F));
+        gameBus.addListener((net.minecraftforge.event.entity.living.SpawnClusterSizeEvent e) -> {
+            if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.entity.living.LivingPackSizeEvent.class)) return;
+            if (!(EntityBridge.wrap(e.getEntity()) instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLiving mob)) return;
+            var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.entity.living.LivingPackSizeEvent(mob);
+            forge().post(legacy);
+            if (legacy.getResult() == Event.Result.ALLOW) e.setSize(legacy.maxPackSize);
         });
         // 1.21's bow zoom (vanilla gives it to its own bow only): a legacy bow narrows the view while drawn, by vanilla's formula
         gameBus.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGH, (net.minecraftforge.client.event.ComputeFovModifierEvent e) -> {
@@ -619,12 +634,23 @@ public final class EventBridge1710 {
             drawn = drawn > 1.0F ? 1.0F : drawn * drawn;
             e.setNewFovModifier(e.getNewFovModifier() * (1.0F - drawn * 0.15F));
         });
+        // 1.21's bow zoom (vanilla gives it to its own bow only): a legacy bow narrows the view while drawn, by vanilla's formula
+        gameBus.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGH, (net.minecraftforge.client.event.ComputeFovModifierEvent e) -> {
+            var p = e.getPlayer();
+            if (!p.isUsingItem() || !(p.getUseItem().getItem() instanceof org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyItemAdapter adapter)
+                    || !(adapter.legacyItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBow)) return;
+            float drawn = p.getTicksUsingItem() / 20.0F;
+            drawn = drawn > 1.0F ? 1.0F : drawn * drawn;
+            e.setNewFovModifier(e.getNewFovModifier() * (1.0F - drawn * 0.15F));
+        });
+        // the value so far, not getFovModifier(): that one lacks the player's "FOV Effects" setting, the bow zoom above and what other mods changed, and
+        // writing it back dropped all three as soon as one legacy mod listened
         gameBus.addListener((net.minecraftforge.client.event.ComputeFovModifierEvent e) -> {
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.FOVUpdateEvent.class)) return;
             if (!(player(e.getPlayer()) instanceof legacyconnector.v1_7_10.net.minecraft.client.entity.EntityPlayerSP)) return;
-            var legacy = new legacyconnector.v1_7_10.net.minecraftforge.client.event.FOVUpdateEvent(player(e.getPlayer()) instanceof legacyconnector.v1_7_10.net.minecraft.client.entity.EntityPlayerSP sp ? sp : null, e.getFovModifier());
+            var legacy = new legacyconnector.v1_7_10.net.minecraftforge.client.event.FOVUpdateEvent(player(e.getPlayer()) instanceof legacyconnector.v1_7_10.net.minecraft.client.entity.EntityPlayerSP sp ? sp : null, e.getNewFovModifier());
             forge().post(legacy);
-            e.setNewFovModifier(legacy.newfov);
+            if (Float.isFinite(legacy.newfov)) e.setNewFovModifier(legacy.newfov);
         });
         // a mod dimension's generator belongs to the level that loads with it (two levels of one id: the named key and the old dim_<id>),
         // bound before the mods' WorldEvent.Load
@@ -655,6 +681,7 @@ public final class EventBridge1710 {
         });
 
         // ---- Forge bus: entities
+        EnteringChunk1710.register(gameBus);
         gameBus.addListener((EntityJoinLevelEvent e) -> {
             if (!wants(forge(), EntityJoinWorldEvent.class)) return;
             if (forge().post(new EntityJoinWorldEvent(EntityBridge.wrap(e.getEntity()), World.mcc$wrap(e.getLevel())))) e.setCanceled(true);
@@ -666,6 +693,12 @@ public final class EventBridge1710 {
         gameBus.addListener((EntityTickEvent.Pre e) -> {
             if (!(e.getEntity() instanceof LivingEntity l) || l instanceof net.minecraft.world.entity.player.Player) return;
             if (livingUpdate(l)) e.setCanceled(true);
+        });
+        gameBus.addListener((EntityTickEvent.Post e) -> {
+            // the next LivingUpdateEvent's prevPos (hosts and client players remember their own; no view is made here)
+            if (!(e.getEntity() instanceof LivingEntity) || e.getEntity() instanceof net.minecraft.world.entity.player.Player
+                    || !wants(forge(), LivingEvent.LivingUpdateEvent.class)) return;
+            if (EntityBridge.existing(e.getEntity()) instanceof EntityLivingBase view && !view.mcc$hosted()) view.mcc$endTick();
         });
         gameBus.addListener((net.minecraftforge.event.entity.living.LivingAttackEvent e) -> {
             if (!wants(forge(), LivingAttackEvent.class)) return;
@@ -729,37 +762,28 @@ public final class EventBridge1710 {
             view.mcc$worldProxy.spawnEntityInWorld(new legacyconnector.v1_7_10.net.minecraft.entity.item.EntityXPOrb(view.mcc$worldProxy, m.getX(), m.getY(), m.getZ(), e.getDroppedExperience()));
             e.setDroppedExperience(0);
         });
-        gameBus.addListener((net.minecraftforge.event.entity.living.LivingDropsEvent e) -> {
-            if (!wants(forge(), LivingDropsEvent.class)) return;
-            ArrayList<EntityItem> drops = new ArrayList<>();
-            for (var item : e.getDrops()) if (EntityBridge.wrap(item) instanceof EntityItem legacyItem) drops.add(legacyItem);
-            LivingDropsEvent legacy = new LivingDropsEvent((EntityLivingBase) EntityBridge.wrap(e.getEntity()), legacySource(e.getSource()), drops,
-                    0, e.isRecentlyHit(), 0);
-            if (forge().post(legacy)) {
-                e.setCanceled(true);
-                return;
-            }
-            // listeners may have removed drops or added their own: the modern list becomes what the legacy list holds
-            e.getDrops().clear();
-            for (EntityItem item : legacy.drops) {
-                if (item != null && item.mcc$entity() instanceof net.minecraft.world.entity.item.ItemEntity modern) e.getDrops().add(modern);
-            }
-        });
+        gameBus.addListener(Drops1710::onDrops);
         gameBus.addListener((net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Start e) -> {
             var legacy = playerUse(e, 0);
-            if (legacy != null && forge().post(legacy)) e.setCanceled(true);
+            if (legacy == null) return;
+            if (forge().post(legacy)) e.setCanceled(true);
+            else e.setDuration(legacy.duration);
         });
         gameBus.addListener((net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Tick e) -> {
             var legacy = playerUse(e, 1);
-            if (legacy != null && forge().post(legacy)) e.setCanceled(true);
+            if (legacy == null) return;
+            if (forge().post(legacy)) e.setCanceled(true);
+            else e.setDuration(legacy.duration);
         });
         gameBus.addListener((net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Stop e) -> {
             var legacy = playerUse(e, 2);
             if (legacy != null && forge().post(legacy)) e.setCanceled(true);
         });
         gameBus.addListener((net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Finish e) -> {
-            var legacy = playerUse(e, 3);
-            if (legacy != null) forge().post(legacy);
+            if (!(playerUse(e, 3) instanceof legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerUseItemEvent.Finish legacy)) return;
+            ItemStack result = legacy.result;
+            forge().post(legacy);
+            if (legacy.result != result) e.setResultStack(legacy.result == null ? net.minecraft.world.item.ItemStack.EMPTY : legacy.result.mcc$modern());
         });
         // 1.7.10 posted Watch after the chunk packet was sent and mods send their tile entities' data from it (IC2's initial data):
         // NeoForge's Watch fires while the chunk is only queued (the client does not know it yet), its Sent fires right after the packet.
@@ -779,27 +803,12 @@ public final class EventBridge1710 {
             if (EntityBridge.wrap(e.getOriginal()) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP before
                     && EntityBridge.wrap(e.getEntity()) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP now) {
                 legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP.mcc$keepHandler(before, now);
+                if (!e.isWasDeath() && before.mcc$hasExtended()) now.mcc$takeOverExtended(before);
             }
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerEvent.Clone.class)) return;
             if (!(EntityBridge.wrap(e.getEntity()) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer now)) return;
             if (!(EntityBridge.wrap(e.getOriginal()) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer before)) return;
             forge().post(new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerEvent.Clone(now, before, e.isWasDeath()));
-        });
-        gameBus.addListener((net.minecraftforge.event.entity.living.LivingDropsEvent e) -> {
-            if (!(e.getEntity() instanceof net.minecraft.world.entity.player.Player)) return;
-            if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerDropsEvent.class)) return;
-            if (!(EntityBridge.wrap(e.getEntity()) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player)) return;
-            ArrayList<EntityItem> drops = new ArrayList<>();
-            for (var item : e.getDrops()) if (EntityBridge.wrap(item) instanceof EntityItem legacyItem) drops.add(legacyItem);
-            var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerDropsEvent(player, legacySource(e.getSource()), drops, e.isRecentlyHit());
-            if (forge().post(legacy)) {
-                e.setCanceled(true);
-                return;
-            }
-            e.getDrops().clear();
-            for (EntityItem item : legacy.drops) {
-                if (item != null && item.mcc$entity() instanceof net.minecraft.world.entity.item.ItemEntity modern) e.getDrops().add(modern);
-            }
         });
         gameBus.addListener((net.minecraftforge.event.entity.player.PlayerDestroyItemEvent e) -> {
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerDestroyItemEvent.class)) return;
@@ -820,14 +829,16 @@ public final class EventBridge1710 {
                 int y = target.getBlockY();
                 int z = target.getBlockZ();
                 if (!shearable.isShearable(tool, view, x, y, z)) return;
-                var sheared = shearable.onSheared(tool, view, x, y, z, 0);
+                var sheared = shearable.onSheared(tool, view, x, y, z, legacyconnector.v1_7_10.net.minecraft.enchantment.EnchantmentHelper.getEnchantmentLevel(
+                        legacyconnector.v1_7_10.net.minecraft.enchantment.Enchantment.fortune.effectId, tool));
                 if (sheared != null) {
                     for (ItemStack s : sheared) {
                         var modern = s == null ? net.minecraft.world.item.ItemStack.EMPTY : s.mcc$modern();
                         if (modern.isEmpty()) continue;
                         var drop = new net.minecraft.world.entity.item.ItemEntity(e.getLevel(), target.getX(), target.getY() + 1.0D, target.getZ(), modern);
-                        drop.setDeltaMovement((e.getLevel().random.nextFloat() - e.getLevel().random.nextFloat()) * 0.1F, e.getLevel().random.nextFloat() * 0.05F,
-                                (e.getLevel().random.nextFloat() - e.getLevel().random.nextFloat()) * 0.1F);
+                        drop.setDeltaMovement(drop.getDeltaMovement().add((e.getLevel().random.nextFloat() - e.getLevel().random.nextFloat()) * 0.1F, e.getLevel().random.nextFloat() * 0.05F,
+                                (e.getLevel().random.nextFloat() - e.getLevel().random.nextFloat()) * 0.1F));
+                        drop.setDefaultPickUpDelay();
                         e.getLevel().addFreshEntity(drop);
                     }
                 }
@@ -840,7 +851,8 @@ public final class EventBridge1710 {
         });
         gameBus.addListener((net.minecraftforge.event.entity.player.PlayerInteractEvent.EntityInteract e) -> {
             if (!wants(forge(), EntityInteractEvent.class)) return;
-            if (forge().post(new EntityInteractEvent(player(e.getEntity()), EntityBridge.wrap(e.getTarget())))) e.setCanceled(true);
+            if (org.kylebeep.legacyconnector.core.EntityClickOnce.canceled(e.getEntity(), e.getTarget(), e.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND,
+                    () -> forge().post(new EntityInteractEvent(player(e.getEntity()), EntityBridge.wrap(e.getTarget()))))) e.setCanceled(true);
         });
         gameBus.addListener((net.minecraftforge.event.entity.living.LivingFallEvent e) -> {
             if (!wants(forge(), LivingFallEvent.class)) return;
@@ -862,7 +874,7 @@ public final class EventBridge1710 {
             else e.setAmount(legacy.amount);
         });
 
-        org.kylebeep.legacyconnector.v1_7_10.entity.VanillaArrows1710.register(gameBus);
+        org.kylebeep.legacyconnector.core.LegacyArrowKnockback.register(gameBus);
 
         // ---- server lifecycle -> @Mod.EventHandler methods
         gameBus.addListener((ServerAboutToStartEvent e) -> Platform1710.dispatchAll(m -> new FMLServerAboutToStartEvent(MinecraftServer.mcc$wrap(e.getServer()))));
@@ -964,7 +976,8 @@ public final class EventBridge1710 {
             case 0 -> new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerUseItemEvent.Start(player, stack, duration);
             case 1 -> new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerUseItemEvent.Tick(player, stack, duration);
             case 2 -> new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerUseItemEvent.Stop(player, stack, duration);
-            default -> new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerUseItemEvent.Finish(player, stack, duration);
+            default -> new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerUseItemEvent.Finish(player, stack, duration,
+                    ItemStack.mcc$wrap(((net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Finish) e).getResultStack()));
         };
     }
 
@@ -1013,7 +1026,8 @@ public final class EventBridge1710 {
     /**
      * Where a level render puts the entity: its offset from the camera and a flag (index 3) set when the pose is the entity's world pose,
      * or {0, 0, 0, 0} for any other render (the inventory's player, a model preview). The pose may carry a scale (other mods scale the
-     * entity before the event) so the diagonal is no test; the translation either is the entity's offset from the camera or it is not.
+     * entity before the event) so the diagonal is no test; the translation either is the entity's offset from the camera, with or without the
+     * renderer's own offset (a crouching player), or it is not. See {@link org.kylebeep.legacyconnector.v1_7_10.client.LegacyRenderPlace}.
      */
     private static double[] legacyRenderPos(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.world.entity.Entity entity, float partial) {
         var m = pose.last().pose();
@@ -1021,8 +1035,35 @@ public final class EventBridge1710 {
         double x = net.minecraft.util.Mth.lerp(partial, entity.xOld, entity.getX()) - cam.x;
         double y = net.minecraft.util.Mth.lerp(partial, entity.yOld, entity.getY()) - cam.y;
         double z = net.minecraft.util.Mth.lerp(partial, entity.zOld, entity.getZ()) - cam.z;
-        boolean world = Math.abs(m.m30() - x) < 0.05 && Math.abs(m.m31() - y) < 0.05 && Math.abs(m.m32() - z) < 0.05;
-        return world ? new double[] {m.m30(), m.m31(), m.m32(), 1} : new double[] {0, 0, 0, 0};
+        double sink = entity instanceof net.minecraft.client.player.LocalPlayer own && own.isShiftKeyDown()
+                ? org.kylebeep.legacyconnector.v1_7_10.client.LegacyRenderPlace.OWN_PLAYER_SNEAK : 0;
+        return org.kylebeep.legacyconnector.v1_7_10.client.LegacyRenderPlace.find(new net.minecraft.world.phys.Vec3(m.m30(), m.m31(), m.m32()),
+                new net.minecraft.world.phys.Vec3(x, y, z), renderOffset(entity, partial), entity instanceof net.minecraft.client.player.AbstractClientPlayer, sink);
+    }
+
+    /** The place RenderLivingEvents had: 1.7.10 posted them after RenderPlayer had lowered another sneaking player, the RenderPlayerEvents before. */
+    private static double[] legacyLivingPos(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.world.entity.Entity entity, float partial) {
+        double[] at = legacyRenderPos(pose, entity, partial);
+        return entity instanceof net.minecraft.client.player.AbstractClientPlayer && !(entity instanceof net.minecraft.client.player.LocalPlayer) && entity.isShiftKeyDown()
+                ? org.kylebeep.legacyconnector.v1_7_10.client.LegacyRenderPlace.lowered(at, org.kylebeep.legacyconnector.v1_7_10.client.LegacyRenderPlace.OTHER_PLAYER_SNEAK) : at;
+    }
+
+    private static <T extends net.minecraft.world.entity.Entity> net.minecraft.world.phys.Vec3 renderOffset(T entity, float partial) {
+        // an enderman's is a new random shake at every call
+        if (entity instanceof net.minecraft.world.entity.monster.EnderMan) return net.minecraft.world.phys.Vec3.ZERO;
+        return net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(entity).getRenderOffset(entity, partial);
+    }
+
+    /**
+     * How far 1.7.10's drawing origin is from the camera for a world render ({@code at[3]} set): zero in first person; in third person the
+     * origin stays at the viewing player (see {@link org.kylebeep.legacyconnector.v1_7_10.client.RenderEvents1710#legacyOrigin}), so a
+     * handler that offsets by the player's position drew behind the camera. The events' x, y, z are relative to that origin.
+     */
+    private static double[] originShift(double[] at, float partial) {
+        if (at.length <= 3 || at[3] == 0) return new double[3];
+        var camera = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera();
+        var shift = org.kylebeep.legacyconnector.v1_7_10.client.RenderEvents1710.legacyOrigin(camera, partial).subtract(camera.getPosition());
+        return new double[] {shift.x, shift.y, shift.z};
     }
 
     /**
@@ -1032,22 +1073,26 @@ public final class EventBridge1710 {
      * is moved back to the camera first.
      */
     private static boolean postInWorld(legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event event, com.mojang.blaze3d.vertex.PoseStack pose,
-            net.minecraft.client.renderer.MultiBufferSource buffers, int light, double[] at) {
+            net.minecraft.client.renderer.MultiBufferSource buffers, int light, double[] at, double[] shift) {
         pose.pushPose();
         if (at.length > 3 && at[3] != 0) {
             // back to the camera, unscaled and unrotated: 1.7.10 events were posted with the GL matrix at the camera
             pose.last().pose().identity();
             pose.last().normal().identity();
+            pose.translate(shift[0], shift[1], shift[2]);
         } else {
             pose.translate(-at[0], -at[1], -at[2]);
         }
         org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.beginWorld(pose, buffers, light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+        double renderPosX = legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderManager.renderPosX;
         double renderPosY = legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderManager.renderPosY;
-        legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderManager.renderPosY = renderPosY - viewerShiftY; // one START shift: a handler sees the same (posY - renderPosY) as in 1.7.10, where camera, player and renderPosY moved together
+        double renderPosZ = legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderManager.renderPosZ;
+        org.kylebeep.legacyconnector.v1_7_10.client.RenderEvents1710.renderPosition(
+                new net.minecraft.world.phys.Vec3(renderPosX + shift[0], renderPosY + shift[1] - viewerShiftY, renderPosZ + shift[2]));
         try {
             return forge().post(event);
         } finally {
-            legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderManager.renderPosY = renderPosY;
+            org.kylebeep.legacyconnector.v1_7_10.client.RenderEvents1710.renderPosition(new net.minecraft.world.phys.Vec3(renderPosX, renderPosY, renderPosZ));
             org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.end();
             pose.popPose();
         }
@@ -1055,39 +1100,131 @@ public final class EventBridge1710 {
 
     /**
      * What a RenderPlayerEvent.Pre handler did to the legacy player model's parts ({@code showModel = false}: Legends' Kiryu hides the whole biped
-     * and draws its own mech) carries over to the modern model the game draws; the game sets every part visible again at the start of each render.
+     * and draws its own mech; or the part moved away) carries over to the modern model the game draws; the game sets every part visible again at the start of each render.
      */
     private static void syncHiddenParts(net.minecraft.client.model.PlayerModel<?> model,
             legacyconnector.v1_7_10.net.minecraft.client.model.ModelBiped legacy) {
         if (legacy == null) return;
-        if (!legacy.bipedHead.showModel) model.head.visible = false;
-        if (!legacy.bipedHeadwear.showModel) model.hat.visible = false;
-        if (!legacy.bipedBody.showModel) {
+        if (gone(legacy.bipedHead)) model.head.visible = false;
+        if (gone(legacy.bipedHeadwear)) model.hat.visible = false;
+        if (gone(legacy.bipedBody)) {
             model.body.visible = false;
             model.jacket.visible = false;
         }
-        if (!legacy.bipedRightArm.showModel) {
+        if (gone(legacy.bipedRightArm)) {
             model.rightArm.visible = false;
             model.rightSleeve.visible = false;
         }
-        if (!legacy.bipedLeftArm.showModel) {
+        if (gone(legacy.bipedLeftArm)) {
             model.leftArm.visible = false;
             model.leftSleeve.visible = false;
         }
-        if (!legacy.bipedRightLeg.showModel) {
+        if (gone(legacy.bipedRightLeg)) {
             model.rightLeg.visible = false;
             model.rightPants.visible = false;
         }
-        if (!legacy.bipedLeftLeg.showModel) {
+        if (gone(legacy.bipedLeftLeg)) {
             model.leftLeg.visible = false;
             model.leftPants.visible = false;
         }
     }
 
+    /** Hidden, or moved out of sight: Fisk's Superheroes sets {@code offsetY} to 256 blocks on every part of a player inside a suit that covers him. */
+    private static boolean gone(legacyconnector.v1_7_10.net.minecraft.client.model.ModelRenderer part) {
+        return part.isHidden || !part.showModel || org.kylebeep.legacyconnector.client.LegacyArmorPose.outOfSight(part.offsetX, part.offsetY, part.offsetZ);
+    }
+
+    /** The player whose RenderPlayerEvent.Pre left a mod's own hat part in the legacy model (render thread only; cleared by the Post event). */
+    private static net.minecraft.world.entity.player.Player replacedHatPlayer;
+
+    /**
+     * A {@code RenderPlayerEvent.Pre} handler that put its own part in {@code bipedHeadwear} (a suit's smaller hat that stays inside the helmet,
+     * #151) had 1.7.10 draw that part in the hat's place with the skin bound. The modern hat is hidden for that player (see the Pre listener) and the
+     * part is drawn here, in the model's space, posed as the modern head.
+     */
+    public static void drawReplacedHat(net.minecraft.world.entity.player.Player player, net.minecraft.client.model.PlayerModel<?> model,
+            com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, int light) {
+        if (replacedHatPlayer != player || !(player instanceof net.minecraft.client.player.AbstractClientPlayer skinned)) return;
+        var renderer = legacyRenderPlayer();
+        if (!legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.mcc$hatReplaced(renderer.modelBipedMain)) return;
+        var part = renderer.modelBipedMain.bipedHeadwear;
+        // the skin's hat layer switched off in the skin options stays off
+        if (part.isHidden || !part.showModel || player.isInvisible() || !skinned.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.HAT)) return;
+        var head = model.head;
+        part.rotateAngleX = head.xRot;
+        part.rotateAngleY = head.yRot;
+        part.rotateAngleZ = head.zRot;
+        part.rotationPointX = head.x;
+        part.rotationPointY = head.y;
+        part.rotationPointZ = head.z;
+        org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.beginWorld(pose, buffers, light,
+                net.minecraft.client.renderer.entity.LivingEntityRenderer.getOverlayCoords(player, 0.0F));
+        try {
+            org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.bindModernSkin(skinned.getSkinTextureLocation()); // 64x64, the part's boxes are 64x32
+            part.render(0.0625F);
+        } catch (RuntimeException | LinkageError ex) {
+            if (hatFailures++ < 3) org.slf4j.LoggerFactory.getLogger("LegacyConnector/Render").warn("A mod's own hat part failed to draw", ex);
+        } finally {
+            org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.endModernSkin();
+            org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.end();
+        }
+    }
+
+    private static int hatFailures;
+
+    /** The entity whose RenderLivingEvent.Specials.Pre was posted and not cancelled, until its Post (render thread only). */
+    private static net.minecraft.world.entity.LivingEntity specialsOpen;
+
+    /**
+     * RenderLivingEvent.Specials.Pre around the name tag: 1.7.10 posted it after the model for every living entity, whether or not it had a tag to show,
+     * and drew no tag when a handler cancelled it. Post follows in {@link #endSpecials}. An entity its own legacy renderer drew has had both events there.
+     */
+    private static void nameTag(net.minecraftforge.client.event.RenderNameTagEvent e) {
+        specialsOpen = null;
+        if (!(e.getEntity() instanceof net.minecraft.world.entity.LivingEntity entity)) return;
+        if (e.getEntityRenderer() instanceof org.kylebeep.legacyconnector.v1_7_10.client.LegacyEntityRenderer) {
+            if (legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RendererLivingEntity.mcc$takeTagHidden(entity)) e.setCanRender(net.minecraftforge.common.util.TriState.FALSE);
+            return;
+        }
+        if (!(e.getEntityRenderer() instanceof net.minecraft.client.renderer.entity.LivingEntityRenderer<?, ?>)) return; // no Post would follow
+        boolean pre = wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Specials.Pre.class);
+        if (!pre && !wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Specials.Post.class)) return;
+        if (pre && postSpecials(entity, true, e.getPartialTick(), e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight())) {
+            e.setCanRender(net.minecraftforge.common.util.TriState.FALSE);
+        } else {
+            specialsOpen = entity;
+        }
+    }
+
+    private static void endSpecials(net.minecraftforge.client.event.RenderLivingEvent.Post<?, ?> e) {
+        boolean open = specialsOpen == e.getEntity();
+        specialsOpen = null;
+        if (open && wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Specials.Post.class)) {
+            postSpecials(e.getEntity(), false, e.getPartialTick(), e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight());
+        }
+    }
+
+    private static boolean postSpecials(net.minecraft.world.entity.LivingEntity entity, boolean pre, float partial, com.mojang.blaze3d.vertex.PoseStack pose,
+            net.minecraft.client.renderer.MultiBufferSource buffers, int light) {
+        if (!(EntityBridge.wrap(entity) instanceof EntityLivingBase living)) return false;
+        double[] at = legacyLivingPos(pose, entity, partial);
+        double[] shift = originShift(at, partial);
+        double x = at[0] - shift[0], y = at[1] - shift[1], z = at[2] - shift[2];
+        var renderer = livingRenderer(living);
+        return postInWorld(pre ? new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Specials.Pre(living, renderer, x, y, z)
+                : new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Specials.Post(living, renderer, x, y, z), pose, buffers, light, at, shift);
+    }
+
     /** Whether a legacy handler wants RenderPlayerEvent.Specials (so the specials layer does any work). */
     public static boolean wantsPlayerSpecials() {
         return wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Specials.Pre.class)
-                || wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Specials.Post.class);
+                || wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Specials.Post.class)
+                || org.kylebeep.legacyconnector.v1_6_4.bridge.RenderPlayerHooks.active();
+    }
+
+    /** The legacy player renderer the handlers get. */
+    public static legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer playerRenderer() {
+        return legacyRenderPlayer();
     }
 
     /**
@@ -1108,13 +1245,17 @@ public final class EventBridge1710 {
         try {
             var renderer = legacyRenderPlayer();
             if (player instanceof net.minecraft.client.player.AbstractClientPlayer skinned) {
-                org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.bindTexture(skinned.getSkinTextureLocation()); // renderSpecials ran with the skin bound
+                org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.bindModernSkin(skinned.getSkinTextureLocation()); // renderSpecials ran with the skin bound; legacy boxes are 64x32
             }
             forge().post(new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Specials.Pre(legacy, renderer, partial, x, y, z));
+            if (org.kylebeep.legacyconnector.v1_6_4.bridge.RenderPlayerHooks.active()) {
+                org.kylebeep.legacyconnector.v1_6_4.bridge.RenderPlayerHooks.renderSpecials(renderer, legacy, partial);
+            }
             forge().post(new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Specials.Post(legacy, renderer, partial, x, y, z));
         } finally {
             viewerShiftY = 0;
             legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderManager.renderPosY = renderPosY;
+            org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.endModernSkin();
             org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.end();
         }
     }
@@ -1157,6 +1298,7 @@ public final class EventBridge1710 {
         gameBus.addListener((net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingIn e) -> {
             var manager = legacyconnector.v1_7_10.net.minecraft.network.NetworkManager.mcc$of(e.getConnection());
             postClientConnected(e.getConnection());
+            org.kylebeep.legacyconnector.v1_6_4.bridge.Players164.clientLoggedIn(manager);
             FmlChannelBridge.fireHandshake(legacyconnector.v1_7_10.cpw.mods.fml.relauncher.Side.CLIENT,
                     legacyconnector.v1_7_10.cpw.mods.fml.common.network.handshake.NetworkDispatcher.get(manager),
                     legacyconnector.v1_7_10.net.minecraft.client.network.NetHandlerPlayClient.INSTANCE);
@@ -1174,7 +1316,7 @@ public final class EventBridge1710 {
         org.kylebeep.legacyconnector.v1_7_10.client.LegacyAttenuation.register(gameBus);
         org.kylebeep.legacyconnector.v1_7_10.client.LegacyHorizon.register(gameBus);
         org.kylebeep.legacyconnector.v1_7_10.client.ClientEvents1710.register(gameBus);
-        org.kylebeep.legacyconnector.v1_7_10.client.LegacyVillagerHat.register(gameBus);
+        org.kylebeep.legacyconnector.core.client.LegacyVillagerHat.register(gameBus);
         gameBus.addListener((net.minecraftforge.client.event.ViewportEvent.ComputeFogColor e) -> {
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.EntityViewRenderEvent.FogColors.class)) return;
             if (!(EntityBridge.wrap(e.getCamera().getEntity()) instanceof EntityLivingBase living)) return;
@@ -1200,11 +1342,13 @@ public final class EventBridge1710 {
         gameBus.addListener((net.minecraftforge.client.event.InputEvent.MouseButton.Post e) -> {
             if (net.minecraft.client.Minecraft.getInstance().screen != null) return;
             legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$setEvent(e.getButton(), e.getAction() != 0);
+            legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$setEventWheel(0, true);
             try {
                 if (wants(fml(), legacyconnector.v1_7_10.cpw.mods.fml.common.gameevent.InputEvent.MouseInputEvent.class)) {
                     fml().post(new legacyconnector.v1_7_10.cpw.mods.fml.common.gameevent.InputEvent.MouseInputEvent());
                 }
             } finally {
+                legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$setEventWheel(0, false);
                 legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$setEvent(-1, false);
             }
         });
@@ -1237,7 +1381,14 @@ public final class EventBridge1710 {
             int dx = (int) Math.round(x - px), dy = (int) Math.round(py - y);
             if ((dx == 0 && dy == 0) || !wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.MouseEvent.class)) return;
             if (!mouseEventsInGame()) return;
-            forge().post(new legacyconnector.v1_7_10.net.minecraftforge.client.event.MouseEvent((int) x, (int) y, dx, dy, 0, -1, false));
+            // a movement has no wheel: without its own 0, Mouse.getEventDWheel() answered the total of earlier SCREEN scrolling and a handler that reads
+            // it there (a distance or speed set with the wheel) took another scroll step with every turn of the view
+            legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$setEventWheel(0, true);
+            try {
+                forge().post(new legacyconnector.v1_7_10.net.minecraftforge.client.event.MouseEvent((int) x, (int) y, dx, dy, 0, -1, false));
+            } finally {
+                legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$setEventWheel(0, false);
+            }
         });
         gameBus.addListener((net.minecraftforge.client.event.InputEvent.MouseButton.Pre e) -> {
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.MouseEvent.class)) return;
@@ -1247,9 +1398,11 @@ public final class EventBridge1710 {
                     legacyconnector.v1_7_10.org.lwjgl.input.Mouse.getY(), 0, 0, 0,
                     e.getButton(), e.getAction() != 0);
             legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$setEvent(e.getButton(), e.getAction() != 0);
+            legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$setEventWheel(0, true); // a click has no wheel movement either
             try {
                 if (forge().post(event)) e.setCanceled(true);
             } finally {
+                legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$setEventWheel(0, false);
                 legacyconnector.v1_7_10.org.lwjgl.input.Mouse.mcc$setEvent(-1, false);
             }
         });
@@ -1268,49 +1421,73 @@ public final class EventBridge1710 {
                     viewerShiftY = 0;
                 }
             }
-            if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Pre.class)) return;
+            // add-ons of the old player renderer hook API draw through the legacy renderer too
+            boolean hooked = org.kylebeep.legacyconnector.v1_6_4.bridge.RenderPlayerHooks.active()
+                    && org.kylebeep.legacyconnector.v1_6_4.bridge.RenderPlayerHooks.drawsPlayers(legacyRenderPlayer());
+            if (!hooked && !wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Pre.class)) {
+                // the one legacy model keeps what a Post handler hid for the next player drawn (a mask that covers the head)
+                if (wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Post.class)) {
+                    syncHiddenParts(e.getRenderer().getModel(), legacyRenderPlayer().modelBipedMain);
+                }
+                return;
+            }
             if (!(EntityBridge.wrap(e.getEntity()) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player)) return;
             float partial = e.getPartialTick();
             double[] at = legacyRenderPos(e.getPoseStack(), e.getEntity(), partial);
-            double x = at[0], y = at[1], z = at[2];
+            double[] shift = originShift(at, partial);
+            double x = at[0] - shift[0], y = at[1] - shift[1], z = at[2] - shift[2];
             viewerShiftY = e.getEntity() == net.minecraft.client.Minecraft.getInstance().player ? frameShiftY : 0;
             boolean prevInRenderPlayer = legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.mcc$inRenderPlayerEvent;
             legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.mcc$inRenderPlayerEvent = true;
             try {
-                var pre = new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Pre(player, legacyRenderPlayer(), partial, x, y, z);
-                if (postInWorld(pre, e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), at)) {
+                var shown = legacyRenderPlayer();
+                org.kylebeep.legacyconnector.core.client.LegacyShadows.remember(shown, shown.mcc$shadowSize());
+                var pre = new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Pre(player, shown, partial, x, y, z);
+                boolean canceled = postInWorld(pre, e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), at, shift);
+                org.kylebeep.legacyconnector.core.client.LegacyShadows.forward(e.getRenderer(), shown, shown.mcc$shadowSize());
+                if (canceled) {
                     e.setCanceled(true);
                     return;
                 }
                 var renderer = legacyRenderPlayer();
-                if (legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.mcc$partsReplaced(renderer.modelBipedMain)
-                        && org.kylebeep.legacyconnector.v1_7_10.client.LegacyPlayerRendererOverride.drawBound(renderer, e.getEntity(), partial,
-                                e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), at)) {
+                boolean drawn = legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.mcc$partsReplaced(renderer.modelBipedMain)
+                        ? org.kylebeep.legacyconnector.v1_7_10.client.LegacyPlayerRendererOverride.drawBound(renderer, e.getEntity(), partial,
+                                e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), at)
+                        : hooked && org.kylebeep.legacyconnector.v1_7_10.client.LegacyPlayerRendererOverride.drawHooked(renderer, e.getEntity(), partial,
+                                e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), at);
+                if (drawn) {
                     // a handler bound its own model parts: 1.7.10 drew the player through them; the modern post event will not come, so it is posted here
                     e.setCanceled(true);
                     postInWorld(new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Post(player, renderer, partial, x, y, z),
-                            e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), at);
+                            e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), at, shift);
                     return;
                 }
                 // Specials.Pre/Post are posted from the specials layer (inside the model's matrix, as 1.7.10's renderSpecials did), see postPlayerSpecials
                 syncHiddenParts(e.getRenderer().getModel(), legacyRenderPlayer().modelBipedMain);
+                if (legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.mcc$hatReplaced(renderer.modelBipedMain)) {
+                    // the handler's own hat part is drawn in the modern hat's place by the specials layer (drawReplacedHat), until its Post event resets it
+                    e.getRenderer().getModel().hat.visible = false;
+                    replacedHatPlayer = e.getEntity();
+                }
             } finally {
                 legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.mcc$inRenderPlayerEvent = prevInRenderPlayer;
                 viewerShiftY = 0;
             }
         });
         gameBus.addListener((net.minecraftforge.client.event.RenderPlayerEvent.Post e) -> {
+            replacedHatPlayer = null;
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Post.class)) return;
             if (!(EntityBridge.wrap(e.getEntity()) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player)) return;
             float partial = e.getPartialTick();
             double[] at = legacyRenderPos(e.getPoseStack(), e.getEntity(), partial);
-            double x = at[0], y = at[1], z = at[2];
+            double[] shift = originShift(at, partial);
+            double x = at[0] - shift[0], y = at[1] - shift[1], z = at[2] - shift[2];
             viewerShiftY = e.getEntity() == net.minecraft.client.Minecraft.getInstance().player ? frameShiftY : 0;
             boolean prevInRenderPlayer = legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.mcc$inRenderPlayerEvent;
             legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.mcc$inRenderPlayerEvent = true;
             try {
                 postInWorld(new legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderPlayerEvent.Post(player, legacyRenderPlayer(), partial, x, y, z),
-                        e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), at);
+                        e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), at, shift);
             } finally {
                 legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer.mcc$inRenderPlayerEvent = prevInRenderPlayer;
                 viewerShiftY = 0;
@@ -1319,15 +1496,24 @@ public final class EventBridge1710 {
         // (every living entity drawn, every frame: nothing is computed or wrapped unless a legacy listener wants the event)
         gameBus.addListener((net.minecraftforge.client.event.RenderLivingEvent.Pre<?, ?> e) -> {
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Pre.class)) return;
-            double[] at = legacyRenderPos(e.getPoseStack(), e.getEntity(), e.getPartialTick());
-            var legacy = livingRenderEvent(e.getEntity(), true, at);
-            if (legacy != null && postInWorld(legacy, e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), at)) e.setCanceled(true);
+            double[] at = legacyLivingPos(e.getPoseStack(), e.getEntity(), e.getPartialTick());
+            double[] shift = originShift(at, e.getPartialTick());
+            var legacy = livingRenderEvent(e.getEntity(), true, new double[] {at[0] - shift[0], at[1] - shift[1], at[2] - shift[2]});
+            if (legacy == null) return;
+            var shown = legacy.renderer;
+            if (shown != null) org.kylebeep.legacyconnector.core.client.LegacyShadows.remember(shown, shown.mcc$shadowSize());
+            boolean canceled = postInWorld(legacy, e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), at, shift);
+            if (shown != null) org.kylebeep.legacyconnector.core.client.LegacyShadows.forward(e.getRenderer(), shown, shown.mcc$shadowSize());
+            if (canceled) e.setCanceled(true);
         });
+        gameBus.addListener(EventBridge1710::nameTag);
         gameBus.addListener((net.minecraftforge.client.event.RenderLivingEvent.Post<?, ?> e) -> {
+            if (specialsOpen != null) endSpecials(e);
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Post.class)) return;
-            double[] at = legacyRenderPos(e.getPoseStack(), e.getEntity(), e.getPartialTick());
-            var legacy = livingRenderEvent(e.getEntity(), false, at);
-            if (legacy != null) postInWorld(legacy, e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), at);
+            double[] at = legacyLivingPos(e.getPoseStack(), e.getEntity(), e.getPartialTick());
+            double[] shift = originShift(at, e.getPartialTick());
+            var legacy = livingRenderEvent(e.getEntity(), false, new double[] {at[0] - shift[0], at[1] - shift[1], at[2] - shift[2]});
+            if (legacy != null) postInWorld(legacy, e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), at, shift);
         });
         gameBus.addListener((org.kylebeep.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent.Pre e) -> {
             if (wants(fml(), TickEvent.ClientTickEvent.class)) fml().post(new TickEvent.ClientTickEvent(TickEvent.Phase.START));
@@ -1342,16 +1528,13 @@ public final class EventBridge1710 {
             if (tipPlayer == null) return;
             List<String> lines = new ArrayList<>();
             for (Component c : e.getToolTip()) lines.add(c.getString());
-            int before = lines.size();
+            List<Component> shown = List.copyOf(e.getToolTip());
             List<String> original = List.copyOf(lines);
             forge().post(new ItemTooltipEvent(ItemStack.mcc$wrap(e.getItemStack()), player(tipPlayer), lines,
                     e.getFlags().isAdvanced()));
-            if (lines.size() >= before && lines.subList(0, before).equals(original)) {
-                for (String s : lines.subList(before, lines.size())) e.getToolTip().add(Component.literal(s));
-            } else {
-                e.getToolTip().clear();
-                for (String s : lines) e.getToolTip().add(Component.literal(s));
-            }
+            if (lines.equals(original)) return;
+            e.getToolTip().clear();
+            e.getToolTip().addAll(org.kylebeep.legacyconnector.core.TooltipLines.merge(shown, original, lines, LegacyText::literal));
         });
     }
 
@@ -1391,11 +1574,7 @@ public final class EventBridge1710 {
         @Override
         protected Boolean computeValue(Class<?> type) {
             for (Class<?> c = type; c != null && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
-                try {
-                    c.getDeclaredMethod("updateWeather");
-                    return true;
-                } catch (NoSuchMethodException | LinkageError ignored) {
-                }
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declares(c, "updateWeather")) return true;
             }
             return false;
         }
@@ -1408,7 +1587,6 @@ public final class EventBridge1710 {
      * wispy cotton). The modern level runs the weather itself, so only providers that declare their own are called.
      */
     private static void providerWeather(net.minecraft.world.level.Level level) {
-        if (level instanceof net.minecraft.server.level.ServerLevel sl && isTemplateDimension(sl)) return;
         World world = World.mcc$wrap(level);
         var provider = world == null ? null : World.mcc$get$provider(world);
         if (provider == null || !OWN_WEATHER.get(provider.getClass())) return;
@@ -1420,39 +1598,44 @@ public final class EventBridge1710 {
     }
 
     private static void worldTick(net.minecraft.world.level.Level level, TickEvent.Phase phase) {
+        if (level instanceof net.minecraft.server.level.ServerLevel sl && org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyDimensions.emptyPlaceholder(sl)) return; // no world of 1.7.10's
         if (phase == TickEvent.Phase.START) providerWeather(level);
         // 1.7.10 posted WorldTickEvent for server worlds only (the client had ClientTickEvent); handlers cast event.world to
         // WorldServer without checking the side (Galacticraft's TickHandlerServer).
         if (level.isClientSide) return;
         if (wants(fml(), TickEvent.WorldTickEvent.class)) {
-            fml().post(new TickEvent.WorldTickEvent(Side.SERVER, phase, World.mcc$wrap(level)));
+            fml().mcc$postTick(new TickEvent.WorldTickEvent(Side.SERVER, phase, World.mcc$wrap(level)));
         }
     }
 
     /** Load, Unload and Save: the interest check must use the concrete event class (listeners subscribe to {@code WorldEvent.Load}, not to the base class). */
     private static void worldEvent(LevelAccessor level, java.util.function.Function<World, WorldEvent> factory) {
-        if (level instanceof net.minecraft.server.level.ServerLevel sl && isTemplateDimension(sl)) return;
+        if (level instanceof net.minecraft.server.level.ServerLevel sl && org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyDimensions.emptyPlaceholder(sl)) return;
         WorldEvent event = factory.apply(World.mcc$wrap(level));
         if (!wants(forge(), event.getClass())) return;
         forge().post(event);
     }
 
-    /**
-     * The level this layer makes for a provider type nobody registered a dimension for (Mystcraft registers its provider type and
-     * creates the dimensions of its ages later): 1.7.10 had no such world, and a provider that needs its dimension's data cannot be
-     * built there. Mods must not see load/unload/save events of it (Mystcraft's handler dereferenced the missing age data).
-     */
-    private static boolean isTemplateDimension(net.minecraft.server.level.ServerLevel level) {
-        Integer id = org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyDimensions.idOf(level.dimension().location());
-        if (id == null || legacyconnector.v1_7_10.net.minecraftforge.common.DimensionManager.mcc$registered(id)) return false;
-        if (org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyDimensions.providerBroken(id)) return true;
-        try {
-            var w = World.mcc$wrap(level);
-            World.mcc$get$provider(w);
-            return w.mcc$providerFailed;
-        } catch (RuntimeException | LinkageError e) {
-            return true;
-        }
+    /** {@code EntityItemPickupEvent}, by the rules of Forge's {@code EntityItem.onCollideWithPlayer} ({@code ItemPickups}). */
+    private static void askPickup(ItemEntityPickupEvent.Pre e) {
+        var entity = e.getItemEntity();
+        if (entity instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost) return; // EntityItem.onCollideWithPlayer posts its own
+        if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.EntityItemPickupEvent.class)
+                || !org.kylebeep.legacyconnector.core.ItemPickups.asks(e)) return;
+        var games = entity.getItem();
+        var before = games.copy();
+        EntityItem item = (EntityItem) EntityBridge.wrap(entity);
+        EntityPlayer player = player(e.getPlayer());
+        var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.EntityItemPickupEvent(player, item);
+        boolean cancelled = forge().post(legacy), allow = legacy.getResult() == Event.Result.ALLOW;
+        // the game goes on with the stack it read before the event; the old one read it afterwards
+        if (!cancelled && !allow && entity.getItem() == games && !games.isEmpty()) return;
+        e.setCanPickup(TriState.FALSE);
+        if (cancelled) return;
+        org.kylebeep.legacyconnector.core.ItemPickups.rest1710(org.kylebeep.legacyconnector.core.ItemPickups.ground(entity, e.getPlayer(), () -> {
+            item.mcc$pickedUp(before);
+            item.mcc$achievements(player, ItemStack.mcc$wrap(before).getItem());
+        }), allow, before);
     }
 
     private static EntityPlayer player(net.minecraft.world.entity.player.Player p) {

@@ -64,6 +64,19 @@ public final class ArchivePaths {
         }
     }
 
+    /** A path for the log, with the user's home folder shown as {@code ~}. */
+    public static String shown(Path path) {
+        if (path == null) return "null";
+        String home = System.getProperty("user.home", "");
+        if (home.isBlank()) return path.toString();
+        try {
+            Path base = Path.of(home).toAbsolutePath().normalize(), full = path.toAbsolutePath().normalize();
+            return !full.equals(base) && full.startsWith(base) ? "~" + java.io.File.separator + base.relativize(full) : path.toString();
+        } catch (InvalidPathException e) {
+            return path.toString();
+        }
+    }
+
     /** Whether a relative name has no root, drive or {@code ..} step (Windows drops trailing dots and spaces, so {@code ".. "} is one too). */
     public static boolean staysInside(String relative) {
         if (relative == null || relative.isBlank() || relative.indexOf('\0') >= 0 || DRIVE.matcher(relative).matches()) return false;

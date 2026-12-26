@@ -21,6 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.kylebeep.legacyconnector.core.Ids;
 import org.kylebeep.legacyconnector.core.flatten.VanillaFlattening;
 import org.kylebeep.legacyconnector.core.registry.LegacyRegistrar;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_7_10.LegacyModContainer1710;
 import org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter;
 import org.slf4j.Logger;
@@ -44,7 +45,7 @@ public final class BlockBridge {
      * its block's id), so mods look an item up by Block.getIdFromBlock (Thaumcraft's Thaumometer shows a scanned node that way): a block id inside
      * the vanilla item ids 256-422 and the records 2256-2267 resolved to that vanilla item (an aura node scanned as a golden sword).
      */
-    private static final int FIRST_MOD_ID = 423;
+    static final int FIRST_MOD_ID = 423;
     /** Ids of modern-only blocks that cannot share their item's id: this plus the modern block registry id (see ItemBridge.modernOnlyBlockId). */
     /**
      * Above every modern-only item id (ItemBridge's 20000 + item registry id): ATM10 has more than 20,000 items, and with a base of
@@ -206,7 +207,7 @@ public final class BlockBridge {
 
     private static boolean hasVanillaConstructor(Class<?> c) {
         try {
-            c.getConstructor(VanillaInfo.class);
+            Declared.publicConstructor(c, VanillaInfo.class);
             return true;
         } catch (NoSuchMethodException e) {
             return false;
@@ -244,9 +245,9 @@ public final class BlockBridge {
             Class<? extends T> cls = runtimeClass(full.substring(full.indexOf(':') + 1), type);
             Constructor<? extends T> c;
             try {
-                c = cls.getConstructor(VanillaInfo.class);
+                c = Declared.publicConstructor(cls, VanillaInfo.class);
             } catch (NoSuchMethodException e) {
-                c = type.getConstructor(VanillaInfo.class);
+                c = Declared.publicConstructor(type, VanillaInfo.class);
             }
             T block = c.newInstance(info);
             BY_NAME.put(full, block);
@@ -270,9 +271,25 @@ public final class BlockBridge {
         return out;
     }
 
+    /** The modern blocks that stand for a vanilla block (or for the mod's block that took its place), over all its metadata values. */
+    static java.util.Set<net.minecraft.world.level.block.Block> vanillaModerns(Block vanilla) {
+        java.util.Set<net.minecraft.world.level.block.Block> moderns = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        for (int meta = 0; meta < 16; meta++) {
+            try {
+                moderns.add(stateOfVanilla(vanilla.mcc$vanilla, meta).getBlock());
+            } catch (RuntimeException ignored) {
+                // a metadata the block never had
+            }
+        }
+        return moderns;
+    }
+
     /** A mod-made block that replaced a vanilla singleton takes over the vanilla block's identity. */
     public static synchronized void adoptVanilla(Block replacement, Block original) {
         VanillaInfo info = original.mcc$vanilla;
+        // a second mod's replacement of the same block: the world holds the first one's by then, not the vanilla singleton
+        Block held = BY_NAME.get(info.legacyName());
+        java.util.function.Predicate<Object> gone = legacy -> legacy != null && (legacy == original || legacy == held);
         replacement.mcc$vanilla = info;
         BY_NAME.put(info.legacyName(), replacement);
         NAMES.put(replacement, info.legacyName());
@@ -284,19 +301,13 @@ public final class BlockBridge {
         IdCache.invalidate();
         // the world keeps the vanilla block; reading it back answers the replacement, as 1.7.10's id table did after the swap
         // (LOTR's structures compare world.getBlock(...) with Blocks.fence, which now holds its LOTRBlockFenceVanilla)
-        MODERN_WRAPPERS.replaceAll((modern, legacy) -> legacy == original ? replacement : legacy);
-        PER_STATE_BLOCKS.replaceAll((state, legacy) -> legacy == original ? replacement : legacy);
-        java.util.Set<net.minecraft.world.level.block.Block> moderns = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
-        for (int meta = 0; meta < 16; meta++) {
-            try {
-                moderns.add(stateOfVanilla(info, meta).getBlock());
-            } catch (RuntimeException ignored) {
-                // a metadata the block never had
-            }
-        }
+        MODERN_WRAPPERS.replaceAll((modern, legacy) -> gone.test(legacy) ? replacement : legacy);
+        PER_STATE_BLOCKS.replaceAll((state, legacy) -> gone.test(legacy) ? replacement : legacy);
+        replacement.mcc$inheritDrops(original);
+        java.util.Set<net.minecraft.world.level.block.Block> moderns = vanillaModerns(replacement);
         if (!org.kylebeep.legacyconnector.core.perf.Perf.BLOCK_LOOKUP_CACHE) return;
         for (var modern : moderns) {
-            if (modern instanceof org.kylebeep.legacyconnector.core.perf.LegacySlot slot && slot.legacyconnector$slot1710() == original) {
+            if (modern instanceof org.kylebeep.legacyconnector.core.perf.LegacySlot slot && gone.test(slot.legacyconnector$slot1710())) {
                 slot.legacyconnector$setSlot1710(replacement);
             }
         }
@@ -576,12 +587,14 @@ public final class BlockBridge {
             nextId = 2268;
             numeric = nextId++;
         }
+        for (var world = Numbers1710.now; world != null && world.blocks().at(numeric) != 0; ) numeric = nextId++; // only when registered into an open world
         BY_ID.put(numeric, block);
         IDS.put(block, numeric);
         block.mcc$registeredIdPlusOne = numeric + 1;
         IdCache.invalidate();
         MOD_BLOCKS.add(block);
         VanillaEquivalents.consider(block, legacyName);
+        org.kylebeep.legacyconnector.compat.backport.BackportStandIns1710.registered(block, legacyName);
         registerDeepVariant(block, adapter, id);
         if (GENERATOR_MODS.contains(namespace)) considerHiddenOre(block, namespace);
 
@@ -814,8 +827,28 @@ public final class BlockBridge {
      */
     public static org.kylebeep.legacyconnector.core.LegacyModRecord implicitOwner(Object obj) {
         org.kylebeep.legacyconnector.core.LegacyModRecord owner = legacyconnector.v1_6_4.net.minecraft.util.Ids.constructedBy(obj);
-        if (owner != null || obj.getClass().getName().startsWith("legacyconnector.")) return owner;
+        if (owner != null) return owner;
+        if (obj.getClass().getName().startsWith("legacyconnector.")) return legacyconnector.v1_6_4.net.minecraft.util.Ids.constructedIn(obj);
         return ownerOf(obj.getClass());
+    }
+
+    /**
+     * The mod whose code is running, for work done while no mod's phase runs: a mod's static initialiser (its main class is loaded before the mod is active). The nearest
+     * main class of a mod on the stack, else the mod of the nearest mod class; null when the game or the layer does the work itself.
+     */
+    public static org.kylebeep.legacyconnector.core.LegacyModRecord runningMod() {
+        return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).walk(frames -> {
+            Class<?> nearest = null;
+            for (var it = frames.iterator(); it.hasNext();) {
+                Class<?> c = it.next().getDeclaringClass();
+                String name = c.getName();
+                if (c.getClassLoader() == null || name.startsWith("legacyconnector.") || name.startsWith("org.kylebeep.legacyconnector.") || name.startsWith("java.") || name.startsWith("jdk.")) continue;
+                for (var m : org.kylebeep.legacyconnector.core.LegacyMods.all()) if (name.equals(m.mainClassName)) return m;
+                if (name.startsWith("net.minecraft.") || name.startsWith("net.neoforged.") || name.startsWith("cpw.mods.")) break;
+                if (nearest == null) nearest = c;
+            }
+            return nearest == null ? null : ownerOf(nearest);
+        });
     }
 
     /** Id of the legacy mod that owns {@code cls} (its package, else the longest shared package prefix), or null. */
@@ -980,7 +1013,7 @@ public final class BlockBridge {
             int meta = damage == legacyconnector.v1_7_10.net.minecraftforge.oredict.OreDictionary.WILDCARD_VALUE ? 0 : item.getMetadata(damage) & 15;
             if (block.getMaterial() != Material.rock && block.getMaterial() != Material.iron) return;
             if (block.hasTileEntity(meta)) return;
-            if (block.getRenderType() != 0 && !(block.isOpaqueCube() && block.renderAsNormalBlock())) return;
+            if (block.getRenderType() != 0 && !block.isOpaqueCube()) return;
         } catch (RuntimeException | LinkageError e) {
             return;
         }
@@ -1092,8 +1125,8 @@ public final class BlockBridge {
     static boolean isOre(Block block, String name) {
         if (!oreNamed(block, name)) return false;
         try {
-            return block.getMaterial() == Material.rock
-                    && (block.getRenderType() == 0 || block.isOpaqueCube() && block.renderAsNormalBlock());
+            // a renderer of its own says renderAsNormalBlock false for a full cube too (one that adds a glow or an overlay, #721): the opaque cube decides
+            return block.getMaterial() == Material.rock && (block.getRenderType() == 0 || block.isOpaqueCube());
         } catch (RuntimeException | LinkageError e) {
             return false;
         }
@@ -1121,11 +1154,11 @@ public final class BlockBridge {
         full[0] = block;
         if (args != null) System.arraycopy(args, 0, full, 1, args.length);
         outer:
-        for (Constructor<?> c : cls.getDeclaredConstructors()) {
+        for (Constructor<?> c : Declared.constructors(cls)) {
             Class<?>[] p = c.getParameterTypes();
             if (p.length != full.length) continue;
             for (int i = 0; i < p.length; i++) {
-                if (full[i] != null && !box(p[i]).isInstance(full[i])) continue outer;
+                if (full[i] != null && !Declared.boxed(p[i]).isInstance(full[i])) continue outer;
             }
             try {
                 c.setAccessible(true);
@@ -1136,13 +1169,13 @@ public final class BlockBridge {
             }
         }
         // A 1.6.4 ItemBlock subclass takes the id of its block minus 256 where 1.7.10's takes the block (Forge 9.11's registerBlock(block, itemClass, name)).
-        for (Constructor<?> c : cls.getDeclaredConstructors()) {
+        for (Constructor<?> c : Declared.constructors(cls)) {
             Class<?>[] p = c.getParameterTypes();
             if (p.length != full.length || p[0] != int.class) continue;
             Object[] byId = full.clone();
             byId[0] = legacyconnector.v1_6_4.net.minecraft.util.Ids.blockId(block) - 256;
             boolean fits = true;
-            for (int i = 1; i < p.length; i++) fits &= byId[i] == null || box(p[i]).isInstance(byId[i]);
+            for (int i = 1; i < p.length; i++) fits &= byId[i] == null || Declared.boxed(p[i]).isInstance(byId[i]);
             if (!fits) continue;
             try {
                 c.setAccessible(true);
@@ -1154,14 +1187,14 @@ public final class BlockBridge {
         }
         // FML 1.6.4's registerBlock(block, itemClass, name) tried the item's (int) constructor and then (int, Block): an ItemBlock subclass that
         // needs its block declares (int id, Block block, extra args...).
-        for (Constructor<?> c : cls.getDeclaredConstructors()) {
+        for (Constructor<?> c : Declared.constructors(cls)) {
             Class<?>[] p = c.getParameterTypes();
-            if (p.length != full.length + 1 || p[0] != int.class || !box(p[1]).isInstance(block)) continue;
+            if (p.length != full.length + 1 || p[0] != int.class || !Declared.boxed(p[1]).isInstance(block)) continue;
             Object[] withId = new Object[p.length];
             withId[0] = legacyconnector.v1_6_4.net.minecraft.util.Ids.blockId(block) - 256;
             System.arraycopy(full, 0, withId, 1, full.length);
             boolean fits = true;
-            for (int i = 2; i < p.length; i++) fits &= withId[i] == null ? !p[i].isPrimitive() : box(p[i]).isInstance(withId[i]);
+            for (int i = 2; i < p.length; i++) fits &= withId[i] == null ? !p[i].isPrimitive() : Declared.boxed(p[i]).isInstance(withId[i]);
             if (!fits) continue;
             try {
                 c.setAccessible(true);
@@ -1173,18 +1206,6 @@ public final class BlockBridge {
         }
         LOG.error("No matching constructor on {} for (Block{} extra args)", cls.getName(), args == null ? "" : ", " + args.length);
         return null;
-    }
-
-    private static Class<?> box(Class<?> c) {
-        if (!c.isPrimitive()) return c;
-        if (c == int.class) return Integer.class;
-        if (c == boolean.class) return Boolean.class;
-        if (c == float.class) return Float.class;
-        if (c == double.class) return Double.class;
-        if (c == long.class) return Long.class;
-        if (c == short.class) return Short.class;
-        if (c == byte.class) return Byte.class;
-        return Character.class;
     }
 
     // ------------------------------------------------------------------ lookups
@@ -1219,6 +1240,8 @@ public final class BlockBridge {
             }
             if (stripped != null) return stripped;
         }
+        Block copy = org.kylebeep.legacyconnector.compat.backport.BackportStandIns1710.block(full); // a copy of the game's block its mod no longer registers
+        if (copy != null) return copy;
         ResourceLocation rl = ResourceLocation.tryParse(full.toLowerCase(java.util.Locale.ROOT));
         if (rl != null && BuiltInRegistries.BLOCK.containsKey(rl)) return rawLegacyBlock(org.kylebeep.legacyconnector.core.host.HostRegistries.get(BuiltInRegistries.BLOCK, rl).defaultBlockState());
         return null;
@@ -1235,7 +1258,7 @@ public final class BlockBridge {
         if (block == null) return -1;
         // registered ids live on the block too (written with IDS, never removed): no lock for the common case
         int registered = block.mcc$registeredIdPlusOne;
-        if (registered != 0) return registered - 1;
+        if (registered != 0) return worldId(registered - 1);
         if (block.mcc$vanilla == null && RegistryNamespaced.replacedBy(block) instanceof Block original && original != block) return idOf(original);
         // A modern-only block (beehive, bee nest, other modern mods' blocks) gets an id that byId resolves back (its item's
         // where possible, as 1.7.10 ItemBlocks shared their block's id); -1 made Thaumcraft's scans look up a null item.
@@ -1251,15 +1274,72 @@ public final class BlockBridge {
 
     /** The legacy id registered for a block, or -1 (no modern-only id: ItemBridge.idOf uses it and must not recurse). */
     static int registeredIdOf(Block block) {
-        return block == null ? -1 : block.mcc$registeredIdPlusOne - 1;
+        return block == null ? -1 : worldId(block.mcc$registeredIdPlusOne - 1);
+    }
+
+    /** The open world's number of a block that has {@code start} while no world is open. */
+    private static int worldId(int start) {
+        var world = Numbers1710.now;
+        return world == null || start < FIRST_MOD_ID ? start : world.blocks().own(start);
+    }
+
+    /** All that has a number of its own, for {@link Numbers1710}: mods' blocks as they were registered, and the modern ones that have no item. */
+    static java.util.List<org.kylebeep.legacyconnector.core.numbers.WorldNumbers.Entry> numbered() {
+        ensureVanilla();
+        java.util.List<org.kylebeep.legacyconnector.core.numbers.WorldNumbers.Entry> out = new ArrayList<>();
+        synchronized (BlockBridge.class) {
+            BY_ID.keySet().stream().filter(id -> id >= FIRST_MOD_ID).sorted().forEach(id -> out.add(new org.kylebeep.legacyconnector.core.numbers.WorldNumbers.Entry(
+                    String.valueOf(NAMES.get(BY_ID.get(id))), false, id, id, org.kylebeep.legacyconnector.core.numbers.WorldNumbers.Place.LOW)));
+        }
+        for (var modern : BuiltInRegistries.BLOCK) {
+            if (modern instanceof LegacyBlockAdapter || old(modern) || ItemBridge.sharesNumber(modern)) continue;
+            var id = BuiltInRegistries.BLOCK.getKey(modern);
+            int place = BuiltInRegistries.BLOCK.getId(modern);
+            boolean low = id.getNamespace().equals("minecraft");
+            out.add(new org.kylebeep.legacyconnector.core.numbers.WorldNumbers.Entry(id.toString(), true, place, MODERN_BLOCK_ID_BASE + place,
+                    low ? org.kylebeep.legacyconnector.core.numbers.WorldNumbers.Place.LOW : org.kylebeep.legacyconnector.core.numbers.WorldNumbers.Place.BEYOND));
+        }
+        return out;
+    }
+
+    /** The block a {@link org.kylebeep.legacyconnector.core.numbers.WorldNumbers#at} answer means. */
+    static Block ofCode(int code) {
+        if (code < 0) return rawLegacyBlock(BuiltInRegistries.BLOCK.byId(-code - 1).defaultBlockState());
+        synchronized (BlockBridge.class) {
+            return code == 0 ? null : BY_ID.get(code - 1);
+        }
+    }
+
+    /** Whether a 1.7.10 block of the game has the name. */
+    static synchronized boolean oldName(String name) {
+        ensureVanilla();
+        Block b = BY_NAME.get(name);
+        return b != null && b.mcc$vanilla != null && b.mcc$vanilla.legacyId() >= 0;
+    }
+
+    /** Whether a modern block reads as one 1.7.10 had. */
+    static boolean old(net.minecraft.world.level.block.Block modern) {
+        Block b = rawLegacyBlock(modern.defaultBlockState());
+        return b == null || b.mcc$vanilla == null || b.mcc$vanilla.legacyId() >= 0;
+    }
+
+    /** The number of a modern block that has none through an item. */
+    static int modernNumber(int place) {
+        var world = Numbers1710.now;
+        int n = world == null ? -1 : world.blocks().modern(place);
+        return n >= 0 ? n : world != null && world.blocks().at(MODERN_BLOCK_ID_BASE + place) != 0 ? -1 : MODERN_BLOCK_ID_BASE + place;
     }
 
     /** The block registered under a numeric id, without resolving item ids (ItemBridge.byId uses it: the two must not call each other). */
     public static Block registeredById(int id) {
         Block b;
+        var world = Numbers1710.now;
+        int at = world == null || id < FIRST_MOD_ID ? 0 : world.blocks().at(id);
+        if (at < 0) return rawLegacyBlock(BuiltInRegistries.BLOCK.byId(-at - 1).defaultBlockState());
         synchronized (BlockBridge.class) {
             ensureVanilla();
-            b = BY_ID.get(id);
+            // nobody has the number in this world: neither has who had it at the start
+            b = at > 0 ? BY_ID.get(at - 1) : world != null && id >= FIRST_MOD_ID && world.blocks().knows(id) ? null : BY_ID.get(id);
         }
         return b != null ? b : modernById(id);
     }
@@ -1278,7 +1358,8 @@ public final class BlockBridge {
         if (b != null) return b;
         // 1.7.10 ItemBlocks share their block's id, so mods probe Block.blockRegistry with item ids
         // (ForgeMultipart's IMC check); item ids here are separate, so resolve them through the item.
-        return id >= 4096 ? ItemBridge.blockOf(ItemBridge.byId(id)) : null;
+        // Below 4096 are only the items of modern blocks, which share their number.
+        return id >= 4096 || id < 0 || ItemBridge.modernHas(id) ? ItemBridge.blockOf(ItemBridge.byId(id)) : null;
     }
 
     /** The generated Blocks class creates every vanilla wrapper; make sure it ran before any lookup. */
@@ -1293,7 +1374,7 @@ public final class BlockBridge {
         // Ready once the generated class's last constant is assigned (a call during its own static initializer returns early, before that).
         try {
             var c = Class.forName("legacyconnector.v1_7_10.net.minecraft.init.Blocks", false, BlockBridge.class.getClassLoader());
-            var fields = c.getDeclaredFields();
+            var fields = Declared.fields(c);
             if (fields.length > 0 && fields[fields.length - 1].get(null) != null) vanillaReady = true;
         } catch (ReflectiveOperationException | RuntimeException e) {
             // stays on the slow path
@@ -1335,22 +1416,25 @@ public final class BlockBridge {
     public static Block rawLegacyBlock(BlockState state) {
         var modern = state.getBlock();
         if (modern instanceof LegacyBlockAdapter a) return (Block) a.legacy();
+        Block readAs = VanillaEquivalents.readBlock(state);
+        if (readAs != null) return readAs;
         if (modern == net.minecraft.world.level.block.Blocks.LAVA || modern == net.minecraft.world.level.block.Blocks.WATER) {
-            // A source block is the "still" block, as 1.7.10 worlds held it (Blocks.lava, Blocks.water; only flowing liquid was flowing_*): legacy structure
+            // A settled liquid of any level is the "still" block, as 1.7.10 worlds held it (Blocks.lava, Blocks.water; flowing_* only while it moved): legacy structure
             // checks compare against Blocks.lava (Thaumcraft's infernal furnace never formed, its middle lava was read as flowing_lava).
             Block still = stillLiquid(state);
             if (still != null) return still;
         }
-        if (org.kylebeep.legacyconnector.core.perf.Perf.BLOCK_LOOKUP_CACHE) {
-            Object known = ((org.kylebeep.legacyconnector.core.perf.LegacySlot) modern).legacyconnector$slot1710();
+        // (no slot: unit tests, which run without the mixins)
+        if (org.kylebeep.legacyconnector.core.perf.Perf.BLOCK_LOOKUP_CACHE && modern instanceof org.kylebeep.legacyconnector.core.perf.LegacySlot slot) {
+            Object known = slot.legacyconnector$slot1710();
             if (known == PER_STATE) return perStateBlock(state);
             if (known != null) return (Block) known;
             if (VanillaFlattening.splitsAcrossIds(modern)) {
-                ((org.kylebeep.legacyconnector.core.perf.LegacySlot) modern).legacyconnector$setSlot1710(PER_STATE);
+                slot.legacyconnector$setSlot1710(PER_STATE);
                 return perStateBlock(state);
             }
             Block made = legacyBlockLocked(state);
-            ((org.kylebeep.legacyconnector.core.perf.LegacySlot) modern).legacyconnector$setSlot1710(made);
+            slot.legacyconnector$setSlot1710(made);
             return made;
         }
         if (VanillaFlattening.splitsAcrossIds(modern)) return perStateBlock(state);
@@ -1382,7 +1466,7 @@ public final class BlockBridge {
     }
 
     private static Block stillLiquid(BlockState state) {
-        if (!(state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) || state.getValue(net.minecraft.world.level.block.LiquidBlock.LEVEL) != 0) return null;
+        if (!(state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) return null;
         ensureVanilla();
         synchronized (BlockBridge.class) {
             return BY_NAME.get(state.getBlock() == net.minecraft.world.level.block.Blocks.LAVA ? "minecraft:lava" : "minecraft:water");
@@ -1420,9 +1504,11 @@ public final class BlockBridge {
     public static int legacyMeta(BlockState state) {
         state = org.kylebeep.legacyconnector.api.internal.BlockReadAs.as1710(state); // an addon's read-as pairing (LegacyBlocks.readAs)
         if (state.getBlock() instanceof LegacyBlockAdapter) return LegacyBlockAdapter.metaOf(state);
-        if (!org.kylebeep.legacyconnector.core.perf.Perf.BLOCK_LOOKUP_CACHE) return vanillaMeta(state);
+        int readAs = VanillaEquivalents.readMeta(state);
+        if (readAs >= 0) return readAs;
+        if (!org.kylebeep.legacyconnector.core.perf.Perf.BLOCK_LOOKUP_CACHE
+                || !((Object) state instanceof org.kylebeep.legacyconnector.core.perf.LegacyStateSlot slot)) return vanillaMeta(state);
         // a vanilla state's metadata depends on the state alone (the flattening table): remembered on the state, plus one
-        var slot = (org.kylebeep.legacyconnector.core.perf.LegacyStateSlot) state;
         int known = slot.legacyconnector$meta1710();
         if (known != 0) return known - 1;
         int meta = vanillaMeta(state);
@@ -1432,6 +1518,7 @@ public final class BlockBridge {
 
     /** {@code state} was already read through the read-as pairing ({@link #legacyMeta}): converted as it is, so a pairing applies once. */
     private static int vanillaMeta(BlockState state) {
+        if (state.isAir()) return org.kylebeep.legacyconnector.v1_7_10.adapter.AirWithMetadata.metadata(state);
         Block wrapper = rawLegacyBlock(state);
         if (wrapper.mcc$vanilla == null || wrapper.mcc$vanilla.legacyId() < 0) return 0;
         // a chest (single, or either half of a pair) has no state table: its metadata is the facing, 2 north, 3 south, 4 west, 5 east, as in 1.7.10
@@ -1440,7 +1527,7 @@ public final class BlockBridge {
         }
         // nearest: a state 1.7.10 never had as such (a lower door half hinged right, a waterlogged stair) reads as the legacy state
         // sharing most of its properties, not as the block's first metadata (a door's facing would read as east)
-        int key = VanillaFlattening.nearestLegacyKey(state);
+        int key = VanillaFlattening.settledKey(VanillaFlattening.nearestLegacyKey(state));
         return key >= 0 && key >> 4 == wrapper.mcc$vanilla.legacyId() ? key & 15 : 0;
     }
 
@@ -1494,9 +1581,11 @@ public final class BlockBridge {
 
     public static BlockState toModern(Block block, int meta) {
         if (block == null) return Blocks.AIR.defaultBlockState();
-        var equivalent = VanillaEquivalents.block(block, meta);
-        if (equivalent != null) return equivalent.defaultBlockState();
+        var equivalent = VanillaEquivalents.state(block, meta);
+        if (equivalent != null) return equivalent;
         if (block.mcc$modern instanceof LegacyBlockAdapter a) return a.stateForMeta(meta);
+        // 1.7.10 kept the metadata written to air
+        if (meta != 0 && block.mcc$vanilla != null && block.mcc$vanilla.legacyId() == 0) return org.kylebeep.legacyconnector.v1_7_10.adapter.AirWithMetadata.of(meta);
         if (block.mcc$vanilla != null) return supported(stateOfVanilla(block.mcc$vanilla, meta));
         if (UNREGISTERED_WARNED.add(block)) LOG.warn("Legacy block {} used in the world before it was registered; placing air (logged once per block)", block);
         return Blocks.AIR.defaultBlockState();

@@ -98,6 +98,8 @@ public final class Render1182 {
             } finally {
                 com.mojang.blaze3d.vertex.VertexBuffer.unbind();
             }
+        } else {
+            org.kylebeep.legacyconnector.v1_20_1.migrate.MixinTargetCompat.emptyBuffer(vbo);
         }
     }
 
@@ -116,8 +118,8 @@ public final class Render1182 {
         if (layer == null) LAYER.remove();
         else LAYER.set(layer);
         try {
-            return ((LegacyQuads1182) model).getQuads(state, side, Random1182.random(random),
-                    data instanceof net.neoforged.neoforge.client.model.data.ModelData d ? d : net.neoforged.neoforge.client.model.data.ModelData.EMPTY);
+            return org.kylebeep.legacyconnector.client.FaintCutout.ofModel(model, ((LegacyQuads1182) model).getQuads(state, side, Random1182.random(random),
+                    data instanceof net.neoforged.neoforge.client.model.data.ModelData d ? d : net.neoforged.neoforge.client.model.data.ModelData.EMPTY), layer);
         } finally {
             if (before == null) LAYER.remove();
             else LAYER.set(before);
@@ -230,6 +232,8 @@ public final class Render1182 {
                 org.kylebeep.legacyconnector.v1_20_1.migrate.MixinTargetCompat.markSortedIndices(l.state());
             }
             com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(mesh);
+        } finally {
+            java.lang.ref.Reference.reachabilityFence(buffer); // only its address was used: a direct buffer nobody else holds stays until it is copied
         }
     }
 

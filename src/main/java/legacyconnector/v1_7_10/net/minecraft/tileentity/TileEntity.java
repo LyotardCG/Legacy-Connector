@@ -29,6 +29,8 @@ public class TileEntity {
 
     /** A mod put this tile entity into {@code World.loadedTileEntityList} (the world ticks it whatever {@code canUpdate()} says). */
     public boolean mcc$modTicked;
+    /** A mod took this tile entity out of that list: the world no longer ticks it, until it is added or set into the world again. */
+    public boolean mcc$unlisted;
 
     /** Legacy id <-> class registry (mods read these maps by reflection). */
     private static java.util.Map<String, Class<?>> nameToClassMap = new java.util.HashMap<>();
@@ -55,6 +57,8 @@ public class TileEntity {
         addMapping(TileEntityHopper.class, "Hopper");
         addMapping(TileEntityComparator.class, "Comparator");
         addMapping(TileEntityFlowerPot.class, "FlowerPot");
+        addMapping(TileEntityDaylightDetector.class, "DLDetector");
+        addMapping(legacyconnector.v1_7_10.net.minecraft.block.BlockJukebox.TileEntityJukebox.class, "RecordPlayer");
     }
 
     public static void addMapping(Class<?> cls, String id) {
@@ -77,7 +81,7 @@ public class TileEntity {
 
     public void writeToNBT(NBTTagCompound tag) {
         // 1.7.10 threw "is missing a mapping" for a class nothing registered, and the tile saved nothing; it saves under a fallback id instead
-        String id = TileEntityBridge.idOrFallback(getClass());
+        String id = TileEntityBridge.idOf(this, mcc$host);
         tag.setString("id", id);
         tag.setInteger("x", xCoord);
         tag.setInteger("y", yCoord);

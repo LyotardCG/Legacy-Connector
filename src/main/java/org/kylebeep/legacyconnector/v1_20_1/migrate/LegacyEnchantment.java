@@ -21,8 +21,8 @@ import net.minecraft.world.item.enchantment.Enchantment;
  * Stands in for the 1.20.1 {@code Enchantment} class in translated mods. In 1.21.1 an enchantment is a final record read from a data pack, so a mod's
  * subclass (cost methods, compatibility, category) cannot link. The subclass extends this class instead; {@link LegacyEnchantments} registers it in a registry of
  * its own and writes the data pack entry (costs, supported items, exclusive set) from its methods, so the enchantment exists in the game under the mod's id and
- * the mod's code finds its level on stacks through {@link #holder()}. Hooks that vanilla 1.21.1 runs through effect components ({@code doPostAttack}...) are not
- * run. For the vanilla enchantments this is a thin wrapper around the data-driven entry ({@link #of(Holder)}).
+ * the mod's code finds its level on stacks through {@link #holder()}. The damage, protection and after-hit hooks of a mod's own enchantment are asked by
+ * {@link LegacyEnchantmentViews}. For the vanilla enchantments this is a thin wrapper around the data-driven entry ({@link #of(Holder)}).
  */
 public class LegacyEnchantment {
     /** 1.20.1's rarity (a weight in the enchanting table). */
@@ -356,12 +356,23 @@ public class LegacyEnchantment {
 
     public boolean canEnchant(ItemStack stack) {
         if (vanilla != null) return stack.is(vanilla.value().definition().supportedItems());
-        return category != null && category.canEnchant(stack.getItem());
+        // Forge: the enchanting table's rule, unless the enchantment widens or narrows it
+        return canApplyAtEnchantingTable(stack);
     }
 
-    /** Forge's {@code Enchantment.canApplyAtEnchantingTable(stack)}: asks the item, whose default is the primary-item test. */
+    /**
+     * Forge's {@code Enchantment.canApplyAtEnchantingTable(stack)}: asks the item, whose default is the primary-item test. A mod's own enchantment answers
+     * by its category while its entry is being written or no world has it yet: the entry's items come from this method.
+     */
     public boolean canApplyAtEnchantingTable(ItemStack stack) {
-        return stack.getItem().isPrimaryItemFor(stack, holder());
+        if (vanilla == null && (PACK_BUILD.get() || !LegacyEnchantments.liveRegistry())) return category != null && category.canEnchant(stack.getItem());
+        Holder<Enchantment> h;
+        try {
+            h = holder();
+        } catch (IllegalStateException e) { // the world has no entry for it (removed by a data pack)
+            return category != null && category.canEnchant(stack.getItem());
+        }
+        return stack.getItem().isPrimaryItemFor(stack, h);
     }
 
     public void doPostAttack(LivingEntity attacker, Entity target, int level) {

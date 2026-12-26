@@ -637,8 +637,51 @@ class Mc1201MigrationTest implements Opcodes {
         assertTrue(out.isInterface());
     }
 
+    /** Create 1.19.2's deployer: FML removes a client-only eye height on a dedicated server, so the method that asks it goes with it. */
     @Test
-    void migratesFinalPoseEyeHeightThroughTheDimensionsOverride() {
+    void aClientOnlyPoseEyeHeightLeavesNoCallerOnAServer() {
+        String pose = "(Lnet/minecraft/world/entity/Pose;)", onlyIn = "Lnet/neoforged/api/distmarker/OnlyIn;";
+        ClassNode node = cls("test/ClientEyes", "net/minecraft/world/entity/player/Player");
+        MethodNode old = method(node, ACC_PUBLIC, "getEyeHeight", pose + "F");
+        old.instructions.add(new InsnNode(FCONST_0));
+        old.instructions.add(new InsnNode(FRETURN));
+        old.visitAnnotation(onlyIn, true).visitEnum("value", "Lnet/neoforged/api/distmarker/Dist;", "CLIENT");
+        apply(node);
+        MethodNode dimensions = findDeclared(node, "getDefaultDimensions", pose + "Lnet/minecraft/world/entity/EntityDimensions;");
+        assertNotNull(find(dimensions, node.name, "mcc$askPoseEyeHeight"));
+        MethodNode ask = findDeclared(node, "mcc$askPoseEyeHeight", "(Lnet/minecraft/world/entity/EntityDimensions;Lnet/minecraft/world/entity/Pose;)F");
+        assertTrue(ask.visibleAnnotations != null && ask.visibleAnnotations.stream().anyMatch(a -> a.desc.equals(onlyIn)));
+        assertTrue(dimensions.visibleAnnotations != null && dimensions.visibleAnnotations.stream().anyMatch(a -> a.desc.equals(onlyIn)));
+    }
+
+    /** The same with dimensions of its own, which a server keeps: the client-only eye height is asked where the game is a client. */
+    @Test
+    void aClientOnlyPoseEyeHeightBesideOwnDimensionsIsAskedOnTheClientOnly() throws Exception {
+        String pose = "(Lnet/minecraft/world/entity/Pose;)", onlyIn = "Lnet/neoforged/api/distmarker/OnlyIn;", size = pose + "Lnet/minecraft/world/entity/EntityDimensions;";
+        ClassNode node = cls("test/ClientEyesAndSize", "net/minecraft/world/entity/player/Player");
+        MethodNode eyes = method(node, ACC_PUBLIC, "getEyeHeight", pose + "F");
+        eyes.instructions.add(new InsnNode(FCONST_0));
+        eyes.instructions.add(new InsnNode(FRETURN));
+        eyes.visitAnnotation(onlyIn, true).visitEnum("value", "Lnet/neoforged/api/distmarker/Dist;", "CLIENT");
+        MethodNode own = method(node, ACC_PUBLIC, "getDimensions", size);
+        own.instructions.add(new InsnNode(ACONST_NULL));
+        own.instructions.add(new InsnNode(ARETURN));
+        apply(node);
+        MethodNode dimensions = findDeclared(node, "getDefaultDimensions", size);
+        assertTrue(dimensions.visibleAnnotations == null || dimensions.visibleAnnotations.isEmpty(), "a server keeps it");
+        int dist = -1, ask = -1;
+        for (int i = 0; i < dimensions.instructions.size(); i++) {
+            if (!(dimensions.instructions.get(i) instanceof MethodInsnNode call)) continue;
+            if (call.name.equals("isClient")) dist = i;
+            if (call.name.equals("mcc$askPoseEyeHeight")) ask = i;
+        }
+        assertTrue(dist >= 0 && dist < ask, "asked behind the check of the side");
+        assertEquals(ARETURN, dimensions.instructions.getLast().getOpcode());
+        new org.objectweb.asm.tree.analysis.Analyzer<>(new org.objectweb.asm.tree.analysis.BasicVerifier()).analyze(node.name, dimensions);
+    }
+
+    @Test
+    void migratesFinalPoseEyeHeightThroughTheDimensionsOverride() throws Exception {
         String base = "net/minecraft/world/entity/ambient/AmbientCreature";
         String dimensions = "net/minecraft/world/entity/EntityDimensions";
         String pose = "(Lnet/minecraft/world/entity/Pose;)";
@@ -663,7 +706,14 @@ class Mc1201MigrationTest implements Opcodes {
             assertNull(findDeclared(node, "getEyeHeight", pose + "F"));
             MethodNode modern = findDeclared(node, "getDefaultDimensions", size);
             assertNotNull(modern);
-            assertNotNull(find(modern, node.name, "mcc$legacyPoseEyeHeight"));
+            assertNotNull(find(modern, node.name, "mcc$askPoseEyeHeight"));
+            MethodNode ask = findDeclared(node, "mcc$askPoseEyeHeight", "(L" + dimensions + ";Lnet/minecraft/world/entity/Pose;)F");
+            assertNotNull(find(ask, node.name, "mcc$legacyPoseEyeHeight"));
+            assertEquals(1, ask.tryCatchBlocks.size(), "an eye height that throws leaves no entity marked as asked");
+            for (MethodNode m : List.of(modern, ask)) {
+                m.maxLocals = Math.max(m.maxLocals, 2);
+                new org.objectweb.asm.tree.analysis.Analyzer<>(new org.objectweb.asm.tree.analysis.BasicVerifier()).analyze(node.name, m);
+            }
             assertNotNull(find(modern, dimensions, "withEyeHeight"));
         }
         assertEquals("getDefaultDimensions", oldSize.name);
@@ -1265,6 +1315,21 @@ class Mc1201MigrationTest implements Opcodes {
     }
 
     @Test
+    void theSlotOfAnEquipableIsOneOfTheSixLegacyOnes() {
+        String slot = "()Lnet/minecraft/world/entity/EquipmentSlot;", equipable = "net/minecraft/world/item/Equipable";
+        ClassNode caller = cls("test/TrimModels", "java/lang/Object");
+        MethodNode read = method(caller, ACC_PUBLIC | ACC_STATIC, "slotOf", "(L" + equipable + ";)Lnet/minecraft/world/entity/EquipmentSlot;");
+        read.instructions.add(new VarInsnNode(ALOAD, 0));
+        read.instructions.add(new MethodInsnNode(INVOKEINTERFACE, equipable, "getEquipmentSlot", slot, true));
+        read.instructions.add(new InsnNode(ARETURN));
+
+        apply(caller);
+
+        assertNull(find(read, equipable, "getEquipmentSlot"));
+        assertNotNull(find(read, MIGRATE + "Round6Compat", "legacyEquipmentSlot"));
+    }
+
+    @Test
     void equipmentSlotSwitchTablesKeepTheRuntimeEnumSize() {
         String slot = "net/minecraft/world/entity/EquipmentSlot";
         String desc = "()[L" + slot + ";";
@@ -1722,6 +1787,51 @@ class Mc1201MigrationTest implements Opcodes {
         assertEquals(ACC_PUBLIC, modern.access & (ACC_PUBLIC | ACC_PROTECTED | ACC_PRIVATE));
         assertEquals(0, Mc1201Migration.apply(list, hierarchy(list)).widgetNarrationOverrides,
                 "the widget narration migration must be idempotent");
+    }
+
+    /** 1.20.1's list took the screen's height plus top and bottom, 1.21.1's takes its own height: bottom - top, or it runs on below its bottom. */
+    @Test
+    void aListsHeightIsTheDistanceFromItsTopToItsBottom() {
+        for (String base : new String[] {"AbstractSelectionList", "ObjectSelectionList", "ContainerObjectSelectionList"}) {
+            String owner = "net/minecraft/client/gui/components/" + base;
+            ClassNode list = cls("test/MyList", owner);
+            MethodNode init = method(list, ACC_PUBLIC, "<init>", "(Lnet/minecraft/client/Minecraft;IIIII)V");
+            init.instructions.add(new VarInsnNode(ALOAD, 0));
+            init.instructions.add(new VarInsnNode(ALOAD, 1));
+            for (int i = 2; i <= 6; i++) init.instructions.add(new VarInsnNode(ILOAD, i));
+            init.instructions.add(new MethodInsnNode(INVOKESPECIAL, owner, "<init>", "(Lnet/minecraft/client/Minecraft;IIIII)V", false));
+            init.instructions.add(new InsnNode(RETURN));
+            init.maxStack = 7;
+            init.maxLocals = 7;
+            apply(list);
+            assertEquals("(Lnet/minecraft/client/Minecraft;IIII)V", find(init, owner, "<init>").desc, base);
+            MethodInsnNode height = find(init, MIGRATE + "Round12ClientCompat", "listHeight");
+            assertNotNull(height, base);
+            assertEquals("(III)I", height.desc);
+        }
+    }
+
+    /** A list's width and height were what it was built with (the screen's height); 1.21.1's widget fields of the same names are its own size. */
+    @Test
+    void aListsOwnWidthAndHeightAreThoseItWasBuiltWith() {
+        ClassNode list = cls("test/MyList", "net/minecraft/client/gui/components/ObjectSelectionList");
+        MethodNode m = method(list, ACC_PUBLIC, "sizes", "()V");
+        for (String field : new String[] {"width", "height"}) {
+            m.instructions.add(new VarInsnNode(ALOAD, 0));
+            m.instructions.add(new VarInsnNode(ALOAD, 0));
+            m.instructions.add(new org.objectweb.asm.tree.FieldInsnNode(org.objectweb.asm.Opcodes.GETFIELD, "test/MyList", field, "I"));
+            m.instructions.add(new org.objectweb.asm.tree.FieldInsnNode(org.objectweb.asm.Opcodes.PUTFIELD, "test/MyList", field, "I"));
+        }
+        m.instructions.add(new InsnNode(RETURN));
+        m.maxStack = 2;
+        m.maxLocals = 1;
+        apply(list);
+        List<String> calls = new java.util.ArrayList<>();
+        for (var in : m.instructions) {
+            assertFalse(in instanceof org.objectweb.asm.tree.FieldInsnNode, "a field of the widget is still used");
+            if (in instanceof MethodInsnNode c) calls.add(c.name);
+        }
+        assertEquals(List.of("listWidth", "setListWidth", "listScreenHeight", "setListScreenHeight"), calls);
     }
 
     @Test
@@ -3495,7 +3605,7 @@ class Mc1201MigrationTest implements Opcodes {
             m.visitAnnotation("Lnet/neoforged/api/distmarker/OnlyIn;", true).visitEnum("value", "Lnet/neoforged/api/distmarker/Dist;", "CLIENT");
             node.methods.add(m);
         }
-        Mc1201Migration.keepAbstractOnlyInMethods(node);
+        Mc1201Migration.keepAbstractOnlyInMethods(node, hierarchy(node));
         assertTrue(setup.visibleAnnotations.isEmpty(), "no client class in the signature: the marker goes (a method reference names it on the server)");
         assertEquals(1, factory.visibleAnnotations.size(), "a client return type: the dist cleaner must still remove the method on a server");
     }
@@ -3524,6 +3634,109 @@ class Mc1201MigrationTest implements Opcodes {
         assertTrue(name.visibleAnnotations.isEmpty(), "the layer calls getName on a dedicated server");
         assertEquals(1, render.visibleAnnotations.size(), "code that names a client class stays client-only");
         assertEquals(1, plainName.visibleAnnotations.size(), "a class outside the layer's stand-ins keeps its markers");
+    }
+
+    /**
+     * An armor item whose @OnlyIn(CLIENT) renderer factory returns a class that only leads to a client model (a library renderer extending HumanoidModel): the
+     * marker stays, so a dedicated server drops the method and the verifier never loads the renderer. Neither the interface the migration adds to the base
+     * item nor a stand-in super class changes that; the base item's abstract declaration keeps its marker too.
+     */
+    @Test
+    void onlyInStaysOnARendererFactoryOfAnItem() {
+        String marker = MIGRATE + "LegacyAttributeSource";
+        ClassNode renderer = cls("lib/ArmorRenderer", "net/minecraft/client/model/HumanoidModel");
+        ClassNode own = cls("mod/OwnRenderer", "lib/ArmorRenderer");
+        ClassNode base = cls("mod/BaseArmor", "net/minecraft/world/item/ArmorItem");
+        base.interfaces.add(marker);
+        MethodNode declared = method(base, ACC_PUBLIC | Opcodes.ACC_ABSTRACT, "supplyRenderer", "()Llib/ArmorRenderer;");
+        ClassNode item = cls("mod/HoodArmor", "mod/BaseArmor");
+        ClassNode dyed = cls("mod/DyedArmor", MIGRATE + "LegacyDyeableArmorItem");
+        List<MethodNode> client = new java.util.ArrayList<>(List.of(declared));
+        for (ClassNode c : List.of(item, dyed)) {
+            MethodNode typed = method(c, ACC_PUBLIC, "supplyRenderer", "()Llib/ArmorRenderer;");
+            MethodNode erased = method(c, ACC_PUBLIC, "renderer", "()Ljava/lang/Object;");
+            for (MethodNode m : List.of(typed, erased)) {
+                m.instructions.add(new TypeInsnNode(Opcodes.NEW, "mod/OwnRenderer"));
+                m.instructions.add(new InsnNode(ARETURN));
+                client.add(m);
+            }
+        }
+        MethodNode plain = method(item, ACC_PUBLIC, "label", "()Ljava/lang/String;");
+        plain.instructions.add(new InsnNode(ACONST_NULL));
+        plain.instructions.add(new InsnNode(ARETURN));
+        client.add(plain);
+        for (MethodNode m : client) m.visitAnnotation("Lnet/neoforged/api/distmarker/OnlyIn;", true).visitEnum("value", "Lnet/neoforged/api/distmarker/Dist;", "CLIENT");
+
+        Mc1201Hierarchy h = hierarchy(renderer, own, base, item, dyed);
+        for (ClassNode c : List.of(base, item, dyed)) {
+            Mc1201Migration.keepAbstractOnlyInMethods(c, h);
+            Mc1201Migration.keepLayerReadOnlyInMethods(c, h);
+        }
+
+        for (MethodNode m : client) assertEquals(1, m.visibleAnnotations.size(), m.name + m.desc + " stays client-only");
+    }
+
+    /**
+     * An item that reaches a layer stand-in keeps {@code @OnlyIn(CLIENT)} on a screen factory whose lambda returns a client-only type of another jar of
+     * the set: the method itself names none, but without the marker the verifier loaded that type with the item on a dedicated server.
+     */
+    @Test
+    void onlyInStaysWhenALambdaOfTheMethodNamesAClassOfTheSet() {
+        ClassNode item = cls("mod/Hammer", "java/lang/Object");
+        item.interfaces.add("org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyArmorMaterial");
+        MethodNode lambda = method(item, ACC_PRIVATE | ACC_STATIC | Opcodes.ACC_SYNTHETIC, "lambda$screens$0", "()Llib/client/Addon;");
+        lambda.instructions.add(new InsnNode(ACONST_NULL));
+        lambda.instructions.add(new InsnNode(ARETURN));
+        MethodNode screens = method(item, ACC_PUBLIC, "screens", "()Ljava/util/List;");
+        org.objectweb.asm.Handle meta = new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC, "java/lang/invoke/LambdaMetafactory", "metafactory",
+                "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodType;Ljava/lang/invoke/MethodHandle;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;", false);
+        screens.instructions.add(new org.objectweb.asm.tree.InvokeDynamicInsnNode("get", "()Ljava/util/function/Supplier;", meta, Type.getType("()Ljava/lang/Object;"),
+                new org.objectweb.asm.Handle(Opcodes.H_INVOKESTATIC, "mod/Hammer", lambda.name, lambda.desc, false), Type.getType(lambda.desc)));
+        screens.instructions.add(new InsnNode(ACONST_NULL));
+        screens.instructions.add(new InsnNode(ARETURN));
+        MethodNode name = method(item, ACC_PUBLIC, "getName", "()Ljava/lang/String;");
+        name.instructions.add(new InsnNode(ACONST_NULL));
+        name.instructions.add(new InsnNode(ARETURN));
+        for (MethodNode m : List.of(screens, name)) m.visitAnnotation("Lnet/neoforged/api/distmarker/OnlyIn;", true).visitEnum("value", "Lnet/neoforged/api/distmarker/Dist;", "CLIENT");
+        Mc1201Hierarchy h = hierarchy(item).peers(java.util.Map.of("lib/client/Addon", new org.kylebeep.legacyconnector.loader.shim.ClassInfo("lib/client/Addon", "java/lang/Object",
+                List.of(), Opcodes.ACC_PUBLIC | Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT)));
+
+        Mc1201Migration.keepLayerReadOnlyInMethods(item, h);
+
+        assertEquals(1, screens.visibleAnnotations.size(), "its lambda returns a client-only type of the set: the server must still strip it");
+        assertTrue(name.visibleAnnotations.isEmpty(), "a server-safe method still loses the marker");
+    }
+
+    /**
+     * Forge's server had no {@code @OnlyIn(CLIENT) ArmorRenderer supplyRenderer()}. The renderer is a class of a library in another jar of the set that
+     * extends a client model: without the marker the verifier loaded it with every armor item of the mod, and the items could not be created on a
+     * dedicated server. The abstract declaration in the base item keeps its marker too: reading the methods of the base class loads the same type.
+     */
+    @Test
+    void onlyInStaysWhenTheSignatureNamesAClientTypeOfAnotherJar() {
+        ClassNode base = cls("mod/BaseArmor", "java/lang/Object");
+        base.interfaces.add("org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyArmorMaterial");
+        MethodNode declared = new MethodNode(ACC_PUBLIC | Opcodes.ACC_ABSTRACT, "supplyRenderer", "()Llib/ArmorRenderer;", null, null);
+        MethodNode data = new MethodNode(ACC_PUBLIC | Opcodes.ACC_ABSTRACT, "data", "()Llib/Data;", null, null);
+        base.methods.add(declared);
+        base.methods.add(data);
+        ClassNode item = cls("mod/Armor", "mod/BaseArmor");
+        MethodNode supply = method(item, ACC_PUBLIC, "supplyRenderer", "()Llib/ArmorRenderer;");
+        supply.instructions.add(new TypeInsnNode(NEW, "mod/PumpkinRenderer"));
+        supply.instructions.add(new InsnNode(ARETURN));
+        for (MethodNode m : List.of(declared, data, supply)) m.visitAnnotation("Lnet/neoforged/api/distmarker/OnlyIn;", true).visitEnum("value", "Lnet/neoforged/api/distmarker/Dist;", "CLIENT");
+        Mc1201Hierarchy h = hierarchy(base, item).peers(java.util.Map.of(
+                "lib/ArmorRenderer", new org.kylebeep.legacyconnector.loader.shim.ClassInfo("lib/ArmorRenderer", "net/minecraft/client/model/HumanoidModel", List.of(), ACC_PUBLIC),
+                "lib/Data", new org.kylebeep.legacyconnector.loader.shim.ClassInfo("lib/Data", "java/lang/Object", List.of(), ACC_PUBLIC)));
+
+        for (ClassNode n : List.of(base, item)) {
+            Mc1201Migration.keepAbstractOnlyInMethods(n, h);
+            Mc1201Migration.keepLayerReadOnlyInMethods(n, h);
+        }
+
+        assertEquals(1, supply.visibleAnnotations.size(), "the server must still strip the method, as Forge's did");
+        assertEquals(1, declared.visibleAnnotations.size(), "the abstract declaration names the same client type");
+        assertTrue(data.visibleAnnotations.isEmpty(), "an abstract method over a server-safe type still loses the marker");
     }
 
     /** A mod effect extending a stand-in (AttackDamageMobEffect) calls the 1.20.1 MobEffect.addAttributeModifier on itself: the MobEffect rule still applies. */
@@ -4878,6 +5091,26 @@ class Mc1201MigrationTest implements Opcodes {
             MethodNode m = node.methods.stream().filter(x -> x.name.equals(b[0]) && x.desc.equals(b[1])).findFirst().orElse(null);
             assertNotNull(m, b[0] + b[1]);
             assertNotNull(find(m, helper, b[2]), b[0] + " calls " + b[2]);
+        }
+    }
+
+    @Test
+    void everyGameEventAMountOrAShakeRaisesUnwrapsItsHolder() {
+        // read without a row, the constant was null: a mod's Set.of(GameEvent.ENTITY_MOUNT, ...) threw while its class loaded
+        String event = "net/minecraft/world/level/gameevent/GameEvent";
+        for (String[] names : new String[][] {{"ENTITY_MOUNT", "ENTITY_MOUNT"}, {"ENTITY_DISMOUNT", "ENTITY_DISMOUNT"}, {"ENTITY_SHAKE", "ENTITY_ACTION"},
+                {"ENTITY_ROAR", "ENTITY_ACTION"}}) {
+            ClassNode c = cls("mod/Events", "java/lang/Object");
+            MethodNode m = method(c, ACC_PUBLIC | ACC_STATIC, "event", "()L" + event + ";");
+            m.instructions.add(new FieldInsnNode(GETSTATIC, event, names[0], "L" + event + ";"));
+            m.instructions.add(new InsnNode(ARETURN));
+            m.maxStack = 1;
+            Mc1201Hierarchy h = new Mc1201Hierarchy();
+            h.add(c);
+            Mc1201Migration.apply(c, h, Mc1201Tables.get());
+            FieldInsnNode f = (FieldInsnNode) m.instructions.getFirst();
+            assertEquals(names[1] + " Lnet/minecraft/core/Holder$Reference;", f.name + " " + f.desc, names[0]);
+            assertEquals("value", ((MethodInsnNode) f.getNext()).name, names[0]);
         }
     }
 

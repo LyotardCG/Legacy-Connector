@@ -20,6 +20,10 @@ net/minecraft/network/protocol/game/ClientboundLoginPacket	getDimension	()Lnet/m
 net/minecraft/network/protocol/game/ClientboundLoginPacket	getSeed	()J	seed	gen
 net/minecraft/network/protocol/game/ServerboundClientInformationPacket	getChatVisibility	()Lnet/minecraft/world/entity/player/ChatVisiblity;	chatVisibility	gen
 net/minecraft/network/protocol/game/ServerboundClientInformationPacket	getMainHand	()Lnet/minecraft/world/entity/HumanoidArm;	mainHand	gen
+net/minecraft/network/protocol/game/ServerboundClientInformationPacket	getViewDistance	()I	viewDistance	hand
+net/minecraft/network/protocol/game/ServerboundClientInformationPacket	getChatColors	()Z	chatColors	hand
+net/minecraft/network/protocol/game/ServerboundClientInformationPacket	getModelCustomisation	()I	modelCustomisation	hand
+net/minecraft/network/protocol/game/ServerboundClientInformationPacket	isTextFilteringEnabled	()Z	textFilteringEnabled	hand
 net/minecraft/tags/Tag$BuilderEntry	getEntry	()Lnet/minecraft/tags/Tag$Entry;	entry	gen
 net/minecraft/tags/Tag$BuilderEntry	getSource	()Ljava/lang/String;	source	gen
 net/minecraft/world/entity/ai/behavior/AnimalPanic	PANIC_DISTANCE_HORIZANTAL	:I	PANIC_DISTANCE_HORIZONTAL	gen
@@ -44,3 +48,18 @@ net/minecraft/commands/arguments/blocks/BlockStateParser	getTag	()Lnet/minecraft
 # worldgen gaps of 2026-12-17: berry bush features renamed in 1.18
 net/minecraft/data/worldgen/BiomeDefaultFeatures	addSparseBerryBushes	(Lnet/minecraft/world/level/biome/BiomeGenerationSettings$Builder;)V	addRareBerryBushes	hand
 net/minecraft/data/worldgen/BiomeDefaultFeatures	addBerryBushes	(Lnet/minecraft/world/level/biome/BiomeGenerationSettings$Builder;)V	addCommonBerryBushes	hand
+# 1.18 merged the chunk and light packets: ClientPacketListener.handleLevelChunk(ClientboundLevelChunkPacket) became handleLevelChunkWithLight
+# (ClientboundLevelChunkWithLightPacket). Newest stage whose source still has the method (1.17.1); one overload, so any descriptor (a mixin
+# selector reaches the lookup with the packet class already moved; the old 1.16.5 row named the descriptor without its L and never matched).
+net/minecraft/client/multiplayer/ClientPacketListener	handleLevelChunk	*	handleLevelChunkWithLight	hand
+net/minecraft/network/protocol/game/ClientGamePacketListener	handleLevelChunk	*	handleLevelChunkWithLight	hand
+# item constants renamed in 1.18 (the first was a spelling mistake)
+net/minecraft/world/item/Items	GLOBE_BANNER_PATTER	:*	GLOBE_BANNER_PATTERN	hand
+net/minecraft/world/item/Items	AZALEA_LEAVES_FLOWERS	:*	FLOWERING_AZALEA_LEAVES	hand
+# PlayerList.setLevel only set up the world border listener (1.18 name); the row stood in the 1.16.5 stage alone
+net/minecraft/server/players/PlayerList	setLevel	(Lnet/minecraft/server/level/ServerLevel;)V	addWorldborderListener	hand
+# Forge 36 and 37 (renamed in Forge 40): the same methods
+net/minecraft/client/KeyMapping	getKeyModifierDefault	()Lnet/neoforged/neoforge/client/settings/KeyModifier;	getDefaultKeyModifier	hand
+net/minecraft/client/KeyMapping	hasKeyCodeModifierConflict	(Lnet/minecraft/client/KeyMapping;)Z	hasKeyModifierConflict	hand
+# the same test, below 0.15 at the position
+net/minecraft/world/level/biome/Biome	isColdEnoughToSnow	(Lnet/minecraft/core/BlockPos;)Z	coldEnoughToSnow	hand

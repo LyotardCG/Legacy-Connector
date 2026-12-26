@@ -41,4 +41,25 @@ public class LegacyLevelStorage1152 {
     public com.mojang.datafixers.DataFixer getFixerUpper() {
         return server.getFixerUpper();
     }
+
+    /** 1.15 {@code save(player)} ({@code PlayerIO}): writes the player's data file now. */
+    public void save(net.minecraft.world.entity.player.Player player) {
+        players().save(player);
+    }
+
+    /** 1.15 {@code load(player)}: reads the player's data file into the player; the data, or null without a file. */
+    public net.minecraft.nbt.CompoundTag load(net.minecraft.world.entity.player.Player player) {
+        return players().load(player).orElse(null);
+    }
+
+    /** The server's own player data storage (the field is protected). */
+    private net.minecraft.world.level.storage.PlayerDataStorage players() {
+        try {
+            var field = MinecraftServer.class.getDeclaredField("playerDataStorage");
+            field.setAccessible(true);
+            return (net.minecraft.world.level.storage.PlayerDataStorage) field.get(server);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("The server's player data storage cannot be read", e);
+        }
+    }
 }

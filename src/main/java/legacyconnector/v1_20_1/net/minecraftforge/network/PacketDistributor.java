@@ -68,7 +68,18 @@ public class PacketDistributor<T> {
 
     public PacketTarget with(Supplier<T> input) {
         if (packetSender != null) return customTarget(input);
+        if (this == DIMENSION) {
+            Supplier<T> key = () -> levelKey(input);
+            return new PacketTarget(payload -> sender.accept(key.get(), payload), packet -> sendRaw(key.get(), packet), this);
+        }
         return new PacketTarget(payload -> sender.accept(input.get(), payload), packet -> sendRaw(input.get(), packet), this);
+    }
+
+    /** The level key a {@link #DIMENSION} argument names: Forge 25 to 31 (1.13.2 to 1.15.2) took the dimension type, which is the layer's class here. */
+    @SuppressWarnings("unchecked")
+    static <T> T levelKey(Supplier<?> input) {
+        Object dimension = input.get();
+        return (T) (dimension instanceof org.kylebeep.legacyconnector.v1_15_2.migrate.LegacyDimensionType1152 type ? type.key() : dimension);
     }
 
     public PacketTarget noArg() {

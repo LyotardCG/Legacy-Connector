@@ -27,6 +27,13 @@ public class TileEntityRendererDispatcher {
     public double field_147561_k;
     public double field_147558_l;
 
+    public TileEntityRendererDispatcher() {
+        // vanilla's own renderers legacy code asks for by class; the game draws its tile entities itself and does not look here
+        TileEntityRendererPiston piston = new TileEntityRendererPiston();
+        piston.func_147497_a(this);
+        mapSpecialRenderers.put(legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityPiston.class, piston);
+    }
+
     public TileEntitySpecialRenderer getSpecialRendererByClass(Class cls) {
         TileEntitySpecialRenderer r = (TileEntitySpecialRenderer) mapSpecialRenderers.get(cls);
         if (r == null && cls != TileEntity.class && cls != null) {

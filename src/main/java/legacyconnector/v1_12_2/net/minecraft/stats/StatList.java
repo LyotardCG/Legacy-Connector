@@ -26,6 +26,9 @@ public class StatList {
     public static final StatBase DEATHS = custom(new StatBasic("stat.deaths", new TextComponentTranslation("stat.deaths")), net.minecraft.stats.Stats.DEATHS);
     public static final StatBase MOB_KILLS = custom(new StatBasic("stat.mobKills", new TextComponentTranslation("stat.mobKills")), net.minecraft.stats.Stats.MOB_KILLS);
     public static final StatBase FISH_CAUGHT = custom(new StatBasic("stat.fishCaught", new TextComponentTranslation("stat.fishCaught")), net.minecraft.stats.Stats.FISH_CAUGHT);
+    /** 1.8 also counted junk and treasure; the modern game counts neither, so these only count what mods add to them. */
+    public static StatBase junkFishedStat = new StatBasic("stat.junkFished", new TextComponentTranslation("stat.junkFished")).registerStat();
+    public static StatBase treasureFishedStat = new StatBasic("stat.treasureFished", new TextComponentTranslation("stat.treasureFished")).registerStat();
     public static final StatBase TALKED_TO_VILLAGER = custom(new StatBasic("stat.talkedToVillager", new TextComponentTranslation("stat.talkedToVillager")), net.minecraft.stats.Stats.TALKED_TO_VILLAGER);
     public static final StatBase TRADED_WITH_VILLAGER = custom(new StatBasic("stat.tradedWithVillager", new TextComponentTranslation("stat.tradedWithVillager")), net.minecraft.stats.Stats.TRADED_WITH_VILLAGER);
     public static final StatBase CAKE_SLICES_EATEN = custom(new StatBasic("stat.cakeSlicesEaten", new TextComponentTranslation("stat.cakeSlicesEaten")), net.minecraft.stats.Stats.EAT_CAKE_SLICE);
@@ -70,6 +73,36 @@ public class StatList {
     public static final StatBase JUMP = custom(new StatBasic("stat.jump", new TextComponentTranslation("stat.jump")), net.minecraft.stats.Stats.JUMP);
 
     private static final Map<Object, StatBase> PER_OBJECT = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The per item and per block statistics by numeric id, which 1.8 mods read directly ({@code objectUseStats[Item.getIdFromItem(this)]}). */
+    public static final StatBase[] BLOCKS_STATS = new StatBase[4096];
+    public static final StatBase[] CRAFTS_STATS = new StatBase[32000];
+    public static final StatBase[] OBJECT_USE_STATS = new StatBase[32000];
+    public static final StatBase[] OBJECT_BREAK_STATS = new StatBase[32000];
+
+    private static Iterable<Item> filled;
+
+    /** The numbers changed: another world was opened, or the open one was left. */
+    public static void mcc$renumber() {
+        if (filled == null) return;
+        for (StatBase[] array : new StatBase[][] {BLOCKS_STATS, CRAFTS_STATS, OBJECT_USE_STATS, OBJECT_BREAK_STATS}) java.util.Arrays.fill(array, null);
+        mcc$fillArrays(filled);
+    }
+
+    /** Fills the arrays for the mods' own items and blocks, once all are registered. */
+    public static void mcc$fillArrays(Iterable<Item> items) {
+        filled = items;
+        for (Item item : items) {
+            int id = Item.getIdFromItem(item);
+            if (id < 0 || id >= OBJECT_USE_STATS.length) continue;
+            CRAFTS_STATS[id] = getCraftStats(item);
+            OBJECT_USE_STATS[id] = getObjectUseStats(item);
+            OBJECT_BREAK_STATS[id] = getObjectBreakStats(item);
+            Block block = Block.getBlockFromItem(item);
+            int blockId = block == null ? -1 : Block.getIdFromBlock(block);
+            if (blockId > 0 && blockId < BLOCKS_STATS.length) BLOCKS_STATS[blockId] = getBlockStats(block);
+        }
+    }
 
     private StatList() {}
 

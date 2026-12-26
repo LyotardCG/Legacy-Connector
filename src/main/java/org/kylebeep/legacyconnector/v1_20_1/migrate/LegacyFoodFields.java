@@ -17,6 +17,9 @@ import net.minecraft.world.item.Item;
  * item holding that object changed with it. In 1.21.1 the food is an immutable record held as the {@code FOOD} component of the items' default components,
  * so the write builds a changed copy and puts it into the default components of every item that holds the object (or the copy a former write made of it).
  * Items built after the write still get the object they were given; the writes seen run at common setup, after the items exist.
+ *
+ * <p>Not translated: a mixin into {@code FoodProperties.getSaturationModifier()}. 1.21.1's {@code saturation()} is the product with the nutrition, another
+ * unit, so the hook is reported as lost instead of applied to it.
  */
 public final class LegacyFoodFields {
     private LegacyFoodFields() {}
@@ -28,12 +31,21 @@ public final class LegacyFoodFields {
 
     /** The food as the mod's writes left it. */
     public static synchronized FoodProperties current(FoodProperties food) {
-        return CURRENT.getOrDefault(food, food);
+        FoodProperties changed = CURRENT.get(FoodMeat1201.original(food));
+        return changed != null ? changed : food;
     }
 
     /** {@code food.fastFood = fast}: fast food took 16 ticks to eat, other food 32 (the 1.21.1 eating times 0.8 s and 1.6 s). */
     public static void setFastFood(FoodProperties food, boolean fast) {
-        change(food, f -> new FoodProperties(f.nutrition(), f.saturation(), f.canAlwaysEat(), fast ? 0.8F : 1.6F, f.usingConvertsTo(), f.effects()));
+        change(food, f -> {
+            FoodProperties timed = new FoodProperties(f.nutrition(), f.saturation(), f.canAlwaysEat(), fast ? 0.8F : 1.6F, f.usingConvertsTo(), f.effects());
+            return FoodMeat1201.marked(f) ? FoodMeat1201.mark(timed) : timed;
+        });
+    }
+
+    /** {@code food.isMeat = meat} ({@link FoodMeat1201#setMeat}). */
+    static void setMeat(FoodProperties food, boolean meat) {
+        change(food, f -> meat ? FoodMeat1201.mark(f) : FoodMeat1201.unmark(f));
     }
 
     public static boolean fastFood(FoodProperties food) {
@@ -46,6 +58,10 @@ public final class LegacyFoodFields {
                 f.usingConvertsTo(), f.effects()));
     }
 
+    /**
+     * {@code food.getSaturationModifier()} and the field: what the food was built with, from the amount 1.21.1 keeps (0 for a food without nutrition, whose
+     * modifier added nothing).
+     */
     public static float saturationModifier(FoodProperties food) {
         FoodProperties f = current(food);
         return f.nutrition() == 0 ? 0.0F : f.saturation() / (f.nutrition() * 2.0F);
@@ -112,7 +128,8 @@ public final class LegacyFoodFields {
         });
     }
 
-    private static synchronized void change(FoodProperties food, UnaryOperator<FoodProperties> edit) {
+    private static synchronized void change(FoodProperties asked, UnaryOperator<FoodProperties> edit) {
+        FoodProperties food = FoodMeat1201.original(asked);
         FoodProperties before = current(food);
         FoodProperties after = edit.apply(before);
         CURRENT.put(food, after);

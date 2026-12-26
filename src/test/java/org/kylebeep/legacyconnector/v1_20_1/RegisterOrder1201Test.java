@@ -56,6 +56,56 @@ class RegisterOrder1201Test {
                 "a:mob_effect", "b:mob_effect", "a:item", "b:item"), seen);
     }
 
+    /** Painting variants are data in 1.21.1 and get no event from NeoForge: a handler that registers one through Forge's event still adds it to the game. */
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void paintingsRegisteredThroughTheEventBecomeDataEntries() {
+        var key = Registries.PAINTING_VARIANT;
+        Consumer<Event> mod = RegisterOrder1201.ordered(e -> {
+            RegisterEvent re = (RegisterEvent) e;
+            legacyconnector.v1_20_1.ForgeApi1201.registerEventValue(re, key, net.minecraft.resources.ResourceLocation.parse("eventmod:crow"),
+                    () -> org.kylebeep.legacyconnector.v1_20_1.migrate.RoundCompat.newPaintingVariant(64, 64));
+            legacyconnector.v1_20_1.ForgeApi1201.registerEventHelper(re, key, h -> ((RegisterEvent.RegisterHelper) h).register(
+                    net.minecraft.resources.ResourceLocation.parse("eventmod:owl"),
+                    org.kylebeep.legacyconnector.v1_20_1.migrate.RoundCompat.newPaintingVariant(16, 32)));
+        });
+        for (var k : List.of(Registries.BLOCK, Registries.ITEM, Registries.BLOCK_ENTITY_TYPE)) mod.accept(RegisterOrder1201.newEvent(k));
+        Map<String, java.util.function.Supplier<byte[]>> out = new java.util.HashMap<>();
+        org.kylebeep.legacyconnector.v1_20_1.migrate.DataDrivenEntries1201.contribute(net.minecraft.server.packs.PackType.SERVER_DATA, out);
+        for (String[] want : new String[][] {{"crow", "4", "4"}, {"owl", "1", "2"}}) {
+            var file = out.get("data/eventmod/painting_variant/" + want[0] + ".json");
+            assertTrue(file != null, want[0] + " is written");
+            var json = com.google.gson.JsonParser.parseString(new String(file.get(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            assertEquals("eventmod:" + want[0], json.get("asset_id").getAsString());
+            assertEquals(want[1] + "x" + want[2], json.get("width").getAsInt() + "x" + json.get("height").getAsInt());
+        }
+    }
+
+    /** Banner patterns are data in 1.21.1 as well: one registered through Forge's event is written with its own id as texture and tooltip key. */
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void bannerPatternsRegisteredThroughTheEventBecomeDataEntries() {
+        var key = Registries.BANNER_PATTERN;
+        Consumer<Event> mod = RegisterOrder1201.ordered(e -> {
+            RegisterEvent re = (RegisterEvent) e;
+            legacyconnector.v1_20_1.ForgeApi1201.registerEventValue(re, key, net.minecraft.resources.ResourceLocation.parse("eventmod:gear"),
+                    () -> org.kylebeep.legacyconnector.v1_20_1.migrate.RoundCompat.newBannerPattern("eventmod_gear"));
+            legacyconnector.v1_20_1.ForgeApi1201.registerEventHelper(re, key, h -> ((RegisterEvent.RegisterHelper) h).register(
+                    net.minecraft.resources.ResourceLocation.parse("eventmod:leaf"),
+                    org.kylebeep.legacyconnector.v1_20_1.migrate.RoundCompat.newBannerPattern("lf")));
+        });
+        for (var k : List.of(Registries.BLOCK, Registries.ITEM, Registries.BLOCK_ENTITY_TYPE)) mod.accept(RegisterOrder1201.newEvent(k));
+        Map<String, java.util.function.Supplier<byte[]>> out = new java.util.HashMap<>();
+        org.kylebeep.legacyconnector.v1_20_1.migrate.DataDrivenEntries1201.contribute(net.minecraft.server.packs.PackType.SERVER_DATA, out);
+        for (String name : List.of("gear", "leaf")) {
+            var file = out.get("data/eventmod/banner_pattern/" + name + ".json");
+            assertTrue(file != null, name + " is written");
+            var json = com.google.gson.JsonParser.parseString(new String(file.get(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            assertEquals("eventmod:" + name, json.get("asset_id").getAsString());
+            assertEquals("block.minecraft.banner.eventmod." + name, json.get("translation_key").getAsString());
+        }
+    }
+
     /**
      * NeoForge 1.21.1 posts entity types between blocks and items; Forge 1.20.1 posted them after items. A library that keeps the item event and
      * registers into it when the entity type event comes (Moonlight's block set items) must have had the item event by then.
@@ -244,13 +294,14 @@ class RegisterOrder1201Test {
             registrar.accept(e);
             mod.accept(e);
         }
-        assertEquals(30, log.size(), log.toString());
+        assertEquals(34, log.size(), log.toString());   // 15 world generation registries, then paintings and banner patterns
         for (int i = 0; i < log.size(); i += 2) {
             assertTrue(log.get(i).startsWith("registrar:") && log.get(i + 1).startsWith("mod:"), log.toString());
             assertEquals(log.get(i).substring("registrar:".length()), log.get(i + 1).substring("mod:".length()), log.toString());
         }
         List<String> order = new ArrayList<>();
         for (int i = 0; i < log.size(); i += 2) order.add(log.get(i).substring("registrar:".length()));
+        assertEquals(List.of("painting_variant", "banner_pattern"), order.subList(15, 17), order.toString());
         assertTrue(order.indexOf("worldgen/configured_feature") < order.indexOf("worldgen/placed_feature"), order.toString());
         assertTrue(order.indexOf("worldgen/placed_feature") < order.indexOf("worldgen/biome"), order.toString());
         assertTrue(order.indexOf("worldgen/biome") < order.indexOf("worldgen/structure"), order.toString());
@@ -260,6 +311,7 @@ class RegisterOrder1201Test {
     }
 
     private static boolean worldgen(Event e) {
-        return org.kylebeep.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.isStandIn(((RegisterEvent) e).getRegistry());
+        return org.kylebeep.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.isStandIn(((RegisterEvent) e).getRegistry())
+                || org.kylebeep.legacyconnector.v1_20_1.migrate.DataDrivenEntries1201.EVENT_KEYS.contains(((RegisterEvent) e).getRegistryKey());
     }
 }

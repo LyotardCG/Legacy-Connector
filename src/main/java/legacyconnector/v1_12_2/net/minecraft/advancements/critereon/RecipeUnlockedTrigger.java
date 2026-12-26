@@ -30,7 +30,10 @@ public class RecipeUnlockedTrigger implements ICriterionTrigger<RecipeUnlockedTr
 
     @Override
     public Instance deserializeInstance(com.google.gson.JsonObject json, com.google.gson.JsonDeserializationContext context) {
-        return (Instance) new Instance().mcc$with(json);
+        // 1.12 refuses a file naming an unknown recipe; here the recipes may load after it, so the instance then has no recipe
+        var name = json != null && json.has("recipe") ? legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getString(json, "recipe") : null;
+        return new Instance(name == null ? null : legacyconnector.v1_12_2.net.minecraft.item.crafting.CraftingManager.getRecipe(new ResourceLocation(name)),
+                json);
     }
 
     public void trigger(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player, legacyconnector.v1_12_2.net.minecraft.item.crafting.IRecipe recipe) {
@@ -41,15 +44,29 @@ public class RecipeUnlockedTrigger implements ICriterionTrigger<RecipeUnlockedTr
     }
 
     public static class Instance extends AbstractCriterionInstance {
+        private final legacyconnector.v1_12_2.net.minecraft.item.crafting.IRecipe recipe;
+
         public Instance() {
+            this(null, null);
+        }
+
+        /** An instance read from the given conditions JSON (not a 1.12 constructor). */
+        Instance(legacyconnector.v1_12_2.net.minecraft.item.crafting.IRecipe recipe, com.google.gson.JsonObject conditions) {
             super(ID);
-            mcc$with(null);
+            this.recipe = recipe;
+            mcc$with(conditions);
         }
 
         /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
         public Instance(legacyconnector.v1_12_2.net.minecraft.item.crafting.IRecipe recipe) {
             super(ID);
+            this.recipe = recipe;
             mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("recipe", recipe));
+        }
+
+        /** Whether this is the recipe that was unlocked (the same object, as in 1.12). */
+        public boolean test(legacyconnector.v1_12_2.net.minecraft.item.crafting.IRecipe recipeIn) {
+            return recipe == recipeIn;
         }
     }
 }

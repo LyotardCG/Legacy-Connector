@@ -28,6 +28,16 @@ public final class MerchantBridge {
         modern.openTradingScreen(sp, title, 1);
     }
 
+    /** The trades of a villager saved in 1.7.10's shape; one whose items are gone is left out. */
+    public static MerchantOffers offers(java.util.List<?> recipes) {
+        var out = new MerchantOffers();
+        for (Object o : recipes) {
+            var offer = o instanceof MerchantRecipe r ? offer(r) : null;
+            if (offer != null) out.add(offer);
+        }
+        return out;
+    }
+
     static MerchantOffer offer(MerchantRecipe recipe) {
         var buy = ItemStack.mcc$toModern(recipe.getItemToBuy());
         var sell = ItemStack.mcc$toModern(recipe.getItemToSell());
@@ -38,6 +48,11 @@ public final class MerchantBridge {
             if (s != null && !s.isEmpty()) second = s.copy();
         }
         return new MerchantOffer(buy.copy(), second, sell, recipe.getToolUses(), Math.max(1, recipe.getMaxTradeUses()), 0, 0.0F);
+    }
+
+    /** The mod's merchant behind a modern trading window opened with {@link #open}, or null. */
+    public static IMerchant legacy(Merchant modern) {
+        return modern instanceof Adapter a ? a.legacy : null;
     }
 
     /** The modern merchant side of a legacy one. */

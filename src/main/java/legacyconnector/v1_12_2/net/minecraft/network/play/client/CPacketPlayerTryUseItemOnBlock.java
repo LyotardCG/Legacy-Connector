@@ -16,6 +16,7 @@ public class CPacketPlayerTryUseItemOnBlock implements Packet<INetHandlerPlaySer
     private float facingX;
     private float facingY;
     private float facingZ;
+    private legacyconnector.v1_12_2.net.minecraft.item.ItemStack mcc$stack;
 
     public CPacketPlayerTryUseItemOnBlock() {
     }
@@ -24,6 +25,34 @@ public class CPacketPlayerTryUseItemOnBlock implements Packet<INetHandlerPlaySer
         this.position = posIn;
         this.placedBlockDirection = placedBlockDirectionIn;
         this.hand = handIn;
+        this.facingX = facingXIn;
+        this.facingY = facingYIn;
+        this.facingZ = facingZIn;
+        this.mcc$stack = mcc$held(handIn);
+    }
+
+    /** What the client's player holds; the 1.8 constructors sent that stack along, the server never used it for more than a comparison. */
+    private static legacyconnector.v1_12_2.net.minecraft.item.ItemStack mcc$held(EnumHand hand) {
+        if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY;
+        return ClientLook.held(hand);
+    }
+
+    /** 1.8: a copy of the stack the player held when the packet was made. */
+    public legacyconnector.v1_12_2.net.minecraft.item.ItemStack getStack() {
+        return mcc$stack == null ? legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY : mcc$stack;
+    }
+
+    /** 1.8: the use of the stack in the air, which is a packet of its own since 1.9 ({@link CPacketPlayerTryUseItem}). */
+    public CPacketPlayerTryUseItemOnBlock(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
+        this(new BlockPos(-1, -1, -1), 255, stack, 0.0F, 0.0F, 0.0F);
+    }
+
+    /** 1.8: the side by its number (255 for none, the use in the air), the hit point in the block. */
+    public CPacketPlayerTryUseItemOnBlock(BlockPos posIn, int side, legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack, float facingXIn, float facingYIn, float facingZIn) {
+        this.position = posIn;
+        this.placedBlockDirection = side == 255 ? null : EnumFacing.byIndex(side);
+        this.hand = EnumHand.MAIN_HAND;
+        this.mcc$stack = stack == null ? legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY : stack.copy();
         this.facingX = facingXIn;
         this.facingY = facingYIn;
         this.facingZ = facingZIn;
@@ -56,7 +85,8 @@ public class CPacketPlayerTryUseItemOnBlock implements Packet<INetHandlerPlaySer
     @Override
     public void readPacketData(PacketBuffer buf) throws IOException {
         position = BlockPos.fromLong(buf.readLong());
-        placedBlockDirection = EnumFacing.byIndex(buf.readVarInt());
+        int side = buf.readVarInt();
+        placedBlockDirection = side == 255 ? null : EnumFacing.byIndex(side);
         hand = buf.readVarInt() == 1 ? EnumHand.OFF_HAND : EnumHand.MAIN_HAND;
         facingX = buf.readFloat();
         facingY = buf.readFloat();
@@ -66,7 +96,7 @@ public class CPacketPlayerTryUseItemOnBlock implements Packet<INetHandlerPlaySer
     @Override
     public void writePacketData(PacketBuffer buf) throws IOException {
         buf.writeLong(position.toLong());
-        buf.writeVarInt(placedBlockDirection.getIndex());
+        buf.writeVarInt(placedBlockDirection == null ? 255 : placedBlockDirection.getIndex());
         buf.writeVarInt(hand == EnumHand.OFF_HAND ? 1 : 0);
         buf.writeFloat(facingX);
         buf.writeFloat(facingY);
@@ -79,7 +109,8 @@ public class CPacketPlayerTryUseItemOnBlock implements Packet<INetHandlerPlaySer
 
     @Override
     public net.minecraft.network.protocol.Packet<?> mcc$modern() {
-        if (position == null || placedBlockDirection == null) return null;
+        if (position == null) return null;
+        if (placedBlockDirection == null) return new CPacketPlayerTryUseItem(hand == null ? EnumHand.MAIN_HAND : hand).mcc$modern();
         var pos = position.mcc$modern();
         var hit = new net.minecraft.world.phys.BlockHitResult(new net.minecraft.world.phys.Vec3(pos.getX() + facingX, pos.getY() + facingY, pos.getZ() + facingZ),
                 placedBlockDirection.mcc$modern(), pos, false);
@@ -93,6 +124,13 @@ public class CPacketPlayerTryUseItemOnBlock implements Packet<INetHandlerPlaySer
     }
 
     private static final class ClientLook {
+        static legacyconnector.v1_12_2.net.minecraft.item.ItemStack held(EnumHand hand) {
+            var game = net.minecraft.client.Minecraft.getInstance();
+            if (game == null || game.player == null) return legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY;
+            var held = game.player.getItemInHand(hand == EnumHand.OFF_HAND ? net.minecraft.world.InteractionHand.OFF_HAND : net.minecraft.world.InteractionHand.MAIN_HAND);
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(held);
+        }
+
         static float[] look() {
             var p = net.minecraft.client.Minecraft.getInstance().player;
             return p == null ? new float[2] : new float[] {p.getYRot(), p.getXRot()};

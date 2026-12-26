@@ -82,6 +82,11 @@ public class BlockFence extends Block {
         return false;
     }
 
+    /** Its own list: what nothing hangs on, and the barrier, melons and pumpkins. */
+    protected static boolean isExcepBlockForAttachWithPiston(Block block) {
+        return isExceptBlockForAttachWithPiston(block) || Block.mcc$named(block, "barrier", "melon_block", "pumpkin", "lit_pumpkin");
+    }
+
     /** Whether the fence joins the block on that side: solid faces (not pistons and such) and other fences of its material. */
     public boolean canConnectTo(IBlockAccess worldIn, BlockPos pos, EnumFacing facing) {
         IBlockState iblockstate = worldIn.getBlockState(pos);
@@ -89,7 +94,7 @@ public class BlockFence extends Block {
         Block block = iblockstate.getBlock();
         boolean pole = shape == BlockFaceShape.MIDDLE_POLE && (iblockstate.getMaterial() == getMaterialLegacy() || block instanceof BlockFenceGate || Block.mcc$named(block, "fence_gate",
                 "spruce_fence_gate", "birch_fence_gate", "jungle_fence_gate", "dark_oak_fence_gate", "acacia_fence_gate"));
-        return !isExceptBlockForAttachWithPiston(block) && shape == BlockFaceShape.SOLID || pole || block instanceof BlockFence && iblockstate.getMaterial() == getMaterialLegacy();
+        return !isExcepBlockForAttachWithPiston(block) && shape == BlockFaceShape.SOLID || pole || block instanceof BlockFence && iblockstate.getMaterial() == getMaterialLegacy();
     }
 
     @Override
@@ -129,5 +134,28 @@ public class BlockFence extends Block {
     @Override
     public BlockFaceShape getBlockFaceShape(IBlockAccess worldIn, IBlockState state, BlockPos pos, EnumFacing face) {
         return face != EnumFacing.UP && face != EnumFacing.DOWN ? BlockFaceShape.MIDDLE_POLE : BlockFaceShape.CENTER;
+    }
+
+    /** A click ties the mobs the player leads to the fence; the client answers yes for a lead or an empty hand. */
+    @Override
+    public boolean onBlockActivated(World worldIn, BlockPos pos, IBlockState state, legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer playerIn,
+            legacyconnector.v1_12_2.net.minecraft.util.EnumHand hand, EnumFacing facing, float hitX, float hitY, float hitZ) {
+        if (!worldIn.isRemote) return legacyconnector.v1_12_2.net.minecraft.item.ItemLead.attachToFence(playerIn, worldIn, pos);
+        legacyconnector.v1_12_2.net.minecraft.item.ItemStack held = playerIn.getHeldItem(hand);
+        return held.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.LEAD || held.isEmpty();
+    }
+
+    /** 1.8: a one-material fence. */
+    public BlockFence(Material materialIn) {
+        this(materialIn, materialIn.getMaterialMapColor());
+    }
+
+    /** 1.8: whether the fence joins the block there, whatever the side. */
+    public boolean canConnectTo(IBlockAccess worldIn, BlockPos pos) {
+        IBlockState state = worldIn.getBlockState(pos);
+        Block block = state.getBlock();
+        if (block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.BARRIER) return false;
+        if (block instanceof BlockFence && state.getMaterial() == getMaterialLegacy() || block instanceof BlockFenceGate) return true;
+        return state.getMaterial().isOpaque() && state.isFullCube() && state.getMaterial() != Material.GOURD;
     }
 }

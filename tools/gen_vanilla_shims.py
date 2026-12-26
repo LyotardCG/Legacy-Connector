@@ -64,11 +64,11 @@ def plan_chain(internal, root):
 
 MATERIAL_GUESS = {"Leaves": "leaves", "Bush": "plants", "Flower": "plants", "Grass": "grass", "Sand": "sand", "Fire": "fire",
                   "Liquid": "water", "Portal": "portal", "Redstone": "circuits", "Chest": "wood", "Glass": "glass",
-                  "Mycelium": "grass", "Piston": "piston", "Tripwire": "circuits", "Daylight": "wood", "Cauldron": "iron",
-                  "Hopper": "iron", "Beacon": "glass", "DoublePlant": "vine", "TallGrass": "vine", "DeadBush": "vine"}
+                  "Mycelium": "grass", "Piston": "piston", "TripWire": "circuits", "Daylight": "wood", "Cauldron": "iron",
+                  "Hopper": "iron", "Beacon": "glass", "DoublePlant": "plants", "TallGrass": "vine", "DeadBush": "vine"}
 
 def material_for(simple):
-    for k, v in MATERIAL_GUESS.items():
+    for k, v in sorted(MATERIAL_GUESS.items(), key=lambda e: -len(e[0])):  # the longest name first: DeadBush is no Bush
         if k in simple: return v
     return "rock"
 

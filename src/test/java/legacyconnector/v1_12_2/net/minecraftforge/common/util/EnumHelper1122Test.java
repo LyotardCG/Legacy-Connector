@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -107,7 +108,7 @@ class EnumHelper1122Test {
         assertNotNull(sky);
         assertEquals(7, sky.defaultLightValue);
         assertSame(sky, EnumSkyBlock.valueOf("TEST_SKY_1122"));
-        assertSame(sky, EnumHelper.addSkyBlock("TEST_SKY_1122", 7));
+        assertNotSame(sky, EnumHelper.addSkyBlock("TEST_SKY_1122", 7)); // Forge appends one per call
         assertFalse(sky.mcc$stored());
         assertTrue(EnumSkyBlock.SKY.mcc$stored() && EnumSkyBlock.BLOCK.mcc$stored());
 

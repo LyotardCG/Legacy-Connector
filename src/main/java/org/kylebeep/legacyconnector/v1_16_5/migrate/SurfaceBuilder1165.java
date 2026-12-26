@@ -17,6 +17,9 @@ import net.minecraft.world.level.chunk.ChunkAccess;
  * {@code SurfaceBuilder.DEFAULT.apply(...)} from their own).
  */
 public class SurfaceBuilder1165 {
+    /** Until 1.15 (1.16 dropped both). */
+    public static final SurfaceBuilderConfig1165 CONFIG_EMPTY = config(Blocks.AIR, Blocks.AIR, Blocks.AIR);
+    public static final SurfaceBuilderConfig1165 CONFIG_DIRT = config(Blocks.DIRT, Blocks.DIRT, Blocks.GRAVEL);
     public static final SurfaceBuilderConfig1165 CONFIG_PODZOL = config(Blocks.PODZOL, Blocks.DIRT, Blocks.GRAVEL);
     public static final SurfaceBuilderConfig1165 CONFIG_GRAVEL = config(Blocks.GRAVEL, Blocks.GRAVEL, Blocks.GRAVEL);
     public static final SurfaceBuilderConfig1165 CONFIG_GRASS = config(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.GRAVEL);

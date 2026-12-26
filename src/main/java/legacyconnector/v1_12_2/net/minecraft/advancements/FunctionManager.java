@@ -88,7 +88,7 @@ public class FunctionManager {
     public void mcc$runCommand(ICommandSender sender, String command) {
         var m = modern();
         if (m == null || command == null) return;
-        m.getCommands().performPrefixedCommand(mcc$source(sender), command);
+        m.getCommands().performPrefixedCommand(mcc$source(sender), org.kylebeep.legacyconnector.v1_12_2.bridge.OldCommands1122.translate(command));
     }
 
     /** The modern command source for a sender: its world, position, entity and permission (functions run at level 2). */

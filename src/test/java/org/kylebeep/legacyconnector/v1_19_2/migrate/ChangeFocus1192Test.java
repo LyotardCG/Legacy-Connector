@@ -80,4 +80,24 @@ class ChangeFocus1192Test {
         assertTrue(own.asked == 1);
         assertFalse(Gui1192.noChangeFocus(own, true));
     }
+
+    /** A field that checks its input when it loses the focus (1.19.2's {@code EditBox.setFocus} overridden). */
+    static final class CheckedField implements GuiEventListener {
+        public void setFocus(boolean focused) {}
+
+        @Override public void setFocused(boolean focused) { setFocus(focused); }
+        @Override public boolean isFocused() { return true; }
+    }
+
+    /** Only such a field, and only when it is the one that gets the focus again, is not told that it lost it. */
+    @Test
+    void aFieldThatKeepsTheFocusIsNotToldItLostIt() {
+        CheckedField field = new CheckedField();
+        assertTrue(Focus1192.keepsFocus(field, field));
+        assertFalse(Focus1192.keepsFocus(field, new CheckedField()));
+        assertFalse(Focus1192.keepsFocus(field, null));
+        assertFalse(Focus1192.keepsFocus(null, null));
+        ModLabel label = new ModLabel();
+        assertFalse(Focus1192.keepsFocus(label, label));
+    }
 }

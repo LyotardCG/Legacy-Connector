@@ -356,4 +356,174 @@ class Notch125To147Test {
         List<String> m = members(classes.get("Caller2"));
         assertTrue(m.contains("SomeMinecart.setCollisionHandler(Lnet/minecraftforge/common/IMinecartCollisionHandler;)V"), m.toString());
     }
+
+    /** ModLoaderMP of 1.0 and 1.1: a mod class extending BaseModMp is a BaseMod, so all its capitalised hooks and the capitalised ModLoaderMp statics are renamed. */
+    @Test
+    void modLoaderMpModsKeepTheirHooks() throws IOException {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V1_6, Opcodes.ACC_PUBLIC, "mod_Mp", null, "BaseModMp", new String[] {"ISpawnable"});
+        for (String[] h : new String[][] {{"ModsLoaded", "()V"}, {"HandlePacket", "(LPacket230ModLoader;)V"}, {"OnTickInGame", "(Lnet/minecraft/server/MinecraftServer;)V"}}) {
+            MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC, h[0], h[1], null, null);
+            mv.visitCode();
+            if (h[0].equals("ModsLoaded")) {
+                mv.visitMethodInsn(Opcodes.INVOKESTATIC, "ModLoaderMp", "Init", "()V", false);
+                mv.visitVarInsn(Opcodes.ALOAD, 0);
+                mv.visitInsn(Opcodes.ICONST_1);
+                mv.visitMethodInsn(Opcodes.INVOKESTATIC, "ModLoaderMp", "RegisterGUI", "(LBaseModMp;I)V", false);
+            }
+            mv.visitInsn(Opcodes.RETURN);
+            mv.visitMaxs(0, 0);
+            mv.visitEnd();
+        }
+        Map<String, byte[]> classes = new LinkedHashMap<>();
+        classes.put("mod_Mp", cw.toByteArray());
+        Notch125To147.apply(client(), NotchNames.get("1.4.7"), classes);
+        String m = members(classes.get("mod_Mp")).toString();
+        assertTrue(m.contains("decl modsLoaded()V"), m);
+        assertTrue(m.contains("decl handlePacket(Lnet/minecraft/src/Packet230ModLoader;)V"), m);
+        assertTrue(m.contains("decl onTickInGame(Lnet/minecraft/server/MinecraftServer;)Z"), "the shim shaped hook: " + m);
+        assertTrue(m.contains("initialize()V") && m.contains("registerGUI(Lnet/minecraft/src/BaseModMp;I)V"), m);
+        assertEquals("net/minecraft/src/ISpawnable", new org.objectweb.asm.ClassReader(classes.get("mod_Mp")).getInterfaces()[0]);
+    }
+
+    /** A class that calls {@code n} members the release does not have, and names {@code uses}. */
+    private static byte[] foreign(String name, int n, String uses) {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V1_6, Opcodes.ACC_PUBLIC, name, null, "java/lang/Object", null);
+        MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC, "run", "()V", null, null);
+        mv.visitCode();
+        for (int i = 0; i < n; i++) mv.visitMethodInsn(Opcodes.INVOKESTATIC, "ddd", "q" + (char) ('a' + i), "()V", false);
+        if (uses != null) {
+            mv.visitLdcInsn(uses);
+            mv.visitInsn(Opcodes.POP);
+        }
+        mv.visitInsn(Opcodes.RETURN);
+        mv.visitMaxs(0, 0);
+        mv.visitEnd();
+        cw.visitEnd();
+        return cw.toByteArray();
+    }
+
+    /** Classes of an older build of the mod, compiled for another Minecraft: left out when only each other names them, kept when the mod still uses them. */
+    @Test
+    void unusedClassesOfAnotherReleaseAreLeftOut() throws IOException {
+        Map<String, byte[]> classes = jar();
+        classes.put("OldA", foreign("OldA", 9, "OldB"));
+        classes.put("OldB", foreign("OldB", 9, "OldA"));
+        classes.put("OldSmall", foreign("OldSmall", 3, null)); // too few names to tell
+        classes.put("StillUsed", foreign("StillUsed", 9, "AlsoUsed"));
+        classes.put("AlsoUsed", foreign("AlsoUsed", 9, null)); // through a class that stays
+        classes.put("User", foreign("User", 0, "StillUsed"));
+        classes.put("mod_Other", foreign("mod_Other", 9, null)); // an entry point: ModLoader finds it by its name
+        List<String> notes = Notch125To147.apply(client(), NotchNames.get("1.4.7"), classes);
+        assertEquals(java.util.Set.of("mod_Test", "TestItem", "OldSmall", "StillUsed", "AlsoUsed", "User", "mod_Other"), classes.keySet());
+        assertTrue(notes.stream().anyMatch(n -> n.contains("OldA, OldB")), notes.toString());
+    }
+
+    private static byte[] empty(String name, String superName) {
+        ClassWriter cw = new ClassWriter(0);
+        cw.visit(Opcodes.V1_6, Opcodes.ACC_PUBLIC, name, null, superName, null);
+        cw.visitEnd();
+        return cw.toByteArray();
+    }
+
+    /** The player hook API is the layer's: a bundled copy goes, the add-on class keeps the API's name on the client and gets the server player's on the server. */
+    @Test
+    void theBundledPlayerHookApiIsDropped() throws IOException {
+        for (int side = 0; side < 2; side++) {
+            Map<String, byte[]> classes = new LinkedHashMap<>();
+            for (String api : List.of("PlayerAPI", "PlayerBase", "PlayerBaseSorting")) classes.put(api, empty(api, "java/lang/Object"));
+            classes.put("MyHooks", empty("MyHooks", "PlayerBase"));
+            Notch125To147.Table table = Notch125To147.parse(new BufferedReader(new StringReader(TABLE)))[side];
+            Notch125To147.apply(table, NotchNames.get("1.4.7"), classes);
+            assertEquals(Set.of("MyHooks"), classes.keySet());
+            assertEquals(side == 0 ? "PlayerBase" : "ServerPlayerBase", new ClassReader(classes.get("MyHooks")).getSuperName());
+        }
+    }
+
+    /** A mod's own class that happens to be called PlayerBase stays the mod's. */
+    @Test
+    void aModsOwnPlayerBaseStays() throws IOException {
+        Map<String, byte[]> classes = new LinkedHashMap<>();
+        classes.put("PlayerBase", empty("PlayerBase", "java/lang/Object"));
+        Notch125To147.apply(client(), NotchNames.get("1.4.7"), classes);
+        assertEquals(Set.of("PlayerBase"), classes.keySet());
+    }
+
+    // "sub" extends "base" in 1.2.5, both are y1 in 1.4.7; "rg".a takes a World there and a class of its own (x9) in 1.4.7; "md".i became a Map
+    private static final String MERGED = String.join("\n",
+            "C\tc\tbase\ty1", "C\tc\tsub\ty1", "C\tc\tddd\tx4", "C\tc\trg\ty2", "C\tc\tmd\ty3",
+            "M\tc\tbase\th\t()Z\ty1\tq\t()Z", "M\tc\trg\ta\t(Lddd;)V\ty2\ta\t(Lx9;)V",
+            "F\tc\tmd\ti\tLjava/util/List;\ty3\tg\tLjava/util/Map;") + "\n";
+
+    private static byte[] user(String name, String superName, java.util.function.Consumer<MethodVisitor> code) {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V1_6, Opcodes.ACC_PUBLIC, name, null, superName, null);
+        MethodVisitor m = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "go", "()V", null, null);
+        m.visitCode();
+        code.accept(m);
+        m.visitInsn(Opcodes.RETURN);
+        m.visitMaxs(0, 0);
+        m.visitEnd();
+        cw.visitEnd();
+        return cw.toByteArray();
+    }
+
+    private static List<String> merged(Map<String, byte[]> classes, String of) throws IOException {
+        Notch125To147.apply(Notch125To147.parse(new BufferedReader(new StringReader(MERGED)))[0], NotchNames.get("1.4.7"), classes);
+        return members(classes.get(of));
+    }
+
+    @Test
+    void aMemberOfTheBaseClassIsFoundThroughASubclassMergedIntoIt() throws IOException {
+        Map<String, byte[]> classes = new LinkedHashMap<>();
+        classes.put("User", user("User", "java/lang/Object", m -> {
+            m.visitInsn(Opcodes.ACONST_NULL);
+            m.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "sub", "h", "()Z", false);
+            m.visitInsn(Opcodes.POP);
+        }));
+        assertTrue(merged(classes, "User").contains("y1.q()Z"), "base member: " + members(classes.get("User")));
+    }
+
+    @Test
+    void aRetypedArgumentIsFoundThroughAModsSubclass() throws IOException {
+        Map<String, byte[]> classes = new LinkedHashMap<>();
+        classes.put("Fake", user("Fake", "rg", m -> {}));
+        classes.put("User", user("User", "java/lang/Object", m -> {
+            m.visitInsn(Opcodes.ACONST_NULL);
+            m.visitInsn(Opcodes.ACONST_NULL);
+            m.visitTypeInsn(Opcodes.CHECKCAST, "ddd");
+            m.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "Fake", "a", "(Lddd;)V", false);
+        }));
+        assertTrue(merged(classes, "User").contains("Fake.a(Lx9;)V"), members(classes.get("User")).toString());
+        List<String> casts = new ArrayList<>();
+        new ClassReader(classes.get("User")).accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override
+            public MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] ex) {
+                return new MethodVisitor(Opcodes.ASM9) {
+                    @Override
+                    public void visitTypeInsn(int op, String type) {
+                        casts.add(type);
+                    }
+                };
+            }
+        }, 0);
+        assertEquals(List.of("x4", "x9"), casts);
+    }
+
+    @Test
+    void aListThatBecameAMapKeepsItsTypeForTheForwardRule() throws IOException {
+        Map<String, byte[]> classes = new LinkedHashMap<>();
+        classes.put("MazeData", user("MazeData", "md", m -> {}));
+        classes.put("User", user("User", "java/lang/Object", m -> {
+            for (String owner : List.of("md", "MazeData")) {
+                m.visitInsn(Opcodes.ACONST_NULL);
+                m.visitFieldInsn(Opcodes.GETFIELD, owner, "i", "Ljava/util/List;");
+                m.visitInsn(Opcodes.POP);
+            }
+        }));
+        List<String> m = merged(classes, "User");
+        assertTrue(m.contains("y3.g:Ljava/util/List;"), m.toString());
+        assertTrue(m.contains("MazeData.g:Ljava/util/List;"), m.toString());
+    }
 }

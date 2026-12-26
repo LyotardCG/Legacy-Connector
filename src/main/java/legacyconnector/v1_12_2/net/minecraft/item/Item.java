@@ -20,7 +20,7 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     public void onHorseArmorTick(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving horse, ItemStack armor) {
     }
 
-    public static final legacyconnector.v1_12_2.net.minecraft.util.registry.RegistryNamespaced<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, Item> REGISTRY = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.view(org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.ITEMS, "air");
+    public static final legacyconnector.v1_12_2.net.minecraft.util.registry.RegistryNamespaced<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, Item> REGISTRY = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.view(org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.ITEMS, null); // no default, as in Forge: an unknown name is null
     protected int maxStackSize = 64;
     private int maxDamage;
     private boolean hasSubtypes;
@@ -32,6 +32,8 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     public Object mcc$modern;
     /** The modern vanilla item this one stands for, when it is a vanilla item. */
     public net.minecraft.world.item.Item mcc$vanillaModern;
+    /** What a stand-in shows of another item's data as its own damage and tag keys, or null (nearly always). */
+    public org.kylebeep.legacyconnector.v1_12_2.bridge.StackView1122 mcc$stackView;
     /**
      * What 1.12.2's own item answered (org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaTable1122), for the shim's vanilla items only (set when Items or
      * Vanilla1122 binds them; null for every mod item): the base methods below answer from it before their defaults.
@@ -83,6 +85,7 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         if (unlocalizedName == null) {
             var rn = getRegistryName();
             if (rn != null && "minecraft".equals(rn.getNamespace())) unlocalizedName = org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaNames.unlocalized(false, rn.getPath());
+            else if (rn != null && mcc$vanillaModern != null) unlocalizedName = rn.getNamespace() + "." + rn.getPath(); // a stand-in: no mod named it, "item.null" for all
         }
         return "item." + unlocalizedName;
     }
@@ -167,6 +170,30 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         return tabToDisplayOn;
     }
 
+    private String mcc$brewing18;
+
+    /** 1.8: makes the item a brewing ingredient; the text says which bits of a potion's metadata it sets, clears, flips or needs ("+0-1!4&4"). */
+    public Item setPotionEffect(String potionEffect) {
+        this.mcc$brewing18 = potionEffect;
+        if (potionEffect != null) org.kylebeep.legacyconnector.v1_8_9.bridge.Brewing189.use();
+        return this;
+    }
+
+    /** 1.8: what the item does to a potion's metadata, or null when it is no ingredient. */
+    public String getPotionEffect(ItemStack stack) {
+        return mcc$brewing18;
+    }
+
+    /**
+     * 1.8, client only: the model for the stack in a player's hand or null for the usual one ({@code HeldItemModels189} asks a mod's override).
+     *
+     * @param useRemaining the ticks left of the item's use, 0 when it is not in use
+     */
+    public legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelResourceLocation getModel(ItemStack stack,
+            legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player, int useRemaining) {
+        return null;
+    }
+
     public Item setContainerItem(Item item) {
         this.containerItem = item;
         return this;
@@ -190,6 +217,9 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         if (!hasContainerItem(stack)) return ItemStack.EMPTY;
         return new ItemStack(getContainerItem());
     }
+
+    /** By subtype: whether the capability providers of its stacks save anything (see {@code ItemStack.mcc$learnCaps}). */
+    final java.util.concurrent.ConcurrentHashMap<Integer, Integer> mcc$capKinds = new java.util.concurrent.ConcurrentHashMap<>(2);
 
     /** Forge: the capabilities a new stack of this item carries (fluid handlers of tanks and buckets, energy, ...); none by default. */
     public legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider initCapabilities(ItemStack stack,
@@ -249,6 +279,10 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         return false;
     }
 
+    public ItemStack onItemUseFinish(ItemStack stack, legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player) {
+        return stack;
+    }
+
     /** The stacks the creative inventory lists for this item: one, or one per subtype for items with subtypes (override). */
     public void getSubItems(CreativeTabs tab, NonNullList<ItemStack> items) {
         mcc$defaultSubItems(tab, items);
@@ -288,9 +322,7 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         @Override
         protected Boolean computeValue(Class<?> c) {
             for (Class<?> k = c; k != null && k != Item.class && !k.getName().startsWith("legacyconnector."); k = k.getSuperclass()) {
-                for (java.lang.reflect.Method m : k.getDeclaredMethods()) {
-                    if (m.getName().equals("getColorFromItemStack") && m.getParameterCount() == 2 && m.getParameterTypes()[0] == ItemStack.class) return true;
-                }
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declaresAny(k, m -> m.name().equals("getColorFromItemStack") && m.count() == 2 && m.takes(0, ItemStack.class))) return true;
             }
             return false;
         }
@@ -304,7 +336,14 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
 
     /** 1.12's name of a stack: the translation of its key (mods call super.getItemStackDisplayName and decorate the result: AbyssalCraft's tools showed "null"). */
     public String getItemStackDisplayName(ItemStack stack) {
-        return legacyconnector.v1_12_2.net.minecraft.util.text.translation.I18n.translateToLocal(getUnlocalizedNameInefficiently(stack) + ".name").trim();
+        String key = getUnlocalizedNameInefficiently(stack) + ".name";
+        String name = legacyconnector.v1_12_2.net.minecraft.util.text.translation.I18n.translateToLocal(key).trim();
+        if (mcc$vanillaModern != null && stack != null && name.equals(key)) {
+            // a stand-in's key is in no language file: the name the modern item shows
+            var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
+            if (!modern.isEmpty()) return modern.getItem().getName(modern).getString();
+        }
+        return name;
     }
 
     public boolean hasEffect(ItemStack stack) {
@@ -409,8 +448,7 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         }
 
         public static ToolMaterial valueOf(String name) {
-            for (ToolMaterial v : values()) if (v.name().equals(name)) return v;
-            throw new IllegalArgumentException("No enum constant " + name);
+            return org.kylebeep.legacyconnector.core.LegacyEnums.valueOf(ToolMaterial.class, values(), ToolMaterial::name, name);
         }
     }
 
@@ -523,7 +561,7 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         return com.google.common.collect.ImmutableMap.of();
     }
 
-    /** Forge: draws an overlay when the item is worn on the head (client; the modern game draws its own overlays). */
+    /** Forge: draws an overlay when the item is worn on the head, in first person. */
     public void renderHelmetOverlay(ItemStack stack, legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player,
             legacyconnector.v1_12_2.net.minecraft.client.gui.ScaledResolution resolution, float partialTicks) {
     }
@@ -663,8 +701,9 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         return true;
     }
 
+    /** Forge: whether the enchanting table may put the enchantment on this item; by default when the enchantment's type takes the item. */
     public boolean canApplyAtEnchantingTable(ItemStack stack, legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment enchantment) {
-        return true;
+        return enchantment.type != null && enchantment.type.canEnchantItem(stack.getItem());
     }
 
     /** Forge: the damage of a stack (its metadata unless the item stores it elsewhere). */
@@ -737,8 +776,10 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         return -1.0F;
     }
 
+    /** Emeralds, diamonds, gold and iron ingots pay for a beacon's effect. */
     public boolean isBeaconPayment(ItemStack stack) {
-        return false;
+        return this == legacyconnector.v1_12_2.net.minecraft.init.Items.EMERALD || this == legacyconnector.v1_12_2.net.minecraft.init.Items.DIAMOND
+                || this == legacyconnector.v1_12_2.net.minecraft.init.Items.GOLD_INGOT || this == legacyconnector.v1_12_2.net.minecraft.init.Items.IRON_INGOT;
     }
 
     public boolean canContinueUsing(ItemStack oldStack, ItemStack newStack) {
@@ -751,7 +792,7 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     }
 
     public boolean isValidArmor(ItemStack stack, legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot armorType, legacyconnector.v1_12_2.net.minecraft.entity.Entity entity) {
-        return false;
+        return legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving.getSlotForItemStack(stack) == armorType;
     }
 
     public legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot getEquipmentSlot(ItemStack stack) {
@@ -759,7 +800,7 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     }
 
     public boolean isPotionIngredient(ItemStack stack) {
-        return false;
+        return getPotionEffect(stack) != null;
     }
 
     // ------------------------------------------------------------------ more Forge item hooks (defaults)

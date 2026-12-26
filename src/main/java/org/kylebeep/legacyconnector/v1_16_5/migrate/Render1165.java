@@ -61,21 +61,49 @@ public final class Render1165 {
 
     // ------------------------------------------------------------------ color
 
+    /** The GL current colour a 1.16.5 or older mod set last, when it is not white. */
+    private static float[] glColor;
+
     public static void color4f(float r, float g, float b, float a) {
         if (org.kylebeep.legacyconnector.v1_16_5.client.Immediate1165.color(r, g, b, a)) return; // inside glBegin: the next vertices' colour
+        currentColor(r, g, b, a);
+    }
+
+    /** Makes this the GL current colour (outside glBegin). */
+    public static void currentColor(float r, float g, float b, float a) {
+        glColor = r == 1.0F && g == 1.0F && b == 1.0F && a == 1.0F ? null : new float[] {r, g, b, a};
         RenderSystem.setShaderColor(r, g, b, a);
+    }
+
+    /**
+     * Before text or a plain fill, whose vertices carry their colour: up to 1.16.5 the GL current colour had no part in those, the 1.17 shaders multiply by the
+     * shader colour. A colour left by {@link #color4f} is put aside (the answer, for {@link #endVertexColor}); one a 1.17+ mod set as shader colour stays.
+     */
+    public static float[] beginVertexColor() {
+        float[] gl = glColor;
+        if (gl == null || !java.util.Arrays.equals(gl, RenderSystem.getShaderColor())) return null;
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        return gl;
+    }
+
+    public static void endVertexColor(float[] aside) {
+        if (aside != null) RenderSystem.setShaderColor(aside[0], aside[1], aside[2], aside[3]);
     }
 
     public static void color3f(float r, float g, float b) {
         if (org.kylebeep.legacyconnector.v1_16_5.client.Immediate1165.color(r, g, b, 1.0F)) return;
-        RenderSystem.setShaderColor(r, g, b, 1.0F);
+        currentColor(r, g, b, 1.0F);
     }
 
     // ------------------------------------------------------------------ texture
 
-    /** {@code TextureManager.bind(location)}: the texture the next draw samples. */
+    /**
+     * {@code TextureManager.bind(location)}: 1.16 bound the texture in GL, on the active unit. Bound there too, not only in slot 0, which the next draw
+     * with a shader of the game's samples: a mod's own program samples the unit, and {@code glTexParameteri} after the bind means this texture.
+     */
     public static void bind(TextureManager manager, ResourceLocation location) {
         RenderSystem.setShaderTexture(0, location);
+        if (RenderSystem.isOnRenderThread()) bindTexture(manager.getTexture(location).getId());
     }
 
     /** The shader texture slots ({@code RenderSystem.setShaderTexture}): 1.21.1 binds slot {@code i} to the program's {@code Sampler<i>}. */
@@ -290,6 +318,10 @@ public final class Render1165 {
 
     public static void none(int a) {}
 
+    public static void none(int a, int b) {}
+
+    public static void none(int a, int b, int c) {}
+
     public static void none(int a, float b) {}
 
     public static void none(float a, float b, float c) {}
@@ -323,7 +355,7 @@ public final class Render1165 {
     }
 
     /** The core shader 1.17's own code uses with a format, or null (the mod's or the caller's current shader stays). */
-    static Supplier<ShaderInstance> shaderFor(VertexFormat format) {
+    public static Supplier<ShaderInstance> shaderFor(VertexFormat format) {
         if (format == DefaultVertexFormat.POSITION) return GameRenderer::getPositionShader;
         if (format == DefaultVertexFormat.POSITION_COLOR) return GameRenderer::getPositionColorShader;
         if (format == DefaultVertexFormat.POSITION_TEX) return GameRenderer::getPositionTexShader;
@@ -481,7 +513,7 @@ public final class Render1165 {
 
     /** {@code LocalPlayer.chat(message)}: a command when it starts with '/', else a chat message. */
     public static void chat(net.minecraft.client.player.LocalPlayer player, String message) {
-        if (message.startsWith("/")) player.connection.sendCommand(message.substring(1));
+        if (message.startsWith("/")) player.connection.sendCommand(org.kylebeep.legacyconnector.v1_20_1.migrate.GiveLines1201.now(message.substring(1)));
         else player.connection.sendChat(message);
     }
 

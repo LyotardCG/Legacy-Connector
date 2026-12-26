@@ -9,7 +9,8 @@ net/minecraft/client/resources/TextureAtlasHolder	org/kylebeep/legacyconnector/v
 # 1.19.3 replaced EntityLoot with EntityLootSubProvider (flags and registries in its constructor): run-time subclasses (for isNonLiving) extend the 1.19.2 class
 net/minecraft/data/loot/EntityLoot	org/kylebeep/legacyconnector/v1_19_2/migrate/EntityLoot1192	hand
 net/minecraft/server/packs/resources/Resource$IoSupplier	net/minecraft/server/packs/resources/IoSupplier	hand
-net/minecraft/world/level/storage/loot/LootContext$DynamicDrop	net/minecraft/world/level/storage/loot/LootParams$DynamicDrop	hand
+# took the loot context before the consumer until 1.20 (a lambda of a mod's block)
+net/minecraft/world/level/storage/loot/LootContext$DynamicDrop	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyDynamicDrop1192	hand
 net/minecraft/data/BuiltinRegistries$RegistryBootstrap	net/minecraft/core/RegistrySetBuilder$RegistryBootstrap	hand
 net/minecraft/client/renderer/texture/TextureAtlasSprite$FrameInfo	net/minecraft/client/renderer/texture/SpriteContents$FrameInfo	hand
 net/minecraft/client/renderer/texture/TextureAtlasSprite$AnimatedTexture	net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	hand
@@ -22,7 +23,6 @@ net/minecraft/commands/arguments/ResourceOrTagLocationArgument$Info	net/minecraf
 net/minecraft/commands/arguments/ResourceOrTagLocationArgument$Info$Template	net/minecraft/commands/arguments/ResourceOrTagKeyArgument$Info$Template	hand
 net/minecraft/commands/arguments/ResourceOrTagLocationArgument$ResourceResult	net/minecraft/commands/arguments/ResourceOrTagKeyArgument$ResourceResult	hand
 net/minecraft/commands/arguments/ResourceOrTagLocationArgument$TagResult	net/minecraft/commands/arguments/ResourceOrTagKeyArgument$TagResult	hand
-net/minecraft/commands/CommandBuildContext$MissingTagAccessPolicy	org/kylebeep/legacyconnector/v1_19_2/migrate/MissingTagAccessPolicy1192	hand
 net/minecraft/commands/arguments/ItemEnchantmentArgument	net/minecraft/commands/arguments/ResourceArgument	hand
 net/minecraft/commands/arguments/MobEffectArgument	net/minecraft/commands/arguments/ResourceArgument	hand
 net/minecraft/commands/arguments/EntitySummonArgument	net/minecraft/commands/arguments/ResourceArgument	hand
@@ -129,7 +129,6 @@ net/minecraft/world/level/gameevent/vibrations/VibrationListener	org/kylebeep/le
 net/minecraft/world/level/gameevent/vibrations/VibrationListener$VibrationListenerConfig	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyVibrationListener1192$Config	hand
 net/minecraft/world/level/gameevent/vibrations/VibrationListener$ReceivingEvent	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyVibrationListener1192$ReceivingEvent	hand
 # --- ATM8 gaps: the pack section serializer (gone in 1.19.3; PackMetadataSection.TYPE reads the section now)
-net/minecraft/server/packs/metadata/pack/PackMetadataSectionSerializer	org/kylebeep/legacyconnector/v1_19_2/migrate/PackMetadataSectionSerializer1192	hand
 net/minecraft/network/protocol/game/ClientboundPlayerPositionPacket$RelativeArgument	net/minecraft/world/entity/RelativeMovement	hand
 # --- link gaps (tooling lane, 2026-12-18): BlockMaterialPredicate (removed with materials in 1.20)
 net/minecraft/world/level/block/state/predicate/BlockMaterialPredicate	org/kylebeep/legacyconnector/v1_19_2/migrate/BlockMaterialPredicate1192	hand
@@ -150,15 +149,26 @@ net/minecraft/world/entity/ai/behavior/ResetProfession	org/kylebeep/legacyconnec
 # 1.19.2 signed chat (ChatMessageContent, MessageSigner, chat previews: removed in 1.19.3; LastSeenMessages.Update: another record since): stand-ins on
 # 1.21.1 signing and server decoration (a mod sending a chat message through its own packet, Quark item sharing)
 # 1.19.2's ChatType.BoundNetwork(chatType id, name, targetName): a mod's own chat packet names its chat type with it (LegacyChatTypeBound1192)
-net/minecraft/network/chat/ChatType$BoundNetwork	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyChatTypeBound1192	hand
 net/minecraft/network/chat/ChatMessageContent	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyChatMessageContent1192	hand
 net/minecraft/network/chat/MessageSigner	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyMessageSigner1192	hand
 net/minecraft/network/chat/ChatPreviewCache	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyChatPreviewCache1192	hand
 net/minecraft/network/chat/LastSeenMessages$Update	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyLastSeenUpdate1192	hand
 # classes 1.19.2 still had that 1.18.2's table already maps (a 1.18.2 jar meets them at stage B, a 1.19.2 jar only here); same API in both versions
-com/mojang/blaze3d/audio/OggAudioStream	net/minecraft/client/sounds/JOrbisAudioStream	hand
 net/minecraft/server/packs/ResourcePackFileNotFoundException	org/kylebeep/legacyconnector/v1_16_5/migrate/ResourcePackFileNotFound1165	hand
 net/minecraft/client/AmbientOcclusionStatus	org/kylebeep/legacyconnector/v1_16_5/client/AmbientOcclusionStatus1165	hand
-net/minecraft/client/gui/screens/achievement/StatsUpdateListener	org/kylebeep/legacyconnector/v1_16_5/client/StatsUpdateListener1165	hand
 # 1.19.2's stitcher callback took the info and the atlas size (1.19.3: the entry and the place)
 net/minecraft/client/renderer/texture/Stitcher$SpriteLoader	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyStitcherLoader1192	hand
+# members 1.19.2 still had, whose rows stood in an older stage only (tools/dev/audit_stage_rows.py)
+net/minecraft/core/RegistryAccess$Writable	org/kylebeep/legacyconnector/v1_18_2/world/WritableAccess1182	hand
+net/minecraft/data/worldgen/biome/Biomes	org/kylebeep/legacyconnector/v1_16_5/world/DataBiomes1165	hand
+net/minecraft/client/resources/AssetIndex	org/kylebeep/legacyconnector/v1_16_5/client/AssetIndex1165	hand
+# BackUpIfTooClose was a Behavior subclass until 1.19.3 made it a factory: a mod's subclass extends the old behaviour (BackUpIfTooClose1165)
+net/minecraft/world/entity/ai/behavior/BackUpIfTooClose	org/kylebeep/legacyconnector/v1_16_5/migrate/BackUpIfTooClose1165	hand
+net/minecraft/world/entity/ai/behavior/RunIf	org/kylebeep/legacyconnector/v1_19_2/migrate/RunIf1192	hand
+
+# an entry of the player info packet (1.19.3: the record ClientboundPlayerInfoUpdatePacket.Entry with other parts)
+net/minecraft/network/protocol/game/ClientboundPlayerInfoPacket	org/kylebeep/legacyconnector/v1_19_2/migrate/PlayerInfoPacket1192	hand
+net/minecraft/network/protocol/game/ClientboundPlayerInfoPacket$Action	org/kylebeep/legacyconnector/v1_19_2/migrate/PlayerInfoPacket1192$Action	hand
+net/minecraft/network/protocol/game/ClientboundPlayerInfoPacket$PlayerUpdate	org/kylebeep/legacyconnector/v1_19_2/migrate/PlayerUpdate1192	hand
+# a type for fields and lambdas that hold the packet; the constructors make the sound packet of today
+net/minecraft/network/protocol/game/ClientboundCustomSoundPacket	org/kylebeep/legacyconnector/v1_19_2/migrate/CustomSoundPacket1192	hand

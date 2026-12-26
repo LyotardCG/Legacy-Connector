@@ -42,8 +42,14 @@ public enum EnumConnectionState {
         return PLAY;
     }
 
-    /** A stable number for the modern packet type a legacy one is sent as (the hash code of its type id), or null when it has none. */
+    /**
+     * The id legacy code registered the packet under; for the others a stable number for the modern packet type a legacy one is sent as (the
+     * hash code of its type id), or null when it has none.
+     */
     public Integer getPacketId(EnumPacketDirection direction, Packet<?> packet) {
+        var map = packet == null ? null : directionMaps.get(direction);
+        Integer registered = map == null ? null : map.inverse().get(packet.getClass());
+        if (registered != null) return registered;
         var modern = packet == null ? null : packet.mcc$modern();
         if (modern == null) return null;
         return modern.getClass().getName().hashCode();

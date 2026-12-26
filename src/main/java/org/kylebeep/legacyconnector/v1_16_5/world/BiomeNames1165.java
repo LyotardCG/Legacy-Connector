@@ -18,7 +18,7 @@ public final class BiomeNames1165 {
     /** {@code registry.getOptional(id)}. */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static Optional getOptional(Registry registry, ResourceLocation id) {
-        Optional found = registry.getOptional(id);
+        Optional found = org.kylebeep.legacyconnector.v1_20_1.migrate.EffectParticles1201.registryGetOptional(registry, id);
         if (found.isPresent()) return found;
         ResourceLocation current = current(registry, id);
         return current == null ? found : registry.getOptional(current);
@@ -26,7 +26,7 @@ public final class BiomeNames1165 {
 
     /** {@code registry.get(id)}. */
     public static Object get(Registry<?> registry, ResourceLocation id) {
-        Object found = registry.get(id);
+        Object found = org.kylebeep.legacyconnector.v1_20_1.migrate.HolderCompat.registryGet(registry, id);
         if (found != null) return found;
         ResourceLocation current = current(registry, id);
         return current == null ? null : registry.get(current);
@@ -34,14 +34,44 @@ public final class BiomeNames1165 {
 
     /** {@code registry.containsKey(id)}. */
     public static boolean containsKey(Registry<?> registry, ResourceLocation id) {
-        if (registry.containsKey(id)) return true;
+        if (org.kylebeep.legacyconnector.v1_20_1.migrate.HolderCompat.registryContainsKey(registry, id)) return true;
         ResourceLocation current = current(registry, id);
         return current != null && registry.containsKey(current);
     }
 
+    /** The text of an id a mod just asked a biome for (loader {@code OldBiomeNames1171Pass}): the name the biome had in 1.16 and 1.17; null for a biome without a name. */
+    public static String oldString(ResourceLocation id) {
+        return id == null ? null : VanillaBiomeIds.old(id.toString(), false);
+    }
+
+    /** {@link #oldString} for {@code id.getPath()}. */
+    public static String oldPath(ResourceLocation id) {
+        return path(id, false);
+    }
+
+    /** {@link #oldString} as 1.14 and 1.15 had it (the Nether's biome was {@code minecraft:nether}). */
+    public static String oldString1152(ResourceLocation id) {
+        return id == null ? null : VanillaBiomeIds.old(id.toString(), true);
+    }
+
+    /** {@link #oldPath} as 1.14 and 1.15 had it. */
+    public static String oldPath1152(ResourceLocation id) {
+        return path(id, true);
+    }
+
+    private static String path(ResourceLocation id, boolean nether) {
+        String old = VanillaBiomeIds.old(id.toString(), nether);
+        return old.substring(old.indexOf(':') + 1);
+    }
+
     /** The 1.21.1 name of a renamed vanilla biome name looked up in a biome registry, else null. */
     static ResourceLocation current(Registry<?> registry, ResourceLocation id) {
-        if (id == null || !"minecraft".equals(id.getNamespace()) || !Registries.BIOME.equals(registry.key())) return null;
+        return Registries.BIOME.equals(registry.key()) ? currentName(id) : null;
+    }
+
+    /** The 1.21.1 name of a renamed vanilla biome name, else null. */
+    static ResourceLocation currentName(ResourceLocation id) {
+        if (id == null || !"minecraft".equals(id.getNamespace())) return null;
         String name = id.toString();
         String current = VanillaBiomeIds.current(name);
         return current == null || current.equals(name) ? null : ResourceLocation.parse(current);

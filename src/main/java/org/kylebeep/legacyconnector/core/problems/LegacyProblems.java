@@ -336,9 +336,17 @@ public final class LegacyProblems {
             String text = Files.readString(report, StandardCharsets.UTF_8);
             text = stripSection(text);
             text = stripLedgerSection(text);
+            text = strip(text, LAG_SECTION);
             StringBuilder sb = new StringBuilder(text);
             if (!text.endsWith("\n")) sb.append('\n');
             sb.append('\n');
+            // what a server that fell behind was busy with (core.ServerLagLog), before the two sections the tools read
+            List<String> lag = org.kylebeep.legacyconnector.core.ServerLagLog.reportLines();
+            if (!lag.isEmpty()) {
+                sb.append(LAG_SECTION).append(NL);
+                for (String line : lag) sb.append("  ").append(line).append(NL);
+                sb.append(NL);
+            }
             // the runtime diagnostics ledgers (the full list with stacks is logs/legacyconnector-degraded.txt); before the problems section,
             // which stays last in the file (tools/compat/from_client.py reads it to the end)
             org.kylebeep.legacyconnector.core.degraded.Degraded.flushForReport();
@@ -363,17 +371,21 @@ public final class LegacyProblems {
 
     static final String LEDGER_SECTION = "Runtime diagnostics ledgers (swallowed failures, stub and miss census, world generation, render audit; per mod, with the first stack)";
 
+    static final String LAG_SECTION = "Slow server (samples of the server thread while it was behind, and what the levels held)";
+
     /** The report text without an earlier ledgers section (it runs to the end, as the problems section is stripped first). */
     static String stripLedgerSection(String text) {
-        int i = text.startsWith(LEDGER_SECTION) ? 0 : text.indexOf(NL + LEDGER_SECTION);
-        if (i < 0) return text;
-        String head = text.substring(0, i).stripTrailing();
-        return head.isEmpty() ? "" : head + NL;
+        return strip(text, LEDGER_SECTION);
     }
 
     /** The report text without an earlier problems section (it starts at a line beginning with the marker and runs to the end). */
     static String stripSection(String text) {
-        int i = text.startsWith(SECTION) ? 0 : text.indexOf(NL + SECTION);
+        return strip(text, SECTION);
+    }
+
+    /** The text before the line that starts with {@code marker}; all of it when there is none. */
+    static String strip(String text, String marker) {
+        int i = text.startsWith(marker) ? 0 : text.indexOf(NL + marker);
         if (i < 0) return text;
         String head = text.substring(0, i).stripTrailing();
         return head.isEmpty() ? "" : head + NL;

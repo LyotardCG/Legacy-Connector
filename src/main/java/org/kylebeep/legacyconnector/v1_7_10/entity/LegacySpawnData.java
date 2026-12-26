@@ -53,7 +53,7 @@ final class LegacySpawnData {
 
     private static net.minecraft.world.entity.Entity ownerOf(Entity legacy) {
         Entity o = null;
-        if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow a) o = a.shootingEntity;
+        if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow a) o = legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow.mcc$get$shootingEntity(a);
         else if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityFireball f) o = f.shootingEntity;
         else if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityThrowable t) o = t.getThrower();
         else if (legacy instanceof legacyconnector.v1_7_10.cpw.mods.fml.common.registry.IThrowableEntity t) o = t.getThrower(); // FML's spawn message named it too
@@ -65,7 +65,7 @@ final class LegacySpawnData {
         net.minecraft.world.entity.Entity modern = level.getEntity(id);
         if (modern == null) return;
         Entity owner = org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(modern);
-        if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow a) a.shootingEntity = owner;
+        if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow a) legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityArrow.mcc$set$shootingEntity(a, owner);
         else if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityFireball f) {
             if (owner instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase l) f.shootingEntity = l;
         } else if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.projectile.EntityThrowable t) {
@@ -115,17 +115,10 @@ final class LegacySpawnData {
     // 1.6.4 and older (Forge 6 to 9) took Guava's ByteArrayDataOutput/Input in the two methods; the shim interface takes a ByteBuf, so such a mod's
     // class does not implement it (calling it is an AbstractMethodError). The old form is found on the class and called with Guava streams.
 
-    private static java.lang.reflect.Method guavaMethod(Class<?> type, String name, Class<?> arg) {
+    private static java.lang.invoke.MethodHandle guavaMethod(Class<?> type, String name, Class<?> arg) {
         for (Class<?> k = type; k != null && k != Object.class; k = k.getSuperclass()) {
-            try {
-                var m = k.getDeclaredMethod(name, arg);
-                m.setAccessible(true);
-                return m;
-            } catch (NoSuchMethodException ignored) {
-                // keep looking up the hierarchy
-            } catch (LinkageError e) {
-                return null;
-            }
+            var m = org.kylebeep.legacyconnector.util.OwnMethods.own(k, name, arg);
+            if (m != null) return m;
         }
         return null;
     }
@@ -134,11 +127,7 @@ final class LegacySpawnData {
         var m = guavaMethod(legacy.getClass(), "writeSpawnData", com.google.common.io.ByteArrayDataOutput.class);
         if (m == null) return false;
         com.google.common.io.ByteArrayDataOutput out = com.google.common.io.ByteStreams.newDataOutput();
-        try {
-            m.invoke(legacy, out);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(e.getCause() != null ? e.getCause() : e);
-        }
+        org.kylebeep.legacyconnector.util.OwnMethods.invoke(m, legacy, out);
         payload.writeBytes(out.toByteArray());
         return true;
     }
@@ -148,11 +137,7 @@ final class LegacySpawnData {
         if (m == null) return false;
         byte[] bytes = new byte[payload.readableBytes()];
         payload.readBytes(bytes);
-        try {
-            m.invoke(legacy, com.google.common.io.ByteStreams.newDataInput(bytes));
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(e.getCause() != null ? e.getCause() : e);
-        }
+        org.kylebeep.legacyconnector.util.OwnMethods.invoke(m, legacy, com.google.common.io.ByteStreams.newDataInput(bytes));
         return true;
     }
 }

@@ -75,4 +75,23 @@ class RecipeListWriteThrough1112Test {
         list.remove(list.size() - 1);
         assertNull(CraftingManager.REGISTRY.getObject(new ResourceLocation("lcwt", "first")));
     }
+
+    /** A mod that keeps the index of a recipe finds it there again after another recipe was replaced, as in the old game's list. */
+    @Test
+    void aReplacedRecipeKeepsThePlacesOfTheOthers() {
+        Dummy a = new Dummy(), b = new Dummy(), c = new Dummy(), other = new Dummy();
+        List<IRecipe> list = Redirects1112.getRecipeList(null);
+        int at = list.size();
+        for (Dummy d : List.of(a, b, c)) {
+            d.setRegistryName(new ResourceLocation("lcwt", "place_" + list.size())); // a mod's name, as in its own registration
+            list.add(d);
+        }
+        list.set(at, other);
+        list.set(at + 1, b); // the same recipe again
+        List<IRecipe> next = Redirects1112.getRecipeList(null);
+        assertSame(other, next.get(at));
+        assertSame(b, next.get(at + 1));
+        assertSame(c, next.get(at + 2));
+        for (int i = 0; i < 3; i++) next.remove(at);
+    }
 }

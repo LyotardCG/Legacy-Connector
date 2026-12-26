@@ -2,6 +2,8 @@ package legacyconnector.v1_12_2.net.minecraft.client.renderer;
 
 import legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.color.BlockColors;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureMap;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.VertexFormat;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.VertexFormatElement;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
@@ -16,8 +18,57 @@ import org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122;
 public class BlockFluidRenderer {
     private final BlockColors blockColors;
 
+    /** Phantom: the still and the flowing lava sprite (redirected to {@link #mcc$get$atlasSpritesLava}); likewise the two below. */
+    @Deprecated
+    public TextureAtlasSprite[] atlasSpritesLava;
+    @Deprecated
+    public TextureAtlasSprite[] atlasSpritesWater;
+    @Deprecated
+    public TextureAtlasSprite atlasSpriteWaterOverlay;
+    private TextureAtlasSprite[] mcc$lava;
+    private TextureAtlasSprite[] mcc$water;
+    private TextureAtlasSprite mcc$overlay;
+
     public BlockFluidRenderer(BlockColors blockColorsIn) {
         this.blockColors = blockColorsIn;
+    }
+
+    /**
+     * Takes the fluids' sprites from the atlas. 1.12.2 did so when it was made and after every reload; here the renderer may be made before there is an
+     * atlas, so the first read of a sprite does it, and a sprite object follows the atlas by itself from then on.
+     */
+    protected void initAtlasSprites() {
+        TextureMap atlas = TextureMap.mcc$blocks();
+        mcc$lava = new TextureAtlasSprite[] {atlas.getAtlasSprite("minecraft:blocks/lava_still"), atlas.getAtlasSprite("minecraft:blocks/lava_flow")};
+        mcc$water = new TextureAtlasSprite[] {atlas.getAtlasSprite("minecraft:blocks/water_still"), atlas.getAtlasSprite("minecraft:blocks/water_flow")};
+        mcc$overlay = atlas.getAtlasSprite("minecraft:blocks/water_overlay");
+    }
+
+    public static TextureAtlasSprite[] mcc$get$atlasSpritesLava(BlockFluidRenderer r) {
+        if (r.mcc$lava == null) r.initAtlasSprites();
+        return r.mcc$lava;
+    }
+
+    public static void mcc$set$atlasSpritesLava(BlockFluidRenderer r, TextureAtlasSprite[] value) {
+        r.mcc$lava = value;
+    }
+
+    public static TextureAtlasSprite[] mcc$get$atlasSpritesWater(BlockFluidRenderer r) {
+        if (r.mcc$water == null) r.initAtlasSprites();
+        return r.mcc$water;
+    }
+
+    public static void mcc$set$atlasSpritesWater(BlockFluidRenderer r, TextureAtlasSprite[] value) {
+        r.mcc$water = value;
+    }
+
+    public static TextureAtlasSprite mcc$get$atlasSpriteWaterOverlay(BlockFluidRenderer r) {
+        if (r.mcc$overlay == null) r.initAtlasSprites();
+        return r.mcc$overlay;
+    }
+
+    public static void mcc$set$atlasSpriteWaterOverlay(BlockFluidRenderer r, TextureAtlasSprite value) {
+        r.mcc$overlay = value;
     }
 
     /** Meshes the fluid of the state at {@code pos}; false when the state holds no fluid or nothing was written. */

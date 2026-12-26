@@ -1,5 +1,6 @@
 package org.kylebeep.legacyconnector.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.Camera;
@@ -12,8 +13,6 @@ import org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesModern1122;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Constant;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
 
 /**
  * Coremod hook sites (generic, {@code CoremodSitesModern1122.Client.VIEW_DISTANCE}, {@code CAMERA_CLIP}): 1.12.2 coremods answer the third person camera
@@ -26,7 +25,7 @@ public abstract class CameraHookModern1122Mixin {
     @Shadow private Entity entity;
     @Shadow private float partialTickTime;
 
-    @ModifyConstant(method = "setup", constant = @Constant(floatValue = 4.0F), require = 0)
+    @ModifyExpressionValue(method = "setup", at = @At(value = "CONSTANT", args = "floatValue=4.0"), require = 0)
     private float legacyconnector$coremodModernViewDistance(float value) {
         return CoremodSitesModern1122.Client.VIEW_DISTANCE.listed() ? CoremodSitesModern1122.Client.viewDistance(entity, partialTickTime, value) : value;
     }

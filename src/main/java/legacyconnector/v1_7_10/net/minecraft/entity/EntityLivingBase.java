@@ -61,8 +61,36 @@ public abstract class EntityLivingBase extends Entity {
      */
     public int newPosRotationIncrements;
     public double newPosX, newPosY, newPosZ, newRotationYaw, newRotationPitch;
+    /** Phantom field: the modern idle time, which a player nearby and damage set back to 0 and the despawn rules read. */
+    @Deprecated
     protected int entityAge;
+    private int mcc$idle;
+
+    public static int mcc$get$entityAge(EntityLivingBase e) {
+        return e.mcc$entity != null ? e.mcc$living().getNoActionTime() : e.mcc$idle;
+    }
+
+    public static void mcc$set$entityAge(EntityLivingBase e, int v) {
+        if (e.mcc$entity != null) e.mcc$living().setNoActionTime(v);
+        else e.mcc$idle = v;
+    }
+
     protected float randomYawVelocity;
+    /** Phantom field: {@link #mcc$get$jumpTicks} (the modern jump cooldown; mods also reach it by field position). */
+    @Deprecated
+    protected int jumpTicks;
+    private int mcc$local_jumpTicks;
+
+    /** jumpTicks: the modern jump cooldown ({@code noJumpDelay}). */
+    public static int mcc$get$jumpTicks(EntityLivingBase e) {
+        return e.mcc$entity != null ? org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.noJumpDelay(e.mcc$living()) : e.mcc$local_jumpTicks;
+    }
+
+    public static void mcc$set$jumpTicks(EntityLivingBase e, int v) {
+        if (e.mcc$entity != null) org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.setNoJumpDelay(e.mcc$living(), v);
+        else e.mcc$local_jumpTicks = v;
+    }
+
     /** Phantom field: accesses are redirected to {@code mcc$get$moveForward} (the modern forward input). */
     @Deprecated
     public float moveForward;
@@ -184,8 +212,24 @@ public abstract class EntityLivingBase extends Entity {
         super(world);
         applyEntityAttributes();
         mcc$applyLegacyMaxHealth();
-        // Not the overridable setHealth: mods mirror health into watcher ids they only add later in their constructor.
-        if (mcc$entity instanceof LivingEntity l) l.setHealth(l.getMaxHealth());
+        // a view of an entity that exists already (a class swap) leaves its health alone
+        if (mcc$entity instanceof LivingEntity && !mcc$existingNativeView()) mcc$startHealth();
+    }
+
+    private static final java.util.Set<String> mcc$startHealthFailed = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * The original constructor's {@code setHealth(getMaxHealth())}: the mob's own override runs in it. One that fails there (it would have ended the
+     * original game) does not keep the mob from being made.
+     */
+    private void mcc$startHealth() {
+        try {
+            setHealth(getMaxHealth());
+        } catch (RuntimeException | LinkageError e) {
+            if (mcc$startHealthFailed.add(getClass().getName()))
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Entities").warn("setHealth of {} failed in its constructor (reported once)", getClass().getName(), e);
+            if (mcc$entity instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyLivingHost h) h.mcc$superSetHealth(getMaxHealth());
+        }
     }
 
     protected EntityLivingBase(LivingEntity modern) {
@@ -294,6 +338,45 @@ public abstract class EntityLivingBase extends Entity {
         if (e.mcc$entity != null) e.mcc$living().hurtTime = v;
     }
 
+    /** Phantom field: how long the red flash of the last hit lasts. */
+    @Deprecated
+    public int maxHurtTime;
+
+    public static int mcc$get$maxHurtTime(EntityLivingBase e) {
+        return e.mcc$entity == null ? 0 : e.mcc$living().hurtDuration;
+    }
+
+    public static void mcc$set$maxHurtTime(EntityLivingBase e, int v) {
+        if (e.mcc$entity != null) e.mcc$living().hurtDuration = v;
+    }
+
+    /** Phantom field: ticks after a full hit in which only stronger ones count (20); one hurt test of the game serves both shims. */
+    @Deprecated
+    public int maxHurtResistantTime;
+    private int mcc$hurtWindow = 20;
+
+    public static int mcc$get$maxHurtResistantTime(EntityLivingBase e) {
+        return e.mcc$entity == null ? e.mcc$hurtWindow : legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase.mcc$hurtWindow(e.mcc$living(), e.mcc$hurtWindow);
+    }
+
+    public static void mcc$set$maxHurtResistantTime(EntityLivingBase e, int v) {
+        e.mcc$hurtWindow = v;
+        if (e.mcc$entity != null) legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase.mcc$setHurtWindow(e.mcc$living(), v);
+    }
+
+    /** Phantom field: the player whose hit makes the entity drop experience. */
+    @Deprecated
+    public legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer attackingPlayer;
+
+    public static legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer mcc$get$attackingPlayer(EntityLivingBase e) {
+        var by = e.mcc$entity == null ? null : e.mcc$living().lastHurtByPlayer;
+        return by != null && org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(by) instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer p ? p : null;
+    }
+
+    public static void mcc$set$attackingPlayer(EntityLivingBase e, legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer v) {
+        if (e.mcc$entity != null) e.mcc$living().lastHurtByPlayer = v != null && v.mcc$entity instanceof net.minecraft.world.entity.player.Player p ? p : null;
+    }
+
     public static int mcc$get$deathTime(EntityLivingBase e) {
         return e.mcc$entity == null ? 0 : e.mcc$living().deathTime;
     }
@@ -307,6 +390,44 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     public static void mcc$set$prevHealth(EntityLivingBase e, float v) {
+    }
+
+    /** Phantom field: whether the death was handled already (the modern entity's own flag). */
+    @Deprecated
+    protected boolean dead;
+
+    public static boolean mcc$get$dead(EntityLivingBase e) {
+        return e.mcc$entity instanceof LivingEntity l && org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.dead(l);
+    }
+
+    public static void mcc$set$dead(EntityLivingBase e, boolean v) {
+        if (e.mcc$entity instanceof LivingEntity l) org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.setDead(l, v);
+    }
+
+    /** Phantom field: the score a player gets for the kill, the modern {@code deathScore} (the modern death awards it). */
+    @Deprecated
+    protected int scoreValue;
+
+    public static int mcc$get$scoreValue(EntityLivingBase e) {
+        return e.mcc$entity instanceof LivingEntity l ? org.kylebeep.legacyconnector.v1_7_10.entity.ModernAccess.deathScore(l) : 0;
+    }
+
+    public static void mcc$set$scoreValue(EntityLivingBase e, int v) {
+        if (e.mcc$entity instanceof LivingEntity l) org.kylebeep.legacyconnector.v1_7_10.entity.ModernAccess.setDeathScore(l, v);
+    }
+
+    /** Phantom field: the side the last hit came from, which the hurt camera tilts by (the modern game keeps it for players only). */
+    @Deprecated
+    public float attackedAtYaw;
+    private float mcc$local_attackedAtYaw;
+
+    public static float mcc$get$attackedAtYaw(EntityLivingBase e) {
+        return e.mcc$entity instanceof net.minecraft.world.entity.player.Player p ? p.getHurtDir() : e.mcc$local_attackedAtYaw;
+    }
+
+    public static void mcc$set$attackedAtYaw(EntityLivingBase e, float v) {
+        if (e.mcc$entity instanceof net.minecraft.world.entity.player.Player p) p.hurtDir = v;
+        else e.mcc$local_attackedAtYaw = v;
     }
 
     /** Phantom field: the damage of the last hit, the modern entity's {@code lastHurt} (the hit cooldown compares the next hit against it). */
@@ -342,7 +463,8 @@ public abstract class EntityLivingBase extends Entity {
 
 
     public void setHealth(float health) {
-        if (mcc$entity != null) mcc$living().setHealth(health);
+        if (mcc$entity instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyLivingHost h) h.mcc$superSetHealth(health);
+        else if (mcc$entity != null) mcc$living().setHealth(health);
     }
 
     /**
@@ -370,7 +492,8 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     public void heal(float amount) {
-        if (mcc$entity != null) mcc$living().heal(amount);
+        if (mcc$entity instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyLivingHost h) h.mcc$superHeal(amount);
+        else if (mcc$entity != null) mcc$living().heal(amount);
     }
 
     public float getAbsorptionAmount() {
@@ -390,7 +513,7 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     public int getAge() {
-        return mcc$entity == null ? 0 : mcc$living().getNoActionTime();
+        return mcc$get$entityAge(this);
     }
 
     public boolean isEntityUndead() {
@@ -460,6 +583,11 @@ public abstract class EntityLivingBase extends Entity {
 
     public void setCurrentItemOrArmor(int slot, ItemStack stack) {
         if (mcc$entity != null) mcc$living().setItemSlot(mcc$slot(slot), ItemStack.mcc$toModern(stack));
+    }
+
+    /** A loaded stack: into the slot itself, as the original's reader did, past a mod's {@link #setCurrentItemOrArmor}. */
+    final void mcc$putLoaded(int slot, ItemStack stack) {
+        if (mcc$living() != null) org.kylebeep.legacyconnector.core.SavedLiving.put(mcc$living(), mcc$slot(slot), ItemStack.mcc$toModern(stack));
     }
 
     public ItemStack[] getLastActiveItems() {
@@ -623,7 +751,7 @@ public abstract class EntityLivingBase extends Entity {
      * turret looks for targets here) overrides it, and {@link #mcc$serverAiStep} is what the host calls.
      */
     protected void updateEntityActionState() {
-        mcc$forwardActionState();
+        if (!mcc$forwardActionState() && mcc$hosted()) mcc$set$entityAge(this, mcc$get$entityAge(this) + 1);
     }
 
     /**
@@ -763,7 +891,7 @@ public abstract class EntityLivingBase extends Entity {
         }
     }
 
-    /** {@link #jump} for the class swap's dispatch ({@code PlayerSwaps1710}), which sits outside this package. */
+    /** {@link #jump} for the class swap's dispatch ({@code PlayerSwaps1710}) and the hosts, which sit outside this package. */
     public static void mcc$swapJump(EntityLivingBase entity) {
         entity.jump();
     }
@@ -792,8 +920,93 @@ public abstract class EntityLivingBase extends Entity {
 
     // ------------------------------------------------------------------ combat
 
+    /** 1.7.10's own keys, for a mod's own tag; in the layer's save the modern entity wrote its keys, which are read back by it. */
+    @Override
+    public void writeEntityToNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        if (!mcc$ownTag(tag)) mcc$oldKeys(tag);
+    }
+
+    @Override
+    void mcc$addOldKeys(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        var old = new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound();
+        mcc$oldKeys(old);
+        org.kylebeep.legacyconnector.core.OldKeys.add(tag.mcc$modern(), old.mcc$modern(), mcc$effectPlaces());
+    }
+
+    /** Where the effects that have a number here are among all of the entity's, null when every one has. */
+    private int[] mcc$effectPlaces() {
+        if (mcc$living() == null) return null;
+        var places = new java.util.ArrayList<Integer>();
+        int at = 0;
+        for (var modern : mcc$living().getActiveEffects()) {
+            if (org.kylebeep.legacyconnector.v1_7_10.bridge.PotionBridge.idOf(modern.getEffect()) >= 0) places.add(at);
+            at++;
+        }
+        return places.size() == at ? null : places.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    void mcc$oldKeys(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        tag.setFloat("HealF", getHealth());
+        tag.setShort("Health", (short) ((int) Math.ceil(getHealth())));
+        tag.setShort("HurtTime", (short) mcc$get$hurtTime(this));
+        tag.setShort("DeathTime", (short) mcc$get$deathTime(this));
+        tag.setShort("AttackTime", (short) attackTime);
+        tag.setFloat("AbsorptionAmount", getAbsorptionAmount());
+        // the original took the equipment's modifiers off for this and put them back; here they are applied unsaved and left out
+        tag.setTag("Attributes", SharedMonsterAttributes.writeBaseAttributeMapToNBT(getAttributeMap()));
+        var effects = getActivePotionEffects();
+        if (effects.isEmpty()) return;
+        var list = new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagList();
+        for (var effect : effects) list.appendTag(effect.writeCustomPotionEffectToNBT(new legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound()));
+        tag.setTag("ActiveEffects", list);
+    }
+
+    @Override
+    public void readEntityFromNBT(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        var living = mcc$entity instanceof LivingEntity l ? l : null;
+        if (mcc$ownTag(tag)) {
+            // the host has read its own keys; these are 1.7.10's
+            mcc$readOldAttributes(tag);
+            mcc$readOldEffects(tag, living);
+            if (tag.hasKey("HealF", 99)) setHealth(tag.getFloat("HealF"));
+            if (tag.hasKey("AttackTime", 99)) attackTime = tag.getShort("AttackTime");
+            return;
+        }
+        tag = mcc$present(tag);
+        setAbsorptionAmount(tag.getFloat("AbsorptionAmount"));
+        mcc$readOldAttributes(tag);
+        if (living != null) org.kylebeep.legacyconnector.core.SavedLiving.present(living, tag.mcc$modern());
+        mcc$readOldEffects(tag, living);
+        if (tag.hasKey("HealF", 99)) setHealth(tag.getFloat("HealF"));
+        else if (!tag.hasKey("Health")) setHealth(getMaxHealth());
+        else if (tag.hasKey("Health", 5)) setHealth(tag.getFloat("Health"));
+        else if (tag.hasKey("Health", 2)) setHealth(tag.getShort("Health"));
+        mcc$set$hurtTime(this, tag.getShort("HurtTime"));
+        mcc$set$deathTime(this, tag.getShort("DeathTime"));
+        attackTime = tag.getShort("AttackTime");
+    }
+
+    private void mcc$readOldAttributes(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
+        var world = mcc$entity == null ? mcc$get$worldObj(this) : null;
+        boolean server = mcc$entity != null ? !mcc$entity.level().isClientSide() : world != null && !world.isRemote;
+        if (tag.hasKey("Attributes", 9) && server) SharedMonsterAttributes.func_151475_a(getAttributeMap(), tag.getTagList("Attributes", 10));
+    }
+
+    private static void mcc$readOldEffects(legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag, LivingEntity living) {
+        if (living != null && tag.hasKey("ActiveEffects", 9)) {
+            var list = tag.getTagList("ActiveEffects", 10);
+            for (int i = 0; i < list.tagCount(); i++) {
+                var effect = legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect.readCustomPotionEffectFromNBT(list.getCompoundTagAt(i));
+                if (effect != null) org.kylebeep.legacyconnector.core.SavedLiving.effect(living, effect.mcc$modern());
+            }
+        }
+    }
+
     public void setRevengeTarget(EntityLivingBase target) {
-        if (mcc$entity instanceof LivingEntity l) l.setLastHurtByMob(target == null ? null : target.mcc$living());
+        var attacker = target == null ? null : target.mcc$living();
+        // the host would ask this entity's own method once more
+        if (mcc$entity instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyLivingHost host) host.mcc$superLastHurtByMob(attacker);
+        else if (mcc$entity instanceof LivingEntity l) l.setLastHurtByMob(attacker);
     }
 
     public int getRevengeTimer() {
@@ -864,11 +1077,17 @@ public abstract class EntityLivingBase extends Entity {
         return true;
     }
 
+    /** The roll that decided on the rare drop, which {@code LivingDropsEvent.specialDropValue} tells mods. */
+    public int mcc$specialDrop;
+
     public final void mcc$dropLoot(boolean recentlyHit, int looting) {
+        mcc$specialDrop = 0;
         if (!func_146066_aG()) return;
         dropFewItems(recentlyHit, looting);
         dropEquipment(recentlyHit, looting);
-        if (recentlyHit && getRNG().nextFloat() < 0.025F + looting * 0.01F) dropRareDrop(looting);
+        if (!recentlyHit) return;
+        mcc$specialDrop = getRNG().nextInt(200) - looting;
+        if (mcc$specialDrop < 5) dropRareDrop(mcc$specialDrop <= 0 ? 1 : 0);
     }
 
     protected String getHurtSound() {
@@ -917,8 +1136,10 @@ public abstract class EntityLivingBase extends Entity {
         return stack.getIconIndex();
     }
 
+    /** Who gets the credit for killing this entity: the player who hit it last, else its last attacker (the modern kill credit). */
     public EntityLivingBase func_94060_bK() {
-        return null;
+        var killer = mcc$entity instanceof LivingEntity l ? l.getKillCredit() : null;
+        return killer != null && org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(killer) instanceof EntityLivingBase e ? e : null;
     }
 
     /** A dead mob cannot move or act. */
@@ -931,6 +1152,7 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     protected void updateArmSwingProgress() {
+        if (mcc$host() instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyLivingHost h) h.mcc$superSwing();
     }
 
     // ------------------------------------------------------------------ collisions, pickups, teams
@@ -1085,6 +1307,14 @@ public abstract class EntityLivingBase extends Entity {
     protected void onChangedPotionEffect(legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect effect, boolean reapply) {
     }
 
+    public final void mcc$onNewPotionEffect(legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect effect) {
+        onNewPotionEffect(effect);
+    }
+
+    public final void mcc$onChangedPotionEffect(legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect effect, boolean reapply) {
+        onChangedPotionEffect(effect, reapply);
+    }
+
     /** The per-tick effect update: the host ticks the effects itself. */
     protected void updatePotionEffects() {
     }
@@ -1105,6 +1335,11 @@ public abstract class EntityLivingBase extends Entity {
     /** The client's side of an effect ending: removes the effect with that id from this view. */
     public void removePotionEffectClient(int potionId) {
         removePotionEffect(potionId);
+    }
+
+    /** For the hosts (HostForwards1710): the mod's {@code collideWithNearbyEntities}. */
+    public final void mcc$collideWithNearbyEntities() {
+        collideWithNearbyEntities();
     }
 
     /** Pushes the entities this one overlaps (a 0.2 block margin sideways), as 1.7.10 did every living update. */

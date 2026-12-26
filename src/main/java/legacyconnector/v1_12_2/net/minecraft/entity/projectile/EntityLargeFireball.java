@@ -45,4 +45,27 @@ public class EntityLargeFireball extends EntityFireball {
                 : net.minecraft.world.level.Level.ExplosionInteraction.NONE);
         setDead();
     }
+
+    private net.minecraft.world.entity.projectile.LargeFireball mcc$ball() {
+        return !mcc$hosted() && mcc$entity instanceof net.minecraft.world.entity.projectile.LargeFireball b ? b : null;
+    }
+
+    @Override
+    protected void writeEntityToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        super.writeEntityToNBT(tag);
+        if (mcc$ball() != null && mcc$ownTag(tag)) return;
+        if (mcc$ball() != null) {
+            mcc$writeKept(tag, "ExplosionPower");
+            tag.setInteger("ExplosionPower", tag.getInteger("ExplosionPower")); // the game saves a byte now, an int then
+        } else tag.setInteger("ExplosionPower", explosionPower);
+    }
+
+    @Override
+    protected void readEntityFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        super.readEntityFromNBT(tag);
+        if (mcc$ball() != null && mcc$ownTag(tag)) return;
+        if (!tag.hasKey("ExplosionPower", 99)) return;
+        explosionPower = tag.getInteger("ExplosionPower");
+        if (mcc$ball() != null) mcc$readKept(tag, "ExplosionPower");
+    }
 }

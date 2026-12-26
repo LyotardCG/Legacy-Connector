@@ -245,7 +245,6 @@ net/minecraft/client/gui/components/DebugScreenOverlay	STATS_ICON_LOCATION	Lnet/
 net/minecraft/client/gui/components/DebugScreenOverlay	GUI_ICONS_LOCATION	Lnet/minecraft/resources/ResourceLocation;	-	none	org/kylebeep/legacyconnector/v1_19_2/migrate/Gui1192.guiIconsLocation
 net/minecraft/client/gui/components/PlayerTabOverlay	BACKGROUND_LOCATION	Lnet/minecraft/resources/ResourceLocation;	-	none	org/kylebeep/legacyconnector/v1_19_2/migrate/Gui1192.backgroundLocation
 net/minecraft/client/gui/components/PlayerTabOverlay	STATS_ICON_LOCATION	Lnet/minecraft/resources/ResourceLocation;	-	none	org/kylebeep/legacyconnector/v1_19_2/migrate/Gui1192.statsIconLocation
-net/minecraft/client/gui/components/PlayerTabOverlay	GUI_ICONS_LOCATION	Lnet/minecraft/resources/ResourceLocation;	-	none	org/kylebeep/legacyconnector/v1_19_2/migrate/Gui1192.guiIconsLocation
 net/minecraft/client/gui/components/SubtitleOverlay	BACKGROUND_LOCATION	Lnet/minecraft/resources/ResourceLocation;	-	none	org/kylebeep/legacyconnector/v1_19_2/migrate/Gui1192.backgroundLocation
 net/minecraft/client/gui/components/SubtitleOverlay	STATS_ICON_LOCATION	Lnet/minecraft/resources/ResourceLocation;	-	none	org/kylebeep/legacyconnector/v1_19_2/migrate/Gui1192.statsIconLocation
 net/minecraft/client/gui/components/SubtitleOverlay	GUI_ICONS_LOCATION	Lnet/minecraft/resources/ResourceLocation;	-	none	org/kylebeep/legacyconnector/v1_19_2/migrate/Gui1192.guiIconsLocation
@@ -870,21 +869,6 @@ net/minecraft/sounds/SoundEvents	ARMOR_EQUIP_WOLF	Lnet/minecraft/sounds/SoundEve
 net/minecraft/sounds/SoundEvents	BREEZE_WIND_CHARGE_BURST	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
 net/minecraft/sounds/SoundEvents	MUSIC_CREATIVE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
 net/minecraft/sounds/SoundEvents	MUSIC_CREDITS	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_5	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_13	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_BLOCKS	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_CAT	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_CHIRP	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_FAR	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_MALL	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_MELLOHI	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_PIGSTEP	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_STAL	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_STRAD	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_WAIT	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_WARD	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_OTHERSIDE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
-net/minecraft/sounds/SoundEvents	MUSIC_DISC_RELIC	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
 net/minecraft/sounds/SoundEvents	MUSIC_DISC_CREATOR	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
 net/minecraft/sounds/SoundEvents	MUSIC_DISC_CREATOR_MUSIC_BOX	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
 net/minecraft/sounds/SoundEvents	MUSIC_DISC_PRECIPICE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
@@ -993,3 +977,28 @@ net/minecraft/world/level/chunk/status/ChunkStatus	LIQUID_CARVERS	Lnet/minecraft
 net/minecraft/client/gui/screens/TitleScreen	ACCESSIBILITY_TEXTURE	Lnet/minecraft/resources/ResourceLocation;	-	none	org/kylebeep/legacyconnector/v1_20_1/migrate/Round15ClientCompat.accessibilityTexture
 # SoundEvents.GOAT_HORN_SOUND_VARIANTS (to 1.19.2): a list of sound events then, of holders since 1.19.3; read as the sound events
 net/minecraft/sounds/SoundEvents	GOAT_HORN_SOUND_VARIANTS	Lcom/google/common/collect/ImmutableList;	-	none	org/kylebeep/legacyconnector/v1_19_2/migrate/ProbeGaps1192.goatHornSounds
+# members 1.19.2 still had, whose rows stood in an older stage only (tools/dev/audit_stage_rows.py)
+net/minecraft/world/entity/animal/TropicalFish	COMMON_VARIANTS	[I	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/Variants1165.fishCommonVariants
+net/minecraft/data/worldgen/ProcessorLists	ADD_GILDED_BLACKSTONE	Lnet/minecraft/world/level/levelgen/structure/templatesystem/ProcessorRule;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/Processors1165.addGildedBlackstone
+net/minecraft/data/worldgen/ProcessorLists	REMOVE_GILDED_BLACKSTONE	Lnet/minecraft/world/level/levelgen/structure/templatesystem/ProcessorRule;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/Processors1165.removeGildedBlackstone
+net/minecraft/sounds/SoundEvents	MUSIC_BIOME_JUNGLE_AND_FOREST	Lnet/minecraft/sounds/SoundEvent;	MUSIC_BIOME_FOREST	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/data/worldgen/StructureSets	VILLAGES	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+net/minecraft/data/worldgen/StructureSets	DESERT_PYRAMIDS	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+net/minecraft/data/worldgen/StructureSets	IGLOOS	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+net/minecraft/data/worldgen/StructureSets	JUNGLE_TEMPLES	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+net/minecraft/data/worldgen/StructureSets	SWAMP_HUTS	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+net/minecraft/data/worldgen/StructureSets	PILLAGER_OUTPOSTS	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+net/minecraft/data/worldgen/StructureSets	ANCIENT_CITIES	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+net/minecraft/data/worldgen/StructureSets	OCEAN_MONUMENTS	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+net/minecraft/data/worldgen/StructureSets	WOODLAND_MANSIONS	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+net/minecraft/data/worldgen/StructureSets	BURIED_TREASURES	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+net/minecraft/data/worldgen/StructureSets	MINESHAFTS	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+net/minecraft/data/worldgen/StructureSets	RUINED_PORTALS	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+net/minecraft/data/worldgen/StructureSets	SHIPWRECKS	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+net/minecraft/data/worldgen/StructureSets	OCEAN_RUINS	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+net/minecraft/data/worldgen/StructureSets	NETHER_COMPLEXES	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+net/minecraft/data/worldgen/StructureSets	NETHER_FOSSILS	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+net/minecraft/data/worldgen/StructureSets	END_CITIES	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+net/minecraft/data/worldgen/StructureSets	STRONGHOLDS	Lnet/minecraft/core/Holder;	-	none-name	org/kylebeep/legacyconnector/v1_19_2/migrate/DataRegistries1192.structureSet
+# up to 1.19.2 the wood types were a set, which mods of 1.16 (no public register yet) added to; a map by name since
+net/minecraft/world/level/block/state/properties/WoodType	VALUES	Ljava/util/Set;	-	none	org/kylebeep/legacyconnector/v1_19_2/migrate/Blocks1192.woodTypes

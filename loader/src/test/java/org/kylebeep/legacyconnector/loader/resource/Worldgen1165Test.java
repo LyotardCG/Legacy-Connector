@@ -7,10 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -79,12 +81,38 @@ class Worldgen1165Test {
         assertEquals(11, steps.size());
         String ores = steps.get(6).toString();
         assertTrue(ores.contains("\"m:ore\""), ores);
-        assertTrue(ores.contains("minecraft:ore_coal_upper") && ores.contains("minecraft:ore_coal_lower"), ores);
+        // 1.16's coal: 20 veins of 17 a chunk from y 0 to 127, as for a biome made in code, not 1.18's two halves
+        assertFalse(ores.contains("ore_coal_upper") || ores.contains("ore_coal_lower"), ores);
+        JsonObject coal = steps.get(6).getAsJsonArray().get(1).getAsJsonObject();
+        assertEquals(17, coal.getAsJsonObject("feature").getAsJsonObject("config").get("size").getAsInt());
+        assertEquals(2, coal.getAsJsonObject("feature").getAsJsonObject("config").getAsJsonArray("targets").size());
+        assertEquals(20, coal.getAsJsonArray("placement").get(0).getAsJsonObject().get("count").getAsInt());
+        assertTrue(coal.toString().contains("\"max_inclusive\":{\"absolute\":127}"), ores);
         // 1.16's vegetation (index 8) is 1.21's index 9, after the fluid springs
         assertTrue(steps.get(9).toString().contains("minecraft:patch_grass_plain"), steps.toString());
         String carvers = biome.getAsJsonObject("carvers").toString();
         assertTrue(carvers.contains("minecraft:cave"), carvers);
         assertFalse(carvers.contains("underwater"), carvers);
+    }
+
+    /** The vanilla features of a mod's biome that 1.18 renamed or dropped: Twilight Forest's and Ars Nouveau's 1.16.5 biomes list the first six. */
+    @Test
+    void aBiomesRenamedAndDroppedVanillaFeaturesAreKept() {
+        Map<String, byte[]> m = new LinkedHashMap<>();
+        m.put("data/m/worldgen/biome/b.json", BIOME.replaceFirst("\"features\"\\s*:\\s*\\[", "\"features\": [[\"minecraft:lake_water\", \"minecraft:lake_lava\", "
+                + "\"minecraft:brown_mushroom_giant\", \"minecraft:red_mushroom_giant\", \"minecraft:forest_flower_vegetation\", "
+                + "\"minecraft:forest_flower_vegetation_common\", \"minecraft:swamp_tree\", \"minecraft:rare_small_dripstone\", "
+                + "\"minecraft:prototype_ore_gold\", \"minecraft:prototype_ore_granite\", "
+                + "\"minecraft:prototype_ore_diorite\", \"minecraft:prototype_ore_andesite\", \"minecraft:ore_deepslate\", \"minecraft:spring_lava_double\"], ").getBytes(StandardCharsets.UTF_8));
+        DataConverter1201.Stats stats = new DataConverter1201.Stats();
+        JsonArray first = json(Worldgen1165.applyAll(m, stats).get("data/m/worldgen/biome/b.json")).getAsJsonArray("features").get(0).getAsJsonArray();
+        String ids = first.toString();
+        assertEquals("minecraft:lake", first.get(0).getAsJsonObject().getAsJsonObject("feature").get("type").getAsString(), ids);
+        for (String id : new String[] {"lake_lava_underground", "brown_mushroom_old_growth", "red_mushroom_old_growth", "flower_forest_flowers", "forest_flowers",
+                "trees_swamp", "pointed_dripstone", "ore_gold", "ore_granite_lower", "ore_diorite_lower", "ore_andesite_lower"}) assertTrue(ids.contains("\"minecraft:" + id + "\""), id + " in " + ids);
+        assertFalse(ids.contains("_upper"), ids);
+        assertTrue(ids.contains("\"minecraft:deepslate\"") && ids.contains("\"count\":40"), ids);
+        for (JsonElement f : first) if (f.isJsonPrimitive()) assertFalse(f.getAsString().contains("swamp_oak"), "a biome lists placed features");
     }
 
     @Test
@@ -115,7 +143,10 @@ class Worldgen1165Test {
         Map<String, byte[]> out = Worldgen1165.applyAll(m, stats);
         JsonArray treeMods = json(out.get("data/m/worldgen/placed_feature/placed_tree.json")).getAsJsonArray("placement");
         assertTrue(treeMods.toString().contains("\"legacyconnector:spread_32_above_1171\""), treeMods.toString());
-        assertTrue(treeMods.toString().contains("\"type\":\"minecraft:surface_water_depth_filter\",\"max_water_depth\":1"), treeMods.toString());
+        // the tree asks where it may stand, not its placement (a sapling, a command and a mod's own feature grow it without one)
+        assertFalse(treeMods.toString().contains("surface_water_depth_filter"), treeMods.toString());
+        JsonArray ground = json(out.get("data/m/worldgen/configured_feature/tree.json")).getAsJsonObject("config").getAsJsonArray("decorators");
+        assertEquals(JsonParser.parseString("[{\"type\":\"legacyconnector:tree_ground_1165\",\"heightmap\":\"OCEAN_FLOOR\",\"max_water_depth\":1}]"), ground);
         JsonObject fossil = json(out.get("data/m/worldgen/configured_feature/fossil.json"));
         assertEquals("minecraft:fossil", fossil.get("type").getAsString());
         assertEquals(8, fossil.getAsJsonObject("config").getAsJsonArray("fossil_structures").size());
@@ -269,12 +300,30 @@ class Worldgen1165Test {
         JsonObject config = o.getAsJsonObject("config");
         assertEquals("minecraft:tree", config.getAsJsonObject("feature").get("type").getAsString());
         JsonArray placement = config.getAsJsonArray("placement");
-        assertEquals(3, placement.size(), placement.toString()); // count, heightmap, the tree's water depth filter
+        assertEquals(2, placement.size(), placement.toString()); // count, heightmap
         assertTrue(placement.toString().contains("minecraft:heightmap"), placement.toString());
-        assertTrue(placement.toString().contains("minecraft:surface_water_depth_filter"), placement.toString());
         assertFalse(placement.toString().contains("minecraft:biome"), "a feature a mod places itself gets no biome filter");
-        // the tree's water depth went to the placement filter, the tree's 1.21 fields are there
-        assertTrue(config.getAsJsonObject("feature").getAsJsonObject("config").has("dirt_provider"), out);
+        // the tree's 1.21 fields are there, and what it asks of the ground is a decorator
+        JsonObject tree = config.getAsJsonObject("feature").getAsJsonObject("config");
+        assertTrue(tree.has("dirt_provider") && !tree.has("heightmap") && !tree.has("max_water_depth"), out);
+        assertEquals(JsonParser.parseString("[{\"type\":\"legacyconnector:tree_ground_1165\",\"heightmap\":\"MOTION_BLOCKING_NO_LEAVES\",\"max_water_depth\":0}]"), tree.get("decorators"));
+    }
+
+    /** A 1.17 tree stands where its sapling can; a 1.18 one names neither a sapling nor a height map and asks nothing itself. */
+    @Test
+    void aTreeOf117AsksItsSapling() {
+        String shape = "\"decorators\":[],\"minimum_size\":{\"type\":\"minecraft:two_layers_feature_size\"},\"trunk_provider\":%1$s,\"foliage_provider\":%1$s,\"dirt_provider\":%1$s,"
+                + "\"foliage_placer\":{\"type\":\"minecraft:blob_foliage_placer\",\"radius\":2,\"offset\":0,\"height\":3},"
+                + "\"trunk_placer\":{\"type\":\"minecraft:straight_trunk_placer\",\"base_height\":4,\"height_rand_a\":2,\"height_rand_b\":0}";
+        shape = shape.formatted("{\"type\":\"minecraft:simple_state_provider\",\"state\":{\"Name\":\"minecraft:stone\"}}");
+        String sapling = "{\"type\":\"minecraft:simple_state_provider\",\"state\":{\"Name\":\"minecraft:birch_sapling\",\"Properties\":{\"stage\":\"0\"}}}";
+        for (boolean old : new boolean[] {true, false}) {
+            String json = "{\"type\":\"minecraft:decorated\",\"config\":{\"decorator\":{\"type\":\"minecraft:square\",\"config\":{}},\"feature\":{\"type\":\"minecraft:tree\",\"config\":{"
+                    + (old ? "\"sapling_provider\":" + sapling + "," : "") + shape + "}}}}";
+            JsonObject tree = JsonParser.parseString(Worldgen1165.configuredFeature(json)).getAsJsonObject().getAsJsonObject("config").getAsJsonObject("feature").getAsJsonObject("config");
+            assertFalse(tree.has("sapling_provider"), tree.toString());
+            assertEquals(JsonParser.parseString(old ? "[{\"type\":\"legacyconnector:tree_ground_1165\",\"sapling_provider\":" + sapling + "}]" : "[]"), tree.get("decorators"));
+        }
     }
 
     /** 1.21.1-form features and a mod's own feature types are left to the game's codec. */
@@ -297,6 +346,39 @@ class Worldgen1165Test {
         assertEquals("minecraft:fancy_oak", entry.get("feature").getAsString());
         assertEquals("minecraft:block_predicate_filter", entry.getAsJsonArray("placement").get(0).getAsJsonObject().get("type").getAsString());
         assertEquals("minecraft:oak", config.getAsJsonObject("default").get("feature").getAsString());
+    }
+
+    private static com.google.gson.JsonArray placement(String type, String config) {
+        return com.google.gson.JsonParser.parseString(Worldgen1165.configuredDecorator("{\"type\": \"minecraft:" + type + "\", \"config\": " + config + "}")).getAsJsonArray();
+    }
+
+    private static List<String> types(com.google.gson.JsonArray list) {
+        List<String> out = new java.util.ArrayList<>();
+        list.forEach(m -> out.add(m.getAsJsonObject().get("type").getAsString()));
+        return out;
+    }
+
+    /** The numbers of 1.16.5's own decorator classes. */
+    @Test
+    void lakesGlowstoneAndIslandsPlaceAs1165() {
+        var lava = placement("lava_lake", "{\"chance\": 80}");
+        assertEquals(List.of("minecraft:rarity_filter", "minecraft:in_square", "minecraft:height_range", "legacyconnector:below_sea_level_or_1165"), types(lava));
+        assertEquals(8, lava.get(0).getAsJsonObject().get("chance").getAsInt());
+        assertEquals("minecraft:biased_to_bottom", lava.get(2).getAsJsonObject().getAsJsonObject("height").get("type").getAsString());
+        assertEquals(10, lava.get(3).getAsJsonObject().get("chance").getAsInt());
+        assertEquals(4, placement("water_lake", "{\"chance\": 4}").get(0).getAsJsonObject().get("chance").getAsInt());
+        for (String type : new String[] {"glowstone", "fire"}) {
+            var list = placement(type, "{\"count\": 10}");
+            var count = list.get(0).getAsJsonObject().getAsJsonObject("count");
+            int least = type.equals("fire") ? 1 : 0;
+            assertEquals(least, count.get("min_inclusive").getAsInt(), type);
+            assertEquals(least + 9, count.get("max_inclusive").getAsInt(), type);
+            var height = list.get(2).getAsJsonObject().getAsJsonObject("height");
+            assertEquals(4, height.getAsJsonObject("min_inclusive").get("absolute").getAsInt(), type);
+            assertEquals(123, height.getAsJsonObject("max_inclusive").get("absolute").getAsInt(), type);
+        }
+        assertEquals(List.of("minecraft:height_range"), types(placement("magma", "{}")));
+        assertEquals(List.of("minecraft:rarity_filter", "minecraft:count", "minecraft:in_square", "minecraft:height_range"), types(placement("end_island", "{}")));
     }
 
     /** A 1.16 configured decorator decoded by 1.16 code (a mod decorator's own configuration holds one): its placement list. */

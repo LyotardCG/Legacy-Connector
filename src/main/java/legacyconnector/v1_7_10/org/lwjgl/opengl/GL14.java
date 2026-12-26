@@ -11,7 +11,7 @@ public class GL14 extends org.lwjgl.opengl.GL14 {
     public static void glBlendColor(float p0, float p1, float p2, float p3) {
         if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("GL14.glBlendColor", p0, p1, p2, p3);
         if (RenderSystem.isOnRenderThread()) {
-            org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeGlChange(0x8009);
+            org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$blendConstant(p0, p1, p2, p3);
             org.lwjgl.opengl.GL14.glBlendColor(p0, p1, p2, p3);
         }
     }

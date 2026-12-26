@@ -3,10 +3,11 @@
 The layer's SoftLink1201 replaces every reference 1.21.1 cannot link by a stand-in that throws only when executed.  A jar whose unresolved references all
 sit where nothing runs (a class no @Mod/mixin class reaches by class references, or an integration class of an optional mod) therefore still loads.
 `scan_jar` reads the class files (pure Python), `analyse` finds the classes that hold each symbol and the classes reachable from the @Mod and mixin
-classes (mixin classes count as reachable), `scan_entry` turns that into one record per jar and `soft_verdict` into the verdict.
+classes (mixin classes count as reachable; of a translated Fabric jar, `fabric=True`: the entry points and mixin configs of fabric.mod.json, with the
+jars inside), `scan_entry` turns that into one record per jar and `soft_verdict` into the verdict.
 """
 import collections, json, re, struct, zipfile
-import load_path
+import fabric_probe, load_path
 
 # --- other mods' API packages (internal names, longest prefix wins): (dependency label, mod id as in mods.toml) ----------------------------------------
 DEPS = [
@@ -42,8 +43,10 @@ MCPFX = ("net/minecraft/", "com/mojang/", "net/minecraftforge/", "net/neoforged/
 INTEGRATION = re.compile(r"(integration|compat|jei|rei|emi|plugin|waila|jade|probe|top/|kubejs|crafttweaker|curios|patchouli|\bjeresources)", re.I)
 
 
-def area(owner):
-    """('mc'|'fabric'|'dep'|'other', label, mod id) of a report symbol owner (internal name)."""
+def area(owner, fabric=False):
+    """('mc'|'fabric'|'dep'|'other', label, mod id) of a report symbol owner (internal name). fabric: Fabric's API is the platform, not another loader's."""
+    if fabric and owner.startswith("net/fabricmc/"):
+        return "mc", "Fabric API", None
     if re.search(r"class_\d+", owner) or owner.startswith(("net/fabricmc/", "net/minecraft/class_")):
         return "fabric", "Fabric intermediary names", None
     if owner.startswith(MCPFX):
@@ -126,6 +129,22 @@ def parse_class(b):
             elif e[1] == "Lorg/spongepowered/asm/mixin/Mixin;":
                 mixin = True
     return this, sup, [x for x in ifs if x], refs, members, mod, mixin, mentions
+
+
+def scan_fabric_jar(path):
+    """scan_jar for a Fabric jar the layer translated: its classes with those of the jars in it, and what Fabric's metadata starts."""
+    out = {}
+    with zipfile.ZipFile(path) as z:
+        starts, mixins = fabric_probe.entries(z)
+        for _, data in fabric_probe.class_files(z):
+            try:
+                r = parse_class(data)
+            except Exception:
+                r = None
+            if r and r[0] not in out:
+                out[r[0]] = {"sup": r[1], "ifs": r[2], "refs": sorted(r[3]), "members": sorted(r[4]), "mod": r[0] in starts, "mixin": r[6] and r[0] in mixins,
+                             "mentions": sorted(r[7] - r[3])}
+    return out
 
 
 def scan_jar(path):
@@ -246,9 +265,9 @@ def fabric_only_mixin_classes(z):
     return out
 
 
-def analyse(jar_path, symbols):
+def analyse(jar_path, symbols, fabric=False):
     """For one jar: which classes hold the unresolved symbols and which of those a class reference walk from @Mod / mixin classes reaches."""
-    cl = scan_jar(jar_path)
+    cl = scan_fabric_jar(jar_path) if fabric else scan_jar(jar_path)
     own = set(cl)
     # classes holding a symbol
     holders = collections.defaultdict(set)   # symbol -> classes
@@ -288,22 +307,30 @@ def alt_names(s):
     return {s, s.replace("net/neoforged/neoforge/", "net/minecraftforge/"), s.replace("net/neoforged/", "net/minecraftforge/")}
 
 
-def scan_entry(jar_path, syms):
+def fabric_deps(path):
+    try:
+        with zipfile.ZipFile(path) as z:
+            return fabric_probe.dependencies(z)
+    except (OSError, zipfile.BadZipFile):
+        return {}
+
+
+def scan_entry(jar_path, syms, fabric=False):
     """The per-jar record: classes, roots, one dict per unresolved symbol (area, holders, reachable holders, ...) and the mods.toml dependencies."""
-    cl, holders, reach, roots = analyse(jar_path, syms)
+    cl, holders, reach, roots = analyse(jar_path, syms, fabric)
     own = set(cl)
     try:   # method level: a symbol held only by static methods nothing in the jar calls sits in dead code
-        dead = load_path.dead_symbols(jar_path, [ks for ks in syms if ks[0] != "class"])
+        dead = load_path.dead_symbols(jar_path, [ks for ks in syms if ks[0] != "class"], load_path.load_jar(jar_path, True) if fabric else None)
     except Exception:
         dead = set()
     try:   # private methods nothing in the jar reaches: annotated on the site, the rating is not changed
-        dead_private = load_path.private_dead_symbols(jar_path, list(syms))
+        dead_private = load_path.private_dead_symbols(jar_path, list(syms)) if not fabric else set()
     except Exception:
         dead_private = set()
     per = []
     for k, s in syms:
         owner = s if k == "class" else s.split(".", 1)[0]
-        ar = area(owner)
+        ar = area(owner, fabric)
         if owner in own or ("/".join(owner.split("$")[0].split("/")) in own):
             ar = ("own", "the mod's own classes", None)
         hs = sorted(holders.get((k, s), ()))
@@ -315,7 +342,7 @@ def scan_entry(jar_path, syms):
                     "reachnoninteg": sum(1 for c in hs if c in reach and not INTEGRATION.search(c)),
                     "dead": (k, s) in dead, "deadPrivate": (k, s) in dead_private,
                     "holderClass": hs[0] if hs else ""})
-    return {"classes": len(cl), "roots": len(roots), "syms": per, "deps": mods_toml_deps(jar_path)}
+    return {"classes": len(cl), "roots": len(roots), "syms": per, "deps": fabric_deps(jar_path) if fabric else mods_toml_deps(jar_path)}
 
 
 def sym_is_hard(s, deps):

@@ -41,6 +41,8 @@ public final class Registries1122 {
             new Reg<>(legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.EntityEntry.class, e -> org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.register(e));
 
     static {
+        RECIPES.vanilla = GameRecipes1122::fill;
+        RECIPES.hidden = GameRecipes1122::gone;
         RECIPES.trailing = ModernRecipes1122::iterated;
         ENTITIES.vanilla = Registries1122::vanillaEntities;
         // the vanilla biomes register themselves when the constants class loads: a mod walking Biome.REGISTRY (BiomeDictionary spawn setups) must see them
@@ -53,10 +55,6 @@ public final class Registries1122 {
         };
     }
 
-    /** The 1.12 registry names of the vanilla biomes that differ from the lower-case name of their {@code Biomes} constant. */
-    private static final Map<String, String> BIOME_REGISTRY_NAMES = Map.of("beaches", "beach", "taiga_cold", "cold_taiga", "taiga_cold_hills", "cold_taiga_hills",
-            "smaller_extreme_hills", "extreme_hills_edge", "ice_flats", "ice_plains", "savanna_rock", "savanna_plateau");
-
     /** 1.12 entity ids the 1.13+ renames changed (legacy -> modern). */
     private static final Map<String, String> ENTITY_RENAMES = Map.ofEntries(
             Map.entry("zombie_pigman", "zombified_piglin"), Map.entry("snowman", "snow_golem"),
@@ -68,7 +66,7 @@ public final class Registries1122 {
             Map.entry("eye_of_ender_signal", "eye_of_ender"));
 
     /** The modern id of a 1.12 entity id (mods' ids and unchanged ones are returned as they are). */
-    static String modernEntityId(String id) {
+    public static String modernEntityId(String id) {
         String path = id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id.indexOf(':') < 0 ? id : null;
         String renamed = path == null ? null : ENTITY_RENAMES.get(path);
         return renamed == null ? id : "minecraft:" + renamed;
@@ -121,6 +119,53 @@ public final class Registries1122 {
         return legacyconnector.v1_12_2.net.minecraft.entity.Entity.class;
     }
 
+    /**
+     * 1.12's entity entries kept the names from before the ids ({@code EntityEntry.getName}, {@code EntityList.getEntityString} and
+     * {@code getTranslationName}: "entity.Zombie.name"). Mods look entities up by them (Thaumcraft's aspects of each mob).
+     */
+    private static final Map<String, String> ENTITY_NAMES = new java.util.HashMap<>();
+
+    static {
+        String[] names = ("Item item XPOrb xp_orb AreaEffectCloud area_effect_cloud ElderGuardian elder_guardian WitherSkeleton wither_skeleton "
+            + "Stray stray ThrownEgg egg LeashKnot leash_knot Painting painting Arrow arrow Snowball snowball Fireball fireball "
+            + "SmallFireball small_fireball ThrownEnderpearl ender_pearl EyeOfEnderSignal eye_of_ender_signal ThrownPotion potion "
+            + "ThrownExpBottle xp_bottle ItemFrame item_frame WitherSkull wither_skull PrimedTnt tnt FallingSand falling_block "
+            + "FireworksRocketEntity fireworks_rocket Husk husk SpectralArrow spectral_arrow ShulkerBullet shulker_bullet "
+            + "DragonFireball dragon_fireball ZombieVillager zombie_villager SkeletonHorse skeleton_horse ZombieHorse zombie_horse "
+            + "ArmorStand armor_stand Donkey donkey Mule mule EvocationFangs evocation_fangs EvocationIllager evocation_illager Vex vex "
+            + "VindicationIllager vindication_illager IllusionIllager illusion_illager MinecartCommandBlock commandblock_minecart Boat boat "
+            + "MinecartRideable minecart MinecartChest chest_minecart MinecartFurnace furnace_minecart MinecartTNT tnt_minecart "
+            + "MinecartHopper hopper_minecart MinecartSpawner spawner_minecart Creeper creeper Skeleton skeleton Spider spider Giant giant "
+            + "Zombie zombie Slime slime Ghast ghast PigZombie zombie_pigman Enderman enderman CaveSpider cave_spider Silverfish silverfish "
+            + "Blaze blaze LavaSlime magma_cube EnderDragon ender_dragon WitherBoss wither Bat bat Witch witch Endermite endermite "
+            + "Guardian guardian Shulker shulker Pig pig Sheep sheep Cow cow Chicken chicken Squid squid Wolf wolf MushroomCow mooshroom "
+            + "SnowMan snowman Ozelot ocelot VillagerGolem villager_golem Horse horse Rabbit rabbit PolarBear polar_bear Llama llama "
+            + "LlamaSpit llama_spit Parrot parrot Villager villager EnderCrystal ender_crystal").split(" ");
+        for (int i = 0; i < names.length; i += 2) ENTITY_NAMES.put(names[i + 1], names[i]);
+    }
+
+    /** The name of a vanilla entry by its 1.12 path; one 1.12 did not have goes by its path. */
+    static String vanillaEntityName(String path) {
+        return ENTITY_NAMES.getOrDefault(path, path);
+    }
+
+    /** Whether 1.12.2 itself had an entity of this path ("zombie_pigman", "villager_golem"). */
+    public static boolean isVanillaEntity(String path) {
+        return ENTITY_NAMES.containsKey(path);
+    }
+
+    /** Whether minecraft:path is a mob of 1.12.2 or of today's game: the entity registry legacy code sees holds both. */
+    public static boolean isGameEntity(String path) {
+        var id = net.minecraft.resources.ResourceLocation.tryParse("minecraft:" + path);
+        return isVanillaEntity(path) || id != null && net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.containsKey(id);
+    }
+
+    /** Whether this name is a mob of today that has no class of its own in the shim ({@code EntityEntry.mcc$hasStandInClass}). */
+    public static boolean hasStandInClass(String name) {
+        var entry = ENTITIES.getValue(new ResourceLocation(name));
+        return entry != null && entry.mcc$hasStandInClass();
+    }
+
     /** Vanilla entity types as legacy entries (Bountiful lists them by name), under their 1.12 ids. */
     private static void vanillaEntities(Reg<legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.EntityEntry> reg) {
         Map<String, String> legacyName = new java.util.HashMap<>();
@@ -131,20 +176,26 @@ public final class Registries1122 {
             String path = legacyName.getOrDefault(id.getPath(), id.getPath());
             var concrete = vanillaEntityClass(type);
             var entry = new legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.EntityEntry(
-                    concrete != null ? concrete : entityBase(type), path);
+                    concrete != null ? concrete : entityBase(type), vanillaEntityName(path));
             entry.mcc$setConcreteVanillaClass(concrete != null);
             entry.setRegistryName(new ResourceLocation("minecraft", path));
             reg.registerVanilla(entry);
         }
     }
     @SuppressWarnings({"rawtypes", "unchecked"})
-    public static final Reg VILLAGER_PROFESSIONS = new Reg(null, o -> {});
+    public static final Reg VILLAGER_PROFESSIONS = new Reg(null, o -> {
+        if (o instanceof legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.VillagerRegistry.VillagerProfession p) {
+            org.kylebeep.legacyconnector.v1_12_2.entity.Professions1122.registered(p);
+        }
+    });
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static final Reg POTION_TYPES = new Reg(null, o -> {});
 
     static {
         // the one registry GameData.init built with disableOverrides()
         VILLAGER_PROFESSIONS.allowOverrides = false;
+        // and those it built with disableSaving()
+        RECIPES.mcc$saved = false;
     }
     public static final Reg<legacyconnector.v1_12_2.net.minecraft.potion.Potion> POTIONS = new Reg<>(legacyconnector.v1_12_2.net.minecraft.potion.Potion.class, org.kylebeep.legacyconnector.v1_12_2.entity.Effects1122::register);
     public static final Reg<legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment> ENCHANTMENTS =
@@ -162,9 +213,19 @@ public final class Registries1122 {
     public static final Reg<legacyconnector.v1_12_2.net.minecraft.util.SoundEvent> SOUND_EVENTS =
             new Reg<>(legacyconnector.v1_12_2.net.minecraft.util.SoundEvent.class, s -> {});
 
+    static {
+        // in a game a mod's constructor can ask for a sound before the mods' preInit: the name must give the constant, with its original number
+        SOUND_EVENTS.vanilla = Registries1122R::vanillaSoundEvents;
+    }
+
+
     /** ForgeRegistries.DATA_SERIALIZERS: a serializer is numbered when its entry is made (DataSerializerEntry), registering only records it. */
     public static final Reg<legacyconnector.v1_12_2.net.minecraftforge.registries.DataSerializerEntry> DATA_SERIALIZERS =
             new Reg<>(legacyconnector.v1_12_2.net.minecraftforge.registries.DataSerializerEntry.class, e -> {});
+
+    static {
+        DATA_SERIALIZERS.mcc$saved = false;
+    }
 
     private static final java.util.List<Reg<?>> CUSTOM =new java.util.ArrayList<>();
 
@@ -206,8 +267,9 @@ public final class Registries1122 {
                 V v = reg.find(name);
                 if (v != null) return v;
                 V fallback = super.getObject(name);
-                if (fallback != null || defaultKey == null) return fallback;
-                return reg.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(defaultKey));
+                if (fallback != null) return fallback;
+                v = reg.getValue(name); // Forge's wrappers ask the registry itself: a renamed entry is found by its old name
+                return v != null || defaultKey == null ? v : reg.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(defaultKey));
             }
 
             @Override
@@ -266,6 +328,44 @@ public final class Registries1122 {
         return view;
     }
 
+    /** The open world's tables, null for the numbers of the start. Replaced as a whole: chunk threads read numbers while a world opens. */
+    private static volatile Map<Reg<?>, World> world = Map.of();
+
+    /** {@code earlier}: the numbers a build from before the tables gave ({@link Reg#mcc$earlier}), of a world that was played with one. They go first. */
+    private record World(org.kylebeep.legacyconnector.core.numbers.WorldNumbers table, Map<ResourceLocation, Integer> earlier, ResourceLocation[] earlierAt) {
+        static World of(org.kylebeep.legacyconnector.core.numbers.WorldNumbers table, org.kylebeep.legacyconnector.core.numbers.WorldNumbers earlier) {
+            Map<ResourceLocation, Integer> numbers = new java.util.HashMap<>();
+            if (earlier != null) earlier.saved().numbers().forEach((name, n) -> {
+                if (n >= 0 && n < 1 << 20) numbers.put(new ResourceLocation(name), n);
+            });
+            var at = new ResourceLocation[numbers.isEmpty() ? 0 : java.util.Collections.max(numbers.values()) + 1];
+            numbers.forEach((name, n) -> at[n] = name);
+            return new World(table, numbers, at);
+        }
+
+        ResourceLocation earlierAt(int id) {
+            return id < earlierAt.length ? earlierAt[id] : null;
+        }
+    }
+
+    static void useNumbers(Map<String, org.kylebeep.legacyconnector.core.numbers.WorldNumbers> tables) {
+        if (tables == null) {
+            world = Map.of();
+            return;
+        }
+        var now = new IdentityHashMap<Reg<?>, World>();
+        now.put(BLOCKS, World.of(tables.get("block"), tables.get(Numbers1122.EARLIER_BLOCKS)));
+        now.put(ITEMS, World.of(tables.get("item"), tables.get(Numbers1122.EARLIER_ITEMS)));
+        now.put(POTIONS, World.of(tables.get("potion"), null));
+        now.put(ENCHANTMENTS, World.of(tables.get("enchantment"), null));
+        world = now;
+    }
+
+    static {
+        BLOCKS.gameNumbers(VanillaNumbers1122.BLOCKS, 256);
+        ITEMS.gameNumbers(VanillaNumbers1122.ITEMS, 4096);
+    }
+
     private Registries1122() {}
 
     /** Registers Forge's legacy-only universal bucket before item registry events, outside registry locks. */
@@ -299,8 +399,48 @@ public final class Registries1122 {
         /** An entry that only a walk of the registry sees, after the registered ones; null from the supplier for none. */
         java.util.function.Supplier<V> trailing;
 
+        /** Entries that a walk and a lookup by name leave out for now; null for none. */
+        java.util.function.Predicate<V> hidden;
+
+        /** Puts the vanilla entries in now, so what mods register comes after them. */
+        public synchronized void mcc$fill() {
+            ensureVanilla();
+        }
+
+        /** What stands under the name now, hidden or not, without a look at the game; null for nothing. */
+        synchronized V registered(ResourceLocation key) {
+            return byName.get(key);
+        }
+
+        /** The names mods registered: not the game's, nor what a lookup made. */
+        private final Set<ResourceLocation> own = new java.util.LinkedHashSet<>();
+
+        @Override
+        protected void mcc$added(V value) {
+            if (mcc$saved) {
+                synchronized (this) {
+                    ResourceLocation name = byValue.get(value);
+                    if (name != null) own.add(name);
+                }
+            }
+            super.mcc$added(value);
+        }
+
+        /** What mods registered, by name ({@link MissingContent1122}). */
+        synchronized Map<ResourceLocation, V> mcc$own() {
+            Map<ResourceLocation, V> out = new LinkedHashMap<>();
+            for (ResourceLocation name : own) if (byName.containsKey(name)) out.put(name, byName.get(name));
+            return out;
+        }
+
+        /** What was registered so far; the vanilla entries only if they are in already. */
+        synchronized java.util.List<V> recorded() {
+            return vanilla == null ? getValues() : new ArrayList<>(byName.values());
+        }
+
         private java.util.Iterator<V> walk() {
             java.util.List<V> values = getValues();
+            if (hidden != null) values = values.stream().filter(v -> !hidden.test(v)).toList();
             V last = trailing == null ? null : trailing.get();
             if (last == null) return values.iterator();
             return java.util.stream.Stream.concat(values.stream(), java.util.stream.Stream.of(last)).iterator();
@@ -325,11 +465,31 @@ public final class Registries1122 {
             fill.accept(this);
         }
 
+        /** What has the name now; nothing is made for it. */
+        synchronized V mcc$has(ResourceLocation name) {
+            return byName.get(name);
+        }
+
         public synchronized void registerVanilla(V value) {
             ResourceLocation name = value.getRegistryName();
             byName.putIfAbsent(name, value);
             byValue.putIfAbsent(value, name);
             valuesSnapshot = null;
+        }
+
+        /** {@link #registerVanilla} under the game's name {@code path}, which need not be what the value calls itself. */
+        synchronized void mcc$registerAs(String path, V value) {
+            ResourceLocation name = new ResourceLocation("minecraft", path);
+            byName.putIfAbsent(name, value);
+            byValue.putIfAbsent(value, name);
+            valuesSnapshot = null;
+        }
+
+        /** Names two things had one entry under in builds from before the tables: the second one is not counted ({@link #mcc$earlier}). */
+        private final java.util.Set<ResourceLocation> shared = new java.util.HashSet<>();
+
+        synchronized void mcc$shared(ResourceLocation name) {
+            shared.add(name);
         }
 
         /** Types a registry whose entry class is synthesized: the class is looked up by its legacy name once. */
@@ -368,6 +528,136 @@ public final class Registries1122 {
         /** The answer of {@link #getValues()} until the next change (cleared by every write to {@link #byName}). */
         private java.util.List<V> valuesSnapshot;
 
+        /**
+         * Blocks and items: the game's own have the numbers 1.12.2 gave them, mods' the next free ones in the order they are registered (Forge's
+         * {@code ForgeRegistry.add}), and what only the modern game has its place in the modern registry ({@link Numbers1122#MODERN}).
+         */
+        private Map<String, Integer> game;
+        private ResourceLocation[] gameNames;
+        private int firstOwn;
+        private final Map<ResourceLocation, Integer> ownOf = new java.util.HashMap<>();
+        private final java.util.List<ResourceLocation> ownAt = new ArrayList<>();
+        private int counted;
+
+        void gameNumbers(Map<String, Integer> numbers, int first) {
+            gameNames = new ResourceLocation[java.util.Collections.max(numbers.values()) + 1];
+            numbers.forEach((path, n) -> gameNames[n] = new ResourceLocation("minecraft", path));
+            game = numbers;
+            firstOwn = first;
+        }
+
+        /** Gives those registered since the last time their numbers; a name keeps its own when another object takes it. */
+        private void countOwn() {
+            if (counted == byName.size() + answers.size()) return;
+            counted = byName.size() + answers.size();
+            byName.forEach(this::countOwn);
+            answers.forEach(this::countOwn);
+        }
+
+        private void countOwn(ResourceLocation name, V value) {
+            if (ownOf.containsKey(name) || gameNumber(name) != null || modernPlace(value) >= 0) return;
+            ownOf.put(name, firstOwn + ownAt.size());
+            ownAt.add(name);
+        }
+
+        /** What is registered under the name, else what {@link #answer} said for it. */
+        private V named(ResourceLocation name) {
+            V value = byName.get(name);
+            return value != null ? value : answers.get(name);
+        }
+
+        private Map<String, Integer> earlier;
+
+        /**
+         * The numbers builds from before the tables gave: the places in this registry, the game's own things included, as it stands when the first
+         * such world is opened. What joined later, when it was first asked for in play, came behind and depended on the play; it moves none of these.
+         */
+        synchronized Map<String, Integer> mcc$earlier() {
+            if (earlier != null) return earlier;
+            ensureVanilla();
+            Map<String, Integer> out = new LinkedHashMap<>();
+            int n = 0;
+            for (ResourceLocation name : byName.keySet()) if (!shared.contains(name)) out.put(name.toString(), n++);
+            return earlier = java.util.Collections.unmodifiableMap(out);
+        }
+
+        /** Test hook: the next question takes the registry as it stands then. */
+        synchronized void mcc$forgetEarlier() {
+            earlier = null;
+        }
+
+        /** The number of a name while no world is open, -1 for none. */
+        synchronized int mcc$startNumber(ResourceLocation name) {
+            Integer n = gameNumber(name);
+            V value = named(name);
+            if (n != null || value == null) return n == null ? -1 : n;
+            int place = modernPlace(value);
+            if (place >= 0) return Numbers1122.MODERN + place;
+            countOwn();
+            n = ownOf.get(name);
+            return n == null ? -1 : n;
+        }
+
+        private Integer gameNumber(ResourceLocation name) {
+            return "minecraft".equals(name.getNamespace()) ? game.get(name.getPath()) : null;
+        }
+
+        private static Object modernOf(Object value) {
+            return value instanceof Item i ? i.mcc$vanillaModern : value instanceof Block b ? b.mcc$modern : null;
+        }
+
+        /** The place in the modern registry of what only stands for a modern block or item there, else -1. */
+        private int modernPlace(V value) {
+            net.minecraft.resources.ResourceLocation key;
+            int place;
+            if (value instanceof Item i && i.mcc$vanillaModern instanceof net.minecraft.world.item.Item m) {
+                key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(m);
+                place = net.minecraft.core.registries.BuiltInRegistries.ITEM.getId(m);
+            } else if (value instanceof Block b && b.mcc$modern instanceof net.minecraft.world.level.block.Block m
+                    && !(m instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Block)) {
+                key = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(m);
+                place = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getId(m);
+            } else {
+                return -1;
+            }
+            ResourceLocation name = value.getRegistryName();
+            // a mod's own thing that a modern one stands in for goes by its own name
+            return name != null && name.getPath().equals(key.getPath()) && name.getNamespace().equals(key.getNamespace()) ? place : -1;
+        }
+
+        @SuppressWarnings("unchecked")
+        private V modernAt(int place) {
+            if (type == Item.class) {
+                var modern = net.minecraft.core.registries.BuiltInRegistries.ITEM.byId(place);
+                return modern == net.minecraft.world.item.Items.AIR || Numbers1122.hosts(modern) ? null : (V) Vanilla1122.itemForModern(modern);
+            }
+            var modern = net.minecraft.core.registries.BuiltInRegistries.BLOCK.byId(place);
+            if (modern instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Block || modern == net.minecraft.world.level.block.Blocks.AIR) return null;
+            Block known = Vanilla1122.legacyBlockOf(modern); // the object a state in the world has
+            return (V) (known != null ? known : Vanilla1122.standInBlock(modern));
+        }
+
+        /** Mods' own entries with their numbers of the start, for {@link Numbers1122}. */
+        synchronized java.util.List<org.kylebeep.legacyconnector.core.numbers.WorldNumbers.Entry> mcc$ownNumbers() {
+            java.util.List<org.kylebeep.legacyconnector.core.numbers.WorldNumbers.Entry> out = new ArrayList<>();
+            if (game != null) {
+                countOwn();
+                for (int i = 0; i < ownAt.size(); i++) out.add(own(ownAt.get(i), firstOwn + i));
+                return out;
+            }
+            numbering();
+            for (var e : byName.entrySet()) {
+                boolean fixed = "minecraft".equals(e.getKey().getNamespace()) && vanillaIds.containsKey(e.getKey().getPath());
+                if (!fixed) out.add(own(e.getKey(), idOf.get(e.getValue())));
+            }
+            return out;
+        }
+
+        private static org.kylebeep.legacyconnector.core.numbers.WorldNumbers.Entry own(ResourceLocation name, int number) {
+            return new org.kylebeep.legacyconnector.core.numbers.WorldNumbers.Entry(name.toString(), false, number, number,
+                    org.kylebeep.legacyconnector.core.numbers.WorldNumbers.Place.PLAIN);
+        }
+
         private void numbering() {
             ensureVanilla();
             if (byId != null && numbered == byName.size()) return;
@@ -394,31 +684,114 @@ public final class Registries1122 {
 
         @Override
         public int getID(V value) {
-            int id = numberOf(value);
-            // a stand-in for a modern-only item (kelp, smooth stone, a modern mod's item) joins the registry the first time its number is
-            // asked: otherwise it read -1 until a later name lookup registered it, and hash keys built from the old number (CoFH's
-            // ComparableItemStack, Item id << 16) stopped matching (a Thermal furnace lost its recipes after a world reload). Outside this
-            // registry's lock: adopting takes Vanilla1122's lock, which registration paths hold before this one.
-            if (id < 0 && type == Item.class && value instanceof Item item && Vanilla1122.adoptStandIn(item)) id = numberOf(value);
-            return id;
+            // a stand-in joins the registry when it is first asked for: builds from before the tables numbered in that order (mcc$earlier). Not under this
+            // registry's lock, adopting takes Vanilla1122's, which registering holds before this one
+            if (type == Item.class && value instanceof Item item && !containsValue(value)) Vanilla1122.adoptStandIn(item);
+            return game == null ? numberOf(value) : gameNumberOf(value);
         }
 
         private synchronized int numberOf(V value) {
             numbering();
             Integer id = idOf.get(value);
-            return id == null ? -1 : id;
+            var now = world.get(this);
+            return id == null ? -1 : now == null ? id : now.table.own(id);
+        }
+
+        /** A stand-in for a modern item or block has its number whether it is in the registry or not ({@link Vanilla1122#standIn}). */
+        private synchronized int gameNumberOf(V value) {
+            if (value == null) return -1;
+            var now = world.get(this);
+            ResourceLocation name = byValue.get(value), old = null, today = null;
+            if (name == null && (name = answered.get(value)) != null && byName.containsKey(name)) name = null; // another holds it now
+            int place = modernPlace(value);
+            if (place >= 0 && value instanceof Item item) {
+                // made from the modern item and called by today's name (magma_block): it is what 1.12.2 called magma
+                String path = Vanilla1122.oldName((net.minecraft.world.item.Item) item.mcc$vanillaModern);
+                if (path != null) old = new ResourceLocation("minecraft", path);
+            }
+            if (now != null && !now.earlier.isEmpty()) {
+                // which of its names an earlier build had it under depended on who asked first
+                if (type == Item.class && modernOf(value) instanceof net.minecraft.world.item.Item modern && !Numbers1122.hosts(modern)) {
+                    String path = Vanilla1122.oldName(modern);
+                    if (path != null) old = new ResourceLocation("minecraft", path);
+                    var key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(modern);
+                    if (path != null && gameNumber(new ResourceLocation(key.toString())) == null) today = new ResourceLocation(key.toString());
+                }
+                for (ResourceLocation n : new ResourceLocation[] {name, old, today}) {
+                    Integer number = n == null ? null : now.earlier.get(n);
+                    if (number != null && isNamed(n, value, place)) return number;
+                }
+            }
+            for (ResourceLocation n : new ResourceLocation[] {name, old}) {
+                Integer number = n == null ? null : gameNumber(n);
+                if (number == null || !isNamed(n, value, place)) continue;
+                if (now == null || now.earlierAt(number) == null) return number;
+                // a world of an earlier build has something else there: what that build had not numbered has the table's
+                if (place < 0) place = placeOf(modernOf(value));
+            }
+            if (place >= 0) return now == null ? Numbers1122.MODERN + place : now.table.modern(place);
+            if (name == null) return -1;
+            countOwn();
+            Integer number = ownOf.get(name);
+            return number == null ? -1 : now == null ? number : now.table.own(number);
+        }
+
+        /** The modern game uses some of the old names for other things (its pumpkin has no face): the number is the one's that holds the name here. */
+        private boolean isNamed(ResourceLocation name, V value, int place) {
+            V holder = byName.get(name);
+            return place < 0 || holder == null || holder == value || modernOf(holder) == modernOf(value);
+        }
+
+        private static int placeOf(Object modern) {
+            if (modern instanceof net.minecraft.world.item.Item item) return net.minecraft.core.registries.BuiltInRegistries.ITEM.getId(item);
+            return modern instanceof net.minecraft.world.level.block.Block block ? net.minecraft.core.registries.BuiltInRegistries.BLOCK.getId(block) : -1;
+        }
+
+        /** Not under this registry's lock where a stand-in may have to be made: that takes the lock of Vanilla1122, which registering holds before this one. */
+        private V gameValue(int id) {
+            if (id < 0) return null;
+            var now = world.get(this);
+            ResourceLocation name = now == null ? null : now.earlierAt(id);
+            if (name == null && id < gameNames.length && gameNames[id] != null) {
+                name = gameNames[id];
+                if (now != null && now.earlier.containsKey(name)) return null; // it has another number in this world, and nobody has this one
+            }
+            if (name != null) {
+                synchronized (this) {
+                    V known = byName.get(name);
+                    if (known != null) return known;
+                }
+                return find(name);
+            }
+            int code = now == null ? 0 : now.table.at(id);
+            if (code < 0) return modernAt(-code - 1);
+            // nobody has the number in this world: neither has who had it at the start
+            int own = code > 0 ? code - 1 : now != null && (now.table.knows(id) || id >= Numbers1122.MODERN) ? -1 : id;
+            if (own < 0) return null;
+            synchronized (this) {
+                countOwn();
+                int at = own - firstOwn;
+                if (at >= 0 && at < ownAt.size()) return now != null && now.earlier.containsKey(ownAt.get(at)) ? null : named(ownAt.get(at));
+            }
+            return now == null && own >= Numbers1122.MODERN ? modernAt(own - Numbers1122.MODERN) : null;
         }
 
         @Override
         public synchronized int getID(ResourceLocation name) {
             ensureVanilla();
-            V v = byName.get(name);
+            V v = named(name);
             return v == null ? -1 : getID(v);
         }
 
         @Override
-        public synchronized V getValue(int id) {
+        public V getValue(int id) {
+            return game != null ? gameValue(id) : numberedValue(id);
+        }
+
+        private synchronized V numberedValue(int id) {
             numbering();
+            var now = world.get(this);
+            if (now != null) id = now.table.at(id) > 0 ? now.table.at(id) - 1 : now.table.knows(id) ? -1 : id;
             return id >= 0 && id < byId.size() ? byId.get(id) : null;
         }
 
@@ -433,9 +806,12 @@ public final class Registries1122 {
 
         @Override
         public synchronized V remove(ResourceLocation key) {
+            shared.remove(key);
+            own.remove(key);
             V v = byName.remove(key);
             if (v != null) byValue.remove(v);
             byId = null;
+            counted = -1;
             valuesSnapshot = null;
             return v;
         }
@@ -446,7 +822,7 @@ public final class Registries1122 {
         }
 
         @Override
-        public synchronized void register(V value) {
+        protected synchronized void mcc$register(V value) {
             if (value == null) return; // a synthesized builder that produced nothing
             ResourceLocation name = value.getRegistryName();
             if (name == null) {
@@ -460,10 +836,15 @@ public final class Registries1122 {
                 byName.put(name, value);
                 byValue.put(value, name);
                 byId = null;
+                counted = -1;
                 valuesSnapshot = null;
                 mcc$added(value);
                 return;
             }
+            // the game's sounds were registered before any mod was made: a sound registered in a mod's constructor comes after them
+            if (type == legacyconnector.v1_12_2.net.minecraft.util.SoundEvent.class) ensureVanilla();
+            // as its recipes: a mod's recipe under one of their names takes its place
+            if (this == RECIPES && "minecraft".equals(name.getNamespace())) ensureVanilla();
             // A lookup may have exposed a native block before the legacy registration event arrived.
             // Keep the original registration callback and its position in the legacy registry.
             if ("minecraft".equals(name.getNamespace())) vanillaFirst();
@@ -472,6 +853,7 @@ public final class Registries1122 {
             if (replacesStandIn) {
                 byValue.remove(seen);
                 byId = null;
+                counted = -1;
             } else if (seen != null) {
                 V first = seen;
                 // A mod's block, item or potion under a vanilla name replaced the vanilla entry in 1.12 (Forge's override): the vanilla modern
@@ -481,6 +863,7 @@ public final class Registries1122 {
                     byValue.remove(first);
                     byValue.put(value, name);
                     byId = null;
+                    counted = -1;
                     valuesSnapshot = null;
                     if (first instanceof legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry.Impl<?> old) replaced(old, value);
                     mcc$added(value);
@@ -508,6 +891,7 @@ public final class Registries1122 {
                 byValue.remove(first);
                 byValue.put(value, name);
                 byId = null;
+                counted = -1;
                 valuesSnapshot = null;
                 if (first instanceof legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry.Impl<?> old) replaced(old, value);
                 // the modern block, item, effect or entity type made for the first object now runs the later one (no second modern entry
@@ -546,10 +930,10 @@ public final class Registries1122 {
         /**
          * Whether {@code value} replaces {@code first} under {@code name}: Forge's registries allowed overrides (RegistryBuilder's default;
          * GameData built only the villager professions with disableOverrides()). A mod's object never replaces the game's own (the
-         * vanilla-name rule above), and the same object again is a no-op.
+         * vanilla-name rule above), except a recipe (GameRecipes1122 writes it in the game's place), and the same object again is a no-op.
          */
         private boolean overrides(V first, V value, ResourceLocation name) {
-            if (first == value || "minecraft".equals(name.getNamespace())) return false;
+            if (first == value || "minecraft".equals(name.getNamespace()) && this != RECIPES) return false;
             // a vanilla stand-in or a modern item's view: nothing of a mod's to rebind
             if (first instanceof Vanilla1122.VanillaBlock || first instanceof Item i && i.mcc$vanillaModern != null) return false;
             if (!allowOverrides) return false;
@@ -620,6 +1004,19 @@ public final class Registries1122 {
             return v == null && key != null && type == Block.class ? find(new ResourceLocation("minecraft", "air")) : v;
         }
 
+        /** What {@link #answer} says for names nothing is registered under. */
+        private final Map<ResourceLocation, V> answers = new LinkedHashMap<>();
+        private final Map<V, ResourceLocation> answered = new IdentityHashMap<>();
+
+        /**
+         * The name finds this value while nothing is registered under it; the value is no entry: not listed, no modern counterpart. A block or item has a
+         * number like a registered one, which it was in the original mod: a stack an add-on saves by number would be nothing when it is read.
+         */
+        public synchronized void answer(ResourceLocation key, V value) {
+            answers.put(key, value);
+            answered.put(value, key);
+        }
+
         /** What is registered under the name, or null. */
         public V find(ResourceLocation key) {
             synchronized (this) {
@@ -640,10 +1037,11 @@ public final class Registries1122 {
         @SuppressWarnings("unchecked")
         private synchronized V make(ResourceLocation key) {
             V v = byName.get(key);
+            if (v != null && hidden != null && hidden.test(v)) v = null;
+            if (v == null) v = answers.get(key);
             if (v == null && key != null && "minecraft".equals(key.getNamespace()) && type == legacyconnector.v1_12_2.net.minecraft.world.biome.Biome.class) {
-                // the vanilla biomes are registered under their constant's name; 1.12 registered six of them under another (Open Terrain Generator asks for "ice_flats")
-                String constant = BIOME_REGISTRY_NAMES.get(key.getPath());
-                if (constant != null) v = byName.get(new ResourceLocation("minecraft", constant));
+                // the constant's own name, which earlier builds of the layer answered as the registry name (a config file written then)
+                v = byName.get(new ResourceLocation("minecraft", VanillaBiomeNames1122.registryPath(key.getPath())));
             }
             if (v == null && key != null && "minecraft".equals(key.getNamespace()) && (type == Block.class || type == Item.class)) {
                 // a vanilla name nobody asked for through Blocks/Items yet

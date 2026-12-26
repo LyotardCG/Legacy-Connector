@@ -25,6 +25,18 @@ public class BiomePlains extends Biome {
     }
 
     @Override
+    public void addDefaultFlowers() {
+        addFlower(mcc$flower(net.minecraft.world.level.block.Blocks.ORANGE_TULIP), 3);
+        addFlower(mcc$flower(net.minecraft.world.level.block.Blocks.RED_TULIP), 3);
+        addFlower(mcc$flower(net.minecraft.world.level.block.Blocks.PINK_TULIP), 3);
+        addFlower(mcc$flower(net.minecraft.world.level.block.Blocks.WHITE_TULIP), 3);
+        addFlower(mcc$flower(net.minecraft.world.level.block.Blocks.POPPY), 20);
+        addFlower(mcc$flower(net.minecraft.world.level.block.Blocks.AZURE_BLUET), 20);
+        addFlower(mcc$flower(net.minecraft.world.level.block.Blocks.OXEYE_DAISY), 20);
+        addFlower(mcc$flower(net.minecraft.world.level.block.Blocks.DANDELION), 30);
+    }
+
+    @Override
     public void decorate(World worldIn, java.util.Random rand, BlockPos pos) {
         if (sunflowers) {
             DOUBLE_PLANT_GENERATOR.setPlantType(BlockDoublePlant.EnumPlantType.SUNFLOWER);

@@ -261,16 +261,21 @@ public class Block {
         return 10;
     }
 
+    /** A block of the game itself, seen through the shim: it has no class of its own that knows its drops. */
+    private boolean mcc$vanillaView() {
+        return mcc$owner == null && mcc$modern != null && !(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Block);
+    }
+
     public int getDroppedItemCount(Random random) {
-        return 1;
+        return mcc$vanillaView() ? org.kylebeep.legacyconnector.vb1_7_3.VanillaDropsB173.count(id, random) : 1;
     }
 
     public int getDroppedItemId(int meta, Random random) {
-        return id;
+        return mcc$vanillaView() ? org.kylebeep.legacyconnector.vb1_7_3.VanillaDropsB173.id(id, meta, random) : id;
     }
 
     public int getDroppedItemMeta(int meta) {
-        return 0;
+        return mcc$vanillaView() ? org.kylebeep.legacyconnector.vb1_7_3.VanillaDropsB173.meta(id, meta) : 0;
     }
 
     public int getRenderLayer() {

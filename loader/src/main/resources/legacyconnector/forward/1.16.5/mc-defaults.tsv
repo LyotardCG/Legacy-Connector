@@ -4,14 +4,11 @@
 
 # --- 1.17 made widget narration abstract (helpers in org/kylebeep/legacyconnector/v1_16_5/client/gui/Narration1165)
 net/minecraft/client/gui/components/AbstractWidget	updateWidgetNarration	(Lnet/minecraft/client/gui/narration/NarrationElementOutput;)V	org/kylebeep/legacyconnector/v1_16_5/client/gui/Narration1165.updateWidgetNarration	-
-# --- 1.21.1's KeyBindsList.Entry.refreshEntry() (1.16's ControlList.Entry had none: its entries updated their buttons while drawing; the method
-# is widened to protected in META-INF/accesstransformer.cfg so a legacy entry in another package can implement it; helper v1_16_5/client/Controls1165)
-net/minecraft/client/gui/screens/options/controls/KeyBindsList$Entry	refreshEntry	()V	org/kylebeep/legacyconnector/v1_16_5/client/Controls1165.refreshEntry	-
 
 # --- 1.17/1.18 chunk generators: the world's floor and the F3 lines (GeneratorBridge1165; 1.16 worlds started at y 0, showed nothing), and the carving
 # step 1.16's base generator had for a generator that never wrote its own. applyCarvers is also an mc-bridges.tsv row, on purpose: 1.16's was concrete,
 # so a generator either wrote the 1.16 form (bridged, which comes first) or inherited it and gets this default.
-net/minecraft/world/level/chunk/ChunkGenerator	applyCarvers	(Lnet/minecraft/server/level/WorldGenRegion;JLnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/biome/BiomeManager;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/GenerationStep$Carving;)V	org/kylebeep/legacyconnector/v1_16_5/world/GeneratorBridge1165.defaultCarvers	-
+net/minecraft/world/level/chunk/ChunkGenerator	applyCarvers	(Lnet/minecraft/server/level/WorldGenRegion;JLnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/biome/BiomeManager;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/GenerationStep$Carving;)V	org/kylebeep/legacyconnector/v1_16_5/world/GeneratorBridge1165.defaultCarvers	-	-	none
 net/minecraft/world/level/chunk/ChunkGenerator	getMinY	()I	org/kylebeep/legacyconnector/v1_16_5/world/GeneratorBridge1165.getMinY	-
 net/minecraft/world/level/chunk/ChunkGenerator	addDebugScreenInfo	(Ljava/util/List;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/core/BlockPos;)V	org/kylebeep/legacyconnector/v1_16_5/world/GeneratorBridge1165.addDebugScreenInfo	-
 # --- 1.16 chunk generators: the steps 1.16's base generator answered for one that never wrote its own (1.18 made them abstract): spawnOriginalMobs
@@ -19,3 +16,24 @@ net/minecraft/world/level/chunk/ChunkGenerator	addDebugScreenInfo	(Ljava/util/Li
 net/minecraft/world/level/chunk/ChunkGenerator	spawnOriginalMobs	(Lnet/minecraft/server/level/WorldGenRegion;)V	org/kylebeep/legacyconnector/v1_16_5/world/GeneratorBridge1165.spawnOriginalMobs	-
 net/minecraft/world/level/chunk/ChunkGenerator	getGenDepth	()I	org/kylebeep/legacyconnector/v1_16_5/world/GeneratorBridge1165.getGenDepth	-
 net/minecraft/world/level/chunk/ChunkGenerator	getSeaLevel	()I	org/kylebeep/legacyconnector/v1_16_5/world/GeneratorBridge1165.getSeaLevel	-
+# --- 1.17 made every level view answer its height; a fake level of a 1.16 mod (previews, wrappers) has none
+net/minecraft/world/level/LevelHeightAccessor	getHeight	()I	org/kylebeep/legacyconnector/v1_16_5/migrate/AbstractGaps1165.height	-
+net/minecraft/world/level/LevelHeightAccessor	getMinBuildHeight	()I	org/kylebeep/legacyconnector/v1_16_5/migrate/AbstractGaps1165.minBuildHeight	-
+
+# --- a mod's own level, what 1.17 added; a block a bucket empties
+net/minecraft/world/level/LevelAccessor	gameEvent	(Lnet/minecraft/core/Holder;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/level/gameevent/GameEvent$Context;)V	org/kylebeep/legacyconnector/v1_16_5/migrate/OwnLevelGaps1165.gameEvent	-
+net/minecraft/world/level/Level	getEntities	()Lnet/minecraft/world/level/entity/LevelEntityGetter;	org/kylebeep/legacyconnector/v1_16_5/migrate/OwnLevelGaps1165.entities	-
+net/minecraft/world/level/LevelSimulatedReader	isFluidAtPosition	(Lnet/minecraft/core/BlockPos;Ljava/util/function/Predicate;)Z	org/kylebeep/legacyconnector/v1_16_5/migrate/OwnLevelGaps1165.isFluidAtPosition	-
+net/minecraft/world/level/EntityGetter	getEntities	(Lnet/minecraft/world/level/entity/EntityTypeTest;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Ljava/util/List;	org/kylebeep/legacyconnector/v1_16_5/migrate/OwnLevelGaps1165.getEntities	-
+net/minecraft/world/level/LevelAccessor	getServer	()Lnet/minecraft/server/MinecraftServer;	org/kylebeep/legacyconnector/v1_16_5/migrate/OwnLevelGaps1165.server	-
+net/minecraft/server/level/progress/ChunkProgressListener	start	()V	org/kylebeep/legacyconnector/v1_16_5/migrate/OwnLevelGaps1165.nothing	-
+net/minecraft/world/level/block/BucketPickup	getPickupSound	()Ljava/util/Optional;	org/kylebeep/legacyconnector/v1_16_5/migrate/OwnLevelGaps1165.pickupSound	-
+# --- 1.17 made list entries tell the narrator what they are (asked as soon as the narrator is on)
+net/minecraft/client/gui/components/ObjectSelectionList$Entry	getNarration	()Lnet/minecraft/network/chat/Component;	org/kylebeep/legacyconnector/v1_16_5/client/gui/Narration1165.entryNarration	-
+net/minecraft/client/gui/components/ContainerObjectSelectionList$Entry	narratables	()Ljava/util/List;	org/kylebeep/legacyconnector/v1_16_5/client/gui/Narration1165.narratables	-
+# --- 1.17: what the recipe book clears from a mod's own crafting menu; whether a flying animal flies; a mod's own chunk source and level
+net/minecraft/world/inventory/RecipeBookMenu	shouldMoveToInventory	(I)Z	org/kylebeep/legacyconnector/v1_16_5/migrate/AbstractGaps1165.shouldMoveToInventory	-
+net/minecraft/world/entity/animal/FlyingAnimal	isFlying	()Z	org/kylebeep/legacyconnector/v1_16_5/migrate/AbstractGaps1165.isFlying	-
+net/minecraft/world/level/chunk/ChunkSource	tick	(Ljava/util/function/BooleanSupplier;Z)V	org/kylebeep/legacyconnector/v1_16_5/migrate/AbstractGaps1165.tickChunkSource	-
+net/minecraft/world/level/chunk/ChunkSource	getLoadedChunksCount	()I	org/kylebeep/legacyconnector/v1_16_5/migrate/AbstractGaps1165.loadedChunks	-
+net/minecraft/world/level/Level	gatherChunkSourceStats	()Ljava/lang/String;	org/kylebeep/legacyconnector/v1_16_5/migrate/AbstractGaps1165.chunkSourceStats	-

@@ -15,6 +15,7 @@ import legacyconnector.v1_7_10.net.minecraftforge.oredict.ShapedOreRecipe;
 import legacyconnector.v1_7_10.net.minecraftforge.oredict.ShapelessOreRecipe;
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.crafting.Ingredient;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.RecipeBridge;
 
 /**
@@ -48,7 +49,7 @@ final class LegacyRecipeInputs {
         List<Object> found = new ArrayList<>();
         // a mod's own recipe class: the arrays and lists of ingredients it declares (the layer's shim classes above it hold none)
         for (Class<?> c = recipe.getClass(); c != null && c != Object.class && !c.getName().startsWith("legacyconnector."); c = c.getSuperclass()) {
-            for (Field f : c.getDeclaredFields()) {
+            for (Field f : Declared.fields(c)) {
                 if (Modifier.isStatic(f.getModifiers()) || !holdsMany(f.getType()) || isOutput(f.getName())) continue;
                 Object value;
                 try {

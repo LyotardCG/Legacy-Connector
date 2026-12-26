@@ -57,7 +57,7 @@ public final class Round7Compat {
         java.lang.reflect.Field forgeFirst = org.kylebeep.legacyconnector.v1_16_5.migrate.ReflectedFields1165.forgeFieldFirst(clazz, name);
         if (forgeFirst != null) return forgeFirst;
         try {
-            return net.neoforged.fml.util.ObfuscationReflectionHelper.findField(clazz, name);
+            return retyped(net.neoforged.fml.util.ObfuscationReflectionHelper.findField(clazz, name));
         } catch (net.neoforged.fml.util.ObfuscationReflectionHelper.UnableToFindFieldException e) {
             // Item.maxDamage / maxStackSize became default data components: a stand-in field the rewritten Field.get/set turn into the component
             java.lang.reflect.Field component = legacyconnector.v1_20_1.ComponentFields1201.find(clazz, name);
@@ -74,6 +74,11 @@ public final class Round7Compat {
             }
             throw e;
         }
+    }
+
+    /** {@code found}, or the stand-in for a game field whose type changed ({@link FieldAccessRows1201#retyped}). */
+    static java.lang.reflect.Field retyped(java.lang.reflect.Field found) {
+        return FieldAccessRows1201.gameField(found) ? org.kylebeep.legacyconnector.v1_16_5.migrate.ReflectedFields1165.retyped(found) : found;
     }
 
     /**

@@ -25,6 +25,9 @@ public class MapData extends WorldSavedData {
     public java.util.List<Object> playersArrayList = new java.util.ArrayList<>();
     private final Map<legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer, MapInfo> playersHashMap = new java.util.HashMap<>();
 
+    /** The modern map this is a view of; null for a map a mod keeps itself. */
+    public net.minecraft.world.level.saveddata.maps.MapItemSavedData mcc$live;
+
     public MapData(String mapName) {
         super(mapName);
     }
@@ -33,6 +36,7 @@ public class MapData extends WorldSavedData {
     public static MapData mcc$of(String name, net.minecraft.world.level.saveddata.maps.MapItemSavedData modern) {
         MapData d = new MapData(name);
         if (modern == null) return d;
+        d.mcc$live = modern;
         d.xCenter = modern.centerX;
         d.zCenter = modern.centerZ;
         d.scale = modern.scale;
@@ -141,16 +145,47 @@ public class MapData extends WorldSavedData {
             if (!(it.next() instanceof MapInfo info)) continue;
             var p = info.player;
             String name = p.getName();
-            boolean holds = p.mcc$player() != null && !p.mcc$player().isRemoved() && (mapStack == null || legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.mcc$get$inventory(p).hasItemStack(mapStack) || mapStack.isOnItemFrame());
+            boolean holds = p.mcc$player() != null && !p.mcc$player().isRemoved() && (mapStack == null || p == player /* it ticks the map */ || legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.mcc$get$inventory(p).hasItemStack(mapStack) || mapStack.isOnItemFrame());
             if (!holds) {
                 playersHashMap.remove(p);
                 it.remove();
                 mapDecorations.remove(name);
-            } else if (trackingPosition && p.mcc$player().level() != null
+            } else if (trackingPosition && (mapStack == null || !mapStack.isOnItemFrame()) && p.mcc$player().level() != null
                     && legacyconnector.v1_12_2.net.minecraftforge.common.DimensionManager.mcc$idOf(p.mcc$player().level().dimension()) == dimension) {
                 updateDecorations(MapDecoration.Type.PLAYER, name, p.mcc$player().getX(), p.mcc$player().getZ(), p.mcc$player().getYRot());
             }
         }
+        if (mapStack == null) return;
+        if (mapStack.isOnItemFrame() && trackingPosition) {
+            var frame = mapStack.getItemFrame();
+            BlockPos pos = frame.getHangingPosition();
+            var facing = legacyconnector.v1_12_2.net.minecraft.entity.EntityHanging.mcc$get$facingDirection(frame);
+            updateDecorations(MapDecoration.Type.FRAME, "frame-" + frame.getEntityId(), pos.getX(), pos.getZ(), facing == null ? 0.0D : facing.getHorizontalIndex() * 90);
+        } else if (player.mcc$player() != null) {
+            mcc$dropFrames(player.mcc$player().level());
+        }
+        if (mapStack.hasTagCompound() && mapStack.getTagCompound().hasKey("Decorations", 9)) {
+            NBTTagList list = mapStack.getTagCompound().getTagList("Decorations", 10);
+            for (int i = 0; i < list.tagCount(); ++i) {
+                NBTTagCompound c = list.getCompoundTagAt(i);
+                if (!mapDecorations.containsKey(c.getString("id"))) {
+                    updateDecorations(MapDecoration.Type.byIcon(c.getByte("type")), c.getString("id"), c.getDouble("x"), c.getDouble("z"), c.getDouble("rot"));
+                }
+            }
+        }
+    }
+
+    /** Takes off the markers of item frames that are gone or empty (1.12's frame did it itself when its map was taken out). */
+    private void mcc$dropFrames(net.minecraft.world.level.Level level) {
+        if (level == null || mapDecorations.isEmpty() || legacyconnector.v1_12_2.net.minecraftforge.common.DimensionManager.mcc$idOf(level.dimension()) != dimension) return;
+        mapDecorations.entrySet().removeIf(e -> {
+            if (e.getValue() == null || e.getValue().getType() != MapDecoration.Type.FRAME || !e.getKey().startsWith("frame-")) return false;
+            try {
+                return !(level.getEntity(Integer.parseInt(e.getKey().substring(6))) instanceof net.minecraft.world.entity.decoration.ItemFrame f) || f.getItem().isEmpty();
+            } catch (NumberFormatException x) {
+                return false; // a mod's own marker
+            }
+        });
     }
 
     private void updateDecorations(MapDecoration.Type type, String name, double worldX, double worldZ, double rotation) {
@@ -164,7 +199,7 @@ public class MapData extends WorldSavedData {
             rotation = rotation + (rotation < 0.0D ? -8.0D : 8.0D);
             b2 = (byte) ((int) (rotation * 16.0D / 360.0D));
         } else {
-            if (type != MapDecoration.Type.PLAYER || !unlimitedTracking && Math.abs(f) >= 320.0F && Math.abs(f1) >= 320.0F) {
+            if (type != MapDecoration.Type.PLAYER || !unlimitedTracking && (Math.abs(f) >= 320.0F || Math.abs(f1) >= 320.0F)) {
                 mapDecorations.remove(name);
                 return;
             }
@@ -201,12 +236,13 @@ public class MapData extends WorldSavedData {
         }
 
         public legacyconnector.v1_12_2.net.minecraft.network.Packet<?> getPacket(ItemStack stack) {
+            int id = stack == null || stack.isEmpty() ? mcc$mapId() : stack.getMetadata();
             if (isDirty) {
                 isDirty = false;
-                return new legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketMaps(mcc$mapId(), scale, trackingPosition, mapDecorations.values(),
+                return new legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketMaps(id, scale, trackingPosition, mapDecorations.values(),
                         colors, minX, minY, maxX + 1 - minX, maxY + 1 - minY);
             }
-            return tick++ % 5 == 0 ? new legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketMaps(mcc$mapId(), scale, trackingPosition,
+            return tick++ % 5 == 0 ? new legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketMaps(id, scale, trackingPosition,
                     mapDecorations.values(), colors, 0, 0, 0, 0) : null;
         }
 

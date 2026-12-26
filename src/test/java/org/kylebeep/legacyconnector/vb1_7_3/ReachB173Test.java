@@ -13,7 +13,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class ReachB173Test {
-    @BeforeAll static void bootstrap(){net.minecraft.SharedConstants.tryDetectVersion();net.minecraft.server.Bootstrap.bootStrap();}
+    @BeforeAll static void bootstrap(){org.kylebeep.legacyconnector.GameForTests.boot();}
     private static IReach matching(int id,float value,AtomicInteger calls){return new IReach(){
         public boolean reachItemMatches(ItemStack stack){calls.incrementAndGet();return stack!=null&&stack.itemId==id;}
         public float getReach(ItemStack stack){return value;}

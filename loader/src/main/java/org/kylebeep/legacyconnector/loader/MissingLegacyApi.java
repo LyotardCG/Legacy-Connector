@@ -60,6 +60,68 @@ final class MissingLegacyApi {
         return out;
     }
 
+    /** A library that 1.12.2 mods are built on whose classes the layer only stubs: package, mod id, name. */
+    private record Library(String root, String id, String name) {}
+
+    private static final List<Library> STUBBED = List.of(new Library("codechicken/lib/", "codechickenlib", "CodeChicken Lib"));
+
+    /** From this share of its classes on, a mod is built on a library rather than having an integration for it (measured: 5 to 70 % and below 3 %). */
+    private static final double BUILT_ON = 0.05;
+
+    /**
+     * Mods of the 1.12.2 family built on a library that is not installed and that they do not declare: the declared ones are reported and not run, these
+     * run against stubs that do nothing, so a line has to name what is missing.
+     *
+     * @param legacyIds what legacy jars and API libraries provide (lower case)
+     */
+    static List<LegacyDependencies.Problem> undeclared(List<LegacyJar> checked, Set<String> legacyIds) {
+        List<Library> absent = STUBBED.stream().filter(l -> !legacyIds.contains(l.id())).toList();
+        if (absent.isEmpty()) return List.of();
+        // every class of every such jar is read: side by side, a big pack has hundreds of them
+        return checked.parallelStream().filter(j -> j.version == LegacyVersion.V1_12_2 && !j.mods.isEmpty())
+                .flatMap(j -> absent.stream().map(l -> undeclared(j, l))).filter(java.util.Objects::nonNull).toList();
+    }
+
+    private static LegacyDependencies.Problem undeclared(LegacyJar jar, Library lib) {
+        if (jar.mods.stream().flatMap(m -> LegacyDependencies.parse(m.dependencies).stream()).anyMatch(d -> d.required() && d.id().equalsIgnoreCase(lib.id()))) return null;
+        int[] share = users(jar.existing(), lib.root());
+        if (share[0] == 0 || share[0] < share[1] * BUILT_ON) return null;
+        LegacyModDecl mod = jar.mods.get(0);
+        String mc = (jar.sourceVersion != null ? jar.sourceVersion : jar.version).id();
+        String name = mod.name != null && !mod.name.isBlank() ? mod.name : mod.legacyId;
+        return new LegacyDependencies.Problem(mod, new LegacyDependencies.Dep("after", lib.id(), ""),
+                name + " is built on " + lib.name() + " (" + share[0] + " of its " + share[1] + " classes use it), which is not installed: put "
+                        + lib.name() + " for Minecraft " + mc + " into mods/" + mc + "/. Without it those parts do nothing or fail", false);
+    }
+
+    /** How many of the jar's classes name a class below {@code root}, and how many it has; none when it holds that package itself. */
+    static int[] users(Path jar, String root) {
+        int users = 0, all = 0;
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            for (ZipEntry e : zip.stream().filter(n -> n.getName().endsWith(".class")).toList()) {
+                if (e.getName().startsWith(root)) return new int[] {0, 0};
+                all++;
+                try (InputStream in = zip.getInputStream(e)) {
+                    ClassReader r = new ClassReader(in.readAllBytes());
+                    char[] buf = new char[r.getMaxStringLength()];
+                    for (int i = 1; i < r.getItemCount(); i++) {
+                        int at = r.getItem(i);
+                        if (at == 0 || r.readByte(at - 1) != 7) continue; // CONSTANT_Class
+                        String n = r.readUTF8(at, buf);
+                        if (n == null || !n.startsWith(root)) continue;
+                        users++;
+                        break;
+                    }
+                } catch (RuntimeException bad) {
+                    // a class file ASM cannot read: the translator reports it
+                }
+            }
+        } catch (IOException e) {
+            return new int[] {0, 0};
+        }
+        return new int[] {users, all};
+    }
+
     /** The classes the jar uses but does not hold whose package names the mod ({@code com/x/<id>legacy/...}). */
     static Set<String> named(Path jar, String id) {
         Set<String> used = new TreeSet<>(), own = new HashSet<>();

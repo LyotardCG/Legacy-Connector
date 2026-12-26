@@ -19,7 +19,11 @@ public final class TextureLocations {
             Map.entry("textures/gui/container/furnace.png", LegacyGuiTextures.FURNACE),
             Map.entry("textures/gui/container/brewing_stand.png", LegacyGuiTextures.BREWING),
             Map.entry("textures/gui/container/generic_54.png", "textures/gui/container/generic_54.png"),
-            Map.entry("textures/entity/chest/normal.png", "textures/entity/chest/normal.png"),
+            // the chests in the layout of the old chest model (1.15 turned it over), composed by LegacyChestSheets
+            Map.entry("textures/entity/chest/normal.png", "textures/entity/legacy_chest/normal.png"),
+            Map.entry("textures/entity/chest/trapped.png", "textures/entity/legacy_chest/trapped.png"),
+            Map.entry("textures/entity/chest/christmas.png", "textures/entity/legacy_chest/christmas.png"),
+            Map.entry("textures/entity/chest/ender.png", "textures/entity/legacy_chest/ender.png"),
             Map.entry("textures/entity/steve.png", "textures/entity/player/wide/steve.png"),
             Map.entry("textures/entity/alex.png", "textures/entity/player/slim/alex.png"),
             Map.entry("textures/entity/arrow.png", "textures/entity/projectiles/arrow.png"),
@@ -56,9 +60,11 @@ public final class TextureLocations {
      */
     public static ResourceLocation modern(legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation legacy) {
         ResourceLocation cached = legacy.mcc$texture;
-        if (cached != null) return cached;
+        int generation = ClasspathTextures.generation();
+        if (cached != null && legacy.mcc$textureGeneration == generation) return cached;
         ResourceLocation modern = modern(legacy.getResourceDomain(), legacy.getResourcePath());
         if (CACHE && legacy.getClass() == legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation.class && !modern.getNamespace().equals("minecraft")) {
+            legacy.mcc$textureGeneration = generation;
             legacy.mcc$texture = modern;
         }
         return modern;
@@ -96,6 +102,7 @@ public final class TextureLocations {
         // 1.7.10's single painting sheet (mods' painting item renderers draw from it), composed from the per-painting files
         if (ns.equals("minecraft") && p.equals("textures/painting/paintings_kristoffer_zetterstrand.png")) return LegacyEntityTextures.paintings();
         if (ns.equals("minecraft") && p.equals("textures/gui/icons.png")) LegacyIcons.ensure();
+        if (ns.equals("minecraft") && p.equals(LegacyEnchantingSheet.PATH)) return LegacyEnchantingSheet.location();
         if (ns.equals("minecraft") && p.equals("textures/gui/widgets.png")) LegacyWidgets.ensure();
         if (ns.equals("minecraft") && p.equals("textures/gui/toasts.png")) LegacyToastSheet.ensure();
         if (ns.equals("minecraft") && p.equals("textures/gui/container/creative_inventory/tabs.png")) LegacyCreativeTabs.ensure();

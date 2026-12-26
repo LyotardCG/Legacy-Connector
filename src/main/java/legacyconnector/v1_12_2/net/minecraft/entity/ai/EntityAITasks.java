@@ -125,6 +125,11 @@ public class EntityAITasks {
         tasks.mcc$entries.addAll(copy);
     }
 
+    /** The tasks that run now, in the order they started (1.8 kept them in a list: {@code TaskList189.running}). */
+    public final Set<EntityAITaskEntry> mcc$executing() {
+        return executingTaskEntries;
+    }
+
     /** Lists the bound mob's own goals once, ahead of the tasks mods added (1.12 added a mob's own tasks in its constructor). */
     private void mcc$exposeNative() {
         if (mcc$exposed) return;

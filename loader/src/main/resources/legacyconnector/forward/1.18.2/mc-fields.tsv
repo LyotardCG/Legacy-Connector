@@ -60,7 +60,6 @@ net/minecraft/world/entity/ai/village/poi/PoiType	NITWIT	Lnet/minecraft/world/en
 net/minecraft/world/entity/ai/village/poi/PoiType	ALL	Ljava/util/function/Predicate;	-	none	org/kylebeep/legacyconnector/v1_18_2/migrate/PoiTypes1182.all
 net/minecraft/world/entity/ai/village/poi/PoiType	ALL_STATES	Ljava/util/Set;	-	none	org/kylebeep/legacyconnector/v1_18_2/migrate/PoiTypes1182.allStates
 # ATM 7 lane (2026-12-18): fields of stages A1/A2 for API that lasted to 1.18.2 (as the mc-calls rows above)
-net/minecraft/client/resources/model/ModelBakery	STATIC_DEFINITIONS	Ljava/util/Map;	-	none	org/kylebeep/legacyconnector/v1_16_5/client/RemovedFields1165.staticDefinitions
 net/minecraft/world/level/dimension/DimensionType	DEFAULT_OVERWORLD	Lnet/minecraft/world/level/dimension/DimensionType;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/RegistrySuppliers1165.dimensionType
 net/minecraft/world/level/dimension/DimensionType	DEFAULT_END	Lnet/minecraft/world/level/dimension/DimensionType;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/RegistrySuppliers1165.dimensionType
 net/minecraft/world/level/levelgen/feature/treedecorators/LeaveVineDecorator	INSTANCE	Lnet/minecraft/world/level/levelgen/feature/treedecorators/LeaveVineDecorator;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/FeatureConfigs1165.leaveVine
@@ -101,15 +100,31 @@ net/minecraft/world/level/levelgen/NoiseSettings	FLOATING_ISLANDS_NOISE_SETTINGS
 # effects there for their dimensions' ids. 1.21.1's forType asks NeoForge's DimensionSpecialEffectsManager instead, so the field is a view whose
 # entries the manager answers too (DimensionEffects1165, DimensionEffects1165Mixin). In stage B so 1.16.5, 1.17.1 and 1.18.2 jars share it
 net/minecraft/client/renderer/DimensionSpecialEffects	EFFECTS	Lit/unimi/dsi/fastutil/objects/Object2ObjectMap;	-	none	org/kylebeep/legacyconnector/v1_16_5/client/DimensionEffects1165.effects
-# 1.16.5 stage rows for members 1.18.2 shares (sweep of the 1.18.2 probe, 2026-12-21: exact owner, name and descriptor of a reference that did not link)
-net/minecraft/world/entity/animal/TropicalFish	COMMON_VARIANTS	[I	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/Variants1165.fishCommonVariants
 # 1.16-1.18.2 Direction.BY_NAME (1.19 dropped the map; byName remains): the same map, also for static getter accessors (Mixin1201)
 net/minecraft/core/Direction	BY_NAME	Ljava/util/Map;	-	none	org/kylebeep/legacyconnector/v1_18_2/migrate/Misc1182.directionsByName
 # PowderSnowCauldronBlock.LEVEL: the field LayeredCauldronBlock declares, named through its 1.17-1.19 subclass (1.20 made powder snow a LayeredCauldronBlock)
 net/minecraft/world/level/block/PowderSnowCauldronBlock	LEVEL	Lnet/minecraft/world/level/block/state/properties/IntegerProperty;	net/minecraft/world/level/block/LayeredCauldronBlock.LEVEL	-	-
-# LivingEntity.DATA_EFFECT_COLOR_ID (1.20.5: a particle list): the stand-in key entityData set/get translate (Entities1165, as the 1.16.5 stage)
-net/minecraft/world/entity/LivingEntity	DATA_EFFECT_COLOR_ID	Lnet/minecraft/network/syncher/EntityDataAccessor;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/Entities1165.effectColorAccessor
-# VideoSettingsScreen.OPTIONS (1.21.1 builds the list at init): an empty list of the mod's own (ClientMembers1182.videoOptions)
+# VideoSettingsScreen.OPTIONS (1.21.1 builds the list at init): an array of the layer, whose replaced entries the screen shows (VideoOptions1182)
 net/minecraft/client/gui/screens/options/VideoSettingsScreen	OPTIONS	[Lorg/kylebeep/legacyconnector/v1_16_5/client/Option1165;	-	none	org/kylebeep/legacyconnector/v1_18_2/client/ClientMembers1182.videoOptions
 # ArgumentTypes.BY_CLASS (private in 1.18.2, read through an access transformer or mixin): built from 1.21.1's argument type registry
 org/kylebeep/legacyconnector/v1_18_2/migrate/Arguments1182	BY_CLASS	Ljava/util/Map;	-	none	org/kylebeep/legacyconnector/v1_18_2/migrate/Arguments1182.byClass
+# PoiType.TYPE_BY_STATE read directly (through an access transformer): the live view reflection already gets
+net/minecraft/world/entity/ai/village/poi/PoiType	TYPE_BY_STATE	Ljava/util/Map;	org/kylebeep/legacyconnector/v1_20_1/migrate/PoiStates1201.VIEW	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/PoiStates1201;	-
+# members 1.18.2 still had, whose rows stood in an older stage only (tools/dev/audit_stage_rows.py)
+net/minecraft/world/level/dimension/DimensionType	DEFAULT_NETHER	Lnet/minecraft/world/level/dimension/DimensionType;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/RegistrySuppliers1165.dimensionType
+net/minecraft/world/level/dimension/DimensionType	DEFAULT_OVERWORLD_CAVES	Lnet/minecraft/world/level/dimension/DimensionType;	-	none-name	org/kylebeep/legacyconnector/v1_16_5/world/RegistrySuppliers1165.dimensionType
+net/minecraft/client/gui/screens/options/AccessibilityOptionsScreen	OPTIONS	[Lorg/kylebeep/legacyconnector/v1_16_5/client/Option1165;	-	none	org/kylebeep/legacyconnector/v1_16_5/client/ScreenFields1165.accessibilityOptions
+net/minecraft/server/MinecraftServer	USERID_CACHE_FILE	Ljava/io/File;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/ServerLevels1165.userIdCacheFile
+net/minecraft/world/level/levelgen/feature/Feature	ICE_PATCH	Lnet/minecraft/world/level/levelgen/feature/Feature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/IcePatchFeature1171.field
+# the numbered cat types and the textures mods add to them
+net/minecraft/world/entity/animal/Cat	TEXTURE_BY_TYPE	Ljava/util/Map;	-	none	org/kylebeep/legacyconnector/v1_18_2/migrate/CatTypes1182.textures
+# 1.18.2's disk placed nothing outside water; 1.19 moved the check to the placement of the game's own disks
+net/minecraft/world/level/levelgen/feature/Feature	DISK	Lnet/minecraft/world/level/levelgen/feature/Feature;	-	none-name	org/kylebeep/legacyconnector/v1_17_1/world/DiskReplaceFeature1182.field
+# the point of interest types had the default "unemployed" until 1.18.2 (vanilla's registry and Forge's; none since 1.19)
+net/minecraft/core/Registry	POINT_OF_INTEREST_TYPE	Lnet/minecraft/core/DefaultedRegistry;	-	none	org/kylebeep/legacyconnector/v1_18_2/migrate/PoiTypes1182.registry
+legacyconnector/v1_20_1/net/minecraftforge/registries/ForgeRegistries	POI_TYPES	Llegacyconnector/v1_20_1/net/minecraftforge/registries/IForgeRegistry;	-	none	org/kylebeep/legacyconnector/v1_18_2/migrate/PoiTypes1182.forgeRegistry
+# 1.17 made every on/off option a CycleOption (1.16: BooleanOption, the constants of Option1165)
+org/kylebeep/legacyconnector/v1_16_5/client/Option1165	AUTO_JUMP	Lorg/kylebeep/legacyconnector/v1_16_5/client/CycleOption1165;	-	none	org/kylebeep/legacyconnector/v1_18_2/client/CycleOptions1182.autoJump
+org/kylebeep/legacyconnector/v1_16_5/client/Option1165	TOGGLE_CROUCH	Lorg/kylebeep/legacyconnector/v1_16_5/client/CycleOption1165;	-	none	org/kylebeep/legacyconnector/v1_18_2/client/CycleOptions1182.toggleCrouch
+org/kylebeep/legacyconnector/v1_16_5/client/Option1165	TOGGLE_SPRINT	Lorg/kylebeep/legacyconnector/v1_16_5/client/CycleOption1165;	-	none	org/kylebeep/legacyconnector/v1_18_2/client/CycleOptions1182.toggleSprint
+org/kylebeep/legacyconnector/v1_16_5/client/Option1165	USE_FULLSCREEN	Lorg/kylebeep/legacyconnector/v1_16_5/client/CycleOption1165;	-	none	org/kylebeep/legacyconnector/v1_18_2/client/CycleOptions1182.useFullscreen

@@ -46,6 +46,23 @@ public final class ArmorMaterialsB173 {
     static ResourceLocation texture(ResourceLocation asset,int layer){
         return asset.withPath(path->"textures/models/armor/"+path+"_layer_"+layer+".png");
     }
+    private static final Map<String,Optional<ResourceLocation>> OWN=new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Set<Class<?>> FAILED=java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** The file an armor item names through Forge's {@code IArmorTextureProvider}, or null: it is no provider, names none, or no mod has the file. */
+    static ResourceLocation ownTexture(legacyconnector.vb1_7_3.net.minecraft.item.ArmorItem armor){
+        if(!(armor instanceof legacyconnector.vb1_7_3.net.minecraft.src.forge.IArmorTextureProvider provider))return null;
+        String file;
+        try{file=provider.getArmorTextureFile();}catch(RuntimeException|LinkageError error){
+            if(FAILED.add(armor.getClass()))org.slf4j.LoggerFactory.getLogger("LegacyConnector/b1.7.3").warn("The armor texture callback of {} failed (logged once)",armor.getClass().getName(),error);
+            return null;
+        }
+        if(file==null||file.isEmpty())return null;
+        var owner=armor.mcc$owner instanceof LegacyModRecord mod?mod:null;
+        return OWN.computeIfAbsent((owner==null?"":owner.modernId)+'\0'+file,key->{
+            var texture=MobTexturesB173.resolve(owner,file);
+            return texture.getPath().equals("missingno")?Optional.empty():Optional.of(texture);
+        }).orElse(null);
+    }
     static Holder<ArmorMaterial> material(legacyconnector.vb1_7_3.net.minecraft.item.ArmorItem armor){
         String prefix=ContentB173.armorTexture(armor.textureIndex);
         String namespace=armor.mcc$owner instanceof LegacyModRecord mod?mod.modernId:"legacyconnector";

@@ -108,6 +108,11 @@ public abstract class Container {
         }
     }
 
+    /** Public form of {@code addSlotToContainer}, for the views of the game's menus. */
+    public final Slot mcc$addSlot(Slot slot) {
+        return addSlotToContainer(slot);
+    }
+
     public boolean enchantItem(EntityPlayer player, int id) {
         return false;
     }
@@ -124,6 +129,11 @@ public abstract class Container {
     /** Shift-click. 1.12.2 returned the slot's stack, which loops forever in the click code; nothing moves unless a mod overrides it. */
     public ItemStack transferStackInSlot(EntityPlayer player, int index) {
         return ItemStack.EMPTY;
+    }
+
+    /** Up to 1.11: the next shift click of the same slot while there is more to move; {@code clickAgain} was never read. */
+    protected void retrySlotClick(int slotId, int clickedButton, boolean clickAgain, EntityPlayer player) {
+        slotClick(slotId, clickedButton, ClickType.QUICK_MOVE, player);
     }
 
     /**

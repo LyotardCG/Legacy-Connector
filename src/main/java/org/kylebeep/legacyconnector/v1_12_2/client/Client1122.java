@@ -128,6 +128,13 @@ public final class Client1122 {
                 public net.minecraft.client.gui.Font getFont(net.minecraft.world.item.ItemStack stack, FontContext context) {
                     return LegacyFont1122.forItem(stack);
                 }
+
+                // Forge's Item.renderHelmetOverlay: what a worn helmet draws over the view (gas masks, goggles)
+                @Override
+                public void renderHelmetOverlay(net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player,
+                        net.minecraft.client.gui.GuiGraphics graphics, net.minecraft.client.DeltaTracker partial) {
+                    ClientEvents1122.helmetOverlay(stack, graphics, partial.getGameTimeDeltaPartialTick(false));
+                }
             };
             for (var item : org.kylebeep.legacyconnector.v1_12_2.bridge.ItemBridge1122.modItems()) {
                 // a name another hosted version registered first stays that version's item (LegacyRegistrar keeps the first): not ours to draw
@@ -140,9 +147,11 @@ public final class Client1122 {
             if (present()) Fluids1122.setRenderLayers();
         }));
         modBus.addListener(Client1122::onModifyBaking);
-        // the models of states beyond the metadata are blockstate variants baked on their own (rotation with uvlock)
-        modBus.addListener((net.minecraftforge.client.event.ModelEvent.RegisterGeometryLoaders e) ->
-                e.register(VariantModel1122.ID.getPath(), VariantModel1122.Loader.INSTANCE));
+        // the models of states beyond the metadata are blockstate variants baked on their own (rotation with uvlock, weighted alternatives)
+        modBus.addListener((net.minecraftforge.client.event.ModelEvent.RegisterGeometryLoaders e) -> {
+            e.register(VariantModel1122.ID.getPath(), VariantModel1122.Loader.INSTANCE);
+            e.register(WeightedVariants1122.ID, WeightedVariants1122.Loader.INSTANCE);
+        });
         // model predicates of mod items (Item.addPropertyOverride)
         modBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(() -> {
             if (present()) ItemProperties1122.register();
@@ -157,11 +166,13 @@ public final class Client1122 {
             for (var model : org.kylebeep.legacyconnector.v1_12_2.Assets1122.collidingItemModels().values()) {
                 e.register((model));
             }
-            for (var location : legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoaderRegistry.mcc$requested()) {
+            for (var location : legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoaderRegistry.mcc$requestedFiles(
+                    net.minecraft.client.Minecraft.getInstance().getResourceManager())) {
                 e.register((location.mcc$modern()));
             }
             // models an item registered beside its own (ModelBakery.registerItemVariants: Botania's gun and its clip)
-            for (var model : legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$allItemVariantModels().values()) {
+            for (var model : legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$itemVariantFiles(
+                    net.minecraft.client.Minecraft.getInstance().getResourceManager())) {
                 e.register((model));
             }
             // the models of block states beyond their metadata (their variants have no place in the modern blockstate file)
@@ -175,6 +186,7 @@ public final class Client1122 {
         });
         // screens, particles, key bindings, resource reloads
         ConnectedTextures1122.register(modBus);
+        org.kylebeep.legacyconnector.core.client.SuffixedSprites.install(modBus);
         modBus.addListener(ClientGui1122::onRegisterScreens);
         LegacyParticles1122.register();
         ParticleDraw1122.install();
@@ -186,6 +198,9 @@ public final class Client1122 {
         // 1.12 told its resource reload listeners again after every resource reload
         modBus.addListener((net.minecraftforge.client.event.RegisterClientReloadListenersEvent e) -> e.registerReloadListener(
                 (net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager -> {
+                    PostShaders1122.clear();
+                    // 1.12's startGame registered the game's font renderer: its width tables are read again with the resources
+                    legacyconnector.v1_12_2.net.minecraft.client.gui.FontRenderer.mcc$INSTANCE.onResourceManagerReload(null);
                     if (legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().getResourceManager()
                             instanceof legacyconnector.v1_12_2.net.minecraft.client.resources.SimpleReloadableResourceManager m) m.mcc$reloaded();
                 }));
@@ -230,7 +245,10 @@ public final class Client1122 {
         try {
             MinecraftForge.EVENT_BUS.post(new legacyconnector.v1_12_2.net.minecraftforge.client.event.ModelBakeEvent(
                     legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelManager.mcc$instance(), registry,
-                    new legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader()));
+                    new legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader(
+                            legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().getResourceManager(),
+                            legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureMap.mcc$blocks(),
+                            legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelManager.mcc$instance().getBlockModelShapes())));
         } catch (RuntimeException | LinkageError e) {
             RenderErrors1122.report("posting ModelBakeEvent", e);
         }
@@ -252,9 +270,19 @@ public final class Client1122 {
             RenderErrors1122.report("wrapping the models of custom render types", e);
         }
         try {
+            BlendedBlockItems1122.wrap(event.getModels());
+        } catch (RuntimeException | LinkageError e) {
+            RenderErrors1122.report("blending the block items with see-through textures", e);
+        }
+        try {
             DynamicItemMeshes1122.wrap(event.getModels(), meshesBefore, registry.putByName);
         } catch (RuntimeException | LinkageError e) {
             RenderErrors1122.report("installing dynamic item meshes", e);
+        }
+        try {
+            HeldItemModels189.wrap(event.getModels(), registry.putByName);
+        } catch (RuntimeException | LinkageError e) {
+            RenderErrors1122.report("installing the held models of items", e);
         }
         if (registry.replaced > 0) org.slf4j.LoggerFactory.getLogger("LegacyConnector/Models").info("1.12.2 mods replaced {} baked model(s)", registry.replaced);
     }

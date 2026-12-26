@@ -15,6 +15,7 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.entity.IEntityAdditionalSpawnData;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge;
 
 /**
@@ -47,6 +48,12 @@ public class LegacyProjectileHost extends net.minecraft.world.entity.projectile.
     @Override
     public boolean fireImmune() {
         return (legacy != null && legacy.isImmuneToFire) || super.fireImmune();
+    }
+
+    /** Forge {@code getPickedResult}: the stack the middle click gives. */
+    @Override
+    public net.minecraft.world.item.ItemStack getPickResult() {
+        return LegacyHosts.customPick(legacy) ? LegacyHosts.pick(legacy) : super.getPickResult();
     }
 
     @Override
@@ -136,11 +143,15 @@ public class LegacyProjectileHost extends net.minecraft.world.entity.projectile.
             discard();
             return;
         }
+        var ticked = legacy;
+        ticked.mcc$beginTick();
         try {
             legacy.onUpdate();
             failedTicks = 0;
         } catch (RuntimeException | LinkageError e) {
             if (LegacyHosts.tickFailed(this, legacy.getClass(), e, ++failedTicks)) discard();
+        } finally {
+            ticked.mcc$endTick();
         }
         parts.follow();
     }
@@ -224,8 +235,13 @@ public class LegacyProjectileHost extends net.minecraft.world.entity.projectile.
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (legacy == null) return false;
+        if (legacy == null || LegacyHookState.ownFireDamage(legacy, source, amount)) return false;
         return legacy.attackEntityFrom(legacyconnector.v1_7_10.net.minecraft.util.DamageSource.mcc$wrap(source), amount);
+    }
+
+    @Override
+    public void lavaHurt() {
+        if (!LegacyHookState.ownLavaDamage(legacy)) super.lavaHurt();
     }
 
     @Override
@@ -237,7 +253,7 @@ public class LegacyProjectileHost extends net.minecraft.world.entity.projectile.
     public InteractionResult interact(Player player, InteractionHand hand) {
         if (legacy == null || hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         var p = (legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer) EntityBridge.wrap(player);
-        return legacy.interactFirst(p) ? InteractionResult.sidedSuccess(level().isClientSide()) : InteractionResult.PASS;
+        return org.kylebeep.legacyconnector.v1_6_4.bridge.SingleWorldUse.run(legacy, level(), () -> legacy.interactFirst(p)) ? InteractionResult.sidedSuccess(level().isClientSide()) : InteractionResult.PASS;
     }
 
     /** Entity events from World.setEntityState (a TNT cart priming on the client); modern non-living entities have none of their own. */
@@ -247,10 +263,11 @@ public class LegacyProjectileHost extends net.minecraft.world.entity.projectile.
         else super.handleEntityEvent(id);
     }
 
-    /** Legacy carts push and are pushed by their own rule (EntityMinecart.applyEntityCollision). */
+    /** Legacy carts push and are pushed by their own rule (EntityMinecart.applyEntityCollision), and so does an entity whose class has one. */
     @Override
     public void push(net.minecraft.world.entity.Entity other) {
-        if (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.item.EntityMinecart) {
+        if (legacy != null && (legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.item.EntityMinecart
+                || LegacyHosts.overrides(legacy.getClass(), "applyEntityCollision", legacyconnector.v1_7_10.net.minecraft.entity.Entity.class))) {
             var wrapped = EntityBridge.wrap(other);
             if (wrapped != null) legacy.applyEntityCollision(wrapped);
         } else {
@@ -259,8 +276,21 @@ public class LegacyProjectileHost extends net.minecraft.world.entity.projectile.
     }
 
     @Override
+    public void mcc$superPush(net.minecraft.world.entity.Entity other) {
+        super.push(other);
+    }
+
+    @Override
     public void playerTouch(Player player) {
         if (legacy != null) legacy.onCollideWithPlayer((legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer) EntityBridge.wrap(player));
+    }
+
+    /** Forge 1.7.10 {@code shouldDismountInWater}: a living mount lets its rider go under water. */
+    @Override
+    public boolean dismountsUnderwater() {
+        if (legacy == null) return super.dismountsUnderwater();
+        var rider = getFirstPassenger();
+        return legacy.shouldDismountInWater(rider == null ? null : EntityBridge.wrap(rider));
     }
 
     /** Forge 1.7.10 {@code shouldRiderSit}: stand-on vehicles (OreSpawn's Hoverboard) say false, and the renderers ask the vehicle. */
@@ -285,12 +315,7 @@ public class LegacyProjectileHost extends net.minecraft.world.entity.projectile.
         return DECLARES_COLLISION.computeIfAbsent(c, k -> {
             for (Class<?> x = k; x != null && x != Object.class; x = x.getSuperclass()) {
                 if (x.getName().startsWith("legacyconnector.")) return false;
-                try {
-                    x.getDeclaredMethod("canBeCollidedWith");
-                    return true;
-                } catch (NoSuchMethodException ignored) {
-                    // keep looking up the mod's own hierarchy
-                }
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declares(x, "canBeCollidedWith")) return true;
             }
             return false;
         });
@@ -319,7 +344,7 @@ public class LegacyProjectileHost extends net.minecraft.world.entity.projectile.
         @Override
         protected Boolean computeValue(Class<?> cls) {
             try {
-                cls.getDeclaredConstructor(legacyconnector.v1_7_10.net.minecraft.world.World.class);
+                Declared.constructor(cls, legacyconnector.v1_7_10.net.minecraft.world.World.class);
                 return true;
             } catch (NoSuchMethodException e) {
                 return false;
@@ -367,6 +392,11 @@ public class LegacyProjectileHost extends net.minecraft.world.entity.projectile.
     @Override
     public void mcc$superThunderHit(net.minecraft.server.level.ServerLevel level, net.minecraft.world.entity.LightningBolt bolt) {
         super.thunderHit(level, bolt);
+    }
+
+    @Override
+    public net.minecraft.world.phys.Vec3 getVehicleAttachmentPoint(net.minecraft.world.entity.Entity vehicle) {
+        return LegacyHookState.seat(legacy, this, vehicle, super.getVehicleAttachmentPoint(vehicle));
     }
 
     @Override
@@ -553,5 +583,93 @@ public class LegacyProjectileHost extends net.minecraft.world.entity.projectile.
     @Override
     public void mcc$superPushOut(double x, double y, double z) {
         hooks.superPushOut(() -> super.moveTowardsClosestSpace(x, y, z));
+    }
+
+    // ------------------------------------------------------------------ hooks only a mod's own override answers (HostForwards1710)
+
+    /** {@code canRenderOnFire}: whether flames are drawn on the entity. */
+    @Override
+    public boolean displayFireAnimation() {
+        Boolean flames = HostForwards1710.rendersOnFire(legacy);
+        return flames != null ? flames : super.displayFireAnimation();
+    }
+
+    /** {@code doBlockCollisions}: the blocks the entity stands in; a mod's own method answers in place of the modern one. */
+    @Override
+    protected void checkInsideBlocks() {
+        if (!HostForwards1710.blockCollisions(legacy)) super.checkInsideBlocks();
+    }
+
+    /** {@code shouldSetPosAfterLoading}: whether the position is set again after the mod's own data was read. */
+    @Override
+    protected boolean repositionEntityAfterLoad() {
+        Boolean again = HostForwards1710.setsPosAfterLoading(legacy);
+        return again != null ? again : super.repositionEntityAfterLoad();
+    }
+
+    /** Forge's {@code canRiderInteract}: a rider may hit and use things around it. */
+    @Override
+    public boolean canRiderInteract() {
+        Boolean interact = HostForwards1710.riderInteract(legacy);
+        return interact != null ? interact : super.canRiderInteract();
+    }
+
+    /** {@code getSplashSound}: the sound of falling into water. */
+    @Override
+    protected net.minecraft.sounds.SoundEvent getSwimSplashSound() {
+        var own = HostForwards1710.splashSound(legacy);
+        return own != null ? own : super.getSwimSplashSound();
+    }
+
+    @Override
+    protected net.minecraft.sounds.SoundEvent getSwimHighSpeedSplashSound() {
+        var own = HostForwards1710.splashSound(legacy);
+        return own != null ? own : super.getSwimHighSpeedSplashSound();
+    }
+
+    /** Set while the game looks at the fluids around an entity whose {@code handleWaterMovement} the mod has: water's push and splash are then the mod's. */
+    private boolean waterAnswered;
+
+    private void splash() {
+        if (!firstTick) doWaterSplashEffect();
+    }
+
+    /** A mod's {@code handleLavaMovement}: whether the entity is in lava (it burns, swims and jumps there by it). */
+    @Override
+    public boolean isInLava() {
+        Boolean lava = HostForwards1710.inLava(legacy);
+        return lava != null ? lava : super.isInLava();
+    }
+
+    /** A mod's {@code handleWaterMovement}: whether the entity is in water (a fish or ghost that never is, a boat that floats); it does its own pushing. */
+    @Override
+    protected boolean updateInWaterStateAndDoFluidPushing() {
+        Boolean water = HostForwards1710.inWater(legacy, this::splash);
+        if (water == null) return super.updateInWaterStateAndDoFluidPushing();
+        float fall = fallDistance;
+        int fire = getRemainingFireTicks();
+        waterAnswered = true;
+        try {
+            super.updateInWaterStateAndDoFluidPushing();
+        } finally {
+            waterAnswered = false;
+        }
+        if (wasTouchingWater) {
+            fallDistance = fall;
+            setRemainingFireTicks(fire);
+            if (!water) forgeFluidTypeHeight.removeDouble(net.minecraftforge.common.ForgeMod.WATER_TYPE.get());
+        }
+        wasTouchingWater = water;
+        return water || isInFluidType();
+    }
+
+    @Override
+    public boolean isPushedByFluid(net.minecraftforge.fluids.FluidType type) {
+        return (!waterAnswered || type != net.minecraftforge.common.ForgeMod.WATER_TYPE.get()) && super.isPushedByFluid(type);
+    }
+
+    @Override
+    protected void doWaterSplashEffect() {
+        if (!waterAnswered) super.doWaterSplashEffect();
     }
 }

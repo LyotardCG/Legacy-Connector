@@ -111,6 +111,22 @@ public final class MineTweakerMC {
                 ? org.kylebeep.legacyconnector.compat.minetweaker.MineTweakerHost1710.player(sp.createCommandSourceStack()) : null;
     }
 
+    /** The Forge player; null for none. Only a {@code IPlayer} the game made has one: for the console the original failed the same way. */
+    public static legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer getPlayer(legacyconnector.v1_7_10.minetweaker.api.player.IPlayer value) {
+        if (value == null) return null;
+        var player = org.kylebeep.legacyconnector.compat.minetweaker.MineTweakerHost1710.serverPlayer(value);
+        if (player == null) {
+            legacyconnector.v1_7_10.minetweaker.MineTweakerAPI.logError("Invalid player: " + value);
+            throw new ClassCastException(value.getClass().getName() + " is not a player");
+        }
+        return (legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer) org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(player);
+    }
+
+    /** The block the item places; air for an item that places none. */
+    public static legacyconnector.v1_7_10.net.minecraft.block.Block getBlock(IItemStack value) {
+        return legacyconnector.v1_7_10.net.minecraft.block.Block.getBlockFromItem(getItemStack(value).getItem());
+    }
+
     /** A converted wildcard stack matches any damage. */
     public static boolean isWildcard(ItemStack stack) {
         return stack != null && stack.getItemDamage() == OreDictionary.WILDCARD_VALUE;

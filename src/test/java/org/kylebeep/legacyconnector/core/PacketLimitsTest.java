@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** The packet limits the layer lifts must match the host's constants, or the mixins (ModifyConstant, require = 0) silently stop applying. */
+/** The packet limits the layer lifts must match the host's constants, or the mixins (ModifyExpressionValue on the constant, require = 0) silently stop applying. */
 class PacketLimitsTest {
     @Test
     void vanillaConstantMatchesTheHost() {

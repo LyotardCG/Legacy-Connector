@@ -1,12 +1,9 @@
 package legacyconnector.v1_12_2.net.minecraft.command;
 
-import legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer;
+import legacyconnector.v1_12_2.net.minecraft.command.server.ServerCommandDelegate;
 
-/**
- * {@code /replaceitem block|entity ... <slot> <item> [amount] [data]}: translated to the modern {@code /item replace}, with 1.12's slot names
- * ({@code slot.container.3}, {@code slot.weapon}, {@code slot.armor.head}...) mapped to the modern ones.
- */
-public class CommandReplaceItem extends CommandBase {
+/** {@code /replaceitem block|entity ... <slot> <item> [amount] [data] [tag]}: run as the modern {@code /item replace} ({@code OldCommandLine}). */
+public class CommandReplaceItem extends ServerCommandDelegate {
     /** 1.12's slot names and their slot numbers (mods add their own names here for tab completion). */
     private static final java.util.Map<String, Integer> SHORTCUTS = new java.util.HashMap<>();
 
@@ -29,54 +26,20 @@ public class CommandReplaceItem extends CommandBase {
         SHORTCUTS.put("slot.horse.chest", 499);
     }
 
-    @Override
-    public String getName() {
-        return "replaceitem";
+    public CommandReplaceItem() {
+        super("replaceitem", 2);
     }
 
     @Override
-    public int getRequiredPermissionLevel() {
-        return 2;
+    public boolean isUsernameIndex(String[] args, int index) {
+        return args.length > 0 && "entity".equals(args[0]) && index == 1;
     }
 
     @Override
-    public String getUsage(ICommandSender sender) {
-        return "commands.replaceitem.usage";
-    }
-
-    /** The modern slot name of a 1.12 one. */
-    static String mcc$slot(String slot) {
-        String s = slot.startsWith("slot.") ? slot.substring(5) : slot;
-        return switch (s) {
-            case "weapon", "weapon.mainhand" -> "weapon.mainhand";
-            case "weapon.offhand" -> "weapon.offhand";
-            case "armor.chest" -> "armor.chest";
-            case "armor.head", "armor.legs", "armor.feet" -> s;
-            case "horse.saddle", "horse.armor", "horse.chest" -> s;
-            default -> s;
-        };
-    }
-
-    @Override
-    public void execute(MinecraftServer server, ICommandSender sender, String[] args) throws CommandException {
-        if (args.length < 3) throw new WrongUsageException("commands.replaceitem.usage");
-        var m = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-        if (m == null) return;
-        String command;
-        int itemAt;
-        if ("block".equals(args[0])) {
-            if (args.length < 6) throw new WrongUsageException("commands.replaceitem.block.usage");
-            command = "item replace block " + args[1] + " " + args[2] + " " + args[3] + " " + mcc$slot(args[4]) + " with ";
-            itemAt = 5;
-        } else if ("entity".equals(args[0])) {
-            if (args.length < 4) throw new WrongUsageException("commands.replaceitem.entity.usage");
-            command = "item replace entity " + args[1] + " " + mcc$slot(args[2]) + " with ";
-            itemAt = 3;
-        } else {
-            throw new WrongUsageException("commands.replaceitem.usage");
-        }
-        String item = args[itemAt];
-        String count = args.length > itemAt + 1 ? " " + args[itemAt + 1] : "";
-        m.getCommands().performPrefixedCommand(m.createCommandSourceStack(), command + item + count);
+    public void execute(legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer server, ICommandSender sender, String[] args) throws CommandException {
+        String kind = args.length == 0 ? "" : args[0];
+        if (!kind.equals("block") && !kind.equals("entity")) throw new WrongUsageException("commands.replaceitem.usage");
+        if (args.length < (kind.equals("block") ? 6 : 4)) throw new WrongUsageException("commands.replaceitem." + kind + ".usage");
+        super.execute(server, sender, args);
     }
 }

@@ -33,6 +33,9 @@ public final class LateReloadListeners1165 extends ReloadableResourceManager {
     LateReloadListeners1165(Supplier<ResourceManager> live) {
         super(PackType.SERVER_DATA);
         this.live = live;
+        // while a data load asks for its loaders: 1.16's list of them (a mod reads the field and puts its loader at a position)
+        List<PreparableReloadListener> loading = ReloadOrder1165.listeners();
+        if (loading != null) this.listeners = loading;
     }
 
     private ResourceManager live() {

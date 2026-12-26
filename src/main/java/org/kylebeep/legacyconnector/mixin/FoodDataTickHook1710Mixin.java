@@ -14,9 +14,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Coremod hook sites (generic, {@code CoremodSitesFood}): a 1.7.10 coremod that reworks hunger rewrites FoodStats.onUpdate around its hooks (ALLOW/DENY in
  * front of the vanilla conditions, deltas read off the hooks' answers, a starvation timer of its own). While such a hook is listed the tick here is that
  * patched one ({@code CoremodSitesFood.run}); without one it is the game's.
+ * <p>Priority 1100: a legacy mod overwrites {@code tick} (priority 1000), and Mixin refuses an injector of the same priority into it, which stops the game.
  */
 @CoremodHook
-@Mixin(FoodData.class)
+@Mixin(value = FoodData.class, priority = 1100)
 public abstract class FoodDataTickHook1710Mixin implements CoremodSitesFood.Food {
     @Shadow
     private int foodLevel;

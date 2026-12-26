@@ -11,6 +11,10 @@ public class WorldGenTaiga2 extends WorldGenAbstractTree {
 
     @Override
     public boolean generate(World world, Random random, int x, int y, int z) {
-        return ModernFeature.tree(world, "spruce", random, x, y, z);
+        return ModernFeature.tree(world, "spruce", random, x, y, z, r -> {
+            r.nextInt(4);
+            r.nextInt(2);
+            r.nextInt(2);
+        });
     }
 }

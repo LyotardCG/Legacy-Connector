@@ -117,15 +117,22 @@ public final class FoundryTinkers1122 {
             if (nativeOne) {
                 ns = FoundryData1710.NS;
             } else {
-                Object owner = trace.invoke(null, m);
-                ns = owner instanceof ModContainer c && c.getModId() != null ? FoundryData1122.path(c.getModId()) : FoundryData1710.MATERIAL_NS;
-                if (ns.isEmpty()) ns = FoundryData1710.MATERIAL_NS;
+                ns = namespace(trace.invoke(null, m));
             }
             String id = ns + ":" + path;
             if (!ids.add(id)) continue;
             out.add(new Mat(m, identifier, id, nativeOne));
         }
         return out;
+    }
+
+    /**
+     * The namespace of a material in the installed Tinkers: the mod that registered it. One an add-on only queued is registered by the original's own step
+     * ({@link MeltingTable1122}, as Tinkers) and has no owner of its own: it keeps the name it has in saved tools, which is the one of a material without an owner.
+     */
+    static String namespace(Object owner) {
+        String ns = owner instanceof ModContainer c && c.getModId() != null ? FoundryData1122.path(c.getModId()) : "";
+        return ns.isEmpty() || ns.equals("tconstruct") ? FoundryData1710.MATERIAL_NS : ns;
     }
 
     private static List<?> integrations(Class<?> registry) {
@@ -322,9 +329,7 @@ public final class FoundryTinkers1122 {
             String materialPath = material == null ? null : FoundryData1122.path((String) field(material, "identifier"));
             String materialId = null;
             if (materialPath != null) {
-                Object owner = traceOf(registry, material);
-                String ns = owner instanceof ModContainer c && c.getModId() != null ? FoundryData1122.path(c.getModId()) : FoundryData1710.MATERIAL_NS;
-                materialId = (ns.isEmpty() ? FoundryData1710.MATERIAL_NS : ns) + ":" + materialPath;
+                materialId = namespace(traceOf(registry, material)) + ":" + materialPath;
                 if (!written.contains(materialId)) materialId = null; // a native material, or one without tool stats
             }
             for (FoundryData1122.Shape shape : FoundryData1122.SHAPES) {
@@ -363,6 +368,7 @@ public final class FoundryTinkers1122 {
 
     private static void melting(FoundryOut w, Class<?> registry, OreNames ores, String library) throws ReflectiveOperationException {
         for (Object recipe : (Collection<?>) registry.getMethod("getAllMeltingRecipies").invoke(null)) {
+            if (OredictCasting1122.own(recipe)) continue; // the native mod's own, or written by integrations()
             FluidStack output = field(recipe, "output") instanceof FluidStack s ? s : null;
             String fluidId = output == null ? null : fluidId(output.getFluid());
             Object input = field(recipe, "input");
@@ -424,7 +430,8 @@ public final class FoundryTinkers1122 {
                 }
                 JsonObject cast = null;
                 Object match = field(recipe, "cast");
-                if (match != null) {
+                String shape = match == null ? null : castShape(match);
+                if (match != null && shape == null) {
                     cast = ingredient(match, ores);
                     if (cast == null) {
                         w.skipped(kind + (toolPart(result) ? " (tool part: the native part casting makes it from material_fluid)"
@@ -438,11 +445,24 @@ public final class FoundryTinkers1122 {
                 }
                 boolean consumes = (boolean) recipe.getClass().getMethod("consumesCast").invoke(recipe);
                 int time = (int) recipe.getClass().getMethod("getTime").invoke(recipe);
+                if (shape != null) { // the original's ingot, nugget or gem cast: the native casts of the shape
+                    for (String use : new String[] {"multi_use", "single_use"}) {
+                        w.recipe(kind, FoundryData1122.casting(w.recipeId(kind), basin, FoundryData1122.tag(FoundryData1710.NS + ":casts/" + use + "/" + shape),
+                                use.equals("single_use"), fluidId, fluid.amount, FoundryData1122.item(outputId), time));
+                    }
+                    continue;
+                }
                 w.recipe(kind, FoundryData1122.casting(w.recipeId(kind), basin, cast, consumes, fluidId, fluid.amount, FoundryData1122.item(outputId), time));
             } catch (NoSuchMethodException e) {
                 w.skipped(kind + " (not a plain casting recipe)");
             }
         }
+    }
+
+    /** The shape of a casting recipe's cast when it is one of the original's ({@code TinkerSmeltery.castIngot}...), or null. */
+    private static String castShape(Object match) throws ReflectiveOperationException {
+        List<?> inputs = (List<?>) match.getClass().getMethod("getInputs").invoke(match);
+        return inputs == null || inputs.isEmpty() ? null : Tinkers1122On1710.castShape(inputs.get(0));
     }
 
     private static void alloys(FoundryOut w, Class<?> registry, Set<String> nativeAlloys) throws ReflectiveOperationException {
@@ -514,6 +534,7 @@ public final class FoundryTinkers1122 {
         for (var e : declaredMap(registry, "modifiers").entrySet()) {
             Object modifier = e.getValue();
             if (!(e.getKey() instanceof String identifier) || modifier == null) continue;
+            if (ToolStandIns1122.OWN_MODIFIERS.contains(identifier)) continue; // the original's own: the native mod has its versions
             Object items = field(modifier, "items");
             if (!(items instanceof Collection<?> matches) || matches.isEmpty()) continue;
             FoundryData1122.Trait t = trait(modifier);
@@ -546,7 +567,12 @@ public final class FoundryTinkers1122 {
     private static void report(FoundryOut w, Class<?> registry, String standIn) throws ReflectiveOperationException {
         Collection<?> toolTypes = declaredCollection(registry, "tools");
         Set<String> toolNames = new java.util.TreeSet<>();
-        for (Object tool : toolTypes) if (tool != null) toolNames.add(tool.getClass().getSimpleName());
+        for (Object tool : toolTypes) {
+            if (tool == null) continue;
+            toolNames.add(tool.getClass().getSimpleName());
+            // no tool station here builds it: not offered in a creative tab (or JEI, which lists the tabs)
+            if (tool instanceof legacyconnector.v1_12_2.net.minecraft.item.Item item) item.setCreativeTab(null);
+        }
         int drying = declaredCollection(registry, "dryingRegistry").size();
         // a native tool is a different item with its own definition: an add-on's ToolCore tools stay 1.12.2 items without a tool station recipe
         LOG.info("Tinkers' Construct 1.12.2 add-on registrations exported to {}:{}\n  not mapped (no equivalent there, kept in the API library): "
@@ -627,6 +653,11 @@ public final class FoundryTinkers1122 {
 
     private static String itemId(ItemStack legacy) {
         if (legacy == null || legacy.isEmpty()) return null;
+        String shape = Tinkers1122On1710.castShape(legacy);
+        if (shape != null) { // a recipe that makes one of the original's casts: the native gold cast of the shape
+            var id = new ResourceLocation(NativeTinkers.id(), shape + "_cast");
+            return BuiltInRegistries.ITEM.containsKey(id) ? id.toString() : null;
+        }
         try {
             var modern = Stacks1122.toModern(legacy);
             if (modern == null || modern.isEmpty()) return null;

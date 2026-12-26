@@ -77,9 +77,14 @@ public class LegacyProtectionEnchantment extends LegacyEnchantment {
      * reduction in the {@code EXPLOSION_KNOCKBACK_RESISTANCE} attribute (blast protection adds to it), so the knockback is scaled by what is left.
      */
     public static double getExplosionKnockbackAfterDampener(net.minecraft.world.entity.LivingEntity entity, double knockback) {
+        return plainKnockback(entity, knockback);
+    }
+
+    /** {@link #getExplosionKnockbackAfterDampener} without mods' hooks. */
+    public static double plainKnockback(net.minecraft.world.entity.LivingEntity entity, double knockback) {
         var attribute = net.minecraft.world.entity.ai.attributes.Attributes.EXPLOSION_KNOCKBACK_RESISTANCE;
         if (!entity.getAttributes().hasAttribute(attribute)) return knockback;
-        double resistance = entity.getAttributeValue(attribute);
+        double resistance = org.kylebeep.legacyconnector.v1_20_1.EnchantmentQueries1201.attribute(entity, attribute, entity.getAttributeValue(attribute));
         return knockback * (1.0D - net.minecraft.util.Mth.clamp(resistance, 0.0D, 1.0D));
     }
 

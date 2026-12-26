@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class ClientArrays {
     public static final int GL_ARRAY_BUFFER = 0x8892, GL_ELEMENT_ARRAY_BUFFER = 0x8893;
     public static final int VERTEX_ARRAY = 0x8074, NORMAL_ARRAY = 0x8075, COLOR_ARRAY = 0x8076, TEXTURE_COORD_ARRAY = 0x8078;
-    private static final int GL_FLOAT = 0x1406, GL_UNSIGNED_BYTE = 0x1401, GL_INT = 0x1404, GL_SHORT = 0x1402;
+    private static final int GL_FLOAT = 0x1406, GL_UNSIGNED_BYTE = 0x1401, GL_INT = 0x1404, GL_SHORT = 0x1402, GL_BYTE = 0x1400, GL_DOUBLE = 0x140A;
     public static final int GL_UNSIGNED_INT = 0x1405, GL_UNSIGNED_SHORT = 0x1403;
 
     private static final AtomicInteger NEXT = new AtomicInteger(0x40000000);
@@ -188,6 +188,9 @@ public final class ClientArrays {
         } else if (data instanceof IntBuffer i) {
             out = ByteBuffer.allocate(i.remaining() * 4).order(ByteOrder.nativeOrder());
             out.asIntBuffer().put(i.duplicate());
+        } else if (data instanceof java.nio.DoubleBuffer d) {
+            out = ByteBuffer.allocate(d.remaining() * 8).order(ByteOrder.nativeOrder());
+            out.asDoubleBuffer().put(d.duplicate());
         } else if (data instanceof java.nio.ShortBuffer sb) {
             out = ByteBuffer.allocate(sb.remaining() * 2).order(ByteOrder.nativeOrder());
             out.asShortBuffer().put(sb.duplicate());
@@ -241,6 +244,7 @@ public final class ClientArrays {
 
     private static float read(Pointer p, ByteBuffer src, int index, int component) {
         int width = switch (p.type) {
+            case GL_DOUBLE -> 8;
             case GL_FLOAT, GL_INT -> 4;
             case GL_SHORT -> 2;
             default -> 1;
@@ -248,10 +252,14 @@ public final class ClientArrays {
         int stride = p.stride != 0 ? p.stride : p.size * width;
         int at = (int) p.offset + index * stride + component * width;
         if (at < 0 || at + width > src.limit()) return 0;
+        // GL maps whole numbers of the colour and normal arrays onto -1..1 (its (2c + 1) / (2^b - 1) for signed ones); positions and texture coordinates stay as they are
+        boolean unit = p == NORMAL || p == COLOR;
         return switch (p.type) {
             case GL_FLOAT -> src.getFloat(at);
-            case GL_INT -> src.getInt(at);
-            case GL_SHORT -> src.getShort(at);
+            case GL_DOUBLE -> (float) src.getDouble(at);
+            case GL_INT -> unit ? (float) ((2.0D * src.getInt(at) + 1.0D) / 4294967295.0D) : src.getInt(at);
+            case GL_SHORT -> unit ? (2 * src.getShort(at) + 1) / 65535.0F : src.getShort(at);
+            case GL_BYTE -> unit ? (2 * src.get(at) + 1) / 255.0F : src.get(at);
             case GL_UNSIGNED_BYTE -> (src.get(at) & 255) / 255.0F;
             default -> src.get(at);
         };
@@ -313,7 +321,8 @@ public final class ClientArrays {
         if (COLOR.enabled) {
             ByteBuffer cs = source(COLOR);
             if (cs != null) {
-                out.color(read(COLOR, cs, i, 0), read(COLOR, cs, i, 1), read(COLOR, cs, i, 2), COLOR.size > 3 ? read(COLOR, cs, i, 3) : 1);
+                // GL clamps a colour when it is used: a signed component below 0 is 0
+                out.color(Math.max(0, read(COLOR, cs, i, 0)), Math.max(0, read(COLOR, cs, i, 1)), Math.max(0, read(COLOR, cs, i, 2)), COLOR.size > 3 ? Math.max(0, read(COLOR, cs, i, 3)) : 1);
             }
         }
         if (TEXCOORD.enabled) {

@@ -16,7 +16,8 @@ public abstract class LegacyDustParticleOptionsBase extends net.minecraft.core.p
     public static final float MIN_SCALE = 0.01f;
     public static final float MAX_SCALE = 4.0f;
 
-    protected final Vector3f color;
+    /** Final in 1.20.1; mods' accessors write it ({@link Round6Compat#setDustColor}). */
+    protected Vector3f color;
     protected final float scale;
 
     public LegacyDustParticleOptionsBase(Vector3f color, float scale) {

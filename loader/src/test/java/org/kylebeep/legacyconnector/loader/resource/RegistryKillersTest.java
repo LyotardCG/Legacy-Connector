@@ -56,9 +56,9 @@ class RegistryKillersTest {
     }
 
     @Test
-    void itemModifierCopyNbtBecomesCopyCustomData() {
+    void itemModifierCopyNbtBecomesTheOldTagFunction() {
         String out = text(run("data/m/item_modifiers/a.json", "{\"function\":\"minecraft:copy_nbt\",\"source\":\"this\",\"ops\":[]}"));
-        assertTrue(out.contains("minecraft:copy_custom_data"), out);
+        assertTrue(out.contains("legacyconnector:copy_nbt"), out);
         assertEquals(-1, out.indexOf("minecraft:copy_nbt"));
     }
 

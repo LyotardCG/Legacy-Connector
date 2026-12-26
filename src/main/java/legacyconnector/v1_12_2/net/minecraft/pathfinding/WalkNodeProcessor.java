@@ -25,6 +25,8 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
  */
 public class WalkNodeProcessor extends NodeProcessor {
     protected float avoidsWater;
+    /** The mob whose way is looked at while its blocks are asked for their path types; null for a query without a mob. */
+    protected EntityLiving currentEntity;
 
     @Override
     public void init(IBlockAccess sourceIn, EntityLiving mob) {
@@ -198,8 +200,10 @@ public class WalkNodeProcessor extends NodeProcessor {
     public PathNodeType getPathNodeType(IBlockAccess blockaccessIn, int x, int y, int z, EntityLiving entitylivingIn, int xSize, int ySize, int zSize,
             boolean canBreakDoorsIn, boolean canEnterDoorsIn) {
         EnumSet<PathNodeType> types = EnumSet.noneOf(PathNodeType.class);
+        this.currentEntity = entitylivingIn;
         PathNodeType type = getPathNodeType(blockaccessIn, x, y, z, xSize, ySize, zSize, canBreakDoorsIn, canEnterDoorsIn, types, PathNodeType.BLOCKED,
                 new BlockPos(entitylivingIn));
+        this.currentEntity = null;
         if (types.contains(PathNodeType.FENCE)) return PathNodeType.FENCE;
         PathNodeType worst = PathNodeType.BLOCKED;
         for (PathNodeType t : types) {
@@ -273,7 +277,12 @@ public class WalkNodeProcessor extends NodeProcessor {
         if (state == null) return PathNodeType.OPEN;
         Block block = state.getBlock();
         Material material = state.getMaterial();
+        PathNodeType own = access == null ? null : block.getAiPathNodeType(state, access, pos, currentEntity);
+        if (own != null) return own;
         if (material == Material.AIR) return PathNodeType.OPEN;
+        if (Block.mcc$named(block, "trapdoor", "iron_trapdoor", "waterlily")) return PathNodeType.TRAPDOOR;
+        if (Block.mcc$named(block, "fire")) return PathNodeType.DAMAGE_FIRE;
+        if (Block.mcc$named(block, "cactus")) return PathNodeType.DAMAGE_CACTUS;
         if (block instanceof BlockDoor) {
             boolean open = Boolean.TRUE.equals(state.getValue(BlockDoor.OPEN));
             if (open) return PathNodeType.DOOR_OPEN;
@@ -287,5 +296,10 @@ public class WalkNodeProcessor extends NodeProcessor {
         if (material == Material.WATER) return PathNodeType.WATER;
         if (material == Material.LAVA) return PathNodeType.LAVA;
         return block.isPassable(access, pos) ? PathNodeType.OPEN : PathNodeType.BLOCKED;
+    }
+
+    /** 1.9 and 1.10: {@code getPathNodeType(access, x, y, z)} was static ({@code forward/1.9-1.10}, {@code forward/1.10.2}); it needs no mob. */
+    public static PathNodeType mcc$nodeType(IBlockAccess access, int x, int y, int z) {
+        return new WalkNodeProcessor().getPathNodeType(access, x, y, z);
     }
 }

@@ -19,6 +19,7 @@ public class EntityWolf extends EntityTameable {
     public EntityWolf(World world) {
         super(world);
         setSize(0.6F, 0.85F);
+        setTamed(false);
     }
 
     protected EntityWolf(net.minecraft.world.entity.LivingEntity modern) {
@@ -42,7 +43,7 @@ public class EntityWolf extends EntityTameable {
     @Override
     protected void entityInit() {
         super.entityInit();
-        dataManager.register(DATA_HEALTH_ID, 8.0F);
+        dataManager.register(DATA_HEALTH_ID, getHealth());
         dataManager.register(BEGGING, false);
         dataManager.register(COLLAR_COLOR, 14);
     }
@@ -52,16 +53,22 @@ public class EntityWolf extends EntityTameable {
         aiSit = new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAISit(this);
         tasks.addTask(1, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAISwimming(this));
         tasks.addTask(2, aiSit);
+        tasks.addTask(3, new AIAvoidEntity(this, EntityLlama.class, 24.0F, 1.5D, 1.5D));
         tasks.addTask(4, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAILeapAtTarget(this, 0.4F));
         tasks.addTask(5, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAttackMelee(this, 1.0D, true));
         tasks.addTask(6, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIFollowOwner(this, 1.0D, 10.0F, 2.0F));
         tasks.addTask(7, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIMate(this, 1.0D));
         tasks.addTask(8, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWanderAvoidWater(this, 1.0D));
+        tasks.addTask(9, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIBeg(this, 8.0F));
         tasks.addTask(10, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWatchClosest(this, EntityPlayer.class, 8.0F));
         tasks.addTask(10, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAILookIdle(this));
         targetTasks.addTask(1, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIOwnerHurtByTarget(this));
         targetTasks.addTask(2, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIOwnerHurtTarget(this));
         targetTasks.addTask(3, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIHurtByTarget(this, true));
+        targetTasks.addTask(4, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAITargetNonTamed<>(this, EntityAnimal.class, false,
+                e -> e instanceof EntitySheep || e instanceof EntityRabbit));
+        targetTasks.addTask(5, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAINearestAttackableTarget<>(this,
+                legacyconnector.v1_12_2.net.minecraft.entity.monster.AbstractSkeleton.class, false));
     }
 
     @Override
@@ -74,7 +81,9 @@ public class EntityWolf extends EntityTameable {
 
     public boolean isAngry() {
         var m = mcc$self();
-        return m != null ? m.isAngry() : getAttackTarget() != null && !isTamed();
+        if (m != null) return m.isAngry();
+        Byte b = dataManager.get(TAMED);
+        return b != null && (b & 2) != 0;
     }
 
     public void setAngry(boolean angry) {
@@ -82,7 +91,20 @@ public class EntityWolf extends EntityTameable {
         if (m != null) {
             if (angry) m.startPersistentAngerTimer();
             else m.stopBeingAngry();
+            return;
         }
+        Byte b = dataManager.get(TAMED);
+        byte v = b == null ? 0 : b;
+        dataManager.set(TAMED, (byte) (angry ? v | 2 : v & -3));
+    }
+
+    /** A wild wolf is angry as long as it has a target; the game's own wolf keeps its anger itself. */
+    @Override
+    public void setAttackTarget(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase target) {
+        super.setAttackTarget(target);
+        if (mcc$self() != null) return;
+        if (target == null) setAngry(false);
+        else if (!isTamed()) setAngry(true);
     }
 
     public legacyconnector.v1_12_2.net.minecraft.item.EnumDyeColor getCollarColor() {
@@ -92,9 +114,11 @@ public class EntityWolf extends EntityTameable {
         return legacyconnector.v1_12_2.net.minecraft.item.EnumDyeColor.byDyeDamage(c == null ? 14 : c);
     }
 
-    /** Hosted wolves keep the colour; the modern wolf's collar is only dyed by players. */
     public void setCollarColor(legacyconnector.v1_12_2.net.minecraft.item.EnumDyeColor color) {
-        if (color != null) dataManager.set(COLLAR_COLOR, color.getDyeDamage());
+        if (color == null) return;
+        var m = mcc$self();
+        if (m != null) org.kylebeep.legacyconnector.v1_7_10.entity.ModernAccess.setCollarColor(m, net.minecraft.world.item.DyeColor.byId(color.getMetadata()));
+        else dataManager.set(COLLAR_COLOR, color.getDyeDamage());
     }
 
     public boolean isBegging() {
@@ -129,37 +153,50 @@ public class EntityWolf extends EntityTameable {
 
     /** How dark the wolf's fur is while wet (client rendering): 0.75 fading to 1 as it shakes the water off. */
     public float getShadingWhileWet(float partialTicks) {
-        if (!isWet()) return 1.0F;
-        return Math.min(0.5F + (prevTimeWolfIsShaking + (timeWolfIsShaking - prevTimeWolfIsShaking) * partialTicks) / 2.0F * 0.5F, 1.0F);
+        var m = mcc$self();
+        if (m != null) return m.getWetShade(partialTicks);
+        return 0.75F + (prevTimeWolfIsShaking + (timeWolfIsShaking - prevTimeWolfIsShaking) * partialTicks) / 2.0F * 0.25F;
     }
 
     public float getTailRotation() {
         var m = mcc$self();
         if (m != null) return m.getTailAngle();
         if (isAngry()) return 1.5393804F;
-        return isTamed() ? (0.55F - (getMaxHealth() - getHealth()) * 0.02F) * (float) Math.PI : (float) Math.PI / 5F;
+        return isTamed() ? (0.55F - (getMaxHealth() - dataManager.get(DATA_HEALTH_ID)) * 0.02F) * (float) Math.PI : (float) Math.PI / 5F;
     }
 
+    /** On land again it shakes the water off, and a wolf without a target calms down. */
     @Override
     public void onLivingUpdate() {
         super.onLivingUpdate();
-        if (mcc$self() == null) {
-            headRotationCourseOld = headRotationCourse;
-            headRotationCourse += ((isBegging() ? 1.0F : 0.0F) - headRotationCourse) * 0.4F;
-            isWet = isWet();
-            prevTimeWolfIsShaking = timeWolfIsShaking;
-            if (isShaking) {
-                timeWolfIsShaking += 0.05F;
-                if (timeWolfIsShaking > 2.0F) {
-                    isShaking = false;
-                    timeWolfIsShaking = 0.0F;
-                    prevTimeWolfIsShaking = 0.0F;
-                }
-            } else if (isWet && !isWet() && mcc$get$onGround(this)) {
-                isShaking = true;
-                timeWolfIsShaking = 0.0F;
-                prevTimeWolfIsShaking = 0.0F;
-            }
+        if (!mcc$hosted()) return;
+        World world = mcc$get$world(this);
+        if (world.isRemote) return;
+        if (isWet && !isShaking && !hasPath() && mcc$get$onGround(this)) {
+            isShaking = true;
+            timeWolfIsShaking = 0.0F;
+            prevTimeWolfIsShaking = 0.0F;
+            world.setEntityState(this, (byte) 8);
+        }
+        if (getAttackTarget() == null && isAngry()) setAngry(false);
+    }
+
+    /** The clients see the health in the tail. */
+    @Override
+    protected void updateAITasks() {
+        if (mcc$self() == null) dataManager.set(DATA_HEALTH_ID, getHealth());
+        else super.updateAITasks();
+    }
+
+    /** 8: it begins to shake. */
+    @Override
+    public void handleStatusUpdate(byte id) {
+        if (mcc$hosted() && id == 8) {
+            isShaking = true;
+            timeWolfIsShaking = 0.0F;
+            prevTimeWolfIsShaking = 0.0F;
+        } else {
+            super.handleStatusUpdate(id);
         }
     }
 
@@ -170,6 +207,38 @@ public class EntityWolf extends EntityTameable {
     @Override
     public void onUpdate() {
         super.onUpdate();
+        if (!mcc$hosted()) return;
+        headRotationCourseOld = headRotationCourse;
+        headRotationCourse += ((isBegging() ? 1.0F : 0.0F) - headRotationCourse) * 0.4F;
+        if (isWet()) {
+            isWet = true;
+            isShaking = false;
+            timeWolfIsShaking = 0.0F;
+            prevTimeWolfIsShaking = 0.0F;
+        } else if (isShaking) {
+            if (timeWolfIsShaking == 0.0F) {
+                playSound(legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.ENTITY_WOLF_SHAKE, getSoundVolume(), (rand.nextFloat() - rand.nextFloat()) * 0.2F + 1.0F);
+            }
+            prevTimeWolfIsShaking = timeWolfIsShaking;
+            timeWolfIsShaking += 0.05F;
+            if (prevTimeWolfIsShaking >= 2.0F) {
+                isWet = false;
+                isShaking = false;
+                prevTimeWolfIsShaking = 0.0F;
+                timeWolfIsShaking = 0.0F;
+            }
+            if (timeWolfIsShaking > 0.4F) {
+                float feet = (float) getEntityBoundingBox().minY;
+                int drops = (int) (legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.sin((timeWolfIsShaking - 0.4F) * (float) Math.PI) * 7.0F);
+                float width = mcc$get$width(this);
+                for (int i = 0; i < drops; ++i) {
+                    float dx = (rand.nextFloat() * 2.0F - 1.0F) * width * 0.5F;
+                    float dz = (rand.nextFloat() * 2.0F - 1.0F) * width * 0.5F;
+                    mcc$get$world(this).spawnParticle(legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.WATER_SPLASH, mcc$get$posX(this) + dx, feet + 0.8F,
+                            mcc$get$posZ(this) + dz, mcc$get$motionX(this), mcc$get$motionY(this), mcc$get$motionZ(this));
+                }
+            }
+        }
     }
 
     /**
@@ -179,6 +248,52 @@ public class EntityWolf extends EntityTameable {
     @Override
     protected boolean processInteract(EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.util.EnumHand hand) {
         if (org.kylebeep.legacyconnector.v1_12_2.entity.MixedViews1122.forwarding()) return false;
+        if (!mcc$hosted()) return super.processInteract(player, hand);
+        var stack = player.getHeldItem(hand);
+        World world = mcc$get$world(this);
+        if (isTamed()) {
+            if (!stack.isEmpty()) {
+                if (stack.getItem() instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemFood food) {
+                    if (food.isWolfsFavoriteMeat() && dataManager.get(DATA_HEALTH_ID) < 20.0F) {
+                        // read before the stack shrinks: the last piece leaves an empty stack
+                        int healed = food.getHealAmount(stack);
+                        if (!player.isCreative()) stack.shrink(1);
+                        heal(healed);
+                        return true;
+                    }
+                } else if (stack.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.DYE) {
+                    var color = legacyconnector.v1_12_2.net.minecraft.item.EnumDyeColor.byDyeDamage(stack.getMetadata());
+                    if (color != getCollarColor()) {
+                        setCollarColor(color);
+                        if (!player.isCreative()) stack.shrink(1);
+                        return true;
+                    }
+                }
+            }
+            if (isOwner(player) && !world.isRemote && !isBreedingItem(stack)) {
+                aiSit.setSitting(!isSitting());
+                mcc$set$isJumping(this, false);
+                getNavigator().clearPath();
+                setAttackTarget(null);
+            }
+        } else if (stack.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.BONE && !isAngry()) {
+            if (!player.isCreative()) stack.shrink(1);
+            if (!world.isRemote) {
+                if (rand.nextInt(3) == 0 && !legacyconnector.v1_12_2.net.minecraftforge.event.ForgeEventFactory.onAnimalTame(this, player)) {
+                    setTamedBy(player);
+                    getNavigator().clearPath();
+                    setAttackTarget(null);
+                    aiSit.setSitting(true);
+                    setHealth(20.0F);
+                    playTameEffect(true);
+                    world.setEntityState(this, (byte) 7);
+                } else {
+                    playTameEffect(false);
+                    world.setEntityState(this, (byte) 6);
+                }
+            }
+            return true;
+        }
         return super.processInteract(player, hand);
     }
 
@@ -186,7 +301,7 @@ public class EntityWolf extends EntityTameable {
     public boolean attackEntityAsMob(legacyconnector.v1_12_2.net.minecraft.entity.Entity target) {
         if (target == null) return false;
         var damage = getEntityAttribute(SharedMonsterAttributes.ATTACK_DAMAGE);
-        boolean hit = target.attackEntityFrom(DamageSource.causeMobDamage(this), damage == null ? 2.0F : (float) damage.getAttributeValue());
+        boolean hit = target.attackEntityFrom(DamageSource.causeMobDamage(this), damage == null ? 2.0F : (float) (int) damage.getAttributeValue());
         if (hit) applyEnchantments(this, target);
         return hit;
     }
@@ -194,34 +309,43 @@ public class EntityWolf extends EntityTameable {
     @Override
     public void setTamed(boolean tamed) {
         super.setTamed(tamed);
+        if (mcc$self() != null) return;
         var health = getEntityAttribute(SharedMonsterAttributes.MAX_HEALTH);
-        if (mcc$hosted() && health != null) health.setBaseValue(tamed ? 20.0D : 8.0D);
+        if (health != null) health.setBaseValue(tamed ? 20.0D : 8.0D);
+        // 4 for a wild one as well
+        var damage = getEntityAttribute(SharedMonsterAttributes.ATTACK_DAMAGE);
+        if (damage != null) damage.setBaseValue(4.0D);
     }
 
     @Override
     public boolean shouldAttackEntity(legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase target, legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase owner) {
-        if (target instanceof legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityCreeper) return false;
+        if (target instanceof legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityCreeper
+                || target instanceof legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityGhast) return false;
         if (target instanceof EntityWolf w && w.isTamed() && w.getOwner() == owner) return false;
         if (target instanceof EntityPlayer p && owner instanceof EntityPlayer o && !o.canAttackPlayer(p)) return false;
-        return !(target instanceof EntityTameable t && t.isTamed());
+        return !(target instanceof AbstractHorse h && h.isTame());
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound tag) {
+    public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
-        if (mcc$self() == null) tag.setByte("CollarColor", (byte) getCollarColor().getDyeDamage());
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
+        tag.setBoolean("Angry", isAngry());
+        tag.setByte("CollarColor", (byte) getCollarColor().getDyeDamage());
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
+    public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
-        if (mcc$self() == null && tag.hasKey("CollarColor", 99)) setCollarColor(legacyconnector.v1_12_2.net.minecraft.item.EnumDyeColor.byDyeDamage(tag.getByte("CollarColor")));
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
+        setAngry(tag.getBoolean("Angry"));
+        if (tag.hasKey("CollarColor", 99)) setCollarColor(legacyconnector.v1_12_2.net.minecraft.item.EnumDyeColor.byDyeDamage(tag.getByte("CollarColor")));
     }
 
     @Override
     protected SoundEvent getAmbientSound() {
         if (isAngry()) return legacy(SoundEvents.WOLF_GROWL);
-        if (rand.nextInt(3) == 0) return legacy(isTamed() && getHealth() < 10.0F ? SoundEvents.WOLF_WHINE : SoundEvents.WOLF_PANT);
+        if (rand.nextInt(3) == 0) return legacy(isTamed() && (mcc$self() != null ? getHealth() : dataManager.get(DATA_HEALTH_ID)) < 10.0F ? SoundEvents.WOLF_WHINE : SoundEvents.WOLF_PANT);
         return legacy(SoundEvents.WOLF_AMBIENT);
     }
 
@@ -243,16 +367,95 @@ public class EntityWolf extends EntityTameable {
     @Override
     public boolean isBreedingItem(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
         if (!mcc$hosted()) return super.isBreedingItem(stack);
-        return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack).isEdible() /* shortcut: 1.20.1 has no wolf food tag; wolves take meat, checked below */;
+        return stack.getItem() instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemFood food && food.isWolfsFavoriteMeat();
     }
 
     @Override
     public EntityWolf createChild(legacyconnector.v1_12_2.net.minecraft.entity.EntityAgeable ageable) {
-        return new EntityWolf(mcc$get$world(this));
+        EntityWolf pup = new EntityWolf(mcc$get$world(this));
+        var owner = getOwnerId();
+        if (owner != null) {
+            pup.setOwnerId(owner);
+            pup.setTamed(true);
+        }
+        return pup;
     }
 
     @Override
     protected ResourceLocation getLootTable() {
         return new ResourceLocation("minecraft", "entities/wolf");
+    }
+
+    @Override
+    protected void playStepSound(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.Block block) {
+        playSound(legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.ENTITY_WOLF_STEP, 0.15F, 1.0F);
+    }
+
+    @Override
+    protected float getSoundVolume() {
+        return 0.4F;
+    }
+
+    @Override
+    public boolean attackEntityFrom(DamageSource source, float amount) {
+        if (!mcc$hosted()) return super.attackEntityFrom(source, amount);
+        if (isEntityInvulnerable(source)) return false;
+        var attacker = source.getTrueSource();
+        if (aiSit != null) aiSit.setSitting(false);
+        // other mobs hurt it about half as much
+        if (attacker != null && !(attacker instanceof EntityPlayer) && !(attacker instanceof legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntityArrow)) {
+            amount = (amount + 1.0F) / 2.0F;
+        }
+        return super.attackEntityFrom(source, amount);
+    }
+
+    @Override
+    public int getVerticalFaceSpeed() {
+        return isSitting() ? 20 : super.getVerticalFaceSpeed();
+    }
+
+    @Override
+    public int getMaxSpawnedInChunk() {
+        return 8;
+    }
+
+    @Override
+    public boolean canBeLeashedTo(EntityPlayer player) {
+        return !isAngry() && super.canBeLeashedTo(player);
+    }
+
+    /** Only tamed ones breed, with one that does not sit. */
+    @Override
+    public boolean canMateWith(EntityAnimal other) {
+        if (!mcc$hosted()) return super.canMateWith(other);
+        if (other == this || !isTamed() || !(other instanceof EntityWolf mate) || !mate.isTamed() || mate.isSitting()) return false;
+        return isInLove() && mate.isInLove();
+    }
+
+    /** A wild wolf keeps away from llamas that look strong. */
+    class AIAvoidEntity extends legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIAvoidEntity {
+        private final EntityWolf wolf;
+
+        AIAvoidEntity(EntityWolf wolf, Class<?> classToAvoid, float distance, double farSpeed, double nearSpeed) {
+            super(wolf, classToAvoid, distance, farSpeed, nearSpeed);
+            this.wolf = wolf;
+        }
+
+        @Override
+        public boolean shouldExecute() {
+            return super.shouldExecute() && closestLivingEntity instanceof EntityLlama llama && !wolf.isTamed() && llama.getStrength() >= rand.nextInt(5);
+        }
+
+        @Override
+        public void startExecuting() {
+            setAttackTarget(null);
+            super.startExecuting();
+        }
+
+        @Override
+        public void updateTask() {
+            setAttackTarget(null);
+            super.updateTask();
+        }
     }
 }

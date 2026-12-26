@@ -182,6 +182,11 @@ public class EntityWither extends EntityMob implements IBossDisplayData, IRanged
     public void setInWeb() {
     }
 
+    /** No effect takes hold of a wither. */
+    @Override
+    public void addPotionEffect(legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect effect) {
+    }
+
     @Override
     public void mountEntity(Entity vehicle) {
         if (!mcc$hosted()) super.mountEntity(vehicle);
@@ -208,14 +213,20 @@ public class EntityWither extends EntityMob implements IBossDisplayData, IRanged
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound tag) {
+    public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         tag.setInteger("Invul", getInvulTime());
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
+    public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
         setInvulTime(tag.getInteger("Invul"));
+    }
+
+    /** It glows. */
+    @Override
+    public int getBrightnessForRender(float partial) {
+        return 15728880;
     }
 }

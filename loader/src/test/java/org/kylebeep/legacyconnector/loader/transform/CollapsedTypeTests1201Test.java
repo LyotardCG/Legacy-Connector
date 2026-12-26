@@ -108,6 +108,17 @@ class CollapsedTypeTests1201Test {
         assertEquals(1, count.get());
     }
 
+    /** Every component class the pass knows has its test and cast in the runtime helper, under the name the class map gives it. */
+    @Test
+    void everyComponentClassIsRenamedByTheClassMapToTheStandInThePassAlsoKnows() throws Exception {
+        List<String> rows = java.nio.file.Files.readAllLines(java.nio.file.Path.of("src/main/resources/legacyconnector/forward/1.18.2/mc-classes.tsv"));
+        for (Map.Entry<String, String> e : CollapsedTypeTests1201.COMPONENT_TYPES.entrySet()) {
+            if (!e.getKey().startsWith("net/minecraft/")) continue;
+            String to = rows.stream().filter(r -> r.startsWith(e.getKey() + "\t")).findFirst().orElseThrow().split("\t")[1];
+            assertEquals(e.getValue(), CollapsedTypeTests1201.COMPONENT_TYPES.get(to), e.getKey());
+        }
+    }
+
     /** 1.16-1.18 component classes (stage B's stand-ins): a test and a cast decide by the contents, so the game's own components pass (row Pixelmon 2). */
     @Test
     void componentTestsAndCastsGoThroughTheContents() {
@@ -245,5 +256,24 @@ class CollapsedTypeTests1201Test {
     @Test
     void aClassThatAlsoCastsToDelegatingPackResourcesKeepsTheTest() {
         assertEquals(List.of("instanceof " + DPR, "checkcast " + DPR), packTest(true));
+    }
+
+    /** #659: a mod draws its fallback when a model's sprite is the missing one; that class is no sprite any more, so the plain test was never true. */
+    @Test
+    void theMissingSpriteIsTestedByName() {
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cw.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC, "m/Models", null, "java/lang/Object", null);
+        MethodVisitor mv = cw.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "missing", "(Ljava/lang/Object;)Z", null, null);
+        mv.visitCode();
+        mv.visitVarInsn(Opcodes.ALOAD, 0);
+        mv.visitTypeInsn(Opcodes.INSTANCEOF, "net/minecraft/client/renderer/texture/MissingTextureAtlasSprite");
+        mv.visitInsn(Opcodes.IRETURN);
+        mv.visitMaxs(0, 0);
+        mv.visitEnd();
+        ClassNode node = new ClassNode();
+        new ClassReader(cw.toByteArray()).accept(new CollapsedTypeTests1201(node, new AtomicInteger()), 0);
+        MethodInsnNode call = (MethodInsnNode) node.methods.get(0).instructions.get(1);
+        assertEquals("org/kylebeep/legacyconnector/v1_19_2/client/MissingSprites1192.isMissing", call.owner + "." + call.name);
+        assertTrue(java.nio.file.Files.isRegularFile(java.nio.file.Path.of("..").resolve("src/main/java/" + call.owner + ".java")));
     }
 }

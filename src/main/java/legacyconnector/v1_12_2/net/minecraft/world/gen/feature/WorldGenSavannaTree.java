@@ -12,6 +12,12 @@ public class WorldGenSavannaTree extends WorldGenAbstractTree {
 
     @Override
     public boolean generate(World worldIn, Random rand, BlockPos position) {
-        return org.kylebeep.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(worldIn, net.minecraft.data.worldgen.features.TreeFeatures.ACACIA, rand, position);
+        return mcc$modernTree(worldIn, net.minecraft.data.worldgen.features.TreeFeatures.ACACIA, rand, position);
+    }
+
+    @Override
+    protected void mcc$drawHeight(Random rand) {
+        rand.nextInt(3);
+        rand.nextInt(3);
     }
 }

@@ -1,0 +1,8 @@
+# Fabric API 1.19.2 (0.77) -> 1.21.1: classes that were gone by 1.20.1 already, columns as in forward/1.20.1/mc-classes.tsv. Composed with forward/fabric-1.20.1.
+# The stand-ins live in org/kylebeep/legacyconnector/fabric/v1_19_2.
+net/fabricmc/fabric/api/client/itemgroup/FabricItemGroupBuilder	org/kylebeep/legacyconnector/fabric/v1_19_2/LegacyItemGroupBuilder	hand
+net/fabricmc/fabric/api/object/builder/v1/block/FabricMaterialBuilder	org/kylebeep/legacyconnector/fabric/v1_19_2/LegacyMaterialBuilder	hand
+net/fabricmc/fabric/api/event/client/ClientSpriteRegistryCallback	org/kylebeep/legacyconnector/fabric/v1_19_2/LegacySpriteRegistryCallback	hand
+net/fabricmc/fabric/api/event/client/ClientSpriteRegistryCallback$Registry	org/kylebeep/legacyconnector/fabric/v1_19_2/LegacySpriteRegistry	hand
+# the factory of the removed ScreenRegistry has the shape of vanilla's
+net/fabricmc/fabric/api/client/screenhandler/v1/ScreenRegistry$Factory	net/minecraft/client/gui/screens/MenuScreens$ScreenConstructor	hand

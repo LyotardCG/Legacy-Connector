@@ -43,11 +43,11 @@ class BowTaskArms1122Test {
     void theServerPositionBecomesTheInterpolationTarget() {
         Archer archer = new Archer();
         archer.setPositionAndRotationDirect(1.5D, 64.0D, -3.25D, 90.0F, 10.0F, 3, false);
-        assertEquals(1.5D, archer.interpTargetX);
-        assertEquals(64.0D, archer.interpTargetY);
-        assertEquals(-3.25D, archer.interpTargetZ);
-        assertEquals(90.0D, archer.interpTargetYaw);
-        assertEquals(10.0D, archer.interpTargetPitch);
-        assertEquals(3, archer.newPosRotationIncrements);
+        assertEquals(1.5D, EntityLivingBase.mcc$get$interpTargetX(archer));
+        assertEquals(64.0D, EntityLivingBase.mcc$get$interpTargetY(archer));
+        assertEquals(-3.25D, EntityLivingBase.mcc$get$interpTargetZ(archer));
+        assertEquals(90.0D, EntityLivingBase.mcc$get$interpTargetYaw(archer));
+        assertEquals(10.0D, EntityLivingBase.mcc$get$interpTargetPitch(archer));
+        assertEquals(3, EntityLivingBase.mcc$get$newPosRotationIncrements(archer));
     }
 }

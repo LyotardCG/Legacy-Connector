@@ -27,12 +27,7 @@ public final class LegacyFoodData1122 extends FoodData {
 
     private static boolean overrides(Class<?> type, String name, Class<?>... params) {
         for (Class<?> c = type; c != null && c != FoodStats.class; c = c.getSuperclass()) {
-            try {
-                c.getDeclaredMethod(name, params);
-                return true;
-            } catch (NoSuchMethodException e) {
-                // keep looking up
-            }
+            if (org.kylebeep.legacyconnector.util.OwnMethods.declares(c, name, params)) return true;
         }
         return false;
     }

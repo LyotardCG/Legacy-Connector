@@ -103,10 +103,8 @@ public class FluidHandlerItemStack implements IFluidHandlerItem, ICapabilityProv
 
     protected void setContainerToEmpty() {
         NBTTagCompound tag = container.getTagCompound();
-        if (tag != null) {
-            tag.removeTag(FLUID_NBT_KEY);
-            container.setTagCompound(tag.isEmpty() ? null : tag);
-        }
+        tag.removeTag(FLUID_NBT_KEY);
+        container.setTagCompound(tag); // the tag stays, empty as it may be: a mod's override reads it after this
     }
 
     @Override

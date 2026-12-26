@@ -62,7 +62,7 @@ public final class Round6Compat {
 
     /** {@code ServerLevel.addDuringPortalTeleport(player)} / {@code addDuringCommandTeleport(player)}: one method for every teleport now. */
     public static void addDuringTeleport(net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer player) {
-        level.addDuringTeleport(player);
+        DimensionTravel1201.addDuringTeleport(level, player);
     }
 
     /**
@@ -89,9 +89,12 @@ public final class Round6Compat {
         return found;
     }
 
-    /** The trigger of each condition a 1.21.1 factory made as a {@code Criterion} that a legacy call got back as the bare condition ({@link #condition}). */
-    private static final java.util.Map<CriterionTriggerInstance, net.minecraft.advancements.CriterionTrigger<?>> MADE_BY =
-            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    /**
+     * The trigger of each condition a 1.21.1 factory made as a {@code Criterion} that a legacy call got back as the bare condition ({@link #condition}). By
+     * identity: the conditions are records, so "slept in a bed" and "every tick" without a player predicate are equal and shared one entry.
+     */
+    static final java.util.Map<CriterionTriggerInstance, net.minecraft.advancements.CriterionTrigger<?>> MADE_BY =
+            new com.google.common.collect.MapMaker().weakKeys().makeMap();
 
     /** A 1.21.1 factory's {@code Criterion} as the 1.20.1 factory's bare condition; its trigger is remembered for {@link #newCriterion}. */
     static <T extends CriterionTriggerInstance> T condition(net.minecraft.advancements.Criterion<T> criterion) {
@@ -112,6 +115,28 @@ public final class Round6Compat {
         var condition = new net.minecraft.advancements.critereon.ConsumeItemTrigger.TriggerInstance(Optional.empty(), Optional.ofNullable(item));
         MADE_BY.put(condition, net.minecraft.advancements.CriteriaTriggers.CONSUME_ITEM);
         return condition;
+    }
+
+    /** {@code new PlayerTrigger.TriggerInstance(triggerId, player)}: 1.21.1's condition does not name its trigger, so it is remembered with it. */
+    public static net.minecraft.advancements.critereon.PlayerTrigger.TriggerInstance playerCondition(ResourceLocation trigger,
+            net.minecraft.advancements.critereon.ContextAwarePredicate player) {
+        var condition = new net.minecraft.advancements.critereon.PlayerTrigger.TriggerInstance(Round16Compat.optionalPredicate(player));
+        var made = net.minecraft.core.registries.BuiltInRegistries.TRIGGER_TYPES.get(trigger);
+        if (made != null) MADE_BY.put(condition, made);
+        return condition;
+    }
+
+    /** {@code PlayerInteractTrigger.TriggerInstance.itemUsedOnEntity(player, item, entity)}. */
+    public static net.minecraft.advancements.critereon.PlayerInteractTrigger.TriggerInstance itemUsedOnEntity(
+            net.minecraft.advancements.critereon.ContextAwarePredicate player, ItemPredicate.Builder item,
+            net.minecraft.advancements.critereon.ContextAwarePredicate entity) {
+        return condition(net.minecraft.advancements.critereon.PlayerInteractTrigger.TriggerInstance.itemUsedOnEntity(
+                Round16Compat.optionalPredicate(player), item, Round16Compat.optionalPredicate(entity)));
+    }
+
+    public static net.minecraft.advancements.critereon.PlayerInteractTrigger.TriggerInstance itemUsedOnEntity(ItemPredicate.Builder item,
+            net.minecraft.advancements.critereon.ContextAwarePredicate entity) {
+        return itemUsedOnEntity(null, item, entity);
     }
 
     /**
@@ -225,11 +250,46 @@ public final class Round6Compat {
     }
 
     /**
-     * {@code Tier.getTag()} (Forge): the tag of blocks that need this tier. 1.21.1 only names the blocks a tier can NOT mine, which is no substitute, so
-     * the answer is null ("no tag", which the Forge contract allows).
+     * {@code Tier.getTag()} (Forge): the tag of blocks that need this tier. A mod's tier answers with its own {@code getTag}, a vanilla tier with the
+     * tag Forge gave it; any other tier has none (null, which the Forge contract allows).
      */
+    @SuppressWarnings("unchecked")
     public static net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> tierTag(net.minecraft.world.item.Tier tier) {
-        return null;
+        Object tag = declaredTierTag(tier);
+        if (tag instanceof org.kylebeep.legacyconnector.v1_17_1.migrate.Tag1171<?> old) {
+            return org.kylebeep.legacyconnector.v1_17_1.migrate.Tags1171.blockKey(
+                    (org.kylebeep.legacyconnector.v1_17_1.migrate.Tag1171<net.minecraft.world.level.block.Block>) old);
+        }
+        return tag instanceof net.minecraft.tags.TagKey<?> key ? (net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block>) key : null;
+    }
+
+    /** The {@code getTag()} a mod's tier class has (Forge added it to the interface, so mods override it); null when it has none. */
+    private static final ClassValue<java.util.Optional<java.lang.invoke.MethodHandle>> TIER_TAG = new ClassValue<>() {
+        @Override
+        protected java.util.Optional<java.lang.invoke.MethodHandle> computeValue(Class<?> type) {
+            for (Class<?> answer : new Class<?>[] {net.minecraft.tags.TagKey.class, org.kylebeep.legacyconnector.v1_17_1.migrate.Tag1171.class}) {
+                org.kylebeep.legacyconnector.util.OwnMethods.Found found = org.kylebeep.legacyconnector.util.OwnMethods.find(type, "getTag", java.lang.invoke.MethodType.methodType(answer));
+                if (found != null) return java.util.Optional.of(found.handle());
+            }
+            return java.util.Optional.empty();
+        }
+    };
+
+    /** A tier's tag as its class declares it: a {@code TagKey}, a 1.17.1 {@code Tag1171}, or null. */
+    public static Object declaredTierTag(net.minecraft.world.item.Tier tier) {
+        if (tier instanceof net.minecraft.world.item.Tiers vanilla) {
+            return switch (vanilla) {
+                case WOOD -> net.neoforged.neoforge.common.Tags.Blocks.NEEDS_WOOD_TOOL;
+                case GOLD -> net.neoforged.neoforge.common.Tags.Blocks.NEEDS_GOLD_TOOL;
+                case STONE -> net.minecraft.tags.BlockTags.NEEDS_STONE_TOOL;
+                case IRON -> net.minecraft.tags.BlockTags.NEEDS_IRON_TOOL;
+                case DIAMOND -> net.minecraft.tags.BlockTags.NEEDS_DIAMOND_TOOL;
+                case NETHERITE -> net.neoforged.neoforge.common.Tags.Blocks.NEEDS_NETHERITE_TOOL;
+            };
+        }
+        if (tier == null) return null;
+        java.lang.invoke.MethodHandle own = TIER_TAG.get(tier.getClass()).orElse(null);
+        return own == null ? null : org.kylebeep.legacyconnector.util.OwnMethods.invoke(own, tier);
     }
 
     /** {@code ArmorTrim.innerTexture(material)} for a 1.20.1 armor material. */
@@ -349,6 +409,7 @@ public final class Round6Compat {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Recipes").warn("{} recipe(s) handed to the recipe manager without an id were left out (first: {})", dropped, first);
         }
         manager.replaceRecipes(holders);
+        LegacyRecipeMaps.keepEmptyTypes(manager, map);
     }
 
     /**
@@ -406,7 +467,7 @@ public final class Round6Compat {
     /** {@code new MerchantOffers(tag)}: the offers of a compound with a {@code Recipes} list (empty offers for a tag that does not read). */
     public static net.minecraft.world.item.trading.MerchantOffers merchantOffersFromTag(net.minecraft.nbt.CompoundTag tag) {
         return net.minecraft.world.item.trading.MerchantOffers.CODEC.parse(MigrateContext.provider().createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE), tag)
-                .result().orElseGet(net.minecraft.world.item.trading.MerchantOffers::new);
+                .result().map(offers -> Merchant1201.fromTag(offers, tag)).orElseGet(net.minecraft.world.item.trading.MerchantOffers::new);
     }
 
     /** {@code zombieVillager.setTradeOffers(tag)}. */
@@ -622,15 +683,6 @@ public final class Round6Compat {
         if (!charged) stack.set(net.minecraft.core.component.DataComponents.CHARGED_PROJECTILES, net.minecraft.world.item.component.ChargedProjectiles.EMPTY);
     }
 
-    /** {@code MobEffectInstance.getCurativeItems()} / {@code MobEffect.getCurativeItems()}: the effect is cured by milk unless it says otherwise (the cures are per instance now). */
-    public static java.util.List<net.minecraft.world.item.ItemStack> curativeItems(Object effect) {
-        if (effect instanceof net.minecraft.world.effect.MobEffectInstance instance && !instance.getCures().contains(net.neoforged.neoforge.common.EffectCures.MILK)) {
-            return new java.util.ArrayList<>();
-        }
-        java.util.List<net.minecraft.world.item.ItemStack> out = new java.util.ArrayList<>();
-        out.add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.MILK_BUCKET));
-        return out;
-    }
 
     /** {@code Arrow.setEffectsFromItem(stack)}: the potion contents of the stack become the arrow's. */
     public static void arrowEffectsFromItem(net.minecraft.world.entity.projectile.Arrow arrow, net.minecraft.world.item.ItemStack stack) {
@@ -647,8 +699,7 @@ public final class Round6Compat {
 
     /** {@code MobCategory.byName(name)} (static). */
     public static net.minecraft.world.entity.MobCategory mobCategoryByName(String name) {
-        for (net.minecraft.world.entity.MobCategory c : net.minecraft.world.entity.MobCategory.values()) if (c.getName().equals(name)) return c;
-        return null;
+        return MobCategoryNames1201.byName(name);
     }
 
     /** {@code FoodData.eat(item, stack)}: the food of the stack (nothing when it has none). */
@@ -681,6 +732,12 @@ public final class Round6Compat {
     /** {@code LayeredCauldronBlock.SNOW}: the precipitation test that lets snow fill a cauldron. */
     public static java.util.function.Predicate<net.minecraft.world.level.biome.Biome.Precipitation> cauldronSnow() {
         return p -> p == net.minecraft.world.level.biome.Biome.Precipitation.SNOW;
+    }
+
+    /** {@code Equipable.getEquipmentSlot()} in 1.20.1's terms: horse armour (1.21's BODY slot) was an item of the main hand there. */
+    public static net.minecraft.world.entity.EquipmentSlot legacyEquipmentSlot(net.minecraft.world.item.Equipable equipable) {
+        net.minecraft.world.entity.EquipmentSlot slot = equipable.getEquipmentSlot();
+        return slot == net.minecraft.world.entity.EquipmentSlot.BODY ? net.minecraft.world.entity.EquipmentSlot.MAINHAND : slot;
     }
 
     /** A fresh array in 1.20.1 enum order, excluding slots added in later versions. */
@@ -739,6 +796,15 @@ public final class Round6Compat {
     /** The field's value: the live portal process's entry when there is one, else the last legacy write. */
     static net.minecraft.core.BlockPos entrance(net.minecraft.core.BlockPos fromProcess, Object entity) {
         return fromProcess != null ? fromProcess : PORTAL_ENTRANCE.get(entity);
+    }
+
+    /** {@code ArmorItem.defense} and {@code toughness} (fields until 1.20.4, read by armor subclasses): the item's own answers. */
+    public static int armorDefense(net.minecraft.world.item.ArmorItem item) {
+        return item.getDefense();
+    }
+
+    public static float armorToughness(net.minecraft.world.item.ArmorItem item) {
+        return item.getToughness();
     }
 
     /** {@code ArmorItem.knockbackResistance} (protected field of 1.20.1): the material's value. */
@@ -858,6 +924,20 @@ public final class Round6Compat {
                 com.google.common.collect.LinkedHashMultimap.create();
         for (var e : ((net.minecraft.world.item.ArmorItem) armor).getDefaultAttributeModifiers().modifiers()) out.put(e.attribute().value(), e.modifier());
         return out;
+    }
+
+    /**
+     * {@code ((DustAccessor) options).setColor(color)} on 1.20.1's {@code DustParticleOptionsBase.color}: the colour of plain dust, the first colour of a
+     * colour transition (1.20.1's {@code getFromColor} answers this field), or that of a mod's own dust options.
+     */
+    public static void setDustColor(Object options, org.joml.Vector3f color) {
+        switch (options) {
+            case net.minecraft.core.particles.DustParticleOptions dust ->
+                    ((org.kylebeep.legacyconnector.mixin.DustParticleOptionsColorAccess) dust).legacyconnector$setColor(color);
+            case net.minecraft.core.particles.DustColorTransitionOptions transition ->
+                    ((org.kylebeep.legacyconnector.mixin.DustColorTransitionOptionsColorAccess) transition).legacyconnector$setFromColor(color);
+            default -> ((LegacyDustParticleOptionsBase) options).color = color;
+        }
     }
 
     /**

@@ -32,7 +32,7 @@ public class ShieldBlockEvent extends LivingEvent implements ICancellableEvent {
     }
 
     public void setBlockedDamage(float blockedDamage) {
-        this.dmgBlocked = blockedDamage;
+        this.dmgBlocked = net.minecraft.util.Mth.clamp(blockedDamage, 0, originalBlocked);
     }
 
     public boolean shieldTakesDamage() {

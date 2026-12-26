@@ -70,6 +70,7 @@ public final class BlockSwaps164 {
         if (vanilla) {
             if (replacement.mcc$vanilla != null) return false;
             VanillaReplacement.adopt(replacement, original);
+            org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaSwap1710.adopt(replacement, original); // the id table held it, so the world ran it
             LOG.info("Block replaced: {} now stands for vanilla {} (id {})", replacement.getClass().getName(), original.mcc$vanilla.legacyName(),
                     original.mcc$vanilla.legacyId());
         } else if (original.mcc$modern == null || !org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.adoptModBlock(replacement, original)) {

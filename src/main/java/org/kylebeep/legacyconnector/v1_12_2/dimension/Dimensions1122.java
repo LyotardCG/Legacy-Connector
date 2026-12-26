@@ -12,6 +12,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,6 +48,7 @@ public final class Dimensions1122 {
                 : DimensionManager.getProviderType(dimension);
         ResourceLocation key = null;
         String mod = null, source = "derived";
+        java.util.List<ResourceLocation> plainNames = new java.util.ArrayList<>(2);
         Class<?> provider = type == null ? null : type.mcc$providerClass();
         var record = provider == null ? null : owner(provider);
         if (record != null) {
@@ -62,7 +64,15 @@ public final class Dimensions1122 {
             String inferred = org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyDimensions.inferredName(provider);
             if (inferred != null) candidates.add(new String[] {inferred, "inferred"});
             String first = candidates.isEmpty() ? null : candidates.get(candidates.size() - 1)[0];
-            if (first != null) candidates.add(new String[] {first + "_" + (dimension < 0 ? "m" + -dimension : Integer.toString(dimension)), "inferred"});
+            String numbered = first == null ? null : first + "_" + (dimension < 0 ? "m" + -dimension : Integer.toString(dimension));
+            if (LATER.contains(dimension) && numbered != null) {
+                // one of several: the plain names would go to whichever is asked for first, another one after a restart, and with them the folder
+                candidates.removeIf(c -> c[1].equals("type") || c[1].equals("inferred"));
+                if (ResourceLocation.isValidNamespace(namespace)) for (String name : new String[] {typeName != null && !typeName.startsWith("dim") ? typeName : null, inferred}) {
+                    if (name != null && ResourceLocation.isValidPath(name)) plainNames.add(new ResourceLocation(namespace, name));
+                }
+            }
+            if (numbered != null) candidates.add(new String[] {numbered, "inferred"});
             if (ResourceLocation.isValidNamespace(namespace)) {
                 for (String[] c : candidates) {
                     if (c[0] == null || !ResourceLocation.isValidPath(c[0])) continue;
@@ -81,10 +91,34 @@ public final class Dimensions1122 {
             ResourceLocation previous = KEYS.putIfAbsent(dimension, key);
             if (previous != null) return previous;
             IDS.putIfAbsent(key, dimension);
+            if (LATER.contains(dimension)) FormerKeys1122.decided(new FormerKeys1122.Entry(dimension, key, java.util.List.copyOf(plainNames)));
             if (mod != null) org.kylebeep.legacyconnector.core.NameMappings.record(org.kylebeep.legacyconnector.core.NameMappings.Kind.DIMENSION,
                     mod, dimension, key, source);
         }
         return key;
+    }
+
+    /** Dimensions registered after loading under another id than their type's: one type serves any number of them (RFTools dimensions, ages, stations). */
+    private static final java.util.Set<Integer> LATER = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** A mod registered dimension {@code id}: its key is decided anew, an earlier dimension of the id (another world's) may have been another mod's. */
+    public static void registered(int id, int typeId) {
+        if (typeId != id && org.kylebeep.legacyconnector.core.LegacyLifecycle.loadingDone()) LATER.add(id);
+        else LATER.remove(id);
+        ResourceLocation known = KEYS.remove(id);
+        if (known != null) IDS.remove(known, id);
+        MISSES.clear();
+        if (LATER.contains(id)) FormerKeys1122.registered(id);
+    }
+
+    /** A mod registers a dimension again that is still there from the last world of the session. */
+    public static void registeredAgain(int id) {
+        if (LATER.contains(id)) FormerKeys1122.registered(id);
+    }
+
+    /** Whether a dimension has the key. */
+    static boolean decidedKey(ResourceLocation key) {
+        return IDS.containsKey(key);
     }
 
     private static ResourceLocation plain(int dimension) {
@@ -110,6 +144,34 @@ public final class Dimensions1122 {
         return ResourceKey.create(Registries.DIMENSION, id(dimension));
     }
 
+    /**
+     * The dimension type of a legacy dimension as a client finds it (it has the server's types but not its levels): by the names {@link #contribute},
+     * {@link #contributeReplacedEnd} and {@link RuntimeDimensions1122} give them. Null for a dimension the client knows nothing of.
+     */
+    public static net.minecraft.core.Holder<net.minecraft.world.level.dimension.DimensionType> clientType(net.minecraft.core.RegistryAccess registries, int id) {
+        java.util.List<ResourceLocation> names = new java.util.ArrayList<>();
+        if (id == 1 && replacedEnd() != null) names.add(new ResourceLocation(REPLACED_END_TYPE));
+        if (id >= -1 && id <= 1) {
+            names.add(new ResourceLocation(id == 0 ? "overworld" : id == 1 ? "the_end" : "the_nether"));
+        } else if (DimensionManager.isDimensionRegistered(id)) {
+            names.add(plain(id));
+            boolean sky = true;
+            try {
+                WorldProvider provider = newProvider(id);
+                sky = provider == null || provider.hasSkyLight();
+            } catch (RuntimeException | LinkageError e) {
+                // a provider that needs its world: an overworld-like sky
+            }
+            names.add(RuntimeDimensions1122.typeId(sky));
+        }
+        var types = registries.registryOrThrow(Registries.DIMENSION_TYPE);
+        for (ResourceLocation name : names) {
+            var known = types.getHolder(ResourceKey.create(Registries.DIMENSION_TYPE, name));
+            if (known.isPresent()) return known.get();
+        }
+        return null;
+    }
+
     /** The level of a legacy dimension; dimension 0 is the overworld of a world created with a mod's world type that brings its own generator. */
     public static net.minecraft.server.level.ServerLevel level(net.minecraft.server.MinecraftServer server, int dimension) {
         if (dimension == 1) return server.getLevel(net.minecraft.world.level.Level.END); // the End of a mod that replaced its provider (replacedEnd)
@@ -128,7 +190,7 @@ public final class Dimensions1122 {
             DimensionType type = DimensionManager.getProviderType(1);
             Class<?> cls = type == null ? null : type.mcc$providerClass();
             if (cls == null || cls.getName().startsWith("legacyconnector.")) return null;
-            return cls.getMethod("createChunkGenerator").getDeclaringClass().getName().startsWith("legacyconnector.") ? null : cls;
+            return Declared.publicMethod(cls, "createChunkGenerator").getDeclaringClass().getName().startsWith("legacyconnector.") ? null : cls;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             return null;
         }
@@ -161,10 +223,12 @@ public final class Dimensions1122 {
         }
     }
 
-    /** The named key of a 1.12.2 mod dimension asked for by its plain {@code legacyconnector:dim_<id>} key, else null. */
+    /** The named key of a 1.12.2 mod dimension asked for by its plain {@code legacyconnector:dim_<id>} key or the one it had before (FormerKeys1122), else null. */
     public static ResourceKey<Level> alias(ResourceKey<Level> key) {
         if (key == null) return null;
         Integer id = plainIdOf(key.location());
+        if (id == null && !NAMESPACE.equals(key.location().getNamespace()) && !"minecraft".equals(key.location().getNamespace()) && !LATER.isEmpty()
+                && idOf(key.location()) == null) id = FormerKeys1122.idOf(key.location());
         if (id == null) return null;
         try {
             if (DimensionManager.getProviderType(id) == null) return null;
@@ -226,8 +290,13 @@ public final class Dimensions1122 {
 
     /** {@code bedWorks}: the provider's canRespawnHere (a bed where players cannot respawn explodes, as 1.12's did). */
     static JsonObject dimensionType(boolean sky, float ambient, boolean bedWorks) {
+        return dimensionType(sky, ambient, bedWorks, false);
+    }
+
+    /** {@code vaporizes}: the provider's doesWaterVaporize (water and wet sponges dry out, lava runs as in the Nether, as in 1.12). */
+    static JsonObject dimensionType(boolean sky, float ambient, boolean bedWorks, boolean vaporizes) {
         JsonObject type = new JsonObject();
-        type.addProperty("ultrawarm", false);
+        type.addProperty("ultrawarm", vaporizes);
         type.addProperty("natural", true);
         type.addProperty("coordinate_scale", 1.0);
         type.addProperty("has_skylight", sky);
@@ -253,9 +322,22 @@ public final class Dimensions1122 {
      * a dimension without sky light (a cave dimension) would otherwise get the overworld's sky light.
      */
     static boolean initClearsSkyLight(Class<?> provider) {
-        boolean[] cleared = {false};
-        boolean[] declared = {false};
+        return Boolean.FALSE.equals(initStores(provider, "hasSkyLight", "field_191067_f", true));
+    }
+
+    /** Whether water evaporates by the provider's {@code init()} (a hell-like dimension), read as {@link #initClearsSkyLight} reads the sky light. */
+    static boolean initVaporizesWater(Class<?> provider) {
+        return Boolean.TRUE.equals(initStores(provider, "doesWaterVaporize", "field_76575_d", false));
+    }
+
+    /**
+     * The constant the provider's {@code init()} leaves in a boolean field, or null when it stores none. The most derived {@code init()} is the one that runs;
+     * its superclass's counts when it calls that and stores nothing itself. {@code noSky}: a call of setNoSky (1.10's opposite field) is a store too.
+     */
+    private static Boolean initStores(Class<?> provider, String field, String srg, boolean noSky) {
         for (Class<?> c = provider; c != null && c != WorldProvider.class && c != Object.class; c = c.getSuperclass()) {
+            Boolean[] stored = {null};
+            boolean[] declared = {false}, callsSuper = {false};
             String name = c.getName().replace('.', '/');
             try (var in = c.getResourceAsStream("/" + name + ".class")) {
                 if (in == null) continue;
@@ -273,17 +355,21 @@ public final class Dimensions1122 {
                             }
 
                             @Override
-                            public void visitFieldInsn(int opcode, String owner, String field, String fieldDescriptor) {
-                                if (opcode == org.objectweb.asm.Opcodes.PUTFIELD && "Z".equals(fieldDescriptor)
-                                        && ("hasSkyLight".equals(field) || "field_191067_f".equals(field))) {
-                                    if (lastConst == 0) cleared[0] = true;
-                                    else if (lastConst == 1) cleared[0] = false;
+                            public void visitFieldInsn(int opcode, String owner, String f, String fieldDescriptor) {
+                                if (opcode == org.objectweb.asm.Opcodes.PUTFIELD && "Z".equals(fieldDescriptor) && (field.equals(f) || srg.equals(f)) && lastConst >= 0) {
+                                    stored[0] = lastConst == 1;
                                 }
                                 lastConst = -1;
                             }
 
                             @Override public void visitVarInsn(int opcode, int var) { lastConst = -1; }
-                            @Override public void visitMethodInsn(int opcode, String owner, String n, String d, boolean itf) { lastConst = -1; }
+                            @Override
+                            public void visitMethodInsn(int opcode, String owner, String n, String d, boolean itf) {
+                                // before 1.11 the field said the opposite (hasNoSky): its write is a call of Redirects1102.setNoSky
+                                if (noSky && "setNoSky".equals(n) && lastConst >= 0) stored[0] = lastConst == 0;
+                                if (opcode == org.objectweb.asm.Opcodes.INVOKESPECIAL && n.equals(method) && "()V".equals(d)) callsSuper[0] = true;
+                                lastConst = -1;
+                            }
                             @Override public void visitLdcInsn(Object value) { lastConst = -1; }
                             @Override public void visitIntInsn(int opcode, int operand) { lastConst = -1; }
                             @Override public void visitTypeInsn(int opcode, String type) { lastConst = -1; }
@@ -294,9 +380,9 @@ public final class Dimensions1122 {
             } catch (java.io.IOException | RuntimeException | LinkageError ignored) {
                 // unreadable: keep what the probe said
             }
-            if (declared[0]) return cleared[0]; // the most derived init() is the one that runs
+            if (stored[0] != null || declared[0] && !callsSuper[0]) return stored[0];
         }
-        return false;
+        return null;
     }
 
     /** Data pack entries of every mod dimension registered by the end of legacy loading. */
@@ -312,17 +398,19 @@ public final class Dimensions1122 {
             boolean sky = true;
             float ambient = 0.0F;
             boolean respawn = true;
+            boolean vaporizes = false;
             try {
-                var ctor = e.getValue().mcc$providerClass().getDeclaredConstructor();
+                var ctor = Declared.constructor(e.getValue().mcc$providerClass());
                 ctor.setAccessible(true);
                 WorldProvider probe = (WorldProvider) ctor.newInstance();
                 sky = probe.hasSkyLight() && !initClearsSkyLight(e.getValue().mcc$providerClass());
                 ambient = probe.mcc$ambientLight();
                 respawn = probe.canRespawnHere();
+                vaporizes = probe.doesWaterVaporize() || initVaporizesWater(e.getValue().mcc$providerClass());
             } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
                 // keep the overworld-like default
             }
-            JsonObject type = dimensionType(sky, ambient, respawn);
+            JsonObject type = dimensionType(sky, ambient, respawn, vaporizes);
             byte[] typeBytes = type.toString().getBytes(StandardCharsets.UTF_8);
             ResourceLocation key = id(id);
             String name = PREFIX + id;
@@ -387,14 +475,17 @@ public final class Dimensions1122 {
     }
 
     private static void selfTest(net.minecraft.server.MinecraftServer server) {
+        var summary = new org.kylebeep.legacyconnector.core.DimensionTestSummary();
         for (int id : modDimensions().keySet()) {
             var level = server.getLevel(levelKey(id));
             if (level == null) {
+                summary.tested(id(id), 0, "no level");
                 LOG.info("1.12.2 dimension {}: no level", id);
                 continue;
             }
             long start = System.nanoTime();
             int solid = 0;
+            boolean counted = false;
             Map<String, Integer> byNamespace = new java.util.TreeMap<>();
             try {
                 var pos = new net.minecraft.core.BlockPos.MutableBlockPos();
@@ -414,6 +505,9 @@ public final class Dimensions1122 {
                         }
                     }
                 }
+                summary.tested(id(id), solid, solid > 0 ? null : level.getChunkSource().getGenerator() instanceof LegacyChunkGenerator1122 g
+                        ? g.mcc$emptyBecause() : "not the mod's generator");
+                counted = true;
                 var provider = legacyconnector.v1_12_2.net.minecraft.world.World.mcc$get$provider(
                         org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level));
                 LOG.info("1.12.2 dimension {} provider {}: skyLight={} surface={} cloudHeight={} id={} reachable={}", id, provider.getClass().getName(),
@@ -438,8 +532,10 @@ public final class Dimensions1122 {
                 }));
                 LOG.info("1.12.2 dimension {} generated {} non-air blocks {} in {} ms", id, solid, byNamespace, (System.nanoTime() - start) / 1_000_000);
             } catch (RuntimeException | LinkageError ex) {
+                if (!counted) summary.tested(id(id), 0, "generation threw " + ex);
                 LOG.error("1.12.2 dimension {} failed to generate", id, ex);
             }
         }
+        if (!summary.nothing()) LOG.info("1.12.2 DIMENSION SELF TEST: {}", summary.line());
     }
 }

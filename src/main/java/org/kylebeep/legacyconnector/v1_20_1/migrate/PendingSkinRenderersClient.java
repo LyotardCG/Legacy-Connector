@@ -51,6 +51,15 @@ public final class PendingSkinRenderersClient {
             return r != null ? r.getTextureLocation(player) : player.getSkin().texture();
         }
 
+        /**
+         * Only records the layer. Mods' mixins into the game's {@code addLayer} read fields they add to the renderer, which the constructor that never ran
+         * here would have set; they see the layer when {@link PendingSkinRenderersClient#addLayers} gives it to the real renderer.
+         */
+        @Override
+        public boolean addLayer(RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> layer) {
+            return layers.add(layer);
+        }
+
         List<RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>>> recorded() {
             return layers;
         }

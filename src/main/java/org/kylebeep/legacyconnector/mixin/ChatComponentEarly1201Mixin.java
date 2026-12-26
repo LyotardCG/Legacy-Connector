@@ -1,12 +1,13 @@
 package org.kylebeep.legacyconnector.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.util.Collection;
 import java.util.List;
 import net.minecraft.client.CommandHistory;
 import net.minecraft.client.gui.components.ChatComponent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
  * A chat window made while mods load (a 1.20.1 mod's HUD overlay extending {@code Gui}, built from its item's {@code initializeClient}, which NeoForge
@@ -15,8 +16,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  */
 @Mixin(ChatComponent.class)
 public abstract class ChatComponentEarly1201Mixin {
-    @Redirect(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/CommandHistory;history()Ljava/util/Collection;"), require = 0)
-    private Collection<String> legacyconnector$historyOrEmpty(CommandHistory history) {
-        return history == null ? List.of() : history.history();
+    @WrapOperation(method = "<init>", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/CommandHistory;history()Ljava/util/Collection;"), require = 0)
+    private Collection<String> legacyconnector$historyOrEmpty(CommandHistory history, Operation<Collection<String>> original) {
+        return history == null ? List.of() : original.call(history);
     }
 }

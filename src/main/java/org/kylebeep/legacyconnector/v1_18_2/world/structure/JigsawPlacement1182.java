@@ -105,4 +105,17 @@ public final class JigsawPlacement1182 {
         for (JigsawJunction junction : pool.getJunctions()) made.addJunction(junction);
         return made;
     }
+
+    /**
+     * 1.18.2's {@code addPieces(registries, start, depth, factory, generator, templates, pieces, random, level)}: the jigsaw pieces around a start piece the mod
+     * placed itself are added to {@code pieces}. 1.21.1 makes the pieces itself, so {@code factory} is not used.
+     */
+    public static void addPieces(net.minecraft.core.RegistryAccess registries, PoolElementStructurePiece start, int maxDepth, PieceFactory factory,
+            net.minecraft.world.level.chunk.ChunkGenerator generator, StructureTemplateManager templates, java.util.List<PoolElementStructurePiece> pieces,
+            java.util.Random random, net.minecraft.world.level.LevelHeightAccessor level) {
+        JigsawPlacement.addPieces(Generators1182.randomState(generator), maxDepth, false, generator, templates, level,
+                org.kylebeep.legacyconnector.v1_18_2.migrate.Random1182.source(random),
+                registries.registryOrThrow(net.minecraft.core.registries.Registries.TEMPLATE_POOL), start, pieces,
+                net.minecraft.world.phys.shapes.Shapes.INFINITY, PoolAliasLookup.EMPTY, LiquidSettings.APPLY_WATERLOGGING);
+    }
 }

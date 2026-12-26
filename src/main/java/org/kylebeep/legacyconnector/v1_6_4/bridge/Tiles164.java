@@ -1,6 +1,6 @@
 package org.kylebeep.legacyconnector.v1_6_4.bridge;
 
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import legacyconnector.v1_6_4.net.minecraft.network.INetworkManager;
@@ -17,7 +17,7 @@ import org.slf4j.LoggerFactory;
  */
 public final class Tiles164 {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Network164");
-    private static final Map<Class<?>, java.util.Optional<Method>> HANDLERS = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, java.util.Optional<MethodHandle>> HANDLERS = new ConcurrentHashMap<>();
 
     private Tiles164() {}
 
@@ -26,22 +26,17 @@ public final class Tiles164 {
         var found = HANDLERS.computeIfAbsent(tile.getClass(), Tiles164::find);
         if (found.isEmpty()) return false;
         try {
-            found.get().invoke(tile, Manager164.of(NetHandlerPlayClient.INSTANCE), new Packet132TileEntityData(x, y, z, type, tag));
-        } catch (ReflectiveOperationException | RuntimeException e) {
+            org.kylebeep.legacyconnector.util.OwnMethods.invoke(found.get(), tile, Manager164.of(NetHandlerPlayClient.INSTANCE), new Packet132TileEntityData(x, y, z, type, tag));
+        } catch (RuntimeException | LinkageError e) {
             LOG.warn("{} failed to handle its update packet", tile.getClass().getName(), e);
         }
         return true;
     }
 
-    private static java.util.Optional<Method> find(Class<?> type) {
+    private static java.util.Optional<MethodHandle> find(Class<?> type) {
         for (Class<?> c = type; c != null && c != Object.class && c != TileEntity.class; c = c.getSuperclass()) {
-            for (Method m : c.getDeclaredMethods()) {
-                Class<?>[] p = m.getParameterTypes();
-                if (m.getName().equals("onDataPacket") && p.length == 2 && p[0] == INetworkManager.class && p[1] == Packet132TileEntityData.class) {
-                    m.setAccessible(true);
-                    return java.util.Optional.of(m);
-                }
-            }
+            MethodHandle m = org.kylebeep.legacyconnector.util.OwnMethods.own(c, "onDataPacket", INetworkManager.class, Packet132TileEntityData.class);
+            if (m != null) return java.util.Optional.of(m);
         }
         return java.util.Optional.empty();
     }

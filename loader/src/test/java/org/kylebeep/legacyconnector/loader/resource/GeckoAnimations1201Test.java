@@ -44,4 +44,12 @@ class GeckoAnimations1201Test {
         assertEquals(json, new String(outs.get(0).data(), StandardCharsets.UTF_8));
         assertEquals(0, stats.total());
     }
+
+    /** A name behind a number: 1.20.1 added an unknown variable, 0; the whole animation is refused now. Queries and functions of such a name are not one. */
+    @Test
+    void anEasingNameInsideASumIsZero() {
+        DataConverter1201.Stats stats = new DataConverter1201.Stats();
+        JsonElement out = convert("{\"animations\":{\"idle\":{\"bones\":{\"arm\":{\"rotation\":{\"0.0\":[\"-2+linear\",\"query.step+1\",\"step(2)\"]}}}}}}", stats);
+        assertEquals(JsonParser.parseString("{\"animations\":{\"idle\":{\"bones\":{\"arm\":{\"rotation\":{\"0.0\":[\"-2+0\",\"query.step+1\",\"step(2)\"]}}}}}}"), out);
+    }
 }

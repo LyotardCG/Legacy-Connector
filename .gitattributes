@@ -1,2 +1,7 @@
 *.sh text eol=lf
 gradlew text eol=lf
+
+# rows added at the end of a table by two branches: keep both (tools/dev/check_forward_tables.py refuses doubles)
+loader/src/main/resources/legacyconnector/forward/**/*.tsv merge=union
+# lists of client scenarios: lines added on two branches are both kept
+tools/dev/verify/jars/client/*.txt merge=union

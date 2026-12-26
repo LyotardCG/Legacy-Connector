@@ -21,6 +21,7 @@ import net.minecraft.world.entity.ai.goal.GoalSelector;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.TargetGoal;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * A vanilla mob's own goals as 1.12.2 task entries. 1.12 mods read {@code mob.tasks.taskEntries} and {@code targetTasks.taskEntries} to
@@ -42,24 +43,14 @@ public final class NativeGoals1122 {
     public record Exposed(int priority, EntityAIBase action, Goal goal) {
     }
 
-    private static final Field AVOID_CLASS = field(AvoidEntityGoal.class, "avoidClass");
-    private static final Field AVOID_DIST = field(AvoidEntityGoal.class, "maxDist");
-    private static final Field AVOID_WALK = field(AvoidEntityGoal.class, "walkSpeedModifier");
-    private static final Field AVOID_SPRINT = field(AvoidEntityGoal.class, "sprintSpeedModifier");
-    private static final Field TARGET_TYPE = field(NearestAttackableTargetGoal.class, "targetType");
-    private static final Field TARGET_INTERVAL = field(NearestAttackableTargetGoal.class, "randomInterval");
-    private static final Field MUST_SEE = field(TargetGoal.class, "mustSee");
-    private static final Field MUST_REACH = field(TargetGoal.class, "mustReach");
-
-    private static Field field(Class<?> owner, String name) {
-        try {
-            Field f = owner.getDeclaredField(name);
-            f.setAccessible(true);
-            return f;
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            return null;
-        }
-    }
+    private static final Field AVOID_CLASS = Declared.openField(AvoidEntityGoal.class, "avoidClass");
+    private static final Field AVOID_DIST = Declared.openField(AvoidEntityGoal.class, "maxDist");
+    private static final Field AVOID_WALK = Declared.openField(AvoidEntityGoal.class, "walkSpeedModifier");
+    private static final Field AVOID_SPRINT = Declared.openField(AvoidEntityGoal.class, "sprintSpeedModifier");
+    private static final Field TARGET_TYPE = Declared.openField(NearestAttackableTargetGoal.class, "targetType");
+    private static final Field TARGET_INTERVAL = Declared.openField(NearestAttackableTargetGoal.class, "randomInterval");
+    private static final Field MUST_SEE = Declared.openField(TargetGoal.class, "mustSee");
+    private static final Field MUST_REACH = Declared.openField(TargetGoal.class, "mustReach");
 
     public static List<Exposed> expose(EntityLiving owner, GoalSelector selector, boolean targets) {
         List<WrappedGoal> goals = new ArrayList<>(selector.getAvailableGoals());

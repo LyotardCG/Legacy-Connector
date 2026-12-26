@@ -290,7 +290,7 @@ net/minecraft/advancements/critereon/ContextAwarePredicate	ANY	Lnet/minecraft/ad
 net/minecraft/advancements/critereon/ItemPredicate	ANY	Lnet/minecraft/advancements/critereon/ItemPredicate;	-	none	CritCompat.anyItem
 net/minecraft/advancements/critereon/EntityPredicate	ANY	Lnet/minecraft/advancements/critereon/EntityPredicate;	-	none	CritCompat.anyEntity
 net/minecraft/advancements/critereon/LocationPredicate	ANY	Lnet/minecraft/advancements/critereon/LocationPredicate;	-	none	CritCompat.anyLocation
-net/minecraft/core/particles/ParticleTypes	ENTITY_EFFECT	Lnet/minecraft/core/particles/SimpleParticleType;	-	none	MiscCompat.entityEffectParticle
+net/minecraft/core/particles/ParticleTypes	ENTITY_EFFECT	Lnet/minecraft/core/particles/SimpleParticleType;	-	none	EffectParticles1201.entityEffect
 # --- middle/tail batch 2
 com/mojang/blaze3d/vertex/DefaultVertexFormat	ELEMENT_POSITION	Lcom/mojang/blaze3d/vertex/VertexFormatElement;	-	none	MiddleClientCompat.elementPosition
 com/mojang/blaze3d/vertex/DefaultVertexFormat	ELEMENT_COLOR	Lcom/mojang/blaze3d/vertex/VertexFormatElement;	-	none	MiddleClientCompat.elementColor
@@ -333,7 +333,7 @@ net/minecraft/client/gui/Gui	GUI_ICONS_LOCATION	Lnet/minecraft/resources/Resourc
 net/neoforged/fml/common/EventBusSubscriber$Bus	FORGE	Lnet/neoforged/fml/common/EventBusSubscriber$Bus;	GAME	-	-
 net/minecraft/network/chat/ComponentContents	EMPTY	Lnet/minecraft/network/chat/ComponentContents;	-	none	RoundCompat.emptyContents
 net/minecraft/world/item/crafting/CraftingBookCategory	CODEC	Lnet/minecraft/util/StringRepresentable$EnumCodec;	-	Lcom/mojang/serialization/Codec;	RoundCompat.craftingCategoryCodec
-net/minecraft/core/particles/ParticleTypes	AMBIENT_ENTITY_EFFECT	Lnet/minecraft/core/particles/SimpleParticleType;	-	none	MiscCompat.entityEffectParticle
+net/minecraft/core/particles/ParticleTypes	AMBIENT_ENTITY_EFFECT	Lnet/minecraft/core/particles/SimpleParticleType;	-	none	EffectParticles1201.ambientEntityEffect
 # --- round 4 batch 9
 net/minecraft/world/level/block/entity/BlockEntity	INFINITE_EXTENT_AABB	Lnet/minecraft/world/phys/AABB;	-	none	MiddleCompat.infiniteExtent
 net/neoforged/neoforge/common/extensions/IBlockEntityExtension	INFINITE_EXTENT_AABB	Lnet/minecraft/world/phys/AABB;	-	none	MiddleCompat.infiniteExtent
@@ -378,6 +378,8 @@ net/minecraft/client/renderer/entity/ItemRenderer	SPYGLASS_IN_HAND_MODEL	Lorg/ky
 net/minecraft/client/resources/model/ModelBakery	MISSING_MODEL_LOCATION	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyModelResourceLocation;	MISSING_MODEL_VARIANT	Lnet/minecraft/client/resources/model/ModelResourceLocation;	ModelLocationCompat.constant
 net/minecraft/client/resources/model/ModelBakery	MISSING_MODEL_VARIANT	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyModelResourceLocation;	-	Lnet/minecraft/client/resources/model/ModelResourceLocation;	ModelLocationCompat.constant
 net/minecraft/world/level/gameevent/GameEvent	ENTITY_ROAR	Lnet/minecraft/world/level/gameevent/GameEvent;	ENTITY_ACTION	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/world/level/gameevent/GameEvent	ENTITY_SHAKE	Lnet/minecraft/world/level/gameevent/GameEvent;	ENTITY_ACTION	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/world/level/gameevent/GameEvent	ENTITY_MOUNT	Lnet/minecraft/world/level/gameevent/GameEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
 # DefaultVertexFormat.POSITION_COLOR_TEX (removed in 1.20.5): the layer's format in 1.20.1's element order (position, colour, uv); a reordered stand-in fed
 # programs of another order the wrong attributes
 com/mojang/blaze3d/vertex/DefaultVertexFormat	POSITION_COLOR_TEX	Lcom/mojang/blaze3d/vertex/VertexFormat;	-	none	PositionColorTexClient1201.format
@@ -441,10 +443,10 @@ net/neoforged/neoforge/common/Tags$Items	ARMORS_CHESTPLATES	Lnet/minecraft/tags/
 net/neoforged/neoforge/common/Tags$Items	ARMORS_HELMETS	Lnet/minecraft/tags/TagKey;	-	none-name	TagStandIns1201.itemTag
 net/neoforged/neoforge/common/Tags$Items	ARMORS_LEGGINGS	Lnet/minecraft/tags/TagKey;	-	none-name	TagStandIns1201.itemTag
 net/neoforged/neoforge/common/Tags$Items	DISKS	Lnet/minecraft/tags/TagKey;	-	none-name	TagStandIns1201.itemTag
-net/neoforged/neoforge/common/Tags$Biomes	IS_DENSE	Lnet/minecraft/tags/TagKey;	-	none-name	TagStandIns1201.biomeTag
-net/neoforged/neoforge/common/Tags$Biomes	IS_PEAK	Lnet/minecraft/tags/TagKey;	-	none-name	TagStandIns1201.biomeTag
-net/neoforged/neoforge/common/Tags$Biomes	IS_SLOPE	Lnet/minecraft/tags/TagKey;	-	none-name	TagStandIns1201.biomeTag
-net/neoforged/neoforge/common/Tags$Biomes	IS_SPARSE	Lnet/minecraft/tags/TagKey;	-	none-name	TagStandIns1201.biomeTag
+net/neoforged/neoforge/common/Tags$Biomes	IS_DENSE	Lnet/minecraft/tags/TagKey;	IS_DENSE_VEGETATION	Lnet/minecraft/tags/TagKey;	-
+net/neoforged/neoforge/common/Tags$Biomes	IS_PEAK	Lnet/minecraft/tags/TagKey;	IS_MOUNTAIN_PEAK	Lnet/minecraft/tags/TagKey;	-
+net/neoforged/neoforge/common/Tags$Biomes	IS_SLOPE	Lnet/minecraft/tags/TagKey;	IS_MOUNTAIN_SLOPE	Lnet/minecraft/tags/TagKey;	-
+net/neoforged/neoforge/common/Tags$Biomes	IS_SPARSE	Lnet/minecraft/tags/TagKey;	IS_SPARSE_VEGETATION	Lnet/minecraft/tags/TagKey;	-
 net/minecraft/world/entity/animal/Chicken	FOOD_ITEMS	Lnet/minecraft/world/item/crafting/Ingredient;	-	none	AnimalFood1201.chicken
 net/minecraft/world/entity/animal/Pig	FOOD_ITEMS	Lnet/minecraft/world/item/crafting/Ingredient;	-	none	AnimalFood1201.pig
 net/minecraft/world/entity/animal/Cat	TEMPT_INGREDIENT	Lnet/minecraft/world/item/crafting/Ingredient;	-	none	AnimalFood1201.cat
@@ -458,7 +460,7 @@ com/mojang/blaze3d/vertex/VertexFormatElement$Usage	PADDING	Lcom/mojang/blaze3d/
 legacyconnector/v1_20_1/net/minecraftforge/network/NetworkRegistry	ABSENT	Llegacyconnector/v1_20_1/net/minecraftforge/network/ServerStatusPing$ChannelData;	ABSENT_DATA	-	-
 net/minecraft/world/inventory/InventoryMenu	TEXTURE_EMPTY_SLOTS	[Lnet/minecraft/resources/ResourceLocation;	-	none	Round10Compat.emptySlotTextures
 net/minecraft/core/registries/BuiltInRegistries	ROOT_REGISTRY_NAME	Lnet/minecraft/resources/ResourceLocation;	-	none	Round11Compat.rootRegistryName
-net/minecraft/server/packs/FilePackResources	SPLITTER	Lcom/google/common/base/Splitter;	-	none	Round11ClientCompat.filePackSplitter
+net/minecraft/server/packs/FilePackResources	SPLITTER	Lcom/google/common/base/Splitter;	-	none	PackPaths1201.filePackSplitter
 net/minecraft/server/level/ChunkHolder	UNLOADED_LEVEL_CHUNK	Lcom/mojang/datafixers/util/Either;	-	none	Round11Compat.unloadedLevelChunk
 net/minecraft/server/level/ChunkHolder	UNLOADED_CHUNK	Lcom/mojang/datafixers/util/Either;	-	none	Round11Compat.unloadedChunk
 net/minecraft/client/gui/components/AbstractWidget	WIDGETS_LOCATION	Lnet/minecraft/resources/ResourceLocation;	-	none	Round12ClientCompat.widgetsLocation
@@ -476,8 +478,8 @@ net/minecraft/client/gui/screens/worldselection/CreateWorldScreen	LIGHT_DIRT_BAC
 net/minecraft/client/gui/screens/worldselection/CreateWorldScreen	HEADER_SEPERATOR	Lnet/minecraft/resources/ResourceLocation;	-	none	MenuBackgrounds1201.headerSeparator
 net/minecraft/client/gui/screens/worldselection/CreateWorldScreen	FOOTER_SEPERATOR	Lnet/minecraft/resources/ResourceLocation;	-	none	MenuBackgrounds1201.footerSeparator
 net/minecraft/client/gui/screens/TitleScreen	PANORAMA_OVERLAY	Lnet/minecraft/resources/ResourceLocation;	-	none	Round15ClientCompat.panoramaOverlay
-net/minecraft/client/renderer/RenderStateShard	RENDERTYPE_TRANSLUCENT_NO_CRUMBLING_SHADER	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	RENDERTYPE_TRANSLUCENT_SHADER	-	-
-net/minecraft/client/renderer/RenderStateShard$ShaderStateShard	RENDERTYPE_TRANSLUCENT_NO_CRUMBLING_SHADER	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	RENDERTYPE_TRANSLUCENT_SHADER	-	-
+net/minecraft/client/renderer/RenderStateShard	RENDERTYPE_TRANSLUCENT_NO_CRUMBLING_SHADER	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	-	none	RemovedCoreShadersClient1201.noCrumblingShard
+net/minecraft/client/renderer/RenderStateShard$ShaderStateShard	RENDERTYPE_TRANSLUCENT_NO_CRUMBLING_SHADER	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	-	none	RemovedCoreShadersClient1201.noCrumblingShard
 # --- round 15 common: advancement predicates' ANY constants (Round15CommonCompat)
 net/minecraft/advancements/critereon/MobEffectsPredicate	ANY	Lnet/minecraft/advancements/critereon/MobEffectsPredicate;	-	none	Round15CommonCompat.mobEffectsAny
 net/minecraft/advancements/critereon/DamageSourcePredicate	ANY	Lnet/minecraft/advancements/critereon/DamageSourcePredicate;	-	none	Round15CommonCompat.damageSourceAny
@@ -510,6 +512,8 @@ net/neoforged/fml/loading/FMLEnvironment	production	Z	-	none	legacyconnector/v1_
 # 2026-12-15 (recipes): Forge 1.20.1's FluidStack.CODEC read {FluidName, Amount, Tag}; NeoForge's reads {id, amount, components}. A mod's recipe or
 # block entity codec built on it reads both forms (LegacyFluidStackCodec)
 net/neoforged/neoforge/fluids/FluidStack	CODEC	Lcom/mojang/serialization/Codec;	-	none	LegacyFluidStackCodec.legacyCodec
+# the same for items: 1.20.1's ItemStack.CODEC read {id, Count, tag}, 1.21.1's passes over Count and tag (LegacyItemStackCodec)
+net/minecraft/world/item/ItemStack	CODEC	Lcom/mojang/serialization/Codec;	-	none	LegacyItemStackCodec.legacyCodec
 # FML: FMLEnvironment.naming ("srg" in a release game, as Forge answered there; Registrate's dev check reads it)
 net/neoforged/fml/loading/FMLEnvironment	naming	Ljava/lang/String;	-	none	legacyconnector/v1_20_1/Early1201.naming
 # public in Forge 1.20.1, private in NeoForge 1.21.1
@@ -538,7 +542,9 @@ net/minecraft/world/level/gameevent/GameEvent	DISPENSE_FAIL	Lnet/minecraft/world
 net/minecraft/world/level/gameevent/GameEvent	PISTON_EXTEND	Lnet/minecraft/world/level/gameevent/GameEvent;	BLOCK_ACTIVATE	Lnet/minecraft/core/Holder$Reference;	value
 net/minecraft/world/level/gameevent/GameEvent	PISTON_CONTRACT	Lnet/minecraft/world/level/gameevent/GameEvent;	BLOCK_DEACTIVATE	Lnet/minecraft/core/Holder$Reference;	value
 net/minecraft/client/gui/screens/TitleScreen	MINECRAFT_LOGO	Lnet/minecraft/resources/ResourceLocation;	net/minecraft/client/gui/components/LogoRenderer.MINECRAFT_LOGO	-	-
-net/minecraft/client/gui/screens/TitleScreen	MINECRAFT_EDITION	Lnet/minecraft/resources/ResourceLocation;	net/minecraft/client/gui/components/LogoRenderer.MINECRAFT_EDITION	-	-
+# what a mod wrote there (MenuBackgrounds1201), else the game's
+net/minecraft/client/gui/screens/TitleScreen	MINECRAFT_EDITION	Lnet/minecraft/resources/ResourceLocation;	-	none	org/kylebeep/legacyconnector/v1_20_1/migrate/MenuBackgrounds1201.titleEdition
+net/minecraft/client/gui/screens/TitleScreen	CUBE_MAP	Lnet/minecraft/client/renderer/CubeMap;	-	none	org/kylebeep/legacyconnector/v1_20_1/migrate/MenuBackgrounds1201.titleCubeMap
 # Style.FORMATTING_CODEC (1.20.1 probe): 1.21.1's style codec (adds the optional click/hover events)
 net/minecraft/network/chat/Style	FORMATTING_CODEC	Lcom/mojang/serialization/Codec;	-	none	CallGaps1201.styleFormattingCodec
 # DefaultVertexFormat.BLIT_SCREEN: 1.20.1 had position, uv, colour; 1.21.1's is position only. The layer's format in 1.20.1's order (BlitScreenClient1201)
@@ -563,3 +569,78 @@ net/minecraft/world/level/chunk/status/ChunkStatus	POST_FEATURES	Ljava/util/Enum
 net/minecraft/tags/ItemTags	TOOLS	Lnet/minecraft/tags/TagKey;	-	none	TagStandIns1201.tools
 # SET_NBT became SET_CUSTOM_DATA (1.20.5, item components)
 net/minecraft/world/level/storage/loot/functions/LootItemFunctions	SET_NBT	Lnet/minecraft/world/level/storage/loot/functions/LootItemFunctionType;	SET_CUSTOM_DATA	-	-
+# the boss bar sheet 1.20.2 split into sprites; the frog variants are registry keys since 1.20.5
+net/minecraft/client/gui/components/BossHealthOverlay	GUI_BARS_LOCATION	Lnet/minecraft/resources/ResourceLocation;	-	none	MemberGaps1201.guiBars
+net/minecraft/world/entity/animal/FrogVariant	TEMPERATE	Lnet/minecraft/world/entity/animal/FrogVariant;	-	Lnet/minecraft/resources/ResourceKey;	MemberGaps1201.frogVariant
+net/minecraft/world/entity/animal/FrogVariant	WARM	Lnet/minecraft/world/entity/animal/FrogVariant;	-	Lnet/minecraft/resources/ResourceKey;	MemberGaps1201.frogVariant
+net/minecraft/world/entity/animal/FrogVariant	COLD	Lnet/minecraft/world/entity/animal/FrogVariant;	-	Lnet/minecraft/resources/ResourceKey;	MemberGaps1201.frogVariant
+# members 1.20.1 still had, whose rows stood in an older stage only (tools/dev/audit_stage_rows.py)
+net/minecraft/client/gui/components/PlayerTabOverlay	GUI_ICONS_LOCATION	Lnet/minecraft/resources/ResourceLocation;	-	none	org/kylebeep/legacyconnector/v1_19_2/migrate/Gui1192.guiIconsLocation
+net/minecraft/sounds/SoundEvents	MUSIC_DISC_5	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/sounds/SoundEvents	MUSIC_DISC_13	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/sounds/SoundEvents	MUSIC_DISC_BLOCKS	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/sounds/SoundEvents	MUSIC_DISC_CAT	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/sounds/SoundEvents	MUSIC_DISC_CHIRP	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/sounds/SoundEvents	MUSIC_DISC_FAR	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/sounds/SoundEvents	MUSIC_DISC_MALL	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/sounds/SoundEvents	MUSIC_DISC_MELLOHI	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/sounds/SoundEvents	MUSIC_DISC_PIGSTEP	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/sounds/SoundEvents	MUSIC_DISC_STAL	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/sounds/SoundEvents	MUSIC_DISC_STRAD	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/sounds/SoundEvents	MUSIC_DISC_WAIT	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/sounds/SoundEvents	MUSIC_DISC_WARD	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/sounds/SoundEvents	MUSIC_DISC_OTHERSIDE	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/sounds/SoundEvents	MUSIC_DISC_RELIC	Lnet/minecraft/sounds/SoundEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
+net/minecraft/client/resources/model/ModelBakery	STATIC_DEFINITIONS	Ljava/util/Map;	-	none	org/kylebeep/legacyconnector/v1_16_5/client/RemovedFields1165.staticDefinitions
+net/minecraft/world/entity/LivingEntity	DATA_EFFECT_COLOR_ID	Lnet/minecraft/network/syncher/EntityDataAccessor;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/Entities1165.effectColorAccessor
+net/minecraft/world/level/block/entity/SkullBlockEntity	sessionService	Lcom/mojang/authlib/minecraft/MinecraftSessionService;	-	none	org/kylebeep/legacyconnector/v1_16_5/migrate/BlockItem1165.skullSessionService
+# ResourceKey.VALUES by "<registry>:<location>" (1.20.5 keys it by a record): a view (a static accessor of it reads the same helper)
+net/minecraft/resources/ResourceKey	VALUES	Ljava/util/Map;	-	none	Members1201Compat.resourceKeyValues
+# members 1.20.1 still had, whose rows stood in an older stage only (tools/dev/audit_stage_rows.py)
+net/minecraft/world/level/block/entity/SkullBlockEntity	profileCache	Lnet/minecraft/server/players/GameProfileCache;	-	none	org/kylebeep/legacyconnector/v1_15_2/migrate/BlockMembers1152.profileCache
+# Hopper.ABOVE, SUCK (with INSIDE above)
+net/minecraft/world/level/block/entity/Hopper	ABOVE	Lnet/minecraft/world/phys/shapes/VoxelShape;	-	none	org/kylebeep/legacyconnector/v1_20_1/migrate/HopperShapes1201.above
+net/minecraft/world/level/block/entity/Hopper	SUCK	Lnet/minecraft/world/phys/shapes/VoxelShape;	-	none	org/kylebeep/legacyconnector/v1_20_1/migrate/HopperShapes1201.suck
+net/minecraft/world/entity/animal/frog/Frog	TEMPTATION_ITEM	Lnet/minecraft/world/item/crafting/Ingredient;	-	none	RemovedMembers1201.frogFood
+net/minecraft/server/network/ServerGamePacketListenerImpl	MAX_INTERACTION_DISTANCE	D	-	none	RemovedMembers1201.maxInteractionDistance
+net/neoforged/neoforge/common/Tags$Biomes	IS_DENSE_OVERWORLD	Lnet/minecraft/tags/TagKey;	IS_DENSE_VEGETATION_OVERWORLD	Lnet/minecraft/tags/TagKey;	-
+net/neoforged/neoforge/common/Tags$Biomes	IS_DENSE_NETHER	Lnet/minecraft/tags/TagKey;	IS_DENSE_VEGETATION_NETHER	Lnet/minecraft/tags/TagKey;	-
+net/neoforged/neoforge/common/Tags$Biomes	IS_DENSE_END	Lnet/minecraft/tags/TagKey;	IS_DENSE_VEGETATION_END	Lnet/minecraft/tags/TagKey;	-
+net/neoforged/neoforge/common/Tags$Biomes	IS_SPARSE_OVERWORLD	Lnet/minecraft/tags/TagKey;	IS_SPARSE_VEGETATION_OVERWORLD	Lnet/minecraft/tags/TagKey;	-
+net/neoforged/neoforge/common/Tags$Biomes	IS_SPARSE_NETHER	Lnet/minecraft/tags/TagKey;	IS_SPARSE_VEGETATION_NETHER	Lnet/minecraft/tags/TagKey;	-
+net/neoforged/neoforge/common/Tags$Biomes	IS_SPARSE_END	Lnet/minecraft/tags/TagKey;	IS_SPARSE_VEGETATION_END	Lnet/minecraft/tags/TagKey;	-
+net/neoforged/neoforge/common/Tags$Items	DUSTS_PRISMARINE	Lnet/minecraft/tags/TagKey;	-	none-name	TagStandIns1201.itemTag
+net/neoforged/neoforge/common/Tags$Items	STORAGE_BLOCKS_AMETHYST	Lnet/minecraft/tags/TagKey;	-	none-name	TagStandIns1201.itemTag
+net/neoforged/neoforge/common/Tags$Blocks	STORAGE_BLOCKS_AMETHYST	Lnet/minecraft/tags/TagKey;	-	none-name	TagStandIns1201.blockTag
+net/minecraft/advancements/critereon/DistancePredicate	ANY	Lnet/minecraft/advancements/critereon/DistancePredicate;	-	none	RemovedMembers1201.distanceAny
+net/minecraft/advancements/critereon/DamagePredicate	ANY	Lnet/minecraft/advancements/critereon/DamagePredicate;	-	none	RemovedMembers1201.damageAny
+# the default marker of a treasure map, a holder since 1.20.5 (read through a mixin's shadow)
+net/minecraft/world/level/storage/loot/functions/ExplorationMapFunction	DEFAULT_DECORATION	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMapDecorationType;	-	none	LegacyShadowFields1201.defaultDecoration
+# Forge's lastBrightnessX/Y of 1.17 to 1.20.1: a plain field nothing in the game wrote (ForgeMembers1201); 1.16's own rows are in forward/1.16.5
+com/mojang/blaze3d/platform/GlStateManager	lastBrightnessX	F	-	none	org/kylebeep/legacyconnector/v1_20_1/migrate/ForgeMembers1201.lastBrightnessX
+com/mojang/blaze3d/platform/GlStateManager	lastBrightnessY	F	-	none	org/kylebeep/legacyconnector/v1_20_1/migrate/ForgeMembers1201.lastBrightnessY
+# the gifts of the heroes of the village
+net/minecraft/world/level/storage/loot/BuiltInLootTables	ARMORER_GIFT	Lnet/minecraft/resources/ResourceLocation;	-	Lnet/minecraft/resources/ResourceKey;	location
+net/minecraft/world/level/storage/loot/BuiltInLootTables	BUTCHER_GIFT	Lnet/minecraft/resources/ResourceLocation;	-	Lnet/minecraft/resources/ResourceKey;	location
+net/minecraft/world/level/storage/loot/BuiltInLootTables	CARTOGRAPHER_GIFT	Lnet/minecraft/resources/ResourceLocation;	-	Lnet/minecraft/resources/ResourceKey;	location
+net/minecraft/world/level/storage/loot/BuiltInLootTables	CLERIC_GIFT	Lnet/minecraft/resources/ResourceLocation;	-	Lnet/minecraft/resources/ResourceKey;	location
+net/minecraft/world/level/storage/loot/BuiltInLootTables	FARMER_GIFT	Lnet/minecraft/resources/ResourceLocation;	-	Lnet/minecraft/resources/ResourceKey;	location
+net/minecraft/world/level/storage/loot/BuiltInLootTables	FISHERMAN_GIFT	Lnet/minecraft/resources/ResourceLocation;	-	Lnet/minecraft/resources/ResourceKey;	location
+net/minecraft/world/level/storage/loot/BuiltInLootTables	FLETCHER_GIFT	Lnet/minecraft/resources/ResourceLocation;	-	Lnet/minecraft/resources/ResourceKey;	location
+net/minecraft/world/level/storage/loot/BuiltInLootTables	LEATHERWORKER_GIFT	Lnet/minecraft/resources/ResourceLocation;	-	Lnet/minecraft/resources/ResourceKey;	location
+net/minecraft/world/level/storage/loot/BuiltInLootTables	LIBRARIAN_GIFT	Lnet/minecraft/resources/ResourceLocation;	-	Lnet/minecraft/resources/ResourceKey;	location
+net/minecraft/world/level/storage/loot/BuiltInLootTables	MASON_GIFT	Lnet/minecraft/resources/ResourceLocation;	-	Lnet/minecraft/resources/ResourceKey;	location
+net/minecraft/world/level/storage/loot/BuiltInLootTables	SHEPHERD_GIFT	Lnet/minecraft/resources/ResourceLocation;	-	Lnet/minecraft/resources/ResourceKey;	location
+net/minecraft/world/level/storage/loot/BuiltInLootTables	TOOLSMITH_GIFT	Lnet/minecraft/resources/ResourceLocation;	-	Lnet/minecraft/resources/ResourceKey;	location
+net/minecraft/world/level/storage/loot/BuiltInLootTables	WEAPONSMITH_GIFT	Lnet/minecraft/resources/ResourceLocation;	-	Lnet/minecraft/resources/ResourceKey;	location
+# the brand channel
+net/minecraft/network/protocol/common/ServerboundCustomPayloadPacket	BRAND	Lnet/minecraft/resources/ResourceLocation;	-	none	GameMembers1201.brandChannel
+net/minecraft/network/protocol/common/ClientboundCustomPayloadPacket	BRAND	Lnet/minecraft/resources/ResourceLocation;	-	none	GameMembers1201.brandChannel
+# the atlas ids of Sheets without making the class: a mod reads them while it is constructed (SheetIds1201)
+net/minecraft/client/renderer/Sheets	SHULKER_SHEET	Lnet/minecraft/resources/ResourceLocation;	-	none	org/kylebeep/legacyconnector/v1_20_1/client/SheetIds1201.shulker
+net/minecraft/client/renderer/Sheets	BED_SHEET	Lnet/minecraft/resources/ResourceLocation;	-	none	org/kylebeep/legacyconnector/v1_20_1/client/SheetIds1201.bed
+net/minecraft/client/renderer/Sheets	BANNER_SHEET	Lnet/minecraft/resources/ResourceLocation;	-	none	org/kylebeep/legacyconnector/v1_20_1/client/SheetIds1201.banner
+net/minecraft/client/renderer/Sheets	SHIELD_SHEET	Lnet/minecraft/resources/ResourceLocation;	-	none	org/kylebeep/legacyconnector/v1_20_1/client/SheetIds1201.shield
+net/minecraft/client/renderer/Sheets	SIGN_SHEET	Lnet/minecraft/resources/ResourceLocation;	-	none	org/kylebeep/legacyconnector/v1_20_1/client/SheetIds1201.sign
+net/minecraft/client/renderer/Sheets	CHEST_SHEET	Lnet/minecraft/resources/ResourceLocation;	-	none	org/kylebeep/legacyconnector/v1_20_1/client/SheetIds1201.chest
+net/minecraft/client/renderer/Sheets	ARMOR_TRIMS_SHEET	Lnet/minecraft/resources/ResourceLocation;	-	none	org/kylebeep/legacyconnector/v1_20_1/client/SheetIds1201.armorTrims

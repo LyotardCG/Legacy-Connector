@@ -94,6 +94,17 @@ public class ContainerRepair extends Container {
         for (int col = 0; col < 9; col++) addSlotToContainer(new Slot(inventory, col, 8 + col * 18, 142));
     }
 
+    /** For a view of a modern menu ({@code ModernContainers1710}): no slots of its own. After the public one: a mixin that names only {@code <init>} means the first. */
+    protected ContainerRepair(IInventory inputs, IInventory output, World world, int x, int y, int z, EntityPlayer player) {
+        this.outputSlot = output;
+        this.inputSlots = inputs;
+        this.theWorld = world;
+        this.field_82861_i = x;
+        this.field_82858_j = y;
+        this.field_82859_k = z;
+        this.thePlayer = player;
+    }
+
     /** How many of the right-hand items the result uses up (Forge's {@code AnvilUpdateEvent.materialCost}). */
     public void mcc$setMaterialCost(int count) {
         stackSizeToBeUsedInRepair = count;

@@ -17,6 +17,11 @@ public class EntityMinecartMobSpawner extends EntityMinecart {
     }
 
     @Override
+    public legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState getDefaultDisplayTile() {
+        return legacyconnector.v1_12_2.net.minecraft.init.Blocks.MOB_SPAWNER.getDefaultState();
+    }
+
+    @Override
     public Type getType() {
         return Type.SPAWNER;
     }

@@ -180,15 +180,33 @@ public final class RemovedFields1165 {
         BAKED_NEW = bakedNew;
     }
 
+    /** The overrides 1.21.1 baked an instance from, in 1.16's order (last of the file first), parallel to its baked array. */
+    private static final Map<ItemOverrides, List<net.minecraft.client.renderer.block.model.ItemOverride>> BAKED_FROM = Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** Called when 1.21.1 has baked an instance from a model file's overrides ({@code ItemOverridesSourceMixin}): it keeps the baked models only. */
+    public static void baked(ItemOverrides overrides, List<net.minecraft.client.renderer.block.model.ItemOverride> source) {
+        if (source != null && !source.isEmpty()) BAKED_FROM.put(overrides, List.copyOf(source).reversed());
+    }
+
     private static Built built(ItemOverrides overrides) {
         synchronized (BUILT) {
-            return BUILT.computeIfAbsent(overrides, Built::new);
+            Built b = BUILT.get(overrides);
+            if (b != null) return b;
+            b = new Built(overrides);
+            List<net.minecraft.client.renderer.block.model.ItemOverride> source = BAKED_FROM.get(overrides);
+            List<BakedModel> models = source == null ? null : new java.util.ArrayList<>(overrideModels(overrides));
+            if (source != null && models.size() == source.size()) {
+                b.overrides.addAll(source);
+                b.models = models;
+            }
+            BUILT.put(overrides, b);
+            return b;
         }
     }
 
     /**
-     * {@code ItemOverrides.overrides} read (a subclass adding its overrides): a list whose changes rebuild the 1.21.1 arrays. 1.21.1 keeps no
-     * {@code ItemOverride} of a model it baked itself, so for such an instance the list starts empty.
+     * {@code ItemOverrides.overrides} read: a list whose changes rebuild the 1.21.1 arrays. A subclass that fills it itself starts with an empty one; an
+     * instance the game baked from a model file has the file's overrides ({@link #baked}).
      */
     public static List<net.minecraft.client.renderer.block.model.ItemOverride> overrides(ItemOverrides overrides) {
         return built(overrides).liveOverrides;

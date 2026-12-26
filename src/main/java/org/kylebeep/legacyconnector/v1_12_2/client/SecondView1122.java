@@ -15,7 +15,8 @@ import org.kylebeep.legacyconnector.client.SecondWorldView;
  * for its own view (SecurityCraft's camera feeds) does its part there. When the mod has filled {@code renderInfos} with the chunks it chose,
  * the view draws those: the game's sections for chunks of the game's grid and for the mod's own chunks at places inside it, and the mod's
  * own chunks outside the grid compiled and drawn for the view ({@link DetachedSection}). The chunks the mod queued in {@code chunksToUpdate}
- * are compiled for the frame (within its budget) and leave the queue, as 1.12's {@code updateChunks} took them.
+ * are compiled for the frame (within its budget) and leave the queue, as 1.12's {@code updateChunks} took them; a chunk of the mod's own then answers
+ * with the compiled section of its place, so a mod that searches from chunk to chunk through the faces that see each other gets past the first.
  */
 public final class SecondView1122 {
     private static int frame;
@@ -38,12 +39,13 @@ public final class SecondView1122 {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/SecondView").warn("A mod's terrain setup for a second view failed", e);
             }
         }
-        SecondWorldView.renderWorld(camera, partialTicks, legacyconnector.v1_12_2.net.minecraft.client.shader.Framebuffer.mcc$boundTarget(),
+        org.kylebeep.legacyconnector.client.LegacyDisplaySize.renderWorld(camera, partialTicks, legacyconnector.v1_12_2.net.minecraft.client.shader.Framebuffer.mcc$boundTarget(),
                 (position, cull, game, own) -> chosen(global, game, own));
     }
 
     /** The chunks the mod chose ({@code renderInfos}) as the view's sections; false when it chose none. */
     static boolean chosen(RenderGlobal global, List<ChunkRenderDispatcher.RenderChunk> game, List<DetachedSection> own) {
+        java.util.Set<Object> placed = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (Iterator<Object> it = global.chunksToUpdate.iterator(); it.hasNext(); ) {
             Object o = it.next();
             it.remove();
@@ -51,12 +53,15 @@ public final class SecondView1122 {
                 DetachedSection section = chunk.mcc$ownIfAny();
                 if (section != null) section.markDirty();
                 chunk.clearNeedsUpdate();
+                chunk.mcc$takenForCompile();
+                // compiled for the frame whether the view shows it or not
+                if (placed.add(chunk)) place(chunk, game, own);
             }
         }
         if (global.renderInfos.isEmpty()) return false;
         for (Object o : global.renderInfos) {
             if (!(o instanceof RenderGlobal.ContainerLocalRenderInformation info) || info.renderChunk == null) continue;
-            place(info.renderChunk, game, own);
+            if (placed.add(info.renderChunk)) place(info.renderChunk, game, own);
         }
         return true;
     }

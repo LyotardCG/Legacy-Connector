@@ -61,6 +61,11 @@ public class InventoryCrafting implements IInventory {
         if (eventHandler != null) eventHandler.onCraftMatrixChanged(this);
     }
 
+    /** Fills a slot of a grid made for a recipe question: the grid's container is not told, nothing in it changed. */
+    public void mcc$fill(int index, ItemStack stack) {
+        stackList.set(index, stack);
+    }
+
     @Override
     public int getInventoryStackLimit() {
         return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_CRAFTING, 64); // coremod hook site (no-op unless listed)

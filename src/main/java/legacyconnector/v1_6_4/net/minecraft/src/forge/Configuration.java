@@ -18,6 +18,10 @@ public class Configuration {
     public static final String CATEGORY_GENERAL = "general";
     public static final String CATEGORY_BLOCK = "block";
     public static final String CATEGORY_ITEM = "item";
+    /** Categories of Forge 1.x (Minecraft 1.0 and 1.1), which numbered them. */
+    public static final int GENERAL_PROPERTY = 0;
+    public static final int BLOCK_PROPERTY = 1;
+    public static final int ITEM_PROPERTY = 2;
 
     private boolean[] configBlocks;
     File file;
@@ -84,6 +88,27 @@ public class Configuration {
         p.value = defaultValue;
         source.put(key, p);
         return p;
+    }
+
+    private static String category(int number) {
+        return switch (number) {
+            case GENERAL_PROPERTY -> CATEGORY_GENERAL;
+            case BLOCK_PROPERTY -> CATEGORY_BLOCK;
+            case ITEM_PROPERTY -> CATEGORY_ITEM;
+            default -> throw new IllegalArgumentException("No configuration category " + number);
+        };
+    }
+
+    public Property getOrCreateIntProperty(String key, int category, int defaultValue) {
+        return getOrCreateIntProperty(key, category(category), defaultValue);
+    }
+
+    public Property getOrCreateBooleanProperty(String key, int category, boolean defaultValue) {
+        return getOrCreateBooleanProperty(key, category(category), defaultValue);
+    }
+
+    public Property getOrCreateProperty(String key, int category, String defaultValue) {
+        return getOrCreateProperty(key, category(category), defaultValue);
     }
 
     public void load() {

@@ -13,8 +13,16 @@ public class EntityFireworkRocket extends legacyconnector.v1_12_2.net.minecraft.
         this(world);
         setPosition(x, y, z);
         var m = mcc$self();
+        if (m == null && stack != null && !stack.isEmpty()) {
+            mcc$item = stack.copy();
+            mcc$lifetime = 10 * (1 + (stack.hasTagCompound() ? stack.getTagCompound().getCompoundTag("Fireworks").getByte("Flight") : 0)) + rand.nextInt(6) + rand.nextInt(7);
+        }
         if (m != null && !m.isAddedToWorld()) {
             var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
+            // the Fireworks tag says how it flies and explodes, whatever item holds it (a mod's own rocket)
+            if (stack != null && stack.getTagCompound() != null && stack.getTagCompound().hasKey("Fireworks", 10)) {
+                modern = org.kylebeep.legacyconnector.core.itemdata.PlainItemData.rocketOf(stack.getTagCompound().mcc$modern());
+            }
             var tag = new net.minecraft.nbt.CompoundTag();
             m.saveWithoutId(tag);
             if (!modern.isEmpty()) tag.put("FireworksItem", modern.save(new net.minecraft.nbt.CompoundTag()));
@@ -79,7 +87,7 @@ public class EntityFireworkRocket extends legacyconnector.v1_12_2.net.minecraft.
 
     public static int mcc$get$lifetime(EntityFireworkRocket e) {
         var m = e.mcc$self();
-        if (m == null || MCC$LIFETIME == null) return 0;
+        if (m == null || MCC$LIFETIME == null) return e.mcc$lifetime;
         try {
             return MCC$LIFETIME.getInt(m);
         } catch (IllegalAccessException ex) {
@@ -89,7 +97,10 @@ public class EntityFireworkRocket extends legacyconnector.v1_12_2.net.minecraft.
 
     public static void mcc$set$lifetime(EntityFireworkRocket e, int v) {
         var m = e.mcc$self();
-        if (m == null || MCC$LIFETIME == null) return;
+        if (m == null || MCC$LIFETIME == null) {
+            e.mcc$lifetime = v;
+            return;
+        }
         try {
             MCC$LIFETIME.setInt(m, v);
         } catch (IllegalAccessException ex) {
@@ -118,17 +129,41 @@ public class EntityFireworkRocket extends legacyconnector.v1_12_2.net.minecraft.
         }
     }
 
-    @Override
-    protected void readEntityFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
-    }
-
-    @Override
-    protected void writeEntityToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
-    }
 
     /** A rocket that boosts a gliding entity (elytra): flies with it and is attached to it. */
     public EntityFireworkRocket(World world, legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack, legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase boosted) {
         this(world, boosted == null ? 0.0D : boosted.mcc$x(), boosted == null ? 0.0D : boosted.mcc$y(), boosted == null ? 0.0D : boosted.mcc$z(), stack);
         mcc$set$boostedEntity(this, boosted);
+    }
+
+    private int fireworkAge;
+    private int mcc$lifetime;
+    private legacyconnector.v1_12_2.net.minecraft.item.ItemStack mcc$item = legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY;
+
+    @Override
+    public void writeEntityToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
+        if (mcc$self() != null) mcc$writeKept(tag, "Life", "LifeTime");
+        else tag.setInteger("Life", fireworkAge);
+        tag.setInteger("LifeTime", mcc$get$lifetime(this));
+        var item = mcc$self() != null ? org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(mcc$self().getItem()) : mcc$item;
+        if (!item.isEmpty()) tag.setTag("FireworksItem", item.writeToNBT(new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound()));
+    }
+
+    @Override
+    public void readEntityFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
+        if (mcc$self() != null && mcc$ownTag(tag)) return;
+        fireworkAge = tag.getInteger("Life");
+        var item = new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(tag.getCompoundTag("FireworksItem"));
+        if (!item.isEmpty()) mcc$item = item;
+        if (mcc$self() == null) {
+            mcc$lifetime = tag.getInteger("LifeTime");
+            return;
+        }
+        mcc$reload(saved -> {
+            saved.putInt("Life", tag.getInteger("Life"));
+            saved.putInt("LifeTime", tag.getInteger("LifeTime"));
+            if (!item.isEmpty()) saved.put("FireworksItem", org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item).save(mcc$entity.registryAccess()));
+        });
     }
 }

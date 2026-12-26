@@ -51,6 +51,21 @@ public final class Banners1165 {
         return builtIn;
     }
 
+    /**
+     * {@code pattern.ordinal()} (a switch over the patterns): vanilla's patterns by their place in {@link #builtIn()}, which is the same before and in a world,
+     * then the other patterns of the running world.
+     */
+    public static int ordinal(BannerPattern pattern) {
+        BannerPattern[] vanilla = builtIn();
+        int others = vanilla.length;
+        for (int i = 0; i < vanilla.length; i++) if (vanilla[i].assetId().equals(pattern.assetId())) return i;
+        for (BannerPattern other : values()) {
+            if (other.assetId().equals(pattern.assetId())) return others;
+            if (java.util.Arrays.stream(vanilla).noneMatch(v -> v.assetId().equals(other.assetId()))) others++;
+        }
+        return others;
+    }
+
     /** {@code BannerPattern.getFilename()}: the texture name (1.21.1's asset id path). */
     public static String getFilename(BannerPattern pattern) {
         return pattern.assetId().getPath();

@@ -11,6 +11,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
  * All GL calls must be made on the render thread.
  */
 public class TextureUtil extends legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureUtil {
+    private static final org.apache.logging.log4j.Logger LOGGER = org.apache.logging.log4j.LogManager.getLogger();
     public static final DynamicTexture MISSING_TEXTURE = new DynamicTexture(16, 16);
     public static final int[] MISSING_TEXTURE_DATA = MISSING_TEXTURE.getTextureData();
     private static final int[] MIPMAP_BUFFER = new int[4];

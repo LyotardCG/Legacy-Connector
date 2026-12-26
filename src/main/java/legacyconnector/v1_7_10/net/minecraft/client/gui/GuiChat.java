@@ -69,7 +69,7 @@ public class GuiChat extends GuiScreen implements GuiYesNoCallback {
         var player = Minecraft.mcc$get$thePlayer(mc);
         if (player == null) return;
         if (legacyconnector.v1_7_10.net.minecraftforge.client.ClientCommandHandler.instance.executeCommand(player, line) != 0) return;
-        player.sendChatMessage(line);
+        org.kylebeep.legacyconnector.v1_7_10.client.ClientNetwork1710.typed(() -> player.sendChatMessage(line));
     }
 
     /** Moves through the sent messages (-1 older, 1 newer), keeping what was being typed. */

@@ -57,10 +57,20 @@ net/minecraft/world/biome/BiomeGenBase	getBiomeGrassColor	()I	getBiomeGrassColor
 net/minecraft/world/biome/BiomeGenBase	getBiomeFoliageColor	()I	getBiomeFoliageColor	(III)I
 net/minecraft/world/biome/BiomeGenBase	getFloatTemperature	()F	getFloatTemperature	(III)F
 net/minecraft/block/ITileEntityProvider	createNewTileEntity	(Lnet/minecraft/world/World;)Lnet/minecraft/tileentity/TileEntity;	createNewTileEntity	(Lnet/minecraft/world/World;I)Lnet/minecraft/tileentity/TileEntity;
+net/minecraft/tileentity/TileEntity	shouldRefresh	(IIIILnet/minecraft/world/World;III)Z	shouldRefresh	(Lnet/minecraft/block/Block;Lnet/minecraft/block/Block;IILnet/minecraft/world/World;III)Z
 net/minecraft/item/ItemFood	getHealAmount	()I	getHealAmount	(Lnet/minecraft/item/ItemStack;)I
 net/minecraft/item/ItemFood	getSaturationModifier	()F	getSaturationModifier	(Lnet/minecraft/item/ItemStack;)F
 net/minecraft/block/Block	idPicked	(Lnet/minecraft/world/World;III)I	getItem	(Lnet/minecraft/world/World;III)Lnet/minecraft/item/Item;
+# what a crop drops and is picked as (BlockCrops, BlockCarrot and BlockPotato have both in 1.4.7, 1.5.2 and 1.6.4)
+net/minecraft/block/BlockCrops	getSeedItem	()I	getSeed	()Lnet/minecraft/item/Item;
+net/minecraft/block/BlockCrops	getCropItem	()I	getCrop	()Lnet/minecraft/item/Item;
 net/minecraft/block/Block	canCreatureSpawn	(Lnet/minecraft/entity/EnumCreatureType;Lnet/minecraft/world/World;III)Z	canCreatureSpawn	(Lnet/minecraft/entity/EnumCreatureType;Lnet/minecraft/world/IBlockAccess;III)Z
 net/minecraft/block/Block	isBlockFoliage	(Lnet/minecraft/world/World;III)Z	isFoliage	(Lnet/minecraft/world/IBlockAccess;III)Z
 # a mod's own IBlockAccess (a renderer's view of copied or translated blocks) reads ids: the shim's renderers and facades ask it getBlock (calls of getBlockId go through the facade)
 net/minecraft/world/IBlockAccess	getBlockId	(III)I	getBlock	(III)Lnet/minecraft/block/Block;	declarations
+# NEI up to the 1.6.2 builds (bridged to JEI): the API returned ArrayList where the shim (NEI 1.6/1.7's shape) returns List
+codechicken/nei/recipe/IRecipeHandler	getIngredientStacks	(I)Ljava/util/ArrayList;	getIngredientStacks	(I)Ljava/util/List;
+codechicken/nei/recipe/IRecipeHandler	getOtherStacks	(I)Ljava/util/ArrayList;	getOtherStacks	(I)Ljava/util/List;
+codechicken/nei/recipe/TemplateRecipeHandler$CachedRecipe	getIngredients	()Ljava/util/ArrayList;	getIngredients	()Ljava/util/List;
+codechicken/nei/recipe/TemplateRecipeHandler$CachedRecipe	getOtherStacks	()Ljava/util/ArrayList;	getOtherStacks	()Ljava/util/List;
+codechicken/nei/recipe/TemplateRecipeHandler$CachedRecipe	getCycledIngredients	(ILjava/util/ArrayList;)Ljava/util/ArrayList;	getCycledIngredients	(ILjava/util/List;)Ljava/util/List;

@@ -4,9 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_7_10.net.minecraft.world.WorldSavedData;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 
 /**
@@ -14,6 +12,7 @@ import net.minecraft.world.level.storage.DimensionDataStorage;
  * as {@code data/legacy_<name>.dat} in the world. Without a storage (client side) data lives in memory only.
  */
 public class MapStorage {
+    private static final String VERSION = "1.7.10";
     private final DimensionDataStorage storage;
     private final Map<String, WorldSavedData> loadedDataMap = new HashMap<>();
     /** The loaded data as a list (1.7.10 kept both; access transformers and reflection of mods read it). */
@@ -56,7 +55,7 @@ public class MapStorage {
     public WorldSavedData loadData(Class<?> type, String name) {
         WorldSavedData cached = loadedDataMap.get(name);
         if (cached != null || storage == null) return cached;
-        Adapter adapter = storage.get(tag -> Adapter.load(create(type, name), tag), file(name));
+        Adapter adapter = (Adapter) org.kylebeep.legacyconnector.core.LayerSavedData.load(storage, file(name), VERSION, tag -> Adapter.load(create(type, name), tag));
         if (adapter == null || adapter.legacy == null) return null;
         loadedDataMap.put(name, adapter.legacy);
         loadedDataList.add(adapter.legacy);
@@ -68,11 +67,30 @@ public class MapStorage {
         WorldSavedData previous = loadedDataMap.put(name, data);
         if (previous != null) loadedDataList.remove(previous);
         loadedDataList.add(data);
-        if (storage != null) storage.set(file(name), new Adapter(data));
+        if (storage != null) org.kylebeep.legacyconnector.core.LayerSavedData.set(storage, file(name), VERSION, new Adapter(data));
+    }
+
+    /** The client's world is gone (1.7.10 made a new storage for every client world). */
+    public void mcc$forget() {
+        if (storage != null) return;
+        loadedDataMap.clear();
+        loadedDataList.clear();
     }
 
     public void saveAllData() {
         if (storage != null) storage.save();
+    }
+
+    /** Writes one saved data to its file at once, changed or not (private in the game, mods open it with an access transformer). The dirty mark stays the caller's. */
+    public void saveData(WorldSavedData data) {
+        if (storage == null) return;
+        try {
+            NBTTagCompound tag = new NBTTagCompound();
+            data.writeToNBT(tag);
+            org.kylebeep.legacyconnector.core.LayerSavedData.write(storage, file(data.mapName), VERSION, tag.mcc$modern());
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger("LegacyConnector/SavedData").warn("Cannot save legacy saved data {}", data == null ? null : data.mapName, e);
+        }
     }
 
     public int getUniqueDataId(String key) {
@@ -95,33 +113,25 @@ public class MapStorage {
         }
     }
 
-    /** Modern saved data holding a legacy instance. */
-    private static final class Adapter extends SavedData {
-        final WorldSavedData legacy;
-
-        Adapter(WorldSavedData legacy) {
-            this.legacy = legacy;
-        }
-
+    /** This layer's part of the saved file, holding a legacy instance. */
+    private record Adapter(WorldSavedData legacy) implements org.kylebeep.legacyconnector.core.LayerSavedData.Part {
         static Adapter load(WorldSavedData legacy, CompoundTag tag) {
-            if (legacy != null) legacy.readFromNBT(new NBTTagCompound(tag.getCompound("data")));
+            if (legacy == null) return null;
+            legacy.readFromNBT(new NBTTagCompound(tag));
             return new Adapter(legacy);
         }
 
         @Override
-        public CompoundTag save(CompoundTag tag) {
-            if (legacy != null) {
-                NBTTagCompound data = new NBTTagCompound();
-                legacy.writeToNBT(data);
-                tag.put("data", data.mcc$modern());
-                legacy.setDirty(false);
-            }
-            return tag;
+        public CompoundTag write() {
+            NBTTagCompound data = new NBTTagCompound();
+            legacy.writeToNBT(data);
+            legacy.setDirty(false);
+            return data.mcc$modern();
         }
 
         @Override
-        public boolean isDirty() {
-            return legacy != null && legacy.isDirty() || super.isDirty();
+        public boolean dirty() {
+            return legacy.isDirty();
         }
     }
 

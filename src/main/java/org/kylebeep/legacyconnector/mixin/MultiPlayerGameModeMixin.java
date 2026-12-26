@@ -30,6 +30,8 @@ public abstract class MultiPlayerGameModeMixin {
         }
         // 1.12.2: Item.onBlockStartBreak of the held legacy item (true leaves the block alone, as PlayerControllerMP.onPlayerDestroyBlock did)
         if (!cir.isCancelled() && org.kylebeep.legacyconnector.v1_12_2.bridge.StartBreak1122.cancels(player, pos)) cir.setReturnValue(false);
+        // 1.13.2 to 1.20.1: the same question to the held item, first of all as in Forge
+        if (!cir.isCancelled() && org.kylebeep.legacyconnector.v1_20_1.migrate.StartBreak1201.cancels(player, pos)) cir.setReturnValue(false);
     }
 
     /** The packets the held legacy item sent while the block was destroyed go out after the client's own digging packet (#311). */

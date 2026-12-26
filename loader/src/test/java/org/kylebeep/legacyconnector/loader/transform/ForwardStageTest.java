@@ -38,6 +38,17 @@ class ForwardStageTest {
     }
 
     @Test
+    void aFabricChainTakesTheFabricStageOfEveryVersion() {
+        assertEquals(List.of(ForwardStage.F_1201, ForwardStage.D_1201), ForwardStage.chainFrom("fabric-1.20.1"));
+        assertEquals(List.of(ForwardStage.F_1192, ForwardStage.C_1192, ForwardStage.F_1201, ForwardStage.D_1201), ForwardStage.chainFrom("fabric-1.19.2"));
+        assertEquals(List.of(ForwardStage.F_1182, ForwardStage.B_1182, ForwardStage.F_1192, ForwardStage.C_1192, ForwardStage.F_1201, ForwardStage.D_1201),
+                ForwardStage.chainFrom("fabric-1.18.2"));
+        assertEquals(List.of(ForwardStage.F_1165, ForwardStage.A1_1165, ForwardStage.A2_1171, ForwardStage.F_1182, ForwardStage.B_1182, ForwardStage.F_1192, ForwardStage.C_1192,
+                ForwardStage.F_1201, ForwardStage.D_1201), ForwardStage.chainFrom("fabric-1.16.5"));
+        assertEquals(List.of(ForwardStage.B_1182, ForwardStage.C_1192, ForwardStage.D_1201), ForwardStage.chainFrom("1.18.2"), "a Forge jar gets no Fabric stage");
+    }
+
+    @Test
     void renamesOfConsecutiveStagesCompose() {
         Map<String, String> c = Map.of("a/Old", "a/Mid", "a/Same", "a/Same2");
         Map<String, String> d = Map.of("a/Mid", "a/New", "a/Only", "a/OnlyNew", "a/Same2", "a/Final");
@@ -74,9 +85,14 @@ class ForwardStageTest {
         Mc1201Tables d = Mc1201Tables.load(ForwardStage.D_1201);
         // stage C's hand row and stage D's rows are both there
         assertEquals("net/minecraft/server/packs/resources/IoSupplier", chain.classes.get("net/minecraft/server/packs/resources/Resource$IoSupplier"));
+        java.util.Set<String> own = new java.util.TreeSet<>();
         for (Map.Entry<String, String> e : d.classes.entrySet()) {
-            if (!e.getKey().equals(e.getValue())) assertEquals(e.getValue(), chain.classes.get(e.getKey()), e.getKey());
+            if (!e.getKey().equals(e.getValue()) && !e.getValue().equals(chain.classes.get(e.getKey()))) own.add(e.getKey());
         }
+        // the one class an older source means differently: mods up to 1.19.2 call Sodium 0.2's renderer (a stand-in), 1.20.1 mods the installed Sodium's
+        String sodium = "me/jellysquid/mods/sodium/client/render/SodiumWorldRenderer";
+        assertEquals(java.util.Set.of(sodium), own);
+        assertEquals("org/kylebeep/legacyconnector/v1_20_1/migrate/SodiumWorldRenderer02", chain.classes.get(sodium));
         // the 1.20.1 chain is stage D alone: nothing of stage C leaks into it
         assertFalse(Mc1201Tables.loadChain(ForwardStage.chainFrom("1.20.1")).classes.containsKey("net/minecraft/server/packs/resources/Resource$IoSupplier"));
         // the provenance column is data, not a name

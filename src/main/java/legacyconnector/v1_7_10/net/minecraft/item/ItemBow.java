@@ -35,9 +35,12 @@ public class ItemBow extends legacyconnector.v1_7_10.net.minecraft.item.Item {
     @Override
     public void registerIcons(legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.IIconRegister register) {
         // 1.7.10's ItemBow: the resting icon is "<name>_standby" ("bow_standby"), never "<name>"; a mod bow ships only the _standby and _pulling_N files
-        this.itemIcon = register.registerIcon(getIconString() + "_standby");
+        // (1.5.2: the bow's own name, and vanilla's bow while it is drawn)
+        this.itemIcon = register.registerIcon(org.kylebeep.legacyconnector.v1_7_10.Assets1710.partIcon(this, getIconString(), "_standby", getIconString()));
         iconArray = new legacyconnector.v1_7_10.net.minecraft.util.IIcon[bowPullIconNameArray.length];
-        for (int i = 0; i < iconArray.length; ++i) iconArray[i] = register.registerIcon(getIconString() + "_" + bowPullIconNameArray[i]);
+        for (int i = 0; i < iconArray.length; ++i) {
+            iconArray[i] = register.registerIcon(org.kylebeep.legacyconnector.v1_7_10.Assets1710.partIcon(this, getIconString(), "_" + bowPullIconNameArray[i], "bow_pulling_" + i));
+        }
     }
 
     /** The icon of the bow while drawn: one of the three pulling stages. */

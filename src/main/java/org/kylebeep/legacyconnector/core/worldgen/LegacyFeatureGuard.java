@@ -68,6 +68,23 @@ public final class LegacyFeatureGuard {
         return null;
     }
 
+    /**
+     * The layer's module when its code threw {@code error} inside a configured feature: a frame of it above (called by) the innermost
+     * {@code ConfiguredFeature}. The vanilla feature then ran with an object of the layer that answers for a hosted mod's (a rule test, a provider).
+     */
+    public static String layerIn(Throwable error) {
+        java.util.Set<Throwable> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (Throwable t = error; t != null && seen.add(t); t = t.getCause()) {
+            for (StackTraceElement frame : t.getStackTrace()) {
+                if (frame.getClassName().equals("net.minecraft.world.level.levelgen.feature.ConfiguredFeature")) break;
+                if (LAYER.equals(frame.getModuleName())) return LAYER;
+            }
+        }
+        return null;
+    }
+
+    private static final String LAYER = "legacyconnector";
+
     /** A feature that is no legacy mod's threw from {@code mod}'s code: logged once per mod and feature class, then counted, as {@link #failed}. */
     public static void failedIn(String mod, Object feature, BlockPos origin, Throwable error) {
         Class<?> type = feature.getClass();

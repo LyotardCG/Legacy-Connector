@@ -38,6 +38,12 @@ class LegacyDespawnB173Test {
         world.closest.x=128.001;mob.mcc$tryDespawn();assertTrue(mob.dead);
         assertEquals(0,mob.lottery.calls);
     }
+    /** b1.7.3's isPersistent says that the entity is in a chunk (World.updateEntity sets it), not that it stays. */
+    @Test void anEntityInAChunkCanDespawn(){
+        var mob=new LivingEntity(new Habitat()){};
+        mob.isPersistent=true;
+        assertTrue(mob.mcc$canDespawn());
+    }
     @Test void originalEligibilityAndMissingPlayerSuppressAllDistanceAndRandomActions(){
         var world=new Habitat();var mob=new Original(world);world.closest.x=256;
         mob.allowed=false;mob.despawnCounter=1000;mob.mcc$tryDespawn();assertFalse(mob.dead);

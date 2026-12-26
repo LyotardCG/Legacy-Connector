@@ -21,6 +21,8 @@ public abstract class StructureComponent {
     private EnumFacing coordBaseMode;
     private Mirror mirror = Mirror.NONE;
     private Rotation rotation = Rotation.NONE;
+    /** Above 0 while a 1.8 piece places blocks: it turned the states itself (StructurePieces189). */
+    int mcc$asIs;
     protected int componentType;
 
     public StructureComponent() {
@@ -133,6 +135,15 @@ public abstract class StructureComponent {
     /** See the 1.7.10 shim's {@code StructureComponent.mcc$yBias}: a village building's height shift when the ground lies below y 0. */
     protected int mcc$yBias;
 
+    /** The shift, for a piece kept with the world: a component that saved its ground does not ask for it again. */
+    public int mcc$yBias() {
+        return mcc$yBias;
+    }
+
+    public void mcc$yBias(int shift) {
+        mcc$yBias = shift;
+    }
+
     protected int getYWithOffset(int y) {
         return getCoordBaseMode() == null ? y : y + boundingBox.minY - mcc$yBias;
     }
@@ -157,7 +168,7 @@ public abstract class StructureComponent {
 
     /** The state turned like the piece: the block's own withMirror/withRotation (a vanilla block's modern state is turned). */
     private IBlockState turned(IBlockState state) {
-        if (state == null) return null;
+        if (state == null || mcc$asIs > 0) return state;
         if (mirror != Mirror.NONE) state = transform(state, "withMirror", "Llegacyconnector/v1_12_2/net/minecraft/util/Mirror;", mirror);
         if (rotation != Rotation.NONE) state = transform(state, "withRotation", "Llegacyconnector/v1_12_2/net/minecraft/util/Rotation;", rotation);
         return state;
@@ -341,6 +352,7 @@ public abstract class StructureComponent {
     }
 
     private net.minecraft.world.level.block.Rotation modernRotation() {
+        if (mcc$asIs > 0) return net.minecraft.world.level.block.Rotation.NONE;
         return switch (rotation) {
             case CLOCKWISE_90 -> net.minecraft.world.level.block.Rotation.CLOCKWISE_90;
             case CLOCKWISE_180 -> net.minecraft.world.level.block.Rotation.CLOCKWISE_180;
@@ -411,5 +423,16 @@ public abstract class StructureComponent {
         public IBlockState getBlockState() {
             return blockstate;
         }
+    }
+
+    /** 1.8 name of {@link #generateMaybeBox}, without the light limit. */
+    protected void fillWithBlocksRandomly(World worldIn, StructureBoundingBox sbb, Random rand, float chance, int minX, int minY, int minZ, int maxX,
+            int maxY, int maxZ, IBlockState edgeState, IBlockState state, boolean requireNonAir) {
+        generateMaybeBox(worldIn, sbb, rand, chance, minX, minY, minZ, maxX, maxY, maxZ, edgeState, state, requireNonAir, 0);
+    }
+
+    /** 1.8: the middle of the piece. */
+    public BlockPos getBoundingBoxCenter() {
+        return new BlockPos(boundingBox.getCenter());
     }
 }

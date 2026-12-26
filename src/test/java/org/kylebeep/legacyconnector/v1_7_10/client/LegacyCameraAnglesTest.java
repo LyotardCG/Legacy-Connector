@@ -38,6 +38,15 @@ class LegacyCameraAnglesTest {
     }
 
     @Test
+    void aHookWhileLookingStraightUpOrDownKeepsTheView() {
+        for (Matrix3d m : new Matrix3d[] {new Matrix3d().rotateZ(Math.toRadians(10.0)), new Matrix3d().rotateY(Math.toRadians(20.0)).rotateZ(Math.toRadians(5.0))}) {
+            for (float pitch : new float[] {-90, 90}) {
+                for (float yaw = -180; yaw < 180; yaw += 7) assertSameView(view(m, 0, pitch, yaw), LegacyCameraAngles.fold(m, 0, pitch, yaw));
+            }
+        }
+    }
+
+    @Test
     void theOldSumWasAnotherViewWhenPitched() {
         Matrix3d m = new Matrix3d().rotateY(Math.toRadians(30.0));
         // adding the hook's yaw to the camera's yaw (pitch 60) is not the view the hook made

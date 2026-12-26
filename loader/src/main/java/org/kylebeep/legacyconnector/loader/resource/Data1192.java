@@ -94,7 +94,41 @@ public final class Data1192 {
             out.put(np, previous != null && np.contains("/tags/") ? mergeTagValues(previous, converted) : converted);
         }
         atlas(out, classes, stats);
+        danglingPoolFallbacks(out, stats);
         return out;
+    }
+
+    private static final String TEMPLATE_POOLS = "/worldgen/template_pool/";
+
+    /**
+     * A template pool whose {@code fallback} names a pool of its own namespace that the jar does not ship. Up to 1.19.2 the fallback was a plain id,
+     * looked up when a jigsaw piece needed it, and a missing one added nothing; since 1.19.3 it is a reference to a registered pool, and a dangling one
+     * fails the world generation registries' load (the world does not open). It becomes {@code minecraft:empty}, which adds nothing too. A fallback of
+     * another namespace is left as it is (another mod or a data pack may ship that pool).
+     */
+    static void danglingPoolFallbacks(Map<String, byte[]> out, DataConverter1201.Stats stats) {
+        for (Map.Entry<String, byte[]> e : out.entrySet()) {
+            String n = e.getKey();
+            int pools = n.indexOf(TEMPLATE_POOLS);
+            if (!n.startsWith("data/") || pools < 0 || n.indexOf('/', 5) != pools || !n.endsWith(".json")) continue;
+            String ns = n.substring(5, pools);
+            String text = new String(e.getValue(), StandardCharsets.UTF_8);
+            if (!text.contains("\"fallback\"")) continue;
+            try {
+                JsonElement root = JsonParser.parseString(text);
+                if (!root.isJsonObject() || !(root.getAsJsonObject().get("fallback") instanceof JsonPrimitive p) || !p.isString()) continue;
+                String id = p.getAsString();
+                int colon = id.indexOf(':');
+                String fns = colon < 0 ? "minecraft" : id.substring(0, colon);
+                String path = colon < 0 ? id : id.substring(colon + 1);
+                if (!fns.equals(ns) || out.containsKey("data/" + fns + TEMPLATE_POOLS + path + ".json")) continue;
+                root.getAsJsonObject().addProperty("fallback", "minecraft:empty");
+                e.setValue(GSON.toJson(root).getBytes(StandardCharsets.UTF_8));
+                stats.add("1192_pool_fallback_missing");
+            } catch (RuntimeException ignored) {
+                // not JSON: left for the next stage's conversion to report
+            }
+        }
     }
 
     /** The 1.20.1 path of an entry: a mod's additions to a vanilla tag that 1.20 renamed move to the successor; everything else keeps its path. */

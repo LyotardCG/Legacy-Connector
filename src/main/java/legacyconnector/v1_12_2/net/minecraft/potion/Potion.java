@@ -19,6 +19,15 @@ public class Potion extends IForgeRegistryEntry.Impl<Potion> {
         return org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.POTIONS.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(location));
     }
 
+    /** Phantom, 1.8, unnamed there: the potions by name; redirected to {@link #mcc$get$field_180150_I}. */
+    @Deprecated
+    public static java.util.Map<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, Potion> field_180150_I;
+
+    public static java.util.Map<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, Potion> mcc$get$field_180150_I() {
+        mcc$vanilla();
+        return org.kylebeep.legacyconnector.v1_8_9.bridge.RegistryMaps189.byName(REGISTRY);
+    }
+
     public static Potion getPotionById(int id) {
         mcc$vanilla();
         return REGISTRY.getObjectById(id);
@@ -221,4 +230,23 @@ public class Potion extends IForgeRegistryEntry.Impl<Potion> {
     @Deprecated
     public void renderHUDEffect(int x, int y, PotionEffect effect, legacyconnector.v1_12_2.net.minecraft.client.Minecraft mc, float alpha) {
     }
+
+    /**
+     * 1.8: a potion registered itself when it was made, under its name and with a numeric id that mods read at once. The modern effect follows before the
+     * registry events ({@code Effects1122.flush}), when the mod has added the attribute changes.
+     */
+    protected Potion(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation location, boolean badEffect, int potionColor) {
+        this(badEffect, potionColor);
+        mcc$pending = true;
+        setRegistryName(org.kylebeep.legacyconnector.v1_8_9.bridge.Redirects189.ownName(location));
+        org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.POTIONS.register(this);
+    }
+
+    /** 1.8 vanilla: with a numeric id (the layer gives its own; mods read {@code id}). */
+    protected Potion(int potionID, legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation location, boolean badEffect, int potionColor) {
+        this(location, badEffect, potionColor);
+    }
+
+    /** Made by a 1.8 constructor, its modern effect not made yet. */
+    public boolean mcc$pending;
 }

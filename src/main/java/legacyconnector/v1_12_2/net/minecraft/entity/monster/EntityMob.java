@@ -29,7 +29,7 @@ public abstract class EntityMob extends EntityCreature implements IMob {
     @Override
     public float getBlockPathWeight(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
         if (mcc$entity == null || !mcc$hosted()) return super.getBlockPathWeight(pos);
-        return 0.5F - mcc$entity.level().getMaxLocalRawBrightness(pos.mcc$modern()) / 15.0F;
+        return 0.5F - mcc$get$world(this).getLightBrightness(pos);
     }
 
     /** Dark enough to spawn (the modern monster spawn light rule). */
@@ -43,8 +43,7 @@ public abstract class EntityMob extends EntityCreature implements IMob {
     @Override
     public boolean getCanSpawnHere() {
         if (mcc$entity == null) return true;
-        var level = mcc$worldOverride != null ? mcc$worldOverride : mcc$entity.level();
-        return level.getDifficulty() != net.minecraft.world.Difficulty.PEACEFUL && isValidLightLevel() && super.getCanSpawnHere();
+        return !mcc$peaceful() && isValidLightLevel() && super.getCanSpawnHere();
     }
 
     @Override
@@ -80,5 +79,23 @@ public abstract class EntityMob extends EntityCreature implements IMob {
     protected legacyconnector.v1_12_2.net.minecraft.util.SoundEvent getFallSound(int height) {
         return org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(height > 4 ? net.minecraft.sounds.SoundEvents.HOSTILE_BIG_FALL
                 : net.minecraft.sounds.SoundEvents.HOSTILE_SMALL_FALL);
+    }
+
+    /** Monsters are gone at once when the game is peaceful. */
+    @Override
+    public void onUpdate() {
+        super.onUpdate();
+        if (mcc$hosted() && !mcc$get$world(this).isRemote && mcc$peaceful()) setDead();
+    }
+
+    /** Swings its arm on, and grows old three times as fast in the light, so that it despawns there sooner. */
+    @Override
+    public void onLivingUpdate() {
+        if (mcc$hosted()) {
+            updateArmSwingProgress();
+            var l = mcc$living();
+            if (l != null && getBrightness() > 0.5F) l.setNoActionTime(l.getNoActionTime() + 2);
+        }
+        super.onLivingUpdate();
     }
 }

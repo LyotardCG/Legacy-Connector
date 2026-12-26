@@ -12,6 +12,7 @@ import net.minecraft.advancements.critereon.ItemPredicate;
 import net.minecraft.advancements.critereon.LocationPredicate;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.world.item.ItemStack;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -206,6 +207,16 @@ public final class CritCompat {
         return e != null && e.isJsonObject() ? e.getAsJsonObject() : new JsonObject();
     }
 
+    private static final com.google.gson.Gson PLAIN = new com.google.gson.Gson();
+
+    /** What 1.14's and 1.15's {@code createInstance(JsonObject, JsonDeserializationContext)} got besides the conditions. */
+    private static final com.google.gson.JsonDeserializationContext PLAIN_CONTEXT = new com.google.gson.JsonDeserializationContext() {
+        @Override
+        public <T> T deserialize(JsonElement json, java.lang.reflect.Type type) {
+            return PLAIN.fromJson(json, type);
+        }
+    };
+
     /**
      * {@code codec()} of a trigger that implements {@code CriterionTrigger} directly (1.20.1 had {@code createInstance(JsonObject, DeserializationContext)}
      * and {@code getId()} on the interface): reads the conditions as JSON and calls the mod's method.
@@ -213,7 +224,7 @@ public final class CritCompat {
     public static Codec directCodec(Object trigger) {
         java.lang.reflect.Method create = null;
         java.lang.reflect.Method bridge = null;
-        for (java.lang.reflect.Method m : trigger.getClass().getMethods()) {
+        for (java.lang.reflect.Method m : Declared.publicMethods(trigger.getClass())) {
             if (!m.getName().equals("createInstance") || m.getParameterCount() != 2 || !JsonObject.class.isAssignableFrom(m.getParameterTypes()[0])) continue;
             if (!m.isBridge() && !m.isSynthetic()) create = m;
             else bridge = m;
@@ -224,7 +235,7 @@ public final class CritCompat {
         final java.lang.reflect.Method createFinal = create;
         String id;
         try {
-            id = String.valueOf(trigger.getClass().getMethod("getId").invoke(trigger));
+            id = String.valueOf(Declared.publicMethod(trigger.getClass(), "getId").invoke(trigger));
         } catch (ReflectiveOperationException | RuntimeException e) {
             id = trigger.getClass().getName();
         }
@@ -237,7 +248,10 @@ public final class CritCompat {
                 CURRENT.set(ops);
                 try {
                     JsonObject json = asObject(ops.convertTo(JsonOps.INSTANCE, input));
-                    Object instance = createFinal.invoke(trigger, json, new LegacyDeserializationContext(net.minecraft.resources.ResourceLocation.parse(name)));
+                    // 1.14 and 1.15 handed the plain Gson context in, 1.16 its own (the predicates' context)
+                    Object context = createFinal.getParameterTypes()[1] == com.google.gson.JsonDeserializationContext.class ? PLAIN_CONTEXT
+                            : new LegacyDeserializationContext(net.minecraft.resources.ResourceLocation.parse(name));
+                    Object instance = createFinal.invoke(trigger, json, context);
                     return com.mojang.serialization.DataResult.success(com.mojang.datafixers.util.Pair.of(instance, ops.empty()));
                 } catch (ReflectiveOperationException | RuntimeException e) {
                     // the trigger's own exception, not the reflective wrapper around it
@@ -253,7 +267,7 @@ public final class CritCompat {
             @Override
             public <U> com.mojang.serialization.DataResult<U> encode(Object instance, DynamicOps<U> ops, U prefix) {
                 try {
-                    JsonObject json = (JsonObject) instance.getClass().getMethod("serializeToJson", LegacySerializationContext.class).invoke(instance, LegacySerializationContext.INSTANCE);
+                    JsonObject json = (JsonObject) Declared.publicMethod(instance.getClass(), "serializeToJson", LegacySerializationContext.class).invoke(instance, LegacySerializationContext.INSTANCE);
                     return com.mojang.serialization.DataResult.success(JsonOps.INSTANCE.convertTo(ops, (JsonElement) json));
                 } catch (ReflectiveOperationException | RuntimeException e) {
                     return com.mojang.serialization.DataResult.error(() -> "Cannot write the conditions of trigger " + name + ": " + e);

@@ -35,12 +35,16 @@ public final class ClientB173 implements MenusB173.Client {
         org.kylebeep.legacyconnector.vb1_7_3.HudOverlayB173.installClient(text->{
             var mc=Minecraft.getInstance();mc.execute(()->mc.gui.setOverlayMessage(net.minecraft.network.chat.Component.literal(text),true));
         });
+        HudClientB173.install();
         KeyClientB173.register(modBus);
         HighlightClientB173.install();
         LoadingProgressB173.register();
         legacyconnector.vb1_7_3.net.minecraft.client.option.GameOptions.mcc$graphics(Minecraft::useFancyGraphics);
         OptionsViewClientB173.install();
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.ScreenEvent.MouseScrolled.Pre e) -> legacyconnector.vb1_7_3.org.lwjgl.input.Mouse.mcc$scrolled(e.getScrollDeltaY()));
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ScreenEvent.Opening e) -> {
+            if (e.getCurrentScreen() == null) legacyconnector.vb1_7_3.org.lwjgl.input.Mouse.mcc$resetMotion();
+        });
         modBus.addListener((net.minecraftforge.client.event.RegisterDimensionSpecialEffectsEvent event) ->
                 event.register(org.kylebeep.legacyconnector.vb1_7_3.DimensionsB173.EFFECTS, new DimensionEffectsB173()));
         legacyconnector.vb1_7_3.org.lwjgl.input.Keyboard.mcc$keys(code->{
@@ -188,7 +192,10 @@ public final class ClientB173 implements MenusB173.Client {
             } else if(screen.getClass()==legacyconnector.vb1_7_3.net.minecraft.client.gui.screen.TitleScreen.class){
                 mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
             } else if (screen.getClass() == legacyconnector.vb1_7_3.net.minecraft.client.gui.screen.ingame.InventoryScreen.class) {
-                if (mc.player != null) mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                if (mc.player != null) {
+                    if (mc.player.containerMenu instanceof org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Menu left) org.kylebeep.legacyconnector.core.client.LeftWindow.leave(left);
+                    mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+                }
             } else if(org.kylebeep.legacyconnector.vb1_7_3.NativeScreenRoutesB173.route(screen)==org.kylebeep.legacyconnector.vb1_7_3.NativeScreenRoutesB173.Route.ACHIEVEMENTS){
                 if(mc.getConnection()!=null)mc.setScreen(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(mc.getConnection().getAdvancements(),mc.screen));
             } else if(org.kylebeep.legacyconnector.vb1_7_3.NativeScreenRoutesB173.route(screen)==org.kylebeep.legacyconnector.vb1_7_3.NativeScreenRoutesB173.Route.STATS){

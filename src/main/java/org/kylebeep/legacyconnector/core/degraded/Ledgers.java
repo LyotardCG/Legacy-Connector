@@ -151,6 +151,16 @@ public final class Ledgers {
         }
     }
 
+    /** The mod a failure is charged to: the one {@code legacy} (an object or class, may be null) belongs to, else the first mod in the stack. */
+    public static String ownerOf(Object legacy, Throwable t) {
+        try {
+            Class<?> cls = legacy instanceof Class<?> c ? c : legacy == null ? null : legacy.getClass();
+            return cls != null ? DegradedOwners.of(cls) : ownerOfThrowable(t);
+        } catch (RuntimeException | LinkageError e) {
+            return "(unknown)";
+        }
+    }
+
     private static String ownerOfThrowable(Throwable t) {
         String best = null;
         for (StackTraceElement f : t.getStackTrace()) {

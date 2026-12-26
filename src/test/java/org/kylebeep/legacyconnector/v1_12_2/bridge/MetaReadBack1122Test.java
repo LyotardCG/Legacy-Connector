@@ -1,6 +1,7 @@
 package org.kylebeep.legacyconnector.v1_12_2.bridge;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -73,6 +74,42 @@ class MetaReadBack1122Test {
         public int getMetaFromState(IBlockState state) {
             return state.getValue(FACING).getIndex();
         }
+    }
+
+    static final PropertyBool BOOK = PropertyBool.create("has_book");
+
+    /** A block whose two directions are swapped: {@code true} writes 0, a metadata other than 0 reads {@code true}. */
+    static class Inverted extends Block {
+        Inverted() {
+            super(Material.ROCK);
+        }
+
+        @Override
+        public BlockStateContainer createBlockState() {
+            return new BlockStateContainer(this, BOOK);
+        }
+
+        @Override
+        public IBlockState getStateFromMeta(int meta) {
+            return getDefaultState().withProperty(BOOK, meta != 0);
+        }
+
+        @Override
+        public int getMetaFromState(IBlockState state) {
+            return state.getValue(BOOK) ? 0 : 1;
+        }
+
+        @Override
+        public boolean hasTileEntity(IBlockState state) {
+            return state.getValue(BOOK);
+        }
+    }
+
+    /** The host and the self test ask hasTileEntity of this state, not of the raw getStateFromMeta. */
+    @Test void anInvertedPairHasItsTileEntityAtTheMetadataThatWroteIt() {
+        Inverted block = new Inverted();
+        assertTrue(block.hasTileEntity(StatesBridge1122.stateOfMeta(block, 0)));
+        assertFalse(block.hasTileEntity(StatesBridge1122.stateOfMeta(block, 1)));
     }
 
     @Test void everyRelayStateComesBackFromItsMetadata() {

@@ -135,4 +135,16 @@ public final class AbstractGaps1192 {
     public static LightChunk lightChunk(BlockGetter getter) {
         return getter instanceof LightChunk chunk ? chunk : null;
     }
+
+    /** {@code SignBlock.getYRotationDegrees} (1.20): the way a sign faces, from the property the game's two sign shapes use. */
+    public static float signRotation(Object sign, net.minecraft.world.level.block.state.BlockState state) {
+        if (state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.ROTATION_16)) {
+            return net.minecraft.world.level.block.state.properties.RotationSegment.convertToDegrees(
+                    state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.ROTATION_16));
+        }
+        if (state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)) {
+            return state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING).toYRot();
+        }
+        return 0.0F;
+    }
 }

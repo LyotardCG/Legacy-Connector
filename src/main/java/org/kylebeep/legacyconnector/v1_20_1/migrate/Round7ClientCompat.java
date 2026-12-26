@@ -110,6 +110,16 @@ public final class Round7ClientCompat {
         return null;
     }
 
+    /** The same called through {@code IForgeItem} or a mod's interface that extends it: the receiver is typed as that interface. */
+    public static String extensionArmorTexture(Object item, ItemStack stack, Entity entity, EquipmentSlot slot, String type) {
+        return itemArmorTexture((Item) item, stack, entity, slot, type);
+    }
+
+    /** {@code IForgeItem.super.getArmorTexture(...)}. */
+    public static String extensionArmorTextureDefault(Object item, ItemStack stack, Entity entity, EquipmentSlot slot, String type) {
+        return itemArmorTextureSuper((Item) item, stack, entity, slot, type);
+    }
+
     /** {@code ClientHooks.getArmorTexture(entity, stack, defaultTexture, slot, type)}: the item's own texture name when it has one, else the default. */
     public static String clientHooksArmorTexture(Entity entity, ItemStack stack, String defaultTexture, EquipmentSlot slot, String type) {
         String custom = legacyArmorTexture(stack.getItem(), stack, entity, slot, type);

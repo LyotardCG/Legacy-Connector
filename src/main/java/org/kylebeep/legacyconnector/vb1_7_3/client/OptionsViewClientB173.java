@@ -22,7 +22,7 @@ final class OptionsViewClientB173 implements legacyconnector.vb1_7_3.net.minecra
             case "invertY" -> o.invertYMouse().get();
             case "bob" -> o.bobView().get();
             case "ao" -> o.ambientOcclusion().get();
-            case "debug" -> Minecraft.getInstance().getDebugOverlay().showDebugScreen();
+            case "debug" -> org.kylebeep.legacyconnector.core.client.DebugScreen.shown();
             case "viewDistance" -> {
                 int chunks = o.renderDistance().get();
                 yield chunks >= 12 ? 0 : chunks >= 6 ? 1 : chunks >= 3 ? 2 : 3;
@@ -49,7 +49,7 @@ final class OptionsViewClientB173 implements legacyconnector.vb1_7_3.net.minecra
             case "invertY" -> o.invertYMouse().set((Boolean) value);
             case "bob" -> o.bobView().set((Boolean) value);
             case "ao" -> o.ambientOcclusion().set((Boolean) value);
-            case "debug" -> { var overlay = mc.getDebugOverlay(); if (overlay.showDebugScreen() != (Boolean) value) overlay.toggleOverlay(); }
+            case "debug" -> org.kylebeep.legacyconnector.core.client.DebugScreen.show((Boolean) value);
             case "viewDistance" -> o.renderDistance().set(CHUNKS[((Number) value).intValue() & 3]);
             case "fps" -> o.framerateLimit().set(new int[]{260, 120, 40}[Math.floorMod(((Number) value).intValue(), 3)]);
             case "difficulty" -> {

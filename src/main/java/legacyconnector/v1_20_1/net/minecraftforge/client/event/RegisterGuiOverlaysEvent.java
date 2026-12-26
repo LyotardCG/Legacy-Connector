@@ -29,6 +29,7 @@ public class RegisterGuiOverlaysEvent extends Event implements IModBusEvent {
     /** Forge 1.20.1's ForgeGui rendered each overlay in a try/catch ("Error rendering overlay"): one that throws loses that frame, the game goes on. */
     static LayeredDraw.Layer layer(ResourceLocation id, IGuiOverlay overlay) {
         return (graphics, delta) -> {
+            if (!org.kylebeep.legacyconnector.core.client.HudShown.now()) return;
             Minecraft mc = Minecraft.getInstance();
             try {
                 overlay.render(ForgeGui.mcc$instance(), graphics, delta.getGameTimeDeltaPartialTick(false), mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
@@ -48,6 +49,12 @@ public class RegisterGuiOverlaysEvent extends Event implements IModBusEvent {
         return id;
     }
 
+    /** The layer to order against: a vanilla overlay's id is Forge's, its layer has NeoForge's; every other id is a layer already. */
+    static ResourceLocation layerOf(ResourceLocation other) {
+        var vanilla = legacyconnector.v1_20_1.net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.mcc$byId(other);
+        return vanilla != null ? vanilla.mcc$layer() : other;
+    }
+
     public void registerBelowAll(String name, IGuiOverlay overlay) {
         ResourceLocation id = named(name, overlay);
         delegate.registerBelowAll(id, layer(id, overlay));
@@ -55,12 +62,12 @@ public class RegisterGuiOverlaysEvent extends Event implements IModBusEvent {
 
     public void registerBelow(ResourceLocation other, String name, IGuiOverlay overlay) {
         ResourceLocation id = named(name, overlay);
-        delegate.registerBelow(other, id, layer(id, overlay));
+        delegate.registerBelow(layerOf(other), id, layer(id, overlay));
     }
 
     public void registerAbove(ResourceLocation other, String name, IGuiOverlay overlay) {
         ResourceLocation id = named(name, overlay);
-        delegate.registerAbove(other, id, layer(id, overlay));
+        delegate.registerAbove(layerOf(other), id, layer(id, overlay));
     }
 
     public void registerAboveAll(String name, IGuiOverlay overlay) {

@@ -71,4 +71,46 @@ class BundledLibrariesOwnCopyTest {
         Path minimised = jar("min.jar", "io/netty/handler/codec/http/HttpHeaders.class", "x");
         assertTrue(BundledLibraries.carriedVersion(minimised, BundledLibraries.group("nettyhttp")).startsWith("(version unknown"));
     }
+
+    /** OpenComputers adds one class to com.typesafe.config.impl: translation takes it out of the mod's jar, so the bundled copy stays whole and takes it in. */
+    @Test
+    void aFewClassesAddedToALibraryJoinTheBundledCopy() throws Exception {
+        String hook = "com/typesafe/config/impl/OpenComputersConfigCommentManipulationHook.class";
+        Path mod = jar("adds.jar", hook, "com/typesafe/config/ConfigValue");
+        Set<String> usage = BundledLibraries.scanUsage(mod);
+        assertTrue(usage.contains(BundledLibraries.ADDS + "config") && usage.contains("config"), usage.toString());
+        assertFalse(usage.stream().anyMatch(u -> u.startsWith(BundledLibraries.OWN)), "the jar does not provide the package: " + usage);
+
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            zip.putNextEntry(new ZipEntry("com/typesafe/config/impl/Parseable.class"));
+            zip.write(1);
+            zip.closeEntry();
+        }
+        var added = BundledLibraries.additions(bytes.toByteArray(), BundledLibraries.group("config"), java.util.List.of(mod));
+        org.junit.jupiter.api.Assertions.assertEquals(Set.of(hook), added.keySet());
+        Path out = dir.resolve("with.jar");
+        BundledLibraries.writeLibrary(bytes.toByteArray(), out, Set.of(), added);
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(out.toFile())) {
+            assertTrue(z.getEntry("com/typesafe/config/impl/Parseable.class") != null && z.getEntry(hook) != null);
+        }
+        var none = BundledLibraries.additions(java.nio.file.Files.readAllBytes(out), BundledLibraries.group("config"), java.util.List.of(mod));
+        assertTrue(none.isEmpty(), "a class the library has itself stays the library's");
+    }
+
+    /** A full copy of the library stays in the mod's jar and serves everyone. */
+    @Test
+    void aFullCopyStaysTheJarsOwn() throws Exception {
+        Path p = dir.resolve("full.jar");
+        try (OutputStream out = Files.newOutputStream(p); ZipOutputStream zip = new ZipOutputStream(out)) {
+            for (int i = 0; i < 20; i++) {
+                zip.putNextEntry(new ZipEntry("com/typesafe/config/C" + i + ".class"));
+                zip.write(1);
+                zip.closeEntry();
+            }
+        }
+        Set<String> usage = BundledLibraries.scanUsage(p);
+        assertTrue(usage.contains(BundledLibraries.OWN + "config:com/typesafe/config"), usage.toString());
+        assertFalse(usage.contains(BundledLibraries.ADDS + "config"), usage.toString());
+    }
 }

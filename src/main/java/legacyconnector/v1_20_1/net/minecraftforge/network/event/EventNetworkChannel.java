@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import legacyconnector.v1_20_1.net.minecraftforge.network.ChannelIds;
 import legacyconnector.v1_20_1.net.minecraftforge.network.LoginExchange;
 import legacyconnector.v1_20_1.net.minecraftforge.network.NetworkEvent;
 import legacyconnector.v1_20_1.net.minecraftforge.network.RawChannels;
@@ -16,6 +17,7 @@ import net.neoforged.bus.api.BusBuilder;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Forge 1.20.1's raw event channel ({@code NetworkRegistry.newEventChannel}): a mod listens to the bytes of a channel by hand and builds its packets with
@@ -48,7 +50,8 @@ public class EventNetworkChannel {
     public EventNetworkChannel(ResourceLocation name, Supplier<String> version) {
         this.name = name;
         this.version = version.get();
-        this.type = new CustomPacketPayload.Type<>(name);
+        this.type = new CustomPacketPayload.Type<>(ChannelIds.payloadId(name));
+        ChannelIds.created(name);
         RawChannels.register(name, (data, index) -> {
             byte[] bytes = new byte[data.readableBytes()];
             data.getBytes(data.readerIndex(), bytes);
@@ -93,6 +96,11 @@ public class EventNetworkChannel {
         public Type<? extends CustomPacketPayload> type() {
             return type;
         }
+
+        @Override
+        public ResourceLocation channel() {
+            return name;
+        }
     }
 
     /** Called by the runtime on {@link RegisterPayloadHandlersEvent}: registers every event channel created so far. */
@@ -101,7 +109,7 @@ public class EventNetworkChannel {
         synchronized (CHANNELS) {
             channels = new ArrayList<>(CHANNELS);
         }
-        for (EventNetworkChannel c : channels) c.register(event);
+        for (EventNetworkChannel c : channels) ChannelIds.register(c.name, () -> c.register(event));
     }
 
     private void register(RegisterPayloadHandlersEvent event) {
@@ -113,7 +121,7 @@ public class EventNetworkChannel {
             return new Payload(bytes);
         });
         // only a channel with login listeners is registered for the configuration phase, as SimpleChannel does for its login messages
-        var registrar = event.registrar(version).optional();
+        var registrar = event.registrar(ChannelIds.version(version)).optional();
         if (login) registrar.commonBidirectional(type, codec, this::handle);
         else registrar.playBidirectional(type, codec, this::handle);
     }
@@ -185,7 +193,7 @@ public class EventNetworkChannel {
         for (Class<?> c = statics ? (Class<?>) target : target.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
             java.lang.reflect.Method[] methods;
             try {
-                methods = c.getDeclaredMethods();
+                methods = Declared.methods(c);
             } catch (LinkageError e) {
                 continue;
             }
@@ -218,6 +226,6 @@ public class EventNetworkChannel {
 
     /** Forge 1.20.1's answer from the connection's channel list: whether the other side has this channel (NeoForge negotiates the payload types the same way). */
     public boolean isRemotePresent(net.minecraft.network.Connection manager) {
-        return net.neoforged.neoforge.network.registration.NetworkRegistry.hasChannel(manager, null, name);
+        return net.neoforged.neoforge.network.registration.NetworkRegistry.hasChannel(manager, null, ChannelIds.payloadId(name));
     }
 }

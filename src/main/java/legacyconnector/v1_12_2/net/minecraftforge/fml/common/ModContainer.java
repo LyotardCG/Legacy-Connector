@@ -68,6 +68,14 @@ public interface ModContainer {
     default void bindMetadata(MetadataCollection mc) {
     }
 
+    /**
+     * The resource pack class of the mod's files, made with the container as its only argument; null for a mod without one. FML asked it for every
+     * mod; here the game serves the mods' files itself, so only {@code FMLClientHandler.addModAsResource} asks.
+     */
+    default Class<?> getCustomResourcePackClass() {
+        return null;
+    }
+
     default boolean shouldLoadInEnvironment() {
         return true;
     }

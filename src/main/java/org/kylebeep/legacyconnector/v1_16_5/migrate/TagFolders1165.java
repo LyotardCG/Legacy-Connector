@@ -70,7 +70,8 @@ public final class TagFolders1165 {
 
     private static volatile java.lang.reflect.Field directoryField;
 
-    private static String directory(net.minecraft.tags.TagLoader<?> loader) {
+    /** 1.21.1's {@code TagLoader.directory} of this loader ({@code tags/item}). */
+    public static String directory(net.minecraft.tags.TagLoader<?> loader) {
         try {
             java.lang.reflect.Field f = directoryField;
             if (f == null) {

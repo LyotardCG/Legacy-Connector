@@ -68,6 +68,11 @@ public abstract class Container {
 
     /** Tracks slot changes; actual slot syncing is done by the modern menu. Mods override to send progress bars. */
     public void detectAndSendChanges() {
+        mcc$notifyCrafters();
+    }
+
+    /** Tells the listeners about the slots that changed since the last call. */
+    protected final void mcc$notifyCrafters() {
         for (int i = 0; i < inventorySlots.size(); ++i) {
             ItemStack current = ((Slot) inventorySlots.get(i)).getStack();
             ItemStack previous = (ItemStack) inventoryItemStacks.get(i);

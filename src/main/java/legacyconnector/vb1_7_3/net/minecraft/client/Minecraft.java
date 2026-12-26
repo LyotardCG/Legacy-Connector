@@ -84,6 +84,9 @@ public class Minecraft {
     public legacyconnector.vb1_7_3.net.minecraft.client.option.GameOptions options=new legacyconnector.vb1_7_3.net.minecraft.client.option.GameOptions();
     public InteractionManager interactionManager = new InteractionManager(this);
     public boolean focused;
+    /** Beta's clock; a mod that puts its own here changes the game's speed ({@code TimerB173}). */
+    private legacyconnector.vb1_7_3.net.minecraft.client.util.Timer timer=new legacyconnector.vb1_7_3.net.minecraft.client.util.Timer(20.0F);
+    public legacyconnector.vb1_7_3.net.minecraft.client.gui.hud.toast.AchievementToast toast=new legacyconnector.vb1_7_3.net.minecraft.client.gui.hud.toast.AchievementToast(this);
     public legacyconnector.vb1_7_3.net.minecraft.stat.PlayerStats stats=new legacyconnector.vb1_7_3.net.minecraft.stat.PlayerStats();
     public static final class ContextScope implements AutoCloseable {
         private final Context previous;private final legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity override;

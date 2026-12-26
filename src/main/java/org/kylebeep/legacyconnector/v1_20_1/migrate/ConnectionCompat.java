@@ -3,7 +3,6 @@ package org.kylebeep.legacyconnector.v1_20_1.migrate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.gui.screens.ConnectScreen;
-import net.minecraft.client.gui.screens.ProgressScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.WorldOpenFlows;
 import net.minecraft.client.multiplayer.ServerData;
@@ -16,11 +15,6 @@ import net.minecraft.client.multiplayer.resolver.ServerAddress;
  */
 public final class ConnectionCompat {
     private ConnectionCompat() {}
-
-    /** {@code Minecraft.clearLevel()}: the old no-argument overload showed the progress screen while the level is torn down. */
-    public static void clearLevel(Minecraft mc) {
-        mc.clearClientLevel(new ProgressScreen(true));
-    }
 
     /** {@code Minecraft.is64Bit()}: the JVM's data model (the field of the same answer was dropped). */
     public static boolean is64Bit(Minecraft mc) {
@@ -55,5 +49,15 @@ public final class ConnectionCompat {
     /** {@code WorldOpenFlows.loadLevel(lastScreen, levelId)}: 1.21.1 takes the action for a cancelled backup prompt instead of the screen to return to. */
     public static void loadLevel(WorldOpenFlows flows, Screen lastScreen, String levelId) {
         flows.openWorld(levelId, () -> Minecraft.getInstance().setScreen(lastScreen));
+    }
+
+    /** What the layer's mixin gives {@code WorldOpenFlows}: opening a world with or without the backup question. */
+    public interface LegacyWorldOpener {
+        void legacyconnector$open(Screen lastScreen, String levelId, boolean safeMode, boolean askForBackup, Runnable onFail);
+    }
+
+    /** The private {@code WorldOpenFlows.doLoadLevel(lastScreen, levelId, safeMode, askForBackup)}. 1.21.1 chooses safe mode itself, from what failed to load. */
+    public static void doLoadLevel(WorldOpenFlows flows, Screen lastScreen, String levelId, boolean safeMode, boolean askForBackup) {
+        ((LegacyWorldOpener) flows).legacyconnector$open(lastScreen, levelId, safeMode, askForBackup, () -> Minecraft.getInstance().setScreen(lastScreen));
     }
 }

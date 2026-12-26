@@ -1,0 +1,6 @@
+# Fabric API 1.18.2 (0.77) -> 1.21.1: classes that were gone by 1.19.2 already, columns as in forward/1.20.1/mc-classes.tsv. Composed with the later stages.
+# client command api v1
+net/fabricmc/fabric/api/client/command/v1/FabricClientCommandSource	net/fabricmc/fabric/api/client/command/v2/FabricClientCommandSource	hand
+net/fabricmc/fabric/api/client/command/v1/ClientCommandManager	org/kylebeep/legacyconnector/fabric/v1_18_2/LegacyClientCommandManager	hand
+# the iterator over one view; only its factory was public
+net/fabricmc/fabric/api/transfer/v1/storage/base/SingleViewIterator	org/kylebeep/legacyconnector/fabric/v1_18_2/FabricTransfer1182	hand

@@ -22,6 +22,7 @@ net/minecraft/server/PendingCommand	net/minecraft/server/dedicated/PendingComman
 net/minecraft/server/gui/PlayerListGui	net/minecraft/server/dedicated/gui/PlayerListGui
 net/minecraft/server/MinecraftServer__1484193	net/minecraft/server/dedicated/DedicatedServer__1484193
 net/minecraft/server/MinecraftServer__1739936	net/minecraft/server/dedicated/DedicatedServer__1739936
+net/minecraft/server/MinecraftServer__4445819	net/minecraft/server/dedicated/DedicatedServer__4445819
 net/minecraft/server/gui/LogHandler	net/minecraft/server/dedicated/gui/LogHandler
 net/minecraft/server/gui/LogHandler__0760609	net/minecraft/server/dedicated/gui/LogHandler__0760609
 net/minecraft/server/gui/PlayerStatsGui	net/minecraft/server/dedicated/gui/PlayerStatsGui

@@ -5,6 +5,7 @@ import net.minecraftforge.fml.loading.FMLPaths;
 import org.kylebeep.legacyconnector.core.LegacyModRecord;
 import org.kylebeep.legacyconnector.core.LegacyPlatform;
 import org.kylebeep.legacyconnector.core.synth.Synth;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -72,7 +73,7 @@ public final class PlatformB173 implements LegacyPlatform {
         try {
             Class<?> cls = mod.mainClass != null ? mod.mainClass : Class.forName(mod.mainClassName, true, loader);
             mod.mainClass = cls;
-            var ctor = cls.getDeclaredConstructor();
+            var ctor = Declared.constructor(cls);
             ctor.setAccessible(true);
             Object instance = null;
             for (int attempt = 0; instance == null; attempt++) {

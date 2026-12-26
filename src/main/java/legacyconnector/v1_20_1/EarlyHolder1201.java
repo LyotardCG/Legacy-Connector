@@ -25,8 +25,14 @@ final class EarlyHolder1201<R, T extends R> extends DeferredHolder<R, T> {
         this.entry = entry;
     }
 
+    /** A 1.14/1.15 structure registered as a feature is answered as the structure ({@code LegacyStructureEntry1152}). */
     @Override
+    @SuppressWarnings("unchecked")
     public T value() {
+        return (T) org.kylebeep.legacyconnector.v1_15_2.migrate.LegacyStructures1152.unwrap(held());
+    }
+
+    private T held() {
         if (isBound()) return super.value();
         if (net.minecraft.core.registries.BuiltInRegistries.REGISTRY.containsKey(getKey().registry())) {
             T early = entry.early();

@@ -66,6 +66,7 @@ public class LegacyBlockEntityRenderer implements BlockEntityRenderer<LegacyBloc
             z = m.m32();
         }
         RenderContext.beginWorld(pose, buffers, light, overlay);
+        RenderContext.startCulled();
         boolean pushed = false;
         try {
             pose.pushPose();

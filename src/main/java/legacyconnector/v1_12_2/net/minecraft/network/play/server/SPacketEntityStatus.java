@@ -24,6 +24,14 @@ public class SPacketEntityStatus implements Packet<INetHandlerPlayClient> {
         return entityId;
     }
 
+    public legacyconnector.v1_12_2.net.minecraft.entity.Entity getEntity(legacyconnector.v1_12_2.net.minecraft.world.World worldIn) {
+        return worldIn.getEntityByID(entityId);
+    }
+
+    public byte getOpCode() {
+        return logicOpcode;
+    }
+
     @Override
     public void readPacketData(PacketBuffer buf) throws IOException {
         entityId = buf.readInt();

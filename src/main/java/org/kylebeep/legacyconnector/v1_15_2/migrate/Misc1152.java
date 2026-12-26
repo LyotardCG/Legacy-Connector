@@ -18,9 +18,17 @@ public final class Misc1152 {
         return entity.blockPosition();
     }
 
-    /** {@code new Vec3(Vec3i)}: the corner of the block position (1.15 did not centre it). */
-    public static Vec3 vec3(Vec3i v) {
-        return Vec3.atLowerCornerOf(v);
+    /** 1.15's {@code new Vec3(corner)}, also as a super constructor call: the corner's coordinates one by one. */
+    public static double cornerX(net.minecraft.core.Vec3i corner) {
+        return corner.getX();
+    }
+
+    public static double cornerY(net.minecraft.core.Vec3i corner) {
+        return corner.getY();
+    }
+
+    public static double cornerZ(net.minecraft.core.Vec3i corner) {
+        return corner.getZ();
     }
 
     /** {@code new BlockPos.MutableBlockPos(BlockPos)}. */
@@ -52,11 +60,6 @@ public final class Misc1152 {
     /** {@code blockEntity.load(tag)} called from outside the block entity: 1.21.1's public load (the registry access of its level). */
     public static void loadBlockEntity(net.minecraft.world.level.block.entity.BlockEntity be, net.minecraft.nbt.CompoundTag tag) {
         org.kylebeep.legacyconnector.v1_16_5.migrate.BlockEntity1165.load(be, be.getBlockState(), tag);
-    }
-
-    /** {@code Block.Properties.lightValue(int)} (Mojang 1.15: lightLevel(int)): 1.16 takes the light per state. */
-    public static net.minecraft.world.level.block.state.BlockBehaviour.Properties lightLevel(net.minecraft.world.level.block.state.BlockBehaviour.Properties properties, int light) {
-        return properties.lightLevel(state -> light);
     }
 
     /**
@@ -113,6 +116,38 @@ public final class Misc1152 {
         return new java.util.UUID(tag.getLong("M"), tag.getLong("L"));
     }
 
+    /**
+     * 1.15's {@code tag.putUUID(key, uuid)}: the longs {@code <key>Most} and {@code <key>Least} (1.16 writes an int array under the key itself, which a mod
+     * may use for something else: a block entity's {@code id}). The four keys both 1.15.2 and 1.21.1 read as a UUID get the int array too: a mod's tag for
+     * the game (an entity made from a tag) reaches it.
+     */
+    public static void putUUID(net.minecraft.nbt.CompoundTag tag, String key, java.util.UUID id) {
+        tag.putLong(key + "Most", id.getMostSignificantBits());
+        tag.putLong(key + "Least", id.getLeastSignificantBits());
+        switch (key) {
+            case "UUID", "LoveCause", "ConversionPlayer", "Attach" -> tag.putUUID(key, id);
+            default -> { }
+        }
+    }
+
+    /**
+     * 1.15's {@code tag.getUUID(key)}: from the two longs, a missing one reads as 0 (1.16 throws for a missing id). An int array is read where the longs are
+     * not there: what the 1.21.1 game wrote, and worlds saved before the layer kept 1.15's form.
+     */
+    public static java.util.UUID getUUID(net.minecraft.nbt.CompoundTag tag, String key) {
+        if (!hasLongs(tag, key) && tag.hasUUID(key)) return tag.getUUID(key);
+        return new java.util.UUID(tag.getLong(key + "Most"), tag.getLong(key + "Least"));
+    }
+
+    /** 1.15's {@code tag.hasUUID(key)}. */
+    public static boolean hasUUID(net.minecraft.nbt.CompoundTag tag, String key) {
+        return hasLongs(tag, key) || tag.hasUUID(key);
+    }
+
+    private static boolean hasLongs(net.minecraft.nbt.CompoundTag tag, String key) {
+        return tag.contains(key + "Most", 99) && tag.contains(key + "Least", 99);
+    }
+
     /** 1.15's item interaction answered a boolean (handled or not): 1.16's result. */
     public static net.minecraft.world.InteractionResult interactionResult(boolean handled) {
         return handled ? net.minecraft.world.InteractionResult.SUCCESS : net.minecraft.world.InteractionResult.PASS;
@@ -160,6 +195,11 @@ public final class Misc1152 {
         throw new IllegalArgumentException("a 1.15 feature was placed into " + level.getClass().getName() + ", which is no world generation level");
     }
 
+    /** {@link #genLevel} for a 1.21.1 method that takes a {@code ServerLevelAccessor}. */
+    public static net.minecraft.world.level.ServerLevelAccessor genServerLevel(net.minecraft.world.level.LevelAccessor level) {
+        return genLevel(level);
+    }
+
     /**
      * 1.15's {@code server.getResources()} (the reloadable data manager): 1.16's data pack resources' manager, on which a registered loader joins every
      * later data reload (LateReloadListeners1165). A loader registered at server start misses the initial load, which 1.21.1 runs before the server.
@@ -186,14 +226,26 @@ public final class Misc1152 {
         mob.setInSittingPose(sit);
     }
 
-    /** 1.15's game event packets took the event's number (1.16: a type object of that number). */
+    /**
+     * 1.15's game event packets took the event's number (1.16: a type object of that number). The game's own object: a new one takes its number over, and the
+     * client, which compares the objects, then ignored every later packet of that event (rain, game mode).
+     */
     public static net.minecraft.network.protocol.game.ClientboundGameEventPacket.Type gameEventType(int id) {
-        return new net.minecraft.network.protocol.game.ClientboundGameEventPacket.Type(id);
-    }
-
-    /** 1.15's {@code modifier.setSerialize(false)} (kept out of saves); 1.16 saves every modifier the mod keeps on the entity. */
-    public static net.minecraft.world.entity.ai.attributes.AttributeModifier setSerialize(net.minecraft.world.entity.ai.attributes.AttributeModifier modifier, boolean save) {
-        return modifier;
+        return switch (id) {
+            case 0 -> net.minecraft.network.protocol.game.ClientboundGameEventPacket.NO_RESPAWN_BLOCK_AVAILABLE;
+            case 1 -> net.minecraft.network.protocol.game.ClientboundGameEventPacket.START_RAINING;
+            case 2 -> net.minecraft.network.protocol.game.ClientboundGameEventPacket.STOP_RAINING;
+            case 3 -> net.minecraft.network.protocol.game.ClientboundGameEventPacket.CHANGE_GAME_MODE;
+            case 4 -> net.minecraft.network.protocol.game.ClientboundGameEventPacket.WIN_GAME;
+            case 5 -> net.minecraft.network.protocol.game.ClientboundGameEventPacket.DEMO_EVENT;
+            case 6 -> net.minecraft.network.protocol.game.ClientboundGameEventPacket.ARROW_HIT_PLAYER;
+            case 7 -> net.minecraft.network.protocol.game.ClientboundGameEventPacket.RAIN_LEVEL_CHANGE;
+            case 8 -> net.minecraft.network.protocol.game.ClientboundGameEventPacket.THUNDER_LEVEL_CHANGE;
+            case 9 -> net.minecraft.network.protocol.game.ClientboundGameEventPacket.PUFFER_FISH_STING;
+            case 10 -> net.minecraft.network.protocol.game.ClientboundGameEventPacket.GUARDIAN_ELDER_EFFECT;
+            case 11 -> net.minecraft.network.protocol.game.ClientboundGameEventPacket.IMMEDIATE_RESPAWN;
+            default -> new net.minecraft.network.protocol.game.ClientboundGameEventPacket.Type(id); // none of the game's
+        };
     }
 
     /** 1.15's {@code block.getTickDelay(level)} (MCP tickRate) on a block that does not declare it: the vanilla default. */
@@ -224,6 +276,275 @@ public final class Misc1152 {
     }
 
     public static void setProjectileOwner(net.minecraft.world.entity.projectile.AbstractHurtingProjectile projectile, net.minecraft.world.entity.LivingEntity owner) {
-        projectile.setOwner(owner);
+        writeOwner(projectile, owner);
+    }
+
+    /** The owner field of an old projectile, written: null clears it ({@code Projectile.setOwner(null)} does nothing since 1.16). */
+    public static void writeOwner(net.minecraft.world.entity.projectile.Projectile projectile, net.minecraft.world.entity.Entity owner) {
+        if (owner == null) projectile.setOwner(null); // a mod's override sees it; the game's own method ignores it
+        org.kylebeep.legacyconnector.core.entity.ProjectileOwner.set(projectile, owner);
+    }
+
+    /** {@code AbstractArrow.setOwner}, which cleared the owner for null in 1.14 and 1.15. A mod's override runs first. */
+    public static void setArrowOwner(net.minecraft.world.entity.projectile.AbstractArrow arrow, net.minecraft.world.entity.Entity owner) {
+        writeOwner(arrow, owner);
+    }
+
+    /** 1.14's and 1.15's public field {@code AbstractArrow.ownerUUID} (MCP {@code shootingEntity}); in the projectile since 1.16. */
+    public static java.util.UUID arrowOwnerUuid(net.minecraft.world.entity.projectile.AbstractArrow arrow) {
+        return arrow.ownerUUID;
+    }
+
+    public static void setArrowOwnerUuid(net.minecraft.world.entity.projectile.AbstractArrow arrow, java.util.UUID owner) {
+        arrow.ownerUUID = owner;
+        arrow.cachedOwner = null; // looked up again by the new id
+    }
+
+    /** 1.15's {@code configuredFeature.place(world, generator, random, pos)}: the 1.21.1 placement into the generation level, with the caller's random. */
+    public static boolean placeConfigured(net.minecraft.world.level.levelgen.feature.ConfiguredFeature<?, ?> feature, net.minecraft.world.level.LevelAccessor level,
+                                          net.minecraft.world.level.chunk.ChunkGenerator generator, java.util.Random random, net.minecraft.core.BlockPos pos) {
+        return feature.place(genLevel(level), generator, org.kylebeep.legacyconnector.v1_18_2.migrate.Random1182.source(random), pos);
+    }
+
+    /** 1.15's {@code feature.place(world, generator, random, pos, config)} called on another feature: its 1.21.1 placement (the mod's own method through the bridges). */
+    @SuppressWarnings({"rawtypes"})
+    public static boolean placeFeature(net.minecraft.world.level.levelgen.feature.Feature feature, net.minecraft.world.level.LevelAccessor level,
+                                       net.minecraft.world.level.chunk.ChunkGenerator generator, java.util.Random random, net.minecraft.core.BlockPos pos,
+                                       net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration config) {
+        return org.kylebeep.legacyconnector.v1_16_5.world.Generators1165.placeFeature(feature, genLevel(level), generator, random, pos, config);
+    }
+
+    // ------------------------------------------------------------------ level data: one class in 1.15; its server part is ServerLevelData since 1.16
+
+    private static net.minecraft.world.level.storage.ServerLevelData server(net.minecraft.world.level.storage.LevelData data) {
+        return data instanceof net.minecraft.world.level.storage.ServerLevelData s ? s : null;
+    }
+
+    public static void setRainTime(net.minecraft.world.level.storage.LevelData data, int ticks) {
+        if (server(data) != null) server(data).setRainTime(ticks);
+    }
+
+    public static int getRainTime(net.minecraft.world.level.storage.LevelData data) {
+        return server(data) == null ? 0 : server(data).getRainTime();
+    }
+
+    public static void setThundering(net.minecraft.world.level.storage.LevelData data, boolean thundering) {
+        if (server(data) != null) server(data).setThundering(thundering);
+    }
+
+    public static void setThunderTime(net.minecraft.world.level.storage.LevelData data, int ticks) {
+        if (server(data) != null) server(data).setThunderTime(ticks);
+    }
+
+    public static int getThunderTime(net.minecraft.world.level.storage.LevelData data) {
+        return server(data) == null ? 0 : server(data).getThunderTime();
+    }
+
+    public static void setClearWeatherTime(net.minecraft.world.level.storage.LevelData data, int ticks) {
+        if (server(data) != null) server(data).setClearWeatherTime(ticks);
+    }
+
+    /** 1.15's {@code levelData.getGameType()}; a client's level data has none since 1.16, the integrated server's default answers. */
+    public static net.minecraft.world.level.GameType getGameType(net.minecraft.world.level.storage.LevelData data) {
+        if (server(data) != null) return server(data).getGameType();
+        net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        return server == null ? net.minecraft.world.level.GameType.DEFAULT_MODE : server.getDefaultGameType();
+    }
+
+    public static boolean getAllowCommands(net.minecraft.world.level.storage.LevelData data) {
+        return server(data) != null && server(data).isAllowCommands();
+    }
+
+    /** 1.15's {@code levelData.getSeed()} and {@code chunkGenerator.getSeed()}: the running server's world seed (0 without one). */
+    public static long worldSeed(Object holder) {
+        net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        return server == null ? 0L : server.getWorldData().worldGenOptions().seed();
+    }
+
+    /**
+     * 1.15's {@code BlockEntity.loadStatic(tag)}: the block entity of the tag's id and position. 1.16 also takes the block state; the first block the type
+     * accepts stands in for it (the caller places the block entity with the real one).
+     */
+    public static net.minecraft.world.level.block.entity.BlockEntity loadBlockEntityStatic(net.minecraft.nbt.CompoundTag tag) {
+        net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.tryParse(tag.getString("id"));
+        net.minecraft.world.level.block.entity.BlockEntityType<?> type = id == null ? null : net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE.get(id);
+        if (type == null) return null;
+        for (net.minecraft.world.level.block.Block block : type.getValidBlocks()) {
+            return org.kylebeep.legacyconnector.v1_16_5.migrate.BlockEntity1165.loadStatic(block.defaultBlockState(), tag);
+        }
+        return null;
+    }
+
+    /** 1.15's {@code new DiskConfiguration(state, radius, halfHeight, targets)}: the radius was drawn as {@code nextInt(radius - 2) + 2}. */
+    public static net.minecraft.world.level.levelgen.feature.configurations.DiskConfiguration disk(net.minecraft.world.level.block.state.BlockState state, int radius,
+                                                                                                    int halfHeight, java.util.List<net.minecraft.world.level.block.state.BlockState> targets) {
+        return org.kylebeep.legacyconnector.v1_16_5.world.FeatureConfigs1165.disk(state,
+                net.minecraft.util.valueproviders.UniformInt.of(2, Math.max(2, Math.min(8, radius - 1))), halfHeight, targets);
+    }
+
+    /** 1.14's and 1.15's {@code DamageSource.fireball(projectile, owner)}: any hurting projectile (1.16: fireballs only, wither skulls got their own). */
+    public static net.minecraft.world.damagesource.DamageSource fireball(net.minecraft.world.entity.projectile.AbstractHurtingProjectile projectile,
+            net.minecraft.world.entity.Entity owner) {
+        return org.kylebeep.legacyconnector.v1_19_2.migrate.Damage1192.fireball(projectile, owner);
+    }
+
+    /** 1.14's and 1.15's {@code DiskConfiguration.radius}: the disk was 2 to {@code radius - 1} blocks wide ({@link #disk}). */
+    public static int diskRadius(net.minecraft.world.level.levelgen.feature.configurations.DiskConfiguration config) {
+        return config.radius().getMaxValue() + 1;
+    }
+
+    /** 1.14's and 1.15's {@code DiskConfiguration.ySize} (1.16: {@code halfHeight}). */
+    public static int diskHeight(net.minecraft.world.level.levelgen.feature.configurations.DiskConfiguration config) {
+        return config.halfHeight();
+    }
+
+    /** Forge 31's {@code BannerPattern.create(enumName, fileName, hashName, item)}: the pattern in 1.16.5's form (without 1.15's crafting item). */
+    public static net.minecraft.world.level.block.entity.BannerPattern bannerPattern(String enumName, String fileName, String hashName, net.minecraft.world.item.ItemStack item) {
+        return org.kylebeep.legacyconnector.v1_16_5.migrate.BannerData1165.create(enumName, fileName, hashName);
+    }
+
+    /** Forge 31's {@code dyeColor.getTag()}. */
+    public static org.kylebeep.legacyconnector.v1_17_1.migrate.Tag1171<net.minecraft.world.item.Item> dyeTag(net.minecraft.world.item.DyeColor color) {
+        return org.kylebeep.legacyconnector.v1_16_5.migrate.Misc1165.dyeTag(color);
+    }
+
+    // ------------------------------------------------------------------ chat without a sender, explosions without a calculator, NBT files
+
+    public static void broadcastMessage(net.minecraft.server.players.PlayerList list, net.minecraft.network.chat.Component message) {
+        list.broadcastSystemMessage(message, false);
+    }
+
+    /** 1.15's {@code broadcastMessage(message, system)}: a system message or a chat line, both in the chat. */
+    public static void broadcastMessage(net.minecraft.server.players.PlayerList list, net.minecraft.network.chat.Component message, boolean system) {
+        list.broadcastSystemMessage(message, false);
+    }
+
+    public static void sendMessage(net.minecraft.server.level.ServerPlayer player, net.minecraft.network.chat.Component message,
+                                   org.kylebeep.legacyconnector.v1_18_2.migrate.LegacyChatType1182 type) {
+        org.kylebeep.legacyconnector.v1_18_2.migrate.Chat1182.sendMessage(player, message, type, net.minecraft.Util.NIL_UUID);
+    }
+
+    public static net.minecraft.world.level.Explosion explode(net.minecraft.world.level.Level level, net.minecraft.world.entity.Entity source,
+            net.minecraft.world.damagesource.DamageSource damage, double x, double y, double z, float radius, boolean fire,
+            net.minecraft.world.level.Explosion.BlockInteraction interaction) {
+        return org.kylebeep.legacyconnector.v1_19_2.migrate.Stage1Level.explode(level, source, damage, null, x, y, z, radius, fire, interaction);
+    }
+
+    /** 1.15's {@code NbtIo.safeWrite(tag, file)}: written to a temporary file first, which then replaces the old one. */
+    public static void safeWrite(net.minecraft.nbt.CompoundTag tag, java.io.File file) throws java.io.IOException {
+        java.nio.file.Path to = file.toPath().toAbsolutePath();
+        java.nio.file.Path temporary = to.resolveSibling(to.getFileName() + "_tmp");
+        net.minecraft.nbt.NbtIo.write(tag, temporary);
+        java.nio.file.Files.move(temporary, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /** 1.15's {@code registry.getRandom(random)}: an entry, null for an empty registry. */
+    public static <T> T randomEntry(net.minecraft.core.Registry<T> registry, java.util.Random random) {
+        return registry.getRandom(org.kylebeep.legacyconnector.v1_18_2.migrate.Random1182.source(random)).map(net.minecraft.core.Holder::value).orElse(null);
+    }
+
+    /** 1.15's {@code level.setDayTime(time)} on either side. */
+    public static void setDayTime(net.minecraft.world.level.Level level, long time) {
+        if (level instanceof net.minecraft.server.level.ServerLevel server) server.setDayTime(time);
+        else if (level.isClientSide) ClientOnly.setDayTime(level, time);
+    }
+
+    /** 1.15's {@code level.setGameTime(time)} on either side. */
+    public static void setGameTime(net.minecraft.world.level.Level level, long time) {
+        if (level.isClientSide) ClientOnly.setGameTime(level, time);
+        else if (level.getLevelData() instanceof net.minecraft.world.level.storage.ServerLevelData data) data.setGameTime(time);
+    }
+
+    /** Client classes, loaded on a client only. */
+    private static final class ClientOnly {
+        static void setGameTime(net.minecraft.world.level.Level level, long time) {
+            if (level instanceof net.minecraft.client.multiplayer.ClientLevel client) client.setGameTime(time);
+        }
+
+        static void setDayTime(net.minecraft.world.level.Level level, long time) {
+            if (level instanceof net.minecraft.client.multiplayer.ClientLevel client) client.setDayTime(time);
+        }
+    }
+
+    public static net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket forgetChunk(int x, int z) {
+        return new net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket(new net.minecraft.world.level.ChunkPos(x, z));
+    }
+
+    public static net.minecraft.advancements.critereon.RecipeUnlockedTrigger.TriggerInstance recipeUnlocked(net.minecraft.resources.ResourceLocation recipe) {
+        return new net.minecraft.advancements.critereon.RecipeUnlockedTrigger.TriggerInstance(java.util.Optional.empty(), recipe);
+    }
+
+    public static void serverWarn(net.minecraft.server.MinecraftServer server, String message) {
+        org.slf4j.LoggerFactory.getLogger("MinecraftServer").warn(message);
+    }
+
+    /** {@code attribute.importLegacyName(name)}: the name an attribute had in worlds before 1.8; nothing reads those any more. */
+    public static net.minecraft.world.entity.ai.attributes.RangedAttribute importLegacyName(net.minecraft.world.entity.ai.attributes.RangedAttribute attribute, String name) {
+        return attribute;
+    }
+
+    /** {@code registry.register(id, value)}. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static Object register(net.minecraft.core.WritableRegistry registry, net.minecraft.resources.ResourceLocation id, Object value) {
+        return net.minecraft.core.Registry.register((net.minecraft.core.Registry) registry, id, value);
+    }
+
+    /** {@code CountFeatureConfiguration.count}: a number until 1.16, a provider since. */
+    public static int count(net.minecraft.world.level.levelgen.feature.configurations.CountConfiguration config) {
+        return config.count().getMaxValue();
+    }
+
+    /**
+     * 1.14/1.15's {@code ServerLevel.globalEntities}: the lightning bolts of the level, which were kept apart from its other entities. A bolt added to the
+     * list is added to the level, as {@link #addGlobalEntity} does.
+     */
+    public static java.util.List<net.minecraft.world.entity.Entity> globalEntities(net.minecraft.server.level.ServerLevel level) {
+        java.util.List<net.minecraft.world.entity.Entity> bolts = new java.util.ArrayList<>();
+        for (net.minecraft.world.entity.Entity e : level.getAllEntities()) {
+            if (e instanceof net.minecraft.world.entity.LightningBolt) bolts.add(e);
+        }
+        return new java.util.AbstractList<>() {
+            @Override
+            public net.minecraft.world.entity.Entity get(int index) {
+                return bolts.get(index);
+            }
+
+            @Override
+            public int size() {
+                return bolts.size();
+            }
+
+            @Override
+            public void add(int index, net.minecraft.world.entity.Entity bolt) {
+                bolts.add(index, bolt);
+                level.addFreshEntity(bolt);
+            }
+
+            @Override
+            public net.minecraft.world.entity.Entity remove(int index) {
+                net.minecraft.world.entity.Entity bolt = bolts.remove(index);
+                bolt.discard();
+                return bolt;
+            }
+        };
+    }
+
+    /** 1.14/1.15's {@code block.getOffset(state, level, pos)}; the state answers it now. */
+    public static net.minecraft.world.phys.Vec3 blockOffset(net.minecraft.world.level.block.Block block, net.minecraft.world.level.block.state.BlockState state,
+            net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos) {
+        return state.getOffset(level, pos);
+    }
+
+    /** 1.15's {@code vehicle.positionRider(rider, move)}: only one that rides it is placed, where it sits, by the callback given. */
+    public static void positionRider(net.minecraft.world.entity.Entity vehicle, net.minecraft.world.entity.Entity rider,
+            net.minecraft.world.entity.Entity.MoveFunction move) {
+        if (vehicle.hasPassenger(rider)) {
+            ((org.kylebeep.legacyconnector.mixin.EntityPositionRiderInvoker) vehicle).legacyconnector$positionRider(rider, move);
+        }
+    }
+
+    /** 1.15's {@code vehicle.repositionDirectPassengers(move)}: each one that rides it. */
+    public static void repositionDirectPassengers(net.minecraft.world.entity.Entity vehicle, net.minecraft.world.entity.Entity.MoveFunction move) {
+        for (net.minecraft.world.entity.Entity rider : vehicle.getPassengers()) positionRider(vehicle, rider, move);
     }
 }

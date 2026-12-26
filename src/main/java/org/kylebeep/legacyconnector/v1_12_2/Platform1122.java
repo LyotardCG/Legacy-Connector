@@ -21,6 +21,7 @@ import net.minecraftforge.forgespi.language.ModFileScanData;
 import org.kylebeep.legacyconnector.core.LegacyModRecord;
 import org.kylebeep.legacyconnector.core.LegacyMods;
 import org.kylebeep.legacyconnector.core.LegacyPlatform;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.objectweb.asm.Type;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,7 +57,10 @@ public final class Platform1122 implements LegacyPlatform {
         org.kylebeep.legacyconnector.v1_12_2.bridge.BiomeClimate1122.register();
         org.kylebeep.legacyconnector.v1_12_2.bridge.Spawns1122.register();
         org.kylebeep.legacyconnector.v1_12_2.entity.ModAttributeSync1122.install();
+        org.kylebeep.legacyconnector.v1_12_2.entity.ModStats1122.install();
+        org.kylebeep.legacyconnector.v1_12_2.bridge.TileViewData1122.install();
         org.kylebeep.legacyconnector.v1_12_2.advancement.AdvancementDisplays1122.install();
+        org.kylebeep.legacyconnector.core.FarChunks.install();
         org.kylebeep.legacyconnector.v1_12_2.bridge.RecipeTransfer1122.install();
     }
 
@@ -82,6 +86,8 @@ public final class Platform1122 implements LegacyPlatform {
                 legacyconnector.v1_12_2.net.minecraftforge.fml.common.event.FMLServerStoppingEvent::new));
         bus.addListener((net.minecraftforge.event.server.ServerStoppedEvent e) -> dispatchAll(LoaderState.SERVER_STOPPED,
                 legacyconnector.v1_12_2.net.minecraftforge.fml.common.event.FMLServerStoppedEvent::new));
+        // after the mods' own handlers, which may still ask the stopped server
+        org.kylebeep.legacyconnector.core.WorldStateReset.onServerStopped(legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer::mcc$stopped);
     }
 
     private static void dispatchAll(LoaderState state, java.util.function.Supplier<FMLEvent> event) {
@@ -102,6 +108,46 @@ public final class Platform1122 implements LegacyPlatform {
     }
 
     @Override
+    public void loaded() {
+        savedNumbers().getFirst().loaded();
+    }
+
+    @Override
+    public java.util.List<org.kylebeep.legacyconnector.v1_12_2.bridge.Numbers1122> savedNumbers() {
+        return java.util.List.of(new org.kylebeep.legacyconnector.v1_12_2.bridge.Numbers1122(event -> {
+            for (LegacyModRecord mod : LegacyMods.ordered()) {
+                if (!"1.12.2".equals(mod.version) || mod.instance == null || !(mod.platformData instanceof LegacyModContainer1122)) continue;
+                try {
+                    dispatch(mod, event);
+                } catch (Exception | LinkageError e) {
+                    LOG.error("{} failed handling the new numbers of blocks and items", mod.legacyId, e);
+                }
+            }
+        }));
+    }
+
+    @Override
+    public org.kylebeep.legacyconnector.core.MissingContent.Lane missingContent() {
+        return new org.kylebeep.legacyconnector.v1_12_2.bridge.MissingContent1122(event -> {
+            for (LegacyModRecord mod : LegacyMods.ordered()) {
+                if (!"1.12.2".equals(mod.version) || mod.instance == null || !(mod.platformData instanceof LegacyModContainer1122 container)) continue;
+                event.applyModContainer(container);
+                try {
+                    dispatch(mod, event);
+                } catch (Exception | LinkageError e) {
+                    LOG.error("{} failed handling the missing names of a world", mod.legacyId, e);
+                }
+            }
+        }, event -> {
+            try {
+                post(event);
+            } catch (RuntimeException | LinkageError e) {
+                LOG.error("A 1.12.2 mod failed handling the missing names of a world", e);
+            }
+        });
+    }
+
+    @Override
     public String version() {
         return "1.12.2";
     }
@@ -110,6 +156,7 @@ public final class Platform1122 implements LegacyPlatform {
     public void construct(LegacyModRecord mod) throws Exception {
         ClassLoader loader = Thread.currentThread().getContextClassLoader();
         org.kylebeep.legacyconnector.v1_12_2.bridge.CoreModPlugins1122.runAll(loader);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.loadEffectsAndEnchantments();
         // FML sends the construction boundary once before constructing individual mods. Legacy
         // lifecycle mixins inspect its class loader and complete annotation index at this point.
         if (Loader.instance().getLoaderState() != LoaderState.CONSTRUCTING) {
@@ -122,6 +169,7 @@ public final class Platform1122 implements LegacyPlatform {
         mod.platformData = container;
         // the active container is set before the mod class loads: static initializers ask FML which mod they belong to
         LegacyModContainer1122.setActive(container);
+        org.kylebeep.legacyconnector.compat.Compat1122.beforeConstruct(mod.legacyId);
         try {
             // FML's Scala adapter (OpenComputers): an `object` mod is the singleton Foo$.MODULE$, and its handlers live on Foo$
             Class<?> scalaModule;
@@ -168,7 +216,7 @@ public final class Platform1122 implements LegacyPlatform {
     }
 
     private static void injectInstanceAndMetadata(LegacyModRecord mod, LegacyModContainer1122 container) throws IllegalAccessException {
-        for (Field f : mod.mainClass.getDeclaredFields()) {
+        for (Field f : Declared.fields(mod.mainClass)) {
             Mod.Instance inst = f.getAnnotation(Mod.Instance.class);
             Mod.Metadata meta = f.getAnnotation(Mod.Metadata.class);
             if (inst == null && meta == null) continue;
@@ -202,7 +250,7 @@ public final class Platform1122 implements LegacyPlatform {
         // does not reach: its own @SidedProxy fields are read from the class
         Class<?> main = mod.instance != null ? mod.instance.getClass() : mod.mainClass;
         if (main != null) {
-            for (Field f : main.getDeclaredFields()) {
+            for (Field f : Declared.fields(main)) {
                 if (!f.isAnnotationPresent(SidedProxy.class)) continue;
                 boolean known = false;
                 for (String[] t : targets) known |= t[0].equals(main.getName()) && t[1].equals(f.getName());
@@ -241,7 +289,7 @@ public final class Platform1122 implements LegacyPlatform {
             }
             Object proxy;
             try {
-                var c = Class.forName(cls, true, loader).getDeclaredConstructor();
+                var c = Declared.constructor(Class.forName(cls, true, loader));
                 c.setAccessible(true);
                 proxy = c.newInstance();
             } catch (ClassNotFoundException e) {
@@ -269,7 +317,7 @@ public final class Platform1122 implements LegacyPlatform {
                 String member = a.memberName();
                 java.lang.reflect.Member target = null;
                 if (member.contains("(")) {
-                    for (Method m : owner.getDeclaredMethods()) if ((m.getName() + Type.getMethodDescriptor(m)).equals(member)) target = m;
+                    for (Method m : Declared.methods(owner)) if ((m.getName() + Type.getMethodDescriptor(m)).equals(member)) target = m;
                 } else {
                     target = owner.getDeclaredField(member);
                 }
@@ -294,7 +342,7 @@ public final class Platform1122 implements LegacyPlatform {
                 String member = a.getObjectName();
                 java.lang.reflect.Member target = null;
                 if (member.contains("(")) {
-                    for (Method m : owner.getDeclaredMethods()) if ((m.getName() + Type.getMethodDescriptor(m)).equals(member)) target = m;
+                    for (Method m : Declared.methods(owner)) if ((m.getName() + Type.getMethodDescriptor(m)).equals(member)) target = m;
                 } else {
                     target = owner.getDeclaredField(member);
                 }
@@ -356,7 +404,7 @@ public final class Platform1122 implements LegacyPlatform {
                 org.kylebeep.legacyconnector.core.SafeLog.repairAfter(mod.legacyId + " (container bus " + event.getClass().getSimpleName() + ")");
                 LOG.warn("{}: a lifecycle listener on the container bus failed for {}: {}", mod.legacyId, event.getClass().getSimpleName(), e.toString());
             }
-            for (Method m : handlers(mod.mainClass)) {
+            for (Method m : LifecycleHandlers1122.of(mod.mainClass, FMLEnvironment.dist.isClient())) {
                 if (m.getParameterTypes()[0].isInstance(event)) {
                     m.setAccessible(true);
                     org.kylebeep.legacyconnector.core.SafeLog.repairAfter("the code before " + mod.legacyId + "'s " + event.getClass().getSimpleName());
@@ -391,26 +439,11 @@ public final class Platform1122 implements LegacyPlatform {
         }
     }
 
-    private static List<Method> handlers(Class<?> cls) {
-        List<Method> out = new ArrayList<>();
-        java.util.Set<String> seen = new java.util.HashSet<>();
-        for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
-            for (Method m : c.getDeclaredMethods()) {
-                // FML's SideTransformer removes methods of the other physical side before dispatch (a @SideOnly(CLIENT) initClient does not exist on a server)
-                legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.SideOnly so = m.getAnnotation(legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.SideOnly.class);
-                if (so != null && so.value() != (FMLEnvironment.dist.isClient() ? legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.CLIENT
-                        : legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.SERVER)) continue;
-                if (m.isAnnotationPresent(Mod.EventHandler.class) && m.getParameterCount() == 1
-                        && seen.add(m.getName() + ":" + m.getParameterTypes()[0].getName())) out.add(m);
-            }
-        }
-        return out;
-    }
-
     /** The capabilities Forge itself registers exist before any mod's preInit. */
     @Override
     public void beforePreInit() {
         Loader.mcc$buildPackageOwners();
+        org.kylebeep.legacyconnector.v1_12_2.bridge.MapGenStructures1122.provide();
         injectLibraryCapabilities(Thread.currentThread().getContextClassLoader());
         // Forge populated the vanilla registries before mods indexed them during preInit.
         // the 1.12 sound registry in its original order (numeric ids), before any mod registers its own
@@ -429,9 +462,28 @@ public final class Platform1122 implements LegacyPlatform {
         if (org.kylebeep.legacyconnector.core.NativeMods.isLoaded("curios")) legacyconnector.v1_12_2.baubles.api.cap.BaublesCapabilities.mcc$init();
         // Patchouli's guide book is a modern item 1.12 recipes and loot name
         if (org.kylebeep.legacyconnector.compat.patchouli.PatchouliBooks1122.active()) org.kylebeep.legacyconnector.compat.patchouli.PatchouliBooks1122.registerBridge();
+        if (FMLEnvironment.dist.isClient()) legacyconnector.v1_12_2.net.minecraftforge.fml.client.FMLClientHandler.mcc$addModPacks();
+        syncConfigs();
         // mods create their own registries here, before any preInit (EnderIO needs its mod object registry then)
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.NewRegistry());
         Loader.mcc$distributeState(LoaderState.PREINITIALIZATION, legacyconnector.v1_12_2.net.minecraftforge.fml.common.discovery.ASMDataTable.mcc$get(), Loader.instance().getConfigDir());
+    }
+
+    /**
+     * The {@code @Config} classes of all mods. Forge syncs them while it constructs a mod, so they are loaded and filled when it posts NewRegistry: a mod may set
+     * up content in such a class and read it in a NewRegistry handler. Here it waits for the vanilla registries, which such a class may read.
+     */
+    private static void syncConfigs() {
+        for (LegacyModRecord mod : LegacyMods.ordered()) {
+            if (!"1.12.2".equals(mod.version) || org.kylebeep.legacyconnector.core.LegacyLifecycle.hasFailed(mod)
+                    || !(mod.platformData instanceof LegacyModContainer1122 container)) continue;
+            LegacyModContainer1122.setActive(container);
+            try {
+                legacyconnector.v1_12_2.net.minecraftforge.common.config.ConfigManager.sync(mod.legacyId, legacyconnector.v1_12_2.net.minecraftforge.common.config.Config.Type.INSTANCE);
+            } finally {
+                LegacyModContainer1122.setActive(null);
+            }
+        }
     }
 
     private static boolean fillsInstalled;
@@ -445,7 +497,6 @@ public final class Platform1122 implements LegacyPlatform {
 
     @Override
     public void preInit(LegacyModRecord mod) throws Exception {
-        legacyconnector.v1_12_2.net.minecraftforge.common.config.ConfigManager.sync(mod.legacyId, legacyconnector.v1_12_2.net.minecraftforge.common.config.Config.Type.INSTANCE);
         installFills();
         var event = new FMLPreInitializationEvent(mod);
         java.io.File own = new java.io.File(new java.io.File(Loader.instance().getConfigDir(), "1.12.2"), mod.legacyId);
@@ -528,12 +579,15 @@ public final class Platform1122 implements LegacyPlatform {
 
     @Override
     public void postInit(LegacyModRecord mod) throws Exception {
+        org.kylebeep.legacyconnector.compat.Compat1122.beforePostInit(mod.legacyId);
         dispatch(mod, new FMLPostInitializationEvent());
+        org.kylebeep.legacyconnector.compat.Compat1122.afterPostInit(mod.legacyId);
     }
 
     /** Forge 1.12 posted the registry events after preInit: blocks first, then items (item blocks look their block up). */
     @Override
     public void registryEvents() {
+        org.kylebeep.legacyconnector.compat.Compat1122.beforeRegistryEvents();
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(
                 org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS));
         // hybrid blocks swapped into an older parent's fields that no 1.12.2 registry took (the parent's 1.12.2 release registered them itself)
@@ -567,13 +621,11 @@ public final class Platform1122 implements LegacyPlatform {
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.BIOMES));
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES));
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.SOUND_EVENTS));
+        org.kylebeep.legacyconnector.v1_12_2.entity.Effects1122.flush();
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.POTIONS));
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.ENCHANTMENTS));
-        injectObjectHolders(); // Forge posted the recipes event last, in init: recipe code reads the potion, sound and enchantment holders
-        post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.RECIPES));
         // vanilla potion types are registry entries before any mod code runs (JSON recipe ingredients and constants name them)
         org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122R.registerVanillaPotionTypes();
-        org.kylebeep.legacyconnector.v1_12_2.bridge.JsonRecipes1122.load(); // Forge then loaded each mod's assets/<mod>/recipes JSON
         post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.DATA_SERIALIZERS));
         injectObjectHolders();
         // registries typed by classes only the synthesizer has; the events go out once the type is known
@@ -583,6 +635,13 @@ public final class Platform1122 implements LegacyPlatform {
             post(new legacyconnector.v1_12_2.net.minecraftforge.client.event.ModelRegistryEvent());
             org.kylebeep.legacyconnector.v1_12_2.client.Client1122.earlyStitchPre();
         }
+        // Forge's Loader.initializeMods came to the recipes after every other registry and the models: the game's own are in the registry, then
+        // CraftingHelper.loadRecipes read each mod's assets/<mod>/recipes JSON, and only then the recipe event went out. Its handlers find all of
+        // them, and replace or remove what is in their way.
+        injectObjectHolders(); // recipe code reads the potion, sound and enchantment holders
+        org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.RECIPES.mcc$fill();
+        org.kylebeep.legacyconnector.v1_12_2.bridge.JsonRecipes1122.load();
+        post(new legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent.Register<>(org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.RECIPES));
         MISSING_HOLDERS.clear();
         injectObjectHolders();
         if (!MISSING_HOLDERS.isEmpty()) LOG.warn("Object holders with nothing registered under their name: {}", MISSING_HOLDERS);
@@ -592,7 +651,7 @@ public final class Platform1122 implements LegacyPlatform {
         injectItemStackHolders(); // Forge injects these after all registry events, before init
         // declared version bridges: another version's old names of a hosted 1.12.2 mod get its items
         org.kylebeep.legacyconnector.core.crossversion.VersionBridges.registerItems("1.12.2",
-                org.kylebeep.legacyconnector.v1_12_2.bridge.CrossVersion1122::bridgeItem);
+                org.kylebeep.legacyconnector.v1_12_2.bridge.CrossVersion1122.BRIDGE_ITEMS);
         org.kylebeep.legacyconnector.core.crossversion.VersionBridges.itemsReady("1.12.2");
     }
 
@@ -656,10 +715,9 @@ public final class Platform1122 implements LegacyPlatform {
                     if (member.equals(a.clazz().getClassName()) || member.isEmpty()) {
                         var holder = owner.getAnnotation(legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.ObjectHolder.class);
                         if (holder == null) continue;
-                        for (Field f : owner.getDeclaredFields()) {
-                            if (Modifier.isStatic(f.getModifiers()) && !f.isAnnotationPresent(legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.ObjectHolder.class)) {
-                                holderField(f, holder.value() + ":" + f.getName().toLowerCase(java.util.Locale.ROOT));
-                            }
+                        for (Field f : org.kylebeep.legacyconnector.core.HolderFields.ofClass(owner,
+                                legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.ObjectHolder.class)) {
+                            holderField(f, holder.value() + ":" + f.getName().toLowerCase(java.util.Locale.ROOT));
                         }
                     } else {
                         Field f = owner.getDeclaredField(member);
@@ -752,6 +810,8 @@ public final class Platform1122 implements LegacyPlatform {
     @Override
     public void afterPostInit() {
         Loader.mcc$distributeState(LoaderState.AVAILABLE);
+        legacyconnector.v1_12_2.net.minecraft.world.biome.Biome.mcc$registerNumbered(); // 1.8 biomes, registered by number only
+        legacyconnector.v1_12_2.net.minecraft.stats.StatList.mcc$fillArrays(org.kylebeep.legacyconnector.v1_12_2.bridge.ItemBridge1122.modItems());
         org.kylebeep.legacyconnector.v1_12_2.bridge.ItemBridge1122.completeSubtypes(); // mods' own registries are filled by now
         org.kylebeep.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.register(); // ore blocks whose subtypes need different block tags: one block each
         org.kylebeep.legacyconnector.v1_12_2.bridge.TwinOres1122.register(); // the ore dictionary is complete by now
@@ -766,7 +826,11 @@ public final class Platform1122 implements LegacyPlatform {
         org.kylebeep.legacyconnector.compat.Compat1122.afterFluids();
         org.kylebeep.legacyconnector.core.crossversion.VersionBridges.itemsReady("1.12.2"); // the subtypes are complete by now
         org.kylebeep.legacyconnector.v1_12_2.bridge.TileEntityBridge1122.registerType();
-        if (org.kylebeep.legacyconnector.core.NativeMods.isLoaded("curios")) org.kylebeep.legacyconnector.compat.curios.CuriosBaubles1122.registerItems();
+        if (org.kylebeep.legacyconnector.core.NativeMods.isLoaded("curios")) {
+            org.kylebeep.legacyconnector.compat.curios.CuriosBaubles1122.registerItems();
+            // not with the bridge switched off: the real Baubles has the same channel and numbers
+            if (LegacyMods.isBridged("Baubles", "1.12.2")) legacyconnector.v1_12_2.baubles.common.network.PacketHandler.init();
+        }
         org.kylebeep.legacyconnector.compat.waila.Waila1122.processPlugins();
         org.kylebeep.legacyconnector.compat.top.TopBridge1122.processRegistrations();
         java.util.Map<String, int[]> perMod = new java.util.TreeMap<>();
@@ -795,7 +859,7 @@ public final class Platform1122 implements LegacyPlatform {
         LOG.info("1.12.2 content registered: {} blocks, {} items, {} recipes, {} fluids, {} ore dictionary names",
                 org.kylebeep.legacyconnector.v1_12_2.bridge.ItemBridge1122.modItems().stream().filter(i -> i instanceof legacyconnector.v1_12_2.net.minecraft.item.ItemBlock).count(),
                 org.kylebeep.legacyconnector.v1_12_2.bridge.ItemBridge1122.modItems().size(),
-                org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.RECIPES.getValues().size(),
+                org.kylebeep.legacyconnector.v1_12_2.bridge.GameRecipes1122.registeredByMods(),
                 legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidRegistry.getRegisteredFluids().size(),
                 legacyconnector.v1_12_2.net.minecraftforge.oredict.OreDictionary.getOreNames().length);
         org.kylebeep.legacyconnector.v1_12_2.bridge.CreativeTabBridge1122.registerTabs();

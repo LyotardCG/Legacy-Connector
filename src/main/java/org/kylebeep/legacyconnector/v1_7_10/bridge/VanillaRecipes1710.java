@@ -77,7 +77,7 @@ public final class VanillaRecipes1710 {
     }
 
     /** The body of a disabled recipe. */
-    static final String DISABLED = "{\"neoforge:conditions\":[{\"type\":\"neoforge:false\"}]}";
+    public static final String DISABLED = "{\"neoforge:conditions\":[{\"type\":\"neoforge:false\"}]}";
 
     /**
      * The game's crafting recipes as legacy recipe objects (empty until a server's recipe manager holds them): vanilla's and those of modern

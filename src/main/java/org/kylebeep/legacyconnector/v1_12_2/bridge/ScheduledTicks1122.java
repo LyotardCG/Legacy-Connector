@@ -1,14 +1,12 @@
 package org.kylebeep.legacyconnector.v1_12_2.bridge;
 
-import java.util.Map;
-import java.util.PriorityQueue;
-import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import org.kylebeep.legacyconnector.core.LateUpdates;
 
 /**
  * 1.12's {@code Block.randomTick} called {@code updateTick}: a vanilla crop, sapling, stem or vine grew in updateTick, and a scheduled update
@@ -24,12 +22,7 @@ public final class ScheduledTicks1122 {
         @Override
         protected Boolean computeValue(Class<?> type) {
             for (Class<?> c = type; c != null && c != Block.class && c != BlockBehaviour.class && c != Object.class; c = c.getSuperclass()) {
-                try {
-                    c.getDeclaredMethod("tick", BlockState.class, ServerLevel.class, BlockPos.class, RandomSource.class);
-                    return true;
-                } catch (NoSuchMethodException | LinkageError e) {
-                    // look at the superclass
-                }
+                if (org.kylebeep.legacyconnector.util.OwnMethods.declares(c, "tick", BlockState.class, ServerLevel.class, BlockPos.class, RandomSource.class)) return true;
             }
             return false;
         }
@@ -41,20 +34,6 @@ public final class ScheduledTicks1122 {
                 && state.isRandomlyTicking() && !OWN_TICK.get(state.getBlock().getClass());
     }
 
-    private record Due(BlockPos pos, Block block, long time, long order) {}
-
-    private record Key(BlockPos pos, Block block) {}
-
-    /** One level's waiting updates, by due time, and their keys (1.12 kept one pending update per position and block). */
-    private static final class Queue {
-        final PriorityQueue<Due> due = new PriorityQueue<>((a, b) -> a.time != b.time ? Long.compare(a.time, b.time) : Long.compare(a.order, b.order));
-        final java.util.Set<Key> keys = new java.util.HashSet<>();
-    }
-
-    private static final Map<ServerLevel, Queue> QUEUES = new WeakHashMap<>();
-    private static long order;
-    private static boolean listening;
-
     /**
      * Schedules a legacy update of the block at {@code pos} that 1.21 runs as a random tick; false when the block keeps its own scheduled tick
      * (or is not there), so the caller schedules the modern tick as before.
@@ -62,52 +41,13 @@ public final class ScheduledTicks1122 {
     public static boolean schedule(ServerLevel level, BlockPos pos, Block block, int delay) {
         BlockState state = level.getBlockState(pos);
         if (!state.is(block) || !runsAsRandomTick(state)) return false;
-        synchronized (QUEUES) {
-            if (!listening) {
-                listening = true;
-                net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
-                        (org.kylebeep.legacyconnector.forge.compat.event.TickEvents.LevelTickEvent.Post e) -> {
-                            if (e.getLevel() instanceof ServerLevel sl) run(sl);
-                        });
-            }
-            var queue = QUEUES.computeIfAbsent(level, l -> new Queue());
-            BlockPos at = pos.immutable();
-            if (queue.keys.add(new Key(at, block))) queue.due.add(new Due(at, block, level.getGameTime() + Math.max(0, delay), order++));
-        }
+        BlockPos at = pos.immutable();
+        LateUpdates.add(level, at, block, delay, () -> level.getBlockState(at).randomTick(level, at, level.getRandom()));
         return true;
     }
 
     /** Whether such an update is waiting at {@code pos} (1.12's isUpdateScheduled). */
     public static boolean pending(ServerLevel level, BlockPos pos, Block block) {
-        synchronized (QUEUES) {
-            var queue = QUEUES.get(level);
-            return queue != null && queue.keys.contains(new Key(pos.immutable(), block));
-        }
-    }
-
-    private static void run(ServerLevel level) {
-        java.util.List<Due> due = null;
-        synchronized (QUEUES) {
-            var queue = QUEUES.get(level);
-            if (queue == null || queue.due.isEmpty()) return;
-            long now = level.getGameTime();
-            while (!queue.due.isEmpty() && queue.due.peek().time <= now) {
-                if (due == null) due = new java.util.ArrayList<>();
-                Due d = queue.due.poll();
-                queue.keys.remove(new Key(d.pos, d.block));
-                due.add(d);
-            }
-        }
-        if (due == null) return;
-        for (Due d : due) {
-            if (!level.isLoaded(d.pos)) continue;
-            BlockState state = level.getBlockState(d.pos);
-            if (!state.is(d.block)) continue;
-            try {
-                state.randomTick(level, d.pos, level.getRandom());
-            } catch (RuntimeException e) {
-                org.slf4j.LoggerFactory.getLogger("LegacyConnector/Ticks").debug("Scheduled update of {} at {} failed", d.block, d.pos, e);
-            }
-        }
+        return LateUpdates.waits(level, pos, block);
     }
 }

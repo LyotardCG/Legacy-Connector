@@ -35,7 +35,7 @@ public final class Recipes1165 {
 
     /** {@code tagValue.tag}: the 1.17 tag over the record's key. */
     public static Tag1171<Item> tagValueTag(Ingredient.TagValue value) {
-        return new NamedTag1171<>(value.tag());
+        return NamedTag1171.of(value.tag());
     }
 
     /** {@code builder.of(item)}: 1.17's predicate builder took one item; 1.21.1's takes several. */

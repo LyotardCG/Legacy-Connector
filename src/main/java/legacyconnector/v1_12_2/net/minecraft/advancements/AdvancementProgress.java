@@ -30,6 +30,15 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
         return requirements == null ? new String[0][] : requirements.clone();
     }
 
+    /** The criteria by name, each with the time it was met: the modern form is 1.12's. */
+    public void serializeToNetwork(legacyconnector.v1_12_2.net.minecraft.network.PacketBuffer buf) {
+        progress.serializeToNetwork(new net.minecraft.network.FriendlyByteBuf(buf));
+    }
+
+    public static AdvancementProgress fromNetwork(legacyconnector.v1_12_2.net.minecraft.network.PacketBuffer buf) {
+        return new AdvancementProgress(net.minecraft.advancements.AdvancementProgress.fromNetwork(new net.minecraft.network.FriendlyByteBuf(buf)));
+    }
+
     public boolean isDone() {
         return progress.isDone();
     }
@@ -66,6 +75,12 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
     public CriterionProgress getCriterionProgress(String criterionIn) {
         var c = progress.getCriterion(criterionIn);
         return c == null ? null : new CriterionProgress(c);
+    }
+
+    /** When the first criterion was met, or null while none is. */
+    public java.util.Date getFirstProgressDate() {
+        var first = progress.getFirstProgressDate();
+        return first == null ? null : java.util.Date.from(first);
     }
 
     @Override

@@ -7,6 +7,7 @@ import net.minecraft.core.Direction;
 import net.minecraftforge.energy.IEnergyStorage;
 import org.kylebeep.legacyconnector.api.internal.EnergyRates;
 import org.kylebeep.legacyconnector.core.LegacyConfig;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * Energy systems that are not part of the shim (their API classes ship inside the mods) as NeoForge energy: IC2 EU
@@ -118,7 +119,7 @@ public final class ForeignEnergy1710 {
         }
 
         double call(Object manager, String name, Object... args) throws ReflectiveOperationException {
-            for (Method m : manager.getClass().getMethods()) {
+            for (Method m : Declared.publicMethods(manager.getClass())) {
                 if (m.getName().equals(name) && m.getParameterCount() == args.length) {
                     m.setAccessible(true);
                     return ((Number) m.invoke(manager, args)).doubleValue();
@@ -229,7 +230,7 @@ public final class ForeignEnergy1710 {
 
     private static Method method(Class<?> c, String name, Class<?>... args) {
         try {
-            return c.getMethod(name, args);
+            return Declared.publicMethod(c, name, args);
         } catch (ReflectiveOperationException | LinkageError e) {
             return null;
         }

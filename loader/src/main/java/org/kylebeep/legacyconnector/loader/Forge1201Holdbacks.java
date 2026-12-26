@@ -112,19 +112,20 @@ final class Forge1201Holdbacks {
         Set<String> out = new HashSet<>();
         for (Path p : nativeJars) {
             try (ZipFile zip = new ZipFile(p.toFile())) {
+                ArchiveBudget budget = ArchiveBudget.inMemory();
                 Map<String, byte[]> entries = new LinkedHashMap<>();
                 for (String name : List.of(LANGUAGE_SERVICE, "META-INF/MANIFEST.MF")) {
                     ZipEntry e = zip.getEntry(name);
                     if (e != null) try (InputStream in = zip.getInputStream(e)) {
-                        entries.put(name, in.readAllBytes());
+                        entries.put(name, budget.read(in));
                     }
                 }
                 collect(entries, out);
                 for (var en = zip.entries(); en.hasMoreElements(); ) {
                     ZipEntry e = en.nextElement();
-                    if (e.getName().startsWith("META-INF/jarjar/") && e.getName().endsWith(".jar")) {
+                    if (org.kylebeep.legacyconnector.loader.transform.NestedCopies1201.nestedJarPath(e.getName())) {
                         try (InputStream in = zip.getInputStream(e)) {
-                            nested(in.readAllBytes(), out, 1);
+                            nested(budget.read(in), out, 1, budget);
                         }
                     }
                 }
@@ -135,19 +136,19 @@ final class Forge1201Holdbacks {
         return out;
     }
 
-    private static void nested(byte[] data, Set<String> out, int depth) throws IOException {
+    static void nested(byte[] data, Set<String> out, int depth, ArchiveBudget budget) throws IOException {
         if (depth > 3) return;
         Map<String, byte[]> entries = new LinkedHashMap<>();
         List<byte[]> inner = new ArrayList<>();
         try (ZipInputStream zin = new ZipInputStream(new ByteArrayInputStream(data))) {
             for (ZipEntry e = zin.getNextEntry(); e != null; e = zin.getNextEntry()) {
                 String n = e.getName();
-                if (n.equals(LANGUAGE_SERVICE) || n.equals("META-INF/MANIFEST.MF")) entries.put(n, zin.readAllBytes());
-                else if (n.startsWith("META-INF/jarjar/") && n.endsWith(".jar")) inner.add(zin.readAllBytes());
+                if (n.equals(LANGUAGE_SERVICE) || n.equals("META-INF/MANIFEST.MF")) entries.put(n, budget.read(zin));
+                else if (org.kylebeep.legacyconnector.loader.transform.NestedCopies1201.nestedJarPath(n)) inner.add(budget.read(zin));
             }
         }
         collect(entries, out);
-        for (byte[] b : inner) nested(b, out, depth + 1);
+        for (byte[] b : inner) nested(b, out, depth + 1, budget);
     }
 
     /** Adds the tokens of one jar when it declares a NeoForge language loader. */
@@ -282,14 +283,15 @@ final class Forge1201Holdbacks {
                     own.addAll(modIds(toml));
                 }
             }
+            ArchiveBudget budget = ArchiveBudget.inMemory();
             var entries = zip.entries();
             while (entries.hasMoreElements()) {
                 ZipEntry n = entries.nextElement();
-                if (!n.getName().startsWith("META-INF/jarjar/") || !n.getName().endsWith(".jar")) continue;
+                if (!org.kylebeep.legacyconnector.loader.transform.NestedCopies1201.nestedJarPath(n.getName())) continue;
                 try (ZipInputStream nested = new ZipInputStream(zip.getInputStream(n))) {
                     for (ZipEntry ne; (ne = nested.getNextEntry()) != null; ) {
                         if (!ne.getName().equals("META-INF/mods.toml")) continue;
-                        String toml = new String(nested.readAllBytes(), StandardCharsets.UTF_8);
+                        String toml = new String(budget.read(nested), StandardCharsets.UTF_8);
                         own.addAll(modIds(toml));
                         for (RequiredDep d : requiredDeps(toml, client)) if (seen.add(d.id())) out.add(d);
                         break;

@@ -5,11 +5,9 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.invoke.VarHandle;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.WeakHashMap;
 import java.util.stream.Collectors;
 import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
@@ -44,7 +42,6 @@ import net.minecraft.world.entity.projectile.ThrownEnderpearl;
 import net.minecraft.world.entity.vehicle.AbstractMinecart;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.CraftingContainer;
-import net.minecraft.world.inventory.RecipeCraftingHolder;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SpawnEggItem;
@@ -102,7 +99,7 @@ public final class EntityAi1165 {
     // ------------------------------------------------------------------ entities and mobs
 
     private static final VarHandle PLAYER_HURT_DIR = field(Player.class, "hurtDir", float.class);
-    private static final Map<Entity, Boolean> FORCED_LOADING = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Entity, Boolean> FORCED_LOADING = new com.google.common.collect.MapMaker().weakKeys().makeMap(); // by identity: both sides' objects of an entity are equal (same id)
 
     /** {@code entity.setSlot(slot, stack)} (1.16; 1.17 answers a slot access: {@code getSlot(slot).set(stack)}): the same slot numbers. */
     public static boolean setSlot(Entity entity, int slot, ItemStack stack) {
@@ -143,6 +140,13 @@ public final class EntityAi1165 {
 
     public static void setForcedLoading(Entity entity, boolean value) {
         FORCED_LOADING.put(entity, value);
+    }
+
+    /** {@code entity.checkAndResetForcedChunkAdditionFlag()}: the flag as it was, cleared. */
+    public static boolean checkAndResetForcedLoading(Entity entity) {
+        boolean was = forcedLoading(entity);
+        if (was) setForcedLoading(entity, false);
+        return was;
     }
 
     /** {@code EntityType.create(id, level)}: the type with that numeric registry id, or null (the 1.16 client spawn packets used it). */
@@ -269,10 +273,21 @@ public final class EntityAi1165 {
     public static net.minecraft.world.entity.projectile.LargeFireball largeFireball(Level level, double x, double y, double z, double ax, double ay,
             double az) {
         net.minecraft.world.entity.projectile.LargeFireball fireball = new net.minecraft.world.entity.projectile.LargeFireball(EntityType.FIREBALL, level);
+        placeFireball(fireball, x, y, z, ax, ay, az);
+        return fireball;
+    }
+
+    /** {@code =args} token: the type 1.16's constructor gave a large fireball, a mod's subclass too. */
+    public static EntityType<net.minecraft.world.entity.projectile.LargeFireball> fireballType() {
+        return EntityType.FIREBALL;
+    }
+
+    /** What the constructor with place and acceleration did after making the fireball (its power stays the class's 1). */
+    public static void placeFireball(Object made, double x, double y, double z, double ax, double ay, double az) {
+        net.minecraft.world.entity.projectile.LargeFireball fireball = (net.minecraft.world.entity.projectile.LargeFireball) made;
         fireball.moveTo(x, y, z, fireball.getYRot(), fireball.getXRot());
         fireball.setDeltaMovement(new Vec3(ax, ay, az).normalize().scale(fireball.accelerationPower));
         fireball.hasImpulse = true;
-        return fireball;
     }
 
     /** The trident a 1.16 {@code new ThrownTrident(level, x, y, z)} carried (1.21.1 takes the stack). */
@@ -607,15 +622,6 @@ public final class EntityAi1165 {
         serverPlayer.connection.send(new ClientboundContainerSetSlotPacket(containerId, state, 0, stack));
     }
 
-    /** {@code holder.awardUsedRecipes(player)}: 1.16 unlocked the used recipe (unless special) and forgot it; 1.20 also fires the crafted trigger. */
-    public static void awardUsedRecipes(RecipeCraftingHolder holder, Player player) {
-        RecipeHolder<?> recipe = holder.getRecipeUsed();
-        if (recipe != null && !recipe.value().isSpecial()) {
-            player.awardRecipes(Collections.singleton(recipe));
-            holder.setRecipeUsed(null);
-        }
-    }
-
     private static final MethodHandle DO_CLICK = method(AbstractContainerMenu.class, "doClick",
             MethodType.methodType(void.class, int.class, int.class, net.minecraft.world.inventory.ClickType.class, Player.class));
 
@@ -707,5 +713,11 @@ public final class EntityAi1165 {
         } catch (Throwable e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** The same on any reader. */
+    public static java.util.stream.Stream<net.minecraft.world.phys.shapes.VoxelShape> blockCollisions(net.minecraft.world.level.CollisionGetter level,
+            Entity entity, net.minecraft.world.phys.AABB box) {
+        return java.util.stream.StreamSupport.stream(level.getBlockCollisions(entity, box).spliterator(), false);
     }
 }

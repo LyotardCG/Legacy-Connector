@@ -40,15 +40,15 @@ class LegacyScanDataView1201Test {
 
     @Test
     void theLayersOwnScanDataIsLeftOut() {
-        ModFileScanData layer = scanOf(ForgeApiTail1201.LAYER_MOD_ID);
+        ModFileScanData layer = scanOf(Early1201.LAYER_MOD_ID);
         ModFileScanData jade = scanOf("jade");
         ModFileScanData nativeMod = scanOf("sodium");
-        assertEquals(List.of(jade, nativeMod), ForgeApiTail1201.withoutMod(List.of(jade, layer, nativeMod), ForgeApiTail1201.LAYER_MOD_ID));
+        assertEquals(List.of(jade, nativeMod), Early1201.withoutMod(List.of(jade, layer, nativeMod), Early1201.LAYER_MOD_ID));
     }
 
     @Test
     void aListWithoutTheLayerIsReturnedAsIs() {
         List<ModFileScanData> all = List.of(scanOf("jade"), scanOf("a", "b"));
-        assertSame(all, ForgeApiTail1201.withoutMod(all, ForgeApiTail1201.LAYER_MOD_ID));
+        assertSame(all, Early1201.withoutMod(all, Early1201.LAYER_MOD_ID));
     }
 }

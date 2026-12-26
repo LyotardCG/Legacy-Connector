@@ -41,8 +41,44 @@ public class SPacketParticles implements Packet<INetHandlerPlayClient> {
         return particleType;
     }
 
+    public boolean isLongDistance() {
+        return longDistance;
+    }
+
+    public double getXCoordinate() {
+        return xCoord;
+    }
+
+    public double getYCoordinate() {
+        return yCoord;
+    }
+
+    public double getZCoordinate() {
+        return zCoord;
+    }
+
+    public float getXOffset() {
+        return xOffset;
+    }
+
+    public float getYOffset() {
+        return yOffset;
+    }
+
+    public float getZOffset() {
+        return zOffset;
+    }
+
+    public float getParticleSpeed() {
+        return particleSpeed;
+    }
+
     public int getParticleCount() {
         return particleCount;
+    }
+
+    public int[] getParticleArgs() {
+        return particleArguments;
     }
 
     @Override

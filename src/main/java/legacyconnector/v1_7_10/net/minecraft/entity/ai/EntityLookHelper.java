@@ -26,7 +26,12 @@ public class EntityLookHelper {
         if (m != null) m.getLookControl().setLookAt(x, y, z, yawSpeed, pitchSpeed);
     }
 
+    /** Turns the head. The host does it each tick after the mob's AI, unless the mob's own AI did it. */
     public void onUpdateLook() {
+        Mob m = mob();
+        if (m == null) return;
+        m.getLookControl().tick();
+        entity.mcc$ranHelper(2, getClass() != EntityLookHelper.class);
     }
 
     public boolean getIsLooking() {

@@ -64,16 +64,18 @@ public final class WorldgenData1192 {
     }
 
     /** The mod a loss of {@code id} is counted on: the mod whose code registered it, else the id's namespace. */
-    /** Whether a 1.16 mod made this biome (its features are its own objects: {@link #ownFeatures1165}). */
+    /** Whether a mod of 1.17 or older made this biome: its features are its own objects ({@link #ownFeatures1165}; the order across biomes came with 1.18). */
     public static boolean madeBy1165(ResourceLocation biome) {
         try {
-            return "1.16.5".equals(org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.sourceVersion(lossOwner(biome)));
+            String mod = lossOwner(biome);
+            return org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.upTo1165(mod)
+                    || org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.sourceVersion(mod).equals("1.17.1");
         } catch (RuntimeException | LinkageError e) {
             return false;
         }
     }
 
-    static String lossOwner(ResourceLocation id) {
+    public static String lossOwner(ResourceLocation id) {
         String mod = REGISTERED_BY.get(id);
         return mod != null ? mod : id.getNamespace();
     }
@@ -142,6 +144,30 @@ public final class WorldgenData1192 {
         return out;
     }
 
+    private static boolean fabric1165(String mod) {
+        return org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.fabricModIds().contains(mod)
+                && org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.upTo1165(mod);
+    }
+
+    /**
+     * {@code placed} and, for each configured feature {@code wanted} names that has no placed feature of its id, one made as for a biome's own list
+     * ({@link org.kylebeep.legacyconnector.v1_17_1.world.Features1171#placed}): a Fabric 1.16 mod adds its features to biomes by the configured
+     * feature's id ({@code FabricBiomes1165}).
+     */
+    static Map<ResourceLocation, PlacedFeature> withTwins(Map<ResourceLocation, PlacedFeature> placed, Map<ResourceLocation, ConfiguredFeature<?, ?>> configured,
+            java.util.function.Predicate<ResourceLocation> wanted) {
+        Map<ResourceLocation, PlacedFeature> out = new LinkedHashMap<>(placed);
+        for (var e : configured.entrySet()) {
+            if (out.containsKey(e.getKey()) || !wanted.test(e.getKey())) continue;
+            try {
+                out.put(e.getKey(), org.kylebeep.legacyconnector.v1_17_1.world.Features1171.placed(e.getValue()).value());
+            } catch (RuntimeException | LinkageError x) {
+                if (WARNED.add(e.getKey())) LOG.warn("Configured feature {} gets no placed feature of its id", e.getKey(), x);
+            }
+        }
+        return out;
+    }
+
     /** The data pack files of everything recorded so far. */
     static synchronized void files(Map<String, Supplier<byte[]>> out) {
         for (var e : CONFIGURED.entrySet()) {
@@ -152,7 +178,7 @@ public final class WorldgenData1192 {
         java.util.Set<String> unwritten = new java.util.HashSet<>();
         // placed features written the same are kept apart (distinct)
         java.util.Set<String> placedJson = new java.util.HashSet<>();
-        for (var e : PLACED.entrySet()) {
+        for (var e : withTwins(PLACED, CONFIGURED, id -> fabric1165(lossOwner(id))).entrySet()) {
             JsonElement json = encodePlaced(e.getKey(), e.getValue());
             if (json != null) {
                 put(out, path(e.getKey(), "placed_feature"), distinct(e.getKey(), json, placedJson));
@@ -183,7 +209,7 @@ public final class WorldgenData1192 {
             if (json == null) continue;
             if (json.isJsonObject()) withoutUnwritten(e.getKey(), json.getAsJsonObject(), unwritten);
             if (json.isJsonObject() && e.getValue().value() instanceof net.minecraft.world.level.biome.Biome biome
-                    && "1.16.5".equals(org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.sourceVersion(lossOwner(e.getKey()))))
+                    && madeBy1165(e.getKey()))
                 ownFeatures1165(e.getKey(), json.getAsJsonObject(), biome);
             put(out, "data/" + e.getKey().getNamespace() + "/" + Registries.elementsDirPath(Registries.BIOME) + "/" + e.getKey().getPath() + ".json", json);
         }
@@ -302,7 +328,8 @@ public final class WorldgenData1192 {
             loss(id, other.registry().location().getPath(), "registered in code, no data form in 1.21.1: left out");
             return null;
         }
-        DataResult<JsonElement> result = encode(codec, other.value());
+        // a painting made with a size alone has the picture of its id
+        DataResult<JsonElement> result = encode(codec, org.kylebeep.legacyconnector.v1_20_1.migrate.DataDrivenEntries1201.adapt(other.registry(), id, other.value()));
         if (result.error().isPresent()) {
             if (WARNED.add(id)) LOG.warn("1.19.2 {} {} registered in code cannot be written as data and is left out of the world registries: {}{}",
                     other.registry().location(), id, result.error().get().message(), registryState(result.error().get().message()));

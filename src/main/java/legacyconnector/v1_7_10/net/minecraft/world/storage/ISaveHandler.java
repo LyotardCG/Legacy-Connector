@@ -7,6 +7,11 @@ public interface ISaveHandler {
 
     void flush();
 
+    /** The saved info of the world (level.dat); null for a world that was never saved, and for a mod's own handler that has none. */
+    default WorldInfo loadWorldInfo() {
+        return null;
+    }
+
     File getWorldDirectory();
 
     /** Saves the world's level data (the save handler of a mod's own detached world stores nothing). */

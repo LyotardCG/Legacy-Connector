@@ -34,6 +34,15 @@ public interface LivingHost1122 extends Host1122 {
     /** Vanilla air loss under water (LivingEntity.decreaseAirSupply). */
     int mcc$superDecreaseAirSupply(int air);
 
+    /** Vanilla change of health (LivingEntity.setHealth). */
+    void mcc$superSetHealth(float health);
+
+    /** Vanilla healing with its event (LivingEntity.heal). */
+    void mcc$superHeal(float amount);
+
+    /** Stores who hurt the entity (LivingEntity.setLastHurtByMob), without asking the mod's setRevengeTarget again. */
+    void mcc$superLastHurtByMob(net.minecraft.world.entity.LivingEntity attacker);
+
     /** Vanilla tick while dead (LivingEntity.tickDeath). */
     void mcc$superTickDeath();
 

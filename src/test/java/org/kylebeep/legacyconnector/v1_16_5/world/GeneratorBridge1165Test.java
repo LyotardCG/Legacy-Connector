@@ -106,4 +106,33 @@ class GeneratorBridge1165Test {
         LevelAccessor none = GeneratorBridge1165.levelOf((StructureManager) null);
         assertEquals(null, none);
     }
+
+    private abstract static class Carves extends net.minecraft.world.level.chunk.ChunkGenerator {
+        Carves() {
+            super(null);
+        }
+
+        @Override
+        public void applyCarvers(net.minecraft.server.level.WorldGenRegion region, long seed, net.minecraft.world.level.levelgen.RandomState random,
+                net.minecraft.world.level.biome.BiomeManager biomes, StructureManager structures, ChunkAccess chunk,
+                net.minecraft.world.level.levelgen.GenerationStep.Carving step) {}
+    }
+
+    private abstract static class CarvesOverNoise extends net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator {
+        CarvesOverNoise() {
+            super(null, null);
+        }
+
+        @Override
+        public void applyCarvers(net.minecraft.server.level.WorldGenRegion region, long seed, net.minecraft.world.level.levelgen.RandomState random,
+                net.minecraft.world.level.biome.BiomeManager biomes, StructureManager structures, ChunkAccess chunk,
+                net.minecraft.world.level.levelgen.GenerationStep.Carving step) {}
+    }
+
+    /** super.applyCarvers of a generator directly over ChunkGenerator, whose method is abstract in 1.21.1, is 1.16's own carving; over the noise generator it is that one's. */
+    @Test
+    void theCarvingStepAboveAGenerator() {
+        assertEquals(false, GeneratorBridge1165.carversAbove(Carves.class));
+        assertTrue(GeneratorBridge1165.carversAbove(CarvesOverNoise.class));
+    }
 }

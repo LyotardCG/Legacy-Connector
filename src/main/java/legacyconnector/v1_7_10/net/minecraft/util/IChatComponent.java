@@ -27,11 +27,22 @@ public interface IChatComponent extends Iterable<IChatComponent> {
     MutableComponent mcc$toModern();
 
     static IChatComponent mcc$fromModern(Component component) {
-        // translatable and keybind contents resolve when read (the language may not be loaded yet); plain text stays text
-        if (component.getContents() instanceof net.minecraft.network.chat.contents.LiteralContents && component.getSiblings().isEmpty()) {
-            return new ChatComponentText(component.getString());
+        // a text or translation as 1.7.10's own class (a translation resolves when read: the language may not be loaded yet), anything else (a key's name,
+        // a score) inside a wrapper; the style and the siblings of all of them are the component's
+        IChatComponent out;
+        if (component.getContents() instanceof net.minecraft.network.chat.contents.LiteralContents text) {
+            out = new ChatComponentText(text.text());
+        } else if (component.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents line && line.getFallback() == null) {
+            // an array of any object: the modern game passes a player's line as Component[], which takes no old text (nor what a mod puts in)
+            Object[] args = java.util.Arrays.copyOf(line.getArgs(), line.getArgs().length, Object[].class);
+            for (int i = 0; i < args.length; i++) if (args[i] instanceof Component c) args[i] = mcc$fromModern(c);
+            out = new ChatComponentTranslation(line.getKey(), args);
+        } else {
+            out = new ChatComponentModern(MutableComponent.create(component.getContents()));
         }
-        return new ChatComponentModern(component);
+        out.setChatStyle(ChatStyle.mcc$of(component.getStyle()));
+        for (Component sibling : component.getSiblings()) out.appendSibling(mcc$fromModern(sibling));
+        return out;
     }
 
     /**

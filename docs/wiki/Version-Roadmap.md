@@ -1,6 +1,6 @@
 # Version roadmap
 
-Which legacy Minecraft versions the layer supports or will support, in order, and why. Written 2026-11-06, state column updated 2026-11-16; 1.3.2 was removed from the roadmap on 2026-11-07 (few mods; its row in the mod-count table below is kept as evidence). Back to [Home](Home.md).
+Which legacy Minecraft versions the layer supports or will support, in order, and why. Written 2026-11-06; status reviewed 2026-12-25. The numbered order is historical; experiments outside it are listed separately below. Back to [Home](Home.md).
 
 | # | Version | State | Why here | Approach |
 |---|---|---|---|---|
@@ -9,12 +9,12 @@ Which legacy Minecraft versions the layer supports or will support, in order, an
 | 3 | 1.6.4 | Beta (2026-11-08) | Closest old version to 1.7.10 (same `cpw.mods.fml` packages); cheap | Thin forward layer over the 1.7.10 shim: numeric ids, `Icon`, old packets ([estimate](Legacy-1.6.4-Estimate.md), [corpus](Legacy-1.6.4-Corpus.md)) |
 | 4 | 1.5.2 | Alpha (2026-11-07) | Same numeric-id and old packet model as 1.6.4, so a small delta while that work is fresh; the FTB Ultimate/Unleashed era with mods that exist only there (Thaumcraft 3, early Railcraft/Forestry/BuildCraft, Equivalent Exchange 2) | Delta over the 1.6.4 layer |
 | 5 | 1.4.7 | Alpha (2026-11-07) | Same model; the Hexxit era | Delta over 1.5.2 plus obfuscated/flat class names, ModLoader `BaseMod` mods and sprite-sheet textures ([estimate](Legacy-1.4.7-Estimate.md), [corpus](Legacy-1.4.7-Corpus.md)) |
-| 6 | 1.20.1 | Alpha (2026-11-08). Server: the 108-mod ATM 9 subset loads with 0 failures. Client: single mods (CoFH Core, Thermal Foundation, Redstone Arsenal, Ensorcellation) reach a world; the combined set does not yet | Largest Forge ecosystem; most popular mods have 1.21.1 ports, so the value is the abandoned set; its pipeline is the base of the next three | In-place bytecode migration onto NeoForge 1.21.1 ([estimate](Legacy-1.20.1-Estimate.md)) |
-| 7 | 1.19.2 | Planned | Big modpack base, many mods stopped here | 1.19.2 to 1.20.1 renames and diffs on top of the 1.20.1 pipeline; measured 2026-11-16: mostly changed API, not renames ([estimate](Legacy-1.19.2-Estimate.md)) |
+| 6 | 1.20.1 | Alpha (2026-11-08). An ATM9 pack reached a world in a real client; the pinned migration set still needs gameplay verification ([evidence](Compatibility-and-Status.md#recent-evidence)) | Largest Forge ecosystem; most popular mods have 1.21.1 ports, so the value is the abandoned set; its pipeline is the base of the next three | In-place bytecode migration onto NeoForge 1.21.1 ([estimate](Legacy-1.20.1-Estimate.md)) |
+| 7 | 1.19.2 | Alpha, dedicated-server tested ([status](Legacy-1.19.2.md)) | Big modpack base, many mods stopped here | 1.19.2 to 1.20.1 renames and diffs on top of the 1.20.1 pipeline; measured 2026-11-16: mostly changed API, not renames ([estimate](Legacy-1.19.2-Estimate.md)) |
 | 8 | 1.18.2 | Alpha, started 2026-12-14 ([status](Legacy-1.18.2.md)) | Same | Same, one step further back: forward stage B (1.18.2 to 1.19.2) in front of stage C |
-| 9 | 1.16.5 | Planned | Many abandoned mods and packs; Forge 36 still used MCP names | Same pipeline plus the MCP to Mojang names step |
+| 9 | 1.16.5 | Alpha, dedicated-server tested ([status](Legacy-1.16.5.md)) | Many abandoned mods and packs; Forge 36 still used MCP names | Same pipeline plus the MCP to Mojang names step |
 | 10 | 1.2.5 | **Alpha, on by default since 0.5.0 (`versions.minecraft125=false` turns it off)** (pulled forward by the maintainer on 2026-11-16, ahead of 1.19.2). About a dozen small mods register and draw their content in a real client (Obsidian Hilt, BucketCraft, Magic Wands, Backpack, Elemental Creepers and others); six small mods (Obsidian Hilt, BucketCraft, Craftable Mob Spawners, Magic Wands, Elemental Creepers, Backpack) were played in survival and keep their items and blocks across a save and restart | Tekkit Classic / RedPower 2 era: mods that exist nowhere else | Not a new shim: Calamus + Feather mappings join the 1.2.5 names to the 1.4.7 layer, plus a `ModLoader`/`BaseMod`/ModLoaderMP/Forge 3.x facade ([design and status](Legacy-1.2.5.md), [corpus](Legacy-1.2.5-Corpus.md)) |
-| 11 | 1.7.2 | **Alpha (added on request 2026-12-13, outside the order above)**; on by default (`versions.minecraft172=false` turns it off). Link-checked on 17 real 1.7.2 jars; no server run yet, not played in a client | Mods whose last or only build is for 1.7.2 (the Immibis family, Mystcraft, Super TNT Mod ...) | A source version of the 1.7.10 shim, nothing like a new shim: 1.7.2 and 1.7.10 share SRG names and `cpw.mods.fml`, the few removed members (vector and box pools, `getPlayerForUsername`, `notifyAdmins`, `getOwnerName`, string-id `GameProfile`) are bridged ([delta and results](Legacy-1.7.2.md)) |
+| 11 | 1.7.2 | **Alpha (added on request 2026-12-13, outside the order above)**; on by default (`versions.minecraft172=false` turns it off). Link-checked on 17 real 1.7.2 jars and tested on a dedicated server, with failures recorded; not played in a client | Mods whose last or only build is for 1.7.2 (the Immibis family, Mystcraft, Super TNT Mod ...) | A source version of the 1.7.10 shim, nothing like a new shim: 1.7.2 and 1.7.10 share SRG names and `cpw.mods.fml`, the few removed members (vector and box pools, `getPlayerForUsername`, `notifyAdmins`, `getOwnerName`, string-id `GameProfile`) are bridged ([delta and results](Legacy-1.7.2.md)) |
 
 ## Release 0.5.0
 
@@ -37,16 +37,21 @@ Released on 2026-11-17 (milestone: Minecraft 1.2.5 on by default). The condition
 | 1.19.2 | measured 2026-11-16 ([estimate](Legacy-1.19.2-Estimate.md)): tables only 1.5 to 2 days; link parity with 1.20.1 6 to 8 days with five agents; Alpha 10 to 14 days |
 | 1.18.2, 1.16.5 | Measured 2026-11-24 ([1.18.2](Legacy-1.18.2-Estimate.md), [1.16.5](Legacy-1.16.5-Estimate.md)): 1.18.2 about 14 to 18 agent-days (4 to 5 days wall-clock) after 1.19.2; 1.16.5 about 35 to 50 agent-days (10 to 14 days wall-clock) after 1.18.2, 71 to 96 from nothing |
 | 1.2.5 | 2 to 3 days (a different layer; the original estimate, started 2026-11-16, see [Legacy 1.2.5](Legacy-1.2.5.md) for what is done) |
-| 1.13.2 | measured 2026-12-21 ([estimate](Legacy-1.13.2-Estimate.md)): cheap only as one generated-table stage in front of 1.14.4 (12 to 17 agent-days, about 15 to 25 percent of the 1.14.4 stage); about 110 real Forge jars on Modrinth, 1,492 Forge projects on CurseForge (1.13 family); no Mojang mappings exist for 1.13.2; not started |
+| 1.13.2 | alpha, started 2026-12-22 ([status](Legacy-1.13.2.md), [estimate](Legacy-1.13.2-Estimate.md)): one stage in front of 1.14.4, names joined through 1.14.4 (no Mojang mappings exist); of 110 real Forge jars on Modrinth at most 18 have no working build for another version; limited later client observations, not a verified mod set |
 | Fabric 1.20.1 via Sinytra Connector | 3 to 5 days after Forge 1.20.1 works, if the corpus justifies it |
 
 Always in parallel: keep the layer able to follow newer NeoForge/Minecraft host versions (1.21.4 and later). That is not a legacy version but it decides
 whether any of the above keeps working.
 
-## Not planned
+## Experiments outside the numbered order
+
+- **1.0 / 1.1:** standalone ModLoader alpha; small samples ran on a test server, not in a client ([results](Legacy-1.1.md)).
+- **1.3.2:** limited ModLoader / Forge 4 alpha, including headless samples and no documented client playthrough ([results](Legacy-1.3.2.md)).
+
+## Outside the original scope
 
 - **1.8 to 1.11.2:** were out of scope (decision of 2026-10-25); **pulled forward by the maintainer on 2026-12-13**, in the order 1.11.2 -> 1.10.2 -> 1.9.4 -> 1.8.9, one at a time, each as a forward layer over the 1.12.2 shim ([1.11.2 estimate](Legacy-1.11.2-Estimate.md), [1.11.2 status](Legacy-1.11.2.md), 1.8.9 started 2026-12-21: [1.8.9 estimate](Legacy-1.8.9-Estimate.md), [1.8.9 status](Legacy-1.8.9.md); [1.10.2 status](Legacy-1.10.2.md), [1.9.4 status](Legacy-1.9.4.md), started 2026-12-21).
-- **Beta, Alpha, 1.0 to 1.1 (ModLoader/jar-mod era):** most mods patch `minecraft.jar` itself (replaced vanilla classes), which cannot be translated as a standalone jar.
+- **Patched-game jars (including the Beta, Alpha and early release eras):** many mods patch `minecraft.jar` itself (replaced vanilla classes), which cannot be translated as a standalone jar.
   Exception, started on request (2026-11-06): **Beta 1.7.3** ModLoader / Forge 1.0 mods, whose standalone mods (IndustrialCraft 2,
   RedPower, NetherCraft, Portal Gun, Minefactory Renewed) translate: [Legacy b1.7.3](Legacy-b1.7.3.md). Its `ModLoader`/`BaseMod` emulation
   is the groundwork 1.2.5 needs.

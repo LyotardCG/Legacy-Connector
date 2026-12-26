@@ -88,6 +88,22 @@ class ScopedRetarget1201Test {
         assertEquals(List.of("containerChanged"), value(other, "method"));
     }
 
+    /** A bed in a mod's own dimension: the hook names the method by its bare name and has no refmap. */
+    @Test
+    void aRedirectOfTheNaturalDimensionTestFollowsItWithoutARefmap() {
+        String natural = "Lnet/minecraft/world/level/dimension/DimensionType;natural()Z";
+        AnnotationNode at = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/At;");
+        at.values = new ArrayList<>(List.of("value", "INVOKE", "target", natural));
+        AnnotationNode a = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/Redirect;");
+        a.values = new ArrayList<>(List.of("method", new ArrayList<>(List.of("startSleepInBed")), "at", at));
+        MethodNode handler = new MethodNode(2, "canSleep", "(Lnet/minecraft/world/level/dimension/DimensionType;)Z", null, null);
+        assertTrue(InjectionRepair.scopedRetarget(handler, List.of(a), List.of("net/minecraft/server/level/ServerPlayer"), java.util.Map.of(), "test", new InjectionRepair.Counts()));
+        // by the lambda's shape, not by its number, which is the compiler's (LambdaRows1201Test runs it through Mixin's matcher)
+        assertEquals(List.of("name=/^lambda\\$startSleepInBed\\$\\d+$/ desc=/^\\(Lnet\\/minecraft\\/core\\/BlockPos;\\)Lcom\\/mojang\\/datafixers\\/util\\/Either;$/"),
+                value(a, "method"));
+        assertEquals(natural, value(at, "target"));
+    }
+
     private static final String STACK = "net/minecraft/world/item/ItemStack";
     private static final String TOOLTIP = "getTooltipLines(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/TooltipFlag;)Ljava/util/List;";
     private static final String NAMES_AT = "L" + STACK + ";appendEnchantmentNames(Ljava/util/List;Lnet/minecraft/nbt/ListTag;)V";
@@ -112,9 +128,13 @@ class ScopedRetarget1201Test {
         AnnotationNode byType = modifyArg(TOOLTIP, NAMES_AT, null);
         assertTrue(InjectionRepair.scopedRetarget(tagHandler, List.of(byType), List.of(STACK), "test", new InjectionRepair.Counts()));
         assertEquals(List.of(NAMES), value(byType, "method"));
-        // without the refmap's descriptor nothing is proven
+        // without the refmap's descriptor the one row of that name and that call says which method it was (names written into the class, remap=false)
         AnnotationNode bare = modifyArg("getTooltipLines", NAMES_AT, 0);
-        assertFalse(InjectionRepair.scopedRetarget(linesHandler, List.of(bare), List.of(STACK), "test", new InjectionRepair.Counts()));
+        assertTrue(InjectionRepair.scopedRetarget(linesHandler, List.of(bare), List.of(STACK), "test", new InjectionRepair.Counts()));
+        assertEquals(List.of(NAMES), value(bare, "method"));
+        // ... and a call no row names proves nothing
+        AnnotationNode other = modifyArg("getTooltipLines", "Ljava/util/List;add(Ljava/lang/Object;)Z", 0);
+        assertFalse(InjectionRepair.scopedRetarget(linesHandler, List.of(other), List.of(STACK), "test", new InjectionRepair.Counts()));
     }
 
     private static final String SERVER = "net/minecraft/server/network/ServerGamePacketListenerImpl";
@@ -158,14 +178,76 @@ class ScopedRetarget1201Test {
         assertEquals(0, value((AnnotationNode) value(a, "at"), "ordinal"));
     }
 
+    private static final String PLAYER = "net/minecraft/world/entity/player/Player";
+
+    private static AnnotationNode afterPostHurtEffects() {
+        AnnotationNode a = inject("attack(Lnet/minecraft/world/entity/Entity;)V", "Lnet/minecraft/world/item/enchantment/EnchantmentHelper;"
+                + "doPostHurtEffects(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/Entity;)V");
+        ((AnnotationNode) value(a, "at")).values.addAll(List.of("shift", new String[] {"Lorg/spongepowered/asm/mixin/injection/At$Shift;", "AFTER"}));
+        return a;
+    }
+
+    @Test
+    void aHookAtTheHitEffectsOfAnAttackMovesIntoTheLayersMethodUnlessItReadsTheAttacksLocals() {
+        String cb = "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;";
+        AnnotationNode a = afterPostHurtEffects();
+        MethodNode plain = new MethodNode(1, "attack", "(Lnet/minecraft/world/entity/Entity;" + cb + ")V", null, null);
+        assertTrue(InjectionRepair.scopedRetarget(plain, List.of(a), List.of(PLAYER), "test", new InjectionRepair.Counts()));
+        assertEquals(List.of("lc$postHurtEffects(Lnet/minecraft/world/entity/Entity;)V"), value(a, "method"));
+        AnnotationNode at = (AnnotationNode) value(a, "at");
+        assertEquals("Lorg/kylebeep/legacyconnector/v1_20_1/migrate/ApiCompat;doPostHurtEffects(Lnet/minecraft/world/entity/LivingEntity;"
+                + "Lnet/minecraft/world/entity/Entity;)V", value(at, "target"));
+        assertArrayEquals(new String[] {"Lorg/spongepowered/asm/mixin/injection/At$Shift;", "AFTER"}, (String[]) value(at, "shift"));
+
+        AnnotationNode captured = afterPostHurtEffects();
+        captured.values.addAll(List.of("locals", new String[] {"Lorg/spongepowered/asm/mixin/injection/callback/LocalCapture;", "CAPTURE_FAILHARD"}));
+        MethodNode withLocal = new MethodNode(1, "attack", "(Lnet/minecraft/world/entity/Entity;" + cb + "F)V", null, null);
+        assertFalse(InjectionRepair.scopedRetarget(withLocal, List.of(captured), List.of(PLAYER), "test", new InjectionRepair.Counts()));
+
+        AnnotationNode sugared = afterPostHurtEffects();
+        MethodNode sugar = new MethodNode(1, "attack", "(Lnet/minecraft/world/entity/Entity;" + cb + "F)V", null, null);
+        sugar.visitParameterAnnotation(2, "Lcom/llamalad7/mixinextras/sugar/Local;", false).visitEnd();
+        assertFalse(InjectionRepair.scopedRetarget(sugar, List.of(sugared), List.of(PLAYER), "test", new InjectionRepair.Counts()));
+    }
+
+    @Test
+    void theSpawnSearchOfANewPlayerIsWrappedInTheLayersMethod() {
+        // Moonlight's shape: @WrapWithCondition of fudgeSpawnLocation in <init> (the refmap gives the 1.20.1 descriptor)
+        String owner = "net/minecraft/server/level/ServerPlayer", call = "L" + owner + ";fudgeSpawnLocation(Lnet/minecraft/server/level/ServerLevel;)V";
+        AnnotationNode a = inject("<init>", call);
+        a.desc = CallShape1201.WRAP_WITH_CONDITION.iterator().next();
+        String old = "(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/server/level/ServerLevel;Lcom/mojang/authlib/GameProfile;)V";
+        assertTrue(InjectionRepair.scopedCall(a, List.of(owner), old, "test", new InjectionRepair.Counts()));
+        assertEquals(List.of("lc$constructSpawn(Lnet/minecraft/server/level/ServerLevel;)V"), value(a, "method"));
+        assertEquals(call, value((AnnotationNode) value(a, "at"), "target"));
+    }
+
     @Test
     void markersAroundTheAttributeBlockGoBeforeAndAfterTheOneCallThatWritesIt() {
-        // a tooltip mod marks where the attribute lines begin (the 4th shouldShowInTooltip call, MODIFIERS) and end (the 2nd hasTag call); 1.21.1
-        // writes them in AttributeUtil.addAttributeTooltips
+        // a tooltip mod marks where the attribute lines begin (the shouldShowInTooltip call for MODIFIERS: the 4th up to 1.19.2, the 5th in 1.20.1) and
+        // end (the 2nd hasTag call); 1.21.1 writes them in AttributeUtil.addAttributeTooltips
         String attrs = "Lnet/neoforged/neoforge/common/util/AttributeUtil;addAttributeTooltips(Lnet/minecraft/world/item/ItemStack;Ljava/util/function/Consumer;"
                 + "Lnet/neoforged/neoforge/common/util/AttributeTooltipContext;)V";
         AnnotationNode before = inject(TOOLTIP, STACK + ".shouldShowInTooltip(ILnet/minecraft/world/item/ItemStack$TooltipPart;)Z");
-        ((AnnotationNode) value(before, "at")).values.addAll(List.of("ordinal", 3));
+        ((AnnotationNode) value(before, "at")).values.addAll(List.of("ordinal", 4));
+        InjectionRepair.Counts older = new InjectionRepair.Counts();
+        older.source = "1.19.2";
+        // 1.19.2's 5th call asks for UNBREAKABLE, after the attributes; 1.20.1's 4th for DYE, before them
+        assertFalse(InjectionRepair.scopedInject(before, List.of(STACK), null, "test", older));
+        // a Fabric jar of 1.20.1 counts as 1.20.1
+        InjectionRepair.Counts fabric = new InjectionRepair.Counts();
+        fabric.source = "fabric-1.20.1";
+        AnnotationNode dye = inject(TOOLTIP, STACK + ".shouldShowInTooltip(ILnet/minecraft/world/item/ItemStack$TooltipPart;)Z");
+        ((AnnotationNode) value(dye, "at")).values.addAll(List.of("ordinal", 3));
+        assertFalse(InjectionRepair.scopedInject(dye, List.of(STACK), null, "test", fabric));
+        AnnotationNode modifiers = inject(TOOLTIP, STACK + ".shouldShowInTooltip(ILnet/minecraft/world/item/ItemStack$TooltipPart;)Z");
+        ((AnnotationNode) value(modifiers, "at")).values.addAll(List.of("ordinal", 4));
+        assertTrue(InjectionRepair.scopedInject(modifiers, List.of(STACK), null, "test", fabric));
+        AnnotationNode fourth = inject(TOOLTIP, STACK + ".shouldShowInTooltip(ILnet/minecraft/world/item/ItemStack$TooltipPart;)Z");
+        ((AnnotationNode) value(fourth, "at")).values.addAll(List.of("ordinal", 3));
+        assertFalse(InjectionRepair.scopedInject(fourth, List.of(STACK), null, "test", new InjectionRepair.Counts()));
+        assertTrue(InjectionRepair.scopedInject(fourth, List.of(STACK), null, "test", older));
+        assertEquals(attrs, value((AnnotationNode) value(fourth, "at"), "target"));
         assertTrue(InjectionRepair.scopedInject(before, List.of(STACK), null, "test", new InjectionRepair.Counts()));
         AnnotationNode at = (AnnotationNode) value(before, "at");
         assertEquals(attrs, value(at, "target"));
@@ -294,5 +376,41 @@ class ScopedRetarget1201Test {
         assertEquals("Lnet/minecraft/server/level/ChunkMap;isChunkOnTrackedBorder(Lnet/minecraft/server/level/ServerPlayer;II)Z",
                 value((AnnotationNode) points.get(0), "target"));
         assertEquals("Lnet/minecraft/server/level/ChunkMap;isChunkTracked(Lnet/minecraft/server/level/ServerPlayer;II)Z", value((AnnotationNode) points.get(1), "target"));
+    }
+
+    @Test
+    void aHandlerOfItsCallbackAloneFollowsOnlyARowThatSaysSo() {
+        String ci = "(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V";
+        MethodNode handler = new MethodNode(2, "hook", ci, null, null);
+        org.objectweb.asm.tree.ClassNode mixin = new org.objectweb.asm.tree.ClassNode();
+        mixin.name = "example/LeashMixin";
+        AnnotationNode leash = inject("tickLeash()V",
+                "Lnet/minecraft/world/entity/ai/goal/GoalSelector;enableControlFlag(Lnet/minecraft/world/entity/ai/goal/Goal$Flag;)V");
+        assertTrue(InjectionRepair.scopedInject(leash, mixin, handler, List.of("net/minecraft/world/entity/PathfinderMob"), null, "test", new InjectionRepair.Counts(), false));
+        assertEquals(List.of("closeRangeLeashBehaviour(Lnet/minecraft/world/entity/Entity;)V"), value(leash, "method"));
+        // the loom's row is for the value read there: containerChanged runs once per change, renderBg every frame
+        AnnotationNode loom = inject("containerChanged()V", "Lnet/minecraft/world/item/ItemStack;getItem()Lnet/minecraft/world/item/Item;");
+        assertFalse(InjectionRepair.scopedInject(loom, mixin, handler, List.of("net/minecraft/client/gui/screens/inventory/LoomScreen"), null, "test",
+                new InjectionRepair.Counts(), false));
+        assertEquals(List.of("containerChanged()V"), value(loom, "method"));
+    }
+
+    /** 1.21.1 looks for the block under the crosshair in pick(entity, blockRange, entityRange, partialTick); mods wrap the look and the distances in pick(partialTick). */
+    @Test
+    void theLookForTheCrosshairsBlockMovesWithItsCalls() {
+        String renderer = "net/minecraft/client/renderer/GameRenderer", moved = "pick(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;";
+        String operation = "Lcom/llamalad7/mixinextras/injector/wrapoperation/Operation;", vec = "Lnet/minecraft/world/phys/Vec3;", hit = "Lnet/minecraft/world/phys/HitResult;";
+        for (String[] c : new String[][] {{"Lnet/minecraft/world/entity/Entity;pick(DFZ)" + hit, "(Lnet/minecraft/world/entity/Entity;DFZ" + operation + ")" + hit},
+                {vec + "distanceToSqr(" + vec + ")D", "(" + vec + vec + operation + ")D"}}) {
+            for (String selector : List.of("pick", "pick(F)V")) {
+                AnnotationNode at = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/At;");
+                at.values = new ArrayList<>(List.of("value", "INVOKE", "target", c[0]));
+                AnnotationNode a = new AnnotationNode("Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;");
+                a.values = new ArrayList<>(List.of("method", new ArrayList<>(List.of(selector)), "at", at));
+                assertTrue(InjectionRepair.scopedRetarget(new MethodNode(1, "wrap", c[1], null, null), List.of(a), List.of(renderer), "test", new InjectionRepair.Counts()), selector);
+                assertEquals(List.of(moved), value(a, "method"));
+                assertEquals(c[0], value(at, "target"));
+            }
+        }
     }
 }

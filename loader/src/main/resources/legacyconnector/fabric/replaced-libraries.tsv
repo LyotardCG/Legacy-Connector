@@ -1,0 +1,5 @@
+# Libraries whose copy for Minecraft 1.20.1 cannot be used on 1.21.1: a mod that needs one runs on the version for 1.21.1, which the player installs.
+# kind, mod id (regular expression, whole id), what to install
+# nested: a copy inside a mod's jar is always left out        needed: only asked for when no copy at all is there (one build serves every version)
+nested	cardinal-components-[a-z]+	Cardinal Components API
+needed	fabric-language-kotlin	Fabric Language Kotlin

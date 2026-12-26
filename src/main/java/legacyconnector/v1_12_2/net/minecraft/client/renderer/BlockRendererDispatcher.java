@@ -123,6 +123,19 @@ public class BlockRendererDispatcher {
             }
             return;
         }
+        if (state != null && state.getRenderType() == legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.MODEL) {
+            // a state the metadata does not hold (IC2's ITNT and Nuke are ic2:te states by type, all meta 0) has no modern state of its own:
+            // the modern renderer would draw meta 0's model, so draw the state's own model the 1.12 way
+            IBakedModel own = org.kylebeep.legacyconnector.v1_12_2.client.Models1122.stateModel(state);
+            if (own != null) {
+                try {
+                    blockModelRenderer.renderModelBrightness(own, state, brightness, true);
+                } catch (RuntimeException e) {
+                    org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a block", e);
+                }
+                return;
+            }
+        }
         var pose = RenderContext.pose();
         if (pose == null || state == null) return;
         // vanilla turned the model a quarter about y WITHOUT undoing it (callers offset for it, and a renderer that draws the block twice, as
@@ -131,7 +144,7 @@ public class BlockRendererDispatcher {
         pose.pushPose();
         try {
             var modern = StatesBridge1122.toModern(state);
-            net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(modern, pose, RenderContext.buffers(), RenderContext.vertexLight(),
+            net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(modern, pose, RenderContext.legacyLitBuffers(), RenderContext.vertexLight(),
                     RenderContext.overlay());
         } catch (RuntimeException e) {
             org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a block", e);

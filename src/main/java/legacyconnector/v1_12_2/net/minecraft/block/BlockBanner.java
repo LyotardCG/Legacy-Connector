@@ -30,7 +30,6 @@ public abstract class BlockBanner extends BlockContainer {
 
     protected BlockBanner() {
         super(Material.WOOD);
-        setHardness(1.0F);
     }
 
     @Override

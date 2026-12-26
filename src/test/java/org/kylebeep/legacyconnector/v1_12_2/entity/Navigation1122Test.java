@@ -1,0 +1,177 @@
+package org.kylebeep.legacyconnector.v1_12_2.entity;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving;
+import legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateFlying;
+import legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateSwimmer;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.util.profiling.InactiveProfiler;
+import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeMap;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.PathNavigationRegion;
+import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.NodeEvaluator;
+import net.minecraft.world.level.pathfinder.PathFinder;
+import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.level.pathfinder.PathfindingContext;
+import net.minecraft.world.level.pathfinder.Target;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.loading.FMLLoader;
+import net.neoforged.fml.loading.LoadingModList;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/** Hosted mobs look for a path through as many places as their own game's search did. */
+class Navigation1122Test {
+    private static sun.misc.Unsafe unsafe;
+
+    @BeforeAll
+    static void bootstrap() throws ReflectiveOperationException {
+        var dist = FMLLoader.class.getDeclaredField("dist");
+        dist.setAccessible(true);
+        dist.set(null, Dist.CLIENT);
+        LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        var field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        field.setAccessible(true);
+        unsafe = (sun.misc.Unsafe) field.get(null);
+    }
+
+    /** An endless corridor: every place has one more behind it, and the target is never reached. */
+    private static final class Corridor extends NodeEvaluator {
+        int visited;
+
+        @Override
+        public void prepare(PathNavigationRegion region, Mob mob) {
+        }
+
+        @Override
+        public void done() {
+        }
+
+        @Override
+        public Node getStart() {
+            return new Node(0, 0, 0);
+        }
+
+        @Override
+        public Target getTarget(double x, double y, double z) {
+            return new Target(new Node((int) x, (int) y, (int) z));
+        }
+
+        @Override
+        public int getNeighbors(Node[] neighbors, Node node) {
+            visited++;
+            neighbors[0] = new Node(node.x + 1, 0, 0);
+            return 1;
+        }
+
+        @Override
+        public PathType getPathTypeOfMob(PathfindingContext context, int x, int y, int z, Mob mob) {
+            return PathType.WALKABLE;
+        }
+
+        @Override
+        public PathType getPathType(PathfindingContext context, int x, int y, int z) {
+            return PathType.WALKABLE;
+        }
+    }
+
+    private static class Region extends PathNavigationRegion {
+        Region(Level level) {
+            super(level, BlockPos.ZERO, BlockPos.ZERO);
+        }
+
+        @Override
+        public ProfilerFiller getProfiler() {
+            return InactiveProfiler.INSTANCE;
+        }
+    }
+
+    private static int visited(java.util.function.Function<NodeEvaluator, PathFinder> search) throws ReflectiveOperationException {
+        var corridor = new Corridor();
+        search.apply(corridor).findPath((Region) unsafe.allocateInstance(Region.class), null, Set.of(new BlockPos(5000, 0, 0)), 4000, 0, 1);
+        return corridor.visited;
+    }
+
+    private static PathFinder search(NodeEvaluator evaluator, int offered, String version) {
+        return new Navigation1122.Search(evaluator, offered) {
+            @Override
+            String sourceVersion(Mob mob) {
+                return version;
+            }
+        };
+    }
+
+    @Test
+    void aSearchEndsAfterTwoHundredPlacesWhateverTheMobsRange() throws ReflectiveOperationException {
+        int limit = visited(e -> new PathFinder(e, 200));
+        for (var version : List.of("", "1.9.4", "1.10.2", "1.11.2")) {
+            for (int offered : new int[] {0, 96, 448}) assertEquals(limit, visited(e -> search(e, offered, version)), version + " offered " + offered);
+        }
+    }
+
+    @Test
+    void aMobOf189KeepsWhatTheGameAllows() throws ReflectiveOperationException {
+        for (var version : List.of("1.8", "1.8.9")) {
+            for (int offered : new int[] {96, 256, 448, 640}) {
+                assertEquals(visited(e -> new PathFinder(e, offered)), visited(e -> search(e, offered, version)), version + " offered " + offered);
+            }
+        }
+    }
+
+    public static class Walker extends EntityLiving {
+        public Walker() {
+            super((legacyconnector.v1_12_2.net.minecraft.world.World) null);
+        }
+    }
+
+    private static void set(Class<?> owner, String field, Object target, Object value) throws ReflectiveOperationException {
+        var f = owner.getDeclaredField(field);
+        f.setAccessible(true);
+        f.set(target, value);
+    }
+
+    private static MobHost1122 host() throws ReflectiveOperationException {
+        var host = (MobHost1122) unsafe.allocateInstance(MobHost1122.class);
+        set(LivingEntity.class, "attributes", host, new AttributeMap(net.minecraft.world.entity.ai.attributes.AttributeSupplier.builder().add(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE, 28).build()));
+        return host;
+    }
+
+    private static PathFinder search(PathNavigation navigation) throws ReflectiveOperationException {
+        var f = PathNavigation.class.getDeclaredField("pathFinder");
+        f.setAccessible(true);
+        return (PathFinder) f.get(navigation);
+    }
+
+    @Test
+    void everyNavigationOfAHostedMobSearchesThatWay() throws ReflectiveOperationException {
+        var ground = host().createNavigation(null);
+        assertInstanceOf(Navigation1122.Ground.class, ground);
+        assertInstanceOf(Navigation1122.Search.class, search(ground));
+
+        var sync = MobHost1122.class.getDeclaredMethod("syncNavigation");
+        sync.setAccessible(true);
+        for (var kind : Map.of(PathNavigateFlying.class, Navigation1122.Flying.class, PathNavigateSwimmer.class, Navigation1122.Water.class).entrySet()) {
+            var host = host();
+            var legacy = unsafe.allocateInstance(Walker.class);
+            set(EntityLiving.class, "navigator", legacy, unsafe.allocateInstance(kind.getKey()));
+            set(MobHost1122.class, "legacy", host, legacy);
+            sync.invoke(host);
+            assertInstanceOf(kind.getValue(), host.getNavigation());
+            assertInstanceOf(Navigation1122.Search.class, search(host.getNavigation()));
+        }
+    }
+}

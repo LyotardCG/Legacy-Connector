@@ -28,7 +28,7 @@ import org.kylebeep.legacyconnector.core.glsl.FixedFunctionPrograms;
 public final class AlphaTest1165 {
     private AlphaTest1165() {}
 
-    static final int GL_GREATER = 516, GL_ALWAYS = 519;
+    static final int GL_GREATER = 516, GL_GEQUAL = 518, GL_ALWAYS = 519;
 
     /** The states around the renderers being drawn ({@link #enterRenderer}): on, function, reference bits. */
     private static final long[] SAVED = new long[64];
@@ -36,15 +36,19 @@ public final class AlphaTest1165 {
     private static boolean on = true;
     private static int func = GL_GREATER;
     private static float ref = 0.1F;
+    /** The mod itself switched the test on for what it draws now (not the state the game's own code leaves). */
+    private static boolean asked;
 
     // ------------------------------------------------------------------ the mod's calls
 
     public static void enable() {
         on = true;
+        asked = true;
     }
 
     public static void disable() {
         on = false;
+        asked = false;
     }
 
     public static void alphaFunc(int glFunc, float reference) {
@@ -59,6 +63,7 @@ public final class AlphaTest1165 {
     /** Raw {@code glEnable/glDisable(GL_ALPHA_TEST)}. */
     static void cap(boolean enabled) {
         on = enabled;
+        asked = enabled;
     }
 
     // ------------------------------------------------------------------ the game's state at the layer's entry points
@@ -70,6 +75,7 @@ public final class AlphaTest1165 {
 
     static void reset() {
         depth = 0;
+        asked = false;
         on = true;
         func = GL_GREATER;
         ref = 0.1F;
@@ -79,6 +85,7 @@ public final class AlphaTest1165 {
     public static void enterRenderer() {
         if (depth < SAVED.length) SAVED[depth] = (on ? 1L << 63 : 0L) | (long) (func & 0x7FFF) << 32 | Float.floatToRawIntBits(ref) & 0xFFFFFFFFL;
         depth++;
+        asked = false;
         on = false;
         func = GL_GREATER;
         ref = 0.1F;
@@ -88,6 +95,7 @@ public final class AlphaTest1165 {
     public static void leaveRenderer() {
         if (depth == 0) return;
         depth--;
+        asked = false;
         if (depth >= SAVED.length) return;
         long v = SAVED[depth];
         on = v < 0;
@@ -104,6 +112,16 @@ public final class AlphaTest1165 {
 
     public static float ref() {
         return Math.max(0.0F, Math.min(1.0F, ref));
+    }
+
+    /**
+     * The reference a draw with the mod's own program is tested against ("greater than"), negative for no test. GL tested after any fragment shader;
+     * here only when the mod switched the test on itself around the draw: whether 1.16's game code had left it on is not known for certain, and a
+     * full-screen pass that writes alpha 0 must not vanish. Functions other than GREATER and GEQUAL are not tested.
+     */
+    static float ownProgramRef() {
+        if (!on || !asked) return -1.0F;
+        return func == GL_GREATER ? ref() : func == GL_GEQUAL ? Math.max(0.0F, ref() - 1.0F / 512.0F) : -1.0F;
     }
 
     /**

@@ -33,6 +33,9 @@ public final class RawChannels {
     /** A channel payload that can give back the bytes a 1.20.1 packet of it carried ({@code packet.getData()}). */
     public interface WireBytes {
         byte[] wireBytes();
+
+        /** The channel's name as the mod gave it (the payload type's id may differ: {@link ChannelIds}). */
+        ResourceLocation channel();
     }
 
     private static final Map<ResourceLocation, Factory> FACTORIES = new ConcurrentHashMap<>();
@@ -58,9 +61,12 @@ public final class RawChannels {
         return fromWire(name, bytes);
     }
 
-    /** The payload of a known channel built from a packet's whole bytes, or null when no channel of that name exists on this side. */
+    /**
+     * The payload of a known channel built from a packet's whole bytes, or null when no channel of that name exists on this side or NeoForge refused it
+     * (the caller's raw envelope can still be sent).
+     */
     public static CustomPacketPayload fromWire(ResourceLocation name, byte[] wire) {
-        WireFactory f = name == null ? null : WIRE.get(name);
+        WireFactory f = name == null || ChannelIds.refused(name) ? null : WIRE.get(name);
         return f == null ? null : f.payload(wire);
     }
 
@@ -72,7 +78,12 @@ public final class RawChannels {
     /** {@code NetworkDirection.buildPacket}: the packet of a channel this layer knows; a channel nobody registered gets a packet that is {@code null} (it cannot be encoded). */
     public static ICustomPacket<Packet<?>> build(NetworkDirection direction, FriendlyByteBuf data, int index, ResourceLocation channel) {
         Factory f = FACTORIES.get(channel);
-        Packet<?> packet = f == null ? null : wrap(direction, f.payload(data, index));
+        CustomPacketPayload payload = f == null ? null : f.payload(data, index);
+        // a refused channel's payload type cannot be sent: the raw envelope can, and the other side drops it with a line
+        if (payload instanceof WireBytes wire && ChannelIds.refused(channel)) {
+            payload = new org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyRawPayload(channel, wire.wireBytes());
+        }
+        Packet<?> packet = payload == null ? null : wrap(direction, payload);
         return new RawPacket(packet, data, index, channel);
     }
 

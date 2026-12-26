@@ -241,14 +241,35 @@ public final class ContentB173 {
         return false;
     }
 
+    /** The registered hooks of the moment. The mods are called without this class's lock: their turn may have to wait for a worker that needs it. */
+    private static synchronized List<Map.Entry<BaseMod,boolean[]>> tickHooks(){return new ArrayList<>(TICK_HOOKS.entrySet());}
+    private static synchronized long tickRevision(BaseMod mod,int index){long[] revisions=TICK_REVISIONS.get(mod);return revisions==null?0:revisions[index];}
+    private static final Map<BaseMod,int[]> MISSED=Collections.synchronizedMap(new IdentityHashMap<>());
+
+    /**
+     * Calls a mod's hook unless the mod is generating a chunk on a worker (Beta did both on one thread, never at once). A world tick such a hook misses
+     * is counted in {@code missed} and made up for by the next call. False: the callback answered so.
+     */
+    static boolean inTurn(Class<?> owner,int[] missed,int index,boolean clock,boolean advanced,java.util.function.BooleanSupplier callback){
+        int due=clock?missed[index]+(advanced?1:0):1;if(due==0)return true;
+        boolean[] keep={true};
+        if(org.kylebeep.legacyconnector.core.LegacyTickTurns.runNow(owner,()->{
+            missed[index]=0;
+            for(int i=0;i<due&&keep[0];i++)keep[0]=callback.getAsBoolean();
+        }))return keep[0];
+        if(clock)missed[index]=due;
+        return true;
+    }
+
     /** ModLoader hooks returning false unregister themselves. The clock flag limits them to world ticks. */
-    public static synchronized void clientHooks(legacyconnector.vb1_7_3.net.minecraft.client.Minecraft minecraft,
+    public static void clientHooks(legacyconnector.vb1_7_3.net.minecraft.client.Minecraft minecraft,
             boolean gui,boolean clockAdvanced){
         int index=gui?1:0;
-        for(var entry:new ArrayList<>(TICK_HOOKS.entrySet())){
-            boolean[] flags=entry.getValue();if(!flags[index]||flags[index+2]&&!clockAdvanced)continue;
+        for(var entry:tickHooks()){
+            boolean[] flags=entry.getValue();if(!flags[index])continue;
             try{
-                boolean retain=gui?entry.getKey().OnTickInGUI(minecraft,minecraft.currentScreen):entry.getKey().OnTickInGame(minecraft);
+                boolean retain=inTurn(entry.getKey().getClass(),MISSED.computeIfAbsent(entry.getKey(),key->new int[2]),index,flags[index+2],clockAdvanced,
+                        ()->gui?entry.getKey().OnTickInGUI(minecraft,minecraft.currentScreen):entry.getKey().OnTickInGame(minecraft));
                 if(!retain)flags[index]=false;
             }catch(RuntimeException|LinkageError error){
                 flags[index]=false;
@@ -259,31 +280,55 @@ public final class ContentB173 {
 
     /** Dedicated hook retention belongs to its actor; returning false or failing cannot unregister another player. */
     public static final class ActorHooks {
-        private static final class State {final long[] revision={Long.MIN_VALUE,Long.MIN_VALUE};final boolean[] stopped=new boolean[2];}
+        private static final class State {final int[] missed=new int[2];final long[] revision={Long.MIN_VALUE,Long.MIN_VALUE};final boolean[] stopped=new boolean[2];}
         private final Map<BaseMod,State> states=new IdentityHashMap<>();
         void invoke(BaseMod mod,boolean gui,long revision,boolean enabled,boolean clock,boolean advanced,java.util.function.BooleanSupplier callback){
             int index=gui?1:0;var state=states.computeIfAbsent(mod,key->new State());
-            if(state.revision[index]!=revision){state.revision[index]=revision;state.stopped[index]=false;}
-            if(!enabled||state.stopped[index]||clock&&!advanced)return;
-            try{if(!callback.getAsBoolean())state.stopped[index]=true;}
+            if(state.revision[index]!=revision){state.revision[index]=revision;state.stopped[index]=false;state.missed[index]=0;}
+            if(!enabled||state.stopped[index])return;
+            try{if(!inTurn(mod.getClass(),state.missed,index,clock,advanced,callback))state.stopped[index]=true;}
             catch(RuntimeException|LinkageError error){state.stopped[index]=true;org.slf4j.LoggerFactory.getLogger("LegacyConnector/b1.7.3").warn("Beta actor hook failed for {}",mod.getClass().getName(),error);}
         }
     }
-    public static synchronized void serverHooks(legacyconnector.vb1_7_3.net.minecraft.client.Minecraft minecraft,
+    public static void serverHooks(legacyconnector.vb1_7_3.net.minecraft.client.Minecraft minecraft,
             boolean gui,boolean clockAdvanced,ActorHooks actor){
         int index=gui?1:0;
-        for(var entry:new ArrayList<>(TICK_HOOKS.entrySet())){
-            var mod=entry.getKey();boolean[] flags=entry.getValue().clone();long[] revisions=TICK_REVISIONS.get(mod);
-            actor.invoke(mod,gui,revisions==null?0:revisions[index],flags[index],flags[index+2],clockAdvanced,
+        for(var entry:tickHooks()){
+            var mod=entry.getKey();boolean[] flags=entry.getValue().clone();
+            actor.invoke(mod,gui,tickRevision(mod,index),flags[index],flags[index+2],clockAdvanced,
                     ()->gui?mod.OnTickInGUI(minecraft,minecraft.currentScreen):mod.OnTickInGame(minecraft));
         }
     }
 
-    /** ModLoader asked every mod for the burn time of a fuel id; the hook is per mod ({@code BaseMod.AddFuel}), asked by the bridge. */
+    private static final java.util.Set<Class<?>> FAILED_TICKS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** ModLoader's {@code OnTick} of a server: the hooks its mods' server builds set, those with the clock flag only when the time moved. */
+    static void serverTick(legacyconnector.vb1_7_3.net.minecraft.server.MinecraftServer server, boolean clockAdvanced) {
+        List<BaseMod> due = new ArrayList<>();
+        synchronized (ContentB173.class) {
+            for (var entry : TICK_HOOKS.entrySet()) if (entry.getValue()[0] && (!entry.getValue()[2] || clockAdvanced)) due.add(entry.getKey());
+        }
+        for (BaseMod mod : due) {
+            try { mod.OnTickInGame(server); }
+            catch (RuntimeException | LinkageError error) {
+                if (FAILED_TICKS.add(mod.getClass())) org.slf4j.LoggerFactory.getLogger("LegacyConnector/b1.7.3").warn(
+                        "Beta server tick hook failed for {} (logged once)", mod.getClass().getName(), error);
+            }
+        }
+    }
+
+    private static final java.util.Set<Class<?>> FAILED_FUELS = new java.util.HashSet<>();
+
+    /** ModLoader asked every mod for the burn time of a fuel id; the hook is per mod ({@code BaseMod.AddFuel}), asked for the game's furnaces by {@link ItemEventsB173}. */
     public static synchronized int fuel(int id) {
         for (BaseMod mod : MODS) {
-            int t = mod.AddFuel(id);
-            if (t != 0) return t;
+            try {
+                int t = mod.AddFuel(id);
+                if (t != 0) return t;
+            } catch (RuntimeException | LinkageError error) {
+                if (FAILED_FUELS.add(mod.getClass())) org.slf4j.LoggerFactory.getLogger("LegacyConnector/b1.7.3").warn(
+                        "Beta fuel callback failed for {} (logged once)", mod.getClass().getName(), error);
+            }
         }
         return 0;
     }

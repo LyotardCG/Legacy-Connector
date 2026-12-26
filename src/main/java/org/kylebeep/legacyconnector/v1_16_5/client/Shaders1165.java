@@ -59,6 +59,12 @@ public final class Shaders1165 {
         return stage;
     }
 
+    /** {@code Program.compileShader(type, name, stream)} of 1.15, without the source name 1.16 added; an unreadable stream was an {@code IOException}. */
+    public static Program compileShader(Program.Type type, String name, InputStream stream) throws IOException {
+        if (stream == null) throw new IOException("Could not load program " + type.getName());
+        return compileShader(type, name, stream, name);
+    }
+
     /** {@code ShaderLinkHelper.createProgram()}: a virtual program. */
     public static int createProgram() {
         int id = LegacyPrograms.createProgram();

@@ -23,7 +23,7 @@ public class ItemLead extends Item {
     public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side, float hitX, float hitY, float hitZ) {
         if (mcc$vanilla != null) return super.onItemUse(stack, player, world, x, y, z, side, hitX, hitY, hitZ);
         Block block = world.getBlock(x, y, z);
-        if (!(block instanceof legacyconnector.v1_7_10.net.minecraft.block.BlockFence)) return false;
+        if (block.getRenderType() != 11) return false; // 1.7.10 asked for the fence's render type, not its class
         if (!world.isRemote) func_150909_a(player, world, x, y, z);
         return true;
     }

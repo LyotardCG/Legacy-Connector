@@ -25,6 +25,24 @@ class OreSpreadTest {
         assertEquals(0, OreSpread.deepPasses(0, 5), "no deep pass in the Nether or the End");
     }
 
+    /** An island far above the ground, larger than the generation region: its veins got a copy from every pass, hanging in the air below it. */
+    @Test
+    void aVeinPastTheRegionIsKeptByOnePass() {
+        int passes = OreSpread.deepPasses(-64);
+        for (int i = 0; i < 300; i++) {
+            int x = i * 37, y = 5 + i % 200, z = i * 53, kept = 0;
+            for (int k = -1; k < passes; k++) {
+                int shift = k < 0 ? 0 : OreSpread.bottomOfPass(-64, k);
+                OreSpread.reset();
+                boolean first = !OreSpread.farOreOfOtherPass(x, y, z, shift, -64);
+                for (int d = 1; d < 5; d++) assertEquals(first, !OreSpread.farOreOfOtherPass(x + d, y + d / 2, z, shift, -64), "whole veins");
+                if (first) kept++;
+                if (y >= OreSpread.PIVOT) assertEquals(shift == 0, first, "at its own height from sea level up");
+            }
+            assertEquals(1, kept, "vein at y " + y);
+        }
+    }
+
     @Test
     void veinsStartingAtOrAboveSeaLevelStayWhereTheyAre() {
         for (int i = 0; i < 200; i++) assertEquals(0, OreSpread.decide(i * 7, 64 + i % 80, i * 3, 4));
@@ -80,6 +98,33 @@ class OreSpreadTest {
             assertEquals(first, OreSpread.veinPass(x + 5, 35, z - 4, 4));
             assertEquals(first, OreSpread.veinPass(x + 3, 24, z + 8, 4));
         }
+    }
+
+    /** A vein of a hundred blocks, written in one go: spread it lands at several heights in pieces, moved as one piece only the bottom pass keeps it. */
+    @Test
+    void aLongVeinOfAnUnspreadModMovesAsOnePiece() {
+        java.util.Set<Integer> spread = new java.util.HashSet<>(), whole = new java.util.HashSet<>();
+        for (int i = 0; i < 100; i++) spread.add(OreSpread.veinPass(i, 30 + i / 4, 5, OreSpread.deepPasses(-64)));
+        assertTrue(spread.size() > 1, "ten blocks from its first write a new piece begins");
+        OreSpread.running(true, () -> {
+            OreSpread.reset();
+            assertEquals(1, OreSpread.deepPasses(-64), "one deep pass, at the world bottom");
+            assertEquals(1, OreSpread.passIndex(-64, -64, 1));
+            for (int i = 0; i < 100; i++) whole.add(OreSpread.veinPass(i, 30 + i / 4, 5, 1));
+            whole.add(OreSpread.veinPass(0, 200, 0, 1)); // also what lies above sea level
+        });
+        assertEquals(java.util.Set.of(1), whole);
+        assertEquals(1, OreSpread.featureCount(true));
+        assertEquals(4, OreSpread.deepPasses(-64), "the next generator is spread again");
+        assertEquals(4, OreSpread.featureCount(false));
+    }
+
+    @Test
+    void onlyAModOfConfiguredVeinsMovesAsOnePieceByDefault() {
+        assertTrue(org.kylebeep.legacyconnector.core.LegacyConfig.deepUnspread("CustomOreGen", "x.Y"));
+        assertTrue(org.kylebeep.legacyconnector.core.LegacyConfig.deepUnspread("customoregen", "x.Y"), "a generator's namespace");
+        assertFalse(org.kylebeep.legacyconnector.core.LegacyConfig.deepUnspread("thermalfoundation", "x.Y"));
+        assertFalse(org.kylebeep.legacyconnector.core.LegacyConfig.deepUnspread(null, "x.Y"));
     }
 
     @Test

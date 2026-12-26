@@ -50,6 +50,10 @@ public class NetHandlerPlayClient implements legacyconnector.v1_12_2.net.minecra
             return;
         }
         var connection = modern();
+        if (packet instanceof legacyconnector.v1_12_2.net.minecraft.network.play.client.CPacketChatMessage chat) {
+            org.kylebeep.legacyconnector.v1_12_2.client.ChatLines1122.send(chat.getMessage(), false);
+            return;
+        }
         var modernPacket = packet.mcc$modern();
         if (modernPacket != null && connection != null) {
             // sent from an item's onBlockStartBreak: after the client's own digging packet, as 1.12 ordered them
@@ -122,6 +126,54 @@ public class NetHandlerPlayClient implements legacyconnector.v1_12_2.net.minecra
         else mc.execute(close);
     }
 
+    /**
+     * A chunk packet a mod hands to the client: the client takes the chunk over (always the whole of it). Only a packet made from a chunk says anything:
+     * one read back from 1.12.2's bytes stays empty, since the packet is never written in that form here.
+     */
+    public void handleChunkData(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketChunkData packet) {
+        if (!(packet.mcc$modern() instanceof net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket chunk)) return;
+        onClientThread(() -> {
+            var connection = modern();
+            if (connection != null) connection.handleLevelChunkWithLight(chunk);
+        });
+    }
+
+    /**
+     * A respawn packet a mod hands to the client (a mod that moves players between dimensions itself): the client makes the dimension's world, if it is
+     * another one, and a new player in it, and takes the game mode. The packet is made here and not by its own {@code mcc$modern}, which asks the server
+     * for the dimension: a client of a remote server has none.
+     */
+    public void handleRespawn(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketRespawn packet) {
+        onClientThread(() -> {
+            var connection = modern();
+            var level = net.minecraft.client.Minecraft.getInstance().level;
+            if (connection == null || level == null) return;
+            int id = packet.getDimensionID();
+            var key = id == 0 ? net.minecraft.world.level.Level.OVERWORLD : id == -1 ? net.minecraft.world.level.Level.NETHER
+                    : id == 1 ? net.minecraft.world.level.Level.END : org.kylebeep.legacyconnector.v1_12_2.dimension.Dimensions1122.levelKey(id);
+            net.minecraft.core.Holder<net.minecraft.world.level.dimension.DimensionType> type = level.dimensionTypeRegistration();
+            if (key != level.dimension()) {
+                type = org.kylebeep.legacyconnector.v1_12_2.dimension.Dimensions1122.clientType(connection.registryAccess(), id);
+                if (type == null) {
+                    LOG.warn("The client was told to enter dimension {}, which it does not know ({})", id, key.location());
+                    return;
+                }
+            }
+            var mode = packet.getGameType() == null || packet.getGameType().mcc$modern() == null ? net.minecraft.world.level.GameType.SURVIVAL : packet.getGameType().mcc$modern();
+            // the seed only blurs biome borders for the client; 1.12.2 used 0 for it
+            var info = new net.minecraft.network.protocol.game.CommonPlayerSpawnInfo(type, key, 0L, mode, null, false,
+                    packet.getWorldType() == legacyconnector.v1_12_2.net.minecraft.world.WorldType.FLAT, java.util.Optional.empty(), 0);
+            connection.handleRespawn(new net.minecraft.network.protocol.game.ClientboundRespawnPacket(info,
+                    net.minecraft.network.protocol.game.ClientboundRespawnPacket.KEEP_ALL_DATA));
+        });
+    }
+
+    private static void onClientThread(Runnable work) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.isSameThread()) work.run();
+        else mc.execute(work);
+    }
+
     /** A chat packet a mod hands to the client: chat and system messages go to the chat, game info to the action bar. */
     public void handleChat(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketChat packet) {
         if (packet == null || packet.getChatComponent() == null) return;
@@ -155,6 +207,141 @@ public class NetHandlerPlayClient implements legacyconnector.v1_12_2.net.minecra
         else mc.execute(apply);
     }
 
+    /** Phantom: whether the server has put the player into the world ({@link #mcc$get$doneLoadingTerrain}). */
+    @Deprecated
+    private boolean doneLoadingTerrain;
+    private boolean mcc$ownDoneLoadingTerrain;
+
+    /** Of the game's connection: the screen it shows until then is gone. A handler of a mod's own has what the mod set. */
+    public static boolean mcc$get$doneLoadingTerrain(NetHandlerPlayClient h) {
+        if (h != mcc$INSTANCE) return h.mcc$ownDoneLoadingTerrain;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        return mc.player != null && !(mc.screen instanceof net.minecraft.client.gui.screens.ReceivingLevelScreen);
+    }
+
+    /** Kept for a mod's own handler; the game's connection goes on answering what the game shows. */
+    public static void mcc$set$doneLoadingTerrain(NetHandlerPlayClient h, boolean value) {
+        h.mcc$ownDoneLoadingTerrain = value;
+    }
+
+    /** Weather, game mode, credits, ...: a packet a mod hands to the client is handled as the modern packet it describes. */
+    public void handleChangeGameState(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketChangeGameState packet) {
+        org.kylebeep.legacyconnector.v1_8_9.bridge.ClientPackets189.handle(packet);
+    }
+
+    public void handleEntityHeadLook(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketEntityHeadLook packet) {
+        org.kylebeep.legacyconnector.v1_8_9.bridge.ClientPackets189.handle(packet);
+    }
+
+    public void handleEntityMovement(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketEntity packet) {
+        org.kylebeep.legacyconnector.v1_8_9.bridge.ClientPackets189.handle(packet);
+    }
+
+    public void handleEntityTeleport(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketEntityTeleport packet) {
+        org.kylebeep.legacyconnector.v1_8_9.bridge.ClientPackets189.handle(packet);
+    }
+
+    /** Changes the tab list by the entries of the packet. */
+    public void handlePlayerListItem(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketPlayerListItem packet) {
+        org.kylebeep.legacyconnector.v1_8_9.bridge.ClientPackets189.listItem(packet);
+    }
+
+    public void handleSpawnPlayer(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketSpawnPlayer packet) {
+        org.kylebeep.legacyconnector.v1_8_9.bridge.ClientPackets189.handle(packet);
+    }
+
+    /** Closes the connection with the packet's reason. */
+    @Override
+    public void handleDisconnect(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketDisconnect packet) {
+        var connection = modern();
+        if (connection != null) {
+            connection.getConnection().disconnect(packet.getReason() == null ? net.minecraft.network.chat.Component.empty() : packet.getReason().mcc$modern());
+        }
+    }
+
+    /** A packet a mod hands to the client is handled as the modern packet it describes, on the client thread as in 1.12.2. */
+    @SuppressWarnings("unchecked")
+    private void mcc$handle(Packet<?> packet) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (!mc.isSameThread()) {
+            mc.execute(() -> mcc$handle(packet));
+            return;
+        }
+        var connection = modern();
+        var described = packet.mcc$modern();
+        if (connection == null || described == null) return;
+        if (described instanceof net.minecraft.network.protocol.game.ClientboundBundlePacket bundle) connection.handleBundlePacket(bundle);
+        else ((net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener>) described).handle(connection);
+    }
+
+    @Override
+    public void handleTeams(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketTeams packet) {
+        mcc$handle(packet);
+    }
+
+    @Override
+    public void handleOpenWindow(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketOpenWindow packet) {
+        mcc$handle(packet);
+    }
+
+    @Override
+    public void handleWindowItems(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketWindowItems packet) {
+        mcc$handle(packet);
+    }
+
+    @Override
+    public void handleDestroyEntities(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketDestroyEntities packet) {
+        mcc$handle(packet);
+    }
+
+    @Override
+    public void handleScoreboardObjective(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketScoreboardObjective packet) {
+        mcc$handle(packet);
+    }
+
+    @Override
+    public void handleDisplayObjective(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketDisplayObjective packet) {
+        mcc$handle(packet);
+    }
+
+    @Override
+    public void handleMoveVehicle(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketMoveVehicle packet) {
+        mcc$handle(packet);
+    }
+
+    @Override
+    public void handlePlayerListHeaderFooter(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketPlayerListHeaderFooter packet) {
+        mcc$handle(packet);
+    }
+
+    @Override
+    public void handleUpdateBossInfo(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketUpdateBossInfo packet) {
+        mcc$handle(packet);
+    }
+
+    @Override
+    public void handleUpdateScore(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketUpdateScore packet) {
+        mcc$handle(packet);
+    }
+
+    @Override
+    public void handleAdvancementInfo(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketAdvancementInfo packet) {
+        mcc$handle(packet);
+    }
+
+    /** 1.12.2 applied the values to the entity's data manager by their numbers. */
+    @Override
+    public void handleEntityMetadata(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketEntityMetadata packet) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (!mc.isSameThread()) {
+            mc.execute(() -> handleEntityMetadata(packet));
+            return;
+        }
+        var world = legacyconnector.v1_12_2.net.minecraft.client.Minecraft.mcc$get$world(legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft());
+        var entity = world == null ? null : world.getEntityByID(packet.getEntityId());
+        if (entity != null && packet.getDataManagerEntries() != null) entity.getDataManager().setEntryValues(packet.getDataManagerEntries());
+    }
+
     /** The connection was closed: leaves the server with the reason. */
     @Override
     public void onDisconnect(ITextComponent reason) {
@@ -183,5 +370,18 @@ public class NetHandlerPlayClient implements legacyconnector.v1_12_2.net.minecra
             if (info != null && info.getGameProfile() != null) out.put(info.getGameProfile().getId(), info);
         }
         return out;
+    }
+
+    /** 1.9 to 1.12's sound by name ({@code SPacketCustomSound}): one that no sound event is registered for plays too. Mods call it to play their own. */
+    public void handleCustomSound(legacyconnector.v1_12_2.net.minecraft.network.play.server.SPacketCustomSound packet) {
+        if (packet == null) return;
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        Runnable play = () -> legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().getSoundHandler().playSound(
+                new legacyconnector.v1_12_2.net.minecraft.client.audio.PositionedSoundRecord(
+                        new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(packet.getSoundName()), packet.getCategory(), packet.getVolume(),
+                        packet.getPitch(), false, 0, legacyconnector.v1_12_2.net.minecraft.client.audio.ISound.AttenuationType.LINEAR,
+                        (float) packet.getX(), (float) packet.getY(), (float) packet.getZ()));
+        if (mc.isSameThread()) play.run();
+        else mc.execute(play);
     }
 }

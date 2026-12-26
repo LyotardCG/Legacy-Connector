@@ -25,9 +25,14 @@ public final class GuiGaps1192 {
 
     /**
      * Forge 43 {@code Screen.renderTooltipInternal(poseStack, components, x, y)}: drawn by {@code GuiGraphics} in 1.21.1, with the screen's font and
-     * vanilla's default placement (1.19.2's).
+     * vanilla's default placement (1.19.2's). A screen's own method of that name is asked.
      */
     public static void renderTooltipInternal(Screen screen, PoseStack poseStack, List<ClientTooltipComponent> components, int x, int y) {
+        if (!OwnTooltips1192.ask(screen, OwnTooltips1192.Shape.INTERNAL, poseStack, components, x, y)) tooltipInternalBody(screen, poseStack, components, x, y);
+    }
+
+    /** {@code super.renderTooltipInternal(poseStack, components, x, y)}; the tooltip events see no item stack here (1.21.1 keeps it in {@code GuiGraphics}). */
+    public static void tooltipInternalBody(Screen screen, PoseStack poseStack, List<ClientTooltipComponent> components, int x, int y) {
         Gui1192.graphics(poseStack).renderTooltipInternal(Minecraft.getInstance().font, components, x, y, DefaultTooltipPositioner.INSTANCE);
     }
 
@@ -154,5 +159,14 @@ public final class GuiGaps1192 {
     /** A read of {@code Screen.tooltipStack}: the current GuiGraphics' stack. */
     public static net.minecraft.world.item.ItemStack tooltipStack(net.minecraft.client.gui.screens.Screen screen) {
         return Gui1192.graphics().tooltipStack;
+    }
+
+    /**
+     * 1.19.2's private {@code Gui.renderHeart(pose, type, x, y, v, blinking, half)}: one 9 x 9 heart from the texture bound now (a mod binds its own heart
+     * sheet first, which 1.21.1's sprite drawing would lose), at the column of the heart type and the row {@code v}. As {@code ForgeGui.renderHeart}.
+     */
+    public static void renderHeart(net.minecraft.client.gui.Gui gui, PoseStack pose, net.minecraft.client.gui.Gui.HeartType type, int x, int y, int v, boolean blinking,
+            boolean half) {
+        Gui1192.blit(gui, pose, x, y, org.kylebeep.legacyconnector.v1_20_1.migrate.Round15ClientCompat.heartTypeX(type, half, blinking), v, 9, 9);
     }
 }

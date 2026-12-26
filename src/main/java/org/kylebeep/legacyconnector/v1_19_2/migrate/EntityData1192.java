@@ -53,6 +53,21 @@ public final class EntityData1192 {
         data.assignValues(wire);
     }
 
+    /** What a mod's own {@code packDirty()} answers, as the wire values the game sends; null (nothing changed) stays null. */
+    @Nullable
+    public static List<?> wire(@Nullable List<?> items) {
+        if (items == null) return null;
+        List<DataValue<?>> wire = new ArrayList<>(items.size());
+        for (Object item : items) wire.add(value(item));
+        return wire;
+    }
+
+    /** {@code SynchedEntityData.assignValue(target, source)}: the source's value in the target item. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void assignValue(SynchedEntityData data, DataItem target, DataItem source) {
+        target.setValue(source.getValue());
+    }
+
     /** {@code SynchedEntityData.pack(items, buffer)}: every item, then the end marker. */
     public static void pack(@Nullable List<?> items, FriendlyByteBuf buffer) {
         if (items != null) {

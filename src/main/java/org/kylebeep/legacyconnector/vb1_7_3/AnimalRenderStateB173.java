@@ -29,6 +29,8 @@ public final class AnimalRenderStateB173 {
             }catch(RuntimeException|LinkageError error){return new Schema(List.of(),"cannot inspect original render fields of "+type.getName()+": "+error);}
         }
     };
+    /** Beta's data slot 0, the entity's flag bits; left out while none is set. */
+    private static final String FLAGS="$flags";
     private AnimalRenderStateB173() {}
     private static boolean api(Class<?> type) {
         String name=type.getName();return name.startsWith("legacyconnector.")||name.startsWith("legacyconnector_synth.");
@@ -52,6 +54,7 @@ public final class AnimalRenderStateB173 {
         catch(IllegalAccessException error){throw new IllegalStateException("Cannot capture original render field "+slot.key,error);}
         if(original instanceof legacyconnector.vb1_7_3.net.minecraft.entity.Entity entity&&entity.dataTracker!=null)
             result.put("$tracker",entity.dataTracker.mcc$snapshot());
+        if(original instanceof legacyconnector.vb1_7_3.net.minecraft.entity.Entity entity&&entity.mcc$flags()!=0)result.putByte(FLAGS,entity.mcc$flags());
         return result;
     }
     private static List<Slot> generationSlots(Object original){
@@ -117,6 +120,8 @@ public final class AnimalRenderStateB173 {
         }
         catch(IllegalAccessException error){throw new IllegalStateException("Cannot apply original render field "+change.getKey().key,error);}
         tracker.run();
+        if(original instanceof legacyconnector.vb1_7_3.net.minecraft.entity.Entity entity&&(previousReceived==null||previousReceived.getByte(FLAGS)!=incoming.getByte(FLAGS)))
+            entity.mcc$flags(incoming.getByte(FLAGS));
         retryReferences(original,resolver);
     }
     /** A referent's spawn packet can arrive after this snapshot, without another metadata update. */

@@ -1,23 +1,18 @@
 package legacyconnector.v1_12_2.net.minecraft.tileentity;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Random;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
 import legacyconnector.v1_12_2.net.minecraft.inventory.ItemStackHelper;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_12_2.net.minecraft.util.NonNullList;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 
 /**
  * 1.12.2's container tile entity that can hold an unopened loot table (dungeon chests, mods' loot containers): the loot is rolled into
  * the inventory the first time it is opened or read, with the modern loot table of that name. The inventory methods work on
  * {@link #getItems}; the custom name comes from an anvil-renamed item.
  */
-public abstract class TileEntityLockableLoot extends TileEntityLockable {
+public abstract class TileEntityLockableLoot extends TileEntityLockable implements legacyconnector.v1_12_2.net.minecraft.world.storage.loot.ILootContainer {
     protected ResourceLocation lootTable;
     protected long lootTableSeed;
     protected String customName;
@@ -48,6 +43,11 @@ public abstract class TileEntityLockableLoot extends TileEntityLockable {
 
     /** Rolls the loot table into the inventory (once; the table is cleared), luck and killer from the player when one opens it. */
     public void fillWithLoot(EntityPlayer player) {
+        // a view of a game container: the table is the container's own
+        if (lootTable == null && mcc$host instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity r) {
+            r.unpackLootTable(player != null && player.mcc$entity instanceof net.minecraft.world.entity.player.Player p ? p : null);
+            return;
+        }
         if (lootTable == null || world == null) return;
         // during generation (the world reads and writes through a generation region) the table stays on the container, as vanilla's
         // RandomizableContainer keeps it: the first look into the inventory on the running level rolls it, with that level and its player
@@ -55,30 +55,14 @@ public abstract class TileEntityLockableLoot extends TileEntityLockable {
         if (access != null && !(access instanceof net.minecraft.world.level.Level)) return;
         var level = world.mcc$level();
         if (!(level instanceof net.minecraft.server.level.ServerLevel server)) return;
-        var key = (lootTable.mcc$modern());
-        var table = server.getServer().getLootData().getLootTable(key);
-        long seed = lootTableSeed;
+        ResourceLocation table = lootTable;
         lootTable = null;
-        var builder = new net.minecraft.world.level.storage.loot.LootParams.Builder(server).withParameter(
-                net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN,
-                net.minecraft.world.phys.Vec3.atCenterOf(new net.minecraft.core.BlockPos(pos.getX(), pos.getY(), pos.getZ())));
-        if (player != null && player.mcc$entity instanceof net.minecraft.world.entity.player.Player p) {
-            builder.withLuck(p.getLuck()).withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY, p);
-        }
-        var params = builder.create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
-        var items = seed == 0L ? table.getRandomItems(params) : table.getRandomItems(params, seed);
-        Random rand = seed == 0L ? new Random() : new Random(seed);
-        List<Integer> empty = new ArrayList<>();
-        for (int i = 0; i < getSizeInventory(); i++) if (getItems().get(i).isEmpty()) empty.add(i);
-        Collections.shuffle(empty, rand);
-        int next = 0;
-        for (var stack : items) {
-            if (next >= empty.size()) break;
-            if (!stack.isEmpty()) getItems().set(empty.get(next++), Stacks1122.fromModern(stack));
-        }
+        org.kylebeep.legacyconnector.v1_12_2.bridge.LootFill1122.fill(server, table, lootTableSeed,
+                net.minecraft.world.phys.Vec3.atCenterOf(new net.minecraft.core.BlockPos(pos.getX(), pos.getY(), pos.getZ())), player, getItems().subList(0, Math.min(getSizeInventory(), getItems().size())));
         markDirty();
     }
 
+    @Override
     public ResourceLocation getLootTable() {
         return lootTable;
     }
@@ -96,11 +80,26 @@ public abstract class TileEntityLockableLoot extends TileEntityLockable {
 
     @Override
     public boolean hasCustomName() {
+        Object viewed = mcc$viewed();
+        if (viewed != null) customName = org.kylebeep.legacyconnector.core.TileNames.get(viewed);
         return customName != null && !customName.isEmpty();
+    }
+
+    /** For a view of one of the game's containers: its block entity, which holds the name. */
+    protected Object mcc$viewed() {
+        return null;
+    }
+
+    /** The name in saved data (none there: it stays). */
+    protected void mcc$readName(NBTTagCompound compound) {
+        if (!compound.hasKey("CustomName", 8)) return;
+        customName = compound.getString("CustomName");
+        org.kylebeep.legacyconnector.core.TileNames.set(mcc$viewed(), customName);
     }
 
     public void setCustomName(String name) {
         this.customName = name;
+        org.kylebeep.legacyconnector.core.TileNames.set(mcc$viewed(), name);
     }
 
     @Override

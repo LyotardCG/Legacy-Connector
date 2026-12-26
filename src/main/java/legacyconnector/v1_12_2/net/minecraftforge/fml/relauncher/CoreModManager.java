@@ -17,6 +17,13 @@ public class CoreModManager {
     private CoreModManager() {
     }
 
+    /** The class transformers of the coremods: {@code name (jar)} to the transformer class names. Filled as the plugins are set up. */
+    private static final java.util.Map<String, List<String>> transformers = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static java.util.Map<String, List<String>> getTransformers() {
+        return transformers;
+    }
+
     /** The jars FML skipped while searching for mods (coremod-only jars): none here. */
     public static List<String> getIgnoredMods() {
         return new ArrayList<>();
@@ -53,7 +60,7 @@ public class CoreModManager {
 
         @Override
         public String toString() {
-            return String.format("%s {%d} [%s]", name, sortIndex, coreModInstance.getClass().getName());
+            return String.format("%s {%s}", name, predepends);
         }
 
         @Override

@@ -91,6 +91,18 @@ public class ModelPlayer extends ModelBiped {
         bipedCape.render(scale);
     }
 
+    /** 1.8: the first person's right arm, with its sleeve. */
+    public void renderRightArm() {
+        bipedRightArm.render(0.0625F);
+        bipedRightArmwear.render(0.0625F);
+    }
+
+    /** 1.8: the first person's left arm, with its sleeve. */
+    public void renderLeftArm() {
+        bipedLeftArm.render(0.0625F);
+        bipedLeftArmwear.render(0.0625F);
+    }
+
     @Override
     public void setRotationAngles(float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch, float scaleFactor, Entity entityIn) {
         super.setRotationAngles(limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, scaleFactor, entityIn);

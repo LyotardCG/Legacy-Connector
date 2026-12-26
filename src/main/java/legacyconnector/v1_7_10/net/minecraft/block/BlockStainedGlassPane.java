@@ -12,6 +12,7 @@ public class BlockStainedGlassPane extends legacyconnector.v1_7_10.net.minecraft
 
     protected BlockStainedGlassPane(legacyconnector.v1_7_10.net.minecraft.block.material.Material material) {
         super(material);
+        setCreativeTab(legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs.tabDecorations);
     }
 
     public BlockStainedGlassPane() {
@@ -41,5 +42,10 @@ public class BlockStainedGlassPane extends legacyconnector.v1_7_10.net.minecraft
     public legacyconnector.v1_7_10.net.minecraft.util.IIcon func_150104_b(int meta) {
         legacyconnector.v1_7_10.net.minecraft.util.IIcon icon = field_150105_b[~meta & 15];
         return icon != null ? icon : mcc$vanillaIcon("glass_pane_top_" + mcc$DYES[~meta & 15]);
+    }
+
+    @Override
+    public int damageDropped(int meta) {
+        return meta;
     }
 }

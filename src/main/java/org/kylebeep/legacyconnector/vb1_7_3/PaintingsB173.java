@@ -22,6 +22,8 @@ public final class PaintingsB173 {
      * (the world then drops one as an item).
      */
     private static final Map<net.minecraft.world.level.Level,List<Placed>> GENERATED=new com.google.common.collect.MapMaker().weakKeys().makeMap();
+    /** The latest ones are enough: they stand for paintings of a structure still being generated, and every new one is tested against all of them. */
+    private static final int GENERATED_MAX=4096;
     private PaintingsB173(){}
     /** Beta differs from later versions: 0 north, 1 west, 2 south, 3 east. */
     public static Direction direction(int facing){return switch(facing&3){case 0->Direction.NORTH;case 1->Direction.WEST;case 2->Direction.SOUTH;default->Direction.EAST;};}
@@ -51,7 +53,7 @@ public final class PaintingsB173 {
         var painting=new Painting(world.mcc$level(),front,facing,art.get());
         if(!world.mcc$spawnNative(painting))return false;
         original.mcc$modern=painting;EntityViewsB173.spawned(painting,original);
-        if(world.mcc$access() instanceof WorldGenRegion region)synchronized(GENERATED){GENERATED.computeIfAbsent(region.getLevel(),key->new ArrayList<>()).add(new Placed(painting.getUUID(),original.boundingBox.mcc$box()));}
+        if(world.mcc$access() instanceof WorldGenRegion region)synchronized(GENERATED){var placed=GENERATED.computeIfAbsent(region.getLevel(),key->new ArrayList<>());placed.add(new Placed(painting.getUUID(),original.boundingBox.mcc$box()));if(placed.size()>GENERATED_MAX)placed.remove(0);}
         return true;
     }
 }

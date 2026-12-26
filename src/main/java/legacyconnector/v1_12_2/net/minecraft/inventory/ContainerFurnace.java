@@ -26,6 +26,11 @@ public class ContainerFurnace extends Container {
         for (int k = 0; k < 9; ++k) addSlotToContainer(new Slot(playerInventory, k, 8 + k * 18, 142));
     }
 
+    /** For a view of a modern menu ({@code Modern*Container1122}): no slots of its own. After the others: a mixin that names only {@code <init>} means the first. */
+    protected ContainerFurnace(IInventory furnaceInventory) {
+        this.tileFurnace = furnaceInventory;
+    }
+
     @Override
     public void addListener(IContainerListener listener) {
         super.addListener(listener);

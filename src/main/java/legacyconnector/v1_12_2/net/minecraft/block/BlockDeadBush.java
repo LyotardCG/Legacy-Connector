@@ -20,7 +20,6 @@ public class BlockDeadBush extends BlockBush implements IShearable {
 
     protected BlockDeadBush() {
         super(Material.VINE);
-        setSoundType(SoundType.PLANT);
     }
 
     @Override

@@ -7,6 +7,7 @@ import legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerInventory;
 import legacyconnector.vb1_7_3.net.minecraft.inventory.Inventory;
 import legacyconnector.vb1_7_3.net.minecraft.block.entity.BlockEntity;
 import net.minecraft.nbt.*;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.objectweb.asm.Type;
 
 /** Successful original GUI constructor arguments, retained weakly and serialized only through the closed menu context. */
@@ -85,7 +86,7 @@ public final class MenuConstructorStateB173 {
         if(!state.contains("arguments",Tag.TAG_LIST)||state.getString("descriptor").length()>2048)return null;
         var raw=(ListTag)state.get("arguments");if(!raw.isEmpty()&&raw.getElementType()!=Tag.TAG_COMPOUND)return null;
         var entries=state.getList("arguments",Tag.TAG_COMPOUND);if(entries.size()>MAX_ARGUMENTS)return null;
-        for(var constructor:type.getConstructors()){
+        for(var constructor:Declared.publicConstructors(type)){
             if(!Type.getConstructorDescriptor(constructor).equals(state.getString("descriptor")))continue;
             var parameters=constructor.getParameterTypes();if(parameters.length!=entries.size())return null;
             Object[] args=new Object[entries.size()];

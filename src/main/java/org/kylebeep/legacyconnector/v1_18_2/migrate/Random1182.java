@@ -24,6 +24,21 @@ public final class Random1182 {
         return source((Random) random);
     }
 
+    /**
+     * A 1.18.2 or older mod's cast {@code (WorldgenRandom) random} of a random the game handed it: a {@code Random} then, a {@code RandomSource} now.
+     * The view of a {@code WorldgenRandom} answers that one, any other random a {@code WorldgenRandom} that draws from and seeds it.
+     */
+    public static net.minecraft.world.level.levelgen.WorldgenRandom worldgen(Object random) {
+        if (random == null) return null;
+        RandomSource source = source(random);
+        return source instanceof net.minecraft.world.level.levelgen.WorldgenRandom w ? w : new net.minecraft.world.level.levelgen.WorldgenRandom(source);
+    }
+
+    /** What a supplier typed {@code Supplier<Random>} answered: the game's own suppliers give a {@code RandomSource}. */
+    public static Random supplied(Object random) {
+        return random instanceof RandomSource source ? random(source) : (Random) random;
+    }
+
     public static RandomSource source(Random random) {
         if (random == null) return null;
         if (random instanceof AsRandom view) return view.current();

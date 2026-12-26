@@ -159,13 +159,9 @@ public final class ClientMembers1182 {
         screen.getUiState().setDifficulty(difficulty);
     }
 
-    /**
-     * 1.16 to 1.18's {@code VideoSettingsScreen.OPTIONS}, the option list the screen laid out: 1.21.1 builds its list from {@code options(Options)} at
-     * each init, so a mod replacing entries (TipTheScales: the GUI scale cycle with a slider, which 1.21.1's own GUI scale already is) gets a list of
-     * its own, empty, and the screen keeps 1.21.1's options.
-     */
+    /** 1.16 to 1.18's {@code VideoSettingsScreen.OPTIONS}, the option list the screen laid out ({@link VideoOptions1182}): what a mod writes into it shows. */
     public static org.kylebeep.legacyconnector.v1_16_5.client.Option1165[] videoOptions() {
-        return new org.kylebeep.legacyconnector.v1_16_5.client.Option1165[0];
+        return VideoOptions1182.options();
     }
 
     /** Forge's {@code TransformationHelper.toTransformation(itemTransform)} (gone in NeoForge): translation, XYZ degrees rotation, scale, right rotation. */

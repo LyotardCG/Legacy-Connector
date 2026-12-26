@@ -25,10 +25,7 @@ public class EntityClientPlayerMP extends EntityPlayerSP {
     }
 
     public void sendChatMessage(String message) {
-        var connection = net.minecraft.client.Minecraft.getInstance().getConnection();
-        if (connection == null) return;
-        if (message.startsWith("/")) connection.sendCommand(message.substring(1));
-        else connection.sendChat(message);
+        org.kylebeep.legacyconnector.v1_7_10.client.ClientNetwork1710.chat(message);
     }
 
     private legacyconnector.v1_7_10.net.minecraft.stats.StatFileWriter mcc$stats;

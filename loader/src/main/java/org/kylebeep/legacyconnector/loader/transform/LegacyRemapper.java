@@ -64,6 +64,8 @@ public final class LegacyRemapper extends Remapper {
     static final Map<String, String> JDK_PACKAGE_RELOCATIONS = Map.of(
             "jdk/nashorn/", "org/openjdk/nashorn/",
             "org/apache/commons/lang/", "org/apache/commons/lang3/",
+            // Mixin before 0.8 shipped a verbatim ASM under its own package; mods' config plugins and class writers use it from there
+            "org/spongepowered/asm/lib/", "org/objectweb/asm/",
             // log4j 2.0-beta9 (1.7.10) -> 2.x: the core helpers package became core.util.
             "org/apache/logging/log4j/core/helpers/", "org/apache/logging/log4j/core/util/");
 
@@ -97,6 +99,18 @@ public final class LegacyRemapper extends Remapper {
         this.members = table == null || table.isEmpty() ? null : table;
     }
 
+    /** The jar's {@link org.kylebeep.legacyconnector.loader.LegacyJar#sourceVersion}, null for a jar hosted as what it is. */
+    private LegacyVersion source;
+
+    public void source(LegacyVersion source) {
+        this.source = source;
+    }
+
+    /** {@link LegacyVersion#relocatesRoot(String, LegacyVersion)} for the jar's own source version. */
+    boolean relocatedRoot(String internalName) {
+        return version.relocatesRoot(internalName, source);
+    }
+
     /** Names owned by this legacy jar set take precedence over an optional shim with the same binary name. */
     public void localClasses(java.util.Collection<String> classes) {
         this.localClasses = java.util.Set.copyOf(classes);
@@ -107,7 +121,9 @@ public final class LegacyRemapper extends Remapper {
 
     /** Member renames of a source version hosted as another one (1.8.9 on 1.12.2: {@code getConfigurationManager} is {@code getPlayerList}); wins over the host's own. */
     public void sourceMembers(ForwardMembers table) {
-        if (table != null && !table.isEmpty()) this.members = table;
+        if (table == null || table.isEmpty()) return;
+        this.members = table;
+        this.sourceMembers = true;
     }
 
     /** The MCP name of a (possibly notch-named) legacy class, as the forward tables and the 1.6.4 hierarchy data use them. */
@@ -224,8 +240,24 @@ public final class LegacyRemapper extends Remapper {
             if (srg != null) name = srg;
         }
         String readable = mcp.method(name);
-        if (members != null) return members.method(legacyClass(owner), readable, legacyDesc(descriptor), this::localSupers);
+        if (members != null) return forwarded(owner, name, readable, descriptor);
         return readable;
+    }
+
+    /** True for 1.8.9 to 1.11.2 jars: their member renames ({@link #sourceMembers}) are for SRG names. */
+    private boolean sourceMembers;
+
+    boolean hasSourceMembers() {
+        return sourceMembers;
+    }
+
+    /**
+     * The name a forward table gives a method, found through the jar's own superclasses too. In a jar with SRG names a method of the mod's own
+     * class under a plain name is the mod's own, whatever it is called: vanilla never calls it, and an interface of the mod may declare it as well.
+     */
+    private String forwarded(String owner, String raw, String readable, String desc) {
+        if (sourceMembers && !raw.startsWith("func_") && notchLocals.containsKey(owner)) return readable;
+        return members.method(legacyClass(owner), readable, legacyDesc(desc), this::localSupers);
     }
 
     private String inheritedRename(String owner, String name, String desc) {
@@ -286,9 +318,14 @@ public final class LegacyRemapper extends Remapper {
         if (demand != null) demand.provideClass(to);
     }
 
+    /** Whether a name without a package is the game's in this version: a class entry of its notch table, or a class of ModLoader or the player hook API. */
+    boolean gameClass(String bare) {
+        return MODLOADER_CLASSES.contains(bare) || playerHookApi(bare) || (notch != null && notch.mcpClass(bare) != null);
+    }
+
     /** A default-package class of another jar, which that jar moved to {@code to}; vanilla (notch) and ModLoader names are not taken for it. */
     public void peerDefaultPackage(String from, String to) {
-        if (MODLOADER_CLASSES.contains(from) || (notch != null && notch.mcpClass(from) != null)) return;
+        if (gameClass(from)) return;
         overrides.putIfAbsent(from, to);
     }
 
@@ -313,9 +350,10 @@ public final class LegacyRemapper extends Remapper {
     public void preventCollisions(org.objectweb.asm.tree.ClassNode original) {
         preventInheritedCallCollisions(original);
         java.util.Map<String, java.util.List<String>> fields = new HashMap<>();
-        for (var f : original.fields) fields.computeIfAbsent(readableField(original.name, f.name) + ":" + f.desc, k -> new java.util.ArrayList<>()).add(f.name);
-        fields.values().forEach(names -> {
-            if (names.size() > 1) for (String n : names) if (!readableField(original.name, n).equals(n)) keep.add(original.name + "." + n);
+        for (var f : original.fields) fields.computeIfAbsent(readableField(original.name, f.name, f.desc) + ":" + f.desc, k -> new java.util.ArrayList<>()).add(f.name);
+        fields.forEach((key, names) -> {
+            String desc = key.substring(key.indexOf(':') + 1);
+            if (names.size() > 1) for (String n : names) if (!readableField(original.name, n, desc).equals(n)) keep.add(original.name + "." + n);
         });
         if (members != null) {
             // A forward rename (1.5.2 Entity.getEntityName to 1.7.10 getCommandSenderName) must not collide with a method the class declares under
@@ -325,7 +363,7 @@ public final class LegacyRemapper extends Remapper {
             for (var m : original.methods) {
                 String readable = readable(original.name, m.name, m.desc);
                 if (readable.startsWith("func_") || readable.startsWith("<")) continue;
-                String forwarded = members.method(legacyClass(original.name), readable, legacyDesc(m.desc), this::localSupers);
+                String forwarded = forwarded(original.name, m.name, readable, m.desc);
                 if (!forwarded.equals(readable) && declaredReadable.contains(forwarded + m.desc)) keep.add(original.name + "." + m.name + m.desc);
             }
         }
@@ -339,7 +377,7 @@ public final class LegacyRemapper extends Remapper {
             java.util.Map<String, java.util.List<org.objectweb.asm.tree.MethodNode>> byTarget = new HashMap<>();
             for (var m : original.methods) {
                 String readable = readable(original.name, m.name, m.desc);
-                String mapped = members.method(legacyClass(original.name), readable, legacyDesc(m.desc), this::localSupers);
+                String mapped = forwarded(original.name, m.name, readable, m.desc);
                 byTarget.computeIfAbsent(mapped + m.desc, k -> new java.util.ArrayList<>()).add(m);
             }
             byTarget.forEach((key, list) -> {
@@ -373,7 +411,7 @@ public final class LegacyRemapper extends Remapper {
                 if (insn instanceof org.objectweb.asm.tree.MethodInsnNode call && call.owner.equals(original.name) && call.name.startsWith("func_")) {
                     String readable = mcp.method(call.name);
                     // a forward version renames some SRG names itself (1.6.4 func_110174_bM -> getMaximumHomeDistance): the final name counts
-                    if (members != null) readable = members.method(legacyClass(original.name), readable, legacyDesc(call.desc), this::localSupers);
+                    if (members != null) readable = forwarded(original.name, call.name, readable, call.desc);
                     if (!readable.equals(call.name) && declared.contains(readable + call.desc)) {
                         renameLocal.add(original.name + "." + readable + call.desc);
                     }
@@ -408,7 +446,7 @@ public final class LegacyRemapper extends Remapper {
 
     private String finalMethodName(String owner, String name, String desc) {
         String readable = readable(owner, name, desc);
-        return members == null ? readable : members.method(legacyClass(owner), readable, legacyDesc(desc), this::localSupers);
+        return members == null ? readable : forwarded(owner, name, readable, desc);
     }
 
     /** The readable (MCP) name of a method a class declares, as {@link #mapMethodName} will produce it (a notch-named jar's declarations go through the notch table first). */
@@ -420,9 +458,9 @@ public final class LegacyRemapper extends Remapper {
         return mcp.method(name);
     }
 
-    private String readableField(String owner, String name) {
+    private String readableField(String owner, String name, String desc) {
         if (notch != null && !name.startsWith("field_")) {
-            String srg = notch.field(owner, name, notchLocals);
+            String srg = notch.field(owner, name, desc, notchLocals);
             if (srg != null) name = srg;
         }
         return mcp.field(name);
@@ -463,7 +501,8 @@ public final class LegacyRemapper extends Remapper {
             String mcp = notch.mcpClass(internalName);
             if (mcp != null) return map(mcp);
         }
-        if (version == LegacyVersion.V1_12_2 && !mappingString && internalName.indexOf('/') < 0 && !bareLocals.contains(internalName)) {
+        // a jar of an older version hosted here has the letters of its own version (ObfuscatedNames)
+        if (!foreignLetters && version == LegacyVersion.V1_12_2 && (source == null || source == LegacyVersion.V1_12_2) && !mappingString && internalName.indexOf('/') < 0 && !bareLocals.contains(internalName)) {
             // FML's runtime remapper also renamed obfuscated class names a mod's bytecode used (Mouse Tweaks' "bmg.class" is GuiContainer)
             String mcp = NotchNames.get(version.id()).mcpClass(internalName);
             if (mcp != null) return map(mcp);
@@ -472,6 +511,7 @@ public final class LegacyRemapper extends Remapper {
             // ModLoader's classes are not obfuscated; a reobfuscated jar names them in the default package (mod_X extends BaseMod)
             return map("net/minecraft/src/" + internalName);
         }
+        if (playerHookApi(internalName) && !notchLocals.containsKey(internalName)) return map("net/minecraft/src/" + internalName);
         String jdk = JDK_RELOCATIONS.get(internalName);
         if (jdk != null) return jdk;
         for (Map.Entry<String, String> e : JDK_PACKAGE_RELOCATION_LIST) {
@@ -483,7 +523,7 @@ public final class LegacyRemapper extends Remapper {
         if (!localClasses.contains(internalName) && shim != null && shim.contains(version.shimPrefix() + internalName)) {
             return version.shimPrefix() + internalName;
         }
-        if (LegacyVersion.isRelocatedRoot(internalName) || relocatedForVersion(internalName)) return relocate(internalName);
+        if (relocatedRoot(internalName) || relocatedForVersion(internalName)) return relocate(internalName);
         if (version == LegacyVersion.V1_12_2) {
             String sideBySide = org.kylebeep.legacyconnector.loader.SideBySide.current().mapClass(version, internalName);
             if (sideBySide != null) return sideBySide;
@@ -499,6 +539,13 @@ public final class LegacyRemapper extends Remapper {
     private boolean mappingString;
 
     /** The default-package classes of a 1.12.2 jar and its peers: they are the mods' own, whatever their names. */
+    private boolean foreignLetters;
+
+    /** The jar's obfuscated names are another release's ({@link ObfuscatedNames}): 1.12.2's table would name other classes. */
+    public void foreignLetters() {
+        this.foreignLetters = true;
+    }
+
     private java.util.Set<String> bareLocals = java.util.Set.of();
 
     public void bareLocals(java.util.Set<String> names) {
@@ -518,6 +565,11 @@ public final class LegacyRemapper extends Remapper {
         } finally {
             recording = wasRecording;
         }
+    }
+
+    /** The player hook API of 1.0 to 1.4.7 (default package there; later versions have another one, a coremod), which the layer provides beside ModLoader. */
+    private boolean playerHookApi(String internalName) {
+        return version == LegacyVersion.V1_4_7 && org.kylebeep.legacyconnector.loader.Mc125Jars.PLAYER_HOOK_API.contains(internalName);
     }
 
     /** The ModLoader emulation classes a reobfuscated 1.4.x jar references by their bare names (see {@code legacyconnector/v1_6_4/net/minecraft/src}). */
@@ -567,6 +619,13 @@ public final class LegacyRemapper extends Remapper {
         return out == null ? internalName : out.append(internalName, end + 1, internalName.length()).toString();
     }
 
+    /** LWJGL 2 OpenGL classes whose signatures LWJGL 3 changed, by their 1.12.2 shims (on top of the ones every version relocates). */
+    private static final java.util.Set<String> LWJGL2_GL_1122 = java.util.Set.of(
+            "org/lwjgl/opengl/KHRDebug", "org/lwjgl/opengl/KHRDebugCallback", "org/lwjgl/opengl/GL43",
+            "org/lwjgl/opengl/ARBDebugOutput", "org/lwjgl/opengl/ARBDebugOutputCallback",
+            "org/lwjgl/opengl/AMDDebugOutput", "org/lwjgl/opengl/AMDDebugOutputCallback", "org/lwjgl/opengl/ARBBufferObject",
+            "org/lwjgl/opengl/GL32", "org/lwjgl/opengl/ARBSync", "org/lwjgl/opengl/GLSync");
+
     /**
      * Names relocated into the shim (or the synthesized API) for this version only, on top of {@link LegacyVersion#isRelocatedRoot}.
      * A jar that bundles such a class itself (a Beta library shipping TWL) keeps its copy under its private root unless the shim has
@@ -574,16 +633,24 @@ public final class LegacyRemapper extends Remapper {
      * package and the module layer refuses to boot (#220).
      */
     boolean relocatedForVersion(String internalName) {
-        // 1.12.2 mods enable GL debug output with LWJGL 2's callback object (OpenModsLib, RenderLib); the shim adapts it onto LWJGL 3's
+        // 1.12.2 mods enable GL debug output with LWJGL 2's callback objects (OpenModsLib, RenderLib) and hold GL sync objects in its GLSync; the
+        // shim adapts both onto LWJGL 3's native callbacks and long handles
         if (version == LegacyVersion.V1_12_2 && internalName.startsWith("org/lwjgl/opengl/")) {
             String n = internalName.indexOf('$') < 0 ? internalName : internalName.substring(0, internalName.indexOf('$'));
-            if (n.equals("org/lwjgl/opengl/KHRDebug") || n.equals("org/lwjgl/opengl/KHRDebugCallback") || n.equals("org/lwjgl/opengl/GL43")) return true;
+            if (LWJGL2_GL_1122.contains(n)) return true;
         }
         // LWJGL 2's GLSync-typed sync objects (MCHeli): LWJGL 3 uses long handles, the shim wraps them (1.4.7 to 1.7.10 only)
         if ((version == LegacyVersion.V1_7_10 || version == LegacyVersion.V1_6_4 || version == LegacyVersion.V1_5_2 || version == LegacyVersion.V1_4_7)
                 && internalName.startsWith("org/lwjgl/opengl/")) {
             String n = internalName.indexOf('$') < 0 ? internalName : internalName.substring(0, internalName.indexOf('$'));
             if (n.equals("org/lwjgl/opengl/GL32") || n.equals("org/lwjgl/opengl/ARBSync") || n.equals("org/lwjgl/opengl/GLSync")) return true;
+            // LWJGL 2's debug callback objects, and the class LWJGL 3 folded into ARBVertexBufferObject
+            switch (n.substring("org/lwjgl/opengl/".length())) {
+                case "KHRDebug", "KHRDebugCallback", "GL43", "ARBDebugOutput", "ARBDebugOutputCallback", "AMDDebugOutput", "AMDDebugOutputCallback", "ARBBufferObject" -> {
+                    return true;
+                }
+                default -> { }
+            }
         }
         if (version != LegacyVersion.VB1_7_3) return false;
         // Beta GuiAPI uses TWL model/widget types; preserve their hierarchy through the versioned shims.
@@ -642,7 +709,7 @@ public final class LegacyRemapper extends Remapper {
         if (owner.endsWith(LIVING_KEEP)) owner = owner.substring(0, owner.length() - LIVING_KEEP.length());
         if (!keep.isEmpty() && keep.contains(owner + "." + name)) return name;
         if (notch != null && !name.startsWith("field_")) {
-            String srg = notch.field(owner, name, notchLocals);
+            String srg = notch.field(owner, name, descriptor, notchLocals);
             if (srg != null) name = srg;
         }
         String readable = mcp.field(name);
@@ -675,6 +742,10 @@ public final class LegacyRemapper extends Remapper {
             }
         }
         if (s.startsWith("field_")) recordReflectedField(s);
+        if (sourceMembers && (s.startsWith("field_") || s.startsWith("func_"))) {
+            String reused = members.reflectedId(s);
+            if (reused != null) return reused;
+        }
         String member = mcp.anyMember(s);
         if (member != s) return member;
         String selector = mapMixinMethodSelector(s);
@@ -698,7 +769,7 @@ public final class LegacyRemapper extends Remapper {
         // A package the legacy version had, named without a trailing separator ("net.minecraft.client.audio", compared with
         // getClass().getName()): its classes are the shim's, so it goes where the trailing-separator form below goes, not to the
         // synthesized API as if it were a class.
-        if (LegacyVersion.isRelocatedRoot(internal + "/")
+        if (relocatedRoot(internal + "/")
                 && org.kylebeep.legacyconnector.loader.synth.LegacyHierarchyData.forVersion(version).isPackageOnly(internal)) {
             String pkg = version.linkPrefix() + internal;
             return dotted ? pkg.replace('/', '.') : pkg;
@@ -706,7 +777,7 @@ public final class LegacyRemapper extends Remapper {
         String mapped = mapStringClass(internal);
         if (mapped.equals(internal)) {
             // Prefix checks such as name.startsWith("net.minecraft.") are relocated as well.
-            if (internal.endsWith("/") && LegacyVersion.isRelocatedRoot(internal)) mapped = version.linkPrefix() + internal;
+            if (internal.endsWith("/") && relocatedRoot(internal)) mapped = version.linkPrefix() + internal;
             else return s;
         }
         return dotted ? mapped.replace('/', '.') : mapped;
@@ -748,7 +819,7 @@ public final class LegacyRemapper extends Remapper {
     private String mapStringClass(String internal) {
         // Strings only create synthetic classes the legacy version really had (reflection on Forge internals);
         // Class.forName probes for APIs that never existed there (e.g. ModLoader) must keep failing.
-        recording = shim != null && LegacyVersion.isRelocatedRoot(internal)
+        recording = shim != null && relocatedRoot(internal)
                 && org.kylebeep.legacyconnector.loader.synth.LegacyHierarchyData.forVersion(version).get(internal) != null;
         mappingString = true;
         try {

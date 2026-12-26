@@ -58,6 +58,10 @@ for old, new in {"": "stone", ".stone": "stone", ".cobble": "cobblestone", ".bri
                  ".crackedbrick": "cracked_stone_bricks", ".chiseledbrick": "chiseled_stone_bricks"}.items():
     MOVED[f"tile.monsterStoneEgg{old}.name"] = f"block.minecraft.infested_{new}"
 
+for key in ("available.title", "folderInfo", "incompatible", "incompatible.confirm.new", "incompatible.confirm.old", "incompatible.confirm.title",
+            "incompatible.new", "incompatible.old", "openFolder", "selected.title"):
+    MOVED["resourcePack." + key] = "pack." + key
+
 MOVED.update({"entity.Villager.weapon": "entity.minecraft.villager.weaponsmith", "entity.Villager.armor": "entity.minecraft.villager.armorer",
               "entity.Villager.tool": "entity.minecraft.villager.toolsmith"})
 for old, new in {"moveSpeed": "swiftness", "moveSlowdown": "slowness", "damageBoost": "strength", "weakness": "weakness", "heal": "healing", "harm": "harming",
@@ -88,6 +92,7 @@ OWN = {
     "stat.entityKills.none": "Never killed %s", "stat.entityKilledBy.none": "Never killed by %s",
     "achievement.get": "Achievement earned!", "achievement.taken": "Earned!", "achievement.unknown": "???", "achievement.requires": "Needs '%1$s'",
     "chat.type.achievement": "%s earned the achievement %s", "chat.type.achievement.taken": "%s lost the achievement %s", "stats.tooltip.type.achievement": "Achievement",
+    "multiplayer.status.client_out_of_date": "The server is newer than this game", "multiplayer.status.server_out_of_date": "The server is older than this game",
     "stat.blocksButton": "Blocks", "potion.prefix.grenade": "Splash",
     "tile.log.name": "Wood", "tile.leaves.name": "Leaves", "tile.cloth.name": "Wool", "tile.woolCarpet.name": "Carpet", "tile.bed.name": "Bed", "item.bed.name": "Bed",
     "item.leaves.name": "Leaves", "item.skull.char.name": "Head", "tile.flower1.name": "Flower", "tile.flower2.name": "Flower", "tile.doublePlant.name": "Plant",

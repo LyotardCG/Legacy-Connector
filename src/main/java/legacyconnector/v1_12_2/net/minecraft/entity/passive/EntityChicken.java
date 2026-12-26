@@ -19,6 +19,8 @@ public class EntityChicken extends EntityAnimal {
     public EntityChicken(World world) {
         super(world);
         setSize(0.4F, 0.7F);
+        timeUntilNextEgg = rand.nextInt(6000) + 6000;
+        setPathPriority(legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNodeType.WATER, 0.0F);
     }
 
     protected EntityChicken(net.minecraft.world.entity.LivingEntity modern) {
@@ -42,7 +44,7 @@ public class EntityChicken extends EntityAnimal {
         tasks.addTask(0, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAISwimming(this));
         tasks.addTask(1, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIPanic(this, 1.4D));
         tasks.addTask(2, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIMate(this, 1.0D));
-        tasks.addTask(3, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAITempt(this, 1.0D, legacyconnector.v1_12_2.net.minecraft.init.Items.WHEAT_SEEDS, false));
+        tasks.addTask(3, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAITempt(this, 1.0D, false, TEMPTATION_ITEMS));
         tasks.addTask(4, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIFollowParent(this, 1.1D));
         tasks.addTask(5, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWanderAvoidWater(this, 1.0D));
         tasks.addTask(6, new legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAIWatchClosest(this, EntityPlayer.class, 6.0F));
@@ -60,7 +62,17 @@ public class EntityChicken extends EntityAnimal {
     public void onLivingUpdate() {
         super.onLivingUpdate();
         if (!mcc$hosted() || mcc$entity == null) return;
-        if (!mcc$entity.level().isClientSide() && isEntityAlive() && !isChild() && !chickenJockey && --timeUntilNextEgg <= 0) {
+        boolean ground = mcc$get$onGround(this);
+        oFlap = wingRotation;
+        oFlapSpeed = destPos;
+        destPos = (float) (destPos + (ground ? -1 : 4) * 0.3D);
+        destPos = Math.max(0.0F, Math.min(1.0F, destPos));
+        if (!ground && wingRotDelta < 1.0F) wingRotDelta = 1.0F;
+        wingRotDelta = (float) (wingRotDelta * 0.9D);
+        // it flutters down
+        if (!ground && mcc$get$motionY(this) < 0.0D) mcc$set$motionY(this, mcc$get$motionY(this) * 0.6D);
+        wingRotation += wingRotDelta * 2.0F;
+        if (!mcc$entity.level().isClientSide() && !isChild() && !isChickenJockey() && --timeUntilNextEgg <= 0) {
             playSound(legacy(SoundEvents.CHICKEN_EGG), 1.0F, (rand.nextFloat() - rand.nextFloat()) * 0.2F + 1.0F);
             dropItem(legacyconnector.v1_12_2.net.minecraft.init.Items.EGG, 1);
             timeUntilNextEgg = rand.nextInt(6000) + 6000;
@@ -73,14 +85,14 @@ public class EntityChicken extends EntityAnimal {
     }
 
     @Override
-    protected void readEntityFromNBT(NBTTagCompound tag) {
+    public void readEntityFromNBT(NBTTagCompound tag) {
         super.readEntityFromNBT(tag);
         chickenJockey = tag.getBoolean("IsChickenJockey");
         if (tag.hasKey("EggLayTime")) timeUntilNextEgg = tag.getInteger("EggLayTime");
     }
 
     @Override
-    protected void writeEntityToNBT(NBTTagCompound tag) {
+    public void writeEntityToNBT(NBTTagCompound tag) {
         super.writeEntityToNBT(tag);
         tag.setBoolean("IsChickenJockey", chickenJockey);
         tag.setInteger("EggLayTime", timeUntilNextEgg);
@@ -104,7 +116,7 @@ public class EntityChicken extends EntityAnimal {
     @Override
     public boolean isBreedingItem(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
         if (!mcc$hosted()) return super.isBreedingItem(stack);
-        return stack.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.WHEAT_SEEDS || stack.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.PUMPKIN_SEEDS || stack.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.MELON_SEEDS || stack.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.BEETROOT_SEEDS;
+        return TEMPTATION_ITEMS.contains(stack.getItem());
     }
 
     @Override
@@ -133,5 +145,39 @@ public class EntityChicken extends EntityAnimal {
     public boolean isChickenJockey() {
         var m = mcc$self();
         return m == null ? chickenJockey : m.isChickenJockey();
+    }
+
+    /** 1.12.2: only the mount of a chicken jockey, once it has lost its rider. */
+    @Override
+    protected boolean canDespawn() {
+        return isChickenJockey() && !isBeingRidden();
+    }
+
+    @Override
+    protected void playStepSound(legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.block.Block block) {
+        playSound(legacyconnector.v1_12_2.net.minecraft.init.SoundEvents.ENTITY_CHICKEN_STEP, 0.15F, 1.0F);
+    }
+
+    @Override
+    public float getEyeHeight() {
+        return mcc$get$height(this);
+    }
+
+    /** Ten for the mount of a chicken jockey. */
+    @Override
+    protected int getExperiencePoints(EntityPlayer player) {
+        return isChickenJockey() ? 10 : super.getExperiencePoints(player);
+    }
+
+    /** The rider sits a little behind the middle and turns with the chicken's body. */
+    @Override
+    public void updatePassenger(legacyconnector.v1_12_2.net.minecraft.entity.Entity passenger) {
+        super.updatePassenger(passenger);
+        if (!mcc$hosted() || passenger == null) return;
+        float yaw = mcc$get$renderYawOffset(this) * 0.017453292F;
+        float sin = legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.sin(yaw);
+        float cos = legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper.cos(yaw);
+        passenger.setPosition(mcc$get$posX(this) + 0.1F * sin, mcc$get$posY(this) + mcc$get$height(this) * 0.5F + passenger.getYOffset(), mcc$get$posZ(this) - 0.1F * cos);
+        if (passenger instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase living) mcc$set$renderYawOffset(living, mcc$get$renderYawOffset(this));
     }
 }

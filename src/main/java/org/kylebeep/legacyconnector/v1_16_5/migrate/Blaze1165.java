@@ -39,6 +39,11 @@ public final class Blaze1165 {
         };
     }
 
+    /** {@link #glMode} for 1.14's {@code BufferBuilder.getDrawMode()}. */
+    public static int drawMode(VertexFormat.Mode mode) {
+        return glMode(mode);
+    }
+
     /** 1.16 {@code VertexFormatElement.Usage.getName()}: the usage's display name ("Position", "Vertex Color", "UV"...). */
     public static String usageName(VertexFormatElement.Usage usage) {
         return usage.toString();
@@ -68,6 +73,8 @@ public final class Blaze1165 {
                     VertexFormat.IndexType.least(vertices)));
             if (RenderSystem.getShader() != null) BufferUploader.drawWithShader(mesh);
             else mesh.close(); // nothing to draw with: skipped rather than failing the frame
+        } finally {
+            java.lang.ref.Reference.reachabilityFence(buffer); // only its address was used: a direct buffer nobody else holds stays until it is copied
         }
     }
 }

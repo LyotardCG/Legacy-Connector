@@ -4,6 +4,8 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.io.IOException;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.RenderStateShard;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
@@ -52,5 +54,49 @@ public final class RemovedCoreShadersClient1201 {
      */
     public static ShaderInstance newEntity() {
         return LayerPrograms1201.pick(newEntity, GameRenderer::getRendertypeEntityTranslucentShader);
+    }
+
+    /**
+     * The call row's helper for {@code getRendertypeTranslucentNoCrumblingShader()} (1.17-1.20.4): the same program, or vanilla's translucent block program
+     * when it did not load or while an Iris shader pack replaces the core shaders (the solid one would draw glass opaque).
+     */
+    public static ShaderInstance noCrumbling() {
+        return LayerPrograms1201.pick(block, GameRenderer::getRendertypeTranslucentShader);
+    }
+
+    private static RenderStateShard.ShaderStateShard noCrumbling;
+
+    /**
+     * {@code RenderStateShard.RENDERTYPE_TRANSLUCENT_NO_CRUMBLING_SHADER} (1.17-1.20.4). Its program had the {@code BLOCK} format, the blending, the
+     * sources and the uniforms of {@link #block()}: texture by vertex colour, without the light map, fog and chunk offset of the translucent program.
+     */
+    public static synchronized RenderStateShard.ShaderStateShard noCrumblingShard() {
+        if (noCrumbling == null) noCrumbling = new RenderStateShard.ShaderStateShard(RemovedCoreShadersClient1201::noCrumbling);
+        return noCrumbling;
+    }
+
+    private static RenderType noCrumblingType;
+    private static RenderType noCrumblingType1165;
+
+    /**
+     * {@code RenderType.translucentNoCrumbling()} of 1.17 to 1.20.4, as its static initialiser built it: the translucent state with the program above, not
+     * affected by breaking blocks. It is no chunk layer: a block given it is not drawn with the chunk, as before.
+     */
+    public static synchronized RenderType translucentNoCrumbling() {
+        if (noCrumblingType == null) noCrumblingType = noCrumblingType(noCrumblingShard());
+        return noCrumblingType;
+    }
+
+    /** The one of 1.14.4 to 1.16.5, without a program of its own: the state's light map and the fog applied, which the translucent program does. */
+    public static synchronized RenderType translucentNoCrumbling1165() {
+        if (noCrumblingType1165 == null) noCrumblingType1165 = noCrumblingType(RenderStateShard.RENDERTYPE_TRANSLUCENT_SHADER);
+        return noCrumblingType1165;
+    }
+
+    private static RenderType noCrumblingType(RenderStateShard.ShaderStateShard program) {
+        return RenderType.create("translucent_no_crumbling", DefaultVertexFormat.BLOCK, VertexFormat.Mode.QUADS, 262144, false, true,
+                RenderType.CompositeState.builder().setLightmapState(RenderStateShard.LIGHTMAP).setShaderState(program)
+                        .setTextureState(RenderStateShard.BLOCK_SHEET_MIPPED).setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                        .setOutputState(RenderStateShard.TRANSLUCENT_TARGET).createCompositeState(true));
     }
 }

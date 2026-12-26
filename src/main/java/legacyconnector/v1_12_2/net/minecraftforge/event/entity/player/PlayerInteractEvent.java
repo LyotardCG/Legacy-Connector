@@ -26,6 +26,60 @@ public class PlayerInteractEvent extends PlayerEvent {
         this.face = face;
     }
 
+    /** 1.8's one event for all clicks, posted by mods for clicks they make up: what kind it is, null for the events of 1.9 and later. */
+    private Action mcc$action;
+    private World mcc$world;
+    private legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result mcc$useBlock = legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.DEFAULT;
+    private legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result mcc$useItem = legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.DEFAULT;
+
+    /** 1.8. It reaches the handlers of the whole event only, as every handler of 1.8 was; those of one kind of click (1.9) are not asked. */
+    public PlayerInteractEvent(EntityPlayer player, Action action, BlockPos pos, EnumFacing face, World world) {
+        this(player, action, pos, face, world, null);
+    }
+
+    /** 1.8, with the point that was clicked: nothing at hand reads it back. Without a side the block is not used. */
+    public PlayerInteractEvent(EntityPlayer player, Action action, BlockPos pos, EnumFacing face, World world,
+            legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d localPos) {
+        this(player, EnumHand.MAIN_HAND, pos, face);
+        this.mcc$action = action;
+        this.mcc$world = world;
+        if (face == null) this.mcc$useBlock = legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.DENY;
+    }
+
+    public final Action mcc$action() {
+        return mcc$action;
+    }
+
+    public final legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result mcc$useBlock() {
+        return mcc$useBlock;
+    }
+
+    public final void mcc$useBlock(legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result result) {
+        this.mcc$useBlock = result;
+    }
+
+    public final legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result mcc$useItem() {
+        return mcc$useItem;
+    }
+
+    public final void mcc$useItem(legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result result) {
+        this.mcc$useItem = result;
+    }
+
+    /** 1.8's event could be cancelled; of the later ones each kind says so itself. */
+    @Override
+    public boolean isCancelable() {
+        return mcc$action != null || super.isCancelable();
+    }
+
+    /** 1.8: cancelling denies both uses, taking it back leaves neither denied; a 1.8 handler reads it of every click ({@code Redirects189.useItem}). */
+    @Override
+    public void setCanceled(boolean canceled) {
+        super.setCanceled(canceled);
+        mcc$useBlock = canceled ? legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.DENY : mcc$useBlock == legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.DENY ? legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.DEFAULT : mcc$useBlock;
+        mcc$useItem = canceled ? legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.DENY : mcc$useItem == legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.DENY ? legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.DEFAULT : mcc$useItem;
+    }
+
     public EnumHand getHand() {
         return hand;
     }
@@ -43,7 +97,7 @@ public class PlayerInteractEvent extends PlayerEvent {
     }
 
     public World getWorld() {
-        return getEntityPlayer().mcc$world();
+        return mcc$world != null ? mcc$world : getEntityPlayer().mcc$world();
     }
 
     public legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side getSide() {
@@ -104,6 +158,11 @@ public class PlayerInteractEvent extends PlayerEvent {
         public RightClickBlock(EntityPlayer player, EnumHand hand, BlockPos pos, EnumFacing face, legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d hitVec) {
             super(player, hand, pos, face);
             this.hitVec = hitVec;
+        }
+
+        /** 1.9 and 1.10's form, with the held stack. */
+        public RightClickBlock(EntityPlayer player, EnumHand hand, ItemStack stack, BlockPos pos, EnumFacing face, legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d hitVec) {
+            this(player, hand, pos, face, hitVec);
         }
 
         public legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d getHitVec() {
@@ -202,6 +261,8 @@ public class PlayerInteractEvent extends PlayerEvent {
 
     /** The 1.8.9 event had one class and an action field; mods of that version read it through {@code Redirects189.interactAction}. */
     public enum Action {
-        RIGHT_CLICK_AIR, RIGHT_CLICK_BLOCK, LEFT_CLICK_BLOCK
+        RIGHT_CLICK_AIR, RIGHT_CLICK_BLOCK, LEFT_CLICK_BLOCK,
+        /** Not in 1.8.9: an interaction it did not report (a left click at nothing, the off hand's click at nothing). */
+        OTHER
     }
 }

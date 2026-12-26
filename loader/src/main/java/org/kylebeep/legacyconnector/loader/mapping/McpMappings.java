@@ -27,6 +27,8 @@ public final class McpMappings {
     /** Drops the loaded table (perf.releaseLoaderData: after discovery; it is read again if needed). */
     public static synchronized void releaseCaches() {
         CACHE.clear();
+        OWN.clear();
+        IDS.clear();
     }
 
     private final Map<String, String> methods;
@@ -35,6 +37,24 @@ public final class McpMappings {
     public McpMappings(Map<String, String> methods, Map<String, String> fields) {
         this.methods = methods;
         this.fields = fields;
+    }
+
+    private static final Map<LegacyVersion, McpMappings> OWN = new EnumMap<>(LegacyVersion.class);
+
+    /**
+     * The names a source version's own development environment had (1.8.9's {@code getItemInUse}, not 1.12.2's name of the same id); ids only the hosting 1.12.2
+     * has keep its names. For showing 1.12.2's classes to a coremod of that version, not for translating a mod.
+     */
+    public static synchronized McpMappings ownNames(LegacyVersion source) {
+        return OWN.computeIfAbsent(source, v -> {
+            Map<String, String> methods = new HashMap<>();
+            Map<String, String> fields = new HashMap<>();
+            for (String id : new String[] {"1.12.2", v.id()}) {
+                methods.putAll(readCsv("/legacyconnector/mappings/" + id + "/methods.csv"));
+                fields.putAll(readCsv("/legacyconnector/mappings/" + id + "/fields.csv"));
+            }
+            return new McpMappings(methods, fields);
+        });
     }
 
     public static synchronized McpMappings forVersion(LegacyVersion version) {
@@ -58,6 +78,17 @@ public final class McpMappings {
                 fields.putAll(readCsv(base + "fields.csv"));
             }
             return new McpMappings(methods, fields);
+        });
+    }
+
+    private static final Map<LegacyVersion, java.util.Set<String>> IDS = new EnumMap<>(LegacyVersion.class);
+
+    /** The SRG ids in a version's own export, without those of the versions chained to it; empty when the build has no table for it. */
+    public static synchronized java.util.Set<String> ids(LegacyVersion version) {
+        return IDS.computeIfAbsent(version, v -> {
+            java.util.Set<String> ids = new java.util.HashSet<>(readCsv("/legacyconnector/mappings/" + v.id() + "/methods.csv").keySet());
+            ids.addAll(readCsv("/legacyconnector/mappings/" + v.id() + "/fields.csv").keySet());
+            return ids;
         });
     }
 

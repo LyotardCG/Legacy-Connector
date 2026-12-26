@@ -53,12 +53,27 @@ public class ClickEvent {
         return value;
     }
 
+    @Override
+    public boolean equals(Object other) {
+        return this == other || other != null && getClass() == other.getClass() && action == ((ClickEvent) other).action && java.util.Objects.equals(value, ((ClickEvent) other).value);
+    }
+
+    @Override
+    public String toString() {
+        return "ClickEvent{action=" + action + ", value='" + value + "'}";
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * action.hashCode() + (value == null ? 0 : value.hashCode());
+    }
+
+    /** The modern event of the same name; null for one the modern game has not (a Twitch user, one a mod added). */
     public net.minecraft.network.chat.ClickEvent mcc$modern() {
-        return switch (action) {
-            case OPEN_URL -> new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.OPEN_URL, value);
-            case RUN_COMMAND -> new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, value);
-            case SUGGEST_COMMAND -> new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND, value);
-            default -> null;
-        };
+        if (value == null) return null;
+        for (var modern : net.minecraft.network.chat.ClickEvent.Action.values()) {
+            if (modern.getSerializedName().equals(action.getCanonicalName())) return new net.minecraft.network.chat.ClickEvent(modern, value);
+        }
+        return null;
     }
 }

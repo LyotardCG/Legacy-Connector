@@ -77,6 +77,16 @@ public class GL15 extends legacyconnector.v1_7_10.org.lwjgl.opengl.GL15 {
         return org.lwjgl.opengl.GL15.glGenQueries();
     }
 
+    /** LWJGL 2's name for {@code glGetQueryObjectiv}. */
+    public static void glGetQueryObject(int id, int pname, java.nio.IntBuffer params) {
+        org.lwjgl.opengl.GL15.glGetQueryObjectiv(id, pname, params);
+    }
+
+    /** LWJGL 2's name for {@code glGetQueryObjectuiv}. */
+    public static void glGetQueryObjectu(int id, int pname, java.nio.IntBuffer params) {
+        org.lwjgl.opengl.GL15.glGetQueryObjectuiv(id, pname, params);
+    }
+
     public static void glDeleteQueries(int id) {
         org.lwjgl.opengl.GL15.glDeleteQueries(id);
     }

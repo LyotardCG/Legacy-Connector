@@ -8,6 +8,7 @@ import java.util.Set;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.kylebeep.legacyconnector.core.flags.Flags;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /**
  * The ModLauncher transformation services of hosted 1.20.1 service jars (loader {@code transform.LegacyServices1201}). Forge ran them from mods/ before
@@ -44,7 +45,7 @@ public final class LegacyServices1201 {
         try {
             Class<?> launcher = Class.forName("cpw.mods.modlauncher.Launcher");
             Object instance = launcher.getField("INSTANCE").get(null);
-            return instance == null ? null : launcher.getMethod("environment").invoke(instance);
+            return instance == null ? null : Declared.publicMethod(launcher, "environment").invoke(instance);
         } catch (ReflectiveOperationException | LinkageError e) {
             return null;
         }
@@ -54,15 +55,15 @@ public final class LegacyServices1201 {
     static boolean run(String name, Object env, ClassLoader loader) {
         try {
             Class<?> type = Class.forName(name, true, loader);
-            Object service = type.getDeclaredConstructor().newInstance();
-            for (Method m : type.getMethods()) {
+            Object service = Declared.constructor(type).newInstance();
+            for (Method m : Declared.publicMethods(type)) {
                 if (m.getName().equals("onLoad") && m.getParameterCount() == 2) m.invoke(service, env, Set.of());
             }
-            for (Method m : type.getMethods()) {
+            for (Method m : Declared.publicMethods(type)) {
                 if (m.getName().equals("initialize") && m.getParameterCount() == 1) m.invoke(service, env);
             }
             try {
-                Object transformers = type.getMethod("transformers").invoke(service);
+                Object transformers = Declared.publicMethod(type, "transformers").invoke(service);
                 if (transformers instanceof java.util.Collection<?> c && !c.isEmpty()) {
                     LOG.warn("Legacy Connector: legacy ModLauncher service {} returns {} class transformer(s); they are not applied on NeoForge 1.21.1", name, c.size());
                 }

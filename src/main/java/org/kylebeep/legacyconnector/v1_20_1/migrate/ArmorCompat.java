@@ -19,9 +19,27 @@ import net.minecraft.world.item.Item;
  */
 public final class ArmorCompat {
     private static final Map<LegacyArmorMaterial, Holder<ArmorMaterial>> CACHE = new ConcurrentHashMap<>();
-    private static final Map<ArmorMaterial, LegacyArmorMaterial> BACK = new ConcurrentHashMap<>();
+    /** By identity: the record's hash asks its sound, which may not be registered yet, and two equal materials stay two. */
+    private static final Map<ArmorMaterial, LegacyArmorMaterial> BACK = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
 
     private ArmorCompat() {}
+
+    private static final Map<ArmorMaterial, ArmorMaterial.Layer> OVERLAYS = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
+
+    /**
+     * The untinted second texture of a dyeable piece ({@code <name>_layer_1_overlay}): up to 1.20.1 the item being dyeable drew it, for any material; 1.21.1 lists
+     * it in the material, which here is shared with pieces that take no dye. Null for a material of the game, whose layers say it all.
+     */
+    public static ArmorMaterial.Layer overlay(ArmorMaterial material) {
+        LegacyArmorMaterial old = BACK.get(material);
+        return old == null || material.layers().size() != 1 ? null
+                : OVERLAYS.computeIfAbsent(material, m -> new ArmorMaterial.Layer(layerId(name(old)), "_overlay", false));
+    }
+
+    /** Whether Forge's armour texture hooks were asked for this layer with the type "overlay". */
+    public static boolean isOverlay(ArmorMaterial material, ArmorMaterial.Layer layer) {
+        return material.layers().indexOf(layer) > 0 || layer != null && OVERLAYS.get(material) == layer;
+    }
 
     public static Holder<ArmorMaterial> holder(LegacyArmorMaterial material) {
         if (material instanceof LegacyArmorMaterials v) return v.holder;
@@ -34,8 +52,9 @@ public final class ArmorCompat {
             defense.put(t, m.getDefenseForType(t));
         }
         defense.put(ArmorItem.Type.BODY, m.getDefenseForType(ArmorItem.Type.CHESTPLATE));
-        SoundEvent sound = m.getEquipSound();
-        ArmorMaterial built = new ArmorMaterial(defense, m.getEnchantmentValue(), BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), m::getRepairIngredient,
+        // up to 1.20.1 the item's constructor never asked for the sound (only ArmorItem.getEquipSound, when the piece is worn): up to 1.18.2 a mod's own
+        // sounds are registered after its items
+        ArmorMaterial built = new ArmorMaterial(defense, m.getEnchantmentValue(), new LateHolder<>(BuiltInRegistries.SOUND_EVENT, m::getEquipSound), m::getRepairIngredient,
                 List.of(new ArmorMaterial.Layer(layerId(name(m)))), m.getToughness(), m.getKnockbackResistance());
         BACK.put(built, m);
         return Holder.direct(built);

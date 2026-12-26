@@ -38,6 +38,11 @@ public class ItemSeeds extends Item implements IPlantable {
         return field_150925_a;
     }
 
+    /** The crop block the seeds were made with, for the id field of 1.4.7 to 1.6.4. */
+    public Block mcc$crop() {
+        return crops();
+    }
+
     private Block soil() {
         if (field_150184_b == null && mcc$vanilla != null) {
             field_150184_b = mcc$vanilla.legacyName().equals("minecraft:nether_wart") ? Blocks.soul_sand : Blocks.farmland;

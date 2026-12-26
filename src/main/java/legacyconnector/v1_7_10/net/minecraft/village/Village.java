@@ -50,10 +50,97 @@ public class Village {
         return tickCounter;
     }
 
-    /** One village tick: forgets aggressors after 300 ticks and doors whose block is gone. */
+    /**
+     * One village tick: forgets doors that are gone or that no villager was near for 1200 ticks, and aggressors after 300; a village of more than 20
+     * doors gets an iron golem now and then, one for every ten villagers. The homes of a modern meeting point stay, and there the modern villagers
+     * call the golems.
+     */
     public void tick(int tick) {
         this.tickCounter = tick;
+        removeDeadAndOutOfRangeDoors();
         removeDeadAndOldAgressors();
+        if (tick % 20 == 0 && getNumVillagers() == 0 && !mcc$entitiesPending()) playerReputation.clear();
+        if (tick % 30 == 0 && mcc$ofDoors()) numIronGolems = worldObj.getEntitiesWithinAABB(legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityIronGolem.class, mcc$box()).size();
+        if (numIronGolems < numVillagers / 10 && villageDoorInfoList.size() > 20 && worldObj.rand.nextInt(7000) == 0 && mcc$ofDoors()) {
+            var at = tryGetIronGolemSpawningLocation(center.posX, center.posY, center.posZ, 2, 4, 2);
+            if (at != null) {
+                var golem = new legacyconnector.v1_7_10.net.minecraft.entity.monster.EntityIronGolem(worldObj);
+                golem.setPosition(at.xCoord, at.yCoord, at.zCoord);
+                worldObj.spawnEntityInWorld(golem);
+                ++numIronGolems;
+            }
+        }
+    }
+
+    /** A chunk's villagers come a few ticks after it now; until then the village does not count as empty. */
+    private boolean mcc$entitiesPending() {
+        return worldObj != null && worldObj.mcc$fullLevel() instanceof net.minecraft.server.level.ServerLevel level
+                && org.kylebeep.legacyconnector.core.PendingEntities.around(level, center.posX, center.posZ, villageRadius);
+    }
+
+    /** Whether the village is made of doors alone (a home or a meeting point has no inside). */
+    private boolean mcc$ofDoors() {
+        for (VillageDoorInfo door : villageDoorInfoList) if (mcc$modernHome(door)) return false;
+        return true;
+    }
+
+    private static boolean mcc$modernHome(VillageDoorInfo door) {
+        return door.insideDirectionX == 0 && door.insideDirectionZ == 0;
+    }
+
+    private legacyconnector.v1_7_10.net.minecraft.util.AxisAlignedBB mcc$box() {
+        return legacyconnector.v1_7_10.net.minecraft.util.AxisAlignedBB.getBoundingBox(center.posX - villageRadius, center.posY - 4, center.posZ - villageRadius,
+                center.posX + villageRadius, center.posY + 4, center.posZ + villageRadius);
+    }
+
+    private void removeDeadAndOutOfRangeDoors() {
+        boolean reset = worldObj.rand.nextInt(50) == 0;
+        boolean changed = false;
+        for (var it = villageDoorInfoList.iterator(); it.hasNext();) {
+            VillageDoorInfo door = it.next();
+            if (reset) door.resetDoorOpeningRestrictionCounter();
+            if (mcc$modernHome(door)) continue;
+            if (VillageCollection.mcc$woodenDoor(worldObj, door.posX, door.posY, door.posZ, true) && Math.abs(tickCounter - door.lastActivityTimestamp) <= 1200) continue;
+            centerHelper.posX -= door.posX;
+            centerHelper.posY -= door.posY;
+            centerHelper.posZ -= door.posZ;
+            changed = true;
+            door.isDetachedFromVillageFlag = true;
+            it.remove();
+        }
+        if (changed) updateVillageRadiusAndCenter();
+    }
+
+    private legacyconnector.v1_7_10.net.minecraft.util.Vec3 tryGetIronGolemSpawningLocation(int x, int y, int z, int sizeX, int sizeY, int sizeZ) {
+        for (int i = 0; i < 10; ++i) {
+            int gx = x + worldObj.rand.nextInt(16) - 8;
+            int gy = y + worldObj.rand.nextInt(6) - 3;
+            int gz = z + worldObj.rand.nextInt(16) - 8;
+            if (isInRange(gx, gy, gz) && isValidIronGolemSpawningLocation(gx, gy, gz, sizeX, sizeY, sizeZ)) {
+                return legacyconnector.v1_7_10.net.minecraft.util.Vec3.createVectorHelper(gx, gy, gz);
+            }
+        }
+        return null;
+    }
+
+    private boolean isValidIronGolemSpawningLocation(int x, int y, int z, int sizeX, int sizeY, int sizeZ) {
+        if (!World.doesBlockHaveSolidTopSurface(worldObj, x, y - 1, z)) return false;
+        int left = x - sizeX / 2;
+        int front = z - sizeZ / 2;
+        for (int bx = left; bx < left + sizeX; ++bx) {
+            for (int by = y; by < y + sizeY; ++by) {
+                for (int bz = front; bz < front + sizeZ; ++bz) {
+                    if (worldObj.getBlock(bx, by, bz).isNormalCube()) return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Takes over what the players' standing was before the world was saved. */
+    void mcc$reputationOf(Village saved) {
+        playerReputation.putAll(saved.playerReputation);
+        noBreedTicks = saved.noBreedTicks;
     }
 
     private void removeDeadAndOldAgressors() {
@@ -80,9 +167,8 @@ public class Village {
     /** The villagers within the village (counted from the modern level when it has one). */
     public int getNumVillagers() {
         if (worldObj != null && worldObj.mcc$fullLevel() instanceof net.minecraft.server.level.ServerLevel level && level.getServer().isSameThread()) {
-            var box = new net.minecraft.world.phys.AABB(center.posX - villageRadius, center.posY - 4, center.posZ - villageRadius,
-                    center.posX + villageRadius, center.posY + 4, center.posZ + villageRadius);
-            numVillagers = level.getEntitiesOfClass(net.minecraft.world.entity.npc.AbstractVillager.class, box).size();
+            // mods' own villagers included
+            numVillagers = worldObj.getEntitiesWithinAABB(legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityVillager.class, mcc$box()).size();
         }
         return numVillagers;
     }
@@ -144,6 +230,7 @@ public class Village {
     private void updateVillageRadiusAndCenter() {
         int n = villageDoorInfoList.size();
         if (n == 0) {
+            center.set(0, 0, 0);
             villageRadius = 0;
             return;
         }

@@ -11,7 +11,6 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassVisitor;
-import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 
 /**
@@ -20,11 +19,6 @@ import org.objectweb.asm.Opcodes;
  */
 public final class OptionalModNeeds {
     public enum Need {
-        /**
-         * Resizes players, which is applied through Pehkui. Moving only the camera ({@code eyeHeight}) does not count: fake players
-         * and ducts do that. Only detected in 1.7.10's names.
-         */
-        PEHKUI("Pehkui is not installed, so size changes from these mods will not work: {0}. Install Pehkui to enable them."),
         /** Has items worn in Baubles slots, which are Curios slots on 1.21.1. */
         CURIOS("Curios is not installed, so wearable items (rings, amulets, belts) from these mods cannot be equipped: {0}. "
                 + "Install Curios API to enable them.");
@@ -40,12 +34,6 @@ public final class OptionalModNeeds {
             return message;
         }
     }
-
-    private static final Set<String> PLAYERS = Set.of("net/minecraft/entity/player/EntityPlayer", "net/minecraft/entity/player/EntityPlayerMP",
-            "net/minecraft/client/entity/EntityPlayerSP", "net/minecraft/client/entity/EntityClientPlayerMP",
-            "net/minecraft/client/entity/AbstractClientPlayer");
-    /** {@code Entity.setSize}: protected, so a mod resizing a player calls it on one or reaches it by reflection with this name. */
-    private static final String SET_SIZE = "func_70105_a";
 
     private OptionalModNeeds() {}
 
@@ -73,34 +61,16 @@ public final class OptionalModNeeds {
 
     static void scanClass(byte[] bytes, Set<Need> wanted, Set<Need> found) {
         String raw = new String(bytes, StandardCharsets.ISO_8859_1);
-        boolean size = wanted.contains(Need.PEHKUI) && !found.contains(Need.PEHKUI) && raw.contains(SET_SIZE);
-        boolean baubles = wanted.contains(Need.CURIOS) && !found.contains(Need.CURIOS) && raw.contains("baubles/api/");
-        if (!size && !baubles) return;
+        if (!wanted.contains(Need.CURIOS) || found.contains(Need.CURIOS) || !raw.contains("baubles/api/")) return;
         new ClassReader(bytes).accept(new ClassVisitor(Opcodes.ASM9) {
             @Override
             public void visit(int version, int access, String name, String signature, String superName, String[] interfaces) {
-                if (!baubles || interfaces == null) return;
+                if (interfaces == null) return;
                 for (String i : interfaces) {
                     // IBauble and Baubles Expanded's IBaubleExpanded
                     if (i.startsWith("baubles/api/") && i.substring(i.lastIndexOf('/') + 1).startsWith("IBauble")) found.add(Need.CURIOS);
                 }
             }
-
-            @Override
-            public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
-                if (!size) return null;
-                return new MethodVisitor(Opcodes.ASM9) {
-                    @Override
-                    public void visitMethodInsn(int opcode, String owner, String method, String desc, boolean isInterface) {
-                        if (method.equals(SET_SIZE) && PLAYERS.contains(owner)) found.add(Need.PEHKUI);
-                    }
-
-                    @Override
-                    public void visitLdcInsn(Object value) {
-                        if (SET_SIZE.equals(value)) found.add(Need.PEHKUI);
-                    }
-                };
-            }
-        }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG);
     }
 }

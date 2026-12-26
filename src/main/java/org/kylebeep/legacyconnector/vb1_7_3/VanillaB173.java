@@ -16,6 +16,7 @@ import legacyconnector.vb1_7_3.net.minecraft.item.Item;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import org.kylebeep.legacyconnector.core.synth.Synth;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -90,6 +91,24 @@ public final class VanillaB173 {
     /** Original default terrain-sheet index; vanilla views must not all inherit grass tile zero. */
     public static int textureIndex(int id){return TextureIndices.VALUES.getOrDefault(id,0);}
 
+    private static final java.util.BitSet PASSES_LIGHT = new java.util.BitSet();
+    static {
+        for (int id : new int[] {0, 6, 20, 26, 27, 28, 29, 31, 32, 33, 34, 36, 37, 38, 39, 40, 50, 51, 52, 55, 59, 63, 64, 65, 66, 68, 69, 70, 71, 72, 75, 76, 77, 78,
+                81, 83, 85, 90, 92, 93, 94, 96}) PASSES_LIGHT.set(id);
+    }
+
+    /**
+     * How much light a vanilla block took in b1.7.3 (read from the game's own table after its set-up): all of it for most, slabs, stairs, farmland and
+     * lava included, 3 for water and ice, 1 for leaves and cobwebs. It decides the height map as well.
+     */
+    static int opacity(int id) {
+        return switch (id) {
+            case 8, 9, 79 -> 3;
+            case 18, 30 -> 1;
+            default -> PASSES_LIGHT.get(id) ? 0 : 255;
+        };
+    }
+
     /** Fills {@code Block.BLOCKS} and {@code Item.ITEMS} with views of the vanilla content. Once, before the first mod runs. */
     public static synchronized void init() {
         if (initialized) return;
@@ -107,7 +126,7 @@ public final class VanillaB173 {
                 // Beta's opaque cube: a full block that hides what is behind it (a snow layer, slab or stairs can occlude but is not one)
                 boolean opaque = modern.defaultBlockState().isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO);
                 Block.BLOCKS_OPAQUE[row.id()] = opaque;
-                Block.BLOCKS_LIGHT_OPACITY[row.id()] = opaque ? 255 : 0;
+                Block.BLOCKS_LIGHT_OPACITY[row.id()] = opacity(row.id());
                 Block.BLOCKS_ALLOW_VISION[row.id()] = !opaque;
                 Block.BLOCKS_LIGHT_LUMINANCE[row.id()] = modern.defaultBlockState().getLightEmission();
                 Block.BLOCKS_RANDOM_TICK[row.id()] = modern.defaultBlockState().isRandomlyTicking();
@@ -251,7 +270,7 @@ public final class VanillaB173 {
         Row row = (blocks ? BLOCK_FIELDS : ITEM_FIELDS).get(field);
         if (row == null) return null;
         Class<?> type = null;
-        for (var m : accessor.getDeclaredMethods()) if (m.getName().equals("sget$" + field)) type = m.getReturnType();
+        for (var m : Declared.methods(accessor)) if (m.getName().equals("sget$" + field)) type = m.getReturnType();
         if (type == null) return null;
         synchronized (VanillaB173.class) {
             if (blocks) {

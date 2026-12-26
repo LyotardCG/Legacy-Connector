@@ -73,7 +73,11 @@ MEMBERS = [
     ("fillGradient", "(Lorg/joml/Matrix4f;Lorg/kylebeep/legacyconnector/v1_20_1/migrate/CompatBufferBuilder;IIIIIII)V", True),  # class renames apply first
     ("getBlitOffset", "()I", False),
     ("setBlitOffset", "(I)V", False),
+    # the field itself: protected and without accessors in 1.14, opened by access transformers later
+    ("$get$blitOffset", "()I", False),
+    ("$set$blitOffset", "(I)V", False),
 ]
+FIELD_ACCESS = {"$get$blitOffset": "getBlitOffset", "$set$blitOffset": "setBlitOffset"}
 
 
 RL = "Lnet/minecraft/resources/ResourceLocation;"
@@ -100,7 +104,7 @@ def rows():
         for name, desc, static in MEMBERS:
             # static members: the helper has the same descriptor; instance members: the receiver comes first, as Object (any of the owners)
             helper_desc = desc if static else "(Ljava/lang/Object;" + desc[1:]
-            out.append("\t".join([owner, name, desc, HELPER, name, helper_desc]))
+            out.append("\t".join([owner, name, desc, HELPER, FIELD_ACCESS.get(name, name), helper_desc]))
     out.append(END)
     return out
 

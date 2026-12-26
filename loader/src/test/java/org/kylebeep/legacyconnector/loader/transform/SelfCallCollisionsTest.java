@@ -179,6 +179,97 @@ class SelfCallCollisionsTest {
         assertArrayEquals(before, classes.get("mod/Tile"));
     }
 
+    /** Blood Magic 1.16.5's routing nodes: IRoutingNode.getBlockPos(), answered by each tile with getPos(), whose Mojang name it is. */
+    @Test
+    void abstractInterfaceMethodFilledByTheModIsSeparated() {
+        Map<String, byte[]> classes = routingNodes();
+        SelfCallCollisions.Result r = SelfCallCollisions.apply(classes, POS, Forge1201Transformer::srgSideType);
+
+        assertEquals(java.util.Set.of("mod/Node.getBlockPos" + POS_DESC, "mod/Other.getBlockPos" + POS_DESC, "mod/NodeTile.getBlockPos" + POS_DESC,
+                "mod/MasterTile.getBlockPos" + POS_DESC), r.renamed(), "with the second interface an implementation fills");
+        assertTrue(r.kept().isEmpty());
+        assertEquals(List.of("getBlockPos$mod"), node(classes.get("mod/Node")).methods.stream().map(m -> m.name).toList());
+        assertEquals("func_174877_v", calls(node(classes.get("mod/NodeTile"))).get(0).name, "the call still names the game method");
+        assertEquals("getBlockPos$mod", calls(node(classes.get("mod/User"))).get(0).name, "a call on the interface follows");
+    }
+
+    @Test
+    void aFamilyOneClassLeavesToTheGameKeepsItsName() {
+        Map<String, byte[]> classes = routingNodes();
+        ClassNode bare = cls("mod/BareTile", "net/minecraft/tileentity/TileEntity");
+        bare.interfaces.add("mod/Other");
+        classes.put(bare.name, bytes(bare));
+        SelfCallCollisions.Result r = SelfCallCollisions.apply(classes, POS, Forge1201Transformer::srgSideType);
+        assertTrue(r.renamed().isEmpty());
+        assertEquals(4, r.kept().size());
+    }
+
+    /** Plain has the method without the interface, Sub adds the interface and declares nothing: Plain's method is what a call on the interface runs. */
+    @Test
+    void aClassThatFillsItFromOutsideTheFamilyJoinsIt() {
+        Map<String, byte[]> classes = routingNodes();
+        ClassNode plain = cls("mod/Plain", "java/lang/Object");
+        plain.methods.add(method("getBlockPos", POS_DESC, new InsnNode(Opcodes.ACONST_NULL), new InsnNode(Opcodes.ARETURN)));
+        ClassNode sub = cls("mod/Sub", "mod/Plain"), second = cls("mod/SecondPlain", "mod/Plain");
+        sub.interfaces.add("mod/Node");
+        second.methods.add(method("getBlockPos", POS_DESC, new InsnNode(Opcodes.ACONST_NULL), new InsnNode(Opcodes.ARETURN)));
+        for (ClassNode n : List.of(plain, sub, second)) classes.put(n.name, bytes(n));
+
+        SelfCallCollisions.Result r = SelfCallCollisions.apply(classes, POS, Forge1201Transformer::srgSideType);
+
+        assertTrue(r.kept().isEmpty());
+        for (String name : List.of("mod/Node", "mod/NodeTile", "mod/Plain", "mod/SecondPlain")) {
+            assertEquals(List.of("getBlockPos$mod"), node(classes.get(name)).methods.stream().map(m -> m.name).toList(), name);
+        }
+    }
+
+    /** A class below that declares nothing owes the method to a library's interface: it could not answer there under the new name. */
+    @Test
+    void aSubclassWithALibraryInterfaceKeepsTheFamily() {
+        Map<String, byte[]> classes = routingNodes();
+        ClassNode sub = cls("mod/LibraryTile", "mod/NodeTile");
+        sub.interfaces.add("library/Positioned");
+        classes.put(sub.name, bytes(sub));
+        assertTrue(SelfCallCollisions.apply(classes, POS, Forge1201Transformer::srgSideType).renamed().isEmpty());
+    }
+
+    @Test
+    void aFamilyALambdaImplementsKeepsItsName() {
+        Map<String, byte[]> classes = routingNodes();
+        ClassNode maker = cls("mod/Maker", "java/lang/Object");
+        maker.methods.add(method("node", "()Lmod/Node;", new InvokeDynamicInsnNode("getBlockPos", "()Lmod/Node;",
+                new Handle(Opcodes.H_INVOKESTATIC, "java/lang/invoke/LambdaMetafactory", "metafactory", "()V", false)), new InsnNode(Opcodes.ARETURN)));
+        classes.put(maker.name, bytes(maker));
+        assertTrue(SelfCallCollisions.apply(classes, POS, Forge1201Transformer::srgSideType).renamed().isEmpty());
+    }
+
+    private static final String POS_DESC = "()Lnet/minecraft/util/math/BlockPos;";
+    private static final Function<String, String> POS = n -> n.equals("func_174877_v") ? "getBlockPos" : null;
+
+    private static Map<String, byte[]> routingNodes() {
+        Map<String, byte[]> classes = new HashMap<>();
+        for (String name : List.of("mod/Node", "mod/Other")) {
+            ClassNode i = cls(name, "java/lang/Object");
+            i.access = Opcodes.ACC_PUBLIC | Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT;
+            i.methods.add(new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT, "getBlockPos", POS_DESC, null, null));
+            classes.put(name, bytes(i));
+        }
+        for (String name : List.of("mod/NodeTile", "mod/MasterTile")) {
+            ClassNode t = cls(name, "net/minecraft/tileentity/TileEntity");
+            t.interfaces.add("mod/Node");
+            if (name.equals("mod/MasterTile")) t.interfaces.add("mod/Other");
+            t.methods.add(method("getBlockPos", POS_DESC, new VarInsnNode(Opcodes.ALOAD, 0),
+                    new MethodInsnNode(Opcodes.INVOKEVIRTUAL, name, "func_174877_v", POS_DESC, false), new InsnNode(Opcodes.ARETURN)));
+            classes.put(name, bytes(t));
+        }
+        classes.put("mod/InputTile", bytes(cls("mod/InputTile", "mod/NodeTile")));
+        ClassNode user = cls("mod/User", "java/lang/Object");
+        user.methods.add(method("where", "(Lmod/Node;)Lnet/minecraft/util/math/BlockPos;", new VarInsnNode(Opcodes.ALOAD, 1),
+                new MethodInsnNode(Opcodes.INVOKEINTERFACE, "mod/Node", "getBlockPos", POS_DESC, true), new InsnNode(Opcodes.ARETURN)));
+        classes.put(user.name, bytes(user));
+        return classes;
+    }
+
     @Test
     void noCollisionChangesNothing() {
         Map<String, byte[]> classes = new HashMap<>();

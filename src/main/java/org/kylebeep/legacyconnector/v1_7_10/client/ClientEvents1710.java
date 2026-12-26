@@ -39,7 +39,36 @@ public final class ClientEvents1710 {
     }
 
     public static void register(IEventBus bus) {
+        org.kylebeep.legacyconnector.core.client.BossStatusBar.register(bus, new org.kylebeep.legacyconnector.core.client.BossStatusBar.Fields() {
+            @Override
+            public String name() {
+                return legacyconnector.v1_7_10.net.minecraft.entity.boss.BossStatus.bossName;
+            }
+
+            @Override
+            public float health() {
+                return legacyconnector.v1_7_10.net.minecraft.entity.boss.BossStatus.healthScale;
+            }
+
+            @Override
+            public int time() {
+                return legacyconnector.v1_7_10.net.minecraft.entity.boss.BossStatus.statusBarTime;
+            }
+
+            @Override
+            public boolean darkens() {
+                return legacyconnector.v1_7_10.net.minecraft.entity.boss.BossStatus.hasColorModifier;
+            }
+
+            @Override
+            public void set(String name, float health, int time) {
+                legacyconnector.v1_7_10.net.minecraft.entity.boss.BossStatus.bossName = name;
+                legacyconnector.v1_7_10.net.minecraft.entity.boss.BossStatus.healthScale = health;
+                legacyconnector.v1_7_10.net.minecraft.entity.boss.BossStatus.statusBarTime = time;
+            }
+        });
         bus.addListener(ClientEvents1710::onFog);
+        bus.addListener((net.minecraftforge.event.entity.player.ItemTooltipEvent e) -> org.kylebeep.legacyconnector.compat.nei.NeiBridge.nameTooltip(e.getItemStack(), e.getToolTip()));
         bus.addListener((net.minecraftforge.event.entity.player.ItemTooltipEvent e) -> org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge.hideNoCooldownLine(e));
         bus.addListener(ClientEvents1710::onFov);
         bus.addListener(ClientEvents1710::onCameraAngles);
@@ -103,8 +132,7 @@ public final class ClientEvents1710 {
     }
 
     /**
-     * 1.7.10's setupFog: FogDensity first (cancelled, the handler's density makes exponential fog, drawn here as linear fog
-     * reaching as far), then, for the plain fog outside fluids and blindness, RenderFogEvent, whose handlers set the fog
+     * 1.7.10's setupFog: FogDensity first (cancelled, the handler's density makes exponential fog), then, for the plain fog outside fluids and blindness, RenderFogEvent, whose handlers set the fog
      * with glFogf (captured by {@link LegacyFog}).
      */
     private static void onFog(net.minecraftforge.client.event.ViewportEvent.RenderFog e) {
@@ -117,8 +145,7 @@ public final class ClientEvents1710 {
             if (density) {
                 var event = new EntityViewRenderEvent.FogDensity(living, e.getPartialTick(), 0.1F);
                 if (MinecraftForge.EVENT_BUS.post(event)) {
-                    e.setNearPlaneDistance(0.0F);
-                    e.setFarPlaneDistance(Math.min(e.getFarPlaneDistance(), LegacyFog.expEnd(event.density)));
+                    LegacyFog.setExp(e, event.density);
                     e.setCanceled(true);
                     return;
                 }
@@ -138,8 +165,7 @@ public final class ClientEvents1710 {
                 e.setFarPlaneDistance(LegacyFog.end);
                 changed = true;
             } else if (!Float.isNaN(LegacyFog.density) && (LegacyFog.mode == LegacyFog.GL_EXP || LegacyFog.mode == LegacyFog.GL_EXP2)) {
-                e.setNearPlaneDistance(0.0F);
-                e.setFarPlaneDistance(Math.min(e.getFarPlaneDistance(), LegacyFog.expEnd(LegacyFog.density)));
+                LegacyFog.setExp(e, LegacyFog.density);
                 changed = true;
             }
             if (changed) e.setCanceled(true);
@@ -245,7 +271,7 @@ public final class ClientEvents1710 {
         RenderContext.bindTexture(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS); // RenderItemFrame bound the blocks atlas before posting
         try {
             if (MinecraftForge.EVENT_BUS.post(new RenderItemInFrameEvent(frameEntity,
-                    legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderItemFrame.INSTANCE))) e.setCanceled(true);
+                    legacyconnector.v1_7_10.net.minecraft.client.renderer.tileentity.RenderItemFrame.INSTANCE))) e.setCanceled(true);
         } catch (RuntimeException | LinkageError ex) {
             failed("item frame", ex);
         } finally {
@@ -258,12 +284,16 @@ public final class ClientEvents1710 {
     private static void onChat(net.minecraftforge.client.event.ClientChatReceivedEvent e) {
         if (!wants(ClientChatReceivedEvent.class)) return;
         try {
-            var original = legacyconnector.v1_7_10.net.minecraft.util.IChatComponent.mcc$fromModern(e.getMessage());
+            var original = legacyconnector.v1_7_10.net.minecraft.util.IChatComponent.mcc$fromModern(
+                    org.kylebeep.legacyconnector.core.ChatLines.received(e.getBoundChatType(), e.getMessage()));
+            var before = original.mcc$toModern();
             var event = new ClientChatReceivedEvent(original);
             if (MinecraftForge.EVENT_BUS.post(event) || event.message == null) {
                 e.setCanceled(true);
-            } else if (event.message != original) {
-                e.setMessage(event.message.mcc$toModern());
+            } else {
+                // another message, or the same one changed in place (appendText, a new style)
+                var after = event.message.mcc$toModern();
+                if (event.message != original || !after.equals(before)) e.setMessage(after);
             }
         } catch (RuntimeException | LinkageError ex) {
             failed("chat", ex);
@@ -288,6 +318,23 @@ public final class ClientEvents1710 {
         } catch (RuntimeException | LinkageError ex) {
             failed("armor model", ex);
             return true;
+        }
+    }
+
+    /**
+     * SetArmorModel for an armour pass of the legacy player renderer ({@code slot}: 3 helmet .. 0 boots): the handler's answer is the result of the pass,
+     * -1 when nobody answered.
+     */
+    public static int armorPass(EntityPlayer player, legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderPlayer renderer, int slot, float partial,
+            legacyconnector.v1_7_10.net.minecraft.item.ItemStack stack) {
+        if (!wants(RenderPlayerEvent.SetArmorModel.class)) return -1;
+        try {
+            var event = new RenderPlayerEvent.SetArmorModel(player, renderer, slot, partial, stack);
+            MinecraftForge.EVENT_BUS.post(event);
+            return event.result;
+        } catch (RuntimeException | LinkageError ex) {
+            failed("armor model", ex);
+            return -1;
         }
     }
 }

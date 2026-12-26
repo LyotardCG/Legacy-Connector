@@ -132,6 +132,74 @@ class MixinMissingRefs1201Test implements Opcodes {
         }
     }
 
+    /**
+     * Steam 'n' Rails 1.7.4 beside Create 6: its mixin of the vanilla ItemModelShaper calls the old Flywheel's PartialModel, which no jar has (Create 6 ships
+     * Flywheel under another package). Nobody covered the package, so the hook stayed, Mixin refused the class and the game stopped at the start.
+     */
+    @Test
+    void aClassNoJarOfTheGameHoldsIsMissingWhenTheWholeSetIsKnown(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path jar = dir.resolve("native.jar");
+        try (var out = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(jar))) {
+            out.putNextEntry(new java.util.zip.ZipEntry("dev/engine_room/flywheel/api/Flywheel.class"));
+            out.write(new byte[] {0});
+            out.closeEntry();
+        }
+        String gone = "com/jozufozu/flywheel/core/PartialModel";
+        try {
+            assertFalse(MixinMissingRefs1201.absent(gone, k -> false), "no native jar is known: nothing is claimed");
+            NativeClasses1201.setJars(List.of(jar));
+            for (String library : NativeClasses1201.GAME_LIBRARIES) NativeClasses1201.PLATFORM.put(library, false);
+            assertFalse(MixinMissingRefs1201.absent(gone, k -> false), "the game's libraries are not visible here: nothing is claimed");
+            for (String library : NativeClasses1201.GAME_LIBRARIES) NativeClasses1201.PLATFORM.put(library, true);
+            assertTrue(MixinMissingRefs1201.absent(gone, k -> false));
+            assertFalse(MixinMissingRefs1201.provenMissing(gone, k -> false), "no installed library covers its package");
+            assertFalse(MixinMissingRefs1201.absent(gone, gone::equals), "a legacy jar of the set holds it");
+            for (String supplied : List.of("org/joml/Matrix4f", "it/unimi/dsi/fastutil/objects/Object2IntMap", "org/objectweb/asm/Type", "com/mojang/brigadier/Gone",
+                    "com/llamalad7/mixinextras/sugar/Local", "org/kylebeep/legacyconnector/v1_20_1/migrate/Generated", "net/minecraftforge/common/Gone", "NoPackage"))
+                assertFalse(MixinMissingRefs1201.absent(supplied, k -> false), supplied);
+            // Kotlin for Forge is no mod itself but a jar of jars, the Kotlin library among them (a hook of Valkyrien Skies uses kotlin.Unit)
+            var inner = new java.io.ByteArrayOutputStream();
+            try (var z = new java.util.zip.ZipOutputStream(inner)) {
+                z.putNextEntry(new java.util.zip.ZipEntry("kotlin/Unit.class"));
+                z.closeEntry();
+            }
+            java.nio.file.Path plain = jar.resolveSibling("plain.jar");
+            try (var z = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(plain))) {
+                z.putNextEntry(new java.util.zip.ZipEntry("META-INF/jarjar/kotlin-stdlib.jar"));
+                z.write(inner.toByteArray());
+                z.closeEntry();
+            }
+            assertTrue(MixinMissingRefs1201.absent("kotlin/Unit", k -> false));
+            assertEquals("true", NativeClasses1201.answer("native-nowhere", "kotlin/Unit"));
+            NativeClasses1201.setPlainJars(List.of(plain));
+            assertFalse(MixinMissingRefs1201.absent("kotlin/Unit", k -> false));
+            assertEquals("false", NativeClasses1201.answer("native-nowhere", "kotlin/Unit"));
+            assertTrue(MixinMissingRefs1201.absent(gone, k -> false));
+        } finally {
+            NativeClasses1201.PLATFORM.keySet().removeAll(NativeClasses1201.GAME_LIBRARIES);
+            NativeClasses1201.setJars(List.of());
+            NativeClasses1201.setPlainJars(List.of());
+        }
+    }
+
+    /** What Mixin refuses is a call or field access on the class; an {@code instanceof} of an optional mod's class behind a check stays. */
+    @Test
+    void anAbsentClassCountsOnlyAsTheOwnerOfAMember() {
+        ClassNode n = mixin();
+        MethodNode calls = new MethodNode(ACC_PRIVATE, "calls", "()V", null, null);
+        calls.visitMethodInsn(INVOKESTATIC, GONE, "run", "()V", false);
+        calls.visitInsn(RETURN);
+        MethodNode asks = new MethodNode(ACC_PRIVATE, "asks", "(Ljava/lang/Object;)Z", null, null);
+        asks.visitVarInsn(ALOAD, 1);
+        asks.visitTypeInsn(INSTANCEOF, GONE);
+        asks.visitInsn(IRETURN);
+        n.methods.add(calls);
+        n.methods.add(asks);
+        assertEquals(1, MixinMissingRefs1201.apply(List.of(n), x -> false, GONE::equals, new Mixin1201.Stats()));
+        assertFalse(has(n, "calls"));
+        assertTrue(has(n, "asks"));
+    }
+
     /** A mixin whose every target is proven missing leaves its config as a plain class (another mixin naming it made Mixin look the target up). */
     @Test
     void mixinWhoseTargetsAreAllMissingIsDropped() {

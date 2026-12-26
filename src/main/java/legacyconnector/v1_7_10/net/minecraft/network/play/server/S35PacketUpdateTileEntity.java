@@ -2,6 +2,7 @@ package legacyconnector.v1_7_10.net.minecraft.network.play.server;
 
 import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_7_10.net.minecraft.network.Packet;
+import org.kylebeep.legacyconnector.util.Declared;
 
 /** Tile entity description packet; becomes a modern ClientboundBlockEntityDataPacket. */
 public class S35PacketUpdateTileEntity extends Packet {
@@ -73,7 +74,7 @@ public class S35PacketUpdateTileEntity extends Packet {
             // classes it found, so there is no list of names to keep)
             Class<?> type = Class.forName(name, false, loader);
             if (!S35PacketUpdateTileEntity.class.isAssignableFrom(type)) return null;
-            packet = type.asSubclass(S35PacketUpdateTileEntity.class).getDeclaredConstructor().newInstance();
+            packet = Declared.constructor(type.asSubclass(S35PacketUpdateTileEntity.class)).newInstance();
         } catch (ReflectiveOperationException | LinkageError e) {
             return null;
         }

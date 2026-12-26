@@ -100,4 +100,11 @@ public final class Round8Compat {
     public static java.util.Optional<net.minecraft.resources.ResourceLocation> optionalLocation(net.minecraft.resources.ResourceLocation location) {
         return java.util.Optional.ofNullable(location);
     }
+
+    /** {@code new EnterBlockTrigger.TriggerInstance(player, block, state)}: each part is optional now, the block a holder. */
+    public static net.minecraft.advancements.critereon.EnterBlockTrigger.TriggerInstance newEnterBlock(ContextAwarePredicate player,
+            net.minecraft.world.level.block.Block block, net.minecraft.advancements.critereon.StatePropertiesPredicate state) {
+        return new net.minecraft.advancements.critereon.EnterBlockTrigger.TriggerInstance(Optional.ofNullable(player),
+                Optional.ofNullable(block).map(net.minecraft.core.registries.BuiltInRegistries.BLOCK::wrapAsHolder), Optional.ofNullable(state));
+    }
 }

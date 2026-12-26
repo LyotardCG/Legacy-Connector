@@ -77,8 +77,15 @@ public final class LegacyWorldPresetPack {
             out.put("data/" + id.getNamespace() + "/worldgen/noise_settings/" + id.getPath() + ".json", () -> noiseBytes);
             LISTED.add(id.toString());
         }
+        // a type a mod makes while the server runs is in the next data pack, but its preset is in no registry before the game starts again: a
+        // required entry would then break the whole tag, and with it the list of every world type
         JsonArray tag = new JsonArray();
-        for (String id : LISTED) tag.add(id);
+        for (String id : LISTED) {
+            JsonObject entry = new JsonObject();
+            entry.addProperty("id", id);
+            entry.addProperty("required", false);
+            tag.add(entry);
+        }
         JsonObject tagJson = new JsonObject();
         tagJson.addProperty("replace", false);
         tagJson.add("values", tag);

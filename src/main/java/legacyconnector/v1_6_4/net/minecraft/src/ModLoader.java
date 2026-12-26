@@ -62,6 +62,7 @@ public class ModLoader {
         mod.load();
         registerWorldGen(mod);
         registerFuel(mod);
+        org.kylebeep.legacyconnector.v1_6_4.bridge.ModLoaderCallbacks.register(mod);
         if (FMLCommonHandler.instance().getSide() == Side.CLIENT) {
             try {
                 ClientHooks.registerRenderers(mod);
@@ -178,7 +179,7 @@ public class ModLoader {
     }
 
     private static BiomeGenBase[] base12Biomes() {
-        return new BiomeGenBase[] {BiomeGenBase.desert, BiomeGenBase.forest, BiomeGenBase.extremeHills, BiomeGenBase.swampland, BiomeGenBase.plains, BiomeGenBase.taiga, BiomeGenBase.jungle};
+        return legacyconnector.v1_6_4.facade.net.minecraft.world.WorldType.mcc$get$base12Biomes();
     }
 
     public static void addSpawn(Class<? extends Entity> entityClass, int weightedProb, int min, int max, EnumCreatureType spawnList) {
@@ -231,7 +232,45 @@ public class ModLoader {
 
     public static void addTrade(int profession, TradeEntry entry) {}
 
-    public static void registerContainerID(BaseMod mod, int id) {}
+    /** The containers {@link #serverOpenWindow} opens, until the player's menu takes them. */
+    private static final java.util.Map<EntityPlayer, legacyconnector.v1_7_10.net.minecraft.inventory.Container> OPENING = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<Integer, BaseMod> CONTAINER_MODS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** ModLoader 1.3.2 and 1.4.7: the GUI of container {@code id} is the one {@code mod.getContainerGUI} makes on the client (FML's {@code ModLoaderGuiHelper}). */
+    public static void registerContainerID(BaseMod mod, int id) {
+        if (mod == null) return;
+        boolean first = !CONTAINER_MODS.containsValue(mod);
+        CONTAINER_MODS.put(id, mod);
+        if (!first) return;
+        legacyconnector.v1_7_10.cpw.mods.fml.common.network.NetworkRegistry.INSTANCE.registerGuiHandler(mod,
+                new legacyconnector.v1_7_10.cpw.mods.fml.common.network.IGuiHandler() {
+                    @Override
+                    public Object getServerGuiElement(int guiId, EntityPlayer player, World world, int x, int y, int z) {
+                        return OPENING.remove(player);
+                    }
+
+                    @Override
+                    public Object getClientGuiElement(int guiId, EntityPlayer player, World world, int x, int y, int z) {
+                        return player instanceof legacyconnector.v1_7_10.net.minecraft.client.entity.EntityClientPlayerMP own ? mod.getContainerGUI(own, guiId, x, y, z) : null;
+                    }
+                });
+    }
+
+    /** Opens {@code container} for the player, with the GUI registered under {@code id}. */
+    public static void serverOpenWindow(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP player, legacyconnector.v1_7_10.net.minecraft.inventory.Container container,
+            int id, int x, int y, int z) {
+        BaseMod mod = CONTAINER_MODS.get(id);
+        if (mod == null || player == null || container == null) {
+            LOG.warning("serverOpenWindow: no mod registered the container id " + id);
+            return;
+        }
+        OPENING.put(player, container);
+        try {
+            player.openGui(mod, id, legacyconnector.v1_7_10.net.minecraft.entity.Entity.mcc$get$worldObj(player), x, y, z);
+        } finally {
+            OPENING.remove(player);
+        }
+    }
 
     private static final java.util.Map<String, BaseMod> CHANNEL_MODS = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -296,14 +335,14 @@ public class ModLoader {
         if (org.kylebeep.legacyconnector.v1_6_4.bridge.Mc125Host.active()) {
             Ticks.ensureClient();
             org.kylebeep.legacyconnector.v1_6_4.bridge.ModKeys125.add(new org.kylebeep.legacyconnector.v1_6_4.bridge.ModKeys125.Key(
-                    () -> mod.keyboardEvent(key), allowRepeat, () -> org.kylebeep.legacyconnector.v1_6_4.bridge.ModKeys125.rawDown(key)));
+                    () -> org.kylebeep.legacyconnector.v1_6_4.bridge.SharedStacks125.during(mod, () -> mod.keyboardEvent(key)), allowRepeat, () -> org.kylebeep.legacyconnector.v1_6_4.bridge.ModKeys125.rawDown(key)));
         }
         legacyconnector.v1_6_4.cpw.mods.fml.client.registry.KeyBindingRegistry.registerKeyBinding(
                 new legacyconnector.v1_6_4.cpw.mods.fml.client.registry.KeyBindingRegistry.KeyHandler(
                         new legacyconnector.v1_7_10.net.minecraft.client.settings.KeyBinding[] {key}, new boolean[] {allowRepeat}) {
                     @Override
                     public void keyDown(EnumSet<TickType> types, legacyconnector.v1_7_10.net.minecraft.client.settings.KeyBinding kb, boolean tickEnd, boolean isRepeat) {
-                        if (tickEnd) mod.keyboardEvent(kb);
+                        if (tickEnd) org.kylebeep.legacyconnector.v1_6_4.bridge.SharedStacks125.during(mod, () -> mod.keyboardEvent(kb));
                     }
 
                     @Override
@@ -378,6 +417,12 @@ public class ModLoader {
         if (handler != null && packet != null) handler.addToSendQueue(packet);
     }
 
+    /** Sends a packet from the server to the player of this connection. */
+    public static void serverSendPacket(legacyconnector.v1_7_10.net.minecraft.network.NetHandlerPlayServer handler,
+            legacyconnector.v1_7_10.net.minecraft.network.Packet packet) {
+        if (handler != null) legacyconnector.v1_6_4.cpw.mods.fml.common.network.PacketDispatcher.sendPacketToPlayer(packet, handler.playerEntity);
+    }
+
     // information
 
     public static List<BaseMod> getLoadedMods() {
@@ -410,7 +455,8 @@ public class ModLoader {
     public static void openGUI(EntityPlayer player, GuiScreen gui) {
         if (FMLCommonHandler.instance().getSide() != Side.CLIENT) return;
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc == null || Minecraft.mcc$get$thePlayer(mc) != player) return;
+        if (mc == null || Minecraft.mcc$get$thePlayer(mc) != player
+                && !org.kylebeep.legacyconnector.v1_6_4.bridge.SingleWorldGuis.isLocal(player, gui)) return;
         mc.displayGuiScreen(gui);
     }
 
@@ -705,6 +751,7 @@ public class ModLoader {
     private static final class Ticks implements ITickHandler {
         private static final Ticks SERVER = new Ticks(Side.SERVER);
         private static final Ticks CLIENT = new Ticks(Side.CLIENT);
+        private static final java.util.Set<Class<?>> FAILED_HOOKS = java.util.concurrent.ConcurrentHashMap.newKeySet();
         private static boolean serverRegistered;
         private static boolean clientRegistered;
 
@@ -774,17 +821,24 @@ public class ModLoader {
             try {
                 if (side == Side.SERVER) {
                     MinecraftServer server = FMLCommonHandler.instance().getMinecraftServerInstance();
-                    game.run(true, m -> m.onTickInGame(server));
+                    game.runInTurns(m -> {
+                        try {
+                            return m.onTickInGame(server);
+                        } catch (RuntimeException | LinkageError e) {
+                            if (FAILED_HOOKS.add(m.getClass())) LOG.warning("The ModLoader tick hook of " + m.getClass().getName() + " failed (logged once): " + e);
+                            return true;
+                        }
+                    });
                 } else {
                     Minecraft mc = Minecraft.getMinecraft();
                     float partial = tickData.length > 0 && tickData[0] instanceof Float f ? f : 0F;
                     World world = Minecraft.mcc$get$theWorld(mc);
                     long now = world != null ? world.getTotalWorldTime() : 0L; // 1.2.5 world time advanced every tick; the modern day time stops with doDaylightCycle off
                     boolean changed = now != clock;
-                    if (world != null) game.run(changed, m -> m.onTickInGame(partial, mc));
+                    if (world != null) game.run(changed, m -> org.kylebeep.legacyconnector.v1_6_4.bridge.SharedStacks125.during(m, () -> m.onTickInGame(partial, mc)));
                     GuiScreen screen = Minecraft.mcc$get$currentScreen(mc);
                     // ModLoader skips a useClock GUI hook only when the clock is unchanged AND a world exists (on the title screen it runs every frame)
-                    if (screen != null) gui.run(changed || world == null, m -> m.onTickInGUI(partial, mc, screen));
+                    if (screen != null) gui.run(changed || world == null, m -> org.kylebeep.legacyconnector.v1_6_4.bridge.SharedStacks125.during(m, () -> m.onTickInGUI(partial, mc, screen)));
                     mcc$checkPacks();
                     org.kylebeep.legacyconnector.v1_6_4.bridge.ModKeys125.poll(screen != null);
                     clock = now;

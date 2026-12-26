@@ -41,10 +41,14 @@ public class WorldGenTrees extends WorldGenAbstractTree {
     }
 
     private boolean openForLeaves(World world, BlockPos pos) {
-        var s = mcc$modernAt(world, pos);
-        return s.isAir() || s.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock || s.getBlock() instanceof net.minecraft.world.level.block.VineBlock
-                || s.getBlock() instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Block && world.getBlockState(pos).getMaterial()
-                        == legacyconnector.v1_12_2.net.minecraft.block.material.Material.LEAVES;
+        if (mcc$airOrLeaves(world, pos)) return true;
+        var b = mcc$modernAt(world, pos).getBlock();
+        if (b instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Block) {
+            return world.getBlockState(pos).getMaterial() == legacyconnector.v1_12_2.net.minecraft.block.material.Material.VINE;
+        }
+        // the blocks of 1.12.2's material "vine"
+        return b instanceof net.minecraft.world.level.block.VineBlock || b instanceof net.minecraft.world.level.block.TallGrassBlock
+                || b instanceof net.minecraft.world.level.block.DeadBushBlock || b instanceof net.minecraft.world.level.block.DoublePlantBlock;
     }
 
     @Override

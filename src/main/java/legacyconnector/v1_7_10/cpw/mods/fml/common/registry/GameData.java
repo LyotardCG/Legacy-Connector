@@ -29,6 +29,23 @@ public class GameData {
         return (FMLControlledNamespacedRegistry<Item>) Item.itemRegistry;
     }
 
+    /**
+     * Phantoms: FML 1.4 to 1.6's id table (numeric item id to its {@code ItemData}) and its index (mod id, registered name, numeric id), read by reflection.
+     * 1.7.10 has neither. Each read is a copy of the table as it is now: taking an entry out of it changes nothing in the game.
+     */
+    @Deprecated
+    private static java.util.Map<Integer, legacyconnector.v1_6_4.cpw.mods.fml.common.registry.ItemData> idMap;
+    @Deprecated
+    private static com.google.common.collect.ImmutableTable<String, String, Integer> modObjectTable;
+
+    public static java.util.Map<Integer, legacyconnector.v1_6_4.cpw.mods.fml.common.registry.ItemData> mcc$get$idMap() {
+        return legacyconnector.v1_6_4.facade.cpw.mods.fml.common.registry.GameData.mcc$idMap();
+    }
+
+    public static com.google.common.collect.ImmutableTable<String, String, Integer> mcc$get$modObjectTable() {
+        return legacyconnector.v1_6_4.facade.cpw.mods.fml.common.registry.GameData.mcc$modObjectTable();
+    }
+
     private static final GameData MAIN = new GameData();
 
     /** The main (active) registry set. */

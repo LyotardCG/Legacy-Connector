@@ -100,7 +100,7 @@ public final class MissingMembers1201 {
         return new LegacyPortalInfo(t.pos(), t.speed(), t.yRot(), t.xRot());
     }
 
-    private static final java.util.Map<Class<?>, java.util.Optional<java.lang.reflect.Method>> LEGACY_GET_BOAT = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<Class<?>, java.util.Optional<java.lang.invoke.MethodHandle>> LEGACY_GET_BOAT = new java.util.concurrent.ConcurrentHashMap<>();
     private static volatile boolean legacyBoatFailed;
 
     /**
@@ -110,14 +110,16 @@ public final class MissingMembers1201 {
      */
     public static net.minecraft.world.entity.vehicle.Boat legacyBoat(net.minecraft.world.item.BoatItem item, net.minecraft.world.level.Level level,
             net.minecraft.world.phys.HitResult hit, net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player) {
-        java.lang.reflect.Method m = LEGACY_GET_BOAT.computeIfAbsent(item.getClass(), MissingMembers1201::legacyGetBoat).orElse(null);
+        java.lang.invoke.MethodHandle m = LEGACY_GET_BOAT.computeIfAbsent(item.getClass(), MissingMembers1201::legacyGetBoat).orElse(null);
         if (m == null) return null;
         net.minecraft.world.entity.vehicle.Boat boat;
         try {
             boat = (net.minecraft.world.entity.vehicle.Boat) m.invoke(item, level, hit);
-        } catch (ReflectiveOperationException | RuntimeException e) {
+        } catch (VirtualMachineError e) {
+            throw e;
+        } catch (Throwable e) {
             if (!legacyBoatFailed) org.slf4j.LoggerFactory.getLogger("LegacyConnector").warn("1.20.1 BoatItem.getBoat override of {} failed (reported once): {}",
-                    item.getClass().getName(), e instanceof java.lang.reflect.InvocationTargetException ite ? ite.getCause() : e);
+                    item.getClass().getName(), e.toString());
             legacyBoatFailed = true;
             return null;
         }
@@ -127,21 +129,10 @@ public final class MissingMembers1201 {
         return boat;
     }
 
-    private static java.util.Optional<java.lang.reflect.Method> legacyGetBoat(Class<?> type) {
-        for (Class<?> c = type; c != null && c != net.minecraft.world.item.BoatItem.class; c = c.getSuperclass()) {
-            try {
-                java.lang.reflect.Method m = c.getDeclaredMethod("getBoat", net.minecraft.world.level.Level.class, net.minecraft.world.phys.HitResult.class);
-                if (!net.minecraft.world.entity.vehicle.Boat.class.isAssignableFrom(m.getReturnType())
-                        || java.lang.reflect.Modifier.isStatic(m.getModifiers())) continue;
-                m.setAccessible(true);
-                return java.util.Optional.of(m);
-            } catch (NoSuchMethodException e) {
-                // keep looking up the hierarchy
-            } catch (RuntimeException e) {
-                return java.util.Optional.empty();
-            }
-        }
-        return java.util.Optional.empty();
+    private static java.util.Optional<java.lang.invoke.MethodHandle> legacyGetBoat(Class<?> type) {
+        return java.util.Optional.ofNullable(OwnMethods1201.nearest(type, c -> c != net.minecraft.world.item.BoatItem.class, "getBoat",
+                net.minecraft.world.entity.vehicle.Boat.class, net.minecraft.world.level.Level.class, net.minecraft.world.phys.HitResult.class))
+                .map(OwnMethods1201.Own::handle);
     }
 
     private static volatile java.lang.reflect.Method chunkTracking;

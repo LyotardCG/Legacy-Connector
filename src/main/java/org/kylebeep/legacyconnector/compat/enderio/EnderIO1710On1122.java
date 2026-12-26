@@ -19,7 +19,8 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
 /**
- * Compat label, keyed by mod id {@code EnderIO}; remove this class to drop it. A declared version bridge ({@link VersionBridges}): a hosted
+ * Compat label, keyed by mod id {@code EnderIO}; remove this class, {@link EnderIOFills1710} and {@code legacyconnector/compat/enderio}
+ * (with its {@code include} row in {@code cross-fills.tsv}) to drop it. A declared version bridge ({@link VersionBridges}): a hosted
  * EnderIO 1.12.2 answers 1.7.10 add-ons when the pack has no 1.7.10 EnderIO (Simply Jetpacks: Dark Soularium in the alloy smelter, the flight
  * control unit in the soul binder). The generic part (EnderIO counts as loaded for 1.7.10 mods, its old names are 1.7.10 items bound to the
  * 1.12.2 ones, the ore dictionary across versions) is core; this class holds only what is EnderIO's own:
@@ -45,7 +46,12 @@ public final class EnderIO1710On1122 {
     private static final String LEGACY_ID = "EnderIO";
     private static final String HOST_ID = "enderio";
 
-    /** 1.7.10 item name to the 1.12.2 targets of each 1.7.10 meta ("path:meta|path:meta", namespace enderio). */
+    /**
+     * Names with nothing behind them in 1.12.2, left out: {@code blockHyperCube}, {@code blockEnderRail}, {@code itemFusedQuartzFrame},
+     * {@code itemGasConduit}, and the technical blocks {@code blockEnderIo} and {@code blockConduitFacade}.
+     *
+     * <p>1.7.10 item name to the 1.12.2 targets of each 1.7.10 meta ("path:meta|path:meta", namespace enderio).
+     */
     private static final Map<String, String[]> ITEMS = new LinkedHashMap<>();
     /** 1.7.10 block name to the 1.12.2 targets of each 1.7.10 meta, as for {@link #ITEMS} (the 1.12.2 block's item). */
     private static final Map<String, String[]> BLOCKS = new LinkedHashMap<>();
@@ -91,6 +97,39 @@ public final class EnderIO1710On1122 {
         item("itemSoulVessel", "item_soul_vial:0");
         item("itemTravelStaff", "item_travel_staff:0");
         item("itemMagnet", "item_magnet:0");
+        // coal, iron, gold, copper, tin, ender pearl and obsidian powder with enderium base in between, flour
+        item("itemPowderIngot", "item_material:23", "item_material:24", "item_material:25", "item_material:26", "item_material:27",
+                "item_material:28", "item_material:39", "item_material:29", "item_material:21");
+        item("itemBasicFilterUpgrade", "item_basic_item_filter:0", "item_advanced_item_filter:0");
+        item("itemExistingItemFilter", "item_existing_item_filter:0");
+        item("itemModItemFilter", "item_mod_item_filter:0");
+        item("itemPowerItemFilter", "item_power_item_filter:0");
+        item("itemExtractSpeedUpgrade", "item_extract_speed_upgrade:0", "item_extract_speed_downgrade:0");
+        // its one subtype, the remote awareness upgrade, is a material in 1.12.2
+        item("itemFunctionUpgrade", "item_material:64");
+        item("itemBrokenSpawner", "item_broken_spawner:0");
+        item("itemCoordSelector", "item_coord_selector:0");
+        item("itemEnderFood", "item_ender_food:0");
+        item("itemEnderface", "item_enderface:0");
+        item("itemXpTransfer", "item_xp_transfer:0");
+        // 1.7.10 registered these under their unlocalized names
+        item("item.darkSteel_helmet", "item_dark_steel_helmet:0");
+        item("item.darkSteel_chestplate", "item_dark_steel_chestplate:0");
+        item("item.darkSteel_leggings", "item_dark_steel_leggings:0");
+        item("item.darkSteel_boots", "item_dark_steel_boots:0");
+        item("item.darkSteel_sword", "item_dark_steel_sword:0");
+        item("item.darkSteel_pickaxe", "item_dark_steel_pickaxe:0");
+        item("item.darkSteel_axe", "item_dark_steel_axe:0");
+        item("item.darkSteel_shears", "item_dark_steel_shears:0");
+        // the fluids kept their names; 1.12.2 has filled buckets of its own kind for them, and blocks without items
+        for (String fluid : new String[] {"nutrient_distillation", "hootch", "rocket_fuel", "fire_water", "liquid_sunshine", "cloud_seed",
+                "cloud_seed_concentrated"}) {
+            String legacy = Character.toUpperCase(fluid.charAt(0)) + fluid.substring(1);
+            item("bucket" + legacy, "=enderio:" + fluid + "_bucket");
+            block("block" + legacy, "=enderio:block_fluid_" + fluid);
+        }
+        // a fluid without a block of its own: its bucket goes under the layer's namespace (FluidBridge1122)
+        item("bucketXpjuice", "=legacyconnector:xpjuice_bucket|=legacyconnector:f1122_legacyconnector_xpjuice_bucket");
         block("blockCapBank", "block_cap_bank:0", "block_cap_bank:1", "block_cap_bank:2", "block_cap_bank:3");
         // the old single-block bank of 1.7.10 is the activated bank's tier
         block("blockCapacitorBank", "block_cap_bank:2");
@@ -110,7 +149,9 @@ public final class EnderIO1710On1122 {
         block("blockStirlingGenerator", "block_simple_stirling_generator:0|block_stirling_generator:0");
         block("blockZombieGenerator", "block_zombie_generator:0");
         block("blockSolarPanel", "block_solar_panel:0", "block_solar_panel:1", "block_solar_panel:2");
-        block("blockDarkSteelAnvil", "block_dark_steel_anvil:0");
+        block("blockDarkSteelAnvil", "block_dark_steel_anvil:0", "block_dark_steel_anvil:1", "block_dark_steel_anvil:2");
+        // plain and silent; 1.12.2 has one block for every painted pressure plate
+        block("blockDarkSteelPressurePlate", "block_painted_pressure_plate:8", "block_painted_pressure_plate:9");
         block("blockDarkSteelLadder", "block_dark_steel_ladder:0");
         block("blockExperienceObelisk", "block_experience_obelisk:0");
         block("blockWeatherObelisk", "block_weather_obelisk:0");
@@ -125,11 +166,31 @@ public final class EnderIO1710On1122 {
         block("blockWirelessCharger", "block_wireless_charger:0");
         block("blockTelePad", "block_tele_pad:0");
         block("blockCrafter", "block_crafter:0");
-        block("blockElectricLight", "block_electric_light:0");
+        // powered, plain and wireless, each with its inverted one
+        block("blockElectricLight", "block_electric_light:0", "block_electric_light:1", "block_electric_light:2", "block_electric_light:3",
+                "block_electric_light:4", "block_electric_light:5");
+        block("blockLightNode", "=enderio:block_light_node");
+        block("blockConduitBundle", "=enderio:block_conduit_bundle");
+        block("blockInventoryPanel", "block_inventory_panel:0");
+        block("blockSpawnGuard", "block_aversion_obelisk:0");
+        block("blockPaintedFence", "block_painted_fence:0");
+        block("blockPaintedFenceGate", "block_painted_fence_gate:0");
+        block("blockPaintedWall", "block_painted_wall:0");
+        block("blockPaintedStair", "block_painted_stair:0");
+        block("blockPaintedSlab", "block_painted_slab:0");
+        block("blockPaintedDoubleSlab", "=enderio:block_painted_double_slab");
+        block("blockPaintedGlowstone", "block_painted_glowstone:0");
+        block("blockPaintedCarpet", "block_painted_carpet:0");
         block("blockPowerMonitor", "block_power_monitor:0");
-        block("blockEndermanSkull", "block_enderman_skull:0");
-        block("blockFusedQuartz", "block_fused_quartz:0", "block_fused_glass:0", "block_enlightened_fused_quartz:0", "block_enlightened_fused_glass:0");
+        // plain, reanimated and tormented
+        block("blockEndermanSkull", "block_enderman_skull:0", "block_enderman_skull:1", "block_enderman_skull:2");
+        block("blockFusedQuartz", "block_fused_quartz:0", "block_fused_glass:0", "block_enlightened_fused_quartz:0", "block_enlightened_fused_glass:0",
+                "block_dark_fused_quartz:0", "block_dark_fused_glass:0");
     }
+
+    /** The names are those of the last 1.7.10 release, whose name and version the 1.7.10 mod list shows. */
+    static final VersionBridges.Bridge BRIDGE =
+            new VersionBridges.Bridge("1.7.10", LEGACY_ID, "Ender IO", "1.7.10-2.3.0.429_beta", "1.12.2", HOST_ID, ITEMS, BLOCKS);
 
     private static final AtomicInteger SERIAL = new AtomicInteger();
 
@@ -137,7 +198,7 @@ public final class EnderIO1710On1122 {
 
     /** At start-up: the bridge is declared, and 1.7.10 mods' messages to EnderIO go through {@link #translate}. */
     public static void register() {
-        VersionBridges.Bridge bridge = new VersionBridges.Bridge("1.7.10", LEGACY_ID, "1.12.2", HOST_ID, ITEMS, BLOCKS);
+        VersionBridges.Bridge bridge = BRIDGE;
         VersionBridges.declare(bridge);
         CrossImc.registerTranslator("1.7.10", "1.12.2", HOST_ID, (key, value, sender) -> VersionBridges.active(bridge) && translate(key, value, sender));
     }

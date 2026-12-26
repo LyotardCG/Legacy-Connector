@@ -48,4 +48,32 @@ public class BlockSponge extends Block {
     protected BlockStateContainer createBlockState() {
         return new BlockStateContainer(this, WET);
     }
+
+    /** A wet sponge drips from its free sides. */
+    @Override
+    public void randomDisplayTick(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState stateIn, legacyconnector.v1_12_2.net.minecraft.world.World worldIn,
+            legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, java.util.Random rand) {
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaSwap1122.superToVanilla(this)) return; // a swapped vanilla block's super call
+        if (!stateIn.getValue(WET)) return;
+        var side = legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.random(rand);
+        if (side == legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.UP || worldIn.getBlockState(pos.offset(side)).isTopSolid()) return;
+        double px = pos.getX();
+        double py = pos.getY();
+        double pz = pos.getZ();
+        if (side == legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.DOWN) {
+            py -= 0.05D;
+            px += rand.nextDouble();
+            pz += rand.nextDouble();
+        } else {
+            py += rand.nextDouble() * 0.8D;
+            if (side.getAxis() == legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.Axis.X) {
+                pz += rand.nextDouble();
+                px += side == legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.EAST ? 1.1D : 0.05D;
+            } else {
+                px += rand.nextDouble();
+                pz += side == legacyconnector.v1_12_2.net.minecraft.util.EnumFacing.SOUTH ? 1.1D : 0.05D;
+            }
+        }
+        worldIn.spawnParticle(legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes.DRIP_WATER, px, py, pz, 0.0D, 0.0D, 0.0D);
+    }
 }

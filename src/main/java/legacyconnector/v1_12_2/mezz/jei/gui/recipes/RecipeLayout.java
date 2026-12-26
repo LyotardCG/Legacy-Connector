@@ -9,6 +9,13 @@ public abstract class RecipeLayout implements legacyconnector.v1_12_2.mezz.jei.a
     protected int posX;
     protected int posY;
     private boolean mcc$positionRead;
+    /** Categories read this one by reflection. */
+    private legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeWrapper recipeWrapper;
+
+    /** The recipe the layout is made for. */
+    public void mcc$recipeWrapper(legacyconnector.v1_12_2.mezz.jei.api.recipe.IRecipeWrapper recipeWrapper) {
+        this.recipeWrapper = recipeWrapper;
+    }
 
     public int getPosX() {
         mcc$positionRead = true;

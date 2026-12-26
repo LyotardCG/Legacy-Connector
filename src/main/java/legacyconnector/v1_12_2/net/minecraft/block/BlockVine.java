@@ -20,9 +20,9 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
 
 /**
  * 1.12.2 vines: hang on the solid faces around them (and under a solid block above), fall off when unsupported, climbable, dropped only
- * by shears. Spreading is not reproduced (mods' vines spread through their own updateTick).
+ * by shears. They spread as in 1.12.2: one tick in four, up, down or sideways.
  */
-public class BlockVine extends Block {
+public class BlockVine extends Block implements legacyconnector.v1_12_2.net.minecraftforge.common.IShearable {
     public static final PropertyBool UP = PropertyBool.create("up");
     public static final PropertyBool NORTH = PropertyBool.create("north");
     public static final PropertyBool EAST = PropertyBool.create("east");
@@ -106,7 +106,7 @@ public class BlockVine extends Block {
         Block block = world.getBlockState(pos.up()).getBlock();
         return isAcceptableNeighbor(world, pos.offset(side.getOpposite()), side)
                 && (block == legacyconnector.v1_12_2.net.minecraft.init.Blocks.AIR || block instanceof BlockVine || Block.mcc$named(block, "vine")
-                        || isAcceptableNeighbor(world, pos.up(), EnumFacing.DOWN));
+                        || isAcceptableNeighbor(world, pos.up(), EnumFacing.UP));
     }
 
     private boolean isAcceptableNeighbor(World world, BlockPos pos, EnumFacing side) {
@@ -145,6 +145,71 @@ public class BlockVine extends Block {
 
     @Override
     public void updateTick(World worldIn, BlockPos pos, IBlockState state, Random rand) {
+        if (worldIn.isRemote || worldIn.rand.nextInt(4) != 0 || !worldIn.isAreaLoaded(pos, 4)) return;
+        boolean crowded = mcc$crowded(worldIn, pos);
+        EnumFacing way = EnumFacing.random(rand);
+        BlockPos up = pos.up();
+        if (way == EnumFacing.UP && pos.getY() < 255 && worldIn.isAirBlock(up)) {
+            IBlockState grown = state;
+            for (EnumFacing side : EnumFacing.Plane.HORIZONTAL) {
+                grown = grown.withProperty(getPropertyFor(side), rand.nextBoolean() && canAttachTo(worldIn, up, side.getOpposite()));
+            }
+            if (mcc$hangs(grown)) worldIn.setBlockState(up, grown, 2);
+        } else if (way.getAxis().isHorizontal() && !state.getValue(getPropertyFor(way))) {
+            if (crowded) return;
+            BlockPos next = pos.offset(way);
+            IBlockState there = worldIn.getBlockState(next);
+            if (there.getBlock().isAir(there, worldIn, next)) {
+                EnumFacing right = way.rotateY(), left = way.rotateYCCW();
+                boolean onRight = state.getValue(getPropertyFor(right)), onLeft = state.getValue(getPropertyFor(left));
+                BlockPos rightOf = next.offset(right), leftOf = next.offset(left);
+                if (onRight && canAttachTo(worldIn, rightOf.offset(right), right)) {
+                    worldIn.setBlockState(next, getDefaultState().withProperty(getPropertyFor(right), true), 2);
+                } else if (onLeft && canAttachTo(worldIn, leftOf.offset(left), left)) {
+                    worldIn.setBlockState(next, getDefaultState().withProperty(getPropertyFor(left), true), 2);
+                } else if (onRight && worldIn.isAirBlock(rightOf) && canAttachTo(worldIn, rightOf, way)) {
+                    worldIn.setBlockState(rightOf, getDefaultState().withProperty(getPropertyFor(way.getOpposite()), true), 2);
+                } else if (onLeft && worldIn.isAirBlock(leftOf) && canAttachTo(worldIn, leftOf, way)) {
+                    worldIn.setBlockState(leftOf, getDefaultState().withProperty(getPropertyFor(way.getOpposite()), true), 2);
+                }
+            } else if (there.getBlockFaceShape(worldIn, next, way) == BlockFaceShape.SOLID) {
+                worldIn.setBlockState(pos, state.withProperty(getPropertyFor(way), true), 2);
+            }
+        } else if (pos.getY() > 1) {
+            BlockPos below = pos.down();
+            IBlockState there = worldIn.getBlockState(below);
+            if (there.getBlock().material == Material.AIR) {
+                IBlockState grown = state;
+                for (EnumFacing side : EnumFacing.Plane.HORIZONTAL) {
+                    if (rand.nextBoolean()) grown = grown.withProperty(getPropertyFor(side), false);
+                }
+                if (mcc$hangs(grown)) worldIn.setBlockState(below, grown, 2);
+            } else if (there.getBlock() == this) {
+                IBlockState grown = there;
+                for (EnumFacing side : EnumFacing.Plane.HORIZONTAL) {
+                    PropertyBool property = getPropertyFor(side);
+                    if (rand.nextBoolean() && state.getValue(property)) grown = grown.withProperty(property, true);
+                }
+                if (mcc$hangs(grown)) worldIn.setBlockState(below, grown, 2);
+            }
+        }
+    }
+
+    /** Five of these vines within four blocks (one up and down). */
+    private boolean mcc$crowded(World world, BlockPos pos) {
+        int free = 5;
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 4; z++) {
+                for (int y = -1; y <= 1; y++) {
+                    if (world.getBlockState(pos.add(x, y, z)).getBlock() == this && --free <= 0) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean mcc$hangs(IBlockState state) {
+        return state.getValue(NORTH) || state.getValue(EAST) || state.getValue(SOUTH) || state.getValue(WEST);
     }
 
     @Override
@@ -163,6 +228,12 @@ public class BlockVine extends Block {
     @Override
     public int quantityDropped(Random random) {
         return 0;
+    }
+
+    /** 1.8, client only: the plain foliage green. */
+    @Override
+    public int getBlockColor() {
+        return legacyconnector.v1_12_2.net.minecraft.world.ColorizerFoliage.getFoliageColorBasic();
     }
 
     @Override
@@ -235,10 +306,12 @@ public class BlockVine extends Block {
         return true;
     }
 
+    @Override
     public boolean isShearable(ItemStack item, IBlockAccess world, BlockPos pos) {
         return true;
     }
 
+    @Override
     public java.util.List<ItemStack> onSheared(ItemStack item, IBlockAccess world, BlockPos pos, int fortune) {
         return java.util.Arrays.asList(new ItemStack(this, 1));
     }

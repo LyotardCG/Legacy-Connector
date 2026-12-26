@@ -79,14 +79,28 @@ public final class DataConverter1201 {
     private static final Map<String, String> PLURAL_TAGS = Map.of(
             "blocks", "block", "items", "item", "fluids", "fluid", "entity_types", "entity_type", "game_events", "game_event",
             "functions", "function", "tile_entity_types", "block_entity_type", "potions", "potion", "enchantments", "enchantment");
-    /** Ids that were renamed between 1.20.1 and 1.21.1 and appear in data (JSON data is not run through the data fixers). */
-    private static final Map<String, String> RENAMED_IDS = Map.of(
-            "minecraft:grass", "minecraft:short_grass", "minecraft:sweeping", "minecraft:sweeping_edge", "minecraft:scute", "minecraft:turtle_scute",
+    /**
+     * Ids that were renamed between 1.13.2 and 1.21.1 and appear in data (JSON data is not run through the data fixers). The runtime's {@code ForgeIds1201}
+     * keeps the same names for code, and {@code minecraft:sign} (oak_sign since 1.14), which is not here because it is still a block entity type's id.
+     */
+    static final Map<String, String> RENAMED_IDS = Map.ofEntries(
+            Map.entry("minecraft:grass", "minecraft:short_grass"), Map.entry("minecraft:sweeping", "minecraft:sweeping_edge"),
+            Map.entry("minecraft:scute", "minecraft:turtle_scute"),
             // 1.17 renamed the grass path (block and item); 1.16 data names the old id
-            "minecraft:grass_path", "minecraft:dirt_path");
+            Map.entry("minecraft:grass_path", "minecraft:dirt_path"),
+            // 1.14 gave the dyes made of plants names of their own, and the oak sign and the village loot theirs
+            Map.entry("minecraft:rose_red", "minecraft:red_dye"), Map.entry("minecraft:dandelion_yellow", "minecraft:yellow_dye"),
+            Map.entry("minecraft:cactus_green", "minecraft:green_dye"), Map.entry("minecraft:wall_sign", "minecraft:oak_wall_sign"),
+            Map.entry("minecraft:chests/village_blacksmith", "minecraft:chests/village/village_weaponsmith"),
+            Map.entry("minecraft:entities/mushroom_cow", "minecraft:entities/mooshroom"),
+            // 1.16: the zombie pigman became the zombified piglin
+            Map.entry("minecraft:zombie_pigman", "minecraft:zombified_piglin"), Map.entry("minecraft:zombie_pigman_spawn_egg", "minecraft:zombified_piglin_spawn_egg"),
+            Map.entry("minecraft:entities/zombie_pigman", "minecraft:entities/zombified_piglin"),
+            Map.entry("minecraft:blocks/grass", "minecraft:blocks/short_grass"), Map.entry("minecraft:blocks/grass_path", "minecraft:blocks/dirt_path"),
+            Map.entry("minecraft:blocks/sign", "minecraft:blocks/oak_sign"), Map.entry("minecraft:play_one_minute", "minecraft:play_time"));
     /** Attribute ids whose identifiers changed after Forge 1.20.1 / Minecraft 1.20.1. */
     private static final Map<String, String> ATTRIBUTE_IDS = Map.ofEntries(
-            Map.entry("forge:step_height_addition", "minecraft:generic.step_height"),
+            Map.entry("forge:step_height_addition", "legacyconnector:step_height_addition"),
             Map.entry("forge:entity_gravity", "minecraft:generic.gravity"),
             Map.entry("forge:swim_speed", "neoforge:swim_speed"),
             Map.entry("forge:block_reach", "minecraft:player.block_interaction_range"),
@@ -202,7 +216,14 @@ public final class DataConverter1201 {
         }
         if (dir.equals("forge")) return "data/" + ns + "/neoforge/" + rest;
         String plural = PLURAL_DIRS.get(dir);
-        if (plural != null) return "data/" + ns + "/" + plural + "/" + rest;
+        if (plural != null) {
+            if (ns.equals("minecraft") && plural.equals("loot_table") && rest.endsWith(".json")) {
+                // a mod's replacement of a vanilla table whose id changed
+                String now = RENAMED_IDS.get("minecraft:" + rest.substring(0, rest.length() - 5));
+                if (now != null) rest = now.substring("minecraft:".length()) + ".json";
+            }
+            return "data/" + ns + "/" + plural + "/" + rest;
+        }
         if (dir.equals("tags")) {
             int slash = rest.indexOf('/');
             if (slash > 0) {
@@ -281,6 +302,27 @@ public final class DataConverter1201 {
     /** A 1.16/1.17 configured decorator JSON as the JSON array of its 1.21.1 placement modifiers, null when it is not one (runtime codec). */
     public static String configuredDecorator1165(String json) {
         return Worldgen1165.configuredDecorator(json);
+    }
+
+    /**
+     * The tag paths under {@code prefix} (no namespace, {@code ingots/}) whose {@code c:} path is not the category rule applied to them (a paired or
+     * renamed whole path, {@code ingots/brick} -> {@code bricks/normal}), each with that path. The runtime's pack script rewriter asks it for a tag a
+     * script builds from a fixed category and a value ({@code `#forge:ingots/${m}`}).
+     */
+    public static Map<String, String> tagPathsUnder(String prefix) {
+        Map<String, String> out = new java.util.TreeMap<>();
+        if (prefix == null) return out;
+        java.util.Set<String> keys = new java.util.HashSet<>(tagPairs().keySet());
+        keys.addAll(TAG_PATHS.keySet());
+        int slash = prefix.indexOf('/');
+        String probe = conventionTagPath(prefix + "lcprobe");
+        String mappedPrefix = probe.endsWith("lcprobe") ? probe.substring(0, probe.length() - 7) : null;
+        for (String k : keys) {
+            if (!k.startsWith(prefix) || slash < 0) continue;
+            String mapped = conventionTagPath(k);
+            if (mappedPrefix == null || !mapped.equals(mappedPrefix + k.substring(prefix.length()))) out.put(k, mapped);
+        }
+        return out;
     }
 
     public static String mapTag(String s) {
@@ -410,7 +452,10 @@ public final class DataConverter1201 {
         List<Out> outs = new ArrayList<>();
         String[] parts = np.split("/", 4);
         String dir = parts.length > 2 ? parts[2] : "";
-        if (!model && np.startsWith("data/") && root.isJsonObject()) globalConditions(root.getAsJsonObject(), c);
+        if (!model && np.startsWith("data/") && root.isJsonObject()) {
+            globalConditions(root.getAsJsonObject(), c);
+            fabricConditions(root.getAsJsonObject().get("fabric:load_conditions"), c);
+        }
         // a loot table has no top-level conditions of its own (vanilla's sit on pools and entries); a library's list there guarded the whole table
         if (!model && dir.equals("loot_table") && root.isJsonObject()) conditionList(root.getAsJsonObject(), "conditions", c);
         if (model) {
@@ -439,6 +484,7 @@ public final class DataConverter1201 {
                 itemModifier(root, c);
                 loot(root, c); // the remaining function renames (copy_nbt, looting_enchant, ...) are the loot table ones
             }
+            if (!dir.isEmpty() && parts.length == 4 && parts[3].indexOf('/') > 0) ModData1201.registryFile(dir, root, c);
             if (np.contains("/palladium/powers/") && root.isJsonObject()) {
                 palladiumPower(root.getAsJsonObject(), c);
             }
@@ -476,6 +522,7 @@ public final class DataConverter1201 {
                 for (int i = Worldgen1182.convert(root); i > 0; i--) c.hit("worldgen_1182");
             }
             if (np.contains("/worldgen/") || dir.equals("dimension_type")) worldgenShapes(root, c);
+            if (np.contains("/biome_modifier/") && root.isJsonObject()) modifierSpawners(root.getAsJsonObject(), c);
             if (np.contains("/lithostitched/worldgen_modifier/") && root.isJsonObject()) modLoadedPredicate(root.getAsJsonObject(), c);
             // a tag file with "replace": "false" (a string; 1.20.1 read it leniently) is a boolean in 1.21
             if (np.contains("/tags/") && root.isJsonObject() && root.getAsJsonObject().has("replace") && root.getAsJsonObject().get("replace").isJsonPrimitive()
@@ -653,7 +700,18 @@ public final class DataConverter1201 {
         dropSelfTagReferences(out, stats);
         emptyTagsForUnknownReferences(out, stats);
         bannerPatternsOfMods(out, stats);
+        removedVanillaModels(out, stats);
         return out;
+    }
+
+    /** The vanilla models these files name (a variant, a parent, an override) that 1.21.1 no longer has, as files of the jar ({@link VanillaModelShims}). */
+    private static void removedVanillaModels(Map<String, byte[]> out, Stats stats) {
+        Set<String> refs = new java.util.LinkedHashSet<>();
+        for (var e : out.entrySet()) {
+            String n = e.getKey();
+            if (n.startsWith("assets/") && n.endsWith(".json") && (n.contains("/models/") || n.contains("/blockstates/"))) VanillaModelShims.collect(e.getValue(), refs);
+        }
+        for (int i = VanillaModelShims.add(refs, true, out); i > 0; i--) stats.add("vanilla_models");
     }
 
     /**
@@ -891,9 +949,31 @@ public final class DataConverter1201 {
      * Vanilla tags 1.21 removed whose contents NeoForge's convention tag holds ({@code minecraft:music_discs}: 1.21 has jukebox songs, NeoForge keeps
      * the discs in {@code c:music_discs}). A legacy mod's read of the old tag goes to the convention tag (the field and tag key rows), so the entries a
      * hosted jar's data adds to the old tag are added to the convention tag too. Keys: the 1.21.1 paths after {@link #mapPath}. Public: the runtime's
-     * {@code ConventionTags1201} maps a key a mod builds by name with the same table.
+     * {@code ConventionTags1201} maps a key a mod builds by name with the same table. Also the vanilla tags that later versions only renamed.
      */
-    public static final Map<String, String> REMOVED_VANILLA_TAGS = Map.of("data/minecraft/tags/item/music_discs.json", "data/c/tags/item/music_discs.json");
+    public static final Map<String, String> REMOVED_VANILLA_TAGS = Map.of(
+            "data/minecraft/tags/item/music_discs.json", "data/c/tags/item/music_discs.json",
+            "data/minecraft/tags/item/tools.json", "data/c/tags/item/tools.json",
+            "data/minecraft/tags/item/axolotl_tempt_items.json", "data/minecraft/tags/item/axolotl_food.json",
+            "data/minecraft/tags/item/carpets.json", "data/minecraft/tags/item/wool_carpets.json",
+            "data/minecraft/tags/block/carpets.json", "data/minecraft/tags/block/wool_carpets.json",
+            "data/minecraft/tags/item/occludes_vibration_signals.json", "data/minecraft/tags/item/dampens_vibrations.json",
+            "data/minecraft/tags/block/polar_bears_spawnable_on_in_frozen_ocean.json", "data/minecraft/tags/block/polar_bears_spawnable_on_alternate.json",
+            "data/minecraft/tags/block/dirt_like.json", "data/minecraft/tags/block/dirt.json");
+
+    /** {@link #REMOVED_VANILLA_TAGS} as references in data: {@code #minecraft:music_discs} to {@code #c:music_discs}. */
+    private static final Map<String, String> RENAMED_TAGS = tagReferences();
+
+    private static Map<String, String> tagReferences() {
+        Map<String, String> out = new java.util.HashMap<>();
+        for (var e : REMOVED_VANILLA_TAGS.entrySet()) out.put(tagReference(e.getKey()), tagReference(e.getValue()));
+        return Map.copyOf(out);
+    }
+
+    private static String tagReference(String path) {
+        String[] p = path.split("/", 5); // data, ns, tags, type, path.json
+        return "#" + p[1] + ":" + p[4].substring(0, p[4].length() - ".json".length());
+    }
 
     /**
      * Each converted file of a {@link #REMOVED_VANILLA_TAGS} tag also adds its entries to the convention tag: {@code replace} is false there (the old
@@ -1068,7 +1148,13 @@ public final class DataConverter1201 {
      * Vanilla textures a model may name that 1.20.2 to 1.21.1 moved (1.21.1 has no texture under the old name); keys are paths without namespace. The
      * player skin moved under {@code entity/player/wide/} in 1.20.2.
      */
-    private static final Map<String, String> VANILLA_TEXTURES = Map.of("block/grass", "block/short_grass", "entity/steve", "entity/player/wide/steve");
+    private static final Map<String, String> VANILLA_TEXTURES = Map.ofEntries(Map.entry("block/grass", "block/short_grass"),
+            Map.entry("entity/steve", "entity/player/wide/steve"), Map.entry("item/scute", "item/turtle_scute"), Map.entry("item/sign", "item/oak_sign"),
+            Map.entry("item/cactus_green", "item/green_dye"), Map.entry("item/rose_red", "item/red_dye"), Map.entry("item/dandelion_yellow", "item/yellow_dye"),
+            Map.entry("item/ruby", "item/emerald"),
+            // 1.13.2 (the smooth stone slab was the stone slab) and up to 1.16.5 (the dirt path was the grass path)
+            Map.entry("block/stone_slab_top", "block/smooth_stone"), Map.entry("block/stone_slab_side", "block/smooth_stone_slab_side"),
+            Map.entry("block/grass_path_top", "block/dirt_path_top"), Map.entry("block/grass_path_side", "block/dirt_path_side"));
     /** Forge's textures that NeoForge ships under its own namespace ({@code forge:white}, the plain white sprite, is {@code neoforge:white}). */
     private static final java.util.Set<String> LOADER_TEXTURES = java.util.Set.of("white", "block/milk_still", "block/milk_flowing", "item/mask/bucket_fluid",
             "item/mask/bucket_fluid_cover", "item/mask/bucket_fluid_drip", "item/mask/bucket_fluid_cover_drip");
@@ -1392,7 +1478,7 @@ public final class DataConverter1201 {
             String function = o.get("function").getAsString();
             renameEntityTarget(o, ENTITY_TARGET_FUNCTIONS.get(id(function)), c);
             if (function.equals("minecraft:set_nbt")) {
-                o.addProperty("function", "minecraft:set_custom_data");
+                o.addProperty("function", setNbt(o.get("tag"), null));
                 c.hit("item_modifier");
             } else if (function.equals("minecraft:set_lore")) {
                 JsonElement replace = o.remove("replace");
@@ -1438,6 +1524,7 @@ public final class DataConverter1201 {
             return mapTag(s);
         }
         String renamed = RENAMED_IDS.get(s);
+        if (renamed == null) renamed = s.startsWith("#") ? RENAMED_TAGS.get(s) : RENAMED_TAGS.containsKey("#" + s) ? RENAMED_TAGS.get("#" + s).substring(1) : null;
         if (renamed != null) {
             c.hit("renamed_ids");
             return renamed;
@@ -1464,6 +1551,30 @@ public final class DataConverter1201 {
      */
     static void globalConditions(JsonObject o, Ctx c) {
         conditionList(o, "global_conditions", c);
+    }
+
+    /**
+     * Fabric API's resource conditions that have another id in 1.21.1: {@code any_mod_loaded} is {@code any_mods_loaded}, the tag checks per kind are one with the
+     * registry named. An unknown id fails the whole file. The other ids and their fields stayed.
+     */
+    static void fabricConditions(JsonElement e, Ctx c) {
+        if (e instanceof JsonArray list) for (JsonElement x : list) fabricConditions(x, c);
+        if (!(e instanceof JsonObject o)) return;
+        fabricConditions(o.get("value"), c);
+        fabricConditions(o.get("values"), c);
+        if (!(o.get("condition") instanceof JsonPrimitive id) || !id.isString()) return;
+        switch (id.getAsString()) {
+            case "fabric:any_mod_loaded" -> o.addProperty("condition", "fabric:any_mods_loaded");
+            case "fabric:item_tags_populated", "fabric:block_tags_populated", "fabric:fluid_tags_populated" -> {
+                String kind = id.getAsString().substring("fabric:".length());
+                o.addProperty("condition", "fabric:tags_populated");
+                o.addProperty("registry", "minecraft:" + kind.substring(0, kind.indexOf('_')));
+            }
+            default -> {
+                return;
+            }
+        }
+        c.hit("fabric_conditions");
     }
 
     /** A top-level list of condition objects under {@code key} joins {@code neoforge:conditions} (all must pass). */
@@ -1572,6 +1683,10 @@ public final class DataConverter1201 {
             }
             // any other recipe type of a mod keeps its own shape, but the NBT ingredients inside it (forge:partial_nbt...) are read by the 1.21.1 ingredient codec
             nbtIngredientsDeep(o, c);
+            if (nativeBuild.test(type.substring(0, Math.max(0, type.indexOf(':'))))) {
+                ModData1201.recipe(type, o, c);
+                ModData1201.recipeStacks(o, c);
+            }
             return;
         }
         if (!vanilla) type = singleItem ? "minecraft:stonecutting" : "minecraft:crafting_shaped";
@@ -1615,6 +1730,7 @@ public final class DataConverter1201 {
     }
 
     private static boolean isNbtIngredient(JsonElement e) {
+        if (e instanceof JsonObject f && f.get("fabric:type") instanceof JsonPrimitive p && p.getAsString().equals("fabric:nbt")) return true;
         if (!e.isJsonObject() || !e.getAsJsonObject().has("type") || !e.getAsJsonObject().get("type").isJsonPrimitive()) return false;
         String t = e.getAsJsonObject().get("type").getAsString();
         return t.equals("forge:nbt") || t.equals("forge:partial_nbt") || t.equals("forge:strict_nbt");
@@ -1639,6 +1755,7 @@ public final class DataConverter1201 {
                     JsonObject comps = PATCHOULI_GUIDE.equals(o.get("item")) && nativeBuild.test("patchouli")
                             ? patchouliBookComponent(en.getValue()) : null;
                     if (comps == null) comps = components(en.getValue(), c, o.has("item") && o.get("item").isJsonPrimitive() ? o.get("item").getAsString() : null, true);
+                    ItemComponents1201.mark(comps);
                     if (comps.size() > 0) out.add("components", comps);
                     c.hit("recipe_nbt");
                 }
@@ -1683,10 +1800,32 @@ public final class DataConverter1201 {
         return tag.isJsonObject() ? tag.getAsJsonObject() : null;
     }
 
-    /** Item stack strings in Patchouli book contents: a potion with a legacy {@code {Potion:"id"}} tag gets the {@code potion_contents} component. */
+    /**
+     * Fields of Patchouli's books, categories, entries, pages and template components that never hold an item stack. An entity keeps its {@code id{nbt}} form on
+     * 1.21.1 ({@code EntityUtil}), a multiblock names block states; the rest are ids, flags, links, conditions and prose. One page that does not parse empties
+     * the whole book, so nothing here may be taken for a stack. The other fields (a template's own variables among them) can be one.
+     */
+    private static final java.util.Set<String> PATCHOULI_NO_STACK = java.util.Set.of("entity", "multiblock", "multiblock_id", "mapping", "pattern",
+            "recipe", "recipe2", "advancement", "trigger", "flag", "guard", "group", "anchor", "type", "class", "processor", "category", "parent", "link",
+            "url", "link_text", "link_recipe", "image", "images", "text", "title", "name", "header", "description", "landing_text", "subtitle", "version",
+            "macros", "color");
+
+    /**
+     * Item stack strings in Patchouli book contents: a legacy tag ({@code id#count{nbt}}) becomes components ({@code id[components]#count}), in the stack
+     * fields and in the keys of {@code extra_recipe_mappings}.
+     */
     private static JsonElement patchouliBookContents(JsonElement value, Ctx c) {
         if (value.isJsonObject()) {
             for (var entry : value.getAsJsonObject().entrySet()) {
+                if (PATCHOULI_NO_STACK.contains(entry.getKey())) continue;
+                if (entry.getKey().equals("extra_recipe_mappings") && entry.getValue().isJsonObject()) {
+                    JsonObject mappings = new JsonObject();
+                    for (var mapping : entry.getValue().getAsJsonObject().entrySet()) {
+                        mappings.add(patchouliBookContents(new JsonPrimitive(mapping.getKey()), c).getAsString(), mapping.getValue());
+                    }
+                    entry.setValue(mappings);
+                    continue;
+                }
                 JsonElement converted = patchouliBookContents(entry.getValue(), c);
                 if (converted != entry.getValue()) entry.setValue(converted);
             }
@@ -1702,11 +1841,11 @@ public final class DataConverter1201 {
             String text = value.getAsString();
             List<String> stacks = topLevelCommaSplit(text);
             // a list only when every part is an item stack (prose with a comma stays as it is)
-            if (stacks.size() > 1 && !stacks.stream().allMatch(s -> STACK_STRING.matcher(s).matches())) return value;
+            if (stacks.size() > 1 && !stacks.stream().allMatch(s -> STACK_LIST_PART.matcher(s.trim()).matches())) return value;
             StringBuilder out = new StringBuilder();
             boolean changed = false;
             for (String stack : stacks) {
-                String converted = patchouliPotionStack(stack);
+                String converted = patchouliPotionStack(stack.trim());
                 changed |= converted != null;
                 if (out.length() > 0) out.append(',');
                 out.append(converted != null ? converted : stack);
@@ -1718,23 +1857,50 @@ public final class DataConverter1201 {
         return value;
     }
 
-    /** A legacy potion stack string ({@code minecraft:potion{Potion:"id"}}) as its 1.21.1 component form, or null when it is not one. */
+    /** A stack string with a legacy tag ({@code minecraft:potion{Potion:"id"}}, {@code mod:item#2{Key:1}}) in its 1.21.1 component form, or null when it is not one. */
     private static String patchouliPotionStack(String stack) {
         int tagStart = stack.indexOf('{');
         if (tagStart < 0 || !stack.endsWith("}")) return null;
-        String item = stack.substring(0, tagStart);
-        switch (item) {
-            case "minecraft:potion", "minecraft:splash_potion", "minecraft:lingering_potion", "minecraft:tipped_arrow" -> { }
-            default -> { return null; }
+        String item = stack.substring(0, tagStart), nbt = stack.substring(tagStart), count = "";
+        int hash = item.indexOf('#');
+        if (hash >= 0) {
+            // the count stood before the tag, 1.21.1 reads it after the components
+            count = item.substring(hash);
+            item = item.substring(0, hash);
+            if (!count.matches("#\\d+")) return null;
         }
-        JsonObject tag = legacyTagObject(new JsonPrimitive(stack.substring(tagStart)));
-        if (tag == null || tag.size() != 1) return null;
-        JsonElement potion = tag.get("Potion");
-        if (potion == null || !potion.isJsonPrimitive() || !potion.getAsJsonPrimitive().isString()) return null;
-        return item + "[minecraft:potion_contents={potion:" + GSON.toJson(potion) + "}]";
+        String converted = null;
+        if (item.equals("minecraft:potion") || item.equals("minecraft:splash_potion") || item.equals("minecraft:lingering_potion") || item.equals("minecraft:tipped_arrow")) {
+            JsonObject tag = legacyTagObject(new JsonPrimitive(nbt));
+            JsonElement potion = tag == null || tag.size() != 1 ? null : tag.get("Potion");
+            if (potion != null && potion.isJsonPrimitive() && potion.getAsJsonPrimitive().isString()) {
+                converted = item + "[minecraft:potion_contents={potion:" + GSON.toJson(potion) + "}]";
+            }
+        }
+        if (converted == null) converted = patchouliStack(item, nbt);
+        return converted == null ? null : converted + count;
+    }
+
+    /** Any other stack string with a legacy tag, as {@code item[component=value,...]}; null when it is no item id with a tag that reads as one. */
+    private static String patchouliStack(String item, String nbt) {
+        Snbt1201.Compound tag = STACK_STRING.matcher(item).matches() ? Snbt1201.parseCompound(nbt) : null;
+        if (tag == null) return null;
+        JsonObject components = tag.entries().isEmpty() ? new JsonObject() : ItemComponents1201.toComponents(item, tag);
+        if (components == null) return null;
+        // nothing to carry over: the plain item, a tag left behind would not parse and would empty the book
+        if (components.size() == 0) return item;
+        StringBuilder out = new StringBuilder(item).append('[');
+        for (var en : components.entrySet()) {
+            if (out.charAt(out.length() - 1) != '[') out.append(',');
+            // JSON is SNBT too, except that the custom data here is SNBT in a string already
+            out.append(en.getKey()).append('=').append(en.getKey().equals("minecraft:custom_data") ? en.getValue().getAsString() : GSON.toJson(en.getValue()));
+        }
+        return out.append(']').toString();
     }
 
     private static final Pattern STACK_STRING = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+([{\\[].*)?", Pattern.DOTALL);
+    /** One part of a comma-separated ingredient: a stack, with a count before (legacy) or after its data, or {@code tag:<id>}. */
+    private static final Pattern STACK_LIST_PART = Pattern.compile("(tag:)?[a-z0-9_.-]+:[a-z0-9_./-]+(#\\d+)?([{\\[].*)?", Pattern.DOTALL);
 
     /** Splits at commas outside braces, brackets and quotes (the separators of a stack list, not those inside a stack's tag). */
     static List<String> topLevelCommaSplit(String text) {
@@ -1769,6 +1935,11 @@ public final class DataConverter1201 {
         }
         if (!e.isJsonObject()) return e;
         JsonObject o = e.getAsJsonObject();
+        if (o.get("fabric:type") instanceof JsonPrimitive fabric) {
+            if (fabric.getAsString().equals("fabric:nbt")) return fabricNbtIngredient(o, c);
+            for (String k : new String[] {"base", "subtracted", "ingredients"}) if (o.has(k)) o.add(k, ingredient(o.get(k), c));
+            return o;
+        }
         String type = o.has("type") && o.get("type").isJsonPrimitive() ? o.get("type").getAsString() : "";
         if (type.equals("forge:nbt") || type.equals("forge:partial_nbt") || type.equals("forge:strict_nbt")) {
             JsonObject comps = o.has("nbt") ? components(o.get("nbt"), c, o.has("item") && o.get("item").isJsonPrimitive() ? o.get("item").getAsString() : o.has("items") && o.get("items").isJsonPrimitive() ? o.get("items").getAsString() : null, type.equals("forge:strict_nbt")) : new JsonObject();
@@ -1797,6 +1968,42 @@ public final class DataConverter1201 {
         for (String k : new String[] {"base", "subtracted"}) if (o.has(k)) o.add(k, ingredient(o.get(k), c));
         if (o.has("children")) o.add("children", ingredient(o.get("children"), c));
         return o;
+    }
+
+    /**
+     * Fabric API's {@code fabric:nbt} ({@code base}, {@code nbt}, {@code strict}, by default true), gone in 1.21.1: Forge's NBT ingredient of the same meaning. A
+     * partial match on a mod's own keys only, which that one cannot say, is Fabric's {@code custom_data} ingredient.
+     */
+    private static JsonElement fabricNbtIngredient(JsonObject o, Ctx c) {
+        JsonElement base = o.get("base");
+        if (base instanceof JsonArray list) {
+            JsonArray each = new JsonArray();
+            for (JsonElement b : list) {
+                JsonObject one = o.deepCopy();
+                one.add("base", b);
+                each.add(fabricNbtIngredient(one, c));
+            }
+            JsonObject any = new JsonObject();
+            any.addProperty("fabric:type", "fabric:any");
+            any.add("ingredients", each);
+            return any;
+        }
+        if (!(base instanceof JsonObject b) || !(b.get("item") instanceof JsonPrimitive || b.get("tag") instanceof JsonPrimitive) || !o.has("nbt")) return o;
+        boolean strict = !(o.get("strict") instanceof JsonPrimitive s) || s.getAsBoolean();
+        JsonObject forge = new JsonObject();
+        forge.addProperty("type", strict ? "forge:strict_nbt" : "forge:partial_nbt");
+        if (b.has("item")) forge.add("item", b.get("item"));
+        else forge.addProperty("items", "#" + b.get("tag").getAsString());
+        forge.add("nbt", o.get("nbt"));
+        JsonElement converted = ingredient(forge, c);
+        if (converted instanceof JsonObject r && r.get("type") instanceof JsonPrimitive t && t.getAsString().equals("neoforge:components")) return r;
+        Snbt1201.Compound tag = Snbt1201.parseField(o.get("nbt"));
+        if (strict || tag == null || tag.entries().isEmpty()) return b;
+        JsonObject custom = new JsonObject();
+        custom.addProperty("fabric:type", "fabric:custom_data");
+        custom.add("base", b);
+        custom.add("nbt", o.get("nbt"));
+        return custom;
     }
 
     private static JsonElement JsonNull() {
@@ -2179,7 +2386,7 @@ public final class DataConverter1201 {
         entityPredicate(o.get("direct_entity"), c);
     }
 
-    private static boolean isString(JsonElement e) {
+    static boolean isString(JsonElement e) {
         return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isString();
     }
 
@@ -2231,7 +2438,12 @@ public final class DataConverter1201 {
         }
         if (o.has("nbt")) {
             JsonElement nbt = o.remove("nbt");
-            if (!nbtPredicate(nbt, predicateItem(o), preds)) preds.add("minecraft:custom_data", nbt);
+            String item = predicateItem(o);
+            if (!nbtPredicate(nbt, item, preds)) {
+                Snbt1201.Compound tag = Snbt1201.parseField(nbt);
+                if (tag != null && holdsOldKey(item, tag)) preds.addProperty(OLD_TAG_PREDICATE, Snbt1201.write(tag));
+                else preds.add("minecraft:custom_data", nbt);
+            }
             changed = true;
         }
         if (o.has("enchantments") && o.get("enchantments").isJsonArray()) {
@@ -2269,10 +2481,10 @@ public final class DataConverter1201 {
 
     /**
      * A legacy predicate NBT whose Minecraft keys now are components, which {@code custom_data} never matches: the potion, the enchantments and the damage
-     * have a sub-predicate that tests what the NBT test tested. Anything else of Minecraft's (a name, a model number) has none, and the NBT stays a
-     * custom data test as before. The mod's own keys stay a custom data test.
+     * have a sub-predicate that tests what the NBT test tested. Anything else of Minecraft's (a name, the data of a placed block) has none.
+     * The mod's own keys stay a custom data test.
      *
-     * @return false when nothing was converted (the caller keeps the NBT as custom data)
+     * @return false when nothing was converted (the caller compares the old tag, or the custom data when all keys are the mod's own)
      */
     private static boolean nbtPredicate(JsonElement nbt, String item, JsonObject preds) {
         Snbt1201.Compound tag = Snbt1201.parseField(nbt);
@@ -2477,8 +2689,8 @@ public final class DataConverter1201 {
 
     /**
      * Replaces each {@code set_nbt} of a function list by the functions that set what its NBT means in 1.21.1: {@code set_components} for the keys
-     * Minecraft owns and {@code set_custom_data} (which merges, as {@code set_nbt} did) for the mod's own keys and what could not be carried over. A
-     * {@code set_nbt} that cannot be split (a key only some items read, on an item we cannot name) is left for {@link #lootFunction}.
+     * Minecraft owns and {@code set_custom_data} (which merges, as {@code set_nbt} did) for the mod's own keys. A {@code set_nbt} that cannot be split
+     * (a key only some items read, on an item we cannot name) or not carried over whole becomes the layer's own {@code set_nbt} ({@link #OLD_TAG_SET}).
      */
     private static void splitSetNbt(JsonArray functions, Ctx c) {
         for (int i = 0; i < functions.size(); i++) {
@@ -2491,7 +2703,13 @@ public final class DataConverter1201 {
             // a pure potion keeps its short form (set_potion), as before
             if (tag.entries().size() == 1 && tag.string("Potion") != null) continue;
             ItemComponents1201.Split split = ItemComponents1201.split(c.entryItem, tag);
-            if (split == null || split.components().size() == 0) continue; // nothing of Minecraft's: lootFunction turns it into set_custom_data
+            if (split == null || !split.unmapped().isEmpty()) {
+                // a key of Minecraft's that cannot be named here (the data of a placed block without its block entity type): written at run time as it was
+                f.addProperty("function", OLD_TAG_SET);
+                c.hit("loot_old_tag");
+                continue;
+            }
+            if (split.components().size() == 0) continue; // nothing of Minecraft's: lootFunction turns it into set_custom_data
             JsonObject rest = f.deepCopy();
             rest.remove("function");
             rest.remove("tag");
@@ -2510,6 +2728,22 @@ public final class DataConverter1201 {
             i += out.size() - 1;
             c.hit("loot_set_components");
         }
+    }
+
+    /** The layer's loot functions that write into the old item tag at run time (runtime {@code v1_20_1.migrate.OldTagLoot1201}). */
+    static final String OLD_TAG_COPY = "legacyconnector:copy_nbt", OLD_TAG_SET = "legacyconnector:set_nbt";
+    /** The layer's item sub-predicate that compares with the old item tag (runtime {@code v1_20_1.migrate.OldTagPredicate1201}). */
+    static final String OLD_TAG_PREDICATE = "legacyconnector:old_tag";
+
+    /** The function for a whole {@code set_nbt} that was not split: custom data when the mod's own keys are all there is. */
+    private static String setNbt(JsonElement tag, String item) {
+        Snbt1201.Compound parsed = tag == null ? null : Snbt1201.parseField(tag);
+        return parsed != null && holdsOldKey(item, parsed) ? OLD_TAG_SET : "minecraft:set_custom_data";
+    }
+
+    /** Whether the NBT has a key Minecraft read on this item, or may have read when the item is not known (null). */
+    private static boolean holdsOldKey(String item, Snbt1201.Compound tag) {
+        return tag.entries().keySet().stream().anyMatch(key -> ItemComponents1201.readByMinecraft(item, key));
     }
 
     private static JsonObject withFields(String function, String key, JsonElement value, JsonObject rest) {
@@ -2531,7 +2765,7 @@ public final class DataConverter1201 {
                     o.remove("tag");
                     o.addProperty("id", ItemComponents1201.potionId(m.group(1)));
                 } else {
-                    o.addProperty("function", "minecraft:set_custom_data");
+                    o.addProperty("function", setNbt(o.get("tag"), c.entryItem));
                 }
                 c.hit("loot_function");
             }
@@ -2545,7 +2779,8 @@ public final class DataConverter1201 {
                 }
             }
             case "minecraft:copy_nbt" -> {
-                o.addProperty("function", "minecraft:copy_custom_data");
+                // not copy_custom_data: a target may be any part of the old tag, and 1.21.1 reads the placed block's data, the name, ... elsewhere
+                o.addProperty("function", OLD_TAG_COPY);
                 c.hit("loot_function");
             }
             case "minecraft:looting_enchant" -> {
@@ -2554,38 +2789,35 @@ public final class DataConverter1201 {
                 c.hit("loot_function");
             }
             case "minecraft:set_attributes" -> {
-                if (o.has("modifiers") && o.get("modifiers").isJsonArray()) {
-                    for (JsonElement m : o.getAsJsonArray("modifiers")) {
-                        if (!m.isJsonObject()) continue;
-                        JsonObject mod = m.getAsJsonObject();
-                        mod.remove("uuid");
-                        if (!mod.has("id")) {
-                            String name = mod.has("name") && mod.get("name").isJsonPrimitive() ? mod.get("name").getAsString() : "modifier";
-                            mod.addProperty("id", "legacy:" + name.toLowerCase().replaceAll("[^a-z0-9_./-]", "_"));
-                        }
-                        if (mod.has("operation") && mod.get("operation").isJsonPrimitive()) {
-                            String op = mod.get("operation").getAsString();
-                            mod.addProperty("operation", switch (op) {
-                                case "addition" -> "add_value";
-                                case "multiply_base" -> "add_multiplied_base";
-                                case "multiply_total" -> "add_multiplied_total";
-                                default -> op;
-                            });
-                        }
+                // a modifier's UUID ("id") was optional, a new one for each item without it, and the function added to the modifiers an earlier one gave
+                // the stack; 1.21.1 wants a fixed id and starts over: the layer's function does what the old one did (OldAttributesLoot1201)
+                o.addProperty("function", "legacyconnector:old_attributes");
+                c.hit("loot_function");
+            }
+            case "minecraft:enchant_with_levels" -> {
+                // without treasure (the default) the roll was the enchanting table's: discoverable and no treasure; with it, every discoverable one
+                // (1.20.1 EnchantmentHelper.getAvailableEnchantmentResults). 1.21.1 takes a set, and every enchantment there is without one
+                boolean treasure = o.has("treasure") && o.remove("treasure").getAsBoolean();
+                if (!o.has("options")) o.addProperty("options", treasure ? "#minecraft:on_random_loot" : "#minecraft:in_enchanting_table");
+                c.hit("loot_function");
+            }
+            case "minecraft:enchant_randomly" -> {
+                if (!o.has("options")) {
+                    JsonElement listed = o.remove("enchantments");
+                    if (listed == null || listed.isJsonArray() && listed.getAsJsonArray().isEmpty()) {
+                        // up to 1.20.1 no list and an empty one meant every discoverable enchantment the item can carry; 1.21.1 takes nothing from an
+                        // empty list and really every enchantment (Soul Speed, Swift Sneak) without one
+                        o.addProperty("options", "#minecraft:on_random_loot");
+                    } else {
+                        // a listed enchantment was given to any item; 1.21.1 asks whether the item supports it unless told not to
+                        o.add("options", listed);
+                        o.addProperty("only_compatible", false);
                     }
                     c.hit("loot_function");
                 }
-            }
-            case "minecraft:enchant_with_levels" -> {
-                if (o.has("treasure")) {
-                    boolean treasure = o.remove("treasure").getAsBoolean();
-                    if (!treasure && !o.has("options")) o.addProperty("options", "#minecraft:non_treasure");
-                    c.hit("loot_function");
-                }
-            }
-            case "minecraft:enchant_randomly" -> {
-                if (o.has("enchantments") && !o.has("options")) {
-                    o.add("options", o.remove("enchantments"));
+                // no list, or an empty one: any discoverable enchantment (1.21.1: any there is, or none)
+                if (!o.has("options") || o.get("options") instanceof JsonArray list && list.isEmpty()) {
+                    o.addProperty("options", "#minecraft:on_random_loot");
                     c.hit("loot_function");
                 }
                 // 1.20.1 read bare enchantment ids ("sweeping") and the ids that were renamed since; the 1.21.1 holder set wants the registered ids
@@ -2616,8 +2848,7 @@ public final class DataConverter1201 {
                     c.hit("loot_function");
                 }
             }
-            default -> {
-            }
+            default -> ModData1201.lootFunction(f, o, c);
         }
     }
 
@@ -2723,13 +2954,12 @@ public final class DataConverter1201 {
     /** Number provider types 1.20.1 wrote with their fields under {@code value} (int and float providers; the ids may come without the namespace). */
     private static final Set<String> NESTED_INT_PROVIDERS = Set.of("minecraft:uniform", "minecraft:biased_to_bottom", "minecraft:clamped", "minecraft:clamped_normal",
             "minecraft:trapezoid", "uniform", "biased_to_bottom", "clamped", "clamped_normal", "trapezoid");
-    private static final Set<String> VANILLA_MOB_CATEGORIES = Set.of("monster", "creature", "ambient", "axolotls", "underground_water_creature", "water_creature", "water_ambient", "misc");
 
     /**
      * 1.20.1 wrote an int provider other than a constant as {@code {"type": "minecraft:uniform", "value": {"min_inclusive": 1, "max_inclusive": 3}}} (the
      * dispatch codec nested the fields of a plain codec); 1.20.2 and later put the fields next to the type. Height providers were always flat and have no
-     * {@code value} object, so a {@code uniform} object with one is an int provider. Also: a biome's {@code spawners} of a mod's own mob category (Forge
-     * enum extension, gone here) are read as the monster category.
+     * {@code value} object, so a {@code uniform} object with one is an int provider. A biome's {@code spawners} of a mod's own mob category stay as they
+     * are: the runtime reads them (v1_20_1.migrate.MobCategoryNames1201).
      */
     /**
      * A biome's {@code particle.options}: 1.20.5 gave the particle types typed fields instead of a {@code value} wrapper. Block particles
@@ -2808,6 +3038,20 @@ public final class DataConverter1201 {
         return false;
     }
 
+    /**
+     * The {@code spawners} of a biome modifier, one entry or a list of them, by the same rule. A single entry that spawns no mob becomes an empty list,
+     * a valid modifier that adds nothing (only in Forge's own type: another type's codec may not take a list).
+     */
+    private static void modifierSpawners(JsonObject modifier, Ctx c) {
+        JsonElement spawners = modifier.get("spawners");
+        if (spawners instanceof JsonArray list) {
+            for (int i = list.size() - 1; i >= 0; i--) if (spawnEntryWithoutMobs(list.get(i), c)) list.remove(i);
+        } else if (spawners instanceof JsonObject && spawnEntryWithoutMobs(spawners, c)
+                && modifier.get("type") instanceof JsonPrimitive type && type.getAsString().matches("(neo)?forge:add_spawns")) {
+            modifier.add("spawners", new JsonArray());
+        }
+    }
+
     private static void worldgenShapes(JsonElement e, Ctx c) {
         if (e.isJsonArray()) {
             JsonArray array = e.getAsJsonArray();
@@ -2830,17 +3074,6 @@ public final class DataConverter1201 {
             c.hit("root_placer_offset");
         }
         if (o.has("particle") && o.get("particle").isJsonObject()) particleOptions(o.getAsJsonObject("particle"), c);
-        if (o.has("spawners") && o.get("spawners").isJsonObject() && !o.has("type")) {
-            JsonObject spawners = o.getAsJsonObject("spawners");
-            for (String key : new ArrayList<>(spawners.keySet())) {
-                if (VANILLA_MOB_CATEGORIES.contains(key) || !spawners.get(key).isJsonArray()) continue;
-                JsonElement list = spawners.remove(key);
-                JsonElement existing = spawners.get("monster");
-                if (existing != null && existing.isJsonArray() && list.isJsonArray()) existing.getAsJsonArray().addAll(list.getAsJsonArray());
-                else spawners.add("monster", list);
-                c.hit("mob_category");
-            }
-        }
         for (Map.Entry<String, JsonElement> en : new ArrayList<>(o.entrySet())) worldgenShapes(en.getValue(), c);
     }
 

@@ -97,7 +97,11 @@ public class BlockFenceGate extends BlockDirectional {
 
     @Override
     public void onNeighborBlockChange(World world, int x, int y, int z, Block neighbor) {
-        if (world.isRemote || mcc$vanilla != null) return;
+        if (mcc$vanilla != null) {
+            super.onNeighborBlockChange(world, x, y, z, neighbor);
+            return;
+        }
+        if (world.isRemote) return;
         int meta = world.getBlockMetadata(x, y, z);
         boolean powered = world.isBlockIndirectlyGettingPowered(x, y, z);
         if (powered || neighbor.canProvidePower()) {

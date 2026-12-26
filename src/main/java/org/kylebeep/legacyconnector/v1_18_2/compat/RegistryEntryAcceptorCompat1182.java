@@ -1,6 +1,7 @@
 package org.kylebeep.legacyconnector.v1_18_2.compat;
 
 import java.lang.reflect.Method;
+import org.kylebeep.legacyconnector.util.Declared;
 import org.kylebeep.legacyconnector.v1_18_2.Registry1182;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,7 +28,7 @@ public final class RegistryEntryAcceptorCompat1182 {
         try {
             Class<?> c = Class.forName(HANDLER, true, RegistryEntryAcceptorCompat1182.class.getClassLoader());
             handler = null;
-            for (Method m : c.getMethods()) {
+            for (Method m : Declared.publicMethods(c)) {
                 if (m.getName().equals("onRegisterEvent") && m.getParameterCount() == 1) handler = m;
             }
             if (handler == null) {

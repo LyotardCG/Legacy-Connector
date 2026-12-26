@@ -15,7 +15,8 @@ import legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentTranslation;
  * and the texture cache key made from them. Banner items of the game carry their patterns as a component: the static helpers read those
  * too. A banner of the game is seen through a view reading the modern banner.
  */
-public class TileEntityBanner extends TileEntity implements org.kylebeep.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
+public class TileEntityBanner extends TileEntity implements legacyconnector.v1_12_2.net.minecraft.world.IWorldNameable,
+        org.kylebeep.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
     private String name;
     private EnumDyeColor baseColor = EnumDyeColor.BLACK;
     private NBTTagList patterns;

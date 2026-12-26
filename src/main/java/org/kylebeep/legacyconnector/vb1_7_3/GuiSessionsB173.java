@@ -25,6 +25,7 @@ public final class GuiSessionsB173 {
     public static Screen currentScreen(ServerPlayer player){var session=SESSIONS.get(player.getUUID());return session==null?null:session.gui;}
     public static synchronized void install(){if(installed)return;installed=true;
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event)->{if(event.getEntity() instanceof ServerPlayer player)disconnect(player);});
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post event)->drawPending());
         LegacyNetwork.registerReceiver(VERSION,GuiSessionsB173::receive);
     }
     public static void receive(LegacyPayload payload,org.kylebeep.legacyconnector.forge.compat.network.IPayloadContext context){context.enqueueWork(()->{
@@ -43,7 +44,7 @@ public final class GuiSessionsB173 {
     private static final class GuiMinecraft extends legacyconnector.vb1_7_3.net.minecraft.client.Minecraft {}
     private static final class Session {
         final int id=NEXT.incrementAndGet();final ServerPlayer player;final Screen gui;final GuiMinecraft minecraft=new GuiMinecraft();
-        final Map<Integer,String> paths=new HashMap<>();int nextTexture;int width=320,height=240;boolean initialized,suspended;int lastTick=Integer.MIN_VALUE;int[] metrics=new int[0];
+        final Map<Integer,String> paths=new HashMap<>();int nextTexture;int width=320,height=240;boolean initialized,suspended;int lastTick=Integer.MIN_VALUE;final Pace pace=new Pace();CompoundTag undrawn;int[] metrics=new int[0];
         /** The menu whose screen this is (its slots stay native on the client), 0 for a screen of its own. */
         int menu;
         Session(ServerPlayer player,Screen gui){this.player=player;this.gui=gui;legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$world(minecraft,legacyconnector.vb1_7_3.net.minecraft.world.World.mcc$wrap(player.level()));minecraft.currentScreen=gui;legacyconnector.vb1_7_3.net.minecraft.client.Minecraft.mcc$set$player(minecraft,PlayerViewB173.of(player));}
@@ -79,17 +80,49 @@ public final class GuiSessionsB173 {
         try{GuiDrawB173.withSink(new Capture(session),()->run(session,()->session.gui.removed()));}
         catch(RuntimeException|LinkageError error){org.slf4j.LoggerFactory.getLogger("LegacyConnector/b1.7.3/GuiSessions").warn("Original menu screen failed while closing",error);}
     }
+    /** What a session does in one server tick: a bounded number of inputs, and one drawing of the screen after them. */
+    static final class Pace {
+        /** More than a client sends between two ticks, also after a lag spike. */
+        static final int MAX_INPUTS=256;
+        private int tick=Integer.MIN_VALUE,inputs;private boolean drawn;
+        private void at(int now){if(now!=tick){tick=now;inputs=0;drawn=false;}}
+        boolean input(int now){at(now);return inputs<MAX_INPUTS&&++inputs>0;}
+        boolean draw(int now){at(now);if(drawn)return false;drawn=true;return true;}
+    }
+    /** A dead player or a spectator uses no screen; closing it stays possible. */
+    static boolean accepts(boolean alive,boolean spectator,String action){return action.equals("close")||alive&&!spectator;}
+    /** The screens with inputs since they were drawn, at the end of the tick. */
+    private static void drawPending(){
+        if(SESSIONS.isEmpty())return;
+        for(Session session:List.copyOf(SESSIONS.values())){
+            CompoundTag last=session.undrawn;if(last==null)continue;session.undrawn=null;
+            if(session.suspended||session.player.hasDisconnected())continue;
+            session.pace.draw(session.player.server.getTickCount());draw(session,last);
+        }
+    }
     private static void input(ServerPlayer player,CompoundTag input){
+        if(!accepts(player.isAlive(),player.isSpectator(),input.getString("action")))return;
         if(input.getString("action").equals("attach")){attach(player,input);return;}
         Session session=SESSIONS.get(player.getUUID());if(session==null||session.id!=input.getInt("id"))return;
         String action=input.getString("action");
+        if(!action.equals("close")&&!session.pace.input(player.server.getTickCount()))return;
         if(session.suspended&&!action.equals("resize"))return;
         session.suspended=false;
         if(action.equals("close")){if(session.menu==0)open(player,null);return;}
         if(action.equals("tick")){if(session.lastTick==player.tickCount)return;session.lastTick=player.tickCount;}
         render(session,input,true);
     }
+    /** Draws the screen again as the last input left it: no action, the same mouse place and size. */
+    private static void draw(Session session,CompoundTag last){
+        CompoundTag again=new CompoundTag();for(String key:List.of("width","height","x","y"))again.putInt(key,last.getInt(key));
+        render(session,again,true,true);
+    }
     private static void render(Session session,CompoundTag input,boolean hasInput){
+        boolean draw=!hasInput||session.pace.draw(session.player.server.getTickCount());
+        session.undrawn=draw?null:input;
+        render(session,input,hasInput,draw);
+    }
+    private static void render(Session session,CompoundTag input,boolean hasInput,boolean draw){
         Capture capture=new Capture(session);int[] slotClick={-1,0,0,0};
         try{GuiDrawB173.withSink(capture,()->run(session,()->{
             int width=hasInput?Math.max(1,Math.min(8192,input.getInt("width"))):session.width,height=hasInput?Math.max(1,Math.min(8192,input.getInt("height"))):session.height;
@@ -111,16 +144,16 @@ public final class GuiSessionsB173 {
                     if(input.getInt("character")==22)Screen.mcc$withClipboard(input.getString("clipboard"),()->session.gui.mcc$keyPressed((char)22,input.getInt("key")));
                     else session.gui.mcc$keyPressed((char)input.getInt("character"),input.getInt("key"));
                 }
-                case "tick"->session.gui.tick();
+                case "tick"->session.gui.mcc$tick(()->SESSIONS.get(session.player.getUUID()));
                 default->{}
             }
-            if(SESSIONS.get(session.player.getUUID())==session&&!MenusB173.hasPendingScreen(session.player)){if(session.gui instanceof legacyconnector.vb1_7_3.net.minecraft.client.gui.screen.ingame.HandledScreen handled)handled.mcc$drewSlots=false;session.gui.render(x,y,0);}
+            if(draw&&SESSIONS.get(session.player.getUUID())==session&&!MenusB173.hasPendingScreen(session.player)){if(session.gui instanceof legacyconnector.vb1_7_3.net.minecraft.client.gui.screen.ingame.HandledScreen handled)handled.mcc$drewSlots=false;session.gui.render(x,y,0);}
         }));
             if(slotClick[3]!=0&&session.player.containerMenu instanceof LegacyB173Menu open&&open.containerId==session.menu){
                 open.clicked(slotClick[0],slotClick[1],slotClick[2]!=0?net.minecraft.world.inventory.ClickType.QUICK_MOVE:net.minecraft.world.inventory.ClickType.PICKUP,session.player);
                 open.broadcastChanges();
             }
-            if(SESSIONS.get(session.player.getUUID())==session&&!session.suspended){CompoundTag frame=new CompoundTag();frame.putInt("id",session.id);if(session.menu!=0)frame.putInt("menu",session.menu);if(session.gui instanceof legacyconnector.vb1_7_3.net.minecraft.client.gui.screen.ingame.HandledScreen handled&&!handled.mcc$drewSlots)frame.putBoolean("ownSlots",true);frame.put("commands",capture.commands);send(session.player,frame);}
+            if(draw&&SESSIONS.get(session.player.getUUID())==session&&!session.suspended){CompoundTag frame=new CompoundTag();frame.putInt("id",session.id);if(session.menu!=0)frame.putInt("menu",session.menu);if(session.gui instanceof legacyconnector.vb1_7_3.net.minecraft.client.gui.screen.ingame.HandledScreen handled&&!handled.mcc$drewSlots)frame.putBoolean("ownSlots",true);frame.put("commands",capture.commands);send(session.player,frame);}
         }catch(RuntimeException|LinkageError e){org.slf4j.LoggerFactory.getLogger("LegacyConnector/b1.7.3/GuiSessions").error("Original server screen {} failed",session.gui.getClass().getName(),e);SESSIONS.remove(session.player.getUUID());CompoundTag frame=new CompoundTag();frame.putInt("id",session.id);frame.putBoolean("closed",true);send(session.player,frame);}
     }
     /** Beta's {@code getSlotAtPosition}: the slot under the mouse, or -999 outside the screen (drops the carried stack). */

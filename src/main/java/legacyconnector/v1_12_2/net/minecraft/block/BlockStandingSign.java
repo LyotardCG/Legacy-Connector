@@ -26,11 +26,6 @@ public class BlockStandingSign extends BlockSign {
     }
 
     @Override
-    public boolean canPlaceBlockAt(World worldIn, BlockPos pos) {
-        return worldIn.getBlockState(pos.down()).getMaterial().isSolid() && super.canPlaceBlockAt(worldIn, pos);
-    }
-
-    @Override
     public IBlockState getStateFromMeta(int meta) {
         return getDefaultState().withProperty(ROTATION, meta);
     }

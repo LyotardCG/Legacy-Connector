@@ -1,11 +1,11 @@
 package org.kylebeep.legacyconnector.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.Constant;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.kylebeep.legacyconnector.mixinplugin.CoremodHook;
+import org.spongepowered.asm.mixin.injection.At;
 
 /**
  * Coremod hook site (generic, {@code CoremodSites.FIREWORK_LIFT}): 1.7.10 coremods replaced the 0.04 blocks per tick a firework rocket rises with.
@@ -14,7 +14,7 @@ import org.kylebeep.legacyconnector.mixinplugin.CoremodHook;
 @CoremodHook
 @Mixin(FireworkRocketEntity.class)
 public abstract class FireworkRocketLiftHookMixin {
-    @ModifyConstant(method = "tick", constant = @Constant(doubleValue = 0.04), require = 0)
+    @ModifyExpressionValue(method = "tick", at = @At(value = "CONSTANT", args = "doubleValue=0.04"), require = 0)
     private double legacyconnector$coremodFireworkLift(double lift) {
         return CoremodSites.FIREWORK_LIFT.listed() ? CoremodSites.fireworkLift((FireworkRocketEntity) (Object) this, lift) : lift;
     }

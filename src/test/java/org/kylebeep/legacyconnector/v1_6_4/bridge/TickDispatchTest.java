@@ -43,6 +43,42 @@ class TickDispatchTest {
         }
     }
 
+    /** What a mod does with FML's private list to be called first: finds its handler behind the wrapper, puts it in front and sets the new list. */
+    @Test
+    void aReplacedListChangesTheCallingOrderOfItsSideOnly() throws Exception {
+        TickDispatch d = new TickDispatch();
+        List<String> order = new ArrayList<>();
+        class Named extends Recorder {
+            final String name;
+
+            Named(String name) {
+                super(TickType.CLIENT, TickType.SERVER);
+                this.name = name;
+            }
+
+            @Override
+            public void tickStart(EnumSet<TickType> type, Object... tickData) {
+                order.add(name);
+            }
+        }
+        Named a = new Named("a");
+        Named b = new Named("b");
+        Named s = new Named("s");
+        d.add(a, Side.CLIENT);
+        d.add(s, Side.SERVER);
+        d.add(b, Side.CLIENT);
+        List<IScheduledTickHandler> list = d.list(Side.CLIENT);
+        java.lang.reflect.Field wrapped = legacyconnector.v1_6_4.cpw.mods.fml.common.SingleIntervalHandler.class.getDeclaredField("wrapped");
+        wrapped.setAccessible(true);
+        assertEquals(b, wrapped.get(list.get(1)));
+        d.replace(Side.CLIENT, List.of(list.get(1), list.get(0)));
+        d.fire(Side.CLIENT, TickType.CLIENT, false);
+        d.fire(Side.SERVER, TickType.SERVER, false);
+        assertEquals(List.of("b", "a", "s"), order);
+        d.replace(Side.CLIENT, List.of(list.get(1)));
+        assertEquals(2, d.size());
+    }
+
     @Test
     void handlersGetOnlyTheirTicksOnTheirSide() {
         TickDispatch d = new TickDispatch();

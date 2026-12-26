@@ -16,8 +16,9 @@ public class EntityMoveHelper {
         this.entity = entity;
     }
 
+    /** The host's mob; null for a helper that moves nothing (a player's, see the 1.5.2 facade of EntityLivingBase). */
     private Mob mob() {
-        return entity.mcc$entity instanceof Mob m ? m : null;
+        return entity != null && entity.mcc$entity instanceof Mob m ? m : null;
     }
 
     public boolean isUpdating() {

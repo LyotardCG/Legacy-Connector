@@ -4,7 +4,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.level.Level;
 
-/** Forge 1.20.1's reinforcement event; a stand-in that is not fired (see {@link ZombieEvent}). */
+/** Forge 1.20.1's reinforcement event; posted by {@code ZombieAid1201} (see {@link ZombieEvent}). */
 public class ZombieEvent$SummonAidEvent extends ZombieEvent {
     private Zombie customSummonedAid;
     private final Level level;

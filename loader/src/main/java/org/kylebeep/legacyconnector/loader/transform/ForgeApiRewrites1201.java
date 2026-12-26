@@ -173,8 +173,11 @@ public final class ForgeApiRewrites1201 {
                 }
                 // a mod class with a getCapability(cap) of its own that is not a provider (Thermal Dynamics' Grid answers its energy and fluid capability
                 // there): the wildcard rule would send the call to NeoForge's capability lookup, which knows nothing of it, so the duct had no capability
+                // The same through an interface of the mod that only declares the method (Integrated Dynamics' INetwork: no network had energy). A game object
+                // behind such an interface answers through the layer's ICapabilityProvider, whose default is the one implementation it has
                 if (anyReceiver && call.name.equals("getCapability") && call.desc.equals(ONE_ARG_GET_CAPABILITY_DESC) && hierarchy != null
-                        && !call.owner.startsWith("[") && hierarchy.declaredIn(call.owner, call.name, call.desc) == Mc1201Hierarchy.Origin.MOD) continue;
+                        && !call.owner.startsWith("[") && (hierarchy.declaredIn(call.owner, call.name, call.desc) == Mc1201Hierarchy.Origin.MOD
+                                || hierarchy.modDeclaresAbstract(call.owner, call.name + call.desc))) continue;
                 // the buffer rules (FriendlyByteBuf.readRegistryId(), readRegistryIdSafe(cls)) take any receiver because Forge's buffer methods came from an
                 // interface, but their helper reads a FriendlyByteBuf: a mod class of another shape with a method of that name (CodeChickenLib's PacketCustom,
                 // whose MCDataInput default reads the registry name and id) ran its own method on Forge 36; the helper cast it to the buffer

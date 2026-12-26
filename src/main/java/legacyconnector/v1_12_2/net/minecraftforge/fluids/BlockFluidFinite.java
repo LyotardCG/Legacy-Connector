@@ -1,5 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraftforge.fluids;
 
+import legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper;
 import java.util.Random;
 import legacyconnector.v1_12_2.net.minecraft.block.material.Material;
 import legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState;
@@ -99,7 +100,8 @@ public class BlockFluidFinite extends BlockFluidBase {
     public int tryToFlowVerticallyInto(World world, BlockPos pos, int amtToInput) {
         IBlockState myState = world.getBlockState(pos);
         BlockPos other = pos.add(0, densityDir, 0);
-        if (other.getY() < 0 || other.getY() >= 256) {
+        // Forge: below 0 or at World.getHeight(); the bottom is the one of this world (-64), or a finite fluid laid under 0 or above 255 was gone at its first tick
+        if (other.getY() < world.mcc$buildBottom() || other.getY() >= world.getHeight()) {
             world.setBlockToAir(pos);
             return 0;
         }
@@ -153,5 +155,29 @@ public class BlockFluidFinite extends BlockFluidBase {
     @Override
     public boolean canDrain(World world, BlockPos pos) {
         return true;
+    }
+
+    /** Places as many levels as the fluid is enough for, on top of what is there; the amount used (0: none fits). */
+    @Override
+    public int place(World world, BlockPos pos, FluidStack fluidStack, boolean doPlace) {
+        IBlockState existing = world.getBlockState(pos);
+        float perLevel = Fluid.BUCKET_VOLUME / quantaPerBlockFloat;
+        int closest = Fluid.BUCKET_VOLUME;
+        int quanta = quantaPerBlock;
+        if (fluidStack.amount < closest) {
+            closest = MathHelper.floor(perLevel * MathHelper.floor(fluidStack.amount / perLevel));
+            quanta = MathHelper.floor(closest / perLevel);
+        }
+        if (existing.getBlock() == this) {
+            int there = existing.getValue(LEVEL) + 1;
+            closest = Math.min(closest, MathHelper.floor((quantaPerBlock - there) * perLevel));
+            quanta = Math.min(quanta + there, quantaPerBlock);
+        }
+        if (quanta < 1 || quanta > 16) return 0;
+        if (doPlace) {
+            FluidUtil.destroyBlockOnFluidPlacement(world, pos);
+            world.setBlockState(pos, getDefaultState().withProperty(LEVEL, quanta - 1), 11);
+        }
+        return closest;
     }
 }

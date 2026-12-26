@@ -1,6 +1,6 @@
 package org.kylebeep.legacyconnector.v1_7_10.entity;
 
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -17,16 +17,7 @@ import org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge;
  */
 public final class EntityParts1710 {
     private static final Pattern PARENT_GETTER = Pattern.compile("get(Base|Parent|Host|Master|Main|Body|Boss|Root|Head|Owner)(Entity|Mob|Creature|Object)?");
-    private static final Map<Class<?>, Method> GETTERS = new ConcurrentHashMap<>();
-    private static final Method NONE;
-
-    static {
-        try {
-            NONE = Object.class.getMethod("hashCode");
-        } catch (NoSuchMethodException e) {
-            throw new ExceptionInInitializerError(e);
-        }
-    }
+    private static final Map<Class<?>, java.util.Optional<MethodHandle>> GETTERS = new ConcurrentHashMap<>();
 
     private EntityParts1710() {
     }
@@ -41,29 +32,24 @@ public final class EntityParts1710 {
             if (legacy instanceof EntityDragonPart part) {
                 parent = part.entityDragonObj;
             } else {
-                Method m = GETTERS.computeIfAbsent(legacy.getClass(), EntityParts1710::findGetter);
-                if (m != NONE) parent = m.invoke(legacy);
+                MethodHandle m = GETTERS.computeIfAbsent(legacy.getClass(), EntityParts1710::findGetter).orElse(null);
+                if (m != null) parent = org.kylebeep.legacyconnector.util.OwnMethods.invoke(m, legacy);
             }
             if (parent instanceof Entity e && e != legacy && e.mcc$entity != null && e.mcc$entity != modern) return e.mcc$entity;
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+        } catch (RuntimeException | LinkageError e) {
             // not a part, or the getter needs state the part lacks: show the entity itself
         }
         return null;
     }
 
-    private static Method findGetter(Class<?> type) {
+    private static java.util.Optional<MethodHandle> findGetter(Class<?> type) {
         for (Class<?> c = type; c != null && c != Entity.class && c != Object.class; c = c.getSuperclass()) {
-            for (Method m : c.getDeclaredMethods()) {
-                if (m.getParameterCount() != 0 || java.lang.reflect.Modifier.isStatic(m.getModifiers())
-                        || !Entity.class.isAssignableFrom(m.getReturnType()) || !PARENT_GETTER.matcher(m.getName()).matches()) continue;
-                try {
-                    m.setAccessible(true);
-                    return m;
-                } catch (RuntimeException e) {
-                    // inaccessible: next candidate
-                }
+            for (org.kylebeep.legacyconnector.util.OwnMethods.Sig s : org.kylebeep.legacyconnector.util.OwnMethods.of(c)) {
+                if (s.isStatic() || s.count() != 0 || !PARENT_GETTER.matcher(s.name()).matches()) continue;
+                MethodHandle m = org.kylebeep.legacyconnector.util.OwnMethods.handle(c, s);
+                if (m != null && Entity.class.isAssignableFrom(m.type().returnType())) return java.util.Optional.of(m);
             }
         }
-        return NONE;
+        return java.util.Optional.empty();
     }
 }

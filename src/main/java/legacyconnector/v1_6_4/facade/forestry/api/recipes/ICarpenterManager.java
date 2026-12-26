@@ -17,4 +17,22 @@ public final class ICarpenterManager {
         }
         self.addRecipe(packagingTime, org.kylebeep.legacyconnector.v1_6_4.bridge.Liquids164.toFluid(liquid), box, product, materials);
     }
+
+    /**
+     * 1.4.7 to 1.6.4 {@code addCrating(oreName, uncrated, crated)}: nine of the ore name around a crate with 100 mB of water in 5 ticks give the
+     * crated item; the crated item alone gives nine back. Nothing is packed where Forestry's crate does not exist (there is no box to ask for).
+     */
+    public static void addCrating(legacyconnector.v1_7_10.forestry.api.recipes.ICarpenterManager self, String toCrate, legacyconnector.v1_7_10.net.minecraft.item.ItemStack unpack, legacyconnector.v1_7_10.net.minecraft.item.ItemStack crated) {
+        java.lang.reflect.Method own = org.kylebeep.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.find(self, "addCrating", String.class, legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class, legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class);
+        if (own != null) {
+            org.kylebeep.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.invoke(own, self, toCrate, unpack, crated);
+            return;
+        }
+        legacyconnector.v1_7_10.net.minecraft.item.Item crate = legacyconnector.v1_7_10.cpw.mods.fml.common.registry.GameRegistry.findItem("Forestry", "crate");
+        if (crate != null) {
+            self.addRecipe(5, new legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidStack(legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidRegistry.WATER, 100),
+                    new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(crate), crated, new Object[] {"###", "###", "###", '#', toCrate});
+        }
+        self.addRecipe(null, new legacyconnector.v1_7_10.net.minecraft.item.ItemStack(unpack.getItem(), 9, unpack.getItemDamage()), new Object[] {"#", '#', crated});
+    }
 }

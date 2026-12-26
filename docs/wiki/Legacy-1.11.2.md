@@ -29,7 +29,8 @@ Forge's `AchievementPage`) lives on the 1.12.2 shim, and the mods' achievements 
 (`v1_7_10/bridge/Achievements1710`, shared generator):
 one tab per achievement page, parent chains kept, the advancement awarded when the mod's code calls `EntityPlayer.addStat(achievement)` (`v1_11_2/bridge/Achievements1112`),
 the game's toast and chat line in place of the old banner. `StatisticsManager(Server).hasAchievementUnlocked` / `canUnlockAchievement` read the player's record; a vanilla
-achievement counts as earned when its modern advancement is (a mod achievement below "Getting Wood" can be earned). Not translated: the old achievement screen
+achievement counts as earned when its modern advancement is (a mod achievement below "Getting Wood" can be earned). Forge's `AchievementEvent` is posted before a mod's
+achievement is given (cancelling withholds it) and when the game's own step is done (it cannot be withheld). Not translated: the old achievement screen
 (`GuiAchievements`: the advancements screen shows them) and on a client `hasAchievementUnlocked` answers false (the record is on the server).
 Statistic progress (`StatisticsManager.getProgress`/`setProgress`, `StatBase.setSerializableClazz`, `IJsonSerializable`, `JsonSerializableSet`) is kept
 per player as 1.11.2 kept it: one value object the mod changes in place, saved as JSON in the player's persisted data when the player is saved

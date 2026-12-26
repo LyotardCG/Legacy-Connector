@@ -13,7 +13,7 @@ import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
  * them, NeoForge's anvil event included); taking the result costs levels and may damage the anvil block as in 1.12.
  */
 public class ContainerRepair extends Container {
-    private final IInventory outputSlot = new InventoryCraftResult();
+    private final IInventory outputSlot;
     private final IInventory inputSlots;
     private final World world;
     private final BlockPos pos;
@@ -27,6 +27,7 @@ public class ContainerRepair extends Container {
     }
 
     public ContainerRepair(InventoryPlayer playerInventory, final World worldIn, final BlockPos blockPosIn, EntityPlayer player) {
+        this.outputSlot = new InventoryCraftResult();
         this.pos = blockPosIn;
         this.world = worldIn;
         this.player = player;
@@ -61,6 +62,15 @@ public class ContainerRepair extends Container {
             for (int j = 0; j < 9; ++j) addSlotToContainer(new Slot(playerInventory, j + i * 9 + 9, 8 + j * 18, 84 + i * 18));
         }
         for (int k = 0; k < 9; ++k) addSlotToContainer(new Slot(playerInventory, k, 8 + k * 18, 142));
+    }
+
+    /** For a view of a modern menu ({@code Modern*Container1122}): no slots of its own. After the others: a mixin that names only {@code <init>} means the first. */
+    protected ContainerRepair(IInventory inputs, IInventory output, World worldIn, BlockPos blockPosIn, EntityPlayer player) {
+        this.outputSlot = output;
+        this.inputSlots = inputs;
+        this.world = worldIn;
+        this.pos = blockPosIn;
+        this.player = player;
     }
 
     /** Taking the result: pays the levels, uses up the inputs and wears the anvil (12% per use, none in creative). */

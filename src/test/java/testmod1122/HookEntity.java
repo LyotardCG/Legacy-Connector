@@ -54,4 +54,17 @@ public class HookEntity extends legacyconnector.v1_12_2.net.minecraft.entity.Ent
     public legacyconnector.v1_12_2.net.minecraft.block.material.EnumPushReaction getPushReaction() {
         return immovable ? legacyconnector.v1_12_2.net.minecraft.block.material.EnumPushReaction.BLOCK : super.getPushReaction();
     }
+
+    public int light;
+    public boolean lava;
+
+    @Override
+    public int getBrightnessForRender() {
+        return light;
+    }
+
+    @Override
+    public boolean isInLava() {
+        return lava;
+    }
 }

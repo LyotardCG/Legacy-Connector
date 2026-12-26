@@ -1,6 +1,5 @@
 package org.kylebeep.legacyconnector.mixin;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,17 +38,12 @@ public abstract class TagLoaderLegacyTags1165Mixin {
             Map<ResourceLocation, List<TagLoader.EntryWithSource>> before = new TagLoader<>(id -> Optional.empty(), old).load(resources);
             for (Map.Entry<ResourceLocation, List<TagLoader.EntryWithSource>> e : before.entrySet()) {
                 List<TagLoader.EntryWithSource> later = now.get(e.getKey());
-                List<TagLoader.EntryWithSource> merged = newList();
+                List<TagLoader.EntryWithSource> merged = TagBuilder1182.newList();
                 merged.addAll(e.getValue());
                 if (later != null) merged.addAll(later);
                 now.put(e.getKey(), merged);
             }
         }
-        OptionalTagDefaults1165.addMissing(directory, now, TagLoaderLegacyTags1165Mixin::newList);
-    }
-
-    /** The list kind load() makes (the 1.18.2 builder while that hosting is on). */
-    private static List<TagLoader.EntryWithSource> newList() {
-        return TagBuilder1182.hosting() ? new TagBuilder1182() : new ArrayList<>();
+        OptionalTagDefaults1165.addMissing(directory, now, TagBuilder1182::newList);
     }
 }

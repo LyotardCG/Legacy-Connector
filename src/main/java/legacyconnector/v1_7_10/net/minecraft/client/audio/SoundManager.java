@@ -39,6 +39,18 @@ public class SoundManager {
         return manager.sndHandler == null ? new java.util.HashMap<>() : manager.sndHandler.mcc$playingSounds();
     }
 
+    /** Phantom: 1.7.10's private {@code delayedSounds} (sound -> the engine tick it starts at); live, a sound taken out does not start. */
+    @Deprecated
+    private java.util.Map delayedSounds;
+
+    public static java.util.Map mcc$get$delayedSounds(SoundManager manager) {
+        return manager.sndHandler == null ? new java.util.HashMap<>() : manager.sndHandler.mcc$delayedSounds();
+    }
+
+    /** The engine keeps its own list: another one in its place is ignored, changes in the live one count. */
+    public static void mcc$set$delayedSounds(SoundManager manager, java.util.Map value) {
+    }
+
     public void reloadSoundSystem() {
         net.minecraft.client.Minecraft.getInstance().getSoundManager().reload();
     }

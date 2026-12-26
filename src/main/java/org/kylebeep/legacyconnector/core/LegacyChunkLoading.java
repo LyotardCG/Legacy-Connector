@@ -69,6 +69,17 @@ public final class LegacyChunkLoading {
         return owner + ":" + x + ":" + z;
     }
 
+    /** Whether a legacy ticket asked for the chunk and it is still on its way (server thread; a chunk that has come is held by the native ticket). */
+    public static boolean pending(ServerLevel level, int x, int z) {
+        if (PENDING.isEmpty()) return false;
+        Map<String, Pending> map = PENDING.get(level);
+        if (map == null) return false;
+        synchronized (map) {
+            for (Pending p : map.values()) if (p.x == x && p.z == z) return true;
+        }
+        return false;
+    }
+
     /** Forces or releases a chunk for a legacy ticket (any thread: it is run on the server thread). */
     public static void force(ServerLevel level, UUID owner, int x, int z, boolean add) {
         var server = level.getServer();

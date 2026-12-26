@@ -1,8 +1,6 @@
 package org.kylebeep.legacyconnector.v1_11_2.bridge;
 
-import java.util.Collections;
 import java.util.Map;
-import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import legacyconnector.v1_12_2.net.minecraft.stats.StatBase;
 import legacyconnector.v1_12_2.net.minecraft.util.IJsonSerializable;
@@ -18,7 +16,7 @@ import net.minecraft.world.entity.player.Player;
 public final class StatProgress1112 {
     private static final String TAG = "legacyconnector:statProgress";
     private static final String PERSISTED = "PlayerPersisted";
-    private static final Map<Player, Map<String, IJsonSerializable>> VALUES = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Player, Map<String, IJsonSerializable>> VALUES = new com.google.common.collect.MapMaker().weakKeys().makeMap(); // by identity: both sides' objects of a player are equal (same id)
     private static volatile boolean listening;
 
     private StatProgress1112() {

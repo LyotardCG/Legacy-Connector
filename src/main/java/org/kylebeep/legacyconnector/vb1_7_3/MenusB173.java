@@ -132,11 +132,13 @@ public final class MenusB173 {
     }
 
     /** ModLoaderMp's {@code OpenGUI(player, id, inventory, container)}: a menu over the container. */
-    public static void openContainer(PlayerEntity player, ScreenHandler container) {
-        if (container != null && modern(player) instanceof ServerPlayer sp) openMenu(sp, container, null);
+    public static void openContainer(PlayerEntity player, int guiId, ScreenHandler container) {
+        if (container != null && modern(player) instanceof ServerPlayer sp) openMenu(sp, container, null, guiId);
     }
 
-    private static void openMenu(ServerPlayer sp, ScreenHandler container, Screen gui) {
+    private static void openMenu(ServerPlayer sp, ScreenHandler container, Screen gui) { openMenu(sp, container, gui, null); }
+
+    private static void openMenu(ServerPlayer sp, ScreenHandler container, Screen gui, Integer guiId) {
         if (type == null) {
             LOG.error("b1.7.3 GUI {} not opened: the menu type was never registered", gui == null ? container.getClass().getName() : gui.getClass().getName());
             return;
@@ -149,7 +151,7 @@ public final class MenusB173 {
                         if (handoff == 0) menu.serverGui(gui);
                         return menu;
                     }, Component.empty()),
-                    buf -> LegacyB173Menu.write(buf, container, gui, handoff));
+                    buf -> LegacyB173Menu.write(buf, container, gui, handoff, guiId));
             trace("menu {} for {} ({} slots), GUI handed over: {}", opened.isPresent() ? opened.getAsInt() : "not opened",
                     container.getClass().getName(), container.slots.size(), handoff != 0);
             if (opened.isEmpty()) release(handoff);
@@ -198,6 +200,51 @@ public final class MenusB173 {
         }
         sp.openMenu(new SimpleMenuProvider((id, inv, pl) -> new ChestMenu(chest, id, inv, container, rows),
                 Component.literal(name == null ? "Chest" : ContentB173.translate(name))));
+    }
+
+    /** Beta's workbench screen at a place: the game's crafting menu, which stays open while a crafting table is there and near, as Beta's did. */
+    public static void openCrafting(PlayerEntity player, int x, int y, int z) {
+        if (!(modern(player) instanceof ServerPlayer sp)) return;
+        var access = net.minecraft.world.inventory.ContainerLevelAccess.create(sp.level(), new net.minecraft.core.BlockPos(x, y, z));
+        sp.openMenu(new SimpleMenuProvider((id, inv, pl) -> new net.minecraft.world.inventory.CraftingMenu(id, inv, access),
+                Component.translatable("container.crafting")));
+    }
+
+    /** Beta's furnace screen: the native furnace's own menu, or a furnace menu over the slots and times of a mod's furnace. */
+    public static void openFurnace(PlayerEntity player, legacyconnector.vb1_7_3.net.minecraft.block.entity.FurnaceBlockEntity furnace) {
+        if (furnace == null || !(modern(player) instanceof ServerPlayer sp)) return;
+        if (furnace.mcc$host instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity host) {sp.openMenu(host);return;}
+        // the menu's four numbers: burn time left, burn time of the fuel, cook time, cook time of a recipe (Beta's was always 200)
+        var times = new net.minecraft.world.inventory.ContainerData() {
+            @Override public int get(int index) {
+                return switch (index) {case 0 -> furnace.burnTime;case 1 -> furnace.fuelTime;case 2 -> furnace.cookTime;default -> 200;};
+            }
+            @Override public void set(int index, int value) {
+                switch (index) {case 0 -> furnace.burnTime = value;case 1 -> furnace.fuelTime = value;case 2 -> furnace.cookTime = value;default -> {}}
+            }
+            @Override public int getCount() {return 4;}
+        };
+        LegacyInventoryB173 container = LegacyInventoryB173.of(furnace);
+        sp.openMenu(new SimpleMenuProvider((id, inv, pl) -> new net.minecraft.world.inventory.FurnaceMenu(id, inv, container, times),
+                Component.translatable("container.furnace")));
+    }
+
+    /** Beta's dispenser screen: the native dispenser's own menu, or a dispenser menu over the slots of a mod's dispenser. */
+    public static void openDispenser(PlayerEntity player, legacyconnector.vb1_7_3.net.minecraft.block.entity.DispenserBlockEntity dispenser) {
+        if (dispenser == null || !(modern(player) instanceof ServerPlayer sp)) return;
+        if (dispenser.mcc$host instanceof net.minecraft.world.level.block.entity.DispenserBlockEntity host) {sp.openMenu(host);return;}
+        LegacyInventoryB173 container = LegacyInventoryB173.of(dispenser);
+        sp.openMenu(new SimpleMenuProvider((id, inv, pl) -> new net.minecraft.world.inventory.DispenserMenu(id, inv, container),
+                Component.translatable("container.dispenser")));
+    }
+
+    /** Beta's sign editor: the game's own. A sign of a mod's block has no native text to edit, so nothing opens for it. */
+    public static void openSign(PlayerEntity player, legacyconnector.vb1_7_3.net.minecraft.block.entity.SignBlockEntity sign) {
+        if (sign == null || !(modern(player) instanceof ServerPlayer sp)) return;
+        if (sign.mcc$host instanceof net.minecraft.world.level.block.entity.SignBlockEntity host) {
+            BlockEntityViewsB173.flush(sign); // the lines a mod wrote before opening it
+            sp.openTextEdit(host, true);
+        }
     }
 
     /** {@code closeScreen}. */

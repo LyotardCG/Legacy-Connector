@@ -17,21 +17,11 @@ public final class MoCreaturesWaterSpawnSelfTestB173 {
     public static void register(IEventBus bus){if(Flags.ENTITY_SELF_TEST.on())bus.addListener((ServerStartedEvent event)->{
         try{run(event.getServer().overworld());}catch(RuntimeException|LinkageError error){LOG.error("B1.7.3 MOC WATER SPAWN TEST failed",error);}
     });}
-    private static net.minecraft.server.level.ServerPlayer actor(ServerLevel level){
-        var profile=new com.mojang.authlib.GameProfile(UUID.nameUUIDFromBytes("legacyconnector:natural-spawn".getBytes(java.nio.charset.StandardCharsets.UTF_8)),"B173Spawn");
-        var player=new net.minecraft.server.level.ServerPlayer(level.getServer(),level,profile,net.minecraft.server.level.ClientInformation.createDefault());
-        var connection=new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
-        new net.minecraft.server.network.ServerGamePacketListenerImpl(level.getServer(),connection,player,net.minecraft.server.network.CommonListenerCookie.createInitial(profile,false)){
-            @Override public void send(net.minecraft.network.protocol.Packet<?> packet){}
-            @Override public void send(net.minecraft.network.protocol.Packet<?> packet,net.minecraft.network.PacketSendListener listener){}
-        };
-        return player;
-    }
     private static void run(ServerLevel level){
         var selected=AnimalsB173.all().stream().filter(info->info.registration().type().getPackageName().equals("legacyconnector_b173.mocreatures")&&Set.of("EntityFishy","EntityDolphin","EntityShark").contains(info.registration().type().getSimpleName())).toList();
         if(selected.isEmpty())return;require(selected.size()==3,"all three original aquatic species registered");
         var existing=new HashSet<Integer>();for(var entity:level.getAllEntities())existing.add(entity.getId());
-        var blocks=new LinkedHashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();var player=actor(level);var spawn=level.getSharedSpawnPos();
+        var blocks=new LinkedHashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();var player=MoCreaturesNaturalSpawnSelfTestB173.actor(level);var spawn=level.getSharedSpawnPos();
         var center=new BlockPos(((spawn.getX()+64)>>4)*16+8,level.getSeaLevel()-8,(spawn.getZ()>>4)*16+8);
         var failures=new ArrayList<String>();
         try{

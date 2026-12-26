@@ -74,11 +74,14 @@ public class EntityAIVillagerMate extends EntityAIBase {
     private void giveBirth() {
         World w = mcc$world();
         if (w == null) return;
-        EntityVillager child = villager.createChild(mate);
+        EntityVillager born = villager.createChild(mate);
         mate.setGrowingAge(6000);
         villager.setGrowingAge(6000);
         mate.setIsWillingToMate(false);
         villager.setIsWillingToMate(false);
+        var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.BabyEntitySpawnEvent(villager, mate, born);
+        if (legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event) || event.getChild() == null) return;
+        var child = event.getChild();
         child.setGrowingAge(-24000);
         child.setLocationAndAngles(villager.mcc$x(), villager.mcc$y(), villager.mcc$z(), 0.0F, 0.0F);
         w.spawnEntity(child);

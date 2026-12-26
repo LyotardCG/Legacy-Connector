@@ -29,6 +29,22 @@ public final class CustomModels1122 {
         return baking;
     }
 
+    /**
+     * The model being baked under a location, or null for none: outside the bake, or when the map has no model there. A lazily baked registry
+     * (ModernFix's dynamic resources) answers the missing model for a name it does not know, where the game's own map answers null; taken as a
+     * model, it kept a blockstate file no block owns from being baked from the mod's json (a loader model's parts drew the missing cube).
+     */
+    public static BakedModel bakingModel(net.minecraft.client.resources.model.ModelResourceLocation location) {
+        return present(baking, location);
+    }
+
+    static BakedModel present(Map<net.minecraft.client.resources.model.ModelResourceLocation, BakedModel> models,
+            net.minecraft.client.resources.model.ModelResourceLocation location) {
+        if (models == null) return null;
+        BakedModel found = models.get(location);
+        return found == null || found == models.get(net.minecraft.client.resources.model.ModelBakery.MISSING_MODEL_VARIANT) ? null : found;
+    }
+
     static void setBaking(Map<net.minecraft.resources.ResourceLocation, BakedModel> models) {
         baking = models;
     }
@@ -298,45 +314,95 @@ public final class CustomModels1122 {
         return location != null && STATE_MODELS.contains(location);
     }
 
+    /** One weighted alternative of a variant: its looks (one for each entry of a list submodel), which share its weight evenly. */
+    record Weighted(java.util.List<IBakedModel> looks, int weight) {}
+
+    /** The model of a variant's alternatives: the only one as it is, or 1.12's weighted model over all of them; null for none. */
+    static IBakedModel weighted(java.util.List<Weighted> alternatives) {
+        if (alternatives.isEmpty()) return null;
+        if (alternatives.size() == 1 && alternatives.get(0).looks().size() == 1) return alternatives.get(0).looks().get(0);
+        int common = 1;
+        for (Weighted a : alternatives) common = common / com.google.common.math.IntMath.gcd(common, a.looks().size()) * a.looks().size();
+        var builder = new legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.WeightedBakedModel.Builder();
+        for (Weighted a : alternatives) for (IBakedModel look : a.looks()) builder.add(look, a.weight() * (common / a.looks().size()));
+        return builder.build();
+    }
+
+    /** The block states' loader models as baked from the blockstate files, by location. */
+    private static final Map<net.minecraft.client.resources.model.ModelResourceLocation, BakedModel> OF_BLOCKSTATE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Whether the model at a location is still the loader model its blockstate file names (no mod put its own there). */
+    static boolean ofBlockstate(net.minecraft.client.resources.model.ModelResourceLocation location, BakedModel model) {
+        return model != null && OF_BLOCKSTATE.get(location) == model;
+    }
+
     /** Bakes the loader models of the block variants no json describes, as the models of their metadata states. */
     private static void bakeVariants(Map<net.minecraft.resources.ResourceLocation, BakedModel> models) {
         var subs = org.kylebeep.legacyconnector.v1_12_2.Assets1122.loaderSubs();
-        for (var variant : org.kylebeep.legacyconnector.v1_12_2.Assets1122.loaderVariants()) {
-            IModel model = loadVariant(variant);
-            if (model == null) continue;
+        // the weighted alternatives of one state together: its position picks the one that is drawn
+        record Of(net.minecraft.resources.ResourceLocation block, int meta, Object state) {}
+        var groups = new java.util.LinkedHashMap<Of, java.util.List<org.kylebeep.legacyconnector.v1_12_2.Assets1122.LoaderVariant>>();
+        for (var v : org.kylebeep.legacyconnector.v1_12_2.Assets1122.loaderVariants()) {
+            groups.computeIfAbsent(new Of(v.block(), v.meta(), v.state()), k -> new java.util.ArrayList<>()).add(v);
+        }
+        for (var group : groups.values()) {
+            var variant = group.get(0);
             try {
                 if (!(org.kylebeep.legacyconnector.core.host.HostRegistries.get(net.minecraft.core.registries.BuiltInRegistries.BLOCK, variant.block()) instanceof
                         org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Block block)) continue;
-                IBakedModel baked = bakeVariantModel(model, variant.source());
-                if (baked == null) continue;
-                // Forge's variant loader drew the variant's submodels with it (each with its own rotation and custom data)
-                java.util.List<IBakedModel> extra = new java.util.ArrayList<>();
-                for (var sub : subs) {
-                    if (!sub.block().equals(variant.block()) || sub.meta() != variant.meta() || !java.util.Objects.equals(sub.state(), variant.state())) continue;
-                    IModel subModel = loadLoaderModel(sub.ns(), sub.path(), sub.source());
-                    IBakedModel subBaked = subModel == null ? null : bakeVariantModel(subModel, sub.source());
-                    if (subBaked != null) extra.add(subBaked);
+                java.util.List<Weighted> alternatives = new java.util.ArrayList<>();
+                for (var alternative : group) {
+                    IModel model = loadVariant(alternative);
+                    IBakedModel base = model == null ? null : bakeVariantModel(model, alternative.source());
+                    if (base == null) continue;
+                    // Forge's variant loader drew the variant's submodels with it (each with its own rotation and custom data)
+                    java.util.List<IBakedModel> shared = new java.util.ArrayList<>();
+                    var choices = new java.util.TreeMap<Integer, java.util.List<IBakedModel>>();
+                    for (var sub : subs) {
+                        if (!sub.block().equals(variant.block()) || sub.meta() != variant.meta() || !java.util.Objects.equals(sub.state(), variant.state())) continue;
+                        if (sub.alternative() >= 0 && sub.alternative() != alternative.alternative()) continue;
+                        IModel subModel = loadLoaderModel(sub.ns(), sub.path(), sub.source());
+                        IBakedModel subBaked = subModel == null ? null : bakeVariantModel(subModel, sub.source());
+                        if (subBaked == null) continue;
+                        if (sub.alternative() < 0) shared.add(subBaked);
+                        else choices.computeIfAbsent(sub.choice(), k -> new java.util.ArrayList<>()).add(subBaked);
+                    }
+                    if (choices.isEmpty()) choices.put(0, java.util.List.of());
+                    java.util.List<IBakedModel> looks = new java.util.ArrayList<>();
+                    for (var own : choices.values()) {
+                        java.util.List<IBakedModel> extra = new java.util.ArrayList<>(shared);
+                        extra.addAll(own);
+                        looks.add(extra.isEmpty() ? base : new CompositeBaked(base, extra));
+                    }
+                    alternatives.add(new Weighted(looks, alternative.weight()));
                 }
-                if (!extra.isEmpty()) baked = new CompositeBaked(baked, extra);
+                IBakedModel baked = weighted(alternatives);
+                if (baked == null) continue;
                 if (variant.state() != null) {
                     // a state beyond the block's metadata (a connection): its own model, chosen by the actual state (ActualStateModels1122)
                     var location = Models1122.stateLocations().get(org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.canonical(variant.state()));
                     if (location != null) {
-                        models.put(location, withJsonParts(variant.source(), models.get(location), Models1122.modern(baked)));
+                        BakedModel ofLocation = Models1122.modern(baked);
+                        models.put(location, withJsonParts(variant.source(), models.get(location), ofLocation));
                         STATE_MODELS.add(location);
+                        OF_BLOCKSTATE.put(location, ofLocation);
                     }
                     continue;
                 }
                 var state = org.kylebeep.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(block.stateForMeta(variant.meta()));
                 BakedModel modern = Models1122.modern(baked);
-                models.put(net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(state), modern);
+                var ofState = net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(state);
+                models.put(ofState, modern);
+                OF_BLOCKSTATE.put(ofState, modern);
                 // the values that no state is saved as are drawn as the state the block reads them as (Assets1122.metaAliases)
                 int[] alias = org.kylebeep.legacyconnector.v1_12_2.Assets1122.metaAliases(variant.block());
                 if (alias != null) {
                     for (int m = 0; m < 16; m++) {
                         if (m == variant.meta() || alias[m] != variant.meta()) continue;
                         var other = org.kylebeep.legacyconnector.v1_12_2.bridge.SubtypeBlocks1122.canonical(block.stateForMeta(m));
-                        models.put(net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(other), modern);
+                        var ofAlias = net.minecraft.client.renderer.block.BlockModelShaper.stateToModelLocation(other);
+                        models.put(ofAlias, modern);
+                        OF_BLOCKSTATE.put(ofAlias, modern);
                     }
                 }
             } catch (RuntimeException | LinkageError ex) {
@@ -352,6 +418,7 @@ public final class CustomModels1122 {
         LoaderChildModel1122.clearOverrides();
         STATE_MODELS.clear();
         VARIANT_OF.clear();
+        OF_BLOCKSTATE.clear();
         bakeVariants(models);
         for (var e : Models1122.allLocations().entrySet()) {
             IModel model = load(e.getKey());
@@ -364,7 +431,10 @@ public final class CustomModels1122 {
                     BakedModel overridden = other == null ? null : bakeItem(other);
                     return overridden == null ? null : LoaderChildModel1122.wrap(overridden, childOf(key), none -> null);
                 });
-                for (var location : e.getValue()) models.put(location, modern);
+                // a model set up from the blockstate file stands for one alternative without its submodels: a block state baked above has them all
+                // (The Betweenlands' pebble piles in water were only the water). A loader that takes the location itself still wins.
+                boolean ofFile = VARIANT_OF.containsKey(model);
+                for (var location : e.getValue()) if (!ofFile || !OF_BLOCKSTATE.containsKey(location)) models.put(location, modern);
             } catch (RuntimeException | LinkageError ex) {
                 RenderErrors1122.report("baking the model " + e.getKey(), ex);
             }
@@ -488,6 +558,36 @@ public final class CustomModels1122 {
     }
 
     /** The loader model of a legacy location string ({@code domain:path#variant}), or null when no loader takes it. */
+    /**
+     * An item location with another variant than "inventory" whose blockstate file does not exist: 1.12's ModelLoader.loadItemModels tried the
+     * blockstate variant first and, when that failed, the item's model file (getItemLocation), which a custom loader may take (IC2's universal
+     * fluid cell is "ic2:cell/fluid_cell#normal", its Ic2ModelLoader serves models/item/cell/fluid_cell).
+     */
+    private static volatile java.util.Set<String> itemLocations;
+
+    /** The model locations the mods gave their items (setCustomModelResourceLocation), as strings. */
+    private static java.util.Set<String> itemLocations() {
+        var known = itemLocations;
+        if (known != null) return known;
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (var item : org.kylebeep.legacyconnector.v1_12_2.bridge.ItemBridge1122.modItems()) {
+            for (int meta : org.kylebeep.legacyconnector.v1_12_2.bridge.ItemBridge1122.variants(item).keySet()) {
+                var mrl = legacyconnector.v1_12_2.net.minecraftforge.client.model.ModelLoader.mcc$model(item, meta);
+                if (mrl != null) out.add(mrl.toString());
+            }
+        }
+        itemLocations = out;
+        return out;
+    }
+
+    static boolean itemFileFallback(ModelResourceLocation mrl) {
+        String variant = mrl.getVariant();
+        if (variant == null || variant.equals("inventory") || !itemLocations().contains(mrl.toString())) return false;
+        String ns = mrl.getNamespace(), path = mrl.getPath();
+        return !org.kylebeep.legacyconnector.core.pack.ModAssetIndex.exists("assets/" + ns + "/blockstates/" + path + ".json",
+                Thread.currentThread().getContextClassLoader());
+    }
+
     static IModel load(String key) {
         ResourceLocation location;
         ResourceLocation fallback = null;
@@ -496,7 +596,7 @@ public final class CustomModels1122 {
             ModelResourceLocation mrl = Models1122.originalLocation(key);
             if (mrl == null) mrl = new ModelResourceLocation(key);
             location = mrl;
-            if ("inventory".equals(mrl.getVariant())) {
+            if ("inventory".equals(mrl.getVariant()) || itemFileFallback(mrl)) {
                 // an item's model: Forge loaded the file models/item/<path> (ModelLoader.getItemLocation, then ModelLoaderRegistry's actual location)
                 // and gave that plain location to the custom loaders (Tinkers' Construct reads its .tmat/.tcon json from it)
                 String path = mrl.getPath();

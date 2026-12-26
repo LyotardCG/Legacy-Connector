@@ -140,12 +140,16 @@ class Mc125ToggleTest {
     /** Toggle on, table absent: nothing hosted, the report names the missing table. */
     @Test
     void onWithoutTheTableHostsNothing(@TempDir Path dir) throws IOException {
-        org.junit.jupiter.api.Assumptions.assumeFalse(org.kylebeep.legacyconnector.loader.transform.Notch125To147.available(), "build has the table");
-        Path jar = emptyModLoaderJar(dir);
-        assertNull(LegacyJarInspector.inspect(jar));
-        String why = Mc125Jars.takeUnsupported(jar);
-        assertNotNull(why);
-        assertTrue(why.contains("no 1.2.5 name table"), why);
-        assertTrue(Mc125Jars.reportLine("a.jar", why).contains("not loaded"));
+        org.kylebeep.legacyconnector.loader.transform.Notch125To147.hideTables(true);
+        try {
+            Path jar = emptyModLoaderJar(dir);
+            assertNull(LegacyJarInspector.inspect(jar));
+            String why = Mc125Jars.takeUnsupported(jar);
+            assertNotNull(why);
+            assertTrue(why.contains("no 1.2.5 name table"), why);
+            assertTrue(Mc125Jars.reportLine("a.jar", why).contains("not loaded"));
+        } finally {
+            org.kylebeep.legacyconnector.loader.transform.Notch125To147.hideTables(false);
+        }
     }
 }

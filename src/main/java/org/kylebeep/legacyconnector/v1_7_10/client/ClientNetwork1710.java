@@ -17,4 +17,30 @@ public final class ClientNetwork1710 {
         var listener = net.minecraft.client.Minecraft.getInstance().getConnection();
         if (listener != null) listener.send(packet);
     }
+
+    private static boolean typed;
+
+    /** Runs the sending of a line the player typed: its words are the game's, a mod's own are of its version. */
+    public static void typed(Runnable send) {
+        typed = true;
+        try {
+            send.run();
+        } finally {
+            typed = false;
+        }
+    }
+
+    private static String command(net.minecraft.client.multiplayer.ClientPacketListener connection, String message) {
+        return typed ? message.substring(1) : org.kylebeep.legacyconnector.core.commands.OldCommandLine.sent(message,
+                command -> org.kylebeep.legacyconnector.core.commands.NativeCommands.understands(connection.getCommands(), connection.getSuggestionsProvider(), command),
+                org.kylebeep.legacyconnector.v1_7_10.bridge.OldCommands1710::translate);
+    }
+
+    /** A line of a mod: a command or a (signed) chat line. */
+    public static void chat(String message) {
+        var connection = net.minecraft.client.Minecraft.getInstance().getConnection();
+        if (connection == null || message == null) return;
+        if (message.startsWith("/")) connection.sendCommand(command(connection, message));
+        else connection.sendChat(message);
+    }
 }

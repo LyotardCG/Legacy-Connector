@@ -23,8 +23,13 @@ public final class LegacyPrintf {
         Matcher m = SPEC.matcher(template);
         StringBuilder out = new StringBuilder(template.length() + 16);
         int last = 0, next = 0;
-        while (m.find()) {
+        while (m.find(last)) {
             out.append(template, last, m.start());
+            if (percentSign(template, m, args, next)) {
+                out.append("%%");
+                last = m.start() + 1;
+                continue;
+            }
             last = m.end();
             char conv = m.group(5).charAt(0);
             if (conv == '%') { out.append("%%"); continue; }
@@ -53,8 +58,13 @@ public final class LegacyPrintf {
         Matcher m = SPEC.matcher(pattern);
         StringBuilder out = new StringBuilder();
         int last = 0, next = 0;
-        while (m.find()) {
+        while (m.find(last)) {
             out.append(pattern, last, m.start());
+            if (percentSign(pattern, m, args, next)) {
+                out.append('%');
+                last = m.start() + 1;
+                continue;
+            }
             last = m.end();
             char conv = m.group(5).charAt(0);
             if (conv == '%') { out.append('%'); continue; }
@@ -65,6 +75,25 @@ public final class LegacyPrintf {
         }
         out.append(pattern, last, pattern.length());
         return out.toString();
+    }
+
+    /**
+     * Whether the matched text is a percent sign in a sentence, not a conversion: "+25% Acid Resistance" reads as the conversion {@code % A} and printed
+     * "+25NULLcid Resistance". So is a letter that is no conversion, one without an argument ({@code %s} aside: the modern formatter answers for it),
+     * and a blank or bracket after the sign unless a number is there for a numeric conversion that ends the word.
+     */
+    private static boolean percentSign(String text, Matcher m, Object[] args, int next) {
+        char conv = m.group(5).charAt(0);
+        String flags = m.group(2);
+        if (conv == '%') return !flags.isEmpty();
+        if (conv == 'n') return m.end() - m.start() > 2;
+        if ("bBhHsScCdoxXeEfgGaAtT".indexOf(conv) < 0) return true;
+        int index = m.group(1) != null ? Integer.parseInt(m.group(1).substring(0, m.group(1).length() - 1)) - 1 : next;
+        boolean present = args != null && index >= 0 && index < args.length;
+        if (!present && (conv != 's' || !flags.isEmpty())) return true;
+        if (flags.indexOf('-') >= 0 && m.group(3) == null) return true;   // "50%-damage": Java wants a width there
+        if (flags.indexOf(' ') < 0 && flags.indexOf('(') < 0) return false;
+        return !(args[index] instanceof Number) || "doxXeEfgGaA".indexOf(conv) < 0 || m.end() < text.length() && Character.isLetter(text.charAt(m.end()));
     }
 
     private static String format(String spec, Object arg) {

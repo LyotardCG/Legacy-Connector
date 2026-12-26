@@ -121,8 +121,7 @@ public class MusicTicker {
         }
 
         public static MusicType valueOf(String name) {
-            for (MusicType t : values()) if (t.name.equals(name)) return t;
-            throw new IllegalArgumentException("No enum constant " + name);
+            return org.kylebeep.legacyconnector.core.LegacyEnums.valueOf(MusicType.class, values(), t -> t.name, name);
         }
 
         public int compareTo(Object other) {

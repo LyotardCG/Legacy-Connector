@@ -33,7 +33,16 @@ public abstract class EntityShoulderRiding extends EntityTameable {
                 && player.mcc$player() instanceof net.minecraft.server.level.ServerPlayer sp) {
             return s.setEntityOnShoulder(sp);
         }
-        return false;
+        if (!mcc$hosted() || m == null || player == null) return false;
+        // a mod's own pet: saved as the game saves it, so that it comes back from the shoulder
+        String id = m.getEncodeId();
+        if (id == null) return false;
+        var saved = new net.minecraft.nbt.CompoundTag();
+        saved.putString("id", id);
+        m.saveWithoutId(saved);
+        if (!player.addShoulderEntity(new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound(saved))) return false;
+        mcc$get$world(this).removeEntity(this);
+        return true;
     }
 
     public boolean canSitOnShoulder() {
