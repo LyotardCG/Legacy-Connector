@@ -31,7 +31,7 @@ public class ItemDye extends Item {
         if (level == null || stack.isEmpty()) return false;
         var modern = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BONE_MEAL, stack.getCount());
         int before = modern.getCount();
-        var pos = org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(target);
+        var pos = org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(target);
         if (!net.minecraft.world.item.BoneMealItem.growCrop(modern, level, pos)) return false;
         if (!level.isClientSide()) level.levelEvent(1505, pos, 15);
         stack.shrink(before - modern.getCount());
@@ -51,7 +51,7 @@ public class ItemDye extends Item {
     public static void spawnBonemealParticles(World worldIn, BlockPos pos, int amount) {
         var level = worldIn == null ? null : worldIn.mcc$level();
         if (level != null && level.isClientSide()) {
-            net.minecraft.world.item.BoneMealItem.addGrowthParticles(level, org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos), amount);
+            net.minecraft.world.item.BoneMealItem.addGrowthParticles(level, org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos), amount);
         }
     }
 }

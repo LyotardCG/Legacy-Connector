@@ -1,6 +1,6 @@
 package legacyconnector.v1_7_10.net.minecraft.block;
 
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesPlants;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesPlants;
 import java.util.Random;
 import legacyconnector.v1_7_10.net.minecraft.block.material.Material;
 import legacyconnector.v1_7_10.net.minecraft.init.Blocks;
@@ -18,7 +18,7 @@ import legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection;
  * block) and breaks when its support goes; tinted with the grass colour.
  */
 public class BlockReed extends Block implements IPlantable {
-    public BlockReed(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockReed(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

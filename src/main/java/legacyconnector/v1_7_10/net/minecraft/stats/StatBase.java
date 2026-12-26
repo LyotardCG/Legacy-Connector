@@ -44,7 +44,7 @@ public class StatBase {
     public StatBase registerStat() {
         StatList.allStats.add(this);
         StatList.oneShotStats.put(statId, this);
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.StatBridge1710.registered(this);
+        org.kylebeep.legacyconnector.v1_7_10.bridge.StatBridge1710.registered(this);
         return this;
     }
 

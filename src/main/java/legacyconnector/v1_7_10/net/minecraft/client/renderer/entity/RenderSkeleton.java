@@ -5,7 +5,7 @@ import legacyconnector.v1_7_10.net.minecraft.entity.EntityLiving;
 import legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase;
 import legacyconnector.v1_7_10.net.minecraft.entity.monster.EntitySkeleton;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /** Skeleton renderer (also the base of mod skeleton variants): the wither skeleton type is drawn with its own texture, a fifth larger. */
 public class RenderSkeleton extends RenderBiped {

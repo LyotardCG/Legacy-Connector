@@ -2,20 +2,20 @@
 # forward/1.20.1/mc-defaults.tsv (owner, name, descriptor, static helper taking the receiver as Object then the parameters, requires). A method with a
 # 1.16.5 form goes in mc-bridges.tsv instead: never list one method in both files. Keep rows under a section header of their own (parallel work merges).
 
-# --- 1.17 made widget narration abstract (helpers in org/kylepitcock/legacyconnector/v1_16_5/client/gui/Narration1165)
-net/minecraft/client/gui/components/AbstractWidget	updateWidgetNarration	(Lnet/minecraft/client/gui/narration/NarrationElementOutput;)V	org/kylepitcock/legacyconnector/v1_16_5/client/gui/Narration1165.updateWidgetNarration	-
+# --- 1.17 made widget narration abstract (helpers in org/kylebeep/legacyconnector/v1_16_5/client/gui/Narration1165)
+net/minecraft/client/gui/components/AbstractWidget	updateWidgetNarration	(Lnet/minecraft/client/gui/narration/NarrationElementOutput;)V	org/kylebeep/legacyconnector/v1_16_5/client/gui/Narration1165.updateWidgetNarration	-
 # --- 1.21.1's KeyBindsList.Entry.refreshEntry() (1.16's ControlList.Entry had none: its entries updated their buttons while drawing; the method
 # is widened to protected in META-INF/accesstransformer.cfg so a legacy entry in another package can implement it; helper v1_16_5/client/Controls1165)
-net/minecraft/client/gui/screens/options/controls/KeyBindsList$Entry	refreshEntry	()V	org/kylepitcock/legacyconnector/v1_16_5/client/Controls1165.refreshEntry	-
+net/minecraft/client/gui/screens/options/controls/KeyBindsList$Entry	refreshEntry	()V	org/kylebeep/legacyconnector/v1_16_5/client/Controls1165.refreshEntry	-
 
 # --- 1.17/1.18 chunk generators: the world's floor and the F3 lines (GeneratorBridge1165; 1.16 worlds started at y 0, showed nothing), and the carving
 # step 1.16's base generator had for a generator that never wrote its own. applyCarvers is also an mc-bridges.tsv row, on purpose: 1.16's was concrete,
 # so a generator either wrote the 1.16 form (bridged, which comes first) or inherited it and gets this default.
-net/minecraft/world/level/chunk/ChunkGenerator	applyCarvers	(Lnet/minecraft/server/level/WorldGenRegion;JLnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/biome/BiomeManager;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/GenerationStep$Carving;)V	org/kylepitcock/legacyconnector/v1_16_5/world/GeneratorBridge1165.defaultCarvers	-
-net/minecraft/world/level/chunk/ChunkGenerator	getMinY	()I	org/kylepitcock/legacyconnector/v1_16_5/world/GeneratorBridge1165.getMinY	-
-net/minecraft/world/level/chunk/ChunkGenerator	addDebugScreenInfo	(Ljava/util/List;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/core/BlockPos;)V	org/kylepitcock/legacyconnector/v1_16_5/world/GeneratorBridge1165.addDebugScreenInfo	-
+net/minecraft/world/level/chunk/ChunkGenerator	applyCarvers	(Lnet/minecraft/server/level/WorldGenRegion;JLnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/biome/BiomeManager;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/GenerationStep$Carving;)V	org/kylebeep/legacyconnector/v1_16_5/world/GeneratorBridge1165.defaultCarvers	-
+net/minecraft/world/level/chunk/ChunkGenerator	getMinY	()I	org/kylebeep/legacyconnector/v1_16_5/world/GeneratorBridge1165.getMinY	-
+net/minecraft/world/level/chunk/ChunkGenerator	addDebugScreenInfo	(Ljava/util/List;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/core/BlockPos;)V	org/kylebeep/legacyconnector/v1_16_5/world/GeneratorBridge1165.addDebugScreenInfo	-
 # --- 1.16 chunk generators: the steps 1.16's base generator answered for one that never wrote its own (1.18 made them abstract): spawnOriginalMobs
 # spawned nothing, getGenDepth was 256, getSeaLevel 63. Without them a generator that inherited them throws AbstractMethodError in its chunk step.
-net/minecraft/world/level/chunk/ChunkGenerator	spawnOriginalMobs	(Lnet/minecraft/server/level/WorldGenRegion;)V	org/kylepitcock/legacyconnector/v1_16_5/world/GeneratorBridge1165.spawnOriginalMobs	-
-net/minecraft/world/level/chunk/ChunkGenerator	getGenDepth	()I	org/kylepitcock/legacyconnector/v1_16_5/world/GeneratorBridge1165.getGenDepth	-
-net/minecraft/world/level/chunk/ChunkGenerator	getSeaLevel	()I	org/kylepitcock/legacyconnector/v1_16_5/world/GeneratorBridge1165.getSeaLevel	-
+net/minecraft/world/level/chunk/ChunkGenerator	spawnOriginalMobs	(Lnet/minecraft/server/level/WorldGenRegion;)V	org/kylebeep/legacyconnector/v1_16_5/world/GeneratorBridge1165.spawnOriginalMobs	-
+net/minecraft/world/level/chunk/ChunkGenerator	getGenDepth	()I	org/kylebeep/legacyconnector/v1_16_5/world/GeneratorBridge1165.getGenDepth	-
+net/minecraft/world/level/chunk/ChunkGenerator	getSeaLevel	()I	org/kylebeep/legacyconnector/v1_16_5/world/GeneratorBridge1165.getSeaLevel	-

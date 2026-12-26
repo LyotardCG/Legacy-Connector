@@ -55,17 +55,17 @@ public class DimensionManager {
         } catch (RuntimeException | LinkageError e) {
             // none active
         }
-        return org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.callerMod();
+        return org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.callerMod();
     }
 
     /** The internal id of a dimension id a mod passed (see DimensionIds: only an id two mods registered depends on the caller). */
     public static int mcc$resolve(int dim) {
-        return org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.DIMENSIONS.resolve(dim, null);
+        return org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.DIMENSIONS.resolve(dim, null);
     }
 
     /** The id mods see for an internal dimension id. */
     public static int mcc$legacyId(int internal) {
-        return org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.DIMENSIONS.legacyOf(internal);
+        return org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.DIMENSIONS.legacyOf(internal);
     }
 
     /** True if internal dimension id {@code internal} is registered (the layer's own question, no caller view). */
@@ -90,7 +90,7 @@ public class DimensionManager {
         Class<?> provider = mcc$modDimensions().get(id);
         if (provider == null) return null;
         try {
-            for (var record : org.kylepitcock.legacyconnector.core.LegacyMods.all()) {
+            for (var record : org.kylebeep.legacyconnector.core.LegacyMods.all()) {
                 Class<?> main = record.mainClass;
                 if (main == null) continue;
                 boolean same = provider.getModule().isNamed() ? main.getModule() == provider.getModule() : main.getClassLoader() == provider.getClassLoader();
@@ -107,17 +107,17 @@ public class DimensionManager {
 
     public static boolean registerProviderType(int id, Class<?> provider, boolean keepLoaded) {
         // the provider class tells whose type it is; a type id another mod holds becomes a hidden one (DimensionIds)
-        String owner = org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.ownerOf(provider);
+        String owner = org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.ownerOf(provider);
         if (owner == null) owner = mcc$registeringMod();
         int internal = id;
         synchronized (DIMENSIONS) {
             Class<?> held = providers.get(id);
             if (held != null) {
                 String holder = mcc$owner(id);
-                if (owner == null || holder == null || owner.equalsIgnoreCase(holder) || org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.TYPES.holds(id, owner)) return false;
-                internal = org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.TYPES.hide(id, owner, providers::containsKey);
+                if (owner == null || holder == null || owner.equalsIgnoreCase(holder) || org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.TYPES.holds(id, owner)) return false;
+                internal = org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.TYPES.hide(id, owner, providers::containsKey);
             } else {
-                org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.TYPES.first(id, owner);
+                org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.TYPES.first(id, owner);
             }
             providers.put(internal, provider);
         }
@@ -128,7 +128,7 @@ public class DimensionManager {
     }
 
     public static int[] unregisterProviderType(int providerId) {
-        providerId = org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.TYPES.resolve(providerId, null);
+        providerId = org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.TYPES.resolve(providerId, null);
         providers.remove(providerId);
         // Forge only reports the dimensions of the type; they stay registered. Mods that replace a provider (the overworld's,
         // type 0) unregister the type and register their own under the same id, and removing the dimensions unregistered
@@ -210,7 +210,7 @@ public class DimensionManager {
 
     public static void registerDimension(int id, int providerType) {
         String owner = mcc$registeringMod();
-        int type = org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.TYPES.resolve(providerType, owner);
+        int type = org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.TYPES.resolve(providerType, owner);
         if (!providers.containsKey(type)) {
             throw new IllegalArgumentException(String.format("Failed to register dimension for id %d, provider type %d does not exist", id, providerType));
         }
@@ -219,12 +219,12 @@ public class DimensionManager {
             if (DIMENSIONS.containsKey(id)) {
                 // another mod's id: this mod gets it as a hidden id (DimensionIds); the same mod twice, or an unknown mod, is Forge's error
                 String holder = mcc$owner(id);
-                if (owner == null || holder == null || owner.equalsIgnoreCase(holder) || org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.DIMENSIONS.holds(id, owner) || id == 0 || id == -1 || id == 1) {
+                if (owner == null || holder == null || owner.equalsIgnoreCase(holder) || org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.DIMENSIONS.holds(id, owner) || id == 0 || id == -1 || id == 1) {
                     throw new IllegalArgumentException(String.format("Failed to register dimension for id %d, One is already registered", id));
                 }
-                internal = org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.DIMENSIONS.hide(id, owner, DIMENSIONS::containsKey);
+                internal = org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.DIMENSIONS.hide(id, owner, DIMENSIONS::containsKey);
             } else {
-                org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.DIMENSIONS.first(id, owner);
+                org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.DIMENSIONS.first(id, owner);
             }
             DIMENSIONS.put(internal, type);
         }
@@ -233,7 +233,7 @@ public class DimensionManager {
 
     public static void unregisterDimension(int id) {
         id = mcc$resolve(id);
-        org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.DIMENSIONS.remove(id);
+        org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.DIMENSIONS.remove(id);
         synchronized (DIMENSIONS) {
             if (!DIMENSIONS.containsKey(id)) {
                 throw new IllegalArgumentException(String.format("Failed to unregister dimension for id %d; No provider registered", id));
@@ -250,11 +250,11 @@ public class DimensionManager {
         synchronized (DIMENSIONS) {
             if (!DIMENSIONS.containsKey(dim)) return false;
         }
-        if (dim == 0 || dim == -1 || dim == 1 || dim >= org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.HIDDEN_BASE) return true;
-        String asking = org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.callerMod();
+        if (dim == 0 || dim == -1 || dim == 1 || dim >= org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.HIDDEN_BASE) return true;
+        String asking = org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.callerMod();
         if (asking == null) return true;
         String holder = mcc$owner(dim);
-        return holder == null || asking.equalsIgnoreCase(holder) || org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.DIMENSIONS.holds(dim, asking);
+        return holder == null || asking.equalsIgnoreCase(holder) || org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.DIMENSIONS.holds(dim, asking);
     }
 
     public static int getProviderType(int dim) {
@@ -262,7 +262,7 @@ public class DimensionManager {
         synchronized (DIMENSIONS) {
             Integer type = DIMENSIONS.get(internal);
             if (type == null) throw new IllegalArgumentException(String.format("Could not get provider type for dimension %d, does not exist", dim));
-            return org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds.TYPES.legacyOf(type);
+            return org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds.TYPES.legacyOf(type);
         }
     }
 
@@ -300,7 +300,7 @@ public class DimensionManager {
     public static WorldServer getWorld(int id) {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) return null;
-        ServerLevel level = org.kylepitcock.legacyconnector.v1_7_10.bridge.DimensionBridge.loaded(server, id);
+        ServerLevel level = org.kylebeep.legacyconnector.v1_7_10.bridge.DimensionBridge.loaded(server, id);
         return level != null && World.mcc$wrap(level) instanceof WorldServer w ? w : null;
     }
 
@@ -316,7 +316,7 @@ public class DimensionManager {
 
     public static void initDimension(int dim) {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        if (server != null) org.kylepitcock.legacyconnector.v1_7_10.dimension.RuntimeDimensions.getOrCreate(server, mcc$resolve(dim));
+        if (server != null) org.kylebeep.legacyconnector.v1_7_10.dimension.RuntimeDimensions.getOrCreate(server, mcc$resolve(dim));
     }
 
     public static void unloadWorld(int id) {

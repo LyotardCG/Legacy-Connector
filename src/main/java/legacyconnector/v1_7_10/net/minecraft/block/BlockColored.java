@@ -4,7 +4,7 @@ import legacyconnector.v1_7_10.net.minecraft.block.material.Material;
 
 /** A block with sixteen dye colours in its metadata (wool, stained clay, carpet). */
 public class BlockColored extends Block {
-    public BlockColored(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockColored(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

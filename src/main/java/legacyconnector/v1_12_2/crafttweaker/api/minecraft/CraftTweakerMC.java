@@ -9,7 +9,7 @@ import legacyconnector.v1_12_2.crafttweaker.api.item.IItemStack;
 import legacyconnector.v1_12_2.crafttweaker.api.oredict.IOreDictEntry;
 import legacyconnector.v1_12_2.net.minecraft.item.Item;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 
 /** Stack conversion at the boundary between CraftTweaker add-ons and Minecraft. */
 public final class CraftTweakerMC {

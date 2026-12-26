@@ -44,8 +44,8 @@ public interface IForgeRegistry<V> extends Iterable<V> {
     @SuppressWarnings("unchecked")
     default Class<V> getRegistrySuperType() {
         net.minecraft.resources.ResourceKey<?> key = legacyconnector.v1_20_1.ForgeApiTail1201.registrationKey(getRegistryKey());
-        Class<?> type = org.kylepitcock.legacyconnector.v1_18_2.Registry1182.typeOf((net.minecraft.resources.ResourceKey) key);
-        if (type == null) org.kylepitcock.legacyconnector.v1_18_2.Registry1182.untyped((net.minecraft.resources.ResourceKey) key);
+        Class<?> type = org.kylebeep.legacyconnector.v1_18_2.Registry1182.typeOf((net.minecraft.resources.ResourceKey) key);
+        if (type == null) org.kylebeep.legacyconnector.v1_18_2.Registry1182.untyped((net.minecraft.resources.ResourceKey) key);
         return (Class<V>) (type != null ? type : Object.class);
     }
 
@@ -108,7 +108,7 @@ public interface IForgeRegistry<V> extends Iterable<V> {
      * signature ({@code IForgeRegistryEntry} erased to {@code Object} by forward stage B) lands here.
      */
     default void register(V value) {
-        ResourceLocation name = org.kylepitcock.legacyconnector.v1_18_2.migrate.RegistryNames1182.getRegistryName(value);
+        ResourceLocation name = org.kylebeep.legacyconnector.v1_18_2.migrate.RegistryNames1182.getRegistryName(value);
         if (name == null) throw new IllegalArgumentException("Can't use a null-name for the registry, object " + value);
         register(name, value);
     }

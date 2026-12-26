@@ -12,7 +12,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 import legacyconnector.v1_7_10.net.minecraft.world.WorldServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraftforge.server.ServerLifecycleHooks;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.DimensionBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.DimensionBridge;
 
 /** View over the running modern server. */
 public class MinecraftServer implements ICommandSender, Runnable {
@@ -44,17 +44,17 @@ public class MinecraftServer implements ICommandSender, Runnable {
     }
 
     public static synchronized MinecraftServer mcc$wrap(net.minecraft.server.MinecraftServer server) {
-        return server == null ? null : org.kylepitcock.legacyconnector.core.LevelReleases.view(VIEWS, server,
+        return server == null ? null : org.kylebeep.legacyconnector.core.LevelReleases.view(VIEWS, server,
                 s -> s.isDedicatedServer() ? new legacyconnector.v1_7_10.net.minecraft.server.dedicated.DedicatedServer(s) : new legacyconnector.v1_7_10.net.minecraft.server.integrated.IntegratedServer(s));
     }
 
     static {
         // perf.releaseUnloadedLevels: the view holds its server, which held every level of a closed singleplayer world
-        org.kylepitcock.legacyconnector.core.LevelReleases.onServerStopped(MinecraftServer::mcc$release);
+        org.kylebeep.legacyconnector.core.LevelReleases.onServerStopped(MinecraftServer::mcc$release);
     }
 
     private static synchronized void mcc$release(net.minecraft.server.MinecraftServer server) {
-        org.kylepitcock.legacyconnector.core.LevelReleases.release(VIEWS, server);
+        org.kylebeep.legacyconnector.core.LevelReleases.release(VIEWS, server);
     }
 
     public net.minecraft.server.MinecraftServer mcc$modern() {
@@ -177,7 +177,7 @@ public class MinecraftServer implements ICommandSender, Runnable {
      * tick call (coremod place {@code CoremodSitesServer.SERVER_TICK}): its call runs that tick.
      */
     public void tick() {
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesServer.runPendingTick();
+        org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesServer.runPendingTick();
     }
 
     /** The build height limit (the level's maximum build height). */

@@ -9,7 +9,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.util.IIcon;
 import legacyconnector.v1_7_10.net.minecraft.util.MathHelper;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaOps;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaOps;
 
 /**
  * A pumpkin or jack o'lantern, ported from 1.7.10: metadata 0-3 is the direction its face looks (south, west, north, east);
@@ -23,7 +23,7 @@ public class BlockPumpkin extends BlockDirectional {
     /** Face texture. */
     private IIcon field_149986_M;
 
-    public BlockPumpkin(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockPumpkin(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.field_149985_a = info.legacyName().endsWith("lit_pumpkin");
     }

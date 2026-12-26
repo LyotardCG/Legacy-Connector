@@ -2,7 +2,7 @@ package legacyconnector.v1_12_2.net.minecraft.client.renderer;
 
 import legacyconnector.v1_12_2.net.minecraft.client.gui.inventory.GuiContainer;
 import legacyconnector.v1_12_2.net.minecraft.inventory.Container;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.12.2's container screen that lists the player's active effects to the left of the GUI (the survival and creative inventories and the
@@ -40,7 +40,7 @@ public abstract class InventoryEffectRenderer extends GuiContainer {
         var gui = RenderContext.gui();
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (gui == null || mc.player == null) return;
-        int x = guiLeft - (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.EFFECT_OFFSET.listed() ? org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.intValue(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.EFFECT_OFFSET, 124) : 124); // coremod hook site (no-op unless listed)
+        int x = guiLeft - (org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.EFFECT_OFFSET.listed() ? org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.intValue(org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.EFFECT_OFFSET, 124) : 124); // coremod hook site (no-op unless listed)
         if (x < 0) return;
         var effects = mc.player.getActiveEffects().stream().filter(net.minecraft.world.effect.MobEffectInstance::isVisible).sorted().toList();
         if (effects.isEmpty()) return;

@@ -54,7 +54,7 @@ public class BredAnimalsTrigger implements ICriterionTrigger<BredAnimalsTrigger.
         /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
         public Instance(EntityPredicate parent, EntityPredicate partner, EntityPredicate child) {
             super(ID);
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("parent", parent, "partner", partner, "child", child));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("parent", parent, "partner", partner, "child", child));
         }
     }
 }

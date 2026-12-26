@@ -24,8 +24,8 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
         java.util.Map<PlayerAdvancements, Listeners> out = new java.util.LinkedHashMap<>();
         synchronized (trigger.byPlayer) {
             for (var e : trigger.byPlayer.entrySet()) {
-                var player = ((org.kylepitcock.legacyconnector.mixin.PlayerAdvancementsPlayerAccess) e.getKey()).legacyconnector$player();
-                if (player == null || !(org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(player)
+                var player = ((org.kylebeep.legacyconnector.mixin.PlayerAdvancementsPlayerAccess) e.getKey()).legacyconnector$player();
+                if (player == null || !(org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(player)
                         instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP legacy)) continue;
                 var advancements = new PlayerAdvancements(legacy, e.getKey());
                 Listeners listeners = new Listeners(advancements);
@@ -133,11 +133,11 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
             var set = byPlayer.get(player.getAdvancements());
             if (set == null || set.isEmpty()) return;
         }
-        var wrapped = org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(player);
+        var wrapped = org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(player);
         if (!(wrapped instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP legacy)) return;
         java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> stacks = new java.util.ArrayList<>();
         for (int i = 0; i < inventory.getContainerSize(); i++)
-            stacks.add(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(inventory.getItem(i)));
+            stacks.add(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(inventory.getItem(i)));
         triggerListeners(legacy.getAdvancements(), legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.mcc$get$inventory(legacy),
                 new InventorySnapshot(stacks));
     }
@@ -216,8 +216,8 @@ public class InventoryChangeTrigger implements ICriterionTrigger<InventoryChange
             this.full = full;
             this.empty = empty;
             this.items = items;
-            com.google.gson.JsonObject slots = org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("occupied", occupied, "full", full, "empty", empty);
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("slots", slots.size() == 0 ? null : slots, "items", items == null || items.length == 0 ? null : items));
+            com.google.gson.JsonObject slots = org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("occupied", occupied, "full", full, "empty", empty);
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("slots", slots.size() == 0 ? null : slots, "items", items == null || items.length == 0 ? null : items));
         }
 
         /** Whether the inventory meets the slot counts and holds every listed item. */

@@ -7,7 +7,7 @@ Branch: `worktree-agent-ae5e74802232bc6b4` (worktree `.claude/worktrees/agent-ae
 `LegacyApi.API_VERSION` is "0.4". Additions only; one behavioural note: `LegacyPhase` has a new constant `INTER_MOD` between `DISCOVERED` and
 `REGISTERED` (an exhaustive `switch` over the phases in an add-on needs a case; `runWhen(REGISTERED, ...)` and the other uses are unaffected).
 
-### R1 `org.kylepitcock.legacyconnector.api.LegacyOreDictionary`
+### R1 `org.kylebeep.legacyconnector.api.LegacyOreDictionary`
 
 ```java
 public static List<String> names(LegacyVersion version);                    // sorted, names with at least one stack

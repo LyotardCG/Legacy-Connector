@@ -91,7 +91,7 @@ public class SharedMonsterAttributes {
     }
 
     public static AttributeModifier readAttributeModifierFromNBT(NBTTagCompound tag) {
-        UUID id = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.modifierId(tag.getUniqueId("UUID")); // coremod hook site (no-op unless listed)
+        UUID id = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.modifierId(tag.getUniqueId("UUID")); // coremod hook site (no-op unless listed)
         try {
             return new AttributeModifier(id, tag.getString("Name"), tag.getDouble("Amount"), tag.getInteger("Operation"));
         } catch (IllegalArgumentException e) {

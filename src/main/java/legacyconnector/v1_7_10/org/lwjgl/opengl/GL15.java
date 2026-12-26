@@ -4,7 +4,7 @@ import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import com.mojang.blaze3d.systems.RenderSystem;
-import org.kylepitcock.legacyconnector.v1_7_10.client.ClientArrays;
+import org.kylebeep.legacyconnector.v1_7_10.client.ClientArrays;
 
 /**
  * Legacy {@code org.lwjgl.opengl.GL15}: buffer objects. Legacy code uses them with fixed-function vertex arrays

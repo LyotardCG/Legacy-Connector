@@ -3,7 +3,7 @@ package legacyconnector.v1_20_1.compat;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.kylepitcock.legacyconnector.compat.CompatFlags;
+import org.kylebeep.legacyconnector.compat.CompatFlags;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

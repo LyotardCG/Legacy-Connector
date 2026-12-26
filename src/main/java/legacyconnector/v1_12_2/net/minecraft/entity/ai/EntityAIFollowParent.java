@@ -3,7 +3,7 @@ package legacyconnector.v1_12_2.net.minecraft.entity.ai;
 import legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase;
 import legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityAnimal;
 import legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityTameable;
-import org.kylepitcock.legacyconnector.v1_12_2.entity.EntityQueries1122;
+import org.kylebeep.legacyconnector.v1_12_2.entity.EntityQueries1122;
 
 /** A child follows the nearest adult of its class. */
 public class EntityAIFollowParent extends EntityAIBase {

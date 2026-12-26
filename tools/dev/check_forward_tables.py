@@ -8,7 +8,7 @@ Reports two kinds of problems:
            lib-lambdas, forge-classes, forge-members, forge-call-rewrites; lib-X rows count after mc-X rows), so the earlier row silently
            loses. A generated mc-classes row below a hand row of the same class is skipped by design and not reported. In the other tables
            (and in the 1.4.7-1.6.4 and 1.11.2 tables) only rows repeated word for word are reported.
-  missing  a helper of this repository (org/kylepitcock/..., legacyconnector/...) a row names whose class has no source file under
+  missing  a helper of this repository (org/kylebeep/..., legacyconnector/...) a row names whose class has no source file under
            src/main/java, or whose method name occurs nowhere in that file:
            mc-calls helpers (column 4 + 5; a bare class name is in the stage's helper package), the Class.method tokens of "=args"/"=post:"
            rows, mc-fields post helpers, mc-bridges argument helpers, mc-defaults helpers and forge-call-rewrites helpers (bare names are in
@@ -24,7 +24,7 @@ FWD = ROOT / "loader/src/main/resources/legacyconnector/forward"
 SRC = ROOT / "src/main/java"
 BASELINE = ROOT / "tools/dev/forward-tables-baseline.txt"
 STAGE_PACKAGES = {"1.16.5": "v1_16_5", "1.17.1": "v1_17_1", "1.18.2": "v1_18_2", "1.19.2": "v1_19_2", "1.20.1": "v1_20_1"}
-D_PACKAGE = "org/kylepitcock/legacyconnector/v1_20_1/migrate/"
+D_PACKAGE = "org/kylebeep/legacyconnector/v1_20_1/migrate/"
 FORGE_API = "legacyconnector/v1_20_1/"
 FORGE_PREFIXES = {"Tail.": "ForgeApiTail1201", "TailClient.": "ForgeApiTailClient1201", "Early.": "Early1201"}
 
@@ -58,7 +58,7 @@ def scan():
         problems.setdefault(pid, where)
 
     def check_helper(table, line, cls, method):
-        if not cls or not method or not cls.startswith(("org/kylepitcock/", "legacyconnector/")):
+        if not cls or not method or not cls.startswith(("org/kylebeep/", "legacyconnector/")):
             return   # a Minecraft, library or JDK class (a row that calls a vanilla static instead): not a helper of this repository
         method = method.split("@")[0]
         if not re.fullmatch(r"[\w$]+", method) or method in ("<init>",):
@@ -116,7 +116,7 @@ def scan():
         if not modern:
             continue
 
-        stage_package = f"org/kylepitcock/legacyconnector/{STAGE_PACKAGES[version]}/migrate/"
+        stage_package = f"org/kylebeep/legacyconnector/{STAGE_PACKAGES[version]}/migrate/"
         for name in ("mc-calls.tsv", "lib-calls.tsv"):
             table = f"{version}/{name}"
             for line, f in rows(version_dir / name):

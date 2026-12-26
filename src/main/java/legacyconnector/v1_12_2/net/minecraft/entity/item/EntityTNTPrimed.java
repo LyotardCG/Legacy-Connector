@@ -106,7 +106,7 @@ public class EntityTNTPrimed extends Entity {
     public EntityLivingBase getTntPlacedBy() {
         var t = mcc$tnt();
         if (t != null && !mcc$hosted()) {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(t.getOwner()) instanceof EntityLivingBase l ? l : tntPlacedBy;
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(t.getOwner()) instanceof EntityLivingBase l ? l : tntPlacedBy;
         }
         return tntPlacedBy;
     }

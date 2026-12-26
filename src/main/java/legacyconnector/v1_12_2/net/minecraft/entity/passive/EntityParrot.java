@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.entity.passive;
 
-import static org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
+import static org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
 
 import legacyconnector.v1_12_2.net.minecraft.entity.SharedMonsterAttributes;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
@@ -39,7 +39,7 @@ public class EntityParrot extends EntityShoulderRiding {
     private boolean partyParrot;
 
     public static void registerMimicSound(Class<? extends legacyconnector.v1_12_2.net.minecraft.entity.Entity> cls, SoundEvent sound) {
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.RuntimeApis1122.mcc$registerMimicSound(cls, sound);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.RuntimeApis1122.mcc$registerMimicSound(cls, sound);
     }
 
     @Override

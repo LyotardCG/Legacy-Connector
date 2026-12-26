@@ -15,7 +15,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentTranslation;
  * and the texture cache key made from them. Banner items of the game carry their patterns as a component: the static helpers read those
  * too. A banner of the game is seen through a view reading the modern banner.
  */
-public class TileEntityBanner extends TileEntity implements org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
+public class TileEntityBanner extends TileEntity implements org.kylebeep.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
     private String name;
     private EnumDyeColor baseColor = EnumDyeColor.BLACK;
     private NBTTagList patterns;
@@ -266,7 +266,7 @@ public class TileEntityBanner extends TileEntity implements org.kylepitcock.lega
     /** The base colour of a banner item (the modern banner item's own colour, or {@code BlockEntityTag.Base}). */
     public static EnumDyeColor getColor(ItemStack stack) {
         var backing = stack.mcc$backing();
-        if (backing == null && !stack.isEmpty()) backing = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
+        if (backing == null && !stack.isEmpty()) backing = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
         if (backing != null && backing.getItem() instanceof net.minecraft.world.item.BannerItem b) return EnumDyeColor.byMetadata(b.getColor().getId());
         NBTTagCompound nbt = stack.getSubCompound("BlockEntityTag");
         return nbt != null && nbt.hasKey("Base") ? EnumDyeColor.byDyeDamage(nbt.getInteger("Base")) : EnumDyeColor.BLACK;

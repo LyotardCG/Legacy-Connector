@@ -14,8 +14,8 @@ import legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent;
 import legacyconnector.v1_12_2.net.minecraft.village.MerchantRecipe;
 import legacyconnector.v1_12_2.net.minecraft.village.MerchantRecipeList;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_12_2.gui.ModernContainer1122;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_12_2.gui.ModernContainer1122;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.12.2's trading screen. Its slots are the trading menu the server opened (the modern merchant menu: two payment slots and the result,
@@ -45,7 +45,7 @@ public class GuiMerchant extends GuiContainer {
     }
 
     private net.minecraft.world.inventory.MerchantMenu mcc$menu() {
-        return inventorySlots instanceof org.kylepitcock.legacyconnector.v1_12_2.gui.ModernMenuView1122 c && c.mcc$modern() instanceof net.minecraft.world.inventory.MerchantMenu m ? m : null;
+        return inventorySlots instanceof org.kylebeep.legacyconnector.v1_12_2.gui.ModernMenuView1122 c && c.mcc$modern() instanceof net.minecraft.world.inventory.MerchantMenu m ? m : null;
     }
 
     private MerchantRecipeList mcc$recipes() {
@@ -141,7 +141,7 @@ public class GuiMerchant extends GuiContainer {
             var font = net.minecraft.client.Minecraft.getInstance().font;
             for (int k = 0; k < 3; k++) {
                 if (stacks[k] == null || stacks[k].isEmpty()) continue;
-                var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stacks[k]);
+                var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stacks[k]);
                 gui.renderItem(modern, xs[k], j + 24);
                 gui.renderItemDecorations(font, modern, xs[k], j + 24);
             }

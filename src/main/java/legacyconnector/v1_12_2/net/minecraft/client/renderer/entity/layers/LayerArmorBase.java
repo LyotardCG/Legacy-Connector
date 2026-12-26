@@ -13,7 +13,7 @@ import legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemArmor;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122;
 
 /**
  * 1.12.2 armour layer: each equipped {@link ItemArmor} drawn with the armour model of its slot (or the item's own, Forge's
@@ -53,12 +53,12 @@ public abstract class LayerArmorBase<T extends ModelBase> implements LayerRender
 
     private void renderArmorLayer(EntityLivingBase entity, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch,
             float scale, EntityEquipmentSlot slotIn) {
-        var pieceSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ARMOR_PIECE; // coremod hook site (no-op unless listed)
+        var pieceSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ARMOR_PIECE; // coremod hook site (no-op unless listed)
         if (pieceSite.listed() && pieceSite.active()) pieceSite.fire(entity, slotIn);
         ItemStack stack = entity.getItemStackFromSlot(slotIn);
         if (!(stack.getItem() instanceof ItemArmor armor) || armor.getEquipmentSlot() != slotIn) return;
         // vanilla armour is drawn by the modern renderer's own armour layer
-        if (armor instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.VanillaArmor) return;
+        if (armor instanceof org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.VanillaArmor) return;
         T model = getModelFromSlot(slotIn);
         model = getArmorModelHook(entity, stack, slotIn, model);
         if (model == null) return;
@@ -69,7 +69,7 @@ public abstract class LayerArmorBase<T extends ModelBase> implements LayerRender
         // the armor takes the wearer's modern pose: animation mods, modern crouching, slim arms (LegacyArmorPose)
         if (model instanceof legacyconnector.v1_12_2.net.minecraft.client.model.ModelBiped biped) {
             var wearer = entity.mcc$modern();
-            org.kylepitcock.legacyconnector.client.LegacyArmorPose.begin(wearer, org.kylepitcock.legacyconnector.client.LegacyArmorPose.modelOf(wearer), biped.bipedHead,
+            org.kylebeep.legacyconnector.client.LegacyArmorPose.begin(wearer, org.kylebeep.legacyconnector.client.LegacyArmorPose.modelOf(wearer), biped.bipedHead,
                     biped.bipedBody, biped.bipedRightArm, biped.bipedLeftArm, biped.bipedRightLeg, biped.bipedLeftLeg);
         }
         try {
@@ -88,12 +88,12 @@ public abstract class LayerArmorBase<T extends ModelBase> implements LayerRender
         model.render(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, scale);
         if (!skipRenderGlint && stack.hasEffect()) renderEnchantedGlint(renderer, entity, model, limbSwing, limbSwingAmount, partialTicks, ageInTicks, netHeadYaw, headPitch, scale);
         } finally {
-            org.kylepitcock.legacyconnector.client.LegacyArmorPose.end();
+            org.kylebeep.legacyconnector.client.LegacyArmorPose.end();
         }
     }
 
     private static void mcc$pieceColor(ItemStack stack) {
-        var colorSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ARMOR_PIECE_COLOR; // coremod hook site (no-op unless listed)
+        var colorSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ARMOR_PIECE_COLOR; // coremod hook site (no-op unless listed)
         if (colorSite.listed() && colorSite.active()) colorSite.fire(stack);
     }
 
@@ -126,9 +126,9 @@ public abstract class LayerArmorBase<T extends ModelBase> implements LayerRender
     /** The glint: the model again with the scrolling glint texture, blended additively (two passes, as 1.12). */
     public static void renderEnchantedGlint(RenderLivingBase<?> renderer, EntityLivingBase entity, ModelBase model, float limbSwing, float limbSwingAmount, float partialTicks,
             float ageInTicks, float netHeadYaw, float headPitch, float scale) {
-        var glintStart = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.GLINT_START; // coremod hook site (no-op unless listed)
+        var glintStart = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.GLINT_START; // coremod hook site (no-op unless listed)
         if (glintStart.listed() && glintStart.active()) glintStart.fire();
-        var glintColor = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.GLINT_COLOR; // coremod hook site (no-op unless listed)
+        var glintColor = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.GLINT_COLOR; // coremod hook site (no-op unless listed)
         boolean colorHooks = glintColor.listed() && glintColor.active();
         float time = (float) Entity.mcc$get$ticksExisted(entity) + partialTicks;
         renderer.bindTexture(ENCHANTED_ITEM_GLINT_RES);
@@ -158,7 +158,7 @@ public abstract class LayerArmorBase<T extends ModelBase> implements LayerRender
         GlStateManager.depthMask(true);
         GlStateManager.depthFunc(515);
         GlStateManager.disableBlend();
-        var glintEnd = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.GLINT_END; // coremod hook site (no-op unless listed)
+        var glintEnd = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.GLINT_END; // coremod hook site (no-op unless listed)
         if (glintEnd.listed() && glintEnd.active()) glintEnd.fire();
     }
 

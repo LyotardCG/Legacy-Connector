@@ -10,7 +10,7 @@ import legacyconnector.v1_7_10.net.minecraft.potion.Potion;
 import legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect;
 import legacyconnector.v1_7_10.net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaOps;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaOps;
 
 /**
  * The beacon: every 80 ticks it counts the levels of its pyramid ({@code isBeaconBase} blocks) and gives nearby players its powers.
@@ -120,7 +120,7 @@ public class TileEntityBeacon extends TileEntity implements IInventory {
         try {
             Object value = f == null ? null : f.get(mcc$beacon);
             return value instanceof net.minecraft.core.Holder<?> h
-                    ? org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge.idOf((net.minecraft.world.effect.MobEffect) h) : 0;
+                    ? org.kylebeep.legacyconnector.v1_7_10.bridge.PotionBridge.idOf((net.minecraft.world.effect.MobEffect) h) : 0;
         } catch (ReflectiveOperationException | RuntimeException e) {
             return 0;
         }

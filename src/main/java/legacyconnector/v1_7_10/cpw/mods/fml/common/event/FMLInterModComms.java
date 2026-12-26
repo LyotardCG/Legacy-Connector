@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import legacyconnector.v1_7_10.cpw.mods.fml.common.Loader;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
-import org.kylepitcock.legacyconnector.v1_7_10.LegacyModContainer1710;
+import org.kylebeep.legacyconnector.v1_7_10.LegacyModContainer1710;
 
 /** Inter-mod messages between legacy mods, delivered at the IMC phase (after init, before postInit). */
 public class FMLInterModComms {
@@ -78,8 +78,8 @@ public class FMLInterModComms {
     private static boolean enqueue(String modId, IMCMessage message, String sender) {
         if (modId == null || message == null) return false;
         // a mod of another legacy version (or a 1.20.1 mod) reads its own version's queue
-        if (org.kylepitcock.legacyconnector.core.crossversion.CrossImc.elsewhere(modId, "1.7.10"))
-            return org.kylepitcock.legacyconnector.core.crossversion.CrossImc.forward("1.7.10", modId, message.key, message.value, sender);
+        if (org.kylebeep.legacyconnector.core.crossversion.CrossImc.elsewhere(modId, "1.7.10"))
+            return org.kylebeep.legacyconnector.core.crossversion.CrossImc.forward("1.7.10", modId, message.key, message.value, sender);
         if (!Loader.isModLoaded(modId)) return false;
         message.sender = sender;
         QUEUE.computeIfAbsent(modId.toLowerCase(java.util.Locale.ROOT), k -> new ArrayList<>()).add(message);

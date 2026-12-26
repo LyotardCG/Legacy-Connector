@@ -154,7 +154,7 @@ public class StructureVillagePieces {
 
         /** The plot of a vanilla building at a path (see VanillaVillageBuildings), or null where it does not fit. */
         protected static StructureBoundingBox mcc$plot(String kind, Start start, List list, int x, int y, int z, int facing) {
-            int[] size = org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaVillageBuildings.size(kind, start != null && start.inDesert, facing);
+            int[] size = org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaVillageBuildings.size(kind, start != null && start.inDesert, facing);
             if (size == null) return null;
             StructureBoundingBox box = StructureBoundingBox.getComponentToAddBoundingBox(x, y, z, 0, 0, 0, size[0], size[1], size[2], facing);
             return canVillageGoDeeper(box) && StructureComponent.findIntersecting(list, box) == null ? box : null;
@@ -163,11 +163,11 @@ public class StructureVillagePieces {
         /** Builds the vanilla building of this plot inside {@code clip}. */
         protected boolean mcc$build(String kind, World world, Random rand, StructureBoundingBox clip) {
             if (!this.mcc$legacyLayout()) {
-                org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaVillageBuildings.place(kind, this.field_143014_b, this.coordBaseMode, this.boundingBox, world, rand, clip);
+                org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaVillageBuildings.place(kind, this.field_143014_b, this.coordBaseMode, this.boundingBox, world, rand, clip);
                 return true;
             }
             int ground = this.mcc$surface(world);
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaVillageBuildings.place(kind, this.field_143014_b, this.coordBaseMode, this.boundingBox, world, rand, clip, ground);
+            org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaVillageBuildings.place(kind, this.field_143014_b, this.coordBaseMode, this.boundingBox, world, rand, clip, ground);
             int profession = switch (kind) {
                 case "library" -> 1;
                 case "church" -> 2;
@@ -185,7 +185,7 @@ public class StructureVillagePieces {
         /** The air above the ground at the plot: one height for every chunk the piece crosses, asked of the generator once. */
         protected int mcc$surface(World world) {
             if (this.mcc$surface == Integer.MIN_VALUE) {
-                this.mcc$surface = org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaVillageBuildings.surface(world, this.boundingBox);
+                this.mcc$surface = org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaVillageBuildings.surface(world, this.boundingBox);
             }
             return this.mcc$surface;
         }
@@ -201,7 +201,7 @@ public class StructureVillagePieces {
                         for (int y = ground - 1; y <= ground + 2; y++) {
                             if (!world.isAirBlock(x, y, z) || !world.isAirBlock(x, y + 1, z) || !world.getBlock(x, y - 1, z).getMaterial().blocksMovement()) continue;
                             this.villagersSpawned = 1;
-                            org.kylepitcock.legacyconnector.v1_7_10.bridge.VillagerBridge.spawn(world, profession, x + 0.5D, y, z + 0.5D);
+                            org.kylebeep.legacyconnector.v1_7_10.bridge.VillagerBridge.spawn(world, profession, x + 0.5D, y, z + 0.5D);
                             return;
                         }
                     }
@@ -221,7 +221,7 @@ public class StructureVillagePieces {
                     int vz = this.getZWithOffset(x + i, z);
                     if (!box.isVecInside(vx, vy, vz)) break;
                     ++this.villagersSpawned;
-                    org.kylepitcock.legacyconnector.v1_7_10.bridge.VillagerBridge.spawn(world, this.getVillagerType(i), vx + 0.5D, vy, vz + 0.5D);
+                    org.kylebeep.legacyconnector.v1_7_10.bridge.VillagerBridge.spawn(world, this.getVillagerType(i), vx + 0.5D, vy, vz + 0.5D);
                 }
             }
         }
@@ -689,7 +689,7 @@ public class StructureVillagePieces {
         out.add(new PieceWeight(Field2.class, 3, legacyconnector.v1_7_10.net.minecraft.util.MathHelper.getRandomIntegerInRange(rand, 2 + size, 4 + size * 2)));
         out.add(new PieceWeight(House2.class, 15, legacyconnector.v1_7_10.net.minecraft.util.MathHelper.getRandomIntegerInRange(rand, 0, 1 + size)));
         out.add(new PieceWeight(House3.class, 8, legacyconnector.v1_7_10.net.minecraft.util.MathHelper.getRandomIntegerInRange(rand, 0 + size, 3 + size * 2)));
-        for (var handler : org.kylepitcock.legacyconnector.v1_7_10.bridge.VillagerBridge.creationHandlers()) {
+        for (var handler : org.kylebeep.legacyconnector.v1_7_10.bridge.VillagerBridge.creationHandlers()) {
             try {
                 PieceWeight w = handler.getVillagePieceWeight(rand, size);
                 if (w != null) out.add(w);
@@ -725,7 +725,7 @@ public class StructureVillagePieces {
         if (c == Field2.class) return Field2.func_74902_a(start, list, rand, x, y, z, facing, type);
         if (c == House2.class) return House2.func_74915_a(start, list, rand, x, y, z, facing, type);
         if (c == House3.class) return House3.func_74921_a(start, list, rand, x, y, z, facing, type);
-        for (var handler : org.kylepitcock.legacyconnector.v1_7_10.bridge.VillagerBridge.creationHandlers()) {
+        for (var handler : org.kylebeep.legacyconnector.v1_7_10.bridge.VillagerBridge.creationHandlers()) {
             if (handler.getComponentClass() != c) continue;
             Object built = handler.buildComponent(w, start, list, rand, x, y, z, facing, type);
             return built instanceof StructureComponent component ? component : null;

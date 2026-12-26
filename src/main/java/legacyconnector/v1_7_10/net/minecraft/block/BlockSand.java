@@ -6,7 +6,7 @@ package legacyconnector.v1_7_10.net.minecraft.block;
  * Regenerate with tools/gen_vanilla_shims.py; replace with a hand-written class to add behaviour.
  */
 public class BlockSand extends legacyconnector.v1_7_10.net.minecraft.block.BlockFalling {
-    public BlockSand(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockSand(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

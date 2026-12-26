@@ -43,7 +43,7 @@ public class WorldGenTrees extends WorldGenAbstractTree {
     private boolean openForLeaves(World world, BlockPos pos) {
         var s = mcc$modernAt(world, pos);
         return s.isAir() || s.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock || s.getBlock() instanceof net.minecraft.world.level.block.VineBlock
-                || s.getBlock() instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block && world.getBlockState(pos).getMaterial()
+                || s.getBlock() instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Block && world.getBlockState(pos).getMaterial()
                         == legacyconnector.v1_12_2.net.minecraft.block.material.Material.LEAVES;
     }
 

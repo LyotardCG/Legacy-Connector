@@ -1,0 +1,66 @@
+package org.kylebeep.legacyconnector.v1_20_1.migrate;
+
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201;
+
+/**
+ * Forge 1.20.1 asked the item whether a stack takes damage ({@code ItemStack.isDamageableItem()}: {@code getItem().isDamageable(stack)} and not
+ * unbreakable), so a mod could give durability by the stack-sensitive hooks alone ({@code isDamageable(ItemStack)}, {@code getMaxDamage(ItemStack)}) without a
+ * durability in its item properties. 1.21.1 decides by the {@code max_damage} and {@code damage} components only, so such an item never wore down and had no
+ * durability bar. A stack whose item class from a translated 1.20.1 mod declares {@code isDamageable(ItemStack)} is answered the 1.20.1 way, as is one
+ * whose class overrides {@code canBeDepleted()} (the default {@code isDamageable(stack)} asked it; {@link LegacyDepletable}) to answer false; every other
+ * item keeps 1.21.1's rule. Damage itself is the {@code damage} component either way (NeoForge's {@code getDamage}/{@code setDamage}), the maximum the
+ * item's own {@code getMaxDamage(stack)}.
+ */
+public final class LegacyDurability1201 {
+    private LegacyDurability1201() {
+    }
+
+    private static final ClassValue<Boolean> DECLARES = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            try {
+                Class<?> owner = type.getMethod("isDamageable", ItemStack.class).getDeclaringClass();
+                return owner != Item.class && !owner.isInterface() && LoadGuard1201.translatedModOf(owner) != null;
+            } catch (NoSuchMethodException | RuntimeException | LinkageError e) {
+                return false;
+            }
+        }
+    };
+
+    /** Whether the item's class is a translated 1.20.1 mod's that declares {@code isDamageable(ItemStack)} (its durability comes from the item). */
+    public static boolean declares(Item item) {
+        return item != null && DECLARES.get(item.getClass());
+    }
+
+    /** The 1.20.1 answer of {@code stack.isDamageableItem()} for an item of a translated mod that declares {@code isDamageable(ItemStack)}, else null. */
+    public static Boolean isDamageableItem(ItemStack stack) {
+        if (stack.isEmpty()) return null;
+        Item item = stack.getItem();
+        if (DECLARES.get(item.getClass())) return ask(item::isDamageable, stack);
+        // Forge 1.20.1's default isDamageable(stack) was canBeDepleted(): an override answering false made the item unbreakable. Only that answer is
+        // taken over; true leaves 1.21.1's rule (an item without max_damage or damage components cannot wear down anyway)
+        if (item instanceof LegacyDepletable depletable) return ask(s -> depletable.canBeDepleted(), stack) == Boolean.FALSE ? Boolean.FALSE : null;
+        return null;
+    }
+
+    /** True while this thread is asking an item; a nested question gets 1.21.1's answer. */
+    private static final ThreadLocal<Boolean> ASKING = ThreadLocal.withInitial(() -> false);
+
+    /**
+     * The item's own answer, asked once per thread at a time: an item that reads its stack's tag inside {@code isDamageable(stack)} reaches
+     * {@code getTag}, which asks {@code isDamageableItem} again (a 1.20.1 tag existed for a damageable stack); that nested question is answered
+     * by the components (null), as the item's hook did not recurse in 1.20.1 either.
+     */
+    static Boolean ask(java.util.function.Predicate<ItemStack> isDamageable, ItemStack stack) {
+        if (ASKING.get()) return null;
+        ASKING.set(true);
+        try {
+            return isDamageable.test(stack) && !stack.has(DataComponents.UNBREAKABLE);
+        } finally {
+            ASKING.set(false);
+        }
+    }
+}

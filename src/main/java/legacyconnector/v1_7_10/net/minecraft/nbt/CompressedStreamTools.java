@@ -13,7 +13,7 @@ import java.io.OutputStream;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import org.kylepitcock.legacyconnector.core.network.PeerNbt;
+import org.kylebeep.legacyconnector.core.network.PeerNbt;
 
 /** NBT file/stream IO (the format did not change between 1.7.10 and 1.21). */
 public class CompressedStreamTools {

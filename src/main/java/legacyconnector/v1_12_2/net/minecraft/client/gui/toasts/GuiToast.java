@@ -57,7 +57,7 @@ public class GuiToast extends Gui {
         if (this == mcc$INSTANCE && mcc$installed != null) {
             mcc$installed.add(toastIn);
         } else if (mcc$modernStack()) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.LegacyToasts1122.add(this, toastIn);
+            org.kylebeep.legacyconnector.v1_12_2.client.LegacyToasts1122.add(this, toastIn);
         } else {
             toastsQueue.add(toastIn);
         }
@@ -66,7 +66,7 @@ public class GuiToast extends Gui {
     @SuppressWarnings("unchecked")
     public <T extends IToast> T getToast(Class<? extends T> toastClass, Object type) {
         if (this == mcc$INSTANCE && mcc$installed != null) return mcc$installed.getToast(toastClass, type);
-        if (mcc$modernStack()) return org.kylepitcock.legacyconnector.v1_12_2.client.LegacyToasts1122.find(toastClass, type);
+        if (mcc$modernStack()) return org.kylebeep.legacyconnector.v1_12_2.client.LegacyToasts1122.find(toastClass, type);
         for (ToastInstance<?> instance : visible) {
             if (instance != null && toastClass.isInstance(instance.getToast()) && Objects.equals(instance.getToast().getType(), type)) {
                 return (T) instance.getToast();
@@ -99,7 +99,7 @@ public class GuiToast extends Gui {
             return;
         }
         if (mcc$modernStack()) {
-            var gui = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.gui();
+            var gui = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.gui();
             if (gui != null) net.minecraft.client.Minecraft.getInstance().getToasts().render(gui);
             return;
         }

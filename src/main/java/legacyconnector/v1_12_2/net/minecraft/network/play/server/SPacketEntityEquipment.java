@@ -56,6 +56,6 @@ public class SPacketEntityEquipment implements Packet<INetHandlerPlayClient> {
         if (equipmentSlot == null) return null;
         var slot = net.minecraft.world.entity.EquipmentSlot.byName(equipmentSlot.getName());
         return new net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket(entityID,
-                java.util.List.of(com.mojang.datafixers.util.Pair.of(slot, org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(itemStack))));
+                java.util.List.of(com.mojang.datafixers.util.Pair.of(slot, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(itemStack))));
     }
 }

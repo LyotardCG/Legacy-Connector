@@ -19,7 +19,7 @@ public class BlockRailBase extends Block {
     /** Forge: the render type, changeable by mods. */
     protected int renderType = 9;
 
-    public BlockRailBase(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockRailBase(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         String name = info.legacyName();
         this.isPowered = name != null && !name.equals("minecraft:rail") && name.endsWith("_rail");

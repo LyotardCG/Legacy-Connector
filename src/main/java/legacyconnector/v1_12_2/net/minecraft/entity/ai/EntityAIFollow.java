@@ -5,7 +5,7 @@ import legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigate;
 import legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateFlying;
 import legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateGround;
 import legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNodeType;
-import org.kylepitcock.legacyconnector.v1_12_2.entity.EntityQueries1122;
+import org.kylebeep.legacyconnector.v1_12_2.entity.EntityQueries1122;
 
 /** Follows a nearby visible mob of another class (parrots following mobs), keeping {@code stopDistance} away. */
 public class EntityAIFollow extends EntityAIBase {

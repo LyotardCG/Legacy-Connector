@@ -8,7 +8,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** The bed item (1.7.10 {@code ItemBed}): placed on the top of a block it sets the foot where it was clicked and the head one block ahead (the player's facing). */
 public class ItemBed extends Item {
-    public ItemBed(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemBed(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

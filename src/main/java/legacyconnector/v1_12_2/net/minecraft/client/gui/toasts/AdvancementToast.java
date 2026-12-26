@@ -28,7 +28,7 @@ public class AdvancementToast implements IToast {
 
     @Override
     public Visibility draw(GuiToast toastGui, long delta) {
-        var gui = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.gui();
+        var gui = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.gui();
         if (mcc$modern() == null) return Visibility.HIDE;
         if (gui == null) return delta >= 5000L ? Visibility.HIDE : Visibility.SHOW;
         var result = mcc$modern.render(gui, net.minecraft.client.Minecraft.getInstance().getToasts(), delta);

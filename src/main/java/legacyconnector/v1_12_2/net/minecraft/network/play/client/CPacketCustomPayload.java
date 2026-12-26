@@ -48,6 +48,6 @@ public class CPacketCustomPayload implements Packet<INetHandlerPlayServer> {
     @Override
     public net.minecraft.network.protocol.Packet<?> mcc$modern() {
         var proxy = new legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.internal.FMLProxyPacket(new PacketBuffer(data.copy()), channel);
-        return org.kylepitcock.legacyconnector.forge.compat.network.Payloads.CHANNEL.toVanillaPacket(org.kylepitcock.legacyconnector.v1_12_2.bridge.FmlChannelBridge1122.payload(proxy), net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER);
+        return org.kylebeep.legacyconnector.forge.compat.network.Payloads.CHANNEL.toVanillaPacket(org.kylebeep.legacyconnector.v1_12_2.bridge.FmlChannelBridge1122.payload(proxy), net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER);
     }
 }

@@ -4,11 +4,11 @@ package legacyconnector.v1_7_10.org.lwjgl.input;
 public class Mouse {
     public static boolean isButtonDown(int button) {
         // LWJGL 2 returns false for an out-of-range button; GLFW reports an error instead.
-        if (!org.kylepitcock.legacyconnector.core.input.MouseButtons.valid(button)) return false;
+        if (!org.kylebeep.legacyconnector.core.input.MouseButtons.valid(button)) return false;
         try {
             // LWJGL 2 answered false for a button the device does not have; mods poll key bindings on mouse buttons by their negative key code (#393)
             if (button < 0 || button > org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LAST) return false;
-            if (org.kylepitcock.legacyconnector.core.input.MouseButtons.forced(button)) return true;
+            if (org.kylebeep.legacyconnector.core.input.MouseButtons.forced(button)) return true;
             var mc = net.minecraft.client.Minecraft.getInstance();
             if (mc == null || mc.getWindow() == null) return false;
             if (org.lwjgl.glfw.GLFW.glfwGetMouseButton(mc.getWindow().getWindow(), button) == org.lwjgl.glfw.GLFW.GLFW_PRESS) return true;

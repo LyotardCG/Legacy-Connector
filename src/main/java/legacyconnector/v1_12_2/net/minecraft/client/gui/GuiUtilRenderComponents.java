@@ -3,7 +3,7 @@ package legacyconnector.v1_12_2.net.minecraft.client.gui;
 import java.util.ArrayList;
 import java.util.List;
 import legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent;
-import org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.Fields1122;
 
 /** Wraps chat components to a width as the chat does, keeping their styles. */
 public class GuiUtilRenderComponents {

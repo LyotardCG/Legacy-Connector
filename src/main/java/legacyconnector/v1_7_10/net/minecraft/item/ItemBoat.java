@@ -12,7 +12,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** The boat item: right-click places a boat on the water (or block) the player looks at. */
 public class ItemBoat extends Item {
-    public ItemBoat(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemBoat(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

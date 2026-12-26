@@ -16,7 +16,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122;
 
 /**
  * 1.12.2 EntityLiving: the AI task lists, helpers, navigation, drops and the mob state the host keeps (target, name tag, persistence,
@@ -40,7 +40,7 @@ public abstract class EntityLiving extends EntityLivingBase {
         /** Whether a creature placed this way may spawn at the position (the mod's rule, or the vanilla one of the constant). */
         public boolean canSpawnAt(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
             if (spawnPredicate != null) return spawnPredicate.test(world, pos);
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldSynth1122.canCreatureTypeSpawnAtLocation(this, world, pos);
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.WorldSynth1122.canCreatureTypeSpawnAtLocation(this, world, pos);
         }
 
         public boolean mcc$hasCustomRule() {
@@ -179,7 +179,7 @@ public abstract class EntityLiving extends EntityLivingBase {
         Mob m = mcc$mob();
         if (m == null) return;
         LivingEntity t = target == null ? null : target.mcc$living();
-        if (m instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.LivingHost1122 h && h.mcc$legacy() == this) h.mcc$superSetTarget(t);
+        if (m instanceof org.kylebeep.legacyconnector.v1_12_2.entity.LivingHost1122 h && h.mcc$legacy() == this) h.mcc$superSetTarget(t);
         else m.setTarget(t);
     }
 
@@ -288,7 +288,7 @@ public abstract class EntityLiving extends EntityLivingBase {
             if (navigator != null && navigator.getClass() != legacyconnector.v1_12_2.net.minecraft.pathfinding.PathNavigateGround.class) navigator.mcc$tickCustom();
             updateAITasks();
         } finally {
-            org.kylepitcock.legacyconnector.v1_12_2.entity.LiveStacks1122.flushAll();
+            org.kylebeep.legacyconnector.v1_12_2.entity.LiveStacks1122.flushAll();
         }
     }
 
@@ -407,7 +407,7 @@ public abstract class EntityLiving extends EntityLivingBase {
 
 
     public static EntityEquipmentSlot getSlotForItemStack(ItemStack stack) {
-        var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
+        var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
         if (modern.isEmpty()) return EntityEquipmentSlot.MAINHAND;
         if (modern.getItem() instanceof net.minecraft.world.item.ShieldItem) return EntityEquipmentSlot.OFFHAND;
         var equipable = net.minecraft.world.item.Equipable.get(modern);
@@ -432,7 +432,7 @@ public abstract class EntityLiving extends EntityLivingBase {
         Mob m = mcc$mob();
         if (m == null || itemEntity == null || !(itemEntity.mcc$entity instanceof net.minecraft.world.entity.item.ItemEntity ie)) return;
         var stack = ie.getItem();
-        if (stack.isEmpty() || !canEquipItem(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.view(stack))) return;
+        if (stack.isEmpty() || !canEquipItem(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.view(stack))) return;
         var equipped = m.equipItemIfPossible(stack.copy());
         if (equipped.isEmpty()) return;
         m.onItemPickup(ie);
@@ -444,7 +444,7 @@ public abstract class EntityLiving extends EntityLivingBase {
     /** Right-clicking the mob (after the leash and name tag handling); true when it used the click. */
     protected boolean processInteract(EntityPlayer player, EnumHand hand) {
         Mob m = mcc$mob();
-        if (m instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.LivingHost1122 h && h.mcc$legacy() == this && player.mcc$entity instanceof net.minecraft.world.entity.player.Player p) {
+        if (m instanceof org.kylebeep.legacyconnector.v1_12_2.entity.LivingHost1122 h && h.mcc$legacy() == this && player.mcc$entity instanceof net.minecraft.world.entity.player.Player p) {
             return h.mcc$superMobInteract(p, mcc$hand(hand)).consumesAction();
         }
         return false;
@@ -606,10 +606,10 @@ public abstract class EntityLiving extends EntityLivingBase {
 
     public IEntityLivingData onInitialSpawn(legacyconnector.v1_12_2.net.minecraft.world.DifficultyInstance difficulty, IEntityLivingData livingdata) {
         var m = mcc$entity;
-        if (m instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.MobHost1122 host && mcc$hosted()) {
+        if (m instanceof org.kylebeep.legacyconnector.v1_12_2.entity.MobHost1122 host && mcc$hosted()) {
             var modernDifficulty = mcc$modernDifficulty(difficulty, m);
-            var result = host.mcc$superFinalizeSpawn(modernDifficulty, org.kylepitcock.legacyconnector.v1_12_2.entity.SpawnData1122.Group.modern(livingdata));
-            var legacy = org.kylepitcock.legacyconnector.v1_12_2.entity.SpawnData1122.Group.legacy(result);
+            var result = host.mcc$superFinalizeSpawn(modernDifficulty, org.kylebeep.legacyconnector.v1_12_2.entity.SpawnData1122.Group.modern(livingdata));
+            var legacy = org.kylebeep.legacyconnector.v1_12_2.entity.SpawnData1122.Group.legacy(result);
             return legacy != null ? legacy : livingdata;
         }
         var follow = getEntityAttribute(SharedMonsterAttributes.FOLLOW_RANGE);

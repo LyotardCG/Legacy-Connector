@@ -2,9 +2,9 @@
   "required": false,
   "minVersion": "0.8",
   "mixinextras": { "minVersion": "0.5.0" },
-  "package": "org.kylepitcock.legacyconnector.mixin.mixinextras",
+  "package": "org.kylebeep.legacyconnector.mixin.mixinextras",
   "compatibilityLevel": "JAVA_21",
-  "plugin": "org.kylepitcock.legacyconnector.mixinplugin.LegacyMixinPlugin",
+  "plugin": "org.kylebeep.legacyconnector.mixinplugin.LegacyMixinPlugin",
   "mixins": [
     "AttackArrowCheckHookMixin",
     "ArrowEmptyPickupSave1201Mixin",

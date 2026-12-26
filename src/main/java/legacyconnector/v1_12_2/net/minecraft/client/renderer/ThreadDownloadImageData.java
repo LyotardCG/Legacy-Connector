@@ -51,7 +51,7 @@ public class ThreadDownloadImageData extends SimpleTexture {
     }
 
     public void setBufferedImage(BufferedImage bufferedImageIn) {
-        if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SKIN_DOWNLOADED.listed()) org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SKIN_DOWNLOADED, this, bufferedImageIn); // coremod hook site (no-op unless listed)
+        if (org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SKIN_DOWNLOADED.listed()) org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SKIN_DOWNLOADED, this, bufferedImageIn); // coremod hook site (no-op unless listed)
         this.bufferedImage = bufferedImageIn;
         if (imageBuffer != null) imageBuffer.skinAvailable();
         com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(this::checkTextureUploaded);

@@ -329,7 +329,7 @@ public class GuiTextField extends Gui {
     public void setFocused(boolean isFocusedIn) {
         if (isFocusedIn && !isFocused) cursorCounter = 0;
         this.isFocused = isFocusedIn;
-        if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.TEXT_FOCUS.listed()) org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.TEXT_FOCUS, isFocusedIn); // coremod hook site (no-op unless listed)
+        if (org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.TEXT_FOCUS.listed()) org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.TEXT_FOCUS, isFocusedIn); // coremod hook site (no-op unless listed)
     }
 
     public boolean isFocused() {

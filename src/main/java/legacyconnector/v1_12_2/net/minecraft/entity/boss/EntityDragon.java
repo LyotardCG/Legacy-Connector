@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.entity.boss;
 
-import static org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
+import static org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
 
 import legacyconnector.v1_12_2.net.minecraft.entity.SharedMonsterAttributes;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
@@ -152,7 +152,7 @@ public class EntityDragon extends legacyconnector.v1_12_2.net.minecraft.entity.E
         if (m == null) return null;
         var parts = m.getSubEntities();
         var out = new legacyconnector.v1_12_2.net.minecraft.entity.Entity[parts.length];
-        for (int i = 0; i < parts.length; i++) out[i] = org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(parts[i]);
+        for (int i = 0; i < parts.length; i++) out[i] = org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(parts[i]);
         return out;
     }
 

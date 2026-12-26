@@ -33,7 +33,7 @@ public abstract class BaseMod {
     @Mod.EventHandler
     public void mcc$modLoaderInit(FMLInitializationEvent event) {
         // ModLoader read the @MLProp fields (block and item ids, options) before it called load()
-        org.kylepitcock.legacyconnector.core.MLPropConfig.load(getClass(), net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get(), MLProp.class);
+        org.kylebeep.legacyconnector.core.MLPropConfig.load(getClass(), net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get(), MLProp.class);
         ModLoader.mcc$load(this);
         if (this instanceof BaseModMp mp) ModLoaderMp.mcc$register(mp);
     }

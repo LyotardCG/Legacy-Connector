@@ -52,7 +52,7 @@ public class GenLayerBiome extends GenLayer {
 
     /** 1.7.10 read these biome ids where coremods put their own choice of biome: the hook's id, or {@code vanilla} without one. */
     private static int specialBiome(int place, int vanilla, int special) {
-        return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesGen.specialBiome(place, vanilla, special);
+        return org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesGen.specialBiome(place, vanilla, special);
     }
 
     protected BiomeManager.BiomeEntry getWeightedBiomeEntry(BiomeManager.BiomeType type) {

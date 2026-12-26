@@ -4,8 +4,8 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.VertexFormat;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.VertexFormatElement;
-import org.kylepitcock.legacyconnector.v1_7_10.client.DisplayLists;
-import org.kylepitcock.legacyconnector.v1_7_10.client.LegacyVertices;
+import org.kylebeep.legacyconnector.v1_7_10.client.DisplayLists;
+import org.kylebeep.legacyconnector.v1_7_10.client.LegacyVertices;
 
 /**
  * 1.12.2's uploader of a finished {@link BufferBuilder}. Instead of binding client arrays, the vertices are decoded from the legacy
@@ -17,13 +17,13 @@ public class WorldVertexBufferUploader {
     private final LegacyVertices vertices = new LegacyVertices();
 
     public void draw(BufferBuilder buffer) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("BB.draw", buffer);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("BB.draw", buffer);
         if (buffer.getVertexCount() > 0) {
             try {
                 LegacyVertices.Snapshot draw = decode(vertices, buffer);
                 if (!DisplayLists.recording() || !DisplayLists.record(() -> LegacyVertices.emit(draw))) LegacyVertices.emit(draw);
             } catch (RuntimeException e) {
-                org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a legacy vertex buffer", e);
+                org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a legacy vertex buffer", e);
             }
         }
         buffer.reset();

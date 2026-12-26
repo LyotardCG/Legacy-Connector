@@ -2,7 +2,7 @@ package legacyconnector.vb1_7_3.net.minecraft.client.gui.widget;
 
 import legacyconnector.vb1_7_3.net.minecraft.client.Minecraft;
 import legacyconnector.vb1_7_3.net.minecraft.client.option.Option;
-import org.kylepitcock.legacyconnector.vb1_7_3.GuiDrawB173;
+import org.kylebeep.legacyconnector.vb1_7_3.GuiDrawB173;
 
 /**
  * Beta's {@code GuiSmallButton} and {@code GuiSlider}: the half-width button of the options screens, tied to one {@link Option}. A slider

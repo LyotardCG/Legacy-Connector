@@ -322,7 +322,7 @@ coremod found nothing.
 
 1. Find the site: `./gradlew probeCoremodHooks -PlegacyJar=a.jar,b.jar [-Psites=true] [-PvanillaJar=client-<mc>.jar] [-PforgeJar=forge-<ver>-universal.jar]` lists what each
    transformer changes (added static members are marked). The `-PcoremodReport` server log lists what the running game could not place.
-2. Find the equivalent spot of 1.21.1 and write a mixin there (`src/main/java/org/kylepitcock/legacyconnector/mixin`, injected with `require = 0`; its
+2. Find the equivalent spot of 1.21.1 and write a mixin there (`src/main/java/org/kylebeep/legacyconnector/mixin`, injected with `require = 0`; its
    handler is named `legacyconnector$coremod...`). The handler asks the site (`SITE.listed()`) before doing any work, so a pack without the hook pays one
    boolean read, then calls the site's apply method with the values it has.
 3. Declare the site in `CoremodSites` (1.7.10 key) or `CoremodSites1122` (1.12.2 key): `CoremodSites.site(label, Class<?>[] offered, keys...)` names the

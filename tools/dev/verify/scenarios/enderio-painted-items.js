@@ -1,6 +1,6 @@
 var paintRegistry = Java.type("net.minecraft.core.registries.BuiltInRegistries");
 var paintLocation = Java.type("net.minecraft.resources.ResourceLocation");
-var paintContext = Java.type("org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext");
+var paintContext = Java.type("org.kylebeep.legacyconnector.v1_7_10.client.RenderContext");
 var paintStack = Java.type("legacyconnector.v1_7_10.net.minecraft.item.ItemStack");
 var paintForge = Java.type("legacyconnector.v1_7_10.net.minecraftforge.client.MinecraftForgeClient");
 var paintType = Java.type("legacyconnector.v1_7_10.net.minecraftforge.client.IItemRenderer.ItemRenderType").INVENTORY;
@@ -13,7 +13,7 @@ function paintCheck() {
         var id = paintLocation.parse("enderio:" + ids[i][0]);
         if (!paintRegistry.ITEM.containsKey(id)) throw new Error("Missing item " + id);
         var modern = new (Java.type("net.minecraft.world.item.ItemStack"))(paintRegistry.ITEM.get(id));
-        modern.set(Java.type("org.kylepitcock.legacyconnector.core.data.CompatComponents").legacyMeta(), java.lang.Integer.valueOf(ids[i][1]));
+        modern.set(Java.type("org.kylebeep.legacyconnector.core.data.CompatComponents").legacyMeta(), java.lang.Integer.valueOf(ids[i][1]));
         var legacy = paintStack.mcc$wrap(modern);
         var renderer = paintForge.getItemRenderer(legacy, paintType);
         if (renderer === null) throw new Error("Original item renderer missing for " + id);

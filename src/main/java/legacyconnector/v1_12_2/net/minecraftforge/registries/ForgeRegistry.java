@@ -98,19 +98,19 @@ public abstract class ForgeRegistry<V extends IForgeRegistryEntry<V>> implements
     }
 
     public static <V extends IForgeRegistryEntry<V>> com.google.common.collect.BiMap<Integer, V> mcc$get$ids(ForgeRegistry<V> r) {
-        return org.kylepitcock.legacyconnector.core.LiveMaps.biMap(() -> mcc$idTable(r), (id, v) -> mcc$put(r, null, v), id -> {
+        return org.kylebeep.legacyconnector.core.LiveMaps.biMap(() -> mcc$idTable(r), (id, v) -> mcc$put(r, null, v), id -> {
             V v = r.getValue(id);
             if (v != null) mcc$remove(r, v.getRegistryName());
         });
     }
 
     public static <V extends IForgeRegistryEntry<V>> com.google.common.collect.BiMap<ResourceLocation, V> mcc$get$names(ForgeRegistry<V> r) {
-        return org.kylepitcock.legacyconnector.core.LiveMaps.biMap(() -> mcc$nameTable(r), (name, v) -> mcc$put(r, name, v), name -> mcc$remove(r, name));
+        return org.kylebeep.legacyconnector.core.LiveMaps.biMap(() -> mcc$nameTable(r), (name, v) -> mcc$put(r, name, v), name -> mcc$remove(r, name));
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static <V extends IForgeRegistryEntry<V>> com.google.common.collect.BiMap<Object, V> mcc$get$owners(ForgeRegistry<V> r) {
-        return org.kylepitcock.legacyconnector.core.LiveMaps.<Object, V>biMap(() -> (com.google.common.collect.BiMap) mcc$nameTable(r),
+        return org.kylebeep.legacyconnector.core.LiveMaps.<Object, V>biMap(() -> (com.google.common.collect.BiMap) mcc$nameTable(r),
                 (owner, v) -> mcc$put(r, owner instanceof ResourceLocation name ? name : null, v),
                 owner -> { if (owner instanceof ResourceLocation name) mcc$remove(r, name); });
     }

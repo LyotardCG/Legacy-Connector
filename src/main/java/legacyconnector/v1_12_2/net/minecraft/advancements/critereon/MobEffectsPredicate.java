@@ -91,7 +91,7 @@ public class MobEffectsPredicate {
         }
 
         public JsonObject mcc$json() {
-            return org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("amplifier", amplifier, "duration", duration, "ambient", ambient, "visible", visible);
+            return org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("amplifier", amplifier, "duration", duration, "ambient", ambient, "visible", visible);
         }
     }
 }

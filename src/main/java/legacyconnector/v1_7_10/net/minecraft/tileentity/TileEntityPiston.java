@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.net.minecraft.tileentity;
 import legacyconnector.v1_7_10.net.minecraft.block.Block;
 import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.level.block.piston.PistonMovingBlockEntity;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge;
 
 /**
  * A block being moved by a piston: the block and metadata it carries, the direction (0-5) and whether it is extending. A view of

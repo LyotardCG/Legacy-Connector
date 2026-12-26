@@ -54,9 +54,9 @@ public class S3FPacketCustomPayload extends Packet {
 
     @Override
     public void mcc$send(net.minecraft.server.level.ServerPlayer player) {
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.FmlChannelBridge.send(
+        org.kylebeep.legacyconnector.v1_7_10.bridge.FmlChannelBridge.send(
                 new legacyconnector.v1_7_10.cpw.mods.fml.common.network.internal.FMLProxyPacket(this),
                 legacyconnector.v1_7_10.cpw.mods.fml.common.network.FMLOutboundHandler.OutboundTarget.PLAYER,
-                org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(player));
+                org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(player));
     }
 }

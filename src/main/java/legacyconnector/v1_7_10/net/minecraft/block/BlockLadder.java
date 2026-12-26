@@ -10,7 +10,7 @@ import legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection;
 
 /** A ladder (1.7.10 {@code BlockLadder}): climbable, a thin board on the side of a block (metadata 2 north, 3 south, 4 west, 5 east wall), dropped when that block goes. */
 public class BlockLadder extends Block {
-    public BlockLadder(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockLadder(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 
@@ -77,7 +77,7 @@ public class BlockLadder extends Block {
      */
     @Override
     public int onBlockPlaced(World world, int x, int y, int z, int side, float hitX, float hitY, float hitZ, int meta) {
-        return org.kylepitcock.legacyconnector.v1_7_10.bridge.LadderPlacement1710.meta(side, meta,
+        return org.kylebeep.legacyconnector.v1_7_10.bridge.LadderPlacement1710.meta(side, meta,
                 world.isSideSolid(x, y, z + 1, ForgeDirection.NORTH), world.isSideSolid(x, y, z - 1, ForgeDirection.SOUTH),
                 world.isSideSolid(x + 1, y, z, ForgeDirection.WEST), world.isSideSolid(x - 1, y, z, ForgeDirection.EAST));
     }

@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.entity.passive;
 
-import static org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
+import static org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
 
 import legacyconnector.v1_12_2.net.minecraft.entity.SharedMonsterAttributes;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
@@ -178,7 +178,7 @@ public class EntityWolf extends EntityTameable {
      */
     @Override
     protected boolean processInteract(EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.util.EnumHand hand) {
-        if (org.kylepitcock.legacyconnector.v1_12_2.entity.MixedViews1122.forwarding()) return false;
+        if (org.kylebeep.legacyconnector.v1_12_2.entity.MixedViews1122.forwarding()) return false;
         return super.processInteract(player, hand);
     }
 
@@ -243,7 +243,7 @@ public class EntityWolf extends EntityTameable {
     @Override
     public boolean isBreedingItem(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
         if (!mcc$hosted()) return super.isBreedingItem(stack);
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack).isEdible() /* shortcut: 1.20.1 has no wolf food tag; wolves take meat, checked below */;
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack).isEdible() /* shortcut: 1.20.1 has no wolf food tag; wolves take meat, checked below */;
     }
 
     @Override

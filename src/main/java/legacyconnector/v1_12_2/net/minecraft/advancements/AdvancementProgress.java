@@ -19,14 +19,14 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
     /** 1.12's field {@code criteria}: the progress of each criterion by name (a view; the modern progress keeps them). */
     public static java.util.Map<String, CriterionProgress> mcc$get$criteria(AdvancementProgress p) {
         java.util.Map<String, CriterionProgress> out = new java.util.LinkedHashMap<>();
-        ((org.kylepitcock.legacyconnector.mixin.AdvancementProgressAccess) (Object) p.progress).legacyconnector$criteria()
+        ((org.kylebeep.legacyconnector.mixin.AdvancementProgressAccess) (Object) p.progress).legacyconnector$criteria()
                 .forEach((name, c) -> out.put(name, new CriterionProgress(c)));
         return out;
     }
 
     /** 1.12's field {@code requirements}: groups of criterion names, one of each group needed. */
     public static String[][] mcc$get$requirements(AdvancementProgress p) {
-        var requirements = ((org.kylepitcock.legacyconnector.mixin.AdvancementProgressAccess) (Object) p.progress).legacyconnector$requirements();
+        var requirements = ((org.kylebeep.legacyconnector.mixin.AdvancementProgressAccess) (Object) p.progress).legacyconnector$requirements();
         return requirements == null ? new String[0][] : requirements.clone();
     }
 

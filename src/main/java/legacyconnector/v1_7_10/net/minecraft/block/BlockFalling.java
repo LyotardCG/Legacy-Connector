@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.net.minecraft.block;
 import java.util.Random;
 import legacyconnector.v1_7_10.net.minecraft.block.material.Material;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaOps;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaOps;
 
 /**
  * A block that falls when nothing holds it up (sand, gravel, anvils, mods' falling blocks). A mod's falling block falls as a modern
@@ -13,7 +13,7 @@ public class BlockFalling extends Block {
     /** Set while chunks generate: blocks drop to the ground at once instead of becoming falling entities. */
     public static boolean fallInstantly;
 
-    public BlockFalling(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockFalling(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 
@@ -52,18 +52,18 @@ public class BlockFalling extends Block {
         if (!fallInstantly && level != null) {
             var pos = VanillaOps.pos(x, y, z);
             var state = level.getBlockState(pos);
-            if (org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.sameFamily(state.getBlock(), org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.modernBlock(this))) {
+            if (org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.sameFamily(state.getBlock(), org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.modernBlock(this))) {
                 // 1.7.10 let the block's onStartFalling copy its tile entity into the falling block (removed only on the entity's first
                 // tick); the modern fall() removes it at once, so its data is carried here and lands with the block
                 var be = level.getBlockEntity(pos);
                 var data = be != null ? be.saveWithoutMetadata() : null;
                 var falling = net.minecraft.world.entity.item.FallingBlockEntity.fall(level, pos, state);
                 if (data != null && falling.blockData == null) falling.blockData = data;
-                if (org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(falling) instanceof legacyconnector.v1_7_10.net.minecraft.entity.item.EntityFallingBlock legacy) {
+                if (org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(falling) instanceof legacyconnector.v1_7_10.net.minecraft.entity.item.EntityFallingBlock legacy) {
                     try {
                         onStartFalling(legacy);
                     } catch (RuntimeException | LinkageError e) {
-                        org.kylepitcock.legacyconnector.core.degraded.LegacyCall.failed("onStartFalling", this, e, null);
+                        org.kylebeep.legacyconnector.core.degraded.LegacyCall.failed("onStartFalling", this, e, null);
                     }
                 }
             }

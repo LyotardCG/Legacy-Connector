@@ -5,7 +5,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.Item;
 
 /** 1.7.10's potatoes: a crop whose seed and crop are both the potato; a ripe one sometimes drops a poisonous potato. */
 public class BlockPotato extends BlockCrops {
-    public BlockPotato(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockPotato(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

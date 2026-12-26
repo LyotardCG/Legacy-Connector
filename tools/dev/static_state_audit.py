@@ -23,7 +23,7 @@ import sys
 from collections import Counter, defaultdict
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-SRC_DIRS = [os.path.join(ROOT, "src", "main", "java", "org", "kylepitcock", "legacyconnector"),
+SRC_DIRS = [os.path.join(ROOT, "src", "main", "java", "org", "kylebeep", "legacyconnector"),
             os.path.join(ROOT, "src", "main", "java", "legacyconnector")]
 REVIEWED = os.path.join(ROOT, "tools", "dev", "agent-tasks", "static-state-reviewed.tsv")
 OUT = os.path.join(ROOT, "tools", "dev", "agent-tasks", "static-state-audit.tsv")

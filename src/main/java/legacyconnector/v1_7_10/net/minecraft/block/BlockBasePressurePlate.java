@@ -14,7 +14,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 public class BlockBasePressurePlate extends Block {
     private String field_150067_a;
 
-    public BlockBasePressurePlate(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockBasePressurePlate(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

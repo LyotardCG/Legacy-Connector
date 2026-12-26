@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.cpw.mods.fml.common.network.simpleimpl;
 import legacyconnector.v1_7_10.cpw.mods.fml.common.network.NetworkRegistry;
 import legacyconnector.v1_7_10.cpw.mods.fml.relauncher.Side;
 import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.NetworkBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.NetworkBridge;
 
 /**
  * Legacy message channel. All legacy channels share one modern payload type ({@code legacyconnector:legacy}) that carries
@@ -58,26 +58,26 @@ public class SimpleNetworkWrapper {
     }
 
     /** The channel payload of a packet {@link #getPacketFrom} made, or null for any other packet (tile descriptions carry it to the client). */
-    public static org.kylepitcock.legacyconnector.core.network.LegacyPayload mcc$payloadOf(legacyconnector.v1_7_10.net.minecraft.network.Packet packet) {
+    public static org.kylebeep.legacyconnector.core.network.LegacyPayload mcc$payloadOf(legacyconnector.v1_7_10.net.minecraft.network.Packet packet) {
         return packet instanceof MessagePacket message ? message.payload : null;
     }
 
     /** A channel message wrapped as a packet: delivered to a player or the server as the channel's payload. */
     private static final class MessagePacket extends legacyconnector.v1_7_10.net.minecraft.network.Packet {
-        private final org.kylepitcock.legacyconnector.core.network.LegacyPayload payload;
+        private final org.kylebeep.legacyconnector.core.network.LegacyPayload payload;
 
-        MessagePacket(org.kylepitcock.legacyconnector.core.network.LegacyPayload payload) {
+        MessagePacket(org.kylebeep.legacyconnector.core.network.LegacyPayload payload) {
             this.payload = payload;
         }
 
         @Override
         public void mcc$send(net.minecraft.server.level.ServerPlayer player) {
-            org.kylepitcock.legacyconnector.forge.compat.network.PacketDistributor.sendToPlayer(player, payload);
+            org.kylebeep.legacyconnector.forge.compat.network.PacketDistributor.sendToPlayer(player, payload);
         }
 
         @Override
         public void mcc$sendToServer() {
-            org.kylepitcock.legacyconnector.forge.compat.network.PacketDistributor.sendToServer(payload);
+            org.kylebeep.legacyconnector.forge.compat.network.PacketDistributor.sendToServer(payload);
         }
     }
 }

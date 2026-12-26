@@ -11,7 +11,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 public abstract class BlockRotatedPillar extends Block {
     protected IIcon field_150164_N;
 
-    public BlockRotatedPillar(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockRotatedPillar(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

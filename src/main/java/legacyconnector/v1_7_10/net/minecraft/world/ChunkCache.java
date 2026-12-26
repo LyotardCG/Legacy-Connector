@@ -69,7 +69,7 @@ public class ChunkCache implements IBlockAccess {
     public int getLightBrightnessForSkyBlocks(int x, int y, int z, int min) {
         int packed = worldObj == null ? min << 4 : worldObj.getLightBrightnessForSkyBlocks(x, y, z, min);
         // the last thing of 1.7.10's method is a coremod place (CoremodSitesBlockRender.LIGHT_MIXED)
-        return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.LIGHT_MIXED.listed() ? org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.light(this, x, y, z, packed) : packed;
+        return org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.LIGHT_MIXED.listed() ? org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.light(this, x, y, z, packed) : packed;
     }
 
     public int getSkyBlockTypeBrightness(EnumSkyBlock type, int x, int y, int z) {

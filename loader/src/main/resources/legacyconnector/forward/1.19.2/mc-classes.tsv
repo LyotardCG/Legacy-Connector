@@ -5,16 +5,16 @@ net/minecraft/world/level/gameevent/GameEventDispatcher	net/minecraft/world/leve
 net/minecraft/client/renderer/texture/TextureAtlas$Preparations	net/minecraft/client/renderer/texture/SpriteLoader$Preparations	hand
 # 1.19.3's TextureAtlasHolder stitches what an atlas definition file names and its reload is final: a 1.16-1.19.2 subclass (its own sprite list
 # under a texture folder, often its own prepare) extends the 1.19.2 holder rebuilt on the 1.21.1 sprite loader
-net/minecraft/client/resources/TextureAtlasHolder	org/kylepitcock/legacyconnector/v1_19_2/migrate/TextureAtlasHolder1192	hand
+net/minecraft/client/resources/TextureAtlasHolder	org/kylebeep/legacyconnector/v1_19_2/migrate/TextureAtlasHolder1192	hand
 # 1.19.3 replaced EntityLoot with EntityLootSubProvider (flags and registries in its constructor): run-time subclasses (for isNonLiving) extend the 1.19.2 class
-net/minecraft/data/loot/EntityLoot	org/kylepitcock/legacyconnector/v1_19_2/migrate/EntityLoot1192	hand
+net/minecraft/data/loot/EntityLoot	org/kylebeep/legacyconnector/v1_19_2/migrate/EntityLoot1192	hand
 net/minecraft/server/packs/resources/Resource$IoSupplier	net/minecraft/server/packs/resources/IoSupplier	hand
 net/minecraft/world/level/storage/loot/LootContext$DynamicDrop	net/minecraft/world/level/storage/loot/LootParams$DynamicDrop	hand
 net/minecraft/data/BuiltinRegistries$RegistryBootstrap	net/minecraft/core/RegistrySetBuilder$RegistryBootstrap	hand
 net/minecraft/client/renderer/texture/TextureAtlasSprite$FrameInfo	net/minecraft/client/renderer/texture/SpriteContents$FrameInfo	hand
 net/minecraft/client/renderer/texture/TextureAtlasSprite$AnimatedTexture	net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	hand
 net/minecraft/client/renderer/texture/TextureAtlasSprite$InterpolationData	net/minecraft/client/renderer/texture/SpriteContents$InterpolationData	hand
-net/minecraft/client/renderer/texture/TextureAtlasSprite$Info	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacySpriteInfo1192	hand
+net/minecraft/client/renderer/texture/TextureAtlasSprite$Info	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacySpriteInfo1192	hand
 net/minecraft/server/level/ChunkHolder$FullChunkStatus	net/minecraft/server/level/FullChunkStatus	hand
 net/minecraft/commands/arguments/ResourceOrTagLocationArgument$Result	net/minecraft/commands/arguments/ResourceOrTagKeyArgument$Result	hand
 net/minecraft/commands/arguments/ResourceOrTagLocationArgument	net/minecraft/commands/arguments/ResourceOrTagKeyArgument	hand
@@ -22,14 +22,14 @@ net/minecraft/commands/arguments/ResourceOrTagLocationArgument$Info	net/minecraf
 net/minecraft/commands/arguments/ResourceOrTagLocationArgument$Info$Template	net/minecraft/commands/arguments/ResourceOrTagKeyArgument$Info$Template	hand
 net/minecraft/commands/arguments/ResourceOrTagLocationArgument$ResourceResult	net/minecraft/commands/arguments/ResourceOrTagKeyArgument$ResourceResult	hand
 net/minecraft/commands/arguments/ResourceOrTagLocationArgument$TagResult	net/minecraft/commands/arguments/ResourceOrTagKeyArgument$TagResult	hand
-net/minecraft/commands/CommandBuildContext$MissingTagAccessPolicy	org/kylepitcock/legacyconnector/v1_19_2/migrate/MissingTagAccessPolicy1192	hand
+net/minecraft/commands/CommandBuildContext$MissingTagAccessPolicy	org/kylebeep/legacyconnector/v1_19_2/migrate/MissingTagAccessPolicy1192	hand
 net/minecraft/commands/arguments/ItemEnchantmentArgument	net/minecraft/commands/arguments/ResourceArgument	hand
 net/minecraft/commands/arguments/MobEffectArgument	net/minecraft/commands/arguments/ResourceArgument	hand
 net/minecraft/commands/arguments/EntitySummonArgument	net/minecraft/commands/arguments/ResourceArgument	hand
-net/minecraft/world/item/crafting/SimpleRecipeSerializer	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacySimpleRecipeSerializer1192	hand
+net/minecraft/world/item/crafting/SimpleRecipeSerializer	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacySimpleRecipeSerializer1192	hand
 net/minecraft/core/RegistryAccess$RegistryData	net/minecraft/resources/RegistryDataLoader$RegistryData	hand
 net/minecraft/world/level/biome/MultiNoiseBiomeSource$Preset	net/minecraft/world/level/biome/MultiNoiseBiomeSourceParameterList$Preset	hand
-net/minecraft/world/level/biome/MultiNoiseBiomeSource$PresetInstance	org/kylepitcock/legacyconnector/v1_19_2/migrate/PresetInstance1192	hand
+net/minecraft/world/level/biome/MultiNoiseBiomeSource$PresetInstance	org/kylebeep/legacyconnector/v1_19_2/migrate/PresetInstance1192	hand
 net/neoforged/neoforge/items/CapabilityItemHandler	legacyconnector/v1_20_1/net/minecraftforge/common/capabilities/ForgeCapabilities	hand
 net/neoforged/neoforge/fluids/capability/CapabilityFluidHandler	legacyconnector/v1_20_1/net/minecraftforge/common/capabilities/ForgeCapabilities	hand
 net/neoforged/neoforge/energy/CapabilityEnergy	legacyconnector/v1_20_1/net/minecraftforge/common/capabilities/ForgeCapabilities	hand
@@ -38,7 +38,7 @@ net/minecraft/client/gui/font/providers/GlyphProviderBuilderType	net/minecraft/c
 net/minecraft/client/gui/screens/worldselection/WorldCreationContext$SimpleUpdater	net/minecraft/client/gui/screens/worldselection/WorldCreationContext$DimensionsUpdater	gen
 net/minecraft/client/multiplayer/ProfileKeyPairManager$Result	net/minecraft/client/multiplayer/ProfileKeyPairManager$1	gen
 net/minecraft/client/renderer/texture/AtlasSet	net/minecraft/client/resources/model/AtlasSet	gen
-net/minecraft/core/Registry$RegistryBootstrap	org/kylepitcock/legacyconnector/v1_19_2/migrate/RegistryBootstrap1192	hand
+net/minecraft/core/Registry$RegistryBootstrap	org/kylebeep/legacyconnector/v1_19_2/migrate/RegistryBootstrap1192	hand
 net/minecraft/data/tags/BlockTagsProvider	net/minecraft/data/tags/VanillaBlockTagsProvider	gen
 net/minecraft/network/chat/OutgoingPlayerChatMessage	net/minecraft/network/chat/OutgoingChatMessage	gen
 net/minecraft/network/chat/PreviewableCommand$Argument	net/minecraft/network/chat/SignableCommand$Argument	gen
@@ -59,45 +59,45 @@ com/mojang/math/Vector3f	org/joml/Vector3f	hand
 com/mojang/math/Vector4f	org/joml/Vector4f	hand
 # the com.mojang.bridge.game interfaces (removed in 1.19.3) and the client Game that handed them out: see v1_19_2/migrate/Bridge1192
 com/mojang/bridge/game/Language	net/minecraft/client/resources/language/LanguageInfo	hand
-net/minecraft/client/resources/metadata/language/LanguageMetadataSectionSerializer	org/kylepitcock/legacyconnector/v1_19_2/migrate/LanguageMetadataSectionSerializer1192	hand
+net/minecraft/client/resources/metadata/language/LanguageMetadataSectionSerializer	org/kylebeep/legacyconnector/v1_19_2/migrate/LanguageMetadataSectionSerializer1192	hand
 com/mojang/bridge/game/GameVersion	net/minecraft/WorldVersion	hand
-com/mojang/bridge/game/PackType	org/kylepitcock/legacyconnector/v1_19_2/migrate/Bridge1192$BridgePackType	hand
-net/minecraft/client/Game	org/kylepitcock/legacyconnector/v1_19_2/client/Game1192	hand
+com/mojang/bridge/game/PackType	org/kylebeep/legacyconnector/v1_19_2/migrate/Bridge1192$BridgePackType	hand
+net/minecraft/client/Game	org/kylebeep/legacyconnector/v1_19_2/client/Game1192	hand
 com/mojang/math/Quaternion	org/joml/Quaternionf	hand
 com/mojang/math/Matrix4f	org/joml/Matrix4f	hand
 com/mojang/math/Matrix3f	org/joml/Matrix3f	hand
 com/mojang/math/Vector3d	org/joml/Vector3d	hand
-net/minecraft/world/level/material/Material	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyMaterial1192	hand
-net/minecraft/world/level/material/Material$Builder	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyMaterial1192$Builder	hand
+net/minecraft/world/level/material/Material	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyMaterial1192	hand
+net/minecraft/world/level/material/Material$Builder	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyMaterial1192$Builder	hand
 net/minecraft/world/level/material/MaterialColor	net/minecraft/world/level/material/MapColor	hand
-net/minecraft/world/item/CreativeModeTab	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyCreativeModeTab1192	hand
-net/minecraft/world/damagesource/EntityDamageSource	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyEntityDamageSource1192	hand
-net/minecraft/world/damagesource/IndirectEntityDamageSource	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyIndirectEntityDamageSource1192	hand
-net/minecraft/world/level/storage/loot/LootContext$Builder	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyLootContextBuilder1192	hand
-net/minecraft/world/level/storage/loot/LootTables	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyLootData	hand
-net/minecraft/world/level/storage/loot/ItemModifierManager	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyLootData	hand
-net/minecraft/world/level/storage/loot/PredicateManager	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyLootData	hand
+net/minecraft/world/item/CreativeModeTab	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyCreativeModeTab1192	hand
+net/minecraft/world/damagesource/EntityDamageSource	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyEntityDamageSource1192	hand
+net/minecraft/world/damagesource/IndirectEntityDamageSource	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyIndirectEntityDamageSource1192	hand
+net/minecraft/world/level/storage/loot/LootContext$Builder	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyLootContextBuilder1192	hand
+net/minecraft/world/level/storage/loot/LootTables	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyLootData	hand
+net/minecraft/world/level/storage/loot/ItemModifierManager	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyLootData	hand
+net/minecraft/world/level/storage/loot/PredicateManager	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyLootData	hand
 net/minecraft/world/level/storage/loot/predicates/AlternativeLootItemCondition	net/minecraft/world/level/storage/loot/predicates/AnyOfCondition	hand
 net/minecraft/world/level/storage/loot/predicates/AlternativeLootItemCondition$Builder	net/minecraft/world/level/storage/loot/predicates/AnyOfCondition$Builder	hand
 # stage 2: 1.19.3 folded the wooden and stone buttons into ButtonBlock with a block set; stand-ins keep the 1.19.2 constructors and behaviour
-net/minecraft/world/level/block/WoodButtonBlock	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyWoodButtonBlock1192	hand
-net/minecraft/world/level/block/StoneButtonBlock	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyStoneButtonBlock1192	hand
+net/minecraft/world/level/block/WoodButtonBlock	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyWoodButtonBlock1192	hand
+net/minecraft/world/level/block/StoneButtonBlock	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyStoneButtonBlock1192	hand
 # stage 3 (client) hand rows
 # GuiComponent (removed in 1.19.4/1.20): a stand-in with the same members, drawing through GuiGraphics (Gui1192); classes that extended it through a
 # surviving subclass (Screen, AbstractWidget, Gui...) are covered by the mc-calls.tsv fan-out rows
-net/minecraft/client/gui/GuiComponent	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyGuiComponent	hand
+net/minecraft/client/gui/GuiComponent	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyGuiComponent	hand
 net/minecraft/client/gui/components/Widget	net/minecraft/client/gui/components/Renderable	hand
 # the same nine constants in the same order (firstPerson() added)
 net/minecraft/client/renderer/block/model/ItemTransforms$TransformType	net/minecraft/world/item/ItemDisplayContext	hand
-net/minecraft/client/gui/components/Button$OnTooltip	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyButtonOnTooltip	hand
+net/minecraft/client/gui/components/Button$OnTooltip	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyButtonOnTooltip	hand
 # 1.19.2 TooltipAccessor (a widget answering its tooltip lines; removed in 1.19.3): an interface of the layer with the same method
 # 1.19.2's VolumeSlider(minecraft, x, y, source, width), removed in 1.19.3: a slider over one sound category's volume
-net/minecraft/client/gui/components/VolumeSlider	org/kylepitcock/legacyconnector/v1_19_2/migrate/VolumeSlider1192	hand
+net/minecraft/client/gui/components/VolumeSlider	org/kylebeep/legacyconnector/v1_19_2/migrate/VolumeSlider1192	hand
 # 1.19.2's RegistryResourceAccess (a data-driven registry's JSON entries in a resource manager), removed in 1.19.3
-net/minecraft/resources/RegistryResourceAccess	org/kylepitcock/legacyconnector/v1_19_2/migrate/RegistryResourceAccess1192	hand
-net/minecraft/resources/RegistryResourceAccess$EntryThunk	org/kylepitcock/legacyconnector/v1_19_2/migrate/RegistryResourceAccess1192$EntryThunk	hand
-net/minecraft/resources/RegistryResourceAccess$ParsedEntry	org/kylepitcock/legacyconnector/v1_19_2/migrate/RegistryResourceAccess1192$ParsedEntry	hand
-net/minecraft/client/gui/components/TooltipAccessor	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyTooltipAccessor1192	hand
+net/minecraft/resources/RegistryResourceAccess	org/kylebeep/legacyconnector/v1_19_2/migrate/RegistryResourceAccess1192	hand
+net/minecraft/resources/RegistryResourceAccess$EntryThunk	org/kylebeep/legacyconnector/v1_19_2/migrate/RegistryResourceAccess1192$EntryThunk	hand
+net/minecraft/resources/RegistryResourceAccess$ParsedEntry	org/kylebeep/legacyconnector/v1_19_2/migrate/RegistryResourceAccess1192$ParsedEntry	hand
+net/minecraft/client/gui/components/TooltipAccessor	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyTooltipAccessor1192	hand
 # 1.19.4 replaced a list's SelectionDirection (UP, DOWN) by the screen-wide ScreenDirection (same first two constants; GuiCalls1192.moveSelection)
 net/minecraft/client/gui/components/AbstractSelectionList$SelectionDirection	net/minecraft/client/gui/navigation/ScreenDirection	hand
 # stage 4 (data): the 1.19.2 smithing recipe is the template-less smithing transform (constructor row in mc-calls.tsv, template = empty ingredient)
@@ -106,59 +106,59 @@ net/minecraft/world/item/crafting/UpgradeRecipe$Serializer	net/minecraft/world/i
 # 1.19.3 renamed WaterLilyBlockItem (same constructor)
 net/minecraft/world/item/WaterLilyBlockItem	net/minecraft/world/item/PlaceOnWaterBlockItem	hand
 # 1.19.3 dropped the pack constructor: a repository source makes its packs itself (Packs1192)
-net/minecraft/server/packs/repository/Pack$PackConstructor	org/kylepitcock/legacyconnector/v1_19_2/migrate/PackConstructor1192	hand
-net/minecraft/server/packs/repository/RepositorySource	org/kylepitcock/legacyconnector/v1_19_2/migrate/RepositorySource1192	hand
-net/minecraft/commands/arguments/blocks/BlockStateParser	org/kylepitcock/legacyconnector/v1_19_2/migrate/BlockStateParser1192	hand
+net/minecraft/server/packs/repository/Pack$PackConstructor	org/kylebeep/legacyconnector/v1_19_2/migrate/PackConstructor1192	hand
+net/minecraft/server/packs/repository/RepositorySource	org/kylebeep/legacyconnector/v1_19_2/migrate/RepositorySource1192	hand
+net/minecraft/commands/arguments/blocks/BlockStateParser	org/kylebeep/legacyconnector/v1_19_2/migrate/BlockStateParser1192	hand
 # 1.19.4 merged the item-on-block and placed-block triggers into ItemUsedOnLocationTrigger (trigger(ServerPlayer, BlockPos, ItemStack) on both)
 net/minecraft/advancements/critereon/ItemInteractWithBlockTrigger	net/minecraft/advancements/critereon/ItemUsedOnLocationTrigger	hand
 net/minecraft/advancements/critereon/ItemInteractWithBlockTrigger$TriggerInstance	net/minecraft/advancements/critereon/ItemUsedOnLocationTrigger$TriggerInstance	hand
 net/minecraft/advancements/critereon/PlacedBlockTrigger	net/minecraft/advancements/critereon/ItemUsedOnLocationTrigger	hand
 net/minecraft/advancements/critereon/PlacedBlockTrigger$TriggerInstance	net/minecraft/advancements/critereon/ItemUsedOnLocationTrigger$TriggerInstance	hand
 # 1.19.4 removed the Wearable marker interface (mod items implement it): an empty marker of the layer
-net/minecraft/world/item/Wearable	org/kylepitcock/legacyconnector/v1_19_2/migrate/Wearable1192	hand
+net/minecraft/world/item/Wearable	org/kylebeep/legacyconnector/v1_19_2/migrate/Wearable1192	hand
 # 1.19.2 AbstractPackResources(File) with getResource(String)/hasResource(String): mod packs (a data pack made in code) extend the stand-in, which answers 1.21.1's pack methods from those
-net/minecraft/server/packs/AbstractPackResources	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyAbstractPackResources1192	hand
-net/neoforged/neoforge/common/crafting/MultiItemValue	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyMultiItemValue1192	hand
+net/minecraft/server/packs/AbstractPackResources	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyAbstractPackResources1192	hand
+net/neoforged/neoforge/common/crafting/MultiItemValue	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyMultiItemValue1192	hand
 # 1.19.3: an option's tooltip is a TooltipSupplier; 1.19.2's TooltipSupplierFactory was a Function<Minecraft, TooltipSupplier> (v1_19_2/client/OptionTooltips1192)
 net/minecraft/client/OptionInstance$TooltipSupplierFactory	java/util/function/Function	hand
 # --- ATM8 common gaps: 1.19.2 GameEvent.Message (gone in 1.19.4), the argument of a 1.19.2 listener's handleGameEvent
-net/minecraft/world/level/gameevent/GameEvent$Message	org/kylepitcock/legacyconnector/v1_19_2/migrate/GameEventMessage1192	hand
+net/minecraft/world/level/gameevent/GameEvent$Message	org/kylebeep/legacyconnector/v1_19_2/migrate/GameEventMessage1192	hand
 # 1.19.2 VibrationListener (gone in 1.19.4, VibrationSystem took its place): a listener an entity of a 1.19.2 mod builds and ticks itself, on 1.21.1's
 # vibration system; its config interface (implemented by the entity) and the vibration on its way keep their 1.19.2 shapes
-net/minecraft/world/level/gameevent/vibrations/VibrationListener	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyVibrationListener1192	hand
-net/minecraft/world/level/gameevent/vibrations/VibrationListener$VibrationListenerConfig	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyVibrationListener1192$Config	hand
-net/minecraft/world/level/gameevent/vibrations/VibrationListener$ReceivingEvent	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyVibrationListener1192$ReceivingEvent	hand
+net/minecraft/world/level/gameevent/vibrations/VibrationListener	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyVibrationListener1192	hand
+net/minecraft/world/level/gameevent/vibrations/VibrationListener$VibrationListenerConfig	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyVibrationListener1192$Config	hand
+net/minecraft/world/level/gameevent/vibrations/VibrationListener$ReceivingEvent	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyVibrationListener1192$ReceivingEvent	hand
 # --- ATM8 gaps: the pack section serializer (gone in 1.19.3; PackMetadataSection.TYPE reads the section now)
-net/minecraft/server/packs/metadata/pack/PackMetadataSectionSerializer	org/kylepitcock/legacyconnector/v1_19_2/migrate/PackMetadataSectionSerializer1192	hand
+net/minecraft/server/packs/metadata/pack/PackMetadataSectionSerializer	org/kylebeep/legacyconnector/v1_19_2/migrate/PackMetadataSectionSerializer1192	hand
 net/minecraft/network/protocol/game/ClientboundPlayerPositionPacket$RelativeArgument	net/minecraft/world/entity/RelativeMovement	hand
 # --- link gaps (tooling lane, 2026-12-18): BlockMaterialPredicate (removed with materials in 1.20)
-net/minecraft/world/level/block/state/predicate/BlockMaterialPredicate	org/kylepitcock/legacyconnector/v1_19_2/migrate/BlockMaterialPredicate1192	hand
+net/minecraft/world/level/block/state/predicate/BlockMaterialPredicate	org/kylebeep/legacyconnector/v1_19_2/migrate/BlockMaterialPredicate1192	hand
 # mc1165-tooling: 1.20 renamed the per-layer light engine (LevelLightEngine.blockEngine/skyEngine, checkBlock; the layer AT opens the two fields)
 net/minecraft/world/level/lighting/LayerLightEngine	net/minecraft/world/level/lighting/LightEngine	gen
 # 1.19.3 dropped DripParticle.WaterFallProvider (a static createWaterFallParticle is left): a stand-in provider calls it
-net/minecraft/client/particle/DripParticle$WaterFallProvider	org/kylepitcock/legacyconnector/v1_19_2/migrate/WaterFallProvider1192	hand
+net/minecraft/client/particle/DripParticle$WaterFallProvider	org/kylebeep/legacyconnector/v1_19_2/migrate/WaterFallProvider1192	hand
 # 1.19.2 FolderPackResources(File) (1.19.3: PathPackResources with a location): the 1.16.5 stand-in, which is 1.19.2's API
-net/minecraft/server/packs/FolderPackResources	org/kylepitcock/legacyconnector/v1_16_5/migrate/FolderPackResources1165	hand
+net/minecraft/server/packs/FolderPackResources	org/kylebeep/legacyconnector/v1_16_5/migrate/FolderPackResources1165	hand
 # 1.19.2's PngInfo (1.20 made it a record in net/minecraft/util; mods read its width/height fields, the atlas loading had one per texture): the 1.16
 # stand-in, which has 1.19.2's constructor too
-com/mojang/blaze3d/platform/PngInfo	org/kylepitcock/legacyconnector/v1_16_5/migrate/PngInfo1165	hand
+com/mojang/blaze3d/platform/PngInfo	org/kylebeep/legacyconnector/v1_16_5/migrate/PngInfo1165	hand
 # 1.18.2-1.19.2's toast slot (1.21.1: a package-private slot range with private animation fields): mods replacing the toast component
 # subclass and draw instances of their own; the stand-in has both shapes (1.18.2: one of five slots, 1.19.2: a slot range)
-net/minecraft/client/gui/components/toasts/ToastComponent$ToastInstance	org/kylepitcock/legacyconnector/v1_19_2/migrate/ToastInstance1192	hand
+net/minecraft/client/gui/components/toasts/ToastComponent$ToastInstance	org/kylebeep/legacyconnector/v1_19_2/migrate/ToastInstance1192	hand
 # 1.19.3 made ResetProfession a factory (create()); a 1.16-1.19.2 subclass (its own start condition calling super) extends the 1.19.2 behavior
-net/minecraft/world/entity/ai/behavior/ResetProfession	org/kylepitcock/legacyconnector/v1_19_2/migrate/ResetProfession1192	hand
+net/minecraft/world/entity/ai/behavior/ResetProfession	org/kylebeep/legacyconnector/v1_19_2/migrate/ResetProfession1192	hand
 # 1.19.2 signed chat (ChatMessageContent, MessageSigner, chat previews: removed in 1.19.3; LastSeenMessages.Update: another record since): stand-ins on
 # 1.21.1 signing and server decoration (a mod sending a chat message through its own packet, Quark item sharing)
 # 1.19.2's ChatType.BoundNetwork(chatType id, name, targetName): a mod's own chat packet names its chat type with it (LegacyChatTypeBound1192)
-net/minecraft/network/chat/ChatType$BoundNetwork	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyChatTypeBound1192	hand
-net/minecraft/network/chat/ChatMessageContent	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyChatMessageContent1192	hand
-net/minecraft/network/chat/MessageSigner	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyMessageSigner1192	hand
-net/minecraft/network/chat/ChatPreviewCache	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyChatPreviewCache1192	hand
-net/minecraft/network/chat/LastSeenMessages$Update	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyLastSeenUpdate1192	hand
+net/minecraft/network/chat/ChatType$BoundNetwork	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyChatTypeBound1192	hand
+net/minecraft/network/chat/ChatMessageContent	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyChatMessageContent1192	hand
+net/minecraft/network/chat/MessageSigner	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyMessageSigner1192	hand
+net/minecraft/network/chat/ChatPreviewCache	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyChatPreviewCache1192	hand
+net/minecraft/network/chat/LastSeenMessages$Update	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyLastSeenUpdate1192	hand
 # classes 1.19.2 still had that 1.18.2's table already maps (a 1.18.2 jar meets them at stage B, a 1.19.2 jar only here); same API in both versions
 com/mojang/blaze3d/audio/OggAudioStream	net/minecraft/client/sounds/JOrbisAudioStream	hand
-net/minecraft/server/packs/ResourcePackFileNotFoundException	org/kylepitcock/legacyconnector/v1_16_5/migrate/ResourcePackFileNotFound1165	hand
-net/minecraft/client/AmbientOcclusionStatus	org/kylepitcock/legacyconnector/v1_16_5/client/AmbientOcclusionStatus1165	hand
-net/minecraft/client/gui/screens/achievement/StatsUpdateListener	org/kylepitcock/legacyconnector/v1_16_5/client/StatsUpdateListener1165	hand
+net/minecraft/server/packs/ResourcePackFileNotFoundException	org/kylebeep/legacyconnector/v1_16_5/migrate/ResourcePackFileNotFound1165	hand
+net/minecraft/client/AmbientOcclusionStatus	org/kylebeep/legacyconnector/v1_16_5/client/AmbientOcclusionStatus1165	hand
+net/minecraft/client/gui/screens/achievement/StatsUpdateListener	org/kylebeep/legacyconnector/v1_16_5/client/StatsUpdateListener1165	hand
 # 1.19.2's stitcher callback took the info and the atlas size (1.19.3: the entry and the place)
-net/minecraft/client/renderer/texture/Stitcher$SpriteLoader	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyStitcherLoader1192	hand
+net/minecraft/client/renderer/texture/Stitcher$SpriteLoader	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyStitcherLoader1192	hand

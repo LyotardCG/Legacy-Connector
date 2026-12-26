@@ -70,7 +70,7 @@ public class MinecraftServer implements legacyconnector.v1_12_2.net.minecraft.co
         if (m == null) return out;
         for (var level : m.getAllLevels()) {
             long[] times = m.getTickTime(level.dimension());
-            out.put(org.kylepitcock.legacyconnector.v1_12_2.bridge.EventBridge1122.dimensionId(level.dimension()), times == null ? new long[100] : times);
+            out.put(org.kylebeep.legacyconnector.v1_12_2.bridge.EventBridge1122.dimensionId(level.dimension()), times == null ? new long[100] : times);
         }
         return out;
     }
@@ -170,7 +170,7 @@ public class MinecraftServer implements legacyconnector.v1_12_2.net.minecraft.co
     @Override
     public legacyconnector.v1_12_2.net.minecraft.world.World getEntityWorld() {
         var server = modern();
-        return server == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(server.overworld());
+        return server == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(server.overworld());
     }
 
     @Override
@@ -283,7 +283,7 @@ public class MinecraftServer implements legacyconnector.v1_12_2.net.minecraft.co
         if (m == null || uuid == null) return null;
         for (var level : m.getAllLevels()) {
             var e = level.getEntity(uuid);
-            if (e != null) return org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e);
+            if (e != null) return org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e);
         }
         return null;
     }
@@ -304,9 +304,9 @@ public class MinecraftServer implements legacyconnector.v1_12_2.net.minecraft.co
     }
 
     public legacyconnector.v1_12_2.net.minecraft.world.WorldServer getWorld(int dimension) {
-        var level = org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.levelOf(mcc$modern(), dimension);
+        var level = org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.levelOf(mcc$modern(), dimension);
         if (level == null) level = mcc$modern() == null ? null : mcc$modern().overworld();
-        return (legacyconnector.v1_12_2.net.minecraft.world.WorldServer) org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
+        return (legacyconnector.v1_12_2.net.minecraft.world.WorldServer) org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
     }
 
     public int getCurrentPlayerCount() {
@@ -352,11 +352,11 @@ public class MinecraftServer implements legacyconnector.v1_12_2.net.minecraft.co
         java.util.List<legacyconnector.v1_12_2.net.minecraft.world.WorldServer> out = new java.util.ArrayList<>();
         // Forge's server-about-to-start event runs before levels are made, when worlds is empty.
         var overworld = server.overworld();
-        if (overworld != null && org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(overworld)
+        if (overworld != null && org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(overworld)
                 instanceof legacyconnector.v1_12_2.net.minecraft.world.WorldServer w) out.add(w);
         for (var level : server.getAllLevels()) {
             if (level == overworld) continue;
-            if (org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level) instanceof legacyconnector.v1_12_2.net.minecraft.world.WorldServer w) out.add(w);
+            if (org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level) instanceof legacyconnector.v1_12_2.net.minecraft.world.WorldServer w) out.add(w);
         }
         return out.toArray(new legacyconnector.v1_12_2.net.minecraft.world.WorldServer[0]);
     }

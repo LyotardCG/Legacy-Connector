@@ -285,7 +285,7 @@ public class Template {
 
     private static void dispatch(Object target, String name, String desc, Object arg) {
         try {
-            org.kylepitcock.legacyconnector.core.synth.Synth.dispatch(target, name, desc, new Object[] {arg});
+            org.kylebeep.legacyconnector.core.synth.Synth.dispatch(target, name, desc, new Object[] {arg});
         } catch (Throwable e) {
             // the tile entity keeps its orientation
         }
@@ -308,7 +308,7 @@ public class Template {
             IBlockState turned = name.equals("withRotation") ? block.withRotation(state, (Rotation) arg)
                     : name.equals("withMirror") ? block.withMirror(state, (Mirror) arg) : null;
             if (turned != null) return turned;
-            Object own = org.kylepitcock.legacyconnector.core.synth.Synth.dispatch(block, name, "(" + STATE + argDesc + ")" + STATE, new Object[] {state, arg});
+            Object own = org.kylebeep.legacyconnector.core.synth.Synth.dispatch(block, name, "(" + STATE + argDesc + ")" + STATE, new Object[] {state, arg});
             if (own instanceof IBlockState s) return s;
         } catch (Throwable e) {
             // unchanged
@@ -487,7 +487,7 @@ public class Template {
                 info.mcc$modern = modernStates.get(idx);
             }
             if (state == null && info.mcc$modern == null) continue;
-            if (state == null) info.blockState = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(info.mcc$modern);
+            if (state == null) info.blockState = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(info.mcc$modern);
             if (info.blockState == null && info.mcc$modern == null) continue;
             blocks.add(info);
         }

@@ -68,7 +68,7 @@ public class ChunkGeneratorHell implements IChunkGenerator {
         IBlockState state = ChunkGeneratorOverworld.state(ore);
         if (state == null) return null;
         return new legacyconnector.v1_12_2.net.minecraft.world.gen.feature.WorldGenMinable(state, size,
-                s -> s != null && org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(s).is(net.minecraft.world.level.block.Blocks.NETHERRACK));
+                s -> s != null && org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(s).is(net.minecraft.world.level.block.Blocks.NETHERRACK));
     }
 
     private static legacyconnector.v1_12_2.net.minecraft.world.gen.feature.WorldGenHellLava hellLava(boolean insideRock) {
@@ -81,7 +81,7 @@ public class ChunkGeneratorHell implements IChunkGenerator {
         return new WorldGenerator() {
             @Override
             public boolean generate(World w, Random r, BlockPos p) {
-                return org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(w, key, r, p);
+                return org.kylebeep.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(w, key, r, p);
             }
         };
     }
@@ -91,7 +91,7 @@ public class ChunkGeneratorHell implements IChunkGenerator {
         return new legacyconnector.v1_12_2.net.minecraft.world.gen.feature.WorldGenBush(null) {
             @Override
             public boolean generate(World w, Random r, BlockPos p) {
-                return org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(w, key, r, p);
+                return org.kylebeep.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(w, key, r, p);
             }
         };
     }
@@ -194,7 +194,7 @@ public class ChunkGeneratorHell implements IChunkGenerator {
                 for (int y = 127; y >= 0; --y) {
                     if (y < 127 - this.rand.nextInt(5) && y > this.rand.nextInt(5)) {
                         IBlockState here = primer.getBlockState(k, y, j);
-                        var m = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(here);
+                        var m = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(here);
                         if (!m.isAir()) {
                             if (m.is(net.minecraft.world.level.block.Blocks.NETHERRACK)) {
                                 if (run == -1) {
@@ -376,12 +376,12 @@ public class ChunkGeneratorHell implements IChunkGenerator {
 
     @Override
     public BlockPos getNearestStructurePos(World worldIn, String structureName, BlockPos position, boolean findUnexplored) {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Structures1122.nearest(worldIn, structureName, position, findUnexplored);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Structures1122.nearest(worldIn, structureName, position, findUnexplored);
     }
 
     @Override
     public boolean isInsideStructure(World worldIn, String structureName, BlockPos pos) {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Structures1122.inside(worldIn, structureName, pos);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Structures1122.inside(worldIn, structureName, pos);
     }
 
     @Override

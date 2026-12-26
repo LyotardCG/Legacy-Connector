@@ -16,7 +16,7 @@ import legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge;
 import legacyconnector.v1_12_2.net.minecraftforge.event.RegistryEvent;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.ModContainer;
 import legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistry;
-import org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122;
+import org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122;
 
 /** Optional actual-mod regression: supply a locally translated HammerLib jar, never bundled with tests. */
 class HammerCoreRegistryFixtureTest implements Opcodes {

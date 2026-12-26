@@ -22,7 +22,7 @@ public class InventoryCrafting implements IInventory {
         this.inventoryWidth = grid.getWidth();
         this.inventoryHeight = grid.getHeight();
         // a 1.21 crafting table's grid: while its recipe lookup runs, a crafting table container view of it (coremod place WORKBENCH_INIT), else none
-        this.eventHandler = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesServer.crafting();
+        this.eventHandler = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesServer.crafting();
     }
 
     public InventoryCrafting(Container eventHandler, int width, int height) {

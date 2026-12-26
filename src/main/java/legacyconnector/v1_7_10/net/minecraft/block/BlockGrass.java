@@ -6,7 +6,7 @@ package legacyconnector.v1_7_10.net.minecraft.block;
  * block; mods that call its tick or bone meal for their own block (or subclass it) get 1.7.10's (see below).
  */
 public class BlockGrass extends legacyconnector.v1_7_10.net.minecraft.block.Block implements legacyconnector.v1_7_10.net.minecraft.block.IGrowable {
-    public BlockGrass(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockGrass(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 
@@ -76,7 +76,7 @@ public class BlockGrass extends legacyconnector.v1_7_10.net.minecraft.block.Bloc
             return;
         }
         // a coremod place (CoremodSitesGen.GRASS_SPREAD): a hook runs the grass tick in 1.7.10's stead
-        if (world != null && !world.isRemote && org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesGen.spreadTick(world, x, y, z, random, this)) return;
+        if (world != null && !world.isRemote && org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesGen.spreadTick(world, x, y, z, random, this)) return;
         mcc$grassTick(world, x, y, z, random, legacyconnector.v1_7_10.net.minecraft.init.Blocks.dirt);
     }
 
@@ -103,7 +103,7 @@ public class BlockGrass extends legacyconnector.v1_7_10.net.minecraft.block.Bloc
     @Override
     public legacyconnector.v1_7_10.net.minecraft.util.IIcon getIcon(legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess world, int x, int y, int z, int side) {
         legacyconnector.v1_7_10.net.minecraft.util.IIcon icon = super.getIcon(world, x, y, z, side);
-        return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.GRASS_ICON.listed() ? org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.grassIcon(icon, this, world, x, y, z, side) : icon;
+        return org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.GRASS_ICON.listed() ? org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.grassIcon(icon, this, world, x, y, z, side) : icon;
     }
 
     /** The tinted overlay drawn over the dirt of grass sides ({@code grass_side_overlay}). */

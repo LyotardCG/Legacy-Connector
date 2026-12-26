@@ -14,7 +14,7 @@ public class ItemDoor extends Item {
         this.maxStackSize = 1;
     }
 
-    public ItemDoor(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemDoor(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.doorMaterial = Material.wood;
     }

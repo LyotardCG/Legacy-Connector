@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.cpw.mods.fml.common.network;
 import legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.EventBus;
 import legacyconnector.v1_7_10.cpw.mods.fml.common.network.internal.FMLProxyPacket;
 import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.FmlChannelBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.FmlChannelBridge;
 
 /**
  * FML 7.10 "event driven" channel: raw {@link FMLProxyPacket}s in and out; incoming packets are posted as

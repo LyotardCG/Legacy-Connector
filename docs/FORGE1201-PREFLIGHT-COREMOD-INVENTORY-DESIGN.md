@@ -46,7 +46,7 @@ The report limitation explicitly states that the JavaScript and nested coremod r
 Run the focused test classes in the isolated worktree, without `:loader:clean`:
 
 ```powershell
-.\gradlew.bat :loader:test --tests org.kylepitcock.legacyconnector.loader.tools.forge1201.Forge1201CoremodAnalyzerTest --tests org.kylepitcock.legacyconnector.loader.tools.forge1201.Forge1201PreflightAnalyzerTest --no-daemon --console=plain
+.\gradlew.bat :loader:test --tests org.kylebeep.legacyconnector.loader.tools.forge1201.Forge1201CoremodAnalyzerTest --tests org.kylebeep.legacyconnector.loader.tools.forge1201.Forge1201PreflightAnalyzerTest --no-daemon --console=plain
 ```
 
 The new test class covers exact-path discovery, deterministic declaration order, present/missing script resources, duplicate names, malformed and unsafe entries, invalid JSON/root shape, invalid UTF-8 and oversized resources. The unified preflight tests cover JSON/text integration and the NOT_PRESENT state.

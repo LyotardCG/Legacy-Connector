@@ -85,7 +85,7 @@ public class C03PacketPlayer extends Packet {
         } else {
             modern = new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.StatusOnly(field_149474_g);
         }
-        org.kylepitcock.legacyconnector.v1_7_10.client.ClientNetwork1710.send(modern);
+        org.kylebeep.legacyconnector.v1_7_10.client.ClientNetwork1710.send(modern);
     }
 
     /** Position only (y is the feet, the stance the eyes). */

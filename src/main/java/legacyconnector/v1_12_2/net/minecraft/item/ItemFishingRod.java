@@ -17,8 +17,8 @@ public class ItemFishingRod extends Item {
         setCreativeTab(legacyconnector.v1_12_2.net.minecraft.creativetab.CreativeTabs.TOOLS);
         addPropertyOverride(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("cast"), (stack, world, entity) -> {
             if (entity == null || !(entity.mcc$entity instanceof net.minecraft.world.entity.player.Player p) || p.fishing == null) return 0.0F;
-            boolean main = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(p.getMainHandItem()).getItem() == stack.getItem();
-            boolean off = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(p.getOffhandItem()).getItem() == stack.getItem();
+            boolean main = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(p.getMainHandItem()).getItem() == stack.getItem();
+            boolean off = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(p.getOffhandItem()).getItem() == stack.getItem();
             if (p.getMainHandItem().getItem() instanceof net.minecraft.world.item.FishingRodItem) off = false;
             return main || off ? 1.0F : 0.0F;
         });

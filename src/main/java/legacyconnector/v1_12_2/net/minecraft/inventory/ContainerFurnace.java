@@ -59,7 +59,7 @@ public class ContainerFurnace extends Container {
 
     @Override
     public ItemStack transferStackInSlot(EntityPlayer playerIn, int index) {
-        var site = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesMore1122.FURNACE_SHIFT_CLICK; // coremod hook site (no-op unless listed)
+        var site = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesMore1122.FURNACE_SHIFT_CLICK; // coremod hook site (no-op unless listed)
         if (site.listed() && site.active() && site.replace(null, this, playerIn, index) instanceof ItemStack answer) return answer;
         ItemStack itemstack = ItemStack.EMPTY;
         Slot slot = inventorySlots.get(index);
@@ -72,7 +72,7 @@ public class ContainerFurnace extends Container {
             } else if (index != 1 && index != 0) {
                 if (!legacyconnector.v1_12_2.net.minecraft.item.crafting.FurnaceRecipes.instance().getSmeltingResult(itemstack1).isEmpty()) {
                     if (!mergeItemStack(itemstack1, 0, 1, false)) return ItemStack.EMPTY;
-                } else if (org.kylepitcock.legacyconnector.v1_12_2.bridge.SynthItems1122.burnTime(itemstack1) > 0) {
+                } else if (org.kylebeep.legacyconnector.v1_12_2.bridge.SynthItems1122.burnTime(itemstack1) > 0) {
                     if (!mergeItemStack(itemstack1, 1, 2, false)) return ItemStack.EMPTY;
                 } else if (index >= 3 && index < 30) {
                     if (!mergeItemStack(itemstack1, 30, 39, false)) return ItemStack.EMPTY;

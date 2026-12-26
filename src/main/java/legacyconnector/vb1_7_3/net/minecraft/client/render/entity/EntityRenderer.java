@@ -2,7 +2,7 @@ package legacyconnector.vb1_7_3.net.minecraft.client.render.entity;
 
 import legacyconnector.vb1_7_3.net.minecraft.entity.Entity;
 import legacyconnector.vb1_7_3.net.minecraft.client.render.entity.model.EntityModel;
-import org.kylepitcock.legacyconnector.vb1_7_3.RendererContextB173;
+import org.kylebeep.legacyconnector.vb1_7_3.RendererContextB173;
 
 /** Beta renderer entry point. Drawing state belongs to the surrounding common renderer context. */
 public abstract class EntityRenderer {

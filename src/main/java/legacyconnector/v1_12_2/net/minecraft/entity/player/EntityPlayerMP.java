@@ -99,7 +99,7 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_1
 
     /** 1.12's meaning: movement checks and fall damage leave a player alone while it is set (a mod's own teleports set it). */
     public static void mcc$set$invulnerableDimensionChange(EntityPlayerMP p, boolean v) {
-        if (p.mcc$serverPlayer() instanceof org.kylepitcock.legacyconnector.mixin.ServerPlayerDimensionChangeAccess a) a.legacyconnector$setChangingDimension(v);
+        if (p.mcc$serverPlayer() instanceof org.kylebeep.legacyconnector.mixin.ServerPlayerDimensionChangeAccess a) a.legacyconnector$setChangingDimension(v);
     }
 
     public static int mcc$get$ping(EntityPlayerMP p) {
@@ -122,7 +122,7 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_1
 
     @Override
     public boolean isSpectator() {
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$serverPlayer(), org.kylepitcock.legacyconnector.core.swap.SwapSlot.SPECTATOR)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$serverPlayer(), org.kylebeep.legacyconnector.core.swap.SwapSlot.SPECTATOR)) {
             return mcc$serverPlayer().isSpectator();
         }
     }
@@ -179,18 +179,18 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_1
     @Override
     public void sendAllContents(legacyconnector.v1_12_2.net.minecraft.inventory.Container container,
             legacyconnector.v1_12_2.net.minecraft.util.NonNullList<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> items) {
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.GuiBridge1122.sendAllContents(mcc$serverPlayer(), container);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.GuiBridge1122.sendAllContents(mcc$serverPlayer(), container);
     }
 
     @Override
     public void sendSlotContents(legacyconnector.v1_12_2.net.minecraft.inventory.Container container, int slot,
             legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.GuiBridge1122.sendSlotContents(mcc$serverPlayer(), container, slot, stack);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.GuiBridge1122.sendSlotContents(mcc$serverPlayer(), container, slot, stack);
     }
 
     @Override
     public void sendWindowProperty(legacyconnector.v1_12_2.net.minecraft.inventory.Container container, int id, int value) {
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.GuiBridge1122.sendWindowProperty(mcc$serverPlayer(), container, id, value);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.GuiBridge1122.sendWindowProperty(mcc$serverPlayer(), container, id, value);
     }
 
     @Override
@@ -243,19 +243,19 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_1
     }
 
     public legacyconnector.v1_12_2.net.minecraft.world.WorldServer getServerWorld() {
-        return (legacyconnector.v1_12_2.net.minecraft.world.WorldServer) org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(mcc$serverPlayer().serverLevel());
+        return (legacyconnector.v1_12_2.net.minecraft.world.WorldServer) org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(mcc$serverPlayer().serverLevel());
     }
 
     /** Resends the whole container (slots, carried stack and properties) to the client. */
     public void sendContainerToPlayer(legacyconnector.v1_12_2.net.minecraft.inventory.Container container) {
-        var menu = org.kylepitcock.legacyconnector.v1_12_2.entity.MenuView1122.modern(container);
+        var menu = org.kylebeep.legacyconnector.v1_12_2.entity.MenuView1122.modern(container);
         if (menu != null) menu.sendAllDataToRemote();
         else if (container != null) mcc$serverPlayer().containerMenu.sendAllDataToRemote();
     }
 
     public legacyconnector.v1_12_2.net.minecraft.entity.Entity getSpectatingEntity() {
         var camera = mcc$serverPlayer().getCamera();
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(camera);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(camera);
     }
 
     public void setSpectatingEntity(legacyconnector.v1_12_2.net.minecraft.entity.Entity entity) {
@@ -355,7 +355,7 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_1
     public void copyFrom(EntityPlayerMP old, boolean keepEverything) {
         var sp = mcc$serverPlayer();
         if (sp != null && old != null && old.mcc$serverPlayer() != null && sp != old.mcc$serverPlayer()) {
-            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(sp, org.kylepitcock.legacyconnector.core.swap.SwapSlot.CLONE)) {
+            try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(sp, org.kylebeep.legacyconnector.core.swap.SwapSlot.CLONE)) {
                 sp.restoreFrom(old.mcc$serverPlayer(), keepEverything);
             }
         }

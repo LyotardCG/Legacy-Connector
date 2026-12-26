@@ -8,10 +8,10 @@
   "post_test_upstream_update": "Fast-forward to 0bd6b4fe changed only tools/dev/agent-tasks/README.md; tested Java sources are unchanged.",
   "source_sha256": {
     "src/main/java/legacyconnector/vb1_7_3/net/minecraft/entity/passive/SquidEntity.java": "4808d720f06483f337a42e598498d12c1eba913c27d66e9bd9c3a7c997ac6d97",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/EntityViewsB173.java": "c75d443a735dd696b20c7f7a99876a462f46fa1557e524990a9a638d1235d5e3",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/MoCreaturesAquaticSelfTestB173.java": "3cc7b716734fe7f90e6879e458fe5b06ceca132360d6542382a65110f298db79",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/MobSelfTestB173.java": "159159dca5cf8753ad5e88a3c2dda52855f6aa97bd14d9498881b8110ce364a5",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/MoreCreepsSquidViewSelfTestB173.java": "aaa1b433cb3588278484a47a09105a97384aa85051770908cdea8b579282af85"
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/EntityViewsB173.java": "c75d443a735dd696b20c7f7a99876a462f46fa1557e524990a9a638d1235d5e3",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/MoCreaturesAquaticSelfTestB173.java": "3cc7b716734fe7f90e6879e458fe5b06ceca132360d6542382a65110f298db79",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/MobSelfTestB173.java": "159159dca5cf8753ad5e88a3c2dda52855f6aa97bd14d9498881b8110ce364a5",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/MoreCreepsSquidViewSelfTestB173.java": "aaa1b433cb3588278484a47a09105a97384aa85051770908cdea8b579282af85"
   },
   "tests": {
     "runtime": {

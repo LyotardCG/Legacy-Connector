@@ -8,7 +8,7 @@ public class HttpUtil {
 
     /** A free local port for LAN games (a socket bound to port 0 gets one), 25564 when that fails. */
     public static int getSuitableLanPort() {
-        try (var socket = new java.net.ServerSocket(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.lanPort(0))) { // coremod hook site (no-op unless listed)
+        try (var socket = new java.net.ServerSocket(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.lanPort(0))) { // coremod hook site (no-op unless listed)
             return socket.getLocalPort();
         } catch (java.io.IOException e) {
             return 25564;

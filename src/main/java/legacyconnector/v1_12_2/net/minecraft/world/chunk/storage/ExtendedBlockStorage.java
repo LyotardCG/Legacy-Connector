@@ -45,7 +45,7 @@ public class ExtendedBlockStorage {
     }
 
     private static IBlockState air() {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
     }
 
     public IBlockState get(int x, int y, int z) {

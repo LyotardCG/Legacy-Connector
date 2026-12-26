@@ -13,12 +13,12 @@ import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.item.crafting.FurnaceRecipes;
 import legacyconnector.v1_7_10.net.minecraft.item.crafting.IRecipe;
 import legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.FuelBridge;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.RecipeBridge;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.TileEntityBridge;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.WorldGenBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.FuelBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.RecipeBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.TileEntityBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.WorldGenBridge;
 
 public class GameRegistry {
     public enum Type {
@@ -43,7 +43,7 @@ public class GameRegistry {
             if (worldGenerators.add(generator)) sortedGeneratorList.add(generator);
         }
         WorldGenBridge.register(generator, modGenerationWeight);
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.generatorRegistered();
+        org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.generatorRegistered();
     }
 
     /**
@@ -164,13 +164,13 @@ public class GameRegistry {
 
     public static Block findBlock(String modId, String name) {
         Block found = BlockBridge.byName(modId + ":" + name);
-        if (found == null) org.kylepitcock.legacyconnector.core.degraded.Ledgers.missName("block", modId + ":" + name);
+        if (found == null) org.kylebeep.legacyconnector.core.degraded.Ledgers.missName("block", modId + ":" + name);
         return found;
     }
 
     public static Item findItem(String modId, String name) {
         Item found = ItemBridge.byName(modId + ":" + name);
-        if (found == null) org.kylepitcock.legacyconnector.core.degraded.Ledgers.missName("item", modId + ":" + name);
+        if (found == null) org.kylebeep.legacyconnector.core.degraded.Ledgers.missName("item", modId + ":" + name);
         return found;
     }
 

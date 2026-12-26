@@ -3,7 +3,7 @@
 Forge 1.18.2 mods (Forge 38 to 40) run through the Forge 1.20.1 pipeline: a 1.18.2 jar is translated in place with the 1.18.2 to 1.19.2 tables
 (**forward stage B**), then with the 1.19.2 to 1.20.1 tables (stage C, [Legacy-1.19.2](Legacy-1.19.2.md)), then exactly like a 1.20.1 jar (stage D,
 1.20.1 to NeoForge 1.21.1). There is no shim of its own: what Forge 40 had and Forge 41 to 43 removed is a set of layer classes and helpers in
-`org.kylepitcock.legacyconnector.v1_18_2`. The plan and the measurements behind it are in [Legacy-1.18.2-Estimate](Legacy-1.18.2-Estimate.md).
+`org.kylebeep.legacyconnector.v1_18_2`. The plan and the measurements behind it are in [Legacy-1.18.2-Estimate](Legacy-1.18.2-Estimate.md).
 
 Status: plumbing, stage B tables and the adapters are built and unit tested. A dedicated server with the whole ATM 7 pack (its original 1.18.2
 jars) gets through mod loading and into data pack loading, but does not start yet (2026-12-15). **Nothing has been played in a game client.**

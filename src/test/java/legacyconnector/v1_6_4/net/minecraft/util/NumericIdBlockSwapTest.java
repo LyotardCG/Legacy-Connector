@@ -15,10 +15,10 @@ import legacyconnector.v1_7_10.net.minecraft.item.ItemBlock;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_6_4.bridge.BlockSwaps164;
-import org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter;
-import org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockCore;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge;
+import org.kylebeep.legacyconnector.v1_6_4.bridge.BlockSwaps164;
+import org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter;
+import org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockCore;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge;
 
 /**
  * Block replacements of the numeric-id versions (1.2.5 to 1.6.4) reach the registry swap: a block constructed on an id its mod cleared
@@ -123,15 +123,15 @@ class NumericIdBlockSwapTest {
 
     @Test
     void aVanillaBlockReplacedOnItsIdLendsTheReplacementItsIdentity() {
-        Block sponge = org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.vanilla("sponge", Block.class);
+        Block sponge = org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.vanilla("sponge", Block.class);
         Replacement replacement = new Replacement();
         BlockSwaps164.replaced(sponge, replacement); // what the id claim reports for blocksList[19] = null; new Replacement(19)
         try {
             assertTrue(BlockSwaps164.adoptOnRegister(replacement)); // the mod's registration registers no block of its own
             assertSame(sponge.mcc$vanilla, replacement.mcc$vanilla);
-            assertSame(replacement, org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.byName("minecraft:sponge"));
+            assertSame(replacement, org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.byName("minecraft:sponge"));
         } finally {
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.adoptVanilla(sponge, replacement); // other tests see vanilla sponge again
+            org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.adoptVanilla(sponge, replacement); // other tests see vanilla sponge again
         }
     }
 }

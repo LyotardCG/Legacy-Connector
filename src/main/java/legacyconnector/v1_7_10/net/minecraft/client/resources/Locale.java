@@ -27,7 +27,7 @@ public class Locale {
         field_135032_a.clear();
         for (Object o : languages) {
             String language = String.valueOf(o);
-            if (manager instanceof org.kylepitcock.legacyconnector.v1_7_10.client.LegacySprites.ModResources) mcc$loadModern(language);
+            if (manager instanceof org.kylebeep.legacyconnector.v1_7_10.client.LegacySprites.ModResources) mcc$loadModern(language);
             String path = String.format("lang/%s.lang", language);
             Iterable<?> domains = manager.getResourceDomains();
             if (domains == null || !domains.iterator().hasNext()) domains = mcc$modernNamespaces();

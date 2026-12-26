@@ -4,7 +4,7 @@ import legacyconnector.v1_7_10.minetweaker.api.oredict.IOreDict;
 import legacyconnector.v1_7_10.minetweaker.api.oredict.IOreDictEntry;
 import legacyconnector.v1_7_10.minetweaker.api.server.IServer;
 import legacyconnector.v1_7_10.net.minecraftforge.oredict.OreDictionary;
-import org.kylepitcock.legacyconnector.compat.minetweaker.MineTweakerHost1710;
+import org.kylebeep.legacyconnector.compat.minetweaker.MineTweakerHost1710;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,7 +37,7 @@ public class MineTweakerAPI {
 
     /** Recorded for translated scripts run by KubeJS ({@code compat/kubejs/ZenAddons}); native CraftTweaker does not run it. */
     public static void registerClass(Class<?> zenClass) {
-        org.kylepitcock.legacyconnector.compat.kubejs.ZenAddons.register("1.7.10", zenClass);
+        org.kylebeep.legacyconnector.compat.kubejs.ZenAddons.register("1.7.10", zenClass);
         ignored("ZenScript class", zenClass.getName());
     }
     public static void registerClassRegistry(Class<?> registry) { ignored("ZenScript class registry", registry.getName()); }

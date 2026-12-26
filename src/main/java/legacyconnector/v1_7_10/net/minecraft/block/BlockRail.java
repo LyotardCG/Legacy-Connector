@@ -4,7 +4,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** The plain rail: can curve; a redstone change next to a T-junction flips its curve. */
 public class BlockRail extends BlockRailBase {
-    public BlockRail(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockRail(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

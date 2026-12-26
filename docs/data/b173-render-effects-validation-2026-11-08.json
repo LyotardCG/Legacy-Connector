@@ -7,12 +7,12 @@
   "version": "0.4.13",
   "source_sha256": {
     "src/main/java/legacyconnector/vb1_7_3/net/minecraft/client/render/entity/LivingEntityRenderer.java": "ccc9d88ebfe571ffe6d7ab521b31ae452adbbedbe404e31f2c4a3048d0937396",
-    "src/main/java/org/kylepitcock/legacyconnector/v1_7_10/client/RenderContext.java": "14646cf7d682799ddd99325b5d957b92d4ab81b5f46405d9b6cc9f7bd58b95d8",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/MobSelfTestB173.java": "274536ee0f144f042e16bc1bc2b1fc2d0b38c445b82d72c81237cb342ef661ed",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/RenderEffectsSelfTestB173.java": "6793188861086fd97d4295187ed8fba7b4b184ca491c22780c0f7e832591f3ae",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/client/AnimalRendererB173.java": "70861f9258913244cf82ceee55f6a0f68ee0b7084b2a11b59dbef75c7c5c8936",
-    "src/test/java/org/kylepitcock/legacyconnector/vb1_7_3/LivingOverlayB173Test.java": "58eb869189bdb3ca2e3b303e70dca2992d3c673cdd3dbb845eddbed2536e9a30",
-    "src/test/java/org/kylepitcock/legacyconnector/vb1_7_3/client/WorldOverlayStateB173Test.java": "13a9fc3cbcb8ff9dc03e34333c4c21e7fe8e997abaef9888da4f0db873c46263"
+    "src/main/java/org/kylebeep/legacyconnector/v1_7_10/client/RenderContext.java": "14646cf7d682799ddd99325b5d957b92d4ab81b5f46405d9b6cc9f7bd58b95d8",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/MobSelfTestB173.java": "274536ee0f144f042e16bc1bc2b1fc2d0b38c445b82d72c81237cb342ef661ed",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/RenderEffectsSelfTestB173.java": "6793188861086fd97d4295187ed8fba7b4b184ca491c22780c0f7e832591f3ae",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/client/AnimalRendererB173.java": "70861f9258913244cf82ceee55f6a0f68ee0b7084b2a11b59dbef75c7c5c8936",
+    "src/test/java/org/kylebeep/legacyconnector/vb1_7_3/LivingOverlayB173Test.java": "58eb869189bdb3ca2e3b303e70dca2992d3c673cdd3dbb845eddbed2536e9a30",
+    "src/test/java/org/kylebeep/legacyconnector/vb1_7_3/client/WorldOverlayStateB173Test.java": "13a9fc3cbcb8ff9dc03e34333c4c21e7fe8e997abaef9888da4f0db873c46263"
   },
   "tests": {
     "runtime": {

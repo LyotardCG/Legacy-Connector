@@ -7,7 +7,7 @@ public class ItemSpade extends ItemTool {
     /** 1.4.7-1.6.4: the same blocks as an array (CoFHCore's advanced tools iterate it in a static initializer). */
     public static final legacyconnector.v1_7_10.net.minecraft.block.Block[] blocksEffectiveAgainst = field_150916_c.toArray(new legacyconnector.v1_7_10.net.minecraft.block.Block[0]);
 
-    public ItemSpade(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemSpade(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info, 1.0F);
     }
 

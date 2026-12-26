@@ -4,7 +4,7 @@ import com.mojang.authlib.GameProfile;
 import java.util.UUID;
 import legacyconnector.v1_7_10.net.minecraft.world.WorldServer;
 import net.minecraft.server.level.ServerLevel;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge;
 
 /** Forge's cache of fake players, backed by NeoForge's. */
 public class FakePlayerFactory {
@@ -12,7 +12,7 @@ public class FakePlayerFactory {
 
     public static FakePlayer get(WorldServer world, GameProfile username) {
         ServerLevel level = (ServerLevel) world.mcc$fullLevel();
-        return (FakePlayer) EntityBridge.wrap(org.kylepitcock.legacyconnector.core.LegacyFakePlayers.get(level, username));
+        return (FakePlayer) EntityBridge.wrap(org.kylebeep.legacyconnector.core.LegacyFakePlayers.get(level, username));
     }
 
     public static FakePlayer getMinecraft(WorldServer world) {

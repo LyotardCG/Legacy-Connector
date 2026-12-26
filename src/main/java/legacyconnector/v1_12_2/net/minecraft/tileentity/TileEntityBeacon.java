@@ -7,7 +7,7 @@ import legacyconnector.v1_12_2.net.minecraft.potion.Potion;
  * 1.12.2's beacon: the effects it can give per pyramid level and the pyramid level it has. A beacon of the game is seen through a view
  * reading the modern beacon's level.
  */
-public class TileEntityBeacon extends TileEntity implements org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable,
+public class TileEntityBeacon extends TileEntity implements org.kylebeep.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable,
         legacyconnector.v1_12_2.net.minecraft.inventory.IInventory {
     public static final Potion[][] EFFECTS_LIST = new Potion[][] {{MobEffects.SPEED, MobEffects.HASTE}, {MobEffects.RESISTANCE, MobEffects.JUMP_BOOST},
             {MobEffects.STRENGTH}, {MobEffects.REGENERATION}};

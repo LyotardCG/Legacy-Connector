@@ -62,7 +62,7 @@ mods: 1.18.2 Prism-1.18.2-1.0.1
 mods: . kotlinforforge
 world: minecraft:normal
 wait 100
-expect ^legacy [4-9][0-9]$ :: 'legacy ' + Java.type('org.kylepitcock.legacyconnector.v1_20_1.Forge1201Runtime').modIds().size()
+expect ^legacy [4-9][0-9]$ :: 'legacy ' + Java.type('org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime').modIds().size()
 expect ^create mekanism tconstruct twilightforest productivebees sophisticatedbackpacks$ :: ['create','mekanism','tconstruct','twilightforest','productivebees','sophisticatedbackpacks'].filter(function(m){ return Java.type('net.neoforged.fml.ModList').get().isLoaded(m); }).join(' ')
 cmd /gamemode creative @s
 cmd /tp @s 0.5 200 0.5
@@ -150,7 +150,7 @@ wait 20
 shot atm7-tinkers-pickaxe
 # Blue Skies' Everdawn generates with its own noise settings (its surface rules implement 1.18.2's codec(): KeyDispatch1182), not the overworld's;
 # a dimension made in code is written as LC's seeded wrapper, so the check reads the generator it built for this world's seed
-expect ^everdawn blue_skies:everdawn$ :: (function(){ var K=Java.type('net.minecraft.resources.ResourceKey'); var R=Java.type('net.minecraft.core.registries.Registries'); var lvl=server.getLevel(K.create(R.DIMENSION, Java.type('net.minecraft.resources.ResourceLocation').parse('blue_skies:everdawn'))); if (lvl == null) return 'no everdawn level'; var gen=lvl.getChunkSource().getGenerator(); if (gen instanceof Java.type('org.kylepitcock.legacyconnector.core.worldgen.SeededChunkGenerator')) gen=gen.forSeed(lvl.getSeed()); if (!(gen instanceof Java.type('net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator'))) return 'everdawn generator ' + gen.getClass().getName(); var key=gen.generatorSettings().unwrapKey(); return 'everdawn ' + (key.isPresent() ? String(key.get().location()) : 'inline settings'); })()
+expect ^everdawn blue_skies:everdawn$ :: (function(){ var K=Java.type('net.minecraft.resources.ResourceKey'); var R=Java.type('net.minecraft.core.registries.Registries'); var lvl=server.getLevel(K.create(R.DIMENSION, Java.type('net.minecraft.resources.ResourceLocation').parse('blue_skies:everdawn'))); if (lvl == null) return 'no everdawn level'; var gen=lvl.getChunkSource().getGenerator(); if (gen instanceof Java.type('org.kylebeep.legacyconnector.core.worldgen.SeededChunkGenerator')) gen=gen.forSeed(lvl.getSeed()); if (!(gen instanceof Java.type('net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator'))) return 'everdawn generator ' + gen.getClass().getName(); var key=gen.generatorSettings().unwrapKey(); return 'everdawn ' + (key.isPresent() ? String(key.get().location()) : 'inline settings'); })()
 # the rotation goes with the teleport: a change of dimension makes a new client player, which takes the server's rotation
 cmd /execute in blue_skies:everdawn run tp @s 0.5 220 0.5 0 50
 wait 400

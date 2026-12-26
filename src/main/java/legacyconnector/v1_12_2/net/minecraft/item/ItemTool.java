@@ -76,14 +76,14 @@ public class ItemTool extends Item {
         Block block = state.getBlock();
         if (block.getHarvestTool(state) != null) return block.isToolEffective(toolClass, state);
         TagKey<net.minecraft.world.level.block.Block> tag = mcc$mineable(toolClass);
-        return tag != null && org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state).is(tag);
+        return tag != null && org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state).is(tag);
     }
 
     /** The harvest level the block needs: its Forge harvest level when it names a harvest tool, else the modern tier tags. */
     public static int mcc$requiredLevel(IBlockState state) {
         Block block = state.getBlock();
         if (block.getHarvestTool(state) != null) return Math.max(0, block.getHarvestLevel(state));
-        return mcc$requiredLevel(org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state));
+        return mcc$requiredLevel(org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state));
     }
 
     /** Forge 1.12's rule (ForgeHooks.canHarvestBlock): a tool class that mines the block, at a harvest level at least the block's. */

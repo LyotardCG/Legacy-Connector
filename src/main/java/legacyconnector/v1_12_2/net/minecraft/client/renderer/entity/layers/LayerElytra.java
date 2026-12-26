@@ -7,7 +7,7 @@ import legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase;
 import legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 
 /** 1.12.2 elytra layer: the elytra worn in the chest slot, behind the body. */
 public class LayerElytra implements LayerRenderer<EntityLivingBase> {
@@ -21,10 +21,10 @@ public class LayerElytra implements LayerRenderer<EntityLivingBase> {
 
     @Override
     public void doRenderLayer(EntityLivingBase entitylivingbaseIn, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch, float scale) {
-        var hiddenSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ELYTRA_HIDDEN; // coremod hook site (no-op unless listed)
+        var hiddenSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ELYTRA_HIDDEN; // coremod hook site (no-op unless listed)
         if (hiddenSite.listed() && hiddenSite.active() && hiddenSite.cancels(entitylivingbaseIn)) return;
         ItemStack stack = entitylivingbaseIn.getItemStackFromSlot(EntityEquipmentSlot.CHEST);
-        var stackSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ELYTRA_STACK; // coremod hook site (no-op unless listed)
+        var stackSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ELYTRA_STACK; // coremod hook site (no-op unless listed)
         if (stackSite.listed() && stackSite.active() && stackSite.modify(0, stack, entitylivingbaseIn) instanceof ItemStack answered) stack = answered;
         if (stack.isEmpty() || !Stacks1122.toModern(stack).is(net.minecraft.world.item.Items.ELYTRA)) return;
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);

@@ -2,4 +2,4 @@
 # 1.18.2 BaseComponent (the stand-in LegacyBaseComponent1182, a MutableComponent): every mutable text component was one in 1.18.2, the game's are no stand-in
 # on 1.21.1. A mod's (BaseComponent) item.getName(stack) failed with a ClassCastException (Refined Storage's cover tooltip): as a value type it is
 # MutableComponent, instanceof too; mod components still extend the stand-in.
-org/kylepitcock/legacyconnector/v1_18_2/migrate/LegacyBaseComponent1182	net/minecraft/network/chat/MutableComponent		superclass
+org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyBaseComponent1182	net/minecraft/network/chat/MutableComponent		superclass

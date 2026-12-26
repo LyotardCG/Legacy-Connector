@@ -6,7 +6,7 @@ import legacyconnector.v1_12_2.net.minecraft.block.Block;
 import legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess;
-import org.kylepitcock.legacyconnector.v1_12_2.client.Colors1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.Colors1122;
 
 /**
  * Block tints. A handler registered for a mod block tints its modern block (see {@link Colors1122}); asking for a colour answers the

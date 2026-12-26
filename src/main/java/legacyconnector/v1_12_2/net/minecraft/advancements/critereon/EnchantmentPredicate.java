@@ -28,7 +28,7 @@ public class EnchantmentPredicate {
     /** 1.12's JSON of this condition, JSON null for any enchantment. */
     public JsonElement mcc$json() {
         if (this == ANY) return com.google.gson.JsonNull.INSTANCE;
-        return org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("enchantment", enchantment, "levels", levels);
+        return org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("enchantment", enchantment, "levels", levels);
     }
 
     public boolean test(Map<Enchantment, Integer> enchantmentsIn) {

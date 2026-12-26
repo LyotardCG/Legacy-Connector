@@ -138,7 +138,7 @@ public class ResourcePackRepository {
 
         public String getTexturePackDescription() {
             if (pack == null) return "";
-            return org.kylepitcock.legacyconnector.v1_12_2.client.ClientGui1122.legacyText(pack.getDescription());
+            return org.kylebeep.legacyconnector.v1_12_2.client.ClientGui1122.legacyText(pack.getDescription());
         }
 
         /** 1.12's pack format of the pack: 3 when it fits the game, otherwise older or newer. */
@@ -252,7 +252,7 @@ public class ResourcePackRepository {
                 int slash = n.indexOf('/', "assets/".length());
                 if (slash < 0) return null;
                 return resources().getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES,
-                        org.kylepitcock.legacyconnector.v1_7_10.client.TextureLocations.modern(n.substring("assets/".length(), slash), n.substring(slash + 1)));
+                        org.kylebeep.legacyconnector.v1_7_10.client.TextureLocations.modern(n.substring("assets/".length(), slash), n.substring(slash + 1)));
             }
             return resources().getRootResource(n.split("/"));
         }
@@ -273,7 +273,7 @@ public class ResourcePackRepository {
 
         private net.minecraft.server.packs.resources.IoSupplier<InputStream> supplier(ResourceLocation location) {
             return resources().getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES,
-                    org.kylepitcock.legacyconnector.v1_7_10.client.TextureLocations.modern(location.getNamespace(), location.getPath()));
+                    org.kylebeep.legacyconnector.v1_7_10.client.TextureLocations.modern(location.getNamespace(), location.getPath()));
         }
 
         InputStream open(ResourceLocation location) throws IOException {

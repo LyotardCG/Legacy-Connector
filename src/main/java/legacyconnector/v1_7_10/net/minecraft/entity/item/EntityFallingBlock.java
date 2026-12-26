@@ -12,8 +12,8 @@ import legacyconnector.v1_7_10.net.minecraft.util.DamageSource;
 import legacyconnector.v1_7_10.net.minecraft.util.MathHelper;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 import net.minecraft.world.entity.item.FallingBlockEntity;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge;
-import org.kylepitcock.legacyconnector.v1_7_10.entity.ModernAccess;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge;
+import org.kylebeep.legacyconnector.v1_7_10.entity.ModernAccess;
 
 /**
  * A block that fell off its position (sand, gravel, anvils); mods drop their own blocks with it. Constructing this exact class

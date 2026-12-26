@@ -67,7 +67,7 @@ public class RayTraceResult {
         if (hit == null) return null;
         Vec3d v = Vec3d.mcc$of(hit.getLocation());
         if (hit instanceof net.minecraft.world.phys.EntityHitResult e) {
-            return new RayTraceResult(org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e.getEntity()), v);
+            return new RayTraceResult(org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e.getEntity()), v);
         }
         if (hit instanceof net.minecraft.world.phys.BlockHitResult b) {
             BlockPos p = new BlockPos(b.getBlockPos().getX(), b.getBlockPos().getY(), b.getBlockPos().getZ());

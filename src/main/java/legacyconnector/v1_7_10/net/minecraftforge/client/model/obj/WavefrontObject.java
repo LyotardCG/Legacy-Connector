@@ -12,7 +12,7 @@ import legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_7_10.net.minecraftforge.client.model.IModelCustom;
 import legacyconnector.v1_7_10.net.minecraftforge.client.model.ModelFormatException;
-import org.kylepitcock.legacyconnector.v1_7_10.client.LegacySprites;
+import org.kylebeep.legacyconnector.v1_7_10.client.LegacySprites;
 
 /**
  * Forge's Wavefront OBJ model: groups ("g"/"o") of triangle or quad faces, drawn with the Tessellator.

@@ -4,7 +4,7 @@ import legacyconnector.vb1_7_3.net.minecraft.entity.LivingEntity;
 import legacyconnector.vb1_7_3.net.minecraft.inventory.Inventory;
 import legacyconnector.vb1_7_3.net.minecraft.item.ItemStack;
 import legacyconnector.vb1_7_3.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.vb1_7_3.MenusB173;
+import org.kylebeep.legacyconnector.vb1_7_3.MenusB173;
 
 /** Beta 1.7.3 {@code EntityPlayer}: inventory and name. The layer's player is a view of the modern one ({@code PlayerViewB173}). */
 public abstract class PlayerEntity extends LivingEntity {
@@ -38,8 +38,8 @@ public abstract class PlayerEntity extends LivingEntity {
         if(sleepingPos==null)return 0;
         return switch(world.getBlockMeta(sleepingPos.x,sleepingPos.y,sleepingPos.z)&3){case 0->90F;case 1->0F;case 2->270F;case 3->180F;default->0F;};
     }
-    public SleepAttemptResult trySleep(int x,int y,int z){return org.kylepitcock.legacyconnector.vb1_7_3.BedsB173.trySleep(this,x,y,z);}
-    public void wakeUp(boolean immediately,boolean updateWorld,boolean setSpawn){org.kylepitcock.legacyconnector.vb1_7_3.BedsB173.wake(this,immediately,updateWorld,setSpawn);}
+    public SleepAttemptResult trySleep(int x,int y,int z){return org.kylebeep.legacyconnector.vb1_7_3.BedsB173.trySleep(this,x,y,z);}
+    public void wakeUp(boolean immediately,boolean updateWorld,boolean setSpawn){org.kylebeep.legacyconnector.vb1_7_3.BedsB173.wake(this,immediately,updateWorld,setSpawn);}
 
     public PlayerEntity(World world) {
         super(world);
@@ -60,7 +60,7 @@ public abstract class PlayerEntity extends LivingEntity {
     /** Forge 1.0: the metadata-aware mining speed. */
     public float getCurrentPlayerStrVsBlock(legacyconnector.vb1_7_3.net.minecraft.block.Block block,int meta){
         if(mcc$modern instanceof net.minecraft.world.entity.player.Player player){
-            var state=org.kylepitcock.legacyconnector.vb1_7_3.BlocksB173.modernState(block.id,meta);
+            var state=org.kylebeep.legacyconnector.vb1_7_3.BlocksB173.modernState(block.id,meta);
             if(state!=null)return player.getDestroySpeed(state);
         }
         var stack=getHand();
@@ -77,22 +77,22 @@ public abstract class PlayerEntity extends LivingEntity {
     }
 
     public void clearStackInHand(){inventory.setStack(inventory.selectedSlot,null);}
-    public void sendMessage(String message) {org.kylepitcock.legacyconnector.vb1_7_3.PlayerMessagesB173.send(this,message);}
+    public void sendMessage(String message) {org.kylebeep.legacyconnector.vb1_7_3.PlayerMessagesB173.send(this,message);}
     @Override public double getSquaredDistance(double x,double y,double z){
         double baseline=super.getSquaredDistance(x,y,z);
-        return this instanceof ClientPlayerEntity client?org.kylepitcock.legacyconnector.vb1_7_3.PlayerAbilitiesB173.distance(client,x,y,z,baseline):baseline;
+        return this instanceof ClientPlayerEntity client?org.kylebeep.legacyconnector.vb1_7_3.PlayerAbilitiesB173.distance(client,x,y,z,baseline):baseline;
     }
     @Override public double getSquaredDistance(legacyconnector.vb1_7_3.net.minecraft.entity.Entity other){
         // Beta's entity overload is independent of the coordinate-only PlayerAPI hook.
         double dx=x-other.x,dy=y-other.y,dz=z-other.z;return dx*dx+dy*dy+dz*dz;
     }
     @Override public void heal(int amount){
-        if(this instanceof ClientPlayerEntity client)org.kylepitcock.legacyconnector.vb1_7_3.PlayerAbilitiesB173.heal(client,amount,()->mcc$healBaseline(amount));
+        if(this instanceof ClientPlayerEntity client)org.kylebeep.legacyconnector.vb1_7_3.PlayerAbilitiesB173.heal(client,amount,()->mcc$healBaseline(amount));
         else mcc$healBaseline(amount);
     }
     private void mcc$healBaseline(int amount){if(mcc$modern instanceof net.minecraft.world.entity.LivingEntity living){living.heal(amount);health=Math.round(living.getHealth());}else super.heal(amount);}
-    @Override public boolean checkWaterCollisions(){return this instanceof ClientPlayerEntity client?org.kylepitcock.legacyconnector.vb1_7_3.PlayerAbilitiesB173.water(client,()->super.checkWaterCollisions()):super.checkWaterCollisions();}
-    public void incrementStat(legacyconnector.vb1_7_3.net.minecraft.stat.Stat stat,int amount){if(mcc$modern instanceof net.minecraft.server.level.ServerPlayer player)org.kylepitcock.legacyconnector.vb1_7_3.AdvancementsB173.increment(player,stat,amount);}
+    @Override public boolean checkWaterCollisions(){return this instanceof ClientPlayerEntity client?org.kylebeep.legacyconnector.vb1_7_3.PlayerAbilitiesB173.water(client,()->super.checkWaterCollisions()):super.checkWaterCollisions();}
+    public void incrementStat(legacyconnector.vb1_7_3.net.minecraft.stat.Stat stat,int amount){if(mcc$modern instanceof net.minecraft.server.level.ServerPlayer player)org.kylebeep.legacyconnector.vb1_7_3.AdvancementsB173.increment(player,stat,amount);}
     public void incrementStat(legacyconnector.vb1_7_3.net.minecraft.stat.Stat stat){incrementStat(stat,1);}
     public void increaseStat(legacyconnector.vb1_7_3.net.minecraft.stat.Stat stat,int amount){incrementStat(stat,amount);}
     public void increaseStat(legacyconnector.vb1_7_3.net.minecraft.stat.Stat stat){incrementStat(stat,1);}

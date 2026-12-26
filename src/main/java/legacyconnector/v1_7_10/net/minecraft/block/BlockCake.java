@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.net.minecraft.block;
 
 /** Cake: eaten slice by slice (metadata 0-6 slices gone). */
 public class BlockCake extends Block {
-    public BlockCake(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockCake(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

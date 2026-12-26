@@ -6,7 +6,7 @@ package legacyconnector.v1_7_10.net.minecraft.block;
  * Regenerate with tools/gen_vanilla_shims.py; replace with a hand-written class to add behaviour.
  */
 public class BlockDaylightDetector extends legacyconnector.v1_7_10.net.minecraft.block.BlockContainer {
-    public BlockDaylightDetector(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockDaylightDetector(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

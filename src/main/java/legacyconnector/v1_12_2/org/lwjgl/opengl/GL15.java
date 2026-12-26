@@ -1,7 +1,7 @@
 package legacyconnector.v1_12_2.org.lwjgl.opengl;
 
 import java.nio.ByteBuffer;
-import org.kylepitcock.legacyconnector.v1_7_10.client.ClientArrays;
+import org.kylebeep.legacyconnector.v1_7_10.client.ClientArrays;
 
 /**
  * Legacy {@code org.lwjgl.opengl.GL15} for 1.12.2 mods: the 1.7.10 shim's buffer objects (emulated for fixed-function arrays).

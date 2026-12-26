@@ -71,7 +71,7 @@ public class TileEntityRendererDispatcher {
             try {
                 renderer.onWorldChange(world);
             } catch (RuntimeException | LinkageError e) {
-                org.kylepitcock.legacyconnector.core.degraded.LegacyCall.failed("TileEntitySpecialRenderer.onWorldChange", renderer, e, null);
+                org.kylebeep.legacyconnector.core.degraded.LegacyCall.failed("TileEntitySpecialRenderer.onWorldChange", renderer, e, null);
             }
         }
     }

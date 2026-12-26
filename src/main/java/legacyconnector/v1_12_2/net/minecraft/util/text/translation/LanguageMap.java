@@ -62,7 +62,7 @@ public class LanguageMap {
      */
     public static String modernKey(String key) {
         if (key != null && key.startsWith("effect.")) {
-            String effect = org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.modernEffectKey(key);
+            String effect = org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.modernEffectKey(key);
             return effect == null ? key : effect;
         }
         if (key == null || !key.startsWith(FIREWORK_COLOUR)) return key;
@@ -78,7 +78,7 @@ public class LanguageMap {
         if (!language.has(key)) {
             String alias = modernKey(key);
             if (!alias.equals(key) && language.has(alias)) return language.getOrDefault(alias);
-            String old = org.kylepitcock.legacyconnector.core.VanillaLangKeys.text(language, key);
+            String old = org.kylebeep.legacyconnector.core.VanillaLangKeys.text(language, key);
             if (old != null) return old;
         }
         return language.getOrDefault(key);
@@ -86,7 +86,7 @@ public class LanguageMap {
 
     public static boolean gameHasKey(String key) {
         var language = net.minecraft.locale.Language.getInstance();
-        return language.has(key) || language.has(modernKey(key)) || org.kylepitcock.legacyconnector.core.VanillaLangKeys.text(language, key) != null;
+        return language.has(key) || language.has(modernKey(key)) || org.kylebeep.legacyconnector.core.VanillaLangKeys.text(language, key) != null;
     }
 
     public synchronized String translateKey(String key) {
@@ -114,7 +114,7 @@ public class LanguageMap {
      * 1.12 mods' jars are read directly; the table is rebuilt only when more legacy mods have appeared since.
      */
     private static String earlyEntry(String key) {
-        var mods = org.kylepitcock.legacyconnector.core.LegacyMods.all();
+        var mods = org.kylebeep.legacyconnector.core.LegacyMods.all();
         Map<String, String> table = Early.table;
         if (table == null || Early.mods != mods.size()) {
             final Map<String, String> built = new java.util.HashMap<>();

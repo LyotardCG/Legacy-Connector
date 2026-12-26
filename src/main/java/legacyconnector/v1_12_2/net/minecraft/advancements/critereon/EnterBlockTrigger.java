@@ -36,7 +36,7 @@ public class EnterBlockTrigger implements ICriterionTrigger<EnterBlockTrigger.In
     /** The modern trigger fired (the player is in a block): the legacy listeners' instances are asked as 1.12 asked them. */
     public void mcc$nativeTrigger(net.minecraft.server.level.ServerPlayer player, net.minecraft.world.level.block.state.BlockState state) {
         if (mcc$listeners.isEmpty() || player == null || state == null) return;
-        var legacy = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(state);
+        var legacy = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(state);
         mcc$listeners.fire(player, instance -> instance.test(legacy));
     }
 
@@ -48,7 +48,7 @@ public class EnterBlockTrigger implements ICriterionTrigger<EnterBlockTrigger.In
     public void trigger(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
         var sp = player == null ? null : player.mcc$serverPlayer();
         if (sp == null || state == null) return;
-        net.minecraft.advancements.CriteriaTriggers.ENTER_BLOCK.trigger(sp, org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state));
+        net.minecraft.advancements.CriteriaTriggers.ENTER_BLOCK.trigger(sp, org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state));
     }
 
     public static class Instance extends AbstractCriterionInstance {
@@ -65,7 +65,7 @@ public class EnterBlockTrigger implements ICriterionTrigger<EnterBlockTrigger.In
             super(ID);
             this.block = block;
             this.properties = state;
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("block", block, "state", org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.state(state)));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("block", block, "state", org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.state(state)));
         }
 
         /** 1.12's test: the block and its listed properties, each when given. */

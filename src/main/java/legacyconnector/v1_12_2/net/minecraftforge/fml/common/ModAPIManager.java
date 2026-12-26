@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraftforge.fml.common;
 
-import org.kylepitcock.legacyconnector.core.flags.Flags;
+import org.kylebeep.legacyconnector.core.flags.Flags;
 
 /**
  * Which {@code @API} packages (named "Owner|part" or "OwnerAPI") are available. Mods ask before enabling an integration; an API

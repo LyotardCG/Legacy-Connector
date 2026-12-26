@@ -4,7 +4,7 @@ import legacyconnector.v1_12_2.net.minecraft.client.model.ModelShulker;
 import legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityShulker;
 import legacyconnector.v1_12_2.net.minecraft.item.EnumDyeColor;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_12_2.client.LegacyEntityRenderer1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.LegacyEntityRenderer1122;
 
 /**
  * 1.12.2 shulker renderer and its per-colour textures (indexed by dye metadata; mods' shulker-box renderers read them). Vanilla
@@ -41,7 +41,7 @@ public class RenderShulker extends RenderLiving<EntityShulker> {
 
     @Override
     public void doRender(EntityShulker entity, double x, double y, double z, float entityYaw, float partialTicks) {
-        if (entity.mcc$entity != null && !(entity.mcc$entity instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.Host1122)
+        if (entity.mcc$entity != null && !(entity.mcc$entity instanceof org.kylebeep.legacyconnector.v1_12_2.entity.Host1122)
                 && getClass() == RenderShulker.class) {
             LegacyEntityRenderer1122.drawModern(entity.mcc$entity, x, y, z, entityYaw, partialTicks);
             return;

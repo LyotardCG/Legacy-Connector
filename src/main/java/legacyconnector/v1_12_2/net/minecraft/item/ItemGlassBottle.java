@@ -21,7 +21,7 @@ public class ItemGlassBottle extends Item {
         if (bottles.isEmpty()) return stack;
         var p = player.mcc$player();
         if (p != null) {
-            var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
+            var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
             if (!p.getInventory().add(modern)) p.drop(modern, false);
         }
         return bottles;

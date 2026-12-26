@@ -12,7 +12,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
  * for their own spawners (and set the mob from {@code onBlockAdded}).
  */
 public class BlockMobSpawner extends BlockContainer {
-    public BlockMobSpawner(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockMobSpawner(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

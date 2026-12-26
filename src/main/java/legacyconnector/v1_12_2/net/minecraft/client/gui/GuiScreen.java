@@ -5,8 +5,8 @@ import java.util.ArrayList;
 import java.util.List;
 import legacyconnector.v1_12_2.net.minecraft.client.Minecraft;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.v1_12_2.client.InputEvent1122;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_12_2.client.InputEvent1122;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.12.2 screen. Shown inside a modern screen ({@code LegacyScreen1122}/{@code LegacyContainerScreen1122}) that forwards sizing, ticking,
@@ -66,12 +66,12 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
     protected void renderToolTip(ItemStack stack, int x, int y) {
         var gui = RenderContext.gui();
         if (gui == null || stack == null || stack.isEmpty()) return;
-        gui.renderTooltip(net.minecraft.client.Minecraft.getInstance().font, org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack), x, y);
+        gui.renderTooltip(net.minecraft.client.Minecraft.getInstance().font, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack), x, y);
     }
 
     /** The stack's tooltip lines (name first) with their formatting codes, advanced details when F3+H is on. */
     public List<String> getItemToolTip(ItemStack stack) {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.ClientGui1122.tooltipLines(stack);
+        return org.kylebeep.legacyconnector.v1_12_2.client.ClientGui1122.tooltipLines(stack);
     }
 
     public void drawHoveringText(String text, int x, int y) {
@@ -139,7 +139,7 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
                 selectedButton = b;
                 b.playPressSound(mc == null ? null : mc.getSoundHandler());
                 actionPerformed(b);
-                if (org.kylepitcock.legacyconnector.v1_12_2.client.ClientGui1122.currentLegacyScreen() == this) {
+                if (org.kylebeep.legacyconnector.v1_12_2.client.ClientGui1122.currentLegacyScreen() == this) {
                     mcc$post(new legacyconnector.v1_12_2.net.minecraftforge.client.event.GuiScreenEvent.ActionPerformedEvent.Post(this, pre.getButton(), buttonList));
                 }
             }
@@ -239,7 +239,7 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
         if (gui == null) return;
         if (net.minecraft.client.Minecraft.getInstance().level != null) {
             int top = -1072689136, bottom = -804253680;
-            var colorSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.SCREEN_BACKGROUND; // coremod hook site (no-op unless listed)
+            var colorSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.SCREEN_BACKGROUND; // coremod hook site (no-op unless listed)
             if (colorSite.listed() && colorSite.active()) {
                 Object[] a = colorSite.answer(false);
                 if (a != null && a[0] instanceof Integer c) top = c;

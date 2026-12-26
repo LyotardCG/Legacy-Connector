@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.net.minecraft.block;
 
 /** 1.7.10 {@code BlockLeaves}: vanilla leaf icons and tints, and the fast/fancy graphics switch mods call. */
 public class BlockLeaves extends legacyconnector.v1_7_10.net.minecraft.block.BlockLeavesBase implements legacyconnector.v1_7_10.net.minecraftforge.common.IShearable {
-    public BlockLeaves(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockLeaves(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         // The vanilla oak/spruce/birch/jungle leaves (BlockOldLeaf in 1.7.10) had their icons here after registerBlockIcons.
         mcc$vanillaIcons(new String[][] {LEAVES, {"leaves_oak_opaque", "leaves_spruce_opaque", "leaves_birch_opaque", "leaves_jungle_opaque"}});

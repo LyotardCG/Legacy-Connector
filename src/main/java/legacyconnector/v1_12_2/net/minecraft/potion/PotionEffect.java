@@ -86,7 +86,7 @@ public class PotionEffect implements Comparable<PotionEffect> {
     }
 
     public legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound writeCustomPotionEffectToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
-        tag.setByte("Id", (byte) org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.POTIONS.getID(potion));
+        tag.setByte("Id", (byte) org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.POTIONS.getID(potion));
         tag.setByte("Amplifier", (byte) amplifier);
         tag.setInteger("Duration", duration);
         tag.setBoolean("Ambient", isAmbient);
@@ -95,7 +95,7 @@ public class PotionEffect implements Comparable<PotionEffect> {
     }
 
     public static PotionEffect readCustomPotionEffectFromNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
-        Potion potion = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.POTIONS.getValue(tag.getByte("Id") & 0xFF);
+        Potion potion = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.POTIONS.getValue(tag.getByte("Id") & 0xFF);
         if (potion == null) return null;
         int amplifier = Math.max(tag.getByte("Amplifier"), 0);
         boolean particles = !tag.hasKey("ShowParticles", 1) || tag.getBoolean("ShowParticles");

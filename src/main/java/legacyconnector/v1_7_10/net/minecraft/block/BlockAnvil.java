@@ -20,7 +20,7 @@ public class BlockAnvil extends BlockFalling {
     public int anvilRenderSide;
     private IIcon[] anvilIcons;
 
-    public BlockAnvil(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockAnvil(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

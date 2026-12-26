@@ -10,7 +10,7 @@ import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_12_2.net.minecraft.util.NonNullList;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 
 /**
  * 1.12.2's container tile entity that can hold an unopened loot table (dungeon chests, mods' loot containers): the loot is rolled into

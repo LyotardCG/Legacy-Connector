@@ -17,7 +17,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
  * drops one snowball per layer, melts in block light above 11 and needs an opaque block (or leaves, or a full layer) below.
  */
 public class BlockSnow extends Block {
-    public BlockSnow(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockSnow(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

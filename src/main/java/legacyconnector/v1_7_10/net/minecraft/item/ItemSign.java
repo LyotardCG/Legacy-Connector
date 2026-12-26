@@ -8,7 +8,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** The sign item: placed on the top of a block as a standing sign (16 rotations) or on a side as a wall sign; opens the text editor. */
 public class ItemSign extends Item {
-    public ItemSign(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemSign(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

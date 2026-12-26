@@ -1,6 +1,6 @@
 package legacyconnector.v1_20_1.net.minecraftforge.common.capabilities;
 
-import org.kylepitcock.legacyconnector.forge.compat.capabilities.Capabilities;
+import org.kylebeep.legacyconnector.forge.compat.capabilities.Capabilities;
 import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.fluids.capability.IFluidHandlerItem;

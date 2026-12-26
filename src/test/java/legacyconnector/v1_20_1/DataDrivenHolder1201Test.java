@@ -19,8 +19,8 @@ import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.DataEntryKeys1201;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyBannerPatternBuilder;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.DataEntryKeys1201;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyBannerPatternBuilder;
 
 /** A holder of a registry that is data-driven in 1.21.1, read while the mod loads (no world, so no registry to bind to). */
 class DataDrivenHolder1201Test {

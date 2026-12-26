@@ -10,11 +10,11 @@ public final class IStillManager {
     private IStillManager() {}
 
     public static void addRecipe(legacyconnector.v1_7_10.forestry.api.recipes.IStillManager self, int timePerUnit, legacyconnector.v1_6_4.net.minecraftforge.liquids.LiquidStack input, legacyconnector.v1_6_4.net.minecraftforge.liquids.LiquidStack output) {
-        java.lang.reflect.Method own = org.kylepitcock.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.find(self, "addRecipe", int.class, legacyconnector.v1_6_4.net.minecraftforge.liquids.LiquidStack.class, legacyconnector.v1_6_4.net.minecraftforge.liquids.LiquidStack.class);
+        java.lang.reflect.Method own = org.kylebeep.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.find(self, "addRecipe", int.class, legacyconnector.v1_6_4.net.minecraftforge.liquids.LiquidStack.class, legacyconnector.v1_6_4.net.minecraftforge.liquids.LiquidStack.class);
         if (own != null) {
-            org.kylepitcock.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.invoke(own, self, timePerUnit, input, output);
+            org.kylebeep.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.invoke(own, self, timePerUnit, input, output);
             return;
         }
-        self.addRecipe(timePerUnit, org.kylepitcock.legacyconnector.v1_6_4.bridge.Liquids164.toFluid(input), org.kylepitcock.legacyconnector.v1_6_4.bridge.Liquids164.toFluid(output));
+        self.addRecipe(timePerUnit, org.kylebeep.legacyconnector.v1_6_4.bridge.Liquids164.toFluid(input), org.kylebeep.legacyconnector.v1_6_4.bridge.Liquids164.toFluid(output));
     }
 }

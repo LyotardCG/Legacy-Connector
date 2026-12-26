@@ -9,7 +9,7 @@ import legacyconnector.v1_7_10.net.minecraft.block.material.Material;
 public class BlockPressurePlateWeighted extends BlockBasePressurePlate {
     private final int field_150068_a;
 
-    public BlockPressurePlateWeighted(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockPressurePlateWeighted(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.field_150068_a = "minecraft:heavy_weighted_pressure_plate".equals(info.legacyName()) || "heavy_weighted_pressure_plate".equals(info.legacyName()) ? 150 : 15;
     }

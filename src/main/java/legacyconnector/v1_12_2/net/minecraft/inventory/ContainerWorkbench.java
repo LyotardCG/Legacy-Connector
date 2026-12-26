@@ -19,8 +19,8 @@ public class ContainerWorkbench extends Container {
         this.pos = posIn;
         this.player = playerInventory.player;
         // coremod hook site (no-op unless listed): 1.12 called it right after super(); a value it answers is kept in the field its transformer added
-        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesR9E1122.workbenchListed()) {
-            org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesR9E1122.workbenchMade(this, worldIn, posIn);
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesR9E1122.workbenchListed()) {
+            org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesR9E1122.workbenchMade(this, worldIn, posIn);
         }
         addSlotToContainer(new SlotCrafting(playerInventory.player, craftMatrix, craftResult, 0, 124, 35));
         for (int i = 0; i < 3; ++i) {
@@ -71,16 +71,16 @@ public class ContainerWorkbench extends Container {
             else slot.onSlotChanged();
             if (itemstack1.getCount() == itemstack.getCount()) return ItemStack.EMPTY;
             ItemStack itemstack2 = slot.onTake(playerIn, itemstack1);
-            if (index == 0) org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.dropFromPlayer(playerIn, itemstack2);
+            if (index == 0) org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.dropFromPlayer(playerIn, itemstack2);
         }
         return itemstack;
     }
 
     /** mergeItemStack with the slot range the coremod hooks of this container's shift-click may change. */
     private boolean boundedMerge(ItemStack stack, int start, int end, boolean reverse) {
-        int[] range = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.mergeRange(
-                org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.WORKBENCH_MERGE_START,
-                org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.WORKBENCH_MERGE_END, start, end);
+        int[] range = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.mergeRange(
+                org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.WORKBENCH_MERGE_START,
+                org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.WORKBENCH_MERGE_END, start, end);
         return mergeItemStack(stack, range[0], range[1], reverse);
     }
 

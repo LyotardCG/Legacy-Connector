@@ -5,7 +5,7 @@ import java.util.Random;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_12_2.net.minecraft.util.EnumFacing;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernPieces1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.ModernPieces1122;
 
 /**
  * 1.12.2 ocean monument pieces. The monument a mod's start creates ({@link MonumentBuilding}) is built by the modern monument

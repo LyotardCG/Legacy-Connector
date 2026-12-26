@@ -19,7 +19,7 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
  * 1.12.2's hopper: five slots, every eight ticks one item pushed into the inventory it faces and one pulled from the inventory above.
  * Mods' hoppers extend it; a hopper of the game is seen through a view over its slots and cooldown.
  */
-public class TileEntityHopper extends TileEntityLockableLoot implements IHopper, ITickable, org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
+public class TileEntityHopper extends TileEntityLockableLoot implements IHopper, ITickable, org.kylebeep.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
     private NonNullList<ItemStack> inventory = NonNullList.withSize(5, ItemStack.EMPTY);
     private int transferCooldown = -1;
     private long tickedGameTime;
@@ -32,7 +32,7 @@ public class TileEntityHopper extends TileEntityLockableLoot implements IHopper,
     /** A view of a game hopper. */
     public TileEntityHopper(net.minecraft.world.level.block.entity.HopperBlockEntity hopper) {
         this.mcc$hopper = hopper;
-        this.inventory = new org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernStackList1122(hopper);
+        this.inventory = new org.kylebeep.legacyconnector.v1_12_2.bridge.ModernStackList1122(hopper);
     }
 
     private static java.lang.reflect.Field cooldownField;
@@ -104,7 +104,7 @@ public class TileEntityHopper extends TileEntityLockableLoot implements IHopper,
 
     @Override
     public int getInventoryStackLimit() {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_HOPPER, 64); // coremod hook site (no-op unless listed)
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_HOPPER, 64); // coremod hook site (no-op unless listed)
     }
 
     @Override

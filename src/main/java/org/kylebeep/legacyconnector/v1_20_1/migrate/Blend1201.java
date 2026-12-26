@@ -1,0 +1,166 @@
+package org.kylebeep.legacyconnector.v1_20_1.migrate;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.blaze3d.shaders.BlendMode;
+import com.mojang.blaze3d.systems.RenderSystem;
+import java.io.Reader;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceProvider;
+import net.minecraft.util.GsonHelper;
+
+/**
+ * The blend state of a 1.20.1 mod's core shader. 1.20.1's {@code ShaderInstance} read the {@code "blend"} object of its definition and applied it
+ * every time the shader was bound ({@code apply}); 1.21.1 reads no blend entry. The loader copies a 1.20.1 definition's entry to {@link #KEY}
+ * ({@code Shaders1201}); the shader reads it when made and applies it on bind ({@code ShaderInstanceBlend1201Mixin}). Native shaders have no such
+ * key and are untouched.
+ *
+ * <p>1.20.1 (and 1.19.2) applied a shader's blend through {@code BlendMode.apply}, which does nothing when the mode equals the last one applied and
+ * records a new last mode only when the opacity changes. Every vanilla core shader of those versions declared the same mode (add, srcalpha,
+ * 1-srcalpha), so a mod shader declaring that mode too changed nothing on bind and the blend function its caller had set stayed (the GUI
+ * vignette's zero/one-minus-src-colour, for one). {@link #bind} keeps that cache: a native shader's bind counts as that vanilla mode.</p>
+ *
+ * <p>One deliberate difference from 1.20.1: there a vanilla shader's bind after a mod shader with another mode applied the vanilla mode (or
+ * switched blending off after an opaque one). Here a native shader leaves blending to its render type and only updates the cache.</p>
+ */
+public final class Blend1201 {
+    /** The definition key the loader copies a 1.20.1 core shader's blend object to (same as {@code Shaders1201.BLEND_KEY}). */
+    public static final String KEY = "legacyconnector:blend_1201";
+    private static final int ADD = 32774, ONE = 1, ZERO = 0;
+
+    private Blend1201() {}
+
+    /** The blend entry of every 1.20.1 and 1.19.2 vanilla core shader: add, srcalpha, 1-srcalpha. */
+    public static final Mode VANILLA = new Mode(false, false, 770, 771, ONE, ZERO, ADD);
+
+    /** 1.20.1's {@code BlendMode.lastApplied}. Render thread. */
+    private static Mode lastApplied = VANILLA;
+
+    /**
+     * A shader was bound ({@code ShaderInstance.apply}): {@code mode} is its 1.20.1 blend entry, or null for a native shader (the vanilla mode,
+     * cache only). Applies the mode as 1.20.1's cached {@code BlendMode.apply} would have. Render thread.
+     */
+    public static void bind(Mode mode) {
+        Mode m = mode != null ? mode : VANILLA;
+        if (m.equals(lastApplied)) return;
+        boolean opacityChanged = lastApplied == null || m.opaque() != lastApplied.opaque();
+        if (opacityChanged) lastApplied = m;
+        if (mode == null) return;
+        if (opacityChanged && m.opaque()) {
+            RenderSystem.disableBlend();
+            return;
+        }
+        if (opacityChanged) RenderSystem.enableBlend();
+        RenderSystem.blendEquation(m.func());
+        if (m.separate()) RenderSystem.blendFuncSeparate(m.srcColor(), m.dstColor(), m.srcAlpha(), m.dstAlpha());
+        else RenderSystem.blendFunc(m.srcColor(), m.dstColor());
+    }
+
+    /** One modern {@link BlendMode} per mode, and back: a mod reads a shader's mode and may hand the same object back as the last one applied. */
+    private static final java.util.Map<Mode, BlendMode> AS_BLEND_MODE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<BlendMode, Mode> FROM_BLEND_MODE = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
+
+    /**
+     * 1.20.1's {@code ShaderInstance.blend} (the field 1.21.1 dropped): the shader's 1.20.1 blend entry, or the vanilla mode every 1.20.1 core shader
+     * declared for a shader without one.
+     */
+    public static BlendMode shaderBlend(net.minecraft.client.renderer.ShaderInstance shader) {
+        Mode m = shader instanceof Holder h ? h.legacyconnector$blend1201() : null;
+        return asBlendMode(m != null ? m : VANILLA);
+    }
+
+    static BlendMode asBlendMode(Mode mode) {
+        return AS_BLEND_MODE.computeIfAbsent(mode, k -> {
+            BlendMode b = k.toBlendMode();
+            FROM_BLEND_MODE.put(b, k);
+            return b;
+        });
+    }
+
+    /**
+     * A write of 1.20.1's {@code BlendMode.lastApplied}: a mod that marks a shader's mode as applied (so the shader's next bind keeps the blend it set
+     * itself). A mode that came from {@link #shaderBlend} becomes the cache; any other leaves no known last mode, so the next bind applies its mode.
+     * Render thread.
+     */
+    public static void setLastApplied(BlendMode mode) {
+        lastApplied = mode == null ? null : FROM_BLEND_MODE.get(mode);
+    }
+
+    /** The cached last mode, for tests. */
+    static Mode lastApplied() {
+        return lastApplied;
+    }
+
+    static void resetForTest() {
+        lastApplied = VANILLA;
+    }
+
+    /** Implemented by ShaderInstance (mixin): the 1.20.1 blend state of the shader, or null for one without. */
+    public interface Holder {
+        Mode legacyconnector$blend1201();
+    }
+
+    /** A blend state as 1.20.1's {@code BlendMode} held it. */
+    public record Mode(boolean opaque, boolean separate, int srcColor, int dstColor, int srcAlpha, int dstAlpha, int func) {
+        /** 1.20.1's {@code BlendMode.apply} without its cache. Render thread. */
+        public void apply() {
+            if (opaque) {
+                RenderSystem.disableBlend();
+                return;
+            }
+            RenderSystem.enableBlend();
+            RenderSystem.blendEquation(func);
+            if (separate) RenderSystem.blendFuncSeparate(srcColor, dstColor, srcAlpha, dstAlpha);
+            else RenderSystem.blendFunc(srcColor, dstColor);
+        }
+
+        /** The same state as a modern {@link BlendMode} (what the 1.20.1 accessor {@code ShaderInstance.blend} answers). */
+        public BlendMode toBlendMode() {
+            if (opaque) return new BlendMode();
+            return separate ? new BlendMode(srcColor, dstColor, srcAlpha, dstAlpha, func) : new BlendMode(srcColor, dstColor, func);
+        }
+    }
+
+    /** The 1.20.1 blend state of the core shader {@code name} as its definition lists it under {@link #KEY}, or null. */
+    public static Mode read(ResourceProvider provider, ResourceLocation name) {
+        ResourceLocation definition = ResourceLocation.fromNamespaceAndPath(name.getNamespace(), "shaders/core/" + name.getPath() + ".json");
+        try (Reader reader = provider.openAsReader(definition)) {
+            JsonElement root = JsonParser.parseReader(reader);
+            if (!root.isJsonObject()) return null;
+            JsonElement blend = root.getAsJsonObject().get(KEY);
+            return blend != null && blend.isJsonObject() ? parse(blend.getAsJsonObject()) : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** 1.20.1's {@code ShaderInstance.parseBlendNode}: the defaults (add, one, zero) mean no blending. */
+    static Mode parse(JsonObject json) {
+        int func = ADD, srcColor = ONE, dstColor = ZERO, srcAlpha = ONE, dstAlpha = ZERO;
+        boolean opaque = true, separate = false;
+        if (GsonHelper.isStringValue(json, "func")) {
+            func = BlendMode.stringToBlendFunc(json.get("func").getAsString());
+            if (func != ADD) opaque = false;
+        }
+        if (GsonHelper.isStringValue(json, "srcrgb")) {
+            srcColor = BlendMode.stringToBlendFactor(json.get("srcrgb").getAsString());
+            if (srcColor != ONE) opaque = false;
+        }
+        if (GsonHelper.isStringValue(json, "dstrgb")) {
+            dstColor = BlendMode.stringToBlendFactor(json.get("dstrgb").getAsString());
+            if (dstColor != ZERO) opaque = false;
+        }
+        if (GsonHelper.isStringValue(json, "srcalpha")) {
+            srcAlpha = BlendMode.stringToBlendFactor(json.get("srcalpha").getAsString());
+            if (srcAlpha != ONE) opaque = false;
+            separate = true;
+        }
+        if (GsonHelper.isStringValue(json, "dstalpha")) {
+            dstAlpha = BlendMode.stringToBlendFactor(json.get("dstalpha").getAsString());
+            if (dstAlpha != ZERO) opaque = false;
+            separate = true;
+        }
+        return new Mode(opaque, separate, srcColor, dstColor, srcAlpha, dstAlpha, func);
+    }
+}

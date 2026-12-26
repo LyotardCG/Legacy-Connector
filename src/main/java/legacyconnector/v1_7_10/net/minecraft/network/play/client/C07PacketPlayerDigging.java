@@ -71,9 +71,9 @@ public class C07PacketPlayerDigging extends Packet {
         String name = legacyconnector.v1_6_4.net.minecraft.network.packet.Packet14BlockDig.actionName(status);
         if (name == null) return;
         var action = net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.valueOf(name);
-        org.kylepitcock.legacyconnector.v1_7_10.client.ClientNetwork1710.send(new net.minecraft.network.protocol.game.ServerboundPlayerActionPacket(action,
+        org.kylebeep.legacyconnector.v1_7_10.client.ClientNetwork1710.send(new net.minecraft.network.protocol.game.ServerboundPlayerActionPacket(action,
                 new net.minecraft.core.BlockPos(diggedBlockX, diggedBlockY, diggedBlockZ),
                 net.minecraft.core.Direction.from3DDataValue(Math.max(0, Math.min(5, diggingBlockFace))),
-                org.kylepitcock.legacyconnector.core.ClientPrediction.sequence()));
+                org.kylebeep.legacyconnector.core.ClientPrediction.sequence()));
     }
 }

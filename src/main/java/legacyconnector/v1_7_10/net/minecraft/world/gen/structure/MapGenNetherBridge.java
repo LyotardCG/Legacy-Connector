@@ -4,7 +4,7 @@ package legacyconnector.v1_7_10.net.minecraft.world.gen.structure;
 public class MapGenNetherBridge extends MapGenStructure {
     public MapGenNetherBridge() {
         // 1.7.10 coremods added fortress mobs at the end of the constructor (instance initialisers, the list included, ran before)
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.fortressSpawns(this);
+        org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.fortressSpawns(this);
     }
 
     /** The mobs that spawn inside fortresses: blazes, zombie pigmen, skeletons and magma cubes. */

@@ -37,9 +37,9 @@ public class PlayerAdvancements {
         this.player = player;
     }
 
-    private org.kylepitcock.legacyconnector.mixin.PlayerAdvancementsPlayerAccess mcc$access() {
+    private org.kylebeep.legacyconnector.mixin.PlayerAdvancementsPlayerAccess mcc$access() {
         var modern = mcc$modern();
-        return modern == null ? null : (org.kylepitcock.legacyconnector.mixin.PlayerAdvancementsPlayerAccess) (Object) modern;
+        return modern == null ? null : (org.kylebeep.legacyconnector.mixin.PlayerAdvancementsPlayerAccess) (Object) modern;
     }
 
     /** 1.12's field {@code progress}: the progress of every advancement the player has started (a snapshot of the modern progress, as views). */
@@ -125,8 +125,8 @@ public class PlayerAdvancements {
      * two ancestors are neither hidden nor without display until a done one).
      */
     public boolean shouldBeVisible(Advancement advancement) {
-        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.VISIBILITY.active()) {
-            Object[] a = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.VISIBILITY.answer(advancement, this);
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.VISIBILITY.active()) {
+            Object[] a = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.VISIBILITY.answer(advancement, this);
             if (a != null && a[0] instanceof Boolean b) return b;
         }
         Advancement current = advancement;

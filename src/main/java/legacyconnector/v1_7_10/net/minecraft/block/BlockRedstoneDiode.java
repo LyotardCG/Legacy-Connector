@@ -9,7 +9,7 @@ public class BlockRedstoneDiode extends legacyconnector.v1_7_10.net.minecraft.bl
     /** Whether this is the powered variant. */
     protected boolean isRepeaterPowered;
 
-    public BlockRedstoneDiode(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockRedstoneDiode(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         // powered_repeater and powered_comparator are 1.7.10's lit halves
         this.isRepeaterPowered = info.legacyName().contains("powered_") && !info.legacyName().contains("unpowered_");

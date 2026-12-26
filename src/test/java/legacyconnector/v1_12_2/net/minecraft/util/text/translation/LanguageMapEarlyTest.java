@@ -18,7 +18,7 @@ class LanguageMapEarlyTest {
         int previousCount = count.getInt(null);
         try {
             table.set(null, translations);
-            count.setInt(null, org.kylepitcock.legacyconnector.core.LegacyMods.all().size());
+            count.setInt(null, org.kylebeep.legacyconnector.core.LegacyMods.all().size());
             check.run();
         } finally {
             table.set(null, previous);

@@ -5,8 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts;
-import org.kylepitcock.legacyconnector.v1_7_10.entity.LegacySpawnEggs;
+import org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHosts;
+import org.kylebeep.legacyconnector.v1_7_10.entity.LegacySpawnEggs;
 
 /**
  * 1.7.10's entity id tables. Mods register through FML ({@code EntityRegistry}) or write these maps directly; an
@@ -73,7 +73,7 @@ public class EntityList {
     }
 
     private static Class<?> vanillaClass(String relative) {
-        for (String prefix : org.kylepitcock.legacyconnector.compat.jdk.LegacyPrefixes.api1710("net.minecraft.entity.")) {
+        for (String prefix : org.kylebeep.legacyconnector.compat.jdk.LegacyPrefixes.api1710("net.minecraft.entity.")) {
             for (ClassLoader loader : new ClassLoader[] {EntityList.class.getClassLoader(), Thread.currentThread().getContextClassLoader()}) {
                 if (loader == null) continue;
                 try {
@@ -115,7 +115,7 @@ public class EntityList {
     }
 
     public static void addMapping(Class<?> cls, String name, int id) {
-        org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.mapped(cls, name);
+        org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHosts.mapped(cls, name);
         stringToClassMapping.put(name, cls);
         classToStringMapping.put(cls, name);
         IDtoClassMapping.put(id, cls);
@@ -130,7 +130,7 @@ public class EntityList {
 
     public static Entity createEntityByName(String name, World world) {
         Class<?> type = stringToClassMapping.get(name);
-        if (type == null) org.kylepitcock.legacyconnector.core.degraded.Ledgers.missName("entity", String.valueOf(name));
+        if (type == null) org.kylebeep.legacyconnector.core.degraded.Ledgers.missName("entity", String.valueOf(name));
         return mcc$create(type, world);
     }
 
@@ -156,7 +156,7 @@ public class EntityList {
             net.minecraft.world.level.Level level = world == null ? null : world.mcc$fullLevel();
             if (level == null) return null;
             return net.minecraft.world.entity.EntityType.create(tag.mcc$modern(), level)
-                    .map(org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge::wrap).orElse(null);
+                    .map(org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge::wrap).orElse(null);
         } catch (RuntimeException | LinkageError e) {
             return null;
         }
@@ -164,7 +164,7 @@ public class EntityList {
 
     private static Entity mcc$create(Class<?> cls, World world) {
         // vanilla classes that are views of a modern entity can be created (MFR's safari nets, spawners); the others have no behaviour
-        if (cls == null || VANILLA.contains(cls) && !org.kylepitcock.legacyconnector.v1_7_10.entity.VanillaEntities.isVanilla(cls)) return null;
+        if (cls == null || VANILLA.contains(cls) && !org.kylebeep.legacyconnector.v1_7_10.entity.VanillaEntities.isVanilla(cls)) return null;
         try {
             return (Entity) cls.getConstructor(World.class).newInstance(world);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
@@ -176,7 +176,7 @@ public class EntityList {
         Integer id = entity == null ? null : classToIDMapping.get(entity.getClass());
         if (id == null && entity != null && entity.mcc$entity != null && !(entity instanceof legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer)) {
             // a view of a modern mob without a class of its own (squid, mobs 1.7.10 never had): the id of its type, if it has one
-            int legacy = org.kylepitcock.legacyconnector.v1_7_10.bridge.SpawnEggIds.legacyIdOf(entity.mcc$entity.getType());
+            int legacy = org.kylebeep.legacyconnector.v1_7_10.bridge.SpawnEggIds.legacyIdOf(entity.mcc$entity.getType());
             if (legacy >= 0) return legacy;
         }
         return id == null ? 0 : id;

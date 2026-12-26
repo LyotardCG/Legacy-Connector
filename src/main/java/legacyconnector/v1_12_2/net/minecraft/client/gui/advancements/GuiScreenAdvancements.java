@@ -31,7 +31,7 @@ public class GuiScreenAdvancements extends GuiScreen {
     @Override
     protected void keyTyped(char typedChar, int keyCode) throws IOException {
         var mcm = net.minecraft.client.Minecraft.getInstance();
-        int glfw = keyCode > 0 ? org.kylepitcock.legacyconnector.v1_7_10.client.KeyCodes.toGlfw(keyCode) : -1;
+        int glfw = keyCode > 0 ? org.kylebeep.legacyconnector.v1_7_10.client.KeyCodes.toGlfw(keyCode) : -1;
         if (keyCode == 1 || glfw > 0 && mcm.options.keyAdvancements.matches(glfw, 0)) {
             mc.displayGuiScreen(null);
             mc.setIngameFocus();

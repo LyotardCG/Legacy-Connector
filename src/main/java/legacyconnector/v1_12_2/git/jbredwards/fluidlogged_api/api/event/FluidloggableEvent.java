@@ -27,6 +27,6 @@ public class FluidloggableEvent extends Event {
         this.fluidState = fluidStateIn;
         this.fluid = fluidStateIn.getFluid();
         this.access = accessIn;
-        this.world = org.kylepitcock.legacyconnector.v1_12_2.compat.fluidlogged.FluidloggedBridge1122.world(accessIn);
+        this.world = org.kylebeep.legacyconnector.v1_12_2.compat.fluidlogged.FluidloggedBridge1122.world(accessIn);
     }
 }

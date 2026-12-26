@@ -26,7 +26,7 @@ public class GenLayerBiome extends GenLayer {
         for (int t = 0; t < 4; t++) {
             java.util.List<Object[]> list = new java.util.ArrayList<>();
             for (Object[] d : defaults[t]) list.add(new Object[] {d[0], d[1]});
-            for (Object entry : org.kylepitcock.legacyconnector.v1_12_2.bridge.RuntimeApis1122.mcc$biomeEntries(types[t])) {
+            for (Object entry : org.kylebeep.legacyconnector.v1_12_2.bridge.RuntimeApis1122.mcc$biomeEntries(types[t])) {
                 Object biome = field(entry, "biome");
                 Object weight = field(entry, "itemWeight");
                 if (biome instanceof legacyconnector.v1_12_2.net.minecraft.world.biome.Biome b && weight instanceof Integer wgt && wgt > 0) list.add(new Object[] {b, wgt});

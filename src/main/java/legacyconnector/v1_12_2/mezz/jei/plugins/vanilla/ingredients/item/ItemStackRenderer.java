@@ -8,7 +8,7 @@ import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 public class ItemStackRenderer implements legacyconnector.v1_12_2.mezz.jei.api.ingredients.IIngredientRenderer<ItemStack> {
     @Override
     public void render(Minecraft minecraft, int xPosition, int yPosition, ItemStack ingredient) {
-        org.kylepitcock.legacyconnector.compat.jei.Jei1122Renderers.item(xPosition, yPosition, ingredient);
+        org.kylebeep.legacyconnector.compat.jei.Jei1122Renderers.item(xPosition, yPosition, ingredient);
     }
 
     @Override

@@ -4,7 +4,7 @@ package legacyconnector.v1_7_10.net.minecraft.block;
 public class BlockEndPortalFrame extends Block {
     public legacyconnector.v1_7_10.net.minecraft.util.IIcon iconEndPortalFrameTop, iconEndPortalFrameEye;
 
-    public BlockEndPortalFrame(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockEndPortalFrame(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

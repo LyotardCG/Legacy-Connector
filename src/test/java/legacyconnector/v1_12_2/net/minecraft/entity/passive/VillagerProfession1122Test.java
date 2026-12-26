@@ -16,7 +16,7 @@ import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122;
 
 class VillagerProfession1122Test {
     @BeforeAll

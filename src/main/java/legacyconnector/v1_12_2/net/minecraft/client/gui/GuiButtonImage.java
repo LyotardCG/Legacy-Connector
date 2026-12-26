@@ -2,7 +2,7 @@ package legacyconnector.v1_12_2.net.minecraft.client.gui;
 
 import legacyconnector.v1_12_2.net.minecraft.client.Minecraft;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /** A button drawn from a texture region (the recipe book button): the hovered state is {@code yDiffText} below the normal one. */
 public class GuiButtonImage extends GuiButton {

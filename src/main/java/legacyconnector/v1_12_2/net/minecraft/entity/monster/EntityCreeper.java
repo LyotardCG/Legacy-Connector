@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.entity.monster;
 
-import static org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
+import static org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
 
 import legacyconnector.v1_12_2.net.minecraft.entity.SharedMonsterAttributes;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
@@ -94,7 +94,7 @@ public class EntityCreeper extends EntityMob {
 
     public static EntityPlayer mcc$get$attackingPlayer(EntityCreeper e) {
         var l = e.mcc$entity instanceof net.minecraft.world.entity.LivingEntity m ? m.getLastHurtByMob() : null;
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(l) instanceof EntityPlayer p ? p : null;
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(l) instanceof EntityPlayer p ? p : null;
     }
 
     public static void mcc$set$attackingPlayer(EntityCreeper e, EntityPlayer v) {

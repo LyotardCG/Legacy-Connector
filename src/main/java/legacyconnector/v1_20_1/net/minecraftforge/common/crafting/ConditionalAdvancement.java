@@ -11,8 +11,8 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.advancements.Advancement;
 import net.neoforged.neoforge.common.conditions.ICondition;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.AdvancementCompat;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyFinishedRecipe;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.AdvancementCompat;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyFinishedRecipe;
 
 /**
  * Forge 1.20.1's conditional advancement: alternatives, each an advancement with the conditions under which it applies, written as

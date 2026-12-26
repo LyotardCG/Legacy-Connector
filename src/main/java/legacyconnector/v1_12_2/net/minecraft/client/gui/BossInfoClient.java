@@ -28,7 +28,7 @@ public class BossInfoClient extends BossInfo {
         // as a component, not as text: mods tell their own bar by its translation key
         if (shown != modern.getName()) {
             shown = modern.getName();
-            name = org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.legacy(shown);
+            name = org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.legacy(shown);
         }
         return name;
     }

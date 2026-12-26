@@ -10,7 +10,7 @@ import legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureAtla
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.VertexFormat;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_12_2.net.minecraftforge.common.model.IModelState;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.ClientRegistrations1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.ClientRegistrations1122;
 
 /**
  * Forge 1.12.2 model registry. Models come from the mods' custom loaders ({@link #registerLoader}) when one accepts the location;
@@ -79,7 +79,7 @@ public class ModelLoaderRegistry {
             model = loader.loadModel(actual);
             if (model == null) throw new LoaderException("Loader " + loader + " returned null for " + location);
         } else if (location instanceof ModelResourceLocation variant
-                && (model = org.kylepitcock.legacyconnector.v1_12_2.client.OrphanVariants1122.loaderModel(variant)) != null) {
+                && (model = org.kylebeep.legacyconnector.v1_12_2.client.OrphanVariants1122.loaderModel(variant)) != null) {
             // a blockstate variant whose model is one of a mod's loader
         } else {
             model = mcc$gameModel(location);
@@ -181,7 +181,7 @@ public class ModelLoaderRegistry {
     /** Forgets loaded models (resources were reloaded). */
     public static void clearModelCache(legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManager manager) {
         CACHE.clear();
-        org.kylepitcock.legacyconnector.v1_12_2.client.OrphanVariants1122.clear();
+        org.kylebeep.legacyconnector.v1_12_2.client.OrphanVariants1122.clear();
     }
 
     /** Plain model locations mods asked for, to be baked by the game as standalone models. */
@@ -318,7 +318,7 @@ public class ModelLoaderRegistry {
         public java.util.Collection<ResourceLocation> getTextures() {
             if (location == null) return com.google.common.collect.ImmutableList.of();
             if (location instanceof ModelResourceLocation variant) {
-                java.util.Set<ResourceLocation> own = new java.util.LinkedHashSet<>(org.kylepitcock.legacyconnector.v1_12_2.client.OrphanVariants1122.textures(variant));
+                java.util.Set<ResourceLocation> own = new java.util.LinkedHashSet<>(org.kylebeep.legacyconnector.v1_12_2.client.OrphanVariants1122.textures(variant));
                 if (textures != null) {
                     for (String texture : textures.values()) {
                         if (texture != null && !texture.isEmpty() && !texture.startsWith("#")) {
@@ -347,8 +347,8 @@ public class ModelLoaderRegistry {
          */
         private java.util.Collection<ResourceLocation> variantTextures(ModelResourceLocation variant) {
             try {
-                var source = org.kylepitcock.legacyconnector.v1_12_2.client.LegacyVariants1122.resolve(
-                        org.kylepitcock.legacyconnector.v1_12_2.Assets1122.originalBlockstate(variant.getNamespace(), variant.getPath()), variant.getVariant());
+                var source = org.kylebeep.legacyconnector.v1_12_2.client.LegacyVariants1122.resolve(
+                        org.kylebeep.legacyconnector.v1_12_2.Assets1122.originalBlockstate(variant.getNamespace(), variant.getPath()), variant.getVariant());
                 if (source == null || !source.has("model") || !source.get("model").isJsonPrimitive()) return com.google.common.collect.ImmutableList.of();
                 ResourceLocation model = new ResourceLocation(source.get("model").getAsString());
                 if (model.getNamespace().equals("forge") || model.getPath().startsWith("builtin/")) return com.google.common.collect.ImmutableList.of();
@@ -436,7 +436,7 @@ public class ModelLoaderRegistry {
                 var getter = bakedTextureGetter != null ? bakedTextureGetter : ModelLoader.defaultTextureGetter();
                 int[] xy = rotation == null ? new int[2] : mcc$degrees(rotation);
                 java.util.function.Supplier<IBakedModel> custom = () -> {
-                    IBakedModel own = org.kylepitcock.legacyconnector.v1_12_2.client.JsonBake1122.bake(location.mcc$modern(), textures, xy[0], xy[1], uvlock, getter);
+                    IBakedModel own = org.kylebeep.legacyconnector.v1_12_2.client.JsonBake1122.bake(location.mcc$modern(), textures, xy[0], xy[1], uvlock, getter);
                     return own != null ? own : bakeNow();
                 };
                 if (mc == null || mc.getModelManager() == null) return new LazyBaked(custom);
@@ -445,7 +445,7 @@ public class ModelLoaderRegistry {
             if (location instanceof ModelResourceLocation mrl && textures != null) {
                 var getter = bakedTextureGetter;
                 java.util.function.Supplier<IBakedModel> retextured = () -> {
-                    IBakedModel own = org.kylepitcock.legacyconnector.v1_12_2.client.OrphanVariants1122.bakeRetextured(mrl, textures, uvlock, getter);
+                    IBakedModel own = org.kylebeep.legacyconnector.v1_12_2.client.OrphanVariants1122.bakeRetextured(mrl, textures, uvlock, getter);
                     return own != null ? own : bakeVariant(state, format, getter);
                 };
                 if (mc == null || mc.getModelManager() == null) return new LazyBaked(retextured);
@@ -455,7 +455,7 @@ public class ModelLoaderRegistry {
             // a texture getter of the mod's own (EnderIO's paint registry gives every texture of a wall model the paint block's sprite): the game's
             // baked model has the textures of its json, so the json is baked again with the getter's sprites
             if (location != null && !(location instanceof ModelResourceLocation) && bakedTextureGetter != null && !(bakedTextureGetter instanceof ModelLoader.DefaultTextureGetter)) {
-                IBakedModel own = org.kylepitcock.legacyconnector.v1_12_2.client.JsonBake1122.bake(location.mcc$modern(), bakedTextureGetter);
+                IBakedModel own = org.kylebeep.legacyconnector.v1_12_2.client.JsonBake1122.bake(location.mcc$modern(), bakedTextureGetter);
                 if (own != null) return own;
             }
             return bakeVariant(state, format, bakedTextureGetter);
@@ -468,8 +468,8 @@ public class ModelLoaderRegistry {
         private IBakedModel bakeVariant(IModelState state, VertexFormat format, Function<ResourceLocation, TextureAtlasSprite> getter) {
             IBakedModel now = bakeNow();
             if (location instanceof ModelResourceLocation mrl && (now == null
-                    || org.kylepitcock.legacyconnector.v1_12_2.client.Models1122.modern(now) == org.kylepitcock.legacyconnector.v1_12_2.client.Models1122.missingModern())) {
-                IBakedModel obj = org.kylepitcock.legacyconnector.v1_12_2.client.OrphanVariants1122.bakeObj(mrl, state, format, getter);
+                    || org.kylebeep.legacyconnector.v1_12_2.client.Models1122.modern(now) == org.kylebeep.legacyconnector.v1_12_2.client.Models1122.missingModern())) {
+                IBakedModel obj = org.kylebeep.legacyconnector.v1_12_2.client.OrphanVariants1122.bakeObj(mrl, state, format, getter);
                 if (obj != null) return obj;
             }
             return now;
@@ -478,27 +478,27 @@ public class ModelLoaderRegistry {
         private IBakedModel bakeNow() {
             if (location == null) return mcc$missingBaked();
             if (location instanceof ModelResourceLocation mrl) {
-                var baking = org.kylepitcock.legacyconnector.v1_12_2.client.CustomModels1122.baking();
+                var baking = org.kylebeep.legacyconnector.v1_12_2.client.CustomModels1122.baking();
                 if (baking != null) {
-                    for (var modern : org.kylepitcock.legacyconnector.v1_12_2.client.Models1122.modernLocations(mrl)) {
+                    for (var modern : org.kylebeep.legacyconnector.v1_12_2.client.Models1122.modernLocations(mrl)) {
                         var found = baking.get(modern);
-                        if (found != null) return org.kylepitcock.legacyconnector.v1_12_2.client.Models1122.legacy(found);
+                        if (found != null) return org.kylebeep.legacyconnector.v1_12_2.client.Models1122.legacy(found);
                     }
                 }
-                var game = org.kylepitcock.legacyconnector.v1_12_2.client.Models1122.legacyModel(mrl);
-                if (game == org.kylepitcock.legacyconnector.v1_12_2.client.Models1122.legacy(org.kylepitcock.legacyconnector.v1_12_2.client.Models1122.missingModern())) {
+                var game = org.kylebeep.legacyconnector.v1_12_2.client.Models1122.legacyModel(mrl);
+                if (game == org.kylebeep.legacyconnector.v1_12_2.client.Models1122.legacy(org.kylebeep.legacyconnector.v1_12_2.client.Models1122.missingModern())) {
                     // no game model under that name: a blockstate file no block owns (Botania's special flowers), baked from the mod's own json
-                    var own = org.kylepitcock.legacyconnector.v1_12_2.client.OrphanVariants1122.bake(mrl);
+                    var own = org.kylebeep.legacyconnector.v1_12_2.client.OrphanVariants1122.bake(mrl);
                     if (own != null) return own;
                 }
                 return game;
             }
             var key = (location.mcc$modern());
-            var baking = org.kylepitcock.legacyconnector.v1_12_2.client.CustomModels1122.baking();
+            var baking = org.kylebeep.legacyconnector.v1_12_2.client.CustomModels1122.baking();
             var modern = baking != null ? baking.get(key) : null;
             if (modern == null) modern = net.minecraft.client.Minecraft.getInstance().getModelManager().getModel(key);
-            if (modern == null) modern = org.kylepitcock.legacyconnector.v1_12_2.client.Models1122.missingModern();
-            return org.kylepitcock.legacyconnector.v1_12_2.client.Models1122.legacy(modern);
+            if (modern == null) modern = org.kylebeep.legacyconnector.v1_12_2.client.Models1122.missingModern();
+            return org.kylebeep.legacyconnector.v1_12_2.client.Models1122.legacy(modern);
         }
     }
 

@@ -14,7 +14,7 @@ public class EntityFireworkRocket extends legacyconnector.v1_12_2.net.minecraft.
         setPosition(x, y, z);
         var m = mcc$self();
         if (m != null && !m.isAddedToWorld()) {
-            var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
+            var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
             var tag = new net.minecraft.nbt.CompoundTag();
             m.saveWithoutId(tag);
             if (!modern.isEmpty()) tag.put("FireworksItem", modern.save(new net.minecraft.nbt.CompoundTag()));
@@ -48,7 +48,7 @@ public class EntityFireworkRocket extends legacyconnector.v1_12_2.net.minecraft.
         if (m == null || MCC$ATTACHED == null) return null;
         try {
             return MCC$ATTACHED.get(m) instanceof net.minecraft.world.entity.LivingEntity l
-                    && org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(l) instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase v ? v : null;
+                    && org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(l) instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase v ? v : null;
         } catch (IllegalAccessException ex) {
             return null;
         }

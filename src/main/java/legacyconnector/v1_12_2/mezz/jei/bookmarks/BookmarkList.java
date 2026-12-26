@@ -8,7 +8,7 @@ public class BookmarkList {
     public boolean add(Object ingredient) {
         if (ingredient == null || !net.minecraftforge.fml.ModList.get().isLoaded("jei")) return false;
         try {
-            return org.kylepitcock.legacyconnector.compat.jei.Jei1122Bridge.mcc$bookmark(ingredient);
+            return org.kylebeep.legacyconnector.compat.jei.Jei1122Bridge.mcc$bookmark(ingredient);
         } catch (LinkageError e) {
             return false;
         }

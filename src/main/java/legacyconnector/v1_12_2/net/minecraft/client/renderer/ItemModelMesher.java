@@ -7,8 +7,8 @@ import legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelRe
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import legacyconnector.v1_12_2.net.minecraft.item.Item;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
-import org.kylepitcock.legacyconnector.v1_12_2.client.Models1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.Models1122;
 
 /** Item models: registration goes to Forge's ModelLoader (the generated item models); lookups answer the game's model of the stack. */
 public class ItemModelMesher {

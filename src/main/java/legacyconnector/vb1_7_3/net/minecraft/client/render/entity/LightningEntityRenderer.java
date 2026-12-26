@@ -4,7 +4,7 @@ import java.util.Random;
 import legacyconnector.vb1_7_3.net.minecraft.entity.Entity;
 import legacyconnector.vb1_7_3.net.minecraft.entity.LightningEntity;
 import legacyconnector.vb1_7_3.net.minecraft.client.render.Tessellator;
-import org.kylepitcock.legacyconnector.vb1_7_3.RendererContextB173;
+import org.kylebeep.legacyconnector.vb1_7_3.RendererContextB173;
 
 /** Beta seeded eight-segment bolt and its two shorter branches, in four translucent shells. */
 public class LightningEntityRenderer extends EntityRenderer {

@@ -145,7 +145,7 @@ public class ChunkProviderFlat implements IChunkProvider {
         }
         chunk.setBiomeArray(biomes);
         // a coremod place: 1.7.10 ran it here, before the structure generators, on the filled chunk (CoremodSitesGen.FLAT_CHUNK)
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesGen.flatChunk(this, worldObj, cx, cz, chunk);
+        org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesGen.flatChunk(this, worldObj, cx, cz, chunk);
         chunk.generateSkylightMap();
         return chunk;
     }

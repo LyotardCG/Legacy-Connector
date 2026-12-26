@@ -8,7 +8,7 @@ public class ItemLeaves extends ItemBlock {
     private final BlockLeaves field_150940_b;
 
     /** The item of vanilla leaves, as 1.7.10 classed it (icons and tint stay the modern item's). */
-    public ItemLeaves(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info, BlockLeaves block) {
+    public ItemLeaves(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info, BlockLeaves block) {
         super(info, block);
         this.field_150940_b = block;
     }

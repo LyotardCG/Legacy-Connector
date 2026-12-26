@@ -1306,7 +1306,7 @@
    "mc": "1.7.10",
    "status": "works",
    "basis": "label",
-   "details": "**IC2Classic-1.7.10-1.2.6:** Minor issues remaining: Various graphical bugs Explosion quirks with dynamite and machines ~Claude said to post reply updates in original issue but I don't think it actually checks replies after closing.~ ~Original issues:~ ~https://github.com/kylepitcock/Legacy-Connector/issues/233 (1.12)~ ~https://github.com/kylepitcock/Legacy-Connector/issues/292 (1.7.10)~ ~IC2 1.1…",
+   "details": "**IC2Classic-1.7.10-1.2.6:** Minor issues remaining: Various graphical bugs Explosion quirks with dynamite and machines ~Claude said to post reply updates in original issue but I don't think it actually checks replies after closing.~ ~Original issues:~ ~https://github.com/kylebeep/Legacy-Connector/issues/233 (1.12)~ ~https://github.com/kylebeep/Legacy-Connector/issues/292 (1.7.10)~ ~IC2 1.1…",
    "lc": "",
    "neoforge": "21.1.266",
    "link": "",

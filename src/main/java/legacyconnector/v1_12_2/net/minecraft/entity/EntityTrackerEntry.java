@@ -23,7 +23,7 @@ public class EntityTrackerEntry {
         var m = e.trackedEntity == null ? null : e.trackedEntity.mcc$entity;
         if (m != null && m.level() instanceof net.minecraft.server.level.ServerLevel level) {
             for (var p : level.getChunkSource().chunkMap.getPlayers(m.chunkPosition(), false)) {
-                if (p != m && org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(p) instanceof EntityPlayerMP mp) out.add(mp);
+                if (p != m && org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(p) instanceof EntityPlayerMP mp) out.add(mp);
             }
         }
         return out;

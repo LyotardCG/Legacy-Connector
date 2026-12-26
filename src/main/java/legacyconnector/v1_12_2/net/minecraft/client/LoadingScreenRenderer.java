@@ -45,7 +45,7 @@ public class LoadingScreenRenderer {
         systemTime = 0L;
         this.message = message;
         // coremod hook site (no-op unless listed): the hook answers the progress in place of -1
-        setLoadingProgress(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.LOADING_PROGRESS.listed() ? org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.intValue(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.LOADING_PROGRESS, -1) : -1);
+        setLoadingProgress(org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.LOADING_PROGRESS.listed() ? org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.intValue(org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.LOADING_PROGRESS, -1) : -1);
         systemTime = 0L;
     }
 

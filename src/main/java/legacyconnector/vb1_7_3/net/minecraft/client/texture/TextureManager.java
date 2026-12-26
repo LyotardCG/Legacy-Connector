@@ -2,7 +2,7 @@ package legacyconnector.vb1_7_3.net.minecraft.client.texture;
 
 import java.awt.image.BufferedImage;
 
-import org.kylepitcock.legacyconnector.vb1_7_3.GuiDrawB173;
+import org.kylebeep.legacyconnector.vb1_7_3.GuiDrawB173;
 
 /**
  * Beta 1.7.3 {@code RenderEngine}: a texture path ({@code /nether/nfurnace.png}, read from the mods' jars) becomes an id that
@@ -63,8 +63,8 @@ public class TextureManager {
     }
 
     private int resolve(String path) {
-        if(org.kylepitcock.legacyconnector.vb1_7_3.RendererContextB173.active())return org.kylepitcock.legacyconnector.vb1_7_3.RendererContextB173.textureId(path);
-        Integer captured=org.kylepitcock.legacyconnector.vb1_7_3.AnimationsB173.textureId(path);
+        if(org.kylebeep.legacyconnector.vb1_7_3.RendererContextB173.active())return org.kylebeep.legacyconnector.vb1_7_3.RendererContextB173.textureId(path);
+        Integer captured=org.kylebeep.legacyconnector.vb1_7_3.AnimationsB173.textureId(path);
         if(captured!=null)return captured;
         return GuiDrawB173.textureId(path);
     }
@@ -75,8 +75,8 @@ public class TextureManager {
     }
 
     public void bindTexture(int id) {
-        if(org.kylepitcock.legacyconnector.vb1_7_3.RendererContextB173.active()){org.kylepitcock.legacyconnector.vb1_7_3.RendererContextB173.bind(id);return;}
-        if(org.kylepitcock.legacyconnector.vb1_7_3.AnimationsB173.bindId(id))return;
+        if(org.kylebeep.legacyconnector.vb1_7_3.RendererContextB173.active()){org.kylebeep.legacyconnector.vb1_7_3.RendererContextB173.bind(id);return;}
+        if(org.kylebeep.legacyconnector.vb1_7_3.AnimationsB173.bindId(id))return;
         GuiDrawB173.bind(id);
     }
 
@@ -85,5 +85,5 @@ public class TextureManager {
     public void tick() {}
 
     public void reload() {}
-    public void addDynamicTexture(legacyconnector.vb1_7_3.net.minecraft.client.render.texture.DynamicTexture effect){org.kylepitcock.legacyconnector.vb1_7_3.AnimationsB173.add(effect);}
+    public void addDynamicTexture(legacyconnector.vb1_7_3.net.minecraft.client.render.texture.DynamicTexture effect){org.kylebeep.legacyconnector.vb1_7_3.AnimationsB173.add(effect);}
 }

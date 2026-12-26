@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.Loader;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
-import org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122;
+import org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122;
 
 /** Inter-mod messages between legacy mods, delivered at the IMC phase (after init, before postInit). */
 public class FMLInterModComms {
@@ -86,8 +86,8 @@ public class FMLInterModComms {
     private static boolean enqueue(String modId, IMCMessage message, String sender) {
         if (modId == null || message == null) return false;
         // a mod of another legacy version (or a 1.20.1 mod) reads its own version's queue
-        if (org.kylepitcock.legacyconnector.core.crossversion.CrossImc.elsewhere(modId, "1.12.2"))
-            return org.kylepitcock.legacyconnector.core.crossversion.CrossImc.forward("1.12.2", modId, message.key, message.value, sender);
+        if (org.kylebeep.legacyconnector.core.crossversion.CrossImc.elsewhere(modId, "1.12.2"))
+            return org.kylebeep.legacyconnector.core.crossversion.CrossImc.forward("1.12.2", modId, message.key, message.value, sender);
         if (!Loader.isModLoaded(modId)) return false;
         message.sender = sender;
         QUEUE.computeIfAbsent(modId.toLowerCase(java.util.Locale.ROOT), k -> new ArrayList<>()).add(message);
@@ -96,7 +96,7 @@ public class FMLInterModComms {
 
     public static com.google.common.collect.ImmutableList<IMCMessage> fetchRuntimeMessages(Object forMod) {
         String id = null;
-        for (var record : org.kylepitcock.legacyconnector.core.LegacyMods.all()) if (record.instance == forMod) id = record.legacyId;
+        for (var record : org.kylebeep.legacyconnector.core.LegacyMods.all()) if (record.instance == forMod) id = record.legacyId;
         if (id == null) return com.google.common.collect.ImmutableList.of();
         List<IMCMessage> list = QUEUE.remove(id.toLowerCase(java.util.Locale.ROOT));
         return list == null ? com.google.common.collect.ImmutableList.of() : com.google.common.collect.ImmutableList.copyOf(list);
@@ -106,7 +106,7 @@ public class FMLInterModComms {
     public static void mcc$receive(String modId, String key, Object value, String sender) {
         Object v = value;
         if (value instanceof net.minecraft.nbt.CompoundTag tag) v = new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound(tag);
-        else if (value instanceof net.minecraft.world.item.ItemStack stack) v = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(stack);
+        else if (value instanceof net.minecraft.world.item.ItemStack stack) v = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(stack);
         if (v == null) return;
         IMCMessage message = new IMCMessage(key, v);
         message.sender = sender;

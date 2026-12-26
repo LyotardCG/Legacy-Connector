@@ -109,7 +109,7 @@ public class ItemSlab extends ItemBlock {
                 || super.func_150936_a(world, x, y, z, side, player, stack);
     }
 
-    public ItemSlab(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block) {
+    public ItemSlab(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block) {
         super(info, block);
         this.field_150949_c = null;
         this.field_150947_d = null;

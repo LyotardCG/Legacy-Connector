@@ -10,7 +10,7 @@ class ForgeModelBakeryShapeTest {
     @Test
     void theShimsMembersStayStaticAndTheInstanceFormHasAHelper() throws Exception {
         assertTrue(Modifier.isStatic(ForgeModelBakery.class.getMethod("getSpecialModels").getModifiers()));
-        assertTrue(Modifier.isStatic(org.kylepitcock.legacyconnector.v1_18_2.client.ClientHooks1182.class.getMethod("specialModels", ForgeModelBakery.class).getModifiers()));
+        assertTrue(Modifier.isStatic(org.kylebeep.legacyconnector.v1_18_2.client.ClientHooks1182.class.getMethod("specialModels", ForgeModelBakery.class).getModifiers()));
         assertTrue(Modifier.isStatic(ForgeModelBakery.class.getMethod("addSpecialModel", net.minecraft.resources.ResourceLocation.class).getModifiers()));
         assertTrue(Modifier.isStatic(ForgeModelBakery.class.getMethod("specialModels").getModifiers()));
     }

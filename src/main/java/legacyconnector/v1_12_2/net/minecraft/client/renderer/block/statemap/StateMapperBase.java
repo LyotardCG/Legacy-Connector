@@ -17,7 +17,7 @@ public abstract class StateMapperBase implements IStateMapper {
         public ModelResourceLocation get(Object key) {
             ModelResourceLocation found = super.get(key);
             if (found == null && key instanceof IBlockState state) {
-                found = super.get(org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.canonical(state));
+                found = super.get(org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.canonical(state));
             }
             return found;
         }

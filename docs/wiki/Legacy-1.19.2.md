@@ -28,7 +28,7 @@ Switch: `versions.minecraft1192` (default `true`; [Configuration](Configuration.
 ## The pipeline
 
 - `ForwardStage.C_1192` (tables in `loader/src/main/resources/legacyconnector/forward/1.19.2/`, helpers in
-  `org.kylepitcock.legacyconnector.v1_19_2.migrate`) runs before `D_1201`; `ForwardStage.chainFrom("1.19.2")` is C then D.
+  `org.kylebeep.legacyconnector.v1_19_2.migrate`) runs before `D_1201`; `ForwardStage.chainFrom("1.19.2")` is C then D.
 - SRG names: `SrgMojangTable.loadChain("1.19.2")` overlays the 1.19.2 SRG to Mojang table under the 1.20.1 one (an id 1.20.1 still has gets its
   1.20.1 name; ids only 1.19.2 has keep their 1.19.2 name, which the stage C rows then carry). The 1.19.2 table is generated at build time
   (`:loader:genSrgMojang1192`, from MCPConfig and the Mojang mappings), shipped in the loader jar like the 1.20.1 one, and never committed.

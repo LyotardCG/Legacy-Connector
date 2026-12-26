@@ -37,7 +37,7 @@ public class EntityAITasks {
     public void addTask(int priority, EntityAIBase task) {
         taskEntries.add(new EntityAITaskEntry(priority, task));
         if (mcc$selector != null && task != null) {
-            net.minecraft.world.entity.ai.goal.Goal goal = org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyTaskGoal.of(task, mcc$target);
+            net.minecraft.world.entity.ai.goal.Goal goal = org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyTaskGoal.of(task, mcc$target);
             mcc$goals.put(task, goal);
             mcc$selector.addGoal(priority, goal);
         }

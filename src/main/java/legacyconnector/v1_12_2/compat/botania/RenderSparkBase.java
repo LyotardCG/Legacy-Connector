@@ -11,7 +11,7 @@ import legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.DefaultVerte
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.VertexFormat;
 import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.core.crossversion.CrossReflect;
+import org.kylebeep.legacyconnector.core.crossversion.CrossReflect;
 
 /**
  * 1.12.2's base renderer of sparks, for add-ons' own sparks (1.7.10 Botania's renders through 1.7.10's renderer): the spark icon facing the

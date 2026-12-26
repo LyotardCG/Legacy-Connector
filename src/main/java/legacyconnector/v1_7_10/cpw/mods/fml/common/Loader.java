@@ -1,6 +1,6 @@
 package legacyconnector.v1_7_10.cpw.mods.fml.common;
 
-import org.kylepitcock.legacyconnector.core.flags.Flags;
+import org.kylebeep.legacyconnector.core.flags.Flags;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -9,9 +9,9 @@ import java.util.Locale;
 import java.util.Map;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLPaths;
-import org.kylepitcock.legacyconnector.core.LegacyModRecord;
-import org.kylepitcock.legacyconnector.core.LegacyMods;
-import org.kylepitcock.legacyconnector.v1_7_10.LegacyModContainer1710;
+import org.kylebeep.legacyconnector.core.LegacyModRecord;
+import org.kylebeep.legacyconnector.core.LegacyMods;
+import org.kylebeep.legacyconnector.v1_7_10.LegacyModContainer1710;
 
 public class Loader {
     public static final String MC_VERSION = "1.7.10";
@@ -117,7 +117,7 @@ public class Loader {
         String lower = modname.toLowerCase(Locale.ROOT);
         if (lower.equals("forge") || lower.equals("fml") || lower.equals("mcp") || lower.equals("minecraft")) return true;
         // a declared version bridge: a hosted release of the mod for another version answers this version's add-ons (by data)
-        if (org.kylepitcock.legacyconnector.core.crossversion.VersionBridges.loaded("1.7.10", modname)) return true;
+        if (org.kylebeep.legacyconnector.core.crossversion.VersionBridges.loaded("1.7.10", modname)) return true;
         // a mod of the same name for another legacy version is not this one (its integration would crash on it), unless its API is the same there:
         // then every call links through the cross-version bridge
         if (LegacyMods.onlyOtherVersions(modname, "1.7.10")) return LegacyMods.crossVersionLinkable(modname, "1.7.10");
@@ -125,8 +125,8 @@ public class Loader {
         if (record != null) {
             // a mod that crashed while constructing or in preInit is disabled and its content hidden: other mods' integration must skip it, as
             // it would for an absent mod (its blocks and items are null); one that stopped later is partly loaded and still counts
-            return !org.kylepitcock.legacyconnector.core.LegacyLifecycle.hasFailed(record)
-                    || org.kylepitcock.legacyconnector.core.LegacyLifecycle.isPartlyLoaded(record);
+            return !org.kylebeep.legacyconnector.core.LegacyLifecycle.hasFailed(record)
+                    || org.kylebeep.legacyconnector.core.LegacyLifecycle.isPartlyLoaded(record);
         }
         if (LegacyMods.presentOnDisk(modname, "1.7.10")) return true;
         // Legacy libraries replaced by a modern mod (LibraryBridges in the loader) count as loaded.
@@ -139,7 +139,7 @@ public class Loader {
         String byName = mcc$idForDisplayName(modname);
         if (byName != null && !byName.equals(modname)) {
             var active = LegacyModContainer1710.active();
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.ModDisplayNames.logMatch(active == null ? null : active.getModId(), modname, byName);
+            org.kylebeep.legacyconnector.v1_7_10.bridge.ModDisplayNames.logMatch(active == null ? null : active.getModId(), modname, byName);
             return isModLoaded(byName);
         }
         return false;
@@ -164,12 +164,12 @@ public class Loader {
                 if (r.platformData instanceof LegacyModContainer1710) idToName.putIfAbsent(r.legacyId, r.name());
             }
             for (ModContainer c : MCC$CORE_CONTAINERS) if (c.getModId() != null) idToName.putIfAbsent(c.getModId(), c.getName());
-            index = org.kylepitcock.legacyconnector.v1_7_10.bridge.ModDisplayNames.index(idToName);
+            index = org.kylebeep.legacyconnector.v1_7_10.bridge.ModDisplayNames.index(idToName);
             mcc$namesIndex = index;
             mcc$namesStamp = stamp;
         }
         // an id match was answered by the checks before isModLoaded's fallback: only a display-name match counts here
-        String id = org.kylepitcock.legacyconnector.v1_7_10.bridge.ModDisplayNames.resolve(name, java.util.Set.of(), index);
+        String id = org.kylebeep.legacyconnector.v1_7_10.bridge.ModDisplayNames.resolve(name, java.util.Set.of(), index);
         return id == null || id.equalsIgnoreCase(name) ? null : id;
     }
 
@@ -284,7 +284,7 @@ public class Loader {
         return active != null ? active : mcc$otherVersionActive();
     }
 
-    private static final java.util.Map<org.kylepitcock.legacyconnector.core.LegacyModRecord, ModContainer> MCC_OTHER_VERSION =
+    private static final java.util.Map<org.kylebeep.legacyconnector.core.LegacyModRecord, ModContainer> MCC_OTHER_VERSION =
             java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     /**
@@ -292,7 +292,7 @@ public class Loader {
      * a hosted 1.7.10 mod): Forge answered the mod that ran the code, so the 1.7.10 view of it is answered (its id, name and version).
      */
     private static ModContainer mcc$otherVersionActive() {
-        var running = org.kylepitcock.legacyconnector.core.LegacyLifecycle.activeOutside("1.7.10");
+        var running = org.kylebeep.legacyconnector.core.LegacyLifecycle.activeOutside("1.7.10");
         if (running == null) return null;
         return MCC_OTHER_VERSION.computeIfAbsent(running, r -> {
             ModMetadata md = new ModMetadata();

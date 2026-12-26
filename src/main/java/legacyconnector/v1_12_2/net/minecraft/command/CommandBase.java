@@ -17,7 +17,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d;
 import legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent;
 import legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString;
 import legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentTranslation;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122;
 
 /**
  * The base class of mods' commands: permission level 4 by default, argument parsing, player and entity lookups (names, UUIDs

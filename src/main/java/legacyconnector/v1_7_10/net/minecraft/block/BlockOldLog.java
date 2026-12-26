@@ -5,7 +5,7 @@ public class BlockOldLog extends BlockLog {
     /** The wood names by metadata ({@code BlockLog.woodType} in 1.5.2). */
     public static final String[] field_150168_M = {"oak", "spruce", "birch", "jungle"};
 
-    public BlockOldLog(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockOldLog(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

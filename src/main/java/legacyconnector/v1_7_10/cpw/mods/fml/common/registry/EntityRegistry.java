@@ -5,7 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureType;
 import legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenBase;
-import org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts;
+import org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHosts;
 
 /** Legacy entity registration: each registered class becomes a modern entity type run by a host. */
 public class EntityRegistry {
@@ -24,8 +24,8 @@ public class EntityRegistry {
      * The mod registering: the one whose lifecycle runs now, else the mod the entity class comes from (a registration from a static initializer,
      * another thread or a late callback), so the type is named after that mod and not the layer.
      */
-    private static org.kylepitcock.legacyconnector.core.LegacyModRecord registering(Class<?> entityClass) {
-        var c = org.kylepitcock.legacyconnector.v1_7_10.LegacyModContainer1710.active();
+    private static org.kylebeep.legacyconnector.core.LegacyModRecord registering(Class<?> entityClass) {
+        var c = org.kylebeep.legacyconnector.v1_7_10.LegacyModContainer1710.active();
         return c != null ? c.record() : LegacyHosts.ownerOf(entityClass);
     }
 
@@ -67,7 +67,7 @@ public class EntityRegistry {
     private static final java.util.Map<String, legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer> MCC$RESERVED_NAMES = new java.util.concurrent.ConcurrentHashMap<>();
 
     public static com.google.common.collect.BiMap<Class<?>, EntityRegistration> mcc$get$entityClassRegistrations(EntityRegistry r) {
-        return org.kylepitcock.legacyconnector.core.LiveMaps.biMap(() -> com.google.common.collect.HashBiMap.create(REGISTRATIONS), (cls, reg) -> {
+        return org.kylebeep.legacyconnector.core.LiveMaps.biMap(() -> com.google.common.collect.HashBiMap.create(REGISTRATIONS), (cls, reg) -> {
             if (cls != null && reg != null) REGISTRATIONS.put(cls, reg);
         }, REGISTRATIONS::remove);
     }
@@ -95,7 +95,7 @@ public class EntityRegistry {
     }
 
     public static java.util.Map<String, legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer> mcc$get$entityNames(EntityRegistry r) {
-        return org.kylepitcock.legacyconnector.core.LiveMaps.map(() -> {
+        return org.kylebeep.legacyconnector.core.LiveMaps.map(() -> {
             java.util.Map<String, legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer> out = new java.util.HashMap<>(MCC$RESERVED_NAMES);
             for (EntityRegistration reg : REGISTRATIONS.values()) if (reg.getEntityName() != null) out.put(reg.getEntityName(), reg.getContainer());
             return out;

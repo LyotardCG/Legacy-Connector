@@ -58,7 +58,7 @@ public class GL12 extends org.lwjgl.opengl.GL12 {
 
     public static void glCopyTexSubImage3D(int p0, int p1, int p2, int p3, int p4, int p5, int p6, int p7, int p8) {
         if (RenderSystem.isOnRenderThread()) {
-            org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
+            org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
             org.lwjgl.opengl.GL12.glCopyTexSubImage3D(p0, p1, p2, p3, p4, p5, p6, p7, p8);
         }
     }

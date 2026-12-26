@@ -44,14 +44,14 @@ close
 cmd /kill @e[type=!player]
 cmd /tp @s 0.5 149 -6.5 0 0
 wait 20
-expect ^queued$ :: (function(){var S=Java.type("java.lang.System");server.execute(function(){try{var p=server.getPlayerList().getPlayers().get(0);var lp=Java.type("org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122").wrap(p);var W=lp.getEntityWorld();var P=Java.type("lucraft.mods.heroesexpansion.entities.EntityPortal");var V=Java.type("legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d");var e=new P(W,3.0,0,new V(20.5,149.0,-6.5));e.setPosition(p.getX(),p.getY(),p.getZ());S.getProperties().put("lc635p1",""+W.spawnEntity(e));}catch(x){S.getProperties().put("lc635p1","error "+x);}});return "queued";})()
+expect ^queued$ :: (function(){var S=Java.type("java.lang.System");server.execute(function(){try{var p=server.getPlayerList().getPlayers().get(0);var lp=Java.type("org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122").wrap(p);var W=lp.getEntityWorld();var P=Java.type("lucraft.mods.heroesexpansion.entities.EntityPortal");var V=Java.type("legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d");var e=new P(W,3.0,0,new V(20.5,149.0,-6.5));e.setPosition(p.getX(),p.getY(),p.getZ());S.getProperties().put("lc635p1",""+W.spawnEntity(e));}catch(x){S.getProperties().put("lc635p1","error "+x);}});return "queued";})()
 wait 30
 expect ^PORTAL same=true .*$ :: (function(){var p=mc.player;return "PORTAL same="+(Math.abs(p.getX()-20.5)<1.5)+" "+Java.type("java.lang.System").getProperties().get("lc635p1")+" at "+p.blockPosition()+" in "+p.level().dimension().location();})()
 cmd /kill @e[type=!player]
 cmd /tp @s 0.5 149 -6.5 0 0
 wait 110
 expect ^COOLDOWN 0$ :: "COOLDOWN "+server.getPlayerList().getPlayers().get(0).getPortalCooldown()
-expect ^queued$ :: (function(){var S=Java.type("java.lang.System");server.execute(function(){try{var p=server.getPlayerList().getPlayers().get(0);var lp=Java.type("org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122").wrap(p);var W=lp.getEntityWorld();var P=Java.type("lucraft.mods.heroesexpansion.entities.EntityPortal");var V=Java.type("legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d");var e=new P(W,3.0,-1,new V(0.5,70.0,0.5));e.setPosition(p.getX(),p.getY(),p.getZ());S.getProperties().put("lc635p2",""+W.spawnEntity(e));}catch(x){S.getProperties().put("lc635p2","error "+x);}});return "queued";})()
+expect ^queued$ :: (function(){var S=Java.type("java.lang.System");server.execute(function(){try{var p=server.getPlayerList().getPlayers().get(0);var lp=Java.type("org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122").wrap(p);var W=lp.getEntityWorld();var P=Java.type("lucraft.mods.heroesexpansion.entities.EntityPortal");var V=Java.type("legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d");var e=new P(W,3.0,-1,new V(0.5,70.0,0.5));e.setPosition(p.getX(),p.getY(),p.getZ());S.getProperties().put("lc635p2",""+W.spawnEntity(e));}catch(x){S.getProperties().put("lc635p2","error "+x);}});return "queued";})()
 wait 80
 expect ^PORTAL nether=true .*$ :: (function(){var p=mc.player;return "PORTAL nether="+(String(p.level().dimension().location())=="minecraft:the_nether")+" "+Java.type("java.lang.System").getProperties().get("lc635p2")+" at "+p.blockPosition();})()
 shot portal_nether

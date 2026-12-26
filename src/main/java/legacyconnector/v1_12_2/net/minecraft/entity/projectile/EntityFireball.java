@@ -92,7 +92,7 @@ public abstract class EntityFireball extends Entity {
 
     public static EntityLivingBase mcc$get$shootingEntity(EntityFireball f) {
         var m = f.mcc$modernFireball();
-        if (m != null) return org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(m.getOwner()) instanceof EntityLivingBase l ? l : null;
+        if (m != null) return org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(m.getOwner()) instanceof EntityLivingBase l ? l : null;
         return f.mcc$shooter;
     }
 
@@ -178,7 +178,7 @@ public abstract class EntityFireball extends Entity {
         if (isFireballFiery()) setFire(1);
         ++ticksInAir;
         RayTraceResult result = ProjectileHelper.forwardsRaycast(this, true, ticksInAir >= 25, shooter);
-        if (result != null && !org.kylepitcock.legacyconnector.v1_12_2.entity.ProjectileEvents1122.impact(this, result)) onImpact(result);
+        if (result != null && !org.kylebeep.legacyconnector.v1_12_2.entity.ProjectileEvents1122.impact(this, result)) onImpact(result);
         double nx = mcc$x() + mcc$get$motionX(this);
         double ny = mcc$y() + mcc$get$motionY(this);
         double nz = mcc$z() + mcc$get$motionZ(this);

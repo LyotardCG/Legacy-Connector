@@ -29,7 +29,7 @@ public class Framebuffer {
     private static final java.util.concurrent.atomic.AtomicBoolean mcc$stencilFailureLogged = new java.util.concurrent.atomic.AtomicBoolean();
 
     public Framebuffer(int width, int height, boolean useDepthIn) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("FB12.<init>", this, width, height, useDepthIn);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("FB12.<init>", this, width, height, useDepthIn);
         this.useDepth = useDepthIn;
         this.mcc$isMain = false;
         this.mcc$isGameMain = false;
@@ -79,7 +79,7 @@ public class Framebuffer {
     }
 
     public void createBindFramebuffer(int width, int height) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("FB12.createBindFramebuffer", this, width, height);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("FB12.createBindFramebuffer", this, width, height);
         framebufferWidth = framebufferTextureWidth = width;
         framebufferHeight = framebufferTextureHeight = height;
         if (mcc$isMain || !renderThread() || width <= 0 || height <= 0) return;
@@ -87,7 +87,7 @@ public class Framebuffer {
         if (mc == null || mc.getMainRenderTarget() == null) return;
         // creating or resizing a target clears it and leaves framebuffer 0 (the window) bound: what was batched is drawn first, and the main
         // target is bound again after (1.12 left its own default bound; draws that followed went to the window and were lost)
-        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
+        org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
         if (mcc$target == null) mcc$target = new TextureTarget(width, height, useDepth, Minecraft.ON_OSX);
         else if (mcc$target.width != width || mcc$target.height != height) mcc$target.resize(width, height, Minecraft.ON_OSX);
         mcc$target.setClearColor(framebufferColor[0], framebufferColor[1], framebufferColor[2], framebufferColor[3]);
@@ -96,12 +96,12 @@ public class Framebuffer {
     }
 
     public void createFramebuffer(int width, int height) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("FB12.createFramebuffer", this, width, height);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("FB12.createFramebuffer", this, width, height);
         createBindFramebuffer(width, height);
     }
 
     public void deleteFramebuffer() {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("FB12.deleteFramebuffer", this);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("FB12.deleteFramebuffer", this);
         if (mcc$isMain || mcc$target == null || !renderThread()) return;
         mcc$target.destroyBuffers();
         mcc$target = null;
@@ -109,7 +109,7 @@ public class Framebuffer {
     }
 
     public boolean enableStencil() {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("FB12.enableStencil", this);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("FB12.enableStencil", this);
         RenderTarget target = mcc$target;
         if (target == null) return false;
         if (!target.isStencilEnabled()) {
@@ -151,26 +151,26 @@ public class Framebuffer {
     }
 
     public void setFramebufferFilter(int framebufferFilterIn) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("FB12.setFramebufferFilter", this, framebufferFilterIn);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("FB12.setFramebufferFilter", this, framebufferFilterIn);
         framebufferFilter = framebufferFilterIn;
         if (mcc$target != null && renderThread()) mcc$target.setFilterMode(framebufferFilterIn);
     }
 
     public void bindFramebufferTexture() {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("FB12.bindFramebufferTexture", this);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("FB12.bindFramebufferTexture", this);
         // through the game's texture state, which the render context reads: a raw bind left legacy draws on the texture bound before
         if (mcc$target != null && renderThread()) legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager.bindTexture(mcc$target.getColorTextureId());
     }
 
     public void unbindFramebufferTexture() {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("FB12.unbindFramebufferTexture", this);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("FB12.unbindFramebufferTexture", this);
         if (renderThread()) legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager.bindTexture(0);
     }
 
     public void bindFramebuffer(boolean setViewport) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("FB12.bindFramebuffer", this, setViewport);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("FB12.bindFramebuffer", this, setViewport);
         if (!renderThread()) return;
-        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
+        org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
         if (mcc$target != null) mcc$target.bindWrite(setViewport);
         mcc$bound = this;
     }
@@ -185,16 +185,16 @@ public class Framebuffer {
     }
 
     public void unbindFramebuffer() {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("FB12.unbindFramebuffer", this);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("FB12.unbindFramebuffer", this);
         if (!renderThread()) return;
-        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
+        org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
         if (mcc$target != null) mcc$target.unbindWrite();
         mcc$bound = null;
         Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
     }
 
     public void setFramebufferColor(float red, float green, float blue, float alpha) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("FB12.setFramebufferColor", this, red, green, blue, alpha);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("FB12.setFramebufferColor", this, red, green, blue, alpha);
         framebufferColor[0] = red;
         framebufferColor[1] = green;
         framebufferColor[2] = blue;
@@ -203,27 +203,27 @@ public class Framebuffer {
     }
 
     public void framebufferClear() {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("FB12.framebufferClear", this);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("FB12.framebufferClear", this);
         if (mcc$target == null || !renderThread()) return;
-        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
+        org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeTargetChange();
         mcc$target.setClearColor(framebufferColor[0], framebufferColor[1], framebufferColor[2], framebufferColor[3]);
         mcc$target.clear(Minecraft.ON_OSX);
         if (!mcc$isMain) Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
     }
 
     public void framebufferRender(int width, int height) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("FB12.framebufferRender", this, width, height);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("FB12.framebufferRender", this, width, height);
         framebufferRenderExt(width, height, true);
     }
 
     /** Draws the colour texture over the whole window (a mod's loading screen, a blurred copy). */
     public void framebufferRenderExt(int width, int height, boolean disableBlend) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("FB12.framebufferRenderExt", this, width, height, disableBlend);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("FB12.framebufferRenderExt", this, width, height, disableBlend);
         if (mcc$target == null || !renderThread()) return;
         // with a legacy shader program bound: drawn through it (post-processing passes), see LegacyProgramDraw
         float u = framebufferTextureWidth > 0 ? (float) framebufferWidth / framebufferTextureWidth : 1.0F;
         float v = framebufferTextureHeight > 0 ? (float) framebufferHeight / framebufferTextureHeight : 1.0F;
-        if (org.kylepitcock.legacyconnector.v1_7_10.client.LegacyProgramDraw.fullscreen(mcc$target.getColorTextureId(), width, height, u, v)) return;
+        if (org.kylebeep.legacyconnector.v1_7_10.client.LegacyProgramDraw.fullscreen(mcc$target.getColorTextureId(), width, height, u, v)) return;
         mcc$target.blitToScreen(width, height, disableBlend);
     }
 }

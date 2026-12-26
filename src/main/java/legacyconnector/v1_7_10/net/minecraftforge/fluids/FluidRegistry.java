@@ -64,7 +64,7 @@ public abstract class FluidRegistry {
         if (fluidName == null) return null;
         Fluid f = registered(fluidName);
         // a fluid only a modern mod has: its legacy mirror is made on demand (outside the lock: the bridge takes its own)
-        return f != null ? f : org.kylepitcock.legacyconnector.v1_7_10.bridge.FluidBridge.mirrorNamed(fluidName);
+        return f != null ? f : org.kylebeep.legacyconnector.v1_7_10.bridge.FluidBridge.mirrorNamed(fluidName);
     }
 
     private static synchronized Fluid registered(String fluidName) {

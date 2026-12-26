@@ -2,7 +2,7 @@ package legacyconnector.v1_12_2.net.minecraft.entity.boss;
 
 import legacyconnector.v1_12_2.net.minecraft.entity.monster.IMob;
 
-import static org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
+import static org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
 
 import legacyconnector.v1_12_2.net.minecraft.entity.SharedMonsterAttributes;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
@@ -35,7 +35,7 @@ public class EntityWither extends legacyconnector.v1_12_2.net.minecraft.entity.m
     private int mcc$invulTime;
 
     public static boolean canDestroyBlock(legacyconnector.v1_12_2.net.minecraft.block.Block block) {
-        var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(block.getDefaultState());
+        var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(block.getDefaultState());
         return net.minecraft.world.entity.boss.wither.WitherBoss.canDestroy(modern);
     }
 

@@ -37,9 +37,9 @@ public class ItemArmor extends Item {
 
     /** Equips one of the stack on the living entity in front of the dispenser that can wear it; EMPTY when there is none. */
     public static ItemStack dispenseArmor(legacyconnector.v1_12_2.net.minecraft.dispenser.IBlockSource blockSource, ItemStack stack) {
-        var source = org.kylepitcock.legacyconnector.v1_12_2.bridge.Dispensers1122.modernSource(blockSource);
+        var source = org.kylebeep.legacyconnector.v1_12_2.bridge.Dispensers1122.modernSource(blockSource);
         if (source == null || stack == null || stack.isEmpty()) return ItemStack.EMPTY;
-        if (!net.minecraft.world.item.ArmorItem.dispenseArmor(source, org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack))) {
+        if (!net.minecraft.world.item.ArmorItem.dispenseArmor(source, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack))) {
             return ItemStack.EMPTY;
         }
         stack.shrink(1);

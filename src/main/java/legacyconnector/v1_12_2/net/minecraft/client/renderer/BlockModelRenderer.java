@@ -36,7 +36,7 @@ public class BlockModelRenderer {
         try {
             return renderModelFlat(worldIn, modelIn, stateIn, posIn, buffer, checkSides, rand);
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("meshing a block model into a legacy buffer", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("meshing a block model into a legacy buffer", e);
             return false;
         }
     }
@@ -89,7 +89,7 @@ public class BlockModelRenderer {
                 float r = (color >> 16 & 255) / 255.0F, g = (color >> 8 & 255) / 255.0F, b = (color & 255) / 255.0F;
                 for (int i = 4; i >= 1; i--) buffer.putColorMultiplier(r, g, b, i);
             }
-            if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.QUAD_FLAT.listed()) org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.QUAD_FLAT, world, state, pos, buffer, quad, light); // coremod hook site (no-op unless listed)
+            if (org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.QUAD_FLAT.listed()) org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.QUAD_FLAT, world, state, pos, buffer, quad, light); // coremod hook site (no-op unless listed)
         }
     }
 
@@ -138,17 +138,17 @@ public class BlockModelRenderer {
 
         public void updateVertexBrightness(legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess worldIn, IBlockState state, BlockPos centerPos, EnumFacing direction,
                 float[] faceShape, java.util.BitSet shapeState) {
-            var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
+            var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
             if (modern == null || direction == null) return;
             try {
                 Object face = mcc$aoFace();
                 if (face == null) return;
-                mcc$calculate.invoke(face, new org.kylepitcock.legacyconnector.v1_12_2.client.LegacyBlockGetter1122(worldIn), modern,
+                mcc$calculate.invoke(face, new org.kylebeep.legacyconnector.v1_12_2.client.LegacyBlockGetter1122(worldIn), modern,
                         new net.minecraft.core.BlockPos(centerPos.getX(), centerPos.getY(), centerPos.getZ()), direction.mcc$modern(), faceShape, shapeState, true);
                 System.arraycopy((float[]) mcc$brightness.get(face), 0, vertexColorMultiplier, 0, 4);
                 System.arraycopy((int[]) mcc$lightmap.get(face), 0, vertexBrightness, 0, 4);
             } catch (ReflectiveOperationException | RuntimeException e) {
-                org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("computing smooth lighting", e);
+                org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("computing smooth lighting", e);
             }
         }
     }

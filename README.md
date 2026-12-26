@@ -226,7 +226,7 @@ No. It is a NeoForge 1.21.1 mod. Fabric mods on NeoForge are what Sinytra Connec
 ## Addon API
 
 Other NeoForge 1.21.1 mods can build on the legacy mods through a small public API that ships inside the Legacy Connector jar (API 0.5,
-package `org.kylepitcock.legacyconnector.api`). An addon is an ordinary NeoForge mod; it never touches the internals of the layer. It can:
+package `org.kylebeep.legacyconnector.api`). An addon is an ordinary NeoForge mod; it never touches the internals of the layer. It can:
 
 - react to the legacy load phases, and to a legacy mod failing or missing a dependency;
 - call a legacy mod's own classes by their original names, and convert items, blocks, fluids and tile entities between legacy and modern;

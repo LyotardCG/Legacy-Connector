@@ -7,7 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityVillager;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_7_10.net.minecraft.util.Tuple;
 import legacyconnector.v1_7_10.net.minecraft.village.MerchantRecipeList;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.VillagerBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.VillagerBridge;
 
 /**
  * Forge's villager registry: mods register profession ids with skins and trade handlers (which become modern
@@ -97,7 +97,7 @@ public class VillagerRegistry {
 
     /** Forge: every creation handler's weight for a village being laid out (legacy code building its own piece list asks for this). */
     public static void addExtraVillageComponents(ArrayList components, Random random, int size) {
-        for (IVillageCreationHandler handler : org.kylepitcock.legacyconnector.v1_7_10.bridge.VillagerBridge.creationHandlers()) {
+        for (IVillageCreationHandler handler : org.kylebeep.legacyconnector.v1_7_10.bridge.VillagerBridge.creationHandlers()) {
             components.add(handler.getVillagePieceWeight(random, size));
         }
     }

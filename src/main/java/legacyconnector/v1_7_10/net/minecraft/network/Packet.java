@@ -123,11 +123,11 @@ public abstract class Packet {
      * others do nothing.
      */
     public void mcc$send(net.minecraft.server.level.ServerPlayer player) {
-        if (player != null && mcc$idByClass.containsKey(getClass())) org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164.sendRegistered(this, player);
+        if (player != null && mcc$idByClass.containsKey(getClass())) org.kylebeep.legacyconnector.v1_6_4.bridge.Network164.sendRegistered(this, player);
     }
 
     /** Sends this packet from the client to the server, like {@link #mcc$send}. */
     public void mcc$sendToServer() {
-        if (mcc$idByClass.containsKey(getClass())) org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164.sendRegistered(this, null);
+        if (mcc$idByClass.containsKey(getClass())) org.kylebeep.legacyconnector.v1_6_4.bridge.Network164.sendRegistered(this, null);
     }
 }

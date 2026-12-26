@@ -3,7 +3,7 @@ package legacyconnector.vb1_7_3.net.minecraft.item;
 import java.util.Random;
 
 import legacyconnector.vb1_7_3.net.minecraft.block.Block;
-import org.kylepitcock.legacyconnector.vb1_7_3.ContentB173;
+import org.kylebeep.legacyconnector.vb1_7_3.ContentB173;
 
 /**
  * Beta 1.7.3 {@code Item} ({@code gm}). The constructor takes the id minus 256 and claims {@code ITEMS[256 + id]} (a clash only printed

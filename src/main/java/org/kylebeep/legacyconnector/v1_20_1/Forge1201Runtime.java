@@ -1,0 +1,386 @@
+package org.kylebeep.legacyconnector.v1_20_1;
+
+import org.kylebeep.legacyconnector.core.flags.Flags;
+import java.util.Map;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+import legacyconnector.v1_20_1.Caps1201;
+import legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.Capability;
+import legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.ForgeCapabilities;
+import legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.ICapabilityProvider;
+import legacyconnector.v1_20_1.net.minecraftforge.common.capabilities.RegisterCapabilitiesEvent;
+import legacyconnector.v1_20_1.net.minecraftforge.event.TickEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.LogicalSide;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.capabilities.BlockCapability;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.EntityCapability;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Runtime half of the Forge 1.20.1 facades ({@code legacyconnector/v1_20_1}): turns NeoForge 1.21.1's events into the old events the translated mods listen
+ * to (tick events, the capability registration event) and exposes the capabilities of legacy block entities and entities to NeoForge. Created by the
+ * runtime mod when the loader translated at least one Forge 1.20.1 jar ({@code legacyconnector.forge1201.mods}).
+ */
+public final class Forge1201Runtime {
+    private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Forge1201");
+    private static volatile Set<String> modIds;
+    private static volatile boolean active;
+
+    private Forge1201Runtime() {
+    }
+
+    /** True once the Forge 1.20.1 facades are installed (a translated 1.20.1 mod is present): the layer's own hooks of 1.20.1 events ask it. */
+    public static boolean active() {
+        return active;
+    }
+
+    public static void init(IEventBus modBus) {
+        active = true;
+        Set<String> modIds = modIds();
+        LOG.info("Forge 1.20.1 facades active for {} mod(s): {}", modIds.size(), modIds);
+        modBus.addListener(Forge1201Runtime::onRegisterCapabilities);
+        // NeoForge's milk fluid exists only when a mod enables it: a legacy mod whose data or code names it (MilkFluid1201)
+        org.kylebeep.legacyconnector.v1_20_1.migrate.MilkFluid1201.enableIfNamed();
+        // packets of 1.20.1 Architectury mods to clients whose ids the server never declared
+        org.kylebeep.legacyconnector.v1_20_1.migrate.ArchitecturyNetCompat.install();
+        modBus.addListener(Forge1201Runtime::onLoadComplete);
+        // 1.19.2 mods that open Items.ifPart2 list the bundle in the tools tab (Bundle1192)
+        modBus.addListener(org.kylebeep.legacyconnector.v1_19_2.migrate.Bundle1192::onTabContents);
+        // Forge 1.20.1 registry ids 1.21.1 renamed or dropped (attributes, a loot condition, the NBT ingredients): aliases and stand-in types
+        modBus.addListener(ForgeIds1201::onRegister);
+        // Forge 1.20.1's missing-mappings step: the world's aliases from remaps come off when it closes (MissingMappings1201)
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(org.kylebeep.legacyconnector.v1_20_1.migrate.MissingMappings1201::onServerStopped);
+        // server configs read while the first data packs load (trade events): NeoForge fires those before the world's configs load
+        org.kylebeep.legacyconnector.v1_20_1.migrate.EarlyServerConfigs1201.install(modBus, modIds);
+        modBus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent e) -> LoadGuard1201.loadingDone());
+        // Forge 1.20.1's ModLoader.hasCompletedState: each native lifecycle event means the states before it are done
+        modBus.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent e) ->
+                legacyconnector.v1_20_1.net.minecraftforge.fml.ModLoader.completed("CONFIG_LOAD"));
+        modBus.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) ->
+                legacyconnector.v1_20_1.net.minecraftforge.fml.ModLoader.completed("COMMON_SETUP"));
+        modBus.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (net.neoforged.fml.event.lifecycle.FMLDedicatedServerSetupEvent e) ->
+                legacyconnector.v1_20_1.net.minecraftforge.fml.ModLoader.completed("COMMON_SETUP"));
+        modBus.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (net.neoforged.fml.event.lifecycle.InterModEnqueueEvent e) ->
+                legacyconnector.v1_20_1.net.minecraftforge.fml.ModLoader.completed("SIDED_SETUP"));
+        modBus.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (net.neoforged.fml.event.lifecycle.InterModProcessEvent e) ->
+                legacyconnector.v1_20_1.net.minecraftforge.fml.ModLoader.completed("ENQUEUE_IMC"));
+        modBus.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent e) ->
+                legacyconnector.v1_20_1.net.minecraftforge.fml.ModLoader.completed("PROCESS_IMC"));
+        modBus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent e) ->
+                legacyconnector.v1_20_1.net.minecraftforge.fml.ModLoader.completed("NETWORK_LOCK"));
+        // Forge filled @ObjectHolder fields after each registry's event
+        modBus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.neoforge.registries.RegisterEvent e) -> ObjectHolders1201.inject());
+        // vanilla states a refused block override took over after its registration go back to the vanilla block
+        modBus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.neoforge.registries.RegisterEvent e) -> legacyconnector.v1_20_1.ForgeApi1201.returnRefusedStates());
+        // registries fire one after another for all mods: by a later registry's event the pot patterns of every mod are in
+        modBus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.neoforge.registries.RegisterEvent e) -> org.kylebeep.legacyconnector.v1_20_1.migrate.PotPatterns1201.fix());
+        // Forge 1.18.2's RegistryEvent.Register<T> for jars hosted through forward stage B (before the deferred entries and holders of the same registry)
+        org.kylebeep.legacyconnector.v1_18_2.Registry1182.install(modBus, modIds);
+        // legacy features drawing from a level's random off the server thread (it was a java.util.Random up to 1.18.2)
+        org.kylebeep.legacyconnector.core.worldgen.LegacyLevelRandom.install();
+        // stairs whose base block (Forge's private stateSupplier, set by reflection) and liquid blocks whose fluid was a supplier: written once it answers
+        modBus.addListener((net.neoforged.neoforge.registries.RegisterEvent e) -> {
+            if (!e.getRegistryKey().equals(net.minecraft.core.registries.Registries.BLOCK)) {
+                org.kylebeep.legacyconnector.v1_20_1.migrate.StairBases1201.resolvePending();
+                org.kylebeep.legacyconnector.v1_20_1.migrate.LiquidBlocks1201.resolvePending();
+            }
+        });
+        // Forge 36's RegistryEvent.NewRegistry (forward stage A1): mods make their own registries during NeoForge's NewRegistryEvent
+        org.kylebeep.legacyconnector.v1_16_5.migrate.Registry1165.install(modBus, modIds);
+        modBus.addListener((net.neoforged.neoforge.registries.RegisterEvent e) -> legacyconnector.v1_20_1.net.minecraftforge.registries.ForgeRegistryWrapper.flushDeferred(e));
+        modBus.addListener(org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments::onNewRegistry);
+        modBus.addListener(net.neoforged.bus.api.EventPriority.HIGH, (net.neoforged.neoforge.registries.RegisterEvent e) ->
+                org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.onRegister(e, modIds()));
+        org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyComponents.COMPONENTS.register(modBus);
+        // map decorations of legacy subclasses (1.20.1's MapDecoration was open, 1.21.1's is a record): one type per class and legacy type
+        modBus.addListener(org.kylebeep.legacyconnector.v1_20_1.migrate.MapDecorations1201::register);
+        modBus.addListener((net.neoforged.neoforge.registries.RegisterEvent e) -> {
+            if (e.getRegistryKey().equals(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.CONDITION_CODECS)) {
+                e.register(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.CONDITION_CODECS,
+                        helper -> legacyconnector.v1_20_1.net.minecraftforge.common.crafting.CraftingHelper.flushConditions(helper::register));
+            }
+            if (e.getRegistryKey().equals(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.INGREDIENT_TYPES)) {
+                e.register(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.INGREDIENT_TYPES,
+                        helper -> legacyconnector.v1_20_1.net.minecraftforge.common.crafting.CraftingHelper.flushTypes(helper::register));
+            }
+        });
+        modBus.addListener((net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent e) ->
+                legacyconnector.v1_20_1.net.minecraftforge.common.world.ForgeChunkManager.registerControllers(e, modIds));
+        org.kylebeep.legacyconnector.core.pack.GeneratedPack.addContributor(org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments::contribute);
+        // music discs: a jukebox_song data pack entry per legacy RecordItem plus the item's default jukebox_playable component
+        modBus.addListener(org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyJukeboxSongs::onModifyDefaultComponents);
+        // the main-hand modifiers 1.20.1 swords and tools set in their constructors: the item's default attribute_modifiers component
+        modBus.addListener(org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyItemModifiers::onModifyDefaultComponents);
+        // Item.maxDamage / maxStackSize written by reflection while mods load: the item's default max_damage / max_stack_size components
+        modBus.addListener(org.kylebeep.legacyconnector.v1_20_1.migrate.ItemComponentFields1201::onModifyDefaultComponents);
+        // Forge 36 tool types and digger block sets: the item's default tool component (rules per tool type and harvest level)
+        modBus.addListener(org.kylebeep.legacyconnector.v1_16_5.migrate.Harvest1165::onModifyDefaultComponents);
+        org.kylebeep.legacyconnector.core.pack.GeneratedPack.addContributor(org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyJukeboxSongs::contribute);
+        org.kylebeep.legacyconnector.core.pack.GeneratedPack.addContributor(org.kylebeep.legacyconnector.v1_20_1.migrate.DataDrivenEntries1201::contribute);
+        org.kylebeep.legacyconnector.core.pack.GeneratedPack.addContributor(org.kylebeep.legacyconnector.v1_20_1.migrate.DungeonMobs1201::contribute);
+        // the map icon sheet legacy models and code name (1.20.5 split it into single icons)
+        org.kylebeep.legacyconnector.core.pack.GeneratedPack.addContributor(org.kylebeep.legacyconnector.v1_20_1.client.MapIcons1201::contribute);
+        // custom stats legacy mods make in common setup: their constant ids into the stat registry while it is open
+        modBus.addListener(org.kylebeep.legacyconnector.v1_20_1.migrate.CustomStats1201::onRegister);
+        // what legacy mods put in vanilla maps NeoForge reads from data maps (hero gifts, compost chances, stripped logs)
+        org.kylebeep.legacyconnector.core.pack.GeneratedPack.addContributor(org.kylebeep.legacyconnector.v1_16_5.migrate.DataMaps1165::data);
+        org.kylebeep.legacyconnector.core.pack.GeneratedPack.addLateContributor(org.kylebeep.legacyconnector.v1_20_1.migrate.LenientData1201::contribute);
+        modBus.addListener(legacyconnector.v1_20_1.net.minecraftforge.network.simple.SimpleChannel::registerAll);
+        modBus.addListener(legacyconnector.v1_20_1.net.minecraftforge.network.event.EventNetworkChannel::registerAll);
+        modBus.addListener(org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyLibChannel::registerAll);
+        // after the channels: the login wrapper exists only when a channel has login payloads
+        modBus.addListener(legacyconnector.v1_20_1.net.minecraftforge.network.LoginExchange::register);
+        // raw custom payloads on channels no 1.20.1 channel object owns; the login payloads of legacy channels (configuration phase)
+        modBus.addListener(org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyRawPayload::register);
+        modBus.addListener(legacyconnector.v1_20_1.net.minecraftforge.network.LoginExchange::registerTask);
+        // loot tables are parsed before the server exists: the handlers of legacy mods read enchantments through the registries of this reload
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, (net.neoforged.neoforge.event.LootTableLoadEvent e) -> {
+            org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext.remember(e.getRegistries());
+            // Forge before 1.20.5 built a pool's entries as an ArrayList, and handlers of this event added to it (by reflection or an access
+            // transformer); 1.21.1's is the codec's immutable list: each pool gets a mutable copy, same entries, before the handlers run
+            for (net.minecraft.world.level.storage.loot.LootPool pool : e.getTable().pools) {
+                if (!(pool.entries instanceof java.util.ArrayList)) pool.entries = new java.util.ArrayList<>(pool.entries);
+            }
+        });
+        // enchantments legacy code looked up while mods loaded: the ids this world lacks are reported as losses
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStartedEvent e) ->
+                org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.reportUnresolved());
+        // Forge 1.19.2/1.20.1 code that rewrote every item's enchantment level answers (IForgeItem defaults): NeoForge's level event runs it
+        NeoForge.EVENT_BUS.addListener(org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantLevelHooks::onGetLevel);
+        modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent e) -> org.kylebeep.legacyconnector.v1_20_1.compat.ForgeItemDelegates1201.install());
+        modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent e) -> org.kylebeep.legacyconnector.v1_16_5.compat.ToolInfusionLevels1165.install());
+        NeoForge.EVENT_BUS.addListener(Forge1201Runtime::onServerTickPre);
+        NeoForge.EVENT_BUS.addListener(Forge1201Runtime::onServerTickPost);
+        NeoForge.EVENT_BUS.addListener(Forge1201Runtime::onLevelTickPre);
+        NeoForge.EVENT_BUS.addListener(Forge1201Runtime::onLevelTickPost);
+        NeoForge.EVENT_BUS.addListener(Forge1201Runtime::onPlayerTickPre);
+        NeoForge.EVENT_BUS.addListener(Forge1201Runtime::onPlayerTickPost);
+        NeoForge.EVENT_BUS.addListener(Forge1201Runtime::onEntityJoin);
+        LegacyQueries1201.enable(NeoForge.EVENT_BUS);
+        org.kylebeep.legacyconnector.v1_20_1.migrate.AttributeSlots1201.enable(NeoForge.EVENT_BUS);
+        legacyconnector.v1_20_1.CapsSave1201.enable(NeoForge.EVENT_BUS);
+        Forge1201Events.init();
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) Forge1201Client.init(modBus);
+    }
+
+    /** The "1.20.1 content registered" line of the server self test (mirrors the 1.12.2 one). */
+    private static void onLoadComplete(net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent event) {
+        ObjectHolders1201.finish();
+        StringBuilder sb = new StringBuilder();
+        int blocks = 0;
+        int items = 0;
+        int entities = 0;
+        int blockEntities = 0;
+        for (String id : new java.util.TreeSet<>(modIds())) {
+            // a reserved id loads as <id>_legacy, its content keeps the original namespace
+            String ns = legacyconnector.v1_20_1.ForgeApi1201.originalNamespace(id);
+            int b = count(BuiltInRegistries.BLOCK, ns);
+            int i = count(BuiltInRegistries.ITEM, ns);
+            int e = count(BuiltInRegistries.ENTITY_TYPE, ns);
+            int t = count(BuiltInRegistries.BLOCK_ENTITY_TYPE, ns);
+            blocks += b;
+            items += i;
+            entities += e;
+            blockEntities += t;
+            sb.append("\n  ").append(id).append(": ").append(b).append(" blocks, ").append(i).append(" items, ").append(e).append(" entities, ").append(t).append(" block entity types");
+        }
+        // FML stops the start at the first phase in which a mod fails (the failed mods are in the "Loading errors encountered" block of the log): reaching load
+        // complete means every translated mod constructed and registered; tools/dev/verify/verify.py reads this line as mods_loaded_1201 / mods_failed_1201
+        int contained = LoadGuard1201.failedCount();
+        if (contained > 0) {
+            Map<String, String> leftOut = LoadGuard1201.leftOut();
+            Map<String, String> kept = LoadGuard1201.kept();
+            if (!leftOut.isEmpty()) LOG.error("Legacy 1.20.1 mods that cannot run here (a load-phase handler uses something 1.21.1 lacks; contained, left out on "
+                    + "the next launch): {}", leftOut);
+            if (!kept.isEmpty()) LOG.error("Legacy 1.20.1 mods whose load-phase handlers threw (contained; not a missing API, so the mod keeps loading and may be "
+                    + "incomplete): {}", kept);
+        }
+        LOG.info("Legacy 1.20.1 mods: {} loaded, {} failed", modIds().size() - contained, contained);
+        // a block item registered before its block resolved (a supplier read too early) answers getBlock() null: other mods iterating the items throw
+        java.util.List<String> blockless = new java.util.ArrayList<>();
+        for (var item : BuiltInRegistries.ITEM) {
+            if (item instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock() == null) blockless.add(String.valueOf(BuiltInRegistries.ITEM.getKey(item)) + " (" + item.getClass().getName() + ")");
+        }
+        if (!blockless.isEmpty()) LOG.error("Block items without a block ({}): {}", blockless.size(), blockless);
+        // 1.20.1's SmithingTemplateItem named every template "item.minecraft.smithing_template" ("Smithing Template"); 1.21.1 names each by its own key, which a
+        // mod written for 1.20.1 never defined (Alex's Caves' Polarity template showed its translation key)
+        for (var entry : BuiltInRegistries.ITEM.entrySet()) {
+            if (modIds().contains(entry.getKey().location().getNamespace()) && entry.getValue() instanceof net.minecraft.world.item.SmithingTemplateItem template) {
+                org.kylebeep.legacyconnector.core.pack.GeneratedTranslations.table("en_us").putIfAbsent(template.getDescriptionId(), "Smithing Template");
+            }
+        }
+        LOG.info("1.20.1 content registered: {} blocks, {} items, {} entity types, {} block entity types in {} mod(s){}", blocks, items, entities, blockEntities, modIds().size(), sb);
+    }
+
+    private static int count(net.minecraft.core.Registry<?> registry, String namespace) {
+        int n = 0;
+        for (var key : registry.keySet()) if (key.getNamespace().equals(namespace)) n++;
+        return n;
+    }
+
+    /**
+     * The translated 1.20.1 mods. Read from the loader's flag on first use, not in {@link #init}: mods are constructed in parallel, and one that registers
+     * listeners before this mod's constructor ran must already count as translated (its handlers get the load guard and Forge's register order).
+     */
+    public static Set<String> modIds() {
+        Set<String> ids = modIds;
+        if (ids == null) {
+            Set<String> read = new HashSet<>(Arrays.asList(Flags.FORGE1201_MODS.get("").split(",")));
+            read.remove("");
+            modIds = ids = java.util.Collections.unmodifiableSet(read);
+        }
+        return ids;
+    }
+
+    private static volatile Map<String, String> sources;
+
+    /**
+     * The Minecraft version a translated mod was made for: "1.20.1", or the older version of a jar hosted through the 1.20.1 pipeline (1.16.5 to 1.19.2), as
+     * the loader recorded it. Messages name the version the user installed.
+     */
+    public static String sourceVersion(String modId) {
+        Map<String, String> s = sources;
+        if (s == null) {
+            Map<String, String> read = new java.util.HashMap<>();
+            for (String e : Flags.FORGE1201_SOURCES.get("").split(",")) {
+                int eq = e.indexOf('=');
+                if (eq > 0) read.put(e.substring(0, eq), e.substring(eq + 1));
+            }
+            sources = s = java.util.Collections.unmodifiableMap(read);
+        }
+        return s.getOrDefault(modId, "1.20.1");
+    }
+
+    // ---- tick events ------------------------------------------------------------------------------------------------------
+
+    private static void onServerTickPre(ServerTickEvent.Pre e) {
+        NeoForge.EVENT_BUS.post(new TickEvent.ServerTickEvent(TickEvent.Phase.START, e::hasTime));
+    }
+
+    private static void onServerTickPost(ServerTickEvent.Post e) {
+        legacyconnector.v1_20_1.net.minecraftforge.network.LoginExchange.serverTick();
+        NeoForge.EVENT_BUS.post(new TickEvent.ServerTickEvent(TickEvent.Phase.END, e::hasTime));
+    }
+
+    private static void onLevelTickPre(LevelTickEvent.Pre e) {
+        NeoForge.EVENT_BUS.post(new TickEvent.LevelTickEvent(side(e.getLevel().isClientSide), TickEvent.Phase.START, e.getLevel(), e::hasTime));
+    }
+
+    private static void onLevelTickPost(LevelTickEvent.Post e) {
+        NeoForge.EVENT_BUS.post(new TickEvent.LevelTickEvent(side(e.getLevel().isClientSide), TickEvent.Phase.END, e.getLevel(), e::hasTime));
+    }
+
+    private static void onPlayerTickPre(PlayerTickEvent.Pre e) {
+        NeoForge.EVENT_BUS.post(new TickEvent.PlayerTickEvent(TickEvent.Phase.START, e.getEntity()));
+    }
+
+    private static void onPlayerTickPost(PlayerTickEvent.Post e) {
+        NeoForge.EVENT_BUS.post(new TickEvent.PlayerTickEvent(TickEvent.Phase.END, e.getEntity()));
+    }
+
+    static LogicalSide side(boolean clientSide) {
+        return clientSide ? LogicalSide.CLIENT : LogicalSide.SERVER;
+    }
+
+    // ---- capabilities -----------------------------------------------------------------------------------------------------
+
+    private static void onEntityJoin(EntityJoinLevelEvent e) {
+        Caps1201.attach(e.getEntity());
+    }
+
+    private static void onRegisterCapabilities(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) {
+        // Forge's registration event goes to the mods that listen to it, on their own mod buses
+        for (String id : modIds) {
+            ModList.get().getModContainerById(id).ifPresent(c -> {
+                if (c.getEventBus() == null) return; // a data-only mod has no event bus
+                try {
+                    c.getEventBus().post(new RegisterCapabilitiesEvent());
+                } catch (RuntimeException ex) {
+                    LOG.warn("{} failed in its capability registration: {}", id, ex.toString());
+                }
+            });
+        }
+        // legacy block entities and entities answer getCapability themselves: make NeoForge ask them
+        int types = 0;
+        for (var entry : BuiltInRegistries.BLOCK_ENTITY_TYPE.entrySet()) {
+            if (!modIds.contains(entry.getKey().location().getNamespace())) continue;
+            var type = entry.getValue();
+            bridge(event, type, Capabilities.ItemHandler.BLOCK, ForgeCapabilities.ITEM_HANDLER);
+            bridge(event, type, Capabilities.FluidHandler.BLOCK, ForgeCapabilities.FLUID_HANDLER);
+            bridge(event, type, Capabilities.EnergyStorage.BLOCK, ForgeCapabilities.ENERGY);
+            types++;
+        }
+        // vanilla furnaces: Forge 1.20.1 let mods inject into their getCapability (put back by FurnaceCapabilitiesLegacy1201Mixin); what a mod adds
+        // there reaches NeoForge's fluid and energy lookups (the item handlers stay NeoForge's own: hoppers ask them often)
+        if (!modIds.isEmpty()) {
+            for (var type : java.util.List.of(net.minecraft.world.level.block.entity.BlockEntityType.FURNACE, net.minecraft.world.level.block.entity.BlockEntityType.BLAST_FURNACE,
+                    net.minecraft.world.level.block.entity.BlockEntityType.SMOKER)) {
+                bridge(event, type, Capabilities.FluidHandler.BLOCK, ForgeCapabilities.FLUID_HANDLER);
+                bridge(event, type, Capabilities.EnergyStorage.BLOCK, ForgeCapabilities.ENERGY);
+            }
+        }
+        for (var entry : BuiltInRegistries.ENTITY_TYPE.entrySet()) {
+            if (!modIds.contains(entry.getKey().location().getNamespace())) continue;
+            var type = entry.getValue();
+            bridgeEntity(event, type, Capabilities.ItemHandler.ENTITY, ForgeCapabilities.ITEM_HANDLER);
+            bridgeEntity(event, type, Capabilities.FluidHandler.ENTITY, ForgeCapabilities.FLUID_HANDLER);
+            bridgeEntity(event, type, Capabilities.EnergyStorage.ENTITY, ForgeCapabilities.ENERGY);
+        }
+        // legacy items that declare initCapabilities(stack, nbt): the provider of the stack answers NeoForge's item capabilities too
+        int items = 0;
+        for (var entry : BuiltInRegistries.ITEM.entrySet()) {
+            if (!modIds.contains(entry.getKey().location().getNamespace()) || !(entry.getValue() instanceof Caps1201.InitCapabilities1201)) continue;
+            bridgeItem(event, entry.getValue(), Capabilities.ItemHandler.ITEM, ForgeCapabilities.ITEM_HANDLER);
+            bridgeItem(event, entry.getValue(), Capabilities.FluidHandler.ITEM, ForgeCapabilities.FLUID_HANDLER_ITEM);
+            bridgeItem(event, entry.getValue(), Capabilities.EnergyStorage.ITEM, ForgeCapabilities.ENERGY);
+            items++;
+        }
+        if (org.kylebeep.legacyconnector.core.NativeMods.isLoaded("curios")) {
+            try {
+                org.kylebeep.legacyconnector.v1_20_1.migrate.CuriosCompat.registerCapabilities(event);
+            } catch (LinkageError e) {
+                // the loaded Curios is not the 1.21.1 one this bridge is written for (a 1.20.1 copy a mod bundles, translated because no 1.21.1 build is
+                // installed): that copy keeps its own 1.20.1 capability, the bridge stays out
+                LOG.warn("Curios item capabilities are not bridged: the installed Curios is not the NeoForge 1.21.1 build ({}); install Curios for 1.21.1", e.toString());
+            }
+        }
+        LOG.info("Capabilities of {} legacy block entity type(s) and {} item(s) are visible to NeoForge", types, items);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void bridge(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event, net.minecraft.world.level.block.entity.BlockEntityType type,
+            BlockCapability neo, Capability forge) {
+        event.registerBlockEntity(neo, type, (be, side) -> {
+            if (!(be instanceof ICapabilityProvider p)) return null;
+            return Caps1201.bridged(be, () -> p.getCapability(forge, (net.minecraft.core.Direction) side).resolve().orElse(null));
+        });
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void bridgeItem(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event, net.minecraft.world.item.Item item,
+            net.neoforged.neoforge.capabilities.ItemCapability neo, Capability forge) {
+        event.registerItem(neo, (stack, ctx) -> {
+            ICapabilityProvider p = Caps1201.itemProvider((net.minecraft.world.item.ItemStack) stack);
+            return p == null ? null : Caps1201.bridged(stack, () -> p.getCapability(forge, null).resolve().orElse(null));
+        }, item);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void bridgeEntity(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event, net.minecraft.world.entity.EntityType type,
+            EntityCapability neo, Capability forge) {
+        event.registerEntity(neo, type, (entity, ctx) -> {
+            if (!(entity instanceof ICapabilityProvider p)) return null;
+            return Caps1201.bridged(entity, () -> p.getCapability(forge, ctx instanceof net.minecraft.core.Direction d ? d : null).resolve().orElse(null));
+        });
+    }
+}

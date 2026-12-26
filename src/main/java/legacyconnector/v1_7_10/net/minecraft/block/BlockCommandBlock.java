@@ -15,7 +15,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
  * the powered state) and reports its success count to comparators. The wrapper of the vanilla block keeps the modern behaviour.
  */
 public class BlockCommandBlock extends BlockContainer {
-    public BlockCommandBlock(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockCommandBlock(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

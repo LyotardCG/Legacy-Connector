@@ -107,8 +107,8 @@ public class FoodStats {
 
     public void addStats(ItemFood item, ItemStack stack) {
         // a hunger coremod's patched addStats: the food values come from its hook (CoremodSitesFood)
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesFood.FOOD_VALUES.listed() || org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesFood.FOOD_EATEN.listed()) {
-            if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesFood.eaten(this, item, stack, null)) return;
+        if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesFood.FOOD_VALUES.listed() || org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesFood.FOOD_EATEN.listed()) {
+            if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesFood.eaten(this, item, stack, null)) return;
         }
         addStats(item.getHealAmount(stack), item.getSaturationModifier(stack));
     }

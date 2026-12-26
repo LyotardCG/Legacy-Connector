@@ -5,7 +5,7 @@ import legacyconnector.v1_7_10.net.minecraft.entity.player.InventoryPlayer;
 import legacyconnector.v1_7_10.net.minecraft.inventory.ContainerWorkbench;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /** 1.7.10's crafting table screen over a {@link ContainerWorkbench} (mods open it for their own tables). */
 public class GuiCrafting extends GuiContainer {

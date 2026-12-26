@@ -1,6 +1,6 @@
 package legacyconnector.v1_6_4.cpw.mods.fml.relauncher;
 
-import org.kylepitcock.legacyconnector.core.flags.Flags;
+import org.kylebeep.legacyconnector.core.flags.Flags;
 
 /**
  * FML 1.5.2/1.6.4's launch entry. Mods only ask which side they run on ({@code FMLRelauncher.side()}: "CLIENT" or "SERVER"; Immibis Core

@@ -3,8 +3,8 @@ package legacyconnector.v1_12_2.net.minecraft.client.gui.inventory;
 import legacyconnector.v1_12_2.net.minecraft.client.resources.I18n;
 import legacyconnector.v1_12_2.net.minecraft.inventory.IInventory;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_12_2.gui.ModernContainer1122;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_12_2.gui.ModernContainer1122;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.12.2's chest screen: one to six rows of nine slots over the player's inventory. The slots are a client-side modern chest menu's of

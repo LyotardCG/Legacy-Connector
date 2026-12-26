@@ -2,7 +2,7 @@ package legacyconnector.vb1_7_3.net.minecraft.client.gui.screen.ingame;
 
 import legacyconnector.vb1_7_3.net.minecraft.client.gui.screen.Screen;
 import legacyconnector.vb1_7_3.net.minecraft.screen.ScreenHandler;
-import org.kylepitcock.legacyconnector.vb1_7_3.GuiDrawB173;
+import org.kylebeep.legacyconnector.vb1_7_3.GuiDrawB173;
 
 /**
  * Beta 1.7.3 {@code GuiContainer}. Its container is hosted by a modern menu ({@code LegacyB173Menu}) and the modern container screen draws

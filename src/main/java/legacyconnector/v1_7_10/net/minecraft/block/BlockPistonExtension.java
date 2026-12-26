@@ -5,7 +5,7 @@ package legacyconnector.v1_7_10.net.minecraft.block;
  * checks and subclassing, legacy constructors, the head-texture override and the vanilla icons.
  */
 public class BlockPistonExtension extends legacyconnector.v1_7_10.net.minecraft.block.Block {
-    public BlockPistonExtension(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockPistonExtension(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

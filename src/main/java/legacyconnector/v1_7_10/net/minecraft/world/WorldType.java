@@ -59,7 +59,7 @@ public class WorldType {
     }
 
     private static String mcc$activeMod() {
-        var owner = org.kylepitcock.legacyconnector.v1_7_10.LegacyModContainer1710.active();
+        var owner = org.kylebeep.legacyconnector.v1_7_10.LegacyModContainer1710.active();
         return owner == null ? "legacyconnector" : owner.record().modernId;
     }
 
@@ -74,7 +74,7 @@ public class WorldType {
     /** Id of the world preset generated for a mod's world type. */
     public net.minecraft.resources.ResourceLocation mcc$presetId() {
         return new net.minecraft.resources.ResourceLocation(mcc$owner == null ? "legacyconnector" : mcc$owner,
-                org.kylepitcock.legacyconnector.core.Ids.normalizePath(worldType).replace('/', '_'));
+                org.kylebeep.legacyconnector.core.Ids.normalizePath(worldType).replace('/', '_'));
     }
 
     public String getWorldTypeName() {

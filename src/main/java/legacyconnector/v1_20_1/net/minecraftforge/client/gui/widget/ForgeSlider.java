@@ -77,7 +77,7 @@ public class ForgeSlider extends AbstractSliderButton {
      */
     public void renderTexture(net.minecraft.client.gui.GuiGraphics graphics, net.minecraft.resources.ResourceLocation texture, int x, int y, int u, int v,
             int diff, int width, int height, int textureWidth, int textureHeight) {
-        org.kylepitcock.legacyconnector.v1_20_1.migrate.Round7ClientCompat.widgetRenderTexture(this, graphics, texture, x, y, u, v, diff, width, height,
+        org.kylebeep.legacyconnector.v1_20_1.migrate.Round7ClientCompat.widgetRenderTexture(this, graphics, texture, x, y, u, v, diff, width, height,
                 textureWidth, textureHeight);
     }
 }

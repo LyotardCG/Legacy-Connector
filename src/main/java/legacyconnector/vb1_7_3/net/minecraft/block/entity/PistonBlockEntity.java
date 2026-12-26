@@ -12,12 +12,12 @@ public class PistonBlockEntity extends BlockEntity {
 
     public int getPushedBlockId() {
         var m = moving();
-        return m == null ? 0 : org.kylepitcock.legacyconnector.vb1_7_3.BlocksB173.legacyId(m.getMovedState());
+        return m == null ? 0 : org.kylebeep.legacyconnector.vb1_7_3.BlocksB173.legacyId(m.getMovedState());
     }
 
     public int getPushedBlockData() {
         var m = moving();
-        return m == null ? 0 : org.kylepitcock.legacyconnector.vb1_7_3.BlocksB173.legacyMeta(m.getMovedState());
+        return m == null ? 0 : org.kylebeep.legacyconnector.vb1_7_3.BlocksB173.legacyMeta(m.getMovedState());
     }
 
     public boolean isExtending() { var m = moving(); return m != null && m.isExtending(); }

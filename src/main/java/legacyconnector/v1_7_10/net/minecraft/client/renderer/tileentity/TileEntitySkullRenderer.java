@@ -6,7 +6,7 @@ import legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity;
 import legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntitySkull;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_7_10.org.lwjgl.opengl.GL11;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.7.10's mob head renderer. Mods draw heads with it on their own models (player heads on robots and mannequins, trophies)
@@ -61,10 +61,10 @@ public class TileEntitySkullRenderer extends TileEntitySpecialRenderer {
             case 4 -> bindTexture(field_147534_d);
             default -> bindTexture(field_147537_c);
         }
-        var before = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.SKULL_MODEL;
+        var before = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.SKULL_MODEL;
         if (before.active()) before.fire(model, profile, x, y, z, face, mcc$rotation(face, rotation), type);
         mcc$drawModel(model, x, y, z, face, rotation);
-        var end = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.SKULL_END;
+        var end = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.SKULL_END;
         if (end.active()) end.fire(model, profile, x, y, z, face, mcc$rotation(face, rotation), type);
     }
 
@@ -102,8 +102,8 @@ public class TileEntitySkullRenderer extends TileEntitySpecialRenderer {
      * The pose of the current render context is the modern one before its head transform; {@code face} 1 is the floor, 2-5 the walls.
      */
     public static boolean mcc$drawHooked(GameProfile profile, int face, float rotation) {
-        var before = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.SKULL_MODEL;
-        var end = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.SKULL_END;
+        var before = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.SKULL_MODEL;
+        var end = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.SKULL_END;
         if (!before.active()) return false;
         TileEntitySkullRenderer renderer = field_147536_b;
         ModelSkeletonHead model = renderer.field_147538_h;

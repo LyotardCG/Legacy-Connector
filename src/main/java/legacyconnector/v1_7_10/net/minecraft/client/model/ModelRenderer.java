@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
 import org.joml.Quaternionf;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.7.10 model part. Rendering applies the legacy transform (rotation point, Z-Y-X rotation, offsets) to the active
@@ -96,10 +96,10 @@ public class ModelRenderer {
     }
 
     public void render(float scale) {
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesNet.Client.modelPartDrawn(this);
+        org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesNet.Client.modelPartDrawn(this);
         if (isHidden || !showModel) return;
         if (!compiled) {
-            displayList = org.kylepitcock.legacyconnector.v1_7_10.client.DisplayLists.generate(1);
+            displayList = org.kylebeep.legacyconnector.v1_7_10.client.DisplayLists.generate(1);
             compiled = true;
             compiledScale = scale;
         }
@@ -126,7 +126,7 @@ public class ModelRenderer {
 
     private void transform(PoseStack pose, float scale) {
         // a legacy armor part takes the pose of the wearer's modern model (LegacyArmorPose)
-        if (org.kylepitcock.legacyconnector.client.LegacyArmorPose.transform(this, pose, scale)) return;
+        if (org.kylebeep.legacyconnector.client.LegacyArmorPose.transform(this, pose, scale)) return;
         pose.translate(rotationPointX * scale, rotationPointY * scale, rotationPointZ * scale);
         if (rotateAngleX != 0 || rotateAngleY != 0 || rotateAngleZ != 0) {
             pose.mulPose(new Quaternionf().rotationZYX(rotateAngleZ, rotateAngleY, rotateAngleX));

@@ -7,7 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** The book and quill: one per stack; right-click asks the player to open it. */
 public class ItemWritableBook extends Item {
-    public ItemWritableBook(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemWritableBook(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

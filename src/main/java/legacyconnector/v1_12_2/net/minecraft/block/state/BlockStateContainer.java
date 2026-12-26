@@ -305,10 +305,10 @@ public class BlockStateContainer {
         @Override
         public <T extends Comparable<T>> T getValue(IProperty<T> property) {
             Comparable<?> v = values.get(property);
-            if (v == null && property instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.MetaProperty1122 p && mcc$standIn()) {
+            if (v == null && property instanceof org.kylebeep.legacyconnector.v1_12_2.bridge.MetaProperty1122 p && mcc$standIn()) {
                 return (T) p.mcc$valueOf(getBlock().getMetaFromState(this));
             }
-            if (v == null && getBlock() instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.VanillaBlock vb) {
+            if (v == null && getBlock() instanceof org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.VanillaBlock vb) {
                 Comparable<?> known = vb.mcc$classValue(this, property);
                 if (known != null) return (T) known;
             }
@@ -323,10 +323,10 @@ public class BlockStateContainer {
         @Override
         public <T extends Comparable<T>, V extends T> IBlockState withProperty(IProperty<T> property, V value) {
             Comparable<?> current = property == null ? null : values.get(property);
-            if (current == null && property instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.MetaProperty1122 p && mcc$standIn()) {
+            if (current == null && property instanceof org.kylebeep.legacyconnector.v1_12_2.bridge.MetaProperty1122 p && mcc$standIn()) {
                 return getBlock().getStateFromMeta(p.mcc$metaOf(value));
             }
-            if (current == null && getBlock() instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.VanillaBlock vb) {
+            if (current == null && getBlock() instanceof org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.VanillaBlock vb) {
                 // a property of the vanilla block's 1.12 class (BlockTorch.FACING on Blocks.TORCH): that class's metadata for the value
                 IBlockState known = vb.mcc$withClassProperty(this, property, value);
                 if (known != null) return known;
@@ -348,7 +348,7 @@ public class BlockStateContainer {
         }
 
         private boolean mcc$standIn() {
-            return getBlock() instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.VanillaBlock;
+            return getBlock() instanceof org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.VanillaBlock;
         }
 
         @SuppressWarnings({"unchecked", "rawtypes"})

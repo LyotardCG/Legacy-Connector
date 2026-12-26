@@ -14,7 +14,7 @@ public final class BotaniaAPIClient {
     }
 
     public static void registerSubtileModel(String name, ModelResourceLocation model, ModelResourceLocation itemModel) {
-        org.kylepitcock.legacyconnector.compat.botania.FlowerTextures.register(name, model.getNamespace(), model.getPath());
+        org.kylebeep.legacyconnector.compat.botania.FlowerTextures.register(name, model.getNamespace(), model.getPath());
     }
 
     public static void registerSubtileModel(Class<?> flower, ModelResourceLocation model) {
@@ -22,7 +22,7 @@ public final class BotaniaAPIClient {
     }
 
     public static void registerSubtileModel(Class<?> flower, ModelResourceLocation model, ModelResourceLocation itemModel) {
-        Object name = org.kylepitcock.legacyconnector.core.crossversion.CrossReflect.callStatic("vazkii.botania.api.BotaniaAPI", "getSubTileStringMapping", flower);
+        Object name = org.kylebeep.legacyconnector.core.crossversion.CrossReflect.callStatic("vazkii.botania.api.BotaniaAPI", "getSubTileStringMapping", flower);
         if (name != null) registerSubtileModel((String) name, model, itemModel);
     }
 }

@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import legacyconnector.v1_7_10.cpw.mods.fml.relauncher.Side;
-import org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164;
+import org.kylebeep.legacyconnector.v1_6_4.bridge.Network164;
 
 /**
  * Forge 3.x's channel registry over custom payload packets: a handler registered for a channel receives every payload that arrives on it. The

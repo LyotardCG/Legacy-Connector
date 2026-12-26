@@ -8,7 +8,7 @@ public class BlockPistonBase extends legacyconnector.v1_7_10.net.minecraft.block
     /** Whether this is the sticky piston. */
     protected boolean isSticky;
 
-    public BlockPistonBase(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockPistonBase(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.isSticky = info.legacyName().endsWith("sticky_piston");
     }

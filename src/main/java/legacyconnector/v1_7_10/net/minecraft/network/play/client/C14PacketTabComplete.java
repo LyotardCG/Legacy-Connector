@@ -32,7 +32,7 @@ public class C14PacketTabComplete extends Packet {
     @Override
     public void mcc$sendToServer() {
         // the modern suggestion request carries a transaction id the chat screen answers by; id 0 is not used by it
-        org.kylepitcock.legacyconnector.v1_7_10.client.ClientNetwork1710.send(
+        org.kylebeep.legacyconnector.v1_7_10.client.ClientNetwork1710.send(
                 new net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket(0, text.startsWith("/") ? text.substring(1) : text));
     }
 }

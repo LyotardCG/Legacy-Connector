@@ -53,7 +53,7 @@ public abstract class PathNavigate {
 
     /** Whether a mod's own path finder finds this navigator's paths (it overrides {@code getPathFinder}). */
     protected final boolean mcc$customPathing() {
-        return pathFinder != null && org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "getPathFinder");
+        return pathFinder != null && org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "getPathFinder");
     }
 
     private World mcc$world() {
@@ -71,7 +71,7 @@ public abstract class PathNavigate {
             if (path != null) targetPos = pos != null ? pos : new BlockPos(target);
             return path;
         } catch (RuntimeException | LinkageError e) {
-            org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.failed(getClass(), "path finding", e);
+            org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.failed(getClass(), "path finding", e);
             return null;
         }
     }
@@ -83,7 +83,7 @@ public abstract class PathNavigate {
     /** Runs a mod's onUpdateNavigation override (the modern mob ticks the vanilla navigation itself). */
     public final void mcc$tickCustom() {
         try {
-            if (org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "onUpdateNavigation")) onUpdateNavigation();
+            if (org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "onUpdateNavigation")) onUpdateNavigation();
         } catch (RuntimeException | LinkageError e) {
             // a custom navigator reaching an API the layer lacks: the modern navigation still moves the mob
         }

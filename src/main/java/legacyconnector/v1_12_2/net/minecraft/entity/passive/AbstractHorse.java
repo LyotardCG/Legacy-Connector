@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.entity.passive;
 
-import static org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
+import static org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
 
 import legacyconnector.v1_12_2.net.minecraft.entity.SharedMonsterAttributes;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
@@ -76,7 +76,7 @@ public abstract class AbstractHorse extends EntityAnimal implements legacyconnec
                 if (h.isSaddled()) horseChest.setInventorySlotContents(0, new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(
                         legacyconnector.v1_12_2.net.minecraft.init.Items.SADDLE));
                 if (horseChest.getSizeInventory() > 1 && !h.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty()) {
-                    horseChest.setInventorySlotContents(1, org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(h.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)));
+                    horseChest.setInventorySlotContents(1, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(h.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)));
                 }
             }
         }
@@ -126,7 +126,7 @@ public abstract class AbstractHorse extends EntityAnimal implements legacyconnec
     }
 
     protected legacyconnector.v1_12_2.net.minecraft.util.SoundEvent getAngrySound() {
-        return org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.HORSE_ANGRY);
+        return org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.HORSE_ANGRY);
     }
 
     /** Feeding: heals, grows foals, raises temper and puts tame adults in love (golden food), as 1.12's horse food did. */
@@ -176,7 +176,7 @@ public abstract class AbstractHorse extends EntityAnimal implements legacyconnec
             if (server) increaseTemper(temperGain);
         }
         if (ate && !isSilent()) {
-            playSound(org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.HORSE_EAT), 1.0F,
+            playSound(org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.HORSE_EAT), 1.0F,
                     1.0F + (getRNG().nextFloat() - getRNG().nextFloat()) * 0.2F);
         }
         return ate;
@@ -226,7 +226,7 @@ public abstract class AbstractHorse extends EntityAnimal implements legacyconnec
     protected void followMother() {
         var h = mcc$horse();
         if (h != null) {
-            org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.followMommy(h);
+            org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.followMommy(h);
             return;
         }
         var world = mcc$get$world(this);

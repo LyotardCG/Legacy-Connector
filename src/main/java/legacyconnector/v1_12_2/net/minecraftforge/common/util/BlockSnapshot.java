@@ -4,7 +4,7 @@ import legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122;
 
 /**
  * A block (state and tile entity data) as it was before a change, which {@link #restore} puts back. Snapshots of the modern game
@@ -45,7 +45,7 @@ public class BlockSnapshot {
     /** The legacy view of a modern snapshot. */
     public static BlockSnapshot mcc$of(net.minecraftforge.common.util.BlockSnapshot modern) {
         if (modern == null) return null;
-        World world = modern.getLevel() instanceof net.minecraft.world.level.Level l ? org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(l) : null;
+        World world = modern.getLevel() instanceof net.minecraft.world.level.Level l ? org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(l) : null;
         var tag = modern.getTag();
         BlockSnapshot out = new BlockSnapshot(world, BlockPos.mcc$of(modern.getPos()), StatesBridge1122.toLegacy(modern.getReplacedBlock()),
                 tag == null ? null : new NBTTagCompound(tag), modern.getFlag());

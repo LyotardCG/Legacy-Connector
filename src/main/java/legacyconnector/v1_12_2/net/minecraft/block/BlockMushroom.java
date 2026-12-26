@@ -64,7 +64,7 @@ public class BlockMushroom extends BlockBush implements IGrowable {
         if (!(worldIn.mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel level)) return false;
         boolean red = Block.mcc$named(this, "red_mushroom");
         var modern = red ? net.minecraft.world.level.block.Blocks.RED_MUSHROOM : net.minecraft.world.level.block.Blocks.BROWN_MUSHROOM;
-        var mp = org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
+        var mp = org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
         var original = level.getBlockState(mp);
         if (!(modern instanceof net.minecraft.world.level.block.MushroomBlock mushroom)) return false;
         level.setBlock(mp, modern.defaultBlockState(), 4);

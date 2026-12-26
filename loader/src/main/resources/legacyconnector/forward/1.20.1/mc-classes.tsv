@@ -1,6 +1,6 @@
 # Minecraft class renames 1.20.1 to 1.21.1 (old TAB new), applied to every reference of a translated mod.
 # BufferBuilder becomes a compatibility class (see CompatBufferBuilder); its RenderedBuffer is MeshData.
-com/mojang/blaze3d/vertex/BufferBuilder	org/kylepitcock/legacyconnector/v1_20_1/migrate/CompatBufferBuilder
+com/mojang/blaze3d/vertex/BufferBuilder	org/kylebeep/legacyconnector/v1_20_1/migrate/CompatBufferBuilder
 com/mojang/blaze3d/vertex/BufferBuilder$RenderedBuffer	com/mojang/blaze3d/vertex/MeshData
 net/minecraft/network/FriendlyByteBuf$Writer	net/minecraft/network/codec/StreamEncoder
 net/minecraft/network/FriendlyByteBuf$Reader	net/minecraft/network/codec/StreamDecoder
@@ -40,57 +40,57 @@ net/minecraft/client/gui/screens/controls/ControlsScreen	net/minecraft/client/gu
 net/minecraft/client/gui/screens/controls/KeyBindsList	net/minecraft/client/gui/screens/options/controls/KeyBindsList
 net/minecraft/client/gui/screens/controls/KeyBindsScreen	net/minecraft/client/gui/screens/options/controls/KeyBindsScreen
 net/minecraft/client/renderer/chunk/ChunkRenderDispatcher	net/minecraft/client/renderer/chunk/SectionRenderDispatcher
-net/minecraft/world/entity/MobType	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMobType
-net/minecraft/world/level/storage/loot/LootDataManager	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyLootData
-net/minecraft/world/level/storage/loot/LootDataId	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyLootDataId
-net/minecraft/world/item/ArmorMaterial	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyArmorMaterial
-net/minecraft/world/item/ArmorMaterials	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyArmorMaterials
-net/minecraft/world/item/enchantment/Enchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment
-net/minecraft/world/item/enchantment/Enchantment$Rarity	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment$Rarity
-net/minecraft/world/item/enchantment/EnchantmentCategory	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantmentCategory
-net/minecraft/world/level/block/PressurePlateBlock$Sensitivity	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySensitivity
+net/minecraft/world/entity/MobType	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMobType
+net/minecraft/world/level/storage/loot/LootDataManager	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyLootData
+net/minecraft/world/level/storage/loot/LootDataId	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyLootDataId
+net/minecraft/world/item/ArmorMaterial	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyArmorMaterial
+net/minecraft/world/item/ArmorMaterials	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyArmorMaterials
+net/minecraft/world/item/enchantment/Enchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment
+net/minecraft/world/item/enchantment/Enchantment$Rarity	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment$Rarity
+net/minecraft/world/item/enchantment/EnchantmentCategory	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantmentCategory
+net/minecraft/world/level/block/PressurePlateBlock$Sensitivity	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacySensitivity
 net/minecraft/advancements/Advancement	net/minecraft/advancements/AdvancementHolder
-net/minecraft/client/gui/components/ImageButton	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyImageButton
+net/minecraft/client/gui/components/ImageButton	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyImageButton
 net/minecraft/world/level/storage/loot/LootDataResolver	net/minecraft/core/HolderGetter$Provider
-net/minecraft/world/item/alchemy/PotionUtils	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyPotionUtils
+net/minecraft/world/item/alchemy/PotionUtils	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPotionUtils
 # --- ATM 9 run: stand-ins for classes 1.21.1 removed
-net/minecraft/world/item/RecordItem	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyRecordItem
-net/minecraft/world/item/DyeableLeatherItem	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyDyeableLeatherItem
-net/minecraft/core/particles/ParticleOptions$Deserializer	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyParticleDeserializer
-net/minecraft/core/particles/DustParticleOptionsBase	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyDustParticleOptionsBase
-net/minecraft/world/level/block/grower/AbstractTreeGrower	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyTreeGrower
-net/minecraft/world/level/storage/loot/Serializer	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyLootSerializer
-net/minecraft/world/level/storage/loot/functions/LootItemConditionalFunction$Serializer	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyConditionalFunctionSerializer
-net/minecraft/core/dispenser/AbstractProjectileDispenseBehavior	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyProjectileDispenseBehavior
-net/minecraft/world/level/portal/PortalInfo	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyPortalInfo
-net/minecraft/world/level/saveddata/maps/MapDecoration$Type	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMapDecorationType
-net/minecraft/advancements/critereon/SimpleCriterionTrigger	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySimpleCriterionTrigger
-net/minecraft/advancements/critereon/AbstractCriterionTriggerInstance	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyCriterionInstance
-net/minecraft/advancements/critereon/DeserializationContext	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyDeserializationContext
-net/minecraft/advancements/critereon/SerializationContext	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySerializationContext
-net/minecraft/data/recipes/FinishedRecipe	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyFinishedRecipe
+net/minecraft/world/item/RecordItem	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyRecordItem
+net/minecraft/world/item/DyeableLeatherItem	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyDyeableLeatherItem
+net/minecraft/core/particles/ParticleOptions$Deserializer	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyParticleDeserializer
+net/minecraft/core/particles/DustParticleOptionsBase	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyDustParticleOptionsBase
+net/minecraft/world/level/block/grower/AbstractTreeGrower	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyTreeGrower
+net/minecraft/world/level/storage/loot/Serializer	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyLootSerializer
+net/minecraft/world/level/storage/loot/functions/LootItemConditionalFunction$Serializer	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyConditionalFunctionSerializer
+net/minecraft/core/dispenser/AbstractProjectileDispenseBehavior	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyProjectileDispenseBehavior
+net/minecraft/world/level/portal/PortalInfo	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPortalInfo
+net/minecraft/world/level/saveddata/maps/MapDecoration$Type	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMapDecorationType
+net/minecraft/advancements/critereon/SimpleCriterionTrigger	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacySimpleCriterionTrigger
+net/minecraft/advancements/critereon/AbstractCriterionTriggerInstance	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyCriterionInstance
+net/minecraft/advancements/critereon/DeserializationContext	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyDeserializationContext
+net/minecraft/advancements/critereon/SerializationContext	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacySerializationContext
+net/minecraft/data/recipes/FinishedRecipe	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyFinishedRecipe
 net/neoforged/neoforge/common/crafting/StrictNBTIngredient	net/minecraft/world/item/crafting/Ingredient
 net/neoforged/neoforge/common/crafting/PartialNBTIngredient	net/minecraft/world/item/crafting/Ingredient
-net/minecraft/server/packs/repository/Pack$ResourcesSupplier	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyResourcesSupplier
-net/minecraft/world/item/BowlFoodItem	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyBowlFoodItem
+net/minecraft/server/packs/repository/Pack$ResourcesSupplier	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyResourcesSupplier
+net/minecraft/world/item/BowlFoodItem	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyBowlFoodItem
 # Command functions moved into the functions subpackage in 1.21.1.
 net/minecraft/commands/CommandFunction	net/minecraft/commands/functions/CommandFunction
 net/minecraft/commands/CommandFunction$CacheableFunction	net/minecraft/commands/CacheableFunction
-net/minecraft/commands/CommandRuntimeException	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyCommandRuntimeException
+net/minecraft/commands/CommandRuntimeException	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyCommandRuntimeException
 net/minecraft/world/level/storage/loot/entries/LootTableReference	net/minecraft/world/level/storage/loot/entries/NestedLootTable
-net/minecraft/world/level/block/grower/AbstractMegaTreeGrower	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMegaTreeGrower
+net/minecraft/world/level/block/grower/AbstractMegaTreeGrower	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMegaTreeGrower
 net/minecraft/world/level/block/SandBlock	net/minecraft/world/level/block/ColoredFallingBlock
 net/minecraft/world/level/block/GravelBlock	net/minecraft/world/level/block/ColoredFallingBlock
-net/minecraft/world/item/enchantment/ProtectionEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyProtectionEnchantment
-net/minecraft/world/item/enchantment/ProtectionEnchantment$Type	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyProtectionEnchantment$Type
-net/minecraft/world/item/enchantment/DamageEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyDamageEnchantment
-net/minecraft/world/item/Vanishable	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyVanishable
-net/minecraft/world/item/DyeableArmorItem	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyDyeableArmorItem
-net/minecraft/world/level/block/StemGrownBlock	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyStemGrownBlock
+net/minecraft/world/item/enchantment/ProtectionEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyProtectionEnchantment
+net/minecraft/world/item/enchantment/ProtectionEnchantment$Type	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyProtectionEnchantment$Type
+net/minecraft/world/item/enchantment/DamageEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyDamageEnchantment
+net/minecraft/world/item/Vanishable	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyVanishable
+net/minecraft/world/item/DyeableArmorItem	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyDyeableArmorItem
+net/minecraft/world/level/block/StemGrownBlock	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyStemGrownBlock
 # --- round 4 batch 9
-net/minecraft/world/scores/Score	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyScore
-net/minecraft/world/item/crafting/SimpleCookingSerializer$CookieBaker	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyCookieBaker
-net/minecraft/world/item/crafting/SimpleCraftingRecipeSerializer$Factory	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyCraftingFactory
+net/minecraft/world/scores/Score	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyScore
+net/minecraft/world/item/crafting/SimpleCookingSerializer$CookieBaker	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyCookieBaker
+net/minecraft/world/item/crafting/SimpleCraftingRecipeSerializer$Factory	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyCraftingFactory
 # 2026-11-13 ATM 9 gap round: PositionImpl is a Vec3 (a Position) and BlockSourceImpl a BlockSource record now
 net/minecraft/core/PositionImpl	net/minecraft/world/phys/Vec3
 net/minecraft/core/BlockSourceImpl	net/minecraft/core/dispenser/BlockSource
@@ -104,123 +104,123 @@ net/minecraft/network/protocol/game/ServerboundClientInformationPacket	net/minec
 net/minecraft/network/protocol/game/ServerboundResourcePackPacket	net/minecraft/network/protocol/common/ServerboundResourcePackPacket
 net/minecraft/network/protocol/game/ServerboundBlockEntityTagQuery	net/minecraft/network/protocol/game/ServerboundBlockEntityTagQueryPacket
 net/minecraft/network/protocol/game/ServerboundEntityTagQuery	net/minecraft/network/protocol/game/ServerboundEntityTagQueryPacket
-net/minecraft/client/gui/components/Checkbox	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyCheckbox
-net/minecraft/world/item/HorseArmorItem	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyHorseArmorItem
-net/minecraft/world/item/DyeableHorseArmorItem	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyDyeableHorseArmorItem
+net/minecraft/client/gui/components/Checkbox	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyCheckbox
+net/minecraft/world/item/HorseArmorItem	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyHorseArmorItem
+net/minecraft/world/item/DyeableHorseArmorItem	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyDyeableHorseArmorItem
 net/minecraft/advancements/Advancement$Builder	net/minecraft/advancements/Advancement$Builder
-net/minecraft/advancements/AdvancementList	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyAdvancementList
-net/minecraft/advancements/AdvancementList$Listener	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyAdvancementList$Listener
+net/minecraft/advancements/AdvancementList	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyAdvancementList
+net/minecraft/advancements/AdvancementList$Listener	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyAdvancementList$Listener
 # Forge 37-47's ItemModelMesherForge (the item model shaper; a mod reflecting its locations map gets the layer's stand-in, ReflectedFields1165)
 net/neoforged/neoforge/client/ItemModelMesherForge	net/minecraft/client/renderer/ItemModelShaper
-net/neoforged/neoforge/client/model/pipeline/QuadBakingVertexConsumer	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyQuadBakingVertexConsumer
-net/neoforged/neoforge/client/model/pipeline/QuadBakingVertexConsumer$Buffered	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyQuadBakingVertexConsumer$Buffered
-net/minecraft/world/entity/ai/goal/MeleeAttackGoal	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMeleeAttackGoal
-net/neoforged/fml/OptionalMod	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyOptionalMod
+net/neoforged/neoforge/client/model/pipeline/QuadBakingVertexConsumer	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyQuadBakingVertexConsumer
+net/neoforged/neoforge/client/model/pipeline/QuadBakingVertexConsumer$Buffered	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyQuadBakingVertexConsumer$Buffered
+net/minecraft/world/entity/ai/goal/MeleeAttackGoal	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMeleeAttackGoal
+net/neoforged/fml/OptionalMod	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyOptionalMod
 net/minecraft/world/level/storage/loot/functions/CopyNbtFunction	net/minecraft/world/level/storage/loot/functions/CopyCustomDataFunction
 net/minecraft/world/level/storage/loot/functions/CopyNbtFunction$Builder	net/minecraft/world/level/storage/loot/functions/CopyCustomDataFunction$Builder
 net/minecraft/world/level/storage/loot/functions/CopyNbtFunction$CopyOperation	net/minecraft/world/level/storage/loot/functions/CopyCustomDataFunction$CopyOperation
 net/minecraft/world/level/storage/loot/functions/CopyNbtFunction$MergeStrategy	net/minecraft/world/level/storage/loot/functions/CopyCustomDataFunction$MergeStrategy
-net/minecraft/world/level/storage/loot/Deserializers	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyLootDeserializers
-net/minecraft/world/level/storage/loot/entries/LootPoolEntryContainer$Serializer	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyLootEntrySerializer
-net/minecraft/world/level/storage/loot/entries/LootPoolSingletonContainer$Serializer	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyLootPoolSingletonSerializer
-net/minecraft/world/item/enchantment/FrostWalkerEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyFrostWalkerEnchantment
-net/minecraft/world/item/ItemStack$TooltipPart	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyTooltipPart
-net/minecraft/world/level/block/entity/BannerPattern$Builder	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyBannerPatternBuilder
-net/minecraft/world/item/enchantment/ThornsEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyThornsEnchantment
-net/minecraft/server/commands/ResetChunksCommand	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyResetChunksCommand
-net/minecraft/world/item/alchemy/PotionBrewing$Mix	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyBrewing$Mix
+net/minecraft/world/level/storage/loot/Deserializers	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyLootDeserializers
+net/minecraft/world/level/storage/loot/entries/LootPoolEntryContainer$Serializer	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyLootEntrySerializer
+net/minecraft/world/level/storage/loot/entries/LootPoolSingletonContainer$Serializer	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyLootPoolSingletonSerializer
+net/minecraft/world/item/enchantment/FrostWalkerEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyFrostWalkerEnchantment
+net/minecraft/world/item/ItemStack$TooltipPart	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyTooltipPart
+net/minecraft/world/level/block/entity/BannerPattern$Builder	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyBannerPatternBuilder
+net/minecraft/world/item/enchantment/ThornsEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyThornsEnchantment
+net/minecraft/server/commands/ResetChunksCommand	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyResetChunksCommand
+net/minecraft/world/item/alchemy/PotionBrewing$Mix	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyBrewing$Mix
 net/minecraft/world/level/storage/loot/functions/SetNbtFunction	net/minecraft/world/level/storage/loot/functions/SetCustomDataFunction
 # 1.20.1's ModelResourceLocation extends ResourceLocation (it carries the variant); 1.21.1's is an unrelated record. Legacy code gets a ResourceLocation subclass, conversion happens at the boundary (ModelLocationCompat).
-net/minecraft/client/resources/model/ModelResourceLocation	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyModelResourceLocation
+net/minecraft/client/resources/model/ModelResourceLocation	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyModelResourceLocation
 net/minecraft/client/renderer/ChunkBufferBuilderPack	net/minecraft/client/renderer/SectionBufferBuilderPack
-net/minecraft/world/effect/MobEffectInstance$FactorData	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyFactorData
+net/minecraft/world/effect/MobEffectInstance$FactorData	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyFactorData
 net/minecraft/server/packs/repository/Pack$Info	net/minecraft/server/packs/repository/Pack$Metadata
-net/minecraft/client/gui/screens/inventory/BookViewScreen$BookAccess	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyBookAccess
-net/minecraft/client/gui/screens/inventory/BookViewScreen$WrittenBookAccess	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyBookAccess
+net/minecraft/client/gui/screens/inventory/BookViewScreen$BookAccess	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyBookAccess
+net/minecraft/client/gui/screens/inventory/BookViewScreen$WrittenBookAccess	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyBookAccess
 # 1.20.1 TitleScreen.WarningLabel (the 32-bit Java notice under the title buttons; 1.21.1 dropped both): mods' own title screens read it through an accessor
-net/minecraft/client/gui/screens/TitleScreen$WarningLabel	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyWarningLabel1201
-net/minecraft/client/gui/screens/inventory/BookViewScreen$WritableBookAccess	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyBookAccess
-net/minecraft/world/item/enchantment/DigDurabilityEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyDigDurabilityEnchantment
-net/minecraft/world/item/enchantment/ArrowPiercingEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyArrowPiercingEnchantment
-net/minecraft/world/level/block/MelonBlock	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMelonBlock
+net/minecraft/client/gui/screens/TitleScreen$WarningLabel	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyWarningLabel1201
+net/minecraft/client/gui/screens/inventory/BookViewScreen$WritableBookAccess	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyBookAccess
+net/minecraft/world/item/enchantment/DigDurabilityEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyDigDurabilityEnchantment
+net/minecraft/world/item/enchantment/ArrowPiercingEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyArrowPiercingEnchantment
+net/minecraft/world/level/block/MelonBlock	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMelonBlock
 # gap round 11: 1.20.1 looting loot classes are the enchanted-bonus ones of 1.21.1 (an instanceof test or a builder call keeps its meaning)
 net/minecraft/world/level/storage/loot/functions/LootingEnchantFunction	net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction
 net/minecraft/world/level/storage/loot/functions/LootingEnchantFunction$Builder	net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction$Builder
 net/minecraft/world/level/storage/loot/predicates/LootItemRandomChanceWithLootingCondition	net/minecraft/world/level/storage/loot/predicates/LootItemRandomChanceWithEnchantedBonusCondition
-net/minecraft/client/gui/components/TextAndImageButton	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyTextAndImageButton
-net/minecraft/client/gui/components/TextAndImageButton$Builder	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyTextAndImageButton$Builder
+net/minecraft/client/gui/components/TextAndImageButton	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyTextAndImageButton
+net/minecraft/client/gui/components/TextAndImageButton$Builder	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyTextAndImageButton$Builder
 com/mojang/blaze3d/vertex/BufferBuilder$DrawState	com/mojang/blaze3d/vertex/MeshData$DrawState
 net/minecraft/world/level/chunk/status/ChunkStatus$ChunkType	net/minecraft/world/level/chunk/status/ChunkType
 net/minecraft/world/level/chunk/ChunkStatus$ChunkType	net/minecraft/world/level/chunk/status/ChunkType
 net/neoforged/neoforge/common/crafting/StrictNBTIngredient$Serializer	legacyconnector/v1_20_1/net/minecraftforge/common/crafting/VanillaIngredientSerializer
 # --- gap round 12
 net/minecraft/client/resources/model/ModelBakery$LoadedJson	net/minecraft/client/resources/model/BlockStateModelLoader$LoadedJson
-net/neoforged/neoforge/client/model/data/MultipartModelData$Builder	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMultipartBuilder
+net/neoforged/neoforge/client/model/data/MultipartModelData$Builder	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMultipartBuilder
 net/minecraft/client/gui/screens/controls/KeyBindsList$Entry	net/minecraft/client/gui/screens/options/controls/KeyBindsList$Entry
 net/minecraft/client/gui/screens/controls/KeyBindsList$KeyEntry	net/minecraft/client/gui/screens/options/controls/KeyBindsList$KeyEntry
 net/minecraft/client/gui/screens/controls/KeyBindsList$CategoryEntry	net/minecraft/client/gui/screens/options/controls/KeyBindsList$CategoryEntry
-net/minecraft/world/item/SimpleFoiledItem	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySimpleFoiledItem
+net/minecraft/world/item/SimpleFoiledItem	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacySimpleFoiledItem
 # --- round 15 client: DefaultedVertexConsumer (abstract VertexConsumer with a default colour) stand-in
-com/mojang/blaze3d/vertex/DefaultedVertexConsumer	org/kylepitcock/legacyconnector/v1_20_1/migrate/Round15ClientDefaultedVertexConsumer
-net/minecraft/world/item/enchantment/FireAspectEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyFireAspectEnchantment
-net/minecraft/world/item/enchantment/KnockbackEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyKnockbackEnchantment
-net/minecraft/world/item/enchantment/TridentLoyaltyEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyTridentLoyaltyEnchantment
-net/minecraft/world/item/crafting/SingleItemRecipe$Serializer$SingleItemMaker	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySingleItemMaker
-com/mojang/blaze3d/vertex/BufferBuilder$SortState	org/kylepitcock/legacyconnector/v1_20_1/migrate/CompatBufferBuilder$SortState
+com/mojang/blaze3d/vertex/DefaultedVertexConsumer	org/kylebeep/legacyconnector/v1_20_1/migrate/Round15ClientDefaultedVertexConsumer
+net/minecraft/world/item/enchantment/FireAspectEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyFireAspectEnchantment
+net/minecraft/world/item/enchantment/KnockbackEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyKnockbackEnchantment
+net/minecraft/world/item/enchantment/TridentLoyaltyEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyTridentLoyaltyEnchantment
+net/minecraft/world/item/crafting/SingleItemRecipe$Serializer$SingleItemMaker	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacySingleItemMaker
+com/mojang/blaze3d/vertex/BufferBuilder$SortState	org/kylebeep/legacyconnector/v1_20_1/migrate/CompatBufferBuilder$SortState
 # 2026-11-24 table audit (tools/dev/audit_1201_tables.py, loader Mc1201TablesAuditTest): classes the version index moved or renamed that ATM 9 jars name
 net/minecraft/client/resources/model/ModelBakery$BlockStateDefinitionException	net/minecraft/client/resources/model/BlockStateModelLoader$BlockStateDefinitionException
 net/minecraft/client/renderer/chunk/ChunkRenderDispatcher$CompiledChunk	net/minecraft/client/renderer/chunk/SectionRenderDispatcher$CompiledSection
 # LevelRenderer.RenderChunkInfo (an entry of renderChunksInFrustum) is gone: a stand-in holding the visible section (its field chunk)
-net/minecraft/client/renderer/LevelRenderer$RenderChunkInfo	org/kylepitcock/legacyconnector/v1_20_1/migrate/ClientRenderChunkInfo1201
+net/minecraft/client/renderer/LevelRenderer$RenderChunkInfo	org/kylebeep/legacyconnector/v1_20_1/migrate/ClientRenderChunkInfo1201
 # the unused marker parameter of ResourceLocation's old unchecked constructor
-net/minecraft/resources/ResourceLocation$Dummy	org/kylepitcock/legacyconnector/v1_20_1/migrate/ResourceLocationDummy
+net/minecraft/resources/ResourceLocation$Dummy	org/kylebeep/legacyconnector/v1_20_1/migrate/ResourceLocationDummy
 # DataFixerUpper 8: what DataResult.error() holds is DataResult.Error now; message() is unchanged
 com/mojang/serialization/DataResult$PartialResult	com/mojang/serialization/DataResult$Error
-net/minecraft/world/level/storage/loot/functions/ApplyBonusCount$FormulaDeserializer	org/kylepitcock/legacyconnector/v1_20_1/migrate/Round11Compat$LegacyFormulaDeserializer
+net/minecraft/world/level/storage/loot/functions/ApplyBonusCount$FormulaDeserializer	org/kylebeep/legacyconnector/v1_20_1/migrate/Round11Compat$LegacyFormulaDeserializer
 # client search trees (1.21 moved them to the connection's SessionSearchTrees): SearchRegistry stand-in, RefreshableSearchTree is a plain SearchTree
-net/minecraft/client/searchtree/SearchRegistry	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySearchRegistry
-net/minecraft/client/searchtree/SearchRegistry$Key	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySearchRegistry$Key
-net/minecraft/client/searchtree/SearchRegistry$TreeBuilderSupplier	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySearchRegistry$TreeBuilderSupplier
+net/minecraft/client/searchtree/SearchRegistry	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacySearchRegistry
+net/minecraft/client/searchtree/SearchRegistry$Key	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacySearchRegistry$Key
+net/minecraft/client/searchtree/SearchRegistry$TreeBuilderSupplier	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacySearchRegistry$TreeBuilderSupplier
 net/minecraft/client/searchtree/RefreshableSearchTree	net/minecraft/client/searchtree/SearchTree
 # 1.20.2 dropped SkinManager's callback API (skins are answered as CompletableFuture<PlayerSkin>); the callback type is the layer's own
-net/minecraft/client/resources/SkinManager$SkinTextureCallback	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySkinTextureCallback
-net/minecraft/world/item/enchantment/ArrowDamageEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyArrowDamageEnchantment
-net/minecraft/world/item/enchantment/ArrowFireEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyArrowFireEnchantment
-net/minecraft/world/item/enchantment/ArrowInfiniteEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyArrowInfiniteEnchantment
-net/minecraft/world/item/enchantment/ArrowKnockbackEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyArrowKnockbackEnchantment
-net/minecraft/world/item/enchantment/BindingCurseEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyBindingCurseEnchantment
-net/minecraft/world/item/enchantment/DiggingEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyDiggingEnchantment
-net/minecraft/world/item/enchantment/FishingSpeedEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyFishingSpeedEnchantment
-net/minecraft/world/item/enchantment/LootBonusEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyLootBonusEnchantment
-net/minecraft/world/item/enchantment/MendingEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMendingEnchantment
-net/minecraft/world/item/enchantment/MultiShotEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMultiShotEnchantment
-net/minecraft/world/item/enchantment/OxygenEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyOxygenEnchantment
-net/minecraft/world/item/enchantment/QuickChargeEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyQuickChargeEnchantment
-net/minecraft/world/item/enchantment/SoulSpeedEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySoulSpeedEnchantment
-net/minecraft/world/item/enchantment/SweepingEdgeEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySweepingEdgeEnchantment
-net/minecraft/world/item/enchantment/SwiftSneakEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySwiftSneakEnchantment
-net/minecraft/world/item/enchantment/TridentChannelingEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyTridentChannelingEnchantment
-net/minecraft/world/item/enchantment/TridentImpalerEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyTridentImpalerEnchantment
-net/minecraft/world/item/enchantment/TridentRiptideEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyTridentRiptideEnchantment
-net/minecraft/world/item/enchantment/UntouchingEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyUntouchingEnchantment
-net/minecraft/world/item/enchantment/VanishingCurseEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyVanishingCurseEnchantment
-net/minecraft/world/item/enchantment/WaterWalkerEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyWaterWalkerEnchantment
-net/minecraft/world/item/enchantment/WaterWorkerEnchantment	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyWaterWorkerEnchantment
-net/minecraft/world/effect/AttackDamageMobEffect	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyAttackDamageMobEffect
+net/minecraft/client/resources/SkinManager$SkinTextureCallback	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacySkinTextureCallback
+net/minecraft/world/item/enchantment/ArrowDamageEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyArrowDamageEnchantment
+net/minecraft/world/item/enchantment/ArrowFireEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyArrowFireEnchantment
+net/minecraft/world/item/enchantment/ArrowInfiniteEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyArrowInfiniteEnchantment
+net/minecraft/world/item/enchantment/ArrowKnockbackEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyArrowKnockbackEnchantment
+net/minecraft/world/item/enchantment/BindingCurseEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyBindingCurseEnchantment
+net/minecraft/world/item/enchantment/DiggingEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyDiggingEnchantment
+net/minecraft/world/item/enchantment/FishingSpeedEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyFishingSpeedEnchantment
+net/minecraft/world/item/enchantment/LootBonusEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyLootBonusEnchantment
+net/minecraft/world/item/enchantment/MendingEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMendingEnchantment
+net/minecraft/world/item/enchantment/MultiShotEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMultiShotEnchantment
+net/minecraft/world/item/enchantment/OxygenEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyOxygenEnchantment
+net/minecraft/world/item/enchantment/QuickChargeEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyQuickChargeEnchantment
+net/minecraft/world/item/enchantment/SoulSpeedEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacySoulSpeedEnchantment
+net/minecraft/world/item/enchantment/SweepingEdgeEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacySweepingEdgeEnchantment
+net/minecraft/world/item/enchantment/SwiftSneakEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacySwiftSneakEnchantment
+net/minecraft/world/item/enchantment/TridentChannelingEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyTridentChannelingEnchantment
+net/minecraft/world/item/enchantment/TridentImpalerEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyTridentImpalerEnchantment
+net/minecraft/world/item/enchantment/TridentRiptideEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyTridentRiptideEnchantment
+net/minecraft/world/item/enchantment/UntouchingEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyUntouchingEnchantment
+net/minecraft/world/item/enchantment/VanishingCurseEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyVanishingCurseEnchantment
+net/minecraft/world/item/enchantment/WaterWalkerEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyWaterWalkerEnchantment
+net/minecraft/world/item/enchantment/WaterWorkerEnchantment	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyWaterWorkerEnchantment
+net/minecraft/world/effect/AttackDamageMobEffect	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyAttackDamageMobEffect
 net/minecraft/util/ExtraCodecs$EitherCodec	com/mojang/serialization/codecs/EitherCodec
 net/minecraft/util/ExtraCodecs$XorCodec	com/mojang/serialization/codecs/XorCodec
 # MinMaxBounds is an interface in 1.21.1; a mod subclass extends LegacyMinMaxBounds, whose factories keep the 1.20.1 nullable arguments
-net/minecraft/advancements/critereon/MinMaxBounds$BoundsFactory	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMinMaxBounds$BoundsFactory
-net/minecraft/advancements/critereon/MinMaxBounds$BoundsFromReaderFactory	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMinMaxBounds$BoundsFromReaderFactory
+net/minecraft/advancements/critereon/MinMaxBounds$BoundsFactory	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMinMaxBounds$BoundsFactory
+net/minecraft/advancements/critereon/MinMaxBounds$BoundsFromReaderFactory	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMinMaxBounds$BoundsFromReaderFactory
 # 1.20.1 StatePropertiesPredicate matchers (an abstract class with exact and ranged kinds; one package-private record in 1.21.1): the layer's 1.20.1-shaped classes
-net/minecraft/advancements/critereon/StatePropertiesPredicate$PropertyMatcher	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyPropertyMatcher1201
-net/minecraft/advancements/critereon/StatePropertiesPredicate$ExactPropertyMatcher	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyPropertyMatcher1201$Exact
-net/minecraft/advancements/critereon/StatePropertiesPredicate$RangedPropertyMatcher	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyPropertyMatcher1201$Ranged
+net/minecraft/advancements/critereon/StatePropertiesPredicate$PropertyMatcher	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPropertyMatcher1201
+net/minecraft/advancements/critereon/StatePropertiesPredicate$ExactPropertyMatcher	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPropertyMatcher1201$Exact
+net/minecraft/advancements/critereon/StatePropertiesPredicate$RangedPropertyMatcher	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyPropertyMatcher1201$Ranged
 # 1.20.1 EntitySubPredicate.Type (reads "type_specific" JSON) and Types.TYPES (by name); map codecs in a registry in 1.21.1
-net/minecraft/advancements/critereon/EntitySubPredicate$Type	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEntitySubPredicate1201$Type
-net/minecraft/advancements/critereon/EntitySubPredicate$Types	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEntitySubPredicate1201$Types
-net/neoforged/neoforge/event/entity/ProjectileImpactEvent$ImpactResult	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyImpactResult
-net/minecraft/world/effect/HealthBoostMobEffect	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyHealthBoostMobEffect
+net/minecraft/advancements/critereon/EntitySubPredicate$Type	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEntitySubPredicate1201$Type
+net/minecraft/advancements/critereon/EntitySubPredicate$Types	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEntitySubPredicate1201$Types
+net/neoforged/neoforge/event/entity/ProjectileImpactEvent$ImpactResult	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyImpactResult
+net/minecraft/world/effect/HealthBoostMobEffect	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyHealthBoostMobEffect
 # 1.20.2 dropped LootDataManager.CompositePredicate (a predicate file holding a list); a list of conditions decodes to AllOfCondition since
 net/minecraft/world/level/storage/loot/LootDataManager$CompositePredicate	net/minecraft/world/level/storage/loot/predicates/AllOfCondition
 # --- 2026-12-15 (atm9 runtime errors) ---
@@ -228,34 +228,34 @@ net/minecraft/world/level/storage/loot/LootDataManager$CompositePredicate	net/mi
 net/minecraft/client/particle/EnchantmentTableParticle	net/minecraft/client/particle/FlyTowardsPositionParticle
 net/minecraft/client/particle/EnchantmentTableParticle$Provider	net/minecraft/client/particle/FlyTowardsPositionParticle$EnchantProvider
 net/minecraft/client/particle/EnchantmentTableParticle$NautilusProvider	net/minecraft/client/particle/FlyTowardsPositionParticle$NautilusProvider
-net/minecraft/client/particle/SpellParticle$MobProvider	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySpellParticle$MobProvider
-net/minecraft/client/particle/SpellParticle$AmbientMobProvider	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacySpellParticle$AmbientMobProvider
+net/minecraft/client/particle/SpellParticle$MobProvider	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacySpellParticle$MobProvider
+net/minecraft/client/particle/SpellParticle$AmbientMobProvider	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacySpellParticle$AmbientMobProvider
 # 1.20.1's atlas source list (load(manager, atlas), list(manager)) is SpriteSourceList in 1.21.1, which reuses the old name for the sprite loader interface
 net/minecraft/client/renderer/texture/atlas/SpriteResourceLoader	net/minecraft/client/renderer/texture/atlas/SpriteSourceList
 # the vanilla recipe builders' outputs (FinishedRecipe implementations 1.21.1 removed): what save(Consumer) hands the consumer
-net/minecraft/data/recipes/ShapedRecipeBuilder$Result	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyRecipeResult
-net/minecraft/data/recipes/ShapelessRecipeBuilder$Result	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyRecipeResult
-net/minecraft/data/recipes/SimpleCookingRecipeBuilder$Result	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyRecipeResult
-net/minecraft/data/recipes/SingleItemRecipeBuilder$Result	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyRecipeResult
-net/minecraft/data/recipes/SmithingTransformRecipeBuilder$Result	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyRecipeResult
-net/minecraft/data/recipes/SmithingTrimRecipeBuilder$Result	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyRecipeResult
+net/minecraft/data/recipes/ShapedRecipeBuilder$Result	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyRecipeResult
+net/minecraft/data/recipes/ShapelessRecipeBuilder$Result	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyRecipeResult
+net/minecraft/data/recipes/SimpleCookingRecipeBuilder$Result	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyRecipeResult
+net/minecraft/data/recipes/SingleItemRecipeBuilder$Result	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyRecipeResult
+net/minecraft/data/recipes/SmithingTransformRecipeBuilder$Result	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyRecipeResult
+net/minecraft/data/recipes/SmithingTrimRecipeBuilder$Result	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyRecipeResult
 net/minecraft/client/Timer	net/minecraft/client/DeltaTracker$Timer
 # authlib 6 dropped UserMigratedException (legacy accounts are gone); a stand-in with its authlib 4 parent
-com/mojang/authlib/exceptions/UserMigratedException	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyUserMigratedException
+com/mojang/authlib/exceptions/UserMigratedException	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyUserMigratedException
 # 1.20.1 classes 1.21 removed, back as layer stand-ins with their old members (2026-12-18 group)
-com/mojang/blaze3d/platform/MemoryTracker	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMemoryTracker
+com/mojang/blaze3d/platform/MemoryTracker	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMemoryTracker
 # packets (round 10, fork B): 1.20.2 moved the disconnect packet to the common protocol (same constructor)
 net/minecraft/network/protocol/game/ClientboundDisconnectPacket	net/minecraft/network/protocol/common/ClientboundDisconnectPacket
-net/minecraft/client/gui/screens/multiplayer/WarningScreen	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyWarningScreen
+net/minecraft/client/gui/screens/multiplayer/WarningScreen	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyWarningScreen
 # FrameTimer (removed in 1.20.2 for the debug chart sample loggers): the client's or the server's timer, drawn by the matching 1.21.1 chart
-net/minecraft/util/FrameTimer	org/kylepitcock/legacyconnector/v1_20_1/migrate/FrameTimer1201
+net/minecraft/util/FrameTimer	org/kylebeep/legacyconnector/v1_20_1/migrate/FrameTimer1201
 # ClientBundleTooltip.Texture (the bundle sheet's regions), dropped in 1.21.1: the layer's enum with 1.20.1's constants and values
-net/minecraft/client/gui/screens/inventory/tooltip/ClientBundleTooltip$Texture	org/kylepitcock/legacyconnector/v1_20_1/migrate/BundleTooltipTexture1201
+net/minecraft/client/gui/screens/inventory/tooltip/ClientBundleTooltip$Texture	org/kylebeep/legacyconnector/v1_20_1/migrate/BundleTooltipTexture1201
 # ChunkHolder.ChunkLoadingFailure (gone since 1.20.5 with the Either chunk futures): the failure side of the Either the layer builds from a ChunkResult (BetterF3)
-net/minecraft/server/level/ChunkHolder$ChunkLoadingFailure	org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyChunkLoadingFailure
+net/minecraft/server/level/ChunkHolder$ChunkLoadingFailure	org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyChunkLoadingFailure
 # PackMetadataSectionSerializer (1.20.5: PackMetadataSection.TYPE, a codec type): the 1.19.2 stand-in; an instanceof or cast of it also takes the
 # game's TYPE (Mc1201Migration), so a pack that answers its pack.mcmeta section only for that serializer answers 1.21.1's (moonlight's dynamic packs)
-net/minecraft/server/packs/metadata/pack/PackMetadataSectionSerializer	org/kylepitcock/legacyconnector/v1_19_2/migrate/PackMetadataSectionSerializer1192
+net/minecraft/server/packs/metadata/pack/PackMetadataSectionSerializer	org/kylebeep/legacyconnector/v1_19_2/migrate/PackMetadataSectionSerializer1192
 # BufferVertexConsumer (1.16 IVertexConsumer; Forge 1.18.2-1.20.1 too), the element-by-element vertex writer 1.20.5 dropped: mods' own buffer builders
 # implement it (Building Gadgets' copy-paste preview). The stand-in writes the elements itself; was a 1.16.5 row, which 1.18.2+ jars never passed
-com/mojang/blaze3d/vertex/BufferVertexConsumer	org/kylepitcock/legacyconnector/v1_16_5/migrate/BufferVertexConsumer1165	hand
+com/mojang/blaze3d/vertex/BufferVertexConsumer	org/kylebeep/legacyconnector/v1_16_5/migrate/BufferVertexConsumer1165	hand

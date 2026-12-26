@@ -101,7 +101,7 @@ public class SimpleChannel {
         return name;
     }
 
-    private static final org.kylepitcock.legacyconnector.core.network.PeerNames UNKNOWN_LOGIN = new org.kylepitcock.legacyconnector.core.network.PeerNames();
+    private static final org.kylebeep.legacyconnector.core.network.PeerNames UNKNOWN_LOGIN = new org.kylebeep.legacyconnector.core.network.PeerNames();
 
     // ---- login messages ---------------------------------------------------------------------------------------------------
 
@@ -386,7 +386,7 @@ public class SimpleChannel {
     }
 
     /** {@code -Dlegacyconnector.netTrace=ns1,ns2} (or {@code *}): logs each send, receipt and handling of these channels' messages with the thread. */
-    static final java.util.Set<String> NET_TRACE = java.util.Set.of(java.util.Objects.requireNonNullElse(org.kylepitcock.legacyconnector.core.flags.Flags.NET_TRACE.get(), "").split(",")).stream()
+    static final java.util.Set<String> NET_TRACE = java.util.Set.of(java.util.Objects.requireNonNullElse(org.kylebeep.legacyconnector.core.flags.Flags.NET_TRACE.get(), "").split(",")).stream()
             .filter(x -> !x.isBlank()).collect(java.util.stream.Collectors.toUnmodifiableSet());
 
     // ---- Forge's API --------------------------------------------------------------------------------------------------------

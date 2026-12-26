@@ -12,8 +12,8 @@ import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
 import legacyconnector.v1_12_2.net.minecraft.inventory.ClickType;
 import legacyconnector.v1_12_2.net.minecraft.inventory.Container;
 import legacyconnector.v1_12_2.net.minecraft.inventory.Slot;
-import org.kylepitcock.legacyconnector.v1_12_2.gui.ModernContainer1122;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_12_2.gui.ModernContainer1122;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.12.2's survival inventory over the player's inventory menu (slots numbered as 1.12's ContainerPlayer: result, 2x2 grid, armour, main,

@@ -2,7 +2,7 @@ package legacyconnector.v1_12_2.net.minecraft.tileentity;
 
 import java.util.function.Supplier;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 
 /**
  * 1.12.2's banner patterns: the texture name, the short hash saved in a banner's {@code Patterns} list, and how the loom of 1.12 (the

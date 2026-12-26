@@ -199,9 +199,9 @@ public class BiomeGenBase {
         String root = caller.getName().contains(".") ? caller.getName().substring(0, caller.getName().indexOf('.')) : "";
         String best = null;
         int bestScore = -1;
-        for (var record : org.kylepitcock.legacyconnector.core.LegacyMods.all()) {
+        for (var record : org.kylebeep.legacyconnector.core.LegacyMods.all()) {
             if (record.mainClass == null || record.mainClass.getModule() != module
-                    || !org.kylepitcock.legacyconnector.core.LegacyMods.family(record.version).equals("1.7.10")) continue;
+                    || !org.kylebeep.legacyconnector.core.LegacyMods.family(record.version).equals("1.7.10")) continue;
             // a jar can hold several mods: the one named like the package the biome class sits in (tropicraft.Tropicraft for tropicraft.world.biomes) owns it
             int score = record.mainClass.getSimpleName().equalsIgnoreCase(root) ? 2 : record.mainClass.getName().startsWith(root + ".") ? 1 : 0;
             if (score > bestScore) {
@@ -214,7 +214,7 @@ public class BiomeGenBase {
     }
 
     public BiomeGenBase(int id, boolean register) {
-        var owner = org.kylepitcock.legacyconnector.v1_7_10.LegacyModContainer1710.active();
+        var owner = org.kylebeep.legacyconnector.v1_7_10.LegacyModContainer1710.active();
         this.mcc$owner = mcc$vanillaMutations ? null : owner == null ? mcc$ownerByCaller() : owner.record().modernId;
         if (register) id = mcc$resolveIdConflict(id, mcc$owner, getClass());
         this.biomeID = id;
@@ -618,7 +618,7 @@ public class BiomeGenBase {
         // mutated vanilla id that a mod's own biome class took over (its Shadow Taiga at 130 and 132 generated as desert and flower forest);
         // a mod class in a base vanilla id (0-39) replaces that vanilla biome and stays it
         if (mcc$owner == null) return false;
-        if (mcc$isUnlisted() || !org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyEntitySpawns.isVanillaBiomeId(biomeID)) return true;
+        if (mcc$isUnlisted() || !org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyEntitySpawns.isVanillaBiomeId(biomeID)) return true;
         return biomeID >= 128 && !getClass().getName().startsWith("legacyconnector.");
     }
 
@@ -652,9 +652,9 @@ public class BiomeGenBase {
     public net.minecraft.resources.ResourceLocation mcc$modernId() {
         String name = biomeName == null || biomeName.isBlank() ? "biome_" + biomeID : biomeName;
         var derived = new net.minecraft.resources.ResourceLocation(mcc$owner == null ? "legacyconnector" : mcc$owner,
-                org.kylepitcock.legacyconnector.core.Ids.normalizePath(name).replace('/', '_'));
+                org.kylebeep.legacyconnector.core.Ids.normalizePath(name).replace('/', '_'));
         if (mcc$owner == null) return derived;
-        return org.kylepitcock.legacyconnector.core.NameMappings.mapped(org.kylepitcock.legacyconnector.core.NameMappings.Kind.BIOME, derived, null,
+        return org.kylebeep.legacyconnector.core.NameMappings.mapped(org.kylebeep.legacyconnector.core.NameMappings.Kind.BIOME, derived, null,
                 biomeID, biomeName);
     }
 

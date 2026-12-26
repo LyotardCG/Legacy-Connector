@@ -54,6 +54,6 @@ public class SPacketSetSlot implements Packet<INetHandlerPlayClient> {
     @Override
     public net.minecraft.network.protocol.Packet<?> mcc$modern() {
         return new net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket(windowId, 0, slot,
-                org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item));
+                org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item));
     }
 }

@@ -46,7 +46,7 @@ public class NetworkRegistry {
         var map = new java.util.EnumMap<legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side, FMLEmbeddedChannel>(legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.class);
         for (var side : legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side.values()) map.put(side, new FMLEmbeddedChannel(name, side, handlers));
         channels.put(name, map);
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.FmlChannelBridge1122.register(name, map);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.FmlChannelBridge1122.register(name, map);
         return map;
     }
 
@@ -70,7 +70,7 @@ public class NetworkRegistry {
     }
 
     public void registerGuiHandler(Object mod, IGuiHandler handler) {
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.GuiBridge1122.register(mod, handler);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.GuiBridge1122.register(mod, handler);
     }
 
     public static class TargetPoint {

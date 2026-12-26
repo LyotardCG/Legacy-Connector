@@ -50,7 +50,7 @@ public class InventoryCraftResult implements IInventory {
 
     @Override
     public int getInventoryStackLimit() {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_CRAFT_RESULT, 64); // coremod hook site (no-op unless listed)
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_CRAFT_RESULT, 64); // coremod hook site (no-op unless listed)
     }
 
     @Override

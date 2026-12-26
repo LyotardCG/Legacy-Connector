@@ -42,7 +42,7 @@ public class EntityAIWander extends GoalTask1122 {
                 @Override
                 protected net.minecraft.world.phys.Vec3 getPosition() {
                     EntityAIWander t = task;
-                    if (t != null && org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.overrides(t.getClass(), "getPosition")) {
+                    if (t != null && org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.overrides(t.getClass(), "getPosition")) {
                         try {
                             var v = t.getPosition();
                             if (v == null) return null;
@@ -51,7 +51,7 @@ public class EntityAIWander extends GoalTask1122 {
                             t.z = v.z;
                             return new net.minecraft.world.phys.Vec3(v.x, v.y, v.z);
                         } catch (RuntimeException | LinkageError e) {
-                            org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.failed(t.getClass(), "getPosition", e);
+                            org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.failed(t.getClass(), "getPosition", e);
                         }
                     }
                     return super.getPosition();

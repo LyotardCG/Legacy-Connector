@@ -21,14 +21,14 @@ public abstract class MapGenStructure extends MapGenBase {
     }
 
     {
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.MapGenStructures1122.tracked(this);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.MapGenStructures1122.tracked(this);
     }
 
     public abstract String getStructureName();
 
     @Override
     protected final synchronized void recursiveGenerate(World worldIn, int chunkX, int chunkZ, int originalX, int originalZ, ChunkPrimer chunkPrimerIn) {
-        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.MapGenStructures1122.modern(this, worldIn, false)) return;
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.MapGenStructures1122.modern(this, worldIn, false)) return;
         this.initializeStructureData(worldIn);
         long key = ChunkPos.asLong(chunkX, chunkZ);
         if (!this.structureMap.containsKey(key)) {
@@ -48,7 +48,7 @@ public abstract class MapGenStructure extends MapGenBase {
 
     public synchronized boolean generateStructure(World worldIn, Random randomIn, ChunkPos chunkCoord) {
         // a modern structure: the game places its pieces in this chunk, now that the mod asked for them
-        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.MapGenStructures1122.modern(this, worldIn, true)) return false;
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.MapGenStructures1122.modern(this, worldIn, true)) return false;
         this.initializeStructureData(worldIn);
         int i = (chunkCoord.x << 4) + 8;
         int j = (chunkCoord.z << 4) + 8;
@@ -148,7 +148,7 @@ public abstract class MapGenStructure extends MapGenBase {
             this.rand.setSeed((long) cx * l ^ (long) cz * i1 ^ seed);
             this.rand.nextInt();
             // /place structure asks for a start here whatever the generator's own spacing says (LegacyPlace)
-            if (!org.kylepitcock.legacyconnector.core.worldgen.LegacyPlace.forced() && !this.canSpawnStructureAtCoords(cx, cz)) return null;
+            if (!org.kylebeep.legacyconnector.core.worldgen.LegacyPlace.forced() && !this.canSpawnStructureAtCoords(cx, cz)) return null;
             return this.getStructureStart(cx, cz);
         }
     }

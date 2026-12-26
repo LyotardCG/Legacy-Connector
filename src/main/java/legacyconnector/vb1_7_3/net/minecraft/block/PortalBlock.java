@@ -6,7 +6,7 @@ import legacyconnector.vb1_7_3.net.minecraft.entity.Entity;
 import legacyconnector.vb1_7_3.net.minecraft.util.math.Box;
 import legacyconnector.vb1_7_3.net.minecraft.world.BlockView;
 import legacyconnector.vb1_7_3.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.vb1_7_3.DimensionsB173;
+import org.kylebeep.legacyconnector.vb1_7_3.DimensionsB173;
 
 /** Shared original portal block behavior; subclasses supply their own frame and destination. */
 public class PortalBlock extends Block {

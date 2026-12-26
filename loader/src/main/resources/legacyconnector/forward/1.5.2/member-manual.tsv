@@ -11,10 +11,10 @@ M	net/minecraft/server/management/ServerConfigurationManager	getPlayerForUsernam
 R	net/minecraft/entity/player/EntityPlayer	sendChatToPlayer	(Ljava/lang/String;)V	wrap-text	addChatMessage	(Lnet/minecraft/util/IChatComponent;)V
 R	net/minecraft/command/ICommandSender	sendChatToPlayer	(Ljava/lang/String;)V	wrap-text	addChatMessage	(Lnet/minecraft/util/IChatComponent;)V
 # MinecraftForge.setBlockHarvestLevel(block, toolClass, level) / (block, metadata, toolClass, level) became Block.setHarvestLevel
-R	net/minecraftforge/common/MinecraftForge	setBlockHarvestLevel	(Lnet/minecraft/block/Block;Ljava/lang/String;I)V	static	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects164	setBlockHarvestLevel	(Lnet/minecraft/block/Block;Ljava/lang/String;I)V
-R	net/minecraftforge/common/MinecraftForge	setBlockHarvestLevel	(Lnet/minecraft/block/Block;ILjava/lang/String;I)V	static	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects164	setBlockHarvestLevel	(Lnet/minecraft/block/Block;ILjava/lang/String;I)V
+R	net/minecraftforge/common/MinecraftForge	setBlockHarvestLevel	(Lnet/minecraft/block/Block;Ljava/lang/String;I)V	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects164	setBlockHarvestLevel	(Lnet/minecraft/block/Block;Ljava/lang/String;I)V
+R	net/minecraftforge/common/MinecraftForge	setBlockHarvestLevel	(Lnet/minecraft/block/Block;ILjava/lang/String;I)V	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects164	setBlockHarvestLevel	(Lnet/minecraft/block/Block;ILjava/lang/String;I)V
 # 1.4.7 / 1.5.2 bucket placement took the fizz position as doubles before the block position (1.6 dropped them)
-R	net/minecraft/item/ItemBucket	tryPlaceContainedLiquid	(Lnet/minecraft/world/World;DDDIII)Z	static	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects164	tryPlaceContainedLiquid	(Lnet/minecraft/item/ItemBucket;Lnet/minecraft/world/World;DDDIII)Z
+R	net/minecraft/item/ItemBucket	tryPlaceContainedLiquid	(Lnet/minecraft/world/World;DDDIII)Z	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects164	tryPlaceContainedLiquid	(Lnet/minecraft/item/ItemBucket;Lnet/minecraft/world/World;DDDIII)Z
 # streams: 1.5.2 passed DataInputStream/DataOutputStream
 R	net/minecraft/network/Packet	readItemStack	(Ljava/io/DataInputStream;)Lnet/minecraft/item/ItemStack;	static	legacyconnector/v1_6_4/forward/Forward164	readItemStack	(Ljava/io/DataInput;)Lnet/minecraft/item/ItemStack;
 R	net/minecraft/network/Packet	writeItemStack	(Lnet/minecraft/item/ItemStack;Ljava/io/DataOutputStream;)V	static	legacyconnector/v1_6_4/forward/Forward164	writeItemStack	(Lnet/minecraft/item/ItemStack;Ljava/io/DataOutput;)V
@@ -129,14 +129,14 @@ M	net/minecraft/entity/Entity	func_82149_j	(Lnet/minecraft/entity/Entity;)V	copy
 G	net/minecraft/client/renderer/entity/RenderPlayer	armorFilenamePrefix	[Ljava/lang/String;	sfield	net/minecraft/client/renderer/entity/RenderBiped	bipedArmorFilenamePrefix
 # pre-1.7 triage (2026-12-12): health and damage were ints up to 1.5.2 (moved here from the 1.4.7 file, which loads this one); carryoverDamage kept the
 # armor remainder between hits (1.6 armor math is float): stored per entity
-G	net/minecraft/entity/EntityLivingBase	prevHealth	I	static	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	prevHealth	(Lnet/minecraft/entity/EntityLivingBase;)I
-S	net/minecraft/entity/EntityLivingBase	prevHealth	I	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	setPrevHealth	(Lnet/minecraft/entity/EntityLivingBase;I)V
-G	net/minecraft/entity/EntityLivingBase	lastDamage	I	static	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	lastDamage	(Lnet/minecraft/entity/EntityLivingBase;)I
-S	net/minecraft/entity/EntityLivingBase	lastDamage	I	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	setLastDamage	(Lnet/minecraft/entity/EntityLivingBase;I)V
-G	net/minecraft/entity/EntityLivingBase	carryoverDamage	I	static	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	carryoverDamage	(Lnet/minecraft/entity/EntityLivingBase;)I
-S	net/minecraft/entity/EntityLivingBase	carryoverDamage	I	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	setCarryoverDamage	(Lnet/minecraft/entity/EntityLivingBase;I)V
+G	net/minecraft/entity/EntityLivingBase	prevHealth	I	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	prevHealth	(Lnet/minecraft/entity/EntityLivingBase;)I
+S	net/minecraft/entity/EntityLivingBase	prevHealth	I	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	setPrevHealth	(Lnet/minecraft/entity/EntityLivingBase;I)V
+G	net/minecraft/entity/EntityLivingBase	lastDamage	I	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	lastDamage	(Lnet/minecraft/entity/EntityLivingBase;)I
+S	net/minecraft/entity/EntityLivingBase	lastDamage	I	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	setLastDamage	(Lnet/minecraft/entity/EntityLivingBase;I)V
+G	net/minecraft/entity/EntityLivingBase	carryoverDamage	I	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	carryoverDamage	(Lnet/minecraft/entity/EntityLivingBase;)I
+S	net/minecraft/entity/EntityLivingBase	carryoverDamage	I	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	setCarryoverDamage	(Lnet/minecraft/entity/EntityLivingBase;I)V
 # Forge's slot background sheet was a texture path up to 1.5.2 (1.7.10: a ResourceLocation)
-R	net/minecraft/inventory/Slot	setBackgroundIconTexture	(Ljava/lang/String;)V	static	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	setSlotBackgroundIconTexture	(Lnet/minecraft/inventory/Slot;Ljava/lang/String;)V
-R	net/minecraft/inventory/Slot	getBackgroundIconTexture	()Ljava/lang/String;	static	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	slotBackgroundIconTexture	(Lnet/minecraft/inventory/Slot;)Ljava/lang/String;
-G	net/minecraft/inventory/Slot	texture	Ljava/lang/String;	static	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	slotBackgroundIconTexture	(Lnet/minecraft/inventory/Slot;)Ljava/lang/String;
-S	net/minecraft/inventory/Slot	texture	Ljava/lang/String;	org/kylepitcock/legacyconnector/v1_6_4/bridge/Redirects147	setSlotBackgroundIconTexture	(Lnet/minecraft/inventory/Slot;Ljava/lang/String;)V
+R	net/minecraft/inventory/Slot	setBackgroundIconTexture	(Ljava/lang/String;)V	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	setSlotBackgroundIconTexture	(Lnet/minecraft/inventory/Slot;Ljava/lang/String;)V
+R	net/minecraft/inventory/Slot	getBackgroundIconTexture	()Ljava/lang/String;	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	slotBackgroundIconTexture	(Lnet/minecraft/inventory/Slot;)Ljava/lang/String;
+G	net/minecraft/inventory/Slot	texture	Ljava/lang/String;	static	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	slotBackgroundIconTexture	(Lnet/minecraft/inventory/Slot;)Ljava/lang/String;
+S	net/minecraft/inventory/Slot	texture	Ljava/lang/String;	org/kylebeep/legacyconnector/v1_6_4/bridge/Redirects147	setSlotBackgroundIconTexture	(Lnet/minecraft/inventory/Slot;Ljava/lang/String;)V

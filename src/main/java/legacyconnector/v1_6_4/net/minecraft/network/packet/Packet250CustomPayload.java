@@ -9,9 +9,9 @@ import legacyconnector.v1_7_10.cpw.mods.fml.common.network.internal.FMLProxyPack
 import legacyconnector.v1_7_10.net.minecraft.network.INetHandler;
 import legacyconnector.v1_7_10.net.minecraft.network.Packet;
 import net.minecraft.server.level.ServerPlayer;
-import org.kylepitcock.legacyconnector.v1_6_4.bridge.PayloadWire;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.FmlChannelBridge;
+import org.kylebeep.legacyconnector.v1_6_4.bridge.PayloadWire;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.FmlChannelBridge;
 
 /**
  * 1.6.4's custom payload: a channel name and bytes, the transport of every mod's own protocol. Sent through the layer's FML channel bridge

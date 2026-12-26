@@ -52,18 +52,18 @@ public class GameRules {
         this.custom = server == null ? java.util.Collections.synchronizedMap(new TreeMap<>())
                 : CUSTOM_BY_SERVER.computeIfAbsent(server, s -> java.util.Collections.synchronizedMap(new TreeMap<>()));
         // 1.7.10 coremods added their own rules at the end of the constructor
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.gameRulesCreated(this);
+        org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.gameRulesCreated(this);
     }
 
     /** The rules of a level (one instance per level so mod-created rules persist across calls). */
     public static GameRules mcc$of(Level level) {
         if (level == null) return new GameRules(null);
-        return org.kylepitcock.legacyconnector.core.LevelReleases.view(BY_LEVEL, level, GameRules::new);
+        return org.kylebeep.legacyconnector.core.LevelReleases.view(BY_LEVEL, level, GameRules::new);
     }
 
     static {
-        org.kylepitcock.legacyconnector.core.LevelReleases.onLevelUnload(level -> {
-            if (level instanceof Level l) org.kylepitcock.legacyconnector.core.LevelReleases.release(BY_LEVEL, l);
+        org.kylebeep.legacyconnector.core.LevelReleases.onLevelUnload(level -> {
+            if (level instanceof Level l) org.kylebeep.legacyconnector.core.LevelReleases.release(BY_LEVEL, l);
         });
     }
 

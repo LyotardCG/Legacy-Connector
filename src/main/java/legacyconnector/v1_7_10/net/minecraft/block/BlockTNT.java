@@ -11,7 +11,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.util.IIcon;
 import legacyconnector.v1_7_10.net.minecraft.world.Explosion;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaOps;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaOps;
 
 /**
  * TNT, ported from 1.7.10: metadata bit 1 means "explode when broken"; redstone, flint and steel, burning arrows and explosions
@@ -23,7 +23,7 @@ public class BlockTNT extends Block {
     /** Bottom texture. */
     private IIcon field_150115_b;
 
-    public BlockTNT(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockTNT(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 
@@ -106,7 +106,7 @@ public class BlockTNT extends Block {
         if (world.isRemote || entity == null) return;
         if (entity.mcc$entity instanceof net.minecraft.world.entity.projectile.AbstractArrow arrow && arrow.isOnFire()) {
             EntityLivingBase shooter = arrow.getOwner() instanceof net.minecraft.world.entity.LivingEntity living
-                    ? (EntityLivingBase) org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(living) : null;
+                    ? (EntityLivingBase) org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(living) : null;
             func_150114_a(world, x, y, z, 1, shooter);
             world.setBlockToAir(x, y, z);
         }

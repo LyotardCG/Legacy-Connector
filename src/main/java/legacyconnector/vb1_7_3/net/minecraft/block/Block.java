@@ -4,7 +4,7 @@ import java.util.Random;
 
 import legacyconnector.vb1_7_3.net.minecraft.block.material.Material;
 import legacyconnector.vb1_7_3.net.minecraft.sound.BlockSoundGroup;
-import org.kylepitcock.legacyconnector.vb1_7_3.ContentB173;
+import org.kylebeep.legacyconnector.vb1_7_3.ContentB173;
 
 /**
  * Beta 1.7.3 {@code Block} (obfuscated {@code uu}; MCP {@code Block}). A block is a numeric id (0-255 in Beta, up to {@link #ID_LIMIT} here) in {@link #BLOCKS} plus 4 bits of
@@ -166,8 +166,8 @@ public class Block {
     }
 
     public boolean isFullCube() {
-        if(mcc$owner==null&&mcc$modern!=null&&!(mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Block)){
-            Boolean original=org.kylepitcock.legacyconnector.vb1_7_3.VanillaB173.fullCube(id);
+        if(mcc$owner==null&&mcc$modern!=null&&!(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Block)){
+            Boolean original=org.kylebeep.legacyconnector.vb1_7_3.VanillaB173.fullCube(id);
             if(original!=null)return original;
         }
         return true;
@@ -244,7 +244,7 @@ public class Block {
 
     public boolean isOpaque() {
         // a view of a base-game block answers from its opacity (a snow layer is not an opaque cube; Millenaire's pathing walks through it)
-        if (mcc$owner == null && mcc$modern != null && !(mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Block)
+        if (mcc$owner == null && mcc$modern != null && !(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Block)
                 && id > 0 && id < BLOCKS_OPAQUE.length && BLOCKS[id] == this) return BLOCKS_OPAQUE[id];
         return true;
     }
@@ -282,7 +282,7 @@ public class Block {
     }
 
     public boolean canEmitRedstonePower() {
-        return mcc$modern != null && !(mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Block)
+        return mcc$modern != null && !(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Block)
                 && mcc$modern.defaultBlockState().isSignalSource();
     }
 
@@ -423,7 +423,7 @@ public class Block {
      * with the native block's signal there; Beta's {@code side} is the direction the native signal query names.
      */
     private boolean vanillaSignal(legacyconnector.vb1_7_3.net.minecraft.world.BlockView view, int x, int y, int z, int side, boolean strong) {
-        if (mcc$owner != null || mcc$modern == null || mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Block
+        if (mcc$owner != null || mcc$modern == null || mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Block
                 || side < 0 || side > 5 || !(view instanceof legacyconnector.vb1_7_3.net.minecraft.world.World world)) return false;
         var access = world.mcc$access();
         if (access == null) return false;

@@ -14,18 +14,18 @@ public class PotionHelper {
     public static final List<MixPredicate<PotionType>> POTION_TYPE_CONVERSIONS = new ArrayList<>();
     /** The items the brewing stand takes as potions (potion, splash and lingering bottles; mods add their own containers). */
     public static final List<Ingredient> POTION_ITEMS = new ArrayList<>(List.of(
-            Ingredient.fromItem(org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.POTION)),
-            Ingredient.fromItem(org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.SPLASH_POTION)),
-            Ingredient.fromItem(org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.LINGERING_POTION))));
+            Ingredient.fromItem(org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.POTION)),
+            Ingredient.fromItem(org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.SPLASH_POTION)),
+            Ingredient.fromItem(org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.LINGERING_POTION))));
 
     /** The vanilla container changes (a potion with gunpowder becomes a splash potion, a splash one with dragon's breath lingering). */
     public static final List<MixPredicate<Item>> POTION_ITEM_CONVERSIONS = new ArrayList<>(List.of(
-            new MixPredicate<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.POTION),
-                    Ingredient.fromItem(org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.GUNPOWDER)),
-                    org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.SPLASH_POTION)),
-            new MixPredicate<>(org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.SPLASH_POTION),
-                    Ingredient.fromItem(org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.DRAGON_BREATH)),
-                    org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.LINGERING_POTION))));
+            new MixPredicate<>(org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.POTION),
+                    Ingredient.fromItem(org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.GUNPOWDER)),
+                    org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.SPLASH_POTION)),
+            new MixPredicate<>(org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.SPLASH_POTION),
+                    Ingredient.fromItem(org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.DRAGON_BREATH)),
+                    org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.itemForModern(net.minecraft.world.item.Items.LINGERING_POTION))));
     /** Whether a stack is one of the brewing stand's potion containers ({@link #POTION_ITEMS}). */
     public static final com.google.common.base.Predicate<ItemStack> IS_POTION_ITEM = stack -> {
         for (Ingredient i : POTION_ITEMS) if (i.apply(stack)) return true;
@@ -33,7 +33,7 @@ public class PotionHelper {
     };
 
     static {
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.Brewing1122.ensureListener();
+        org.kylebeep.legacyconnector.v1_12_2.bridge.Brewing1122.ensureListener();
     }
 
     /**

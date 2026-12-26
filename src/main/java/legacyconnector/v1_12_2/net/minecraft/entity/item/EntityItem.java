@@ -5,8 +5,8 @@ import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 import net.minecraft.world.entity.item.ItemEntity;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
-import org.kylepitcock.legacyconnector.v1_12_2.entity.LiveStacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.entity.LiveStacks1122;
 
 /**
  * A dropped item: a view of a modern item entity (an exact EntityItem a mod constructs is a new modern item entity). Its stack is live:
@@ -15,7 +15,7 @@ import org.kylepitcock.legacyconnector.v1_12_2.entity.LiveStacks1122;
  */
 public class EntityItem extends Entity {
     /** Vanilla's item key: the modern item entity's stack. */
-    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<ItemStack> ITEM = org.kylepitcock.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(6, legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.ITEM_STACK, EntityItem.class, ItemEntity.class, ItemStack.EMPTY,
+    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<ItemStack> ITEM = org.kylebeep.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(6, legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.ITEM_STACK, EntityItem.class, ItemEntity.class, ItemStack.EMPTY,
             e -> e.mcc$item() == null ? ItemStack.EMPTY : Stacks1122.view(e.mcc$item().getItem()),
             (e, v) -> {
                 if (e.mcc$item() != null) e.mcc$item().setItem(Stacks1122.toModern(v));
@@ -91,7 +91,7 @@ public class EntityItem extends Entity {
 
     public static void mcc$set$age(EntityItem e, int v) {
         var i = e.mcc$item();
-        if (i != null) org.kylepitcock.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(i, v);
+        if (i != null) org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(i, v);
         else e.mcc$localAge = v;
     }
 
@@ -108,7 +108,7 @@ public class EntityItem extends Entity {
 
     public static int mcc$get$pickupDelay(EntityItem e) {
         var i = e.mcc$item();
-        return i != null ? org.kylepitcock.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.pickupDelay(i) : e.mcc$localPickupDelay;
+        return i != null ? org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.pickupDelay(i) : e.mcc$localPickupDelay;
     }
 
     public static void mcc$set$pickupDelay(EntityItem e, int v) {
@@ -171,7 +171,7 @@ public class EntityItem extends Entity {
     public void searchForOtherItemsNearby() {
         var i = mcc$item();
         if (i != null) {
-            org.kylepitcock.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.mergeWithNeighbours(i);
+            org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.mergeWithNeighbours(i);
             return;
         }
         World world = mcc$get$world(this);
@@ -200,7 +200,7 @@ public class EntityItem extends Entity {
         merged.grow(stackA.getCount());
         b.setItem(merged);
         b.setPickUpDelay(Math.max(delayB, delayA));
-        org.kylepitcock.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(b, Math.min(ageB, ageA));
+        org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(b, Math.min(ageB, ageA));
         a.discard();
         return true;
     }
@@ -227,7 +227,7 @@ public class EntityItem extends Entity {
     public void makeFakeItem() {
         setInfinitePickupDelay();
         var i = mcc$item();
-        if (i != null) org.kylepitcock.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(i, i.lifespan - 1);
+        if (i != null) org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(i, i.lifespan - 1);
         else mcc$localAge = getItem().getItem().getEntityLifespan(getItem(), mcc$get$world(this)) - 1;
     }
 
@@ -253,7 +253,7 @@ public class EntityItem extends Entity {
 
     public void setAgeToCreativeDespawnTime() {
         var i = mcc$item();
-        if (i != null) org.kylepitcock.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(i, 4800);
+        if (i != null) org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(i, 4800);
         else mcc$localAge = 4800;
     }
 

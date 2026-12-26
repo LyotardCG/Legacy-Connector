@@ -67,7 +67,7 @@ public final class LegacyListeners1122<T extends ICriterionInstance> {
         if (player == null || !any) return;
         var listeners = of(player.getAdvancements());
         if (listeners.isEmpty()) return;
-        if (!(org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(player)
+        if (!(org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(player)
                 instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP legacy)) return;
         var advancements = new PlayerAdvancements(legacy, player.getAdvancements());
         List<ICriterionTrigger.Listener<T>> matched = new ArrayList<>();

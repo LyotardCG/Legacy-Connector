@@ -18,7 +18,7 @@ import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.neoforged.neoforge.common.conditions.ConditionalOps;
 import net.neoforged.neoforge.common.conditions.ICondition;
-import org.kylepitcock.legacyconnector.loader.resource.DataConverter1201;
+import org.kylebeep.legacyconnector.loader.resource.DataConverter1201;
 
 import java.io.IOException;
 import java.io.StringReader;

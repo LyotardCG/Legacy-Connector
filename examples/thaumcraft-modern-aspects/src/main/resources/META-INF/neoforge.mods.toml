@@ -8,7 +8,7 @@ version = "${version}"
 displayName = "Thaumcraft Modern Aspects (Legacy Connector example addon)"
 description = '''Gives modern Minecraft items and blocks Thaumcraft 4 aspects and exposes an essentia jar as a fluid handler.'''
 
-# The Legacy Connector addon entry point (see org.kylepitcock.legacyconnector.api.LegacyAddon).
+# The Legacy Connector addon entry point (see org.kylebeep.legacyconnector.api.LegacyAddon).
 [modproperties.tcmodern]
 legacyconnector-addon = "example.tcmodern.ThaumcraftModernAspects"
 

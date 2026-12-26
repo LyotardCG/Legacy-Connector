@@ -9,7 +9,7 @@ public class ItemPiston extends ItemBlock {
     }
 
     /** The vanilla piston's item. */
-    public ItemPiston(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block) {
+    public ItemPiston(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block) {
         super(info, block);
     }
 

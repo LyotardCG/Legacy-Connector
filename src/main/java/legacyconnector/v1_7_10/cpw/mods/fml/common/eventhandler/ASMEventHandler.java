@@ -1,6 +1,6 @@
 package legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler;
 
-import org.kylepitcock.legacyconnector.core.event.ReflectiveEventBus;
+import org.kylebeep.legacyconnector.core.event.ReflectiveEventBus;
 
 /** A {@code @SubscribeEvent} method as an entry of an event's listener list (Forge generated a class per handler). */
 public class ASMEventHandler implements IEventListener {

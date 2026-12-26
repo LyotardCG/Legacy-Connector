@@ -69,13 +69,13 @@ public class LootPool {
 
     public static java.util.Optional<LootPool> mcc$snapshot(net.minecraft.world.level.storage.loot.LootPool modern, String name, boolean detached, boolean vanilla) {
         try {
-            var entries = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.entryViews(modern, detached, vanilla);
+            var entries = org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.entryViews(modern, detached, vanilla);
             var rolls = RandomValueRange.mcc$view(modern.getRolls(), modern);
             var bonus = RandomValueRange.mcc$view(modern.getBonusRolls(), modern);
             if (name == null || entries.isEmpty() || rolls.isEmpty() || bonus.isEmpty()) return java.util.Optional.empty();
             List<LootCondition> conditions = new ArrayList<>();
-            for (var c : org.kylepitcock.legacyconnector.v1_12_2.bridge.LootMetadata1122.conditions(modern))
-                conditions.add(new org.kylepitcock.legacyconnector.v1_12_2.bridge.NativeLootCondition1122(c));
+            for (var c : org.kylebeep.legacyconnector.v1_12_2.bridge.LootMetadata1122.conditions(modern))
+                conditions.add(new org.kylebeep.legacyconnector.v1_12_2.bridge.NativeLootCondition1122(c));
             return java.util.Optional.of(new LootPool(modern, entries.get(), conditions, rolls.get(), bonus.get(), name, detached));
         } catch (RuntimeException | LinkageError ex) {
             return java.util.Optional.empty();
@@ -95,7 +95,7 @@ public class LootPool {
     }
 
     public net.minecraft.world.level.storage.loot.LootPool mcc$modern() {
-        return mcc$modern != null ? mcc$modern : org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.modernPool(this);
+        return mcc$modern != null ? mcc$modern : org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.modernPool(this);
     }
 
     public boolean mcc$isView() {
@@ -130,7 +130,7 @@ public class LootPool {
             var params = context.mcc$params();
             if (params == null) return;
             var modernContext = new net.minecraft.world.level.storage.loot.LootContext.Builder(params).create(null);
-            mcc$modern.addRandomItems(s -> stacks.add(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(s)), modernContext);
+            mcc$modern.addRandomItems(s -> stacks.add(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(s)), modernContext);
             return;
         }
         if (!LootConditionManager.testAllConditions(poolConditions.toArray(new LootCondition[0]), rand, context)) return;
@@ -191,7 +191,7 @@ public class LootPool {
         checkFrozen();
         for (LootEntry e : lootEntries) {
             if (name != null && name.equals(e.getEntryName())) {
-                if (mcc$modern != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.removeEntry(mcc$modern, e);
+                if (mcc$modern != null) org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.removeEntry(mcc$modern, e);
                 lootEntries.remove(e);
                 return e;
             }
@@ -206,7 +206,7 @@ public class LootPool {
                 throw new RuntimeException("Attempted to add a duplicate entry to pool: " + entry.getEntryName());
             }
         }
-        if (mcc$modern != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.appendEntry(mcc$modern, entry);
+        if (mcc$modern != null) org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.appendEntry(mcc$modern, entry);
         lootEntries.add(entry);
     }
 

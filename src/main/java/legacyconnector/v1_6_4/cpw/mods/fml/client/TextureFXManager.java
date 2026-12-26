@@ -1,7 +1,7 @@
 package legacyconnector.v1_6_4.cpw.mods.fml.client;
 
 import legacyconnector.v1_6_4.net.minecraft.client.renderer.texturefx.TextureFX;
-import org.kylepitcock.legacyconnector.v1_6_4.bridge.Animations147;
+import org.kylebeep.legacyconnector.v1_6_4.bridge.Animations147;
 
 /** FML 1.4.7's registry of animated tiles. */
 public class TextureFXManager {
@@ -32,9 +32,9 @@ public class TextureFXManager {
     }
 
     private static java.io.InputStream openImage(String path) throws java.io.IOException {
-        java.io.InputStream stream = org.kylepitcock.legacyconnector.v1_7_10.client.ClasspathTextures.open(path);
+        java.io.InputStream stream = org.kylebeep.legacyconnector.v1_7_10.client.ClasspathTextures.open(path);
         if (stream != null) return stream;
-        var location = org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.location(path);
+        var location = org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.location(path);
         var minecraft = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft();
         if (location == null || minecraft == null || minecraft.getResourceManager() == null) return null;
         try {

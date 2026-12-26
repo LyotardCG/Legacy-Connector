@@ -165,7 +165,7 @@ public abstract class StructureComponent {
 
     private static IBlockState transform(IBlockState state, String name, String argDesc, Object arg) {
         try {
-            Object own = org.kylepitcock.legacyconnector.core.synth.Synth.dispatch(state.getBlock(), name, "(" + STATE + argDesc + ")" + STATE,
+            Object own = org.kylebeep.legacyconnector.core.synth.Synth.dispatch(state.getBlock(), name, "(" + STATE + argDesc + ")" + STATE,
                     new Object[] {state, arg});
             if (own instanceof IBlockState s) return s;
         } catch (Throwable e) {
@@ -190,7 +190,7 @@ public abstract class StructureComponent {
     }
 
     private static IBlockState air() {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
     }
 
     private boolean isAirAt(World world, int x, int y, int z, StructureBoundingBox box) {
@@ -311,9 +311,9 @@ public abstract class StructureComponent {
         if (access == null) return false;
         var p = new net.minecraft.core.BlockPos(posIn.getX(), posIn.getY(), posIn.getZ());
         if (access.getBlockState(p).is(net.minecraft.world.level.block.Blocks.CHEST)) return false;
-        var state = chestState != null ? org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(chestState)
+        var state = chestState != null ? org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(chestState)
                 : net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState();
-        worldIn.setBlockState(posIn, chestState != null ? chestState : org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(state), 2);
+        worldIn.setBlockState(posIn, chestState != null ? chestState : org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(state), 2);
         var be = access.getBlockEntity(p);
         if (be instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity container && resourceLocationIn != null) {
             container.setLootTable((
@@ -401,7 +401,7 @@ public abstract class StructureComponent {
 
     /** Chooses the state of each position of a randomized fill. */
     public abstract static class BlockSelector {
-        protected IBlockState blockstate = org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
+        protected IBlockState blockstate = org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
 
         public BlockSelector() {
         }

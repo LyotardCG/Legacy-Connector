@@ -2,7 +2,7 @@ package legacyconnector.v1_12_2.mezz.jei.api.gui;
 
 /**
  * JEI 4 API: a recipe layout a mod draws on its own screen ({@code IRecipeRegistry.createRecipeLayoutDrawable}). Legacy plugins run on the
- * modern JEI through org.kylepitcock.legacyconnector.compat.jei.Jei1122Bridge, where it is the modern JEI's own recipe layout drawable.
+ * modern JEI through org.kylebeep.legacyconnector.compat.jei.Jei1122Bridge, where it is the modern JEI's own recipe layout drawable.
  */
 public interface IRecipeLayoutDrawable extends IRecipeLayout {
     void setPosition(int posX, int posY);

@@ -29,6 +29,6 @@ public class GuiConnecting extends legacyconnector.v1_12_2.net.minecraft.client.
         super.initGui();
         if (started) return;
         started = true;
-        org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.connect(previousGuiScreen, host, server);
+        org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.connect(previousGuiScreen, host, server);
     }
 }

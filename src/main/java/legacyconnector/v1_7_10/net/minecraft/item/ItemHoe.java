@@ -9,7 +9,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 public class ItemHoe extends Item {
     protected Item.ToolMaterial theToolMaterial;
 
-    public ItemHoe(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemHoe(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.theToolMaterial = ItemTool.mcc$materialOf(info);
     }

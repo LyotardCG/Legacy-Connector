@@ -10,7 +10,7 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
  */
 public class EntityFishHook extends Entity {
     /** Vanilla's hooked-entity key (entity id + 1, 0 for none): the modern hook's hooked entity. */
-    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Integer> DATA_HOOKED_ENTITY = org.kylepitcock.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(6, legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.VARINT, EntityFishHook.class, 0, e -> {
+    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Integer> DATA_HOOKED_ENTITY = org.kylebeep.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(6, legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.VARINT, EntityFishHook.class, 0, e -> {
         var h = e.mcc$hook();
         return h == null || h.getHookedIn() == null ? 0 : h.getHookedIn().getId() + 1;
     }, null);
@@ -92,11 +92,11 @@ public class EntityFishHook extends Entity {
 
     public static Entity mcc$get$caughtEntity(EntityFishHook e) {
         var h = e.mcc$hook();
-        return h != null ? org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(h.getHookedIn()) : null;
+        return h != null ? org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(h.getHookedIn()) : null;
     }
 
     public static void mcc$set$caughtEntity(EntityFishHook e, Entity v) {
-        if (e.mcc$hook() instanceof org.kylepitcock.legacyconnector.mixin.FishingHookHookedAccess h) h.legacyconnector$setHookedEntity(v == null ? null : v.mcc$modern());
+        if (e.mcc$hook() instanceof org.kylebeep.legacyconnector.mixin.FishingHookHookedAccess h) h.legacyconnector$setHookedEntity(v == null ? null : v.mcc$modern());
     }
 
     public static boolean mcc$get$inGround(EntityFishHook e) {
@@ -110,23 +110,23 @@ public class EntityFishHook extends Entity {
 
     public static int mcc$get$ticksInGround(EntityFishHook e) {
         var h = e.mcc$hook();
-        return h != null ? org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.hookTicks(h, false) : e.mcc$local_ticksInGround;
+        return h != null ? org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.hookTicks(h, false) : e.mcc$local_ticksInGround;
     }
 
     public static void mcc$set$ticksInGround(EntityFishHook e, int v) {
         var h = e.mcc$hook();
-        if (h != null) org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.setHookTicks(h, false, v);
+        if (h != null) org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.setHookTicks(h, false, v);
         else e.mcc$local_ticksInGround = v;
     }
 
     public static int mcc$get$ticksCatchable(EntityFishHook e) {
         var h = e.mcc$hook();
-        return h != null ? org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.hookTicks(h, true) : e.mcc$local_ticksCatchable;
+        return h != null ? org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.hookTicks(h, true) : e.mcc$local_ticksCatchable;
     }
 
     public static void mcc$set$ticksCatchable(EntityFishHook e, int v) {
         var h = e.mcc$hook();
-        if (h != null) org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.setHookTicks(h, true, v);
+        if (h != null) org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.setHookTicks(h, true, v);
         else e.mcc$local_ticksCatchable = v;
     }
 
@@ -176,7 +176,7 @@ public class EntityFishHook extends Entity {
     protected void bringInHookedEntity() {
         var h = mcc$hook();
         if (h != null) {
-            org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.pullEntity(h, h.getHookedIn());
+            org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.pullEntity(h, h.getHookedIn());
             return;
         }
         Entity caught = mcc$get$caughtEntity(this);
@@ -189,7 +189,7 @@ public class EntityFishHook extends Entity {
     /** Whether the hook may catch the entity (the modern projectile rule: not spectators, not its angler while leaving). */
     protected boolean canBeHooked(Entity entity) {
         var h = mcc$hook();
-        if (h != null) return entity != null && org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.canHitEntity(h, entity.mcc$entity);
+        if (h != null) return entity != null && org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.canHitEntity(h, entity.mcc$entity);
         return entity != null && entity.canBeCollidedWith() && entity != getAngler();
     }
 
@@ -225,7 +225,7 @@ public class EntityFishHook extends Entity {
     /** The value of {@link #getAngler()}, for the phantom field accessor (mods override the getter to read the field). */
     private EntityPlayer mcc$base$getAngler() {
         var h = mcc$hook();
-        if (h != null) return org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(h.getPlayerOwner()) instanceof EntityPlayer p ? p : mcc$angler;
+        if (h != null) return org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(h.getPlayerOwner()) instanceof EntityPlayer p ? p : mcc$angler;
         return mcc$angler;
     }
 

@@ -11,10 +11,10 @@ var IS = Java.type("net.minecraft.world.item.ItemStack");
 var MT = Java.type("net.minecraft.world.entity.MobSpawnType");
 var AABB = Java.type("net.minecraft.world.phys.AABB");
 var ItemEntity = Java.type("net.minecraft.world.entity.item.ItemEntity");
-var ApiCompat = Java.type("org.kylepitcock.legacyconnector.v1_20_1.migrate.ApiCompat");
-var R5 = Java.type("org.kylepitcock.legacyconnector.v1_20_1.migrate.Round5Compat");
-var R4 = Java.type("org.kylepitcock.legacyconnector.v1_20_1.migrate.Round4Compat");
-var LE = Java.type("org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantment");
+var ApiCompat = Java.type("org.kylebeep.legacyconnector.v1_20_1.migrate.ApiCompat");
+var R5 = Java.type("org.kylebeep.legacyconnector.v1_20_1.migrate.Round5Compat");
+var R4 = Java.type("org.kylebeep.legacyconnector.v1_20_1.migrate.Round4Compat");
+var LE = Java.type("org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantment");
 function lvl(name) { return server.getLevel(ResourceKey.create(Registries.DIMENSION, RL.parse(name))); }
 function spawn(level, id, x, y, z) {
   var t = BI.ENTITY_TYPE.get(RL.parse(id));

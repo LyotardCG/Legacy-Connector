@@ -6,8 +6,8 @@ import legacyconnector.v1_12_2.net.minecraft.client.Minecraft;
 import legacyconnector.v1_12_2.net.minecraft.client.gui.Gui;
 import legacyconnector.v1_12_2.net.minecraft.client.gui.GuiButton;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.Tessellator;
-import org.kylepitcock.legacyconnector.v1_12_2.client.InputEvent1122;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_12_2.client.InputEvent1122;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * Forge 1.12.2's scrolling list (the mod list's, and mods' own lists). As in Forge, clicks and drags are polled in {@link #drawScreen}
@@ -138,7 +138,7 @@ public abstract class GuiScrollingList {
     private static boolean leftButtonDown() {
         try {
             long window = net.minecraft.client.Minecraft.getInstance().getWindow().getWindow();
-            return org.kylepitcock.legacyconnector.core.input.MouseButtons.down(window, 0);
+            return org.kylebeep.legacyconnector.core.input.MouseButtons.down(window, 0);
         } catch (RuntimeException e) {
             return false;
         }

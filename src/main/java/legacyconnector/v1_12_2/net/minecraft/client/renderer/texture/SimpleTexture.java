@@ -47,7 +47,7 @@ public class SimpleTexture extends AbstractTexture {
             if (image == null) throw new IOException("Not an image: " + textureLocation);
             boolean blur = false, clamp = false;
             try {
-                var rl = org.kylepitcock.legacyconnector.v1_7_10.client.TextureLocations.modern(textureLocation.getNamespace(), textureLocation.getPath());
+                var rl = org.kylebeep.legacyconnector.v1_7_10.client.TextureLocations.modern(textureLocation.getNamespace(), textureLocation.getPath());
                 var resource = net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(rl);
                 if (resource.isPresent()) {
                     var section = resource.get().metadata().getSection(net.minecraft.client.resources.metadata.texture.TextureMetadataSection.SERIALIZER);

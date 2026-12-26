@@ -30,7 +30,7 @@ public class Profiler {
 
     public void startSection(String name) {
         // coremod hook site (no-op unless listed)
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyProfiler(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.PROFILER_START, name);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyProfiler(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.PROFILER_START, name);
         if (!profilingEnabled) return;
         if (!profilingSection.isEmpty()) profilingSection = profilingSection + ".";
         profilingSection = profilingSection + name;
@@ -48,7 +48,7 @@ public class Profiler {
 
     public void endSection() {
         // coremod hook site (no-op unless listed)
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyProfiler(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.PROFILER_END, null);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyProfiler(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.PROFILER_END, null);
         if (!profilingEnabled || timestampList.isEmpty()) return;
         long now = System.nanoTime();
         long start = timestampList.remove(timestampList.size() - 1);
@@ -85,7 +85,7 @@ public class Profiler {
 
     public void endStartSection(String name) {
         // coremod hook site (no-op unless listed)
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyProfiler(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.PROFILER_END_START, name);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyProfiler(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.PROFILER_END_START, name);
         endSection();
         startSection(name);
     }

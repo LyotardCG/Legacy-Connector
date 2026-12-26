@@ -17,7 +17,7 @@ public class WorldGenEndPodium extends WorldGenerator {
 
     @Override
     public boolean generate(World worldIn, Random rand, BlockPos position) {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernFeatures1122.placeFeature(worldIn,
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.ModernFeatures1122.placeFeature(worldIn,
                 new net.minecraft.world.level.levelgen.feature.EndPodiumFeature(activePortal),
                 net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration.NONE, rand, position);
     }

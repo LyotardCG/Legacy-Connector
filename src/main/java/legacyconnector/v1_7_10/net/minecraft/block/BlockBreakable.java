@@ -9,7 +9,7 @@ public class BlockBreakable extends Block {
     private boolean field_149996_a;
     private String field_149995_b;
 
-    public BlockBreakable(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockBreakable(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

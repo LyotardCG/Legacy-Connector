@@ -3,7 +3,7 @@ package legacyconnector.v1_12_2.morph.avaritia.init;
 import committee.nova.mods.avaritia.init.registry.ModDataComponents;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import net.minecraft.resources.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 
 public class ModItems {
     public static final ItemStack redstoneSingularity = redstone();

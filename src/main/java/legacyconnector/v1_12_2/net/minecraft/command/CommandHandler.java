@@ -47,7 +47,7 @@ public class CommandHandler implements ICommandManager {
             command.execute(getServer(), sender, args);
             return true;
         } catch (Exception e) {
-            sender.sendMessage(org.kylepitcock.legacyconnector.v1_12_2.bridge.CommandBridge1122.errorText(e));
+            sender.sendMessage(org.kylebeep.legacyconnector.v1_12_2.bridge.CommandBridge1122.errorText(e));
             return false;
         }
     }
@@ -64,7 +64,7 @@ public class CommandHandler implements ICommandManager {
 
     public ICommand registerCommand(ICommand command) {
         mcc$addCommand(command);
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.CommandBridge1122.registered(this, command);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.CommandBridge1122.registered(this, command);
         return command;
     }
 

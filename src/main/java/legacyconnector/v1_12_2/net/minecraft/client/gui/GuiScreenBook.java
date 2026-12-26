@@ -20,7 +20,7 @@ public class GuiScreenBook extends GuiScreen {
 
     /** The modern book screen this one stands for (null when there is no book to show). */
     public net.minecraft.client.gui.screens.Screen mcc$modern() {
-        var stack = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(book);
+        var stack = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(book);
         if (stack.isEmpty()) return null;
         var player = net.minecraft.client.Minecraft.getInstance().player;
         if (bookIsUnsigned && player != null && stack.is(net.minecraft.world.item.Items.WRITABLE_BOOK)) {

@@ -94,7 +94,7 @@ public class ViewFrustum {
     }
 
     protected RenderChunk getRenderChunk(BlockPos pos) {
-        var section = org.kylepitcock.legacyconnector.client.SecondWorldView.gameSectionAt(pos.getX() & ~15, pos.getY() & ~15, pos.getZ() & ~15);
+        var section = org.kylebeep.legacyconnector.client.SecondWorldView.gameSectionAt(pos.getX() & ~15, pos.getY() & ~15, pos.getZ() & ~15);
         return section == null ? null : RenderChunk.mcc$view(section);
     }
 }

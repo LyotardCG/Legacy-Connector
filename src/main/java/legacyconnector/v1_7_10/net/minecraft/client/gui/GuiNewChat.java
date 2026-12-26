@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.net.minecraft.client.gui;
 
 import legacyconnector.v1_7_10.net.minecraft.util.IChatComponent;
 import net.minecraft.network.chat.Component;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /** The chat window of the HUD. */
 public class GuiNewChat extends Gui {

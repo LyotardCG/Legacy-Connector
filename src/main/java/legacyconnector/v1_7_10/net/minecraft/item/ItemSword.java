@@ -12,7 +12,7 @@ public class ItemSword extends Item {
     public float field_150934_a;
     public Item.ToolMaterial field_150933_b;
 
-    public ItemSword(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemSword(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.field_150933_b = ItemTool.mcc$materialOf(info);
         this.field_150934_a = 4.0F + field_150933_b.getDamageVsEntity();

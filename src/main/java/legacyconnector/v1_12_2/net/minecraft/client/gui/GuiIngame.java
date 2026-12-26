@@ -57,11 +57,11 @@ public class GuiIngame extends Gui {
     }
 
     private static int intField(String name) {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.getInt(hudClass(), hud(), name);
+        return org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.getInt(hudClass(), hud(), name);
     }
 
     private static void setField(String name, Object value) {
-        org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.set(hudClass(), hud(), name, value);
+        org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.set(hudClass(), hud(), name, value);
     }
 
     public static Minecraft mcc$get$mc(GuiIngame g) {
@@ -73,13 +73,13 @@ public class GuiIngame extends Gui {
     public legacyconnector.v1_12_2.net.minecraft.item.ItemStack highlightingItemStack;
 
     public static legacyconnector.v1_12_2.net.minecraft.item.ItemStack mcc$get$highlightingItemStack(GuiIngame g) {
-        Object stack = org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.get(hudClass(), hud(), "lastToolHighlight");
-        return stack instanceof net.minecraft.world.item.ItemStack s ? org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(s)
+        Object stack = org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.get(hudClass(), hud(), "lastToolHighlight");
+        return stack instanceof net.minecraft.world.item.ItemStack s ? org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(s)
                 : legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY;
     }
 
     public static void mcc$set$highlightingItemStack(GuiIngame g, legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
-        setField("lastToolHighlight", stack == null ? net.minecraft.world.item.ItemStack.EMPTY : org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack));
+        setField("lastToolHighlight", stack == null ? net.minecraft.world.item.ItemStack.EMPTY : org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack));
     }
 
     public static int mcc$get$updateCounter(GuiIngame g) {
@@ -87,7 +87,7 @@ public class GuiIngame extends Gui {
     }
 
     public static String mcc$get$overlayMessage(GuiIngame g) {
-        Object c = org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.get(hudClass(), hud(), "overlayMessageString");
+        Object c = org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.get(hudClass(), hud(), "overlayMessageString");
         return c instanceof net.minecraft.network.chat.Component comp ? comp.getString() : "";
     }
 
@@ -104,7 +104,7 @@ public class GuiIngame extends Gui {
     }
 
     public static boolean mcc$get$animateOverlayMessageColor(GuiIngame g) {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.getBoolean(hudClass(), hud(), "animateOverlayMessageColor");
+        return org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.getBoolean(hudClass(), hud(), "animateOverlayMessageColor");
     }
 
     public static void mcc$set$animateOverlayMessageColor(GuiIngame g, boolean value) {
@@ -136,7 +136,7 @@ public class GuiIngame extends Gui {
     }
 
     public static long mcc$get$lastSystemTime(GuiIngame g) {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.getLong(hudClass(), hud(), "lastHealthTime");
+        return org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.getLong(hudClass(), hud(), "lastHealthTime");
     }
 
     public static void mcc$set$lastSystemTime(GuiIngame g, long value) {
@@ -145,7 +145,7 @@ public class GuiIngame extends Gui {
 
     /** 1.12 counted the heart blink in ticks of the HUD; the modern HUD keeps the tick the blinking ends. */
     public static long mcc$get$healthUpdateCounter(GuiIngame g) {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.getLong(hudClass(), hud(), "healthBlinkTime");
+        return org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.getLong(hudClass(), hud(), "healthBlinkTime");
     }
 
     public static void mcc$set$healthUpdateCounter(GuiIngame g, long value) {

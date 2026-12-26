@@ -39,7 +39,7 @@ if (tick == 80 && invZ != null) { drain("before-ignored"); }
 if (tick == 81 && invZ != null) {
   var src = server.createCommandSourceStack().withSuppressedOutput();
   server.getCommands().performPrefixedCommand(src, "data merge entity " + invZ.getUUID() + " {tier:1,flavour:1,PersistenceRequired:1b}");
-  var LE = Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge").wrap(invZ);
+  var LE = Java.type("org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge").wrap(invZ);
   out("merged; server legacy getHeldItem=" + LE.getHeldItem() + " modern mainhand=" + invZ.getItemBySlot(Java.type("net.minecraft.world.entity.EquipmentSlot").MAINHAND));
 }
 if (tick > 81 && tick <= 100 && invZ != null) drain("t+" + (tick - 81));

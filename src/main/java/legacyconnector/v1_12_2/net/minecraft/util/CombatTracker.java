@@ -36,7 +36,7 @@ public class CombatTracker {
     public EntityLivingBase getBestAttacker() {
         if (fighter == null || !(fighter.mcc$entity instanceof net.minecraft.world.entity.LivingEntity l)) return null;
         var killer = l.getKillCredit();
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(killer) instanceof EntityLivingBase e ? e : null;
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(killer) instanceof EntityLivingBase e ? e : null;
     }
 
     public int getCombatDuration() {

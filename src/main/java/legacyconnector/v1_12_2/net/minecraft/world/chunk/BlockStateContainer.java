@@ -24,7 +24,7 @@ public class BlockStateContainer {
     }
 
     private static IBlockState air() {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
     }
 
     private static int getIndex(int x, int y, int z) {

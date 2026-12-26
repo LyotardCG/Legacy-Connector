@@ -1,7 +1,7 @@
 # Layer hot spots (JFR, headless server self test, 2026-11-17)
 
 Source: `tools/dev/perf/baselines/2026-11-17-*.txt` (made by `tools/dev/perf/JfrLayer.java` from `-Pjfr` recordings of `tools/dev/verify.sh mixed`; see
-`docs/wiki/Performance.md`, "Measuring" and "Baselines"). "Layer" = frames under `legacyconnector.` or `org.kylepitcock.legacyconnector.`.
+`docs/wiki/Performance.md`, "Measuring" and "Baselines"). "Layer" = frames under `legacyconnector.` or `org.kylebeep.legacyconnector.`.
 The self test is not a game session: the server thread runs 700 ticks of self tests with hundreds of 1.12.2 / 1.7.10 mobs in a few seconds, so ranks
 describe what a pack with many hosted legacy mobs pays, not an idle world. The machine was shared with other workers (timings are noisy, sample
 shares and allocation are not).

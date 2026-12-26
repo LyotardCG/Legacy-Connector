@@ -13,7 +13,7 @@ public class Mouse {
 
     public static boolean isButtonDown(int button) {
         try {
-            if (org.kylepitcock.legacyconnector.core.input.MouseButtons.forced(button)) return true;
+            if (org.kylebeep.legacyconnector.core.input.MouseButtons.forced(button)) return true;
             if (!window()) return false;
             var mc = net.minecraft.client.Minecraft.getInstance();
             if (mc == null || mc.getWindow() == null) return false;

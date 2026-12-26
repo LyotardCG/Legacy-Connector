@@ -1,4 +1,4 @@
-# 1.19.2 -> 1.20.1 (forward stage C). Same columns as forward/1.20.1/forge-members.tsv; helpers live in org/kylepitcock/legacyconnector/v1_19_2/migrate.
+# 1.19.2 -> 1.20.1 (forward stage C). Same columns as forward/1.20.1/forge-members.tsv; helpers live in org/kylebeep/legacyconnector/v1_19_2/migrate.
 # Columns as in the 1.20.1 file (its header, kept for reference):
 # Forge 1.20.1 members NeoForge 1.21.1 renamed: original-owner<TAB>name<TAB>new name (any descriptor; fields and methods)
 

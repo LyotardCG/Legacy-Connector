@@ -12,14 +12,14 @@ import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 
 /**
  * Patchouli 1.12's API on top of the modern Patchouli (the bridge is active only when it is installed; see LibraryBridges in the loader).
- * The implementation sits in {@code org.kylepitcock.legacyconnector.compat.patchouli} and is the only code that touches Patchouli's classes.
+ * The implementation sits in {@code org.kylebeep.legacyconnector.compat.patchouli} and is the only code that touches Patchouli's classes.
  */
 public class PatchouliAPI {
     public static IPatchouliAPI instance = create();
 
     private static IPatchouliAPI create() {
         try {
-            return new org.kylepitcock.legacyconnector.compat.patchouli.PatchouliApi1122();
+            return new org.kylebeep.legacyconnector.compat.patchouli.PatchouliApi1122();
         } catch (LinkageError | RuntimeException e) {
             return new Stub();
         }

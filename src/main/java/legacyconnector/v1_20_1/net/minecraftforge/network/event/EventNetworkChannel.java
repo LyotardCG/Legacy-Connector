@@ -139,7 +139,7 @@ public class EventNetworkChannel {
         Runnable post = () -> bus.post(new NetworkEvent.LoginPayloadEvent(buf, context, index));
         // a client handler of Forge 36 saw the login listener as the connection's listener (LoginListener1165)
         if (ctx.flow().isServerbound()) post.run();
-        else org.kylepitcock.legacyconnector.v1_16_5.migrate.LoginListener1165.dispatching(ctx.connection(), post);
+        else org.kylebeep.legacyconnector.v1_16_5.migrate.LoginListener1165.dispatching(ctx.connection(), post);
     }
 
     /** {@code registerObject(this)}: the {@code @SubscribeEvent} methods of the object (static ones for a class) listen to the channel's events. */

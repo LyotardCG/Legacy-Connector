@@ -5,7 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.level.block.state.BlockState;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * The vanilla models 1.7.10's renderers drew for a mod entity that extends a vanilla one (a mod's own crystal, explosive or falling
@@ -17,7 +17,7 @@ public final class HostedVanillaDraw {
 
     /** Whether the entity is a hosted mod entity and a legacy renderer is drawing right now. */
     public static boolean applies(Entity entity) {
-        return entity != null && RenderContext.pose() != null && entity.mcc$entity instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHost;
+        return entity != null && RenderContext.pose() != null && entity.mcc$entity instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost;
     }
 
     /** Primed TNT: the block, swelling just before it goes off and flashing white every five ticks. (x, y, z) is the bottom centre. */

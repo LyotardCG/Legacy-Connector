@@ -93,29 +93,29 @@ public abstract class EntityLivingBase extends Entity {
     private float mcc$local_prevLimbSwingAmount;
 
     public static float mcc$get$limbSwing(EntityLivingBase e) {
-        return e.mcc$entity instanceof LivingEntity l ? org.kylepitcock.legacyconnector.core.LimbSwing.swing(l) : e.mcc$local_limbSwing;
+        return e.mcc$entity instanceof LivingEntity l ? org.kylebeep.legacyconnector.core.LimbSwing.swing(l) : e.mcc$local_limbSwing;
     }
 
     public static void mcc$set$limbSwing(EntityLivingBase e, float v) {
-        if (e.mcc$entity instanceof LivingEntity l) org.kylepitcock.legacyconnector.core.LimbSwing.swing(l, v);
+        if (e.mcc$entity instanceof LivingEntity l) org.kylebeep.legacyconnector.core.LimbSwing.swing(l, v);
         else e.mcc$local_limbSwing = v;
     }
 
     public static float mcc$get$limbSwingAmount(EntityLivingBase e) {
-        return e.mcc$entity instanceof LivingEntity l ? org.kylepitcock.legacyconnector.core.LimbSwing.amount(l) : e.mcc$local_limbSwingAmount;
+        return e.mcc$entity instanceof LivingEntity l ? org.kylebeep.legacyconnector.core.LimbSwing.amount(l) : e.mcc$local_limbSwingAmount;
     }
 
     public static void mcc$set$limbSwingAmount(EntityLivingBase e, float v) {
-        if (e.mcc$entity instanceof LivingEntity l) org.kylepitcock.legacyconnector.core.LimbSwing.amount(l, v);
+        if (e.mcc$entity instanceof LivingEntity l) org.kylebeep.legacyconnector.core.LimbSwing.amount(l, v);
         else e.mcc$local_limbSwingAmount = v;
     }
 
     public static float mcc$get$prevLimbSwingAmount(EntityLivingBase e) {
-        return e.mcc$entity instanceof LivingEntity l ? org.kylepitcock.legacyconnector.core.LimbSwing.prevAmount(l) : e.mcc$local_prevLimbSwingAmount;
+        return e.mcc$entity instanceof LivingEntity l ? org.kylebeep.legacyconnector.core.LimbSwing.prevAmount(l) : e.mcc$local_prevLimbSwingAmount;
     }
 
     public static void mcc$set$prevLimbSwingAmount(EntityLivingBase e, float v) {
-        if (e.mcc$entity instanceof LivingEntity l) org.kylepitcock.legacyconnector.core.LimbSwing.prevAmount(l, v);
+        if (e.mcc$entity instanceof LivingEntity l) org.kylebeep.legacyconnector.core.LimbSwing.prevAmount(l, v);
         else e.mcc$local_prevLimbSwingAmount = v;
     }
     /** Phantom field: the horizontal speed in the air (the host's flying speed reads it). */
@@ -125,7 +125,7 @@ public abstract class EntityLivingBase extends Entity {
 
     public static boolean mcc$get$isJumping(EntityLivingBase e) {
         // a player's flag is the game's own (the local player's input sets it each tick): a coremod's movement code (Smart Moving) reads the jump key here
-        if (e.mcc$entity instanceof net.minecraft.world.entity.player.Player p) return org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.jumping(p);
+        if (e.mcc$entity instanceof net.minecraft.world.entity.player.Player p) return org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.jumping(p);
         return e.mcc$local_isJumping;
     }
 
@@ -247,11 +247,11 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     public static int mcc$get$recentlyHit(EntityLivingBase e) {
-        return e.mcc$entity == null ? 0 : org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.lastHurtByPlayerTime(e.mcc$living());
+        return e.mcc$entity == null ? 0 : org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.lastHurtByPlayerTime(e.mcc$living());
     }
 
     public static void mcc$set$recentlyHit(EntityLivingBase e, int v) {
-        if (e.mcc$entity != null) org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.setLastHurtByPlayerTime(e.mcc$living(), v);
+        if (e.mcc$entity != null) org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.setLastHurtByPlayerTime(e.mcc$living(), v);
     }
 
     public static boolean mcc$get$isSwingInProgress(EntityLivingBase e) {
@@ -314,11 +314,11 @@ public abstract class EntityLivingBase extends Entity {
     public float lastDamage;
 
     public static float mcc$get$lastDamage(EntityLivingBase e) {
-        return e.mcc$entity == null ? 0 : org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.lastHurt(e.mcc$living());
+        return e.mcc$entity == null ? 0 : org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.lastHurt(e.mcc$living());
     }
 
     public static void mcc$set$lastDamage(EntityLivingBase e, float v) {
-        if (e.mcc$entity != null) org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.setLastHurt(e.mcc$living(), v);
+        if (e.mcc$entity != null) org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.setLastHurt(e.mcc$living(), v);
     }
 
     /** How far the arm swing has got, 0..1 (renderers pose the arm with it). */
@@ -378,7 +378,7 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     public void setAbsorptionAmount(float amount) {
-        if (mcc$entity != null) org.kylepitcock.legacyconnector.core.LegacyAbsorption.set(mcc$living(), amount);
+        if (mcc$entity != null) org.kylebeep.legacyconnector.core.LegacyAbsorption.set(mcc$living(), amount);
     }
 
     public Random getRNG() {
@@ -401,7 +401,7 @@ public abstract class EntityLivingBase extends Entity {
         // a hosted mob's modern onClimbable asks this method when the mod overrides it: the base answers with the vanilla rule instead
         if (mcc$host() != null) return mcc$host().mcc$superOnClimbable();
         if (mcc$entity == null) return false;
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.LADDER)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.LADDER)) {
             return mcc$living().onClimbable();
         }
     }
@@ -412,7 +412,7 @@ public abstract class EntityLivingBase extends Entity {
 
     public int getTotalArmorValue() {
         if (mcc$entity == null) return 0;
-        if (mcc$host() instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyLivingHost h) return h.mcc$superArmorValue();
+        if (mcc$host() instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyLivingHost h) return h.mcc$superArmorValue();
         return mcc$living().getArmorValue();
     }
 
@@ -494,18 +494,18 @@ public abstract class EntityLivingBase extends Entity {
     public EntityLivingBase getAITarget() {
         if (mcc$entity == null) return null;
         var t = mcc$living().getLastHurtByMob();
-        return t == null ? null : (EntityLivingBase) org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(t);
+        return t == null ? null : (EntityLivingBase) org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(t);
     }
 
     public EntityLivingBase getLastAttacker() {
         if (mcc$entity == null) return null;
         var t = mcc$living().getLastHurtMob();
-        return t == null ? null : (EntityLivingBase) org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(t);
+        return t == null ? null : (EntityLivingBase) org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(t);
     }
 
     public void knockBack(Entity source, float strength, double dx, double dz) {
         if (mcc$entity == null) return;
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.KNOCKBACK)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.KNOCKBACK)) {
             mcc$living().knockback(0.4F, dx, dz);
         }
     }
@@ -534,7 +534,7 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     public boolean isPotionActive(int potionId) {
-        return mcc$entity != null && org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge.isActive(mcc$living(), potionId);
+        return mcc$entity != null && org.kylebeep.legacyconnector.v1_7_10.bridge.PotionBridge.isActive(mcc$living(), potionId);
     }
 
     public boolean isPotionActive(legacyconnector.v1_7_10.net.minecraft.potion.Potion potion) {
@@ -543,7 +543,7 @@ public abstract class EntityLivingBase extends Entity {
 
     public legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect getActivePotionEffect(legacyconnector.v1_7_10.net.minecraft.potion.Potion potion) {
         if (mcc$entity == null || potion == null) return null;
-        var holder = org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge.effectOrNull(potion.id);
+        var holder = org.kylebeep.legacyconnector.v1_7_10.bridge.PotionBridge.effectOrNull(potion.id);
         var modern = holder == null ? null : mcc$living().getEffect(holder);
         return modern == null ? null : legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect.mcc$wrap(modern, mcc$living());
     }
@@ -559,7 +559,7 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     public void removePotionEffect(int potionId) {
-        if (mcc$entity != null) org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge.remove(mcc$living(), potionId);
+        if (mcc$entity != null) org.kylebeep.legacyconnector.v1_7_10.bridge.PotionBridge.remove(mcc$living(), potionId);
     }
 
     public void clearActivePotions() {
@@ -593,7 +593,7 @@ public abstract class EntityLivingBase extends Entity {
     protected void damageEntity(DamageSource source, float amount) {
         if (mcc$entity == null || source == null) return;
         var modern = source.mcc$modern(mcc$entity.level());
-        if (mcc$host() instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyLivingHost h) {
+        if (mcc$host() instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyLivingHost h) {
             h.mcc$superActuallyHurt(modern, amount);
             return;
         }
@@ -613,7 +613,7 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     public void onDeath(DamageSource source) {
-        if (mcc$host() instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyLivingHost h) {
+        if (mcc$host() instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyLivingHost h) {
             h.mcc$superDie(source.mcc$modern(mcc$entity.level()));
         }
     }
@@ -632,9 +632,9 @@ public abstract class EntityLivingBase extends Entity {
      */
     protected final boolean mcc$forwardActionState() {
         if (!(mcc$entity instanceof net.minecraft.world.entity.LivingEntity living)
-                || !org.kylepitcock.legacyconnector.core.swap.SwapGuard.inside(living, org.kylepitcock.legacyconnector.core.swap.SwapSlot.ACTION_STATE)) return false;
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(living, org.kylepitcock.legacyconnector.core.swap.SwapSlot.ACTION_STATE)) {
-            ((org.kylepitcock.legacyconnector.mixin.LivingEntityServerAiStepInvoker) living).legacyconnector$serverAiStep();
+                || !org.kylebeep.legacyconnector.core.swap.SwapGuard.inside(living, org.kylebeep.legacyconnector.core.swap.SwapSlot.ACTION_STATE)) return false;
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(living, org.kylebeep.legacyconnector.core.swap.SwapSlot.ACTION_STATE)) {
+            ((org.kylebeep.legacyconnector.mixin.LivingEntityServerAiStepInvoker) living).legacyconnector$serverAiStep();
         }
         return true;
     }
@@ -650,14 +650,14 @@ public abstract class EntityLivingBase extends Entity {
 
     public void onLivingUpdate() {
         // a coremod's swapped player class runs this override from the modern aiStep (PlayerSwapRuntime): its super call is the modern aiStep itself
-        if (mcc$entity instanceof net.minecraft.world.entity.LivingEntity living && org.kylepitcock.legacyconnector.core.swap.SwapGuard.inside(living, org.kylepitcock.legacyconnector.core.swap.SwapSlot.LIVING_UPDATE)) {
+        if (mcc$entity instanceof net.minecraft.world.entity.LivingEntity living && org.kylebeep.legacyconnector.core.swap.SwapGuard.inside(living, org.kylebeep.legacyconnector.core.swap.SwapSlot.LIVING_UPDATE)) {
             living.aiStep();
             return;
         }
         if (attackTime > 0) --attackTime;
         // the modern update below does the walking; the count runs down as the 1.7.10 one did
         if (newPosRotationIncrements > 0) --newPosRotationIncrements;
-        if (mcc$host() instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyLivingHost h) h.mcc$superAiStep();
+        if (mcc$host() instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyLivingHost h) h.mcc$superAiStep();
     }
 
     @Override
@@ -712,16 +712,16 @@ public abstract class EntityLivingBase extends Entity {
 
     /** Vanilla movement for one tick; legacy flying/swimming mobs override this. */
     public void moveEntityWithHeading(float strafe, float forward) {
-        if (mcc$host() instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyLivingHost h) {
+        if (mcc$host() instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyLivingHost h) {
             h.mcc$superTravel(strafe, forward);
             return;
         }
         // any other living entity (a player, a vanilla mob): the game's travel; inside a swap dispatch (a coremod's override of this method
         // calling super) with the vertical input of the game's call, which 1.7.10's two arguments do not carry
         if (mcc$host() == null && mcc$entity instanceof net.minecraft.world.entity.LivingEntity living) {
-            var pending = org.kylepitcock.legacyconnector.core.swap.PlayerSwapRuntime.pending(living, org.kylepitcock.legacyconnector.core.swap.SwapSlot.TRAVEL);
+            var pending = org.kylebeep.legacyconnector.core.swap.PlayerSwapRuntime.pending(living, org.kylebeep.legacyconnector.core.swap.SwapSlot.TRAVEL);
             double up = pending != null && pending[2] instanceof net.minecraft.world.phys.Vec3 v ? v.y : 0.0;
-            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(living, org.kylepitcock.legacyconnector.core.swap.SwapSlot.TRAVEL)) {
+            try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(living, org.kylebeep.legacyconnector.core.swap.SwapSlot.TRAVEL)) {
                 living.travel(new net.minecraft.world.phys.Vec3(strafe, up, forward));
             }
         }
@@ -751,13 +751,13 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     protected void jump() {
-        if (mcc$entity instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyMobHost m) {
+        if (mcc$entity instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyMobHost m) {
             m.mcc$jump();
             return;
         }
         // any other living entity: the game's jump (a coremod's override of this method calling super lands here)
         if (mcc$host() == null && mcc$entity instanceof net.minecraft.world.entity.LivingEntity living) {
-            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(living, org.kylepitcock.legacyconnector.core.swap.SwapSlot.JUMP)) {
+            try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(living, org.kylebeep.legacyconnector.core.swap.SwapSlot.JUMP)) {
                 living.jumpFromGround();
             }
         }
@@ -849,10 +849,10 @@ public abstract class EntityLivingBase extends Entity {
     }
 
     protected void dropEquipment(boolean recentlyHit, int looting) {
-        if (mcc$host() instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyLivingHost h) h.mcc$superDropEquipment();
+        if (mcc$host() instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyLivingHost h) h.mcc$superDropEquipment();
         // a view of a vanilla mob (a mod's item dropping a zombie's gear): the game's own gear drop, with its drop chances
         else if (mcc$entity instanceof net.minecraft.world.entity.Mob mob && !mcc$hosted()) {
-            org.kylepitcock.legacyconnector.v1_7_10.entity.ModernAccess.dropMobEquipment(mob, recentlyHit);
+            org.kylebeep.legacyconnector.v1_7_10.entity.ModernAccess.dropMobEquipment(mob, recentlyHit);
         }
     }
 
@@ -938,7 +938,7 @@ public abstract class EntityLivingBase extends Entity {
     /** Pushes away an entity this one touches. Hosts route the modern push here so mods' overrides run. */
     protected void collideWithEntity(Entity other) {
         if (other == null) return;
-        if (mcc$host() instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyLivingHost h && other.mcc$entity != null) {
+        if (mcc$host() instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyLivingHost h && other.mcc$entity != null) {
             h.mcc$superDoPush(other.mcc$entity);
             return;
         }
@@ -989,7 +989,7 @@ public abstract class EntityLivingBase extends Entity {
     public boolean isPotionApplicable(legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect effect) {
         if (effect == null) return false;
         if (mcc$entity instanceof LivingEntity l && !mcc$hosted()) {
-            var holder = org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge.effectOrNull(effect.getPotionID());
+            var holder = org.kylebeep.legacyconnector.v1_7_10.bridge.PotionBridge.effectOrNull(effect.getPotionID());
             return holder == null || l.canBeAffected(effect.mcc$modern());
         }
         if (getCreatureAttribute() == EnumCreatureAttribute.UNDEAD) {
@@ -1006,8 +1006,8 @@ public abstract class EntityLivingBase extends Entity {
     protected float applyPotionDamageCalculations(DamageSource source, float amount) {
         if (!(mcc$entity instanceof LivingEntity l) || source == null) return amount;
         var modern = source.mcc$modern(l.level());
-        if (mcc$host() instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyLivingHost h) return h.mcc$superMagicAbsorb(modern, amount);
-        return org.kylepitcock.legacyconnector.v1_7_10.entity.ModernAccess.damageAfterMagicAbsorb(l, modern, amount);
+        if (mcc$host() instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyLivingHost h) return h.mcc$superMagicAbsorb(modern, amount);
+        return org.kylebeep.legacyconnector.v1_7_10.entity.ModernAccess.damageAfterMagicAbsorb(l, modern, amount);
     }
 
     public final float mcc$applyPotionDamageCalculations(DamageSource source, float amount) {
@@ -1028,8 +1028,8 @@ public abstract class EntityLivingBase extends Entity {
     /** Air left after one tick under water ({@code air - 1}, or {@code air} when Respiration saves the breath). */
     protected int decreaseAirSupply(int air) {
         if (!(mcc$entity instanceof LivingEntity l)) return air - 1;
-        if (mcc$host() instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyLivingHost h) return h.mcc$superDecreaseAirSupply(air);
-        return org.kylepitcock.legacyconnector.v1_7_10.entity.ModernAccess.decreaseAirSupply(l, air);
+        if (mcc$host() instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyLivingHost h) return h.mcc$superDecreaseAirSupply(air);
+        return org.kylebeep.legacyconnector.v1_7_10.entity.ModernAccess.decreaseAirSupply(l, air);
     }
 
     public final int mcc$decreaseAirSupply(int air) {
@@ -1041,8 +1041,8 @@ public abstract class EntityLivingBase extends Entity {
      * Hosts route the modern tickDeath here so mods' death animations run.
      */
     protected void onDeathUpdate() {
-        if (mcc$host() instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyLivingHost h) h.mcc$superTickDeath();
-        else if (mcc$entity instanceof LivingEntity l) org.kylepitcock.legacyconnector.v1_7_10.entity.ModernAccess.tickDeath(l);
+        if (mcc$host() instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyLivingHost h) h.mcc$superTickDeath();
+        else if (mcc$entity instanceof LivingEntity l) org.kylebeep.legacyconnector.v1_7_10.entity.ModernAccess.tickDeath(l);
     }
 
     public final void mcc$onDeathUpdate() {

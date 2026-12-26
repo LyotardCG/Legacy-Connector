@@ -23,7 +23,7 @@ public class EntityMinecartChest extends EntityMinecartContainer {
 
     @Override
     public int getSizeInventory() {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.minecartChestSize(27); // coremod hook site (no-op unless listed)
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.minecartChestSize(27); // coremod hook site (no-op unless listed)
     }
 
     public String getGuiID() {

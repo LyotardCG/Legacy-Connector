@@ -4,8 +4,8 @@ import java.util.List;
 import java.util.Random;
 import legacyconnector.v1_12_2.net.minecraft.util.Rotation;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernPiece1122;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernPieces1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.ModernPiece1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.ModernPieces1122;
 
 /**
  * 1.12.2 woodland mansion layout. A mod's mansion start gets the modern game's mansion (its successor: the same room grid and

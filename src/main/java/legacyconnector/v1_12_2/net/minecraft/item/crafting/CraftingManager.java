@@ -5,7 +5,7 @@ import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 import legacyconnector.v1_12_2.net.minecraft.util.registry.RegistryNamespaced;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122;
 
 /** The recipe registry as 1.12 mods read it. */
 public class CraftingManager {
@@ -40,15 +40,15 @@ public class CraftingManager {
     public static ItemStack findMatchingResult(InventoryCrafting craftMatrix, World worldIn) {
         IRecipe recipe = findMatchingRecipe(craftMatrix, worldIn);
         if (recipe != null) return recipe.getCraftingResult(craftMatrix);
-        ItemStack modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.Crafting1122.modernResult(craftMatrix, worldIn);
-        return modern.isEmpty() ? org.kylepitcock.legacyconnector.v1_12_2.bridge.Crafting1122.earlyResult(craftMatrix) : modern;
+        ItemStack modern = org.kylebeep.legacyconnector.v1_12_2.bridge.Crafting1122.modernResult(craftMatrix, worldIn);
+        return modern.isEmpty() ? org.kylebeep.legacyconnector.v1_12_2.bridge.Crafting1122.earlyResult(craftMatrix) : modern;
     }
 
     /** What crafting leaves in the grid: the matching recipe's remaining items, else each stack's container item (Forge's default). */
     public static legacyconnector.v1_12_2.net.minecraft.util.NonNullList<ItemStack> getRemainingItems(InventoryCrafting craftMatrix, World worldIn) {
         IRecipe recipe = findMatchingRecipe(craftMatrix, worldIn);
         if (recipe != null) return recipe.getRemainingItems(craftMatrix);
-        var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.Crafting1122.modernRemaining(craftMatrix, worldIn);
+        var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.Crafting1122.modernRemaining(craftMatrix, worldIn);
         if (modern != null) return modern;
         legacyconnector.v1_12_2.net.minecraft.util.NonNullList<ItemStack> list = legacyconnector.v1_12_2.net.minecraft.util.NonNullList.withSize(craftMatrix.getSizeInventory(), ItemStack.EMPTY);
         for (int i = 0; i < list.size(); ++i) {

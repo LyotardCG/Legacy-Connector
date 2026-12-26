@@ -11,7 +11,7 @@ import legacyconnector.v1_12_2.net.minecraft.block.state.BlockStateContainer;
 import legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122;
 
 class BlockStateMapIteration1122Test {
     @org.junit.jupiter.api.BeforeAll

@@ -46,11 +46,11 @@ public class GuiMultiplayer extends GuiScreen implements MccParented {
     /** Joins the selected server. */
     public void connectToSelected() {
         var data = mcc$get$selectedServer(this);
-        if (data != null) org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.connect(this, data.serverIP, data);
+        if (data != null) org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.connect(this, data.serverIP, data);
     }
 
     public void connectToServer(legacyconnector.v1_12_2.net.minecraft.client.multiplayer.ServerData server) {
-        if (server != null) org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.connect(this, server.serverIP, server);
+        if (server != null) org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.connect(this, server.serverIP, server);
     }
 
     @Override

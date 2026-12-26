@@ -29,7 +29,7 @@ class ConfigSpecs1201NoMinecraftClassesTest {
         Set<String> called = new LinkedHashSet<>();
         for (String named : classesNamedBy(root)) {
             if (named.startsWith("net/minecraft/")) problems.add(root + " names " + named);
-            else if (named.startsWith("org/kylepitcock/") || named.startsWith("legacyconnector/")) called.add(named);
+            else if (named.startsWith("org/kylebeep/") || named.startsWith("legacyconnector/")) called.add(named);
         }
         for (String name : called) {
             for (String named : staticInitNames(name)) {
@@ -43,7 +43,7 @@ class ConfigSpecs1201NoMinecraftClassesTest {
     void everyRewriteOfAConfigSpecMethodGoesToAHelperThatNamesNoMinecraftClass() throws Exception {
         Set<String> problems = new TreeSet<>();
         int rows = 0;
-        for (var stage : org.kylepitcock.legacyconnector.loader.transform.ForwardStage.ALL) {
+        for (var stage : org.kylebeep.legacyconnector.loader.transform.ForwardStage.ALL) {
             try (InputStream in = ConfigSpecs1201NoMinecraftClassesTest.class.getResourceAsStream("/legacyconnector/forward/" + stage.dir() + "/forge-call-rewrites.tsv")) {
                 if (in == null) continue;
                 for (String line : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\r?\n")) {

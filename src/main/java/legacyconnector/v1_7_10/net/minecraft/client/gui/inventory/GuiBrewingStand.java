@@ -5,7 +5,7 @@ import legacyconnector.v1_7_10.net.minecraft.entity.player.InventoryPlayer;
 import legacyconnector.v1_7_10.net.minecraft.inventory.ContainerBrewingStand;
 import legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityBrewingStand;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /** 1.7.10's brewing stand screen (mods subclass it for their own stands and swap {@code inventorySlots}); it draws the vanilla stand background. */
 public class GuiBrewingStand extends GuiContainer {

@@ -8,21 +8,21 @@ import legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 import legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.Capability;
 import legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122;
 
 /**
  * 1.12.2 entity. For an entity in the modern world this is a view over the modern entity: the public legacy fields (posX, motionY,
  * world, ...) are phantoms whose accesses in mod code the loader redirects to the {@code mcc$get$}/{@code mcc$set$} accessors below,
  * which read and write the modern entity, or a local copy while the entity is not bound yet (a mod entity built before it spawns).
  *
- * <p>Mod entity classes are run by a modern host ({@link org.kylepitcock.legacyconnector.v1_12_2.entity.Host1122}): the host calls
+ * <p>Mod entity classes are run by a modern host ({@link org.kylebeep.legacyconnector.v1_12_2.entity.Host1122}): the host calls
  * the legacy hooks (onUpdate, attackEntityFrom, ...), and the base implementations here hand the call back to the host's vanilla
  * behaviour. Exact vanilla classes a mod constructs ({@code new EntityItem(world, x, y, z, stack)}) are views of a new modern entity
  * of that type.</p>
  */
 public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.command.ICommandSender, ICapabilityProvider {
-    /** Vanilla's shared data keys (ids 0-5); their values are the modern entity's, see {@link org.kylepitcock.legacyconnector.v1_12_2.entity.VanillaDataKey1122}. */
-    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Byte> FLAGS = org.kylepitcock.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(0,
+    /** Vanilla's shared data keys (ids 0-5); their values are the modern entity's, see {@link org.kylebeep.legacyconnector.v1_12_2.entity.VanillaDataKey1122}. */
+    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Byte> FLAGS = org.kylebeep.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(0,
             legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.BYTE, Entity.class, (byte) 0, e -> {
                 int bits = 0;
                 for (int flag : new int[] {0, 1, 3, 5, 6, 7}) if (e.getFlag(flag)) bits |= 1 << flag;
@@ -30,16 +30,16 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
             }, (e, v) -> {
                 for (int flag : new int[] {1, 3, 5, 6}) e.setFlag(flag, (v & (1 << flag)) != 0);
             });
-    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Integer> AIR = org.kylepitcock.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(1,
+    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Integer> AIR = org.kylebeep.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(1,
             legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.VARINT, Entity.class, 300, Entity::getAir, (e, v) -> e.setAir(v));
-    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<String> CUSTOM_NAME = org.kylepitcock.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(2,
+    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<String> CUSTOM_NAME = org.kylebeep.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(2,
             legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.STRING, Entity.class, "", Entity::getCustomNameTag, (e, v) -> e.setCustomNameTag(v));
-    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Boolean> CUSTOM_NAME_VISIBLE = org.kylepitcock.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(3,
+    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Boolean> CUSTOM_NAME_VISIBLE = org.kylebeep.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(3,
             legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.BOOLEAN, Entity.class, false, Entity::getAlwaysRenderNameTag,
             (e, v) -> e.setAlwaysRenderNameTag(v));
-    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Boolean> SILENT = org.kylepitcock.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(4,
+    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Boolean> SILENT = org.kylebeep.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(4,
             legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.BOOLEAN, Entity.class, false, Entity::isSilent, (e, v) -> e.setSilent(v));
-    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Boolean> NO_GRAVITY = org.kylepitcock.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(5,
+    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Boolean> NO_GRAVITY = org.kylebeep.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(5,
             legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.BOOLEAN, Entity.class, false, Entity::hasNoGravity, (e, v) -> e.setNoGravity(v));
 
     /** Phantom field: {@link #mcc$get$world}. */
@@ -269,11 +269,11 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
             return;
         }
         // a host constructing this legacy entity, or a new host for an entity a mod constructs itself
-        var host = org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.takeBinding();
+        var host = org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.takeBinding();
         // an exact vanilla class (new EntityItem(world, ...)) is a view of a real modern entity
-        net.minecraft.world.entity.Entity vanilla = host == null ? org.kylepitcock.legacyconnector.v1_12_2.entity.VanillaEntities1122.create(this, world) : null;
+        net.minecraft.world.entity.Entity vanilla = host == null ? org.kylebeep.legacyconnector.v1_12_2.entity.VanillaEntities1122.create(this, world) : null;
         if (vanilla != null) EntityBridge1122.bind(this, vanilla);
-        else if (host == null && world != null && !mcc$isView()) host = org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.adopt(this, world);
+        else if (host == null && world != null && !mcc$isView()) host = org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.adopt(this, world);
         if (host != null) {
             this.mcc$entity = host.mcc$self();
             this.mcc$hostedFlag = true;
@@ -321,9 +321,9 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public static World mcc$get$world(Entity e) {
         var override = e.mcc$worldOverride;
-        if (override != null) return org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(override);
+        if (override != null) return org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(override);
         var m = e.mcc$entity;
-        return m != null ? org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(m.level()) : e.mcc$local_world;
+        return m != null ? org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(m.level()) : e.mcc$local_world;
     }
 
     public static void mcc$set$world(Entity e, World v) {
@@ -648,7 +648,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         e.mcc$local_width = v;
         var host = e.mcc$host();
         if (host != null) host.mcc$setSize(v, mcc$get$height(e));
-        else if (e.mcc$entity != null) org.kylepitcock.legacyconnector.core.LegacyEntitySizes.setWidth(e.mcc$entity, v);
+        else if (e.mcc$entity != null) org.kylebeep.legacyconnector.core.LegacyEntitySizes.setWidth(e.mcc$entity, v);
     }
 
     public static float mcc$get$height(Entity e) {
@@ -660,7 +660,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         e.mcc$local_height = v;
         var host = e.mcc$host();
         if (host != null) host.mcc$setSize(mcc$get$width(e), v);
-        else if (e.mcc$entity != null) org.kylepitcock.legacyconnector.core.LegacyEntitySizes.setHeight(e.mcc$entity, v);
+        else if (e.mcc$entity != null) org.kylebeep.legacyconnector.core.LegacyEntitySizes.setHeight(e.mcc$entity, v);
     }
 
     /** The chunk the entity stands in, from its position (1.12 updated these fields as the entity moved; mods read them, Erebus' spawner). */
@@ -890,18 +890,18 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public static int mcc$get$rideCooldown(Entity e) {
         var m = e.mcc$entity;
-        return m != null ? org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.boardingCooldown(m) : e.mcc$local_rideCooldown;
+        return m != null ? org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.boardingCooldown(m) : e.mcc$local_rideCooldown;
     }
 
     public static void mcc$set$rideCooldown(Entity e, int v) {
         var m = e.mcc$entity;
-        if (m != null) org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.setBoardingCooldown(m, v);
+        if (m != null) org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.setBoardingCooldown(m, v);
         else e.mcc$local_rideCooldown = v;
     }
 
     public static double[] mcc$get$pistonDeltas(Entity e) {
         var m = e.mcc$entity;
-        double[] live = m == null ? null : org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.pistonDeltas(m);
+        double[] live = m == null ? null : org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.pistonDeltas(m);
         return live != null ? live : e.mcc$local_pistonDeltas;
     }
 
@@ -912,18 +912,18 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public static long mcc$get$pistonDeltasGameTime(Entity e) {
         var m = e.mcc$entity;
-        return m != null ? org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.pistonDeltasGameTime(m) : e.mcc$local_pistonDeltasGameTime;
+        return m != null ? org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.pistonDeltasGameTime(m) : e.mcc$local_pistonDeltasGameTime;
     }
 
     public static void mcc$set$pistonDeltasGameTime(Entity e, long v) {
         var m = e.mcc$entity;
-        if (m != null) org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.setPistonDeltasGameTime(m, v);
+        if (m != null) org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.setPistonDeltasGameTime(m, v);
         else e.mcc$local_pistonDeltasGameTime = v;
     }
 
     public static boolean mcc$get$glowing(Entity e) {
         var m = e.mcc$entity;
-        return m != null ? org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.glowing(m) : e.mcc$local_glowing;
+        return m != null ? org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.glowing(m) : e.mcc$local_glowing;
     }
 
     public static void mcc$set$glowing(Entity e, boolean v) {
@@ -946,7 +946,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     public static boolean mcc$get$inWater(Entity e) {
         var m = e.mcc$entity;
         // a mod's own water fluid counts, as 1.12 went by the material (see FluidBridge1122.inWater)
-        return m != null ? org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.inWater(m) : e.mcc$local_inWater;
+        return m != null ? org.kylebeep.legacyconnector.v1_12_2.bridge.FluidBridge1122.inWater(m) : e.mcc$local_inWater;
     }
 
     public static void mcc$set$inWater(Entity e, boolean v) {
@@ -1025,7 +1025,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     /** True when this legacy object is run by a host (rather than being a view of a vanilla entity). */
     public final boolean mcc$hosted() {
-        return mcc$hostedFlag && mcc$entity instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.Host1122;
+        return mcc$hostedFlag && mcc$entity instanceof org.kylebeep.legacyconnector.v1_12_2.entity.Host1122;
     }
 
     /** Marks a legacy object bound to a host later (spawnEntity adopting one constructed without a world). */
@@ -1033,13 +1033,13 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         mcc$hostedFlag = true;
     }
 
-    protected final org.kylepitcock.legacyconnector.v1_12_2.entity.Host1122 mcc$host() {
-        return mcc$hosted() ? (org.kylepitcock.legacyconnector.v1_12_2.entity.Host1122) mcc$entity : null;
+    protected final org.kylebeep.legacyconnector.v1_12_2.entity.Host1122 mcc$host() {
+        return mcc$hosted() ? (org.kylebeep.legacyconnector.v1_12_2.entity.Host1122) mcc$entity : null;
     }
 
     /** Whether the host should be immune to fire (set by the mod through isImmuneToFire, or isImmuneToFire() overridden). */
     public final boolean mcc$fireImmune() {
-        return mcc$local_isImmuneToFire || org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "isImmuneToFire") && isImmuneToFire();
+        return mcc$local_isImmuneToFire || org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "isImmuneToFire") && isImmuneToFire();
     }
 
     private net.minecraft.world.level.Level mcc$level() {
@@ -1136,7 +1136,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     /** The whole entity as NBT (the modern save of the entity, plus the legacy data of a view). */
     public NBTTagCompound writeToNBT(NBTTagCompound tag) {
         // coremod hook site (no-op unless listed)
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.entityNbt(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.ENTITY_WRITE, this, tag);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.entityNbt(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.ENTITY_WRITE, this, tag);
         if (mcc$entity != null) {
             var stack = mcc$nbtStack();
             var context = new EntityNbtContext(this, null, tag.mcc$modern());
@@ -1176,10 +1176,10 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
                 mcc$popNbtContext(stack);
             }
             // EntityPlayerMP.readEntityFromNBT also applied the stored game mode, which 1.21.1's load leaves out
-            org.kylepitcock.legacyconnector.core.LegacyPlayerGameType.apply(mcc$entity, modernTag);
+            org.kylebeep.legacyconnector.core.LegacyPlayerGameType.apply(mcc$entity, modernTag);
         }
         // coremod hook site (no-op unless listed): after the position was set
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.entityNbt(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.ENTITY_READ, this, tag);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.entityNbt(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.ENTITY_READ, this, tag);
         if (!mcc$hosted()) {
             readEntityFromNBT(tag);
             mcc$readCaps(tag);
@@ -1417,7 +1417,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public void onUpdate() {
         // a coremod's swapped player class runs this override from the modern tick (PlayerSwapRuntime): its super call is the modern tick itself
-        if (mcc$entity != null && org.kylepitcock.legacyconnector.core.swap.SwapGuard.inside(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.TICK)) {
+        if (mcc$entity != null && org.kylebeep.legacyconnector.core.swap.SwapGuard.inside(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.TICK)) {
             mcc$entity.tick();
             firstUpdate = false;
             return;
@@ -1575,12 +1575,12 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public void setSize(float width, float height) {
         // coremod hook site (no-op unless listed)
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.entitySize(this, width, height);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.entitySize(this, width, height);
         mcc$local_width = width;
         mcc$local_height = height;
         var host = mcc$host();
         if (host != null) host.mcc$setSize(width, height);
-        else if (mcc$entity != null) org.kylepitcock.legacyconnector.core.LegacyEntitySizes.setSize(mcc$entity, width, height);
+        else if (mcc$entity != null) org.kylebeep.legacyconnector.core.LegacyEntitySizes.setSize(mcc$entity, width, height);
     }
 
     public AxisAlignedBB getEntityBoundingBox() {
@@ -1648,7 +1648,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     public void move(MoverType type, double x, double y, double z) {
         var m = mcc$entity;
         if (m != null) {
-            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(m, org.kylepitcock.legacyconnector.core.swap.SwapSlot.MOVE)) {
+            try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(m, org.kylebeep.legacyconnector.core.swap.SwapSlot.MOVE)) {
                 m.move(type == null ? net.minecraft.world.entity.MoverType.SELF : type.mcc$modern(), new net.minecraft.world.phys.Vec3(x, y, z));
             }
             // 1.21's move drops a move of length² <= 1e-7 (about 3e-4 blocks); 1.12 had no such cutoff. Move helpers that ease into their
@@ -1671,7 +1671,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     public float getEyeHeight() {
         var m = mcc$entity;
         if (m == null) return mcc$local_height * 0.85F;
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(m, org.kylepitcock.legacyconnector.core.swap.SwapSlot.EYE_HEIGHT)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(m, org.kylebeep.legacyconnector.core.swap.SwapSlot.EYE_HEIGHT)) {
             return m.getEyeHeight();
         }
     }
@@ -1703,7 +1703,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     public Vec3d getLook(float partialTicks) {
         var m = mcc$entity;
         if (m != null) {
-            var aimed = org.kylepitcock.legacyconnector.core.ClickAim.look(m);
+            var aimed = org.kylebeep.legacyconnector.core.ClickAim.look(m);
             return Vec3d.mcc$of(aimed != null ? aimed : m.getViewVector(partialTicks));
         }
         return getVectorForRotation(mcc$local_rotationPitch, mcc$local_rotationYaw);
@@ -1751,7 +1751,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         var m = mcc$entity;
         // through the modern entity, which Sable hooks for blocks on its ships (see the 1.7.10 Entity)
         if (m != null) {
-            var p = org.kylepitcock.legacyconnector.core.WorldPositions.project(m.level(), x, y - (mcc$y() - m.getY()), z);
+            var p = org.kylebeep.legacyconnector.core.WorldPositions.project(m.level(), x, y - (mcc$y() - m.getY()), z);
             return m.distanceToSqr(p.x, p.y, p.z);
         }
         double dx = mcc$x() - x, dy = mcc$y() - y, dz = mcc$z() - z;
@@ -1764,7 +1764,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public double getDistanceSqToCenter(BlockPos pos) {
         var m = mcc$entity;
-        if (m != null && org.kylepitcock.legacyconnector.core.WorldPositions.active()) return getDistanceSq(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
+        if (m != null && org.kylebeep.legacyconnector.core.WorldPositions.active()) return getDistanceSq(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
         return pos.distanceSqToCenter(mcc$x(), mcc$y(), mcc$z());
     }
 
@@ -1835,7 +1835,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         var modern = source.mcc$modern(m.level());
         var host = mcc$host();
         if (host != null) return host.mcc$superHurt(modern, amount);
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(m, org.kylepitcock.legacyconnector.core.swap.SwapSlot.HURT)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(m, org.kylebeep.legacyconnector.core.swap.SwapSlot.HURT)) {
             return m.hurt(modern, amount);
         }
     }
@@ -1922,7 +1922,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public boolean isSneaking() {
         if (mcc$entity == null) return false;
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.SNEAKING)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.SNEAKING)) {
             return mcc$entity.isShiftKeyDown();
         }
     }
@@ -2036,7 +2036,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     /** The splash of an entity falling into water: sound by speed, bubble and splash particles (client) where it lands. */
     protected void doWaterSplashEffect() {
-        org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.waterSplash(mcc$entity);
+        org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.waterSplash(mcc$entity);
     }
 
     /**
@@ -2064,7 +2064,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         if (mcc$entity == null) return false;
         // 1.12 went by the water material: a mod's own water fluid counts (its pushing is the fluid type's, done by the game)
         if (!mcc$entity.updateFluidHeightAndDoFluidPushing(net.minecraft.tags.FluidTags.WATER, 0.014D)
-                && !org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.inWater(mcc$entity)) return false;
+                && !org.kylebeep.legacyconnector.v1_12_2.bridge.FluidBridge1122.inWater(mcc$entity)) return false;
         mcc$entity.resetFallDistance();
         mcc$entity.clearFire();
         return true;
@@ -2072,7 +2072,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public boolean isInsideOfMaterial(legacyconnector.v1_12_2.net.minecraft.block.material.Material material) {
         if (mcc$entity == null || material == null) return false;
-        if (material == legacyconnector.v1_12_2.net.minecraft.block.material.Material.WATER) return org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.eyeInWater(mcc$entity);
+        if (material == legacyconnector.v1_12_2.net.minecraft.block.material.Material.WATER) return org.kylebeep.legacyconnector.v1_12_2.bridge.FluidBridge1122.eyeInWater(mcc$entity);
         if (material == legacyconnector.v1_12_2.net.minecraft.block.material.Material.LAVA) return mcc$entity.isEyeInFluid(net.minecraft.tags.FluidTags.LAVA);
         return false;
     }
@@ -2087,7 +2087,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
                     mcc$get$width(this), getEyeHeight(), pos -> world.getBlockState(pos).causesSuffocation());
         }
         if (mcc$entity == null) return false;
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.IN_WALL)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.IN_WALL)) {
             return mcc$entity.isInWall();
         }
     }
@@ -2196,11 +2196,11 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     }
 
     protected legacyconnector.v1_12_2.net.minecraft.util.SoundEvent getSwimSound() {
-        return org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.GENERIC_SWIM);
+        return org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.GENERIC_SWIM);
     }
 
     protected legacyconnector.v1_12_2.net.minecraft.util.SoundEvent getSplashSound() {
-        return org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.GENERIC_SPLASH);
+        return org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.GENERIC_SPLASH);
     }
 
     public final boolean mcc$canTriggerWalking() {
@@ -2226,10 +2226,10 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     public void setPortal(BlockPos pos) {
         if (pos == null) return;
         // a class swap's override reached the game's portal call: replay it with the arguments of the dispatch
-        var pending = org.kylepitcock.legacyconnector.core.swap.PlayerSwapRuntime.pending(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.PORTAL);
+        var pending = org.kylebeep.legacyconnector.core.swap.PlayerSwapRuntime.pending(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.PORTAL);
         net.minecraft.core.BlockPos mp = pending == null ? null : pending[2] instanceof net.minecraft.core.BlockPos p2 ? p2 : pending[3] instanceof net.minecraft.core.BlockPos p3 ? p3 : null;
         if (mp != null) {
-            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.PORTAL)) {
+            try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.PORTAL)) {
                 mcc$entity.handleInsidePortal(mp); // Forge 1.20.1: the portal call takes the position only
             }
             return;
@@ -2262,12 +2262,12 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     /** Moves to another dimension (the same position in the target level), returning the entity there. */
     public Entity changeDimension(int dimension) {
         // Forge 1.12 fired EntityTravelToDimensionEvent from here (and from portals), never from command or transferPlayerToDimension travel
-        var outer = org.kylepitcock.legacyconnector.v1_12_2.entity.ForgeEvents1122.LEGACY_TRAVEL.get();
-        org.kylepitcock.legacyconnector.v1_12_2.entity.ForgeEvents1122.LEGACY_TRAVEL.set(Boolean.TRUE);
+        var outer = org.kylebeep.legacyconnector.v1_12_2.entity.ForgeEvents1122.LEGACY_TRAVEL.get();
+        org.kylebeep.legacyconnector.v1_12_2.entity.ForgeEvents1122.LEGACY_TRAVEL.set(Boolean.TRUE);
         try {
             return EntityBridge1122.changeDimension(this, dimension);
         } finally {
-            org.kylepitcock.legacyconnector.v1_12_2.entity.ForgeEvents1122.LEGACY_TRAVEL.set(outer);
+            org.kylebeep.legacyconnector.v1_12_2.entity.ForgeEvents1122.LEGACY_TRAVEL.set(outer);
         }
     }
 
@@ -2449,14 +2449,14 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     public boolean startRiding(Entity vehicle, boolean force) {
         var m = mcc$entity;
         if (m == null || vehicle == null || vehicle.mcc$entity == null) return false;
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(m, org.kylepitcock.legacyconnector.core.swap.SwapSlot.MOUNT)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(m, org.kylebeep.legacyconnector.core.swap.SwapSlot.MOUNT)) {
             return m.startRiding(vehicle.mcc$entity, force);
         }
     }
 
     public void dismountRidingEntity() {
         if (mcc$entity == null) return;
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.DISMOUNT)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.DISMOUNT)) {
             mcc$entity.stopRiding();
         }
     }
@@ -2480,11 +2480,11 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
 
     public void updatePassenger(Entity passenger) {
         if (passenger == null || passenger.mcc$entity == null || mcc$entity == null) return;
-        if (org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "updateRiderPosition")) {
+        if (org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "updateRiderPosition")) {
             updateRiderPosition(); // 1.8: the vehicle places its rider itself
             return;
         }
-        if (org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "getMountedYOffset")) {
+        if (org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "getMountedYOffset")) {
             passenger.mcc$entity.setPos(mcc$entity.getX(), mcc$get$posY(this) + getMountedYOffset() + passenger.getYOffset(), mcc$entity.getZ());
             return;
         }
@@ -2498,7 +2498,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         var host = mcc$host();
         if (host != null) host.mcc$superRideTick();
         else if (mcc$entity != null) {
-            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.RIDE)) {
+            try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.RIDE)) {
                 mcc$entity.rideTick();
             }
         }
@@ -2554,7 +2554,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     public boolean replaceItemInInventory(int slot, legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
         var m = mcc$entity;
         if (m == null) return false;
-        return m.getSlot(slot).set(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(
+        return m.getSlot(slot).set(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(
                 stack == null ? legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY : stack));
     }
 
@@ -2562,7 +2562,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     public legacyconnector.v1_12_2.net.minecraft.item.ItemStack getPickedResult(legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult target) {
         if (mcc$entity == null) return legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY;
         var picked = mcc$entity.getPickResult();
-        return picked == null ? legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY : org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(picked);
+        return picked == null ? legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY : org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(picked);
     }
 
     // ------------------------------------------------------------------ drops
@@ -2709,7 +2709,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         if (mcc$entity == null || mcc$hosted() || explosion == null || state == null) return null;
         try {
             var modern = explosion.mcc$modern();
-            var block = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
+            var block = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
             return modern == null || block == null ? null : new ExplosionAsk(modern, block);
         } catch (RuntimeException | LinkageError e) {
             return null;

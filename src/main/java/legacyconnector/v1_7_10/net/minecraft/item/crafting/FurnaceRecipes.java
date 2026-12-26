@@ -5,7 +5,7 @@ import java.util.Map;
 import legacyconnector.v1_7_10.net.minecraft.block.Block;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.RecipeBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.RecipeBridge;
 
 /** Legacy smelting registry; registrations become modern smelting recipes. Lookups see legacy registrations. */
 public class FurnaceRecipes {
@@ -160,7 +160,7 @@ public class FurnaceRecipes {
     @SuppressWarnings("unchecked")
     private void mcc$seedModern() {
         try {
-            for (var e : org.kylepitcock.legacyconnector.core.ModernSmelting.entries()) {
+            for (var e : org.kylebeep.legacyconnector.core.ModernSmelting.entries()) {
                 ItemStack in = ItemStack.mcc$wrap(new net.minecraft.world.item.ItemStack(e.input()));
                 if (in == null || in.getItem() == null) continue;
                 if (!in.getItem().getHasSubtypes()) in = new ItemStack(in.getItem(), 1, 32767);
@@ -246,7 +246,7 @@ public class FurnaceRecipes {
     private java.util.Set<String> mcc$modernInputs(java.util.List<Object> keys) {
         java.util.Set<String> out = new java.util.TreeSet<>();
         if (keys.isEmpty()) return out;
-        for (var e : org.kylepitcock.legacyconnector.core.ModernSmelting.entries()) {
+        for (var e : org.kylebeep.legacyconnector.core.ModernSmelting.entries()) {
             ItemStack in = ItemStack.mcc$wrap(new net.minecraft.world.item.ItemStack(e.input()));
             if (in == null || in.getItem() == null) continue;
             for (Object key : keys) {

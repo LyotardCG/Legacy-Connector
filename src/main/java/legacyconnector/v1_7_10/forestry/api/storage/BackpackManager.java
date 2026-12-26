@@ -4,7 +4,7 @@ package legacyconnector.v1_7_10.forestry.api.storage;
 import java.util.ArrayList;
 import java.util.HashMap;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.compat.forestry.ForestryBridge;
+import org.kylebeep.legacyconnector.compat.forestry.ForestryBridge;
 
 public class BackpackManager {
     /** 0 miner, 1 digger, 2 forester, 3 hunter, 4 adventurer, 5 builder: items each Forestry backpack picks up. */

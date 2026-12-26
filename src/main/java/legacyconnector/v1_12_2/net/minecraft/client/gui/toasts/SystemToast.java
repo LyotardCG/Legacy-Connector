@@ -5,7 +5,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastComponent;
 import net.minecraft.network.chat.Component;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * A plain text toast (the narrator toggle, tutorial hints): a title and an optional subtitle, shown five seconds after its last update.
@@ -72,7 +72,7 @@ public class SystemToast implements IToast {
 
     @Override
     public Visibility draw(GuiToast toastGui, long delta) {
-        if (mcc$wrapped != null) return org.kylepitcock.legacyconnector.v1_12_2.client.LegacyToasts1122.drawModern(mcc$wrapped, delta);
+        if (mcc$wrapped != null) return org.kylebeep.legacyconnector.v1_12_2.client.LegacyToasts1122.drawModern(mcc$wrapped, delta);
         var gui = RenderContext.gui();
         if (gui == null) return delta - modern.shownAt < Framed.DISPLAY_MS ? Visibility.SHOW : Visibility.HIDE;
         return modern.drawFrame(gui, delta) ? Visibility.SHOW : Visibility.HIDE;

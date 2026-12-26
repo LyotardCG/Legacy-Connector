@@ -16,7 +16,7 @@ import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
-import org.kylepitcock.legacyconnector.v1_7_10.client.LegacySprites;
+import org.kylebeep.legacyconnector.v1_7_10.client.LegacySprites;
 
 /**
  * Forge's Techne (.tcn) model: a zip holding {@code model.xml}, whose cube shapes become {@link ModelRenderer}s keyed by

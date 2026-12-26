@@ -1,6 +1,6 @@
 package legacyconnector.v1_7_10.net.minecraft.util;
 
-import org.kylepitcock.legacyconnector.core.Ids;
+import org.kylebeep.legacyconnector.core.Ids;
 
 /**
  * 1.7.10 resource locations allowed upper case and most characters. Paths are normalized the same way the

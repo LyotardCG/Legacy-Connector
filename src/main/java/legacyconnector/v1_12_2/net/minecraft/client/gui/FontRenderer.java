@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Random;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import net.minecraft.client.gui.Font;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.12.2 font renderer drawn with the modern font, which understands the same {@code §} formatting codes. In a GUI it draws through the
@@ -125,8 +125,8 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
         var gui = RenderContext.gui();
         // a screen that disabled the depth test draws over what it drew before (Botania's tooltip box is at z=300, its text at z=0)
         // text with colours a mod's own renderer decodes (three private-use characters): decoded here, not drawn as boxes
-        if (gui != null && org.kylepitcock.legacyconnector.core.PrivateUseColors.has(text)) {
-            return RenderContext.mcc$drawString(gui, font(), org.kylepitcock.legacyconnector.core.PrivateUseColors.decode(text).getVisualOrderText(), x, y, argb, dropShadow);
+        if (gui != null && org.kylebeep.legacyconnector.core.PrivateUseColors.has(text)) {
+            return RenderContext.mcc$drawString(gui, font(), org.kylebeep.legacyconnector.core.PrivateUseColors.decode(text).getVisualOrderText(), x, y, argb, dropShadow);
         }
         if (gui != null) return unicodeFlag ? RenderContext.mcc$drawString(gui, font(), mcc$uniform(text).getVisualOrderText(), x, y, argb, dropShadow)
                 : RenderContext.mcc$drawString(gui, font(), text, x, y, argb, dropShadow);
@@ -444,7 +444,7 @@ public class FontRenderer implements legacyconnector.v1_12_2.net.minecraft.clien
             }
             return width;
         }
-        if (org.kylepitcock.legacyconnector.core.PrivateUseColors.has(text)) return font().width(org.kylepitcock.legacyconnector.core.PrivateUseColors.decode(text));
+        if (org.kylebeep.legacyconnector.core.PrivateUseColors.has(text)) return font().width(org.kylebeep.legacyconnector.core.PrivateUseColors.decode(text));
         return unicodeFlag ? font().width(mcc$uniform(text)) : font().width(text);
     }
 

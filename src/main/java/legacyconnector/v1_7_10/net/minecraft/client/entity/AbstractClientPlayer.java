@@ -24,7 +24,7 @@ public abstract class AbstractClientPlayer extends EntityPlayer implements SkinM
         this(Remote.create(profile));
         // the modern player's view is this object, and 1.7.10's Entity constructor fired EntityConstructing (Fisk's Heroes
         // attaches its player data there and read null for its book's preview player)
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.bind(this, mcc$entity);
+        org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.bind(this, mcc$entity);
         mcc$fireConstructing();
     }
 

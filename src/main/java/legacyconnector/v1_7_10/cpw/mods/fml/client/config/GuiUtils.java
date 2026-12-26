@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.cpw.mods.fml.client.config;
 
 import legacyconnector.v1_7_10.net.minecraft.client.Minecraft;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /** FML's GUI drawing helpers: nine-sliced boxes (buttons, sliders, check boxes of any size) and the config screens' symbols. */
 public class GuiUtils {

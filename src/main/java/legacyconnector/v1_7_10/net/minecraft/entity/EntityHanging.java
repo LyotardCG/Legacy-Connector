@@ -89,7 +89,7 @@ public abstract class EntityHanging extends Entity {
             Direction facing = Direction.from2DDataValue(mcc$local_hangingDirection);
             BlockPos pos = tile.relative(facing);
             a.setPos(pos.getX(), pos.getY(), pos.getZ());
-            org.kylepitcock.legacyconnector.v1_7_10.entity.ModernAccess.setHangingDirection(h, facing);
+            org.kylebeep.legacyconnector.v1_7_10.entity.ModernAccess.setHangingDirection(h, facing);
         } else {
             a.setPos(tile.getX(), tile.getY(), tile.getZ());
         }

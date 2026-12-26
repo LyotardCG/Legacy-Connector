@@ -23,7 +23,7 @@ public class EntityLeashKnot extends EntityHanging {
         var level = world == null ? null : world.mcc$level();
         if (level == null || pos == null) return null;
         var knot = net.minecraft.world.entity.decoration.LeashFenceKnotEntity.getOrCreateKnot(level, pos.mcc$modern());
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(knot) instanceof EntityLeashKnot k ? k : null;
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(knot) instanceof EntityLeashKnot k ? k : null;
     }
 
     public static EntityLeashKnot getKnotForPosition(World world, BlockPos pos) {
@@ -32,7 +32,7 @@ public class EntityLeashKnot extends EntityHanging {
         var p = pos.mcc$modern();
         for (var knot : level.getEntitiesOfClass(net.minecraft.world.entity.decoration.LeashFenceKnotEntity.class,
                 new net.minecraft.world.phys.AABB(p).inflate(1.0D))) {
-            if (knot.getPos().equals(p)) return org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(knot) instanceof EntityLeashKnot k ? k : null;
+            if (knot.getPos().equals(p)) return org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(knot) instanceof EntityLeashKnot k ? k : null;
         }
         return null;
     }
@@ -54,12 +54,12 @@ public class EntityLeashKnot extends EntityHanging {
 
     @Override
     public void onBroken(Entity brokenEntity) {
-        playSound(org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.LEASH_KNOT_BREAK), 1.0F, 1.0F);
+        playSound(org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.LEASH_KNOT_BREAK), 1.0F, 1.0F);
     }
 
     @Override
     public void playPlaceSound() {
-        playSound(org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.LEASH_KNOT_PLACE), 1.0F, 1.0F);
+        playSound(org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.LEASH_KNOT_PLACE), 1.0F, 1.0F);
     }
 
     @Override

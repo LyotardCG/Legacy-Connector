@@ -2,7 +2,7 @@ package legacyconnector.v1_12_2.net.minecraft.client.gui;
 
 import legacyconnector.v1_12_2.net.minecraft.client.Minecraft;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /** 1.12.2 button. The face is the modern button sprite, nine-sliced to any size; the label and hover colours are 1.12's. */
 public class GuiButton extends Gui {

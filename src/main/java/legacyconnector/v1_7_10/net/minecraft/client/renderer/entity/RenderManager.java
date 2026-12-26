@@ -192,11 +192,11 @@ public class RenderManager {
         // a hosted legacy projectile without a renderer of its own (a mod's subclass, or the vanilla class a client builds for an
         // unregistered one) draws with its vanilla superclass's 1.7.10 renderer, as 1.7.10's class walk found it; views of modern
         // entities keep their modern renderer
-        if (r == RenderModernEntity.INSTANCE && entity.mcc$entity instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHost) {
+        if (r == RenderModernEntity.INSTANCE && entity.mcc$entity instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost) {
             Render projectile = mcc$projectileRenderer(entity.getClass());
             if (projectile != null) return projectile;
             // a class the mod never registered was not sent to clients at all in 1.7.10 (OreSpawn's ThunderBolt: only its particles show)
-            if (mcc$plainThrowable(entity.getClass()) && !org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.isFallback(entity.mcc$entity.getType())) return mcc$box();
+            if (mcc$plainThrowable(entity.getClass()) && !org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHosts.isFallback(entity.mcc$entity.getType())) return mcc$box();
         }
         return r;
     }

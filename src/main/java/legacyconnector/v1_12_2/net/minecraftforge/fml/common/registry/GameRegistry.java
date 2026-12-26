@@ -10,7 +10,7 @@ import legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntity;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistry;
 import legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.TileEntityBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.TileEntityBridge1122;
 
 public class GameRegistry {
     public static void registerTileEntity(Class<? extends TileEntity> tileEntityClass, String id) {
@@ -21,7 +21,7 @@ public class GameRegistry {
     /** An add-on's tile entity class that extends another version's tile entity (its hybrid block's): registered with that version. */
     private static boolean mcc$foreign(Class<?> tileEntityClass, String id) {
         if (tileEntityClass == null || TileEntity.class.isAssignableFrom(tileEntityClass)) return false;
-        var host = org.kylepitcock.legacyconnector.core.crossversion.CrossVersion.hybridHostOfClass(tileEntityClass);
+        var host = org.kylebeep.legacyconnector.core.crossversion.CrossVersion.hybridHostOfClass(tileEntityClass);
         if (host == null) return false;
         host.registerTileClass(tileEntityClass, id);
         return true;
@@ -44,24 +44,24 @@ public class GameRegistry {
     @SuppressWarnings("unchecked")
     public static <T extends IForgeRegistryEntry<T>> IForgeRegistry<T> findRegistry(Class<T> registryType) {
         // the shim's own profession class types the profession registry (it starts untyped, typed by the first class asked for)
-        if (registryType == VillagerRegistry.VillagerProfession.class) org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.VILLAGER_PROFESSIONS.mcc$type("net.minecraftforge.fml.common.registry.VillagerRegistry$VillagerProfession");
+        if (registryType == VillagerRegistry.VillagerProfession.class) org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.VILLAGER_PROFESSIONS.mcc$type("net.minecraftforge.fml.common.registry.VillagerRegistry$VillagerProfession");
         for (IForgeRegistry<?> reg : new IForgeRegistry<?>[] {ForgeRegistries.BLOCKS, ForgeRegistries.ITEMS, ForgeRegistries.POTIONS, ForgeRegistries.ENCHANTMENTS,
                 ForgeRegistries.SOUND_EVENTS, ForgeRegistries.RECIPES, ForgeRegistries.BIOMES, ForgeRegistries.ENTITIES, ForgeRegistries.VILLAGER_PROFESSIONS,
                 ForgeRegistries.POTION_TYPES}) {
             if (reg.getRegistrySuperType() == registryType) return (IForgeRegistry<T>) reg;
         }
-        for (IForgeRegistry<?> reg : org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.customRegistries()) {
+        for (IForgeRegistry<?> reg : org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.customRegistries()) {
             if (reg.getRegistrySuperType() == registryType) return (IForgeRegistry<T>) reg;
         }
-        for (IForgeRegistry<?> reg : org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.customRegistries()) {
+        for (IForgeRegistry<?> reg : org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.customRegistries()) {
             if (reg.getRegistrySuperType() != null && reg.getRegistrySuperType().getName().equals(registryType.getName())) return (IForgeRegistry<T>) reg;
         }
         String synthPrefix = "legacyconnector_synth.v1_12_2.";
         if (registryType.getName().startsWith(synthPrefix)) {
             // a registry typed by a synthesized class: typed by its legacy name when first asked for
             String legacy = registryType.getName().substring(synthPrefix.length());
-            for (var reg : new org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.Reg<?>[] {
-                    org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.VILLAGER_PROFESSIONS, org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.POTION_TYPES}) {
+            for (var reg : new org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.Reg<?>[] {
+                    org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.VILLAGER_PROFESSIONS, org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.POTION_TYPES}) {
                 if (reg.getRegistrySuperType() == null) reg.mcc$type(legacy);
                 if (reg.getRegistrySuperType() != null && reg.getRegistrySuperType().getName().equals(registryType.getName())) return (IForgeRegistry<T>) reg;
             }

@@ -10,11 +10,11 @@ public class BlockStairs extends Block {
     public final Block field_150149_b;
     public final int field_150151_M;
 
-    public BlockStairs(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockStairs(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         // 1.7.10 built each vanilla stair from its full block; mods read the pair back (stairs of a block, a stair's material)
         String[] model = mcc$vanillaModel(info.legacyName());
-        this.field_150149_b = model == null ? null : org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.vanilla(model[0], Block.class);
+        this.field_150149_b = model == null ? null : org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.vanilla(model[0], Block.class);
         this.field_150151_M = model == null ? 0 : Integer.parseInt(model[1]);
     }
 

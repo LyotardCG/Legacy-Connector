@@ -15,7 +15,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.math.AxisAlignedBB;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldClient1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.WorldClient1122;
 
 /**
  * 1.12.2 {@code Minecraft.renderGlobal}. The world, sky and chunks are the modern level renderer's: block updates mark its sections
@@ -128,7 +128,7 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
      */
     public int renderBlockLayer(legacyconnector.v1_12_2.net.minecraft.util.BlockRenderLayer blockLayerIn, double partialTicks, int pass, Entity entityIn) {
         if (blockLayerIn == null || entityIn == null || !mcc$secondView()) return 0;
-        return org.kylepitcock.legacyconnector.client.SecondWorldView.drawLayer(blockLayerIn.ordinal(), entityIn.mcc$entity, partialTicks);
+        return org.kylebeep.legacyconnector.client.SecondWorldView.drawLayer(blockLayerIn.ordinal(), entityIn.mcc$entity, partialTicks);
     }
 
     public void renderEntities(Entity renderViewEntity, legacyconnector.v1_12_2.net.minecraft.client.renderer.culling.ICamera camera, float partialTicks) {
@@ -151,7 +151,7 @@ public class RenderGlobal implements legacyconnector.v1_12_2.net.minecraft.clien
             ViewFrustum frustum = new ViewFrustum(null, net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance(), created, null);
             created.viewFrustum = frustum;
             // 1.12 passed every block change through the frustum: mods that hook it mark render chunks of their own
-            org.kylepitcock.legacyconnector.client.SecondWorldView.addSectionDirtyListener(frustum::mcc$gameMarked);
+            org.kylebeep.legacyconnector.client.SecondWorldView.addSectionDirtyListener(frustum::mcc$gameMarked);
             instance = created;
         }
         return instance;

@@ -36,8 +36,8 @@ public class EntityFX extends Entity {
     protected EntityFX(World world, double x, double y, double z) {
         super(world);
         // where the point shows in the world: a particle of a block on a ship spawns at the ship (see WorldPositions)
-        if (org.kylepitcock.legacyconnector.core.WorldPositions.active()) {
-            var at = org.kylepitcock.legacyconnector.core.WorldPositions.projectClient(x, y, z);
+        if (org.kylebeep.legacyconnector.core.WorldPositions.active()) {
+            var at = org.kylebeep.legacyconnector.core.WorldPositions.projectClient(x, y, z);
             x = at.x;
             y = at.y;
             z = at.z;

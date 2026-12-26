@@ -75,9 +75,9 @@ public class ContainerMerchant extends Container {
     /** Closing ends the trade and gives the payment back. */
     /** mergeItemStack with the slot range the coremod hooks of this container's shift-click may change. */
     private boolean boundedMerge(ItemStack stack, int start, int end, boolean reverse) {
-        int[] range = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.mergeRange(
-                org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.MERCHANT_MERGE_START,
-                org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.MERCHANT_MERGE_END, start, end);
+        int[] range = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.mergeRange(
+                org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.MERCHANT_MERGE_START,
+                org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.MERCHANT_MERGE_END, start, end);
         return mergeItemStack(stack, range[0], range[1], reverse);
     }
 

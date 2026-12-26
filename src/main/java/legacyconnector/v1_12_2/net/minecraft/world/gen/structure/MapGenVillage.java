@@ -37,11 +37,11 @@ public class MapGenVillage extends MapGenStructure {
     @Override
     public BlockPos getNearestStructurePos(World worldIn, BlockPos pos, boolean findUnexplored) {
         this.world = worldIn;
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Structures1122.nearest(worldIn, "Village", pos, findUnexplored);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Structures1122.nearest(worldIn, "Village", pos, findUnexplored);
     }
 
     @Override
     public boolean isInsideStructure(BlockPos pos) {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Structures1122.inside(this.world, "Village", pos) || super.isInsideStructure(pos);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Structures1122.inside(this.world, "Village", pos) || super.isInsideStructure(pos);
     }
 }

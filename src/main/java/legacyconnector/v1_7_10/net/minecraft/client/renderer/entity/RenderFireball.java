@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.net.minecraft.client.renderer.entity;
 
 import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.7.10's fireball renderer (ghast and blaze fireballs, mod fireballs registered with it): the fire charge icon as a full-bright

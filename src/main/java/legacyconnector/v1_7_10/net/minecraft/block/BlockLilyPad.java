@@ -10,7 +10,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** The lily pad: a flat (1/64 high) plant with a solid top that floats on still water; boats pass through it. */
 public class BlockLilyPad extends BlockBush {
-    public BlockLilyPad(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockLilyPad(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

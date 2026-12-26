@@ -101,7 +101,7 @@ public class MapData extends WorldSavedData {
         list.appendTag(c);
         map.setTagInfo("Decorations", list);
         try {
-            var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModernLive(map);
+            var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModernLive(map);
             if (!modern.isEmpty()) {
                 net.minecraft.world.level.saveddata.maps.MapItemSavedData.addTargetDecoration(modern, target.mcc$modern(), decorationName, type.mcc$modern());
             }

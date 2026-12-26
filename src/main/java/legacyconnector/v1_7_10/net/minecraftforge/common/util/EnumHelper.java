@@ -19,7 +19,7 @@ import legacyconnector.v1_7_10.net.minecraft.util.EnumChatFormatting;
 import legacyconnector.v1_7_10.net.minecraft.util.MovingObjectPosition;
 import legacyconnector.v1_7_10.net.minecraft.world.EnumSkyBlock;
 import legacyconnector.v1_7_10.net.minecraft.world.gen.structure.StructureStrongholdPieces;
-import org.kylepitcock.legacyconnector.core.LegacyEnums;
+import org.kylebeep.legacyconnector.core.LegacyEnums;
 
 /**
  * Forge's runtime enum extension; see {@link LegacyEnums}. Has Forge 1.7.10's members, private ones included (mods reach them by

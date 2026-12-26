@@ -57,7 +57,7 @@ public class EntityList {
             EntityEggInfo old = (EntityEggInfo) super.put(key, value);
             // mods that add an egg straight to the map (not through EntityRegistry) still get a modern spawn egg item
             try {
-                org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.eggAdded(key, value);
+                org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.eggAdded(key, value);
             } catch (RuntimeException | LinkageError e) {
                 org.slf4j.LoggerFactory.getLogger("LegacyConnector/Entities").warn("Could not make the spawn egg of {}: {}", key, e.toString());
             }
@@ -262,10 +262,10 @@ public class EntityList {
         var level = world.mcc$level();
         EntityEntry entry = ForgeRegistries.ENTITIES.getValue(name);
         if (entry != null && !"minecraft".equals(name.getNamespace())) {
-            var info = org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.info(entry.getEntityClass());
+            var info = org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.info(entry.getEntityClass());
             if (info != null) {
                 var modern = info.type().create(level);
-                return modern == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(modern);
+                return modern == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(modern);
             }
             try {
                 return entry.newInstance(world);
@@ -275,7 +275,7 @@ public class EntityList {
         }
         var type = mcc$modernType(name);
         var modern = type == null ? null : type.create(level);
-        return modern == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(modern);
+        return modern == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(modern);
     }
 
     /**
@@ -319,18 +319,18 @@ public class EntityList {
 
     /** By the numeric id of its registry entry. */
     public static Entity createEntityByID(int id, legacyconnector.v1_12_2.net.minecraft.world.World world) {
-        EntityEntry e = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES.getValue(id);
+        EntityEntry e = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES.getValue(id);
         return e == null ? null : createEntityByIDFromName(e.getRegistryName(), world);
     }
 
     /** The numeric id of the class's registry entry, or -1. */
     public static int getID(Class<? extends Entity> cls) {
         EntityEntry entry = findClassEntry(cls, ForgeRegistries.ENTITIES.getValues());
-        return entry == null ? -1 : org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES.getID(entry);
+        return entry == null ? -1 : org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES.getID(entry);
     }
 
     public static Class<? extends Entity> getClassFromID(int id) {
-        EntityEntry e = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES.getValue(id);
+        EntityEntry e = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES.getValue(id);
         return e == null ? null : e.getEntityClass();
     }
 

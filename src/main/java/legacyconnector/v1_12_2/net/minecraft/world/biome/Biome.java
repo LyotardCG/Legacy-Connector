@@ -11,7 +11,7 @@ import legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry
 /** 1.12.2 biome: its properties, surface blocks, decorator and spawn lists (mod biomes are data for the legacy world generators). */
 public class Biome extends IForgeRegistryEntry.Impl<Biome> {
     public static final legacyconnector.v1_12_2.net.minecraft.util.registry.RegistryNamespaced<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, Biome> REGISTRY =
-            org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.view(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BIOMES, null);
+            org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.view(org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.BIOMES, null);
 
     /**
      * 1.11.2: the biomes the "Adventuring Time" achievement asks a player to visit (1.12 turned it into the adventuring_time advancement,
@@ -116,13 +116,13 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
     /** A vanilla block's default state by its 1.12 name (air when it cannot be made yet). */
     private static IBlockState mcc$state(String name) {
         try {
-            var block = org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.blockByName(name);
+            var block = org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.blockByName(name);
             if (block != null) return block.getDefaultState();
         } catch (RuntimeException | LinkageError e) {
             // below
         }
         try {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
         } catch (RuntimeException | LinkageError e) {
             return null;
         }
@@ -228,8 +228,8 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
         this.enableRain = properties.enableRain;
         this.baseBiomeRegName = properties.baseBiome;
         try {
-            this.topBlock = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", "grass")).getDefaultState();
-            this.fillerBlock = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", "dirt")).getDefaultState();
+            this.topBlock = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", "grass")).getDefaultState();
+            this.fillerBlock = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", "dirt")).getDefaultState();
         } catch (RuntimeException | LinkageError e) {
             // vanilla constants not available yet: mods set their own blocks
         }
@@ -277,7 +277,7 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
 
     public List<SpawnListEntry> getSpawnableList(EnumCreatureType creatureType) {
         // a 1.12 vanilla biome's lists start as its modern biome's spawns (area F)
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.Spawns1122.ensureVanilla(this);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.Spawns1122.ensureVanilla(this);
         return spawnLists.computeIfAbsent(creatureType, t -> new ArrayList<>());
     }
 
@@ -329,7 +329,7 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
      */
     public static int getIdForBiome(Biome biome) {
         if (biome == null) return -1;
-        Integer hooked = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.biomeId(biome); // coremod hook site (no-op unless listed)
+        Integer hooked = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.biomeId(biome); // coremod hook site (no-op unless listed)
         if (hooked != null) return hooked;
         Integer id = MCC_IDS.get(biome);
         if (id != null) return id;
@@ -730,7 +730,7 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
         return new legacyconnector.v1_12_2.net.minecraft.world.gen.feature.WorldGenerator() {
             @Override
             public boolean generate(legacyconnector.v1_12_2.net.minecraft.world.World world, java.util.Random r, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
-                return org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(world, net.minecraft.data.worldgen.features.VegetationFeatures.PATCH_GRASS, r, pos);
+                return org.kylebeep.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(world, net.minecraft.data.worldgen.features.VegetationFeatures.PATCH_GRASS, r, pos);
             }
         };
     }

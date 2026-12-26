@@ -5,7 +5,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.Item;
 
 /** 1.7.10's carrots: a crop whose seed and crop are both the carrot. */
 public class BlockCarrot extends BlockCrops {
-    public BlockCarrot(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockCarrot(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

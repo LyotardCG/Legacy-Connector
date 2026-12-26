@@ -7,7 +7,7 @@ public class ItemBlockWithMetadata extends ItemBlock {
     private final Block field_150950_b;
 
     /** A vanilla block's item of this class (icons stay the modern item's). */
-    public ItemBlockWithMetadata(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block) {
+    public ItemBlockWithMetadata(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block) {
         super(info, block);
         this.field_150950_b = block;
     }

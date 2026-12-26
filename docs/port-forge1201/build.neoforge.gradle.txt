@@ -294,17 +294,17 @@ tasks.register('actualModTest', Test) {
 // Not a mod: at runtime the API is part of the Legacy Connector jar.
 tasks.register('apiJar', Jar) {
     group = 'build'
-    description = 'Builds the jar addons compile against (only org.kylepitcock.legacyconnector.api, without api.internal).'
+    description = 'Builds the jar addons compile against (only org.kylebeep.legacyconnector.api, without api.internal).'
     dependsOn tasks.named('classes')
     archiveBaseName = 'legacyconnector-api'
     archiveVersion = project.version
     destinationDirectory = layout.buildDirectory.dir('dist')
     from(sourceSets.main.output.classesDirs) {
-        include 'org/kylepitcock/legacyconnector/api/**'
+        include 'org/kylebeep/legacyconnector/api/**'
     }
     from(sourceSets.main.java.srcDirs) {
-        include 'org/kylepitcock/legacyconnector/api/**'
-        exclude 'org/kylepitcock/legacyconnector/api/internal/**'
+        include 'org/kylebeep/legacyconnector/api/**'
+        exclude 'org/kylebeep/legacyconnector/api/internal/**'
     }
 }
 
@@ -320,7 +320,7 @@ tasks.matching { it.name.startsWith('run') || (it.name.startsWith('prepare') && 
 def generateShimIndex = tasks.register('generateShimIndex', JavaExec) {
     dependsOn tasks.named('compileJava')
     classpath = project(':loader').sourceSets.main.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.loader.shim.ShimIndexGenerator'
+    mainClass = 'org.kylebeep.legacyconnector.loader.shim.ShimIndexGenerator'
     def classDirs = sourceSets.main.output.classesDirs
     inputs.files classDirs
     outputs.file shimIndexFile
@@ -359,7 +359,7 @@ tasks.named('processResources') {
     tasks.register("legacyApiStubs${ver}", JavaExec) {
         dependsOn tasks.named('compileJava')
         classpath = project(':loader').sourceSets.main.runtimeClasspath
-        mainClass = 'org.kylepitcock.legacyconnector.loader.shim.LegacyApiStubGenerator'
+        mainClass = 'org.kylebeep.legacyconnector.loader.shim.LegacyApiStubGenerator'
         def classDir = sourceSets.main.java.classesDirectory
         def out = layout.buildDirectory.file("legacy-api/legacy-api-${ver}.jar")
         inputs.dir classDir
@@ -386,7 +386,7 @@ def registerGap = { String taskName, String mcVersion, String srgTask, String sr
     systemProperty 'gap.mc', mcVersion
     if (project.findProperty('gap.source')) systemProperty 'gap.source', project.findProperty('gap.source').toString() // offline chain experiment: 1.19.2 jars run stage C then D
     if (project.findProperty('gap.srgOverlay')) systemProperty 'gap.srgOverlay', project.findProperty('gap.srgOverlay').toString() // EXPERIMENTAL 1.19.2: second SRG table whose names win (ids still present in 1.20.1)
-    mainClass = 'org.kylepitcock.legacyconnector.loader.tools.Gap1201'
+    mainClass = 'org.kylebeep.legacyconnector.loader.tools.Gap1201'
     // -Pgap.translate=true runs the jars through Forge1201Transformer first (the report then shows what the layer leaves); -Pgap.limit=N rows per list
     if (project.findProperty('gap.translate')) systemProperty 'gap.translate', project.findProperty('gap.translate').toString()
     systemProperty 'gap.shimIndex', shimIndexFile.get().asFile.absolutePath // -Pgap.translate: the translator sees the facades like the game
@@ -423,7 +423,7 @@ if (project.findProperty('experimental.mc1165')) registerGap('gap1165', '1.16.5'
 tasks.register('mixinSurvey1201', JavaExec) {
     dependsOn ':loader:classes'
     classpath = project(':loader').sourceSets.main.runtimeClasspath + project(':loader').sourceSets.main.compileClasspath.filter { it.name.startsWith('gson') || it.name.startsWith('slf4j') }
-    mainClass = 'org.kylepitcock.legacyconnector.loader.transform.Mixin1201Survey'
+    mainClass = 'org.kylebeep.legacyconnector.loader.transform.Mixin1201Survey'
     maxHeapSize = '2g'
     argumentProviders.add({
         [(project.findProperty('surveyReport') ?: layout.buildDirectory.file('reports/mixinSurvey1201.txt').get().asFile.absolutePath).toString()] + project.findProperty('surveyJars').toString().split(',').toList()
@@ -434,7 +434,7 @@ tasks.register('mixinSurvey1201', JavaExec) {
 tasks.register('eventTables1201', JavaExec) {
     dependsOn ':loader:classes'
     classpath = project(':loader').sourceSets.main.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.loader.tools.EventTables1201Tool'
+    mainClass = 'org.kylebeep.legacyconnector.loader.tools.EventTables1201Tool'
     argumentProviders.add({
         def a = ['--neoforge', project.findProperty('eventJars').toString(), '--facades', 'src/main/java/legacyconnector/v1_20_1']
         if (project.findProperty('forgeJar')) a += ['--forge', project.findProperty('forgeJar').toString()]
@@ -464,7 +464,7 @@ tasks.register('preflight1201', JavaExec) {
     })
     def mappingProfileValue = project.findProperty('preflightMappingProfile')
     if (mappingProfileValue) inputs.file(file(mappingProfileValue.toString()))
-    mainClass = 'org.kylepitcock.legacyconnector.loader.tools.forge1201.Forge1201PreflightAnalyzer'
+    mainClass = 'org.kylebeep.legacyconnector.loader.tools.forge1201.Forge1201PreflightAnalyzer'
     maxHeapSize = '2g'
     argumentProviders.add({
         def jarValue = project.findProperty('preflightJar')
@@ -533,7 +533,7 @@ tasks.register('inventoryTargetApi1211', JavaExec) {
             project(':loader').sourceSets.main.compileClasspath.filter {
                 it.name.startsWith('gson') || it.name.startsWith('slf4j')
             }
-    mainClass = 'org.kylepitcock.legacyconnector.loader.tools.forge1201.Forge1201TargetApiInventory'
+    mainClass = 'org.kylebeep.legacyconnector.loader.tools.forge1201.Forge1201TargetApiInventory'
     maxHeapSize = '3g'
 
     def targetCompileClasspath = sourceSets.main.compileClasspath
@@ -560,7 +560,7 @@ tasks.register('inventoryTargetApi1211', JavaExec) {
 tasks.register('libApiDiff', JavaExec) {
     dependsOn ':loader:classes'
     classpath = project(':loader').sourceSets.main.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.loader.tools.LibApiDiff'
+    mainClass = 'org.kylebeep.legacyconnector.loader.tools.LibApiDiff'
     argumentProviders.add({ [project.findProperty('old').toString(), project.findProperty('new').toString(), project.findProperty('pkgs').toString()] +
             (project.findProperty('report') || project.findProperty('renames') ? [(project.findProperty('report') ?: '').toString()] : []) +
             (project.findProperty('renames') ? [project.findProperty('renames').toString()] : []) } as CommandLineArgumentProvider)
@@ -569,7 +569,7 @@ tasks.register('libApiDiff', JavaExec) {
 tasks.register('verify1201', JavaExec) {
     dependsOn tasks.named('classes')
     classpath = sourceSets.main.runtimeClasspath + project(':loader').sourceSets.main.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.loader.tools.Verify1201'
+    mainClass = 'org.kylebeep.legacyconnector.loader.tools.Verify1201'
     maxHeapSize = '3g'
     argumentProviders.add({ [project.findProperty('verifyDir').toString(), (project.findProperty('verifyMax') ?: '40').toString()] } as CommandLineArgumentProvider)
 }
@@ -578,7 +578,7 @@ tasks.register('verify1201', JavaExec) {
 tasks.register('checkLegacyMod', JavaExec) {
     dependsOn generateShimIndex
     classpath = project(':loader').sourceSets.main.runtimeClasspath + sourceSets.main.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.loader.tools.CheckJar'
+    mainClass = 'org.kylebeep.legacyconnector.loader.tools.CheckJar'
     // -Pmappings125: the 1.2.5 to 1.4.7 table (:loader:genMappings125) is on the classpath (1.2.5 support is on by default; -Dlegacyconnector.mc125=false turns it off)
     if (project.hasProperty('mappings125')) {
         dependsOn ':loader:genMappings125'
@@ -608,7 +608,7 @@ tasks.register('checkLegacyMod', JavaExec) {
 tasks.register('verifyClasses', JavaExec) {
     dependsOn tasks.named('classes')
     classpath = project(':loader').sourceSets.main.runtimeClasspath + sourceSets.main.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.loader.tools.BytecodeCheck'
+    mainClass = 'org.kylebeep.legacyconnector.loader.tools.BytecodeCheck'
     maxHeapSize = '3g'
     argumentProviders.add({
         (project.findProperty('verifyPath') ?: sourceSets.main.java.classesDirectory.get().asFile.absolutePath).toString().split(',').findAll { it }
@@ -620,7 +620,7 @@ tasks.register('verifyClasses', JavaExec) {
 tasks.register('probeCoremodHooks', JavaExec) {
     dependsOn tasks.named('classes')
     classpath = project(':loader').sourceSets.main.runtimeClasspath + sourceSets.main.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.loader.tools.CoremodHookProbe'
+    mainClass = 'org.kylebeep.legacyconnector.loader.tools.CoremodHookProbe'
     systemProperty 'legacyconnector.runtimeClasses', sourceSets.main.java.classesDirectory.get().asFile.absolutePath
     // -Psites=true: one line per hook site instead of the instruction diff
     if (project.findProperty('sites')) systemProperty 'legacyconnector.probe.sites', project.findProperty('sites').toString()
@@ -636,7 +636,7 @@ tasks.register('probeCoremodHooks', JavaExec) {
 tasks.register('textureReport', JavaExec) {
     dependsOn tasks.named('classes')
     classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.core.pack.TextureModernizer'
+    mainClass = 'org.kylebeep.legacyconnector.core.pack.TextureModernizer'
     argumentProviders.add({
         def client = project.findProperty('modernClient') ?: "${System.getenv('APPDATA') ?: System.getProperty('user.home')}/.minecraft/versions/1.21.1/1.21.1.jar"
         def samples = project.findProperty('sampleDir') ?: layout.buildDirectory.dir('texture-samples').get().asFile.absolutePath
@@ -656,7 +656,7 @@ sourceSets {
 tasks.register('checkVanillaAspects', JavaExec) {
     dependsOn tasks.named('devcheckClasses'), ':loader:extractMappings'
     classpath = sourceSets.devcheck.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.devcheck.CheckVanillaAspects'
+    mainClass = 'org.kylebeep.legacyconnector.devcheck.CheckVanillaAspects'
     def fields = project(':loader').layout.buildDirectory.file('generated/mappings/legacyconnector/mappings/1.7.10/fields.csv')
     argumentProviders.add({ [fields.get().asFile.absolutePath, (project.findProperty('legacyJar') ?: '').toString()] } as CommandLineArgumentProvider)
 }
@@ -723,7 +723,7 @@ tasks.matching { it.name.startsWith('run') || (it.name.startsWith('prepare') && 
 tasks.named('jar') {
     archiveClassifier = 'runtime-only'
     // Developer consoles that run JavaScript files inside the game: for development runs only (which use the class directories), never shipped.
-    exclude 'org/kylepitcock/legacyconnector/core/DevScript*', 'org/kylepitcock/legacyconnector/core/Server*Script*'
+    exclude 'org/kylebeep/legacyconnector/core/DevScript*', 'org/kylebeep/legacyconnector/core/Server*Script*'
 }
 apply from: 'gradle/embed-jar.gradle'
 
@@ -831,7 +831,7 @@ tasks.named('compileJava', JavaCompile) {
         project.javaexec {
             executable = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }.get().executablePath.asFile.absolutePath
             classpath = loaderClasspath
-            mainClass = 'org.kylepitcock.legacyconnector.loader.shim.ShimAccessWidener'
+            mainClass = 'org.kylebeep.legacyconnector.loader.shim.ShimAccessWidener'
             args destinationDirectory.get().asFile.absolutePath
         }
     }

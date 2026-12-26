@@ -37,7 +37,7 @@ public class DistancePredicate {
     /** 1.12's JSON of this condition, JSON null for any distance. */
     public JsonElement mcc$json() {
         if (this == ANY) return com.google.gson.JsonNull.INSTANCE;
-        JsonObject o = org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("x", x, "y", y, "z", z, "horizontal", horizontal, "absolute", absolute);
+        JsonObject o = org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("x", x, "y", y, "z", z, "horizontal", horizontal, "absolute", absolute);
         return o.size() == 0 ? com.google.gson.JsonNull.INSTANCE : o;
     }
 

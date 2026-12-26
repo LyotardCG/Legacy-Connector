@@ -18,7 +18,7 @@ public class EntityEvokerFangs extends legacyconnector.v1_12_2.net.minecraft.ent
         this(world);
         if (mcc$self() != null) {
             var owner = caster == null ? null : caster.mcc$living();
-            org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.bind(this,
+            org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.bind(this,
                     new net.minecraft.world.entity.projectile.EvokerFangs(mcc$self().level(), x, y, z, rotation, warmupDelay, owner));
             return;
         }
@@ -52,7 +52,7 @@ public class EntityEvokerFangs extends legacyconnector.v1_12_2.net.minecraft.ent
     public legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase getCaster() {
         var m = mcc$self();
         if (m == null) return mcc$caster;
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(m.getOwner())
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(m.getOwner())
                 instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase l ? l : null;
     }
 

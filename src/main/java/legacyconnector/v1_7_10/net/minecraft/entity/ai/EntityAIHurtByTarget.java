@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.net.minecraft.entity.ai;
 import legacyconnector.v1_7_10.net.minecraft.entity.EntityCreature;
 import legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase;
 import net.minecraft.world.entity.LivingEntity;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge;
 
 /** Targets whatever last hurt the entity; optionally alerts nearby entities of the same class. */
 public class EntityAIHurtByTarget extends EntityAITarget {

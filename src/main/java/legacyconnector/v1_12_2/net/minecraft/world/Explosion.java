@@ -88,7 +88,7 @@ public class Explosion {
         for (var p : m.getToBlow()) affectedBlockPositions.add(BlockPos.mcc$of(p));
         playerKnockbackMap.clear();
         for (var e : m.getHitPlayers().entrySet()) {
-            var view = org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e.getKey());
+            var view = org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e.getKey());
             if (view instanceof EntityPlayer p) playerKnockbackMap.put(p, Vec3d.mcc$of(e.getValue()));
         }
     }
@@ -112,7 +112,7 @@ public class Explosion {
         if (exploder instanceof EntityLivingBase living) return living;
         var m = modern;
         var indirect = m == null ? null : m.getIndirectSourceEntity();
-        return indirect == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(indirect) instanceof EntityLivingBase l ? l : null;
+        return indirect == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(indirect) instanceof EntityLivingBase l ? l : null;
     }
 
     public void clearAffectedBlockPositions() {

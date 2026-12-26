@@ -10,7 +10,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
  * (the modern pig's own boost, which also makes it follow the carrot) at 7 uses a time. It turns into a fishing rod when used up.
  */
 public class ItemCarrotOnAStick extends Item {
-    public ItemCarrotOnAStick(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemCarrotOnAStick(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

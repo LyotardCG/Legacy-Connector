@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedList;
 import legacyconnector.vb1_7_3.net.minecraft.world.dimension.Dimension;
 import legacyconnector.vb1_7_3.net.minecraft.world.dimension.PortalForcer;
-import org.kylepitcock.legacyconnector.vb1_7_3.DimensionsB173;
+import org.kylebeep.legacyconnector.vb1_7_3.DimensionsB173;
 
 /** Shared dimension registrations and original travel entrypoints. */
 public class DimensionBase {

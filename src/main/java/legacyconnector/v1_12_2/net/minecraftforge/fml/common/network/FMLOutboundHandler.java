@@ -5,7 +5,7 @@ import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
 import io.netty.util.AttributeKey;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.internal.FMLProxyPacket;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.FmlChannelBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.FmlChannelBridge1122;
 
 /** The head of a mod channel's pipeline: sends the encoded packets to their target (set through {@link #FML_MESSAGETARGET}). */
 public class FMLOutboundHandler extends ChannelOutboundHandlerAdapter {

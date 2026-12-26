@@ -49,7 +49,7 @@ public class EntityHurtPlayerTrigger implements ICriterionTrigger<EntityHurtPlay
         /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
         public Instance(DamagePredicate damage) {
             super(ID);
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("damage", damage));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("damage", damage));
         }
     }
 }

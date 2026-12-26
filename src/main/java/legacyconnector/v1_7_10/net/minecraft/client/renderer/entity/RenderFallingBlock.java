@@ -18,7 +18,7 @@ public class RenderFallingBlock extends Render {
     public void doRender(legacyconnector.v1_7_10.net.minecraft.entity.item.EntityFallingBlock f, double x, double y, double z, float yaw, float partialTicks) {
         if (HostedVanillaDraw.applies(f)) {
             if (f.getBlock() != null) {
-                HostedVanillaDraw.block(org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(f.getBlock(),
+                HostedVanillaDraw.block(org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(f.getBlock(),
                         legacyconnector.v1_7_10.net.minecraft.entity.item.EntityFallingBlock.mcc$get$metadata(f)), x, y - f.mcc$yShift(), z);
             }
         } else {

@@ -20,7 +20,7 @@ public abstract class CommandTreeBase extends CommandBase {
     private final Map<String, ICommand> commandAliasMap = new HashMap<>();
 
     static {
-        Map<String, String> en = org.kylepitcock.legacyconnector.core.pack.GeneratedTranslations.table("en_us");
+        Map<String, String> en = org.kylebeep.legacyconnector.core.pack.GeneratedTranslations.table("en_us");
         en.putIfAbsent("commands.tree_base.invalid_cmd.list_subcommands", "Invalid subcommand '%s'! Available subcommands: %s");
         en.putIfAbsent("commands.tree_base.available_subcommands", "Available subcommands: %s");
         en.putIfAbsent("commands.forge.usage.help", "/%s help [subcommand]");

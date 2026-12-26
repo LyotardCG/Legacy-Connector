@@ -5,7 +5,7 @@ import legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry
 /** A named sound; vanilla ones are wrappers over the modern events. */
 public class SoundEvent extends IForgeRegistryEntry.Impl<SoundEvent> {
     public static final legacyconnector.v1_12_2.net.minecraft.util.registry.RegistryNamespaced<ResourceLocation, SoundEvent> REGISTRY =
-            org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.view(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.SOUND_EVENTS, null);
+            org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.view(org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.SOUND_EVENTS, null);
 
     private final ResourceLocation soundName;
     /** The modern sound event, when it is a vanilla one. */
@@ -23,7 +23,7 @@ public class SoundEvent extends IForgeRegistryEntry.Impl<SoundEvent> {
     public static void registerSound(String soundNameIn) {
         ResourceLocation name = soundNameIn.indexOf(':') >= 0 ? new ResourceLocation(soundNameIn)
                 : new ResourceLocation(IForgeRegistryEntry.Impl.mcc$activeModId(), soundNameIn);
-        var registry = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.SOUND_EVENTS;
+        var registry = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.SOUND_EVENTS;
         if (registry.containsKey(name)) return;
         SoundEvent sound = new SoundEvent(name);
         sound.setRegistryName(name);
@@ -43,7 +43,7 @@ public class SoundEvent extends IForgeRegistryEntry.Impl<SoundEvent> {
         if (m != null) return m;
         ResourceLocation name = getRegistryName() != null ? getRegistryName() : soundName;
         if (name == null) return null;
-        var id = net.minecraft.resources.ResourceLocation.tryBuild(org.kylepitcock.legacyconnector.core.Ids.modernModId(name.getNamespace()),
+        var id = net.minecraft.resources.ResourceLocation.tryBuild(org.kylebeep.legacyconnector.core.Ids.modernModId(name.getNamespace()),
                 name.getPath().toLowerCase(java.util.Locale.ROOT));
         if (id == null) return null;
         var registered = net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.get(id);

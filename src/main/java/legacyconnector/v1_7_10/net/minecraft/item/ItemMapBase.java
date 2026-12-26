@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.net.minecraft.item;
 
 /** Base of map items: {@link #isMap} is true, and a map can make the packet that sends its contents to a player. */
 public class ItemMapBase extends legacyconnector.v1_7_10.net.minecraft.item.Item {
-    public ItemMapBase(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemMapBase(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

@@ -3,7 +3,7 @@ package legacyconnector.v1_6_4.net.minecraft.client.texturepacks;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
-import org.kylepitcock.legacyconnector.v1_7_10.client.ClasspathTextures;
+import org.kylebeep.legacyconnector.v1_7_10.client.ClasspathTextures;
 
 /** Minecraft 1.4.7's texture pack list: one pack, the default one, whose files are the mods' class path files (a mod reads its sprite images through it). */
 public class TexturePackList {

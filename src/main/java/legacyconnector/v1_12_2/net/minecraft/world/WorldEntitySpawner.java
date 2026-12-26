@@ -42,7 +42,7 @@ public final class WorldEntitySpawner {
 
     public static boolean isValidEmptySpawnBlock(IBlockState state) {
         if (state == null) return true;
-        var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
+        var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
         return !modern.isCollisionShapeFullBlock(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO)
                 && !modern.isSignalSource() && modern.getFluidState().isEmpty() && !modern.is(net.minecraft.tags.BlockTags.PREVENT_MOB_SPAWNING_INSIDE);
     }

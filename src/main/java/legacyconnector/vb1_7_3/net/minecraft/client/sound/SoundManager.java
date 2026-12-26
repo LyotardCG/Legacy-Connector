@@ -1,7 +1,7 @@
 package legacyconnector.vb1_7_3.net.minecraft.client.sound;
 
 import java.io.File;
-import org.kylepitcock.legacyconnector.vb1_7_3.AudioB173;
+import org.kylebeep.legacyconnector.vb1_7_3.AudioB173;
 
 /** AudioMod's four pools, routed to the host sound engine without a second OpenAL system. */
 public class SoundManager {

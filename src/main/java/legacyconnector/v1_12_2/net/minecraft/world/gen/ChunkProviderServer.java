@@ -28,7 +28,7 @@ public class ChunkProviderServer implements IChunkProvider {
         if (p.mcc$generator != null) return p.mcc$generator;
         if (!(p.access() instanceof net.minecraft.server.level.ServerLevel level)) return null;
         try {
-            if (level.getChunkSource().getGenerator() instanceof org.kylepitcock.legacyconnector.v1_12_2.dimension.LegacyChunkGenerator1122 g) return g.legacyGenerator();
+            if (level.getChunkSource().getGenerator() instanceof org.kylebeep.legacyconnector.v1_12_2.dimension.LegacyChunkGenerator1122 g) return g.legacyGenerator();
             return World.mcc$get$provider(p.mcc$world).createChunkGenerator();
         } catch (RuntimeException | LinkageError e) {
             return null;
@@ -96,7 +96,7 @@ public class ChunkProviderServer implements IChunkProvider {
             return chunk == null ? null : Chunk.mcc$of(mcc$world, chunk);
         }
         // a generation region throws for a chunk outside of it even when told not to require it; mods (structure planners) probe far around
-        if (access instanceof net.minecraft.server.level.WorldGenRegion region && !org.kylepitcock.legacyconnector.core.worldgen.RegionChunks.readable(region, x, z)) return null;
+        if (access instanceof net.minecraft.server.level.WorldGenRegion region && !org.kylebeep.legacyconnector.core.worldgen.RegionChunks.readable(region, x, z)) return null;
         var chunk = access.getChunk(x, z, net.minecraft.world.level.chunk.ChunkStatus.EMPTY, false);
         return chunk == null ? null : Chunk.mcc$of(mcc$world, chunk);
     }
@@ -187,7 +187,7 @@ public class ChunkProviderServer implements IChunkProvider {
                 var chunk = holder.getTickingChunk();
                 if (chunk != null) out.add(Chunk.mcc$of(mcc$world, chunk));
             }
-            org.kylepitcock.legacyconnector.core.ExtraChunks.forEach(sl, chunk -> out.add(Chunk.mcc$of(mcc$world, chunk))); // ship plots
+            org.kylebeep.legacyconnector.core.ExtraChunks.forEach(sl, chunk -> out.add(Chunk.mcc$of(mcc$world, chunk))); // ship plots
         }
         return out;
     }

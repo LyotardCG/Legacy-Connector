@@ -82,7 +82,7 @@ public final class ForgeRegistryWrapper<V> extends ForgeRegistry<V> {
         if (game != registry) {
             // the stand-in of a 1.19.2 world generation registry (its RegisterEvent): Forge's ForgeRegistries.BIOMES handle, which registers into the
             // stand-in while no world exists
-            if (game == null && org.kylepitcock.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.isStandIn(registry)) {
+            if (game == null && org.kylebeep.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.isStandIn(registry)) {
                 seed();
                 ForgeRegistryWrapper<?> constant = HANDLES.get(key);
                 if (constant != null && constant.fixed == null) return (ForgeRegistryWrapper<V>) constant;
@@ -237,7 +237,7 @@ public final class ForgeRegistryWrapper<V> extends ForgeRegistry<V> {
         @Override
         public TagKey<V> createTagKey(ResourceLocation location) {
             // forge:x names the c:x tag the loader moved the data to
-            return TagKey.create(key, org.kylepitcock.legacyconnector.v1_20_1.migrate.ConventionTags1201.map(location));
+            return TagKey.create(key, org.kylebeep.legacyconnector.v1_20_1.migrate.ConventionTags1201.map(location));
         }
 
         @Override

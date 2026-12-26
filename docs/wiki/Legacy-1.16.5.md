@@ -41,7 +41,7 @@ system property `-Dlegacyconnector.mc1165=true/false` wins. `false` leaves such 
   step the jar looks like a 1.17-style jar of 1.16.5's API. An obfuscated name may end in `_` (`as_`), so its id ends in two (`func_231175_as__`,
   `shouldCloseOnEsc`); the table reads such ids too (until 2026-12-15 it skipped them, and about 250 calls of the ATM 6 jars kept their ids).
 - **Stage A1.** `ForwardStage.A1_1165`, tables in `loader/src/main/resources/legacyconnector/forward/1.16.5/`, helpers in
-  `org.kylepitcock.legacyconnector.v1_16_5.migrate`. `ForwardStage.chainFrom("1.16.5")` is A1, A2, B, C, D; the tables compose as for the other
+  `org.kylebeep.legacyconnector.v1_16_5.migrate`. `ForwardStage.chainFrom("1.16.5")` is A1, A2, B, C, D; the tables compose as for the other
   stages (calls, fields and lambdas of the earliest stage win; class and member renames chain).
 - **Passes** (`Forge1201Transformer`, A1 chains only):
   - `BlockEntity1165Pass`: a block entity constructor call that 1.21.1 no longer has (`super(TYPE)`) gets the position and state the factory recorded

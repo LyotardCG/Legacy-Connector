@@ -1,7 +1,7 @@
 package legacyconnector.vb1_7_3.net.minecraft.client.resource.language;
 
 import java.util.Properties;
-import org.kylepitcock.legacyconnector.vb1_7_3.ContentB173;
+import org.kylebeep.legacyconnector.vb1_7_3.ContentB173;
 
 /** Beta StringTranslate singleton, retaining mod overrides and using native language values for vanilla keys. */
 public final class TranslationStorage {

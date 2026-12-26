@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import legacyconnector.vb1_7_3.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.vb1_7_3.RecipesB173;
+import org.kylebeep.legacyconnector.vb1_7_3.RecipesB173;
 
 /**
  * Beta 1.7.3 {@code FurnaceRecipes}: mods' furnaces and machines ({@code getSmeltingResult(itemId)}) see the recipes mods added (kept here

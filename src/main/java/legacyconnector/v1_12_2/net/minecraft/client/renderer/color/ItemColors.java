@@ -5,7 +5,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import legacyconnector.v1_12_2.net.minecraft.block.Block;
 import legacyconnector.v1_12_2.net.minecraft.item.Item;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.v1_12_2.client.Colors1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.Colors1122;
 
 /** Item tints: a handler registered for a mod item tints each of its modern subtype items (see {@link Colors1122}). */
 public class ItemColors {

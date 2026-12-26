@@ -11,7 +11,7 @@ public abstract class ForgeRegistryEntry<V> {
     private ResourceLocation registryName;
 
     public final V setRegistryName(String name) {
-        return setRegistryName(org.kylepitcock.legacyconnector.v1_18_2.migrate.RegistryNames1182.withPrefixPublic(name));
+        return setRegistryName(org.kylebeep.legacyconnector.v1_18_2.migrate.RegistryNames1182.withPrefixPublic(name));
     }
 
     public final V setRegistryName(ResourceLocation name) {
@@ -33,6 +33,6 @@ public abstract class ForgeRegistryEntry<V> {
     @SuppressWarnings("unchecked")
     public final Class<V> getRegistryType() {
         // the V this class declares (Forge's TypeToken), else the vanilla registry class it belongs to
-        return (Class<V>) org.kylepitcock.legacyconnector.v1_18_2.migrate.RegistryNames1182.registryTypeOfPublic(getClass());
+        return (Class<V>) org.kylebeep.legacyconnector.v1_18_2.migrate.RegistryNames1182.registryTypeOfPublic(getClass());
     }
 }

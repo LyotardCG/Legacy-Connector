@@ -2,7 +2,7 @@ package legacyconnector.v1_6_4.facade.net.minecraft.network;
 
 import java.lang.reflect.Field;
 import legacyconnector.v1_6_4.net.minecraft.network.INetworkManager;
-import org.kylepitcock.legacyconnector.v1_6_4.bridge.Manager164;
+import org.kylebeep.legacyconnector.v1_6_4.bridge.Manager164;
 
 /**
  * Facade of the 1.7.10 shim's {@code NetHandlerPlayServer} for 1.6.4 mods ({@code NetServerHandler}): {@code netManager} typed as the 1.6.4

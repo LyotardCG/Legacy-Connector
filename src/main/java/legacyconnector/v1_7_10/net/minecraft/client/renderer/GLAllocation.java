@@ -11,15 +11,15 @@ public class GLAllocation {
     private static final AtomicInteger NEXT_LIST = new AtomicInteger(1);
 
     public static synchronized int generateDisplayLists(int range) {
-        return org.kylepitcock.legacyconnector.v1_7_10.client.DisplayLists.generate(range);
+        return org.kylebeep.legacyconnector.v1_7_10.client.DisplayLists.generate(range);
     }
 
     public static synchronized void deleteDisplayLists(int list) {
-        org.kylepitcock.legacyconnector.v1_7_10.client.DisplayLists.delete(list, 1);
+        org.kylebeep.legacyconnector.v1_7_10.client.DisplayLists.delete(list, 1);
     }
 
     public static synchronized void deleteDisplayLists(int list, int range) {
-        org.kylepitcock.legacyconnector.v1_7_10.client.DisplayLists.delete(list, range);
+        org.kylebeep.legacyconnector.v1_7_10.client.DisplayLists.delete(list, range);
     }
 
     public static synchronized ByteBuffer createDirectByteBuffer(int size) {

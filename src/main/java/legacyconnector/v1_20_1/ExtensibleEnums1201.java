@@ -1,6 +1,6 @@
 package legacyconnector.v1_20_1;
 
-import org.kylepitcock.legacyconnector.core.LegacyEnums;
+import org.kylebeep.legacyconnector.core.LegacyEnums;
 
 /**
  * The body the loader ({@code ExtensibleEnumCreate1201}) gives the {@code create(name, args...)} method of a mod's own Forge

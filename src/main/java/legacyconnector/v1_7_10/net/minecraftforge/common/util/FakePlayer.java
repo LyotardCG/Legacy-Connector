@@ -8,7 +8,7 @@ import net.minecraft.server.level.ServerLevel;
 /** Forge's fake player: a server player no connection belongs to (machines use it to act for a player). */
 public class FakePlayer extends EntityPlayerMP {
     public FakePlayer(WorldServer world, GameProfile profile) {
-        super(org.kylepitcock.legacyconnector.core.LegacyFakePlayers.get((ServerLevel) world.mcc$fullLevel(), profile));
+        super(org.kylebeep.legacyconnector.core.LegacyFakePlayers.get((ServerLevel) world.mcc$fullLevel(), profile));
     }
 
     /** The view of an existing modern fake player. */

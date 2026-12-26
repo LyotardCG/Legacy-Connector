@@ -9,7 +9,7 @@ public abstract class BlockLog extends BlockRotatedPillar {
     protected IIcon[] field_150167_a;
     protected IIcon[] field_150166_b;
 
-    public BlockLog(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockLog(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

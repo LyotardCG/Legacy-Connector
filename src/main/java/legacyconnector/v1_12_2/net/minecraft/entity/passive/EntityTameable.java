@@ -153,9 +153,9 @@ public abstract class EntityTameable extends EntityAnimal implements IEntityOwna
         UUID id = getOwnerId();
         if (id == null || mcc$entity == null) return null;
         var p = mcc$entity.level().getPlayerByUUID(id);
-        if (p != null) return (EntityLivingBase) org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(p);
+        if (p != null) return (EntityLivingBase) org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(p);
         if (mcc$entity.level() instanceof net.minecraft.server.level.ServerLevel sl && sl.getEntity(id) instanceof net.minecraft.world.entity.LivingEntity l) {
-            return (EntityLivingBase) org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(l);
+            return (EntityLivingBase) org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(l);
         }
         return null;
     }

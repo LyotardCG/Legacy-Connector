@@ -19,7 +19,7 @@ public class RenderLiving extends RendererLivingEntity {
     @Override
     protected legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation getEntityTexture(Entity entity) {
         String path = entity instanceof EntityLivingBase living ? living.getTexture() : null;
-        return org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.location(path);
+        return org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.location(path);
     }
 
     public void doRender(EntityLiving entity, double x, double y, double z, float yaw, float partialTicks) {

@@ -3,7 +3,7 @@ package legacyconnector.v1_12_2.net.minecraft.entity.ai;
 import legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase;
 import legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityAnimal;
 import legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityTameable;
-import org.kylepitcock.legacyconnector.v1_12_2.entity.EntityQueries1122;
+import org.kylebeep.legacyconnector.v1_12_2.entity.EntityQueries1122;
 
 /** Finds a partner in love and breeds with it, spawning the child with createChild. */
 public class EntityAIMate extends EntityAIBase {
@@ -77,7 +77,7 @@ public class EntityAIMate extends EntityAIBase {
         targetMate.resetInLove();
         child.setGrowingAge(-24000);
         child.setLocationAndAngles(animal.mcc$x(), animal.mcc$y(), animal.mcc$z(), 0.0F, 0.0F);
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.spawn(world, child);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.spawn(world, child);
         if (animal.mcc$entity != null && animal.mcc$entity.level() instanceof net.minecraft.server.level.ServerLevel sl) {
             sl.broadcastEntityEvent(animal.mcc$entity, (byte) 18);
             if (sl.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOMOBLOOT)) {

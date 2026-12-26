@@ -18,7 +18,7 @@ public class MapGenRavine extends MapGenBase {
 
     private static IBlockState state(String name, String fallback) {
         try {
-            var reg = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS;
+            var reg = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS;
             var b = reg.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", name));
             if (b == null) b = reg.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", fallback));
             return b == null ? null : b.getDefaultState();
@@ -28,7 +28,7 @@ public class MapGenRavine extends MapGenBase {
     }
 
     private static net.minecraft.world.level.block.state.BlockState modern(IBlockState s) {
-        return s == null ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(s);
+        return s == null ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(s);
     }
 
     private static int floor(double d) {

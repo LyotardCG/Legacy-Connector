@@ -23,7 +23,7 @@ public class ItemEnchantedBook extends Item {
         int id = Enchantment.getEnchantmentID(data.enchantment);
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound e = list.getCompoundTagAt(i);
-            if (org.kylepitcock.legacyconnector.v1_12_2.bridge.Enchantments1122.ofEntry(e.mcc$modern()) == data.enchantment) {
+            if (org.kylebeep.legacyconnector.v1_12_2.bridge.Enchantments1122.ofEntry(e.mcc$modern()) == data.enchantment) {
                 if (e.getShort("lvl") < data.enchantmentLevel) e.setShort("lvl", (short) data.enchantmentLevel);
                 book.setTagInfo("StoredEnchantments", list);
                 return;

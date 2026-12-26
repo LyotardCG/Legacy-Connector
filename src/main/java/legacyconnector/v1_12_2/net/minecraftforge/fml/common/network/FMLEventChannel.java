@@ -3,7 +3,7 @@ package legacyconnector.v1_12_2.net.minecraftforge.fml.common.network;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.EventBus;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.internal.FMLProxyPacket;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.FmlChannelBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.FmlChannelBridge1122;
 
 /**
  * A raw packet channel: packets in and out as {@link FMLProxyPacket}s; received ones are posted on this channel's bus as

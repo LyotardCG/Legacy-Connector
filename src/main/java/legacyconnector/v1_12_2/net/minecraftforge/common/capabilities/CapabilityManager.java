@@ -50,7 +50,7 @@ public enum CapabilityManager {
                 f.setAccessible(true);
                 if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
                     // Forge wrote the capability into the mods' public static final fields; so do we
-                    org.kylepitcock.legacyconnector.core.StaticFields.set(f, cap);
+                    org.kylebeep.legacyconnector.core.StaticFields.set(f, cap);
                 } else {
                     f.set(singleton(f.getDeclaringClass()), cap);
                 }

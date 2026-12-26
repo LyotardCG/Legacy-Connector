@@ -7,8 +7,8 @@ import legacyconnector.v1_12_2.net.minecraft.client.multiplayer.WorldClient;
 import legacyconnector.v1_12_2.net.minecraft.client.resources.IReloadableResourceManager;
 import legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManager;
 import legacyconnector.v1_12_2.net.minecraft.client.settings.GameSettings;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122;
 
 /**
  * The client singleton as 1.12 mods see it: a view over the modern client. Fields that change (player, world, open screen, window size)
@@ -112,7 +112,7 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
 
     public boolean isCallingFromMinecraftThread() {
         // legacy mod loading (preInit..postInit) runs on a mod loading worker; 1.12 ran it on the Minecraft thread, and mods (Xaero's) check that
-        return !net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() || mc().isSameThread() || org.kylepitcock.legacyconnector.core.LegacyLifecycle.isRegistrationOpen();
+        return !net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient() || mc().isSameThread() || org.kylebeep.legacyconnector.core.LegacyLifecycle.isRegistrationOpen();
     }
 
     public com.google.common.util.concurrent.ListenableFuture<Object> addScheduledTask(Runnable task) {
@@ -161,7 +161,7 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     }
 
     public void displayGuiScreen(GuiScreen screen) {
-        org.kylepitcock.legacyconnector.v1_12_2.client.ClientGui1122.display(screen);
+        org.kylebeep.legacyconnector.v1_12_2.client.ClientGui1122.display(screen);
     }
 
     public void setIngameFocus() {
@@ -263,12 +263,12 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     }
 
     public static GuiScreen mcc$get$currentScreen(Minecraft m) {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.ClientGui1122.currentLegacyScreen();
+        return org.kylebeep.legacyconnector.v1_12_2.client.ClientGui1122.currentLegacyScreen();
     }
 
     /** Mods assign the field to show a screen without the open/close callbacks; showing it properly is the closest. */
     public static void mcc$set$currentScreen(Minecraft m, GuiScreen screen) {
-        org.kylepitcock.legacyconnector.v1_12_2.client.ClientGui1122.display(screen);
+        org.kylebeep.legacyconnector.v1_12_2.client.ClientGui1122.display(screen);
     }
 
     public static int mcc$get$displayWidth(Minecraft m) {
@@ -288,7 +288,7 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
 
     public static boolean mcc$get$inGameHasFocus(Minecraft m) {
         // a hidden test client never grabs the mouse (TestWindow): with no screen open it stands for the focused game a player has
-        return mc().screen == null && (mc().mouseHandler.isMouseGrabbed() || org.kylepitcock.legacyconnector.v1_7_10.client.TestWindow.hidden());
+        return mc().screen == null && (mc().mouseHandler.isMouseGrabbed() || org.kylebeep.legacyconnector.v1_7_10.client.TestWindow.hidden());
     }
 
     /** The modern game's focus is its mouse grab (no screen open): a write grabs or releases it. */
@@ -434,11 +434,11 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     public legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult objectMouseOver;
 
     public static legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult mcc$get$objectMouseOver(Minecraft m) {
-        return client() ? org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.objectMouseOver() : null;
+        return client() ? org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.objectMouseOver() : null;
     }
 
     public static void mcc$set$objectMouseOver(Minecraft m, legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult value) {
-        if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.setObjectMouseOver(value);
+        if (client()) org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.setObjectMouseOver(value);
     }
 
     private final legacyconnector.v1_12_2.net.minecraft.client.util.SearchTreeManager searchTreeManager = new legacyconnector.v1_12_2.net.minecraft.client.util.SearchTreeManager();
@@ -453,7 +453,7 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
 
     /** The connection to the server (null when not in a world). */
     public legacyconnector.v1_12_2.net.minecraft.client.network.NetHandlerPlayClient getConnection() {
-        return client() && org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.connected()
+        return client() && org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.connected()
                 ? legacyconnector.v1_12_2.net.minecraft.client.network.NetHandlerPlayClient.mcc$INSTANCE : null;
     }
 
@@ -468,7 +468,7 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
             integratedServer = view;
         }
         if (integratedServer == null) {
-            integratedServer = org.kylepitcock.legacyconnector.v1_12_2.client.ClientObjects1122.make(
+            integratedServer = org.kylebeep.legacyconnector.v1_12_2.client.ClientObjects1122.make(
                     legacyconnector.v1_12_2.net.minecraft.server.integrated.IntegratedServer.class);
         }
         return integratedServer;
@@ -479,7 +479,7 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     /** The signed-in account. */
     public synchronized legacyconnector.v1_12_2.net.minecraft.util.Session getSession() {
         if (session == null) {
-            session = client() ? org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.session()
+            session = client() ? org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.session()
                     : new legacyconnector.v1_12_2.net.minecraft.util.Session("Player", "", "", "legacy");
         }
         return session;
@@ -487,7 +487,7 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
 
     /** The multiplayer server played on (null in single player). */
     public legacyconnector.v1_12_2.net.minecraft.client.multiplayer.ServerData getCurrentServerData() {
-        return client() ? org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.currentServerData() : null;
+        return client() ? org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.currentServerData() : null;
     }
 
     /** The client's section profiler (records nothing until enabled). */
@@ -644,24 +644,24 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
         if (resourceManager instanceof legacyconnector.v1_12_2.net.minecraft.client.resources.SimpleReloadableResourceManager m) {
             synchronized (defaultResourcePacks) {
                 java.util.List<legacyconnector.v1_12_2.net.minecraft.client.resources.IResourcePack> packs = defaultResourcePacks;
-                if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_PACKS.listed()) { // coremod hook site (no-op unless listed): hooks add packs to 1.12's working list
+                if (org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_PACKS.listed()) { // coremod hook site (no-op unless listed): hooks add packs to 1.12's working list
                     packs = new java.util.ArrayList<>(defaultResourcePacks);
-                    org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_PACKS, packs);
+                    org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_PACKS, packs);
                 }
                 for (var pack : packs) if (pack != null && !m.mcc$has(pack)) m.reloadResourcePack(pack);
             }
         }
-        if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.refreshResources();
+        if (client()) org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.refreshResources();
     }
 
     /** Re-applies the window size to the game (the window itself belongs to the game). */
     public void resize(int width, int height) {
-        if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.resize();
+        if (client()) org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.resize();
     }
 
     /** Crashes the game with the report (on the next frame, as 1.12 did). */
     public void crashed(legacyconnector.v1_12_2.net.minecraft.crash.CrashReport report) {
-        if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.crash(report);
+        if (client()) org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.crash(report);
     }
 
     public void displayCrashReport(legacyconnector.v1_12_2.net.minecraft.crash.CrashReport report) {
@@ -686,13 +686,13 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     }
 
     public legacyconnector.v1_12_2.net.minecraft.client.audio.MusicTicker.MusicType getAmbientMusicType() {
-        return client() ? org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.ambientMusicType()
+        return client() ? org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.ambientMusicType()
                 : legacyconnector.v1_12_2.net.minecraft.client.audio.MusicTicker.MusicType.MENU;
     }
 
     /** Opens a saved world by folder name (main menu mods' "continue" buttons); a missing world opens the world creation screen. */
     public void launchIntegratedServer(String folderName, String worldName, legacyconnector.v1_12_2.net.minecraft.world.WorldSettings settings) {
-        if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.launchIntegratedServer(folderName, worldName, settings);
+        if (client()) org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.launchIntegratedServer(folderName, worldName, settings);
     }
 
     /** The game timer (partial tick and ticks per frame, from the game's delta tracker). */
@@ -704,7 +704,7 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
 
     /** Runs one client tick now (video renderers step the game frame by frame). */
     public void runTick() {
-        if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.runTick();
+        if (client()) org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.runTick();
     }
 
     private legacyconnector.v1_12_2.net.minecraft.world.storage.ISaveFormat saveLoader;
@@ -734,7 +734,7 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
      * key (Ctrl+B). While the game handles the key itself its own global keys have already run and only the hooks run here.
      */
     public void dispatchKeypresses() {
-        if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesR8C1122.dispatchKeypresses(); // coremod hook site (no-op unless listed)
+        if (client()) org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesR8C1122.dispatchKeypresses(); // coremod hook site (no-op unless listed)
     }
 
     public legacyconnector.v1_12_2.net.minecraft.util.datafix.DataFixer getDataFixer() {
@@ -743,7 +743,7 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
 
     /** The ticks the last frame advanced. */
     public float getTickLength() {
-        return client() ? org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.tickLength() : 1.0F;
+        return client() ? org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.tickLength() : 1.0F;
     }
 
     /** Whether the game runs on a 64-bit Java. */
@@ -761,16 +761,16 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     }
 
     public String getVersionType() {
-        return client() ? org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.versionType() : "release";
+        return client() ? org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.versionType() : "release";
     }
 
     public boolean isDemo() {
-        return client() && org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.isDemo();
+        return client() && org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.isDemo();
     }
 
     /** {@code loadWorld(null)} leaves the world (back to the title screen); a client world cannot be swapped in. */
     public void loadWorld(WorldClient world) {
-        if (world == null && client()) org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.leaveWorld();
+        if (world == null && client()) org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.leaveWorld();
     }
 
     public void loadWorld(WorldClient world, String loadingMessage) {
@@ -792,7 +792,7 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     public float renderPartialTicksPaused;
 
     public static float mcc$get$renderPartialTicksPaused(Minecraft m) {
-        return client() ? org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.pausedPartialTicks() : 0.0F;
+        return client() ? org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.pausedPartialTicks() : 0.0F;
     }
 
     /** Phantom: whether the window is full screen. */
@@ -800,7 +800,7 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     public boolean fullscreen;
 
     public static boolean mcc$get$fullscreen(Minecraft m) {
-        return client() && org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.fullscreen();
+        return client() && org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.fullscreen();
     }
 
     public boolean isFullScreen() {
@@ -808,11 +808,11 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     }
 
     public void toggleFullscreen() {
-        if (client()) org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.toggleFullscreen();
+        if (client()) org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.toggleFullscreen();
     }
 
     public static int getGLMaximumTextureSize() {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.maxTextureSize();
+        return org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.maxTextureSize();
     }
 
     /** Phantom: chunks drawn in many passes (always). */
@@ -919,12 +919,12 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
 
     public static int mcc$get$leftClickCounter(Minecraft m) {
         if (!client()) return 0;
-        return org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.getInt(net.minecraft.client.Minecraft.class, mc(), "missTime");
+        return org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.getInt(net.minecraft.client.Minecraft.class, mc(), "missTime");
     }
 
     public static void mcc$set$leftClickCounter(Minecraft m, int value) {
         if (!client()) return;
-        org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.set(net.minecraft.client.Minecraft.class, mc(), "missTime", value);
+        org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.set(net.minecraft.client.Minecraft.class, mc(), "missTime", value);
     }
 
     /** The debug overlay renderer (hitboxes, chunk borders): none of its overlays is shown. */

@@ -36,9 +36,9 @@ public class InventoryHelper {
         float f1 = RANDOM.nextFloat() * 0.8F + 0.1F;
         float f2 = RANDOM.nextFloat() * 0.8F + 0.1F;
         while (!stack.isEmpty()) {
-            var part = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack.splitStack(RANDOM.nextInt(21) + 10));
+            var part = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack.splitStack(RANDOM.nextInt(21) + 10));
             if (part.isEmpty()) continue;
-            var entity = org.kylepitcock.legacyconnector.core.worldgen.GenerationSafe.itemEntity(level, x + f, y + f1, z + f2, part);
+            var entity = org.kylebeep.legacyconnector.core.worldgen.GenerationSafe.itemEntity(level, x + f, y + f1, z + f2, part);
             entity.setDeltaMovement(RANDOM.nextGaussian() * 0.05D, RANDOM.nextGaussian() * 0.05D + 0.2D, RANDOM.nextGaussian() * 0.05D);
             level.addFreshEntity(entity);
         }

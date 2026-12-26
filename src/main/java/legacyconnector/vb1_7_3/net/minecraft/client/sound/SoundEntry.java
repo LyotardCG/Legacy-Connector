@@ -2,7 +2,7 @@ package legacyconnector.vb1_7_3.net.minecraft.client.sound;
 
 import java.io.File;
 import java.util.*;
-import org.kylepitcock.legacyconnector.vb1_7_3.AudioB173;
+import org.kylebeep.legacyconnector.vb1_7_3.AudioB173;
 
 /** Beta SoundPool: numbered effect variants share a name; streaming names keep digits. */
 public class SoundEntry {

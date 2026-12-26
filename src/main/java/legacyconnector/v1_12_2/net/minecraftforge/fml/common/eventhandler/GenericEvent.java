@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler;
 
-import org.kylepitcock.legacyconnector.core.event.GenericEventType;
+import org.kylebeep.legacyconnector.core.event.GenericEventType;
 
 /** An event with a type parameter that handlers filter on. */
 public class GenericEvent<T> extends Event implements GenericEventType {

@@ -57,7 +57,7 @@ public class LaunchClassLoader extends URLClassLoader {
         } catch (ClassNotFoundException e) {
             String relocated = relocate(name);
             if (relocated != null) return Class.forName(relocated, false, game);
-            org.kylepitcock.legacyconnector.core.degraded.Ledgers.missClass(name);
+            org.kylebeep.legacyconnector.core.degraded.Ledgers.missClass(name);
             throw e;
         }
     }

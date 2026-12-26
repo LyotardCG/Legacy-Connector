@@ -64,7 +64,7 @@ public class Configuration {
                         }
                     }
                     for (int j = Block.BETA_LIMIT - 1; j > 0; j--) { // Beta's range: an id beyond is set by hand only
-                        if (Block.BLOCKS[j] != null || used.contains(j) || org.kylepitcock.legacyconnector.vb1_7_3.ContentB173.reservedByOther(j)) continue;
+                        if (Block.BLOCKS[j] != null || used.contains(j) || org.kylebeep.legacyconnector.vb1_7_3.ContentB173.reservedByOther(j)) continue;
                         p.value = Integer.toString(j);
                         c.save();
                         return true;
@@ -95,13 +95,13 @@ public class Configuration {
         blockProperties.put(key, p);
         // (ids another mod holds in an @MLProp count as taken: that mod may create its block only later, in ModsLoaded)
         if (defaultId >= 0 && defaultId < configBlocks.length && Block.BLOCKS[defaultId] == null && !configBlocks[defaultId]
-                && !org.kylepitcock.legacyconnector.vb1_7_3.ContentB173.reservedByOther(defaultId)) {
+                && !org.kylebeep.legacyconnector.vb1_7_3.ContentB173.reservedByOther(defaultId)) {
             p.value = Integer.toString(defaultId);
             configBlocks[defaultId] = true;
             return p;
         }
         for (int j = Block.BETA_LIMIT - 1; j >= 0; j--) { // Beta's range: an id beyond is set by hand only
-            if (Block.BLOCKS[j] == null && !configBlocks[j] && !org.kylepitcock.legacyconnector.vb1_7_3.ContentB173.reservedByOther(j)) {
+            if (Block.BLOCKS[j] == null && !configBlocks[j] && !org.kylebeep.legacyconnector.vb1_7_3.ContentB173.reservedByOther(j)) {
                 p.value = Integer.toString(j);
                 configBlocks[j] = true;
                 return p;

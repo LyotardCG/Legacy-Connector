@@ -349,7 +349,7 @@ The report declares `selectorTransformationPerformed=false` and `runtimeMappingT
 
 ### Validation still required
 
-The source changes are published but **not yet tested by the user**. First run the focused class `org.kylepitcock.legacyconnector.loader.tools.forge1201.Forge1201TargetOfficialBridgeAuditTest`, then the forced clean `:loader:test` gate. Only after those pass, run `:loader:auditSrgTargetApiBridge1201To1211` and inspect the report's status histograms and ambiguous/external/incomplete rows. Do not interpret a generated report as runtime compatibility proof.
+The source changes are published but **not yet tested by the user**. First run the focused class `org.kylebeep.legacyconnector.loader.tools.forge1201.Forge1201TargetOfficialBridgeAuditTest`, then the forced clean `:loader:test` gate. Only after those pass, run `:loader:auditSrgTargetApiBridge1201To1211` and inspect the report's status histograms and ambiguous/external/incomplete rows. Do not interpret a generated report as runtime compatibility proof.
 
 No selector rewriting, runtime mapping table, or license conclusion is authorized by this checkpoint.
 
@@ -785,7 +785,7 @@ The implementation is **not yet locally compiled or test-validated**. The user m
 Targeted tests from the source repository root:
 
 ```powershell
-.\gradlew.bat :loader:test --tests org.kylepitcock.legacyconnector.loader.mapping.Forge1201SourceOfficialMappingIndexTest --tests org.kylepitcock.legacyconnector.loader.tools.forge1201.Forge1201SourceRuntimeMemberVerifierTest --console=plain
+.\gradlew.bat :loader:test --tests org.kylebeep.legacyconnector.loader.mapping.Forge1201SourceOfficialMappingIndexTest --tests org.kylebeep.legacyconnector.loader.tools.forge1201.Forge1201SourceRuntimeMemberVerifierTest --console=plain
 ```
 
 After the isolated Forge source classpath and manifest have been exported, run the read-only member task one query at a time:

@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.mezz.jei.api.ingredients;
 
-/** JEI 4 (Minecraft 1.12.2) API: a recipe's ingredients. Legacy plugins run on the modern JEI through org.kylepitcock.legacyconnector.compat.jei.Jei1122Bridge. */
+/** JEI 4 (Minecraft 1.12.2) API: a recipe's ingredients. Legacy plugins run on the modern JEI through org.kylebeep.legacyconnector.compat.jei.Jei1122Bridge. */
 public interface IIngredients {
     <T> void setInput(legacyconnector.v1_12_2.mezz.jei.api.recipe.IIngredientType<T> ingredientType, T input);
     <T> void setInputs(legacyconnector.v1_12_2.mezz.jei.api.recipe.IIngredientType<T> ingredientType, java.util.List<T> input);

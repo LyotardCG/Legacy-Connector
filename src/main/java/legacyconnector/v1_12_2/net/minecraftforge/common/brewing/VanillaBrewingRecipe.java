@@ -2,7 +2,7 @@ package legacyconnector.v1_12_2.net.minecraftforge.common.brewing;
 
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import net.minecraft.world.item.alchemy.PotionBrewing;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 
 /** Vanilla's brewing (potion mixes and container changes): the game's own brewing table (static in 1.20.1). */
 public class VanillaBrewingRecipe implements IBrewingRecipe {

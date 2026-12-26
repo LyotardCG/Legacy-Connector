@@ -85,7 +85,7 @@ public abstract class Container {
      * hosting menu for every click and reach it through {@code super.slotClick}.
      */
     public ItemStack slotClick(int slotId, int mouseButton, int mode, EntityPlayer player) {
-        if (mcc$menu instanceof org.kylepitcock.legacyconnector.v1_7_10.gui.LegacyMenu menu) menu.mcc$modernClick(slotId, mouseButton, mode, player);
+        if (mcc$menu instanceof org.kylebeep.legacyconnector.v1_7_10.gui.LegacyMenu menu) menu.mcc$modernClick(slotId, mouseButton, mode, player);
         return null;
     }
 

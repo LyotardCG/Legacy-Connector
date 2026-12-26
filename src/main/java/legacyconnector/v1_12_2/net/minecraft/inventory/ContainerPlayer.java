@@ -119,7 +119,7 @@ public class ContainerPlayer extends Container {
             else slot.onSlotChanged();
             if (itemstack1.getCount() == itemstack.getCount()) return ItemStack.EMPTY;
             ItemStack itemstack2 = slot.onTake(playerIn, itemstack1);
-            if (index == 0) org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.dropFromPlayer(playerIn, itemstack2);
+            if (index == 0) org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.dropFromPlayer(playerIn, itemstack2);
         }
         return itemstack;
     }

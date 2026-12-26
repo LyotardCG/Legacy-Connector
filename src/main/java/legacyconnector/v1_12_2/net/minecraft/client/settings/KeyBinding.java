@@ -69,18 +69,18 @@ public class KeyBinding implements Comparable<KeyBinding> {
     }
 
     private static int legacyCode(com.mojang.blaze3d.platform.InputConstants.Key key) {
-        if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE) return org.kylepitcock.legacyconnector.core.input.MouseButtons.valid(key.getValue()) ? key.getValue() - 100 : 0;
-        if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM) return org.kylepitcock.legacyconnector.v1_7_10.client.KeyCodes.fromGlfw(key.getValue());
+        if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE) return org.kylebeep.legacyconnector.core.input.MouseButtons.valid(key.getValue()) ? key.getValue() - 100 : 0;
+        if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM) return org.kylebeep.legacyconnector.v1_7_10.client.KeyCodes.fromGlfw(key.getValue());
         return 0;
     }
 
     private static com.mojang.blaze3d.platform.InputConstants.Key modernKey(int legacy) {
         if (legacy < 0) {
-            int button = org.kylepitcock.legacyconnector.core.input.MouseButtons.fromLegacyBinding(legacy);
+            int button = org.kylebeep.legacyconnector.core.input.MouseButtons.fromLegacyBinding(legacy);
             return button < 0 ? com.mojang.blaze3d.platform.InputConstants.UNKNOWN
                     : com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(button);
         }
-        int glfw = org.kylepitcock.legacyconnector.v1_7_10.client.KeyCodes.toGlfw(legacy);
+        int glfw = org.kylebeep.legacyconnector.v1_7_10.client.KeyCodes.toGlfw(legacy);
         return glfw <= 0 ? com.mojang.blaze3d.platform.InputConstants.UNKNOWN : com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(glfw);
     }
 

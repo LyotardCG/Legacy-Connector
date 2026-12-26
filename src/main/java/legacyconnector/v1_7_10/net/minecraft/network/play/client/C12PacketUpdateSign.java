@@ -55,7 +55,7 @@ public class C12PacketUpdateSign extends Packet {
 
     @Override
     public void mcc$sendToServer() {
-        org.kylepitcock.legacyconnector.v1_7_10.client.ClientNetwork1710.send(new net.minecraft.network.protocol.game.ServerboundSignUpdatePacket(
+        org.kylebeep.legacyconnector.v1_7_10.client.ClientNetwork1710.send(new net.minecraft.network.protocol.game.ServerboundSignUpdatePacket(
                 new net.minecraft.core.BlockPos(x, y, z), true, lines[0], lines[1], lines[2], lines[3]));
     }
 }

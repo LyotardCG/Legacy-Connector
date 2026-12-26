@@ -29,7 +29,7 @@ public class SoundManager {
 
     public static java.util.Map<ISound, String> mcc$get$invPlayingSounds(SoundManager m) {
         if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return new java.util.HashMap<>();
-        return org.kylepitcock.legacyconnector.v1_12_2.client.LegacySounds1122.playing();
+        return org.kylebeep.legacyconnector.v1_12_2.client.LegacySounds1122.playing();
     }
 
     public static void mcc$set$invPlayingSounds(SoundManager m, java.util.Map<ISound, String> value) {

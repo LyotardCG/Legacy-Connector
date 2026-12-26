@@ -53161,7 +53161,7 @@
      "Blood Magic",
      "3.3.3-45",
      "gap_mod",
-     "org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyPotionUtils.getAllEffects"
+     "org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyPotionUtils.getAllEffects"
     ],
     [
      "Blue Flame Burning",

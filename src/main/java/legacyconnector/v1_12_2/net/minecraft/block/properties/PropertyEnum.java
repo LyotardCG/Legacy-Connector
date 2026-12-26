@@ -22,7 +22,7 @@ public class PropertyEnum<T extends Enum<T> & IStringSerializable> extends Prope
     /** The constants of an enum; a synthesized enum has none of its own, so they come from the legacy field list. */
     private static <T extends Enum<T>> T[] constants(Class<T> clazz) {
         T[] values = clazz.getEnumConstants();
-        return values != null && values.length > 0 ? values : org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.enumValues(clazz);
+        return values != null && values.length > 0 ? values : org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.enumValues(clazz);
     }
 
     public static <T extends Enum<T> & IStringSerializable> PropertyEnum<T> create(String name, Class<T> clazz) {

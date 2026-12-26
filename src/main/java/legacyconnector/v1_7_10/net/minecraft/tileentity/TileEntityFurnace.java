@@ -7,7 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.crafting.FurnaceRecipes;
 import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagList;
 import net.minecraft.world.item.crafting.RecipeType;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaOps;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaOps;
 
 /**
  * The 1.7.10 furnace, ported: input slot 0, fuel slot 1, output slot 2; it burns fuel and smelts an item every 200 ticks (mods

@@ -217,7 +217,7 @@ public class ChunkGeneratorEnd implements IChunkGenerator {
                         int pz = this.rand.nextInt(16) + 8;
                         BlockPos top = this.world.getHeight(pos.add(px, 0, pz));
                         if (top.getY() > 0) {
-                            org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(this.world,
+                            org.kylebeep.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(this.world,
                                     net.minecraft.data.worldgen.features.EndFeatures.CHORUS_PLANT, this.rand, top);
                         }
                     }
@@ -242,12 +242,12 @@ public class ChunkGeneratorEnd implements IChunkGenerator {
 
     @Override
     public BlockPos getNearestStructurePos(World worldIn, String structureName, BlockPos position, boolean findUnexplored) {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Structures1122.nearest(worldIn, structureName, position, findUnexplored);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Structures1122.nearest(worldIn, structureName, position, findUnexplored);
     }
 
     @Override
     public boolean isInsideStructure(World worldIn, String structureName, BlockPos pos) {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Structures1122.inside(worldIn, structureName, pos);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Structures1122.inside(worldIn, structureName, pos);
     }
 
     @Override

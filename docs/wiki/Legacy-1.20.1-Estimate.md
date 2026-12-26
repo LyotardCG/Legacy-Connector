@@ -65,7 +65,7 @@ Known approximate or open:
 | Other transforms | `OptionalStripper`, `SideOnlyStripper`, `JavaCompatRedirects`, `AbsentDependencyStubber`, coremod runner, `CrossVersionPackages` | rest of `transform/` | Reproduce legacy loader behaviour, Java 8 to 21 fixes |
 | Resources | `resource/LegacyResourceConverter` | 395 lines | Lang, textures, models to 1.21 formats |
 | Shim | `src/main/java/legacyconnector/v1_7_10` (1,273 files), `v1_12_2` (1,953 files) | about 3,200 files | A re-implementation of the whole legacy API (Block, Item, World, IBlockState, ...) as views over modern objects |
-| Bridges and platform | `org/kylepitcock/legacyconnector/v1_7_10/bridge` (181 files), `v1_12_2` (142 files), `core/LegacyPlatform`, `Platform1122` | about 320 files | Run the legacy lifecycle, turn legacy registrations into modern registries, data packs, capabilities, menus, world gen |
+| Bridges and platform | `org/kylebeep/legacyconnector/v1_7_10/bridge` (181 files), `v1_12_2` (142 files), `core/LegacyPlatform`, `Platform1122` | about 320 files | Run the legacy lifecycle, turn legacy registrations into modern registries, data packs, capabilities, menus, world gen |
 
 The central design fact: **the legacy world is a different class model** (numeric ids and metadata, `World`/`IBlockState`, `IIcon`,
 `cpw.mods.fml`), so the shim must re-implement it, and legacy packages are relocated so two `net.minecraft.client` never share a module. That
@@ -268,7 +268,7 @@ Full tables, method and the per-jar classification are in **[Legacy-1.20.1-Corpu
 ## 10. Status 2026-11-08: Minecraft migration
 
 The Minecraft 1.20.1 to 1.21.1 part of the layer (`loader/.../transform/Mc1201Migration`, tables `forward/1.20.1/mc-*.tsv`, helpers
-`org/kylepitcock/legacyconnector/v1_20_1/migrate/**`). Runs after the SRG/Forge renames in `Forge1201Transformer`; classes it changes get their frames
+`org/kylebeep/legacyconnector/v1_20_1/migrate/**`). Runs after the SRG/Forge renames in `Forge1201Transformer`; classes it changes get their frames
 recomputed (`Mc1201Hierarchy.frameWriter`, mod classes plus the 1.21.1 class tree `mc-hierarchy.tsv.gz` from `tools/dev/gen_mc_hierarchy.py`).
 
 | Mechanism | Table | What it does |
@@ -292,7 +292,7 @@ recipe serializers (codecs), datagen, super-constructor calls of changed constru
 **Milestone 1 reached:** a Forge 1.20.1 content mod loads and registers its content on a NeoForge 1.21.1 server through the layer. Another Furniture 3.0.4 registers
 174 blocks, 159 items, 1 entity type and 4 block entity types (`run-subtest/mods/1.20.1/`, `experimental.forge1201`; the server self test logs
 `1.20.1 content registered: ...`), and Calcmod and ClearDespawn construct and finish loading beside it (server reaches "Done"). Facades live in `src/main/java/legacyconnector/v1_20_1`
-(Forge classes that no longer exist; the translator prefers them to the rename tables), the runtime half in `org.kylepitcock.legacyconnector.v1_20_1.Forge1201Runtime`.
+(Forge classes that no longer exist; the translator prefers them to the rename tables), the runtime half in `org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime`.
 
 | Area | What exists |
 |---|---|
@@ -359,7 +359,7 @@ names, so only the differences need code.
 | Skip of the 1.20.1 jar when the modern build is installed (a `Bridge` with `configKey native1201`, so the report line reads "replaced by <id>") | `LibraryBridges.replacing` calls `NativeLibraries1201.replacing` |
 | Message when a mod's mandatory dependency (mods.toml) is a table library the pack lacks: "X needs Architectury ..., install the NeoForge 1.21.1 build (url)" | `NativeLibraries1201.missing`, logged by `LegacyModLocator` |
 | Rewrites, same formats as the Minecraft ones (`Mc1201Tables` reads `lib-X.tsv` after `mc-X.tsv`) | `lib-classes.tsv`, `lib-calls.tsv`, `lib-fields.tsv`, `lib-bridges.tsv` |
-| Helpers | `org/kylepitcock/legacyconnector/v1_20_1/migrate/{CuriosCompat,PatchouliCompat,ArchitecturyCompat,ArchitecturyEventBuses}` |
+| Helpers | `org/kylebeep/legacyconnector/v1_20_1/migrate/{CuriosCompat,PatchouliCompat,ArchitecturyCompat,ArchitecturyEventBuses}` |
 | Tools | `./gradlew libApiDiff -Pold=<1.20.1 jar> -Pnew=<1.21.1 jar> -Ppkgs=<internal package prefixes> [-Preport=f] [-Prenames=lib-classes.tsv]` lists the public API of the old build that the new one lacks (`LibApiDiff`); `gap1201` takes `-PtargetJars=@list-file` and now translates with the real shim index, so descriptors match the game's |
 
 What each bridged library needed (measured with `libApiDiff` and `gap1201 -Pgap.translate=true` over 10 abandoned content mods that need these libraries, with the 1.21.1 jars on the target list):
@@ -530,7 +530,7 @@ needs X / missing dependency). The census and link-probe numbers are in `docs/ag
 
 ## 14. Status 2026-11-08: milestone 2, Minecraft side (mixins and signature changes)
 
-**Mixin triage** (`loader/.../transform/Mixin1201`, called from `Forge1201Transformer`; offline measurement `loader/.../tools/Mixin1201Triage`: `java -cp <asm,asm-tree,gson,tools> org.kylepitcock.legacyconnector.loader.tools.Mixin1201Triage <neoforge-merged.jar> <report> <jar-dir>`,
+**Mixin triage** (`loader/.../transform/Mixin1201`, called from `Forge1201Transformer`; offline measurement `loader/.../tools/Mixin1201Triage`: `java -cp <asm,asm-tree,gson,tools> org.kylebeep.legacyconnector.loader.tools.Mixin1201Triage <neoforge-merged.jar> <report> <jar-dir>`,
 `-Dtriage.tables=<forward/1.20.1>` applies the rename tables first). Corpus of 60 Forge 1.20.1 jars (`test-mods-1201-a`): 50 carry mixin configs (82 configs, 843 mixin classes, 792 target Minecraft/NeoForge classes).
 Before: 17 mixin targets and 24 members/`@At` targets named in annotations do not exist in 1.21.1 (140 annotation strings use SRG names, which the refmap used to translate), 24 configs have a plugin. What the layer does now:
 
@@ -577,7 +577,7 @@ Before: 17 mixin targets and 24 members/`@At` targets named in annotations do no
   `Holder`, the handler gets the layer's material view); two fitting overloads, or any other difference, leave the injection as it was.
 - Not done: mixin config plugins still run unchanged (they read Forge's `LoadingModList`, which the facades answer); mixins that target another mod's class are untouched.
 
-**Signature changes** (tables in `forward/1.20.1`, helpers in `org/kylepitcock/legacyconnector/v1_20_1/migrate`):
+**Signature changes** (tables in `forward/1.20.1`, helpers in `org/kylebeep/legacyconnector/v1_20_1/migrate`):
 
 - New generic in-place rule `=args` in `mc-calls.tsv` (spills the old arguments to fresh locals and builds the new ones, with optional static helpers `Class.method@a+b`): `ArmorItem(ArmorMaterial, Type, Properties)` (holder + durability from the material), `ShapedRecipe`/`ShapelessRecipe`
   without the id (pattern object), `FlowerBlock(MobEffect, int, ...)`, `LootItemConditionalFunction(LootItemCondition[])`, `TemptGoal`, `FollowOwnerGoal`; `=swappop` drops the second to last argument (`CustomRecipe(id, category)`).

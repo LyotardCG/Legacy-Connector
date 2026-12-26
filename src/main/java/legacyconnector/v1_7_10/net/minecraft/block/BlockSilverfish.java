@@ -16,7 +16,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
  * silverfish when broken by a player instead of dropping anything.
  */
 public class BlockSilverfish extends Block {
-    public BlockSilverfish(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockSilverfish(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

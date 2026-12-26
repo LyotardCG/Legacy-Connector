@@ -4,7 +4,7 @@ import legacyconnector.vb1_7_3.net.minecraft.stat.Stat;
 import legacyconnector.vb1_7_3.net.minecraft.item.Item;
 import legacyconnector.vb1_7_3.net.minecraft.item.ItemStack;
 import legacyconnector.vb1_7_3.net.minecraft.block.Block;
-import org.kylepitcock.legacyconnector.vb1_7_3.ContentB173;
+import org.kylebeep.legacyconnector.vb1_7_3.ContentB173;
 
 /** Beta achievement constructors and fluent registration, retaining original parent and icon objects. */
 public class Achievement extends Stat {

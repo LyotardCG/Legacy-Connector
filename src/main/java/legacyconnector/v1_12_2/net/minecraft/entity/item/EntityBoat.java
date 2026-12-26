@@ -322,7 +322,7 @@ public class EntityBoat extends Entity {
         Status s = getBoatStatus();
         var sound = s == Status.IN_WATER || s == Status.UNDER_WATER || s == Status.UNDER_FLOWING_WATER ? net.minecraft.sounds.SoundEvents.BOAT_PADDLE_WATER
                 : s == Status.ON_LAND ? net.minecraft.sounds.SoundEvents.BOAT_PADDLE_LAND : null;
-        return org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(sound);
+        return org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(sound);
     }
 
     @Override

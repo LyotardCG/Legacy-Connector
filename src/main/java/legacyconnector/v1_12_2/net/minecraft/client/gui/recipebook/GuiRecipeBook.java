@@ -8,8 +8,8 @@ import legacyconnector.v1_12_2.net.minecraft.inventory.InventoryCrafting;
 import legacyconnector.v1_12_2.net.minecraft.inventory.Slot;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
-import org.kylepitcock.legacyconnector.v1_7_10.client.KeyCodes;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.KeyCodes;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.12.2's recipe book panel, as the modern {@link RecipeBookComponent}. The game's own inventory and crafting screens lend theirs (the

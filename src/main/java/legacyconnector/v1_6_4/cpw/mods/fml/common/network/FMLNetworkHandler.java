@@ -1,6 +1,6 @@
 package legacyconnector.v1_6_4.cpw.mods.fml.common.network;
 
-import org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164;
+import org.kylebeep.legacyconnector.v1_6_4.bridge.Network164;
 
 /** FML 1.6's network handler, as far as mods use it: the singleton and the lookup of a mod's network record. */
 public final class FMLNetworkHandler {

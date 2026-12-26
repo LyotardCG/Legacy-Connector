@@ -10,7 +10,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 public class ItemMinecart extends Item {
     public int minecartType;
 
-    public ItemMinecart(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemMinecart(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         String name = info.legacyName() == null ? "" : info.legacyName().substring(info.legacyName().indexOf(':') + 1);
         this.minecartType = switch (name) {
@@ -36,7 +36,7 @@ public class ItemMinecart extends Item {
         if (mcc$vanilla != null) return super.onItemUse(stack, player, world, x, y, z, side, hitX, hitY, hitZ);
         if (!legacyconnector.v1_7_10.net.minecraft.block.BlockRailBase.isRailBlock(world.getBlock(x, y, z))) return false;
         if (!world.isRemote && minecartType >= 0 && minecartType < net.minecraft.world.entity.vehicle.AbstractMinecart.Type.values().length) {
-            var level = org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaOps.server(world);
+            var level = org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaOps.server(world);
             if (level != null) {
                 var cart = net.minecraft.world.entity.vehicle.AbstractMinecart.createMinecart(level, x + 0.5D, y + 0.0625D, z + 0.5D,
                         net.minecraft.world.entity.vehicle.AbstractMinecart.Type.values()[minecartType]);

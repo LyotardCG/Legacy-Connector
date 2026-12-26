@@ -124,7 +124,7 @@ public class BlockFire extends Block {
     /** Forge: whether the block at a position burns from that side. */
     public boolean canCatchFire(IBlockAccess world, BlockPos pos, EnumFacing face) {
         boolean value = world.getBlockState(pos).getBlock().isFlammable(world, pos, face);
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.canCatchFire(value, world, pos);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.canCatchFire(value, world, pos);
     }
 
     /** Fire stays on a solid top face or next to something that burns. */

@@ -27,10 +27,10 @@ public class NetworkDispatcher {
     public void sendProxy(FMLProxyPacket packet) {
         if (packet == null) return;
         if (side == Side.SERVER && netHandler instanceof legacyconnector.v1_12_2.net.minecraft.network.NetHandlerPlayServer h) {
-            org.kylepitcock.legacyconnector.v1_12_2.bridge.FmlChannelBridge1122.send(packet, FMLOutboundHandler.OutboundTarget.PLAYER, h.player);
+            org.kylebeep.legacyconnector.v1_12_2.bridge.FmlChannelBridge1122.send(packet, FMLOutboundHandler.OutboundTarget.PLAYER, h.player);
         } else {
             packet.setTarget(Side.SERVER);
-            org.kylepitcock.legacyconnector.v1_12_2.bridge.FmlChannelBridge1122.send(packet, FMLOutboundHandler.OutboundTarget.TOSERVER, null);
+            org.kylebeep.legacyconnector.v1_12_2.bridge.FmlChannelBridge1122.send(packet, FMLOutboundHandler.OutboundTarget.TOSERVER, null);
         }
     }
 }

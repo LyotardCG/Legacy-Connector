@@ -39,10 +39,10 @@ public abstract class BlockLiquid extends Block {
     /** The level of the liquid at a position: the state's LEVEL, else the modern fluid's (8 - amount, 8 and up when falling). */
     private static int mcc$level(IBlockState state, IBlockAccess worldIn, BlockPos pos) {
         boolean vanilla = state.getBlock().mcc$modern instanceof net.minecraft.world.level.block.Block b
-                && !(b instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block);
+                && !(b instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Block);
         if (!vanilla && state.getPropertyKeys().contains(LEVEL)) return state.getValue(LEVEL);
         if (worldIn instanceof World w && w.mcc$access() != null) {
-            var fluid = w.mcc$access().getFluidState(org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos));
+            var fluid = w.mcc$access().getFluidState(org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos));
             if (fluid.isEmpty() || fluid.isSource()) return 0;
             return (fluid.getValue(net.minecraft.world.level.material.FlowingFluid.FALLING) ? 8 : 0) | Math.max(0, 8 - fluid.getAmount()) & 7;
         }
@@ -139,7 +139,7 @@ public abstract class BlockLiquid extends Block {
     /** The direction of the flow at a position (the modern fluid's flow vector there). */
     public legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d mcc$flow(IBlockAccess worldIn, BlockPos pos) {
         if (worldIn instanceof World w && w.mcc$access() != null) {
-            var mp = org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
+            var mp = org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
             var v = w.mcc$access().getFluidState(mp).getFlow(w.mcc$access(), mp);
             return new legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d(v.x, v.y, v.z);
         }
@@ -181,7 +181,7 @@ public abstract class BlockLiquid extends Block {
     /** The fizz and smoke of lava meeting water. */
     protected void triggerMixEffects(World worldIn, BlockPos pos) {
         var level = worldIn.mcc$level();
-        if (level != null) level.levelEvent(1501, org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos), 0);
+        if (level != null) level.levelEvent(1501, org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos), 0);
     }
 
     /** The flowing block of a liquid material (vanilla water or lava). */

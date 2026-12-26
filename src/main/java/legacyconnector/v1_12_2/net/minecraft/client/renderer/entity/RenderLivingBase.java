@@ -17,7 +17,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper;
 import legacyconnector.v1_12_2.net.minecraft.util.text.TextFormatting;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122;
 
 /**
  * 1.12.2 living-entity renderer: sets up the model space (position, body rotation and death tilt, the -1 flip and the 1.501 model
@@ -162,7 +162,7 @@ public abstract class RenderLivingBase<T extends EntityLivingBase> extends Rende
     public float prepareScale(T entitylivingbaseIn, float partialTicks) {
         GlStateManager.enableRescaleNormal();
         GlStateManager.scale(-1.0F, -1.0F, 1.0F);
-        var scaleSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.PREPARE_SCALE; // coremod hook site (no-op unless listed)
+        var scaleSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.PREPARE_SCALE; // coremod hook site (no-op unless listed)
         if (scaleSite.listed() && scaleSite.active()) scaleSite.fire(this, entitylivingbaseIn);
         preRenderCallback(entitylivingbaseIn, partialTicks);
         GlStateManager.translate(0.0F, -1.501F, 0.0F);
@@ -229,7 +229,7 @@ public abstract class RenderLivingBase<T extends EntityLivingBase> extends Rende
     }
 
     protected void unsetBrightness() {
-        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.setHitTint(-1);
+        org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.setHitTint(-1);
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
@@ -238,10 +238,10 @@ public abstract class RenderLivingBase<T extends EntityLivingBase> extends Rende
     }
 
     protected void applyRotations(T entityLiving, float ageInTicks, float rotationYaw, float partialTicks) {
-        var startSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ROTATIONS_START; // coremod hook site (no-op unless listed)
+        var startSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ROTATIONS_START; // coremod hook site (no-op unless listed)
         if (startSite.listed() && startSite.active()) startSite.fire(this, entityLiving, partialTicks);
         mcc$applyRotations(entityLiving, rotationYaw, partialTicks);
-        var endSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ROTATIONS_END; // coremod hook site (no-op unless listed)
+        var endSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ROTATIONS_END; // coremod hook site (no-op unless listed)
         if (endSite.listed() && endSite.active()) endSite.fire(this, entityLiving, partialTicks);
     }
 

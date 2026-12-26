@@ -12,7 +12,7 @@ import legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 import legacyconnector.v1_12_2.net.minecraftforge.fluids.Fluid;
 import legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidRegistry;
-import org.kylepitcock.legacyconnector.v1_12_2.compat.fluidlogged.FluidloggedBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.compat.fluidlogged.FluidloggedBridge1122;
 
 /** A plant that lives inside its fluid (water by default): placed only where the fluid is, broken when the fluid goes. */
 public abstract class BlockWaterloggedPlant extends BlockBush implements IFluidloggable {
@@ -65,7 +65,7 @@ public abstract class BlockWaterloggedPlant extends BlockBush implements IFluidl
     public EnumActionResult onFluidDrain(World world, BlockPos pos, IBlockState here, int blockFlags) {
         world.playEvent(2001, pos, getStateId(here));
         dropBlockAsItem(world, pos, here, 0);
-        world.setBlockState(pos, org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState(), blockFlags);
+        world.setBlockState(pos, org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.airState(), blockFlags);
         return EnumActionResult.SUCCESS;
     }
 

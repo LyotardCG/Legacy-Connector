@@ -78,12 +78,12 @@ net/minecraftforge/event/entity/living/PotionEvent$PotionApplicableEvent	net/min
 net/minecraftforge/event/entity/living/PotionEvent$PotionExpiryEvent	net/minecraftforge/event/entity/living/MobEffectEvent$Expired	hand
 net/minecraftforge/event/entity/living/PotionEvent$PotionRemoveEvent	net/minecraftforge/event/entity/living/MobEffectEvent$Remove	hand
 net/minecraftforge/event/world/BlockEvent$BlockToolInteractEvent	net/minecraftforge/event/level/BlockEvent$BlockToolModificationEvent	hand
-net/minecraftforge/event/RegistryEvent$MissingMappings	org/kylepitcock/legacyconnector/v1_18_2/migrate/MissingMappings1182	hand
-net/minecraftforge/event/RegistryEvent$MissingMappings$Mapping	org/kylepitcock/legacyconnector/v1_18_2/migrate/MissingMappings1182$Mapping	hand
-net/minecraftforge/event/RegistryEvent$MissingMappings$Action	org/kylepitcock/legacyconnector/v1_18_2/migrate/MissingMappings1182$Action	hand
-net/minecraftforge/event/RegistryEvent$IdMappingEvent	org/kylepitcock/legacyconnector/v1_18_2/migrate/IdMapping1182	hand
-net/minecraftforge/event/RegistryEvent$IdMappingEvent$ModRemapping	org/kylepitcock/legacyconnector/v1_18_2/migrate/IdMapping1182$ModRemapping	hand
-net/minecraftforge/common/world/ForgeWorldPreset	org/kylepitcock/legacyconnector/v1_18_2/world/ForgeWorldPreset1182	hand
+net/minecraftforge/event/RegistryEvent$MissingMappings	org/kylebeep/legacyconnector/v1_18_2/migrate/MissingMappings1182	hand
+net/minecraftforge/event/RegistryEvent$MissingMappings$Mapping	org/kylebeep/legacyconnector/v1_18_2/migrate/MissingMappings1182$Mapping	hand
+net/minecraftforge/event/RegistryEvent$MissingMappings$Action	org/kylebeep/legacyconnector/v1_18_2/migrate/MissingMappings1182$Action	hand
+net/minecraftforge/event/RegistryEvent$IdMappingEvent	org/kylebeep/legacyconnector/v1_18_2/migrate/IdMapping1182	hand
+net/minecraftforge/event/RegistryEvent$IdMappingEvent$ModRemapping	org/kylebeep/legacyconnector/v1_18_2/migrate/IdMapping1182$ModRemapping	hand
+net/minecraftforge/common/world/ForgeWorldPreset	org/kylebeep/legacyconnector/v1_18_2/world/ForgeWorldPreset1182	hand
 net/minecraftforge/common/crafting/NBTIngredient	net/minecraftforge/common/crafting/StrictNBTIngredient	hand
 net/minecraftforge/client/gui/ScrollPanel	net/minecraftforge/client/gui/widget/ScrollPanel	gen
 net/minecraftforge/client/model/ModelDataManager	net/minecraftforge/client/model/data/ModelDataManager	gen
@@ -149,57 +149,57 @@ net/minecraftforge/client/model/data/ModelDataMap	net/minecraftforge/client/mode
 net/minecraftforge/client/model/data/ModelDataMap$Builder	net/minecraftforge/client/model/data/ModelData$Builder	hand
 net/minecraftforge/client/model/data/EmptyModelData	net/minecraftforge/client/model/data/ModelData	hand
 # events Forge 41 removed: runtime events the layer posts in their place (v1_18_2/client/Client1182)
-net/minecraftforge/client/event/TextureStitchEvent$Pre	org/kylepitcock/legacyconnector/v1_18_2/client/TextureStitchPre1182	hand
-net/minecraftforge/client/event/ModelRegistryEvent	org/kylepitcock/legacyconnector/v1_18_2/client/ModelRegistry1182	hand
-net/minecraftforge/client/event/RenderLevelLastEvent	org/kylepitcock/legacyconnector/v1_18_2/client/RenderLevelLast1182	hand
+net/minecraftforge/client/event/TextureStitchEvent$Pre	org/kylebeep/legacyconnector/v1_18_2/client/TextureStitchPre1182	hand
+net/minecraftforge/client/event/ModelRegistryEvent	org/kylebeep/legacyconnector/v1_18_2/client/ModelRegistry1182	hand
+net/minecraftforge/client/event/RenderLevelLastEvent	org/kylebeep/legacyconnector/v1_18_2/client/RenderLevelLast1182	hand
 # Forge 40 fluid attributes (Forge 41 replaced them with FluidType): a layer class with Forge 40's members, answering a registered fluid type (Fluids1182)
-net/minecraftforge/fluids/FluidAttributes	org/kylepitcock/legacyconnector/v1_18_2/fluids/FluidAttributes1182	hand
-net/minecraftforge/fluids/FluidAttributes$Builder	org/kylepitcock/legacyconnector/v1_18_2/fluids/FluidAttributes1182$Builder	hand
-net/minecraftforge/fluids/FluidAttributes$Water	org/kylepitcock/legacyconnector/v1_18_2/fluids/FluidAttributes1182$Water	hand
+net/minecraftforge/fluids/FluidAttributes	org/kylebeep/legacyconnector/v1_18_2/fluids/FluidAttributes1182	hand
+net/minecraftforge/fluids/FluidAttributes$Builder	org/kylebeep/legacyconnector/v1_18_2/fluids/FluidAttributes1182$Builder	hand
+net/minecraftforge/fluids/FluidAttributes$Water	org/kylebeep/legacyconnector/v1_18_2/fluids/FluidAttributes1182$Water	hand
 # Forge 40 biome hooks (Forge 41 replaced them with biome modifiers and tags): posted from a biome modifier of the layer, answered by biome tags
-net/minecraftforge/event/world/BiomeLoadingEvent	org/kylepitcock/legacyconnector/v1_18_2/world/BiomeLoading1182	hand
+net/minecraftforge/event/world/BiomeLoadingEvent	org/kylebeep/legacyconnector/v1_18_2/world/BiomeLoading1182	hand
 # Forge 1.16-1.18's biome generation builder extended the game's BiomeGenerationSettings.Builder (mods pass it as one); NeoForge's extends only the
 # plain builder: a layer Builder that adds to the modifier's builder
-net/minecraftforge/common/world/BiomeGenerationSettingsBuilder	org/kylepitcock/legacyconnector/v1_18_2/world/GenerationSettingsBuilder1182	hand
-net/minecraftforge/common/BiomeDictionary	org/kylepitcock/legacyconnector/v1_18_2/world/BiomeDictionary1182	hand
-net/minecraftforge/common/BiomeDictionary$Type	org/kylepitcock/legacyconnector/v1_18_2/world/BiomeDictionary1182$Type	hand
+net/minecraftforge/common/world/BiomeGenerationSettingsBuilder	org/kylebeep/legacyconnector/v1_18_2/world/GenerationSettingsBuilder1182	hand
+net/minecraftforge/common/BiomeDictionary	org/kylebeep/legacyconnector/v1_18_2/world/BiomeDictionary1182	hand
+net/minecraftforge/common/BiomeDictionary$Type	org/kylebeep/legacyconnector/v1_18_2/world/BiomeDictionary1182$Type	hand
 # Forge 40 loot modifier serializers (JSON read/write; Forge 43 made them codecs): registered as the codec of a layer class
-net/minecraftforge/common/loot/GlobalLootModifierSerializer	org/kylepitcock/legacyconnector/v1_18_2/loot/GlobalLootModifierSerializer1182	hand
+net/minecraftforge/common/loot/GlobalLootModifierSerializer	org/kylebeep/legacyconnector/v1_18_2/loot/GlobalLootModifierSerializer1182	hand
 # Forge 40 HUD overlays and overlay events (Forge 43 replaced them): layer classes drawn in slot layers next to NeoForge's vanilla GUI layers
-net/minecraftforge/client/gui/IIngameOverlay	org/kylepitcock/legacyconnector/v1_18_2/client/gui/IIngameOverlay1182	hand
-net/minecraftforge/client/gui/ForgeIngameGui	org/kylepitcock/legacyconnector/v1_18_2/client/gui/ForgeIngameGui1182	hand
-net/minecraftforge/client/gui/OverlayRegistry	org/kylepitcock/legacyconnector/v1_18_2/client/gui/OverlayRegistry1182	hand
-net/minecraftforge/client/gui/OverlayRegistry$OverlayEntry	org/kylepitcock/legacyconnector/v1_18_2/client/gui/OverlayRegistry1182$OverlayEntry	hand
-net/minecraftforge/client/event/RenderGameOverlayEvent	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182	hand
-net/minecraftforge/client/event/RenderGameOverlayEvent$Pre	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$Pre	hand
-net/minecraftforge/client/event/RenderGameOverlayEvent$Post	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$Post	hand
-net/minecraftforge/client/event/RenderGameOverlayEvent$PreLayer	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$PreLayer	hand
-net/minecraftforge/client/event/RenderGameOverlayEvent$PostLayer	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$PostLayer	hand
-net/minecraftforge/client/event/RenderGameOverlayEvent$Text	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$Text	hand
-net/minecraftforge/client/event/RenderGameOverlayEvent$Chat	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$Chat	hand
-net/minecraftforge/client/event/RenderGameOverlayEvent$BossInfo	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$BossInfo	hand
-net/minecraftforge/client/event/RenderGameOverlayEvent$ElementType	org/kylepitcock/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$ElementType	hand
+net/minecraftforge/client/gui/IIngameOverlay	org/kylebeep/legacyconnector/v1_18_2/client/gui/IIngameOverlay1182	hand
+net/minecraftforge/client/gui/ForgeIngameGui	org/kylebeep/legacyconnector/v1_18_2/client/gui/ForgeIngameGui1182	hand
+net/minecraftforge/client/gui/OverlayRegistry	org/kylebeep/legacyconnector/v1_18_2/client/gui/OverlayRegistry1182	hand
+net/minecraftforge/client/gui/OverlayRegistry$OverlayEntry	org/kylebeep/legacyconnector/v1_18_2/client/gui/OverlayRegistry1182$OverlayEntry	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent	org/kylebeep/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent$Pre	org/kylebeep/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$Pre	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent$Post	org/kylebeep/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$Post	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent$PreLayer	org/kylebeep/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$PreLayer	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent$PostLayer	org/kylebeep/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$PostLayer	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent$Text	org/kylebeep/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$Text	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent$Chat	org/kylebeep/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$Chat	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent$BossInfo	org/kylebeep/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$BossInfo	hand
+net/minecraftforge/client/event/RenderGameOverlayEvent$ElementType	org/kylebeep/legacyconnector/v1_18_2/client/gui/RenderGameOverlay1182$ElementType	hand
 # Forge 40 registry delegates (entry.delegate): one delegate per entry
-net/minecraftforge/registries/IRegistryDelegate	org/kylepitcock/legacyconnector/v1_18_2/migrate/RegistryDelegate1182	hand
+net/minecraftforge/registries/IRegistryDelegate	org/kylebeep/legacyconnector/v1_18_2/migrate/RegistryDelegate1182	hand
 # Forge 36-40 registry add callback: onAdd without the entry's ResourceKey (Forge 41 added it)
-net/minecraftforge/registries/IForgeRegistry$AddCallback	org/kylepitcock/legacyconnector/v1_18_2/migrate/AddCallback1182	hand
+net/minecraftforge/registries/IForgeRegistry$AddCallback	org/kylebeep/legacyconnector/v1_18_2/migrate/AddCallback1182	hand
 # Forge 40 model loader API (Forge 41: IGeometryLoader / IUnbakedGeometry / IGeometryBakingContext, registered in ModelEvent.RegisterGeometryLoaders)
-net/minecraftforge/client/model/ModelLoaderRegistry	org/kylepitcock/legacyconnector/v1_18_2/client/model/ModelLoaderRegistry1182	hand
-net/minecraftforge/client/model/IModelLoader	org/kylepitcock/legacyconnector/v1_18_2/client/model/IModelLoader1182	hand
-net/minecraftforge/client/model/IModelConfiguration	org/kylepitcock/legacyconnector/v1_18_2/client/model/IModelConfiguration1182	hand
+net/minecraftforge/client/model/ModelLoaderRegistry	org/kylebeep/legacyconnector/v1_18_2/client/model/ModelLoaderRegistry1182	hand
+net/minecraftforge/client/model/IModelLoader	org/kylebeep/legacyconnector/v1_18_2/client/model/IModelLoader1182	hand
+net/minecraftforge/client/model/IModelConfiguration	org/kylebeep/legacyconnector/v1_18_2/client/model/IModelConfiguration1182	hand
 # Forge 36-40 DynamicBucketModel (Forge 41 renamed it DynamicFluidContainerModel and dropped the tint flag): a stand-in geometry that bakes the
 # modern model with the same flags (a mod builds one inside its own bucket model)
-net/minecraftforge/client/model/DynamicBucketModel	org/kylepitcock/legacyconnector/v1_18_2/client/model/DynamicBucketModel1182	hand
-net/minecraftforge/client/model/geometry/IModelGeometry	org/kylepitcock/legacyconnector/v1_18_2/client/model/IModelGeometry1182	hand
-net/minecraftforge/client/model/geometry/ISimpleModelGeometry	org/kylepitcock/legacyconnector/v1_18_2/client/model/ISimpleModelGeometry1182	hand
-net/minecraftforge/client/model/geometry/IModelGeometryPart	org/kylepitcock/legacyconnector/v1_18_2/client/model/IModelGeometryPart1182	hand
+net/minecraftforge/client/model/DynamicBucketModel	org/kylebeep/legacyconnector/v1_18_2/client/model/DynamicBucketModel1182	hand
+net/minecraftforge/client/model/geometry/IModelGeometry	org/kylebeep/legacyconnector/v1_18_2/client/model/IModelGeometry1182	hand
+net/minecraftforge/client/model/geometry/ISimpleModelGeometry	org/kylebeep/legacyconnector/v1_18_2/client/model/ISimpleModelGeometry1182	hand
+net/minecraftforge/client/model/geometry/IModelGeometryPart	org/kylebeep/legacyconnector/v1_18_2/client/model/IModelGeometryPart1182	hand
 net/minecraftforge/client/model/ModelLoaderRegistry$ExpandedBlockModelDeserializer	net/minecraftforge/client/model/ExtendedBlockModelDeserializer	hand
 # Forge 41 renamed the path resource pack
 net/minecraftforge/resource/PathResourcePack	net/minecraftforge/resource/PathPackResources	hand
 # NeoForge dropped the structure spawn list event (structure modifiers): the layer posts its stand-in per 1.18.2 structure feature
-net/minecraftforge/event/world/StructureSpawnListGatherEvent	org/kylepitcock/legacyconnector/v1_18_2/world/structure/StructureSpawnListGatherEvent1182	hand
+net/minecraftforge/event/world/StructureSpawnListGatherEvent	org/kylebeep/legacyconnector/v1_18_2/world/structure/StructureSpawnListGatherEvent1182	hand
 # Forge 1.18.2's effect icon renderer (Forge 1.19: IClientMobEffectExtensions): a stand-in so effect classes holding one load on both sides
-net/minecraftforge/client/EffectRenderer	org/kylepitcock/legacyconnector/v1_18_2/client/EffectRenderer1182	hand
+net/minecraftforge/client/EffectRenderer	org/kylebeep/legacyconnector/v1_18_2/client/EffectRenderer1182	hand
 net/minecraftforge/client/model/SeparatePerspectiveModel	net/minecraftforge/client/model/SeparateTransformsModel	hand
 net/minecraftforge/client/model/SeparatePerspectiveModel$BakedModel	net/minecraftforge/client/model/SeparateTransformsModel$Baked	hand
 net/minecraftforge/client/model/SeparatePerspectiveModel$Loader	net/minecraftforge/client/model/SeparateTransformsModel$Loader	hand
@@ -207,47 +207,47 @@ net/minecraftforge/client/model/SeparatePerspectiveModel$Loader	net/minecraftfor
 net/minecraftforge/registries/ForgeRegistryEntry$UncheckedRegistryEntry	java/lang/Object	hand
 # ATM 7 lane (2026-12-18): Forge 36 to 40 client model pipeline, render handlers and events that Forge 41 removed; the layer classes of stage A1
 # (forward/1.16.5/forge-classes.tsv) already implement them, and Forge 40 kept their API, so 1.18.2 jars get the same rows
-net/minecraftforge/client/ISkyRenderHandler	org/kylepitcock/legacyconnector/v1_16_5/client/ISkyRenderHandler1165	hand
-net/minecraftforge/client/IWeatherParticleRenderHandler	org/kylepitcock/legacyconnector/v1_16_5/client/IWeatherParticleRenderHandler1165	hand
-net/minecraftforge/client/IWeatherRenderHandler	org/kylepitcock/legacyconnector/v1_16_5/client/IWeatherRenderHandler1165	hand
-net/minecraftforge/client/model/BakedItemModel	org/kylepitcock/legacyconnector/v1_16_5/client/model/BakedItemModel1165	hand
-net/minecraftforge/client/model/BakedItemModel$BakedGuiItemModel	org/kylepitcock/legacyconnector/v1_16_5/client/model/BakedItemModel1165$BakedGuiItemModel	hand
-net/minecraftforge/client/model/BlockModelConfiguration	org/kylepitcock/legacyconnector/v1_16_5/client/model/BlockModelConfiguration1165	hand
-net/minecraftforge/client/model/ItemMultiLayerBakedModel	org/kylepitcock/legacyconnector/v1_16_5/client/model/ItemMultiLayerBakedModel1165	hand
-net/minecraftforge/client/model/ItemMultiLayerBakedModel$Builder	org/kylepitcock/legacyconnector/v1_16_5/client/model/ItemMultiLayerBakedModel1165$Builder	hand
-net/minecraftforge/client/model/ItemTextureQuadConverter	org/kylepitcock/legacyconnector/v1_16_5/client/model/ItemTextureQuadConverter1165	hand
-net/minecraftforge/client/model/PerspectiveMapWrapper	org/kylepitcock/legacyconnector/v1_16_5/client/model/PerspectiveMapWrapper1165	hand
-net/minecraftforge/client/model/QuadTransformer	org/kylepitcock/legacyconnector/v1_16_5/client/model/QuadTransformer1165	hand
-net/minecraftforge/client/model/geometry/IMultipartModelGeometry	org/kylepitcock/legacyconnector/v1_16_5/client/model/IMultipartModelGeometry1165	hand
-net/minecraftforge/client/model/obj/OBJLoader	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJLoader1165	hand
-net/minecraftforge/client/model/obj/OBJModel	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJModel1165	hand
-net/minecraftforge/client/model/obj/OBJModel$ModelGroup	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJModel1165$ModelGroup	hand
-net/minecraftforge/client/model/obj/OBJModel$ModelMesh	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJModel1165$ModelMesh	hand
-net/minecraftforge/client/model/obj/OBJModel$ModelObject	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJModel1165$ModelObject	hand
-net/minecraftforge/client/model/obj/OBJModel$ModelSettings	org/kylepitcock/legacyconnector/v1_16_5/client/model/obj/OBJModel1165$ModelSettings	hand
-net/minecraftforge/client/model/pipeline/BakedQuadBuilder	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/BakedQuadBuilder1165	hand
-net/minecraftforge/client/model/pipeline/IVertexConsumer	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/IVertexConsumer1165	hand
-net/minecraftforge/client/model/pipeline/IVertexProducer	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/IVertexProducer1165	hand
-net/minecraftforge/client/model/pipeline/LightUtil	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/LightUtil1165	hand
-net/minecraftforge/client/model/pipeline/QuadGatheringTransformer	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/QuadGatheringTransformer1165	hand
-net/minecraftforge/client/model/pipeline/TRSRTransformer	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/TRSRTransformer1165	hand
-net/minecraftforge/client/model/pipeline/VertexTransformer	org/kylepitcock/legacyconnector/v1_16_5/client/pipeline/VertexTransformer1165	hand
-net/minecraftforge/event/entity/PlaySoundAtEntityEvent	org/kylepitcock/legacyconnector/v1_16_5/migrate/PlaySoundAtEntity1165	hand
-net/minecraftforge/event/entity/player/UseHoeEvent	org/kylepitcock/legacyconnector/v1_16_5/migrate/UseHoeEvent1165	hand
+net/minecraftforge/client/ISkyRenderHandler	org/kylebeep/legacyconnector/v1_16_5/client/ISkyRenderHandler1165	hand
+net/minecraftforge/client/IWeatherParticleRenderHandler	org/kylebeep/legacyconnector/v1_16_5/client/IWeatherParticleRenderHandler1165	hand
+net/minecraftforge/client/IWeatherRenderHandler	org/kylebeep/legacyconnector/v1_16_5/client/IWeatherRenderHandler1165	hand
+net/minecraftforge/client/model/BakedItemModel	org/kylebeep/legacyconnector/v1_16_5/client/model/BakedItemModel1165	hand
+net/minecraftforge/client/model/BakedItemModel$BakedGuiItemModel	org/kylebeep/legacyconnector/v1_16_5/client/model/BakedItemModel1165$BakedGuiItemModel	hand
+net/minecraftforge/client/model/BlockModelConfiguration	org/kylebeep/legacyconnector/v1_16_5/client/model/BlockModelConfiguration1165	hand
+net/minecraftforge/client/model/ItemMultiLayerBakedModel	org/kylebeep/legacyconnector/v1_16_5/client/model/ItemMultiLayerBakedModel1165	hand
+net/minecraftforge/client/model/ItemMultiLayerBakedModel$Builder	org/kylebeep/legacyconnector/v1_16_5/client/model/ItemMultiLayerBakedModel1165$Builder	hand
+net/minecraftforge/client/model/ItemTextureQuadConverter	org/kylebeep/legacyconnector/v1_16_5/client/model/ItemTextureQuadConverter1165	hand
+net/minecraftforge/client/model/PerspectiveMapWrapper	org/kylebeep/legacyconnector/v1_16_5/client/model/PerspectiveMapWrapper1165	hand
+net/minecraftforge/client/model/QuadTransformer	org/kylebeep/legacyconnector/v1_16_5/client/model/QuadTransformer1165	hand
+net/minecraftforge/client/model/geometry/IMultipartModelGeometry	org/kylebeep/legacyconnector/v1_16_5/client/model/IMultipartModelGeometry1165	hand
+net/minecraftforge/client/model/obj/OBJLoader	org/kylebeep/legacyconnector/v1_16_5/client/model/obj/OBJLoader1165	hand
+net/minecraftforge/client/model/obj/OBJModel	org/kylebeep/legacyconnector/v1_16_5/client/model/obj/OBJModel1165	hand
+net/minecraftforge/client/model/obj/OBJModel$ModelGroup	org/kylebeep/legacyconnector/v1_16_5/client/model/obj/OBJModel1165$ModelGroup	hand
+net/minecraftforge/client/model/obj/OBJModel$ModelMesh	org/kylebeep/legacyconnector/v1_16_5/client/model/obj/OBJModel1165$ModelMesh	hand
+net/minecraftforge/client/model/obj/OBJModel$ModelObject	org/kylebeep/legacyconnector/v1_16_5/client/model/obj/OBJModel1165$ModelObject	hand
+net/minecraftforge/client/model/obj/OBJModel$ModelSettings	org/kylebeep/legacyconnector/v1_16_5/client/model/obj/OBJModel1165$ModelSettings	hand
+net/minecraftforge/client/model/pipeline/BakedQuadBuilder	org/kylebeep/legacyconnector/v1_16_5/client/pipeline/BakedQuadBuilder1165	hand
+net/minecraftforge/client/model/pipeline/IVertexConsumer	org/kylebeep/legacyconnector/v1_16_5/client/pipeline/IVertexConsumer1165	hand
+net/minecraftforge/client/model/pipeline/IVertexProducer	org/kylebeep/legacyconnector/v1_16_5/client/pipeline/IVertexProducer1165	hand
+net/minecraftforge/client/model/pipeline/LightUtil	org/kylebeep/legacyconnector/v1_16_5/client/pipeline/LightUtil1165	hand
+net/minecraftforge/client/model/pipeline/QuadGatheringTransformer	org/kylebeep/legacyconnector/v1_16_5/client/pipeline/QuadGatheringTransformer1165	hand
+net/minecraftforge/client/model/pipeline/TRSRTransformer	org/kylebeep/legacyconnector/v1_16_5/client/pipeline/TRSRTransformer1165	hand
+net/minecraftforge/client/model/pipeline/VertexTransformer	org/kylebeep/legacyconnector/v1_16_5/client/pipeline/VertexTransformer1165	hand
+net/minecraftforge/event/entity/PlaySoundAtEntityEvent	org/kylebeep/legacyconnector/v1_16_5/migrate/PlaySoundAtEntity1165	hand
+net/minecraftforge/event/entity/player/UseHoeEvent	org/kylebeep/legacyconnector/v1_16_5/migrate/UseHoeEvent1165	hand
 # ATM 7 lane (2026-12-18): Forge 37 to 40 lookups of the client render properties (Forge 41: IClientItemExtensions.of, ...), and Forge 36 to 40's
 # composite model state, both removed in Forge 41
-net/minecraftforge/client/RenderProperties	org/kylepitcock/legacyconnector/v1_18_2/client/RenderProperties1182	hand
-net/minecraftforge/client/model/CompositeModelState	org/kylepitcock/legacyconnector/v1_18_2/client/model/CompositeModelState1182	hand
+net/minecraftforge/client/RenderProperties	org/kylebeep/legacyconnector/v1_18_2/client/RenderProperties1182	hand
+net/minecraftforge/client/model/CompositeModelState	org/kylebeep/legacyconnector/v1_18_2/client/model/CompositeModelState1182	hand
 # Forge 39/40 model helpers that Forge 41 renamed or closed: SimpleModelState (Forge 36: SimpleModelTransform) and ItemLayerModel with its public
 # constructors and static quad helpers; the Forge 36 stand-ins cover both
-net/minecraftforge/client/model/SimpleModelState	org/kylepitcock/legacyconnector/v1_16_5/client/model/SimpleModelTransform1165	hand
-net/minecraftforge/client/model/ItemLayerModel	org/kylepitcock/legacyconnector/v1_16_5/client/model/ItemLayerModel1165	hand
+net/minecraftforge/client/model/SimpleModelState	org/kylebeep/legacyconnector/v1_16_5/client/model/SimpleModelTransform1165	hand
+net/minecraftforge/client/model/ItemLayerModel	org/kylebeep/legacyconnector/v1_16_5/client/model/ItemLayerModel1165	hand
 # Forge 40's deprecated slider widget: the same class as Forge 36's
-net/minecraftforge/client/gui/widget/Slider	org/kylepitcock/legacyconnector/v1_16_5/client/gui/Slider1165	hand
-net/minecraftforge/client/gui/widget/Slider$ISlider	org/kylepitcock/legacyconnector/v1_16_5/client/gui/Slider1165$ISlider	hand
+net/minecraftforge/client/gui/widget/Slider	org/kylebeep/legacyconnector/v1_16_5/client/gui/Slider1165	hand
+net/minecraftforge/client/gui/widget/Slider$ISlider	org/kylebeep/legacyconnector/v1_16_5/client/gui/Slider1165$ISlider	hand
 # Forge 40's fog density event (NeoForge has none): the Forge 36 stand-in, posted from the fog event
-net/minecraftforge/client/event/EntityViewRenderEvent$FogDensity	org/kylepitcock/legacyconnector/v1_16_5/client/FogDensity1165	hand
+net/minecraftforge/client/event/EntityViewRenderEvent$FogDensity	org/kylebeep/legacyconnector/v1_16_5/client/FogDensity1165	hand
 # Forge 40's ScreenEvent.PotionShiftEvent, removed in Forge 41 when the inventory stopped moving aside for effects: a never-posted stand-in
-net/minecraftforge/client/event/ScreenEvent$PotionShiftEvent	org/kylepitcock/legacyconnector/v1_18_2/client/PotionShift1182	hand
+net/minecraftforge/client/event/ScreenEvent$PotionShiftEvent	org/kylebeep/legacyconnector/v1_18_2/client/PotionShift1182	hand
 # Forge 40's ModelLoadingException, removed in Forge 41: the same unchecked exception
-net/minecraftforge/client/model/ModelLoadingException	org/kylepitcock/legacyconnector/v1_18_2/client/model/ModelLoadingException1182	hand
+net/minecraftforge/client/model/ModelLoadingException	org/kylebeep/legacyconnector/v1_18_2/client/model/ModelLoadingException1182	hand

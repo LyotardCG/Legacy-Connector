@@ -2,7 +2,7 @@ package legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model;
 
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.BlockModelShapes;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureMap;
-import org.kylepitcock.legacyconnector.v1_12_2.client.Models1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.Models1122;
 
 /** The baked models of the game, looked up by legacy location (see {@link Models1122#modernLocations}). */
 public class ModelManager {
@@ -29,7 +29,7 @@ public class ModelManager {
         var missing = manager.getMissingModel();
         if (missing == null) {
             // during the first bake (ModelBakeEvent) the manager has none yet: the one being baked stands in (Extra Utilities 2 compares models with it)
-            var baking = org.kylepitcock.legacyconnector.v1_12_2.client.CustomModels1122.baking();
+            var baking = org.kylebeep.legacyconnector.v1_12_2.client.CustomModels1122.baking();
             if (baking != null) missing = baking.get(net.minecraft.client.resources.model.ModelBakery.MISSING_MODEL_LOCATION);
         }
         return missing == null ? Models1122.unbaked() : Models1122.legacy(missing);

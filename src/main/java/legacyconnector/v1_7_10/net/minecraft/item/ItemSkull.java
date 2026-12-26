@@ -4,7 +4,7 @@ package legacyconnector.v1_7_10.net.minecraft.item;
 public class ItemSkull extends Item {
     private static final String[] skullTypes = {"skeleton", "wither", "zombie", "char", "creeper"};
 
-    public ItemSkull(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemSkull(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

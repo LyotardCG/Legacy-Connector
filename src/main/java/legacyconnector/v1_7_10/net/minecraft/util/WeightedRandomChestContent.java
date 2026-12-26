@@ -35,7 +35,7 @@ public class WeightedRandomChestContent extends WeightedRandom.Item {
         // A chest filled from one of Forge's categories (dungeon, mineshaft, temple, stronghold...) gets the matching modern loot
         // table instead: the pack's loot and modern mods' additions apply when it is opened, and the legacy mods' additions are
         // in those tables too (ChestLootBridge1710). Filled here, it held 1.7.10's vanilla items and legacy mod items only.
-        var table = org.kylepitcock.legacyconnector.v1_7_10.bridge.ChestLootBridge1710.tableFor(
+        var table = org.kylebeep.legacyconnector.v1_7_10.bridge.ChestLootBridge1710.tableFor(
                 legacyconnector.v1_7_10.net.minecraftforge.common.ChestGenHooks.mcc$categoryOf(items));
         if (table != null && inventory instanceof legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntityChest chest
                 && chest.mcc$container() instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity r) {

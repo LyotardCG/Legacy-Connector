@@ -1,7 +1,7 @@
 package legacyconnector.vb1_7_3.net.minecraft.client.font;
 
-import org.kylepitcock.legacyconnector.vb1_7_3.GuiDrawB173;
-import org.kylepitcock.legacyconnector.vb1_7_3.RendererContextB173;
+import org.kylebeep.legacyconnector.vb1_7_3.GuiDrawB173;
+import org.kylebeep.legacyconnector.vb1_7_3.RendererContextB173;
 
 /** Beta 1.7.3 {@code FontRenderer}: drawn with the modern font ({@link GuiDrawB173}); § formatting codes still apply. */
 public class TextRenderer {

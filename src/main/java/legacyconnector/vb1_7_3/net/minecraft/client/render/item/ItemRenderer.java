@@ -3,7 +3,7 @@ package legacyconnector.vb1_7_3.net.minecraft.client.render.item;
 import legacyconnector.vb1_7_3.net.minecraft.client.font.TextRenderer;
 import legacyconnector.vb1_7_3.net.minecraft.client.texture.TextureManager;
 import legacyconnector.vb1_7_3.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.vb1_7_3.GuiDrawB173;
+import org.kylebeep.legacyconnector.vb1_7_3.GuiDrawB173;
 
 /**
  * Beta 1.7.3's {@code RenderItem} as GUIs use it: a stack's icon ({@code renderItemIntoGUI}) and its count and wear

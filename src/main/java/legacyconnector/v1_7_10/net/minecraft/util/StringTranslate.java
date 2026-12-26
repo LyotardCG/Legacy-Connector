@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.net.minecraft.util;
 
 import java.util.Map;
 import java.util.regex.Pattern;
-import org.kylepitcock.legacyconnector.core.pack.GeneratedTranslations;
+import org.kylebeep.legacyconnector.core.pack.GeneratedTranslations;
 
 /**
  * 1.7.10's server-side translation table. Mods reach its {@code languageList} by reflection and put their

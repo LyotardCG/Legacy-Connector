@@ -59,7 +59,7 @@ public class KilledTrigger implements ICriterionTrigger<KilledTrigger.Instance> 
             super(criterion);
             this.entity = entity;
             this.killingBlow = killingBlow;
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("entity", entity, "killing_blow", killingBlow));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("entity", entity, "killing_blow", killingBlow));
         }
 
         public boolean test(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player,

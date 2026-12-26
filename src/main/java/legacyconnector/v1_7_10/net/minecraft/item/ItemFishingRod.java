@@ -14,7 +14,7 @@ public class ItemFishingRod extends Item {
     /** The cast rod's icon. */
     private IIcon theIcon;
 
-    public ItemFishingRod(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemFishingRod(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 
@@ -57,7 +57,7 @@ public class ItemFishingRod extends Item {
 
     /** The cast rod's icon. */
     public IIcon func_94597_g() {
-        if (theIcon == null) return org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaOps.itemIcon("fishing_rod_cast");
+        if (theIcon == null) return org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaOps.itemIcon("fishing_rod_cast");
         return theIcon;
     }
 

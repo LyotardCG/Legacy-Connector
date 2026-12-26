@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import legacyconnector.v1_6_4.facade.net.minecraft.entity.EntityLivingBase;
 import legacyconnector.v1_7_10.net.minecraft.entity.ai.GoalTask;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_6_4.bridge.Redirects147;
+import org.kylebeep.legacyconnector.v1_6_4.bridge.Redirects147;
 
 /** The arithmetic behind the int-health era bridges: whole hit points, absolute AI speeds, the old light curve. */
 class LegacyEntityFacadesTest {

@@ -10,7 +10,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** A carpet: 1/16 high, coloured like wool by its metadata, needs a block below it. */
 public class BlockCarpet extends Block {
-    public BlockCarpet(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockCarpet(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

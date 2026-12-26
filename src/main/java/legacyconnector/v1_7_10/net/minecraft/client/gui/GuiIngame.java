@@ -1,7 +1,7 @@
 package legacyconnector.v1_7_10.net.minecraft.client.gui;
 
 import legacyconnector.v1_7_10.net.minecraft.client.Minecraft;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * The in-game HUD ({@code Minecraft.ingameGUI}); mods mostly reach the chat window through it. The HUD itself is the
@@ -40,7 +40,7 @@ public class GuiIngame extends Gui {
     /** Draws hotbar slot {@code slot}'s item at (x, y) with its count and damage bar, bobbing while it was just picked up. */
     protected void renderInventorySlot(int slot, int x, int y, float partialTicks) {
         var gui = RenderContext.gui();
-        var player = org.kylepitcock.legacyconnector.v1_7_10.client.ClientPlayers.local();
+        var player = org.kylebeep.legacyconnector.v1_7_10.client.ClientPlayers.local();
         if (gui == null || player == null) return;
         var stack = player.getInventory().getItem(slot);
         if (stack.isEmpty()) return;

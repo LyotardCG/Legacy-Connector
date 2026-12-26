@@ -49,7 +49,7 @@ public class RecipeUnlockedTrigger implements ICriterionTrigger<RecipeUnlockedTr
         /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
         public Instance(legacyconnector.v1_12_2.net.minecraft.item.crafting.IRecipe recipe) {
             super(ID);
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("recipe", recipe));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("recipe", recipe));
         }
     }
 }

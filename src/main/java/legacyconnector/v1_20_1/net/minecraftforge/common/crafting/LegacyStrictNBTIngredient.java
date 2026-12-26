@@ -43,7 +43,7 @@ public abstract class LegacyStrictNBTIngredient extends AbstractIngredient {
         @Override
         public LegacyStrictNBTIngredient parse(net.minecraft.network.FriendlyByteBuf buffer) {
             return new Plain(ItemStack.STREAM_CODEC.decode(new net.minecraft.network.RegistryFriendlyByteBuf(buffer,
-                    org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext.registries())));
+                    org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext.registries())));
         }
 
         @Override
@@ -54,7 +54,7 @@ public abstract class LegacyStrictNBTIngredient extends AbstractIngredient {
         @Override
         public void write(net.minecraft.network.FriendlyByteBuf buffer, LegacyStrictNBTIngredient ingredient) {
             ItemStack.STREAM_CODEC.encode(new net.minecraft.network.RegistryFriendlyByteBuf(buffer,
-                    org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext.registries()), ingredient.stack);
+                    org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext.registries()), ingredient.stack);
         }
     };
 
@@ -74,7 +74,7 @@ public abstract class LegacyStrictNBTIngredient extends AbstractIngredient {
         json.addProperty("type", "forge:nbt");
         json.addProperty("item", String.valueOf(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem())));
         json.addProperty("count", stack.getCount());
-        var tag = org.kylepitcock.legacyconnector.v1_20_1.migrate.ItemStackNbt.getTag(stack);
+        var tag = org.kylebeep.legacyconnector.v1_20_1.migrate.ItemStackNbt.getTag(stack);
         if (tag != null) json.addProperty("nbt", tag.toString());
         return json;
     }

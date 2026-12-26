@@ -70,7 +70,7 @@ public class C0BPacketEntityAction extends Packet {
             default -> null;
         };
         if (type != null) {
-            org.kylepitcock.legacyconnector.v1_7_10.client.ClientNetwork1710.send(
+            org.kylebeep.legacyconnector.v1_7_10.client.ClientNetwork1710.send(
                     new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(entity.mcc$entity, type, auxData));
         }
     }

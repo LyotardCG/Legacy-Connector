@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.net.minecraft.client.renderer.entity;
 import legacyconnector.v1_7_10.net.minecraft.client.model.ModelBiped;
 import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 public class RenderBiped extends RenderLiving {
     protected ModelBiped modelBipedMain;
@@ -88,7 +88,7 @@ public class RenderBiped extends RenderLiving {
     @Override
     public void doRender(legacyconnector.v1_7_10.net.minecraft.entity.EntityLiving entity, double x, double y, double z, float yaw, float partialTicks) {
         func_82420_a(entity, entity.getHeldItem());
-        if (entity.isSneaking()) y -= org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.bipedSneakOffset(entity);
+        if (entity.isSneaking()) y -= org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.bipedSneakOffset(entity);
         try {
             super.doRender(entity, x, y, z, yaw, partialTicks);
         } finally {

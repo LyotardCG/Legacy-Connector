@@ -7,7 +7,7 @@ public class ClientPlayerEntity extends PlayerEntity {
     /** Installed by the client: presses or releases the native key bound to a LWJGL key code. */
     public static volatile java.util.function.BiConsumer<Integer,Boolean> mcc$keyUpdate;
     public void updateKey(int code,boolean pressed){var update=mcc$keyUpdate;if(update!=null)update.accept(code,pressed);}
-    public final org.kylepitcock.legacyconnector.vb1_7_3.PlayerApiB173.State mcc$playerApi = new org.kylepitcock.legacyconnector.vb1_7_3.PlayerApiB173.State();
+    public final org.kylebeep.legacyconnector.vb1_7_3.PlayerApiB173.State mcc$playerApi = new org.kylebeep.legacyconnector.vb1_7_3.PlayerApiB173.State();
     /** The dimension id the player goes to when it stands in a portal ({@code EntityPlayerSP.dimension} of ShockAhPI, set by a portal block's collision). */
     public int portal;
     /** Beta's {@code movementInput}: the movement controls of this player (the keys of the game options unless a mod set its own). */
@@ -37,7 +37,7 @@ public class ClientPlayerEntity extends PlayerEntity {
         if(message==null)return;
         if(mcc$modern instanceof net.minecraft.server.level.ServerPlayer player)player.getServer().getPlayerList().broadcastSystemMessage(
                 net.minecraft.network.chat.Component.literal("<"+player.getGameProfile().getName()+"> "+message),false);
-        else if(mcc$modern!=null&&mcc$modern.level().isClientSide())org.kylepitcock.legacyconnector.vb1_7_3.client.ChatClientB173.send(message);
+        else if(mcc$modern!=null&&mcc$modern.level().isClientSide())org.kylebeep.legacyconnector.vb1_7_3.client.ChatClientB173.send(message);
     }
     /** Beta's {@code dropCurrentItem}: throws the selected stack. */
     public void dropSelectedItem(){dropItem(inventory.removeStack(inventory.selectedSlot,1),false);}

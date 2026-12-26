@@ -98,7 +98,7 @@ public class RegistryBuilder<T> {
     /**
      * Forge 36's {@code tagFolder(folder)}: tags of a mod's own registry read from {@code tags/<folder>}. A NeoForge registry reads tags under its own
      * name ({@code tags/<namespace>/<path>}); the folder is recorded when the registry is made ({@link #mcc$runCreate}) and its tag loader reads both
-     * ({@link org.kylepitcock.legacyconnector.v1_16_5.migrate.TagFolders1165}).
+     * ({@link org.kylebeep.legacyconnector.v1_16_5.migrate.TagFolders1165}).
      */
     public RegistryBuilder<T> tagFolder(String folder) {
         this.tagFolder = folder;
@@ -111,11 +111,11 @@ public class RegistryBuilder<T> {
     }
 
     /** Forge 36-40's add callback (no ResourceKey; the loader renames it, AddCallback1182). */
-    public RegistryBuilder<T> add(org.kylepitcock.legacyconnector.v1_18_2.migrate.AddCallback1182<T> cb) {
+    public RegistryBuilder<T> add(org.kylebeep.legacyconnector.v1_18_2.migrate.AddCallback1182<T> cb) {
         return add((IForgeRegistry.AddCallback<T>) (owner, stage, id, key, obj, oldObj) -> cb.onAdd(owner, stage, id, obj, oldObj));
     }
 
-    public RegistryBuilder<T> onAdd(org.kylepitcock.legacyconnector.v1_18_2.migrate.AddCallback1182<T> cb) {
+    public RegistryBuilder<T> onAdd(org.kylebeep.legacyconnector.v1_18_2.migrate.AddCallback1182<T> cb) {
         return add(cb);
     }
 
@@ -210,14 +210,14 @@ public class RegistryBuilder<T> {
     public synchronized void mcc$runCreate(ResourceKey<? extends net.minecraft.core.Registry<T>> key) {
         if (created || key == null) return;
         created = true;
-        org.kylepitcock.legacyconnector.v1_16_5.migrate.TagFolders1165.register(key, tagFolder);
+        org.kylebeep.legacyconnector.v1_16_5.migrate.TagFolders1165.register(key, tagFolder);
         ForgeRegistryWrapper<T> handle = new ForgeRegistryWrapper<>(key);
         for (var cb : create) cb.onCreate(handle, RegistryManager.ACTIVE);
     }
 
     /** The NeoForge builder with this builder's settings. */
     public net.neoforged.neoforge.registries.RegistryBuilder<T> mcc$toNeo(ResourceKey<? extends net.minecraft.core.Registry<T>> key) {
-        org.kylepitcock.legacyconnector.v1_16_5.migrate.TagFolders1165.register(key, tagFolder);
+        org.kylebeep.legacyconnector.v1_16_5.migrate.TagFolders1165.register(key, tagFolder);
         var b = new net.neoforged.neoforge.registries.RegistryBuilder<T>(key);
         if (defaultKey != null) b.defaultKey(defaultKey);
         if (maxId >= 0) b.maxId(maxId);

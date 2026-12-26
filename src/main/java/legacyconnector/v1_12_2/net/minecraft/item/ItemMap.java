@@ -13,7 +13,7 @@ public class ItemMap extends ItemMapBase {
     }
 
     private static net.minecraft.world.item.ItemStack modern(ItemStack stack) {
-        var m = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModernLive(stack);
+        var m = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModernLive(stack);
         if (m.isEmpty() || net.minecraft.world.item.MapItem.getMapId(m) == null) {
             m = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FILLED_MAP);
             m.getOrCreateTag().putInt("map", stack.getMetadata());
@@ -26,7 +26,7 @@ public class ItemMap extends ItemMapBase {
         var level = worldIn == null ? null : worldIn.mcc$level();
         if (level == null) return ItemStack.EMPTY;
         var made = net.minecraft.world.item.MapItem.create(level, (int) Math.floor(worldX), (int) Math.floor(worldZ), scale, trackingPosition, unlimitedTracking);
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(made);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(made);
     }
 
     /** The data of map {@code mapId} (null when there is no such map). */

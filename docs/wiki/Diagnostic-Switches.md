@@ -4,7 +4,7 @@ Back to [Home](Home.md). The user-facing settings are in [Configuration](Configu
 
 How they behave:
 
-- Every switch is declared once, with its type, default, category and description: `org.kylepitcock.legacyconnector.core.flags.Flags` for the runtime (switches that name a specific mod are in `compat/CompatFlags`), `org.kylepitcock.legacyconnector.loader.LoaderFlags` for the loader. The loader runs before the runtime exists and cannot see its classes, so it has its own registry of the same shape; the properties the loader sets for the runtime are declared in both.
+- Every switch is declared once, with its type, default, category and description: `org.kylebeep.legacyconnector.core.flags.Flags` for the runtime (switches that name a specific mod are in `compat/CompatFlags`), `org.kylebeep.legacyconnector.loader.LoaderFlags` for the loader. The loader runs before the runtime exists and cannot see its classes, so it has its own registry of the same shape; the properties the loader sets for the runtime are declared in both.
 - **flag**: true only for the text `true` (`Boolean.getBoolean`). **toggle**: on unless the text is `false`. **int** and **long**: a number, the default when the text is not one. **string** and **path**: the text; "unset" as default means the feature is off until a value is given.
 - Most switches are read when the class that uses them loads, so give them on the command line, not at run time. A few are read on every use (`mc125.clientCallbacks`, the script switches) and can be changed from a script or a test.
 - At start the log has one line, `Legacy Connector switches set to a non-default value: name=value, ...` (and one for the loader's), so a log shows how a run was configured. The internal switches below are left out of it.

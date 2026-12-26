@@ -37,7 +37,7 @@ public class TheOneProbeImp implements ITheOneProbe {
     private static String owner() {
         String o = OWNER.get();
         if ("?".equals(o)) {
-            var active = org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122.active();
+            var active = org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122.active();
             if (active != null) return active.getModId();
         }
         return o;

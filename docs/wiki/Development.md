@@ -70,7 +70,7 @@ Project layout:
 |---|---|
 | `loader/` | FML locator service: jar inspection, translation, linking, API synthesis, caching, report |
 | `src/main/java/legacyconnector/v1_7_10/` | 1.7.10 shim (legacy package names, relocated) |
-| `src/main/java/org/kylepitcock/legacyconnector/` | runtime: bootstrap, bridges to NeoForge, JDK/library compat, synth runtime |
+| `src/main/java/org/kylebeep/legacyconnector/` | runtime: bootstrap, bridges to NeoForge, JDK/library compat, synth runtime |
 | `testmods/` | fixture mod compiled against legacy API stubs, built like a real 2014 jar |
 | `tools/` | developer scripts: reference data download, signature/hierarchy extraction, API lookup, shim hierarchy audit |
 | `tools/docker/`, `tools/dev/` | headless-display container image; dev test scripts (subset server test, client/screenshot tests) |
@@ -728,7 +728,7 @@ looked up.
 
 The legacy GL calls go through an emulation (`RenderContext`, the shim's `GL11`..`GL30`, 1.12.2's `GlStateManager`, the Tessellators,
 `Framebuffer`) that batches geometry into modern render types. The rendering oracle finds where that draws something different from what
-real fixed-function OpenGL drew for the same calls. Code: `org.kylepitcock.legacyconnector.client.renderoracle`.
+real fixed-function OpenGL drew for the same calls. Code: `org.kylebeep.legacyconnector.client.renderoracle`.
 
 - **Recorder** (`RenderTrace`): every legacy GL entry point starts with a one-line hook `if (RenderTrace.on) RenderTrace.op(...)` (GL11 and
   `GL11Guard`, GL13, GL14, GL30, both `OpenGlHelper`s, `GlStateManager`, both Tessellators, 1.12's `WorldVertexBufferUploader` and
@@ -769,8 +769,8 @@ real fixed-function OpenGL drew for the same calls. Code: `org.kylepitcock.legac
   `<game dir>/render-oracle/report.txt` lists each scenario, and each failing one has `main-` / `fbN-` `reference.png`, `emulated.png` and
   `diff.png` (magenta = differs). Pixels count as equal within 6/255 per channel or when a neighbour matches (edges); the main target is
   compared in RGB, framebuffers in RGBA; a scenario fails above max(16 pixels, 0.2 %). In a control session the same runs with
-  `tools/dev/js.sh "Java.type('org.kylepitcock.legacyconnector.client.renderoracle.RenderOracle').run('')"`.
-- **Live trace of a real frame**: in a control session, `tools/dev/js.sh "Java.type('org.kylepitcock.legacyconnector.client.renderoracle.RenderOracle').traceFrames(1)"`
+  `tools/dev/js.sh "Java.type('org.kylebeep.legacyconnector.client.renderoracle.RenderOracle').run('')"`.
+- **Live trace of a real frame**: in a control session, `tools/dev/js.sh "Java.type('org.kylebeep.legacyconnector.client.renderoracle.RenderOracle').traceFrames(1)"`
   writes the legacy calls of the next frame to `<game dir>/render-oracle/trace-<time>.txt`, each with the bound draw framebuffer, colour mask,
   viewport and emulated quad count at that moment, and every batch flush with its callers.
 - Not covered yet: real vanilla renderers through the oracle jars (the 1.7.10 client jar is not in `build/devtools`; `tools/fetch_devtools.sh`).
@@ -816,7 +816,7 @@ python3 tools/compat/probe.py --from-json out.json --mc 1.7.10             # con
     still loads, since a client convenience can match too (known false positives: a GUI recolour and a light-level overlay, each with two to three
     render mixins). The game logs "looks like an engine/performance mod"
     when it translates such a jar. The gap tool writes `<report>.engine.tsv`, and `tools/compat/probe.py` lists the flagged jars as "engine suspects" and records
-    `engineSuspect`. Check each flagged jar by hand before adding a row. `java -cp <loader classes + asm> org.kylepitcock.legacyconnector.loader.EngineSignature <jar or dir>...`
+    `engineSuspect`. Check each flagged jar by hand before adding a row. `java -cp <loader classes + asm> org.kylebeep.legacyconnector.loader.EngineSignature <jar or dir>...`
     surveys a folder.
   - **Since 2026-12-21 `native` is no longer a kind of new runs**: a mod with a native NeoForge 1.21.1 build is rated by its own link result like every
     other mod (the maintainer wants the 1.16.5-1.20.1 numbers to cover every jar) and only carries the `nativeUrl` hint; only the libraries the layer itself skips for
@@ -906,7 +906,7 @@ $env:LEGACYCONNECTOR_TMP = 'H:\legacyconnector-temp'      # PowerShell, or: expo
 ```
 
 - **`tools/compat/link_rate_1192.py`**: a jar links when no Minecraft/Forge symbol is unresolved, "fully" when nothing is. Since 2026-12-17 a missing member of the layer's own
-  stand-ins and facades (`legacyconnector/...`, `org/kylepitcock/...`) blocks linking (it was counted as "other mods"; the line says how many jars that moves), and Fabric
+  stand-ins and facades (`legacyconnector/...`, `org/kylebeep/...`) blocks linking (it was counted as "other mods"; the line says how many jars that moves), and Fabric
   intermediary references of multi-loader jars (`net/minecraft/class_NNNN`, `method_`/`field_`/`comp_NNNN`, `net/fabricmc/`) are left out and reported on their own line,
   marked **NOT checked**: without the jars nothing proves that code never runs on Forge. `--legacy` reproduces the old counting, `--json` prints the counts.
   Test: `python -I tools/compat/test_link_rate.py`.

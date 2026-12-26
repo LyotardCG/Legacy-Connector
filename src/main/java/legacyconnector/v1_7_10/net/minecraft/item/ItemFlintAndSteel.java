@@ -5,7 +5,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** Vanilla flint and steel (mods subclass it for lighters and igniters): lights fire on the face it is used on and wears out by one. */
 public class ItemFlintAndSteel extends Item {
-    public ItemFlintAndSteel(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemFlintAndSteel(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

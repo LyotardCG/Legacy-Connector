@@ -42,7 +42,7 @@ public class ParticleDigging extends Particle {
     }
 
     private boolean mcc$isGrass() {
-        var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(sourceState);
+        var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(sourceState);
         return modern != null && modern.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK);
     }
 

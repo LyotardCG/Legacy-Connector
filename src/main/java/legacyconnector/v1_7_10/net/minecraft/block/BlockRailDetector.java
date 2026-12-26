@@ -9,7 +9,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** The detector rail: powered (bit 3) while a cart is on it; comparators read the cart's inventory. */
 public class BlockRailDetector extends BlockRailBase {
-    public BlockRailDetector(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockRailDetector(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

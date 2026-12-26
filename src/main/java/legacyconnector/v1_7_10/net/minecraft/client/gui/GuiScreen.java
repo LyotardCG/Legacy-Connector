@@ -6,7 +6,7 @@ import legacyconnector.v1_7_10.net.minecraft.client.Minecraft;
 import legacyconnector.v1_7_10.net.minecraft.client.audio.SoundHandler;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RenderItem;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.7.10 screen. Shown inside a modern screen ({@code LegacyScreen}/{@code LegacyContainerScreen}) that forwards
@@ -61,7 +61,7 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
         var gui = RenderContext.gui();
         if (gui == null || lines.isEmpty()) return;
         List<net.minecraft.network.chat.Component> components = new ArrayList<>();
-        for (Object o : lines) components.add(org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyText.literal(String.valueOf(o)));
+        for (Object o : lines) components.add(org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyText.literal(String.valueOf(o)));
         gui.renderComponentTooltip(net.minecraft.client.Minecraft.getInstance().font, components, x, y);
     }
 
@@ -82,7 +82,7 @@ public class GuiScreen extends Gui implements GuiYesNoCallback {
                     b.playPressSound(SoundHandler.INSTANCE);
                     actionPerformed(b);
                     // 1.7.10: Post only while this screen is still the current one (actionPerformed may have opened another)
-                    if (org.kylepitcock.legacyconnector.v1_7_10.client.ClientGui.currentLegacyScreen() == this) {
+                    if (org.kylebeep.legacyconnector.v1_7_10.client.ClientGui.currentLegacyScreen() == this) {
                         legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
                                 new legacyconnector.v1_7_10.net.minecraftforge.client.event.GuiScreenEvent.ActionPerformedEvent.Post(this, b, buttonList));
                     }

@@ -142,7 +142,7 @@ public class NetworkManager {
         if (mcc$handler != null) return mcc$handler;
         if (connection.getPacketListener() instanceof net.minecraft.server.network.ServerGamePacketListenerImpl l && l.player != null) {
             return legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP.mcc$get$connection(
-                    (legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP) org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(l.player));
+                    (legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP) org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(l.player));
         }
         if (connection.getReceiving() == net.minecraft.network.protocol.PacketFlow.CLIENTBOUND) {
             return legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.simpleimpl.MessageContext.clientHandler();

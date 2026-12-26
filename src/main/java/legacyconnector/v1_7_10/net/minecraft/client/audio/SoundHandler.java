@@ -1,6 +1,6 @@
 package legacyconnector.v1_7_10.net.minecraft.client.audio;
 
-import org.kylepitcock.legacyconnector.core.flags.Flags;
+import org.kylebeep.legacyconnector.core.flags.Flags;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -9,8 +9,8 @@ import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.SoundBridge;
-import org.kylepitcock.legacyconnector.v1_7_10.client.LegacySoundFiles;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.SoundBridge;
+import org.kylebeep.legacyconnector.v1_7_10.client.LegacySoundFiles;
 
 /**
  * The client's sound engine: legacy code hands it sounds by their 1.7.10 name. Each legacy sound played is remembered with
@@ -152,19 +152,19 @@ public class SoundHandler implements legacyconnector.v1_7_10.net.minecraft.clien
         if (sound instanceof ITickableSound tickable) {
             instance = new Tickable(event, source, tickable, file);
         } else if (sound.getAttenuationType() == ISound.AttenuationType.NONE
-                && org.kylepitcock.legacyconnector.core.LegacySoundPlacement.atListener(sound.getXPosF(), sound.getYPosF(), sound.getZPosF())) {
+                && org.kylebeep.legacyconnector.core.LegacySoundPlacement.atListener(sound.getXPosF(), sound.getYPosF(), sound.getZPosF())) {
             // a sound without a position plays at the listener; one with a position plays there without fall-off (see LegacySoundPlacement)
             instance = new Simple(event.getLocation(), source, sound.getVolume(), sound.getPitch(), sound.canRepeat(),
                     sound.getRepeatDelay(), SoundInstance.Attenuation.NONE, 0.0D, 0.0D, 0.0D, true, file);
         } else {
             // where the point shows in the world: a sound of a block on a ship plays at the ship (see WorldPositions)
-            var at = org.kylepitcock.legacyconnector.core.WorldPositions.projectClient(sound.getXPosF(), sound.getYPosF(), sound.getZPosF());
+            var at = org.kylebeep.legacyconnector.core.WorldPositions.projectClient(sound.getXPosF(), sound.getYPosF(), sound.getZPosF());
             instance = new Simple(event.getLocation(), source, sound.getVolume(), sound.getPitch(), sound.canRepeat(),
                     sound.getRepeatDelay(), sound.getAttenuationType() == ISound.AttenuationType.NONE ? SoundInstance.Attenuation.NONE
                     : SoundInstance.Attenuation.LINEAR, at.x, at.y, at.z, false, file);
         }
         // 1.7.10's software fall-off with distance (stereo files were attenuated too); see LegacyAttenuation
-        instance = org.kylepitcock.legacyconnector.v1_7_10.client.LegacyAttenuation.wrap(instance);
+        instance = org.kylebeep.legacyconnector.v1_7_10.client.LegacyAttenuation.wrap(instance);
         SoundInstance previous;
         synchronized (playing) {
             previous = playing.put(sound, instance);
@@ -276,7 +276,7 @@ public class SoundHandler implements legacyconnector.v1_7_10.net.minecraft.clien
             // A sound without attenuation has no fall-off; it plays at the listener only when it has no position (see LegacySoundPlacement):
             // 1.7.10 placed the others at their position, so OpenAL still panned them
             boolean none = legacy.getAttenuationType() == ISound.AttenuationType.NONE;
-            this.relative = none && org.kylepitcock.legacyconnector.core.LegacySoundPlacement.atListener(legacy.getXPosF(), legacy.getYPosF(), legacy.getZPosF());
+            this.relative = none && org.kylebeep.legacyconnector.core.LegacySoundPlacement.atListener(legacy.getXPosF(), legacy.getYPosF(), legacy.getZPosF());
             if (none) this.attenuation = net.minecraft.client.resources.sounds.SoundInstance.Attenuation.NONE;
             copy();
         }
@@ -285,7 +285,7 @@ public class SoundHandler implements legacyconnector.v1_7_10.net.minecraft.clien
             this.volume = legacy.getVolume();
             this.pitch = legacy.getPitch();
             if (this.relative) return;
-            var at = org.kylepitcock.legacyconnector.core.WorldPositions.projectClient(legacy.getXPosF(), legacy.getYPosF(), legacy.getZPosF());
+            var at = org.kylebeep.legacyconnector.core.WorldPositions.projectClient(legacy.getXPosF(), legacy.getYPosF(), legacy.getZPosF());
             this.x = at.x;
             this.y = at.y;
             this.z = at.z;

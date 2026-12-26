@@ -66,8 +66,8 @@ class ReflectionTargets1122Test {
 
     @Test
     void beaconColourIsOpaqueArgb() {
-        assertEquals(0xFFFF8000, org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122BlockCore.mcc$argb(new float[] {1F, 0.5F, 0F}));
-        assertEquals(0xFFFFFFFF, org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122BlockCore.mcc$argb(new float[] {2F, 1F, 1.5F}));
+        assertEquals(0xFFFF8000, org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122BlockCore.mcc$argb(new float[] {1F, 0.5F, 0F}));
+        assertEquals(0xFFFFFFFF, org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122BlockCore.mcc$argb(new float[] {2F, 1F, 1.5F}));
     }
 
     /** A legacy armor stand over a modern one, both allocated without a level (only the fields the accessors touch are used). */

@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.cpw.mods.fml.relauncher;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat;
+import org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat;
 
 /**
  * FML's reflection helper. Against shim classes, legacy field names refer to shim fields; values of "phantom"
@@ -39,7 +39,7 @@ public class ReflectionHelper {
                 last = e;
             }
         }
-        org.kylepitcock.legacyconnector.core.degraded.Ledgers.missReflection("field " + cls.getName() + "." + String.join("|", names));
+        org.kylebeep.legacyconnector.core.degraded.Ledgers.missReflection("field " + cls.getName() + "." + String.join("|", names));
         throw new UnableToFindFieldException(names, last);
     }
 
@@ -56,17 +56,17 @@ public class ReflectionHelper {
      * and hit locationLightMap), else the class's own declaration order.
      */
     private static Field indexed(Class<?> cls, int index) {
-        if (cls.getName().startsWith(SHIM + "net.minecraft.") && org.kylepitcock.legacyconnector.compat.jdk.LegacyFieldOrder.isForgeOrder("1.7.10")) {
+        if (cls.getName().startsWith(SHIM + "net.minecraft.") && org.kylebeep.legacyconnector.compat.jdk.LegacyFieldOrder.isForgeOrder("1.7.10")) {
             // Forge's order; a field the shim lacks is a stand-in in its slot, and 1.6.4 and older mods get it without the fields 1.7 added
-            Field f = org.kylepitcock.legacyconnector.compat.jdk.LegacyFieldOrder.declaredFields(cls)[index];
-            if (!org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(f)) ReflectionCompat.setAccessible(f, true);
+            Field f = org.kylebeep.legacyconnector.compat.jdk.LegacyFieldOrder.declaredFields(cls)[index];
+            if (!org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(f)) ReflectionCompat.setAccessible(f, true);
             return f;
         }
         if (cls.getName().startsWith(SHIM + "net.minecraft.")) {
             String[] order = vanillaOrder().get(cls.getName().substring(SHIM.length()).replace('.', '/'));
             // 1.7 added `logger`, `__OBFID`... to many classes, which 1.6.4 and older mods' indices do not count
             if (order != null && legacyconnector.v1_6_4.net.minecraft.util.Ids.modVersionOnStack() != null) {
-                order = org.kylepitcock.legacyconnector.compat.jdk.LegacyFieldOrder.withoutAddedIn17(order);
+                order = org.kylebeep.legacyconnector.compat.jdk.LegacyFieldOrder.withoutAddedIn17(order);
             }
             if (order != null && index >= 0 && index < order.length) {
                 try {
@@ -86,7 +86,7 @@ public class ReflectionHelper {
     private static volatile java.util.Map<String, String[]> vanillaOrder;
 
     private static java.util.Map<String, String[]> vanillaOrder() {
-        return org.kylepitcock.legacyconnector.compat.jdk.LegacyFieldOrder.table("1.7.10");
+        return org.kylebeep.legacyconnector.compat.jdk.LegacyFieldOrder.table("1.7.10");
     }
 
     @SuppressWarnings("unchecked")
@@ -140,7 +140,7 @@ public class ReflectionHelper {
                 last = e;
             }
         }
-        org.kylepitcock.legacyconnector.core.degraded.Ledgers.missReflection("method " + cls.getName() + "." + String.join("|", names));
+        org.kylebeep.legacyconnector.core.degraded.Ledgers.missReflection("method " + cls.getName() + "." + String.join("|", names));
         throw new UnableToFindMethodException(names, last);
     }
 
@@ -151,7 +151,7 @@ public class ReflectionHelper {
             } catch (Exception ignored) {
             }
         }
-        org.kylepitcock.legacyconnector.core.degraded.Ledgers.missClass(String.join("|", names));
+        org.kylebeep.legacyconnector.core.degraded.Ledgers.missClass(String.join("|", names));
         throw new RuntimeException("Unable to find any of " + String.join(",", names));
     }
 

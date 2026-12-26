@@ -6,7 +6,7 @@ package legacyconnector.v1_7_10.net.minecraft.block;
  * Regenerate with tools/gen_vanilla_shims.py; replace with a hand-written class to add behaviour.
  */
 public class BlockDoublePlant extends legacyconnector.v1_7_10.net.minecraft.block.BlockBush implements legacyconnector.v1_7_10.net.minecraft.block.IGrowable {
-    public BlockDoublePlant(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockDoublePlant(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 
@@ -73,7 +73,7 @@ public class BlockDoublePlant extends legacyconnector.v1_7_10.net.minecraft.bloc
     public void func_149889_c(legacyconnector.v1_7_10.net.minecraft.world.World world, int x, int y, int z, int type, int flags) {
         if (mcc$vanilla != null) {
             // the modern upper half is its own plant's (metadata 8 alone would flatten to a sunflower top)
-            var lower = org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(this, type);
+            var lower = org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(this, type);
             var half = net.minecraft.world.level.block.DoublePlantBlock.HALF;
             if (lower.hasProperty(half)) {
                 if (world.setBlock(x, y, z, this, type, flags) && world.mcc$level() != null) {

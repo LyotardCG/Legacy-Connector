@@ -54,8 +54,8 @@ public class ShaderGroup {
         }
         try {
             var modern = new net.minecraft.resources.ResourceLocation(
-                    org.kylepitcock.legacyconnector.core.Ids.namespace(location.getResourceDomain()),
-                    org.kylepitcock.legacyconnector.core.Ids.normalizePath(location.getResourcePath()));
+                    org.kylebeep.legacyconnector.core.Ids.namespace(location.getResourceDomain()),
+                    org.kylebeep.legacyconnector.core.Ids.normalizePath(location.getResourcePath()));
             mcc$chain = new PostChain(mc.getTextureManager(), mc.getResourceManager(), target, modern);
             mcc$chain.resize(target.width, target.height);
         } catch (Exception | LinkageError e) {

@@ -52,11 +52,11 @@ public class MapGenMineshaft extends MapGenStructure {
     @Override
     public BlockPos getNearestStructurePos(World worldIn, BlockPos pos, boolean findUnexplored) {
         this.world = worldIn;
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Structures1122.nearest(worldIn, "Mineshaft", pos, findUnexplored);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Structures1122.nearest(worldIn, "Mineshaft", pos, findUnexplored);
     }
 
     @Override
     public boolean isInsideStructure(BlockPos pos) {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Structures1122.inside(this.world, "Mineshaft", pos) || super.isInsideStructure(pos);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Structures1122.inside(this.world, "Mineshaft", pos) || super.isInsideStructure(pos);
     }
 }

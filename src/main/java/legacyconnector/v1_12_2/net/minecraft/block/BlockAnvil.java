@@ -65,7 +65,7 @@ public class BlockAnvil extends BlockFalling {
         var player = playerIn.mcc$player();
         var level = worldIn.mcc$level();
         if (player == null || level == null) return true;
-        var mp = org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
+        var mp = org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
         var anvil = level.getBlockState(mp).getBlock();
         player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, p) -> new net.minecraft.world.inventory.AnvilMenu(id, inventory,
                 net.minecraft.world.inventory.ContainerLevelAccess.create(level, mp)) {

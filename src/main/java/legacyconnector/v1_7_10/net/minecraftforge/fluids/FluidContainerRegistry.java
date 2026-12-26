@@ -6,7 +6,7 @@ import legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event;
 import legacyconnector.v1_7_10.net.minecraft.init.Items;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.FluidBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.FluidBridge;
 
 /** Forge 1.7.10 registry of filled/empty fluid container items (buckets, bottles, cells, ...). */
 public abstract class FluidContainerRegistry {

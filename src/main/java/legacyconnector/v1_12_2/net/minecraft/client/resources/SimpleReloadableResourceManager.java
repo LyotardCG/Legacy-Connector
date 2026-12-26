@@ -131,8 +131,8 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
 
     @Override
     public IResource getResource(ResourceLocation location) throws IOException {
-        if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_LOOKUP.listed() && org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_LOOKUP.active()) { // coremod hook site (no-op unless listed)
-            Object[] answer = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_LOOKUP.answer(location); // a hook for a location subclass of its own: null for other locations
+        if (org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_LOOKUP.listed() && org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_LOOKUP.active()) { // coremod hook site (no-op unless listed)
+            Object[] answer = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.RESOURCE_LOOKUP.answer(location); // a hook for a location subclass of its own: null for other locations
             if (answer != null && answer[0] instanceof IResource resource) return resource;
         }
         FallbackResourceManager added = domainResourceManagers.get(location.getNamespace());
@@ -167,7 +167,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         List<IResource> out = new ArrayList<>();
         String ns = location.getNamespace();
         String raw = location.getPath();
-        String lower = org.kylepitcock.legacyconnector.core.Ids.normalizePath(raw);
+        String lower = org.kylebeep.legacyconnector.core.Ids.normalizePath(raw);
         for (var file : archivesForNamespace(ns)) {
             java.util.Set<String> names = namesOf(file, ns);
             Path p = findModResource(names == null ? file.getFile()::findResource
@@ -242,7 +242,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
 
     private static java.lang.reflect.Method archiveNamespaceCheck() {
         try {
-            return Class.forName("org.kylepitcock.legacyconnector.loader.SingleArchiveResources")
+            return Class.forName("org.kylebeep.legacyconnector.loader.SingleArchiveResources")
                     .getMethod("mayContain", Object.class, String.class);
         } catch (ReflectiveOperationException | LinkageError e) {
             return null;
@@ -284,7 +284,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
             String path = location.getPath();
             // a vanilla texture under its 1.12 folder and name (minecraft:textures/blocks/gravel.png: Extra Utilities 2 reads them to draw its own)
             if (location.getNamespace().equals("minecraft") && path.endsWith(".png") && (path.startsWith("textures/blocks/") || path.startsWith("textures/items/"))) {
-                path = "textures/" + org.kylepitcock.legacyconnector.v1_12_2.VanillaTextures1122.modern(path.substring("textures/".length(), path.length() - 4)) + ".png";
+                path = "textures/" + org.kylebeep.legacyconnector.v1_12_2.VanillaTextures1122.modern(path.substring("textures/".length(), path.length() - 4)) + ".png";
             }
             var id = net.minecraft.resources.ResourceLocation.tryBuild(location.getNamespace(), path);
             if (id == null) id = location.mcc$modern();

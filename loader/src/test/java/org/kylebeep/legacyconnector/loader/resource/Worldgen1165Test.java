@@ -1,0 +1,315 @@
+package org.kylebeep.legacyconnector.loader.resource;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/** 1.16 worldgen data: decorated configured features become configured + placed features, biomes list placed features. */
+class Worldgen1165Test {
+    private static final String ORE = """
+            {"type":"minecraft:decorated","config":{
+              "feature":{"type":"minecraft:decorated","config":{
+                "feature":{"type":"minecraft:ore","config":{"target":{"predicate_type":"minecraft:tag_match","tag":"minecraft:base_stone_overworld"},
+                  "state":{"Name":"m:ore"},"size":9}},
+                "decorator":{"type":"minecraft:square","config":{}}}},
+              "decorator":{"type":"minecraft:decorated","config":{
+                "outer":{"type":"minecraft:range","config":{"bottom_offset":5,"top_offset":0,"maximum":40}},
+                "inner":{"type":"minecraft:count","config":{"count":{"base":3,"spread":2}}}}}}}""";
+
+    private static final String BIOME = """
+            {"depth":0.1,"scale":0.2,"precipitation":"rain","features":[[],[],[],[],[],[],["m:ore","minecraft:ore_coal"],[],
+              ["minecraft:patch_grass_plain"],[]],"carvers":{"air":["minecraft:cave","minecraft:underwater_canyon"]},"starts":[]}""";
+
+    private static Map<String, byte[]> jar() {
+        Map<String, byte[]> m = new LinkedHashMap<>();
+        m.put("data/m/worldgen/configured_feature/ore.json", ORE.getBytes(StandardCharsets.UTF_8));
+        m.put("data/m/worldgen/biome/b.json", BIOME.getBytes(StandardCharsets.UTF_8));
+        m.put("data/m/worldgen/configured_carver/cave.json", "{\"type\":\"minecraft:cave\",\"config\":{\"probability\":0.14}}".getBytes(StandardCharsets.UTF_8));
+        return m;
+    }
+
+    private static JsonObject json(byte[] b) {
+        return JsonParser.parseString(new String(b, StandardCharsets.UTF_8)).getAsJsonObject();
+    }
+
+    @Test
+    void decoratedOreBecomesConfiguredAndPlacedFeatures() {
+        DataConverter1201.Stats stats = new DataConverter1201.Stats();
+        Map<String, byte[]> out = Worldgen1165.applyAll(jar(), stats);
+        JsonObject configured = json(out.get("data/m/worldgen/configured_feature/ore.json"));
+        assertEquals("minecraft:ore", configured.get("type").getAsString());
+        JsonObject config = configured.getAsJsonObject("config");
+        JsonArray targets = config.getAsJsonArray("targets");
+        assertEquals(2, targets.size());
+        assertEquals("minecraft:stone_ore_replaceables", targets.get(0).getAsJsonObject().getAsJsonObject("target").get("tag").getAsString());
+        assertEquals("m:ore", targets.get(0).getAsJsonObject().getAsJsonObject("state").get("Name").getAsString());
+        assertEquals("minecraft:deepslate_ore_replaceables", targets.get(1).getAsJsonObject().getAsJsonObject("target").get("tag").getAsString());
+        assertEquals("m:ore_deepslate", targets.get(1).getAsJsonObject().getAsJsonObject("state").get("Name").getAsString());
+        assertEquals(0.0, config.get("discard_chance_on_air_exposure").getAsDouble());
+        JsonObject placed = json(out.get("data/m/worldgen/placed_feature/ore.json"));
+        assertEquals("m:ore", placed.get("feature").getAsString());
+        JsonArray mods = placed.getAsJsonArray("placement");
+        // outermost first: range (extended down to above_bottom: 0 for deepslate), count, then the square of the inner decorated feature, then the biome filter
+        assertEquals("minecraft:height_range", mods.get(0).getAsJsonObject().get("type").getAsString());
+        assertEquals(0, mods.get(0).getAsJsonObject().getAsJsonObject("height").getAsJsonObject("min_inclusive").get("above_bottom").getAsInt());
+        assertEquals(39, mods.get(0).getAsJsonObject().getAsJsonObject("height").getAsJsonObject("max_inclusive").get("absolute").getAsInt());
+        JsonObject count = mods.get(1).getAsJsonObject();
+        assertEquals("minecraft:count", count.get("type").getAsString());
+        assertEquals(5, count.getAsJsonObject("count").get("max_inclusive").getAsInt());
+        assertEquals("minecraft:in_square", mods.get(2).getAsJsonObject().get("type").getAsString());
+        assertEquals("minecraft:biome", mods.get(3).getAsJsonObject().get("type").getAsString());
+        assertEquals(1, stats.counts.get("worldgen_1165_feature_converted"));
+    }
+
+    @Test
+    void biomeListsPlacedFeaturesInTheModernStepsAndKeptCarvers() {
+        Map<String, byte[]> out = Worldgen1165.applyAll(jar(), new DataConverter1201.Stats());
+        JsonObject biome = json(out.get("data/m/worldgen/biome/b.json"));
+        JsonArray steps = biome.getAsJsonArray("features");
+        assertEquals(11, steps.size());
+        String ores = steps.get(6).toString();
+        assertTrue(ores.contains("\"m:ore\""), ores);
+        assertTrue(ores.contains("minecraft:ore_coal_upper") && ores.contains("minecraft:ore_coal_lower"), ores);
+        // 1.16's vegetation (index 8) is 1.21's index 9, after the fluid springs
+        assertTrue(steps.get(9).toString().contains("minecraft:patch_grass_plain"), steps.toString());
+        String carvers = biome.getAsJsonObject("carvers").toString();
+        assertTrue(carvers.contains("minecraft:cave"), carvers);
+        assertFalse(carvers.contains("underwater"), carvers);
+    }
+
+    @Test
+    void carverGetsTheFieldsOf118() {
+        Map<String, byte[]> out = Worldgen1165.applyAll(jar(), new DataConverter1201.Stats());
+        JsonObject c = json(out.get("data/m/worldgen/configured_carver/cave.json")).getAsJsonObject("config");
+        assertEquals(0.14, c.get("probability").getAsDouble(), 1e-6);
+        assertTrue(c.has("y") && c.has("lava_level") && c.has("replaceable") && c.has("floor_level"), c.toString());
+    }
+
+    @Test
+    void treeWaterDepthFossilAndDecoratorsKeepTheir116Behaviour() {
+        Map<String, byte[]> m = new LinkedHashMap<>();
+        m.put("data/m/worldgen/configured_feature/tree.json", """
+                {"type":"minecraft:tree","config":{"max_water_depth":1,"ignore_vines":true,"heightmap":"OCEAN_FLOOR",
+                  "minimum_size":{"type":"minecraft:two_layers_feature_size","limit":1,"lower_size":0,"upper_size":1},"decorators":[],
+                  "trunk_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_log"}},
+                  "leaves_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_leaves"}},
+                  "foliage_placer":{"type":"minecraft:blob_foliage_placer","radius":2,"offset":0,"height":3},
+                  "trunk_placer":{"type":"minecraft:straight_trunk_placer","base_height":4,"height_rand_a":2,"height_rand_b":0}}}""".getBytes(StandardCharsets.UTF_8));
+        m.put("data/m/worldgen/configured_feature/placed_tree.json", """
+                {"type":"minecraft:decorated","config":{"feature":"m:tree","decorator":{"type":"minecraft:spread_32_above","config":{}}}}"""
+                .getBytes(StandardCharsets.UTF_8));
+        m.put("data/m/worldgen/configured_feature/fossil.json", """
+                {"type":"minecraft:decorated","config":{"feature":{"type":"minecraft:fossil","config":{}},
+                  "decorator":{"type":"m:own_decorator","config":{"spread":{"base":2,"spread":1}}}}}""".getBytes(StandardCharsets.UTF_8));
+        DataConverter1201.Stats stats = new DataConverter1201.Stats();
+        Map<String, byte[]> out = Worldgen1165.applyAll(m, stats);
+        JsonArray treeMods = json(out.get("data/m/worldgen/placed_feature/placed_tree.json")).getAsJsonArray("placement");
+        assertTrue(treeMods.toString().contains("\"legacyconnector:spread_32_above_1171\""), treeMods.toString());
+        assertTrue(treeMods.toString().contains("\"type\":\"minecraft:surface_water_depth_filter\",\"max_water_depth\":1"), treeMods.toString());
+        JsonObject fossil = json(out.get("data/m/worldgen/configured_feature/fossil.json"));
+        assertEquals("minecraft:fossil", fossil.get("type").getAsString());
+        assertEquals(8, fossil.getAsJsonObject("config").getAsJsonArray("fossil_structures").size());
+        JsonArray fossilMods = json(out.get("data/m/worldgen/placed_feature/fossil.json")).getAsJsonArray("placement");
+        JsonObject own = fossilMods.get(0).getAsJsonObject();
+        assertEquals("legacyconnector:mod_decorator_1171", own.get("type").getAsString());
+        assertEquals("m:own_decorator", own.get("decorator").getAsString());
+        // the decorator's own codec reads its 1.16 configuration as it was written
+        assertEquals(2, own.getAsJsonObject("config").getAsJsonObject("spread").get("base").getAsInt());
+    }
+
+    @Test
+    void modFeatureTypesOnTheGameTreeAndDiskConfigurationsAreConverted() {
+        Map<String, byte[]> m = new LinkedHashMap<>();
+        m.put("data/m/worldgen/configured_feature/tree.json", """
+                {"type":"m:any_tree","config":{"max_water_depth":0,"ignore_vines":true,"heightmap":"OCEAN_FLOOR",
+                  "minimum_size":{"type":"minecraft:two_layers_feature_size","limit":1,"lower_size":0,"upper_size":1},"decorators":[],
+                  "trunk_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_log"}},
+                  "leaves_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_leaves"}},
+                  "foliage_placer":{"type":"minecraft:blob_foliage_placer","radius":2,"offset":0,"height":3},
+                  "trunk_placer":{"type":"minecraft:straight_trunk_placer","base_height":4,"height_rand_a":2,"height_rand_b":0}}}""".getBytes(StandardCharsets.UTF_8));
+        m.put("data/m/worldgen/configured_feature/own.json", """
+                {"type":"m:hollow","config":{"has_leaves":false,"trunk_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_log"}},
+                  "leaves_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_leaves"}}}}""".getBytes(StandardCharsets.UTF_8));
+        m.put("data/m/worldgen/configured_feature/blob.json", """
+                {"type":"m:blob","config":{"state":{"Name":"minecraft:mycelium"},"radius":{"base":4,"spread":2},"half_height":3,
+                  "targets":[{"Name":"minecraft:grass_block"},{"Name":"minecraft:dirt"}]}}""".getBytes(StandardCharsets.UTF_8));
+        // what makes the set 1.16 data: a decorated feature
+        m.put("data/m/worldgen/configured_feature/placed_tree.json", """
+                {"type":"minecraft:decorated","config":{"feature":"m:tree","decorator":{"type":"minecraft:count","config":{"count":1}}}}"""
+                .getBytes(StandardCharsets.UTF_8));
+        Map<String, byte[]> out = Worldgen1165.applyAll(m, new DataConverter1201.Stats());
+        JsonObject tree = json(out.get("data/m/worldgen/configured_feature/tree.json"));
+        assertEquals("m:any_tree", tree.get("type").getAsString());
+        JsonObject tc = tree.getAsJsonObject("config");
+        assertTrue(tc.has("foliage_provider") && tc.has("dirt_provider") && !tc.has("leaves_provider") && !tc.has("max_water_depth"));
+        // a mod's own configuration that only looks like a tree keeps its keys
+        JsonObject own = json(out.get("data/m/worldgen/configured_feature/own.json")).getAsJsonObject("config");
+        assertTrue(own.has("leaves_provider") && !own.has("foliage_provider"));
+        JsonObject blob = json(out.get("data/m/worldgen/configured_feature/blob.json"));
+        assertEquals("m:blob", blob.get("type").getAsString());
+        JsonObject bc = blob.getAsJsonObject("config");
+        assertTrue(bc.has("state_provider") && bc.has("target") && !bc.has("targets"));
+        assertEquals(2, bc.getAsJsonObject("target").getAsJsonArray("blocks").size());
+    }
+
+    @Test
+    void featurePoolElementsOf116NameAnInlinePlacedFeature() {
+        Map<String, byte[]> m = new LinkedHashMap<>();
+        m.put("pack.mcmeta", "{\"pack\":{\"pack_format\":6,\"description\":\"x\"}}".getBytes(StandardCharsets.UTF_8));
+        m.put("data/m/worldgen/template_pool/p.json", """
+                {"name":"m:p","fallback":"minecraft:empty","elements":[
+                  {"weight":1,"element":{"element_type":"minecraft:feature_pool_element","feature":"m:in_code","projection":"rigid"}},
+                  {"weight":1,"element":{"element_type":"minecraft:feature_pool_element","feature":"minecraft:swamp_tree","projection":"rigid"}},
+                  {"weight":1,"element":{"element_type":"minecraft:feature_pool_element","feature":"m:converted","projection":"rigid"}}]}"""
+                .getBytes(StandardCharsets.UTF_8));
+        m.put("data/m/worldgen/placed_feature/converted.json", "{}".getBytes(StandardCharsets.UTF_8));
+        Map<String, byte[]> out = Worldgen1165.applyAll(m, new DataConverter1201.Stats());
+        var elements = json(out.get("data/m/worldgen/template_pool/p.json")).getAsJsonArray("elements");
+        JsonObject first = elements.get(0).getAsJsonObject().getAsJsonObject("element").getAsJsonObject("feature");
+        assertEquals("m:in_code", first.get("feature").getAsString());
+        assertEquals(0, first.getAsJsonArray("placement").size());
+        JsonObject second = elements.get(1).getAsJsonObject().getAsJsonObject("element").getAsJsonObject("feature");
+        assertEquals("minecraft:swamp_oak", second.get("feature").getAsString());
+        // a placed feature of that id exists: the reference stays
+        assertEquals("m:converted", elements.get(2).getAsJsonObject().getAsJsonObject("element").get("feature").getAsString());
+    }
+
+    /** Pixelmon 9's shrine pools: an element of weight 0 (never picked in 1.16) made 1.21.1 reject the pool and with it every new world. */
+    @Test
+    void poolElementsOfWeightZeroAreLeftOutAndHugeWeightsCapped() {
+        Map<String, byte[]> m = new LinkedHashMap<>();
+        m.put("pack.mcmeta", "{\"pack\":{\"pack_format\":6,\"description\":\"x\"}}".getBytes(StandardCharsets.UTF_8));
+        m.put("data/m/worldgen/template_pool/shrine.json", """
+                {"name":"m:shrine","fallback":"minecraft:empty","elements":[
+                  {"weight":2,"element":{"element_type":"minecraft:single_pool_element","location":"m:a","processors":"minecraft:empty","projection":"rigid"}},
+                  {"weight":0,"element":{"element_type":"minecraft:single_pool_element","location":"m:never","processors":"minecraft:empty","projection":"rigid"}},
+                  {"weight":400,"element":{"element_type":"minecraft:single_pool_element","location":"m:b","processors":"minecraft:empty","projection":"rigid"}}]}"""
+                .getBytes(StandardCharsets.UTF_8));
+        DataConverter1201.Stats stats = new DataConverter1201.Stats();
+        Map<String, byte[]> out = Worldgen1165.applyAll(m, stats);
+        var elements = json(out.get("data/m/worldgen/template_pool/shrine.json")).getAsJsonArray("elements");
+        assertEquals(2, elements.size());
+        assertEquals("m:a", elements.get(0).getAsJsonObject().getAsJsonObject("element").get("location").getAsString());
+        assertEquals(2, elements.get(0).getAsJsonObject().get("weight").getAsInt());
+        assertEquals("m:b", elements.get(1).getAsJsonObject().getAsJsonObject("element").get("location").getAsString());
+        assertEquals(150, elements.get(1).getAsJsonObject().get("weight").getAsInt());
+    }
+
+    @Test
+    void modernJarsAreLeftAlone() {
+        Map<String, byte[]> m = new LinkedHashMap<>();
+        m.put("data/m/worldgen/configured_feature/ore.json", "{\"type\":\"minecraft:ore\",\"config\":{}}".getBytes(StandardCharsets.UTF_8));
+        m.put("data/m/worldgen/placed_feature/ore.json", "{\"feature\":\"m:ore\",\"placement\":[]}".getBytes(StandardCharsets.UTF_8));
+        assertTrue(Worldgen1165.applyAll(m, new DataConverter1201.Stats()) == m);
+        assertNull(Worldgen1165.vanillaConfigured("minecraft:no_such_feature"));
+    }
+
+    @Test
+    void aBiomesSoundsBecomeInlineSoundEventsOfTheirLocations() {
+        com.google.gson.JsonObject effects = com.google.gson.JsonParser.parseString("{\"ambient_sound\": \"mod:ambient.x\", "
+                + "\"mood_sound\": {\"sound\": \"minecraft:ambient.cave\", \"tick_delay\": 6000}, "
+                + "\"music\": {\"sound\": \"mod:biome.x.music\", \"min_delay\": 12000}, \"additions_sound\": {\"sound\": {\"sound_id\": \"mod:a\"}}}")
+                .getAsJsonObject();
+        Worldgen1165.effectSounds(effects);
+        org.junit.jupiter.api.Assertions.assertEquals("mod:ambient.x", effects.getAsJsonObject("ambient_sound").get("sound_id").getAsString());
+        org.junit.jupiter.api.Assertions.assertEquals("minecraft:ambient.cave",
+                effects.getAsJsonObject("mood_sound").getAsJsonObject("sound").get("sound_id").getAsString());
+        org.junit.jupiter.api.Assertions.assertEquals(6000, effects.getAsJsonObject("mood_sound").get("tick_delay").getAsInt());
+        org.junit.jupiter.api.Assertions.assertEquals("mod:biome.x.music",
+                effects.getAsJsonObject("music").getAsJsonObject("sound").get("sound_id").getAsString());
+        // an inline event already is one
+        org.junit.jupiter.api.Assertions.assertEquals("mod:a",
+                effects.getAsJsonObject("additions_sound").getAsJsonObject("sound").get("sound_id").getAsString());
+    }
+
+    @Test
+    void theReplaceBlockFeatureBecomesReplaceSingleBlockMatchingTheExactState() {
+        Map<String, byte[]> m = new LinkedHashMap<>();
+        m.put("data/m/worldgen/configured_feature/ore.json", """
+                {"type":"minecraft:decorated","config":{"feature":{"type":"minecraft:emerald_ore","config":{"target":{"Name":"m:rock"},
+                  "state":{"Name":"m:ore"}}},"decorator":{"type":"minecraft:count","config":{"count":4}}}}""".getBytes(StandardCharsets.UTF_8));
+        Map<String, byte[]> out = Worldgen1165.applyAll(m, new DataConverter1201.Stats());
+        JsonObject ore = json(out.get("data/m/worldgen/configured_feature/ore.json"));
+        assertEquals("minecraft:replace_single_block", ore.get("type").getAsString());
+        JsonObject target = ore.getAsJsonObject("config").getAsJsonArray("targets").get(0).getAsJsonObject();
+        assertEquals("minecraft:blockstate_match", target.getAsJsonObject("target").get("predicate_type").getAsString());
+        assertEquals("m:rock", target.getAsJsonObject("target").getAsJsonObject("block_state").get("Name").getAsString());
+        assertEquals("m:ore", target.getAsJsonObject("state").get("Name").getAsString());
+    }
+
+    /** A 1.16 decorated tree a mod decodes at run time (its own JSON): the 1.21.1 tree inside the layer's decorated feature with the placement. */
+    @Test
+    void runtimeDecoratedFeatureBecomesLayerDecoratedFeature() {
+        String json = """
+                {"type": "minecraft:decorated", "config": {
+                  "decorator": {"type": "minecraft:count_extra", "config": {"count": 0, "extra_chance": 0.05, "extra_count": 1}},
+                  "feature": {"type": "minecraft:decorated", "config": {
+                    "decorator": {"type": "minecraft:heightmap", "config": {}},
+                    "feature": {"type": "minecraft:tree", "config": {
+                      "max_water_depth": 0, "ignore_vines": false, "heightmap": "MOTION_BLOCKING_NO_LEAVES", "decorators": [],
+                      "minimum_size": {"type": "minecraft:two_layers_feature_size", "limit": 0, "lower_size": 0, "upper_size": 0},
+                      "trunk_provider": {"type": "minecraft:simple_state_provider", "state": {"Name": "minecraft:jungle_log", "Properties": {"axis": "y"}}},
+                      "leaves_provider": {"type": "minecraft:simple_state_provider", "state": {"Name": "minecraft:oak_leaves", "Properties": {"distance": "7", "persistent": "false"}}},
+                      "foliage_placer": {"type": "minecraft:bush_foliage_placer", "radius": 2, "offset": 1, "height": 2},
+                      "trunk_placer": {"type": "minecraft:straight_trunk_placer", "base_height": 1, "height_rand_a": 0, "height_rand_b": 0}}}}}}}
+                """;
+        String out = Worldgen1165.configuredFeature(json);
+        JsonObject o = JsonParser.parseString(out).getAsJsonObject();
+        assertEquals("legacyconnector:decorated_1171", o.get("type").getAsString());
+        JsonObject config = o.getAsJsonObject("config");
+        assertEquals("minecraft:tree", config.getAsJsonObject("feature").get("type").getAsString());
+        JsonArray placement = config.getAsJsonArray("placement");
+        assertEquals(3, placement.size(), placement.toString()); // count, heightmap, the tree's water depth filter
+        assertTrue(placement.toString().contains("minecraft:heightmap"), placement.toString());
+        assertTrue(placement.toString().contains("minecraft:surface_water_depth_filter"), placement.toString());
+        assertFalse(placement.toString().contains("minecraft:biome"), "a feature a mod places itself gets no biome filter");
+        // the tree's water depth went to the placement filter, the tree's 1.21 fields are there
+        assertTrue(config.getAsJsonObject("feature").getAsJsonObject("config").has("dirt_provider"), out);
+    }
+
+    /** 1.21.1-form features and a mod's own feature types are left to the game's codec. */
+    @Test
+    void runtimeModernFeatureIsNotConverted() {
+        assertNull(Worldgen1165.configuredFeature("{\"type\": \"mymod:thing\", \"config\": {}}"));
+        assertNull(Worldgen1165.configuredFeature("[1, 2]"));
+    }
+
+    /** A selector a 1.16 mod wrote back from a 1.21.1 feature: entries already placed features keep their feature and placement. */
+    @Test
+    void runtimeSelectorKeepsModernPlacedEntries() {
+        String out = Worldgen1165.configuredFeature("{\"type\": \"minecraft:random_selector\", \"config\": {\"features\": [{\"chance\": 0.3, \"feature\": "
+                + "{\"feature\": \"minecraft:fancy_oak\", \"placement\": [{\"type\": \"minecraft:block_predicate_filter\"}]}}], "
+                + "\"default\": {\"feature\": \"minecraft:oak\", \"placement\": []}}}");
+        assertNotNull(out);
+        com.google.gson.JsonObject f = com.google.gson.JsonParser.parseString(out).getAsJsonObject();
+        com.google.gson.JsonObject config = f.getAsJsonObject("config");
+        com.google.gson.JsonObject entry = config.getAsJsonArray("features").get(0).getAsJsonObject().getAsJsonObject("feature");
+        assertEquals("minecraft:fancy_oak", entry.get("feature").getAsString());
+        assertEquals("minecraft:block_predicate_filter", entry.getAsJsonArray("placement").get(0).getAsJsonObject().get("type").getAsString());
+        assertEquals("minecraft:oak", config.getAsJsonObject("default").get("feature").getAsString());
+    }
+
+    /** A 1.16 configured decorator decoded by 1.16 code (a mod decorator's own configuration holds one): its placement list. */
+    @Test
+    void runtimeConfiguredDecoratorBecomesPlacementList() {
+        String out = Worldgen1165.configuredDecorator("{\"type\": \"mymod:poisson\", \"config\": {\"radius\": 6}}");
+        assertNotNull(out);
+        com.google.gson.JsonArray list = com.google.gson.JsonParser.parseString(out).getAsJsonArray();
+        assertEquals(1, list.size());
+        com.google.gson.JsonObject m = list.get(0).getAsJsonObject();
+        assertEquals("legacyconnector:mod_decorator_1171", m.get("type").getAsString());
+        assertEquals("mymod:poisson", m.get("decorator").getAsString());
+        assertEquals(6, m.getAsJsonObject("config").get("radius").getAsInt());
+        assertNull(Worldgen1165.configuredDecorator("[]"));
+    }
+}

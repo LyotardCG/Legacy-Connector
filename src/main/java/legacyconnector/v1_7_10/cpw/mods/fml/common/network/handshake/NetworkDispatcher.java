@@ -12,7 +12,7 @@ import legacyconnector.v1_7_10.cpw.mods.fml.relauncher.Side;
 import legacyconnector.v1_7_10.net.minecraft.network.INetHandler;
 import legacyconnector.v1_7_10.net.minecraft.network.NetworkManager;
 import legacyconnector.v1_7_10.net.minecraft.network.Packet;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.FmlChannelBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.FmlChannelBridge;
 
 /**
  * FML's per-connection packet dispatcher. Mods find it on a channel ({@link #FML_DISPATCHER}, set on every legacy
@@ -56,7 +56,7 @@ public class NetworkDispatcher extends SimpleChannelInboundHandler<Packet> imple
         var player = manager == null ? null : manager.mcc$player();
         if (player != null) {
             FmlChannelBridge.send(packet, FMLOutboundHandler.OutboundTarget.PLAYER,
-                    org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(player));
+                    org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(player));
         }
     }
 

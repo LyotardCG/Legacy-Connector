@@ -7,7 +7,7 @@ import legacyconnector.v1_12_2.net.minecraft.client.model.ModelHorse;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.LayeredTexture;
 import legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityHorse;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_12_2.client.LegacyEntityRenderer1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.LegacyEntityRenderer1122;
 
 /**
  * 1.12.2 horse renderer. A vanilla horse (a modern entity) is drawn by the modern renderer; a mod's horse uses the 1.12 model with its
@@ -27,7 +27,7 @@ public class RenderHorse extends RenderLiving<EntityHorse> {
 
     @Override
     public void doRender(EntityHorse entity, double x, double y, double z, float entityYaw, float partialTicks) {
-        if (entity.mcc$entity != null && !(entity.mcc$entity instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.Host1122)
+        if (entity.mcc$entity != null && !(entity.mcc$entity instanceof org.kylebeep.legacyconnector.v1_12_2.entity.Host1122)
                 && getClass() == RenderHorse.class) {
             LegacyEntityRenderer1122.drawModern(entity.mcc$entity, x, y, z, entityYaw, partialTicks);
             return;

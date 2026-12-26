@@ -21,7 +21,7 @@ public interface ITag<V> extends Iterable<V> {
 
     /** Forge 39 and 40's {@code getRandomElement(java.util.Random)} (Forge 41 took a {@code RandomSource}). */
     default Optional<V> getRandomElement(java.util.Random random) {
-        return getRandomElement(org.kylepitcock.legacyconnector.v1_18_2.migrate.Random1182.source(random));
+        return getRandomElement(org.kylebeep.legacyconnector.v1_18_2.migrate.Random1182.source(random));
     }
 
     /**

@@ -45,7 +45,7 @@ public class HoverEvent {
             if (action == Action.SHOW_ITEM) {
                 var tag = net.minecraft.nbt.TagParser.parseTag(text);
                 var legacy = new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(new legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound(tag));
-                var stack = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(legacy);
+                var stack = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(legacy);
                 return new net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_ITEM,
                         new net.minecraft.network.chat.HoverEvent.ItemStackInfo(stack));
             }

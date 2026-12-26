@@ -16,7 +16,7 @@ import legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection;
 /**
  * 1.7.10's panes and bars: the face texture ({@code blockIcon}) and the edge texture ({@link #func_150097_e}) a mod passes to
  * the constructor, render type 18 (41 for glass), connections to neighbours, the matching bounds and collision boxes. In the
- * world they are drawn by {@code org.kylepitcock.legacyconnector.v1_7_10.client.VanillaBlockRenderers}.
+ * world they are drawn by {@code org.kylebeep.legacyconnector.v1_7_10.client.VanillaBlockRenderers}.
  */
 public class BlockPane extends legacyconnector.v1_7_10.net.minecraft.block.Block {
     /** The edge texture's name. */
@@ -28,7 +28,7 @@ public class BlockPane extends legacyconnector.v1_7_10.net.minecraft.block.Block
     /** The edge icon. */
     private IIcon field_150102_N;
 
-    public BlockPane(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockPane(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

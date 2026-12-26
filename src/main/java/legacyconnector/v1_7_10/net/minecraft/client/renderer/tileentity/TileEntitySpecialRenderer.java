@@ -4,8 +4,8 @@ import legacyconnector.v1_7_10.net.minecraft.client.gui.FontRenderer;
 import legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
-import org.kylepitcock.legacyconnector.v1_7_10.client.TextureLocations;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.TextureLocations;
 
 public abstract class TileEntitySpecialRenderer {
     protected TileEntityRendererDispatcher field_147501_a;
@@ -18,9 +18,9 @@ public abstract class TileEntitySpecialRenderer {
 
     /** Forge 1.5.2: textures are string paths (see Textures152). */
     protected void bindTextureByName(String path) {
-        ResourceLocation location = org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.location(path);
+        ResourceLocation location = org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.location(path);
         if (location != null) bindTexture(location);
-        org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.noteTerrainSheet(path);
+        org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.noteTerrainSheet(path);
     }
 
     public void func_147497_a(TileEntityRendererDispatcher dispatcher) {

@@ -8,12 +8,12 @@ mods: 1.7.10 XaerosWorldMap_1.14.1.33
 cmd /fill -4 148 -4 4 148 8 minecraft:stone
 cmd /tp @s 0.5 149 0.5 0 0
 wait 60
-expect ^places true true true true true true true true$ :: (function(){var N=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesNet"),K=Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesNet$Client");return "places "+[K.JOIN_START,K.CONNECTION_CLOSED,K.BLOCK_CHANGED,K.CHUNK_DATA,K.MULTI_BLOCK_CHANGED,K.RESPAWN,K.MODEL_PART_DRAWN,N.WORLD_INFO_SENT].map(function(s){return s.active();}).join(" ");})()
+expect ^places true true true true true true true true$ :: (function(){var N=Java.type("org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesNet"),K=Java.type("org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesNet$Client");return "places "+[K.JOIN_START,K.CONNECTION_CLOSED,K.BLOCK_CHANGED,K.CHUNK_DATA,K.MULTI_BLOCK_CHANGED,K.RESPAWN,K.MODEL_PART_DRAWN,N.WORLD_INFO_SENT].map(function(s){return s.active();}).join(" ");})()
 expect ^sessions true true$ :: (function(){var r="";mc.executeBlocking(function(){try{var h=Java.type("legacyconnector.v1_7_10.net.minecraft.client.network.NetHandlerPlayClient").INSTANCE;r="sessions "+(h.getXaero_minimapSession()!=null)+" "+(h.getXaero_worldmapSession()!=null);}catch(e){r="error "+e;}});return r;})()
 cmd /setblock 2 149 2 minecraft:gold_block
 cmd /fill 3 149 3 5 150 5 minecraft:glass
 wait 20
-expect ^failed none$ :: (function(){var L=Java.type("org.kylepitcock.legacyconnector.core.LegacyLifecycle");var f=L.failures();return "failed "+(f.isEmpty()?"none":f.keySet().toString());})()
+expect ^failed none$ :: (function(){var L=Java.type("org.kylebeep.legacyconnector.core.LegacyLifecycle");var f=L.failures();return "failed "+(f.isEmpty()?"none":f.keySet().toString());})()
 wait 40
 shot xaero-minimap
 logabsent A coremod hook failed \((joined a game|play connection closed|block change packet|chunk data packet|multi block change packet|local player respawns|model part drawn|world info sent)

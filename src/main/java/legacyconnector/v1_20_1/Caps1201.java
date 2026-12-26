@@ -18,9 +18,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.capabilities.BaseCapability;
-import org.kylepitcock.legacyconnector.forge.compat.capabilities.BlockCapability;
+import org.kylebeep.legacyconnector.forge.compat.capabilities.BlockCapability;
 import net.minecraftforge.capabilities.EntityCapability;
-import org.kylepitcock.legacyconnector.forge.compat.capabilities.ItemCapability;
+import org.kylebeep.legacyconnector.forge.compat.capabilities.ItemCapability;
 
 /**
  * Forge 1.20.1's {@code getCapability(cap, side)} on block entities, entities and stacks, over NeoForge 1.21.1. The translator redirects every such call
@@ -235,7 +235,7 @@ public final class Caps1201 {
         if (object instanceof Holder1201 h) h.legacyconnector$caps(attached);
         else ATTACHED.put(object, attached);
         // a stack's saved provider data (Forge's capNBT): given to initCapabilities and restored once the providers are attached, as Forge did
-        net.minecraft.nbt.CompoundTag savedCaps = object instanceof ItemStack stack ? stack.get(org.kylepitcock.legacyconnector.core.data.CompatComponents.FORGE_CAPS.get()) : null;
+        net.minecraft.nbt.CompoundTag savedCaps = object instanceof ItemStack stack ? stack.get(org.kylebeep.legacyconnector.core.data.CompatComponents.FORGE_CAPS.get()) : null;
         ICapabilityProvider parent = null;
         if (object instanceof ItemStack stack && stack.getItem() instanceof InitCapabilities1201 init) {
             Object made = init.initCapabilities(stack, savedCaps == null ? null : savedCaps.copy()); // typed Object: no cast, see asProvider
@@ -290,7 +290,7 @@ public final class Caps1201 {
         if (a == null || a.saved == null) return;
         try {
             net.minecraft.nbt.CompoundTag caps = a.saved.serializeNBT();
-            net.minecraft.core.component.DataComponentType<net.minecraft.nbt.CompoundTag> type = org.kylepitcock.legacyconnector.core.data.CompatComponents.FORGE_CAPS.get();
+            net.minecraft.core.component.DataComponentType<net.minecraft.nbt.CompoundTag> type = org.kylebeep.legacyconnector.core.data.CompatComponents.FORGE_CAPS.get();
             if (caps.isEmpty()) {
                 if (stack.has(type)) stack.remove(type);
             } else if (!caps.equals(stack.get(type))) {

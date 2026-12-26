@@ -253,7 +253,7 @@ public class EntityHorse extends EntityAnimal implements legacyconnector.v1_7_10
 
     public void setHorseVariant(int variant) {
         if (mcc$horse() instanceof Horse h) {
-            org.kylepitcock.legacyconnector.v1_7_10.entity.ModernAccess.setHorseTypeVariant(h, variant);
+            org.kylebeep.legacyconnector.v1_7_10.entity.ModernAccess.setHorseTypeVariant(h, variant);
         } else if (mcc$horse() == null) {
             dataWatcher.updateObject(20, Integer.valueOf(variant));
         }

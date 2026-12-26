@@ -12,7 +12,7 @@ public class MinecraftForge {
     /** Weighted seed drops from tall grass: rolled alongside the modern grass loot through the block drops event. */
     public static void addGrassSeed(legacyconnector.v1_7_10.net.minecraft.item.ItemStack seed, int weight) {
         ForgeHooks.seedList.add(new ForgeHooks.SeedEntry(seed, weight));
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.GrassSeeds1710.add(seed, weight);
+        org.kylebeep.legacyconnector.v1_7_10.bridge.GrassSeeds1710.add(seed, weight);
     }
 
     /** A plant that grows on grass when it is fertilized, picked by weight among the entries ({@code ForgeHooks.plantGrass}). */

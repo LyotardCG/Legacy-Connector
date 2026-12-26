@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.entity.monster;
 
-import static org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
+import static org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
 
 import legacyconnector.v1_12_2.net.minecraft.entity.SharedMonsterAttributes;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
@@ -43,7 +43,7 @@ public abstract class EntitySpellcasterIllager extends AbstractIllager {
     public void setSpellType(SpellType spellType) {
         SpellType t = spellType == null ? SpellType.NONE : spellType;
         if (mcc$illager() instanceof net.minecraft.world.entity.monster.SpellcasterIllager s) {
-            org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.setCastingSpell(s, t.id);
+            org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.setCastingSpell(s, t.id);
         }
         dataManager.set(SPELL, (byte) t.id);
     }

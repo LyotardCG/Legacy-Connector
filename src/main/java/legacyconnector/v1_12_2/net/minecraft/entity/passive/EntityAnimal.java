@@ -128,7 +128,7 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
 
     public boolean isBreedingItem(ItemStack stack) {
         Animal a = mcc$animal();
-        if (a != null && !mcc$hosted()) return a.isFood(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack));
+        if (a != null && !mcc$hosted()) return a.isFood(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack));
         return stack.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.WHEAT;
     }
 
@@ -174,11 +174,11 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
         Animal a = mcc$animal();
         if (a != null) {
             var p = a.getLoveCause();
-            return p == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(p) instanceof EntityPlayerMP mp ? mp : null;
+            return p == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(p) instanceof EntityPlayerMP mp ? mp : null;
         }
         if (playerInLove == null || mcc$entity == null) return null;
         var p = mcc$entity.level().getPlayerByUUID(playerInLove);
-        return p == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(p) instanceof EntityPlayerMP mp ? mp : null;
+        return p == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(p) instanceof EntityPlayerMP mp ? mp : null;
     }
 
     public boolean isInLove() {

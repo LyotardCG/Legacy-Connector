@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_6_4.bridge.ModKeys125;
+import org.kylebeep.legacyconnector.v1_6_4.bridge.ModKeys125;
 
 /** Forge 3.3 and ModLoader 1.2.5 behaviour the shared 1.7.10 code differs in, taken from the real sources, without a game. */
 class Forge33DifferencesTest {

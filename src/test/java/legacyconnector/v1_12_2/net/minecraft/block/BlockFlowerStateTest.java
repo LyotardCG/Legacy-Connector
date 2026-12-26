@@ -10,7 +10,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122;
 
 class BlockFlowerStateTest {
     @BeforeAll static void bootstrap() throws Exception {

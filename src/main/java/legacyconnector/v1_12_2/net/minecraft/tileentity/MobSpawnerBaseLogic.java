@@ -182,8 +182,8 @@ public abstract class MobSpawnerBaseLogic {
     }
 
     public void readFromNBT(NBTTagCompound compound) {
-        var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.SpawnerNbt1122.toModern(compound.mcc$modern());
-        var nbt = new NBTTagCompound(org.kylepitcock.legacyconnector.v1_12_2.bridge.SpawnerNbt1122.toLegacy(compound.mcc$modern()));
+        var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.SpawnerNbt1122.toModern(compound.mcc$modern());
+        var nbt = new NBTTagCompound(org.kylebeep.legacyconnector.v1_12_2.bridge.SpawnerNbt1122.toLegacy(compound.mcc$modern()));
         mcc$spawner.load(mcc$spawnerLevel(), mcc$pos(), modern);
         if (nbt.hasKey("SpawnData", 10)) spawnData = new WeightedSpawnerEntity(1, nbt.getCompoundTag("SpawnData"));
         potentialSpawns.clear();
@@ -201,7 +201,7 @@ public abstract class MobSpawnerBaseLogic {
     public NBTTagCompound writeToNBT(NBTTagCompound compound) {
         if (getEntityId() == null) return compound;
         mcc$push();
-        var tag = org.kylepitcock.legacyconnector.v1_12_2.bridge.SpawnerNbt1122.toLegacy(mcc$spawner.save(new net.minecraft.nbt.CompoundTag()));
+        var tag = org.kylebeep.legacyconnector.v1_12_2.bridge.SpawnerNbt1122.toLegacy(mcc$spawner.save(new net.minecraft.nbt.CompoundTag()));
         for (String key : tag.getAllKeys()) compound.mcc$modern().put(key, tag.get(key).copy());
         return compound;
     }
@@ -211,7 +211,7 @@ public abstract class MobSpawnerBaseLogic {
         var level = mcc$level();
         if (cachedEntity == null && level != null) {
             var modern = mcc$spawner.getOrCreateDisplayEntity(level, level.getRandom(), mcc$pos());
-            cachedEntity = modern == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(modern);
+            cachedEntity = modern == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(modern);
         }
         return cachedEntity;
     }

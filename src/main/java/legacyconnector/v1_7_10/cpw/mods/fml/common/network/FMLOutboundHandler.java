@@ -5,7 +5,7 @@ import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
 import io.netty.util.AttributeKey;
 import legacyconnector.v1_7_10.cpw.mods.fml.common.network.internal.FMLProxyPacket;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.FmlChannelBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.FmlChannelBridge;
 
 /** Sends encoded packets to their target (set through {@link #FML_MESSAGETARGET}) over the modern network. */
 public class FMLOutboundHandler extends ChannelOutboundHandlerAdapter {

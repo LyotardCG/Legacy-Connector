@@ -4,7 +4,7 @@ import legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings;
 import legacyconnector.v1_7_10.net.minecraft.util.Util;
 import legacyconnector.v1_7_10.net.minecraft.world.WorldSettings;
 import legacyconnector.v1_7_10.net.minecraftforge.common.util.EnumHelper;
-import org.kylepitcock.legacyconnector.core.LegacyEnums;
+import org.kylebeep.legacyconnector.core.LegacyEnums;
 
 /**
  * Forge 1.7.10's {@code EnumHelperClient}: new game types, options and operating systems. Only shim types are referenced, so the class

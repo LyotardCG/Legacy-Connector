@@ -63,7 +63,7 @@ public class ChunkGeneratorOverworld implements IChunkGenerator {
 
     static IBlockState state(String name) {
         try {
-            var b = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", name));
+            var b = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", name));
             return b == null ? null : b.getDefaultState();
         } catch (RuntimeException | LinkageError e) {
             return null;
@@ -72,7 +72,7 @@ public class ChunkGeneratorOverworld implements IChunkGenerator {
 
     static legacyconnector.v1_12_2.net.minecraft.block.Block block(String name) {
         try {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", name));
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", name));
         } catch (RuntimeException | LinkageError e) {
             return null;
         }
@@ -366,12 +366,12 @@ public class ChunkGeneratorOverworld implements IChunkGenerator {
 
     @Override
     public boolean isInsideStructure(World worldIn, String structureName, BlockPos pos) {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Structures1122.inside(worldIn, structureName, pos);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Structures1122.inside(worldIn, structureName, pos);
     }
 
     @Override
     public BlockPos getNearestStructurePos(World worldIn, String structureName, BlockPos position, boolean findUnexplored) {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Structures1122.nearest(worldIn, structureName, position, findUnexplored);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Structures1122.nearest(worldIn, structureName, position, findUnexplored);
     }
 
     @Override

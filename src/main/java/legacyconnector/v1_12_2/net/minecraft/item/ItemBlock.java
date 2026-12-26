@@ -62,7 +62,7 @@ public class ItemBlock extends Item {
         ItemStack stack = mcc$held(player, hand);
         var target = pos.mcc$modern();
         boolean editable = !(player != null && player.mcc$entity instanceof net.minecraft.world.entity.player.Player p)
-                || p.mayUseItemAt(target, facing.mcc$modern(), org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModernLive(stack));
+                || p.mayUseItemAt(target, facing.mcc$modern(), org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModernLive(stack));
         if (stack.isEmpty() || !editable || !level.getBlockState(target).canBeReplaced() || !level.isInWorldBounds(target)) {
             return legacyconnector.v1_12_2.net.minecraft.util.EnumActionResult.FAIL;
         }

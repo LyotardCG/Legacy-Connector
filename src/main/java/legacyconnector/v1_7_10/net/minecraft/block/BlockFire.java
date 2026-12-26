@@ -6,7 +6,7 @@ package legacyconnector.v1_7_10.net.minecraft.block;
  * Vanilla fire spreading is not ported; mods' fire blocks get the rest of vanilla fire's behaviour (see below).
  */
 public class BlockFire extends legacyconnector.v1_7_10.net.minecraft.block.Block {
-    public BlockFire(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockFire(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

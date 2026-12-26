@@ -14,7 +14,7 @@ public class MapGenCaves extends MapGenBase {
 
     private static IBlockState state(String name) {
         try {
-            var b = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", name));
+            var b = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", name));
             return b == null ? null : b.getDefaultState();
         } catch (RuntimeException | LinkageError e) {
             return null;
@@ -22,7 +22,7 @@ public class MapGenCaves extends MapGenBase {
     }
 
     private static net.minecraft.world.level.block.state.BlockState modern(IBlockState s) {
-        return s == null ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(s);
+        return s == null ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(s);
     }
 
     protected void addRoom(long seed, int originalX, int originalZ, ChunkPrimer primer, double x, double y, double z) {

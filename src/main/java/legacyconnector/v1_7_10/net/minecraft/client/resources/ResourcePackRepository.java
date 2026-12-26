@@ -13,7 +13,7 @@ import legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.DynamicText
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureManager;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
 import net.minecraft.server.packs.repository.Pack;
-import org.kylepitcock.legacyconnector.v1_7_10.client.LegacyResourcePacks;
+import org.kylebeep.legacyconnector.v1_7_10.client.LegacyResourcePacks;
 
 /**
  * The resource packs folder and its packs as legacy code lists them: the entries are the modern game's packs from the

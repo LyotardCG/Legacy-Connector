@@ -3,7 +3,7 @@ package legacyconnector.v1_12_2.net.minecraft.client.renderer.entity;
 import legacyconnector.v1_12_2.net.minecraft.entity.item.EntityTNTPrimed;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureMap;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_12_2.client.LegacyEntityRenderer1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.LegacyEntityRenderer1122;
 
 /** 1.12.2 primed TNT renderer: the modern TNT renderer (swelling and flashing block) at the legacy matrix. */
 public class RenderTNTPrimed extends Render<EntityTNTPrimed> {

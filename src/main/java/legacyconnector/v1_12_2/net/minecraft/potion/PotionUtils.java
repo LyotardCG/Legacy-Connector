@@ -139,7 +139,7 @@ public class PotionUtils {
 
     /** Adds the effect lines a potion item shows (effect, amplifier, duration and attribute changes, as the modern tooltip). */
     public static void addPotionTooltip(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack, java.util.List<String> lines, float durationFactor) {
-        var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
+        var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
         var components = new java.util.ArrayList<net.minecraft.network.chat.Component>();
         net.minecraft.world.item.alchemy.PotionUtils.addPotionTooltip(modern, components, durationFactor);
         for (var c : components) lines.add(c.getString());

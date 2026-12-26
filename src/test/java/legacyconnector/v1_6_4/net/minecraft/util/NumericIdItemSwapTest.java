@@ -15,9 +15,9 @@ import legacyconnector.v1_7_10.net.minecraft.item.ItemBlock;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_6_4.bridge.ItemSwaps164;
-import org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyItemAdapter;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge;
+import org.kylebeep.legacyconnector.v1_6_4.bridge.ItemSwaps164;
+import org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyItemAdapter;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge;
 
 /**
  * Item replacements of the numeric-id versions (1.2.5 to 1.6.4) between mods' items reach the item swap: an item constructed on an id its mod cleared
@@ -50,7 +50,7 @@ class NumericIdItemSwapTest {
         }
     }
 
-    private static org.kylepitcock.legacyconnector.util.OpenItemRegistry items;
+    private static org.kylebeep.legacyconnector.util.OpenItemRegistry items;
 
     @org.junit.jupiter.api.AfterAll
     static void closeItems() throws Exception {
@@ -65,7 +65,7 @@ class NumericIdItemSwapTest {
         net.neoforged.fml.loading.LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
-        items = org.kylepitcock.legacyconnector.util.OpenItemRegistry.open();
+        items = org.kylebeep.legacyconnector.util.OpenItemRegistry.open();
     }
 
     @BeforeEach

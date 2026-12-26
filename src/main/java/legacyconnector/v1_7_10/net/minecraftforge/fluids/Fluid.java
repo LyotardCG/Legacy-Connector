@@ -113,10 +113,10 @@ public class Fluid {
         // a key no language has (Forge's own lang named vanilla water and lava; a mod's lang file names its fluids): the bridged modern fluid's
         // name, the key itself only when there is none ("fluid.water" in Thermal's Fluid Transposer, #293)
         try {
-            var modern = org.kylepitcock.legacyconnector.v1_7_10.bridge.FluidBridge.modernOf(this);
+            var modern = org.kylebeep.legacyconnector.v1_7_10.bridge.FluidBridge.modernOf(this);
             // the layer's own fluid type asks this method for its name: only another fluid's name counts
             if (modern != null && modern != net.minecraft.world.level.material.Fluids.EMPTY
-                    && !org.kylepitcock.legacyconnector.v1_7_10.bridge.FluidBridge.isHostedType(modern.getFluidType())) {
+                    && !org.kylebeep.legacyconnector.v1_7_10.bridge.FluidBridge.isHostedType(modern.getFluidType())) {
                 return modern.getFluidType().getDescription().getString();
             }
         } catch (RuntimeException | LinkageError e) {

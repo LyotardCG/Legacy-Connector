@@ -115,7 +115,7 @@ Jar discovery: `mods/1.11.2/` like `mods/1.12.2/`; config `versions.minecraft111
 
 Moving parts: `LegacyVersion.V1_11_2` (last in the enum, `forward()` = `V1_12_2` so the forward engines accept it, prefixes are the 1.12.2 ones), `McpMappings.forSource`,
 `LegacyRemapper` (a per-jar class-rename table applied first in `map`), `BridgeMethods` / `ForwardRedirects` (table versions: a 1.11.2 jar is translated as `V1_12_2`
-but reads the tables of `forward/1.11.2/`), runtime `org.kylepitcock.legacyconnector.v1_11_2.bridge.Redirects1112`, API `LegacyVersion.V1_11_2` + `LegacySupport` row.
+but reads the tables of `forward/1.11.2/`), runtime `org.kylebeep.legacyconnector.v1_11_2.bridge.Redirects1112`, API `LegacyVersion.V1_11_2` + `LegacySupport` row.
 
 ## (d) Effort and risks
 

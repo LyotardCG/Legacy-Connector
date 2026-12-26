@@ -42,7 +42,7 @@ public final class Forward152Calls {
 
     /** {@code villagers.registerVillagerType(id, texturePath)}: the old name of {@code registerVillagerSkin}, the skin a path string. */
     public static void registerVillagerType(legacyconnector.v1_7_10.cpw.mods.fml.common.registry.VillagerRegistry registry, int id, String texture) {
-        registry.registerVillagerSkin(id, org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.location(texture));
+        registry.registerVillagerSkin(id, org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.location(texture));
     }
 
     /** {@code fx.setParticleIcon(renderEngine, icon)}: the particle sheet is the texture manager's; only the icon matters. */

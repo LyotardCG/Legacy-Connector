@@ -17,7 +17,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
-import org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts;
+import org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHosts;
 
 /**
  * 1.7.10's spawner logic. Mods subclass it for their own spawners ({@link #getSpawnerWorld} and the coordinates, {@link #func_98267_a}

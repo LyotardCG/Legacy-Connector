@@ -20,7 +20,7 @@ public class BlockSign extends BlockContainer {
     private final Class<? extends TileEntity> field_149968_a;
     private final boolean field_149967_b;
 
-    public BlockSign(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockSign(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.field_149968_a = legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntitySign.class;
         this.field_149967_b = info.legacyName().contains("standing");

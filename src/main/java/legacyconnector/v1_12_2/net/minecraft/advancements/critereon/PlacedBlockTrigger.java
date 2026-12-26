@@ -37,10 +37,10 @@ public class PlacedBlockTrigger implements ICriterionTrigger<PlacedBlockTrigger.
     public void mcc$nativeTrigger(net.minecraft.server.level.ServerPlayer player, net.minecraft.core.BlockPos pos, net.minecraft.world.item.ItemStack stack) {
         if (mcc$listeners.isEmpty() || player == null || pos == null) return;
         var level = player.serverLevel();
-        var state = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(level.getBlockState(pos));
+        var state = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(level.getBlockState(pos));
         var legacyPos = new legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos(pos.getX(), pos.getY(), pos.getZ());
-        var world = org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level) instanceof legacyconnector.v1_12_2.net.minecraft.world.WorldServer w ? w : null;
-        var item = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(stack);
+        var world = org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level) instanceof legacyconnector.v1_12_2.net.minecraft.world.WorldServer w ? w : null;
+        var item = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(stack);
         mcc$listeners.fire(player, instance -> instance.test(state, legacyPos, world, item));
     }
 
@@ -52,7 +52,7 @@ public class PlacedBlockTrigger implements ICriterionTrigger<PlacedBlockTrigger.
     public void trigger(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player, legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos, legacyconnector.v1_12_2.net.minecraft.item.ItemStack item) {
         var sp = player == null ? null : player.mcc$serverPlayer();
         if (sp == null) return;
-        net.minecraft.advancements.CriteriaTriggers.PLACED_BLOCK.trigger(sp, pos.mcc$modern(), org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item));
+        net.minecraft.advancements.CriteriaTriggers.PLACED_BLOCK.trigger(sp, pos.mcc$modern(), org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item));
     }
 
     public static class Instance extends AbstractCriterionInstance {
@@ -73,7 +73,7 @@ public class PlacedBlockTrigger implements ICriterionTrigger<PlacedBlockTrigger.
             this.properties = state;
             this.location = location;
             this.item = item;
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("block", block, "state", org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.state(state), "location", location, "item", item));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("block", block, "state", org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.state(state), "location", location, "item", item));
         }
 
         /** 1.12's test: the block, its properties, the place and the item used, each when given. */

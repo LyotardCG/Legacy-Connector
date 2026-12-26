@@ -22,7 +22,7 @@ public final class PlayerHelper {
 
     /** Whether the stack's item is of the class: an add-on's class, or one of the hosted version's items seen through its 1.12.2 stand-in. */
     private static boolean is(ItemStack stack, Class<?> type) {
-        return org.kylepitcock.legacyconnector.core.crossversion.CrossVersion.is(stack.getItem(), type);
+        return org.kylebeep.legacyconnector.core.crossversion.CrossVersion.is(stack.getItem(), type);
     }
 
     public static boolean hasAnyHeldItem(EntityPlayer player) {

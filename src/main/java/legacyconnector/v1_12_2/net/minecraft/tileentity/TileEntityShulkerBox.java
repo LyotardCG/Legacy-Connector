@@ -12,7 +12,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.NonNullList;
  * 1.12.2's shulker box: 27 slots kept when it is broken (saved into the dropped item), and its lid animation. A shulker box of the game
  * is seen through a view over its slots and animation.
  */
-public class TileEntityShulkerBox extends TileEntityLockableLoot implements org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable,
+public class TileEntityShulkerBox extends TileEntityLockableLoot implements org.kylebeep.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable,
         legacyconnector.v1_12_2.net.minecraft.inventory.ISidedInventory {
     private static final int[] SLOTS = java.util.stream.IntStream.range(0, 27).toArray();
 
@@ -40,7 +40,7 @@ public class TileEntityShulkerBox extends TileEntityLockableLoot implements org.
     /** A view of a game shulker box. */
     public TileEntityShulkerBox(net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity box) {
         this.mcc$box = box;
-        this.items = new org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernStackList1122(box);
+        this.items = new org.kylebeep.legacyconnector.v1_12_2.bridge.ModernStackList1122(box);
         mcc$refresh();
     }
 
@@ -59,7 +59,7 @@ public class TileEntityShulkerBox extends TileEntityLockableLoot implements org.
 
     @Override
     public int getInventoryStackLimit() {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_SHULKER_BOX, 64); // coremod hook site (no-op unless listed)
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_SHULKER_BOX, 64); // coremod hook site (no-op unless listed)
     }
 
     @Override

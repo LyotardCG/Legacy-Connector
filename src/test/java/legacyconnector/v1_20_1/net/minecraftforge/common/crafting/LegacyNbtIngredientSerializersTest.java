@@ -13,7 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.ItemStackNbt;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.ItemStackNbt;
 
 /**
  * The strict and partial NBT ingredient stand-ins serialize with Forge's own serializers (keys {@code forge:nbt}, {@code forge:partial_nbt}), not the

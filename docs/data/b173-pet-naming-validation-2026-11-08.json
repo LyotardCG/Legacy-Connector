@@ -10,15 +10,15 @@
     "src/main/java/legacyconnector/vb1_7_3/net/minecraft/client/gui/widget/TextFieldWidget.java": "a18a05fb0e3b04efb9e969f8ca8096dd97097e7fd538b5f8c6408544d01fe829",
     "src/main/java/legacyconnector/vb1_7_3/net/minecraft/client/resource/language/TranslationStorage.java": "32c7ecbd1a0946469dadf1dabef73f0de0ee3680b0a2594b8564779f750372e9",
     "src/main/java/legacyconnector/vb1_7_3/net/minecraft/world/World.java": "66eb779abbc4bbd020eee3f2b6b866e751515a275d877b06d1064bf5e8eb6d02",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/GuiSessionsB173.java": "57093d62f518b7ac32f9b2ef9afe193584d2ea6a049015d9377847a8edd3441e",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/MoCreaturesFeaturesSelfTestB173.java": "33cd770c6944ccbbd676150998137624ecaa955125442d1277139d425b468744",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/client/KeysB173.java": "1dd699f555cb94495483e10b4f353518d2f852d50446b7862ecc58edf6cf6b25",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/client/LegacyB173PlainScreen.java": "495c927537b91c1e952511759e91b5c8a11741f8c1b1b6e5338ea362525e297c",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/client/LegacyB173Screen.java": "f96756d6e7f61b7121bfa0b868bed38380243fa87e017774e78a0934e3eb68e0",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/client/ServerGuiScreenB173.java": "a9a1e36d5979bcbd5372844c34294e2c6cb2c5477afb4ca3f91a5b935b57a41b",
-    "src/test/java/org/kylepitcock/legacyconnector/vb1_7_3/EntityQueryB173Test.java": "c6f7e5b3b835c7627562f38143f9c379c02410963508ea860dcacd53fa57f894",
-    "src/test/java/org/kylepitcock/legacyconnector/vb1_7_3/TextFieldWidgetB173Test.java": "5c3e7505e3a890d353fd969b5e53ece30e87ea5fa63681cca348ed0c8f9f9d83",
-    "src/test/java/org/kylepitcock/legacyconnector/vb1_7_3/client/KeysB173Test.java": "a3fb042f3ec2d97cc3fdb646583a91d616e2384903546008a0e086b888b2a3af"
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/GuiSessionsB173.java": "57093d62f518b7ac32f9b2ef9afe193584d2ea6a049015d9377847a8edd3441e",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/MoCreaturesFeaturesSelfTestB173.java": "33cd770c6944ccbbd676150998137624ecaa955125442d1277139d425b468744",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/client/KeysB173.java": "1dd699f555cb94495483e10b4f353518d2f852d50446b7862ecc58edf6cf6b25",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/client/LegacyB173PlainScreen.java": "495c927537b91c1e952511759e91b5c8a11741f8c1b1b6e5338ea362525e297c",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/client/LegacyB173Screen.java": "f96756d6e7f61b7121bfa0b868bed38380243fa87e017774e78a0934e3eb68e0",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/client/ServerGuiScreenB173.java": "a9a1e36d5979bcbd5372844c34294e2c6cb2c5477afb4ca3f91a5b935b57a41b",
+    "src/test/java/org/kylebeep/legacyconnector/vb1_7_3/EntityQueryB173Test.java": "c6f7e5b3b835c7627562f38143f9c379c02410963508ea860dcacd53fa57f894",
+    "src/test/java/org/kylebeep/legacyconnector/vb1_7_3/TextFieldWidgetB173Test.java": "5c3e7505e3a890d353fd969b5e53ece30e87ea5fa63681cca348ed0c8f9f9d83",
+    "src/test/java/org/kylebeep/legacyconnector/vb1_7_3/client/KeysB173Test.java": "a3fb042f3ec2d97cc3fdb646583a91d616e2384903546008a0e086b888b2a3af"
   },
   "tests": {
     "runtime": {

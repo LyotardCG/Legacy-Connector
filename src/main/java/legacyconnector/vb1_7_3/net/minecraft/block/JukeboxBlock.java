@@ -2,7 +2,7 @@ package legacyconnector.vb1_7_3.net.minecraft.block;
 
 import legacyconnector.vb1_7_3.net.minecraft.world.World;
 import legacyconnector.vb1_7_3.net.minecraft.block.material.Material;
-import org.kylepitcock.legacyconnector.vb1_7_3.RecordsB173;
+import org.kylebeep.legacyconnector.vb1_7_3.RecordsB173;
 
 /** Original record-block API backed by the native jukebox container and song lifecycle. */
 public class JukeboxBlock extends BlockWithEntity {

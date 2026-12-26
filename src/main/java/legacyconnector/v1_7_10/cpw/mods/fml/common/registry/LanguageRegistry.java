@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.cpw.mods.fml.common.registry;
 import legacyconnector.v1_7_10.net.minecraft.block.Block;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.core.pack.GeneratedTranslations;
+import org.kylebeep.legacyconnector.core.pack.GeneratedTranslations;
 
 /** Code-registered translations; served to the client through the generated resource pack. */
 public class LanguageRegistry {
@@ -72,7 +72,7 @@ public class LanguageRegistry {
 
     public void loadLocalization(String localizationFile, String lang, boolean isXML) {
         // mods name their own files by class path (1.5.2: "/mods/appeng/lang/en_US.properties"); they live in other jars than the shim
-        java.io.InputStream in = org.kylepitcock.legacyconnector.compat.jdk.ResourceCompat.getResourceAsStream(LanguageRegistry.class, localizationFile);
+        java.io.InputStream in = org.kylebeep.legacyconnector.compat.jdk.ResourceCompat.getResourceAsStream(LanguageRegistry.class, localizationFile);
         if (in == null) return;
         mcc$load(in, lang, isXML);
     }

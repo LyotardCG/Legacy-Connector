@@ -19,7 +19,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
  * above), faces the placer, drops 8 obsidian (itself with Silk Touch).
  */
 public class BlockEnderChest extends BlockContainer {
-    public BlockEnderChest(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockEnderChest(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

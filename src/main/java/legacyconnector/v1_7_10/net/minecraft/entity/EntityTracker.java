@@ -11,7 +11,7 @@ import legacyconnector.v1_7_10.net.minecraft.util.IntHashMap;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge;
 
 /**
  * A world's entity tracker. The modern server tracks entities itself (the chunk map knows which players see an entity), so this
@@ -48,7 +48,7 @@ public class EntityTracker {
 
     static {
         // the entities of a stopped server must not be found again by id in the next world of the session (their level's game time is frozen at removedTime)
-        org.kylepitcock.legacyconnector.core.WorldStateReset.onServerStopped(() -> {
+        org.kylebeep.legacyconnector.core.WorldStateReset.onServerStopped(() -> {
             synchronized (EntityTracker.class) {
                 REMOVED.clear();
                 removedTime = Long.MIN_VALUE;

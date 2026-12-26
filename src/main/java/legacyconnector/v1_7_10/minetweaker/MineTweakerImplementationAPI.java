@@ -1,7 +1,7 @@
 package legacyconnector.v1_7_10.minetweaker;
 
 import legacyconnector.v1_7_10.minetweaker.api.server.ICommandFunction;
-import org.kylepitcock.legacyconnector.compat.minetweaker.MineTweakerHost1710;
+import org.kylebeep.legacyconnector.compat.minetweaker.MineTweakerHost1710;
 
 /** The platform-side half of MineTweaker 3's API (command registration); reload is native CraftTweaker's {@code /reload}. */
 public class MineTweakerImplementationAPI {

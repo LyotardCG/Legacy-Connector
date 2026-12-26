@@ -6,7 +6,7 @@ import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_12_2.net.minecraft.util.EnumFacing;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernPieces1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.ModernPieces1122;
 
 /**
  * 1.12.2 temple pieces (desert and jungle pyramids, swamp huts, igloos) as mod structure starts create them. Each is built by the

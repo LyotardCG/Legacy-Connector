@@ -51,7 +51,7 @@ public class LootTableManager {
         var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server == null) {
             // no registry to ask yet: a mod's own table is read from its jar (Firmalife copies pools of its tables into vanilla ones)
-            LootTable own = org.kylepitcock.legacyconnector.v1_12_2.bridge.LootTables1122.parse(location.toString());
+            LootTable own = org.kylebeep.legacyconnector.v1_12_2.bridge.LootTables1122.parse(location.toString());
             return own != null ? own : LootTable.EMPTY_LOOT_TABLE;
         }
         return LootTable.mcc$view(server.getLootData().getLootTable(

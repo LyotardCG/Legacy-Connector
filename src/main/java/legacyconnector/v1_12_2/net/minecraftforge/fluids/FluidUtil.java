@@ -60,8 +60,8 @@ public class FluidUtil {
         if (copy.getItem() == Items.BUCKET || copy.getItem() == Items.WATER_BUCKET || copy.getItem() == Items.LAVA_BUCKET) return new VanillaBucket(copy);
         // a mod's own filled bucket of its fluid block (ItemBucket subclasses had no fluid capability in 1.12) and the generated buckets
         if (copy.getItem() instanceof UniversalBucket
-                || GENERATED_BUCKET.computeIfAbsent(copy.getItem(), i -> org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122
-                        .fluidOfBucket(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(copy).getItem()) != null)) {
+                || GENERATED_BUCKET.computeIfAbsent(copy.getItem(), i -> org.kylebeep.legacyconnector.v1_12_2.bridge.FluidBridge1122
+                        .fluidOfBucket(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(copy).getItem()) != null)) {
             return new legacyconnector.v1_12_2.net.minecraftforge.fluids.capability.wrappers.FluidBucketWrapper(copy);
         }
         return null;
@@ -228,12 +228,12 @@ public class FluidUtil {
         if (player == null || handler == null || !(player.mcc$entity instanceof net.minecraft.world.entity.player.Player p)) return false;
         var modernHand = hand == legacyconnector.v1_12_2.net.minecraft.util.EnumHand.OFF_HAND ? net.minecraft.world.InteractionHand.OFF_HAND
                 : net.minecraft.world.InteractionHand.MAIN_HAND;
-        ItemStack held = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(p.getItemInHand(modernHand));
+        ItemStack held = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(p.getItemInHand(modernHand));
         if (held.isEmpty()) return false;
         FluidActionResult result = tryFillContainerAndStow(held, handler, null, Integer.MAX_VALUE, player, true);
         if (!result.isSuccess()) result = tryEmptyContainerAndStow(held, handler, null, Integer.MAX_VALUE, player, true);
         if (!result.isSuccess()) return false;
-        p.setItemInHand(modernHand, org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(result.getResult()));
+        p.setItemInHand(modernHand, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(result.getResult()));
         return true;
     }
 
@@ -257,7 +257,7 @@ public class FluidUtil {
         Fluid fluid = fluidStack.getFluid();
         if (fluid == FluidRegistry.WATER || "water".equals(fluid.getName())) return new ItemStack(Items.WATER_BUCKET);
         if (fluid == FluidRegistry.LAVA || "lava".equals(fluid.getName())) return new ItemStack(Items.LAVA_BUCKET);
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.legacyFilledBucket(fluid);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.FluidBridge1122.legacyFilledBucket(fluid);
     }
 
     /** Forge's FluidBucketWrapper for the vanilla buckets: empty, water or lava, a bucket (1000 mB) at a time. */

@@ -116,7 +116,7 @@ public interface IForgeRegistryEntry<V> {
 
         /** Forge named unprefixed registry names after the active mod container. */
         private static String activeModId() {
-            var container = org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122.active();
+            var container = org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122.active();
             return container == null ? "minecraft" : container.getModId();
         }
     }

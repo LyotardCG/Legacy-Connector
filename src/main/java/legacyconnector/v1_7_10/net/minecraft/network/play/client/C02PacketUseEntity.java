@@ -51,7 +51,7 @@ public class C02PacketUseEntity extends Packet {
         var target = mc.level.getEntity(entityId);
         if (target == null) return;
         boolean sneaking = mc.player.isShiftKeyDown();
-        org.kylepitcock.legacyconnector.v1_7_10.client.ClientNetwork1710.send(action == Action.ATTACK
+        org.kylebeep.legacyconnector.v1_7_10.client.ClientNetwork1710.send(action == Action.ATTACK
                 ? net.minecraft.network.protocol.game.ServerboundInteractPacket.createAttackPacket(target, sneaking)
                 : net.minecraft.network.protocol.game.ServerboundInteractPacket.createInteractionPacket(target, sneaking,
                         net.minecraft.world.InteractionHand.MAIN_HAND));

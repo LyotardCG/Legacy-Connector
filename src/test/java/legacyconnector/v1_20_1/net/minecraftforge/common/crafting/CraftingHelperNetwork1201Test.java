@@ -9,7 +9,7 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.Ingredient;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.MiscCompat;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.MiscCompat;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 

@@ -1,7 +1,7 @@
 package legacyconnector.v1_12_2.net.minecraftforge.fml.client.config;
 
 import legacyconnector.v1_12_2.net.minecraft.client.Minecraft;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /** FML's button with a scaled symbol before its text (the config screens' undo and reset buttons). */
 public class GuiUnicodeGlyphButton extends GuiButtonExt {

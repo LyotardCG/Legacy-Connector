@@ -67,8 +67,8 @@ public class ForgeGui extends Gui {
      * draws sprites, so a mod's own sheet would be lost there.
      */
     public void renderHeart(com.mojang.blaze3d.vertex.PoseStack pose, Gui.HeartType type, int x, int y, int v, boolean blinking, boolean half) {
-        org.kylepitcock.legacyconnector.v1_19_2.migrate.Gui1192.blit(this, pose, x, y,
-                org.kylepitcock.legacyconnector.v1_20_1.migrate.Round15ClientCompat.heartTypeX(type, half, blinking), v, 9, 9);
+        org.kylebeep.legacyconnector.v1_19_2.migrate.Gui1192.blit(this, pose, x, y,
+                org.kylebeep.legacyconnector.v1_20_1.migrate.Round15ClientCompat.heartTypeX(type, half, blinking), v, 9, 9);
     }
 
     private static ForgeGui instance;

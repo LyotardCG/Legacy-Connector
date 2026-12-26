@@ -56,8 +56,8 @@ public class EntityArrow extends Entity implements IProjectile {
         if (shootingEntity != null && shootingEntity.mcc$entity != null) a.setOwner(shootingEntity.mcc$entity);
         a.pickup = net.minecraft.world.entity.projectile.AbstractArrow.Pickup.byOrdinal(Math.max(0, Math.min(2, canBePickedUp)));
         // a bow that just used up a tipped, spectral or modern mod's arrow shoots that arrow (1.7.10 had only the plain one)
-        var special = org.kylepitcock.legacyconnector.v1_7_10.entity.ArrowAmmo1710.special(a, a.getOwner());
-        if (special != null) org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.bind(this, special);
+        var special = org.kylebeep.legacyconnector.v1_7_10.entity.ArrowAmmo1710.special(a, a.getOwner());
+        if (special != null) org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.bind(this, special);
     }
 
     public EntityArrow(World world) {

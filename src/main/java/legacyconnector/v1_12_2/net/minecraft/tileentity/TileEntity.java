@@ -55,7 +55,7 @@ public abstract class TileEntity implements ICapabilityProvider {
 
     /** Writes the registered id, the position and Forge's custom data, as 1.12 did. */
     public NBTTagCompound writeToNBT(NBTTagCompound compound) {
-        String id = org.kylepitcock.legacyconnector.v1_12_2.bridge.TileEntityBridge1122.nameOf(getClass());
+        String id = org.kylebeep.legacyconnector.v1_12_2.bridge.TileEntityBridge1122.nameOf(getClass());
         if (id != null) compound.setString("id", id);
         compound.setInteger("x", pos.getX());
         compound.setInteger("y", pos.getY());
@@ -92,8 +92,8 @@ public abstract class TileEntity implements ICapabilityProvider {
 
     public double getDistanceSq(double x, double y, double z) {
         // both where they show in the world: a tile entity on a ship measures from the ship (see WorldPositions)
-        if (org.kylepitcock.legacyconnector.core.WorldPositions.active() && world != null) {
-            return org.kylepitcock.legacyconnector.core.WorldPositions.distanceSq(world.mcc$levelObject(), pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, x, y, z);
+        if (org.kylebeep.legacyconnector.core.WorldPositions.active() && world != null) {
+            return org.kylebeep.legacyconnector.core.WorldPositions.distanceSq(world.mcc$levelObject(), pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, x, y, z);
         }
         double dx = pos.getX() + 0.5D - x;
         double dy = pos.getY() + 0.5D - y;
@@ -144,13 +144,13 @@ public abstract class TileEntity implements ICapabilityProvider {
 
     /** The registered name of a tile entity class. */
     public static legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation getKey(Class<? extends TileEntity> cls) {
-        String name = org.kylepitcock.legacyconnector.v1_12_2.bridge.TileEntityBridge1122.nameOf(cls);
+        String name = org.kylebeep.legacyconnector.v1_12_2.bridge.TileEntityBridge1122.nameOf(cls);
         return name == null ? null : new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(name);
     }
 
     /** A tile entity made from saved data by its "id" (null when the id is unknown). */
     public static TileEntity create(World world, NBTTagCompound compound) {
-        var cls = org.kylepitcock.legacyconnector.v1_12_2.bridge.TileEntityBridge1122.classOf(compound.getString("id"));
+        var cls = org.kylebeep.legacyconnector.v1_12_2.bridge.TileEntityBridge1122.classOf(compound.getString("id"));
         if (cls == null) return null;
         try {
             var ctor = cls.getDeclaredConstructor();
@@ -189,14 +189,14 @@ public abstract class TileEntity implements ICapabilityProvider {
     }
 
     public Block getBlockType() {
-        if (blockType == null && mcc$host != null) blockType = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.legacyBlock(mcc$host.getBlockState());
+        if (blockType == null && mcc$host != null) blockType = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.legacyBlock(mcc$host.getBlockState());
         return blockType;
     }
 
     public int getBlockMetadata() {
         if (mcc$host == null) return blockMetadata < 0 ? 0 : blockMetadata;
         var modern = mcc$host.hasLevel() ? mcc$host.getLevel().getBlockState(mcc$host.getBlockPos()) : mcc$host.getBlockState();
-        var state = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(modern);
+        var state = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(modern);
         var block = state == null ? null : state.getBlock();
         blockMetadata = block == null ? 0 : block.getMetaFromState(state);
         return blockMetadata;
@@ -207,13 +207,13 @@ public abstract class TileEntity implements ICapabilityProvider {
     }
 
     public void invalidate() {
-        var site = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesMore1122.TILE_INVALIDATE; // coremod hook site (no-op unless listed)
+        var site = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesMore1122.TILE_INVALIDATE; // coremod hook site (no-op unless listed)
         if (site.listed() && site.active()) site.fire(this);
         this.tileEntityInvalid = true;
     }
 
     public void validate() {
-        var site = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesMore1122.TILE_VALIDATE; // coremod hook site (no-op unless listed)
+        var site = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesMore1122.TILE_VALIDATE; // coremod hook site (no-op unless listed)
         if (site.listed() && site.active()) site.fire(this);
         this.tileEntityInvalid = false;
     }
@@ -267,7 +267,7 @@ public abstract class TileEntity implements ICapabilityProvider {
                 public synchronized void putObject(legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation key, Class<? extends TileEntity> value) {
                     if (key == null || value == null) return;
                     super.putObject(key, value);
-                    org.kylepitcock.legacyconnector.v1_12_2.bridge.TileEntityBridge1122.registerClass(value, key.toString());
+                    org.kylebeep.legacyconnector.v1_12_2.bridge.TileEntityBridge1122.registerClass(value, key.toString());
                 }
             };
 
@@ -336,7 +336,7 @@ public abstract class TileEntity implements ICapabilityProvider {
     private Object mcc$oldFluids(Capability<?> capability, EnumFacing facing) {
         if (!(this instanceof legacyconnector.v1_12_2.net.minecraftforge.fluids.IFluidHandler)) return null;
         if (capability == null || capability != legacyconnector.v1_12_2.net.minecraftforge.fluids.capability.CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY) return null;
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.OldFluidHandlers1122.of(this, facing);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.OldFluidHandlers1122.of(this, facing);
     }
 
     /** Writes the serializable attached capabilities under "ForgeCaps" (1.12 layout). */

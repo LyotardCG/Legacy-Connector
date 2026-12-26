@@ -57,7 +57,7 @@ public class RegistryNamespaced extends RegistrySimple implements Iterable<Objec
         REPLACEMENT_BY_NAME.put(full, replacement);
         // a vanilla block or item swapped through the registry (LOTR's fence, leaves and cake, set into Blocks by reflection) stands
         // for the vanilla one: it places the vanilla block, and the world reads back as it; a subclass of a mod's block runs in its place
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaReplacement.adopt(replacement, original);
+        org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaReplacement.adopt(replacement, original);
     }
 
     private final class Inverse extends java.util.AbstractMap<Object, Object> implements com.google.common.collect.BiMap<Object, Object> {

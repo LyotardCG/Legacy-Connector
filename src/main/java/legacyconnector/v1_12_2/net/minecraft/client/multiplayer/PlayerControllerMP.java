@@ -131,7 +131,7 @@ public class PlayerControllerMP {
     /** Creative mode: puts a stack into a slot of the player's inventory container. */
     public void sendSlotPacket(ItemStack itemStackIn, int slotId) {
         var m = mode();
-        if (m != null) m.handleCreativeModeItemAdd(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(itemStackIn), slotId);
+        if (m != null) m.handleCreativeModeItemAdd(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(itemStackIn), slotId);
     }
 
     public void pickItem(int index) {
@@ -266,7 +266,7 @@ public class PlayerControllerMP {
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (m == null || mc.player == null || type == null) return ItemStack.EMPTY;
         m.handleInventoryMouseClick(windowId, slotId, mouseButton, type.mcc$modern(), mc.player);
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.view(mc.player.containerMenu.getCarried());
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.view(mc.player.containerMenu.getCarried());
     }
 
     // ---- gap batch: the controller's private state (kept together at the end)

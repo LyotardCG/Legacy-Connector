@@ -4,7 +4,7 @@ import legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_12_2.net.minecraft.util.EnumFacing;
 import legacyconnector.v1_12_2.net.minecraft.util.ITickable;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122;
 
 /**
  * 1.12.2's moving block of a piston: the block moved, the direction, whether it extends and the progress. A moving block of the game is
@@ -90,9 +90,9 @@ public class TileEntityPiston extends TileEntity implements ITickable {
             invalidate();
             if (pistonState != null) {
                 // coremod hook site (no-op unless listed)
-                if (!org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPistonSetBlock(world, pos, pistonState, 3)) world.setBlockState(pos, pistonState, 3);
+                if (!org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPistonSetBlock(world, pos, pistonState, 3)) world.setBlockState(pos, pistonState, 3);
                 // coremod hook site (no-op unless listed)
-                org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPiston(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.PISTON_PLACED, this);
+                org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPiston(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.PISTON_PLACED, this);
             }
         }
     }
@@ -101,18 +101,18 @@ public class TileEntityPiston extends TileEntity implements ITickable {
     public void update() {
         if (mcc$moving != null) return; // the game's moving block: its tick is the hook place (PistonMovingGame1122Mixin)
         // coremod hook site (no-op unless listed)
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPiston(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.PISTON_TICK, this);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPiston(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.PISTON_TICK, this);
         lastProgress = progress;
         if (lastProgress >= 1.0F) {
             if (world != null && pistonState != null) {
                 world.removeTileEntity(pos);
                 invalidate();
                 // coremod hook site (no-op unless listed)
-                org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPistonFinishing(world, pos);
+                org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPistonFinishing(world, pos);
                 // coremod hook site (no-op unless listed)
-                if (!org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPistonSetBlock(world, pos, pistonState, 3)) world.setBlockState(pos, pistonState, 3);
+                if (!org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPistonSetBlock(world, pos, pistonState, 3)) world.setBlockState(pos, pistonState, 3);
                 // coremod hook site (no-op unless listed)
-                org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPiston(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.PISTON_PLACED, this);
+                org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyPiston(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.PISTON_PLACED, this);
             }
         } else {
             progress = Math.min(1.0F, progress + 0.5F);

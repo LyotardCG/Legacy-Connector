@@ -15,11 +15,11 @@ public class GuiSubtitleOverlay extends Gui {
     }
 
     public void renderSubtitles(ScaledResolution resolution) {
-        var gui = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.gui();
+        var gui = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.gui();
         if (gui == null) return;
         var mc = net.minecraft.client.Minecraft.getInstance();
         enabled = mc.options.showSubtitles().get();
-        Object overlay = org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.get(net.minecraft.client.gui.Gui.class, mc.gui, "subtitleOverlay");
+        Object overlay = org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.get(net.minecraft.client.gui.Gui.class, mc.gui, "subtitleOverlay");
         if (overlay instanceof net.minecraft.client.gui.components.SubtitleOverlay subtitles) subtitles.render(gui);
     }
 }

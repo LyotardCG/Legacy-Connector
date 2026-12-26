@@ -23,7 +23,7 @@ Back to [Home](Home.md); see also [Entities](Entities.md). The GL emulation is c
   or clean upscales of it are kept, and exact copies of old vanilla leaves are left to `modernizeTextures`. The log
   (`LegacyConnector/Leaves`) has a line per converted and per kept texture with the reason, and a summary; results go into
   the generated pack and are reused on reloads. `java -cp build/classes/java/main;src/main/resources
-  org.kylepitcock.legacyconnector.core.pack.LeafModernizer <1.21.1 client jar> <out dir> <legacy jars...>` converts the
+  org.kylebeep.legacyconnector.core.pack.LeafModernizer <1.21.1 client jar> <out dir> <legacy jars...>` converts the
   leaf textures of jars offline and writes before/after pictures.
 - **Blocks:** the generated block models cover cubes, partial blocks, plants, crops and stairs. Blocks drawn by an
   `ISimpleBlockRenderingHandler` get a model that runs the handler while the chunk is meshed: the Tessellator

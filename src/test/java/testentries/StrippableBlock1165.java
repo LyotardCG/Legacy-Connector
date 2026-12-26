@@ -10,9 +10,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.ItemAbility;
-import org.kylepitcock.legacyconnector.v1_16_5.migrate.Harvest1165;
-import org.kylepitcock.legacyconnector.v1_16_5.migrate.Hooks1165;
-import org.kylepitcock.legacyconnector.v1_16_5.migrate.ToolType1165;
+import org.kylebeep.legacyconnector.v1_16_5.migrate.Harvest1165;
+import org.kylebeep.legacyconnector.v1_16_5.migrate.Hooks1165;
+import org.kylebeep.legacyconnector.v1_16_5.migrate.ToolType1165;
 
 /**
  * A Forge 36 block that overrides {@code getToolModifiedState(state, world, pos, player, stack, toolType)}, as the migration leaves it (outside the layer's

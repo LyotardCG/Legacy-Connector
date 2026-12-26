@@ -58,27 +58,27 @@ public abstract class EntityMob extends EntityCreature implements IMob {
 
     @Override
     protected legacyconnector.v1_12_2.net.minecraft.util.SoundEvent getSwimSound() {
-        return org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.HOSTILE_SWIM);
+        return org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.HOSTILE_SWIM);
     }
 
     @Override
     protected legacyconnector.v1_12_2.net.minecraft.util.SoundEvent getSplashSound() {
-        return org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.HOSTILE_SPLASH);
+        return org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.HOSTILE_SPLASH);
     }
 
     @Override
     protected legacyconnector.v1_12_2.net.minecraft.util.SoundEvent getHurtSound(legacyconnector.v1_12_2.net.minecraft.util.DamageSource source) {
-        return org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.HOSTILE_HURT);
+        return org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.HOSTILE_HURT);
     }
 
     @Override
     protected legacyconnector.v1_12_2.net.minecraft.util.SoundEvent getDeathSound() {
-        return org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.HOSTILE_DEATH);
+        return org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.HOSTILE_DEATH);
     }
 
     @Override
     protected legacyconnector.v1_12_2.net.minecraft.util.SoundEvent getFallSound(int height) {
-        return org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(height > 4 ? net.minecraft.sounds.SoundEvents.HOSTILE_BIG_FALL
+        return org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(height > 4 ? net.minecraft.sounds.SoundEvents.HOSTILE_BIG_FALL
                 : net.minecraft.sounds.SoundEvents.HOSTILE_SMALL_FALL);
     }
 }

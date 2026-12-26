@@ -4,7 +4,7 @@ import legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving;
 import legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase;
 import legacyconnector.v1_12_2.net.minecraft.entity.SharedMonsterAttributes;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
-import org.kylepitcock.legacyconnector.v1_12_2.entity.EntityQueries1122;
+import org.kylebeep.legacyconnector.v1_12_2.entity.EntityQueries1122;
 
 /** Targets the nearest suitable entity of a class in follow range (for mobs without the creature AI). */
 public class EntityAIFindEntityNearest extends EntityAIBase {

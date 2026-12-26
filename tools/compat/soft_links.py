@@ -38,7 +38,7 @@ DEPS = [
     ("com/llamalad7/", "MixinExtras", None), ("net/fabricmc/", "Fabric", "fabric"), ("org/joml/", "JOML", None),
 ]
 DEPS.sort(key=lambda d: -len(d[0]))
-MCPFX = ("net/minecraft/", "com/mojang/", "net/minecraftforge/", "net/neoforged/", "cpw/mods/", "legacyconnector/", "org/kylepitcock/legacyconnector/")
+MCPFX = ("net/minecraft/", "com/mojang/", "net/minecraftforge/", "net/neoforged/", "cpw/mods/", "legacyconnector/", "org/kylebeep/legacyconnector/")
 INTEGRATION = re.compile(r"(integration|compat|jei|rei|emi|plugin|waila|jade|probe|top/|kubejs|crafttweaker|curios|patchouli|\bjeresources)", re.I)
 
 

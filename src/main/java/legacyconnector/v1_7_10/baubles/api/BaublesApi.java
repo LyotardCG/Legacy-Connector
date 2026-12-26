@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.baubles.api;
 
 import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
 import legacyconnector.v1_7_10.net.minecraft.inventory.IInventory;
-import org.kylepitcock.legacyconnector.compat.curios.CuriosBaubles;
+import org.kylebeep.legacyconnector.compat.curios.CuriosBaubles;
 
 /**
  * Baubles 1.0 entry point, re-implemented on Curios. Only linked when the Curios bridge is active (Curios installed),
@@ -14,6 +14,6 @@ public class BaublesApi {
         if (player == null) return null;
         return net.minecraftforge.fml.ModList.get().isLoaded("curios")
                 ? CuriosBaubles.inventory(player)
-                : org.kylepitcock.legacyconnector.v1_7_10.bridge.PlainBaubles.of(player);
+                : org.kylebeep.legacyconnector.v1_7_10.bridge.PlainBaubles.of(player);
     }
 }

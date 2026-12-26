@@ -48,7 +48,7 @@ public class EffectsChangedTrigger implements ICriterionTrigger<EffectsChangedTr
         /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
         public Instance(MobEffectsPredicate effects) {
             super(ID);
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("effects", effects));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("effects", effects));
         }
     }
 }

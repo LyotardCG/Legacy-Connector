@@ -53,7 +53,7 @@ public class PositionTrigger implements ICriterionTrigger<PositionTrigger.Instan
         /** 1.12's constructor (location or slept_in_bed, and where). */
         public Instance(ResourceLocation criterion, LocationPredicate location) {
             super(criterion);
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("location", location));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("location", location));
         }
     }
 }

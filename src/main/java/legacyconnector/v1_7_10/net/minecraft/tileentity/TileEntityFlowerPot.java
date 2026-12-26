@@ -33,9 +33,9 @@ public class TileEntityFlowerPot extends TileEntity {
         if (level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.FlowerPotBlock pot
                 && pot.getContent() != net.minecraft.world.level.block.Blocks.AIR) {
             var plant = pot.getContent().defaultBlockState();
-            var block = org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.legacyBlock(plant);
+            var block = org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.legacyBlock(plant);
             this.flowerPotItem = block == null ? null : Item.getItemFromBlock(block);
-            this.flowerPotData = org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.legacyMeta(plant);
+            this.flowerPotData = org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.legacyMeta(plant);
         }
     }
 
@@ -67,7 +67,7 @@ public class TileEntityFlowerPot extends TileEntity {
         net.minecraft.world.level.block.Block target = empty;
         var legacyBlock = item == null ? null : legacyconnector.v1_7_10.net.minecraft.block.Block.getBlockFromItem(item);
         if (legacyBlock != null) {
-            var plant = org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(legacyBlock, data);
+            var plant = org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(legacyBlock, data);
             if (plant != null) {
                 var full = empty.getFullPotsView().get(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(plant.getBlock()));
                 if (full != null && full.get() != net.minecraft.world.level.block.Blocks.AIR) target = full.get();

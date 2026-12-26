@@ -30,7 +30,7 @@ Add an optional nested-class consumer to this existing traversal. Do not create 
 
 ### Existing mapping table to reuse
 
-`loader/src/main/java/org/kylepitcock/legacyconnector/loader/mapping/SrgMojangTable.java` already generates and packages `legacyconnector/mappings/1.20.1/srg-mojang.tsv`. The table is a source-version mapping from Forge 1.20.1 SRG identifiers (`m_####_` / `f_####_`) to readable 1.20.1 Mojang member names. The build generated 64,225 mappings during the Slice 2 consolidated build.
+`loader/src/main/java/org/kylebeep/legacyconnector/loader/mapping/SrgMojangTable.java` already generates and packages `legacyconnector/mappings/1.20.1/srg-mojang.tsv`. The table is a source-version mapping from Forge 1.20.1 SRG identifiers (`m_####_` / `f_####_`) to readable 1.20.1 Mojang member names. The build generated 64,225 mappings during the Slice 2 consolidated build.
 
 Use `SrgMojangTable.load()` as the one integrated preflight mapping source. Do not create a third mapper or require users to provide a second CSV path for preflight. The older `Forge1201SrgNameMappings` CSV-based class is currently used by the translated-JAR verifier; review whether its parsing/mapping logic can eventually delegate to the shared table, but do not change that CLI contract in this slice unless required and covered by tests.
 

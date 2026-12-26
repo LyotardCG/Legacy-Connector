@@ -10,20 +10,20 @@ public final class ISqueezerManager {
     private ISqueezerManager() {}
 
     public static void addRecipe(legacyconnector.v1_7_10.forestry.api.recipes.ISqueezerManager self, int timePerItem, legacyconnector.v1_7_10.net.minecraft.item.ItemStack[] resources, legacyconnector.v1_6_4.net.minecraftforge.liquids.LiquidStack liquid) {
-        java.lang.reflect.Method own = org.kylepitcock.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.find(self, "addRecipe", int.class, legacyconnector.v1_7_10.net.minecraft.item.ItemStack[].class, legacyconnector.v1_6_4.net.minecraftforge.liquids.LiquidStack.class);
+        java.lang.reflect.Method own = org.kylebeep.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.find(self, "addRecipe", int.class, legacyconnector.v1_7_10.net.minecraft.item.ItemStack[].class, legacyconnector.v1_6_4.net.minecraftforge.liquids.LiquidStack.class);
         if (own != null) {
-            org.kylepitcock.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.invoke(own, self, timePerItem, resources, liquid);
+            org.kylebeep.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.invoke(own, self, timePerItem, resources, liquid);
             return;
         }
-        self.addRecipe(timePerItem, resources, org.kylepitcock.legacyconnector.v1_6_4.bridge.Liquids164.toFluid(liquid));
+        self.addRecipe(timePerItem, resources, org.kylebeep.legacyconnector.v1_6_4.bridge.Liquids164.toFluid(liquid));
     }
 
     public static void addRecipe(legacyconnector.v1_7_10.forestry.api.recipes.ISqueezerManager self, int timePerItem, legacyconnector.v1_7_10.net.minecraft.item.ItemStack[] resources, legacyconnector.v1_6_4.net.minecraftforge.liquids.LiquidStack liquid, legacyconnector.v1_7_10.net.minecraft.item.ItemStack remnants, int chance) {
-        java.lang.reflect.Method own = org.kylepitcock.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.find(self, "addRecipe", int.class, legacyconnector.v1_7_10.net.minecraft.item.ItemStack[].class, legacyconnector.v1_6_4.net.minecraftforge.liquids.LiquidStack.class, legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class, int.class);
+        java.lang.reflect.Method own = org.kylebeep.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.find(self, "addRecipe", int.class, legacyconnector.v1_7_10.net.minecraft.item.ItemStack[].class, legacyconnector.v1_6_4.net.minecraftforge.liquids.LiquidStack.class, legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class, int.class);
         if (own != null) {
-            org.kylepitcock.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.invoke(own, self, timePerItem, resources, liquid, remnants, chance);
+            org.kylebeep.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.invoke(own, self, timePerItem, resources, liquid, remnants, chance);
             return;
         }
-        self.addRecipe(timePerItem, resources, org.kylepitcock.legacyconnector.v1_6_4.bridge.Liquids164.toFluid(liquid), remnants, chance);
+        self.addRecipe(timePerItem, resources, org.kylebeep.legacyconnector.v1_6_4.bridge.Liquids164.toFluid(liquid), remnants, chance);
     }
 }

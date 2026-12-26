@@ -3,7 +3,7 @@ package legacyconnector.v1_12_2.net.minecraft.client.gui.advancements;
 import legacyconnector.v1_12_2.net.minecraft.client.gui.Gui;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.RenderItem;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * Where an advancement tab sits on the advancements window (above, below, left, right) and how many fit there. The tabs are drawn with
@@ -85,7 +85,7 @@ public enum AdvancementTabType {
                 j += 5;
             }
         }
-        gui.renderFakeItem(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack), i, j);
+        gui.renderFakeItem(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack), i, j);
     }
 
     public int getX(int index) {

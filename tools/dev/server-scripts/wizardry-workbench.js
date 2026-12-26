@@ -10,7 +10,7 @@ if (tick == 0) {
   out("items: " + names.slice(0, 40).join(","));
   var level = server.overworld();
   var sp = realPlayer("EBW");
-  var lp = T("org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122").wrap(sp);
+  var lp = T("org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122").wrap(sp);
   var BP = T("net.minecraft.core.BlockPos");
   var pos = new BP(8, 100, 8);
   level.getChunk(0, 0);

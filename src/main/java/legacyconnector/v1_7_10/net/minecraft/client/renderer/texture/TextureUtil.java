@@ -11,7 +11,7 @@ public class TextureUtil {
     public static int glGenTextures() {
         // no GL context off the render thread (a native call aborts the JVM): a handle made into a texture on first use, as the GL
         // context legacy init had would have done (PendingTextures)
-        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.generate();
+        if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.generate();
         return GL11C.glGenTextures();
     }
 
@@ -135,8 +135,8 @@ public class TextureUtil {
     }
 
     public static void deleteTexture(int id) {
-        if (org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.isPending(id)) {
-            org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.delete(id);
+        if (org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.isPending(id)) {
+            org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.delete(id);
             return;
         }
         if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return; // no GL context off the render thread: a native call aborts the JVM
@@ -155,10 +155,10 @@ public class TextureUtil {
     public static void allocateTexture(int id, int width, int height) {
         // no GL context off the render thread (a native call aborts the JVM): a pending texture keeps the call for later
         if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
-            org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.record(id, real -> allocateTexture(real, width, height));
+            org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.record(id, real -> allocateTexture(real, width, height));
             return;
         }
-        id = org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.resolve(id);
+        id = org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.resolve(id);
         com.mojang.blaze3d.platform.GlStateManager._bindTexture(id); // through the state cache: a raw bind left the modern renderer skipping its own next bind
         GL11C.glTexImage2D(GL11C.GL_TEXTURE_2D, 0, GL11C.GL_RGBA8, width, height, 0, org.lwjgl.opengl.GL12C.GL_BGRA, GL11C.GL_UNSIGNED_BYTE, (IntBuffer) null);
     }
@@ -171,10 +171,10 @@ public class TextureUtil {
      */
     public static void allocateTextureImpl(int id, int mipLevels, int width, int height, float anisotropy) {
         if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
-            org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.record(id, real -> allocateTextureImpl(real, mipLevels, width, height, anisotropy));
+            org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.record(id, real -> allocateTextureImpl(real, mipLevels, width, height, anisotropy));
             return;
         }
-        id = org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.resolve(id);
+        id = org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.resolve(id);
         if (id <= 0 || width <= 0 || height <= 0 || mcc$isModernAtlas(id)) return;
         int levels = Math.max(0, mipLevels);
         com.mojang.blaze3d.platform.GlStateManager._bindTexture(id); // through the state cache: a raw bind left the modern renderer skipping its own next bind
@@ -195,7 +195,7 @@ public class TextureUtil {
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mc == null || mc.getModelManager() == null) return false;
         try {
-            var atlas = org.kylepitcock.legacyconnector.core.client.StitchedAtlases.blocks();
+            var atlas = org.kylebeep.legacyconnector.core.client.StitchedAtlases.blocks();
             return atlas != null && atlas.getId() == id;
         } catch (RuntimeException e) {
             return false;
@@ -219,8 +219,8 @@ public class TextureUtil {
     /** 1.6.4: uploads into the texture bound now. */
     public static void uploadTextureSub(int[] pixels, int width, int height, int x, int y, boolean blur, boolean clamp) {
         if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
-            int[] copy = org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.copy(pixels);
-            org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.recordBound(real -> uploadTextureSub(real, copy, width, height, x, y, blur, clamp));
+            int[] copy = org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.copy(pixels);
+            org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.recordBound(real -> uploadTextureSub(real, copy, width, height, x, y, blur, clamp));
             return;
         }
         uploadTextureSub(GL11C.glGetInteger(GL11C.GL_TEXTURE_BINDING_2D), pixels, width, height, x, y, blur, clamp);
@@ -228,15 +228,15 @@ public class TextureUtil {
 
     public static void uploadTextureSub(int id, int[] pixels, int width, int height, int x, int y, boolean blur, boolean clamp) {
         if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
-            int[] copy = org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.copy(pixels);
-            org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.record(id, real -> uploadTextureSub(real, copy, width, height, x, y, blur, clamp));
+            int[] copy = org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.copy(pixels);
+            org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.record(id, real -> uploadTextureSub(real, copy, width, height, x, y, blur, clamp));
             return;
         }
-        id = org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.resolve(id);
+        id = org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.resolve(id);
         com.mojang.blaze3d.platform.GlStateManager._bindTexture(id); // through the state cache: a raw bind left the modern renderer skipping its own next bind
-        IntBuffer buffer = org.kylepitcock.legacyconnector.v1_7_10.client.GlPixels.ints(pixels);
+        IntBuffer buffer = org.kylebeep.legacyconnector.v1_7_10.client.GlPixels.ints(pixels);
         GL11C.glPixelStorei(GL11C.GL_UNPACK_ROW_LENGTH, 0);
-        org.kylepitcock.legacyconnector.v1_7_10.client.GlPixels.unpackDefaults();
+        org.kylebeep.legacyconnector.v1_7_10.client.GlPixels.unpackDefaults();
         GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, 0, x, y, width, height, org.lwjgl.opengl.GL12C.GL_BGRA, GL11C.GL_UNSIGNED_BYTE, buffer);
         int filter = blur ? GL11C.GL_LINEAR : GL11C.GL_NEAREST;
         GL11C.glTexParameteri(GL11C.GL_TEXTURE_2D, GL11C.GL_TEXTURE_MIN_FILTER, filter);
@@ -249,15 +249,15 @@ public class TextureUtil {
     /** Uploads precomputed mipmap levels ({@code levels[0]} is the full size image). */
     public static void uploadTextureMipmap(int[][] levels, int width, int height, int x, int y, boolean blur, boolean clamp) {
         if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
-            int[][] copy = org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.copy(levels);
-            org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.recordBound(real -> uploadTextureMipmap(copy, width, height, x, y, blur, clamp)); // replayed with its texture bound
+            int[][] copy = org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.copy(levels);
+            org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.recordBound(real -> uploadTextureMipmap(copy, width, height, x, y, blur, clamp)); // replayed with its texture bound
             return;
         }
         for (int level = 0; level < levels.length; level++) {
             int w = Math.max(1, width >> level);
             int h = Math.max(1, height >> level);
-            IntBuffer buffer = org.kylepitcock.legacyconnector.v1_7_10.client.GlPixels.ints(levels[level]);
-            org.kylepitcock.legacyconnector.v1_7_10.client.GlPixels.unpackDefaults();
+            IntBuffer buffer = org.kylebeep.legacyconnector.v1_7_10.client.GlPixels.ints(levels[level]);
+            org.kylebeep.legacyconnector.v1_7_10.client.GlPixels.unpackDefaults();
             GL11C.glTexSubImage2D(GL11C.GL_TEXTURE_2D, level, x >> level, y >> level, w, h, org.lwjgl.opengl.GL12C.GL_BGRA, GL11C.GL_UNSIGNED_BYTE, buffer);
         }
     }

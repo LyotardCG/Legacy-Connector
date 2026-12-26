@@ -5,8 +5,8 @@ import java.util.Properties;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.Loader;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.ModMetadata;
 import org.apache.logging.log4j.Logger;
-import org.kylepitcock.legacyconnector.core.LegacyModRecord;
-import org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122;
+import org.kylebeep.legacyconnector.core.LegacyModRecord;
+import org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122;
 
 public class FMLPreInitializationEvent extends FMLStateEvent {
     private final LegacyModRecord mcc$mod;

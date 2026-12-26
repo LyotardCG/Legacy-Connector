@@ -10,7 +10,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** The lead: used on a fence it ties every animal the player is leading to a leash knot there. */
 public class ItemLead extends Item {
-    public ItemLead(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemLead(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

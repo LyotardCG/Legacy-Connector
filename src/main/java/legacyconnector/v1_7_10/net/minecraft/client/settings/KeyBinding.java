@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.net.minecraft.client.settings;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.KeyMapping;
-import org.kylepitcock.legacyconnector.v1_7_10.client.KeyCodes;
+import org.kylebeep.legacyconnector.v1_7_10.client.KeyCodes;
 
 /**
  * A 1.7.10 key binding, backed by a modern {@link KeyMapping} (registered with the controls screen when the mod
@@ -170,7 +170,7 @@ public class KeyBinding implements Comparable<KeyBinding> {
     public synchronized KeyMapping mcc$modern() {
         if (modern == null) {
             // 1.7.10 stored mouse buttons as -100 + button (middle click -98)
-            modern = org.kylepitcock.legacyconnector.core.input.MouseButtons.fromLegacyBinding(mcc$code) >= 0
+            modern = org.kylebeep.legacyconnector.core.input.MouseButtons.fromLegacyBinding(mcc$code) >= 0
                     ? new KeyMapping(uniqueName(description), com.mojang.blaze3d.platform.InputConstants.Type.MOUSE, mcc$code + 100, category)
                     : new KeyMapping(uniqueName(description), com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM, KeyCodes.toGlfw(mcc$code), category);
         }
@@ -214,7 +214,7 @@ public class KeyBinding implements Comparable<KeyBinding> {
 
     /** A modern key in 1.7.10 codes: mouse buttons as button - 100 (vanilla's attack/use/pick block), keyboard keys through the key table. */
     private static int mcc$legacyCode(com.mojang.blaze3d.platform.InputConstants.Key key) {
-        if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE) return org.kylepitcock.legacyconnector.core.input.MouseButtons.valid(key.getValue()) ? key.getValue() - 100 : 0;
+        if (key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE) return org.kylebeep.legacyconnector.core.input.MouseButtons.valid(key.getValue()) ? key.getValue() - 100 : 0;
         return key.getValue() == com.mojang.blaze3d.platform.InputConstants.UNKNOWN.getValue() ? 0 : KeyCodes.fromGlfw(key.getValue());
     }
 
@@ -231,7 +231,7 @@ public class KeyBinding implements Comparable<KeyBinding> {
         this.mcc$code = keyCode;
         KeyMapping m = modern;
         if (m != null) {
-            m.setKey(org.kylepitcock.legacyconnector.core.input.MouseButtons.fromLegacyBinding(keyCode) >= 0 ? com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(keyCode + 100)
+            m.setKey(org.kylebeep.legacyconnector.core.input.MouseButtons.fromLegacyBinding(keyCode) >= 0 ? com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(keyCode + 100)
                     : keyCode == 0 ? com.mojang.blaze3d.platform.InputConstants.UNKNOWN
                     : com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(KeyCodes.toGlfw(keyCode)));
             KeyMapping.resetMapping();
@@ -258,7 +258,7 @@ public class KeyBinding implements Comparable<KeyBinding> {
 
     /** A 1.7.10 key code (mouse buttons as button - 100) as a modern input key. */
     private static com.mojang.blaze3d.platform.InputConstants.Key mcc$inputKey(int keyCode) {
-        return org.kylepitcock.legacyconnector.core.input.MouseButtons.fromLegacyBinding(keyCode) >= 0 ? com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(keyCode + 100)
+        return org.kylebeep.legacyconnector.core.input.MouseButtons.fromLegacyBinding(keyCode) >= 0 ? com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(keyCode + 100)
                 : com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(KeyCodes.toGlfw(keyCode));
     }
 

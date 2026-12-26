@@ -2,7 +2,7 @@
 
 Legacy Connector runs unmodified legacy Forge mods on NeoForge 1.21.1: the loader (FML service) translates the jar, the runtime holds a
 hand-written shim of the old API plus bridges that turn legacy registrations into modern ones. Paths are relative to the repo root;
-`ORG` = `src/main/java/org/kylepitcock/legacyconnector`, `LDR` = `loader/src/main/java/org/kylepitcock/legacyconnector/loader`.
+`ORG` = `src/main/java/org/kylebeep/legacyconnector`, `LDR` = `loader/src/main/java/org/kylebeep/legacyconnector/loader`.
 
 ## Layout
 

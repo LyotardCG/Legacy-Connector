@@ -16,8 +16,8 @@ import legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d;
 import legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent;
 import legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122;
 
 /** Forge's helpers mods call from their own blocks, items and recipes; each answers through the modern game's hooks. */
 public class ForgeHooks {
@@ -572,8 +572,8 @@ public class ForgeHooks {
             legacyconnector.v1_12_2.net.minecraft.item.ItemStack item, boolean includeName) {
         var p = player == null ? null : player.mcc$player();
         if (p == null || item == null || item.isEmpty()) return null;
-        var ret = net.minecraftforge.common.ForgeHooks.onPlayerTossEvent(p, org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item), includeName);
-        return ret != null && org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(ret)
+        var ret = net.minecraftforge.common.ForgeHooks.onPlayerTossEvent(p, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item), includeName);
+        return ret != null && org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(ret)
                 instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItem e ? e : null;
     }
 }

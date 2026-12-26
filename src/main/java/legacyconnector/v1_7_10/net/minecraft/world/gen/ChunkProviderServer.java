@@ -73,12 +73,12 @@ public class ChunkProviderServer implements IChunkProvider {
      */
     public static IChunkProvider mcc$get$currentChunkProvider(ChunkProviderServer p) {
         if (p.mcc$generator == null) {
-            var legacy = org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.legacyProviderOf(p.mcc$world);
+            var legacy = org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.legacyProviderOf(p.mcc$world);
             // creating the legacy generator may have installed it here already
             if (p.mcc$generator == null) {
                 p.mcc$generator = legacy != null ? legacy
-                        : org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.legacyGenerated(p.mcc$world) ? null
-                        : org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaChunkProvider1710.providerFor(p.mcc$world);
+                        : org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.legacyGenerated(p.mcc$world) ? null
+                        : org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaChunkProvider1710.providerFor(p.mcc$world);
             }
         }
         return p.mcc$generator;
@@ -125,7 +125,7 @@ public class ChunkProviderServer implements IChunkProvider {
     @Override
     public boolean chunkExists(int x, int z) {
         return mcc$world.chunkExists(x, z)
-                || org.kylepitcock.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.generatedInMemory(mcc$world.mcc$levelObject(), x, z);
+                || org.kylebeep.legacyconnector.v1_7_10.dimension.LegacyChunkGenerator.generatedInMemory(mcc$world.mcc$levelObject(), x, z);
     }
 
     @Override

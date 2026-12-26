@@ -55,8 +55,8 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_7
 
     /** The server player a coremod's class swap is constructing this class as a view of, else NeoForge's fake player of the profile. */
     private static ServerPlayer mcc$boundOrFake(WorldServer world, com.mojang.authlib.GameProfile profile) {
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.takeViewBinding() instanceof ServerPlayer bound) return bound;
-        return org.kylepitcock.legacyconnector.core.LegacyFakePlayers.get((net.minecraft.server.level.ServerLevel) world.mcc$fullLevel(), profile);
+        if (org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.takeViewBinding() instanceof ServerPlayer bound) return bound;
+        return org.kylebeep.legacyconnector.core.LegacyFakePlayers.get((net.minecraft.server.level.ServerLevel) world.mcc$fullLevel(), profile);
     }
 
     /** 1.6.4 shape {@code new EntityPlayerMP(server, world, name, manager)}: an offline profile of that name. */
@@ -124,7 +124,7 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_7
     @Override
     public void sendProgressBarUpdate(legacyconnector.v1_7_10.net.minecraft.inventory.Container container, int id, int value) {
         if (mcc$entity() instanceof net.minecraft.server.level.ServerPlayer sp) {
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.GuiBridge.sendProgressBar(sp, container.windowId, id, value);
+            org.kylebeep.legacyconnector.v1_7_10.bridge.GuiBridge.sendProgressBar(sp, container.windowId, id, value);
         }
     }
 
@@ -164,7 +164,7 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_7
     public static void mcc$set$playerNetServerHandler(EntityPlayerMP p, legacyconnector.v1_7_10.net.minecraft.network.NetHandlerPlayServer handler) {
         p.mcc$netHandler = handler;
         // a mod's handler subclass that overrides a packet method gets the host's packets (1.6.4 mods; HandlerOverrides164)
-        org.kylepitcock.legacyconnector.v1_6_4.bridge.HandlerOverrides164.track(p.mcc$serverPlayer(), handler);
+        org.kylebeep.legacyconnector.v1_6_4.bridge.HandlerOverrides164.track(p.mcc$serverPlayer(), handler);
     }
 
     /**
@@ -175,7 +175,7 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_7
         if (before == null || now == null || before == now || before.mcc$netHandler == null) return;
         before.mcc$netHandler.playerEntity = now;
         now.mcc$netHandler = before.mcc$netHandler;
-        org.kylepitcock.legacyconnector.v1_6_4.bridge.HandlerOverrides164.track(now.mcc$serverPlayer(), now.mcc$netHandler);
+        org.kylebeep.legacyconnector.v1_6_4.bridge.HandlerOverrides164.track(now.mcc$serverPlayer(), now.mcc$netHandler);
     }
 
     /** Whether the player respawns at their spawn point even without a bed or anchor there (the point was set by a command). */
@@ -190,7 +190,7 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_7
 
     /** Counts the distance moved into the walking, swimming, climbing and flying statistics. */
     public void addMovementStat(double dx, double dy, double dz) {
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$serverPlayer(), org.kylepitcock.legacyconnector.core.swap.SwapSlot.MOVEMENT_STAT)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$serverPlayer(), org.kylebeep.legacyconnector.core.swap.SwapSlot.MOVEMENT_STAT)) {
             mcc$serverPlayer().checkMovementStatistics(dx, dy, dz);
         }
     }

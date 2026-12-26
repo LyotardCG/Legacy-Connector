@@ -33,7 +33,7 @@ public abstract class EntityMinecartContainer extends EntityMinecart implements 
         if (mcc$items == null) {
             int size = getSizeInventory();
             // coremod hook site (no-op unless listed): 1.12's constructors made a list of 36 slots, a hook answers its size
-            size = Math.max(size, org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.size(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.CART_SLOTS, size));
+            size = Math.max(size, org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.size(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.CART_SLOTS, size));
             mcc$items = legacyconnector.v1_12_2.net.minecraft.util.NonNullList.withSize(size, legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY);
         }
         return mcc$items;
@@ -86,19 +86,19 @@ public abstract class EntityMinecartContainer extends EntityMinecart implements 
 
     public legacyconnector.v1_12_2.net.minecraft.item.ItemStack getStackInSlot(int index) {
         var c = mcc$container();
-        if (c != null) return org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.view(c.getItem(index));
+        if (c != null) return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.view(c.getItem(index));
         return index >= 0 && index < mcc$items().size() ? mcc$items().get(index) : legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY;
     }
 
     public legacyconnector.v1_12_2.net.minecraft.item.ItemStack decrStackSize(int index, int count) {
         var c = mcc$container();
-        if (c != null) return org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(c.removeItem(index, count));
+        if (c != null) return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(c.removeItem(index, count));
         return legacyconnector.v1_12_2.net.minecraft.inventory.ItemStackHelper.getAndSplit(mcc$items(), index, count);
     }
 
     public legacyconnector.v1_12_2.net.minecraft.item.ItemStack removeStackFromSlot(int index) {
         var c = mcc$container();
-        if (c != null) return org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(c.removeItemNoUpdate(index));
+        if (c != null) return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(c.removeItemNoUpdate(index));
         var s = getStackInSlot(index);
         if (index >= 0 && index < mcc$items().size()) mcc$items().set(index, legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY);
         return s;
@@ -107,7 +107,7 @@ public abstract class EntityMinecartContainer extends EntityMinecart implements 
     public void setInventorySlotContents(int index, legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
         var c = mcc$container();
         if (c != null) {
-            c.setItem(index, org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModernLive(stack));
+            c.setItem(index, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModernLive(stack));
             return;
         }
         if (index >= 0 && index < mcc$items().size()) mcc$items().set(index, stack);
@@ -115,7 +115,7 @@ public abstract class EntityMinecartContainer extends EntityMinecart implements 
 
     public int getInventoryStackLimit() {
         // coremod hook site (no-op unless listed)
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.size(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.CART_STACK_LIMIT, 64);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.size(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.CART_STACK_LIMIT, 64);
     }
 
     public void markDirty() {

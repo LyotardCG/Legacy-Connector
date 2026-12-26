@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.net.minecraft.entity.ai;
 
 import java.util.function.Predicate;
 import net.minecraft.world.entity.LivingEntity;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge;
 
 /** Legacy target classes (any legacy entity class) as predicates on modern entities. */
 final class LegacyTargets {

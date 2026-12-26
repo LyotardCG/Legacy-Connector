@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.entity.monster;
 
-import static org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
+import static org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
 
 import legacyconnector.v1_12_2.net.minecraft.entity.SharedMonsterAttributes;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
@@ -56,7 +56,7 @@ public class EntityGuardian extends EntityMob {
     public legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase getTargetedEntity() {
         var m = mcc$self();
         if (m == null || mcc$hosted()) return null;
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(m.getActiveAttackTarget()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase l ? l : null;
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(m.getActiveAttackTarget()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase l ? l : null;
     }
 
     public float getTailAnimation(float partialTicks) {

@@ -105,7 +105,7 @@ public abstract class TemplateRecipeHandler implements ICraftingHandler, IUsageH
         if (texture == null || texture.isEmpty()) return;
         var tm = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.getMinecraft().getTextureManager();
         if (texture.charAt(0) == '/') {
-            var location = org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.location(texture);
+            var location = org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.location(texture);
             if (location != null) tm.bindTexture(location);
             return;
         }

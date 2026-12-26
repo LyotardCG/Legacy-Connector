@@ -4,7 +4,7 @@ import io.netty.buffer.ByteBuf;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.simpleimpl.IMessage;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.simpleimpl.IMessageHandler;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.simpleimpl.MessageContext;
-import org.kylepitcock.legacyconnector.compat.botania.BotaniaFills;
+import org.kylebeep.legacyconnector.compat.botania.BotaniaFills;
 
 /** 1.12.2's message for an effect the server starts. */
 public class PacketBotaniaEffect implements IMessage, IMessageHandler<PacketBotaniaEffect, IMessage> {

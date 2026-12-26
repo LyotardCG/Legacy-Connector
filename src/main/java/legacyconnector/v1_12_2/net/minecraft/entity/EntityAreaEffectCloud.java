@@ -207,7 +207,7 @@ public class EntityAreaEffectCloud extends Entity {
 
     public EntityLivingBase getOwner() {
         var c = mcc$cloud();
-        return c == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(c.getOwner()) instanceof EntityLivingBase l ? l : null;
+        return c == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(c.getOwner()) instanceof EntityLivingBase l ? l : null;
     }
 
     @Override

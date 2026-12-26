@@ -44,7 +44,7 @@ public class FMLCommonHandler {
         var server = ServerLifecycleHooks.getCurrentServer();
         if (server != null && server.isSameThread()) return Side.SERVER;
         // world generation on a generation worker is the server's work (1.7.10/1.12.2 generated on the server thread)
-        if (org.kylepitcock.legacyconnector.core.ServerWork.active()) return Side.SERVER;
+        if (org.kylebeep.legacyconnector.core.ServerWork.active()) return Side.SERVER;
         return getSide();
     }
 
@@ -245,7 +245,7 @@ public class FMLCommonHandler {
             if (screen == null) {
                 net.minecraft.client.Minecraft.getInstance().setScreen(null);
             } else if (screen instanceof legacyconnector.v1_12_2.net.minecraft.client.gui.GuiScreen legacy) {
-                org.kylepitcock.legacyconnector.v1_12_2.client.ClientGui1122.display(legacy);
+                org.kylebeep.legacyconnector.v1_12_2.client.ClientGui1122.display(legacy);
             } else if (screen instanceof net.minecraft.client.gui.screens.Screen modern) {
                 net.minecraft.client.Minecraft.getInstance().setScreen(modern);
             }

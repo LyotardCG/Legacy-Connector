@@ -61,7 +61,7 @@ public class ParticleManager {
 
     public void addEffect(Particle effect) {
         // a tile entity or entity renderer that spawns particles while it draws runs a second time in Iris's shadow pass
-        if (effect == null || org.kylepitcock.legacyconnector.compat.IrisState.compatShadowPass()) return;
+        if (effect == null || org.kylebeep.legacyconnector.compat.IrisState.compatShadowPass()) return;
         synchronized (queue) {
             queue.add(effect);
         }
@@ -113,12 +113,12 @@ public class ParticleManager {
                 return particle;
             }
         }
-        org.kylepitcock.legacyconnector.v1_12_2.client.LegacyParticles1122.spawnVanilla(particleId, xCoord, yCoord, zCoord, xSpeed, ySpeed, zSpeed, parameters);
+        org.kylebeep.legacyconnector.v1_12_2.client.LegacyParticles1122.spawnVanilla(particleId, xCoord, yCoord, zCoord, xSpeed, ySpeed, zSpeed, parameters);
         return null;
     }
 
     public void addBlockDestroyEffects(BlockPos pos, IBlockState state) {
-        var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
+        var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
         if (modern != null) net.minecraft.client.Minecraft.getInstance().particleEngine.destroy(new net.minecraft.core.BlockPos(pos.getX(), pos.getY(), pos.getZ()), modern);
     }
 
@@ -139,7 +139,7 @@ public class ParticleManager {
     /** 1.12's particle emitter (crits, enchanted hits): the modern tracking emitter, 16 particles around the entity over three ticks. */
     public void emitParticleAtEntity(legacyconnector.v1_12_2.net.minecraft.entity.Entity entityIn, legacyconnector.v1_12_2.net.minecraft.util.EnumParticleTypes particleTypes) {
         if (entityIn == null || particleTypes == null || entityIn.mcc$entity == null) return;
-        var options = org.kylepitcock.legacyconnector.v1_12_2.client.LegacyParticles1122.mcc$options(particleTypes.getParticleID());
+        var options = org.kylebeep.legacyconnector.v1_12_2.client.LegacyParticles1122.mcc$options(particleTypes.getParticleID());
         if (options != null) net.minecraft.client.Minecraft.getInstance().particleEngine.createTrackingEmitter(entityIn.mcc$entity, options);
     }
 
@@ -157,6 +157,6 @@ public class ParticleManager {
 
     private static World mcc$clientWorld() {
         var level = net.minecraft.client.Minecraft.getInstance().level;
-        return level == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
+        return level == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
     }
 }

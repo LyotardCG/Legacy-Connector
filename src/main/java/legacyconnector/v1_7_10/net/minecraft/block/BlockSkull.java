@@ -20,14 +20,14 @@ import legacyconnector.v1_7_10.net.minecraft.util.IIcon;
 import legacyconnector.v1_7_10.net.minecraft.util.MathHelper;
 import legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaOps;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaOps;
 
 /**
  * A mob head, ported from 1.7.10 with Forge's drop handling: metadata 1 on the floor (its {@link TileEntitySkull} holds the
  * rotation), 2-5 on a wall, bit 8 "broken in creative, no drop". Three wither skeleton skulls on a T of soul sand make a wither.
  */
 public class BlockSkull extends BlockContainer {
-    public BlockSkull(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockSkull(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

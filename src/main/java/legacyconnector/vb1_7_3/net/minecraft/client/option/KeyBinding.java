@@ -13,7 +13,7 @@ public class KeyBinding {
     public static int mcc$get$code(KeyBinding key){return key.liveCode==null?key.code:key.liveCode.getAsInt();}
     public static void mcc$set$code(KeyBinding key,int code){key.code=code;var change=key.changeCode;if(change!=null)change.accept(code);}
     public static boolean mcc$get$pressed(KeyBinding key){
-        Boolean actor=org.kylepitcock.legacyconnector.vb1_7_3.KeyBindingsB173.actorPressed(key);
+        Boolean actor=org.kylebeep.legacyconnector.vb1_7_3.KeyBindingsB173.actorPressed(key);
         return actor!=null?actor:key.livePressed==null?key.clientPressed:key.livePressed.getAsBoolean();
     }
     public static void mcc$set$pressed(KeyBinding key,boolean pressed){key.clientPressed=pressed;}

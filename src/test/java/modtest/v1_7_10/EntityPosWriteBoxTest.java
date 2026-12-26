@@ -77,9 +77,9 @@ class EntityPosWriteBoxTest {
         var f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
         f.setAccessible(true);
         var unsafe = (sun.misc.Unsafe) f.get(null);
-        var host = (org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyEntityHost)
-                unsafe.allocateInstance(org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyEntityHost.class);
-        var legacyField = org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyEntityHost.class.getDeclaredField("legacy");
+        var host = (org.kylebeep.legacyconnector.v1_7_10.entity.LegacyEntityHost)
+                unsafe.allocateInstance(org.kylebeep.legacyconnector.v1_7_10.entity.LegacyEntityHost.class);
+        var legacyField = org.kylebeep.legacyconnector.v1_7_10.entity.LegacyEntityHost.class.getDeclaredField("legacy");
         legacyField.setAccessible(true);
 
         PlainEntity hosted = new PlainEntity();
@@ -100,11 +100,11 @@ class EntityPosWriteBoxTest {
         var f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
         f.setAccessible(true);
         var unsafe = (sun.misc.Unsafe) f.get(null);
-        var host = (org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyEntityHost)
-                unsafe.allocateInstance(org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyEntityHost.class);
-        var legacyField = org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyEntityHost.class.getDeclaredField("legacy");
+        var host = (org.kylebeep.legacyconnector.v1_7_10.entity.LegacyEntityHost)
+                unsafe.allocateInstance(org.kylebeep.legacyconnector.v1_7_10.entity.LegacyEntityHost.class);
+        var legacyField = org.kylebeep.legacyconnector.v1_7_10.entity.LegacyEntityHost.class.getDeclaredField("legacy");
         legacyField.setAccessible(true);
-        var notify = org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyEntityHost.class.getDeclaredMethod("notifyClientRemoved");
+        var notify = org.kylebeep.legacyconnector.v1_7_10.entity.LegacyEntityHost.class.getDeclaredMethod("notifyClientRemoved");
         notify.setAccessible(true);
 
         int[] deadCalls = {0};

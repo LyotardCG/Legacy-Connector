@@ -24,7 +24,7 @@ public final class LiquidContainerRegistry {
 
     public static synchronized void registerLiquid(LiquidContainerData data) {
         DATA.add(data);
-        org.kylepitcock.legacyconnector.v1_6_4.bridge.Liquids164.containerRegistered(data);
+        org.kylebeep.legacyconnector.v1_6_4.bridge.Liquids164.containerRegistered(data);
     }
 
     public static synchronized LiquidContainerData[] getRegisteredLiquidContainerData() {

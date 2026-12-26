@@ -5,6 +5,6 @@ public enum ObjectHolderRegistry {
     INSTANCE;
 
     public void applyObjectHolders() {
-        org.kylepitcock.legacyconnector.v1_12_2.Platform1122.applyObjectHolders();
+        org.kylebeep.legacyconnector.v1_12_2.Platform1122.applyObjectHolders();
     }
 }

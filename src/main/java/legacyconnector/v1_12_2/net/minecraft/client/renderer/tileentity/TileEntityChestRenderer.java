@@ -5,7 +5,7 @@ import legacyconnector.v1_12_2.net.minecraft.client.model.ModelLargeChest;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager;
 import legacyconnector.v1_12_2.net.minecraft.tileentity.TileEntityChest;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.12.2 chest renderer. A vanilla chest in the world is drawn by the modern chest renderer at the legacy offset; a mod's chest (or a
@@ -95,7 +95,7 @@ public class TileEntityChestRenderer extends TileEntitySpecialRenderer<TileEntit
     private static boolean mcc$trapped(TileEntityChest te) {
         try {
             var block = te.getBlockType();
-            var modern = block == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.BlockBridge1122.modern(block);
+            var modern = block == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.BlockBridge1122.modern(block);
             return modern == net.minecraft.world.level.block.Blocks.TRAPPED_CHEST;
         } catch (RuntimeException | LinkageError e) {
             return false;
@@ -104,7 +104,7 @@ public class TileEntityChestRenderer extends TileEntitySpecialRenderer<TileEntit
 
     /** A vanilla chest block entity at the tile entity's position: drawn by its modern renderer at (x, y, z) of the legacy matrix. */
     private static boolean mcc$drawModern(TileEntityChest te, double x, double y, double z, float partialTicks) {
-        if (te.getWorld() == null || te.getPos() == null || te.mcc$host instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity) return false;
+        if (te.getWorld() == null || te.getPos() == null || te.mcc$host instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity) return false;
         var level = te.getWorld().mcc$level();
         if (level == null) return false;
         var p = te.getPos();
@@ -120,7 +120,7 @@ public class TileEntityChestRenderer extends TileEntitySpecialRenderer<TileEntit
             pose.translate(x, y, z);
             renderer.render(be, partialTicks, pose, buffers, RenderContext.vertexLight(), net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a chest", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a chest", e);
         } finally {
             pose.popPose();
         }

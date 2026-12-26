@@ -21,9 +21,9 @@ public final class ModLoader {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public <T extends Event> void postEvent(T event) {
-        if (!org.kylepitcock.legacyconnector.v1_20_1.LoadGuard1201.postToEachMod(event) && event instanceof IModBusEvent)
+        if (!org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.postToEachMod(event) && event instanceof IModBusEvent)
             net.minecraftforge.fml.ModLoader.postEvent((Event & IModBusEvent) event);
-        org.kylepitcock.legacyconnector.v1_20_1.migrate.TabContentsEvents.posted(event);
+        org.kylebeep.legacyconnector.v1_20_1.migrate.TabContentsEvents.posted(event);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -40,14 +40,14 @@ public final class ModLoader {
      */
     public <T extends Event> void postEventWithWrapInModOrder(T event, java.util.function.BiConsumer<net.minecraftforge.fml.ModContainer, T> pre,
             java.util.function.BiConsumer<net.minecraftforge.fml.ModContainer, T> post) {
-        if (event instanceof IModBusEvent) org.kylepitcock.legacyconnector.v1_20_1.LoadGuard1201.postInModOrder(event, pre, post);
+        if (event instanceof IModBusEvent) org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.postInModOrder(event, pre, post);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public <T extends Event> T postEventWithReturn(T event) {
-        if (!org.kylepitcock.legacyconnector.v1_20_1.LoadGuard1201.postToEachMod(event) && event instanceof IModBusEvent)
+        if (!org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.postToEachMod(event) && event instanceof IModBusEvent)
             net.minecraftforge.fml.ModLoader.postEvent((Event & IModBusEvent) event);
-        org.kylepitcock.legacyconnector.v1_20_1.migrate.TabContentsEvents.posted(event);
+        org.kylebeep.legacyconnector.v1_20_1.migrate.TabContentsEvents.posted(event);
         return event;
     }
 

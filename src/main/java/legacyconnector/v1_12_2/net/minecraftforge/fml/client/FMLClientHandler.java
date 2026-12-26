@@ -115,7 +115,7 @@ public class FMLClientHandler {
     }
 
     public void refreshResources() {
-        org.kylepitcock.legacyconnector.core.client.LegacyResourceRefresh.request();
+        org.kylebeep.legacyconnector.core.client.LegacyResourceRefresh.request();
     }
 
     public legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side getSide() {
@@ -136,7 +136,7 @@ public class FMLClientHandler {
     }
     /** The config screen factory of a mod (its {@code @Mod(guiFactory)}, or Forge's default screen for {@code @Config} mods). */
     public IModGuiFactory getGuiFactoryFor(legacyconnector.v1_12_2.net.minecraftforge.fml.common.ModContainer selectedMod) {
-        return selectedMod == null ? null : org.kylepitcock.legacyconnector.v1_12_2.client.ConfigScreens1122.factoryFor(selectedMod.getModId());
+        return selectedMod == null ? null : org.kylebeep.legacyconnector.v1_12_2.client.ConfigScreens1122.factoryFor(selectedMod.getModId());
     }
 
     /** Reloads the resource packs; the modern game reloads everything (Forge's selective reload has no counterpart). */
@@ -177,7 +177,7 @@ public class FMLClientHandler {
     /** Connects to a server from a screen (the game's connecting screen; back to the screen when it fails). */
     public void connectToServer(GuiScreen guiMultiplayer, legacyconnector.v1_12_2.net.minecraft.client.multiplayer.ServerData serverEntry) {
         if (serverEntry == null) return;
-        org.kylepitcock.legacyconnector.v1_12_2.client.Minecraft1122.connect(guiMultiplayer, serverEntry.serverIP, serverEntry);
+        org.kylebeep.legacyconnector.v1_12_2.client.Minecraft1122.connect(guiMultiplayer, serverEntry.serverIP, serverEntry);
     }
 
     /** FML's packs by mod id: one per mod, also in {@link #resourcePackList} (mods insert their own packs next to theirs by index). */

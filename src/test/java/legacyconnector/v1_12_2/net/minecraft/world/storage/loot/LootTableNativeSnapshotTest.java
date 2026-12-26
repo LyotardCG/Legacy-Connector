@@ -7,7 +7,7 @@ import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.LootMetadata1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.LootMetadata1122;
 
 class LootTableNativeSnapshotTest {
     @BeforeAll static void bootstrap() throws Exception {
@@ -91,7 +91,7 @@ class LootTableNativeSnapshotTest {
         var table = twoUnnamedPools();
         var original = LootMetadata1122.pools(table);
         var name = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("test", "loot");
-        assertThrows(IllegalStateException.class, () -> org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(table, name, event -> {
+        assertThrows(IllegalStateException.class, () -> org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(table, name, event -> {
             var view = event.getTable();
             view.getPool("main").setRolls(new RandomValueRange(9));
             view.removePool("pool1");
@@ -99,7 +99,7 @@ class LootTableNativeSnapshotTest {
         }));
         assertEquals(original, LootMetadata1122.pools(table));
         assertEquals(1, LootPool.mcc$snapshot(original.get(0), "main", true).orElseThrow().getRolls().getMin(), 0.001f);
-        var result = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(table, name, event -> {
+        var result = org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(table, name, event -> {
             event.getTable().removePool("main");
             return false;
         });
@@ -131,7 +131,7 @@ class LootTableNativeSnapshotTest {
         var original = ambiguousTable();
         var name = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("test", "ambiguous");
         var observed = new java.util.concurrent.atomic.AtomicBoolean();
-        var unchanged = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, name, event -> {
+        var unchanged = org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, name, event -> {
             observed.set(true);
             event.getTable().addPool(new LootPool(new LootEntry[0], null, null, null, "extra"));
             return false;
@@ -139,10 +139,10 @@ class LootTableNativeSnapshotTest {
         assertTrue(observed.get());
         assertNull(unchanged);
         assertEquals(2, LootMetadata1122.pools(original).size());
-        var cancelled = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, name, event -> true);
+        var cancelled = org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, name, event -> true);
         assertNotNull(cancelled);
         assertTrue(LootMetadata1122.pools(cancelled).isEmpty());
-        var replaced = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, name, event -> {
+        var replaced = org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, name, event -> {
             event.setTable(new LootTable(new LootPool[] {new LootPool(new LootEntry[0], null, null, null, "replacement")}));
             return false;
         });
@@ -160,7 +160,7 @@ class LootTableNativeSnapshotTest {
         var entry = new MutableEntry();
         var table = new LootTable(new LootPool[] {new LootPool(new LootEntry[] {entry}, null, null, null, "main")}).mcc$modern();
         var name = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("test", "mutable");
-        assertThrows(IllegalStateException.class, () -> org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(table, name, event -> {
+        assertThrows(IllegalStateException.class, () -> org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(table, name, event -> {
             var exposed = event.getTable().getPool("main").getEntry("mutable");
             assertNotNull(exposed);
             assertNotSame(entry, exposed);
@@ -190,15 +190,15 @@ class LootTableNativeSnapshotTest {
         };
         var name = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("test", "bus");
         bus.register(observer);
-        assertNull(org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(ambiguousTable(), name, bus::post));
+        assertNull(org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(ambiguousTable(), name, bus::post));
         assertEquals(1, observed.get());
         bus.unregister(observer);
         bus.register(canceller);
-        var cancelled = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(ambiguousTable(), name, bus::post);
+        var cancelled = org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(ambiguousTable(), name, bus::post);
         assertTrue(LootMetadata1122.pools(cancelled).isEmpty());
         bus.unregister(canceller);
         bus.register(replacer);
-        var replaced = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(ambiguousTable(), name, bus::post);
+        var replaced = org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(ambiguousTable(), name, bus::post);
         assertEquals("replacement", LootMetadata1122.pools(replaced).get(0).getName());
         bus.unregister(replacer);
     }
@@ -214,7 +214,7 @@ class LootTableNativeSnapshotTest {
             original.addPool(net.minecraft.world.level.storage.loot.LootPool.lootPool().setRolls(ConstantValue.exactly(1)).build());
             if (ambiguous) original.addPool(net.minecraft.world.level.storage.loot.LootPool.lootPool().name("main").setRolls(ConstantValue.exactly(1)).build());
             assertEquals(1, ((List<?>) functions.get(original)).size());
-            var replacement = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, name, event -> {
+            var replacement = org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, name, event -> {
                 event.setTable(new LootTable(new LootPool[] {new LootPool(new LootEntry[0], null, null, null, "replacement")}));
                 return false;
             });
@@ -226,7 +226,7 @@ class LootTableNativeSnapshotTest {
 
     @Test void dispatchReusesRegisteredLootNameForIdentityComparisons() {
         var nativeName = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "chests/abandoned_mineshaft");
-        var result = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(twoUnnamedPools(), nativeName, event -> {
+        var result = org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(twoUnnamedPools(), nativeName, event -> {
             assertSame(LootTableList.CHESTS_ABANDONED_MINESHAFT, event.getName());
             return false;
         });
@@ -237,7 +237,7 @@ class LootTableNativeSnapshotTest {
         assertThrows(IllegalArgumentException.class, () -> LootTableList.register(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("example", "chests/custom")));
         assertThrows(IllegalArgumentException.class, () -> LootTableList.register(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", "chests/abandoned_mineshaft")));
         var nativeModId = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("example", "chests/custom");
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(twoUnnamedPools(), nativeModId, event -> {
+        org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(twoUnnamedPools(), nativeModId, event -> {
             assertSame(modId, event.getName());
             return false;
         });
@@ -263,7 +263,7 @@ class LootTableNativeSnapshotTest {
         bus.register(injector);
         bus.register(editor);
         var original = twoUnnamedPools();
-        var result = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original,
+        var result = org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original,
                 net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "chests/abandoned_mineshaft"), bus::post);
         assertNotNull(result);
         assertEquals(3, LootMetadata1122.pools(result).size());
@@ -286,19 +286,19 @@ class LootTableNativeSnapshotTest {
         var second = originals.get(1);
         var third = originals.get(2);
         var nativeName = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "chests/stronghold_library");
-        var unchanged = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, nativeName, event -> {
+        var unchanged = org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, nativeName, event -> {
             var entries = event.getTable().getPool("main").mcc$entries();
             assertEquals(List.of("minecraft:book", "minecraft:book#0", "minecraft:book#1"), entries.stream().map(LootEntry::getEntryName).toList());
             return false;
         });
         assertEquals(List.of(first, second, third), entriesField.get(LootMetadata1122.pools(unchanged).get(0)));
-        var removed = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, nativeName, event -> {
+        var removed = org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original, nativeName, event -> {
             assertNotNull(event.getTable().getPool("main").removeEntry("minecraft:book#0"));
             return false;
         });
         assertEquals(List.of(first, third), entriesField.get(LootMetadata1122.pools(removed).get(0)));
         assertEquals(List.of(first, second, third), entriesField.get(nativePool));
-        var nonVanilla = org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original,
+        var nonVanilla = org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.mcc$applyLegacyEvent(original,
                 net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("example", "loot"), event -> false);
         assertNull(nonVanilla);
     }

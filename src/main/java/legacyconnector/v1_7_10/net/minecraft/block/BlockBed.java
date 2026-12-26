@@ -11,7 +11,7 @@ public class BlockBed extends BlockDirectional {
     /** x/z offset from the foot to the head for each facing. */
     public static final int[][] bedDirections = {{0, 1}, {-1, 0}, {0, -1}, {1, 0}};
 
-    public BlockBed(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockBed(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

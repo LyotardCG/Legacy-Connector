@@ -19,7 +19,7 @@ public class ItemDye extends Item {
      * The wrapper of vanilla's dye: without this constructor {@code ItemBridge.vanilla} fell back to a plain {@link Item}, so a mod's
      * {@code stack.getItem() instanceof ItemDye} (Traincraft paints a train with a dye) was false for every dye.
      */
-    public ItemDye(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemDye(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

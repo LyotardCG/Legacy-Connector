@@ -25,7 +25,7 @@ public class PlayerChunkMap {
     }
 
     public legacyconnector.v1_12_2.net.minecraft.world.WorldServer getWorldServer() {
-        return (legacyconnector.v1_12_2.net.minecraft.world.WorldServer) org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
+        return (legacyconnector.v1_12_2.net.minecraft.world.WorldServer) org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
     }
 
     List<net.minecraft.server.level.ServerPlayer> mcc$watchers(int x, int z) {
@@ -38,7 +38,7 @@ public class PlayerChunkMap {
      */
     public java.util.Iterator<legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk> getChunkIterator() {
         if (level == null) return java.util.Collections.emptyIterator();
-        var world = org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
+        var world = org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
         int radius = level.getServer().getPlayerList().getViewDistance();
         var seen = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
         List<legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk> out = new ArrayList<>();
@@ -58,7 +58,7 @@ public class PlayerChunkMap {
     }
 
     public boolean contains(int chunkX, int chunkZ) {
-        return level != null && org.kylepitcock.legacyconnector.core.ReadyChunks.holder(level, chunkX, chunkZ) != null;
+        return level != null && org.kylebeep.legacyconnector.core.ReadyChunks.holder(level, chunkX, chunkZ) != null;
     }
 
     /** The chunk's watcher entry, or null when the chunk is not loaded for players. */
@@ -95,7 +95,7 @@ public class PlayerChunkMap {
     public List<EntityPlayerMP> mcc$players(int x, int z) {
         List<EntityPlayerMP> out = new ArrayList<>();
         for (var sp : mcc$watchers(x, z)) {
-            if (org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(sp) instanceof EntityPlayerMP mp) out.add(mp);
+            if (org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(sp) instanceof EntityPlayerMP mp) out.add(mp);
         }
         return out;
     }

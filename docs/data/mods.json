@@ -3475,7 +3475,7 @@
    "source": "probe",
    "date": "2026-11-23",
    "status": "fails",
-   "notes": "Automated check 0.5.2-rating: needs code from another mod or API that is not available or does not match: org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyPotionUtils.getAllEffects, top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler.removeModifier."
+   "notes": "Automated check 0.5.2-rating: needs code from another mod or API that is not available or does not match: org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyPotionUtils.getAllEffects, top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler.removeModifier."
   },
   {
    "name": "Blood Magic: Alchemical Wizardry",
@@ -15311,7 +15311,7 @@
    "source": "client",
    "date": "2026-11-07",
    "status": "fails",
-   "notes": "Automated client survey: 0 items, 0 blocks, 0 entity types; load failure during preInit: java.lang.NullPointerException: Cannot invoke \"java.lang.Number.intValue()\" because the return value of \"org.kylepitcock.legacyconnector.compat.jdk.ReflectionCo; 3 error log lines"
+   "notes": "Automated client survey: 0 items, 0 blocks, 0 entity types; load failure during preInit: java.lang.NullPointerException: Cannot invoke \"java.lang.Number.intValue()\" because the return value of \"org.kylebeep.legacyconnector.compat.jdk.ReflectionCo; 3 error log lines"
   },
   {
    "name": "MC 1.7.3 Beta - Smart Moving 1.8-SmartMoving for ModLoader",
@@ -18957,7 +18957,7 @@
    "source": "probe",
    "date": "2026-11-23",
    "status": "fails",
-   "notes": "Automated check 0.5.2-rating: needs Minecraft or Forge features the layer does not have yet: net.minecraft.world.entity.npc.WanderingTrader.lootTable, org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantment.getDamageBonus, vazkii.patchouli.client.book.gui.BookTextRenderer.render."
+   "notes": "Automated check 0.5.2-rating: needs Minecraft or Forge features the layer does not have yet: net.minecraft.world.entity.npc.WanderingTrader.lootTable, org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantment.getDamageBonus, vazkii.patchouli.client.book.gui.BookTextRenderer.render."
   },
   {
    "name": "Name Pain",

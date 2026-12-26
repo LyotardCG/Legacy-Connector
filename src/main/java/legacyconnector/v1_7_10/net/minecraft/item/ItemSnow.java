@@ -9,7 +9,7 @@ public class ItemSnow extends ItemBlockWithMetadata {
     }
 
     /** The vanilla snow layer's item. */
-    public ItemSnow(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block) {
+    public ItemSnow(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block) {
         super(info, block);
     }
 }

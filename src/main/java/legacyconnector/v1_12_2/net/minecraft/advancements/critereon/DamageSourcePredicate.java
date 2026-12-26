@@ -37,7 +37,7 @@ public class DamageSourcePredicate {
     /** 1.12's JSON of this condition, JSON null for any damage. */
     public JsonElement mcc$json() {
         if (this == ANY) return com.google.gson.JsonNull.INSTANCE;
-        return org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("is_projectile", isProjectile, "is_explosion", isExplosion,
+        return org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("is_projectile", isProjectile, "is_explosion", isExplosion,
                 "bypasses_armor", bypassesArmor, "bypasses_invulnerability", bypassesInvulnerability, "bypasses_magic", bypassesMagic, "is_fire", isFire,
                 "is_magic", isMagic, "direct_entity", directEntity, "source_entity", sourceEntity);
     }

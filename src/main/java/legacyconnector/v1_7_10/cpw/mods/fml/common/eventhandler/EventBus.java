@@ -1,7 +1,7 @@
 package legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler;
 
 import java.lang.annotation.Annotation;
-import org.kylepitcock.legacyconnector.core.event.ReflectiveEventBus;
+import org.kylebeep.legacyconnector.core.event.ReflectiveEventBus;
 
 public class EventBus implements IEventExceptionHandler {
     private static final ReflectiveEventBus.Adapter ADAPTER = new ReflectiveEventBus.Adapter() {
@@ -32,7 +32,7 @@ public class EventBus implements IEventExceptionHandler {
 
         @Override
         public Object currentOwnerToken() {
-            return org.kylepitcock.legacyconnector.v1_7_10.LegacyModContainer1710.active();
+            return org.kylebeep.legacyconnector.v1_7_10.LegacyModContainer1710.active();
         }
     };
 
@@ -86,7 +86,7 @@ public class EventBus implements IEventExceptionHandler {
 
     /** @return true if the event was canceled */
     public boolean post(Event event) {
-        if (event instanceof org.kylepitcock.legacyconnector.v1_7_10.bridge.CrossEvent1710 carried) return carried.postHome(); // another version's event: its listeners are on its own bus
+        if (event instanceof org.kylebeep.legacyconnector.v1_7_10.bridge.CrossEvent1710 carried) return carried.postHome(); // another version's event: its listeners are on its own bus
         return delegate.post(event);
     }
 

@@ -34,7 +34,7 @@ public class GuiPlayerTabOverlay extends Gui {
     /** Draws the list (for a screen width) with the objective's scores, through the screen's or HUD's GuiGraphics. */
     public void renderPlayerlist(int width, legacyconnector.v1_12_2.net.minecraft.scoreboard.Scoreboard scoreboardIn,
             legacyconnector.v1_12_2.net.minecraft.scoreboard.ScoreObjective scoreObjectiveIn) {
-        var gui = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.gui();
+        var gui = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.gui();
         if (gui == null) return;
         var modernBoard = scoreboardIn != null ? scoreboardIn.mcc$modern() : null;
         if (modernBoard == null) {
@@ -45,12 +45,12 @@ public class GuiPlayerTabOverlay extends Gui {
         try {
             tab().render(gui, width, modernBoard, scoreObjectiveIn == null ? null : scoreObjectiveIn.mcc$modern());
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing the player list", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing the player list", e);
         }
     }
 
-    private static org.kylepitcock.legacyconnector.mixin.PlayerTabOverlayAccessor access() {
-        return (org.kylepitcock.legacyconnector.mixin.PlayerTabOverlayAccessor) tab();
+    private static org.kylebeep.legacyconnector.mixin.PlayerTabOverlayAccessor access() {
+        return (org.kylebeep.legacyconnector.mixin.PlayerTabOverlayAccessor) tab();
     }
 
     /** Phantom: the header the server sent ({@link #mcc$get$header}). */
@@ -63,7 +63,7 @@ public class GuiPlayerTabOverlay extends Gui {
 
     public static ITextComponent mcc$get$header(GuiPlayerTabOverlay overlay) {
         var c = access().legacyconnector$header();
-        return c == null ? null : org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.legacy(c);
+        return c == null ? null : org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.legacy(c);
     }
 
     public static void mcc$set$header(GuiPlayerTabOverlay overlay, ITextComponent value) {
@@ -72,7 +72,7 @@ public class GuiPlayerTabOverlay extends Gui {
 
     public static ITextComponent mcc$get$footer(GuiPlayerTabOverlay overlay) {
         var c = access().legacyconnector$footer();
-        return c == null ? null : org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.legacy(c);
+        return c == null ? null : org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.legacy(c);
     }
 
     public static void mcc$set$footer(GuiPlayerTabOverlay overlay, ITextComponent value) {
@@ -88,12 +88,12 @@ public class GuiPlayerTabOverlay extends Gui {
 
     /** The ping bars of a player at the right end of a row {@code width} wide (the modern tab list's own icons and thresholds). */
     public void drawPing(int width, int x, int y, legacyconnector.v1_12_2.net.minecraft.client.network.NetworkPlayerInfo info) {
-        var gui = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.gui();
+        var gui = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.gui();
         if (gui == null || info == null) return;
         try {
             access().legacyconnector$renderPingIcon(gui, width, x, y, info.mcc$modern());
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a player list ping", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a player list ping", e);
         }
     }
 
@@ -103,7 +103,7 @@ public class GuiPlayerTabOverlay extends Gui {
      */
     public void drawScoreboardValues(legacyconnector.v1_12_2.net.minecraft.scoreboard.ScoreObjective objective, int y, String name, int minX, int maxX,
             legacyconnector.v1_12_2.net.minecraft.client.network.NetworkPlayerInfo info) {
-        var gui = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.gui();
+        var gui = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.gui();
         if (gui == null || objective == null) return;
         var modern = objective.mcc$modern();
         var board = modern.getScoreboard();
@@ -115,7 +115,7 @@ public class GuiPlayerTabOverlay extends Gui {
                 ScoreText.draw(gui, points, y, maxX);
             }
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a player list score", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a player list score", e);
         }
     }
 

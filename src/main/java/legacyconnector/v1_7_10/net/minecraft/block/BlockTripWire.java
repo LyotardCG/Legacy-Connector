@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.net.minecraft.block;
 
 /** The tripwire string between two hooks (metadata: 1 powered, 2 suspended, 4 attached); RenderBlocks draws it (render type 30). */
 public class BlockTripWire extends Block {
-    public BlockTripWire(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockTripWire(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

@@ -9,7 +9,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.ITickable;
  * floor and the player profile of a player head (completed with its skin from the session service). A head of the game is seen
  * through a view of the modern head.
  */
-public class TileEntitySkull extends TileEntity implements ITickable, org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
+public class TileEntitySkull extends TileEntity implements ITickable, org.kylebeep.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
     private int skullType;
     private int skullRotation;
     private GameProfile playerProfile;

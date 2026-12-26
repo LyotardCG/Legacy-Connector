@@ -18,7 +18,7 @@ public class MapStorage {
 
     public MapStorage(DimensionDataStorage storage) {
         this.storage = storage;
-        org.kylepitcock.legacyconnector.core.SavedDataFiles.migrate(storage);
+        org.kylebeep.legacyconnector.core.SavedDataFiles.migrate(storage);
     }
 
     /** A storage a mod builds over a save handler: it keeps its data in memory (the world's own storages are the saved ones). */
@@ -32,17 +32,17 @@ public class MapStorage {
     /** The storage of a server level (the in-memory client one for null). */
     public static MapStorage mcc$of(net.minecraft.server.level.ServerLevel level) {
         if (level == null) return CLIENT;
-        return org.kylepitcock.legacyconnector.core.LevelReleases.view(STORAGES, level.getDataStorage(), MapStorage::new);
+        return org.kylebeep.legacyconnector.core.LevelReleases.view(STORAGES, level.getDataStorage(), MapStorage::new);
     }
 
     static {
-        org.kylepitcock.legacyconnector.core.LevelReleases.onLevelUnload(level -> {
-            if (level instanceof net.minecraft.server.level.ServerLevel s) org.kylepitcock.legacyconnector.core.LevelReleases.release(STORAGES, s.getDataStorage());
+        org.kylebeep.legacyconnector.core.LevelReleases.onLevelUnload(level -> {
+            if (level instanceof net.minecraft.server.level.ServerLevel s) org.kylebeep.legacyconnector.core.LevelReleases.release(STORAGES, s.getDataStorage());
         });
     }
 
     private static String file(String name) {
-        return org.kylepitcock.legacyconnector.core.SavedDataFiles.file(name);
+        return org.kylebeep.legacyconnector.core.SavedDataFiles.file(name);
     }
 
     /** The saved data, or null when none was saved yet (mods then create it and call {@link #setData}). */

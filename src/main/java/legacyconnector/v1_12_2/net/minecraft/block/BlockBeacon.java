@@ -35,7 +35,7 @@ public class BlockBeacon extends BlockContainer {
         var level = worldIn.mcc$liveLevel();
         var player = playerIn.mcc$player();
         if (level != null && player != null) {
-            var be = level.getBlockEntity(org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos));
+            var be = level.getBlockEntity(org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos));
             if (be instanceof net.minecraft.world.MenuProvider provider) player.openMenu(provider);
         }
         return true;
@@ -65,7 +65,7 @@ public class BlockBeacon extends BlockContainer {
     public static void updateColorAsync(World worldIn, BlockPos glassPos) {
         var level = worldIn.mcc$liveLevel();
         if (level == null) return;
-        var mp = org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(glassPos);
+        var mp = org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(glassPos);
         for (int i = 1; i <= 4 && mp.getY() - i >= level.getMinBuildHeight(); ++i) {
             var below = mp.below(i);
             if (!level.isLoaded(below)) return;

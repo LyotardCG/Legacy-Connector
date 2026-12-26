@@ -32,7 +32,7 @@ public abstract class AbstractAttributeMap {
         var holder = attribute.mcc$modern();
         if (holder == null) return null;
         var instance = l.getAttribute(holder);
-        return instance == null ? null : new org.kylepitcock.legacyconnector.v1_12_2.entity.AttributeView1122(attribute, instance);
+        return instance == null ? null : new org.kylebeep.legacyconnector.v1_12_2.entity.AttributeView1122(attribute, instance);
     }
 
     public IAttributeInstance getAttributeInstance(IAttribute attribute) {

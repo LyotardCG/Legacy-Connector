@@ -1,6 +1,6 @@
 package legacyconnector.v1_7_10.net.minecraft.client.renderer;
 
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * Fixed-function item lighting switches. The modern pipeline lights items and entities in its shaders, so these only keep

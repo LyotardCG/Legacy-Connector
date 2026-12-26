@@ -3,7 +3,7 @@ package legacyconnector.v1_12_2.net.minecraft.entity.ai;
 import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
 import legacyconnector.v1_12_2.net.minecraft.entity.monster.EntityIronGolem;
 import legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityVillager;
-import org.kylepitcock.legacyconnector.v1_12_2.entity.EntityQueries1122;
+import org.kylebeep.legacyconnector.v1_12_2.entity.EntityQueries1122;
 
 /** A villager child walks up to an iron golem offering a poppy (by day) and takes it. */
 public class EntityAIFollowGolem extends EntityAIBase {

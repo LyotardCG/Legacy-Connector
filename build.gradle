@@ -38,7 +38,7 @@ sourceSets.main.java {
     if (project.hasProperty('portAll')) {
         // -PportAll: compile all of src/main/java (error census while porting; expected to fail)
     } else if (ported) {
-        include 'org/kylepitcock/legacyconnector/forge/**'
+        include 'org/kylebeep/legacyconnector/forge/**'
         ported.each { include it }
         // a file under src/forge/java at the same path as one in src/main/java replaces it (Forge-only versions of upstream classes)
         exclude { !it.directory && it.file.toPath().startsWith(file('src/main/java').toPath()) && file('src/forge/java/' + it.relativePath.pathString).exists() }
@@ -180,7 +180,7 @@ tasks.register('checkLegacyMod', JavaExec) {
     dependsOn ':loader:classes'
     classpath = project(':loader').sourceSets.test.runtimeClasspath // the loader's runtime plus the FML jars it only compiles against
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
-    mainClass = 'org.kylepitcock.legacyconnector.loader.tools.CheckJar'
+    mainClass = 'org.kylebeep.legacyconnector.loader.tools.CheckJar'
     if (project.findProperty('checkJson')) systemProperty 'legacyconnector.check.json', project.findProperty('checkJson').toString()
     if (project.findProperty('keepDir')) systemProperty 'legacyconnector.check.keep', project.findProperty('keepDir').toString()
     maxHeapSize = '3g'
@@ -220,7 +220,7 @@ jar {
 def generateShimIndex = tasks.register('generateShimIndex', JavaExec) {
     dependsOn tasks.named('compileJava')
     classpath = project(':loader').sourceSets.main.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.loader.shim.ShimIndexGenerator'
+    mainClass = 'org.kylebeep.legacyconnector.loader.shim.ShimIndexGenerator'
     def classDirs = sourceSets.main.output.classesDirs
     inputs.files classDirs
     outputs.file shimIndexFile
@@ -243,7 +243,7 @@ tasks.named('compileJava', JavaCompile) {
         project.javaexec {
             executable = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }.get().executablePath.asFile.absolutePath
             classpath = loaderClasspath
-            mainClass = 'org.kylepitcock.legacyconnector.loader.shim.ShimAccessWidener'
+            mainClass = 'org.kylebeep.legacyconnector.loader.shim.ShimAccessWidener'
             args destinationDirectory.get().asFile.absolutePath
         }
     }
@@ -291,7 +291,7 @@ def syncLegacyLibs = tasks.register('syncLegacyLibs', Sync) {
 
 tasks.named('jar') {
     // developer consoles that run JavaScript inside the game: development runs only, never shipped
-    exclude 'org/kylepitcock/legacyconnector/core/DevScript*', 'org/kylepitcock/legacyconnector/core/Server*Script*'
+    exclude 'org/kylebeep/legacyconnector/core/DevScript*', 'org/kylebeep/legacyconnector/core/Server*Script*'
     // dev runs get the access transformer from legacyForge.accessTransformers; a released jar needs it inside, or private game fields fail with IllegalAccessError
     from('src/forge') { include 'accesstransformer.cfg'; into 'META-INF' }
 }
@@ -307,7 +307,7 @@ def srgReflectJar = tasks.register('srgReflectJar', JavaExec) {
     inputs.file tsrg
     outputs.file out
     classpath = project(':loader').sourceSets.main.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.loader.tools.SrgReflectRewriter'
+    mainClass = 'org.kylebeep.legacyconnector.loader.tools.SrgReflectRewriter'
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(17) }
     argumentProviders.add({ [reobf.get().archiveFile.get().asFile.path, out.get().asFile.path, tsrg.get().asFile.path] } as CommandLineArgumentProvider)
 }

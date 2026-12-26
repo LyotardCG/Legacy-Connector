@@ -7,7 +7,7 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.LootPoolProvenance1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.LootPoolProvenance1122;
 
 class LootPoolProvenance1122Test {
     @BeforeAll static void bootstrap() throws Exception {
@@ -30,7 +30,7 @@ class LootPoolProvenance1122Test {
         try {
             LootPoolProvenance1122.capture(original);
             assertEquals(List.of("main", "pool1"), LootPoolProvenance1122.names(original));
-            var pools = org.kylepitcock.legacyconnector.v1_12_2.bridge.LootMetadata1122.pools(original);
+            var pools = org.kylebeep.legacyconnector.v1_12_2.bridge.LootMetadata1122.pools(original);
             assertTrue(LootPoolProvenance1122.isAlias(pools.get(0), "main"));
             assertFalse(LootPoolProvenance1122.isAlias(pools.get(1), "pool1"));
             LootPoolProvenance1122.enter(JsonParser.parseString("{\"pools\":[{\"name\":\"pool0\"},{}]}"));

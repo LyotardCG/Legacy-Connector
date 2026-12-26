@@ -9,7 +9,7 @@ description="Private compatibility provider for 1.7.10 addon jars running on Leg
 [modproperties.thaumcraft]
 # Legacy Connector keeps this provider out when the pack holds the real legacy Thaumcraft: add-ons then run on that one
 legacyconnector-legacy-api-for = "Thaumcraft"
-legacyconnector-addon = "org.kylepitcock.legacyconnector.compat.thaumaturge.Tc4Addon"
+legacyconnector-addon = "org.kylebeep.legacyconnector.compat.thaumaturge.Tc4Addon"
 [[dependencies.thaumcraft]]
 modId="thaumaturge"
 type="required"

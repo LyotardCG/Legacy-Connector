@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.entity.monster;
 
-import static org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
+import static org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
 
 import legacyconnector.v1_12_2.net.minecraft.entity.SharedMonsterAttributes;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
@@ -27,13 +27,13 @@ public class EntitySlime extends legacyconnector.v1_12_2.net.minecraft.entity.En
 
     /** The squish of a landing slime (smaller for small slimes). */
     protected legacyconnector.v1_12_2.net.minecraft.util.SoundEvent getJumpSound() {
-        return org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(isSmallSlime() ? net.minecraft.sounds.SoundEvents.SLIME_JUMP_SMALL
+        return org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(isSmallSlime() ? net.minecraft.sounds.SoundEvents.SLIME_JUMP_SMALL
                 : net.minecraft.sounds.SoundEvents.SLIME_JUMP);
     }
 
     /** The sound of the body hitting the ground (smaller for small slimes). */
     protected legacyconnector.v1_12_2.net.minecraft.util.SoundEvent getSquishSound() {
-        return org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(isSmallSlime() ? net.minecraft.sounds.SoundEvents.SLIME_SQUISH_SMALL
+        return org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(isSmallSlime() ? net.minecraft.sounds.SoundEvents.SLIME_SQUISH_SMALL
                 : net.minecraft.sounds.SoundEvents.SLIME_SQUISH);
     }
 

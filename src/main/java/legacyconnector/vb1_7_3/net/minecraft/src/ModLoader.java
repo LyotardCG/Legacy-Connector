@@ -9,8 +9,8 @@ import legacyconnector.vb1_7_3.net.minecraft.block.Block;
 import legacyconnector.vb1_7_3.net.minecraft.item.BlockItem;
 import legacyconnector.vb1_7_3.net.minecraft.item.Item;
 import legacyconnector.vb1_7_3.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.vb1_7_3.ContentB173;
-import org.kylepitcock.legacyconnector.vb1_7_3.RecipesB173;
+import org.kylebeep.legacyconnector.vb1_7_3.ContentB173;
+import org.kylebeep.legacyconnector.vb1_7_3.RecipesB173;
 
 /**
  * Risugami's {@code ModLoader} for Beta 1.7.3: the static API mods register their content through. Registrations are recorded here
@@ -20,16 +20,16 @@ import org.kylepitcock.legacyconnector.vb1_7_3.RecipesB173;
  */
 public final class ModLoader {
     public static void RegisterKey(BaseMod mod,legacyconnector.vb1_7_3.net.minecraft.client.option.KeyBinding key,boolean repeat){
-        org.kylepitcock.legacyconnector.vb1_7_3.KeyBindingsB173.register(mod,key,repeat);
+        org.kylebeep.legacyconnector.vb1_7_3.KeyBindingsB173.register(mod,key,repeat);
     }
-    public static boolean isGUIOpen(Class<?> type){return org.kylepitcock.legacyconnector.vb1_7_3.GuiQueriesB173.isOpen(type);}
+    public static boolean isGUIOpen(Class<?> type){return org.kylebeep.legacyconnector.vb1_7_3.GuiQueriesB173.isOpen(type);}
     public static void TakenFromCrafting(legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerEntity player,
             legacyconnector.vb1_7_3.net.minecraft.item.ItemStack stack){
-        org.kylepitcock.legacyconnector.vb1_7_3.ItemEventsB173.taken(player,stack,false);
+        org.kylebeep.legacyconnector.vb1_7_3.ItemEventsB173.taken(player,stack,false);
     }
     public static void TakenFromFurnace(legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerEntity player,
             legacyconnector.vb1_7_3.net.minecraft.item.ItemStack stack){
-        org.kylepitcock.legacyconnector.vb1_7_3.ItemEventsB173.taken(player,stack,true);
+        org.kylebeep.legacyconnector.vb1_7_3.ItemEventsB173.taken(player,stack,true);
     }
     public static final String VERSION = "ModLoader Beta 1.7.3";
     private static final Logger LOGGER = Logger.getLogger("ModLoader");
@@ -55,23 +55,23 @@ public final class ModLoader {
 
     public static void AddSpawn(Class<?> type,int weight,legacyconnector.vb1_7_3.net.minecraft.entity.SpawnGroup group) {AddSpawn(type,weight,group,(legacyconnector.vb1_7_3.net.minecraft.world.biome.Biome[])null);}
     public static void AddSpawn(Class<?> type,int weight,legacyconnector.vb1_7_3.net.minecraft.entity.SpawnGroup group,legacyconnector.vb1_7_3.net.minecraft.world.biome.Biome... biomes) {
-        org.kylepitcock.legacyconnector.vb1_7_3.SpawnRulesB173.add(type,weight,group,biomes);
+        org.kylebeep.legacyconnector.vb1_7_3.SpawnRulesB173.add(type,weight,group,biomes);
     }
     public static void AddSpawn(String name,int weight,legacyconnector.vb1_7_3.net.minecraft.entity.SpawnGroup group) {AddSpawn(name,weight,group,(legacyconnector.vb1_7_3.net.minecraft.world.biome.Biome[])null);}
     public static void AddSpawn(String name,int weight,legacyconnector.vb1_7_3.net.minecraft.entity.SpawnGroup group,legacyconnector.vb1_7_3.net.minecraft.world.biome.Biome... biomes) {
-        Class<?> type=org.kylepitcock.legacyconnector.vb1_7_3.SpawnRulesB173.namedEntity(name);if(type!=null)AddSpawn(type,weight,group,biomes);
+        Class<?> type=org.kylebeep.legacyconnector.vb1_7_3.SpawnRulesB173.namedEntity(name);if(type!=null)AddSpawn(type,weight,group,biomes);
     }
     public static void RemoveSpawn(Class<?> type,legacyconnector.vb1_7_3.net.minecraft.entity.SpawnGroup group) {RemoveSpawn(type,group,(legacyconnector.vb1_7_3.net.minecraft.world.biome.Biome[])null);}
     public static void RemoveSpawn(Class<?> type,legacyconnector.vb1_7_3.net.minecraft.entity.SpawnGroup group,legacyconnector.vb1_7_3.net.minecraft.world.biome.Biome... biomes) {
-        org.kylepitcock.legacyconnector.vb1_7_3.SpawnRulesB173.remove(type,group,biomes);
+        org.kylebeep.legacyconnector.vb1_7_3.SpawnRulesB173.remove(type,group,biomes);
     }
     public static void RemoveSpawn(String name,legacyconnector.vb1_7_3.net.minecraft.entity.SpawnGroup group) {RemoveSpawn(name,group,(legacyconnector.vb1_7_3.net.minecraft.world.biome.Biome[])null);}
     public static void RemoveSpawn(String name,legacyconnector.vb1_7_3.net.minecraft.entity.SpawnGroup group,legacyconnector.vb1_7_3.net.minecraft.world.biome.Biome... biomes) {
-        Class<?> type=org.kylepitcock.legacyconnector.vb1_7_3.SpawnRulesB173.namedEntity(name);if(type!=null)RemoveSpawn(type,group,biomes);
+        Class<?> type=org.kylebeep.legacyconnector.vb1_7_3.SpawnRulesB173.namedEntity(name);if(type!=null)RemoveSpawn(type,group,biomes);
     }
 
     public static void AddAchievementDesc(legacyconnector.vb1_7_3.net.minecraft.achievement.Achievement achievement,String title,String description) {
-        org.kylepitcock.legacyconnector.vb1_7_3.AdvancementsB173.describe(achievement,title,description);
+        org.kylebeep.legacyconnector.vb1_7_3.AdvancementsB173.describe(achievement,title,description);
     }
 
     public static Logger getLogger() {
@@ -183,13 +183,13 @@ public final class ModLoader {
     /** A mod's GUI: a {@code GuiContainer} opens on a modern menu hosting its container, any other screen on the client. */
     public static void OpenGUI(legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerEntity player,
             legacyconnector.vb1_7_3.net.minecraft.client.gui.screen.Screen gui) {
-        org.kylepitcock.legacyconnector.vb1_7_3.MenusB173.open(player, gui);
+        org.kylebeep.legacyconnector.vb1_7_3.MenusB173.open(player, gui);
     }
 
     /** ModLoaderMp's server form: the container on a modern menu, drawn by the GUI the client opened for it (or a plain one). */
     public static void OpenGUI(legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerEntity player, int guiId,
             legacyconnector.vb1_7_3.net.minecraft.inventory.Inventory inventory, legacyconnector.vb1_7_3.net.minecraft.screen.ScreenHandler container) {
-        org.kylepitcock.legacyconnector.vb1_7_3.MenusB173.openContainer(player, container);
+        org.kylebeep.legacyconnector.vb1_7_3.MenusB173.openContainer(player, container);
     }
 
     public static int AddAllFuel(int id) {
@@ -221,10 +221,10 @@ public final class ModLoader {
 
     public static synchronized int getUniqueBlockModelID(BaseMod mod, boolean full3DItem) {
         int id=nextBlockModelID++;
-        org.kylepitcock.legacyconnector.vb1_7_3.BlockRenderB173.register(id,mod,full3DItem);
+        org.kylebeep.legacyconnector.vb1_7_3.BlockRenderB173.register(id,mod,full3DItem);
         return id;
     }
-    public static void addAnimation(legacyconnector.vb1_7_3.net.minecraft.client.render.texture.DynamicTexture effect){org.kylepitcock.legacyconnector.vb1_7_3.AnimationsB173.add(effect);}
+    public static void addAnimation(legacyconnector.vb1_7_3.net.minecraft.client.render.texture.DynamicTexture effect){org.kylebeep.legacyconnector.vb1_7_3.AnimationsB173.add(effect);}
     public static java.awt.image.BufferedImage loadImage(legacyconnector.vb1_7_3.net.minecraft.client.texture.TextureManager manager,String path) throws java.io.IOException {
         try(var stream=manager.texturePacks.selected.getResource(path)){
             if(stream==null)throw new java.io.IOException("Missing Beta texture "+path);
@@ -246,7 +246,7 @@ public final class ModLoader {
 
     public static Object getPrivateValue(Class<?> owner, Object instance, int index) {
         try {
-            Field f = org.kylepitcock.legacyconnector.vb1_7_3.ReflectionB173.field(owner, index);
+            Field f = org.kylebeep.legacyconnector.vb1_7_3.ReflectionB173.field(owner, index);
             f.setAccessible(true);
             return f.get(instance);
         } catch (ReflectiveOperationException | RuntimeException e) {
@@ -258,7 +258,7 @@ public final class ModLoader {
 
     public static Object getPrivateValue(Class<?> owner, Object instance, String name) throws NoSuchFieldException {
         try {
-            Field f = org.kylepitcock.legacyconnector.vb1_7_3.ReflectionB173.field(owner, name);
+            Field f = org.kylebeep.legacyconnector.vb1_7_3.ReflectionB173.field(owner, name);
             f.setAccessible(true);
             return f.get(instance);
         } catch (IllegalAccessException | RuntimeException e) {
@@ -269,12 +269,12 @@ public final class ModLoader {
     }
 
     public static void setPrivateValue(Class<?> owner, Object instance, int index, Object value) {
-        if (org.kylepitcock.legacyconnector.vb1_7_3.ReflectionB173.vanillaConstantWrite(owner, index, instance, value)) return;
+        if (org.kylebeep.legacyconnector.vb1_7_3.ReflectionB173.vanillaConstantWrite(owner, index, instance, value)) return;
         try {
-            Field f = org.kylepitcock.legacyconnector.vb1_7_3.ReflectionB173.field(owner, index);
+            Field f = org.kylebeep.legacyconnector.vb1_7_3.ReflectionB173.field(owner, index);
             f.setAccessible(true);
             f.set(instance, value);
-            org.kylepitcock.legacyconnector.vb1_7_3.SpawnCapsB173.afterWrite(f, instance);
+            org.kylebeep.legacyconnector.vb1_7_3.SpawnCapsB173.afterWrite(f, instance);
         } catch (ReflectiveOperationException | RuntimeException e) {
             LOGGER.throwing("ModLoader", "setPrivateValue", e);
             ThrowException("An impossible error has occured!", e);
@@ -282,12 +282,12 @@ public final class ModLoader {
     }
 
     public static void setPrivateValue(Class<?> owner, Object instance, String name, Object value) throws NoSuchFieldException {
-        if (org.kylepitcock.legacyconnector.vb1_7_3.ReflectionB173.vanillaConstantWrite(owner, name, instance, value)) return;
+        if (org.kylebeep.legacyconnector.vb1_7_3.ReflectionB173.vanillaConstantWrite(owner, name, instance, value)) return;
         try {
-            Field f = org.kylepitcock.legacyconnector.vb1_7_3.ReflectionB173.field(owner, name);
+            Field f = org.kylebeep.legacyconnector.vb1_7_3.ReflectionB173.field(owner, name);
             f.setAccessible(true);
             f.set(instance, value);
-            org.kylepitcock.legacyconnector.vb1_7_3.SpawnCapsB173.afterWrite(f, instance);
+            org.kylebeep.legacyconnector.vb1_7_3.SpawnCapsB173.afterWrite(f, instance);
         } catch (IllegalAccessException | RuntimeException e) {
             LOGGER.throwing("ModLoader", "setPrivateValue", e);
             ThrowException("An impossible error has occured!", e);

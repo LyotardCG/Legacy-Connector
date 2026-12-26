@@ -152,212 +152,212 @@ legacyconnector.vb1_7_3.net.minecraft.world.World	GENERATION	ThreadLocal<net.min
 legacyconnector.vb1_7_3.net.minecraft.world.World	SERVER_READS	ThreadLocal<int[]>	server?	reviewed-ok	 | ThreadLocal int scratch
 legacyconnector.vb1_7_3.net.minecraft.world.World	VIEWS	Map<Level, World>	level	weak	World:83
 legacyconnector.vb1_7_3.org.lwjgl.input.Keyboard	QUEUE	ThreadLocal<java.util.ArrayDeque<int[]>>	scheduler?	reviewed-ok	 | input scratch
-org.kylepitcock.legacyconnector.client.renderoracle.OracleScenarios	WORLD	List<Frame>	level?	reviewed-ok	 | render oracle test tool only
-org.kylepitcock.legacyconnector.compat.jdk.FileCompat	CACHE	Map<String, Entry>	cache?	cleared	FileCompat:32
-org.kylepitcock.legacyconnector.compat.mods.redpower.RedPowerMicroblocksNei	coverRecipe	IRecipe	recipe	reviewed-ok	 | one recipe object of the mod
-org.kylepitcock.legacyconnector.compat.nei.LegacyCraftingManagers	STATIONS	Map<Field, java.util.Optional<net.minecraft.world.item.ItemStack>>	itemstack	reviewed-ok	 | NEI station stacks of registered items
-org.kylepitcock.legacyconnector.compat.nei.LegacyMachineRecipes	STATIONS	Map<Class<?>, java.util.Optional<net.minecraft.world.item.ItemStack>>	itemstack	reviewed-ok	 | NEI station stacks of registered items
-org.kylepitcock.legacyconnector.compat.nei.NeiBridge	CATALYSTS	Map<String, List<ItemStack>>	itemstack	reviewed-ok	 | recipes and stacks registered by mods at load; no registry holder
-org.kylepitcock.legacyconnector.compat.nei.NeiBridge	FLUID_ICONS	Map<Recipe, List<org.kylepitcock.legacyconnector.v1_7_10.client.IconDrawLog.Drawn>>	recipe	reviewed-ok	NeiBridge:1370 | recipes and stacks registered by mods at load; no registry holder
-org.kylepitcock.legacyconnector.compat.nei.NeiBridge	FLUID_LOOKUPS	Map<String, List<Recipe>>	recipe	reviewed-ok	 | recipes and stacks registered by mods at load; no registry holder
-org.kylepitcock.legacyconnector.compat.nei.NeiBridge	HIDDEN	List<ItemStack>	itemstack	reviewed-ok	 | recipes and stacks registered by mods at load; no registry holder
-org.kylepitcock.legacyconnector.compat.nei.NeiBridge	HIDDEN_MODERN	List<net.minecraft.world.item.ItemStack>	itemstack	reviewed-ok	 | recipes and stacks registered by mods at load; no registry holder
-org.kylepitcock.legacyconnector.compat.nei.NeiBridge	LOOKUPS	Map<String, List<Recipe>>	recipe	reviewed-ok	 | recipes and stacks registered by mods at load; no registry holder
-org.kylepitcock.legacyconnector.compat.nei.NeiBridge	LOOKUP_FAILURES	Map<String, Throwable>	cache?	reviewed-ok	 | recipes and stacks registered by mods at load; no registry holder
-org.kylepitcock.legacyconnector.compat.nei.NeiBridge	LOOKUP_KINDS	java.util.Set<String>	cache?	reviewed-ok	 | recipes and stacks registered by mods at load; no registry holder
-org.kylepitcock.legacyconnector.compat.nei.NeiBridge	RAW_LOOKUPS	Map<String, List<Recipe>>	recipe	reviewed-ok	 | recipes and stacks registered by mods at load; no registry holder
-org.kylepitcock.legacyconnector.compat.patchouli.PatchouliApi1122	PENDING	java.util.Map<net.minecraft.resources.ResourceLocation, IMultiblock>	scheduler?	cleared	PatchouliApi1122:161
-org.kylepitcock.legacyconnector.compat.tinkers.Tinkers1122On1710	HOLDERS	Map<String, String[]>	cache?	reviewed-ok	 | name table
-org.kylepitcock.legacyconnector.compat.twilightforest.TwilightForestNative1122	DIMENSION	ResourceKey<net.minecraft.world.level.Level>	level	reviewed-ok	 | a resource key constant
-org.kylepitcock.legacyconnector.core.ArrivalUnstick	LAST	java.util.Map<java.util.UUID, net.minecraft.resources.ResourceKey<Level>>	level	reviewed-fixed	ArrivalUnstick:54;ArrivalUnstick:58 | LAST (player UUID to dimension) and PENDING (ServerPlayers) cleared on stop; the logout listener alone missed a crash and a stop without logout
-org.kylepitcock.legacyconnector.core.ArrivalUnstick	PENDING	List<Pending>	scheduler?	reviewed-fixed	ArrivalUnstick:61;ArrivalUnstick:69 | LAST (player UUID to dimension) and PENDING (ServerPlayers) cleared on stop; the logout listener alone missed a crash and a stop without logout
-org.kylepitcock.legacyconnector.core.LegacyFakePlayers	PLAYERS	Map<ServerLevel, Map<GameProfile, FakePlayer>>	level+player	cleared	LegacyFakePlayers:34 | hooks:LevelEvent.Unload
-org.kylepitcock.legacyconnector.core.LevelReleases	LEVEL_ACTIONS	List<Consumer<LevelAccessor>>	level	reviewed-ok	 | hooks:ServerStoppedEvent,LevelEvent.Unload,LevelReleases | registries of callbacks
-org.kylepitcock.legacyconnector.core.LevelReleases	SERVER_ACTIONS	List<Consumer<net.minecraft.server.MinecraftServer>>	server	reviewed-ok	 | hooks:ServerStoppedEvent,LevelEvent.Unload,LevelReleases | registries of callbacks
-org.kylepitcock.legacyconnector.core.LevelViews	RESOLVERS	List<Function<BlockGetter, LevelAccessor>>	level	reviewed-ok	 | resolver functions registered at load
-org.kylepitcock.legacyconnector.core.ModernNames	cached	List<Table>	cache?	reviewed-ok	 | name tables
-org.kylepitcock.legacyconnector.core.StackHolders	encoderCache	com.google.common.cache.Cache<?, ?>	cache?	reviewed-fixed	 | issue 113: cleared on server start and stop
-org.kylepitcock.legacyconnector.core.ViewSweeper	CACHES	List<Entry<?>>	cache?	reviewed-ok	 | registrations of caches
-org.kylepitcock.legacyconnector.core.WorldStateReset	ON_SERVER_STOPPED	List<Runnable>	server?	reviewed-ok	 | hooks:ServerStoppedEvent,ClientPlayerNetworkEvent,LevelReleases,ClientLogout,LoggingOut | the reset hook itself (registrations of actions)
-org.kylepitcock.legacyconnector.core.network.LightRecheck	PENDING	Map<ServerLevel, Map<BlockPos, Long>>	level	reviewed-fixed	LightRecheck:43 | hooks:LevelEvent.Unload | 2026-12-12: keyed by ServerLevel and never removed (every world of a session stayed reachable); removed on LevelEvent.Unload
-org.kylepitcock.legacyconnector.core.swap.PlayerSwapRuntime	PENDING	ThreadLocal<Object[]>	scheduler?	cleared	PlayerSwapRuntime:82;PlayerSwapRuntime:90
-org.kylepitcock.legacyconnector.core.worldgen.BiomePlacement	nativeParameters	Climate.ParameterList<Holder<Biome>>	registry	reviewed-keyed	BiomePlacement:123;BiomePlacement:147;BiomePlacement:153;BiomePlacement:167 | bound per server at start and cleared by clearNative on stop; only returned for the exact bound source
-org.kylepitcock.legacyconnector.core.worldgen.GenerationTurns	PLAYERS	Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, Players>	level	reviewed-ok	 | keyed by dimension key; entries replaced per pass, no level object kept
-org.kylepitcock.legacyconnector.core.worldgen.LegacyGeneratorStructures	NATURAL_CACHE	Map<Block, Boolean>	cache?	cleared	LegacyGeneratorStructures:88
-org.kylepitcock.legacyconnector.core.worldgen.LegacyStructureRegistry	LEVELS	Map<ChunkGenerator, ServerLevel>	level	reviewed-keyed	LegacyStructureRegistry:221 | hooks:ServerStoppedEvent | cleared on ServerStoppedEvent
-org.kylepitcock.legacyconnector.core.worldgen.LegacyStructureRegistry	SETS	Map<ServerLevel, Set<ResourceLocation>>	level	reviewed-keyed	LegacyStructureRegistry:222 | hooks:ServerStoppedEvent | cleared on ServerStoppedEvent
-org.kylepitcock.legacyconnector.v1_12_2.Assets1122	ITEM_SOURCE_CACHE	ThreadLocal<Map<ResourceLocation, java.util.Optional<JsonObject>>>	cache?	cleared	Assets1122:210;Assets1122:220
-org.kylepitcock.legacyconnector.v1_12_2.Platform1122	LOG_MODDED_HOLDERS	java.util.Set<String>	cache?	reviewed-ok	 | hooks:ServerStoppedEvent,ServerStoppingEvent,ServerAboutToStartEvent,ServerStartingEvent,FMLServerStoppedEvent,FMLServerStoppingEvent | log throttle (reset on stop already)
-org.kylepitcock.legacyconnector.v1_12_2.Platform1122	MISSING_HOLDERS	java.util.Set<String>	cache?	cleared	Platform1122:563 | hooks:ServerStoppedEvent,ServerStoppingEvent,ServerAboutToStartEvent,ServerStartingEvent,FMLServerStoppedEvent,FMLServerStoppingEvent
-org.kylepitcock.legacyconnector.v1_12_2.adapter.ItemCallbacks1122	legacyEnchantments	java.util.Map<net.minecraft.resources.ResourceLocation, legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment>	registry	reviewed-ok	 | ids to the mods' shim enchantments (no holder)
-org.kylepitcock.legacyconnector.v1_12_2.adapter.LegacyOverrideLookup1122	CACHE	ClassValue<Map<Signature, Boolean>>	cache?	reviewed-ok	 | ClassValue per legacy class
-org.kylepitcock.legacyconnector.v1_12_2.adapter.LegacyRecipes1122	BY_NAME	java.util.Map<String, IRecipe>	recipe	cleared	LegacyRecipes1122:101
-org.kylepitcock.legacyconnector.v1_12_2.advancement.Advancements1122	FS_CACHE	Map<String, java.nio.file.FileSystem>	cache?	reviewed-ok	 | jar file systems of the mods' own jars
-org.kylepitcock.legacyconnector.v1_12_2.bridge.ApiLibraryHolders1122	holders	List<Holder>	registry	reviewed-ok	 | holders of library objects registered at load
-org.kylepitcock.legacyconnector.v1_12_2.bridge.BiomeBridge1122	CACHE	Map<ResourceLocation, Biome>	registry	reviewed-ok	 | modern biome key to the mod's legacy Biome object; no holder is kept
-org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkBiomes1122	VIEWS	Map<LevelChunk, View>	level	reviewed-ok	ChunkBiomes1122:54;ChunkBiomes1122:62 | 2026-12-12 thread check: synchronized methods
-org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122	IN_WORLD_HOOK	ThreadLocal<Boolean>	level?	cleared	CoremodSites1122:778;CoremodSites1122:782
-org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b	IN_PLAYER_DAMAGE	ThreadLocal<Boolean>	player?	cleared	CoremodSitesGame1122b:380;CoremodSitesGame1122b:385;CoremodSitesGame1122b:393;CoremodSitesGame1122b:401
-org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesMore1122	IN_WORLD_RULE	ThreadLocal<Boolean>	level?	cleared	CoremodSitesMore1122:212;CoremodSitesMore1122:222
-org.kylepitcock.legacyconnector.v1_12_2.bridge.DimensionPhysics1122	cachedLevel	Level	level	reviewed-left	 | identity compare with the level asked next (per tick); keeps one old level until then (memory only)
-org.kylepitcock.legacyconnector.v1_12_2.bridge.Dispensers1122	PENDING	Map<Item, IBehaviorDispenseItem>	scheduler?	cleared	Dispensers1122:70
-org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122	ENTITIES	Map<net.minecraft.world.entity.Entity, Entity>	entity	weak	 | hooks:ServerStoppingEvent
-org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122	VIEW_BINDING	ThreadLocal<net.minecraft.world.entity.Entity>	entity	cleared	EntityBridge1122:70;EntityBridge1122:78;EntityBridge1122:79;EntityBridge1122:86;EntityBridge1122:121;EntityBridge1122:141 | hooks:ServerStoppingEvent
-org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122	SWIMMERS	Map<net.minecraft.world.entity.Entity, net.minecraft.world.phys.Vec3>	entity	weak	FluidBridge1122:305
-org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122	DEFERRED_ENUMERATION	java.util.Set<Item>	scheduler?	cleared	ItemBridge1122:311;ItemBridge1122:372
-org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122	PENDING_BLOCK_ITEMS	Map<Object, List<Item>>	scheduler?	cleared	ItemBridge1122:172;ItemBridge1122:181
-org.kylepitcock.legacyconnector.v1_12_2.bridge.LegacyBiomes1122	byId	Map<ResourceLocation, Biome>	registry	reviewed-ok	 | built once from the mods' biome registrations
-org.kylepitcock.legacyconnector.v1_12_2.bridge.RecipeBridge1122	RECIPES	List<IRecipe>	recipe	reviewed-ok	 | recipes mods registered; regenerated into the data pack per world
-org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122	BIOME_REGISTRY_NAMES	Map<String, String>	cache?	reviewed-ok	 | name table
-org.kylepitcock.legacyconnector.v1_12_2.bridge.Spawns1122	BASELINE	Map<Biome, Map<EnumCreatureType, List<Entry>>>	registry	reviewed-ok	 | hooks:ServerStartingEvent | BASELINE is read from VanillaRegistries.createLookup() (the built-in bootstrap data), not from a world's registry
-org.kylepitcock.legacyconnector.v1_12_2.bridge.Spawns1122	PACKED	Map<Biome, Map<EnumCreatureType, Set<Entry>>>	registry	reviewed-ok	 | hooks:ServerStartingEvent | BASELINE is read from VanillaRegistries.createLookup() (the built-in bootstrap data), not from a world's registry
-org.kylepitcock.legacyconnector.v1_12_2.bridge.Spawns1122	vanillaBiomes	net.minecraft.core.HolderLookup.RegistryLookup<net.minecraft.world.level.biome.Biome>	registry	reviewed-ok	 | hooks:ServerStartingEvent | BASELINE is read from VanillaRegistries.createLookup() (the built-in bootstrap data), not from a world's registry
-org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122	TOUCHED	java.util.Set<ItemStack>	itemstack	cleared	Stacks1122:382
-org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122	VIEWS	java.util.Map<net.minecraft.world.item.ItemStack, ItemStack>	itemstack	weak	Stacks1122:295
-org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122	WEAK_VIEWS	java.util.Map<net.minecraft.world.item.ItemStack, java.lang.ref.WeakReference<ItemStack>>	itemstack	weak	
-org.kylepitcock.legacyconnector.v1_12_2.bridge.TileEntityBridge1122	BY_NAME	Map<String, Class<? extends TileEntity>>	blockentity	reviewed-ok	 | tile classes mods registered
-org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122	BLOCK_TILES	Map<net.minecraft.world.level.block.Block, java.util.Optional<Class<? extends TileEntity>>>	blockentity	reviewed-ok	 | 2026-12-12 thread check: both weak maps are used under their own lock
-org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122	BLOCK_VIEWS	Map<net.minecraft.world.level.LevelAccessor, Map<Long, TileEntity>>	level+blockentity	reviewed-ok	 | 2026-12-12 thread check: both weak maps are used under their own lock
-org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122	FACTORIES	java.util.List<java.util.function.Function<BlockEntity, TileEntity>>	blockentity	reviewed-ok	 | view factories registered at load
-org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122	VIEWS	Map<BlockEntity, TileEntity>	blockentity	reviewed-ok	 | 2026-12-12 thread check: both weak maps are used under their own lock
-org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaOreGate1122	TYPES	Map<PlacedFeature, Optional<OreGenEvent.GenerateMinable.EventType>>	registry	reviewed-fixed	 | same as VanillaOreGate
-org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122	IDS	Map<net.minecraft.resources.ResourceKey<Level>, Integer>	level	reviewed-ok	 | hooks:LevelReleases | 2026-12-12 thread check: wrap and release are synchronized
-org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122	REGION_VIEW	ThreadLocal<World>	level	reviewed-ok	WorldBridge1122:62;WorldBridge1122:68 | hooks:LevelReleases | 2026-12-12 thread check: wrap and release are synchronized
-org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122	VIRTUAL_WORLDS	Map<Level, java.lang.ref.WeakReference<World>>	level	reviewed-ok	 | hooks:LevelReleases | 2026-12-12 thread check: wrap and release are synchronized
-org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122	WORLDS	Map<Level, World>	level	reviewed-ok	 | hooks:LevelReleases | 2026-12-12 thread check: wrap and release are synchronized
-org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122	announcedEntity	net.minecraft.world.entity.Entity	entity	reviewed-left	 | identity compare with the next drawn entity; one reference (memory only)
-org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b	shadowFireEntity	java.lang.ref.WeakReference<net.minecraft.world.entity.Entity>	entity	weak	CoremodSitesRender1122b:395
-org.kylepitcock.legacyconnector.v1_12_2.client.EffectIcons1122	VANILLA	Map<Integer, Holder<MobEffect>>	registry	reviewed-ok	 | built-in mob effect registry
-org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122	CACHE	Map<String, Field>	cache?	reviewed-ok	 | reflection cache
-org.kylepitcock.legacyconnector.v1_12_2.client.LegacyEntityRenderer1122	DRAWING	ThreadLocal<Entity>	entity	cleared	LegacyEntityRenderer1122:201;LegacyEntityRenderer1122:207
-org.kylepitcock.legacyconnector.v1_12_2.client.LegacyItemStackRenderer1122	TILES	java.util.Map<Class<?>, TileEntity>	blockentity	reviewed-ok	 | one render tile per class, render thread; legacy tile views without a world
-org.kylepitcock.legacyconnector.v1_12_2.client.OrphanVariants1122	CACHE	Map<String, java.util.Optional<IBakedModel>>	cache?	cleared	OrphanVariants1122:29
-org.kylepitcock.legacyconnector.v1_12_2.client.PostShaders1122	CACHE	Map<String, Boolean>	cache?	reviewed-ok	 | resource existence by name
-org.kylepitcock.legacyconnector.v1_12_2.dimension.DimensionTime1122	LEGACY	Map<ResourceKey<Level>, Boolean>	level	reviewed-ok	 | dimension key to a flag
-org.kylepitcock.legacyconnector.v1_12_2.entity.Effects1122	EFFECTS	Map<Potion, Holder<MobEffect>>	registry	reviewed-ok	 | built-in mob effect registry
-org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122	LOGGED_TICK_FAILURES	Set<String>	scheduler?	reviewed-ok	 | log throttle
-org.kylepitcock.legacyconnector.v1_12_2.entity.LiveStacks1122	SERVER	Map<Object, Map<Object, Entry>>	server?	reviewed-keyed	 | entries flushed and forgotten after every legacy call and tick (flushAll)
-org.kylepitcock.legacyconnector.v1_12_2.entity.MixedViews1122	VIEWS	Map<net.minecraft.world.entity.Entity, Entity>	entity	weak	 | hooks:ServerStoppingEvent
-org.kylepitcock.legacyconnector.v1_20_1.ObjectHolders1201	byType	Map<Class<?>, Registry<?>>	registry	reviewed-ok	 | built-in registries (items, blocks): identical in every world
-org.kylepitcock.legacyconnector.v1_20_1.ObjectHolders1201	pending	List<Holder>	registry	cleared	ObjectHolders1201:48
-org.kylepitcock.legacyconnector.v1_20_1.migrate.ArmorCompat	CACHE	Map<LegacyArmorMaterial, Holder<ArmorMaterial>>	registry	reviewed-ok	 | ArmorMaterial is a built-in registry
-org.kylepitcock.legacyconnector.v1_20_1.migrate.HolderCompat	lazyView	net.minecraft.core.Registry<Enchantment>	registry	reviewed-ok	 | a proxy that asks the current registry on every call
-org.kylepitcock.legacyconnector.v1_20_1.migrate.ItemStackNbt	LIVE	java.util.Map<CustomData, java.lang.ref.WeakReference<ItemStack>>	itemstack	weak	
-org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext	last	HolderLookup.Provider	registry	reviewed-fixed	MigrateContext:50 | remembered registry access (datapack-registry holders) survived into the next world as a fallback and as the render thread's ThreadLocal; generation counter plus reset on stop and logout
-org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext	lastAccess	RegistryAccess	registry	reviewed-fixed	MigrateContext:51 | remembered registry access (datapack-registry holders) survived into the next world as a fallback and as the render thread's ThreadLocal; generation counter plus reset on stop and logout
-org.kylepitcock.legacyconnector.v1_20_1.migrate.Round11Compat	UNLOADED	Either<net.minecraft.world.level.chunk.ChunkAccess, Object>	level	reviewed-ok	 | constant Either of a marker
-org.kylepitcock.legacyconnector.v1_20_1.migrate.SuperCalls	PENDING	ThreadLocal<Pending>	scheduler?	cleared	SuperCalls:28;SuperCalls:33;SuperCalls:40
-org.kylepitcock.legacyconnector.v1_6_4.bridge.Liquids164	PENDING	List<LiquidContainerData>	scheduler?	cleared	Liquids164:117
-org.kylepitcock.legacyconnector.v1_6_4.bridge.Mc125Host	SINGLE_WORLD	java.util.Set<ClassLoader>	level?	reviewed-ok	 | class loaders
-org.kylepitcock.legacyconnector.v1_7_10.adapter.GenerationTiles	KEPT	Map<ServerLevel, Map<Long, TileEntity>>	level+blockentity	reviewed-ok	 | 2026-12-12 thread check: synchronized methods
-org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockCore	LIQUID_TICK	java.util.Map<Entity, Long>	entity	weak	
-org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockCore	NEXT_STEP	java.util.Map<Entity, float[]>	entity	weak	
-org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockCore	PENDING	ThreadLocal<MemberSpec>	scheduler?	cleared	LegacyBlockCore:506;LegacyBlockCore:511
-org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockEntity	LIVE	java.util.Set<LegacyBlockEntity>	blockentity	cleared	LegacyBlockEntity:364;LegacyBlockEntity:371
-org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockAccessView	WORLD_LIGHTS	ThreadLocal<int[]>	level?	reviewed-ok	 | ThreadLocal int scratch
-org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge	PENDING_ORES	List<Supplier<Block>[]>	scheduler?	cleared	BlockBridge:718
-org.kylepitcock.legacyconnector.v1_7_10.bridge.BreakingTool	USES	Map<Player, Use>	player	weak	BreakingTool:26
-org.kylepitcock.legacyconnector.v1_7_10.bridge.Brewing1710	VALUE	Map<Holder<Potion>, Integer>	registry	reviewed-ok	 | built-in potion registry
-org.kylepitcock.legacyconnector.v1_7_10.bridge.Brewing1710	VANILLA	Map<Integer, Holder<Potion>>	registry	reviewed-ok	 | built-in potion registry
-org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields	PLACEHOLDERS	Map<Field, Spec>	cache?	weak	
-org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields	PLACEHOLDER_OF	Map<String, Field>	cache?	reviewed-ok	 | reflection table
-org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites	HANDLERS	Map<net.minecraft.world.entity.player.Player, legacyconnector.v1_7_10.net.minecraft.network.NetHandlerPlayServer>	player	weak	 | hooks:ServerStartingEvent
-org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender	PENDING	ConcurrentHashMap<Long, Boolean>	scheduler?	cleared	CoremodSitesBlockRender:197;CoremodSitesBlockRender:215;CoremodSitesBlockRender:229
-org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender	QUEUE	ConcurrentLinkedQueue<Long>	scheduler?	cleared	CoremodSitesBlockRender:198;CoremodSitesBlockRender:214
-org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesClient	provider	legacyconnector.v1_7_10.net.minecraft.client.multiplayer.ChunkProviderClient	level	cleared	CoremodSitesClient:407
-org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesClient	providerLevel	net.minecraft.client.multiplayer.ClientLevel	level	reviewed-left	 | identity compare with the current client level, reset on change (memory only)
-org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesRender	TILE_VIEWS	Map<BlockEntity, Object>	blockentity	reviewed-ok	 | 2026-12-12 thread check: block entity renderer hooks, render thread only
-org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld	LAST_VIEW	ThreadLocal<java.lang.ref.WeakReference<legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk>>	level	weak	CoremodSitesWorld:1111
-org.kylepitcock.legacyconnector.v1_7_10.bridge.CraftingStations	LOOKUPS	Map<String, Set<String>>	cache?	reviewed-ok	 | class scan answers and station stacks of registered blocks
-org.kylepitcock.legacyconnector.v1_7_10.bridge.CraftingStations	stations	List<net.minecraft.world.item.ItemStack>	itemstack	reviewed-ok	 | class scan answers and station stacks of registered blocks
-org.kylepitcock.legacyconnector.v1_7_10.bridge.CreativeTabBridge	ICONS	java.util.Map<CreativeTabs, net.minecraft.world.item.ItemStack>	itemstack	reviewed-ok	 | tab icons of the mods, rebuilt per lookup from registered items
-org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites	PENDING	Map<ServerLevel, Map<Long, Queue<Write>>>	level	reviewed-keyed	DeferredGenWrites:384 | hooks:LevelEvent.Unload | per ServerLevel, cleared on LevelEvent.Unload
-org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites	STATES	Map<ServerLevel, Map<BlockPos, BlockState>>	level	reviewed-keyed	DeferredGenWrites:382 | hooks:LevelEvent.Unload | per ServerLevel, cleared on LevelEvent.Unload
-org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites	TILES	Map<ServerLevel, Map<BlockPos, Object>>	level	reviewed-keyed	DeferredGenWrites:383 | hooks:LevelEvent.Unload | per ServerLevel, cleared on LevelEvent.Unload
-org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge	VIEWS	Map<net.minecraft.world.entity.Entity, Entity>	entity	weak	 | hooks:ServerStoppingEvent
-org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge	VIEW_BINDING	ThreadLocal<net.minecraft.world.entity.Entity>	entity	cleared	EntityBridge:91;EntityBridge:99;EntityBridge:100;EntityBridge:107 | hooks:ServerStoppingEvent
-org.kylepitcock.legacyconnector.v1_7_10.bridge.EventBridge1710	HURT_ACTIVE	ThreadLocal<java.util.IdentityHashMap<net.minecraft.world.entity.LivingEntity, Float>>	entity	reviewed-ok	 | hooks:ServerStoppedEvent,ServerStoppingEvent,ServerAboutToStartEvent,ServerStartingEvent,LevelEvent.Unload,ClientPlayerNetworkEvent,FMLServerStoppedEvent,FMLServerStoppingEvent,LevelEvent.Load,LoggingOut | scratch of one hurt call on the calling thread
-org.kylepitcock.legacyconnector.v1_7_10.bridge.GenerationFarReads	TABLES	Map<ServerLevel, AtomicReferenceArray<Column>>	level	reviewed-ok	 | 2026-12-12 thread check: created under the map's lock, AtomicReferenceArray slots
-org.kylepitcock.legacyconnector.v1_7_10.bridge.GeneratorProviders1710	flat	IChunkProvider hell, end, overworld,	level	reviewed-ok	 | chunk provider singletons of the shim
-org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge	CUSTOM_STACKS	Map<String, ItemStack>	itemstack	reviewed-ok	 | stacks mods registered at load (legacy shim stacks, no components)
-org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyBiomeLayers	KEEP	Set<ResourceKey<Biome>>	registry	reviewed-ok	 | hooks:ServerStoppedEvent,ServerAboutToStartEvent | resource keys only (also cleared on start and stop)
-org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyBiomes	TAG_KEYS	List<net.minecraft.tags.TagKey<net.minecraft.world.level.biome.Biome>>	registry	reviewed-ok	 | tag keys only
-org.kylepitcock.legacyconnector.v1_7_10.bridge.PlainBaubles	BY_PLAYER	Map<EntityPlayer, PlainBaubles>	entity	weak	
-org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge	BY_ID	java.util.List<Holder<MobEffect>>	registry	reviewed-ok	 | built-in mob effect registry
-org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge	CUSTOM	Map<Integer, Holder<MobEffect>>	registry	reviewed-ok	 | built-in mob effect registry
-org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge	PENDING	Map<Integer, Pending>	scheduler?	reviewed-ok	PotionBridge:71 | built-in mob effect registry
-org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge	REMOVED	java.util.Map<LivingEntity, Long>	entity	reviewed-ok	 | built-in mob effect registry
-org.kylepitcock.legacyconnector.v1_7_10.bridge.RawStorageWrites	CHANGES	java.util.Map<LevelChunk, int[]>	level	reviewed-ok	RawStorageWrites:48 | 2026-12-12 thread check: writes are refused off the server thread; the maps are the server thread's
-org.kylepitcock.legacyconnector.v1_7_10.bridge.RawStorageWrites	LIGHT	java.util.Map<ServerLevel, it.unimi.dsi.fastutil.longs.LongOpenHashSet>	level	reviewed-ok	RawStorageWrites:79 | 2026-12-12 thread check: writes are refused off the server thread; the maps are the server thread's
-org.kylepitcock.legacyconnector.v1_7_10.bridge.RawStorageWrites	SKY	java.util.Set<LevelChunk>	level	reviewed-ok	RawStorageWrites:75 | 2026-12-12 thread check: writes are refused off the server thread; the maps are the server thread's
-org.kylepitcock.legacyconnector.v1_7_10.bridge.RecipeBridge	CUSTOM	List<IRecipe>	recipe	reviewed-ok	 | recipes mods registered; regenerated into the data pack per world
-org.kylepitcock.legacyconnector.v1_7_10.bridge.TileEntityBridge	BY_ID	Map<String, Class<? extends TileEntity>>	blockentity	reviewed-ok	 | tile classes and the block entity type mods registered
-org.kylepitcock.legacyconnector.v1_7_10.bridge.TileEntityBridge	VIEWS	Map<net.minecraft.world.level.block.entity.BlockEntity, TileEntity>	blockentity	reviewed-ok	 | tile classes and the block entity type mods registered
-org.kylepitcock.legacyconnector.v1_7_10.bridge.TileEntityBridge	type	BlockEntityType<LegacyBlockEntity>	blockentity	reviewed-ok	 | tile classes and the block entity type mods registered
-org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaOreGate	TYPES	Map<PlacedFeature, Optional<OreGenEvent.GenerateMinable.EventType>>	registry	reviewed-fixed	 | PlacedFeature keys and registry-key answers of one world's data packs; cleared on stop
-org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaRecipes1710	cached	List<IRecipe>	recipe	reviewed-ok	 | vanilla recipe table of the shim
-org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaVillageBuildings	CACHE	Map<String, Optional<Building>>	cache?	reviewed-fixed	 | templates of the first server's resources, and an empty answer from before any server, cached for the session; cleared on stop
-org.kylepitcock.legacyconnector.v1_7_10.bridge.WorldGenBridge	DUMMY	IChunkProvider	level	reviewed-ok	 | a provider with no world
-org.kylepitcock.legacyconnector.v1_7_10.client.AtlasUV	CACHE	Map<String, float[]>	cache?	cleared	AtlasUV:23;AtlasUV:48
-org.kylepitcock.legacyconnector.v1_7_10.client.ClasspathTextures	QUEUED	Set<ResourceLocation>	scheduler?	cleared	ClasspathTextures:75
-org.kylepitcock.legacyconnector.v1_7_10.client.ClientGui	PENDING_BARS	java.util.ArrayDeque<int[]>	scheduler?	cleared	ClientGui:270
-org.kylepitcock.legacyconnector.v1_7_10.client.HeldItemHolder	current	LivingEntity	entity	reviewed-ok	 | set and restored around one draw
-org.kylepitcock.legacyconnector.v1_7_10.client.ItemDrawHooks	HOOKS	List<Consumer<ItemStack>>	itemstack	reviewed-ok	 | hooks registered at load
-org.kylepitcock.legacyconnector.v1_7_10.client.LegacyAttenuation	THIS_TICK	java.util.Map<String, SoundInstance>	scheduler?	cleared	LegacyAttenuation:102
-org.kylepitcock.legacyconnector.v1_7_10.client.LegacyBlockEntityRenderer	RETRY_AT	java.util.Map<LegacyBlockEntity, Long>	blockentity	weak	LegacyBlockEntityRenderer:42
-org.kylepitcock.legacyconnector.v1_7_10.client.LegacySprites	PENDING	Set<legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManagerReloadListener>	scheduler?	cleared	LegacySprites:86;LegacySprites:107
-org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures	PENDING	Map<Integer, Pending>	scheduler?	cleared	PendingTextures:123
-org.kylepitcock.legacyconnector.v1_7_10.client.VanillaModelIcons	CACHE	ConcurrentHashMap<Long, String>	cache?	reviewed-ok	 | texture names by id
-org.kylepitcock.legacyconnector.v1_7_10.client.VanillaModelIcons	ITEM_CACHE	ConcurrentHashMap<Long, String>	cache?	reviewed-ok	 | texture names by id
-org.kylepitcock.legacyconnector.v1_7_10.client.WorldScreenshotTest	QUEUE	Deque<Action>	scheduler?	reviewed-ok	 | test tool only
-org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionIds	DIMENSIONS	Table	dimension-map?	cleared	DimensionManager:236
-org.kylepitcock.legacyconnector.v1_7_10.dimension.DimensionTime1710	LEGACY	Map<ResourceKey<Level>, Boolean>	level	reviewed-ok	 | dimension key to a flag
-org.kylepitcock.legacyconnector.v1_7_10.entity.ArrowAmmo1710	USED	Map<Player, Used>	player	weak	ArrowAmmo1710:79
-org.kylepitcock.legacyconnector.v1_7_10.entity.EntitySelfTest	DEATH	Map<Entity, String>	entity	reviewed-ok	 | hooks:ServerStoppingEvent | self test only, cleared on ServerStoppingEvent
-org.kylepitcock.legacyconnector.v1_7_10.entity.EntitySelfTest	SPAWNED	List<Entity>	entity	reviewed-ok	 | hooks:ServerStoppingEvent | self test only, cleared on ServerStoppingEvent
-org.kylepitcock.legacyconnector.v1_7_10.entity.EntitySelfTest	START	Map<Entity, net.minecraft.world.phys.Vec3>	entity	reviewed-ok	 | hooks:ServerStoppingEvent | self test only, cleared on ServerStoppingEvent
-org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts	LOGGED_TICK_FAILURES	Set<String>	scheduler?	reviewed-ok	 | log throttle
-org.kylepitcock.legacyconnector.v1_7_10.entity.LegacySpawnExtras	PROVIDERS	List<Function<Entity, IEntityAdditionalSpawnData>>	entity	reviewed-ok	 | providers registered at load
-org.kylepitcock.legacyconnector.v1_7_10.entity.PehkuiEntitySizes1710	EXPLICIT_EYE	Set<Entity>	entity	weak	PehkuiEntitySizes1710:37
-org.kylepitcock.legacyconnector.v1_7_10.entity.SelfTestClock	ON_FREEZE	List<Consumer<MinecraftServer>>	server	reviewed-ok	 | self test only
-org.kylepitcock.legacyconnector.v1_7_10.entity.SelfTestClock	ON_RELEASE	List<Consumer<MinecraftServer>>	server	reviewed-ok	 | self test only
-org.kylepitcock.legacyconnector.vb1_7_3.AnimalRenderStateB173	PENDING	java.util.Map<Object,java.util.Map<Slot,EntityReference>>	scheduler?	weak	AnimalRenderStateB173:113;AnimalRenderStateB173:134
-org.kylepitcock.legacyconnector.vb1_7_3.AssetsB173	WORLD_TEXTURES	Map<Block,Map<Integer,String>>	level?	reviewed-ok	 | asset names
-org.kylepitcock.legacyconnector.vb1_7_3.BetaDeferredGenData	LIVE	Map<ServerLevel,BetaDeferredGenData>	level	reviewed-keyed	BetaDeferredGenData:91 | hooks:LevelEvent.Unload,LevelEvent.Load | per ServerLevel, Load/Unload hooks
-org.kylepitcock.legacyconnector.vb1_7_3.BetaDeferredGenEntities	CURSORS	Map<ServerLevel,Long>	level	reviewed-keyed	BetaDeferredGenEntities:23 | hooks:LevelEvent.Unload | per ServerLevel, Unload hook
-org.kylepitcock.legacyconnector.vb1_7_3.BetaDeferredGenEntities	FAILURES	Map<ServerLevel,Long>	level	reviewed-keyed	BetaDeferredGenEntities:23 | hooks:LevelEvent.Unload | per ServerLevel, Unload hook
-org.kylepitcock.legacyconnector.vb1_7_3.BetaDeferredGenEntities	STAGED	ThreadLocal<Map<ServerLevel,List<Entity>>>	level+entity	reviewed-keyed	BetaDeferredGenEntities:31;BetaDeferredGenEntities:36 | hooks:LevelEvent.Unload | per ServerLevel, Unload hook
-org.kylepitcock.legacyconnector.vb1_7_3.BlockEntityViewsB173	CHEST_BASELINES	Map<BlockEntity,StackState[]>	blockentity	weak	BlockEntityViewsB173:38;BlockEntityViewsB173:70
-org.kylepitcock.legacyconnector.vb1_7_3.BlockEntityViewsB173	TOUCHED	ThreadLocal<Map<net.minecraft.world.level.block.entity.BlockEntity,BlockEntity>>	blockentity	weak	BlockEntityViewsB173:39;BlockEntityViewsB173:72
-org.kylepitcock.legacyconnector.vb1_7_3.CombatTargetsB173	ACTOR	ThreadLocal<Entity>	entity	weak	CombatTargetsB173:82;CombatTargetsB173:86;CombatTargetsB173:87 | hooks:ServerStoppedEvent
-org.kylepitcock.legacyconnector.vb1_7_3.CombatTargetsB173	CAPTURES	Map<Player,Capture>	player	weak	CombatTargetsB173:82;CombatTargetsB173:188;CombatTargetsB173:195;CombatTargetsB173:200 | hooks:ServerStoppedEvent
-org.kylepitcock.legacyconnector.vb1_7_3.CombatTargetsB173	NAVIGATION	Map<Entity,Navigation>	entity	weak	CombatTargetsB173:82;CombatTargetsB173:153;CombatTargetsB173:168;CombatTargetsB173:171 | hooks:ServerStoppedEvent
-org.kylepitcock.legacyconnector.vb1_7_3.CombatTargetsB173	RETALIATION	Map<Entity,WeakReference<Entity>>	entity	weak	CombatTargetsB173:82;CombatTargetsB173:135;CombatTargetsB173:163 | hooks:ServerStoppedEvent
-org.kylepitcock.legacyconnector.vb1_7_3.ContentB173	TICK_HOOKS	Map<BaseMod, boolean[]>	scheduler?	reviewed-ok	 | per mod bookkeeping
-org.kylepitcock.legacyconnector.vb1_7_3.ContentB173	TICK_REVISIONS	Map<BaseMod,long[]>	scheduler?	reviewed-ok	 | per mod bookkeeping
-org.kylepitcock.legacyconnector.vb1_7_3.DimensionWeatherB173	RAINLESS	Map<ServerLevel, Boolean>	level	weak	
-org.kylepitcock.legacyconnector.vb1_7_3.EntityViewsB173	TOUCHED	ThreadLocal<java.util.Map<net.minecraft.world.entity.Entity,Touched>>	entity	cleared	EntityViewsB173:145;EntityViewsB173:147;EntityViewsB173:360
-org.kylepitcock.legacyconnector.vb1_7_3.EntityViewsB173	VIEWS	java.util.Map<net.minecraft.world.entity.Entity,Entity>	entity	weak	
-org.kylepitcock.legacyconnector.vb1_7_3.GuiSessionsB173	SENDER	ThreadLocal<java.util.function.BiConsumer<ServerPlayer,LegacyPayload>>	player	cleared	GuiSessionsB173:22
-org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Animal	TICK_FAILURES	java.util.Set<Class<?>>	scheduler?	reviewed-ok	 | log throttle by class
-org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Block	SHAPE_LEVEL	ThreadLocal<BlockGetter>	level?	cleared	LegacyB173Block:190;LegacyB173Block:192
-org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173BlockEntity	LOADED	Map<Level, java.util.Set<LegacyB173BlockEntity>>	level	weak	
-org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173BlockEntity	TICKS	Map<Class<?>, Boolean>	scheduler?	weak	
-org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173BlockEntity	WORLD_TEXTURED	Map<Class<?>, Boolean>	level?	reviewed-ok	 | per class flag
-org.kylepitcock.legacyconnector.vb1_7_3.PaintingsB173	GENERATED	Map<net.minecraft.world.level.Level,List<Placed>>	level	weak	
-org.kylepitcock.legacyconnector.vb1_7_3.PlayerApiLifecycleB173	presentationSink	java.util.function.BiConsumer<ServerPlayer,PlayerViewB173>	player	reviewed-keyed	 | hooks:ServerStoppedEvent | sinks set per server and cleared on ServerStoppedEvent
-org.kylepitcock.legacyconnector.vb1_7_3.PlayerApiLifecycleB173	snapshotSink	Consumer<ServerPlayer>	player	reviewed-keyed	 | hooks:ServerStoppedEvent | sinks set per server and cleared on ServerStoppedEvent
-org.kylepitcock.legacyconnector.vb1_7_3.PlayerViewB173	VIEWS	Map<Player, PlayerViewB173>	player	weak	PlayerViewB173:71;PlayerViewB173:82
-org.kylepitcock.legacyconnector.vb1_7_3.ProjectileTexturesB173	SPRITES	Map<String,net.minecraft.world.item.ItemStack>	itemstack	reviewed-ok	 | sprites by name
-org.kylepitcock.legacyconnector.vb1_7_3.RecipesB173	RECIPES	List<Recipe>	recipe	reviewed-ok	 | same
-org.kylepitcock.legacyconnector.vb1_7_3.ServerGameHooksB173	frameSink	BiConsumer<ServerPlayer,CompoundTag>	player	reviewed-keyed	 | hooks:ServerStoppedEvent,LevelEvent.Unload | sink cleared on ServerStoppedEvent
-org.kylepitcock.legacyconnector.vb1_7_3.WorldStorageB173	client	Function<Level,Path>	level	reviewed-ok	 | client-installed function, evaluated per call
-org.kylepitcock.legacyconnector.vb1_7_3.client.DimensionClientB173	presentationLevel	net.minecraft.client.multiplayer.ClientLevel	level	reviewed-left	 | compared by identity with the current level and reset on a change; keeps the old ClientLevel until the next client tick (memory only)
-org.kylepitcock.legacyconnector.vb1_7_3.client.DimensionClientB173	presentationPlayer	net.minecraft.client.player.LocalPlayer	player	reviewed-left	 | compared by identity with the current level and reset on a change; keeps the old ClientLevel until the next client tick (memory only)
-org.kylepitcock.legacyconnector.vb1_7_3.client.ModTicksClientB173	previous	net.minecraft.world.level.Level	level	reviewed-left	 | identity compare with the current level; memory only
-org.kylepitcock.legacyconnector.vb1_7_3.client.ModTicksClientB173	remoteLevel	net.minecraft.world.level.Level	level	reviewed-left	ModTicksClientB173:40 | identity compare with the current level; memory only
-org.kylepitcock.legacyconnector.vb1_7_3.client.NativeIconsClientB173	CACHE	Map<Integer, ResourceLocation>	cache?	reviewed-ok	 | resource locations by id
-org.kylepitcock.legacyconnector.vb1_7_3.client.PlayerInventoryClientB173	previousPlayer	net.minecraft.world.entity.player.Player	player	reviewed-left	 | identity compare, released with the old player's view on change; keeps the old player until the next tick (memory only)
-org.kylepitcock.legacyconnector.vb1_7_3.client.PlayerPresentationClientB173	PENDING	Map<UUID,Pending>	scheduler?	reviewed-left	PlayerPresentationClientB173:40;PlayerPresentationClientB173:64 | identity compare with the current connection and level; memory only
-org.kylepitcock.legacyconnector.vb1_7_3.client.PlayerPresentationClientB173	ownerPlayer	Player	player	reviewed-left	 | identity compare with the current connection and level; memory only
-org.kylepitcock.legacyconnector.vb1_7_3.client.PlayerRendererClientB173	PENDING	Map<net.minecraft.world.entity.player.Player,Pending>	player	cleared	PlayerRendererClientB173:34;PlayerRendererClientB173:70;PlayerRendererClientB173:80
+org.kylebeep.legacyconnector.client.renderoracle.OracleScenarios	WORLD	List<Frame>	level?	reviewed-ok	 | render oracle test tool only
+org.kylebeep.legacyconnector.compat.jdk.FileCompat	CACHE	Map<String, Entry>	cache?	cleared	FileCompat:32
+org.kylebeep.legacyconnector.compat.mods.redpower.RedPowerMicroblocksNei	coverRecipe	IRecipe	recipe	reviewed-ok	 | one recipe object of the mod
+org.kylebeep.legacyconnector.compat.nei.LegacyCraftingManagers	STATIONS	Map<Field, java.util.Optional<net.minecraft.world.item.ItemStack>>	itemstack	reviewed-ok	 | NEI station stacks of registered items
+org.kylebeep.legacyconnector.compat.nei.LegacyMachineRecipes	STATIONS	Map<Class<?>, java.util.Optional<net.minecraft.world.item.ItemStack>>	itemstack	reviewed-ok	 | NEI station stacks of registered items
+org.kylebeep.legacyconnector.compat.nei.NeiBridge	CATALYSTS	Map<String, List<ItemStack>>	itemstack	reviewed-ok	 | recipes and stacks registered by mods at load; no registry holder
+org.kylebeep.legacyconnector.compat.nei.NeiBridge	FLUID_ICONS	Map<Recipe, List<org.kylebeep.legacyconnector.v1_7_10.client.IconDrawLog.Drawn>>	recipe	reviewed-ok	NeiBridge:1370 | recipes and stacks registered by mods at load; no registry holder
+org.kylebeep.legacyconnector.compat.nei.NeiBridge	FLUID_LOOKUPS	Map<String, List<Recipe>>	recipe	reviewed-ok	 | recipes and stacks registered by mods at load; no registry holder
+org.kylebeep.legacyconnector.compat.nei.NeiBridge	HIDDEN	List<ItemStack>	itemstack	reviewed-ok	 | recipes and stacks registered by mods at load; no registry holder
+org.kylebeep.legacyconnector.compat.nei.NeiBridge	HIDDEN_MODERN	List<net.minecraft.world.item.ItemStack>	itemstack	reviewed-ok	 | recipes and stacks registered by mods at load; no registry holder
+org.kylebeep.legacyconnector.compat.nei.NeiBridge	LOOKUPS	Map<String, List<Recipe>>	recipe	reviewed-ok	 | recipes and stacks registered by mods at load; no registry holder
+org.kylebeep.legacyconnector.compat.nei.NeiBridge	LOOKUP_FAILURES	Map<String, Throwable>	cache?	reviewed-ok	 | recipes and stacks registered by mods at load; no registry holder
+org.kylebeep.legacyconnector.compat.nei.NeiBridge	LOOKUP_KINDS	java.util.Set<String>	cache?	reviewed-ok	 | recipes and stacks registered by mods at load; no registry holder
+org.kylebeep.legacyconnector.compat.nei.NeiBridge	RAW_LOOKUPS	Map<String, List<Recipe>>	recipe	reviewed-ok	 | recipes and stacks registered by mods at load; no registry holder
+org.kylebeep.legacyconnector.compat.patchouli.PatchouliApi1122	PENDING	java.util.Map<net.minecraft.resources.ResourceLocation, IMultiblock>	scheduler?	cleared	PatchouliApi1122:161
+org.kylebeep.legacyconnector.compat.tinkers.Tinkers1122On1710	HOLDERS	Map<String, String[]>	cache?	reviewed-ok	 | name table
+org.kylebeep.legacyconnector.compat.twilightforest.TwilightForestNative1122	DIMENSION	ResourceKey<net.minecraft.world.level.Level>	level	reviewed-ok	 | a resource key constant
+org.kylebeep.legacyconnector.core.ArrivalUnstick	LAST	java.util.Map<java.util.UUID, net.minecraft.resources.ResourceKey<Level>>	level	reviewed-fixed	ArrivalUnstick:54;ArrivalUnstick:58 | LAST (player UUID to dimension) and PENDING (ServerPlayers) cleared on stop; the logout listener alone missed a crash and a stop without logout
+org.kylebeep.legacyconnector.core.ArrivalUnstick	PENDING	List<Pending>	scheduler?	reviewed-fixed	ArrivalUnstick:61;ArrivalUnstick:69 | LAST (player UUID to dimension) and PENDING (ServerPlayers) cleared on stop; the logout listener alone missed a crash and a stop without logout
+org.kylebeep.legacyconnector.core.LegacyFakePlayers	PLAYERS	Map<ServerLevel, Map<GameProfile, FakePlayer>>	level+player	cleared	LegacyFakePlayers:34 | hooks:LevelEvent.Unload
+org.kylebeep.legacyconnector.core.LevelReleases	LEVEL_ACTIONS	List<Consumer<LevelAccessor>>	level	reviewed-ok	 | hooks:ServerStoppedEvent,LevelEvent.Unload,LevelReleases | registries of callbacks
+org.kylebeep.legacyconnector.core.LevelReleases	SERVER_ACTIONS	List<Consumer<net.minecraft.server.MinecraftServer>>	server	reviewed-ok	 | hooks:ServerStoppedEvent,LevelEvent.Unload,LevelReleases | registries of callbacks
+org.kylebeep.legacyconnector.core.LevelViews	RESOLVERS	List<Function<BlockGetter, LevelAccessor>>	level	reviewed-ok	 | resolver functions registered at load
+org.kylebeep.legacyconnector.core.ModernNames	cached	List<Table>	cache?	reviewed-ok	 | name tables
+org.kylebeep.legacyconnector.core.StackHolders	encoderCache	com.google.common.cache.Cache<?, ?>	cache?	reviewed-fixed	 | issue 113: cleared on server start and stop
+org.kylebeep.legacyconnector.core.ViewSweeper	CACHES	List<Entry<?>>	cache?	reviewed-ok	 | registrations of caches
+org.kylebeep.legacyconnector.core.WorldStateReset	ON_SERVER_STOPPED	List<Runnable>	server?	reviewed-ok	 | hooks:ServerStoppedEvent,ClientPlayerNetworkEvent,LevelReleases,ClientLogout,LoggingOut | the reset hook itself (registrations of actions)
+org.kylebeep.legacyconnector.core.network.LightRecheck	PENDING	Map<ServerLevel, Map<BlockPos, Long>>	level	reviewed-fixed	LightRecheck:43 | hooks:LevelEvent.Unload | 2026-12-12: keyed by ServerLevel and never removed (every world of a session stayed reachable); removed on LevelEvent.Unload
+org.kylebeep.legacyconnector.core.swap.PlayerSwapRuntime	PENDING	ThreadLocal<Object[]>	scheduler?	cleared	PlayerSwapRuntime:82;PlayerSwapRuntime:90
+org.kylebeep.legacyconnector.core.worldgen.BiomePlacement	nativeParameters	Climate.ParameterList<Holder<Biome>>	registry	reviewed-keyed	BiomePlacement:123;BiomePlacement:147;BiomePlacement:153;BiomePlacement:167 | bound per server at start and cleared by clearNative on stop; only returned for the exact bound source
+org.kylebeep.legacyconnector.core.worldgen.GenerationTurns	PLAYERS	Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, Players>	level	reviewed-ok	 | keyed by dimension key; entries replaced per pass, no level object kept
+org.kylebeep.legacyconnector.core.worldgen.LegacyGeneratorStructures	NATURAL_CACHE	Map<Block, Boolean>	cache?	cleared	LegacyGeneratorStructures:88
+org.kylebeep.legacyconnector.core.worldgen.LegacyStructureRegistry	LEVELS	Map<ChunkGenerator, ServerLevel>	level	reviewed-keyed	LegacyStructureRegistry:221 | hooks:ServerStoppedEvent | cleared on ServerStoppedEvent
+org.kylebeep.legacyconnector.core.worldgen.LegacyStructureRegistry	SETS	Map<ServerLevel, Set<ResourceLocation>>	level	reviewed-keyed	LegacyStructureRegistry:222 | hooks:ServerStoppedEvent | cleared on ServerStoppedEvent
+org.kylebeep.legacyconnector.v1_12_2.Assets1122	ITEM_SOURCE_CACHE	ThreadLocal<Map<ResourceLocation, java.util.Optional<JsonObject>>>	cache?	cleared	Assets1122:210;Assets1122:220
+org.kylebeep.legacyconnector.v1_12_2.Platform1122	LOG_MODDED_HOLDERS	java.util.Set<String>	cache?	reviewed-ok	 | hooks:ServerStoppedEvent,ServerStoppingEvent,ServerAboutToStartEvent,ServerStartingEvent,FMLServerStoppedEvent,FMLServerStoppingEvent | log throttle (reset on stop already)
+org.kylebeep.legacyconnector.v1_12_2.Platform1122	MISSING_HOLDERS	java.util.Set<String>	cache?	cleared	Platform1122:563 | hooks:ServerStoppedEvent,ServerStoppingEvent,ServerAboutToStartEvent,ServerStartingEvent,FMLServerStoppedEvent,FMLServerStoppingEvent
+org.kylebeep.legacyconnector.v1_12_2.adapter.ItemCallbacks1122	legacyEnchantments	java.util.Map<net.minecraft.resources.ResourceLocation, legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment>	registry	reviewed-ok	 | ids to the mods' shim enchantments (no holder)
+org.kylebeep.legacyconnector.v1_12_2.adapter.LegacyOverrideLookup1122	CACHE	ClassValue<Map<Signature, Boolean>>	cache?	reviewed-ok	 | ClassValue per legacy class
+org.kylebeep.legacyconnector.v1_12_2.adapter.LegacyRecipes1122	BY_NAME	java.util.Map<String, IRecipe>	recipe	cleared	LegacyRecipes1122:101
+org.kylebeep.legacyconnector.v1_12_2.advancement.Advancements1122	FS_CACHE	Map<String, java.nio.file.FileSystem>	cache?	reviewed-ok	 | jar file systems of the mods' own jars
+org.kylebeep.legacyconnector.v1_12_2.bridge.ApiLibraryHolders1122	holders	List<Holder>	registry	reviewed-ok	 | holders of library objects registered at load
+org.kylebeep.legacyconnector.v1_12_2.bridge.BiomeBridge1122	CACHE	Map<ResourceLocation, Biome>	registry	reviewed-ok	 | modern biome key to the mod's legacy Biome object; no holder is kept
+org.kylebeep.legacyconnector.v1_12_2.bridge.ChunkBiomes1122	VIEWS	Map<LevelChunk, View>	level	reviewed-ok	ChunkBiomes1122:54;ChunkBiomes1122:62 | 2026-12-12 thread check: synchronized methods
+org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122	IN_WORLD_HOOK	ThreadLocal<Boolean>	level?	cleared	CoremodSites1122:778;CoremodSites1122:782
+org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b	IN_PLAYER_DAMAGE	ThreadLocal<Boolean>	player?	cleared	CoremodSitesGame1122b:380;CoremodSitesGame1122b:385;CoremodSitesGame1122b:393;CoremodSitesGame1122b:401
+org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesMore1122	IN_WORLD_RULE	ThreadLocal<Boolean>	level?	cleared	CoremodSitesMore1122:212;CoremodSitesMore1122:222
+org.kylebeep.legacyconnector.v1_12_2.bridge.DimensionPhysics1122	cachedLevel	Level	level	reviewed-left	 | identity compare with the level asked next (per tick); keeps one old level until then (memory only)
+org.kylebeep.legacyconnector.v1_12_2.bridge.Dispensers1122	PENDING	Map<Item, IBehaviorDispenseItem>	scheduler?	cleared	Dispensers1122:70
+org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122	ENTITIES	Map<net.minecraft.world.entity.Entity, Entity>	entity	weak	 | hooks:ServerStoppingEvent
+org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122	VIEW_BINDING	ThreadLocal<net.minecraft.world.entity.Entity>	entity	cleared	EntityBridge1122:70;EntityBridge1122:78;EntityBridge1122:79;EntityBridge1122:86;EntityBridge1122:121;EntityBridge1122:141 | hooks:ServerStoppingEvent
+org.kylebeep.legacyconnector.v1_12_2.bridge.FluidBridge1122	SWIMMERS	Map<net.minecraft.world.entity.Entity, net.minecraft.world.phys.Vec3>	entity	weak	FluidBridge1122:305
+org.kylebeep.legacyconnector.v1_12_2.bridge.ItemBridge1122	DEFERRED_ENUMERATION	java.util.Set<Item>	scheduler?	cleared	ItemBridge1122:311;ItemBridge1122:372
+org.kylebeep.legacyconnector.v1_12_2.bridge.ItemBridge1122	PENDING_BLOCK_ITEMS	Map<Object, List<Item>>	scheduler?	cleared	ItemBridge1122:172;ItemBridge1122:181
+org.kylebeep.legacyconnector.v1_12_2.bridge.LegacyBiomes1122	byId	Map<ResourceLocation, Biome>	registry	reviewed-ok	 | built once from the mods' biome registrations
+org.kylebeep.legacyconnector.v1_12_2.bridge.RecipeBridge1122	RECIPES	List<IRecipe>	recipe	reviewed-ok	 | recipes mods registered; regenerated into the data pack per world
+org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122	BIOME_REGISTRY_NAMES	Map<String, String>	cache?	reviewed-ok	 | name table
+org.kylebeep.legacyconnector.v1_12_2.bridge.Spawns1122	BASELINE	Map<Biome, Map<EnumCreatureType, List<Entry>>>	registry	reviewed-ok	 | hooks:ServerStartingEvent | BASELINE is read from VanillaRegistries.createLookup() (the built-in bootstrap data), not from a world's registry
+org.kylebeep.legacyconnector.v1_12_2.bridge.Spawns1122	PACKED	Map<Biome, Map<EnumCreatureType, Set<Entry>>>	registry	reviewed-ok	 | hooks:ServerStartingEvent | BASELINE is read from VanillaRegistries.createLookup() (the built-in bootstrap data), not from a world's registry
+org.kylebeep.legacyconnector.v1_12_2.bridge.Spawns1122	vanillaBiomes	net.minecraft.core.HolderLookup.RegistryLookup<net.minecraft.world.level.biome.Biome>	registry	reviewed-ok	 | hooks:ServerStartingEvent | BASELINE is read from VanillaRegistries.createLookup() (the built-in bootstrap data), not from a world's registry
+org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122	TOUCHED	java.util.Set<ItemStack>	itemstack	cleared	Stacks1122:382
+org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122	VIEWS	java.util.Map<net.minecraft.world.item.ItemStack, ItemStack>	itemstack	weak	Stacks1122:295
+org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122	WEAK_VIEWS	java.util.Map<net.minecraft.world.item.ItemStack, java.lang.ref.WeakReference<ItemStack>>	itemstack	weak	
+org.kylebeep.legacyconnector.v1_12_2.bridge.TileEntityBridge1122	BY_NAME	Map<String, Class<? extends TileEntity>>	blockentity	reviewed-ok	 | tile classes mods registered
+org.kylebeep.legacyconnector.v1_12_2.bridge.TileViews1122	BLOCK_TILES	Map<net.minecraft.world.level.block.Block, java.util.Optional<Class<? extends TileEntity>>>	blockentity	reviewed-ok	 | 2026-12-12 thread check: both weak maps are used under their own lock
+org.kylebeep.legacyconnector.v1_12_2.bridge.TileViews1122	BLOCK_VIEWS	Map<net.minecraft.world.level.LevelAccessor, Map<Long, TileEntity>>	level+blockentity	reviewed-ok	 | 2026-12-12 thread check: both weak maps are used under their own lock
+org.kylebeep.legacyconnector.v1_12_2.bridge.TileViews1122	FACTORIES	java.util.List<java.util.function.Function<BlockEntity, TileEntity>>	blockentity	reviewed-ok	 | view factories registered at load
+org.kylebeep.legacyconnector.v1_12_2.bridge.TileViews1122	VIEWS	Map<BlockEntity, TileEntity>	blockentity	reviewed-ok	 | 2026-12-12 thread check: both weak maps are used under their own lock
+org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaOreGate1122	TYPES	Map<PlacedFeature, Optional<OreGenEvent.GenerateMinable.EventType>>	registry	reviewed-fixed	 | same as VanillaOreGate
+org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122	IDS	Map<net.minecraft.resources.ResourceKey<Level>, Integer>	level	reviewed-ok	 | hooks:LevelReleases | 2026-12-12 thread check: wrap and release are synchronized
+org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122	REGION_VIEW	ThreadLocal<World>	level	reviewed-ok	WorldBridge1122:62;WorldBridge1122:68 | hooks:LevelReleases | 2026-12-12 thread check: wrap and release are synchronized
+org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122	VIRTUAL_WORLDS	Map<Level, java.lang.ref.WeakReference<World>>	level	reviewed-ok	 | hooks:LevelReleases | 2026-12-12 thread check: wrap and release are synchronized
+org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122	WORLDS	Map<Level, World>	level	reviewed-ok	 | hooks:LevelReleases | 2026-12-12 thread check: wrap and release are synchronized
+org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122	announcedEntity	net.minecraft.world.entity.Entity	entity	reviewed-left	 | identity compare with the next drawn entity; one reference (memory only)
+org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b	shadowFireEntity	java.lang.ref.WeakReference<net.minecraft.world.entity.Entity>	entity	weak	CoremodSitesRender1122b:395
+org.kylebeep.legacyconnector.v1_12_2.client.EffectIcons1122	VANILLA	Map<Integer, Holder<MobEffect>>	registry	reviewed-ok	 | built-in mob effect registry
+org.kylebeep.legacyconnector.v1_12_2.client.Fields1122	CACHE	Map<String, Field>	cache?	reviewed-ok	 | reflection cache
+org.kylebeep.legacyconnector.v1_12_2.client.LegacyEntityRenderer1122	DRAWING	ThreadLocal<Entity>	entity	cleared	LegacyEntityRenderer1122:201;LegacyEntityRenderer1122:207
+org.kylebeep.legacyconnector.v1_12_2.client.LegacyItemStackRenderer1122	TILES	java.util.Map<Class<?>, TileEntity>	blockentity	reviewed-ok	 | one render tile per class, render thread; legacy tile views without a world
+org.kylebeep.legacyconnector.v1_12_2.client.OrphanVariants1122	CACHE	Map<String, java.util.Optional<IBakedModel>>	cache?	cleared	OrphanVariants1122:29
+org.kylebeep.legacyconnector.v1_12_2.client.PostShaders1122	CACHE	Map<String, Boolean>	cache?	reviewed-ok	 | resource existence by name
+org.kylebeep.legacyconnector.v1_12_2.dimension.DimensionTime1122	LEGACY	Map<ResourceKey<Level>, Boolean>	level	reviewed-ok	 | dimension key to a flag
+org.kylebeep.legacyconnector.v1_12_2.entity.Effects1122	EFFECTS	Map<Potion, Holder<MobEffect>>	registry	reviewed-ok	 | built-in mob effect registry
+org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122	LOGGED_TICK_FAILURES	Set<String>	scheduler?	reviewed-ok	 | log throttle
+org.kylebeep.legacyconnector.v1_12_2.entity.LiveStacks1122	SERVER	Map<Object, Map<Object, Entry>>	server?	reviewed-keyed	 | entries flushed and forgotten after every legacy call and tick (flushAll)
+org.kylebeep.legacyconnector.v1_12_2.entity.MixedViews1122	VIEWS	Map<net.minecraft.world.entity.Entity, Entity>	entity	weak	 | hooks:ServerStoppingEvent
+org.kylebeep.legacyconnector.v1_20_1.ObjectHolders1201	byType	Map<Class<?>, Registry<?>>	registry	reviewed-ok	 | built-in registries (items, blocks): identical in every world
+org.kylebeep.legacyconnector.v1_20_1.ObjectHolders1201	pending	List<Holder>	registry	cleared	ObjectHolders1201:48
+org.kylebeep.legacyconnector.v1_20_1.migrate.ArmorCompat	CACHE	Map<LegacyArmorMaterial, Holder<ArmorMaterial>>	registry	reviewed-ok	 | ArmorMaterial is a built-in registry
+org.kylebeep.legacyconnector.v1_20_1.migrate.HolderCompat	lazyView	net.minecraft.core.Registry<Enchantment>	registry	reviewed-ok	 | a proxy that asks the current registry on every call
+org.kylebeep.legacyconnector.v1_20_1.migrate.ItemStackNbt	LIVE	java.util.Map<CustomData, java.lang.ref.WeakReference<ItemStack>>	itemstack	weak	
+org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext	last	HolderLookup.Provider	registry	reviewed-fixed	MigrateContext:50 | remembered registry access (datapack-registry holders) survived into the next world as a fallback and as the render thread's ThreadLocal; generation counter plus reset on stop and logout
+org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext	lastAccess	RegistryAccess	registry	reviewed-fixed	MigrateContext:51 | remembered registry access (datapack-registry holders) survived into the next world as a fallback and as the render thread's ThreadLocal; generation counter plus reset on stop and logout
+org.kylebeep.legacyconnector.v1_20_1.migrate.Round11Compat	UNLOADED	Either<net.minecraft.world.level.chunk.ChunkAccess, Object>	level	reviewed-ok	 | constant Either of a marker
+org.kylebeep.legacyconnector.v1_20_1.migrate.SuperCalls	PENDING	ThreadLocal<Pending>	scheduler?	cleared	SuperCalls:28;SuperCalls:33;SuperCalls:40
+org.kylebeep.legacyconnector.v1_6_4.bridge.Liquids164	PENDING	List<LiquidContainerData>	scheduler?	cleared	Liquids164:117
+org.kylebeep.legacyconnector.v1_6_4.bridge.Mc125Host	SINGLE_WORLD	java.util.Set<ClassLoader>	level?	reviewed-ok	 | class loaders
+org.kylebeep.legacyconnector.v1_7_10.adapter.GenerationTiles	KEPT	Map<ServerLevel, Map<Long, TileEntity>>	level+blockentity	reviewed-ok	 | 2026-12-12 thread check: synchronized methods
+org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockCore	LIQUID_TICK	java.util.Map<Entity, Long>	entity	weak	
+org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockCore	NEXT_STEP	java.util.Map<Entity, float[]>	entity	weak	
+org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockCore	PENDING	ThreadLocal<MemberSpec>	scheduler?	cleared	LegacyBlockCore:506;LegacyBlockCore:511
+org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockEntity	LIVE	java.util.Set<LegacyBlockEntity>	blockentity	cleared	LegacyBlockEntity:364;LegacyBlockEntity:371
+org.kylebeep.legacyconnector.v1_7_10.bridge.BlockAccessView	WORLD_LIGHTS	ThreadLocal<int[]>	level?	reviewed-ok	 | ThreadLocal int scratch
+org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge	PENDING_ORES	List<Supplier<Block>[]>	scheduler?	cleared	BlockBridge:718
+org.kylebeep.legacyconnector.v1_7_10.bridge.BreakingTool	USES	Map<Player, Use>	player	weak	BreakingTool:26
+org.kylebeep.legacyconnector.v1_7_10.bridge.Brewing1710	VALUE	Map<Holder<Potion>, Integer>	registry	reviewed-ok	 | built-in potion registry
+org.kylebeep.legacyconnector.v1_7_10.bridge.Brewing1710	VANILLA	Map<Integer, Holder<Potion>>	registry	reviewed-ok	 | built-in potion registry
+org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodFields	PLACEHOLDERS	Map<Field, Spec>	cache?	weak	
+org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodFields	PLACEHOLDER_OF	Map<String, Field>	cache?	reviewed-ok	 | reflection table
+org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites	HANDLERS	Map<net.minecraft.world.entity.player.Player, legacyconnector.v1_7_10.net.minecraft.network.NetHandlerPlayServer>	player	weak	 | hooks:ServerStartingEvent
+org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender	PENDING	ConcurrentHashMap<Long, Boolean>	scheduler?	cleared	CoremodSitesBlockRender:197;CoremodSitesBlockRender:215;CoremodSitesBlockRender:229
+org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender	QUEUE	ConcurrentLinkedQueue<Long>	scheduler?	cleared	CoremodSitesBlockRender:198;CoremodSitesBlockRender:214
+org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesClient	provider	legacyconnector.v1_7_10.net.minecraft.client.multiplayer.ChunkProviderClient	level	cleared	CoremodSitesClient:407
+org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesClient	providerLevel	net.minecraft.client.multiplayer.ClientLevel	level	reviewed-left	 | identity compare with the current client level, reset on change (memory only)
+org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesRender	TILE_VIEWS	Map<BlockEntity, Object>	blockentity	reviewed-ok	 | 2026-12-12 thread check: block entity renderer hooks, render thread only
+org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesWorld	LAST_VIEW	ThreadLocal<java.lang.ref.WeakReference<legacyconnector.v1_7_10.net.minecraft.world.chunk.Chunk>>	level	weak	CoremodSitesWorld:1111
+org.kylebeep.legacyconnector.v1_7_10.bridge.CraftingStations	LOOKUPS	Map<String, Set<String>>	cache?	reviewed-ok	 | class scan answers and station stacks of registered blocks
+org.kylebeep.legacyconnector.v1_7_10.bridge.CraftingStations	stations	List<net.minecraft.world.item.ItemStack>	itemstack	reviewed-ok	 | class scan answers and station stacks of registered blocks
+org.kylebeep.legacyconnector.v1_7_10.bridge.CreativeTabBridge	ICONS	java.util.Map<CreativeTabs, net.minecraft.world.item.ItemStack>	itemstack	reviewed-ok	 | tab icons of the mods, rebuilt per lookup from registered items
+org.kylebeep.legacyconnector.v1_7_10.bridge.DeferredGenWrites	PENDING	Map<ServerLevel, Map<Long, Queue<Write>>>	level	reviewed-keyed	DeferredGenWrites:384 | hooks:LevelEvent.Unload | per ServerLevel, cleared on LevelEvent.Unload
+org.kylebeep.legacyconnector.v1_7_10.bridge.DeferredGenWrites	STATES	Map<ServerLevel, Map<BlockPos, BlockState>>	level	reviewed-keyed	DeferredGenWrites:382 | hooks:LevelEvent.Unload | per ServerLevel, cleared on LevelEvent.Unload
+org.kylebeep.legacyconnector.v1_7_10.bridge.DeferredGenWrites	TILES	Map<ServerLevel, Map<BlockPos, Object>>	level	reviewed-keyed	DeferredGenWrites:383 | hooks:LevelEvent.Unload | per ServerLevel, cleared on LevelEvent.Unload
+org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge	VIEWS	Map<net.minecraft.world.entity.Entity, Entity>	entity	weak	 | hooks:ServerStoppingEvent
+org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge	VIEW_BINDING	ThreadLocal<net.minecraft.world.entity.Entity>	entity	cleared	EntityBridge:91;EntityBridge:99;EntityBridge:100;EntityBridge:107 | hooks:ServerStoppingEvent
+org.kylebeep.legacyconnector.v1_7_10.bridge.EventBridge1710	HURT_ACTIVE	ThreadLocal<java.util.IdentityHashMap<net.minecraft.world.entity.LivingEntity, Float>>	entity	reviewed-ok	 | hooks:ServerStoppedEvent,ServerStoppingEvent,ServerAboutToStartEvent,ServerStartingEvent,LevelEvent.Unload,ClientPlayerNetworkEvent,FMLServerStoppedEvent,FMLServerStoppingEvent,LevelEvent.Load,LoggingOut | scratch of one hurt call on the calling thread
+org.kylebeep.legacyconnector.v1_7_10.bridge.GenerationFarReads	TABLES	Map<ServerLevel, AtomicReferenceArray<Column>>	level	reviewed-ok	 | 2026-12-12 thread check: created under the map's lock, AtomicReferenceArray slots
+org.kylebeep.legacyconnector.v1_7_10.bridge.GeneratorProviders1710	flat	IChunkProvider hell, end, overworld,	level	reviewed-ok	 | chunk provider singletons of the shim
+org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge	CUSTOM_STACKS	Map<String, ItemStack>	itemstack	reviewed-ok	 | stacks mods registered at load (legacy shim stacks, no components)
+org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyBiomeLayers	KEEP	Set<ResourceKey<Biome>>	registry	reviewed-ok	 | hooks:ServerStoppedEvent,ServerAboutToStartEvent | resource keys only (also cleared on start and stop)
+org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyBiomes	TAG_KEYS	List<net.minecraft.tags.TagKey<net.minecraft.world.level.biome.Biome>>	registry	reviewed-ok	 | tag keys only
+org.kylebeep.legacyconnector.v1_7_10.bridge.PlainBaubles	BY_PLAYER	Map<EntityPlayer, PlainBaubles>	entity	weak	
+org.kylebeep.legacyconnector.v1_7_10.bridge.PotionBridge	BY_ID	java.util.List<Holder<MobEffect>>	registry	reviewed-ok	 | built-in mob effect registry
+org.kylebeep.legacyconnector.v1_7_10.bridge.PotionBridge	CUSTOM	Map<Integer, Holder<MobEffect>>	registry	reviewed-ok	 | built-in mob effect registry
+org.kylebeep.legacyconnector.v1_7_10.bridge.PotionBridge	PENDING	Map<Integer, Pending>	scheduler?	reviewed-ok	PotionBridge:71 | built-in mob effect registry
+org.kylebeep.legacyconnector.v1_7_10.bridge.PotionBridge	REMOVED	java.util.Map<LivingEntity, Long>	entity	reviewed-ok	 | built-in mob effect registry
+org.kylebeep.legacyconnector.v1_7_10.bridge.RawStorageWrites	CHANGES	java.util.Map<LevelChunk, int[]>	level	reviewed-ok	RawStorageWrites:48 | 2026-12-12 thread check: writes are refused off the server thread; the maps are the server thread's
+org.kylebeep.legacyconnector.v1_7_10.bridge.RawStorageWrites	LIGHT	java.util.Map<ServerLevel, it.unimi.dsi.fastutil.longs.LongOpenHashSet>	level	reviewed-ok	RawStorageWrites:79 | 2026-12-12 thread check: writes are refused off the server thread; the maps are the server thread's
+org.kylebeep.legacyconnector.v1_7_10.bridge.RawStorageWrites	SKY	java.util.Set<LevelChunk>	level	reviewed-ok	RawStorageWrites:75 | 2026-12-12 thread check: writes are refused off the server thread; the maps are the server thread's
+org.kylebeep.legacyconnector.v1_7_10.bridge.RecipeBridge	CUSTOM	List<IRecipe>	recipe	reviewed-ok	 | recipes mods registered; regenerated into the data pack per world
+org.kylebeep.legacyconnector.v1_7_10.bridge.TileEntityBridge	BY_ID	Map<String, Class<? extends TileEntity>>	blockentity	reviewed-ok	 | tile classes and the block entity type mods registered
+org.kylebeep.legacyconnector.v1_7_10.bridge.TileEntityBridge	VIEWS	Map<net.minecraft.world.level.block.entity.BlockEntity, TileEntity>	blockentity	reviewed-ok	 | tile classes and the block entity type mods registered
+org.kylebeep.legacyconnector.v1_7_10.bridge.TileEntityBridge	type	BlockEntityType<LegacyBlockEntity>	blockentity	reviewed-ok	 | tile classes and the block entity type mods registered
+org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaOreGate	TYPES	Map<PlacedFeature, Optional<OreGenEvent.GenerateMinable.EventType>>	registry	reviewed-fixed	 | PlacedFeature keys and registry-key answers of one world's data packs; cleared on stop
+org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaRecipes1710	cached	List<IRecipe>	recipe	reviewed-ok	 | vanilla recipe table of the shim
+org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaVillageBuildings	CACHE	Map<String, Optional<Building>>	cache?	reviewed-fixed	 | templates of the first server's resources, and an empty answer from before any server, cached for the session; cleared on stop
+org.kylebeep.legacyconnector.v1_7_10.bridge.WorldGenBridge	DUMMY	IChunkProvider	level	reviewed-ok	 | a provider with no world
+org.kylebeep.legacyconnector.v1_7_10.client.AtlasUV	CACHE	Map<String, float[]>	cache?	cleared	AtlasUV:23;AtlasUV:48
+org.kylebeep.legacyconnector.v1_7_10.client.ClasspathTextures	QUEUED	Set<ResourceLocation>	scheduler?	cleared	ClasspathTextures:75
+org.kylebeep.legacyconnector.v1_7_10.client.ClientGui	PENDING_BARS	java.util.ArrayDeque<int[]>	scheduler?	cleared	ClientGui:270
+org.kylebeep.legacyconnector.v1_7_10.client.HeldItemHolder	current	LivingEntity	entity	reviewed-ok	 | set and restored around one draw
+org.kylebeep.legacyconnector.v1_7_10.client.ItemDrawHooks	HOOKS	List<Consumer<ItemStack>>	itemstack	reviewed-ok	 | hooks registered at load
+org.kylebeep.legacyconnector.v1_7_10.client.LegacyAttenuation	THIS_TICK	java.util.Map<String, SoundInstance>	scheduler?	cleared	LegacyAttenuation:102
+org.kylebeep.legacyconnector.v1_7_10.client.LegacyBlockEntityRenderer	RETRY_AT	java.util.Map<LegacyBlockEntity, Long>	blockentity	weak	LegacyBlockEntityRenderer:42
+org.kylebeep.legacyconnector.v1_7_10.client.LegacySprites	PENDING	Set<legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManagerReloadListener>	scheduler?	cleared	LegacySprites:86;LegacySprites:107
+org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures	PENDING	Map<Integer, Pending>	scheduler?	cleared	PendingTextures:123
+org.kylebeep.legacyconnector.v1_7_10.client.VanillaModelIcons	CACHE	ConcurrentHashMap<Long, String>	cache?	reviewed-ok	 | texture names by id
+org.kylebeep.legacyconnector.v1_7_10.client.VanillaModelIcons	ITEM_CACHE	ConcurrentHashMap<Long, String>	cache?	reviewed-ok	 | texture names by id
+org.kylebeep.legacyconnector.v1_7_10.client.WorldScreenshotTest	QUEUE	Deque<Action>	scheduler?	reviewed-ok	 | test tool only
+org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionIds	DIMENSIONS	Table	dimension-map?	cleared	DimensionManager:236
+org.kylebeep.legacyconnector.v1_7_10.dimension.DimensionTime1710	LEGACY	Map<ResourceKey<Level>, Boolean>	level	reviewed-ok	 | dimension key to a flag
+org.kylebeep.legacyconnector.v1_7_10.entity.ArrowAmmo1710	USED	Map<Player, Used>	player	weak	ArrowAmmo1710:79
+org.kylebeep.legacyconnector.v1_7_10.entity.EntitySelfTest	DEATH	Map<Entity, String>	entity	reviewed-ok	 | hooks:ServerStoppingEvent | self test only, cleared on ServerStoppingEvent
+org.kylebeep.legacyconnector.v1_7_10.entity.EntitySelfTest	SPAWNED	List<Entity>	entity	reviewed-ok	 | hooks:ServerStoppingEvent | self test only, cleared on ServerStoppingEvent
+org.kylebeep.legacyconnector.v1_7_10.entity.EntitySelfTest	START	Map<Entity, net.minecraft.world.phys.Vec3>	entity	reviewed-ok	 | hooks:ServerStoppingEvent | self test only, cleared on ServerStoppingEvent
+org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHosts	LOGGED_TICK_FAILURES	Set<String>	scheduler?	reviewed-ok	 | log throttle
+org.kylebeep.legacyconnector.v1_7_10.entity.LegacySpawnExtras	PROVIDERS	List<Function<Entity, IEntityAdditionalSpawnData>>	entity	reviewed-ok	 | providers registered at load
+org.kylebeep.legacyconnector.v1_7_10.entity.PehkuiEntitySizes1710	EXPLICIT_EYE	Set<Entity>	entity	weak	PehkuiEntitySizes1710:37
+org.kylebeep.legacyconnector.v1_7_10.entity.SelfTestClock	ON_FREEZE	List<Consumer<MinecraftServer>>	server	reviewed-ok	 | self test only
+org.kylebeep.legacyconnector.v1_7_10.entity.SelfTestClock	ON_RELEASE	List<Consumer<MinecraftServer>>	server	reviewed-ok	 | self test only
+org.kylebeep.legacyconnector.vb1_7_3.AnimalRenderStateB173	PENDING	java.util.Map<Object,java.util.Map<Slot,EntityReference>>	scheduler?	weak	AnimalRenderStateB173:113;AnimalRenderStateB173:134
+org.kylebeep.legacyconnector.vb1_7_3.AssetsB173	WORLD_TEXTURES	Map<Block,Map<Integer,String>>	level?	reviewed-ok	 | asset names
+org.kylebeep.legacyconnector.vb1_7_3.BetaDeferredGenData	LIVE	Map<ServerLevel,BetaDeferredGenData>	level	reviewed-keyed	BetaDeferredGenData:91 | hooks:LevelEvent.Unload,LevelEvent.Load | per ServerLevel, Load/Unload hooks
+org.kylebeep.legacyconnector.vb1_7_3.BetaDeferredGenEntities	CURSORS	Map<ServerLevel,Long>	level	reviewed-keyed	BetaDeferredGenEntities:23 | hooks:LevelEvent.Unload | per ServerLevel, Unload hook
+org.kylebeep.legacyconnector.vb1_7_3.BetaDeferredGenEntities	FAILURES	Map<ServerLevel,Long>	level	reviewed-keyed	BetaDeferredGenEntities:23 | hooks:LevelEvent.Unload | per ServerLevel, Unload hook
+org.kylebeep.legacyconnector.vb1_7_3.BetaDeferredGenEntities	STAGED	ThreadLocal<Map<ServerLevel,List<Entity>>>	level+entity	reviewed-keyed	BetaDeferredGenEntities:31;BetaDeferredGenEntities:36 | hooks:LevelEvent.Unload | per ServerLevel, Unload hook
+org.kylebeep.legacyconnector.vb1_7_3.BlockEntityViewsB173	CHEST_BASELINES	Map<BlockEntity,StackState[]>	blockentity	weak	BlockEntityViewsB173:38;BlockEntityViewsB173:70
+org.kylebeep.legacyconnector.vb1_7_3.BlockEntityViewsB173	TOUCHED	ThreadLocal<Map<net.minecraft.world.level.block.entity.BlockEntity,BlockEntity>>	blockentity	weak	BlockEntityViewsB173:39;BlockEntityViewsB173:72
+org.kylebeep.legacyconnector.vb1_7_3.CombatTargetsB173	ACTOR	ThreadLocal<Entity>	entity	weak	CombatTargetsB173:82;CombatTargetsB173:86;CombatTargetsB173:87 | hooks:ServerStoppedEvent
+org.kylebeep.legacyconnector.vb1_7_3.CombatTargetsB173	CAPTURES	Map<Player,Capture>	player	weak	CombatTargetsB173:82;CombatTargetsB173:188;CombatTargetsB173:195;CombatTargetsB173:200 | hooks:ServerStoppedEvent
+org.kylebeep.legacyconnector.vb1_7_3.CombatTargetsB173	NAVIGATION	Map<Entity,Navigation>	entity	weak	CombatTargetsB173:82;CombatTargetsB173:153;CombatTargetsB173:168;CombatTargetsB173:171 | hooks:ServerStoppedEvent
+org.kylebeep.legacyconnector.vb1_7_3.CombatTargetsB173	RETALIATION	Map<Entity,WeakReference<Entity>>	entity	weak	CombatTargetsB173:82;CombatTargetsB173:135;CombatTargetsB173:163 | hooks:ServerStoppedEvent
+org.kylebeep.legacyconnector.vb1_7_3.ContentB173	TICK_HOOKS	Map<BaseMod, boolean[]>	scheduler?	reviewed-ok	 | per mod bookkeeping
+org.kylebeep.legacyconnector.vb1_7_3.ContentB173	TICK_REVISIONS	Map<BaseMod,long[]>	scheduler?	reviewed-ok	 | per mod bookkeeping
+org.kylebeep.legacyconnector.vb1_7_3.DimensionWeatherB173	RAINLESS	Map<ServerLevel, Boolean>	level	weak	
+org.kylebeep.legacyconnector.vb1_7_3.EntityViewsB173	TOUCHED	ThreadLocal<java.util.Map<net.minecraft.world.entity.Entity,Touched>>	entity	cleared	EntityViewsB173:145;EntityViewsB173:147;EntityViewsB173:360
+org.kylebeep.legacyconnector.vb1_7_3.EntityViewsB173	VIEWS	java.util.Map<net.minecraft.world.entity.Entity,Entity>	entity	weak	
+org.kylebeep.legacyconnector.vb1_7_3.GuiSessionsB173	SENDER	ThreadLocal<java.util.function.BiConsumer<ServerPlayer,LegacyPayload>>	player	cleared	GuiSessionsB173:22
+org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Animal	TICK_FAILURES	java.util.Set<Class<?>>	scheduler?	reviewed-ok	 | log throttle by class
+org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Block	SHAPE_LEVEL	ThreadLocal<BlockGetter>	level?	cleared	LegacyB173Block:190;LegacyB173Block:192
+org.kylebeep.legacyconnector.vb1_7_3.LegacyB173BlockEntity	LOADED	Map<Level, java.util.Set<LegacyB173BlockEntity>>	level	weak	
+org.kylebeep.legacyconnector.vb1_7_3.LegacyB173BlockEntity	TICKS	Map<Class<?>, Boolean>	scheduler?	weak	
+org.kylebeep.legacyconnector.vb1_7_3.LegacyB173BlockEntity	WORLD_TEXTURED	Map<Class<?>, Boolean>	level?	reviewed-ok	 | per class flag
+org.kylebeep.legacyconnector.vb1_7_3.PaintingsB173	GENERATED	Map<net.minecraft.world.level.Level,List<Placed>>	level	weak	
+org.kylebeep.legacyconnector.vb1_7_3.PlayerApiLifecycleB173	presentationSink	java.util.function.BiConsumer<ServerPlayer,PlayerViewB173>	player	reviewed-keyed	 | hooks:ServerStoppedEvent | sinks set per server and cleared on ServerStoppedEvent
+org.kylebeep.legacyconnector.vb1_7_3.PlayerApiLifecycleB173	snapshotSink	Consumer<ServerPlayer>	player	reviewed-keyed	 | hooks:ServerStoppedEvent | sinks set per server and cleared on ServerStoppedEvent
+org.kylebeep.legacyconnector.vb1_7_3.PlayerViewB173	VIEWS	Map<Player, PlayerViewB173>	player	weak	PlayerViewB173:71;PlayerViewB173:82
+org.kylebeep.legacyconnector.vb1_7_3.ProjectileTexturesB173	SPRITES	Map<String,net.minecraft.world.item.ItemStack>	itemstack	reviewed-ok	 | sprites by name
+org.kylebeep.legacyconnector.vb1_7_3.RecipesB173	RECIPES	List<Recipe>	recipe	reviewed-ok	 | same
+org.kylebeep.legacyconnector.vb1_7_3.ServerGameHooksB173	frameSink	BiConsumer<ServerPlayer,CompoundTag>	player	reviewed-keyed	 | hooks:ServerStoppedEvent,LevelEvent.Unload | sink cleared on ServerStoppedEvent
+org.kylebeep.legacyconnector.vb1_7_3.WorldStorageB173	client	Function<Level,Path>	level	reviewed-ok	 | client-installed function, evaluated per call
+org.kylebeep.legacyconnector.vb1_7_3.client.DimensionClientB173	presentationLevel	net.minecraft.client.multiplayer.ClientLevel	level	reviewed-left	 | compared by identity with the current level and reset on a change; keeps the old ClientLevel until the next client tick (memory only)
+org.kylebeep.legacyconnector.vb1_7_3.client.DimensionClientB173	presentationPlayer	net.minecraft.client.player.LocalPlayer	player	reviewed-left	 | compared by identity with the current level and reset on a change; keeps the old ClientLevel until the next client tick (memory only)
+org.kylebeep.legacyconnector.vb1_7_3.client.ModTicksClientB173	previous	net.minecraft.world.level.Level	level	reviewed-left	 | identity compare with the current level; memory only
+org.kylebeep.legacyconnector.vb1_7_3.client.ModTicksClientB173	remoteLevel	net.minecraft.world.level.Level	level	reviewed-left	ModTicksClientB173:40 | identity compare with the current level; memory only
+org.kylebeep.legacyconnector.vb1_7_3.client.NativeIconsClientB173	CACHE	Map<Integer, ResourceLocation>	cache?	reviewed-ok	 | resource locations by id
+org.kylebeep.legacyconnector.vb1_7_3.client.PlayerInventoryClientB173	previousPlayer	net.minecraft.world.entity.player.Player	player	reviewed-left	 | identity compare, released with the old player's view on change; keeps the old player until the next tick (memory only)
+org.kylebeep.legacyconnector.vb1_7_3.client.PlayerPresentationClientB173	PENDING	Map<UUID,Pending>	scheduler?	reviewed-left	PlayerPresentationClientB173:40;PlayerPresentationClientB173:64 | identity compare with the current connection and level; memory only
+org.kylebeep.legacyconnector.vb1_7_3.client.PlayerPresentationClientB173	ownerPlayer	Player	player	reviewed-left	 | identity compare with the current connection and level; memory only
+org.kylebeep.legacyconnector.vb1_7_3.client.PlayerRendererClientB173	PENDING	Map<net.minecraft.world.entity.player.Player,Pending>	player	cleared	PlayerRendererClientB173:34;PlayerRendererClientB173:70;PlayerRendererClientB173:80

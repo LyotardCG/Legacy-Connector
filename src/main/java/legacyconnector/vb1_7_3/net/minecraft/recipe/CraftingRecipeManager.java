@@ -5,7 +5,7 @@ import java.util.List;
 
 import legacyconnector.vb1_7_3.net.minecraft.inventory.CraftingInventory;
 import legacyconnector.vb1_7_3.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.vb1_7_3.RecipesB173;
+import org.kylebeep.legacyconnector.vb1_7_3.RecipesB173;
 
 /**
  * Beta 1.7.3 {@code CraftingManager}. Recipes added here become data pack recipes like {@code ModLoader.AddRecipe}'s, and {@link #craft}

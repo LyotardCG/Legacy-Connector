@@ -5,7 +5,7 @@ import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
 import legacyconnector.v1_12_2.net.minecraft.inventory.IInventory;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent;
-import org.kylepitcock.legacyconnector.compat.curios.CuriosBaubles1122;
+import org.kylebeep.legacyconnector.compat.curios.CuriosBaubles1122;
 
 /** Baubles 1.12's IInventory view of a player's Baubles slots (what the deprecated {@code BaublesApi.getBaubles} returns): the Curios-backed inventory. */
 public class BaublesInventoryWrapper implements IInventory {

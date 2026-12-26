@@ -52,7 +52,7 @@ public final class GameRegistry {
         String n = block.getUnlocalizedName();
         if (n != null && n.startsWith("tile.")) n = n.substring(5);
         if (n == null || n.isEmpty() || n.equals("null")) n = "block" + legacyconnector.v1_6_4.net.minecraft.util.Ids.blockId(block);
-        registerBlock(block, itemClass, org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.uniqueDerivedName(block, n));
+        registerBlock(block, itemClass, org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.uniqueDerivedName(block, n));
     }
 
     /** {@code registerBlock(block)}: the name is the unlocalized name without the {@code tile.} prefix. */
@@ -60,7 +60,7 @@ public final class GameRegistry {
         String n = block.getUnlocalizedName();
         if (n == null) n = "block" + legacyconnector.v1_6_4.net.minecraft.util.Ids.blockId(block);
         if (n.startsWith("tile.")) n = n.substring(5);
-        registerBlock(block, org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.uniqueDerivedName(block, n));
+        registerBlock(block, org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.uniqueDerivedName(block, n));
     }
 
     /** {@code addSmelting(itemId, output, xp)}: any damage of the item smelts. */
@@ -77,11 +77,11 @@ public final class GameRegistry {
     }
 
     public static void registerCraftingHandler(legacyconnector.v1_6_4.cpw.mods.fml.common.ICraftingHandler handler) {
-        org.kylepitcock.legacyconnector.v1_6_4.bridge.Crafting164.registerCraftingHandler(handler);
+        org.kylebeep.legacyconnector.v1_6_4.bridge.Crafting164.registerCraftingHandler(handler);
     }
 
     public static void registerPickupHandler(legacyconnector.v1_6_4.cpw.mods.fml.common.IPickupNotifier handler) {
-        org.kylepitcock.legacyconnector.v1_6_4.bridge.Crafting164.registerPickupHandler(handler);
+        org.kylebeep.legacyconnector.v1_6_4.bridge.Crafting164.registerPickupHandler(handler);
     }
 
     /** Mods call these when they craft, smelt or pick up outside the vanilla paths: the crafting handlers hear it through the event. */
@@ -96,7 +96,7 @@ public final class GameRegistry {
 
     /** 1.4.7 and 1.5.2 {@code onPlayerChangedDimension(player)}: a mod that moved a player itself lets the registered player trackers know. */
     public static void onPlayerChangedDimension(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player) {
-        org.kylepitcock.legacyconnector.v1_6_4.bridge.Players164.firePlayerChangedDimension(player);
+        org.kylebeep.legacyconnector.v1_6_4.bridge.Players164.firePlayerChangedDimension(player);
     }
 
     public static void onPickupNotification(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player, legacyconnector.v1_7_10.net.minecraft.entity.item.EntityItem item) {

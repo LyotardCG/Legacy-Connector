@@ -7,7 +7,7 @@ package legacyconnector.v1_7_10.net.minecraft.block;
 public class BlockLeavesBase extends legacyconnector.v1_7_10.net.minecraft.block.Block {
     protected boolean field_150121_P = true;
 
-    public BlockLeavesBase(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockLeavesBase(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

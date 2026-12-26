@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraftforge.fml.common.discovery;
 
-import org.kylepitcock.legacyconnector.core.flags.Flags;
+import org.kylebeep.legacyconnector.core.flags.Flags;
 import java.io.File;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -194,7 +194,7 @@ public class ASMDataTable {
         File source = container == null ? null : container.getSource();
         if (source == null) return out;
         // the candidates are the translated jars (cache), the container's source is the jar the user installed
-        File translated = container instanceof org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122 c ? c.record().sourceFile().toFile() : null;
+        File translated = container instanceof org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122 c ? c.record().sourceFile().toFile() : null;
         var index = byFile();
         var own = index.get(source);
         if (own != null) out.putAll(own);
@@ -206,7 +206,7 @@ public class ASMDataTable {
     }
 
     /** Opt-in diagnosis of indexed annotations and public static field values after a mod's preInit. */
-    public void mcc$debugFields(org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122 container) {
+    public void mcc$debugFields(org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122 container) {
         String filter = Flags.DEBUG_ASM.get();
         Class<?> owner = container.record().mainClass;
         if (filter == null || owner == null || !owner.getName().contains(filter)) return;

@@ -66,7 +66,7 @@ public class SPacketUpdateTileEntity implements Packet<INetHandlerPlayClient> {
     public net.minecraft.network.protocol.Packet<?> mcc$modern(net.minecraft.world.level.Level level) {
         if (level == null || blockPos == null) return null;
         var be = level.getBlockEntity(new net.minecraft.core.BlockPos(blockPos.getX(), blockPos.getY(), blockPos.getZ()));
-        if (!(be instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity)) return null;
+        if (!(be instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity)) return null;
         net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
         tag.putInt("mcc$type", tileEntityType);
         if (nbt != null) tag.put("mcc$packet", nbt.mcc$modern().copy());

@@ -2,7 +2,7 @@ package legacyconnector.vb1_7_3.net.minecraft.client.gui.screen.ingame;
 
 import legacyconnector.vb1_7_3.net.minecraft.inventory.Inventory;
 import legacyconnector.vb1_7_3.net.minecraft.screen.GenericContainerScreenHandler;
-import org.kylepitcock.legacyconnector.vb1_7_3.GuiDrawB173;
+import org.kylebeep.legacyconnector.vb1_7_3.GuiDrawB173;
 
 /** Beta 1.7.3 {@code GuiChest}: a chest's rows over the player's inventory, drawn from {@code /gui/container.png}. */
 public class DoubleChestScreen extends HandledScreen {

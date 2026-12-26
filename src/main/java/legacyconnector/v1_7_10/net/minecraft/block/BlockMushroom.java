@@ -2,14 +2,14 @@ package legacyconnector.v1_7_10.net.minecraft.block;
 
 import java.util.Random;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaOps;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaOps;
 
 /**
  * A small mushroom: stays on mycelium, podzol, or in the dark on blocks that sustain it. Bone meal grows the vanilla mushrooms into
  * huge ones (through the modern mushroom); 1.7.10 had no huge form for mods' mushrooms.
  */
 public class BlockMushroom extends legacyconnector.v1_7_10.net.minecraft.block.BlockFlower implements legacyconnector.v1_7_10.net.minecraft.block.IGrowable {
-    public BlockMushroom(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockMushroom(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

@@ -19,7 +19,7 @@ public class SPacketBlockChange implements Packet<INetHandlerPlayClient> {
     }
 
     public static void mcc$set$blockState(SPacketBlockChange p, legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
-        p.state = state == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
+        p.state = state == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
     }
 
     public SPacketBlockChange() {
@@ -35,7 +35,7 @@ public class SPacketBlockChange implements Packet<INetHandlerPlayClient> {
     }
 
     public legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState getBlockState() {
-        return state == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(state);
+        return state == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(state);
     }
 
     @Override

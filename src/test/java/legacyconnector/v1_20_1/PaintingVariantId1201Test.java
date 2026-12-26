@@ -12,7 +12,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.RoundCompat;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.RoundCompat;
 
 /**
  * {@code new PaintingVariant(16, 16)} made in a deferred register's supplier gets the entry's id as its asset id (1.20.1 drew

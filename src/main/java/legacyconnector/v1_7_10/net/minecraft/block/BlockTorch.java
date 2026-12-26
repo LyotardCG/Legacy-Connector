@@ -15,7 +15,7 @@ import legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection;
  * 5 the floor; it needs a solid face to stand on and drops when that goes. The thin box depends on the metadata.
  */
 public class BlockTorch extends Block {
-    public BlockTorch(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockTorch(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

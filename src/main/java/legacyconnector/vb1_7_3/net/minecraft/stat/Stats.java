@@ -29,7 +29,7 @@ public class Stats {
         initializeItemStats();initializeExtendedItemStats();
         link(MINE_BLOCK);link(USED);link(BROKEN);
     }
-    private static String owner(Object owner){return owner instanceof org.kylepitcock.legacyconnector.core.LegacyModRecord mod?mod.modernId:"minecraft";}
+    private static String owner(Object owner){return owner instanceof org.kylebeep.legacyconnector.core.LegacyModRecord mod?mod.modernId:"minecraft";}
     private static Stat entry(int base,int id,String name,String owner){var stat=new ItemOrBlockStat(base+id,name+"."+id,id,owner);mcc$register(stat);return stat;}
     public static synchronized void initializeItemStats(){items(0,Math.min(256,Item.ITEMS.length));initializeCraftedItemStats();}
     public static synchronized void initializeExtendedItemStats(){items(256,Math.min(32000,Item.ITEMS.length));initializeCraftedItemStats();}
@@ -41,7 +41,7 @@ public class Stats {
         }
     }
     public static synchronized void initializeCraftedItemStats(){
-        for(int id:org.kylepitcock.legacyconnector.vb1_7_3.RecipesB173.craftedItemIds())mcc$crafted(id);
+        for(int id:org.kylebeep.legacyconnector.vb1_7_3.RecipesB173.craftedItemIds())mcc$crafted(id);
     }
     public static synchronized void mcc$crafted(int id){if(id>=0&&id<CRAFTED.length&&Item.ITEMS[id]!=null&&CRAFTED[id]==null)CRAFTED[id]=entry(0x1010000,id,"stat.craftItem",owner(Item.ITEMS[id].mcc$owner));}
     private static void link(Stat[] stats){

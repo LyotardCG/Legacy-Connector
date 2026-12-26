@@ -7,8 +7,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import legacyconnector.v1_7_10.cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import legacyconnector.v1_7_10.cpw.mods.fml.relauncher.Side;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.FmlChannelBridge;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.GuiBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.FmlChannelBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.GuiBridge;
 
 public enum NetworkRegistry {
     INSTANCE;

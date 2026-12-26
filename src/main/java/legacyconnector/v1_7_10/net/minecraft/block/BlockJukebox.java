@@ -2,11 +2,11 @@ package legacyconnector.v1_7_10.net.minecraft.block;
 
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaOps;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaOps;
 
 /** The jukebox (metadata 1 while it holds a disc). The vanilla jukebox keeps its disc in the modern jukebox block entity. */
 public class BlockJukebox extends BlockContainer {
-    public BlockJukebox(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockJukebox(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

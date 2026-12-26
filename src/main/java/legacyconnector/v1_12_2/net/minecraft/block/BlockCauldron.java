@@ -119,7 +119,7 @@ public class BlockCauldron extends Block {
     public void setWaterLevel(World worldIn, BlockPos pos, IBlockState state, int level) {
         level = Math.max(0, Math.min(3, level));
         if (isVanilla() && worldIn.mcc$access() != null) {
-            var mp = org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
+            var mp = org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
             var modern = level == 0 ? net.minecraft.world.level.block.Blocks.CAULDRON.defaultBlockState()
                     : net.minecraft.world.level.block.Blocks.WATER_CAULDRON.defaultBlockState().setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, level);
             worldIn.mcc$access().setBlock(mp, modern, 2);
@@ -140,13 +140,13 @@ public class BlockCauldron extends Block {
     }
 
     private boolean isVanilla() {
-        return mcc$modern instanceof net.minecraft.world.level.block.Block b && !(b instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block);
+        return mcc$modern instanceof net.minecraft.world.level.block.Block b && !(b instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Block);
     }
 
     /** The water level there: the modern water cauldron's for a vanilla cauldron. */
     private int mcc$level(World worldIn, BlockPos pos, IBlockState state) {
         if (isVanilla() && worldIn.mcc$access() != null) {
-            var modern = worldIn.mcc$access().getBlockState(org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos));
+            var modern = worldIn.mcc$access().getBlockState(org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos));
             return modern.hasProperty(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL) && modern.is(net.minecraft.world.level.block.Blocks.WATER_CAULDRON)
                     ? modern.getValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL) : 0;
         }

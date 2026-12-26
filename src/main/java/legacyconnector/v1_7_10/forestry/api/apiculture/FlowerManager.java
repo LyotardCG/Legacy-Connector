@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.forestry.api.apiculture;
 
 import java.util.ArrayList;
 import legacyconnector.v1_7_10.forestry.api.genetics.IFlowerRegistry;
-import org.kylepitcock.legacyconnector.compat.forestry.ForestryBridge;
+import org.kylebeep.legacyconnector.compat.forestry.ForestryBridge;
 
 public class FlowerManager {
     public static IFlowerRegistry flowerRegistry;

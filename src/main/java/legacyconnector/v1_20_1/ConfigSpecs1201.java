@@ -122,12 +122,12 @@ public final class ConfigSpecs1201 {
         try {
             Class<?> type = Class.forName("net.neoforged.fml.config.LoadedConfig", true, net.neoforged.fml.config.IConfigSpec.class.getClassLoader());
             java.lang.reflect.Constructor<?> ctor = type.getDeclaredConstructors()[0];
-            org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat.setAccessible(ctor, true);
+            org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat.setAccessible(ctor, true);
             // the spec locks through the config's ModConfig: a detached one (the active mod's container, no file) serves. A mixin config plugin runs before
             // FML lists the mods (no ModList yet, Supplementaries' registry config): the ModConfig has no container then, which it only needs to post a
             // reload event on save, and nothing is saved here (the config is corrected below)
             java.lang.reflect.Constructor<?> modConfigCtor = net.neoforged.fml.config.ModConfig.class.getDeclaredConstructors()[0];
-            org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat.setAccessible(modConfigCtor, true);
+            org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat.setAccessible(modConfigCtor, true);
             net.neoforged.fml.ModContainer container = net.neoforged.fml.ModList.get() == null ? null
                     : legacyconnector.v1_20_1.net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.activeContainer(net.neoforged.fml.ModLoadingContext.get());
             Object modConfig = modConfigCtor.newInstance(net.neoforged.fml.config.ModConfig.Type.COMMON, spec, container,

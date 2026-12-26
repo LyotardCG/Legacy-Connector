@@ -61,7 +61,7 @@ public class EntityAIAvoidEntity extends GoalTask1122 {
         if (selector == null) return e -> true;
         return e -> {
             try {
-                return selector.apply(org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e));
+                return selector.apply(org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e));
             } catch (RuntimeException | LinkageError ex) {
                 return false;
             }
@@ -88,7 +88,7 @@ public class EntityAIAvoidEntity extends GoalTask1122 {
         try {
             Object m = TO_AVOID.get(g);
             closestLivingEntity = m instanceof net.minecraft.world.entity.Entity e
-                    ? org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e) : null;
+                    ? org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e) : null;
         } catch (ReflectiveOperationException | RuntimeException e) {
             // leave the previous value
         }

@@ -7,7 +7,7 @@ import legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityVillager;
 import legacyconnector.v1_12_2.net.minecraft.init.Blocks;
 import legacyconnector.v1_12_2.net.minecraft.init.Items;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122;
 
 /**
  * Forge's villager registry. Professions are registry entries (the {@code VillagerProfession} registry event), each with careers whose
@@ -86,7 +86,7 @@ public class VillagerRegistry {
     public synchronized void registerVillageCreationHandler(IVillageCreationHandler handler) {
         if (handler == null || villageCreationHandlers.contains(handler)) return;
         villageCreationHandlers.add(handler);
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.LegacyVillages1122.register();
+        org.kylebeep.legacyconnector.v1_12_2.bridge.LegacyVillages1122.register();
     }
 
     public synchronized List<IVillageCreationHandler> mcc$villageCreationHandlers() {

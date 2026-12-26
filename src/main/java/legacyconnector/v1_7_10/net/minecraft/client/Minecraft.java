@@ -6,8 +6,8 @@ import legacyconnector.v1_7_10.net.minecraft.client.gui.GuiScreen;
 import legacyconnector.v1_7_10.net.minecraft.client.multiplayer.WorldClient;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureManager;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge;
-import org.kylepitcock.legacyconnector.v1_7_10.client.ClientGui;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge;
+import org.kylebeep.legacyconnector.v1_7_10.client.ClientGui;
 
 /** {@code Minecraft.getMinecraft()} as a view over the modern client. Changing fields are phantoms with accessors. */
 public class Minecraft {
@@ -64,7 +64,7 @@ public class Minecraft {
     }
 
     /** Read reflectively by mods that add a resource pack; what they add is served to the game (see LegacyResourcePacks). */
-    private java.util.List defaultResourcePacks = org.kylepitcock.legacyconnector.v1_7_10.client.LegacyResourcePacks.DEFAULT_PACKS;
+    private java.util.List defaultResourcePacks = org.kylebeep.legacyconnector.v1_7_10.client.LegacyResourcePacks.DEFAULT_PACKS;
     /** The achievement popup (mods announce achievements they award themselves). */
     public final legacyconnector.v1_7_10.net.minecraft.client.gui.achievement.GuiAchievement guiAchievement =
             new legacyconnector.v1_7_10.net.minecraft.client.gui.achievement.GuiAchievement();
@@ -82,7 +82,7 @@ public class Minecraft {
 
     /** The mods' resources (legacy mods read their own lang files, structures and models through this). */
     public legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManager getResourceManager() {
-        if (resources == null) resources = new org.kylepitcock.legacyconnector.v1_7_10.client.LegacySprites.ModResources();
+        if (resources == null) resources = new org.kylebeep.legacyconnector.v1_7_10.client.LegacySprites.ModResources();
         return resources;
     }
 
@@ -110,7 +110,7 @@ public class Minecraft {
     }
 
     public legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMap getTextureMapBlocks() {
-        return org.kylepitcock.legacyconnector.v1_7_10.Assets1710.blockAtlas();
+        return org.kylebeep.legacyconnector.v1_7_10.Assets1710.blockAtlas();
     }
 
     public legacyconnector.v1_7_10.net.minecraft.client.shader.Framebuffer getFramebuffer() {
@@ -192,7 +192,7 @@ public class Minecraft {
      * 1.7.10 ran it on the Minecraft thread, and mods check that (Xaero's World Map's settings refuse "Wrong thread!" in postInit): true then too.
      */
     public boolean isCallingFromMinecraftThread() {
-        return mc().isSameThread() || org.kylepitcock.legacyconnector.core.LegacyLifecycle.isRegistrationOpen();
+        return mc().isSameThread() || org.kylebeep.legacyconnector.core.LegacyLifecycle.isRegistrationOpen();
     }
 
     /** Whether the unicode font is forced on. */
@@ -264,8 +264,8 @@ public class Minecraft {
     }
 
     public static EntityClientPlayerMP mcc$get$thePlayer(Minecraft m) {
-        if (org.kylepitcock.legacyconnector.v1_7_10.client.CoremodClientSites.hideLocalPlayer) return null;
-        var p = org.kylepitcock.legacyconnector.v1_7_10.client.ClientPlayers.local();
+        if (org.kylebeep.legacyconnector.v1_7_10.client.CoremodClientSites.hideLocalPlayer) return null;
+        var p = org.kylebeep.legacyconnector.v1_7_10.client.ClientPlayers.local();
         return p == null ? null : (EntityClientPlayerMP) EntityBridge.wrap(p);
     }
 
@@ -285,8 +285,8 @@ public class Minecraft {
      */
     public static void mcc$set$renderViewEntity(Minecraft m, legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase entity) {
         net.minecraft.world.entity.Entity modern = entity == null ? null : entity.mcc$entity;
-        if (modern == null && entity != null) modern = org.kylepitcock.legacyconnector.v1_7_10.client.LegacyViewEntities.view(entity);
-        mc().setCameraEntity(modern != null ? modern : org.kylepitcock.legacyconnector.v1_7_10.client.ClientPlayers.local());
+        if (modern == null && entity != null) modern = org.kylebeep.legacyconnector.v1_7_10.client.LegacyViewEntities.view(entity);
+        mc().setCameraEntity(modern != null ? modern : org.kylebeep.legacyconnector.v1_7_10.client.ClientPlayers.local());
     }
 
     private static final legacyconnector.v1_7_10.net.minecraft.client.settings.GameSettings SETTINGS =
@@ -322,7 +322,7 @@ public class Minecraft {
 
     public static boolean mcc$get$inGameHasFocus(Minecraft m) {
         // a hidden test client never grabs the mouse (TestWindow): with no screen open it stands for the focused game a player has
-        return mc().screen == null && (mc().mouseHandler.isMouseGrabbed() || org.kylepitcock.legacyconnector.v1_7_10.client.TestWindow.hidden());
+        return mc().screen == null && (mc().mouseHandler.isMouseGrabbed() || org.kylebeep.legacyconnector.v1_7_10.client.TestWindow.hidden());
     }
 
     public static void mcc$set$inGameHasFocus(Minecraft m, boolean focus) {
@@ -388,12 +388,12 @@ public class Minecraft {
     }
 
     public void refreshResources() {
-        org.kylepitcock.legacyconnector.core.client.LegacyResourceRefresh.request();
+        org.kylebeep.legacyconnector.core.client.LegacyResourceRefresh.request();
     }
 
     /** Reloads the resource packs at the end of the tick (mods ask for it from anywhere; the reload itself runs on the render thread). */
     public void scheduleResourcesRefresh() {
-        org.kylepitcock.legacyconnector.core.client.LegacyResourceRefresh.request();
+        org.kylebeep.legacyconnector.core.client.LegacyResourceRefresh.request();
     }
 
     /** Whether the game runs on a 64-bit Java. */

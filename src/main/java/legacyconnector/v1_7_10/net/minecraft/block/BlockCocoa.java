@@ -6,7 +6,7 @@ public class BlockCocoa extends BlockDirectional implements IGrowable {
         super(legacyconnector.v1_7_10.net.minecraft.block.material.Material.plants);
     }
 
-    public BlockCocoa(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockCocoa(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

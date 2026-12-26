@@ -9,17 +9,17 @@ public class GL14 extends org.lwjgl.opengl.GL14 {
     }
 
     public static void glBlendColor(float p0, float p1, float p2, float p3) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GL14.glBlendColor", p0, p1, p2, p3);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("GL14.glBlendColor", p0, p1, p2, p3);
         if (RenderSystem.isOnRenderThread()) {
-            org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeGlChange(0x8009);
+            org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeGlChange(0x8009);
             org.lwjgl.opengl.GL14.glBlendColor(p0, p1, p2, p3);
         }
     }
 
     public static void glBlendEquation(int p0) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GL14.glBlendEquation", p0);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("GL14.glBlendEquation", p0);
         if (RenderSystem.isOnRenderThread()) {
-            org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeGlChange(0x8009);
+            org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeGlChange(0x8009);
             org.lwjgl.opengl.GL14.glBlendEquation(p0);
         }
     }
@@ -166,10 +166,10 @@ public class GL14 extends org.lwjgl.opengl.GL14 {
 
     /** Through the emulated blend function (GL11.glBlendFunc with packed factors), so the legacy draws that follow use both functions. */
     public static void glBlendFuncSeparate(int p0, int p1, int p2, int p3) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("GL14.glBlendFuncSeparate", p0, p1, p2, p3);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("GL14.glBlendFuncSeparate", p0, p1, p2, p3);
         if (!RenderSystem.isOnRenderThread()) return;
-        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.setBlendFunc(p0, p1, p2, p3);
-        org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeGlChange(0x0BE1); // GL_BLEND_SRC
+        org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.setBlendFunc(p0, p1, p2, p3);
+        org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.mcc$beforeGlChange(0x0BE1); // GL_BLEND_SRC
         org.lwjgl.opengl.GL14.glBlendFuncSeparate(p0, p1, p2, p3);
     }
 

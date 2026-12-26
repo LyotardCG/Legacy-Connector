@@ -4,7 +4,7 @@ import com.google.gson.JsonObject;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.item.crafting.Ingredient;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext;
 
 /**
  * Forge 1.20.1's serializer of plain (vanilla) ingredients, kept as a singleton ({@code INSTANCE}); NeoForge 1.21.1 dropped the class. Reads and writes go

@@ -15,7 +15,7 @@ public class BrewingRecipeRegistry {
 
     static {
         addRecipe(new VanillaBrewingRecipe());
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.Brewing1122.ensureListener();
+        org.kylebeep.legacyconnector.v1_12_2.bridge.Brewing1122.ensureListener();
     }
 
     public static boolean addRecipe(ItemStack input, ItemStack ingredient, ItemStack output) {

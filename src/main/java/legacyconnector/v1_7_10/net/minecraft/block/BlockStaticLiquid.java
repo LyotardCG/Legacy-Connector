@@ -10,7 +10,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
  * id, as in 1.7.10); still lava sets fire to flammable blocks around it on random ticks.
  */
 public class BlockStaticLiquid extends BlockLiquid {
-    public BlockStaticLiquid(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockStaticLiquid(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

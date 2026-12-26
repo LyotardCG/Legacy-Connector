@@ -157,8 +157,8 @@ public class EntityRegistry {
         java.util.Objects.requireNonNull(object);
         if (!(object instanceof Entity entity)) return null;
         var modern = entity.mcc$entity;
-        if (modern != null && !(modern instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.Host1122)) {
-            var name = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.legacyEntityKey(modern.getType());
+        if (modern != null && !(modern instanceof org.kylebeep.legacyconnector.v1_12_2.entity.Host1122)) {
+            var name = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.legacyEntityKey(modern.getType());
             if (name != null) {
                 EntityEntry entry = ForgeRegistries.ENTITIES.getValue(name);
                 if (entry != null) return entry;
@@ -194,7 +194,7 @@ public class EntityRegistry {
 
     // Live views over the entity registry: a put registers the entry, a remove takes the entity's entry out of the registry
     public static com.google.common.collect.BiMap<Class<? extends Entity>, EntityRegistration> mcc$get$entityClassRegistrations(EntityRegistry r) {
-        return org.kylepitcock.legacyconnector.core.LiveMaps.biMap(() -> {
+        return org.kylebeep.legacyconnector.core.LiveMaps.biMap(() -> {
             com.google.common.collect.BiMap<Class<? extends Entity>, EntityRegistration> out = com.google.common.collect.HashBiMap.create();
             for (EntityEntry e : ForgeRegistries.ENTITIES.getValues()) if (e.getEntityClass() != null && !out.containsKey(e.getEntityClass())) out.put(e.getEntityClass(), new EntityRegistration(e));
             return out;
@@ -231,7 +231,7 @@ public class EntityRegistry {
     }
 
     public static java.util.Map<Class<? extends Entity>, EntityEntry> mcc$get$entityClassEntries(EntityRegistry r) {
-        return org.kylepitcock.legacyconnector.core.LiveMaps.map(() -> {
+        return org.kylebeep.legacyconnector.core.LiveMaps.map(() -> {
             java.util.Map<Class<? extends Entity>, EntityEntry> out = new java.util.HashMap<>();
             for (EntityEntry e : ForgeRegistries.ENTITIES.getValues()) if (e.getEntityClass() != null) out.putIfAbsent(e.getEntityClass(), e);
             return out;

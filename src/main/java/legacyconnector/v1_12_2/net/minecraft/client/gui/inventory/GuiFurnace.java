@@ -4,8 +4,8 @@ import legacyconnector.v1_12_2.net.minecraft.client.resources.I18n;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.InventoryPlayer;
 import legacyconnector.v1_12_2.net.minecraft.inventory.IInventory;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_12_2.gui.ModernContainer1122;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_12_2.gui.ModernContainer1122;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.12.2's furnace screen: input, fuel and output over the player's inventory, with the flame and arrow drawn from the furnace's fields

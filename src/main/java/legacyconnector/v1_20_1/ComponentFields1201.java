@@ -11,7 +11,7 @@ import java.util.Map;
  *
  * <p>A lookup of such a name is answered with a static field of this class (a stand-in: a real {@link Field} of the right type, so the mod's own code
  * keeps working); the translated mod's {@code Field.get/set/getInt/setInt} (rows {@code Early.field*} of {@code forge-call-rewrites.tsv}) see the
- * stand-in and read or write the item's default component instead ({@code org.kylepitcock.legacyconnector.v1_20_1.migrate.ItemComponentFields1201}).
+ * stand-in and read or write the item's default component instead ({@code org.kylebeep.legacyconnector.v1_20_1.migrate.ItemComponentFields1201}).
  * Every other field behaves exactly as Java reflection does.
  *
  * <p>This class names no Minecraft class (it is reached from {@link Early1201}, which runs while Mixin prepares); owners are compared by name.

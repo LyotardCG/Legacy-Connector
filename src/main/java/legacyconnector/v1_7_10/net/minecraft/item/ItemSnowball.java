@@ -7,7 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** The snowball: thrown on right click; stacks to 16. Mods subclass it for their own throwables (and override the throw). */
 public class ItemSnowball extends Item {
-    public ItemSnowball(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemSnowball(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

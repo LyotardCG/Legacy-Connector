@@ -37,7 +37,7 @@ public final class Packets164 {
         if (length < 0) return null;
         byte[] bytes = new byte[length];
         in.readFully(bytes);
-        return new NBTTagCompound(org.kylepitcock.legacyconnector.core.network.PeerNbt.readCompressed(bytes));
+        return new NBTTagCompound(org.kylebeep.legacyconnector.core.network.PeerNbt.readCompressed(bytes));
     }
 
     /** {@code Packet.writeNBTTagCompound(tag, out)}. */
@@ -79,7 +79,7 @@ public final class Packets164 {
         SIDES.put(id, (clientPacket ? 1 : 0) | (serverPacket ? 2 : 0));
         Packet.mcc$classById.put(id, type);
         Packet.mcc$idByClass.put(type, id);
-        org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164.prepare();
+        org.kylebeep.legacyconnector.v1_6_4.bridge.Network164.prepare();
     }
 
     /** Whether a side reads packets of this id; an id no mod registered has no sides noted and is read on both. */

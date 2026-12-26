@@ -5,7 +5,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** A book and quill / written book: right-click opens it. */
 public class ItemEditableBook extends Item {
-    public ItemEditableBook(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemEditableBook(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

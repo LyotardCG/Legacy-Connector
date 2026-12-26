@@ -128,7 +128,7 @@ public class CreativeTabs {
     }
 
     public final void mcc$defaultDisplay(NonNullList<ItemStack> items) {
-        for (Item item : org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ITEMS.getValues()) {
+        for (Item item : org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.ITEMS.getValues()) {
             try {
                 item.getSubItems(this, items);
             } catch (RuntimeException | LinkageError e) {

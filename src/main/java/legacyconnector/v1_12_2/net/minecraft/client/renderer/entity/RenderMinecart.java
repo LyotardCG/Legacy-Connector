@@ -9,7 +9,7 @@ import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
 import legacyconnector.v1_12_2.net.minecraft.entity.item.EntityMinecart;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper;
-import org.kylepitcock.legacyconnector.v1_12_2.client.LegacyEntityRenderer1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.LegacyEntityRenderer1122;
 
 /**
  * 1.12.2 minecart renderer. Vanilla carts (modern entities) are drawn by the modern minecart renderer at the legacy matrix; mod carts are
@@ -27,7 +27,7 @@ public class RenderMinecart<T extends EntityMinecart> extends Render<T> {
 
     @Override
     public void doRender(T entity, double x, double y, double z, float entityYaw, float partialTicks) {
-        if (!(entity.mcc$entity instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.Host1122) && entity.mcc$entity != null) {
+        if (!(entity.mcc$entity instanceof org.kylebeep.legacyconnector.v1_12_2.entity.Host1122) && entity.mcc$entity != null) {
             LegacyEntityRenderer1122.drawModern(entity.mcc$entity, x, y, z, entityYaw, partialTicks);
             super.doRender(entity, x, y, z, entityYaw, partialTicks);
             return;
@@ -63,7 +63,7 @@ public class RenderMinecart<T extends EntityMinecart> extends Render<T> {
         try {
             Object o = cart.getClass().getMethod("getDisplayTile").invoke(cart);
             if (!(o instanceof IBlockState state)) return null;
-            var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
+            var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
             return modern == null || modern.isAir() ? null : state;
         } catch (ReflectiveOperationException | RuntimeException e) {
             return null;

@@ -122,7 +122,7 @@ public class BlockSkull extends BlockContainer {
     public void checkWitherSpawn(World worldIn, BlockPos pos, TileEntitySkull te) {
         var level = worldIn.mcc$level();
         if (level == null || worldIn.isRemote) return;
-        var mp = org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
+        var mp = org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
         var be = level.getBlockEntity(mp);
         if (be instanceof net.minecraft.world.level.block.entity.SkullBlockEntity skull) {
             net.minecraft.world.level.block.WitherSkullBlock.checkSpawn(level, mp, skull);

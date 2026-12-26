@@ -7,7 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** The milk bucket (1.7.10 {@code ItemBucketMilk}): drunk over 32 ticks, it cures every potion effect and leaves an empty bucket. */
 public class ItemBucketMilk extends Item {
-    public ItemBucketMilk(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemBucketMilk(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

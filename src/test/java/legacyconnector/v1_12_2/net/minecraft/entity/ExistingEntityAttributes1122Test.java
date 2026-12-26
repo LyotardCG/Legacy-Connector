@@ -37,7 +37,7 @@ class ExistingEntityAttributes1122Test {
         var cow=nativeCow();var max=cow.getAttribute(Attributes.MAX_HEALTH);var speed=cow.getAttribute(Attributes.MOVEMENT_SPEED);
         max.setBaseValue(100);speed.setBaseValue(.37);
         var foreign=new AttributeModifier(ResourceLocation.parse("fixture:health"),5,AttributeModifier.Operation.ADD_VALUE);max.addTransientModifier(foreign);
-        var field=org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.class.getDeclaredField("VIEW_BINDING");field.setAccessible(true);
+        var field=org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.class.getDeclaredField("VIEW_BINDING");field.setAccessible(true);
         var binding=(ThreadLocal<net.minecraft.world.entity.Entity>)field.get(null);var previous=binding.get();Defaults.initialized=0;
         try{
             binding.set(cow);var view=new Defaults();

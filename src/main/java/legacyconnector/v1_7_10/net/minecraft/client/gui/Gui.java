@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.net.minecraft.client.gui;
 
 import legacyconnector.v1_7_10.net.minecraft.util.IIcon;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /** 1.7.10 drawing helpers, drawn through the active {@code GuiGraphics}. */
 public class Gui {
@@ -120,7 +120,7 @@ public class Gui {
             RenderContext.mcc$fill(gui, x, y, x + width, y + height, RenderContext.argb());
             return;
         }
-        org.kylepitcock.legacyconnector.v1_7_10.client.SidePanels.drawn(gui.pose(), x, y, width, height);
+        org.kylebeep.legacyconnector.v1_7_10.client.SidePanels.drawn(gui.pose(), x, y, width, height);
         if (mcc$blitVanillaSheet(gui, x, y, u, v, width, height)) return;
         gui.blit(RenderContext.texture(), x, y, u, v, width, height);
     }
@@ -134,9 +134,9 @@ public class Gui {
     private static boolean mcc$blitVanillaSheet(net.minecraft.client.gui.GuiGraphics gui, int x, int y, int u, int v, int width, int height) {
         String sheet = RenderContext.sheet();
         if (sheet == null) return false;
-        String norm = org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(sheet);
-        boolean terrain = norm.equals(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.TERRAIN);
-        if (!terrain && !norm.equals(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.ITEMS)) return false;
+        String norm = org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(sheet);
+        boolean terrain = norm.equals(org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.TERRAIN);
+        if (!terrain && !norm.equals(org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.ITEMS)) return false;
         if (u < 0 || v < 0 || width <= 0 || height <= 0) return true;
         var atlas = net.minecraft.client.Minecraft.getInstance().getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS);
         for (int py = v; py < v + height; ) {
@@ -145,7 +145,7 @@ public class Gui {
                 int cellU = px >> 4, offU = px & 15, w = Math.min(16 - offU, u + width - px);
                 int index = cellV * 16 + cellU;
                 if (index < 256) {
-                    IIcon icon = org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.icon(sheet, index, terrain);
+                    IIcon icon = org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.icon(sheet, index, terrain);
                     if (icon != null) {
                         var sprite = atlas.apply(new net.minecraft.resources.ResourceLocation(icon.mcc$modernName()));
                         int sw = sprite.contents().width(), sh = sprite.contents().height();
@@ -166,7 +166,7 @@ public class Gui {
     }
 
     public void drawTexturedModelRectFromIcon(int x, int y, IIcon icon, int width, int height) {
-        org.kylepitcock.legacyconnector.v1_7_10.client.IconDrawLog.record(x, y, icon, width, height);
+        org.kylebeep.legacyconnector.v1_7_10.client.IconDrawLog.record(x, y, icon, width, height);
         var gui = RenderContext.gui();
         if (icon == null || (gui == null && RenderContext.pose() == null)) return;
         if (gui == null || !(icon instanceof legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureAtlasSprite)

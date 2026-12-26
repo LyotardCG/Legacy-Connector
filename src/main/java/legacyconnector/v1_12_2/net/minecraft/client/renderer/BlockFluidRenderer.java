@@ -6,7 +6,7 @@ import legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.VertexFormat
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.VertexFormatElement;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122;
 
 /**
  * 1.12.2 fluid mesher: writes a liquid block's surface and sides into a legacy buffer (mods mesh fluids of multiblock previews and
@@ -28,9 +28,9 @@ public class BlockFluidRenderer {
         var pos = new net.minecraft.core.BlockPos(blockPosIn.getX(), blockPosIn.getY(), blockPosIn.getZ());
         Consumer consumer = new Consumer(bufferBuilderIn, pos.getX() & ~15, pos.getY() & ~15, pos.getZ() & ~15);
         try {
-            net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderLiquid(pos, new org.kylepitcock.legacyconnector.v1_12_2.client.LegacyBlockGetter1122(blockAccess), consumer, modern, modern.getFluidState());
+            net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderLiquid(pos, new org.kylebeep.legacyconnector.v1_12_2.client.LegacyBlockGetter1122(blockAccess), consumer, modern, modern.getFluidState());
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("meshing a fluid", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("meshing a fluid", e);
         } finally {
             consumer.flush();
         }

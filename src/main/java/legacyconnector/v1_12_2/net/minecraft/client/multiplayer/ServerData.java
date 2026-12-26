@@ -105,8 +105,8 @@ public class ServerData {
     public void mcc$update(net.minecraft.client.multiplayer.ServerData modern) {
         serverName = modern.name;
         serverIP = modern.ip;
-        serverMOTD = modern.motd == null ? null : org.kylepitcock.legacyconnector.v1_12_2.client.ClientGui1122.legacyText(modern.motd);
-        populationInfo = modern.status == null ? null : org.kylepitcock.legacyconnector.v1_12_2.client.ClientGui1122.legacyText(modern.status);
+        serverMOTD = modern.motd == null ? null : org.kylebeep.legacyconnector.v1_12_2.client.ClientGui1122.legacyText(modern.motd);
+        populationInfo = modern.status == null ? null : org.kylebeep.legacyconnector.v1_12_2.client.ClientGui1122.legacyText(modern.status);
         pingToServer = modern.ping;
         version = modern.protocol;
         gameVersion = modern.version == null ? gameVersion : modern.version.getString();

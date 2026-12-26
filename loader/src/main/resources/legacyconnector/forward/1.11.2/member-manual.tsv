@@ -7,4 +7,4 @@ G	net/minecraft/item/crafting/ShapedRecipes	recipeItems	[Lnet/minecraft/item/Ite
 G	net/minecraft/item/crafting/ShapelessRecipes	recipeItems	Ljava/util/List;	=	mcc$recipeItems1112	()Ljava/util/List;
 #
 # Items.ENCHANTED_BOOK was typed ItemEnchantedBook in 1.11 (1.12: Item); the 1.12.2 shim's constant is an ItemEnchantedBook, served typed
-G	net/minecraft/init/Items	ENCHANTED_BOOK	Lnet/minecraft/item/ItemEnchantedBook;	sfield	org/kylepitcock/legacyconnector/v1_11_2/bridge/Items1112	ENCHANTED_BOOK
+G	net/minecraft/init/Items	ENCHANTED_BOOK	Lnet/minecraft/item/ItemEnchantedBook;	sfield	org/kylebeep/legacyconnector/v1_11_2/bridge/Items1112	ENCHANTED_BOOK

@@ -208,8 +208,8 @@ public class ExtendedBlockStorage {
             // runs of the same state (air, stone) are most of a section: translate each distinct state once in a row
             if (state != last) {
                 last = state;
-                lastId = Block.getIdFromBlock(org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.legacyBlock(state));
-                lastMeta = (byte) (org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.legacyMeta(state) & 15);
+                lastId = Block.getIdFromBlock(org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.legacyBlock(state));
+                lastMeta = (byte) (org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.legacyMeta(state) & 15);
             }
             ids[i] = lastId;
             metas[i] = lastMeta;

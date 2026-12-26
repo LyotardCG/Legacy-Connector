@@ -6,7 +6,7 @@ package legacyconnector.v1_7_10.net.minecraft.block;
  * Regenerate with tools/gen_vanilla_shims.py; replace with a hand-written class to add behaviour.
  */
 public class BlockLiquid extends legacyconnector.v1_7_10.net.minecraft.block.Block {
-    public BlockLiquid(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockLiquid(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 
@@ -23,7 +23,7 @@ public class BlockLiquid extends legacyconnector.v1_7_10.net.minecraft.block.Blo
     @Override
     public legacyconnector.v1_7_10.net.minecraft.util.IIcon getIcon(int side, int meta) {
         if (blockIndexInTexture >= 0 && mcc$vanilla == null) {
-            return org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.mcc$icon(this, blockIndexInTexture + (side > 1 ? 1 : 0));
+            return org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.mcc$icon(this, blockIndexInTexture + (side > 1 ? 1 : 0));
         }
         return super.getIcon(side, meta);
     }
@@ -148,8 +148,8 @@ public class BlockLiquid extends legacyconnector.v1_7_10.net.minecraft.block.Blo
         Block neighbour = world.getBlock(x, y, z);
         if (neighbour != null && neighbour.getMaterial() == this.blockMaterial) return false;
         if (side == 1) return true;
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.LIQUID_SIDE.listed()) {
-            Boolean shown = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.liquidSide(this, world, x, y, z, side);
+        if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.LIQUID_SIDE.listed()) {
+            Boolean shown = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.liquidSide(this, world, x, y, z, side);
             if (shown != null) return shown;
         }
         return super.shouldSideBeRendered(world, x, y, z, side);
@@ -159,8 +159,8 @@ public class BlockLiquid extends legacyconnector.v1_7_10.net.minecraft.block.Blo
     @Override
     public int colorMultiplier(legacyconnector.v1_7_10.net.minecraft.world.IBlockAccess world, int x, int y, int z) {
         int color = super.colorMultiplier(world, x, y, z);
-        if (this.blockMaterial != legacyconnector.v1_7_10.net.minecraft.block.material.Material.water || !org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.WATER_COLOR.listed()) return color;
-        return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.waterMultiplier(world, x, y, z, color);
+        if (this.blockMaterial != legacyconnector.v1_7_10.net.minecraft.block.material.Material.water || !org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.WATER_COLOR.listed()) return color;
+        return org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.waterMultiplier(world, x, y, z, color);
     }
 
     @Override

@@ -16,7 +16,7 @@ public class BiomeDesert extends Biome {
         super(properties);
         spawnableCreatureList.clear();
         try {
-            var sand = org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.blockByName("sand");
+            var sand = org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.blockByName("sand");
             if (sand != null) {
                 topBlock = sand.getDefaultState();
                 fillerBlock = sand.getDefaultState();

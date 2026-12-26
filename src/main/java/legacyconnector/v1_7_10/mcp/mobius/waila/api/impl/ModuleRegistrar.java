@@ -6,7 +6,7 @@ import legacyconnector.v1_7_10.mcp.mobius.waila.api.IWailaConfigHandler;
 import legacyconnector.v1_7_10.mcp.mobius.waila.api.IWailaDataProvider;
 import legacyconnector.v1_7_10.mcp.mobius.waila.api.IWailaEntityProvider;
 import legacyconnector.v1_7_10.mcp.mobius.waila.api.IWailaRegistrar;
-import org.kylepitcock.legacyconnector.compat.waila.WailaBridge;
+import org.kylebeep.legacyconnector.compat.waila.WailaBridge;
 
 /**
  * Waila's own registrar ({@code ModuleRegistrar.instance()}), which some mods call directly instead of waiting for the registrar Waila hands

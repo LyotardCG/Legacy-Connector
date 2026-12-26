@@ -156,13 +156,13 @@ public class GameSettings {
 
     public static legacyconnector.v1_12_2.net.minecraft.client.tutorial.TutorialSteps mcc$get$tutorialStep(GameSettings s) {
         return legacyconnector.v1_12_2.net.minecraft.client.tutorial.TutorialSteps.getTutorial(
-                org.kylepitcock.legacyconnector.v1_12_2.client.Tutorials1122.currentStep());
+                org.kylebeep.legacyconnector.v1_12_2.client.Tutorials1122.currentStep());
     }
 
     /** Sets the option (saved with the options, as 1.12.2 did when it next wrote them). */
     public static void mcc$set$tutorialStep(GameSettings s, legacyconnector.v1_12_2.net.minecraft.client.tutorial.TutorialSteps v) {
         try {
-            org.kylepitcock.legacyconnector.v1_12_2.client.Tutorials1122.setOption(v == null ? "none" : v.getName());
+            org.kylebeep.legacyconnector.v1_12_2.client.Tutorials1122.setOption(v == null ? "none" : v.getName());
         } catch (RuntimeException | LinkageError e) {
             // options not available (dedicated server)
         }
@@ -244,7 +244,7 @@ public class GameSettings {
             var o = mc().options;
             // a save and restore of the field keeps Fabulous (LegacyOptionValues)
             o.graphicsMode().set(net.minecraft.client.GraphicsStatus.byId(
-                    org.kylepitcock.legacyconnector.v1_12_2.client.LegacyOptionValues.graphicsMode(v, o.graphicsMode().get().getId())));
+                    org.kylebeep.legacyconnector.v1_12_2.client.LegacyOptionValues.graphicsMode(v, o.graphicsMode().get().getId())));
         } catch (RuntimeException | LinkageError e) {
             // options not available (dedicated server)
         }
@@ -363,7 +363,7 @@ public class GameSettings {
     public static void mcc$set$fovSetting(GameSettings s, float v) {
         try {
             var o = mc().options;
-            o.fov().set(org.kylepitcock.legacyconnector.v1_12_2.client.LegacyOptionValues.fov(v)); // out of range: the option logs and resets to 70
+            o.fov().set(org.kylebeep.legacyconnector.v1_12_2.client.LegacyOptionValues.fov(v)); // out of range: the option logs and resets to 70
         } catch (RuntimeException | LinkageError e) {
             // options not available (dedicated server)
         }
@@ -381,7 +381,7 @@ public class GameSettings {
     public static void mcc$set$gammaSetting(GameSettings s, float v) {
         try {
             var o = mc().options;
-            o.gamma().set(org.kylepitcock.legacyconnector.v1_12_2.client.LegacyOptionValues.gamma(v)); // out of range: the option logs and resets to 0.5
+            o.gamma().set(org.kylebeep.legacyconnector.v1_12_2.client.LegacyOptionValues.gamma(v)); // out of range: the option logs and resets to 0.5
         } catch (RuntimeException | LinkageError e) {
             // options not available (dedicated server)
         }
@@ -423,7 +423,7 @@ public class GameSettings {
 
     /** The GUI scale legacy code sees: its own last write of the field until that reaches the game's option, else the option (see LegacyGuiScale). */
     public static int mcc$legacyGuiScale() {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.LegacyGuiScale.read(GameSettings::mcc$modernGuiScale);
+        return org.kylebeep.legacyconnector.v1_12_2.client.LegacyGuiScale.read(GameSettings::mcc$modernGuiScale);
     }
 
     private static int mcc$modernGuiScale() {
@@ -441,7 +441,7 @@ public class GameSettings {
      */
     public static void mcc$set$guiScale(GameSettings s, int v) {
         try {
-            org.kylepitcock.legacyconnector.v1_12_2.client.LegacyGuiScale.writeDeferred(v, GameSettings::mcc$modernGuiScale, value -> {
+            org.kylebeep.legacyconnector.v1_12_2.client.LegacyGuiScale.writeDeferred(v, GameSettings::mcc$modernGuiScale, value -> {
                 try {
                     mc().options.guiScale().set(value);
                 } catch (RuntimeException | LinkageError e) {
@@ -520,7 +520,7 @@ public class GameSettings {
     }
 
     public static int mcc$get$ambientOcclusion(GameSettings s) {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.DeferredOption.AMBIENT_OCCLUSION.read(GameSettings::mcc$modernAmbientOcclusion);
+        return org.kylebeep.legacyconnector.v1_12_2.client.DeferredOption.AMBIENT_OCCLUSION.read(GameSettings::mcc$modernAmbientOcclusion);
     }
 
     private static int mcc$modernAmbientOcclusion() {
@@ -538,7 +538,7 @@ public class GameSettings {
      */
     public static void mcc$set$ambientOcclusion(GameSettings s, int v) {
         try {
-            org.kylepitcock.legacyconnector.v1_12_2.client.DeferredOption.AMBIENT_OCCLUSION.writeDeferred(v, GameSettings::mcc$modernAmbientOcclusion, value -> {
+            org.kylebeep.legacyconnector.v1_12_2.client.DeferredOption.AMBIENT_OCCLUSION.writeDeferred(v, GameSettings::mcc$modernAmbientOcclusion, value -> {
                 try {
                     mc().options.ambientOcclusion().set(value != 0);
                 } catch (RuntimeException | LinkageError e) {
@@ -814,11 +814,11 @@ public class GameSettings {
     /** The underlying key poll, also usable when a legacy mixin's overwrite cannot handle a binding. */
     public static boolean mcc$isKeyDown(KeyBinding key) {
         int code = key.getKeyCode();
-        if (code == 0 || code < 0 && org.kylepitcock.legacyconnector.core.input.MouseButtons.fromLegacyBinding(code) < 0) return false;
+        if (code == 0 || code < 0 && org.kylebeep.legacyconnector.core.input.MouseButtons.fromLegacyBinding(code) < 0) return false;
         try {
             long window = mc().getWindow().getWindow();
-            if (code < 0) return org.kylepitcock.legacyconnector.core.input.MouseButtons.down(window, code + 100);
-            int glfw = org.kylepitcock.legacyconnector.v1_7_10.client.KeyCodes.toGlfw(code);
+            if (code < 0) return org.kylebeep.legacyconnector.core.input.MouseButtons.down(window, code + 100);
+            int glfw = org.kylebeep.legacyconnector.v1_7_10.client.KeyCodes.toGlfw(code);
             return glfw > 0 && com.mojang.blaze3d.platform.InputConstants.isKeyDown(window, glfw); // a code without a key: asking GLFW logs "Invalid key"
         } catch (RuntimeException | LinkageError e) {
             return false;
@@ -828,9 +828,9 @@ public class GameSettings {
     /** The display name of an LWJGL 2 key code (mouse buttons are negative). */
     public static String getKeyDisplayString(int key) {
         if (key < 0) {
-            return org.kylepitcock.legacyconnector.core.input.MouseButtons.displayName(key + 100);
+            return org.kylebeep.legacyconnector.core.input.MouseButtons.displayName(key + 100);
         }
-        int glfw = org.kylepitcock.legacyconnector.v1_7_10.client.KeyCodes.toGlfw(key);
+        int glfw = org.kylebeep.legacyconnector.v1_7_10.client.KeyCodes.toGlfw(key);
         if (glfw <= 0) return "Key " + key;
         return com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(glfw).getDisplayName().getString();
     }
@@ -1102,8 +1102,8 @@ public class GameSettings {
                 var o = mc().options;
                 switch (option) {
                     case SENSITIVITY -> o.sensitivity().set((double) v);
-                    case FOV -> o.fov().set(org.kylepitcock.legacyconnector.v1_12_2.client.LegacyOptionValues.fov(Math.round(v)));
-                    case GAMMA -> o.gamma().set(org.kylepitcock.legacyconnector.v1_12_2.client.LegacyOptionValues.gamma(v));
+                    case FOV -> o.fov().set(org.kylebeep.legacyconnector.v1_12_2.client.LegacyOptionValues.fov(Math.round(v)));
+                    case GAMMA -> o.gamma().set(org.kylebeep.legacyconnector.v1_12_2.client.LegacyOptionValues.gamma(v));
                     case RENDER_DISTANCE -> o.renderDistance().set(Math.round(v));
                     case FRAMERATE_LIMIT -> o.framerateLimit().set(Math.round(v));
                     case CHAT_OPACITY -> o.chatOpacity().set((double) v);

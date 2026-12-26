@@ -38,8 +38,8 @@ public class LoadController {
     public static com.google.common.collect.ImmutableMap<String, com.google.common.eventbus.EventBus> mcc$get$eventChannels(LoadController controller) {
         com.google.common.collect.ImmutableMap.Builder<String, com.google.common.eventbus.EventBus> out = com.google.common.collect.ImmutableMap.builder();
         java.util.Set<String> seen = new java.util.HashSet<>();
-        for (var mod : org.kylepitcock.legacyconnector.core.LegacyMods.ordered()) {
-            if (!org.kylepitcock.legacyconnector.core.LegacyMods.family(mod.version).equals("1.7.10") || !seen.add(mod.legacyId)) continue;
+        for (var mod : org.kylebeep.legacyconnector.core.LegacyMods.ordered()) {
+            if (!org.kylebeep.legacyconnector.core.LegacyMods.family(mod.version).equals("1.7.10") || !seen.add(mod.legacyId)) continue;
             out.put(mod.legacyId, CHANNELS.computeIfAbsent(mod.legacyId, com.google.common.eventbus.EventBus::new));
         }
         return out.build();

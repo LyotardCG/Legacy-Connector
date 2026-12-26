@@ -14,7 +14,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
  * open, bit 8 is the top half. It is 3/16 thick, opens on right-click (not iron) or when powered, and breaks when its wall goes.
  */
 public class BlockTrapDoor extends Block {
-    public BlockTrapDoor(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockTrapDoor(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 
@@ -53,7 +53,7 @@ public class BlockTrapDoor extends Block {
     @Override
     public int getRenderType() {
         // coremod place (CoremodSitesBlockRender.TRAPDOOR_RENDER_TYPE): the constant 0 a hook answers in its stead
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.TRAPDOOR_RENDER_TYPE.listed()) return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.renderType(org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.TRAPDOOR_RENDER_TYPE, this, 0);
+        if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.TRAPDOOR_RENDER_TYPE.listed()) return org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.renderType(org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.TRAPDOOR_RENDER_TYPE, this, 0);
         return 0;
     }
 

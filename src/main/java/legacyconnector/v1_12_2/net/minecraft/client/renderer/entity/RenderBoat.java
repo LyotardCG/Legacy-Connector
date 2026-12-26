@@ -8,7 +8,7 @@ import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
 import legacyconnector.v1_12_2.net.minecraft.entity.item.EntityBoat;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper;
-import org.kylepitcock.legacyconnector.v1_12_2.client.LegacyEntityRenderer1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.LegacyEntityRenderer1122;
 
 /**
  * 1.12.2 boat renderer. Vanilla boats (modern entities) are drawn by the modern renderer at the legacy matrix; a mod's own boat is
@@ -28,7 +28,7 @@ public class RenderBoat extends Render<EntityBoat> {
 
     @Override
     public void doRender(EntityBoat entity, double x, double y, double z, float entityYaw, float partialTicks) {
-        if (entity.mcc$entity != null && !(entity.mcc$entity instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.Host1122)) {
+        if (entity.mcc$entity != null && !(entity.mcc$entity instanceof org.kylebeep.legacyconnector.v1_12_2.entity.Host1122)) {
             LegacyEntityRenderer1122.drawModern(entity.mcc$entity, x, y, z, entityYaw, partialTicks);
             super.doRender(entity, x, y, z, entityYaw, partialTicks);
             return;
@@ -68,13 +68,13 @@ public class RenderBoat extends Render<EntityBoat> {
 
     @Override
     public void renderMultipass(EntityBoat entityIn, double x, double y, double z, float entityYaw, float partialTicks) {
-        if (entityIn.mcc$entity != null && !(entityIn.mcc$entity instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.Host1122)) return;
+        if (entityIn.mcc$entity != null && !(entityIn.mcc$entity instanceof org.kylebeep.legacyconnector.v1_12_2.entity.Host1122)) return;
         GlStateManager.pushMatrix();
         setupTranslation(x, y, z);
         setupRotation(entityIn, entityYaw, partialTicks);
         bindEntityTexture(entityIn);
         ((IMultipassModel) modelBoat).renderMultipass(entityIn, partialTicks, 0.0F, -0.1F, 0.0F, 0.0F, 0.0625F);
-        if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.BOAT_PASS.listed()) org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.BOAT_PASS, entityIn, partialTicks); // coremod hook site (no-op unless listed)
+        if (org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.BOAT_PASS.listed()) org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.BOAT_PASS, entityIn, partialTicks); // coremod hook site (no-op unless listed)
         GlStateManager.popMatrix();
     }
 }

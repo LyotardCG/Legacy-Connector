@@ -3,7 +3,7 @@
 # post: - | value (the new field is a Holder: unwrap it) | location (a ResourceKey: its ResourceLocation) | HelperClass.method (static, takes the new value, returns the old type)
 # Most "value" rows come from tools/dev/gen_mc_fields_1201.py (gap report against the 1.21.1 jar).
 net/minecraft/world/entity/ai/attributes/Attributes	ATTACK_DAMAGE	Lnet/minecraft/world/entity/ai/attributes/Attribute;	-	Lnet/minecraft/core/Holder;	value
-net/minecraft/client/gui/screens/inventory/BookViewScreen	EMPTY_ACCESS	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyBookAccess;	-	none	LegacyBookAccess.empty
+net/minecraft/client/gui/screens/inventory/BookViewScreen	EMPTY_ACCESS	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyBookAccess;	-	none	LegacyBookAccess.empty
 net/minecraft/world/entity/ai/attributes/Attributes	MOVEMENT_SPEED	Lnet/minecraft/world/entity/ai/attributes/Attribute;	-	Lnet/minecraft/core/Holder;	value
 net/minecraft/world/entity/ai/attributes/Attributes	MAX_HEALTH	Lnet/minecraft/world/entity/ai/attributes/Attribute;	-	Lnet/minecraft/core/Holder;	value
 net/minecraft/world/level/gameevent/GameEvent	BLOCK_CHANGE	Lnet/minecraft/world/level/gameevent/GameEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
@@ -76,7 +76,7 @@ net/minecraft/world/effect/MobEffects	SATURATION	Lnet/minecraft/world/effect/Mob
 net/minecraft/world/effect/MobEffects	UNLUCK	Lnet/minecraft/world/effect/MobEffect;	-	Lnet/minecraft/core/Holder;	value
 net/minecraft/world/entity/ai/attributes/Attributes	JUMP_STRENGTH	Lnet/minecraft/world/entity/ai/attributes/Attribute;	-	Lnet/minecraft/core/Holder;	value
 net/minecraft/world/item/alchemy/Potions	HEALING	Lnet/minecraft/world/item/alchemy/Potion;	-	Lnet/minecraft/core/Holder;	value
-net/minecraft/world/item/enchantment/EnchantmentInstance	enchantment	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	-	Lnet/minecraft/core/Holder;	HolderCompat.legacy
+net/minecraft/world/item/enchantment/EnchantmentInstance	enchantment	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	-	Lnet/minecraft/core/Holder;	HolderCompat.legacy
 net/minecraft/world/level/gameevent/GameEvent	BLOCK_CLOSE	Lnet/minecraft/world/level/gameevent/GameEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
 net/minecraft/world/level/gameevent/GameEvent	BLOCK_DEACTIVATE	Lnet/minecraft/world/level/gameevent/GameEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
 net/minecraft/world/level/gameevent/GameEvent	BLOCK_OPEN	Lnet/minecraft/world/level/gameevent/GameEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
@@ -144,53 +144,53 @@ net/minecraft/world/level/gameevent/GameEvent	RESONATE_8	Lnet/minecraft/world/le
 net/minecraft/world/level/gameevent/GameEvent	SCULK_SENSOR_TENDRILS_CLICKING	Lnet/minecraft/world/level/gameevent/GameEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
 net/minecraft/world/level/gameevent/GameEvent	STEP	Lnet/minecraft/world/level/gameevent/GameEvent;	-	Lnet/minecraft/core/Holder$Reference;	value
 net/minecraft/world/level/storage/loot/entries/LootItem	item	Lnet/minecraft/world/item/Item;	-	Lnet/minecraft/core/Holder;	value
-net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	enchantment	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	-	Lnet/minecraft/core/Holder;	HolderCompat.legacy
+net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	enchantment	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	-	Lnet/minecraft/core/Holder;	HolderCompat.legacy
 net/minecraft/world/level/storage/loot/functions/CopyBlockState	block	Lnet/minecraft/world/level/block/Block;	-	Lnet/minecraft/core/Holder;	value
 net/minecraft/world/level/storage/loot/functions/ExplorationMapFunction	mapDecoration	Lnet/minecraft/world/level/saveddata/maps/MapDecoration$Type;	-	Lnet/minecraft/core/Holder;	value
 net/minecraft/world/level/storage/loot/functions/SetAttributesFunction$Modifier	attribute	Lnet/minecraft/world/entity/ai/attributes/Attribute;	-	Lnet/minecraft/core/Holder;	value
 net/minecraft/world/level/storage/loot/functions/SetContainerLootTable	type	Lnet/minecraft/world/level/block/entity/BlockEntityType;	-	Lnet/minecraft/core/Holder;	value
 net/minecraft/world/level/storage/loot/functions/SetPotionFunction	potion	Lnet/minecraft/world/item/alchemy/Potion;	-	Lnet/minecraft/core/Holder;	value
-net/minecraft/world/level/storage/loot/predicates/BonusLevelTableCondition	enchantment	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	-	Lnet/minecraft/core/Holder;	HolderCompat.legacy
+net/minecraft/world/level/storage/loot/predicates/BonusLevelTableCondition	enchantment	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	-	Lnet/minecraft/core/Holder;	HolderCompat.legacy
 net/minecraft/world/level/storage/loot/predicates/LootItemBlockStatePropertyCondition	block	Lnet/minecraft/world/level/block/Block;	-	Lnet/minecraft/core/Holder;	value
-net/minecraft/world/item/enchantment/Enchantments	ALL_DAMAGE_PROTECTION	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	PROTECTION	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	FALL_PROTECTION	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	FEATHER_FALLING	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	MOB_LOOTING	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	LOOTING	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	BLOCK_EFFICIENCY	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	EFFICIENCY	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	BLOCK_FORTUNE	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	FORTUNE	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	POWER_ARROWS	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	POWER	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	PUNCH_ARROWS	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	PUNCH	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	FLAMING_ARROWS	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	FLAME	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	INFINITY_ARROWS	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	INFINITY	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	FISHING_LUCK	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	LUCK_OF_THE_SEA	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	FISHING_SPEED	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	LURE	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	FIRE_PROTECTION	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	FIRE_PROTECTION	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	BLAST_PROTECTION	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	BLAST_PROTECTION	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	PROJECTILE_PROTECTION	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	PROJECTILE_PROTECTION	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	RESPIRATION	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	RESPIRATION	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	AQUA_AFFINITY	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	AQUA_AFFINITY	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	THORNS	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	THORNS	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	DEPTH_STRIDER	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	DEPTH_STRIDER	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	FROST_WALKER	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	FROST_WALKER	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	BINDING_CURSE	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	BINDING_CURSE	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	SOUL_SPEED	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	SOUL_SPEED	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	SWIFT_SNEAK	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	SWIFT_SNEAK	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	SHARPNESS	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	SHARPNESS	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	SMITE	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	SMITE	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	BANE_OF_ARTHROPODS	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	BANE_OF_ARTHROPODS	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	KNOCKBACK	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	KNOCKBACK	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	FIRE_ASPECT	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	FIRE_ASPECT	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	SWEEPING_EDGE	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	SWEEPING_EDGE	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	SILK_TOUCH	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	SILK_TOUCH	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	UNBREAKING	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	UNBREAKING	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	LOYALTY	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	LOYALTY	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	IMPALING	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	IMPALING	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	RIPTIDE	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	RIPTIDE	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	CHANNELING	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	CHANNELING	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	MULTISHOT	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	MULTISHOT	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	QUICK_CHARGE	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	QUICK_CHARGE	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	PIERCING	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	PIERCING	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	MENDING	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	MENDING	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
-net/minecraft/world/item/enchantment/Enchantments	VANISHING_CURSE	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	VANISHING_CURSE	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	ALL_DAMAGE_PROTECTION	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	PROTECTION	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	FALL_PROTECTION	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	FEATHER_FALLING	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	MOB_LOOTING	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	LOOTING	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	BLOCK_EFFICIENCY	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	EFFICIENCY	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	BLOCK_FORTUNE	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	FORTUNE	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	POWER_ARROWS	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	POWER	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	PUNCH_ARROWS	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	PUNCH	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	FLAMING_ARROWS	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	FLAME	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	INFINITY_ARROWS	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	INFINITY	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	FISHING_LUCK	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	LUCK_OF_THE_SEA	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	FISHING_SPEED	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	LURE	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	FIRE_PROTECTION	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	FIRE_PROTECTION	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	BLAST_PROTECTION	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	BLAST_PROTECTION	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	PROJECTILE_PROTECTION	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	PROJECTILE_PROTECTION	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	RESPIRATION	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	RESPIRATION	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	AQUA_AFFINITY	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	AQUA_AFFINITY	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	THORNS	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	THORNS	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	DEPTH_STRIDER	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	DEPTH_STRIDER	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	FROST_WALKER	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	FROST_WALKER	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	BINDING_CURSE	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	BINDING_CURSE	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	SOUL_SPEED	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	SOUL_SPEED	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	SWIFT_SNEAK	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	SWIFT_SNEAK	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	SHARPNESS	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	SHARPNESS	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	SMITE	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	SMITE	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	BANE_OF_ARTHROPODS	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	BANE_OF_ARTHROPODS	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	KNOCKBACK	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	KNOCKBACK	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	FIRE_ASPECT	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	FIRE_ASPECT	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	SWEEPING_EDGE	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	SWEEPING_EDGE	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	SILK_TOUCH	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	SILK_TOUCH	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	UNBREAKING	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	UNBREAKING	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	LOYALTY	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	LOYALTY	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	IMPALING	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	IMPALING	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	RIPTIDE	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	RIPTIDE	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	CHANNELING	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	CHANNELING	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	MULTISHOT	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	MULTISHOT	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	QUICK_CHARGE	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	QUICK_CHARGE	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	PIERCING	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	PIERCING	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	MENDING	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	MENDING	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
+net/minecraft/world/item/enchantment/Enchantments	VANISHING_CURSE	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantment;	VANISHING_CURSE	Lnet/minecraft/resources/ResourceKey;	HolderCompat.enchantment
 net/minecraft/world/level/storage/loot/BuiltInLootTables	END_CITY_TREASURE	Lnet/minecraft/resources/ResourceLocation;	-	Lnet/minecraft/resources/ResourceKey;	location
 net/minecraft/world/level/storage/loot/BuiltInLootTables	SIMPLE_DUNGEON	Lnet/minecraft/resources/ResourceLocation;	-	Lnet/minecraft/resources/ResourceKey;	location
 net/minecraft/world/level/storage/loot/BuiltInLootTables	ABANDONED_MINESHAFT	Lnet/minecraft/resources/ResourceLocation;	-	Lnet/minecraft/resources/ResourceKey;	location
@@ -356,8 +356,8 @@ net/neoforged/neoforge/common/Tags$Blocks	GLASS_BLACK	Lnet/minecraft/tags/TagKey
 net/neoforged/neoforge/common/Tags$Blocks	STAINED_GLASS	Lnet/minecraft/tags/TagKey;	-	none	TagStandIns1201.stainedGlass
 net/neoforged/neoforge/common/Tags$Items	HEADS	Lnet/minecraft/tags/TagKey;	-	none	TagStandIns1201.heads
 net/neoforged/neoforge/common/Tags$Biomes	IS_WATER	Lnet/minecraft/tags/TagKey;	-	none	TagStandIns1201.isWater
-net/minecraft/core/particles/BlockParticleOption	DESERIALIZER	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyParticleDeserializer;	-	none	RoundCompat.noParticleDeserializer
-net/minecraft/core/particles/ItemParticleOption	DESERIALIZER	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyParticleDeserializer;	-	none	RoundCompat.noParticleDeserializer
+net/minecraft/core/particles/BlockParticleOption	DESERIALIZER	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyParticleDeserializer;	-	none	RoundCompat.noParticleDeserializer
+net/minecraft/core/particles/ItemParticleOption	DESERIALIZER	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyParticleDeserializer;	-	none	RoundCompat.noParticleDeserializer
 net/minecraft/advancements/critereon/NbtPredicate	ANY	Lnet/minecraft/advancements/critereon/NbtPredicate;	-	none	PredicateCompat.nbtAny
 net/minecraft/advancements/critereon/StatePropertiesPredicate	ANY	Lnet/minecraft/advancements/critereon/StatePropertiesPredicate;	-	none	PredicateCompat.stateAny
 net/minecraft/advancements/critereon/EnchantmentPredicate	NONE	[Lnet/minecraft/advancements/critereon/EnchantmentPredicate;	-	none	PredicateCompat.enchantmentNone
@@ -373,10 +373,10 @@ net/minecraft/world/level/block/LayeredCauldronBlock	RAIN	Ljava/util/function/Pr
 net/minecraft/world/level/block/LayeredCauldronBlock	SNOW	Ljava/util/function/Predicate;	-	none	Round6Compat.cauldronSnow
 net/minecraft/core/Direction	CODEC	Lnet/minecraft/util/StringRepresentable$EnumCodec;	-	none	Round6Compat.directionCodec
 # model locations (legacy ResourceLocation subclass in translated code, record in 1.21.1)
-net/minecraft/client/renderer/entity/ItemRenderer	TRIDENT_IN_HAND_MODEL	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyModelResourceLocation;	-	Lnet/minecraft/client/resources/model/ModelResourceLocation;	ModelLocationCompat.constant
-net/minecraft/client/renderer/entity/ItemRenderer	SPYGLASS_IN_HAND_MODEL	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyModelResourceLocation;	-	Lnet/minecraft/client/resources/model/ModelResourceLocation;	ModelLocationCompat.constant
-net/minecraft/client/resources/model/ModelBakery	MISSING_MODEL_LOCATION	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyModelResourceLocation;	MISSING_MODEL_VARIANT	Lnet/minecraft/client/resources/model/ModelResourceLocation;	ModelLocationCompat.constant
-net/minecraft/client/resources/model/ModelBakery	MISSING_MODEL_VARIANT	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyModelResourceLocation;	-	Lnet/minecraft/client/resources/model/ModelResourceLocation;	ModelLocationCompat.constant
+net/minecraft/client/renderer/entity/ItemRenderer	TRIDENT_IN_HAND_MODEL	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyModelResourceLocation;	-	Lnet/minecraft/client/resources/model/ModelResourceLocation;	ModelLocationCompat.constant
+net/minecraft/client/renderer/entity/ItemRenderer	SPYGLASS_IN_HAND_MODEL	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyModelResourceLocation;	-	Lnet/minecraft/client/resources/model/ModelResourceLocation;	ModelLocationCompat.constant
+net/minecraft/client/resources/model/ModelBakery	MISSING_MODEL_LOCATION	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyModelResourceLocation;	MISSING_MODEL_VARIANT	Lnet/minecraft/client/resources/model/ModelResourceLocation;	ModelLocationCompat.constant
+net/minecraft/client/resources/model/ModelBakery	MISSING_MODEL_VARIANT	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyModelResourceLocation;	-	Lnet/minecraft/client/resources/model/ModelResourceLocation;	ModelLocationCompat.constant
 net/minecraft/world/level/gameevent/GameEvent	ENTITY_ROAR	Lnet/minecraft/world/level/gameevent/GameEvent;	ENTITY_ACTION	Lnet/minecraft/core/Holder$Reference;	value
 # DefaultVertexFormat.POSITION_COLOR_TEX (removed in 1.20.5): the layer's format in 1.20.1's element order (position, colour, uv); a reordered stand-in fed
 # programs of another order the wrong attributes
@@ -530,7 +530,7 @@ net/neoforged/neoforge/common/Tags$Items	TOOLS_SHOVELS	Lnet/minecraft/tags/TagKe
 net/neoforged/neoforge/common/Tags$Items	TOOLS_HOES	Lnet/minecraft/tags/TagKey;	net/minecraft/tags/ItemTags.HOES	-	-
 net/neoforged/neoforge/common/Tags$Items	TOOLS_TRIDENTS	Lnet/minecraft/tags/TagKey;	net/neoforged/neoforge/common/Tags$Items.TOOLS_SPEAR	-	-
 # CriteriaTriggers.ENCHANTED_ITEM read by a jar that extends the trigger (SubclassStandIns1201: typed as the stand-in): its kept replacement
-net/minecraft/advancements/CriteriaTriggers	ENCHANTED_ITEM	Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyEnchantedItemTrigger;	-	none	MiscCompat.legacyEnchantedItemTrigger
+net/minecraft/advancements/CriteriaTriggers	ENCHANTED_ITEM	Lorg/kylebeep/legacyconnector/v1_20_1/migrate/LegacyEnchantedItemTrigger;	-	none	MiscCompat.legacyEnchantedItemTrigger
 # soft-linked 1.19.2/1.20.1 constants (ATM8 link survey): renamed tag and chunk status; game events 1.19.3 merged (dispensers and pistons emit block (de)activate)
 net/minecraft/tags/BiomeTags	ONLY_ALLOWS_SNOW_AND_GOLD_RABBITS	Lnet/minecraft/tags/TagKey;	SPAWNS_GOLD_RABBITS	-	-
 net/minecraft/world/level/chunk/status/ChunkStatus	HEIGHTMAPS	Lnet/minecraft/world/level/chunk/status/ChunkStatus;	SPAWN	-	-
@@ -549,12 +549,12 @@ net/minecraft/advancements/critereon/BlockPredicate	ANY	Lnet/minecraft/advanceme
 net/minecraft/advancements/critereon/FluidPredicate	ANY	Lnet/minecraft/advancements/critereon/FluidPredicate;	-	none	PredicateGaps1201.fluidAny
 net/minecraft/advancements/critereon/LightPredicate	ANY	Lnet/minecraft/advancements/critereon/LightPredicate;	-	none	PredicateGaps1201.lightAny
 # Forge 1.20.1 Potions.EMPTY_ID (the empty potion's key; 1.21 has no empty potion) and SharedConstants.DATA_FIX_TYPES_TO_OPTIMIZE (gone since 1.20.5)
-net/minecraft/world/item/alchemy/Potions	EMPTY_ID	Lnet/minecraft/resources/ResourceKey;	-	none	org/kylepitcock/legacyconnector/v1_20_1/migrate/RemovedCalls1201.emptyPotionId
-net/minecraft/SharedConstants	DATA_FIX_TYPES_TO_OPTIMIZE	Ljava/util/Set;	-	none	org/kylepitcock/legacyconnector/v1_20_1/migrate/RemovedCalls1201.dataFixTypesToOptimize
+net/minecraft/world/item/alchemy/Potions	EMPTY_ID	Lnet/minecraft/resources/ResourceKey;	-	none	org/kylebeep/legacyconnector/v1_20_1/migrate/RemovedCalls1201.emptyPotionId
+net/minecraft/SharedConstants	DATA_FIX_TYPES_TO_OPTIMIZE	Ljava/util/Set;	-	none	org/kylebeep/legacyconnector/v1_20_1/migrate/RemovedCalls1201.dataFixTypesToOptimize
 # 1.20.1 Sheep.COLORARRAY_BY_COLOR (wool colours as float[] fractions; 1.21.1 COLOR_BY_DYE ints): a live view, put recolours the wool (DyeColors1201)
-net/minecraft/world/entity/animal/Sheep	COLORARRAY_BY_COLOR	Ljava/util/Map;	-	none	org/kylepitcock/legacyconnector/v1_20_1/migrate/DyeColors1201.sheepColorArrays
+net/minecraft/world/entity/animal/Sheep	COLORARRAY_BY_COLOR	Ljava/util/Map;	-	none	org/kylebeep/legacyconnector/v1_20_1/migrate/DyeColors1201.sheepColorArrays
 # HttpUtil.DOWNLOAD_EXECUTOR (gone since 1.20.3): a listening view of the non-critical I/O pool
-net/minecraft/util/HttpUtil	DOWNLOAD_EXECUTOR	Lcom/google/common/util/concurrent/ListeningExecutorService;	-	none	org/kylepitcock/legacyconnector/v1_20_1/migrate/RemovedCalls1201.downloadExecutor
+net/minecraft/util/HttpUtil	DOWNLOAD_EXECUTOR	Lcom/google/common/util/concurrent/ListeningExecutorService;	-	none	org/kylebeep/legacyconnector/v1_20_1/migrate/RemovedCalls1201.downloadExecutor
 # 1.21 dropped minecraft:music_discs (jukebox songs); NeoForge's c:music_discs holds the same discs
 net/minecraft/tags/ItemTags	MUSIC_DISCS	Lnet/minecraft/tags/TagKey;	net/neoforged/neoforge/common/Tags$Items.MUSIC_DISCS	-	-
 # ChunkStatus.POST_FEATURES (the heightmaps a chunk keeps after features; 1.20.1 and older): 1.21.1 names the same set FINAL_HEIGHTMAPS

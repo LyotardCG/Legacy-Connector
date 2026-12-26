@@ -45,9 +45,9 @@ public class BlockJukebox extends BlockContainer {
     public void insertRecord(World worldIn, BlockPos pos, IBlockState state, ItemStack recordStack) {
         var level = worldIn.mcc$liveLevel();
         if (level != null) {
-            var be = level.getBlockEntity(org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos));
+            var be = level.getBlockEntity(org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos));
             if (be instanceof net.minecraft.world.level.block.entity.JukeboxBlockEntity jukebox) {
-                jukebox.setItem(0, org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(recordStack.copy()));
+                jukebox.setItem(0, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(recordStack.copy()));
                 return;
             }
         }

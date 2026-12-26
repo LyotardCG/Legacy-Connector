@@ -11,11 +11,11 @@ public class GuiCraftingRecipe {
     public static ArrayList<ICraftingHandler> serialCraftingHandlers = new ArrayList<>();
 
     public static boolean openRecipeGui(String outputId, Object... results) {
-        return org.kylepitcock.legacyconnector.compat.nei.NeiBridge.openLookup(false, results);
+        return org.kylebeep.legacyconnector.compat.nei.NeiBridge.openLookup(false, results);
     }
 
     public static void registerRecipeHandler(ICraftingHandler handler) {
         craftinghandlers.add(handler);
-        org.kylepitcock.legacyconnector.compat.nei.NeiBridge.registerCraftingHandler(handler);
+        org.kylebeep.legacyconnector.compat.nei.NeiBridge.registerCraftingHandler(handler);
     }
 }

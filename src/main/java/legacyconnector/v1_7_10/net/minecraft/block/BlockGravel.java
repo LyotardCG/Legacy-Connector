@@ -6,7 +6,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.Item;
 
 /** Gravel: a falling block that drops flint one time in ten (Fortune improves the odds up to every time) and gravel otherwise. */
 public class BlockGravel extends BlockFalling {
-    public BlockGravel(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockGravel(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

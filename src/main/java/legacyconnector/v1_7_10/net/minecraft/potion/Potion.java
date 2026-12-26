@@ -6,7 +6,7 @@ import legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.AttributeModif
 import legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.BaseAttributeMap;
 import legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.IAttribute;
 import legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.IAttributeInstance;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.PotionBridge;
 
 /**
  * Legacy potion type. Ids 1-23 are the vanilla effects (mapped onto modern {@code MobEffects}); any other potion a
@@ -133,8 +133,8 @@ public class Potion {
      * call themselves (custom splash potions, wands); the modern effect does the same work.
      */
     private net.minecraft.world.effect.MobEffect mcc$vanillaEffect() {
-        if (getClass() != Potion.class || !org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge.isVanilla(id)) return null;
-        return org.kylepitcock.legacyconnector.v1_7_10.bridge.PotionBridge.effectOrNull(id);
+        if (getClass() != Potion.class || !org.kylebeep.legacyconnector.v1_7_10.bridge.PotionBridge.isVanilla(id)) return null;
+        return org.kylebeep.legacyconnector.v1_7_10.bridge.PotionBridge.effectOrNull(id);
     }
 
     public void performEffect(EntityLivingBase entity, int amplifier) {

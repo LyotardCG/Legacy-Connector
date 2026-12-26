@@ -4,7 +4,7 @@ import legacyconnector.v1_7_10.net.minecraft.block.material.Material;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 public abstract class BlockContainer extends Block implements ITileEntityProvider {
-    public BlockContainer(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockContainer(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.isBlockContainer = true;
     }

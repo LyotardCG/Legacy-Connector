@@ -152,7 +152,7 @@ public abstract class EntityAgeable extends EntityCreature {
     /** Whether the stack is a spawn egg of exactly that entity class. */
     protected boolean holdingSpawnEggOfClass(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack, Class<? extends legacyconnector.v1_12_2.net.minecraft.entity.Entity> entityClass) {
         if (stack == null || stack.isEmpty() || entityClass == null) return false;
-        var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
+        var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
         if (!(modern.getItem() instanceof net.minecraft.world.item.SpawnEggItem egg)) return false;
         var type = egg.getType(modern.getTag());
         var level = mcc$entity == null ? null : mcc$entity.level();
@@ -160,7 +160,7 @@ public abstract class EntityAgeable extends EntityCreature {
         var probe = type.create(level);
         if (probe == null) return false;
         try {
-            var view = org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(probe);
+            var view = org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(probe);
             return view != null && view.getClass() == entityClass;
         } finally {
             probe.discard();

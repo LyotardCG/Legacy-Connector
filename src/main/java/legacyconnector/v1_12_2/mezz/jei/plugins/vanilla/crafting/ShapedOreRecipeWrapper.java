@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.mezz.jei.plugins.vanilla.crafting;
 
-/** JEI 4 (Minecraft 1.12.2) internals some plugins build on: the wrapper of a vanilla-style crafting recipe. Legacy plugins run on the modern JEI through org.kylepitcock.legacyconnector.compat.jei.Jei1122Bridge. */
+/** JEI 4 (Minecraft 1.12.2) internals some plugins build on: the wrapper of a vanilla-style crafting recipe. Legacy plugins run on the modern JEI through org.kylebeep.legacyconnector.compat.jei.Jei1122Bridge. */
 public class ShapedOreRecipeWrapper implements legacyconnector.v1_12_2.mezz.jei.api.recipe.wrapper.IShapedCraftingRecipeWrapper {
     protected final legacyconnector.v1_12_2.net.minecraftforge.oredict.ShapedOreRecipe recipe;
 

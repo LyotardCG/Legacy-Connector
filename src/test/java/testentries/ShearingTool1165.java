@@ -3,7 +3,7 @@ package testentries;
 import java.util.Set;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import org.kylepitcock.legacyconnector.v1_16_5.migrate.ToolType1165;
+import org.kylebeep.legacyconnector.v1_16_5.migrate.ToolType1165;
 
 /** A Forge 36 mod's multi-tool (outside the layer's packages) whose shearing mode is its own tool type "shears", as translated code keeps it. */
 public class ShearingTool1165 extends Item {

@@ -2,8 +2,8 @@ package legacyconnector.v1_7_10.net.minecraft.client.renderer.tileentity;
 
 import legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
-import org.kylepitcock.legacyconnector.v1_7_10.client.TextureLocations;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.TextureLocations;
 
 /**
  * 1.7.10's beacon renderer: the white beam rising 256 blocks (times the beam's fade-in strength) from the block. Mods extend

@@ -48,7 +48,7 @@ public class StructureStart {
         while (it.hasNext()) {
             StructureComponent c = it.next();
             if (!c.getBoundingBox().intersectsWith(structurebb)) continue;
-            Boolean hooked = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.componentParts(c, worldIn, rand, structurebb); // coremod hook site (no-op unless listed)
+            Boolean hooked = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.componentParts(c, worldIn, rand, structurebb); // coremod hook site (no-op unless listed)
             if (!(hooked != null ? hooked : c.addComponentParts(worldIn, rand, structurebb))) it.remove();
         }
     }

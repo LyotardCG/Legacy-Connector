@@ -36,7 +36,7 @@ public class ConsumeItemTrigger implements ICriterionTrigger<ConsumeItemTrigger.
     public void trigger(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player, legacyconnector.v1_12_2.net.minecraft.item.ItemStack item) {
         var sp = player == null ? null : player.mcc$serverPlayer();
         if (sp == null) return;
-        net.minecraft.advancements.CriteriaTriggers.CONSUME_ITEM.trigger(sp, org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item));
+        net.minecraft.advancements.CriteriaTriggers.CONSUME_ITEM.trigger(sp, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item));
     }
 
     public static class Instance extends AbstractCriterionInstance {
@@ -48,7 +48,7 @@ public class ConsumeItemTrigger implements ICriterionTrigger<ConsumeItemTrigger.
         /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
         public Instance(ItemPredicate item) {
             super(ID);
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("item", item));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("item", item));
         }
     }
 }

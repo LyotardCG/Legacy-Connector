@@ -3,7 +3,7 @@ package legacyconnector.v1_12_2.vazkii.patchouli.api;
 import java.util.function.UnaryOperator;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.HolderLookup;
-import org.kylepitcock.legacyconnector.compat.patchouli.ComponentContext1122;
+import org.kylebeep.legacyconnector.compat.patchouli.ComponentContext1122;
 import vazkii.patchouli.api.IVariable;
 
 /**

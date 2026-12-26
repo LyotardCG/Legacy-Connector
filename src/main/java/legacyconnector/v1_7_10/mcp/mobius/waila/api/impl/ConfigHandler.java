@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.mcp.mobius.waila.api.impl;
 import java.util.HashMap;
 import java.util.Set;
 import legacyconnector.v1_7_10.mcp.mobius.waila.api.IWailaConfigHandler;
-import org.kylepitcock.legacyconnector.compat.waila.WailaBridge;
+import org.kylebeep.legacyconnector.compat.waila.WailaBridge;
 
 /**
  * Waila's config handler (mods add their tooltip options to it and read them back). Backed by the Waila -> Jade bridge's

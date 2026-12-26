@@ -5,7 +5,7 @@ import legacyconnector.v1_7_10.net.minecraft.block.Block;
 /** The item of wool (a block whose metadata is the dye colour). */
 public class ItemCloth extends ItemBlock {
     /** The item of a vanilla colored block (wool, carpet, stained clay and glass), as 1.7.10 classed it. */
-    public ItemCloth(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block) {
+    public ItemCloth(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block) {
         super(info, block);
     }
 

@@ -43,6 +43,6 @@ public interface IFluidloggableFluid {
         MinecraftForge.EVENT_BUS.post(event);
         if (event.getResult() != Event.Result.DEFAULT) return event.getResult() == Event.Result.ALLOW;
         if (state.getBlock() instanceof IFluidloggable fluidloggable) return fluidloggable.isFluidloggable(state, world, pos, fluidState);
-        return org.kylepitcock.legacyconnector.v1_12_2.compat.fluidlogged.FluidloggedBridge1122.modernWaterloggable(state);
+        return org.kylebeep.legacyconnector.v1_12_2.compat.fluidlogged.FluidloggedBridge1122.modernWaterloggable(state);
     }
 }

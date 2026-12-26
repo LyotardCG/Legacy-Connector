@@ -8,11 +8,11 @@ public class GuiUsageRecipe {
     public static ArrayList<IUsageHandler> serialUsageHandlers = new ArrayList<>();
 
     public static boolean openRecipeGui(String inputId, Object... ingredients) {
-        return org.kylepitcock.legacyconnector.compat.nei.NeiBridge.openLookup(true, ingredients);
+        return org.kylebeep.legacyconnector.compat.nei.NeiBridge.openLookup(true, ingredients);
     }
 
     public static void registerUsageHandler(IUsageHandler handler) {
         usagehandlers.add(handler);
-        org.kylepitcock.legacyconnector.compat.nei.NeiBridge.registerUsageHandler(handler);
+        org.kylebeep.legacyconnector.compat.nei.NeiBridge.registerUsageHandler(handler);
     }
 }

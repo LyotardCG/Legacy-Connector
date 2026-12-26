@@ -9,7 +9,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** A fence: connects to other fences, fence gates and solid blocks. Mods subclass it for their own fences and walls. */
 public class BlockFence extends Block {
-    public BlockFence(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockFence(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

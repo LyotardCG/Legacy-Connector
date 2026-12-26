@@ -38,7 +38,7 @@ public class VillagerTradeTrigger implements ICriterionTrigger<VillagerTradeTrig
         var sp = player == null ? null : player.mcc$serverPlayer();
         if (sp == null) return;
         if (villager != null && villager.mcc$modern() instanceof net.minecraft.world.entity.npc.AbstractVillager v) {
-            net.minecraft.advancements.CriteriaTriggers.TRADE.trigger(sp, v, org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item));
+            net.minecraft.advancements.CriteriaTriggers.TRADE.trigger(sp, v, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item));
         }
     }
 
@@ -51,7 +51,7 @@ public class VillagerTradeTrigger implements ICriterionTrigger<VillagerTradeTrig
         /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
         public Instance(EntityPredicate villager, ItemPredicate item) {
             super(ID);
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("villager", villager, "item", item));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("villager", villager, "item", item));
         }
     }
 }

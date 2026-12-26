@@ -33,7 +33,7 @@ public class EntityPotion extends EntityThrowable {
 
     public legacyconnector.v1_12_2.net.minecraft.item.ItemStack getPotion() {
         if (!mcc$hosted() && mcc$entity instanceof net.minecraft.world.entity.projectile.ThrownPotion t) {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(t.getItem());
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(t.getItem());
         }
         return potion;
     }
@@ -41,7 +41,7 @@ public class EntityPotion extends EntityThrowable {
     public void setItem(legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
         potion = stack == null ? legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY : stack;
         if (!mcc$hosted() && mcc$entity instanceof net.minecraft.world.entity.projectile.ThrownPotion t) {
-            t.setItem(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(potion));
+            t.setItem(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(potion));
         }
     }
 

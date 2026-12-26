@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.common.conditions.ICondition;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyFinishedRecipe;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyFinishedRecipe;
 
 /**
  * Forge 1.20.1's conditional recipe wrapper, only as far as a data generator builds one ({@code ConditionalRecipe.builder().addCondition(..).addRecipe(..)

@@ -185,8 +185,8 @@ Then validate the report against synthetic fixtures and at least one real 1.20.1
 Implemented on `feat/forge1201-preflight-analyzer`; code checkpoint: `c9abafc94708ae1bc97e6840cd3feb46628f5051`. The current branch also contains a follow-up documentation-only checkpoint; use the branch tip after `git pull --ff-only`.
 
 Files:
-- `loader/src/main/java/org/kylepitcock/legacyconnector/loader/tools/forge1201/Forge1201PreflightAnalyzer.java`
-- `loader/src/test/java/org/kylepitcock/legacyconnector/loader/tools/forge1201/Forge1201PreflightAnalyzerTest.java`
+- `loader/src/main/java/org/kylebeep/legacyconnector/loader/tools/forge1201/Forge1201PreflightAnalyzer.java`
+- `loader/src/test/java/org/kylebeep/legacyconnector/loader/tools/forge1201/Forge1201PreflightAnalyzerTest.java`
 - Root `build.gradle`: new `preflight1201` JavaExec task.
 
 Slice 1 currently provides:
@@ -251,11 +251,11 @@ Both report files are present and internally consistent; however, the Gradle con
 - The report explicitly preserves conservative handling of qualified version strings and the bounded nested-archive limits documented above.
 
 Files changed by Slice 2:
-- loader/src/main/java/org/kylepitcock/legacyconnector/loader/tools/forge1201/Forge1201ArchiveGraph.java — bounded archive graph analyzer.
-- loader/src/main/java/org/kylepitcock/legacyconnector/loader/tools/forge1201/Forge1201JarInfo.java — explicit Forge/NeoForge dependency-type model.
-- loader/src/main/java/org/kylepitcock/legacyconnector/loader/tools/forge1201/Forge1201JarInspector.java — in-memory metadata parsing helpers for embedded Forge 1.20.1 and NeoForge metadata.
-- loader/src/main/java/org/kylepitcock/legacyconnector/loader/tools/forge1201/Forge1201PreflightAnalyzer.java — schema/analyzer version 1.2 / 1.2.0 and graph output in JSON/text.
-- loader/src/test/java/org/kylepitcock/legacyconnector/loader/tools/forge1201/Forge1201ArchiveGraphTest.java — synthetic nested/provider/range/safety regression suite.
+- loader/src/main/java/org/kylebeep/legacyconnector/loader/tools/forge1201/Forge1201ArchiveGraph.java — bounded archive graph analyzer.
+- loader/src/main/java/org/kylebeep/legacyconnector/loader/tools/forge1201/Forge1201JarInfo.java — explicit Forge/NeoForge dependency-type model.
+- loader/src/main/java/org/kylebeep/legacyconnector/loader/tools/forge1201/Forge1201JarInspector.java — in-memory metadata parsing helpers for embedded Forge 1.20.1 and NeoForge metadata.
+- loader/src/main/java/org/kylebeep/legacyconnector/loader/tools/forge1201/Forge1201PreflightAnalyzer.java — schema/analyzer version 1.2 / 1.2.0 and graph output in JSON/text.
+- loader/src/test/java/org/kylebeep/legacyconnector/loader/tools/forge1201/Forge1201ArchiveGraphTest.java — synthetic nested/provider/range/safety regression suite.
 
 Implemented behavior:
 1. Reads real nested JAR entries in memory (no extraction to persistent folders) using both Jar-in-Jar metadata paths and actual META-INF/jarjar/ / META-INF/jars/ archive entries.
@@ -693,10 +693,10 @@ This completes Slice 3's planned focused test and consolidated build gates. It d
 ### Slice 4 Mixin design checkpoint
 
 Created `docs/FORGE1201-PREFLIGHT-SLICE-4-MIXIN-DESIGN.md` at commit `f3b61703be8a8f3481e105491e42b8720fd6338a`. The design is based on source inspection of:
-- `loader/src/main/java/org/kylepitcock/legacyconnector/loader/tools/Mixin1201Triage.java`
-- `loader/src/main/java/org/kylepitcock/legacyconnector/loader/tools/forge1201/Forge1201PreflightAnalyzer.java`
-- `loader/src/main/java/org/kylepitcock/legacyconnector/loader/tools/forge1201/Forge1201TargetApiVerifier.java`
-- `loader/src/main/java/org/kylepitcock/legacyconnector/loader/tools/forge1201/Forge1201JarInspector.java`
+- `loader/src/main/java/org/kylebeep/legacyconnector/loader/tools/Mixin1201Triage.java`
+- `loader/src/main/java/org/kylebeep/legacyconnector/loader/tools/forge1201/Forge1201PreflightAnalyzer.java`
+- `loader/src/main/java/org/kylebeep/legacyconnector/loader/tools/forge1201/Forge1201TargetApiVerifier.java`
+- `loader/src/main/java/org/kylebeep/legacyconnector/loader/tools/forge1201/Forge1201JarInspector.java`
 
 Concrete existing gaps documented:
 - CLI/text-only output and mutable static target/rename maps.
@@ -1194,10 +1194,10 @@ Implement profile schema parsing and validation only:
 Design: `docs/FORGE1201-PREFLIGHT-SCHEMA-1.10-MAPPING-PROFILE-DESIGN.md`.
 
 New source:
-- `loader/src/main/java/org/kylepitcock/legacyconnector/loader/tools/forge1201/Forge1201MappingProfileValidator.java`
+- `loader/src/main/java/org/kylebeep/legacyconnector/loader/tools/forge1201/Forge1201MappingProfileValidator.java`
 
 New synthetic tests:
-- `loader/src/test/java/org/kylepitcock/legacyconnector/loader/tools/forge1201/Forge1201MappingProfileValidatorTest.java`
+- `loader/src/test/java/org/kylebeep/legacyconnector/loader/tools/forge1201/Forge1201MappingProfileValidatorTest.java`
 
 Unified preflight:
 - `Forge1201PreflightAnalyzer` advances report schema/analyzer to `1.10 / 1.10.0`.
@@ -1362,8 +1362,8 @@ Do not begin selector rewriting. The initial corrected forced loader gate and pr
 - The output stops at `minecraft:official-obfuscated@1.21.1`; converting target obfuscated names to NeoForge's Mojang-named runtime remains a separate edge.
 
 ### Added source/test/build files
-- `loader/src/main/java/org/kylepitcock/legacyconnector/loader/mapping/Forge1201IntermediaryBridgeAudit.java`: bounded Tiny v1/TSRG2 parser, exact source join, target owner/member/descriptor continuity classifications, SRG-ID reuse diagnostics, SHA-256/size provenance, and build-local JSON output. No transformation methods or runtime mapping loader are added.
-- `loader/src/test/java/org/kylepitcock/legacyconnector/loader/mapping/Forge1201IntermediaryBridgeAuditTest.java`: synthetic tests for exact matching, descriptor changes vs owner changes, SRG identifiers reused across owners, unmatched/ambiguous source rows, unresolved descriptor types, and JSON scope disclaimers.
+- `loader/src/main/java/org/kylebeep/legacyconnector/loader/mapping/Forge1201IntermediaryBridgeAudit.java`: bounded Tiny v1/TSRG2 parser, exact source join, target owner/member/descriptor continuity classifications, SRG-ID reuse diagnostics, SHA-256/size provenance, and build-local JSON output. No transformation methods or runtime mapping loader are added.
+- `loader/src/test/java/org/kylebeep/legacyconnector/loader/mapping/Forge1201IntermediaryBridgeAuditTest.java`: synthetic tests for exact matching, descriptor changes vs owner changes, SRG identifiers reused across owners, unmatched/ambiguous source rows, unresolved descriptor types, and JSON scope disclaimers.
 - `loader/build.gradle`: exact Intermediary 1.20.1/1.21.1 dependencies with transitive dependencies disabled; restricted Fabric Maven repository; bounded Tiny file extraction; `auditIntermediaryBridge1201To1211` JavaExec; and an added dependency from `:loader:test` to the audit task.
 - Design document: `docs/FORGE1201-PREFLIGHT-INTERMEDIARY-BRIDGE-AUDIT-DESIGN.md`.
 - Code was reviewed for JSON separators, class-id overlap counting, and orphan TSRG2 member rows. The user has **not** compiled or run it yet.

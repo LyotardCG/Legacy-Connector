@@ -17,7 +17,7 @@ import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.server.ServerLifecycleHooks;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.CommandBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.CommandBridge1122;
 
 /** The old command registry contributes children to native CraftTweaker's /ct tree on every dispatcher rebuild. */
 public class CTChatCommand extends CommandBase {

@@ -60,8 +60,8 @@ RULES = [
     (r'\bLivingDamageEvent\.Post\b', 'LivingDamageEvent'),
     # 1.21's split tick and frame events: the port posts its own (forge/compat/event/TickEvents)
     (r'\bnet\.minecraftforge\.event\.tick\.(EntityTickEvent|ServerTickEvent|LevelTickEvent|PlayerTickEvent)\b',
-     r'org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.\1'),
-    (r'\bnet\.minecraftforge\.client\.event\.(ClientTickEvent|RenderFrameEvent)\b', r'org.kylepitcock.legacyconnector.forge.compat.event.TickEvents.\1'),
+     r'org.kylebeep.legacyconnector.forge.compat.event.TickEvents.\1'),
+    (r'\bnet\.minecraftforge\.client\.event\.(ClientTickEvent|RenderFrameEvent)\b', r'org.kylebeep.legacyconnector.forge.compat.event.TickEvents.\1'),
     # vanilla classes and members renamed between 1.20.1 and 1.21.1
     (r'\bnet\.minecraft\.world\.level\.pathfinder\.PathType\b', 'net.minecraft.world.level.pathfinder.BlockPathTypes'),
     (r'\bexplosion\.center\(\)', 'explosion.getPosition()'),
@@ -126,8 +126,8 @@ RULES = [
     (r'\bExplosion\b(.{0,40})\.center\(\)', r'Explosion\1.getPosition()'),
     (r'\.getExplosion\(\)\.center\(\)', '.getExplosion().getPosition()'),
     # aliases: NeoForge's Registry.addAlias/resolve -> the ForgeRegistry behind it (forge/compat/RegistryAliases)
-    (r'\b((?:BuiltInRegistries\.)?(?:[a-z]\w*|ITEM|BLOCK))\.addAlias\((\w+), (\w+)\)', r'org.kylepitcock.legacyconnector.forge.compat.RegistryAliases.add(\1, \2, \3)'),
-    (r'\b(\w+)::resolve\b(?=\)\) return;)', r'id -> org.kylepitcock.legacyconnector.forge.compat.RegistryAliases.resolve(\1, id)'),
+    (r'\b((?:BuiltInRegistries\.)?(?:[a-z]\w*|ITEM|BLOCK))\.addAlias\((\w+), (\w+)\)', r'org.kylebeep.legacyconnector.forge.compat.RegistryAliases.add(\1, \2, \3)'),
+    (r'\b(\w+)::resolve\b(?=\)\) return;)', r'id -> org.kylebeep.legacyconnector.forge.compat.RegistryAliases.resolve(\1, id)'),
     # RenderLevelStageEvent: 1.21 hands the model-view matrix, 1.20.1 the pose stack holding it
     (r'(?<!RenderSystem)\.getModelViewMatrix\(\)', '.getPoseStack().last().pose()'),
     # IEventBus: Forge 1.20.1 has no addListener(Class, Consumer) nor addListener(EventPriority, Class, Consumer)

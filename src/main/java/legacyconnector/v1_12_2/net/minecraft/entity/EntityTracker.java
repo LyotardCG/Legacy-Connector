@@ -29,7 +29,7 @@ public class EntityTracker {
         var level = t.mcc$level();
         if (level != null) {
             for (var e : level.getAllEntities()) {
-                var view = org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e);
+                var view = org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e);
                 if (view != null) out.add(new EntityTrackerEntry(view, 64, 1, true));
             }
         }
@@ -51,7 +51,7 @@ public class EntityTracker {
                     t.mcc$entryById.remove(id);
                     return null;
                 }
-                var view = org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e);
+                var view = org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e);
                 if (view == null) return null;
                 EntityTrackerEntry entry = t.mcc$entryById.get(id);
                 if (entry == null || entry.getTrackedEntity() != view) {
@@ -78,7 +78,7 @@ public class EntityTracker {
         if (level == null || entity == null || entity.mcc$entity == null) return out;
         var players = level.getChunkSource().chunkMap.getPlayers(entity.mcc$entity.chunkPosition(), false);
         for (var p : players) {
-            if (p != entity.mcc$entity && org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(p) instanceof EntityPlayer ep) out.add(ep);
+            if (p != entity.mcc$entity && org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(p) instanceof EntityPlayer ep) out.add(ep);
         }
         return out;
     }

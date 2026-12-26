@@ -27,7 +27,7 @@ public class MouseHelper {
         if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return;
         try {
             if (Client.updateFromMouse(this)) {
-                mcc$markConsumed(org.kylepitcock.legacyconnector.v1_7_10.client.ClientEvents1710.currentFrame());
+                mcc$markConsumed(org.kylebeep.legacyconnector.v1_7_10.client.ClientEvents1710.currentFrame());
             }
         } catch (RuntimeException | LinkageError e) {
             deltaX = 0;
@@ -74,7 +74,7 @@ public class MouseHelper {
     /** True while a legacy mod is actively polling {@link #mouseXYChange()} in the current frame. */
     public static boolean mcc$isConsumed() {
         try {
-            return mcc$isConsumed(org.kylepitcock.legacyconnector.v1_7_10.client.ClientEvents1710.currentFrame());
+            return mcc$isConsumed(org.kylebeep.legacyconnector.v1_7_10.client.ClientEvents1710.currentFrame());
         } catch (RuntimeException | LinkageError e) {
             return false;
         }

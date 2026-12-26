@@ -48,7 +48,7 @@ public class LevitationTrigger implements ICriterionTrigger<LevitationTrigger.In
         /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
         public Instance(DistancePredicate distance, MinMaxBounds duration) {
             super(ID);
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("distance", distance, "duration", duration));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("distance", distance, "duration", duration));
         }
     }
 }

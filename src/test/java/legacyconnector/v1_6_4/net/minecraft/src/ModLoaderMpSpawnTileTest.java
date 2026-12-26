@@ -24,12 +24,12 @@ import org.junit.jupiter.api.Test;
 class ModLoaderMpSpawnTileTest {
     @org.junit.jupiter.api.BeforeAll
     static void mc125On() {
-        System.setProperty(org.kylepitcock.legacyconnector.v1_6_4.bridge.Mc125Host.PROPERTY, "true"); // the loader sets it when it hosts a 1.2.5 jar
+        System.setProperty(org.kylebeep.legacyconnector.v1_6_4.bridge.Mc125Host.PROPERTY, "true"); // the loader sets it when it hosts a 1.2.5 jar
     }
 
     @org.junit.jupiter.api.AfterAll
     static void mc125Off() {
-        System.clearProperty(org.kylepitcock.legacyconnector.v1_6_4.bridge.Mc125Host.PROPERTY);
+        System.clearProperty(org.kylebeep.legacyconnector.v1_6_4.bridge.Mc125Host.PROPERTY);
     }
 
     public static class TileMod extends BaseModMp {

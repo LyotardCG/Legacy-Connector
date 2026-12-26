@@ -246,7 +246,7 @@ final class ForgeEvents {
                     if (unloadAllowed(e.getChunk())) return;
                     synchronized (VETOED) {
                         VETOED.computeIfAbsent(level, k -> java.util.concurrent.ConcurrentHashMap.<Long>newKeySet())
-                                .add(org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.key(e.getChunk().xPosition, e.getChunk().zPosition));
+                                .add(org.kylebeep.legacyconnector.v1_6_4.bridge.ChunkAnchors125.key(e.getChunk().xPosition, e.getChunk().zPosition));
                     }
                 }
             });
@@ -262,24 +262,24 @@ final class ForgeEvents {
                 java.util.Set<legacyconnector.v1_7_10.net.minecraft.world.ChunkCoordIntPair> asked = new java.util.LinkedHashSet<>();
                 for (IChunkLoadHandler h : CHUNK_HANDLERS) h.addActiveChunks(world, asked);
                 java.util.List<Long> wanted = new java.util.ArrayList<>();
-                for (legacyconnector.v1_7_10.net.minecraft.world.ChunkCoordIntPair c : asked) wanted.add(org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.key(c.chunkXPos, c.chunkZPos));
+                for (legacyconnector.v1_7_10.net.minecraft.world.ChunkCoordIntPair c : asked) wanted.add(org.kylebeep.legacyconnector.v1_6_4.bridge.ChunkAnchors125.key(c.chunkXPos, c.chunkZPos));
                 java.util.Set<Long> vetoed;
                 synchronized (VETOED) {
                     vetoed = VETOED.computeIfAbsent(level, k -> java.util.concurrent.ConcurrentHashMap.<Long>newKeySet());
                 }
                 if (++vetoRecheck >= 100) {
                     vetoRecheck = 0;
-                    vetoed.removeIf(k -> unloadAllowed(world.getChunkFromChunkCoords(org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.x(k),
-                            org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.z(k))));
+                    vetoed.removeIf(k -> unloadAllowed(world.getChunkFromChunkCoords(org.kylebeep.legacyconnector.v1_6_4.bridge.ChunkAnchors125.x(k),
+                            org.kylebeep.legacyconnector.v1_6_4.bridge.ChunkAnchors125.z(k))));
                 }
                 wanted.addAll(vetoed);
                 java.util.Set<Long> held;
                 synchronized (FORCED) {
                     held = FORCED.computeIfAbsent(level, k -> new java.util.HashSet<>());
                 }
-                org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.reconcile(held, wanted,
-                        k -> level.setChunkForced(org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.x(k), org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.z(k), true),
-                        k -> level.setChunkForced(org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.x(k), org.kylepitcock.legacyconnector.v1_6_4.bridge.ChunkAnchors125.z(k), false));
+                org.kylebeep.legacyconnector.v1_6_4.bridge.ChunkAnchors125.reconcile(held, wanted,
+                        k -> level.setChunkForced(org.kylebeep.legacyconnector.v1_6_4.bridge.ChunkAnchors125.x(k), org.kylebeep.legacyconnector.v1_6_4.bridge.ChunkAnchors125.z(k), true),
+                        k -> level.setChunkForced(org.kylebeep.legacyconnector.v1_6_4.bridge.ChunkAnchors125.x(k), org.kylebeep.legacyconnector.v1_6_4.bridge.ChunkAnchors125.z(k), false));
             }
 
             @Override

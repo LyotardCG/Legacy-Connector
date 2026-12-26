@@ -36,7 +36,7 @@ public class ItemOverrideList {
         if (stack != null && !stack.isEmpty() && stack.getItem().hasCustomProperties()) {
             ResourceLocation location = applyOverride(stack, world, entity);
             if (location != null) {
-                IBakedModel model = org.kylepitcock.legacyconnector.v1_12_2.client.Models1122.legacyModel(
+                IBakedModel model = org.kylebeep.legacyconnector.v1_12_2.client.Models1122.legacyModel(
                         new ModelResourceLocation(location, "inventory"));
                 if (model != null) return model;
             }

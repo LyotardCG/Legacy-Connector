@@ -5,7 +5,7 @@ import legacyconnector.v1_12_2.net.minecraft.block.properties.PropertyEnum;
 import legacyconnector.v1_12_2.net.minecraft.item.EnumDyeColor;
 import legacyconnector.v1_12_2.net.minecraft.util.EnumFacing;
 import legacyconnector.v1_12_2.net.minecraft.util.IStringSerializable;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.MetaProperty1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.MetaProperty1122;
 
 /** 1.12.2's block properties: on the hosted 1.7.10 blocks a variant is their metadata; an add-on's own blocks use them as ordinary properties. */
 public final class BotaniaStateProps {

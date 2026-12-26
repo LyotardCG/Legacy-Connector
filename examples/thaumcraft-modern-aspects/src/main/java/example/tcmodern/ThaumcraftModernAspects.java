@@ -9,12 +9,12 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import org.kylepitcock.legacyconnector.api.LegacyAccess;
-import org.kylepitcock.legacyconnector.api.LegacyAddon;
-import org.kylepitcock.legacyconnector.api.LegacyApi;
-import org.kylepitcock.legacyconnector.api.LegacyCapabilities;
-import org.kylepitcock.legacyconnector.api.LegacyContentHooks;
-import org.kylepitcock.legacyconnector.api.LegacyVersion;
+import org.kylebeep.legacyconnector.api.LegacyAccess;
+import org.kylebeep.legacyconnector.api.LegacyAddon;
+import org.kylebeep.legacyconnector.api.LegacyApi;
+import org.kylebeep.legacyconnector.api.LegacyCapabilities;
+import org.kylebeep.legacyconnector.api.LegacyContentHooks;
+import org.kylebeep.legacyconnector.api.LegacyVersion;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

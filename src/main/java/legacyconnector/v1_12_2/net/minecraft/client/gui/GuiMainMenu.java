@@ -23,7 +23,7 @@ public class GuiMainMenu extends GuiScreen {
         try {
             var splash = net.minecraft.client.Minecraft.getInstance().getSplashManager().getSplash();
             Object text = splash == null ? null
-                    : org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.get(net.minecraft.client.gui.components.SplashRenderer.class, splash, "splash");
+                    : org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.get(net.minecraft.client.gui.components.SplashRenderer.class, splash, "splash");
             return text instanceof String s ? s : "missingno";
         } catch (RuntimeException | LinkageError e) {
             return "missingno";
@@ -56,7 +56,7 @@ public class GuiMainMenu extends GuiScreen {
             case 2 -> this.mc.displayGuiScreen(new GuiMultiplayer(this));
             case 4 -> this.mc.shutdown();
             case 6 -> this.mc.displayGuiScreen(new legacyconnector.v1_12_2.net.minecraftforge.fml.client.GuiModList(this));
-            case 14 -> org.kylepitcock.legacyconnector.core.RealmsMenu.open();
+            case 14 -> org.kylebeep.legacyconnector.core.RealmsMenu.open();
             default -> { }
         }
     }

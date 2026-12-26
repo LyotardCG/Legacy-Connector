@@ -6,7 +6,7 @@ import legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex.DefaultVerte
 import legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManager;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 
 /**
  * 1.12.2 {@code Minecraft.entityRenderer}: the world renderer's public helpers mapped onto the modern game renderer (post-processing
@@ -101,7 +101,7 @@ public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.cli
     /** The map renderer (maps in item frames, held maps and map tooltips), drawing through the modern one. */
     /** 1.12's (private) field of view in degrees, which mods call by reflection: the one the modern renderer projects the world with. */
     public float getFOVModifier(float partialTicks, boolean useFOVSetting) {
-        return org.kylepitcock.legacyconnector.client.LegacyFov.degrees(partialTicks, useFOVSetting);
+        return org.kylebeep.legacyconnector.client.LegacyFov.degrees(partialTicks, useFOVSetting);
     }
 
     public legacyconnector.v1_12_2.net.minecraft.client.gui.MapItemRenderer getMapItemRenderer() {
@@ -125,11 +125,11 @@ public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.cli
     /** A post-processing shader by its 1.12 location ({@code shaders/post/*.json}); vanilla's moved shaders load from the same path. */
     public void loadShader(ResourceLocation resourceLocationIn) {
         if (resourceLocationIn == null) return;
-        if (!org.kylepitcock.legacyconnector.v1_12_2.client.PostShaders1122.usable(resourceLocationIn.mcc$modern())) return;
+        if (!org.kylebeep.legacyconnector.v1_12_2.client.PostShaders1122.usable(resourceLocationIn.mcc$modern())) return;
         try {
-            org.kylepitcock.legacyconnector.v1_12_2.client.PostShaders1122.load(resourceLocationIn.mcc$modern());
+            org.kylebeep.legacyconnector.v1_12_2.client.PostShaders1122.load(resourceLocationIn.mcc$modern());
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("loading the shader " + resourceLocationIn, e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("loading the shader " + resourceLocationIn, e);
         }
     }
 
@@ -172,7 +172,7 @@ public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.cli
      * for a second view (a camera monitor, a mirror): {@code SecondWorldView.renderWorld}, which leaves the main view as it was.
      */
     public void renderWorld(float partialTicks, long finishTimeNano) {
-        org.kylepitcock.legacyconnector.v1_12_2.client.SecondView1122.renderWorld(partialTicks);
+        org.kylebeep.legacyconnector.v1_12_2.client.SecondView1122.renderWorld(partialTicks);
     }
 
     /** The totem-of-undying style item pop-up. */
@@ -283,7 +283,7 @@ public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.cli
     public void renderHand(float partialTicks, int pass) {
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mcc$inHand || mc.player == null || mc.gameRenderer == null || mc.options.hideGui || !mc.options.getCameraType().isFirstPerson()) return;
-        var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.pose();
+        var pose = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.pose();
         if (pose == null) pose = new com.mojang.blaze3d.vertex.PoseStack();
         var buffers = mc.renderBuffers().bufferSource();
         mcc$inHand = true;
@@ -292,7 +292,7 @@ public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.cli
                     mc.getEntityRenderDispatcher().getPackedLightCoords(mc.player, partialTicks));
             buffers.endBatch();
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing the hands", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing the hands", e);
         } finally {
             mcc$inHand = false;
         }

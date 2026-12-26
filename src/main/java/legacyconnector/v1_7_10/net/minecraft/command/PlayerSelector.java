@@ -116,7 +116,7 @@ public class PlayerSelector {
         try {
             List<EntityPlayerMP> out = new ArrayList<>();
             for (net.minecraft.server.level.ServerPlayer p : selector.findPlayers(source(sender, server.mcc$modern()))) {
-                if (org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(p) instanceof EntityPlayerMP view) out.add(view);
+                if (org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(p) instanceof EntityPlayerMP view) out.add(view);
             }
             return out.toArray(new EntityPlayerMP[0]);
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException | RuntimeException e) {

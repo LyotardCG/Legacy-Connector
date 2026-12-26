@@ -15,7 +15,7 @@ public class Tessellator {
     }
 
     public void draw() {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("BB.draw", buffer);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("BB.draw", buffer);
         buffer.finishDrawing();
         vboUploader.draw(buffer);
     }

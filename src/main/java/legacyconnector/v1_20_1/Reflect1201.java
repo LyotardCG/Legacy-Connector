@@ -20,9 +20,9 @@ import java.util.List;
  */
 public final class Reflect1201 {
     private static final String LOOT_POOL = "net.minecraft.world.level.storage.loot.LootPool";
-    private static final String ADAPTERS = "org.kylepitcock.legacyconnector.v1_20_1.migrate.ReflectiveAdapters1201";
+    private static final String ADAPTERS = "org.kylebeep.legacyconnector.v1_20_1.migrate.ReflectiveAdapters1201";
     /** the stand-ins of 1.19.2-only members (forward stage C), called the same way */
-    private static final String ADAPTERS_1192 = "org.kylepitcock.legacyconnector.v1_19_2.migrate.ReflectiveAdapters1192";
+    private static final String ADAPTERS_1192 = "org.kylebeep.legacyconnector.v1_19_2.migrate.ReflectiveAdapters1192";
 
     /** Whether a method came from a stand-in class: static, the receiver first. Compared by name, so no adapter class loads early. */
     public static boolean isAdapter(Method method) {
@@ -67,12 +67,12 @@ public final class Reflect1201 {
 
     /**
      * {@code Method.invoke} in mod code: a method a reflective lookup answered with a stand-in of
-     * {@link org.kylepitcock.legacyconnector.v1_20_1.migrate.ReflectiveAdapters1201} is static and takes the receiver as its first argument.
+     * {@link org.kylebeep.legacyconnector.v1_20_1.migrate.ReflectiveAdapters1201} is static and takes the receiver as its first argument.
      */
     public static Object methodInvoke(Method method, Object target, Object... args) throws IllegalAccessException, InvocationTargetException {
         if (isAdapter(method)) {
-            String missing = org.kylepitcock.legacyconnector.v1_20_1.migrate.ReflectiveAdapters1201.missingSymbol(method);
-            if (missing != null) throw new InvocationTargetException(org.kylepitcock.legacyconnector.v1_20_1.migrate.SoftLink1201Runtime.unresolved(missing));
+            String missing = org.kylebeep.legacyconnector.v1_20_1.migrate.ReflectiveAdapters1201.missingSymbol(method);
+            if (missing != null) throw new InvocationTargetException(org.kylebeep.legacyconnector.v1_20_1.migrate.SoftLink1201Runtime.unresolved(missing));
             Object[] all = new Object[(args == null ? 0 : args.length) + 1];
             all[0] = target;
             if (args != null) System.arraycopy(args, 0, all, 1, args.length);
@@ -103,11 +103,11 @@ public final class Reflect1201 {
     }
 
     /**
-     * {@code Proxy.newProxyInstance} in mod code: the handler is wrapped (see {@link org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyProxyHandler};
+     * {@code Proxy.newProxyInstance} in mod code: the handler is wrapped (see {@link org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyProxyHandler};
      * that class is only loaded when a mod makes a proxy).
      */
     public static Object proxyNewProxyInstance(ClassLoader loader, Class<?>[] interfaces, InvocationHandler handler) {
         return java.lang.reflect.Proxy.newProxyInstance(loader, interfaces,
-                handler == null ? null : new org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyProxyHandler(handler));
+                handler == null ? null : new org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyProxyHandler(handler));
     }
 }

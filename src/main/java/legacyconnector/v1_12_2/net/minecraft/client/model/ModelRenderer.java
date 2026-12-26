@@ -4,8 +4,8 @@ import com.google.common.collect.Lists;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
 import org.joml.Quaternionf;
-import org.kylepitcock.legacyconnector.v1_7_10.client.DisplayLists;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.DisplayLists;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.12.2 model part. Rendering applies the legacy transform (offset, rotation point, Z-Y-X rotation) to the render context's matrix
@@ -96,7 +96,7 @@ public class ModelRenderer {
     public void render(float scale) {
         // coremod hook site (no-op unless listed): first thing, as 1.12 (renderWithRotation draws through here, so it is one call there too); not while a
         // display list records the call, which calls render again when it is played
-        if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.MODEL_PART.listed() && !DisplayLists.recording()) org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.MODEL_PART, this);
+        if (org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.MODEL_PART.listed() && !DisplayLists.recording()) org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.MODEL_PART, this);
         if (isHidden || !showModel) return;
         if (DisplayLists.recording() && DisplayLists.record(() -> render(scale))) return;
         PoseStack pose = RenderContext.pose();
@@ -126,7 +126,7 @@ public class ModelRenderer {
 
     private void transform(PoseStack pose, float scale) {
         // a legacy armor part takes the pose of the wearer's modern model (LegacyArmorPose)
-        if (org.kylepitcock.legacyconnector.client.LegacyArmorPose.transform(this, pose, scale)) return;
+        if (org.kylebeep.legacyconnector.client.LegacyArmorPose.transform(this, pose, scale)) return;
         pose.translate(rotationPointX * scale, rotationPointY * scale, rotationPointZ * scale);
         if (rotateAngleX != 0 || rotateAngleY != 0 || rotateAngleZ != 0) pose.mulPose(new Quaternionf().rotationZYX(rotateAngleZ, rotateAngleY, rotateAngleX));
     }

@@ -7,8 +7,8 @@ import legacyconnector.v1_12_2.net.minecraft.client.renderer.color.BlockColors;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.12.2's block renderer. Meshing into a legacy buffer goes through {@link BlockModelRenderer}; drawing one block with a brightness
@@ -43,7 +43,7 @@ public class BlockRendererDispatcher {
     public void renderBlockDamage(IBlockState state, BlockPos pos, TextureAtlasSprite texture, IBlockAccess blockAccess) {
         if (state == null || pos == null || blockAccess == null) return;
         try {
-            var damageSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesR8A1122.BLOCK_DAMAGE; // coremod hook site (no-op unless listed)
+            var damageSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesR8A1122.BLOCK_DAMAGE; // coremod hook site (no-op unless listed)
             if (damageSite.listed() && damageSite.active() && damageSite.cancels(state, pos, texture, blockAccess)) return;
             if (texture == null || state.getRenderType() != legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.MODEL) return;
             IBlockState actual = state.getActualState(blockAccess, pos);
@@ -54,20 +54,20 @@ public class BlockRendererDispatcher {
                     .makeBakedModel();
             blockModelRenderer.renderModel(blockAccess, damage, extended, pos, Tessellator.getInstance().getBuffer(), true);
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing block cracks", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing block cracks", e);
         }
     }
 
     public boolean renderBlock(IBlockState state, BlockPos pos, IBlockAccess blockAccess, BufferBuilder bufferBuilderIn) {
         try {
-            var redirectSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BLOCK_MESH_REDIRECT; // coremod hook site (no-op unless listed)
+            var redirectSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BLOCK_MESH_REDIRECT; // coremod hook site (no-op unless listed)
             if (redirectSite.listed() && redirectSite.active()) {
                 Object[] answer = redirectSite.answer(this, state, pos, blockAccess, bufferBuilderIn);
                 if (answer != null && answer[0] instanceof Integer result && (result == 0 || result == 1)) return result == 1;
             }
-            var specialSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BLOCK_MESH_SPECIAL; // coremod hook site (no-op unless listed)
+            var specialSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BLOCK_MESH_SPECIAL; // coremod hook site (no-op unless listed)
             if (specialSite.listed() && specialSite.active() && specialSite.cancels(this, state, pos, blockAccess, bufferBuilderIn)) return true;
-            var fluidSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesR8A1122.FLUID_MESHED; // coremod hook site (no-op unless listed)
+            var fluidSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesR8A1122.FLUID_MESHED; // coremod hook site (no-op unless listed)
             if (fluidSite.listed() && state.getRenderType() == legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.LIQUID) {
                 // 1.12.2's fluid branch: the fluid renderer meshes the liquid, then the hooks at its end run
                 boolean fluidDrawn = fluidRenderer.renderFluid(blockAccess, state, pos, bufferBuilderIn);
@@ -76,11 +76,11 @@ public class BlockRendererDispatcher {
             }
             IBakedModel model = getModelForState(state);
             boolean drawn = blockModelRenderer.renderModel(blockAccess, model, state, pos, bufferBuilderIn, true);
-            var meshedSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BLOCK_MESH_MODEL; // coremod hook site (no-op unless listed)
+            var meshedSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BLOCK_MESH_MODEL; // coremod hook site (no-op unless listed)
             if (meshedSite.listed() && meshedSite.active()) meshedSite.fire(blockModelRenderer, blockAccess, model, state, pos, bufferBuilderIn);
             return drawn;
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("meshing a block", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("meshing a block", e);
             return false;
         }
     }
@@ -105,7 +105,7 @@ public class BlockRendererDispatcher {
      */
     private static boolean mcc$underLegacyState(IBlockState state) {
         if (state.getRenderType() != legacyconnector.v1_12_2.net.minecraft.util.EnumBlockRenderType.MODEL) return false;
-        return org.kylepitcock.legacyconnector.core.glsl.LegacyPrograms.currentUsable() != null || !RenderContext.depthTest()
+        return org.kylebeep.legacyconnector.core.glsl.LegacyPrograms.currentUsable() != null || !RenderContext.depthTest()
                 || (RenderContext.blendEnabled() && RenderContext.colorAlpha() < 1.0F);
     }
 
@@ -119,7 +119,7 @@ public class BlockRendererDispatcher {
                 IBakedModel model = getModelForState(state);
                 if (model != null) blockModelRenderer.renderModelBrightness(model, state, brightness, true);
             } catch (RuntimeException e) {
-                org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a block", e);
+                org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a block", e);
             }
             return;
         }
@@ -134,7 +134,7 @@ public class BlockRendererDispatcher {
             net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(modern, pose, RenderContext.buffers(), RenderContext.vertexLight(),
                     RenderContext.overlay());
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a block", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a block", e);
         } finally {
             pose.popPose();
         }

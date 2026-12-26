@@ -1,7 +1,7 @@
 package legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler;
 
 import java.lang.annotation.Annotation;
-import org.kylepitcock.legacyconnector.core.event.ReflectiveEventBus;
+import org.kylebeep.legacyconnector.core.event.ReflectiveEventBus;
 
 public class EventBus {
     private static final ReflectiveEventBus.Adapter ADAPTER = new ReflectiveEventBus.Adapter() {
@@ -32,24 +32,24 @@ public class EventBus {
 
         @Override
         public Object currentOwnerToken() {
-            return org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122.active();
+            return org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122.active();
         }
 
         @Override
         public Object enter(Object ownerToken) {
-            var previous = org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122.active();
-            org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122.setActive((org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122) ownerToken);
-            return org.kylepitcock.legacyconnector.v1_12_2.client.RenderShift1122.worldLast && org.kylepitcock.legacyconnector.v1_12_2.client.ClientEvents1122.enterOwner(ownerToken)
+            var previous = org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122.active();
+            org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122.setActive((org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122) ownerToken);
+            return org.kylebeep.legacyconnector.v1_12_2.client.RenderShift1122.worldLast && org.kylebeep.legacyconnector.v1_12_2.client.ClientEvents1122.enterOwner(ownerToken)
                     ? new Shifted(previous) : previous;
         }
 
         @Override
         public void exit(Object saved) {
             if (saved instanceof Shifted shifted) {
-                org.kylepitcock.legacyconnector.v1_12_2.client.ClientEvents1122.exitOwner(true);
+                org.kylebeep.legacyconnector.v1_12_2.client.ClientEvents1122.exitOwner(true);
                 saved = shifted.previous();
             }
-            org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122.setActive((org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122) saved);
+            org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122.setActive((org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122) saved);
         }
     };
 
@@ -93,7 +93,7 @@ public class EventBus {
 
     /** @return true if the event was canceled */
     public boolean post(Event event) {
-        if (event instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.CrossEvent1122 carried) return carried.postHome(); // another version's event: its listeners are on its own bus
+        if (event instanceof org.kylebeep.legacyconnector.v1_12_2.bridge.CrossEvent1122 carried) return carried.postHome(); // another version's event: its listeners are on its own bus
         return delegate.post(event);
     }
 

@@ -10,7 +10,7 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_18_2.loot.GlobalLootModifierSerializer1182;
+import org.kylebeep.legacyconnector.v1_18_2.loot.GlobalLootModifierSerializer1182;
 
 /**
  * ATM7 run 80: a Forge 1.18.2 loot modifier serializer registered through a deferred register reached NeoForge's registry of map codecs as itself

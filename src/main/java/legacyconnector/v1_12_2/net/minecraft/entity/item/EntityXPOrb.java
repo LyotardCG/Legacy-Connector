@@ -53,7 +53,7 @@ public class EntityXPOrb extends Entity {
     private void mcc$local(int value) {
         mcc$localValue = value;
         var o = mcc$orb();
-        if (o != null) org.kylepitcock.legacyconnector.v1_12_2.entity.OrbAccess1122.setValue(o, value);
+        if (o != null) org.kylebeep.legacyconnector.v1_12_2.entity.OrbAccess1122.setValue(o, value);
     }
 
     public static int mcc$get$xpValue(EntityXPOrb e) {
@@ -66,11 +66,11 @@ public class EntityXPOrb extends Entity {
     }
 
     public static int mcc$get$delayBeforeCanPickup(EntityXPOrb e) {
-        return e.mcc$orb() instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.XpOrbDelay1122 d ? d.legacyconnector$pickupDelay() : e.mcc$localDelay;
+        return e.mcc$orb() instanceof org.kylebeep.legacyconnector.v1_12_2.entity.XpOrbDelay1122 d ? d.legacyconnector$pickupDelay() : e.mcc$localDelay;
     }
 
     public static void mcc$set$delayBeforeCanPickup(EntityXPOrb e, int v) {
-        if (e.mcc$orb() instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.XpOrbDelay1122 d) d.legacyconnector$setPickupDelay(v);
+        if (e.mcc$orb() instanceof org.kylebeep.legacyconnector.v1_12_2.entity.XpOrbDelay1122 d) d.legacyconnector$setPickupDelay(v);
         else e.mcc$localDelay = v;
     }
 

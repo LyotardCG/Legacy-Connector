@@ -12,12 +12,12 @@ import java.util.function.Consumer;
  * priority uses disjoint mutex bits, and no running lower-priority task it would displace is uninterruptible.
  *
  * <p>The task lists of a vanilla mob's view are bound to the modern goal selectors instead: tasks a mod adds become modern goals
- * ({@link org.kylepitcock.legacyconnector.v1_12_2.entity.LegacyGoal1122}) next to the mob's own.</p>
+ * ({@link org.kylebeep.legacyconnector.v1_12_2.entity.LegacyGoal1122}) next to the mob's own.</p>
  */
 public class EntityAITasks {
     /**
      * Read and written through {@link #mcc$get$taskEntries}/{@link #mcc$set$taskEntries}: on a vanilla mob's view the first read also lists the
-     * mob's own modern goals ({@link org.kylepitcock.legacyconnector.v1_12_2.entity.NativeGoals1122}), as 1.12 listed the tasks of its constructor.
+     * mob's own modern goals ({@link org.kylebeep.legacyconnector.v1_12_2.entity.NativeGoals1122}), as 1.12 listed the tasks of its constructor.
      */
     @Deprecated
     public Set<EntityAITaskEntry> taskEntries;
@@ -131,7 +131,7 @@ public class EntityAITasks {
         var selector = mcc$selector();
         if (selector == null || mcc$ownerView == null) return;
         mcc$exposed = true;
-        var natives = org.kylepitcock.legacyconnector.v1_12_2.entity.NativeGoals1122.expose(mcc$ownerView, selector, mcc$targets);
+        var natives = org.kylebeep.legacyconnector.v1_12_2.entity.NativeGoals1122.expose(mcc$ownerView, selector, mcc$targets);
         if (natives.isEmpty()) return;
         java.util.List<EntityAITaskEntry> mine = new java.util.ArrayList<>(mcc$entries);
         mcc$entries.clear();
@@ -149,7 +149,7 @@ public class EntityAITasks {
         mcc$entries.add(entry);
         var selector = mcc$selector();
         if (selector != null) {
-            entry.mcc$goal = new org.kylepitcock.legacyconnector.v1_12_2.entity.LegacyGoal1122(task, mcc$targets);
+            entry.mcc$goal = new org.kylebeep.legacyconnector.v1_12_2.entity.LegacyGoal1122(task, mcc$targets);
             selector.addGoal(priority, entry.mcc$goal);
         }
     }
@@ -307,7 +307,7 @@ public class EntityAITasks {
         public final EntityAIBase action;
         public final int priority;
         public boolean using;
-        org.kylepitcock.legacyconnector.v1_12_2.entity.LegacyGoal1122 mcc$goal;
+        org.kylebeep.legacyconnector.v1_12_2.entity.LegacyGoal1122 mcc$goal;
         /** A mob's own goal this entry stands for (in its selector), see {@link #mcc$exposeNative}. */
         net.minecraft.world.entity.ai.goal.Goal mcc$native;
 

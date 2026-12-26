@@ -11,8 +11,8 @@ public class SlotShulkerBox extends Slot {
     @Override
     public boolean isItemValid(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return true;
-        var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.shulkerAllows(modern,
+        var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.shulkerAllows(modern,
                 !(modern.getItem() instanceof net.minecraft.world.item.BlockItem b && b.getBlock() instanceof net.minecraft.world.level.block.ShulkerBoxBlock));
     }
 }

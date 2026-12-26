@@ -10,7 +10,7 @@ import legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator;
 import legacyconnector.v1_7_10.net.minecraft.util.EnumChatFormatting;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.7.10's row of the multiplayer server list: name, message of the day, player count, ping and icon. The server is pinged once

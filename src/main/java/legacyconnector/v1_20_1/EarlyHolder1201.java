@@ -15,7 +15,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
  * <p>
  * While the layer posts Forge 36 to 40's {@code RegistryEvent.Register} of a registry, an entry of that registry is made when read: Forge's deferred
  * register had registered it before the mods' subscribers got the event (a mod registering its screens in the menu event reads its menu types). Such a holder answers with the entry of the running game's registries once a
- * world exists, and before that with the mod's own value (see {@link org.kylepitcock.legacyconnector.v1_20_1.migrate.DataEntryKeys1201}).
+ * world exists, and before that with the mod's own value (see {@link org.kylebeep.legacyconnector.v1_20_1.migrate.DataEntryKeys1201}).
  */
 final class EarlyHolder1201<R, T extends R> extends DeferredHolder<R, T> {
     private final Entry<T> entry;
@@ -31,7 +31,7 @@ final class EarlyHolder1201<R, T extends R> extends DeferredHolder<R, T> {
         if (net.minecraft.core.registries.BuiltInRegistries.REGISTRY.containsKey(getKey().registry())) {
             T early = entry.early();
             // Forge 36 to 40's deferred registers had registered their entries before the mods' subscribers got the legacy event of the registry
-            if (early == null && org.kylepitcock.legacyconnector.v1_18_2.Registry1182.inLegacyEvent(getKey().registry())) early = entry.get();
+            if (early == null && org.kylebeep.legacyconnector.v1_18_2.Registry1182.inLegacyEvent(getKey().registry())) early = entry.get();
             return early != null ? early : super.value();
         }
         return dataDriven();
@@ -40,11 +40,11 @@ final class EarlyHolder1201<R, T extends R> extends DeferredHolder<R, T> {
     @SuppressWarnings("unchecked")
     private T dataDriven() {
         ResourceKey<R> key = getKey();
-        var live = org.kylepitcock.legacyconnector.v1_20_1.migrate.MigrateContext.registries()
+        var live = org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext.registries()
                 .registry(ResourceKey.<R>createRegistryKey(key.registry())).flatMap(r -> r.getOptional(key));
         if (live.isPresent()) return (T) live.get();
         T own = entry.get();
-        org.kylepitcock.legacyconnector.v1_20_1.migrate.DataEntryKeys1201.remember(own, key);
+        org.kylebeep.legacyconnector.v1_20_1.migrate.DataEntryKeys1201.remember(own, key);
         return own;
     }
 

@@ -2,7 +2,7 @@ package legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat;
+import org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat;
 
 /**
  * Forge's reflection helper: members are looked up by a list of names (deobfuscated first, then SRG). Translated mods use MCP names; a member the
@@ -103,11 +103,11 @@ public class ReflectionHelper {
             try {
                 return Dummy.class.getField("value");
             } catch (NoSuchFieldException e) {
-                org.kylepitcock.legacyconnector.core.degraded.Ledgers.missReflection("field " + clazz.getName() + "." + String.join("|", fieldNames));
+                org.kylebeep.legacyconnector.core.degraded.Ledgers.missReflection("field " + clazz.getName() + "." + String.join("|", fieldNames));
                 throw new UnableToFindFieldException(fieldNames, e);
             }
         }
-        org.kylepitcock.legacyconnector.core.degraded.Ledgers.missReflection("field " + clazz.getName() + "." + String.join("|", fieldNames));
+        org.kylebeep.legacyconnector.core.degraded.Ledgers.missReflection("field " + clazz.getName() + "." + String.join("|", fieldNames));
         throw new UnableToFindFieldException(fieldNames, null);
     }
 
@@ -119,9 +119,9 @@ public class ReflectionHelper {
      * ({@code LegacyFieldOrder}: a field the shim lacks keeps its slot as a stand-in).
      */
     private static Field indexed(Class<?> cls, int index) {
-        if (cls.getName().startsWith(SHIM + "net.minecraft.") && org.kylepitcock.legacyconnector.compat.jdk.LegacyFieldOrder.isForgeOrder("1.12.2")) {
-            Field f = org.kylepitcock.legacyconnector.compat.jdk.LegacyFieldOrder.declaredFields(cls)[index];
-            if (!org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(f)) ReflectionCompat.setAccessible(f, true);
+        if (cls.getName().startsWith(SHIM + "net.minecraft.") && org.kylebeep.legacyconnector.compat.jdk.LegacyFieldOrder.isForgeOrder("1.12.2")) {
+            Field f = org.kylebeep.legacyconnector.compat.jdk.LegacyFieldOrder.declaredFields(cls)[index];
+            if (!org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(f)) ReflectionCompat.setAccessible(f, true);
             return f;
         }
         if (cls.getName().startsWith(SHIM + "net.minecraft.")) {
@@ -138,7 +138,7 @@ public class ReflectionHelper {
     private static volatile java.util.Map<String, String[]> vanillaOrder;
 
     private static java.util.Map<String, String[]> vanillaOrder() {
-        return org.kylepitcock.legacyconnector.compat.jdk.LegacyFieldOrder.table("1.12.2");
+        return org.kylebeep.legacyconnector.compat.jdk.LegacyFieldOrder.table("1.12.2");
     }
 
     /** The 1.12.2 form: deobfuscated and SRG name. */
@@ -167,11 +167,11 @@ public class ReflectionHelper {
             try {
                 return Dummy.class.getMethod("noop", Object[].class);
             } catch (NoSuchMethodException e) {
-                org.kylepitcock.legacyconnector.core.degraded.Ledgers.missReflection("method " + clazz.getName() + "." + String.join("|", methodNames));
+                org.kylebeep.legacyconnector.core.degraded.Ledgers.missReflection("method " + clazz.getName() + "." + String.join("|", methodNames));
                 throw new UnableToFindMethodException(methodNames, e);
             }
         }
-        org.kylepitcock.legacyconnector.core.degraded.Ledgers.missReflection("method " + clazz.getName() + "." + String.join("|", methodNames));
+        org.kylebeep.legacyconnector.core.degraded.Ledgers.missReflection("method " + clazz.getName() + "." + String.join("|", methodNames));
         throw new UnableToFindMethodException(methodNames, null);
     }
 
@@ -210,7 +210,7 @@ public class ReflectionHelper {
                 // a plain field
             }
         }
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(f)) return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectGet(f, instance); // a field a legacy coremod added to the game class
+        if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(f)) return org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodFields.reflectGet(f, instance); // a field a legacy coremod added to the game class
         return f.get(instance);
     }
 
@@ -218,8 +218,8 @@ public class ReflectionHelper {
         try {
             Field f = indexed(classToAccess, fieldIndex);
             if (f.getDeclaringClass() == Dummy.class) return;
-            if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(f)) org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(f, instance, value);
-            else org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat.set(f, instance, value); // a mimicked field goes to its accessor
+            if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(f)) org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(f, instance, value);
+            else org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat.set(f, instance, value); // a mimicked field goes to its accessor
         } catch (ReflectiveOperationException | RuntimeException e) {
             throw new UnableToAccessFieldException(new String[] {"#" + fieldIndex}, e);
         }
@@ -230,10 +230,10 @@ public class ReflectionHelper {
             Field f = findField(classToAccess, fieldNames);
             if (f.getDeclaringClass() == Dummy.class) return;
             if (java.lang.reflect.Modifier.isFinal(f.getModifiers()) && java.lang.reflect.Modifier.isStatic(f.getModifiers())) {
-                org.kylepitcock.legacyconnector.core.StaticFields.set(f, value);
+                org.kylebeep.legacyconnector.core.StaticFields.set(f, value);
             } else {
-                if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(f)) org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(f, instance, value);
-                else org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat.set(f, instance, value); // a mimicked field goes to its accessor
+                if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodFields.isSlot(f)) org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodFields.reflectSet(f, instance, value);
+                else org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat.set(f, instance, value); // a mimicked field goes to its accessor
             }
         } catch (ReflectiveOperationException e) {
             throw new UnableToAccessFieldException(fieldNames, e);
@@ -275,7 +275,7 @@ public class ReflectionHelper {
                 // try the next name
             }
         }
-        org.kylepitcock.legacyconnector.core.degraded.Ledgers.missClass(String.join("|", classNames));
+        org.kylebeep.legacyconnector.core.degraded.Ledgers.missClass(String.join("|", classNames));
         throw new RuntimeException("Could not find any of " + java.util.Arrays.toString(classNames));
     }
 }

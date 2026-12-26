@@ -14,7 +14,7 @@ public class ItemReed extends Item {
     }
 
     /** The wrapper of a vanilla reed-like item (sugar cane, cauldron, repeater...): the class identity of 1.7.10 without its legacy placement (the modern item places). */
-    public ItemReed(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemReed(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.field_150935_a = null;
     }

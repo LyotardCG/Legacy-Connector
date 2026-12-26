@@ -25,7 +25,7 @@ public class ItemTool extends Item {
 
     @SuppressWarnings({"rawtypes", "unchecked"})
     /** Vanilla tool wrapper: the material follows from the vanilla name (wooden_/stone_/iron_/golden_/diamond_). */
-    protected ItemTool(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info, float damage) {
+    protected ItemTool(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info, float damage) {
         super(info);
         this.toolMaterial = mcc$materialOf(info);
         this.efficiencyOnProperMaterial = toolMaterial.getEfficiencyOnProperMaterial();
@@ -33,7 +33,7 @@ public class ItemTool extends Item {
         this.effectiveBlocksTool = java.util.Collections.emptySet();
     }
 
-    public static Item.ToolMaterial mcc$materialOf(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public static Item.ToolMaterial mcc$materialOf(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         // a modern tool 1.7.10 did not have (netherite, other mods' tiers): the legacy material closest to its tier
         if (info.modern() instanceof net.minecraft.world.item.TieredItem tiered) return mcc$closestMaterial(tiered.getTier());
         String n = info.legacyName();
@@ -111,7 +111,7 @@ public class ItemTool extends Item {
         if (block == null) return null;
         if (block.mcc$modern != null) return block.mcc$modern;
         try {
-            return org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.modernBlock(block);
+            return org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.modernBlock(block);
         } catch (RuntimeException e) {
             return null;
         }
@@ -122,7 +122,7 @@ public class ItemTool extends Item {
         if (mcc$vanillaShell() && block != null) {
             // a vanilla pickaxe, axe or shovel: the modern tool's speed (1.7.10's pickaxe and axe also counted their materials: iron, rock, wood)
             try {
-                return org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.toModern(this, 1, 0).getDestroySpeed(org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(block, 0));
+                return org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge.toModern(this, 1, 0).getDestroySpeed(org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(block, 0));
             } catch (RuntimeException e) {
                 // the legacy answer
             }
@@ -134,7 +134,7 @@ public class ItemTool extends Item {
     public float getDigSpeed(ItemStack stack, Block block, int meta) {
         if (mcc$vanillaShell() && block != null) {
             try {
-                return org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.toModern(this, 1, 0).getDestroySpeed(org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(block, meta));
+                return org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge.toModern(this, 1, 0).getDestroySpeed(org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(block, meta));
             } catch (RuntimeException e) {
                 // the legacy answer
             }

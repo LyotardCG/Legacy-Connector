@@ -6,8 +6,8 @@ import legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator;
 import legacyconnector.v1_7_10.org.lwjgl.opengl.GL11;
 import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
-import org.kylepitcock.legacyconnector.v1_7_10.client.TextureLocations;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.TextureLocations;
 
 public abstract class Render {
     protected RenderManager renderManager;
@@ -23,7 +23,7 @@ public abstract class Render {
         // Minecraft 1.5.2 and older: a mod entity names its texture by path ("texture" field / getTexture()); it wins over the renderer's default.
         // Only for entities of such jars: a later mod's own String getTexture() is a helper of its renderer, not a skin path.
         String legacy = entity instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase living
-                && org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.namesOwnSkin(entity.getClass()) ? living.getTexture() : null;
+                && org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.namesOwnSkin(entity.getClass()) ? living.getTexture() : null;
         if (legacy != null && legacy != legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase.DEFAULT_TEXTURE) loadTexture(legacy);
         else bindTexture(getEntityTexture(entity));
     }
@@ -34,9 +34,9 @@ public abstract class Render {
 
     /** Forge 1.5.2: textures are string paths (see Textures152). */
     protected void loadTexture(String path) {
-        ResourceLocation location = org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.location(path);
+        ResourceLocation location = org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.location(path);
         if (location != null) bindTexture(location);
-        org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.noteTerrainSheet(path);
+        org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.noteTerrainSheet(path);
     }
 
     public void doRenderShadowAndFire(Entity entity, double x, double y, double z, float yaw, float partialTicks) {

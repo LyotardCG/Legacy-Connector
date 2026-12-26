@@ -22,7 +22,7 @@ public class RealmsBridge extends RealmsScreen {
     private static final class Client {
         static void open(GuiScreen parent) {
             var mc = net.minecraft.client.Minecraft.getInstance();
-            var back = parent == null ? mc.screen : org.kylepitcock.legacyconnector.v1_12_2.client.ClientGui1122.host(parent);
+            var back = parent == null ? mc.screen : org.kylebeep.legacyconnector.v1_12_2.client.ClientGui1122.host(parent);
             mc.setScreen(new com.mojang.realmsclient.RealmsMainScreen(back));
         }
     }

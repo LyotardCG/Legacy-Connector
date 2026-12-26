@@ -7,7 +7,7 @@ import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_12_2.net.minecraft.util.EnumFacing;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 
 /** 1.12.2 item frame: a view of the modern item frame (item, rotation); {@code new EntityItemFrame(world, pos, facing)} is a modern one. */
 public class EntityItemFrame extends EntityHanging {
@@ -36,7 +36,7 @@ public class EntityItemFrame extends EntityHanging {
         var f = mcc$frame();
         if (f == null || stack == null || stack.isEmpty() || MCC$REMOVE_MAP == null) return;
         try {
-            MCC$REMOVE_MAP.invoke(f, org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack));
+            MCC$REMOVE_MAP.invoke(f, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack));
         } catch (ReflectiveOperationException e) {
             // the marker stays
         }
@@ -93,7 +93,7 @@ public class EntityItemFrame extends EntityHanging {
 
     @Override
     public void onBroken(Entity brokenEntity) {
-        playSound(org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.ITEM_FRAME_BREAK), 1.0F, 1.0F);
+        playSound(org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.ITEM_FRAME_BREAK), 1.0F, 1.0F);
         dropItemOrSelf(brokenEntity, true);
     }
 
@@ -113,7 +113,7 @@ public class EntityItemFrame extends EntityHanging {
 
     @Override
     public void playPlaceSound() {
-        playSound(org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.ITEM_FRAME_PLACE), 1.0F, 1.0F);
+        playSound(org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.ITEM_FRAME_PLACE), 1.0F, 1.0F);
     }
 
     public int getAnalogOutput() {

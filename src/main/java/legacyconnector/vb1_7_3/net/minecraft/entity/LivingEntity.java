@@ -36,16 +36,16 @@ public abstract class LivingEntity extends Entity {
         super(world);stepHeight=.5F;
     }
 
-    @Override public void baseTick(){if(mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.B173LivingHost host)host.mcc$baseTick();else super.baseTick();}
+    @Override public void baseTick(){if(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.B173LivingHost host)host.mcc$baseTick();else super.baseTick();}
     @Override public void tick() {
-        if(mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.B173LivingHost host)host.mcc$baseTick();
+        if(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.B173LivingHost host)host.mcc$baseTick();
         else super.tick();
     }
     public void tickMovement() {
-        if(mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.B173LivingHost host)host.baseMovement();
+        if(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.B173LivingHost host)host.baseMovement();
     }
     protected void tickLiving() {
-        if(mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.B173LivingHost host)host.baseAI();
+        if(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.B173LivingHost host)host.baseAI();
     }
     public final void mcc$tickLiving(){tickLiving();}
     public float mcc$sidewaysSpeed(){return sidewaysSpeed;}
@@ -55,7 +55,7 @@ public abstract class LivingEntity extends Entity {
     public boolean mcc$jumping(){return jumping;}
     public void mcc$movementInputs(float sideways,float forward,boolean jump){sidewaysSpeed=sideways;forwardSpeed=forward;jumping=jump;}
     public void applyKnockback(Entity attacker,int amount,double x,double z) {
-        if(mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.B173LivingHost host)host.baseKnockback(attacker,amount,x,z);
+        if(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.B173LivingHost host)host.baseKnockback(attacker,amount,x,z);
         else {double length=Math.sqrt(x*x+z*z);if(length>0){velocityX=velocityX/2-x/length*.4;velocityY=Math.min(velocityY/2+.4,.4);velocityZ=velocityZ/2-z/length*.4;}}
     }
     protected Entity lookTarget;
@@ -71,20 +71,20 @@ public abstract class LivingEntity extends Entity {
     }
     protected void applyDamage(int amount){
         health-=amount;
-        if(mcc$modern instanceof net.minecraft.world.entity.LivingEntity living&&!(mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.B173LivingHost))living.setHealth(health);
+        if(mcc$modern instanceof net.minecraft.world.entity.LivingEntity living&&!(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.B173LivingHost))living.setHealth(health);
     }
     public boolean canSee(Entity other) {
         return other!=null && other.mcc$modern!=null && mcc$modern instanceof net.minecraft.world.entity.LivingEntity nativeLiving && nativeLiving.hasLineOfSight(other.mcc$modern);
     }
-    public boolean canSpawn(){return mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.B173LivingHost host?host.baseCanSpawn():mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Cow cow&&cow.baseCanSpawn();}
+    public boolean canSpawn(){return mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.B173LivingHost host?host.baseCanSpawn():mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Cow cow&&cow.baseCanSpawn();}
     protected boolean canDespawn(){return !isPersistent;}
     public final boolean mcc$canDespawn(){return canDespawn();}
     protected void tryDespawn(){
         if(world==null)return;
         var player=world.getClosestPlayer(this,-1D);
         if(!canDespawn()||player==null)return;
-        if(mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.B173LivingHost host&&!host.baseCanDespawn())return;
-        if(mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Cow cow&&!cow.baseCanDespawn())return;
+        if(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.B173LivingHost host&&!host.baseCanDespawn())return;
+        if(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Cow cow&&!cow.baseCanDespawn())return;
         double dx=player.x-x,dy=player.y-y,dz=player.z-z;
         double distance=dx*dx+dy*dy+dz*dz;
         if(distance>16384D)markDead();
@@ -131,19 +131,19 @@ public abstract class LivingEntity extends Entity {
         }
     }
     public String getTexture(){return texture;}
-    public void travel(float sideways,float forward){if(mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.B173LivingHost host)host.baseTravel(sideways,forward);}
-    public boolean isOnLadder(){return mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.B173LivingHost host?host.baseIsOnLadder():mcc$modern instanceof net.minecraft.world.entity.LivingEntity living&&living.onClimbable();}
+    public void travel(float sideways,float forward){if(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.B173LivingHost host)host.baseTravel(sideways,forward);}
+    public boolean isOnLadder(){return mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.B173LivingHost host?host.baseIsOnLadder():mcc$modern instanceof net.minecraft.world.entity.LivingEntity living&&living.onClimbable();}
     protected boolean isImmobile(){return health<=0;}
     public final boolean mcc$isImmobile(){return isImmobile();}
     protected void jump(){
-        if(mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.B173LivingHost host)host.baseJump();
+        if(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.B173LivingHost host)host.baseJump();
         else velocityY=.42;
     }
     public final void mcc$jump(){jump();}
     @Override public void tickRiding(){super.tickRiding();lastWalkProgress=walkProgress;walkProgress=0;}
 
     public void heal(int amount){if(health>0){health=Math.min(maxHealth,health+amount);damagedTime=20;}}
-    public void processServerEntityStatus(byte status){if(mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.B173LivingHost host)host.baseEntityStatus(status);else if(status==2){hurtTime=10;damagedTime=10;}else if(status==3){health=0;deathTime=1;}}
+    public void processServerEntityStatus(byte status){if(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.B173LivingHost host)host.baseEntityStatus(status);else if(status==2){hurtTime=10;damagedTime=10;}else if(status==3){health=0;deathTime=1;}}
 
     public int getLimitPerChunk(){return 4;}
     @Override public void writeNbt(legacyconnector.vb1_7_3.net.minecraft.nbt.NbtCompound tag){
@@ -185,7 +185,7 @@ public abstract class LivingEntity extends Entity {
     /** Original renderers may compare texture paths with class literals by identity. */
     public void mcc$setTexture(String texture){this.texture=texture==null?null:texture.intern();}
     public float getHandSwingProgress(float partial){
-        if(mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.B173LivingHost||mcc$modern==null){
+        if(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.B173LivingHost||mcc$modern==null){
             float delta=swingAnimationProgress-lastSwingAnimationProgress;if(delta<0)delta++;
             return lastSwingAnimationProgress+delta*partial;
         }
@@ -193,9 +193,9 @@ public abstract class LivingEntity extends Entity {
     }
 
     public ItemStack getHeldItem() {
-        if(mcc$modern instanceof org.kylepitcock.legacyconnector.vb1_7_3.B173LivingHost)return null;
+        if(mcc$modern instanceof org.kylebeep.legacyconnector.vb1_7_3.B173LivingHost)return null;
         return mcc$modern instanceof net.minecraft.world.entity.LivingEntity living
-                ?org.kylepitcock.legacyconnector.vb1_7_3.StacksB173.toLegacy(living.getMainHandItem()):null;
+                ?org.kylebeep.legacyconnector.vb1_7_3.StacksB173.toLegacy(living.getMainHandItem()):null;
     }
 
     @Override

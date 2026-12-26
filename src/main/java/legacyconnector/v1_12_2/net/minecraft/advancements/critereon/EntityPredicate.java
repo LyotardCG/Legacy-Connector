@@ -35,7 +35,7 @@ public class EntityPredicate {
     public EntityPredicate(ResourceLocation type, DistancePredicate distance, LocationPredicate location, MobEffectsPredicate effects, NBTPredicate nbt) {
         this(type, distance == null ? null : distance.mcc$bounds(), location == null ? LocationPredicate.ANY : location,
                 effects == null ? null : effects.mcc$bounds(), nbt == null ? NBTPredicate.ANY : nbt);
-        this.mcc$source = org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("type", type, "distance", distance, "location", location,
+        this.mcc$source = org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("type", type, "distance", distance, "location", location,
                 "effects", effects, "nbt", nbt);
     }
 
@@ -43,15 +43,15 @@ public class EntityPredicate {
     public JsonElement mcc$json() {
         if (this == ANY) return com.google.gson.JsonNull.INSTANCE;
         if (mcc$source != null) return mcc$source;
-        JsonObject o = org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("type", type, "location", location, "nbt", nbt);
+        JsonObject o = org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("type", type, "location", location, "nbt", nbt);
         if (distance != null && !distance.isEmpty()) {
             JsonObject d = new JsonObject();
-            distance.forEach((k, v) -> org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.put(d, k, v));
+            distance.forEach((k, v) -> org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.put(d, k, v));
             o.add("distance", d);
         }
         if (effects != null && !effects.isEmpty()) {
             JsonObject e = new JsonObject();
-            effects.forEach((k, v) -> e.add(k.toString(), org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("amplifier", v[0], "duration", v[1])));
+            effects.forEach((k, v) -> e.add(k.toString(), org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("amplifier", v[0], "duration", v[1])));
             o.add("effects", e);
         }
         return o;
@@ -75,7 +75,7 @@ public class EntityPredicate {
             MinMaxBounds a = distance.get("absolute");
             if (a != null && !a.testSquare(dx * dx + dy * dy + dz * dz)) return false;
         }
-        if (location != LocationPredicate.ANY && !(org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(modern.level()) instanceof legacyconnector.v1_12_2.net.minecraft.world.WorldServer ws
+        if (location != LocationPredicate.ANY && !(org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(modern.level()) instanceof legacyconnector.v1_12_2.net.minecraft.world.WorldServer ws
                 && location.test(ws, modern.getX(), modern.getY(), modern.getZ()))) return false;
         if (effects != null && !effects.isEmpty()) {
             if (!(modern instanceof net.minecraft.world.entity.LivingEntity living)) return false;

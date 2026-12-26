@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.paulscode.sound;
 import java.net.URL;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import org.kylepitcock.legacyconnector.v1_7_10.client.LegacySoundSources;
+import org.kylebeep.legacyconnector.v1_7_10.client.LegacySoundSources;
 
 /**
  * 1.7.10's sound library as mods drive it directly (IC2 takes the game's instance from its {@code SoundManager} and

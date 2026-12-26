@@ -1,4 +1,4 @@
 # Classes that were classes in 1.16.5 and are interfaces in 1.17.1 (and 1.21.1); calls on them get invokeinterface (StageInterfaces, merged over the
 # stage chain). Names are the host's. A second column names the class a mod class that extended the old one extends instead (same constructors).
 # BlockEntityRenderer: 1.17 made it an interface built from a provider context; the 1.16 abstract class (built with the dispatcher) stands in.
-net/minecraft/client/renderer/blockentity/BlockEntityRenderer	org/kylepitcock/legacyconnector/v1_16_5/migrate/BlockEntityRenderer1165
+net/minecraft/client/renderer/blockentity/BlockEntityRenderer	org/kylebeep/legacyconnector/v1_16_5/migrate/BlockEntityRenderer1165

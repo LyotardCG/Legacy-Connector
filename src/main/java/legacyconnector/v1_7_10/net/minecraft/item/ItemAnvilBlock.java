@@ -10,7 +10,7 @@ public class ItemAnvilBlock extends ItemMultiTexture {
     }
 
     /** The vanilla anvil's item, as 1.7.10 classed it. */
-    public ItemAnvilBlock(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block) {
+    public ItemAnvilBlock(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block) {
         super(info, block, MCC$NAMES);
     }
 

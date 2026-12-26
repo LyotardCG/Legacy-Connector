@@ -63,7 +63,7 @@ public class EntityLlamaSpit extends legacyconnector.v1_12_2.net.minecraft.entit
     public static legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityLlama mcc$get$owner(EntityLlamaSpit e) {
         var m = e.mcc$self();
         if (m != null && m.getOwner() != null) {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(m.getOwner()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityLlama l ? l : null;
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(m.getOwner()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityLlama l ? l : null;
         }
         return e.mcc$owner;
     }

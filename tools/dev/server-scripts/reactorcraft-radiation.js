@@ -6,7 +6,7 @@ var Y = 100, X = 300, Z = 300;
 var RE = Java.type("Reika.ReactorCraft.Auxiliary.RadiationEffects");
 var RIn = Java.type("Reika.ReactorCraft.Auxiliary.RadiationEffects$RadiationIntensity").class.getEnumConstants();
 var RI = Java.type("Reika.ReactorCraft.Registry.ReactorItems");
-var EB = Java.type("org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge");
+var EB = Java.type("org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge");
 var ET = Java.type("net.minecraft.world.entity.EntityType");
 var EquipmentSlot = Java.type("net.minecraft.world.entity.EquipmentSlot");
 var out = "";

@@ -10,7 +10,7 @@ public class BlockPressurePlate extends BlockBasePressurePlate {
 
     private final Sensitivity sensitivity;
 
-    public BlockPressurePlate(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockPressurePlate(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.sensitivity = "minecraft:stone_pressure_plate".equals(info.legacyName()) ? Sensitivity.mobs : Sensitivity.everything;
     }

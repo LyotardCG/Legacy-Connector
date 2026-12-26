@@ -3,7 +3,7 @@ package legacyconnector.v1_12_2.net.minecraft.client.model;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager;
 import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
 import legacyconnector.v1_12_2.net.minecraft.util.EnumHandSide;
-import org.kylepitcock.legacyconnector.v1_12_2.client.EntityPose1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.EntityPose1122;
 
 /** 1.12.2's player model: the biped plus the outer skin layer, cape and ears, and slim (Alex) arms. */
 public class ModelPlayer extends ModelBiped {

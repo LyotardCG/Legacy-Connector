@@ -9,7 +9,7 @@ import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 
-@com.google.gson.annotations.JsonAdapter(org.kylepitcock.legacyconnector.v1_12_2.bridge.LegacyGson1122.CompoundAdapter.class)
+@com.google.gson.annotations.JsonAdapter(org.kylebeep.legacyconnector.v1_12_2.bridge.LegacyGson1122.CompoundAdapter.class)
 public class NBTTagCompound extends NBTBase {
     private final CompoundTag mcc$tag;
     /** Child views handed out, so repeated getCompoundTag(key) calls return the same object like in 1.12.2. */
@@ -55,8 +55,8 @@ public class NBTTagCompound extends NBTBase {
     @Override
     public boolean equals(Object o) {
         if (super.equals(o)) return true;
-        if (!(o instanceof NBTTagCompound other) || !org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.TAG_MAPS_EQUAL.listed()) return false;
-        Boolean hooked = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.tagMapsEqual(mcc$get$tagMap(this), mcc$get$tagMap(other));
+        if (!(o instanceof NBTTagCompound other) || !org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.TAG_MAPS_EQUAL.listed()) return false;
+        Boolean hooked = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.tagMapsEqual(mcc$get$tagMap(this), mcc$get$tagMap(other));
         return hooked != null && hooked;
     }
 

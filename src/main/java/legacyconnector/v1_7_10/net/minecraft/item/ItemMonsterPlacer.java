@@ -8,7 +8,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** A spawn egg: its damage is the legacy entity id of a mob registered with an egg ({@code EntityList.entityEggs}). */
 public class ItemMonsterPlacer extends Item {
-    public ItemMonsterPlacer(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemMonsterPlacer(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 
@@ -47,7 +47,7 @@ public class ItemMonsterPlacer extends Item {
      */
     @Override
     public String getItemStackDisplayName(ItemStack stack) {
-        if (mcc$vanilla == null || stack == null || org.kylepitcock.legacyconnector.v1_7_10.bridge.SpawnEggIds.eggOf(stack.getItemDamage()) != null) {
+        if (mcc$vanilla == null || stack == null || org.kylebeep.legacyconnector.v1_7_10.bridge.SpawnEggIds.eggOf(stack.getItemDamage()) != null) {
             return super.getItemStackDisplayName(stack);
         }
         String name = EntityList.getStringFromID(stack.getItemDamage());

@@ -26,7 +26,7 @@ UA = {"User-Agent": "KyleBeep/legacy-connector-linkprobe"}
 # names that are never "another mod": Java, libraries, Minecraft/Forge and the APIs the layer bridges itself (same lists as probe.py's cause())
 NOT_A_MOD = ("java.", "javax.", "sun.", "jdk.", "com.sun.", "com.google.", "org.apache.", "org.objectweb.", "org.lwjgl.", "io.netty.",
              "joptsimple.", "org.spongepowered.", "com.mojang.", "org.slf4j.", "gnu.", "paulscode.", "org.w3c.", "org.xml.", "kotlin.", "kotlinx.", "scala.",
-             "legacyconnector.", "org.kylepitcock.legacyconnector.", "net.minecraft.", "net.minecraftforge.", "net.neoforged.", "cpw.mods.",
+             "legacyconnector.", "org.kylebeep.legacyconnector.", "net.minecraft.", "net.minecraftforge.", "net.neoforged.", "cpw.mods.",
              "codechicken.nei.", "codechicken.lib.", "baubles.", "mcp.mobius.waila.")
 # ids FML or the layer answers itself: never a download
 NOT_AN_ID = {"forge", "fml", "minecraft", "mcp", "minecraftforge", "neoforge", "java", "*"}

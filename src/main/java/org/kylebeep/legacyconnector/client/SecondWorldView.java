@@ -1,0 +1,431 @@
+package org.kylebeep.legacyconnector.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import org.joml.Matrix4f;
+
+/**
+ * Terrain for a second view of the world that legacy code draws itself: the far end of a portal drawn inside the portal's stencil
+ * (iChunUtil's world portals, used by Portal Gun), a mirror, a camera screen. Such code calls the chunk passes of a world renderer of its
+ * own (a 1.12 {@code RenderGlobal} subclass: {@code setupTerrain}, then {@code renderBlockLayer} per layer; 1.7.10's {@code sortAndRender})
+ * after loading its own camera into the GL matrices. The chunks belong to the modern level renderer, so each pass draws that layer's
+ * sections with the legacy camera: the model-view and projection the legacy code holds now, seen from the view entity's position.
+ *
+ * <p>Only sections the frame's own camera found visible are drawn (the vanilla and Sodium visibility lists), so a view facing away from
+ * the player can lack terrain outside the player's view. The game's own world renderer instance never comes here: the modern renderer
+ * has drawn its passes already.
+ */
+public final class SecondWorldView {
+    /** Block layers in 1.12's order ({@code BlockRenderLayer}): solid, cutout mipped, cutout, translucent. */
+    public static final int SOLID = 0, CUTOUT_MIPPED = 1, CUTOUT = 2, TRANSLUCENT = 3;
+
+    private static boolean drawing;
+    private static boolean failureLogged;
+
+    private SecondWorldView() {}
+
+    /**
+     * Draws one block layer of the client level as seen by {@code camera} (its position interpolated by {@code partialTicks}) under the
+     * legacy matrices. Returns the number of layers drawn (0 when there is nothing to draw with: no level, another world, no legacy frame).
+     */
+    public static int drawLayer(int layer, Entity camera, double partialTicks) {
+        if (!RenderSystem.isOnRenderThread() || drawing || camera == null) return 0;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.levelRenderer == null || camera.level() != mc.level) return 0;
+        RenderType type = switch (layer) {
+            case SOLID -> RenderType.solid();
+            case CUTOUT_MIPPED -> RenderType.cutoutMipped();
+            case CUTOUT -> RenderType.cutout();
+            case TRANSLUCENT -> RenderType.translucent();
+            default -> null;
+        };
+        if (type == null) return 0;
+        // shortcut: Forge 1.20.1 keeps LevelRenderer.renderChunkLayer private, so a second view draws no terrain (Portal Gun portals show none); add an access transformer and port upstream's call if that matters
+        return 0;
+    }
+
+    // ------------------------------------------------------------------ a whole second view: renderWorld
+
+    /** Whether a whole second view is being drawn (the level renderer then keeps its own view area and visibility, and skips its own compile pass). */
+    private static boolean wholeView;
+
+    public static boolean drawingWholeView() {
+        return wholeView;
+    }
+
+    /**
+     * The sections a legacy renderer chose for a second view itself (1.12's {@code renderInfos} as a mod filled it: SecurityCraft's camera
+     * feeds search the chunks around the camera with their own render chunks). {@link #collect} adds the game's sections to draw to
+     * {@code game} and the mod's own sections outside the game's grid to {@code own}; it returns false when the mod chose nothing, and the
+     * view then picks its sections itself.
+     */
+    public interface ModView {
+        boolean collect(net.minecraft.world.phys.Vec3 camera, net.minecraft.client.renderer.culling.Frustum frustum,
+                java.util.List<net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.RenderChunk> game, java.util.List<DetachedSection> own);
+    }
+
+    /** Hears every section the game marks dirty (a block changed): legacy renderers that keep render chunks of their own mark theirs. */
+    public interface SectionDirtyListener {
+        void sectionDirty(int sectionX, int sectionY, int sectionZ, boolean immediate);
+    }
+
+    private static final java.util.List<SectionDirtyListener> DIRTY_LISTENERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static void addSectionDirtyListener(SectionDirtyListener listener) {
+        if (!DIRTY_LISTENERS.contains(listener)) DIRTY_LISTENERS.add(listener);
+    }
+
+    /** How many dirty sections reached {@link #sectionDirty}: [0] from the vanilla level renderer, [1] from Sodium's (diagnostics). */
+    private static final long[] DIRTY_CALLS = new long[2];
+
+    /** Dirty sections heard so far: from the vanilla level renderer, then from Sodium's renderer. */
+    public static long[] sectionDirtyCalls() {
+        return DIRTY_CALLS.clone();
+    }
+
+    /** Called when the game marks a section dirty ({@code LevelRenderer.setSectionDirty}). */
+    public static void sectionDirty(int sectionX, int sectionY, int sectionZ, boolean immediate) {
+        sectionDirty(sectionX, sectionY, sectionZ, immediate, false);
+    }
+
+    /**
+     * Called when a section is marked dirty: by the level renderer, or ({@code fromSodium}) by Sodium's renderer, which replaces the level
+     * renderer's dirty-marking methods (compat/SodiumSectionDirtyMixin). A section may be heard from both; marking twice is harmless.
+     */
+    public static void sectionDirty(int sectionX, int sectionY, int sectionZ, boolean immediate, boolean fromSodium) {
+        DIRTY_CALLS[fromSodium ? 1 : 0]++;
+        if (DIRTY_LISTENERS.isEmpty()) return;
+        for (SectionDirtyListener l : DIRTY_LISTENERS) {
+            try {
+                l.sectionDirty(sectionX, sectionY, sectionZ, immediate);
+            } catch (RuntimeException e) {
+                if (!failureLogged) {
+                    failureLogged = true;
+                    org.slf4j.LoggerFactory.getLogger("LegacyConnector/SecondView").warn("A legacy renderer failed to hear a changed section", e);
+                }
+            }
+        }
+    }
+
+    /**
+     * Draws the client level as seen from {@code camera} into {@code target}, as legacy {@code EntityRenderer.renderWorld} drew it into the
+     * bound framebuffer (a camera monitor, a mirror, a portal texture). The view uses the game's field of view and render distance and the
+     * sections the level renderer has compiled: those in the view's frustum within the render distance, nearest first. Nothing of the main
+     * view changes: its camera, cull frustum, visible sections, translucency sort position, projection, fog and target are restored after,
+     * the view area does not move and no section is marked dirty. Sections this view shows that were already dirty are rebuilt as the main
+     * view rebuilds its own (1.12 updated the chunks of the view it drew), so a change only this view looks at shows up in it; the main
+     * view's own compile pass is skipped for the frame. One call draws one frame; how often is the
+     * caller's choice. Returns false when nothing was drawn (no level, another world, or already inside a second view).
+     */
+    public static boolean renderWorld(Entity camera, float partialTick, com.mojang.blaze3d.pipeline.RenderTarget target) {
+        return renderWorld(camera, partialTick, target, null);
+    }
+
+    /**
+     * {@link #renderWorld(Entity, float, com.mojang.blaze3d.pipeline.RenderTarget)} with the sections a legacy renderer chose ({@code modView};
+     * null: the view picks them). The game's sections the mod chose are drawn by the game's renderer (dirty ones rebuilt as above); the mod's
+     * own sections outside the game's grid are compiled when dirty, within the frame's compile budget, and drawn after the level, block
+     * layers and their block entities in the game's order.
+     */
+    public static boolean renderWorld(Entity camera, float partialTick, com.mojang.blaze3d.pipeline.RenderTarget target, ModView modView) {
+        if (!RenderSystem.isOnRenderThread() || drawing || wholeView || camera == null || target == null) return false;
+        Minecraft mc = Minecraft.getInstance();
+        var lr = mc.levelRenderer;
+        if (mc.level == null || lr == null || lr.viewArea == null || camera.level() != mc.level) return false;
+        org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.flushPending();
+
+        var view = new net.minecraft.client.Camera();
+        // a new camera's eye height starts at 0 and only eases toward the entity's in Camera.tick: the view stands at the entity's eyes,
+        // as 1.12's renderWorld put it (posY + getEyeHeight)
+        view.eyeHeight = camera.getEyeHeight();
+        view.eyeHeightOld = view.eyeHeight;
+        view.setup(mc.level, camera, false, false, partialTick);
+        double fov = mc.options.fov().get().intValue();
+        float far = mc.options.getEffectiveRenderDistance() * 16.0F;
+        Matrix4f projection = new Matrix4f().setPerspective((float) Math.toRadians(fov),
+                (float) target.width / (float) Math.max(1, target.height), 0.05F, far * 4.0F);
+        Matrix4f rotation = new Matrix4f().rotation(view.rotation().conjugate(new org.joml.Quaternionf()));
+        var position = view.getPosition();
+
+        // what the main view holds now
+        var savedTarget = mc.getMainRenderTarget();
+        var savedFrustum = lr.cullingFrustum;
+        var savedSections = new java.util.ArrayList<>(lr.visibleSections);
+        double tx = lr.xTransparentOld, ty = lr.yTransparentOld, tz = lr.zTransparentOld;
+        Matrix4f savedProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
+        var savedSorting = RenderSystem.getVertexSorting();
+        float fogStart = RenderSystem.getShaderFogStart(), fogEnd = RenderSystem.getShaderFogEnd();
+        float[] fogColor = RenderSystem.getShaderFogColor().clone();
+        var fogShape = RenderSystem.getShaderFogShape();
+        // renderLevel prepares the block entity and entity dispatchers with this view's camera; anything drawn before the next frame reads them
+        var beDispatcher = mc.getBlockEntityRenderDispatcher();
+        var entityDispatcher = mc.getEntityRenderDispatcher();
+        var savedBeCamera = beDispatcher.camera;
+        var savedEntityCamera = entityDispatcher.camera;
+        var savedOrientation = entityDispatcher.cameraOrientation() == null ? null : new org.joml.Quaternionf(entityDispatcher.cameraOrientation());
+
+        // entities and block entities draw with RenderSystem's model-view and texture matrices (the terrain gets its matrices passed): the
+        // game renders the level with both at identity, while a mod calling from its own drawing may have left anything there
+        var modelView = RenderSystem.getModelViewStack();
+        String entry = "modelViewIdentity " + isIdentity(modelView) + " textureIdentity " + isIdentity(RenderSystem.getTextureMatrix());
+        Matrix4f savedTexture = new Matrix4f(RenderSystem.getTextureMatrix());
+        modelView.pushMatrix();
+        modelView.identity();
+        RenderSystem.applyModelViewMatrix();
+        RenderSystem.resetTextureMatrix();
+
+        Runnable sodiumRestore = null;
+        wholeView = true;
+        try {
+            mc.mainRenderTarget = target;
+            target.bindWrite(true);
+            RenderSystem.setProjectionMatrix(projection, com.mojang.blaze3d.vertex.VertexSorting.DISTANCE_TO_ORIGIN);
+            lr.prepareCullFrustum(position, rotation, projection);
+            java.util.List<DetachedSection> own = new java.util.ArrayList<>();
+            var chosen = new java.util.ArrayList<net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.RenderChunk>();
+            if (modView != null && modView.collect(position, lr.cullingFrustum, chosen, own)) adopt(lr, chosen, position);
+            else visibleFrom(lr, lr.cullingFrustum, position, far);
+            DetachedSection.compileDirty(own, position);
+            // Sodium draws from its own section lists, which the skipped setupRender would have built: build them for this camera
+            sodiumRestore = org.kylebeep.legacyconnector.compat.SodiumSecondView.begin(view, lr.cullingFrustum);
+            // the main view's translucent sections keep their sort: the view seems to stand where they were sorted from
+            lr.xTransparentOld = position.x;
+            lr.yTransparentOld = position.y;
+            lr.zTransparentOld = position.z;
+            PROBE.setLength(0);
+            probeFirst = null;
+            probeRotation = probing ? rotation : null;
+            probeProjection = projection;
+            probeCamera = position;
+            try {
+                lr.renderLevel(fixedDelta(partialTick), false, view, mc.gameRenderer, mc.gameRenderer.lightTexture(), rotation, projection);
+            } finally {
+                probeRotation = null;
+            }
+            if (probing) lastFrame = frameReport(lr, view) + " entry " + entry + " after drawBuffer "
+                    + (org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER_BINDING) == target.frameBufferId)
+                    + " projection " + RenderSystem.getProjectionMatrix().equals(projection, 1.0E-5F)
+                    + " modelViewIdentity " + isIdentity(RenderSystem.getModelViewMatrix())
+                    + " camera " + position + " yaw " + view.getYRot() + " pitch " + view.getXRot()
+                    + " entity " + camera.position() + " eye " + camera.getEyeHeight() + firstOnScreen(lr, position, rotation, projection, target) + " probe" + PROBE;
+            if (!own.isEmpty()) {
+                var frustum = lr.cullingFrustum;
+                DetachedSection.drawLayer(own, RenderType.solid(), position, frustum, rotation, projection);
+                DetachedSection.drawLayer(own, RenderType.cutoutMipped(), position, frustum, rotation, projection);
+                DetachedSection.drawLayer(own, RenderType.cutout(), position, frustum, rotation, projection);
+                DetachedSection.drawBlockEntities(own, position, frustum, rotation, partialTick);
+                DetachedSection.drawLayer(own, RenderType.translucent(), position, frustum, rotation, projection);
+            }
+            return true;
+        } catch (RuntimeException e) {
+            if (!failureLogged) {
+                failureLogged = true;
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/SecondView").warn("A legacy second world view could not be drawn", e);
+            }
+            return false;
+        } finally {
+            if (sodiumRestore != null) sodiumRestore.run();
+            wholeView = false;
+            modelView.popMatrix();
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.setTextureMatrix(savedTexture);
+            mc.mainRenderTarget = savedTarget;
+            lr.cullingFrustum = savedFrustum;
+            lr.visibleSections.clear();
+            lr.visibleSections.addAll(savedSections);
+            lr.xTransparentOld = tx;
+            lr.yTransparentOld = ty;
+            lr.zTransparentOld = tz;
+            RenderSystem.setProjectionMatrix(savedProjection, savedSorting);
+            RenderSystem.setShaderFogStart(fogStart);
+            RenderSystem.setShaderFogEnd(fogEnd);
+            RenderSystem.setShaderFogColor(fogColor[0], fogColor[1], fogColor[2], fogColor[3]);
+            RenderSystem.setShaderFogShape(fogShape);
+            beDispatcher.camera = savedBeCamera;
+            entityDispatcher.camera = savedEntityCamera;
+            if (savedOrientation != null) entityDispatcher.overrideCameraOrientation(savedOrientation);
+            target.bindWrite(true);
+        }
+    }
+
+    /**
+     * Diagnostics of whole second views for client scenarios ({@link #lastFrameReport}): off by default (the report reads the depth buffer back,
+     * which stalls the frame); {@code -Dlegacyconnector.secondViewProbe=true} or {@link #setProbing} turns it on.
+     */
+    private static boolean probing = org.kylebeep.legacyconnector.core.flags.Flags.SECOND_VIEW_PROBE.on();
+
+    public static void setProbing(boolean on) {
+        probing = on;
+    }
+
+    /** Where the first block entity of the frame's sections (or, under a renderer with its own lists, the first one drawn) falls on screen (normalized device coordinates of its center). */
+    private static String firstOnScreen(net.minecraft.client.renderer.LevelRenderer lr, net.minecraft.world.phys.Vec3 position, Matrix4f rotation,
+            Matrix4f projection, com.mojang.blaze3d.pipeline.RenderTarget target) {
+        net.minecraft.core.BlockPos p = null;
+        for (var section : lr.visibleSections) {
+            var bes = section.getCompiled().getRenderableBlockEntities();
+            if (!bes.isEmpty()) {
+                p = bes.get(0).getBlockPos();
+                break;
+            }
+        }
+        if (p == null) p = probeFirst; // a renderer with its own section lists (Sodium) leaves the level's visible list empty
+        if (p == null) return " firstNdc none";
+        var v = new org.joml.Vector4f((float) (p.getX() + 0.5 - position.x), (float) (p.getY() + 0.5 - position.y),
+                (float) (p.getZ() + 0.5 - position.z), 1.0F);
+        new Matrix4f(projection).mul(rotation).transform(v);
+        float nx = v.x / v.w, ny = v.y / v.w, nz = v.z / v.w;
+        double dx = p.getX() + 0.5 - position.x, dy = p.getY() + 0.5 - position.y, dz = p.getZ() + 0.5 - position.z;
+        String depth = " depthAtPixel offscreen";
+        int px = (int) ((nx * 0.5F + 0.5F) * target.width), py = (int) ((ny * 0.5F + 0.5F) * target.height);
+        if (v.w > 0 && px >= 0 && py >= 0 && px < target.width && py < target.height) {
+            // the target is still bound: the depth buffer at the block entity's pixel against its own depth (window space)
+            float[] d = new float[1];
+            org.lwjgl.opengl.GL11.glReadPixels(px, py, 1, 1, org.lwjgl.opengl.GL11.GL_DEPTH_COMPONENT, org.lwjgl.opengl.GL11.GL_FLOAT, d);
+            depth = String.format(java.util.Locale.ROOT, " pixel %d %d depthAtPixel %.6f ownDepth %.6f", px, py, d[0], nz * 0.5F + 0.5F);
+        }
+        return String.format(java.util.Locale.ROOT, " firstNdc %.2f %.2f %.2f w %.2f distance %.2f direction %.2f %.2f %.2f", nx, ny, nz, v.w,
+                Math.sqrt(dx * dx + dy * dy + dz * dz), dx, dy, dz) + depth;
+    }
+
+    private static boolean isIdentity(Matrix4f m) {
+        return (m.properties() & Matrix4f.PROPERTY_IDENTITY) != 0 || m.equals(new Matrix4f(), 1.0E-6F);
+    }
+
+    // diagnostics of the frame being drawn: the matrices its batches and block entities were drawn with
+    private static Matrix4f probeRotation, probeProjection;
+    private static net.minecraft.world.phys.Vec3 probeCamera = net.minecraft.world.phys.Vec3.ZERO;
+    private static net.minecraft.core.BlockPos probeFirst;
+    private static final StringBuilder PROBE = new StringBuilder();
+
+    /** A batch of the frame is being drawn: are RenderSystem's matrices the frame's? (Diagnostics; called only during a whole view.) */
+    public static void probeFlush(RenderType type) {
+        if (probeRotation == null || PROBE.length() > 900) return;
+        boolean mv = RenderSystem.getModelViewMatrix().equals(probeRotation, 1.0E-4F);
+        boolean pr = RenderSystem.getProjectionMatrix().equals(probeProjection, 1.0E-4F);
+        if (mv && pr) return;
+        PROBE.append(" flush ").append(type).append(" modelView ").append(mv ? "frame" : RenderSystem.getModelViewMatrix().toString(new java.text.DecimalFormat("0.##")))
+                .append(" projection ").append(pr ? "frame" : "other");
+    }
+
+    /** A block entity of the frame is drawn with this pose (before its translation): diagnostics. */
+    public static void probeBlockEntity(net.minecraft.world.level.block.entity.BlockEntity be, com.mojang.blaze3d.vertex.PoseStack pose) {
+        if (probeRotation == null || PROBE.length() > 900) return;
+        var m = pose.last().pose();
+        var p = be.getBlockPos();
+        if (probeFirst == null) probeFirst = p.immutable();
+        // renderLevel translated the pose by (pos - camera position): the camera position it used, against this frame's camera
+        PROBE.append(String.format(java.util.Locale.ROOT, " be %s translate %.3f %.3f %.3f usedCamera %.3f %.3f %.3f frameCamera %.3f %.3f %.3f rotation %.2f %.2f %.2f / %.2f %.2f %.2f / %.2f %.2f %.2f",
+                p.toShortString(), m.m30(), m.m31(), m.m32(), p.getX() - m.m30(), p.getY() - m.m31(), p.getZ() - m.m32(),
+                probeCamera.x, probeCamera.y, probeCamera.z, m.m00(), m.m01(), m.m02(), m.m10(), m.m11(), m.m12(), m.m20(), m.m21(), m.m22()))
+                .append(" modelView ").append(RenderSystem.getModelViewMatrix().equals(probeRotation, 1.0E-4F) ? "frame" : "other");
+    }
+
+    /** What the last whole second view drew (diagnostics for client scenarios). */
+    private static String lastFrame = "none";
+
+    public static String lastFrameReport() {
+        return lastFrame;
+    }
+
+    /** Sections drawn, their block entities, and how many of those pass the frame's frustum and the dispatcher's distance check. */
+    private static String frameReport(net.minecraft.client.renderer.LevelRenderer lr, net.minecraft.client.Camera view) {
+        int sections = lr.visibleSections.size(), bes = 0, inFrustum = 0, inRange = 0;
+        var dispatcher = Minecraft.getInstance().getBlockEntityRenderDispatcher();
+        StringBuilder names = new StringBuilder();
+        for (var section : lr.visibleSections) {
+            for (var be : section.getCompiled().getRenderableBlockEntities()) {
+                bes++;
+                if (net.minecraftforge.client.ClientHooks.isBlockEntityRendererVisible(dispatcher, be, lr.cullingFrustum)) inFrustum++;
+                var renderer = dispatcher.getRenderer(be);
+                if (renderer != null && renderer.shouldRender(be, view.getPosition())) inRange++;
+                if (names.length() < 120) names.append(' ').append(be.getBlockPos().toShortString());
+            }
+        }
+        return "sections " + sections + " blockEntities " + bes + " inFrustum " + inFrustum + " inRange " + inRange
+                + " dispatcherCamera " + (dispatcher.camera == view) + " at" + names;
+    }
+
+    /** The sections in the frustum within {@code range} blocks of the position, as the level's visible list ({@link #adopt}). */
+    private static void visibleFrom(net.minecraft.client.renderer.LevelRenderer lr, net.minecraft.client.renderer.culling.Frustum frustum,
+            net.minecraft.world.phys.Vec3 position, double range) {
+        var picked = new java.util.ArrayList<net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.RenderChunk>();
+        double max = (range + 16.0) * (range + 16.0);
+        for (var section : lr.viewArea.sections) {
+            if (section == null) continue;
+            var o = section.getOrigin();
+            double dx = o.getX() + 8 - position.x, dy = o.getY() + 8 - position.y, dz = o.getZ() + 8 - position.z;
+            if (dx * dx + dy * dy + dz * dz > max) continue;
+            if (!frustum.isVisible(section.getBoundingBox())) continue;
+            picked.add(section);
+        }
+        adopt(lr, picked, position);
+    }
+
+    /**
+     * {@code sections}, nearest first, as the level's visible list: the compiled ones with blocks or block entities. A dirty section among
+     * them (changed since it was compiled, e.g. a block placed where only this view looks) is rebuilt the way the main view rebuilds its own
+     * (asynchronously; it keeps its old compiled state until the new one is uploaded), as 1.12's renderWorld updated the chunks of the view
+     * it drew. Nothing is marked dirty here: the frame costs at most its own sections.
+     */
+    private static void adopt(net.minecraft.client.renderer.LevelRenderer lr,
+            java.util.List<net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.RenderChunk> sections, net.minecraft.world.phys.Vec3 position) {
+        var out = new java.util.ArrayList<net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.RenderChunk>();
+        var rebuild = new java.util.ArrayList<net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.RenderChunk>();
+        var light = Minecraft.getInstance().level.getLightEngine();
+        var seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Object, Boolean>());
+        for (var section : sections) {
+            if (section == null || !seen.add(section)) continue;
+            var o = section.getOrigin();
+            if (section.isDirty() && light.lightOnInSection(net.minecraft.core.SectionPos.of(o))) rebuild.add(section);
+            var compiled = section.getCompiled();
+            if (compiled == net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.CompiledChunk.UNCOMPILED) continue;
+            if (compiled.hasNoRenderableLayers() && compiled.getRenderableBlockEntities().isEmpty()) continue;
+            out.add(section);
+        }
+        if (!rebuild.isEmpty()) {
+            var cache = new net.minecraft.client.renderer.chunk.RenderRegionCache();
+            var dispatcher = lr.getSectionRenderDispatcher();
+            for (var section : rebuild) {
+                section.rebuildSectionAsync(dispatcher, cache);
+                section.setNotDirty();
+            }
+        }
+        out.sort(java.util.Comparator.comparingDouble(s -> s.getOrigin().distToCenterSqr(position)));
+        lr.visibleSections.clear();
+        lr.visibleSections.addAll(out);
+    }
+
+    /** The game's section at the block origin {@code (x, y, z)}, or null when that place is outside the game's section grid now. */
+    public static net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.RenderChunk gameSectionAt(int x, int y, int z) {
+        var lr = Minecraft.getInstance().levelRenderer;
+        if (lr == null || lr.viewArea == null) return null;
+        var section = lr.viewArea.getRenderSectionAt(new net.minecraft.core.BlockPos(x, y, z));
+        if (section == null) return null;
+        var o = section.getOrigin();
+        return o.getX() == x && o.getY() == y && o.getZ() == z ? section : null;
+    }
+
+    /** A delta tracker at one partial tick (the frame of the caller). */
+    private static net.minecraft.client.DeltaTracker fixedDelta(float partialTick) {
+        return new net.minecraft.client.DeltaTracker() {
+            @Override
+            public float getGameTimeDeltaTicks() {
+                return partialTick;
+            }
+
+            @Override
+            public float getGameTimeDeltaPartialTick(boolean runsNormally) {
+                return partialTick;
+            }
+
+            @Override
+            public float getRealtimeDeltaTicks() {
+                return partialTick;
+            }
+        };
+    }
+}

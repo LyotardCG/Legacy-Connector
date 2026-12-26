@@ -82,14 +82,14 @@ class Version:
 
 
 VERSIONS = [
-    Version('1.7.10', 'org.kylepitcock.legacyconnector.v1_7_10.adapter', 'LegacyBlockCore', 'LegacyBlockHostBase', 'LegacyBlockAdapter',
+    Version('1.7.10', 'org.kylebeep.legacyconnector.v1_7_10.adapter', 'LegacyBlockCore', 'LegacyBlockHostBase', 'LegacyBlockAdapter',
             'LegacyPlainBlockAdapter', 'LegacyRailBlockAdapter', 'LegacyRails', 'legacyconnector.v1_7_10.net.minecraft.block.BlockRailBase',
             'protected', {},
             '/** A hosted 1.7.10 block as a plain modern block; the logic is {@link LegacyBlockCore}\'s. */\n',
             '/**\n * A hosted 1.7.10 track (a legacy {@code BlockRailBase}) as a modern rail: minecarts ride it (its shape, top speed and pass callback come\n'
             ' * from the legacy track, see {@link LegacyRails}), and dispensers, mob pathing and other mods see a rail. Its states hold the rail shape\n'
             ' * beside the metadata, kept in line both ways. Everything else is the shared logic of {@link LegacyBlockCore}.\n */\n'),
-    Version('1.12.2', 'org.kylepitcock.legacyconnector.v1_12_2.adapter', 'Legacy1122BlockCore', 'Legacy1122BlockHostBase', 'Legacy1122Block',
+    Version('1.12.2', 'org.kylebeep.legacyconnector.v1_12_2.adapter', 'Legacy1122BlockCore', 'Legacy1122BlockHostBase', 'Legacy1122Block',
             'Legacy1122PlainBlock', 'Legacy1122RailBlock', 'Legacy1122Rails', 'legacyconnector.v1_12_2.net.minecraft.block.BlockRailBase',
             'public', {
                 # BonemealableBlock's

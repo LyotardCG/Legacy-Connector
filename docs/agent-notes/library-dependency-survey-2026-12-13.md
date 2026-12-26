@@ -73,7 +73,7 @@ Sizes are `wc -l` of the files named (src). The verdicts are explained in the se
 
 ### R1. TOML: night-config behind `ModsToml`, and every regex reader routed through it
 
-- **What we have.** `loader/src/main/java/org/kylepitcock/legacyconnector/loader/ModsToml.java` is a hand-written TOML subset reader.
+- **What we have.** `loader/src/main/java/org/kylebeep/legacyconnector/loader/ModsToml.java` is a hand-written TOML subset reader.
   Its javadoc records why it exists: per-call-site line readers broke one after another (#519, `[[mods]] #mandatory`). Regex readers
   are still outside it:
   - `LegacyJarInspector.java:453, 583, 1085, 1171`

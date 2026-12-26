@@ -20,7 +20,7 @@ public abstract class BlockButton extends Block {
     /** Wooden: longer press, pressed by arrows. */
     private final boolean field_150047_a;
 
-    public BlockButton(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockButton(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.field_150047_a = info.legacyName().endsWith("wooden_button");
     }

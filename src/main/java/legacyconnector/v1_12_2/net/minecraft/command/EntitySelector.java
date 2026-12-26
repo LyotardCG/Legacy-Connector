@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP;
 import legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122;
 
 /**
  * Target selectors ({@code @p}, {@code @a}, {@code @r}, {@code @e}, {@code @s} with arguments), resolved by the modern selector parser from

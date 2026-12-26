@@ -13,19 +13,19 @@ import legacyconnector.v1_12_2.net.minecraft.util.EnumFacing;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 import net.minecraft.world.entity.player.Player;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 
 /** 1.12.2 player: a view over a modern player (inventory, abilities, food, experience, cooldowns). */
 public abstract class EntityPlayer extends EntityLivingBase {
     /** Vanilla's absorption key: the modern player's absorption amount. */
-    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Float> ABSORPTION = org.kylepitcock.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(11, legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.FLOAT, EntityPlayer.class, 0.0F, e -> e.mcc$living().getAbsorptionAmount(),
+    public static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Float> ABSORPTION = org.kylebeep.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(11, legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.FLOAT, EntityPlayer.class, 0.0F, e -> e.mcc$living().getAbsorptionAmount(),
             (e, v) -> e.mcc$living().setAbsorptionAmount(v));
 
     /**
      * Vanilla's skin-parts key (bit mask of the shown model parts, id 13): read from the modern player's shown parts. Writes are the
      * client's own setting and are not applied.
      */
-    protected static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Byte> PLAYER_MODEL_FLAG = org.kylepitcock.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(13, legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.BYTE, EntityPlayer.class, (byte) 0, e -> {
+    protected static final legacyconnector.v1_12_2.net.minecraft.network.datasync.DataParameter<Byte> PLAYER_MODEL_FLAG = org.kylebeep.legacyconnector.v1_12_2.entity.VanillaDataKey1122.of(13, legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializers.BYTE, EntityPlayer.class, (byte) 0, e -> {
         var player = e.mcc$living() instanceof net.minecraft.world.entity.player.Player p ? p : null;
         int mask = 0;
         if (player != null) for (var part : net.minecraft.world.entity.player.PlayerModelPart.values()) if (player.isModelPartShown(part)) mask |= part.getMask();
@@ -79,11 +79,11 @@ public abstract class EntityPlayer extends EntityLivingBase {
     private int flyToggleTimer;
 
     public static int mcc$get$flyToggleTimer(EntityPlayer player) {
-        return player.mcc$entity instanceof org.kylepitcock.legacyconnector.mixin.PlayerJumpTriggerAccess p ? p.legacyconnector$jumpTriggerTime() : 0;
+        return player.mcc$entity instanceof org.kylebeep.legacyconnector.mixin.PlayerJumpTriggerAccess p ? p.legacyconnector$jumpTriggerTime() : 0;
     }
 
     public static void mcc$set$flyToggleTimer(EntityPlayer player, int ticks) {
-        if (player.mcc$entity instanceof org.kylepitcock.legacyconnector.mixin.PlayerJumpTriggerAccess p) p.legacyconnector$setJumpTriggerTime(ticks);
+        if (player.mcc$entity instanceof org.kylebeep.legacyconnector.mixin.PlayerJumpTriggerAccess p) p.legacyconnector$setJumpTriggerTime(ticks);
     }
 
     public EntityPlayer(World world, GameProfile profile) {
@@ -103,9 +103,9 @@ public abstract class EntityPlayer extends EntityLivingBase {
         GameProfile who = profile != null ? profile : new GameProfile(java.util.UUID.randomUUID(), "[Legacy]");
         try {
             Player stand = null;
-            if (level instanceof net.minecraft.server.level.ServerLevel sl) stand = org.kylepitcock.legacyconnector.core.LegacyFakePlayers.get(sl, who);
-            else if (level.isClientSide) stand = org.kylepitcock.legacyconnector.v1_12_2.client.Players1122.remote(level, who);
-            if (stand != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.bind(this, stand);
+            if (level instanceof net.minecraft.server.level.ServerLevel sl) stand = org.kylebeep.legacyconnector.core.LegacyFakePlayers.get(sl, who);
+            else if (level.isClientSide) stand = org.kylebeep.legacyconnector.v1_12_2.client.Players1122.remote(level, who);
+            if (stand != null) org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.bind(this, stand);
         } catch (RuntimeException | LinkageError e) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Entities").warn("No modern player for {}: {}", getClass().getName(), e.toString());
         }
@@ -159,7 +159,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
         var m = mcc$entity instanceof Player pl ? pl : null;
         if (m == null || stack == null) return;
         var h = hand == null ? net.minecraft.world.InteractionHand.MAIN_HAND : hand.mcc$modern();
-        m.openItemGui(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModernLive(stack), h);
+        m.openItemGui(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModernLive(stack), h);
     }
 
     @Override
@@ -211,12 +211,12 @@ public abstract class EntityPlayer extends EntityLivingBase {
      */
     public static float mcc$get$eyeHeight(EntityPlayer p) {
         if (p.mcc$entity == null) return p.getDefaultEyeHeight();
-        float stored = org.kylepitcock.legacyconnector.core.LegacyEntitySizes.storedEyeHeight(p.mcc$entity);
+        float stored = org.kylebeep.legacyconnector.core.LegacyEntitySizes.storedEyeHeight(p.mcc$entity);
         return Float.isNaN(stored) ? p.mcc$entity.getEyeHeight(net.minecraft.world.entity.Pose.STANDING) : stored;
     }
 
     public static void mcc$set$eyeHeight(EntityPlayer p, float v) {
-        if (p.mcc$entity != null) org.kylepitcock.legacyconnector.core.LegacyEntitySizes.setEyeHeight(p.mcc$entity, v);
+        if (p.mcc$entity != null) org.kylebeep.legacyconnector.core.LegacyEntitySizes.setEyeHeight(p.mcc$entity, v);
     }
 
     public static int mcc$get$xpCooldown(EntityPlayer p) {
@@ -310,7 +310,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
     }
 
     public boolean isSpectator() {
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), org.kylepitcock.legacyconnector.core.swap.SwapSlot.SPECTATOR)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), org.kylebeep.legacyconnector.core.swap.SwapSlot.SPECTATOR)) {
             return mcc$player().isSpectator();
         }
     }
@@ -386,7 +386,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
 
     @Override
     public float getEyeHeight() {
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), org.kylepitcock.legacyconnector.core.swap.SwapSlot.EYE_HEIGHT)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), org.kylebeep.legacyconnector.core.swap.SwapSlot.EYE_HEIGHT)) {
             return mcc$player().getEyeHeight();
         }
     }
@@ -409,7 +409,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
     public EntityItem dropItem(boolean dropAll) {
         var p = mcc$player();
         var dropped = p.drop(p.getInventory().removeFromSelected(dropAll), false, true);
-        return dropped == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(dropped) instanceof EntityItem e ? e : null;
+        return dropped == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(dropped) instanceof EntityItem e ? e : null;
     }
 
     public EntityItem dropItem(ItemStack stack, boolean unused) {
@@ -419,11 +419,11 @@ public abstract class EntityPlayer extends EntityLivingBase {
     public EntityItem dropItem(ItemStack stack, boolean dropAround, boolean traceItem) {
         if (stack == null || stack.isEmpty()) return null;
         var dropped = mcc$player().drop(Stacks1122.toModern(stack), dropAround, traceItem);
-        return dropped == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(dropped) instanceof EntityItem e ? e : null;
+        return dropped == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(dropped) instanceof EntityItem e ? e : null;
     }
 
     public ItemStack dropItemAndGetStack(EntityItem item) {
-        if (item != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.spawn(mcc$world(), item);
+        if (item != null) org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.spawn(mcc$world(), item);
         return item == null ? ItemStack.EMPTY : item.getItem();
     }
 
@@ -433,7 +433,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
 
     /** Opens a mod's GUI (FML's IGuiHandler); the GUI bridge does the opening. */
     public void openGui(Object mod, int modGuiId, World world, int x, int y, int z) {
-        org.kylepitcock.legacyconnector.v1_12_2.entity.PlayerHooks1122.openGui(this, mod, modGuiId, world, x, y, z);
+        org.kylebeep.legacyconnector.v1_12_2.entity.PlayerHooks1122.openGui(this, mod, modGuiId, world, x, y, z);
     }
 
     public legacyconnector.v1_12_2.net.minecraft.util.FoodStats getFoodStats() {
@@ -540,15 +540,15 @@ public abstract class EntityPlayer extends EntityLivingBase {
     }
 
     public float getDigSpeed(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
-        return mcc$player().getDestroySpeed(org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state));
+        return mcc$player().getDestroySpeed(org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state));
     }
 
     public float getDigSpeed(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state, BlockPos pos) {
-        return mcc$player().getDigSpeed(org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state), pos == null ? null : pos.mcc$modern());
+        return mcc$player().getDigSpeed(org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state), pos == null ? null : pos.mcc$modern());
     }
 
     public boolean canHarvestBlock(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
-        return mcc$player().hasCorrectToolForDrops(org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state));
+        return mcc$player().hasCorrectToolForDrops(org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state));
     }
 
     // ------------------------------------------------------------------ sleeping and spawn
@@ -567,7 +567,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
     }
 
     public void wakeUpPlayer(boolean immediately, boolean updateWorldFlag, boolean setSpawn) {
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), org.kylepitcock.legacyconnector.core.swap.SwapSlot.WAKE)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), org.kylebeep.legacyconnector.core.swap.SwapSlot.WAKE)) {
             mcc$player().stopSleepInBed(immediately, updateWorldFlag);
         }
     }
@@ -597,7 +597,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
 
     public void setSpawnChunk(BlockPos pos, boolean forced, int dimension) {
         if (mcc$player() instanceof net.minecraft.server.level.ServerPlayer sp) {
-            var level = org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.level(sp.server, dimension);
+            var level = org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.level(sp.server, dimension);
             sp.setRespawnPosition(level == null ? sp.level().dimension() : level.dimension(), pos == null ? null : pos.mcc$modern(), 0.0F, forced, false);
         }
     }
@@ -719,19 +719,19 @@ public abstract class EntityPlayer extends EntityLivingBase {
         Player m = p.mcc$player();
         if (m == null) return null;
         if (m.containerMenu == null || m.containerMenu == m.inventoryMenu) return mcc$get$inventoryContainer(p);
-        return org.kylepitcock.legacyconnector.v1_12_2.entity.MenuView1122.of(m.containerMenu);
+        return org.kylebeep.legacyconnector.v1_12_2.entity.MenuView1122.of(m.containerMenu);
     }
 
     /** Mods reset {@code openContainer} to the inventory container after closing their own; a hosted container becomes the open menu. */
     public static void mcc$set$openContainer(EntityPlayer p, legacyconnector.v1_12_2.net.minecraft.inventory.Container v) {
         Player m = p.mcc$player();
         if (m == null) return;
-        var menu = org.kylepitcock.legacyconnector.v1_12_2.entity.MenuView1122.modern(v);
+        var menu = org.kylebeep.legacyconnector.v1_12_2.entity.MenuView1122.modern(v);
         if (v == null || menu == m.inventoryMenu) m.containerMenu = m.inventoryMenu;
         else if (menu != null) m.containerMenu = menu;
         else if (p instanceof EntityPlayerMP mp && m instanceof net.minecraft.server.level.ServerPlayer sp) {
             // a container the mod made and opens by hand (its own packet showed the GUI on the client): the server hosts it in a menu under the window id the mod counted
-            org.kylepitcock.legacyconnector.v1_12_2.bridge.GuiBridge1122.openManual(sp, mp.mcc$windowCounter, v);
+            org.kylebeep.legacyconnector.v1_12_2.bridge.GuiBridge1122.openManual(sp, mp.mcc$windowCounter, v);
         }
     }
 
@@ -743,14 +743,14 @@ public abstract class EntityPlayer extends EntityLivingBase {
         Player m = p.mcc$player();
         if (m == null) return null;
         var own = INVENTORY_CONTAINERS.isEmpty() ? null : INVENTORY_CONTAINERS.get(m);
-        return own != null ? own : org.kylepitcock.legacyconnector.v1_12_2.entity.MenuView1122.of(m.inventoryMenu);
+        return own != null ? own : org.kylebeep.legacyconnector.v1_12_2.entity.MenuView1122.of(m.inventoryMenu);
     }
 
     /** A mod's own container is what legacy code reads as the player's inventory container from then on (null restores the menu's). */
     public static void mcc$set$inventoryContainer(EntityPlayer p, legacyconnector.v1_12_2.net.minecraft.inventory.Container v) {
         Player m = p.mcc$player();
         if (m == null) return;
-        if (v == null || v == org.kylepitcock.legacyconnector.v1_12_2.entity.MenuView1122.of(m.inventoryMenu)) INVENTORY_CONTAINERS.remove(m);
+        if (v == null || v == org.kylebeep.legacyconnector.v1_12_2.entity.MenuView1122.of(m.inventoryMenu)) INVENTORY_CONTAINERS.remove(m);
         else INVENTORY_CONTAINERS.put(m, v);
     }
 
@@ -771,7 +771,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
     /** A mod's own food stats become the player's food data (keeping the current levels), as 1.12's field write did. */
     public static void mcc$set$foodStats(EntityPlayer p, legacyconnector.v1_12_2.net.minecraft.util.FoodStats v) {
         Player m = p.mcc$player();
-        if (v == null || m == null || !(m instanceof org.kylepitcock.legacyconnector.mixin.PlayerFoodDataAccess access)) return;
+        if (v == null || m == null || !(m instanceof org.kylebeep.legacyconnector.mixin.PlayerFoodDataAccess access)) return;
         var data = v.mcc$modern();
         if (data != m.getFoodData()) {
             net.minecraft.nbt.CompoundTag now = new net.minecraft.nbt.CompoundTag();
@@ -811,7 +811,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
     public void addStat(legacyconnector.v1_12_2.net.minecraft.stats.StatBase stat, int amount) {
         // a 1.11.2 mod's achievement: recorded and its generated advancement awarded
         if (stat instanceof legacyconnector.v1_12_2.net.minecraft.stats.Achievement achievement) {
-            org.kylepitcock.legacyconnector.v1_11_2.bridge.Achievements1112.earn(mcc$player(), achievement);
+            org.kylebeep.legacyconnector.v1_11_2.bridge.Achievements1112.earn(mcc$player(), achievement);
             return;
         }
         var modern = stat == null ? null : stat.mcc$modern();
@@ -829,15 +829,15 @@ public abstract class EntityPlayer extends EntityLivingBase {
 
     /** Opens a chest-like GUI on an inventory (server side; the client is told to show it). */
     public void displayGUIChest(legacyconnector.v1_12_2.net.minecraft.inventory.IInventory inventory) {
-        org.kylepitcock.legacyconnector.v1_12_2.entity.PlayerGuis1122.displayGUIChest(this, inventory);
+        org.kylebeep.legacyconnector.v1_12_2.entity.PlayerGuis1122.displayGUIChest(this, inventory);
     }
 
     public void displayGui(legacyconnector.v1_12_2.net.minecraft.world.IInteractionObject guiOwner) {
-        org.kylepitcock.legacyconnector.v1_12_2.entity.PlayerGuis1122.displayGui(this, guiOwner);
+        org.kylebeep.legacyconnector.v1_12_2.entity.PlayerGuis1122.displayGui(this, guiOwner);
     }
 
     public void displayVillagerTradeGui(legacyconnector.v1_12_2.net.minecraft.entity.IMerchant merchant) {
-        org.kylepitcock.legacyconnector.v1_12_2.entity.PlayerGuis1122.displayVillagerTradeGui(this, merchant);
+        org.kylebeep.legacyconnector.v1_12_2.entity.PlayerGuis1122.displayVillagerTradeGui(this, merchant);
     }
 
     /** Phantom: the ender chest inventory ({@link #getInventoryEnderChest}). */
@@ -879,7 +879,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
     /** The yaw a sleeping player faces in its bed (1.12: south 90, north 270, east 180, west 0). */
     public float getBedOrientationInDegrees() {
         net.minecraft.core.Direction d;
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), org.kylepitcock.legacyconnector.core.swap.SwapSlot.BED_ORIENTATION)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$player(), org.kylebeep.legacyconnector.core.swap.SwapSlot.BED_ORIENTATION)) {
             d = mcc$player().getBedOrientation();
         }
         if (d == null) return 0.0F;
@@ -919,7 +919,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
     public int getSpawnDimension() {
         if (mcc$player() instanceof net.minecraft.server.level.ServerPlayer sp) {
             var level = sp.server.getLevel(sp.getRespawnDimension());
-            return level == null ? 0 : org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.dimensionId(level);
+            return level == null ? 0 : org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.dimensionId(level);
         }
         return 0;
     }
@@ -935,7 +935,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
      */
     public void setSpawnDimension(Integer dimension) {
         if (!(mcc$player() instanceof net.minecraft.server.level.ServerPlayer sp) || sp.getRespawnPosition() == null) return;
-        var target = org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.level(sp.server, dimension == null ? 0 : dimension);
+        var target = org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.level(sp.server, dimension == null ? 0 : dimension);
         if (target == null) return;
         sp.setRespawnPosition(target.dimension(), sp.getRespawnPosition(), sp.getRespawnAngle(), sp.isRespawnForced(), false);
     }
@@ -1129,7 +1129,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
     /** The player's fishing bobber (the modern one), or null. */
     public static legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntityFishHook mcc$get$fishEntity(EntityPlayer p) {
         Player m = p.mcc$player();
-        return m == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(m.fishing)
+        return m == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(m.fishing)
                 instanceof legacyconnector.v1_12_2.net.minecraft.entity.projectile.EntityFishHook h ? h : null;
     }
 

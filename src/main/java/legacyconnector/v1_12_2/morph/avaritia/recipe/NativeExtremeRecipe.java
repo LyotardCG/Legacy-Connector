@@ -12,7 +12,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.NonNullList;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 import legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 
 final class NativeExtremeRecipe extends IForgeRegistryEntry.Impl<IExtremeRecipe> implements IExtremeRecipe {
     private final ITierCraftingRecipe recipe;

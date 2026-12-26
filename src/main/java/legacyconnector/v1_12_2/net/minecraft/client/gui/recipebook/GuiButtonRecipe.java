@@ -9,7 +9,7 @@ import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.item.crafting.IRecipe;
 import legacyconnector.v1_12_2.net.minecraft.stats.RecipeBook;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /** 1.12.2 recipe book button: one recipe list, cycling through its recipes' results every 30 ticks; red when nothing can be crafted. */
 public class GuiButtonRecipe extends GuiButton {

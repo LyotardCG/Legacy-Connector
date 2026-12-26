@@ -2,7 +2,7 @@ package legacyconnector.vb1_7_3.net.minecraft.entity;
 
 import legacyconnector.vb1_7_3.net.minecraft.entity.ai.pathing.Path;
 import legacyconnector.vb1_7_3.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.vb1_7_3.B173LivingHost;
+import org.kylebeep.legacyconnector.vb1_7_3.B173LivingHost;
 
 /** Beta creature superclass shared by animals, hostile mobs and water creatures. */
 public abstract class MobEntity extends LivingEntity {

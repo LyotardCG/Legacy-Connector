@@ -23,7 +23,7 @@ public class FoodStats {
 
     /** A mod's own food stats: its modern food data passes eating and the tick to the mod's overrides. */
     public FoodStats() {
-        this.modern = new org.kylepitcock.legacyconnector.v1_12_2.entity.LegacyFoodData1122(this);
+        this.modern = new org.kylebeep.legacyconnector.v1_12_2.entity.LegacyFoodData1122(this);
     }
 
     protected FoodStats(net.minecraft.world.food.FoodData modern) {
@@ -32,7 +32,7 @@ public class FoodStats {
 
     /** The legacy view of a modern player's food data. */
     public static FoodStats mcc$of(net.minecraft.world.food.FoodData modern) {
-        if (modern instanceof org.kylepitcock.legacyconnector.v1_12_2.entity.LegacyFoodData1122 own) return own.owner();
+        if (modern instanceof org.kylebeep.legacyconnector.v1_12_2.entity.LegacyFoodData1122 own) return own.owner();
         return new FoodStats(modern);
     }
 
@@ -95,7 +95,7 @@ public class FoodStats {
 
     public void addStats(legacyconnector.v1_12_2.net.minecraft.item.ItemFood foodItem, legacyconnector.v1_12_2.net.minecraft.item.ItemStack stack) {
         // coremod hook site (no-op unless listed)
-        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.foodListed() && org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.foodStatsAdded(this, foodItem, stack)) return;
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.foodListed() && org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.foodStatsAdded(this, foodItem, stack)) return;
         addStats(foodItem.getHealAmount(stack), foodItem.getSaturationModifier(stack));
     }
 

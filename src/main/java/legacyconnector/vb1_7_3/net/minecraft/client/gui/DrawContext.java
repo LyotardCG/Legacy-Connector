@@ -1,7 +1,7 @@
 package legacyconnector.vb1_7_3.net.minecraft.client.gui;
 
 import legacyconnector.vb1_7_3.net.minecraft.client.font.TextRenderer;
-import org.kylepitcock.legacyconnector.vb1_7_3.GuiDrawB173;
+import org.kylebeep.legacyconnector.vb1_7_3.GuiDrawB173;
 
 /** Beta 1.7.3 {@code Gui}: textured rectangles, fills and text, drawn into the modern screen being rendered ({@link GuiDrawB173}). */
 public class DrawContext {

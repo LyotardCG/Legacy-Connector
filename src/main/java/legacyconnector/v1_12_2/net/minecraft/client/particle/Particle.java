@@ -55,8 +55,8 @@ public class Particle {
     protected Particle(World worldIn, double posXIn, double posYIn, double posZIn) {
         this.world = worldIn;
         // where the point shows in the world: a particle of a block on a ship spawns at the ship (see WorldPositions)
-        if (org.kylepitcock.legacyconnector.core.WorldPositions.active()) {
-            var at = org.kylepitcock.legacyconnector.core.WorldPositions.projectClient(posXIn, posYIn, posZIn);
+        if (org.kylebeep.legacyconnector.core.WorldPositions.active()) {
+            var at = org.kylebeep.legacyconnector.core.WorldPositions.projectClient(posXIn, posYIn, posZIn);
             posXIn = at.x;
             posYIn = at.y;
             posZIn = at.z;

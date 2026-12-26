@@ -3,7 +3,7 @@ package legacyconnector.v1_12_2.net.minecraft.inventory;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.util.NonNullList;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122;
 
 /** The result slot of a crafting grid: taking from it consumes the grid (leaving container items) and counts as crafting. */
 public class SlotCrafting extends Slot {
@@ -43,7 +43,7 @@ public class SlotCrafting extends Slot {
     protected void onCrafting(ItemStack stack) {
         if (amountCrafted > 0) {
             stack.onCrafting(player.getEntityWorld(), player, amountCrafted);
-            org.kylepitcock.legacyconnector.v1_12_2.bridge.Crafting1122.firePlayerCrafted(player, stack, craftMatrix);
+            org.kylebeep.legacyconnector.v1_12_2.bridge.Crafting1122.firePlayerCrafted(player, stack, craftMatrix);
         }
         amountCrafted = 0;
         if (inventory instanceof InventoryCraftResult result) {

@@ -24,7 +24,7 @@ A range that holds 1.16 as well (`[1.15.2,)`) and a 1.16 build that kept its 1.1
   `:loader:genSrgMojang1152` from MCPConfig `1.15.2-20200515.085601` and Mojang's 1.15.2 `client.txt` (SHA-1 checked), written to `legacyconnector/mappings/1.15.2/`. A 1.15.2 jar's ids are
   all 1.15.2's, so `SrgMojangTable.loadChain` lets the 1.15.2 table win over 1.16.5's.
 - Stage A0: `ForwardStage.A0_1152`, tables `legacyconnector/forward/1.15.2/` (same files as the neighbouring stages; keys are Mojang 1.15.2 names, rows name the final classes), helpers
-  in `org/kylepitcock/legacyconnector/v1_15_2/migrate/` (none yet).
+  in `org/kylebeep/legacyconnector/v1_15_2/migrate/` (none yet).
 - Offline delta: `py -3 tools/compat/forward_delta_mojang.py test-mods-1152 --work <cache dir>` (the same tool serves any pair of versions it has sources for).
 
 ## Corpus (2026-12-21)

@@ -32,7 +32,7 @@ public class C09PacketHeldItemChange extends Packet {
     @Override
     public void mcc$sendToServer() {
         if (slotId >= 0 && slotId < 9) {
-            org.kylepitcock.legacyconnector.v1_7_10.client.ClientNetwork1710.send(new net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket(slotId));
+            org.kylebeep.legacyconnector.v1_7_10.client.ClientNetwork1710.send(new net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket(slotId));
         }
     }
 }

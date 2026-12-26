@@ -108,7 +108,7 @@ public final class MineTweakerMC {
     /** The player as MineTweaker's {@code IPlayer}; null for a client-side player (commands only exist on the server). */
     public static legacyconnector.v1_7_10.minetweaker.api.player.IPlayer getIPlayer(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player) {
         return player != null && player.mcc$player() instanceof net.minecraft.server.level.ServerPlayer sp
-                ? org.kylepitcock.legacyconnector.compat.minetweaker.MineTweakerHost1710.player(sp.createCommandSourceStack()) : null;
+                ? org.kylebeep.legacyconnector.compat.minetweaker.MineTweakerHost1710.player(sp.createCommandSourceStack()) : null;
     }
 
     /** A converted wildcard stack matches any damage. */

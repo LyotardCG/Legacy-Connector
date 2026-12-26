@@ -28,7 +28,7 @@ public final class ProjectileHelper {
             double best = 0.0D;
             int age = self.tickCount;
             for (var candidate : level.getEntities(self, self.getBoundingBox().expandTowards(motion).inflate(1.0D))) {
-                var view = org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(candidate);
+                var view = org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(candidate);
                 if (view == null || !view.canBeCollidedWith()) continue;
                 if (!ignoreExcludedEntity && view == excludedEntity && age < 25) continue;
                 if (ignoreExcludedEntity && view == excludedEntity) continue;

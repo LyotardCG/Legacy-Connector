@@ -91,14 +91,14 @@ public class GameData {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static <V extends IForgeRegistryEntry<V>> legacyconnector.v1_12_2.net.minecraft.util.registry.RegistryNamespacedDefaultedByKey<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, V> getWrapperDefaulted(Class<V> type) {
         var registry = type == null ? null : legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.GameRegistry.findRegistry((Class) type);
-        if (!(registry instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.Reg<?> reg)) return null;
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.wrapper(reg);
+        if (!(registry instanceof org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.Reg<?> reg)) return null;
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.wrapper(reg);
     }
 
     /** Entity classes to their registry entries (Forge kept this as the entity registry's slave map). */
     public static java.util.Map<Class<? extends legacyconnector.v1_12_2.net.minecraft.entity.Entity>, legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.EntityEntry> getEntityClassMap() {
         java.util.Map<Class<? extends legacyconnector.v1_12_2.net.minecraft.entity.Entity>, legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.EntityEntry> map = new java.util.LinkedHashMap<>();
-        for (var entry : org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES.getValues()) {
+        for (var entry : org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES.getValues()) {
             if (entry.getEntityClass() != null) map.putIfAbsent(entry.getEntityClass(), entry);
         }
         return map;
@@ -107,7 +107,7 @@ public class GameData {
     /** Data serializers to their registry entries (the data serializer registry's slave map). */
     public static java.util.Map<legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializer<?>, DataSerializerEntry> getSerializerMap() {
         java.util.Map<legacyconnector.v1_12_2.net.minecraft.network.datasync.DataSerializer<?>, DataSerializerEntry> map = new java.util.IdentityHashMap<>();
-        for (var entry : org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.DATA_SERIALIZERS.getValues()) {
+        for (var entry : org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.DATA_SERIALIZERS.getValues()) {
             if (entry.getSerializer() != null) map.putIfAbsent(entry.getSerializer(), entry);
         }
         return map;
@@ -136,7 +136,7 @@ public class GameData {
     @SuppressWarnings("unchecked")
     public static ForgeRegistry<legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.EntityEntry> getEntityRegistry() {
         return (ForgeRegistry<legacyconnector.v1_12_2.net.minecraftforge.fml.common.registry.EntityEntry>) (ForgeRegistry<?>)
-                org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES;
+                org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.ENTITIES;
     }
 
     public static legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation checkPrefix(String name) {

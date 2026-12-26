@@ -13,6 +13,6 @@ public enum EnumPlantType {
     /** The type of that name (any case), added to the enum when there is none. */
     public static synchronized EnumPlantType getPlantType(String name) {
         for (EnumPlantType t : values()) if (t.name().equalsIgnoreCase(name)) return t;
-        return org.kylepitcock.legacyconnector.core.LegacyEnums.add(EnumPlantType.class, name);
+        return org.kylebeep.legacyconnector.core.LegacyEnums.add(EnumPlantType.class, name);
     }
 }

@@ -6,7 +6,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 
 /** 1.12.2's monster spawner tile entity: its {@link MobSpawnerBaseLogic} at this block. A game spawner is seen through a view of it. */
-public class TileEntityMobSpawner extends TileEntity implements ITickable, org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
+public class TileEntityMobSpawner extends TileEntity implements ITickable, org.kylebeep.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
     private final MobSpawnerBaseLogic spawnerLogic;
 
     public TileEntityMobSpawner() {
@@ -97,7 +97,7 @@ public class TileEntityMobSpawner extends TileEntity implements ITickable, org.k
             @Override
             @SuppressWarnings("unchecked")
             public NBTTagCompound process(legacyconnector.v1_12_2.net.minecraft.util.datafix.IDataFixer f, NBTTagCompound compound, int versionIn) {
-                Class<?> type = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesR8C1122.spawnerDataClass(TileEntityMobSpawner.class); // coremod hook site (no-op unless listed)
+                Class<?> type = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesR8C1122.spawnerDataClass(TileEntityMobSpawner.class); // coremod hook site (no-op unless listed)
                 if (type == null || !TileEntity.class.isAssignableFrom(type)) return compound;
                 legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation key = TileEntity.getKey((Class<? extends TileEntity>) type);
                 if (key == null || !key.equals(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(compound.getString("id")))) return compound;

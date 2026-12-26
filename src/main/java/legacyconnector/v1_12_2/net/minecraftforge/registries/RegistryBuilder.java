@@ -1,7 +1,7 @@
 package legacyconnector.v1_12_2.net.minecraftforge.registries;
 
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122;
 
 /** Mods create their own registries with this builder (in the NewRegistry event). Create and add callbacks are called; the others are kept. */
 public class RegistryBuilder<T extends IForgeRegistryEntry<T>> {

@@ -3,7 +3,7 @@ package legacyconnector.v1_20_1.net.minecraftforge.common.brewing;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.alchemy.PotionBrewing;
 import net.neoforged.neoforge.common.brewing.IBrewingRecipe;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyBrewing;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyBrewing;
 
 /**
  * Forge 1.20.1's {@code VanillaBrewingRecipe}: the recipe that stands for the vanilla potion mixes (NeoForge 1.21.1 dropped the class: vanilla's mixes live in

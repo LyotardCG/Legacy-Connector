@@ -17,7 +17,7 @@ public class TutorialToast implements IToast {
 
     /** 1.12.2's constructor: the toast's icon, title, subtitle (may be null) and whether it shows a progress bar. */
     public TutorialToast(Icons icon, ITextComponent title, ITextComponent subtitle, boolean hasProgressBar) {
-        this(org.kylepitcock.legacyconnector.v1_12_2.client.LegacyToasts1122.tutorial(icon == null ? null : icon.name(),
+        this(org.kylebeep.legacyconnector.v1_12_2.client.LegacyToasts1122.tutorial(icon == null ? null : icon.name(),
                 title == null ? net.minecraft.network.chat.Component.empty() : title.mcc$modern(),
                 subtitle == null ? null : subtitle.mcc$modern(), hasProgressBar));
     }
@@ -33,17 +33,17 @@ public class TutorialToast implements IToast {
 
     @Override
     public Visibility draw(GuiToast toastGui, long delta) {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.LegacyToasts1122.drawModern(modern, delta);
+        return org.kylebeep.legacyconnector.v1_12_2.client.LegacyToasts1122.drawModern(modern, delta);
     }
 
     /** Slides the toast out (the hint was followed). */
     public void hide() {
-        org.kylepitcock.legacyconnector.v1_12_2.client.LegacyToasts1122.hideTutorial(modern);
+        org.kylebeep.legacyconnector.v1_12_2.client.LegacyToasts1122.hideTutorial(modern);
     }
 
     /** The progress bar's fill, 0 to 1. */
     public void setProgress(float progress) {
-        org.kylepitcock.legacyconnector.v1_12_2.client.LegacyToasts1122.tutorialProgress(modern, progress);
+        org.kylebeep.legacyconnector.v1_12_2.client.LegacyToasts1122.tutorialProgress(modern, progress);
     }
 
     /** 1.12.2's tutorial icons: the modern toast's icons of the same names. */
@@ -64,7 +64,7 @@ public class TutorialToast implements IToast {
 
         /** Draws the 20x20 icon at x, y (inside a toast's or a mod's own drawing). */
         public void draw(legacyconnector.v1_12_2.net.minecraft.client.gui.Gui gui, int x, int y) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.LegacyToasts1122.drawTutorialIcon(name(), x, y);
+            org.kylebeep.legacyconnector.v1_12_2.client.LegacyToasts1122.drawTutorialIcon(name(), x, y);
         }
     }
 }

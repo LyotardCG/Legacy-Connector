@@ -34,7 +34,7 @@ public class ChunkProviderClient implements IChunkProvider {
     /** The client tick's chunk pass: runs the 1.21 light update pass a coremod hook stands in for (false, as 1.7.10's always answered). */
     @Override
     public boolean unloadQueuedChunks() {
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesClient.runPendingLightUpdates();
+        org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesClient.runPendingLightUpdates();
         return false;
     }
 

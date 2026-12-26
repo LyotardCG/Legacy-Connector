@@ -4,8 +4,8 @@ import java.util.List;
 import java.util.Random;
 import legacyconnector.v1_12_2.net.minecraft.util.Rotation;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernPiece1122;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernPieces1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.ModernPiece1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.ModernPieces1122;
 
 /**
  * 1.12.2 End city layout. A mod's End city start gets the modern game's city (its successor: the same towers, bridges and ship from

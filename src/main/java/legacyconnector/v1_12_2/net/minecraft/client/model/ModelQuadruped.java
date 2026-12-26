@@ -2,7 +2,7 @@ package legacyconnector.v1_12_2.net.minecraft.client.model;
 
 import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
 import legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /** Four-legged model (pigs, cows, sheep): head, body and four legs of a given height. */
 public class ModelQuadruped extends ModelBase {

@@ -59,7 +59,7 @@ public class ItemStack {
         nbt.putShort("id", (short) itemId);
         nbt.putByte("Count", (byte) count);
         nbt.putShort("Damage", (short) damage);
-        org.kylepitcock.legacyconnector.vb1_7_3.StacksB173.writeNative(this, nbt);
+        org.kylebeep.legacyconnector.vb1_7_3.StacksB173.writeNative(this, nbt);
         return nbt;
     }
 
@@ -71,7 +71,7 @@ public class ItemStack {
         count = nbt.getByte("Count");
         damage = nbt.getShort("Damage");
         mcc$nativeSnapshot = null;
-        org.kylepitcock.legacyconnector.vb1_7_3.StacksB173.readNative(this, nbt);
+        org.kylebeep.legacyconnector.vb1_7_3.StacksB173.readNative(this, nbt);
     }
 
     public ItemStack split(int amount) {
@@ -82,7 +82,7 @@ public class ItemStack {
     }
 
     public Item getItem() {
-        if (itemId == org.kylepitcock.legacyconnector.vb1_7_3.NativeStackItemB173.ID) org.kylepitcock.legacyconnector.vb1_7_3.NativeStackItemB173.get();
+        if (itemId == org.kylebeep.legacyconnector.vb1_7_3.NativeStackItemB173.ID) org.kylebeep.legacyconnector.vb1_7_3.NativeStackItemB173.get();
         return itemId >= 0 && itemId < Item.ITEMS.length ? Item.ITEMS[itemId] : null;
     }
 
@@ -103,7 +103,7 @@ public class ItemStack {
     }
 
     public int getMaxCount() {
-        var nativeStack = org.kylepitcock.legacyconnector.vb1_7_3.NativeStackItemB173.is(itemId) ? mcc$nativeSnapshot() : null;
+        var nativeStack = org.kylebeep.legacyconnector.vb1_7_3.NativeStackItemB173.is(itemId) ? mcc$nativeSnapshot() : null;
         if (nativeStack != null) return nativeStack.getMaxStackSize();
         Item item = getItem();
         return item == null ? 64 : item.getMaxCount();

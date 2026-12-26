@@ -9,7 +9,7 @@ public class Particle extends Entity {
     public int textureId,particleAge,maxParticleAge;
     public float prevU,prevV,scale,gravityStrength,red=1,green=1,blue=1;
     public static double xOffset,yOffset,zOffset;
-    public transient org.kylepitcock.legacyconnector.vb1_7_3.ParticleHostB173 mcc$particleHost;
+    public transient org.kylebeep.legacyconnector.vb1_7_3.ParticleHostB173 mcc$particleHost;
     public Particle(World world,double x,double y,double z,double vx,double vy,double vz){
         super(world);setBoundingBoxSpacing(.2F,.2F);standingEyeHeight=height/2;setPosition(x,y,z);prevX=x;prevY=y;prevZ=z;
         velocityX=vx+(Math.random()*2-1)*.4;velocityY=vy+(Math.random()*2-1)*.4;velocityZ=vz+(Math.random()*2-1)*.4;

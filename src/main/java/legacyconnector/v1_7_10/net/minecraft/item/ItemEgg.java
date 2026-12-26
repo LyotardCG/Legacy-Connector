@@ -7,7 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** The egg: thrown like a snowball; stacks to 16. */
 public class ItemEgg extends Item {
-    public ItemEgg(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemEgg(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

@@ -42,7 +42,7 @@ public class BiomeCacheBlock {
                 copy(manager.getRainfall(rainfallValues, xPosition << 4, zPosition << 4, 16, 16), rainfallValues);
                 copy(manager.getTemperatures(temperatureValues, xPosition << 4, zPosition << 4, 16, 16), temperatureValues);
             } catch (RuntimeException | LinkageError e) {
-                org.kylepitcock.legacyconnector.core.degraded.Ledgers.swallowed("biome cache climate", manager, e);
+                org.kylebeep.legacyconnector.core.degraded.Ledgers.swallowed("biome cache climate", manager, e);
             }
             mcc$climate = true;
         }

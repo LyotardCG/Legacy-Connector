@@ -24,7 +24,7 @@ public abstract class ForgeRegistry<V> implements IForgeRegistryInternal<V>, IFo
     public int getID(V value) {
         Registry<V> r = mcc$registryOrNull();
         // a data-driven world generation registry before any world: the number among mods' entries so far (-1 for the game's)
-        if (r == null) return org.kylepitcock.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.idBeforeWorld(mcc$key(), mcc$raw(value));
+        if (r == null) return org.kylebeep.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.idBeforeWorld(mcc$key(), mcc$raw(value));
         return r.getId(mcc$raw(value));
     }
 
@@ -40,7 +40,7 @@ public abstract class ForgeRegistry<V> implements IForgeRegistryInternal<V>, IFo
 
     /** Forge 36's tag folder of this registry ({@code RegistryBuilder.tagFolder}), or null when it was given none. */
     public String getTagFolder() {
-        return org.kylepitcock.legacyconnector.v1_16_5.migrate.TagFolders1165.folder(mcc$key());
+        return org.kylebeep.legacyconnector.v1_16_5.migrate.TagFolders1165.folder(mcc$key());
     }
 
     public ResourceLocation getKey(int id) {
@@ -67,22 +67,22 @@ public abstract class ForgeRegistry<V> implements IForgeRegistryInternal<V>, IFo
         if (mcc$view() != null) return getValue(k) != null;
         // enchantments: a vanilla or native one (data-driven in 1.21.1, never in the legacy registry) is known when getValue finds it, as on 1.20.1 where
         // they shared one registry; a loot function checking containsKey before getValue rejected every vanilla enchantment
-        if (k != null && ((Object) mcc$key()) == org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY) return getValue(k) != null;
+        if (k != null && ((Object) mcc$key()) == org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY) return getValue(k) != null;
         Registry<V> r = mcc$registryOrNull();
         // an alias (a Forge id NeoForge renamed, registered by ForgeIds1201) answers like the id it stands for, as Forge's registry did. Followed with
         // resolve, never get(k) != null: a defaulted registry (items, blocks, fluids, entity types) answers an unknown id with its default, and every
         // id then looked taken (mods that register a block item for each of their blocks the item registry lacks registered none)
         if (r == null) {
             // a data-driven world generation registry before any world (a mod checking a biome at registration): mods' entries so far and the game's own
-            Boolean known = org.kylepitcock.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.containsBeforeWorld(mcc$key(), k);
+            Boolean known = org.kylebeep.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.containsBeforeWorld(mcc$key(), k);
             if (known != null && known) return true;
         } else if (k != null && (r.containsKey(k) || r.containsKey(r.resolve(k)))) {
             return true;
         }
         // a vanilla or native enchantment (data-driven in 1.21.1): known when the registries of the running reload or server have it, as getValue reads it
-        return k != null && ((Object) mcc$key()) == org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY
-                && org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.lookupLegacy(
-                        (ResourceLocation) org.kylepitcock.legacyconnector.v1_20_1.migrate.HolderCompat.renamedEnchantmentId(k)) != null;
+        return k != null && ((Object) mcc$key()) == org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY
+                && org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.lookupLegacy(
+                        (ResourceLocation) org.kylebeep.legacyconnector.v1_20_1.migrate.HolderCompat.renamedEnchantmentId(k)) != null;
     }
 
     public boolean containsValue(V value) {
@@ -104,19 +104,19 @@ public abstract class ForgeRegistry<V> implements IForgeRegistryInternal<V>, IFo
         Registry<V> r = mcc$registryOrNull();
         // a data-driven world generation registry before any world (a mod reading a biome at registration): mods' entries so far and the game's own
         if (r == null && k != null) {
-            Object early = org.kylepitcock.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.getBeforeWorld(mcc$key(), k);
+            Object early = org.kylebeep.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.getBeforeWorld(mcc$key(), k);
             if (early != null) return (V) early;
         }
         V v = r == null ? null : mcc$get(r, k);
         if (v != null && mcc$view() != null) return mcc$legacy(v);
-        if (v == null && ((Object) mcc$key()) == org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY) {
+        if (v == null && ((Object) mcc$key()) == org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY) {
             // a vanilla or native enchantment: data-driven in 1.21.1, read from the registries of the running reload (recipes parse before any server exists);
             // under its 1.21.1 name when 1.21 renamed it (sweeping)
-            k = (ResourceLocation) org.kylepitcock.legacyconnector.v1_20_1.migrate.HolderCompat.renamedEnchantmentId(k);
+            k = (ResourceLocation) org.kylebeep.legacyconnector.v1_20_1.migrate.HolderCompat.renamedEnchantmentId(k);
             @SuppressWarnings("unchecked")
-            V found = (V) org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.lookupLegacy(k);
+            V found = (V) org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.lookupLegacy(k);
             // no world yet (a mod's setup or config parse): a stand-in bound to the world's entry once one exists
-            if (found == null) found = (V) org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.deferred(k);
+            if (found == null) found = (V) org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.deferred(k);
             return found;
         }
         return v;
@@ -163,9 +163,9 @@ public abstract class ForgeRegistry<V> implements IForgeRegistryInternal<V>, IFo
         Registry<V> r = mcc$registryOrNull();
         ResourceLocation id = r == null || value == null ? null : r.getKey(mcc$raw(value));
         // a wrapper of a data-driven (vanilla or native) enchantment is not an entry of the legacy registry: its own id answers
-        if (id == null && value instanceof org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantment e) return e.wrappedId();
+        if (id == null && value instanceof org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantment e) return e.wrappedId();
         // a data-driven world generation registry before any world: a mod's entry registered in code so far (the reverse of getValue)
-        if (id == null && r == null && value != null) id = org.kylepitcock.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.keyBeforeWorld(mcc$key(), mcc$raw(value));
+        if (id == null && r == null && value != null) id = org.kylebeep.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.keyBeforeWorld(mcc$key(), mcc$raw(value));
         return id;
     }
 
@@ -179,13 +179,13 @@ public abstract class ForgeRegistry<V> implements IForgeRegistryInternal<V>, IFo
         if (value == null) return Optional.empty();
         if (r != null) return r.getResourceKey(mcc$raw(value));
         // a data-driven world generation registry before any world: a mod's entry registered in code so far (Forge 40 answered from its registry)
-        ResourceLocation id = org.kylepitcock.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.keyBeforeWorld(mcc$key(), mcc$raw(value));
+        ResourceLocation id = org.kylebeep.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.keyBeforeWorld(mcc$key(), mcc$raw(value));
         return id == null ? Optional.empty() : Optional.of(ResourceKey.create(getRegistryKey(), id));
     }
 
     public Set<ResourceLocation> getKeys() {
         // enchantments: vanilla's and native ones too, as 1.20.1 listed them (LegacyEnchantments.all)
-        if (((Object) mcc$key()) == org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY) return org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.allIds();
+        if (((Object) mcc$key()) == org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY) return org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.allIds();
         Registry<V> r = mcc$registryOrNull();
         if (r == null) return Set.of();
         if (mcc$view() == null) return Collections.unmodifiableSet(r.keySet());
@@ -197,7 +197,7 @@ public abstract class ForgeRegistry<V> implements IForgeRegistryInternal<V>, IFo
     @SuppressWarnings("unchecked")
     public Collection<V> getValues() {
         // enchantments: vanilla's and native ones too, as 1.20.1 listed them (LegacyEnchantments.all)
-        if (((Object) mcc$key()) == org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY) return (Collection<V>) org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.all();
+        if (((Object) mcc$key()) == org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY) return (Collection<V>) org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.all();
         Registry<V> r = mcc$registryOrNull();
         if (r == null) return java.util.List.of();
         // Forge 47's getValues is a read-only view of its map, not a copy: mods call it once per creative tab build (a loop over every item to
@@ -237,8 +237,8 @@ public abstract class ForgeRegistry<V> implements IForgeRegistryInternal<V>, IFo
     public Set<Map.Entry<ResourceKey<V>, V>> getEntries() {
         Registry<V> r = mcc$registryOrNull();
         Map<ResourceKey<V>, V> out = new LinkedHashMap<>();
-        if (((Object) mcc$key()) == org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY) {
-            for (var e : org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.all()) {
+        if (((Object) mcc$key()) == org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY) {
+            for (var e : org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.all()) {
                 ResourceLocation id = getKey((V) e);
                 if (id != null) out.putIfAbsent(ResourceKey.create(mcc$key(), id), (V) e);
             }
@@ -254,7 +254,7 @@ public abstract class ForgeRegistry<V> implements IForgeRegistryInternal<V>, IFo
     }
 
     public Codec<V> getCodec() {
-        if (((Object) mcc$key()) == org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY) {
+        if (((Object) mcc$key()) == org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY) {
             // the legacy registry holds only the mods' own enchantments; a vanilla or native one (data-driven in 1.21.1, "minecraft:efficiency" in a
             // mod's data file) is found the way getValue finds it, and written back under its own id
             return ResourceLocation.CODEC.comapFlatMap(id -> {
@@ -349,7 +349,7 @@ public abstract class ForgeRegistry<V> implements IForgeRegistryInternal<V>, IFo
     @SuppressWarnings({"unchecked", "rawtypes"})
     public ResourceKey<? extends Registry<V>> getRegistryKey() {
         ResourceKey<? extends Registry<V>> key = mcc$key();
-        return ((Object) key) == org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY
+        return ((Object) key) == org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY
                 ? (ResourceKey) net.minecraft.core.registries.Registries.ENCHANTMENT : key;
     }
 
@@ -364,7 +364,7 @@ public abstract class ForgeRegistry<V> implements IForgeRegistryInternal<V>, IFo
     @SuppressWarnings("unchecked")
     public void register(ResourceLocation k, V value) {
         // a side-by-side copy registering in its installed native build's namespace: the native build registers its own entry (it may come later)
-        if (org.kylepitcock.legacyconnector.v1_20_1.SideBySideRegistry1201.leaveOut(k)) return;
+        if (org.kylebeep.legacyconnector.v1_20_1.SideBySideRegistry1201.leaveOut(k)) return;
         // a view of a 1.21.1 entry registers that entry
         value = mcc$raw(value);
         // a plain Codec for a registry whose entries are MapCodecs now (global loot modifier serializers registered through the forge registry handle)
@@ -374,7 +374,7 @@ public abstract class ForgeRegistry<V> implements IForgeRegistryInternal<V>, IFo
             registry = mcc$registry();
         } catch (IllegalStateException noWorld) {
             // a registry Forge 1.19.2 and older let mods fill in code (ForgeRegistries.BIOMES) and 1.21.1 reads from data: the entry becomes a data file
-            if (org.kylepitcock.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.registerData(mcc$key(), k, value)) return;
+            if (org.kylebeep.legacyconnector.v1_19_2.migrate.BuiltinRegistries1192.registerData(mcc$key(), k, value)) return;
             throw noWorld;
         }
         if (registry instanceof WritableRegistry<V> w) {

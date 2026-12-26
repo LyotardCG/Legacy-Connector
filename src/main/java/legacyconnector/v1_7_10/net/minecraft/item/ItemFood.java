@@ -14,7 +14,7 @@ public class ItemFood extends Item {
      * A vanilla food as 1.7.10 mods see it (so that {@code instanceof ItemFood} holds: Witchery's oven only cooks food, hunger and
      * cooking mods test it); values come from the modern item's food component.
      */
-    public ItemFood(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemFood(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         net.minecraft.world.item.Item modern = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(new net.minecraft.resources.ResourceLocation(info.legacyName()));
         net.minecraft.world.food.FoodProperties food = modern == null ? null : modern.getFoodProperties();

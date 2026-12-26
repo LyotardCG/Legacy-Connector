@@ -6,7 +6,7 @@ import legacyconnector.vb1_7_3.net.minecraft.entity.LivingEntity;
 import legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity;
 import legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerEntity;
 import legacyconnector.vb1_7_3.org.lwjgl.opengl.GL11;
-import org.kylepitcock.legacyconnector.vb1_7_3.PlayerRenderPhasesB173;
+import org.kylebeep.legacyconnector.vb1_7_3.PlayerRenderPhasesB173;
 
 /** Beta player callback overloads. Native player rendering owns the base skin, armor and held items. */
 public class PlayerEntityRenderer extends LivingEntityRenderer {

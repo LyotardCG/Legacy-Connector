@@ -51,7 +51,7 @@ public class PlayerHurtEntityTrigger implements ICriterionTrigger<PlayerHurtEnti
         /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
         public Instance(DamagePredicate damage, EntityPredicate entity) {
             super(ID);
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("damage", damage, "entity", entity));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("damage", damage, "entity", entity));
         }
     }
 }

@@ -7,7 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
  * the same kind.
  */
 public class BlockRailPowered extends BlockRailBase {
-    public BlockRailPowered(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockRailPowered(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

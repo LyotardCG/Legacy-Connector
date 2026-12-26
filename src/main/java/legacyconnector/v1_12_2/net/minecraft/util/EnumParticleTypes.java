@@ -163,7 +163,7 @@ public enum EnumParticleTypes {
                 if (args.length > 0) {
                     legacyconnector.v1_12_2.net.minecraft.item.Item item = legacyconnector.v1_12_2.net.minecraft.item.Item.getItemById(args[0]);
                     if (item != null) {
-                        stack = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(
+                        stack = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(
                                 new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(item, 1, args.length > 1 ? args[1] : 0));
                     }
                 }
@@ -173,7 +173,7 @@ public enum EnumParticleTypes {
                 net.minecraft.world.level.block.state.BlockState state = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
                 if (args.length > 0) {
                     var legacy = legacyconnector.v1_12_2.net.minecraft.block.Block.getStateById(args[0]);
-                    var modern = legacy == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(legacy);
+                    var modern = legacy == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(legacy);
                     if (modern != null) state = modern;
                 }
                 yield new net.minecraft.core.particles.BlockParticleOption(this == FALLING_DUST ? ParticleTypes.FALLING_DUST : ParticleTypes.BLOCK, state);

@@ -7,7 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 /** The lily pad item: placed on the still water the player looks at, not against a block face. */
 public class ItemLilyPad extends ItemColored {
     /** The vanilla lily pad's item, as 1.7.10 classed it. */
-    public ItemLilyPad(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block) {
+    public ItemLilyPad(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block) {
         super(info, block, null);
     }
 

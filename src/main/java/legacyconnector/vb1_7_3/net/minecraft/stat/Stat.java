@@ -1,7 +1,7 @@
 package legacyconnector.vb1_7_3.net.minecraft.stat;
 
-import org.kylepitcock.legacyconnector.vb1_7_3.ContentB173;
-import org.kylepitcock.legacyconnector.vb1_7_3.AdvancementsB173;
+import org.kylebeep.legacyconnector.vb1_7_3.ContentB173;
+import org.kylebeep.legacyconnector.vb1_7_3.AdvancementsB173;
 
 /** Beta statistic identity; custom achievement registration is exposed through native advancements. */
 public class Stat {

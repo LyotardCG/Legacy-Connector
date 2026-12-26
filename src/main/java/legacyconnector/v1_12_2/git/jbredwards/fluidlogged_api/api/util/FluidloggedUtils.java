@@ -23,7 +23,7 @@ import legacyconnector.v1_12_2.net.minecraftforge.fluids.Fluid;
 import legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidRegistry;
 import legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack;
 import legacyconnector.v1_12_2.net.minecraftforge.fluids.IFluidBlock;
-import org.kylepitcock.legacyconnector.v1_12_2.compat.fluidlogged.FluidloggedBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.compat.fluidlogged.FluidloggedBridge1122;
 
 /**
  * The 1.12.2 library API's entry points, on 1.21.1's own fluid states. Reads answer the modern fluid of the block (a waterlogged block's water);
@@ -76,7 +76,7 @@ public final class FluidloggedUtils {
     /** Removes the fluid at a position: a fluid block becomes air, a block holding water is drained. */
     public static boolean setFluidToAir(World world, BlockPos pos, IBlockState here, int blockFlags) {
         IBlockState state = here != null ? here : world.getBlockState(pos);
-        return isFluid(state) ? world.setBlockState(pos, org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState(), blockFlags)
+        return isFluid(state) ? world.setBlockState(pos, org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.airState(), blockFlags)
                 : setFluidState(world, pos, state, FluidState.EMPTY, false, blockFlags);
     }
 

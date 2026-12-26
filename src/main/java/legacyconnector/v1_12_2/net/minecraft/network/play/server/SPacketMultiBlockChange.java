@@ -61,7 +61,7 @@ public class SPacketMultiBlockChange implements Packet<INetHandlerPlayClient> {
 
         public BlockUpdateData(short offsetIn, IBlockState stateIn) {
             this.offset = offsetIn;
-            this.state = stateIn == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(stateIn);
+            this.state = stateIn == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(stateIn);
         }
 
         public BlockUpdateData(short offsetIn, Chunk chunkIn) {
@@ -80,7 +80,7 @@ public class SPacketMultiBlockChange implements Packet<INetHandlerPlayClient> {
         }
 
         public IBlockState getBlockState() {
-            return state == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(state);
+            return state == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(state);
         }
     }
 }

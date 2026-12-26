@@ -10,7 +10,7 @@ import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 final class VanillaOres {
     private static final class V {
         static Block block(String field) {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.block(field);
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.block(field);
         }
     }
 
@@ -165,7 +165,7 @@ final class VanillaOres {
         m("oreGold", "minecraft:nether_gold_ore");
         // raw ores are what a modern ore block drops: legacy machines (crushers, ore-doubling furnaces) process them as the ore, unless the pack
         // turns that off (Fortune already multiplies them, so the yield per block is higher than 1.12's)
-        if (org.kylepitcock.legacyconnector.core.LegacyConfig.rawOresAsOres()) {
+        if (org.kylebeep.legacyconnector.core.LegacyConfig.rawOresAsOres()) {
             m("oreIron", "minecraft:raw_iron");
             m("oreGold", "minecraft:raw_gold");
             m("oreCopper", "minecraft:raw_copper");
@@ -183,7 +183,7 @@ final class VanillaOres {
         try {
             var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(new net.minecraft.resources.ResourceLocation(modernId));
             if (item == net.minecraft.world.item.Items.AIR) return;
-            ItemStack legacy = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(new net.minecraft.world.item.ItemStack(item));
+            ItemStack legacy = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(new net.minecraft.world.item.ItemStack(item));
             if (legacy != null && !legacy.isEmpty()) OreDictionary.registerOre(name, legacy);
         } catch (RuntimeException | LinkageError e) {
             // an entry the host cannot resolve is left out

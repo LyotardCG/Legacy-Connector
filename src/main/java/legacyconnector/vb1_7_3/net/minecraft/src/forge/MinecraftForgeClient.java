@@ -5,11 +5,11 @@ public final class MinecraftForgeClient {
     /** Forge's texture bind: inside an original renderer it binds that renderer's texture, otherwise it names the sheet a texture effect draws into. */
     public static void bindTexture(String path){
         // Forge's world block pass switched the tessellator to that texture; a captured block keeps the sheet with its vertices
-        if(org.kylepitcock.legacyconnector.vb1_7_3.BlockRenderB173.capturing()){
+        if(org.kylebeep.legacyconnector.vb1_7_3.BlockRenderB173.capturing()){
             legacyconnector.vb1_7_3.net.minecraft.client.render.Tessellator.mcc$sheet(path);return;
         }
-        if(org.kylepitcock.legacyconnector.vb1_7_3.RendererContextB173.active()){org.kylepitcock.legacyconnector.vb1_7_3.RendererContextB173.bind(path);return;}
-        org.kylepitcock.legacyconnector.vb1_7_3.AnimationsB173.bindSheet(path);
+        if(org.kylebeep.legacyconnector.vb1_7_3.RendererContextB173.active()){org.kylebeep.legacyconnector.vb1_7_3.RendererContextB173.bind(path);return;}
+        org.kylebeep.legacyconnector.vb1_7_3.AnimationsB173.bindSheet(path);
     }
     public static void bindTexture(String path,int sub){bindTexture(path);}
     public static void unbindTexture(){bindTexture("/terrain.png");}

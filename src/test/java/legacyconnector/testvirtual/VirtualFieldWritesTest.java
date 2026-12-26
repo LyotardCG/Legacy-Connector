@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
-import org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat;
+import org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat;
 import org.junit.jupiter.api.Test;
 
 /**

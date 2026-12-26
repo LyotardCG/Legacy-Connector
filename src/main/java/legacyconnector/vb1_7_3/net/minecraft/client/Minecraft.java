@@ -6,7 +6,7 @@ import legacyconnector.vb1_7_3.net.minecraft.client.font.TextRenderer;
 import legacyconnector.vb1_7_3.net.minecraft.client.gui.screen.Screen;
 import legacyconnector.vb1_7_3.net.minecraft.client.texture.TextureManager;
 import legacyconnector.vb1_7_3.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.vb1_7_3.MenusB173;
+import org.kylebeep.legacyconnector.vb1_7_3.MenusB173;
 
 /**
  * Beta 1.7.3 {@code Minecraft}: the static directory helpers and one instance ({@code ModLoader.getMinecraftInstance()}). A ModLoader mod
@@ -60,7 +60,7 @@ public class Minecraft {
      * lives in a client-only class (typed as a plain Level here), so this class still verifies on a dedicated server.
      */
     private static World mcc$clientLevel(){
-        try{var level=org.kylepitcock.legacyconnector.vb1_7_3.client.ClientLevelB173.current();return level==null?null:World.mcc$wrap(level);}
+        try{var level=org.kylebeep.legacyconnector.vb1_7_3.client.ClientLevelB173.current();return level==null?null:World.mcc$wrap(level);}
         catch(RuntimeException|LinkageError error){return null;}
     }
     public static void mcc$set$world(Minecraft minecraft,World world){
@@ -87,11 +87,11 @@ public class Minecraft {
     public legacyconnector.vb1_7_3.net.minecraft.stat.PlayerStats stats=new legacyconnector.vb1_7_3.net.minecraft.stat.PlayerStats();
     public static final class ContextScope implements AutoCloseable {
         private final Context previous;private final legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity override;
-        private final org.kylepitcock.legacyconnector.vb1_7_3.HookActorStateB173.Scope actor;
+        private final org.kylebeep.legacyconnector.vb1_7_3.HookActorStateB173.Scope actor;
         private ContextScope(World world,legacyconnector.vb1_7_3.net.minecraft.entity.Entity focus){
             previous=CONTEXT.get();override=PLAYER_OVERRIDE.get();World previousWorld=mcc$get$world(mcc$instance());
             CONTEXT.set(new Context(world,focus));if(world!=null)mcc$set$world(mcc$instance(),world);PLAYER_OVERRIDE.remove();
-            try{actor=org.kylepitcock.legacyconnector.vb1_7_3.HookActorStateB173.forContext(world,focus);}
+            try{actor=org.kylebeep.legacyconnector.vb1_7_3.HookActorStateB173.forContext(world,focus);}
             catch(RuntimeException|Error error){mcc$set$world(mcc$instance(),previousWorld);if(previous==null)CONTEXT.remove();else CONTEXT.set(previous);if(override==null)PLAYER_OVERRIDE.remove();else PLAYER_OVERRIDE.set(override);throw error;}
         }
         @Override public void close(){try{actor.close();}finally{if(previous==null)CONTEXT.remove();else CONTEXT.set(previous);if(override==null)PLAYER_OVERRIDE.remove();else PLAYER_OVERRIDE.set(override);}}
@@ -106,14 +106,14 @@ public class Minecraft {
     }
     /** Phantom field accessor: cached Minecraft references resolve the actor of this callback, rather than another world's player. */
     public static legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity mcc$get$player(Minecraft minecraft){
-        return org.kylepitcock.legacyconnector.vb1_7_3.PlayerClassOverridesB173.present(mcc$basePlayer(minecraft));
+        return org.kylebeep.legacyconnector.vb1_7_3.PlayerClassOverridesB173.present(mcc$basePlayer(minecraft));
     }
     private static legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity mcc$basePlayer(Minecraft minecraft){
         Minecraft active=SCOPED.get()==null?minecraft:SCOPED.get();
         if(active.explicitPlayer!=null)return active.explicitPlayer;
         var overridden=PLAYER_OVERRIDE.get();if(overridden!=null)return overridden;
         var actor=MenusB173.currentActor();
-        if(actor!=null)return (legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity)org.kylepitcock.legacyconnector.vb1_7_3.EntityViewsB173.wrap(actor);
+        if(actor!=null)return (legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity)org.kylebeep.legacyconnector.vb1_7_3.EntityViewsB173.wrap(actor);
         Context context=CONTEXT.get();World world=context==null?mcc$get$world(active):context.world;
         if(world!=null&&world.mcc$level()!=null&&!world.isRemote){
             if(context!=null&&context.focus instanceof legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity player)return player;
@@ -122,9 +122,9 @@ public class Minecraft {
                             ?level.getServer().getPlayerList().getPlayers():java.util.List.of(),
                     player->player.level()==world.mcc$level(),
                     player->context==null||context.focus==null?0:player.distanceToSqr(context.focus.x,context.focus.y,context.focus.z));
-            return closest==null?null:(legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity)org.kylepitcock.legacyconnector.vb1_7_3.EntityViewsB173.wrap(closest);
+            return closest==null?null:(legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity)org.kylebeep.legacyconnector.vb1_7_3.EntityViewsB173.wrap(closest);
         }
-        var local=MenusB173.localPlayer();return local==null?null:(legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity)org.kylepitcock.legacyconnector.vb1_7_3.EntityViewsB173.wrap(local);
+        var local=MenusB173.localPlayer();return local==null?null:(legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity)org.kylebeep.legacyconnector.vb1_7_3.EntityViewsB173.wrap(local);
     }
     /** Beta keeps Minecraft.player during the death screen, after level membership ends. */
     static <P> P mcc$contextPlayer(Iterable<? extends P> levelPlayers,
@@ -182,7 +182,7 @@ public class Minecraft {
      * plain client player puts the native behaviour back.
      */
     public void setWorld(World world,String message,legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerEntity player){
-        org.kylepitcock.legacyconnector.vb1_7_3.PlayerClassOverridesB173.hand(player);
+        org.kylebeep.legacyconnector.vb1_7_3.PlayerClassOverridesB173.hand(player);
     }
 
     /** Beta's {@code changeWorld1(World)} / {@code changeWorld(World, String)}: the client switches to another world view. */
@@ -192,7 +192,7 @@ public class Minecraft {
     /** Beta's {@code usePortal()}: the player goes through a portal, between the overworld and the Nether (the Nether's dimension id is -1). */
     public void changeDimension(){
         var player=mcc$get$player(this);
-        if(player!=null)org.kylepitcock.legacyconnector.vb1_7_3.DimensionsB173.usePortal(player.dimensionId==-1?0:-1);
+        if(player!=null)org.kylebeep.legacyconnector.vb1_7_3.DimensionsB173.usePortal(player.dimensionId==-1?0:-1);
     }
     /** Beta's {@code setIngameFocus()}: closes any screen and gives the mouse back to the game. */
     public void lockMouse(){setScreen(null);}

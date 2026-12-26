@@ -9,7 +9,7 @@ public class ItemDoublePlant extends ItemMultiTexture {
     }
 
     /** The vanilla double plant's item. */
-    public ItemDoublePlant(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block, String[] names) {
+    public ItemDoublePlant(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block, String[] names) {
         super(info, block, names);
     }
 }

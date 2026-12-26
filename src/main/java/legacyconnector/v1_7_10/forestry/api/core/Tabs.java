@@ -2,7 +2,7 @@
 package legacyconnector.v1_7_10.forestry.api.core;
 
 import legacyconnector.v1_7_10.net.minecraft.creativetab.CreativeTabs;
-import org.kylepitcock.legacyconnector.compat.forestry.ForestryBridge;
+import org.kylebeep.legacyconnector.compat.forestry.ForestryBridge;
 
 public class Tabs {
     public static CreativeTabs tabApiculture;

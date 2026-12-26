@@ -68,7 +68,7 @@ public class ParticleDrip extends Particle {
         if (onGround) {
             if (materialType == Material.WATER) {
                 setExpired();
-                org.kylepitcock.legacyconnector.v1_12_2.client.LegacyParticles1122.spawnVanilla(5, posX, posY, posZ, 0.0D, 0.0D, 0.0D);
+                org.kylebeep.legacyconnector.v1_12_2.client.LegacyParticles1122.spawnVanilla(5, posX, posY, posZ, 0.0D, 0.0D, 0.0D);
             } else {
                 setParticleTextureIndex(114);
             }

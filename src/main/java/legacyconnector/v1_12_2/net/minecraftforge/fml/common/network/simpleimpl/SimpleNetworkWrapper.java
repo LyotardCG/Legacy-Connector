@@ -3,7 +3,7 @@ package legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.simpleimpl
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.NetworkRegistry;
 import legacyconnector.v1_12_2.net.minecraftforge.fml.relauncher.Side;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.NetworkBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.NetworkBridge1122;
 
 /** A legacy message channel over the shared modern payload. */
 public class SimpleNetworkWrapper {

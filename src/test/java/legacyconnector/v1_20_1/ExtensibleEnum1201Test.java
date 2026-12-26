@@ -10,7 +10,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.EnumSet;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.loader.transform.ExtensibleEnumCreate1201;
+import org.kylebeep.legacyconnector.loader.transform.ExtensibleEnumCreate1201;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;

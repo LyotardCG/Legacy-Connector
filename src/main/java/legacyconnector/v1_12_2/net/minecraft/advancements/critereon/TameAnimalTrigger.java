@@ -48,7 +48,7 @@ public class TameAnimalTrigger implements ICriterionTrigger<TameAnimalTrigger.In
         /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
         public Instance(EntityPredicate entity) {
             super(ID);
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("entity", entity));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("entity", entity));
         }
     }
 }

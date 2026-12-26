@@ -39,9 +39,9 @@ public class C16PacketClientStatus extends Packet {
     @Override
     public void mcc$sendToServer() {
         switch (status) {
-            case PERFORM_RESPAWN -> org.kylepitcock.legacyconnector.v1_7_10.client.ClientNetwork1710.send(
+            case PERFORM_RESPAWN -> org.kylebeep.legacyconnector.v1_7_10.client.ClientNetwork1710.send(
                     new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
-            case REQUEST_STATS -> org.kylepitcock.legacyconnector.v1_7_10.client.ClientNetwork1710.send(
+            case REQUEST_STATS -> org.kylebeep.legacyconnector.v1_7_10.client.ClientNetwork1710.send(
                     new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.REQUEST_STATS));
             default -> {
             }

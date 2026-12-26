@@ -4,7 +4,7 @@ import legacyconnector.v1_7_10.net.minecraft.client.resources.I18n;
 import legacyconnector.v1_7_10.net.minecraft.inventory.ContainerChest;
 import legacyconnector.v1_7_10.net.minecraft.inventory.IInventory;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.7.10's chest screen over a {@link ContainerChest} of two inventories (the player's below, the chest's rows above). Mods open it on the

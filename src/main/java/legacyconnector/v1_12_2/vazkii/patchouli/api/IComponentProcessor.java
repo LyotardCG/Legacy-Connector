@@ -2,7 +2,7 @@ package legacyconnector.v1_12_2.vazkii.patchouli.api;
 
 import legacyconnector.v1_12_2.net.minecraft.client.gui.GuiScreen;
 import net.minecraft.world.level.Level;
-import org.kylepitcock.legacyconnector.compat.patchouli.ComponentContext1122;
+import org.kylebeep.legacyconnector.compat.patchouli.ComponentContext1122;
 import vazkii.patchouli.api.IVariable;
 
 /**
@@ -29,7 +29,7 @@ public interface IComponentProcessor extends vazkii.patchouli.api.IComponentProc
 
     @Override
     default IVariable process(Level level, String key) {
-        String value = org.kylepitcock.legacyconnector.compat.patchouli.Ids1122.processed(process(key));
+        String value = org.kylebeep.legacyconnector.compat.patchouli.Ids1122.processed(process(key));
         return value == null ? null : IVariable.wrap(value);
     }
 }

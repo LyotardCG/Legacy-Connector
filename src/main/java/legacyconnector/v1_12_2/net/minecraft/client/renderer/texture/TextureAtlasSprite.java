@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.function.Function;
 import legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManager;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_12_2.client.Sprites1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.Sprites1122;
 
 /**
  * A 1.12.2 atlas sprite. The modern block atlas does the stitching: once it is built, every legacy sprite takes its position, size and
@@ -192,7 +192,7 @@ public class TextureAtlasSprite {
     }
 
     public void generateMipmaps(int level) {
-        if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SPRITE_MIPMAPS.listed()) org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SPRITE_MIPMAPS, this); // coremod hook site (no-op unless listed)
+        if (org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SPRITE_MIPMAPS.listed()) org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SPRITE_MIPMAPS, this); // coremod hook site (no-op unless listed)
         List<int[][]> list = Lists.newArrayList();
         for (int i = 0; i < framesTextureData.size(); ++i) {
             int[][] frame = framesTextureData.get(i);
@@ -387,7 +387,7 @@ public class TextureAtlasSprite {
                 if (!self.mcc$pinned && self.width > 0 && self.height > 0) {
                     self.mcc$pinned = true;
                     try {
-                        self.mcc$modern = org.kylepitcock.legacyconnector.v1_12_2.client.SpriteRegion1122.of(self);
+                        self.mcc$modern = org.kylebeep.legacyconnector.v1_12_2.client.SpriteRegion1122.of(self);
                     } finally {
                         self.mcc$pinned = false;
                     }

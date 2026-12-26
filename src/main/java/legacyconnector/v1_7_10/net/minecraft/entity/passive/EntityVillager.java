@@ -4,7 +4,7 @@ import legacyconnector.v1_7_10.net.minecraft.entity.EntityAgeable;
 import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
 import legacyconnector.v1_7_10.net.minecraft.village.MerchantRecipeList;
 import net.minecraft.world.entity.LivingEntity;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.VillagerBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.VillagerBridge;
 
 /** A modern villager as the 1.7.10 class: numeric professions (vanilla 0-4, mods' registered ids) and its trades. */
 public class EntityVillager extends EntityAgeable implements legacyconnector.v1_7_10.net.minecraft.entity.IMerchant {
@@ -124,13 +124,13 @@ public class EntityVillager extends EntityAgeable implements legacyconnector.v1_
     public MerchantRecipeList getRecipes(EntityPlayer player) {
         var v = villager();
         MerchantRecipeList list = v == null ? new MerchantRecipeList() : VillagerBridge.recipesOf(v);
-        return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.tradeList(list, player); // 1.7.10 coremods filtered the list per player
+        return org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.tradeList(list, player); // 1.7.10 coremods filtered the list per player
     }
 
     public EntityPlayer getCustomer() {
         var v = villager();
         var p = v == null ? null : v.getTradingPlayer();
-        return p == null ? null : (EntityPlayer) org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(p);
+        return p == null ? null : (EntityPlayer) org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(p);
     }
 
     public boolean isTrading() {

@@ -102,8 +102,8 @@ public class ChestGenHooks {
         try {
             return entry.theItemId.getItem().getChestGenBase(this, rnd, entry);
         } catch (RuntimeException | LinkageError e) {
-            org.kylepitcock.legacyconnector.core.degraded.Degraded.note(org.kylepitcock.legacyconnector.core.degraded.Degraded.Category.LEGACY_CALL,
-                    org.kylepitcock.legacyconnector.core.degraded.DegradedOwners.of(entry.theItemId.getItem().getClass()),
+            org.kylebeep.legacyconnector.core.degraded.Degraded.note(org.kylebeep.legacyconnector.core.degraded.Degraded.Category.LEGACY_CALL,
+                    org.kylebeep.legacyconnector.core.degraded.DegradedOwners.of(entry.theItemId.getItem().getClass()),
                     "getChestGenBase " + entry.theItemId.getItem().getClass().getName(), () -> "getChestGenBase failed, the entry is used unchanged: " + e);
             return entry;
         }

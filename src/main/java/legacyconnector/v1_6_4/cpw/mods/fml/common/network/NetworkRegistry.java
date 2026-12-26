@@ -2,7 +2,7 @@ package legacyconnector.v1_6_4.cpw.mods.fml.common.network;
 
 import legacyconnector.v1_7_10.cpw.mods.fml.common.network.IGuiHandler;
 import legacyconnector.v1_7_10.cpw.mods.fml.relauncher.Side;
-import org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164;
+import org.kylebeep.legacyconnector.v1_6_4.bridge.Network164;
 
 /**
  * FML 1.6's network registry: custom payload channels with {@link IPacketHandler}s, connection handlers and GUI handlers. Channels and

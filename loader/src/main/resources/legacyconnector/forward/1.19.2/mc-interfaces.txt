@@ -4,7 +4,7 @@
 # own methods answer (implementation: the class's overrides of them are renamed away, StageInterfaces.retireOverrides)
 net/minecraft/core/Registry	net/minecraft/core/MappedRegistry	implementation
 # a mod class that extended WritableRegistry (its own registry) extends a working 1.21.1 registry with the 1.19.2 constructor instead
-net/minecraft/core/WritableRegistry	org/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyWritableRegistry1192
+net/minecraft/core/WritableRegistry	org/kylebeep/legacyconnector/v1_19_2/migrate/LegacyWritableRegistry1192
 net/minecraft/core/DefaultedRegistry
 # 1.20: CraftingContainer is an interface; TransientCraftingContainer is the class (same constructors), a mod class that extended it extends that one
 net/minecraft/world/inventory/CraftingContainer	net/minecraft/world/inventory/TransientCraftingContainer

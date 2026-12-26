@@ -8,7 +8,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.EnumFacing;
 import org.apache.commons.lang3.tuple.Pair;
 
 /**
- * A baked model. Models the game made are seen through {@link org.kylepitcock.legacyconnector.v1_12_2.client.Models1122} (their quads
+ * A baked model. Models the game made are seen through {@link org.kylebeep.legacyconnector.v1_12_2.client.Models1122} (their quads
  * converted to the legacy layout); a mod's own implementation that replaces a model in ModelBakeEvent is drawn through a modern model
  * that asks it for quads.
  */

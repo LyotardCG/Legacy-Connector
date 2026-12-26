@@ -7,7 +7,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.EnumFacing;
 import net.minecraft.client.model.SkullModelBase;
 import net.minecraft.client.renderer.blockentity.SkullBlockRenderer;
 import net.minecraft.world.level.block.SkullBlock;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.12.2 skull renderer ({@link #instance}): mob heads and player heads drawn by the modern skull renderer and models at the legacy
@@ -88,7 +88,7 @@ public class TileEntitySkullRenderer extends TileEntitySpecialRenderer<legacycon
                 pose.popPose();
             }
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a skull", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a skull", e);
         }
     }
 }

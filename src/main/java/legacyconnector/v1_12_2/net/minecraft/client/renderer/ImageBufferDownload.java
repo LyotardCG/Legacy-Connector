@@ -14,7 +14,7 @@ public class ImageBufferDownload implements IImageBuffer {
         this.imageWidth = 64;
         this.imageHeight = 64;
         BufferedImage out = new BufferedImage(64, 64, 2);
-        if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SKIN_READ.listed()) org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SKIN_READ, this, image, out); // coremod hook site (no-op unless listed)
+        if (org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SKIN_READ.listed()) org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SKIN_READ, this, image, out); // coremod hook site (no-op unless listed)
         java.awt.Graphics graphics = out.getGraphics();
         graphics.drawImage(image, 0, 0, null);
         boolean legacy = image.getHeight() == 32;
@@ -61,7 +61,7 @@ public class ImageBufferDownload implements IImageBuffer {
 
     private void setAreaOpaque(int x, int y, int width, int height) {
         // coremod hook site (no-op unless listed): the hook answers false when it made the area opaque itself
-        if (org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SKIN_OPAQUE.listed() && !org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.goesOn(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SKIN_OPAQUE, this, x, y, width, height)) return;
+        if (org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SKIN_OPAQUE.listed() && !org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.goesOn(org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SKIN_OPAQUE, this, x, y, width, height)) return;
         for (int i = x; i < width; ++i) {
             for (int j = y; j < height; ++j) imageData[i + j * imageWidth] |= -16777216;
         }

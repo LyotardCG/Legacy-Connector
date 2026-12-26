@@ -7,7 +7,7 @@ public class ItemAxe extends ItemTool {
     /** 1.4.7-1.6.4: the same blocks as an array (CoFHCore's advanced tools iterate it in a static initializer). */
     public static final legacyconnector.v1_7_10.net.minecraft.block.Block[] blocksEffectiveAgainst = field_150917_c.toArray(new legacyconnector.v1_7_10.net.minecraft.block.Block[0]);
 
-    public ItemAxe(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemAxe(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info, 3.0F);
     }
 

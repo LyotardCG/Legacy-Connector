@@ -67,7 +67,7 @@ Distinct unresolved Minecraft/Forge symbols after translation (jar x symbol coun
 
 Most of what is left is a long tail. About half the blocked jars miss symbols in no more than three classes.
 
-The table counts like the survey did on 2026-12-17: a missing member of the layer's own stand-ins and facades (`legacyconnector/...`, `org/kylepitcock/...`) as "other mods", Fabric
+The table counts like the survey did on 2026-12-17: a missing member of the layer's own stand-ins and facades (`legacyconnector/...`, `org/kylebeep/...`) as "other mods", Fabric
 intermediary references as missing Minecraft symbols (`link_rate_1192.py --legacy` reproduces it from the same detail files). Since then `link_rate_1192.py` counts layer gaps as
 blocking and leaves intermediary references out (multi-loader jars run their Forge code only). Re-run of the same jars and code on 2026-12-17:
 

@@ -8,7 +8,7 @@ package legacyconnector.v1_12_2.mezz.jei.startup;
 public class ProxyCommon {
     public void sendPacketToServer(legacyconnector.v1_12_2.mezz.jei.network.packets.PacketJei packet) {
         if (packet instanceof legacyconnector.v1_12_2.mezz.jei.network.packets.PacketRecipeTransfer t) {
-            org.kylepitcock.legacyconnector.v1_12_2.bridge.RecipeTransfer1122.send(t.recipeMap, t.craftingSlots, t.inventorySlots, t.maxTransfer,
+            org.kylebeep.legacyconnector.v1_12_2.bridge.RecipeTransfer1122.send(t.recipeMap, t.craftingSlots, t.inventorySlots, t.maxTransfer,
                     t.requireCompleteSets);
         }
     }

@@ -5,7 +5,7 @@ import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
 import legacyconnector.v1_12_2.net.minecraft.inventory.IInventory;
 import legacyconnector.v1_12_2.net.minecraft.item.Item;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.compat.curios.CuriosBaubles1122;
+import org.kylebeep.legacyconnector.compat.curios.CuriosBaubles1122;
 
 /** Baubles 1.12's API: a player's Baubles slots are a view over their Curios slots (the bridge is active only with Curios). */
 public class BaublesApi {

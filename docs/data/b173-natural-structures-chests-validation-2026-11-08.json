@@ -11,10 +11,10 @@
   },
   "source_sha256": {
     "src/main/java/legacyconnector/vb1_7_3/net/minecraft/world/World.java": "8eae08bd6db70daabef1ce595bd7aa79bd6518d3ce1a3da483972fca381ac4f1",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/VanillaBlockStatesB173.java": "5a474f9b94892d52a64841fa77f7d24b112fada5ec3f213eed257c652cb20551",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/VanillaChestPlacementB173.java": "c2709f4d59758233ab7b0cdc943debad8f48db08ebc4b37fb8c3cef7fba34ad0",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/ChestsSelfTestB173.java": "4403b2ee47247431ce41cb85b6521ca86c3303e595a4462332d7ed49027f35e8",
-    "src/test/java/org/kylepitcock/legacyconnector/vb1_7_3/VanillaChestPlacementB173Test.java": "e115cb8f35717cb682ef6716c6f2cdd18106672968ece89ab4449aa47afb28ad"
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/VanillaBlockStatesB173.java": "5a474f9b94892d52a64841fa77f7d24b112fada5ec3f213eed257c652cb20551",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/VanillaChestPlacementB173.java": "c2709f4d59758233ab7b0cdc943debad8f48db08ebc4b37fb8c3cef7fba34ad0",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/ChestsSelfTestB173.java": "4403b2ee47247431ce41cb85b6521ca86c3303e595a4462332d7ed49027f35e8",
+    "src/test/java/org/kylebeep/legacyconnector/vb1_7_3/VanillaChestPlacementB173Test.java": "e115cb8f35717cb682ef6716c6f2cdd18106672968ece89ab4449aa47afb28ad"
   },
   "generic_changes": [
     "Only explicit Beta World vanilla-chest block/metadata/removal writes normalize native reciprocal LEFT/RIGHT/facing; no global native-chest hook or mod identity selectors",

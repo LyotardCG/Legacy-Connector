@@ -25,7 +25,7 @@ import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122;
 
 /** Forge 1.12.2's GameData.getWrapper: every registry as a legacy numbered registry, the same view the vanilla classes hold. */
 class GameDataWrapper1122Test {

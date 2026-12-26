@@ -5,7 +5,7 @@ import java.util.List;
 import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP;
 import legacyconnector.v1_7_10.net.minecraft.server.MinecraftServer;
 import legacyconnector.v1_7_10.net.minecraft.util.IChatComponent;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge;
 
 public class ServerConfigurationManager {
     private final MinecraftServer mcc$server;
@@ -95,7 +95,7 @@ public class ServerConfigurationManager {
     }
 
     public void transferPlayerToDimension(EntityPlayerMP player, int dimension, legacyconnector.v1_7_10.net.minecraft.world.Teleporter teleporter) {
-        var target = org.kylepitcock.legacyconnector.v1_7_10.bridge.DimensionBridge.level(mcc$server.mcc$modern(), dimension);
+        var target = org.kylebeep.legacyconnector.v1_7_10.bridge.DimensionBridge.level(mcc$server.mcc$modern(), dimension);
         if (target == null) return;
         var sp = player.mcc$serverPlayer();
         var from = sp.serverLevel();
@@ -200,7 +200,7 @@ public class ServerConfigurationManager {
 
     public void sendPacketToAllPlayers(legacyconnector.v1_7_10.net.minecraft.network.Packet packet) {
         if (packet instanceof legacyconnector.v1_7_10.cpw.mods.fml.common.network.internal.FMLProxyPacket fml) {
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.FmlChannelBridge.send(fml,
+            org.kylebeep.legacyconnector.v1_7_10.bridge.FmlChannelBridge.send(fml,
                     legacyconnector.v1_7_10.cpw.mods.fml.common.network.FMLOutboundHandler.OutboundTarget.ALL, null);
         } else if (packet != null) {
             for (var p : mcc$players()) mcc$send(p, packet);
@@ -209,10 +209,10 @@ public class ServerConfigurationManager {
 
     public void sendPacketToAllPlayersInDimension(legacyconnector.v1_7_10.net.minecraft.network.Packet packet, int dimension) {
         if (packet instanceof legacyconnector.v1_7_10.cpw.mods.fml.common.network.internal.FMLProxyPacket fml) {
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.FmlChannelBridge.send(fml,
+            org.kylebeep.legacyconnector.v1_7_10.bridge.FmlChannelBridge.send(fml,
                     legacyconnector.v1_7_10.cpw.mods.fml.common.network.FMLOutboundHandler.OutboundTarget.DIMENSION, dimension);
         } else if (packet != null) {
-            var level = org.kylepitcock.legacyconnector.v1_7_10.bridge.DimensionBridge.loaded(mcc$server.mcc$modern(), dimension);
+            var level = org.kylebeep.legacyconnector.v1_7_10.bridge.DimensionBridge.loaded(mcc$server.mcc$modern(), dimension);
             for (var p : mcc$players()) if (p.serverLevel() == level) mcc$send(p, packet);
         }
     }
@@ -231,7 +231,7 @@ public class ServerConfigurationManager {
     /** As {@link #sendToAllNear}, skipping {@code except} (the player who caused the effect and shows it already). */
     public void sendToAllNearExcept(legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer except, double x, double y, double z,
             double radius, int dimension, legacyconnector.v1_7_10.net.minecraft.network.Packet packet) {
-        var level = org.kylepitcock.legacyconnector.v1_7_10.bridge.DimensionBridge.loaded(mcc$server.mcc$modern(), dimension);
+        var level = org.kylebeep.legacyconnector.v1_7_10.bridge.DimensionBridge.loaded(mcc$server.mcc$modern(), dimension);
         if (level == null || packet == null) return;
         var skip = except == null ? null : except.mcc$player();
         for (var p : mcc$players()) {

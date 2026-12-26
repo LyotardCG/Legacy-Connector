@@ -5,7 +5,7 @@ import java.util.List;
 import legacyconnector.v1_7_10.net.minecraft.block.Block;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemBlock;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge;
 
 /**
  * The runtime id tables of 1.6.4 mods: one {@link IdRegistry} (filled with the vanilla ids on first use, then with what mods
@@ -235,7 +235,7 @@ public final class Ids {
     }
 
     /** The mod whose loading phase constructed each block/item ({@code new Item(id)}, {@code new BlockQuarry(id)}): FML 1.4.7-1.6.4 gave an id to the active mod. */
-    private static final java.util.Map<Object, org.kylepitcock.legacyconnector.core.LegacyModRecord> CONSTRUCTED_BY = new java.util.IdentityHashMap<>();
+    private static final java.util.Map<Object, org.kylebeep.legacyconnector.core.LegacyModRecord> CONSTRUCTED_BY = new java.util.IdentityHashMap<>();
 
     /**
      * Notes the mod whose phase is running when a block or item claims its id. A mod may build content from the shim's own classes
@@ -243,12 +243,12 @@ public final class Ids {
      * share a package (every module's main class in the same package), so the class alone cannot say which mod made the object.
      */
     private static void noteConstructor(Object obj) {
-        var active = org.kylepitcock.legacyconnector.v1_7_10.LegacyModContainer1710.active();
+        var active = org.kylebeep.legacyconnector.v1_7_10.LegacyModContainer1710.active();
         if (active != null && active.record() != null) CONSTRUCTED_BY.put(obj, active.record());
     }
 
     /** The mod whose phase constructed a block/item (see {@link #noteConstructor}); null for objects made outside any mod's phase and vanilla content. */
-    public static synchronized org.kylepitcock.legacyconnector.core.LegacyModRecord constructedBy(Object obj) {
+    public static synchronized org.kylebeep.legacyconnector.core.LegacyModRecord constructedBy(Object obj) {
         return CONSTRUCTED_BY.get(obj);
     }
 
@@ -275,7 +275,7 @@ public final class Ids {
             blocks[id] = block;
             pendingItemBlocks.add(id);
             if (id == requested && cleared instanceof Block original && original != block) {
-                org.kylepitcock.legacyconnector.v1_6_4.bridge.BlockSwaps164.replaced(original, block);
+                org.kylebeep.legacyconnector.v1_6_4.bridge.BlockSwaps164.replaced(original, block);
             }
         }
         return id;
@@ -300,7 +300,7 @@ public final class Ids {
             if (!registry.isFreeId(IdRegistry.Kind.BLOCK, id)) continue; // a reserved vanilla id without an object: nothing to take over
             registry.claimBlock(stored, id, ownerLabel(stored));
             pendingItemBlocks.add(id);
-            if (held instanceof Block original && original != stored) org.kylepitcock.legacyconnector.v1_6_4.bridge.BlockSwaps164.replaced(original, stored);
+            if (held instanceof Block original && original != stored) org.kylebeep.legacyconnector.v1_6_4.bridge.BlockSwaps164.replaced(original, stored);
             moved++;
         }
         return moved;
@@ -374,7 +374,7 @@ public final class Ids {
             boolean vanilla = "minecraft".equals(registry.ownerOf(IdRegistry.Kind.ITEM, requested));
             Object held = registry.get(IdRegistry.Kind.ITEM, requested);
             if (registry.release(IdRegistry.Kind.ITEM, requested)) {
-                if (vanilla && requested >= 256 && held instanceof Item replaced) org.kylepitcock.legacyconnector.v1_6_4.bridge.VanillaReplacements.note(replaced, item);
+                if (vanilla && requested >= 256 && held instanceof Item replaced) org.kylebeep.legacyconnector.v1_6_4.bridge.VanillaReplacements.note(replaced, item);
                 else if (!vanilla) cleared = held;
             }
         }
@@ -386,7 +386,7 @@ public final class Ids {
         if (holder != null && id >= 0 && id != requested) noteConflict("item", requested, id, item, owner, holder);
         if (id >= 0) items[id] = item;
         if (id >= 0 && id == requested && cleared instanceof Item original && original != item && original.mcc$vanilla == null) {
-            org.kylepitcock.legacyconnector.v1_6_4.bridge.ItemSwaps164.replaced(original, item);
+            org.kylebeep.legacyconnector.v1_6_4.bridge.ItemSwaps164.replaced(original, item);
         }
         return id;
     }
@@ -412,7 +412,7 @@ public final class Ids {
                     : registry.isFreeId(IdRegistry.Kind.ITEM, id) && registry.claimItem(stored, id, ownerLabel(stored)) == id;
             if (!ok) continue;
             if (held instanceof Item original && original != stored && original.mcc$vanilla == null) {
-                org.kylepitcock.legacyconnector.v1_6_4.bridge.ItemSwaps164.replaced(original, stored);
+                org.kylebeep.legacyconnector.v1_6_4.bridge.ItemSwaps164.replaced(original, stored);
             }
             moved++;
         }
@@ -446,7 +446,7 @@ public final class Ids {
     /** The mod that built {@code obj} ("mod xycraft"), for the id conflict messages. */
     private static String ownerLabel(Object obj) {
         try {
-            String mod = obj == null ? null : org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.modIdOf(obj.getClass());
+            String mod = obj == null ? null : org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.modIdOf(obj.getClass());
             return mod != null ? "mod " + mod : ownerLabel();
         } catch (RuntimeException | LinkageError e) {
             return ownerLabel();
@@ -479,7 +479,7 @@ public final class Ids {
         String message = "numeric " + kind + " id " + requested + " is wanted by " + owner + " (" + obj + ") and already held by " + holder
                 + ": the layer moved it to " + movedTo + " (nothing needs doing" + configHint(owner, holder, kind) + ")";
         try {
-            org.kylepitcock.legacyconnector.core.degraded.Degraded.note(org.kylepitcock.legacyconnector.core.degraded.Degraded.Category.ID_CONFLICT,
+            org.kylebeep.legacyconnector.core.degraded.Degraded.note(org.kylebeep.legacyconnector.core.degraded.Degraded.Category.ID_CONFLICT,
                     owner.startsWith("mod ") ? owner.substring(4) : owner, kind + " " + requested, message);
         } catch (RuntimeException | LinkageError e) {
             // no runtime collector (unit tests)
@@ -514,7 +514,7 @@ public final class Ids {
     /** A vanilla block by 1.7.10 registry name, for the statics the shim's {@code Blocks} lacks; null if unknown. */
     public static Object vanillaBlock(String name) {
         try {
-            return org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.byName(name);
+            return org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.byName(name);
         } catch (RuntimeException e) {
             return null;
         }

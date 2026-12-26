@@ -2,7 +2,7 @@
 // (also after a copy and a save/load round trip) and the spell selection the mouse wheel sends must change the selected spell.
 // run: cat lib.js wizardry-1201-workbench.js > run.js; ./gradlew runServerSubTest -PselfTests=false -PautostopTicks=200 -PserverTickScriptFrom=60 -PserverTickScript=<abs run.js>
 function out(s) { log.info("SERVERSCRIPT: " + s); }
-function tg(st) { return T("org.kylepitcock.legacyconnector.v1_20_1.migrate.ItemStackNbt").getTag(st); }
+function tg(st) { return T("org.kylebeep.legacyconnector.v1_20_1.migrate.ItemStackNbt").getTag(st); }
 function rl(s) { return T("net.minecraft.resources.ResourceLocation").parse(s); }
 if (tick == 0) {
   try {

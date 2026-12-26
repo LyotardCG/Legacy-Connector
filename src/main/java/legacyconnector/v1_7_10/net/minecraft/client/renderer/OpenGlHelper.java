@@ -1,8 +1,8 @@
 package legacyconnector.v1_7_10.net.minecraft.client.renderer;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import org.kylepitcock.legacyconnector.compat.jdk.GlCompat;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.compat.jdk.GlCompat;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /** 1.7.10 OpenGlHelper: texture units, separate blending, and the lightmap coordinates used as vertex light. */
 public class OpenGlHelper {
@@ -21,8 +21,8 @@ public class OpenGlHelper {
 
     /** The unit later GL_TEXTURE_2D switches and binds apply to (emulated, see RenderContext.setActiveTexture). */
     public static void setActiveTexture(int unit) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("OGH.setActiveTexture", unit);
-        if (org.kylepitcock.legacyconnector.v1_7_10.client.DisplayLists.recording() && org.kylepitcock.legacyconnector.v1_7_10.client.DisplayLists.record(() -> setActiveTexture(unit))) return;
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("OGH.setActiveTexture", unit);
+        if (org.kylebeep.legacyconnector.v1_7_10.client.DisplayLists.recording() && org.kylebeep.legacyconnector.v1_7_10.client.DisplayLists.record(() -> setActiveTexture(unit))) return;
         RenderContext.setActiveTexture(unit);
     }
 
@@ -43,7 +43,7 @@ public class OpenGlHelper {
     }
 
     public static void glBlendFunc(int srcRgb, int dstRgb, int srcAlpha, int dstAlpha) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("OGH.glBlendFunc", srcRgb, dstRgb, srcAlpha, dstAlpha);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("OGH.glBlendFunc", srcRgb, dstRgb, srcAlpha, dstAlpha);
         RenderContext.setBlendFunc(srcRgb, dstRgb, srcAlpha, dstAlpha);
         RenderContext.mcc$beforeGlChange(0x0BE1); // GL_BLEND_SRC
         RenderSystem.blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
@@ -117,7 +117,7 @@ public class OpenGlHelper {
 
     /** Binds the program: legacy geometry drawn while it is bound is drawn through it (see LegacyProgramTypes). */
     public static void glUseProgram(int program) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("OGH.glUseProgram", program);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("OGH.glUseProgram", program);
         GlCompat.glUseProgram(program);
     }
 
@@ -145,7 +145,7 @@ public class OpenGlHelper {
      * a mod "returning to the screen" gets that target.
      */
     public static void func_153171_g(int target, int framebuffer) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("OGH.func_153171_g", target, framebuffer);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("OGH.func_153171_g", target, framebuffer);
         if (!RenderSystem.isOnRenderThread()) return;
         RenderContext.mcc$beforeTargetChange();
         if (framebuffer == 0) {

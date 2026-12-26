@@ -1,6 +1,6 @@
 package legacyconnector.v1_7_10.net.minecraft.block;
 
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesPlants;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesPlants;
 import java.util.ArrayList;
 import java.util.Random;
 import legacyconnector.v1_7_10.net.minecraft.init.Blocks;
@@ -22,7 +22,7 @@ public class BlockStem extends BlockBush implements IGrowable {
     public Block field_149877_a;
     public IIcon field_149876_b;
 
-    public BlockStem(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockStem(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

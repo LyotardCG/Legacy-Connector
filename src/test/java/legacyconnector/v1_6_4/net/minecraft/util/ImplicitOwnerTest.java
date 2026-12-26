@@ -14,9 +14,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.core.LegacyModRecord;
-import org.kylepitcock.legacyconnector.v1_7_10.LegacyModContainer1710;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge;
+import org.kylebeep.legacyconnector.core.LegacyModRecord;
+import org.kylebeep.legacyconnector.v1_7_10.LegacyModContainer1710;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge;
 
 /**
  * A block or item of the id era that its mod never registers (it only wrote its item into {@code Item.itemsList}) belongs to the mod whose

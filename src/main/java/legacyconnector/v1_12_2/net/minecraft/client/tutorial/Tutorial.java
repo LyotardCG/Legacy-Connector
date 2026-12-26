@@ -32,7 +32,7 @@ public class Tutorial {
     public static synchronized Tutorial mcc$instance() {
         if (instance == null) {
             instance = new Tutorial(Minecraft.getMinecraft());
-            instance.tutorialStep = new VanillaStep(org.kylepitcock.legacyconnector.v1_12_2.client.Tutorials1122.currentStep());
+            instance.tutorialStep = new VanillaStep(org.kylebeep.legacyconnector.v1_12_2.client.Tutorials1122.currentStep());
         }
         return instance;
     }
@@ -66,13 +66,13 @@ public class Tutorial {
 
     /** The player opened the inventory: the step is told (a vanilla step's is the modern tutorial's). */
     public void openInventory() {
-        if (tutorialStep instanceof VanillaStep) org.kylepitcock.legacyconnector.v1_12_2.client.Tutorials1122.openInventory();
+        if (tutorialStep instanceof VanillaStep) org.kylebeep.legacyconnector.v1_12_2.client.Tutorials1122.openInventory();
         else if (tutorialStep != null) tutorialStep.openInventory();
     }
 
     /** An item entered a slot of the player's inventory. */
     public void handleSetSlot(ItemStack stack) {
-        if (tutorialStep instanceof VanillaStep) org.kylepitcock.legacyconnector.v1_12_2.client.Tutorials1122.getItem(stack);
+        if (tutorialStep instanceof VanillaStep) org.kylebeep.legacyconnector.v1_12_2.client.Tutorials1122.getItem(stack);
         else if (tutorialStep != null) tutorialStep.handleSetSlot(stack);
     }
 
@@ -82,14 +82,14 @@ public class Tutorial {
             tutorialStep.onStop();
             tutorialStep = null;
         }
-        org.kylepitcock.legacyconnector.v1_12_2.client.Tutorials1122.stop();
+        org.kylebeep.legacyconnector.v1_12_2.client.Tutorials1122.stop();
     }
 
     /** Starts the step the options name. */
     public void reload() {
         if (tutorialStep != null) stop();
         tutorialStep = currentOption().create(this);
-        org.kylepitcock.legacyconnector.v1_12_2.client.Tutorials1122.start();
+        org.kylebeep.legacyconnector.v1_12_2.client.Tutorials1122.start();
     }
 
     /** One client tick of a mod's step (the modern tutorial ticks its own steps): a step without a world is stopped. */
@@ -104,7 +104,7 @@ public class Tutorial {
 
     /** Sets the step: the option (saved), and a new step in place of the current one, here and in the modern tutorial. */
     public void setStep(TutorialSteps step) {
-        org.kylepitcock.legacyconnector.v1_12_2.client.Tutorials1122.setStep(step.getName());
+        org.kylebeep.legacyconnector.v1_12_2.client.Tutorials1122.setStep(step.getName());
         if (tutorialStep != null) {
             tutorialStep.onStop();
             tutorialStep = step.create(this);
@@ -117,7 +117,7 @@ public class Tutorial {
 
     /** The player's game mode (NOT_SET without a world). */
     public legacyconnector.v1_12_2.net.minecraft.world.GameType getGameType() {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.Tutorials1122.gameType();
+        return org.kylebeep.legacyconnector.v1_12_2.client.Tutorials1122.gameType();
     }
 
     /** The key bound to a control, as text (the hints name the player's keys). */
@@ -128,7 +128,7 @@ public class Tutorial {
     }
 
     static TutorialSteps currentOption() {
-        return TutorialSteps.getTutorial(org.kylepitcock.legacyconnector.v1_12_2.client.Tutorials1122.currentStep());
+        return TutorialSteps.getTutorial(org.kylebeep.legacyconnector.v1_12_2.client.Tutorials1122.currentStep());
     }
 
     /** A vanilla step: its hints are the modern tutorial's own step of that name. */

@@ -36,17 +36,17 @@ public class StructureOceanMonument extends MapGenStructure {
     @Override
     public BlockPos getNearestStructurePos(World worldIn, BlockPos pos, boolean findUnexplored) {
         this.world = worldIn;
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Structures1122.nearest(worldIn, "Monument", pos, findUnexplored);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Structures1122.nearest(worldIn, "Monument", pos, findUnexplored);
     }
 
     @Override
     public boolean isInsideStructure(BlockPos pos) {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Structures1122.inside(this.world, "Monument", pos) || super.isInsideStructure(pos);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Structures1122.inside(this.world, "Monument", pos) || super.isInsideStructure(pos);
     }
 
     @Override
     public boolean isPositionInStructure(World worldIn, BlockPos pos) {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Structures1122.inside(worldIn, "Monument", pos) || super.isPositionInStructure(worldIn, pos);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Structures1122.inside(worldIn, "Monument", pos) || super.isPositionInStructure(worldIn, pos);
     }
 
     /** A monument a mod's generator starts in a chunk: one monument building centred on the chunk, facing a random way (1.12's seeding). */

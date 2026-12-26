@@ -36,7 +36,7 @@ public class CombatTracker {
     /** The living entity that did the most damage (the kill credit). */
     public EntityLivingBase func_94550_c() {
         if (fighter == null || !(fighter.mcc$entity instanceof LivingEntity l)) return null;
-        return org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(l.getKillCredit()) instanceof EntityLivingBase e ? e : null;
+        return org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(l.getKillCredit()) instanceof EntityLivingBase e ? e : null;
     }
 
     /** Ends the fight once the entity has been left alone long enough. */

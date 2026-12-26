@@ -4,142 +4,142 @@ M	net/minecraft/entity/player/EntityPlayer	getCurrentEquippedItem	()Lnet/minecra
 M	net/minecraft/entity/player/EntityPlayer	getHeldItem	()Lnet/minecraft/item/ItemStack;	getHeldItemMainhand
 M	net/minecraft/world/WorldProvider	getDimensionId	()I	getDimension
 # fields of 1.8.9 that are methods, objects or computed in 1.12
-G	net/minecraft/entity/Entity	dataWatcher	Lnet/minecraft/entity/DataWatcher;	static	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	dataWatcher	(Lnet/minecraft/entity/Entity;)Lnet/minecraft/entity/DataWatcher;
-G	net/minecraftforge/event/entity/player/PlayerInteractEvent	action	Lnet/minecraftforge/event/entity/player/PlayerInteractEvent$Action;	static	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	interactAction	(Lnet/minecraftforge/event/entity/player/PlayerInteractEvent;)Lnet/minecraftforge/event/entity/player/PlayerInteractEvent$Action;
+G	net/minecraft/entity/Entity	dataWatcher	Lnet/minecraft/entity/DataWatcher;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	dataWatcher	(Lnet/minecraft/entity/Entity;)Lnet/minecraft/entity/DataWatcher;
+G	net/minecraftforge/event/entity/player/PlayerInteractEvent	action	Lnet/minecraftforge/event/entity/player/PlayerInteractEvent$Action;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	interactAction	(Lnet/minecraftforge/event/entity/player/PlayerInteractEvent;)Lnet/minecraftforge/event/entity/player/PlayerInteractEvent$Action;
 G	net/minecraftforge/event/entity/player/PlayerInteractEvent	pos	Lnet/minecraft/util/math/BlockPos;	=	getPos	()Lnet/minecraft/util/math/BlockPos;
 G	net/minecraftforge/event/entity/player/PlayerInteractEvent	face	Lnet/minecraft/util/EnumFacing;	=	getFace	()Lnet/minecraft/util/EnumFacing;
 G	net/minecraftforge/event/entity/player/PlayerInteractEvent	world	Lnet/minecraft/world/World;	=	getWorld	()Lnet/minecraft/world/World;
 G	net/minecraftforge/event/entity/living/LivingHurtEvent	ammount	F	=	getAmount	()F
-S	net/minecraftforge/event/entity/living/LivingHurtEvent	ammount	F	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	setAmmount	(Lnet/minecraftforge/event/entity/living/LivingHurtEvent;F)V
+S	net/minecraftforge/event/entity/living/LivingHurtEvent	ammount	F	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setAmmount	(Lnet/minecraftforge/event/entity/living/LivingHurtEvent;F)V
 # Biome constants moved to net.minecraft.init.Biomes in 1.9; biomeID became the registry id (generated rows from the shim's Biomes)
-G	net/minecraft/world/biome/Biome	BEACH	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	BEACH
-G	net/minecraft/world/biome/Biome	BIRCH_FOREST	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	BIRCH_FOREST
-G	net/minecraft/world/biome/Biome	BIRCH_FOREST_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	BIRCH_FOREST_HILLS
-G	net/minecraft/world/biome/Biome	COLD_BEACH	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	COLD_BEACH
-G	net/minecraft/world/biome/Biome	COLD_TAIGA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	COLD_TAIGA
-G	net/minecraft/world/biome/Biome	COLD_TAIGA_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	COLD_TAIGA_HILLS
-G	net/minecraft/world/biome/Biome	DEEP_OCEAN	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	DEEP_OCEAN
-G	net/minecraft/world/biome/Biome	DEFAULT	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	DEFAULT
-G	net/minecraft/world/biome/Biome	DESERT	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	DESERT
-G	net/minecraft/world/biome/Biome	DESERT_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	DESERT_HILLS
-G	net/minecraft/world/biome/Biome	EXTREME_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	EXTREME_HILLS
-G	net/minecraft/world/biome/Biome	EXTREME_HILLS_EDGE	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	EXTREME_HILLS_EDGE
-G	net/minecraft/world/biome/Biome	EXTREME_HILLS_WITH_TREES	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	EXTREME_HILLS_WITH_TREES
-G	net/minecraft/world/biome/Biome	FOREST	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	FOREST
-G	net/minecraft/world/biome/Biome	FOREST_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	FOREST_HILLS
-G	net/minecraft/world/biome/Biome	FROZEN_OCEAN	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	FROZEN_OCEAN
-G	net/minecraft/world/biome/Biome	FROZEN_RIVER	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	FROZEN_RIVER
-G	net/minecraft/world/biome/Biome	HELL	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	HELL
-G	net/minecraft/world/biome/Biome	ICE_MOUNTAINS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	ICE_MOUNTAINS
-G	net/minecraft/world/biome/Biome	ICE_PLAINS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	ICE_PLAINS
-G	net/minecraft/world/biome/Biome	JUNGLE	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	JUNGLE
-G	net/minecraft/world/biome/Biome	JUNGLE_EDGE	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	JUNGLE_EDGE
-G	net/minecraft/world/biome/Biome	JUNGLE_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	JUNGLE_HILLS
-G	net/minecraft/world/biome/Biome	MESA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MESA
-G	net/minecraft/world/biome/Biome	MESA_CLEAR_ROCK	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MESA_CLEAR_ROCK
-G	net/minecraft/world/biome/Biome	MESA_ROCK	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MESA_ROCK
-G	net/minecraft/world/biome/Biome	MUSHROOM_ISLAND	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUSHROOM_ISLAND
-G	net/minecraft/world/biome/Biome	MUSHROOM_ISLAND_SHORE	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUSHROOM_ISLAND_SHORE
-G	net/minecraft/world/biome/Biome	MUTATED_BIRCH_FOREST	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_BIRCH_FOREST
-G	net/minecraft/world/biome/Biome	MUTATED_BIRCH_FOREST_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_BIRCH_FOREST_HILLS
-G	net/minecraft/world/biome/Biome	MUTATED_DESERT	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_DESERT
-G	net/minecraft/world/biome/Biome	MUTATED_EXTREME_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_EXTREME_HILLS
-G	net/minecraft/world/biome/Biome	MUTATED_EXTREME_HILLS_WITH_TREES	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_EXTREME_HILLS_WITH_TREES
-G	net/minecraft/world/biome/Biome	MUTATED_FOREST	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_FOREST
-G	net/minecraft/world/biome/Biome	MUTATED_ICE_FLATS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_ICE_FLATS
-G	net/minecraft/world/biome/Biome	MUTATED_JUNGLE	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_JUNGLE
-G	net/minecraft/world/biome/Biome	MUTATED_JUNGLE_EDGE	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_JUNGLE_EDGE
-G	net/minecraft/world/biome/Biome	MUTATED_MESA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_MESA
-G	net/minecraft/world/biome/Biome	MUTATED_MESA_CLEAR_ROCK	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_MESA_CLEAR_ROCK
-G	net/minecraft/world/biome/Biome	MUTATED_MESA_ROCK	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_MESA_ROCK
-G	net/minecraft/world/biome/Biome	MUTATED_PLAINS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_PLAINS
-G	net/minecraft/world/biome/Biome	MUTATED_REDWOOD_TAIGA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_REDWOOD_TAIGA
-G	net/minecraft/world/biome/Biome	MUTATED_REDWOOD_TAIGA_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_REDWOOD_TAIGA_HILLS
-G	net/minecraft/world/biome/Biome	MUTATED_ROOFED_FOREST	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_ROOFED_FOREST
-G	net/minecraft/world/biome/Biome	MUTATED_SAVANNA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_SAVANNA
-G	net/minecraft/world/biome/Biome	MUTATED_SAVANNA_ROCK	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_SAVANNA_ROCK
-G	net/minecraft/world/biome/Biome	MUTATED_SWAMPLAND	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_SWAMPLAND
-G	net/minecraft/world/biome/Biome	MUTATED_TAIGA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_TAIGA
-G	net/minecraft/world/biome/Biome	MUTATED_TAIGA_COLD	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_TAIGA_COLD
-G	net/minecraft/world/biome/Biome	OCEAN	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	OCEAN
-G	net/minecraft/world/biome/Biome	PLAINS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	PLAINS
-G	net/minecraft/world/biome/Biome	REDWOOD_TAIGA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	REDWOOD_TAIGA
-G	net/minecraft/world/biome/Biome	REDWOOD_TAIGA_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	REDWOOD_TAIGA_HILLS
-G	net/minecraft/world/biome/Biome	RIVER	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	RIVER
-G	net/minecraft/world/biome/Biome	ROOFED_FOREST	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	ROOFED_FOREST
-G	net/minecraft/world/biome/Biome	SAVANNA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	SAVANNA
-G	net/minecraft/world/biome/Biome	SAVANNA_PLATEAU	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	SAVANNA_PLATEAU
-G	net/minecraft/world/biome/Biome	SKY	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	SKY
-G	net/minecraft/world/biome/Biome	STONE_BEACH	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	STONE_BEACH
-G	net/minecraft/world/biome/Biome	SWAMPLAND	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	SWAMPLAND
-G	net/minecraft/world/biome/Biome	TAIGA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	TAIGA
-G	net/minecraft/world/biome/Biome	TAIGA_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	TAIGA_HILLS
-G	net/minecraft/world/biome/Biome	VOID	Lnet/minecraft/world/biome/Biome;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Biomes189	VOID
-G	net/minecraft/world/biome/Biome	biomeID	I	static	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	biomeId	(Lnet/minecraft/world/biome/Biome;)I
-S	net/minecraft/world/biome/Biome	biomeID	I	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	setBiomeId	(Lnet/minecraft/world/biome/Biome;I)V
-C	net/minecraft/item/ItemArmor	(Lnet/minecraft/item/ItemArmor$ArmorMaterial;II)V	(Lnet/minecraft/item/ItemArmor$ArmorMaterial;ILnet/minecraft/inventory/EntityEquipmentSlot;)V	args	0	1	2:org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189#armorSlot#(I)Lnet/minecraft/inventory/EntityEquipmentSlot;
-G	net/minecraft/potion/Potion	potionTypes	[Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/PotionTypes189	potionTypes
+G	net/minecraft/world/biome/Biome	BEACH	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	BEACH
+G	net/minecraft/world/biome/Biome	BIRCH_FOREST	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	BIRCH_FOREST
+G	net/minecraft/world/biome/Biome	BIRCH_FOREST_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	BIRCH_FOREST_HILLS
+G	net/minecraft/world/biome/Biome	COLD_BEACH	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	COLD_BEACH
+G	net/minecraft/world/biome/Biome	COLD_TAIGA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	COLD_TAIGA
+G	net/minecraft/world/biome/Biome	COLD_TAIGA_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	COLD_TAIGA_HILLS
+G	net/minecraft/world/biome/Biome	DEEP_OCEAN	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	DEEP_OCEAN
+G	net/minecraft/world/biome/Biome	DEFAULT	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	DEFAULT
+G	net/minecraft/world/biome/Biome	DESERT	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	DESERT
+G	net/minecraft/world/biome/Biome	DESERT_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	DESERT_HILLS
+G	net/minecraft/world/biome/Biome	EXTREME_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	EXTREME_HILLS
+G	net/minecraft/world/biome/Biome	EXTREME_HILLS_EDGE	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	EXTREME_HILLS_EDGE
+G	net/minecraft/world/biome/Biome	EXTREME_HILLS_WITH_TREES	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	EXTREME_HILLS_WITH_TREES
+G	net/minecraft/world/biome/Biome	FOREST	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	FOREST
+G	net/minecraft/world/biome/Biome	FOREST_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	FOREST_HILLS
+G	net/minecraft/world/biome/Biome	FROZEN_OCEAN	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	FROZEN_OCEAN
+G	net/minecraft/world/biome/Biome	FROZEN_RIVER	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	FROZEN_RIVER
+G	net/minecraft/world/biome/Biome	HELL	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	HELL
+G	net/minecraft/world/biome/Biome	ICE_MOUNTAINS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	ICE_MOUNTAINS
+G	net/minecraft/world/biome/Biome	ICE_PLAINS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	ICE_PLAINS
+G	net/minecraft/world/biome/Biome	JUNGLE	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	JUNGLE
+G	net/minecraft/world/biome/Biome	JUNGLE_EDGE	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	JUNGLE_EDGE
+G	net/minecraft/world/biome/Biome	JUNGLE_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	JUNGLE_HILLS
+G	net/minecraft/world/biome/Biome	MESA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MESA
+G	net/minecraft/world/biome/Biome	MESA_CLEAR_ROCK	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MESA_CLEAR_ROCK
+G	net/minecraft/world/biome/Biome	MESA_ROCK	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MESA_ROCK
+G	net/minecraft/world/biome/Biome	MUSHROOM_ISLAND	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUSHROOM_ISLAND
+G	net/minecraft/world/biome/Biome	MUSHROOM_ISLAND_SHORE	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUSHROOM_ISLAND_SHORE
+G	net/minecraft/world/biome/Biome	MUTATED_BIRCH_FOREST	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_BIRCH_FOREST
+G	net/minecraft/world/biome/Biome	MUTATED_BIRCH_FOREST_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_BIRCH_FOREST_HILLS
+G	net/minecraft/world/biome/Biome	MUTATED_DESERT	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_DESERT
+G	net/minecraft/world/biome/Biome	MUTATED_EXTREME_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_EXTREME_HILLS
+G	net/minecraft/world/biome/Biome	MUTATED_EXTREME_HILLS_WITH_TREES	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_EXTREME_HILLS_WITH_TREES
+G	net/minecraft/world/biome/Biome	MUTATED_FOREST	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_FOREST
+G	net/minecraft/world/biome/Biome	MUTATED_ICE_FLATS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_ICE_FLATS
+G	net/minecraft/world/biome/Biome	MUTATED_JUNGLE	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_JUNGLE
+G	net/minecraft/world/biome/Biome	MUTATED_JUNGLE_EDGE	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_JUNGLE_EDGE
+G	net/minecraft/world/biome/Biome	MUTATED_MESA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_MESA
+G	net/minecraft/world/biome/Biome	MUTATED_MESA_CLEAR_ROCK	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_MESA_CLEAR_ROCK
+G	net/minecraft/world/biome/Biome	MUTATED_MESA_ROCK	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_MESA_ROCK
+G	net/minecraft/world/biome/Biome	MUTATED_PLAINS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_PLAINS
+G	net/minecraft/world/biome/Biome	MUTATED_REDWOOD_TAIGA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_REDWOOD_TAIGA
+G	net/minecraft/world/biome/Biome	MUTATED_REDWOOD_TAIGA_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_REDWOOD_TAIGA_HILLS
+G	net/minecraft/world/biome/Biome	MUTATED_ROOFED_FOREST	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_ROOFED_FOREST
+G	net/minecraft/world/biome/Biome	MUTATED_SAVANNA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_SAVANNA
+G	net/minecraft/world/biome/Biome	MUTATED_SAVANNA_ROCK	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_SAVANNA_ROCK
+G	net/minecraft/world/biome/Biome	MUTATED_SWAMPLAND	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_SWAMPLAND
+G	net/minecraft/world/biome/Biome	MUTATED_TAIGA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_TAIGA
+G	net/minecraft/world/biome/Biome	MUTATED_TAIGA_COLD	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	MUTATED_TAIGA_COLD
+G	net/minecraft/world/biome/Biome	OCEAN	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	OCEAN
+G	net/minecraft/world/biome/Biome	PLAINS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	PLAINS
+G	net/minecraft/world/biome/Biome	REDWOOD_TAIGA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	REDWOOD_TAIGA
+G	net/minecraft/world/biome/Biome	REDWOOD_TAIGA_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	REDWOOD_TAIGA_HILLS
+G	net/minecraft/world/biome/Biome	RIVER	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	RIVER
+G	net/minecraft/world/biome/Biome	ROOFED_FOREST	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	ROOFED_FOREST
+G	net/minecraft/world/biome/Biome	SAVANNA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	SAVANNA
+G	net/minecraft/world/biome/Biome	SAVANNA_PLATEAU	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	SAVANNA_PLATEAU
+G	net/minecraft/world/biome/Biome	SKY	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	SKY
+G	net/minecraft/world/biome/Biome	STONE_BEACH	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	STONE_BEACH
+G	net/minecraft/world/biome/Biome	SWAMPLAND	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	SWAMPLAND
+G	net/minecraft/world/biome/Biome	TAIGA	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	TAIGA
+G	net/minecraft/world/biome/Biome	TAIGA_HILLS	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	TAIGA_HILLS
+G	net/minecraft/world/biome/Biome	VOID	Lnet/minecraft/world/biome/Biome;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Biomes189	VOID
+G	net/minecraft/world/biome/Biome	biomeID	I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	biomeId	(Lnet/minecraft/world/biome/Biome;)I
+S	net/minecraft/world/biome/Biome	biomeID	I	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	setBiomeId	(Lnet/minecraft/world/biome/Biome;I)V
+C	net/minecraft/item/ItemArmor	(Lnet/minecraft/item/ItemArmor$ArmorMaterial;II)V	(Lnet/minecraft/item/ItemArmor$ArmorMaterial;ILnet/minecraft/inventory/EntityEquipmentSlot;)V	args	0	1	2:org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189#armorSlot#(I)Lnet/minecraft/inventory/EntityEquipmentSlot;
+G	net/minecraft/potion/Potion	potionTypes	[Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/PotionTypes189	potionTypes
 M	net/minecraft/server/MinecraftServer	getConfigurationManager	()Lnet/minecraft/server/management/PlayerList;	getPlayerList
 G	net/minecraft/server/management/PlayerList	playerEntityList	Ljava/util/List;	=	getPlayers	()Ljava/util/List;
 M	net/minecraft/block/SoundType	getFrequency	()F	getPitch
-G	net/minecraft/block/Block	soundTypeStone	Lnet/minecraft/block/SoundType;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/SoundTypes189	STONE
-G	net/minecraft/block/Block	soundTypeWood	Lnet/minecraft/block/SoundType;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/SoundTypes189	WOOD
-G	net/minecraft/block/Block	soundTypeGravel	Lnet/minecraft/block/SoundType;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/SoundTypes189	GRAVEL
-G	net/minecraft/block/Block	soundTypeGrass	Lnet/minecraft/block/SoundType;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/SoundTypes189	GRASS
-G	net/minecraft/block/Block	soundTypePiston	Lnet/minecraft/block/SoundType;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/SoundTypes189	PISTON
-G	net/minecraft/block/Block	soundTypeMetal	Lnet/minecraft/block/SoundType;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/SoundTypes189	METAL
-G	net/minecraft/block/Block	soundTypeGlass	Lnet/minecraft/block/SoundType;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/SoundTypes189	GLASS
-G	net/minecraft/block/Block	soundTypeCloth	Lnet/minecraft/block/SoundType;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/SoundTypes189	CLOTH
-G	net/minecraft/block/Block	soundTypeSand	Lnet/minecraft/block/SoundType;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/SoundTypes189	SAND
-G	net/minecraft/block/Block	soundTypeSnow	Lnet/minecraft/block/SoundType;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/SoundTypes189	SNOW
-G	net/minecraft/block/Block	soundTypeLadder	Lnet/minecraft/block/SoundType;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/SoundTypes189	LADDER
-G	net/minecraft/block/Block	soundTypeAnvil	Lnet/minecraft/block/SoundType;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/SoundTypes189	ANVIL
-G	net/minecraft/block/Block	SLIME_SOUND	Lnet/minecraft/block/SoundType;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/SoundTypes189	SLIME
-G	net/minecraft/enchantment/Enchantment	effectId	I	static	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	enchantmentId	(Lnet/minecraft/enchantment/Enchantment;)I
-G	net/minecraft/potion/Potion	id	I	static	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	potionId	(Lnet/minecraft/potion/Potion;)I
-G	net/minecraft/entity/Entity	dataManager	Lnet/minecraft/entity/DataWatcher;	static	org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189	dataWatcher	(Lnet/minecraft/entity/Entity;)Lnet/minecraft/entity/DataWatcher;
-G	net/minecraft/world/biome/Biome	height_Default	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/BiomeHeights189	Default
-G	net/minecraft/world/biome/Biome	height_ShallowWaters	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/BiomeHeights189	ShallowWaters
-G	net/minecraft/world/biome/Biome	height_Oceans	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/BiomeHeights189	Oceans
-G	net/minecraft/world/biome/Biome	height_DeepOceans	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/BiomeHeights189	DeepOceans
-G	net/minecraft/world/biome/Biome	height_LowPlains	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/BiomeHeights189	LowPlains
-G	net/minecraft/world/biome/Biome	height_MidPlains	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/BiomeHeights189	MidPlains
-G	net/minecraft/world/biome/Biome	height_LowHills	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/BiomeHeights189	LowHills
-G	net/minecraft/world/biome/Biome	height_HighPlateaus	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/BiomeHeights189	HighPlateaus
-G	net/minecraft/world/biome/Biome	height_MidHills	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/BiomeHeights189	MidHills
-G	net/minecraft/world/biome/Biome	height_Shores	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/BiomeHeights189	Shores
-G	net/minecraft/world/biome/Biome	height_RockyWaters	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/BiomeHeights189	RockyWaters
-G	net/minecraft/world/biome/Biome	height_LowIslands	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/BiomeHeights189	LowIslands
-G	net/minecraft/world/biome/Biome	height_PartiallySubmerged	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/BiomeHeights189	PartiallySubmerged
+G	net/minecraft/block/Block	soundTypeStone	Lnet/minecraft/block/SoundType;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/SoundTypes189	STONE
+G	net/minecraft/block/Block	soundTypeWood	Lnet/minecraft/block/SoundType;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/SoundTypes189	WOOD
+G	net/minecraft/block/Block	soundTypeGravel	Lnet/minecraft/block/SoundType;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/SoundTypes189	GRAVEL
+G	net/minecraft/block/Block	soundTypeGrass	Lnet/minecraft/block/SoundType;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/SoundTypes189	GRASS
+G	net/minecraft/block/Block	soundTypePiston	Lnet/minecraft/block/SoundType;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/SoundTypes189	PISTON
+G	net/minecraft/block/Block	soundTypeMetal	Lnet/minecraft/block/SoundType;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/SoundTypes189	METAL
+G	net/minecraft/block/Block	soundTypeGlass	Lnet/minecraft/block/SoundType;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/SoundTypes189	GLASS
+G	net/minecraft/block/Block	soundTypeCloth	Lnet/minecraft/block/SoundType;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/SoundTypes189	CLOTH
+G	net/minecraft/block/Block	soundTypeSand	Lnet/minecraft/block/SoundType;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/SoundTypes189	SAND
+G	net/minecraft/block/Block	soundTypeSnow	Lnet/minecraft/block/SoundType;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/SoundTypes189	SNOW
+G	net/minecraft/block/Block	soundTypeLadder	Lnet/minecraft/block/SoundType;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/SoundTypes189	LADDER
+G	net/minecraft/block/Block	soundTypeAnvil	Lnet/minecraft/block/SoundType;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/SoundTypes189	ANVIL
+G	net/minecraft/block/Block	SLIME_SOUND	Lnet/minecraft/block/SoundType;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/SoundTypes189	SLIME
+G	net/minecraft/enchantment/Enchantment	effectId	I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	enchantmentId	(Lnet/minecraft/enchantment/Enchantment;)I
+G	net/minecraft/potion/Potion	id	I	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	potionId	(Lnet/minecraft/potion/Potion;)I
+G	net/minecraft/entity/Entity	dataManager	Lnet/minecraft/entity/DataWatcher;	static	org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189	dataWatcher	(Lnet/minecraft/entity/Entity;)Lnet/minecraft/entity/DataWatcher;
+G	net/minecraft/world/biome/Biome	height_Default	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/BiomeHeights189	Default
+G	net/minecraft/world/biome/Biome	height_ShallowWaters	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/BiomeHeights189	ShallowWaters
+G	net/minecraft/world/biome/Biome	height_Oceans	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/BiomeHeights189	Oceans
+G	net/minecraft/world/biome/Biome	height_DeepOceans	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/BiomeHeights189	DeepOceans
+G	net/minecraft/world/biome/Biome	height_LowPlains	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/BiomeHeights189	LowPlains
+G	net/minecraft/world/biome/Biome	height_MidPlains	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/BiomeHeights189	MidPlains
+G	net/minecraft/world/biome/Biome	height_LowHills	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/BiomeHeights189	LowHills
+G	net/minecraft/world/biome/Biome	height_HighPlateaus	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/BiomeHeights189	HighPlateaus
+G	net/minecraft/world/biome/Biome	height_MidHills	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/BiomeHeights189	MidHills
+G	net/minecraft/world/biome/Biome	height_Shores	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/BiomeHeights189	Shores
+G	net/minecraft/world/biome/Biome	height_RockyWaters	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/BiomeHeights189	RockyWaters
+G	net/minecraft/world/biome/Biome	height_LowIslands	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/BiomeHeights189	LowIslands
+G	net/minecraft/world/biome/Biome	height_PartiallySubmerged	Lnet/minecraft/world/biome/Biome$BiomeProperties;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/BiomeHeights189	PartiallySubmerged
 # Potion constants (generated from the shim's MobEffects) and the int-id PotionEffect constructors
-G	net/minecraft/potion/Potion	ABSORPTION	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	ABSORPTION
-G	net/minecraft/potion/Potion	BLINDNESS	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	BLINDNESS
-G	net/minecraft/potion/Potion	FIRE_RESISTANCE	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	FIRE_RESISTANCE
-G	net/minecraft/potion/Potion	GLOWING	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	GLOWING
-G	net/minecraft/potion/Potion	HASTE	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	HASTE
-G	net/minecraft/potion/Potion	HEALTH_BOOST	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	HEALTH_BOOST
-G	net/minecraft/potion/Potion	HUNGER	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	HUNGER
-G	net/minecraft/potion/Potion	INSTANT_DAMAGE	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	INSTANT_DAMAGE
-G	net/minecraft/potion/Potion	INSTANT_HEALTH	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	INSTANT_HEALTH
-G	net/minecraft/potion/Potion	INVISIBILITY	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	INVISIBILITY
-G	net/minecraft/potion/Potion	JUMP_BOOST	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	JUMP_BOOST
-G	net/minecraft/potion/Potion	LEVITATION	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	LEVITATION
-G	net/minecraft/potion/Potion	LUCK	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	LUCK
-G	net/minecraft/potion/Potion	MINING_FATIGUE	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	MINING_FATIGUE
-G	net/minecraft/potion/Potion	NAUSEA	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	NAUSEA
-G	net/minecraft/potion/Potion	NIGHT_VISION	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	NIGHT_VISION
-G	net/minecraft/potion/Potion	POISON	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	POISON
-G	net/minecraft/potion/Potion	REGENERATION	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	REGENERATION
-G	net/minecraft/potion/Potion	RESISTANCE	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	RESISTANCE
-G	net/minecraft/potion/Potion	SATURATION	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	SATURATION
-G	net/minecraft/potion/Potion	SLOWNESS	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	SLOWNESS
-G	net/minecraft/potion/Potion	SPEED	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	SPEED
-G	net/minecraft/potion/Potion	STRENGTH	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	STRENGTH
-G	net/minecraft/potion/Potion	UNLUCK	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	UNLUCK
-G	net/minecraft/potion/Potion	WATER_BREATHING	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	WATER_BREATHING
-G	net/minecraft/potion/Potion	WEAKNESS	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	WEAKNESS
-G	net/minecraft/potion/Potion	WITHER	Lnet/minecraft/potion/Potion;	sfield	org/kylepitcock/legacyconnector/v1_8_9/bridge/Potions189	WITHER
-C	net/minecraft/potion/PotionEffect	(III)V	(Lnet/minecraft/potion/Potion;II)V	args	0:org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189#potionById#(I)Lnet/minecraft/potion/Potion;	1	2
-C	net/minecraft/potion/PotionEffect	(II)V	(Lnet/minecraft/potion/Potion;I)V	args	0:org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189#potionById#(I)Lnet/minecraft/potion/Potion;	1
-C	net/minecraft/potion/PotionEffect	(IIIZZ)V	(Lnet/minecraft/potion/Potion;IIZZ)V	args	0:org/kylepitcock/legacyconnector/v1_8_9/bridge/Redirects189#potionById#(I)Lnet/minecraft/potion/Potion;	1	2	3	4
+G	net/minecraft/potion/Potion	ABSORPTION	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	ABSORPTION
+G	net/minecraft/potion/Potion	BLINDNESS	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	BLINDNESS
+G	net/minecraft/potion/Potion	FIRE_RESISTANCE	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	FIRE_RESISTANCE
+G	net/minecraft/potion/Potion	GLOWING	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	GLOWING
+G	net/minecraft/potion/Potion	HASTE	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	HASTE
+G	net/minecraft/potion/Potion	HEALTH_BOOST	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	HEALTH_BOOST
+G	net/minecraft/potion/Potion	HUNGER	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	HUNGER
+G	net/minecraft/potion/Potion	INSTANT_DAMAGE	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	INSTANT_DAMAGE
+G	net/minecraft/potion/Potion	INSTANT_HEALTH	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	INSTANT_HEALTH
+G	net/minecraft/potion/Potion	INVISIBILITY	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	INVISIBILITY
+G	net/minecraft/potion/Potion	JUMP_BOOST	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	JUMP_BOOST
+G	net/minecraft/potion/Potion	LEVITATION	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	LEVITATION
+G	net/minecraft/potion/Potion	LUCK	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	LUCK
+G	net/minecraft/potion/Potion	MINING_FATIGUE	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	MINING_FATIGUE
+G	net/minecraft/potion/Potion	NAUSEA	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	NAUSEA
+G	net/minecraft/potion/Potion	NIGHT_VISION	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	NIGHT_VISION
+G	net/minecraft/potion/Potion	POISON	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	POISON
+G	net/minecraft/potion/Potion	REGENERATION	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	REGENERATION
+G	net/minecraft/potion/Potion	RESISTANCE	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	RESISTANCE
+G	net/minecraft/potion/Potion	SATURATION	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	SATURATION
+G	net/minecraft/potion/Potion	SLOWNESS	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	SLOWNESS
+G	net/minecraft/potion/Potion	SPEED	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	SPEED
+G	net/minecraft/potion/Potion	STRENGTH	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	STRENGTH
+G	net/minecraft/potion/Potion	UNLUCK	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	UNLUCK
+G	net/minecraft/potion/Potion	WATER_BREATHING	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	WATER_BREATHING
+G	net/minecraft/potion/Potion	WEAKNESS	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	WEAKNESS
+G	net/minecraft/potion/Potion	WITHER	Lnet/minecraft/potion/Potion;	sfield	org/kylebeep/legacyconnector/v1_8_9/bridge/Potions189	WITHER
+C	net/minecraft/potion/PotionEffect	(III)V	(Lnet/minecraft/potion/Potion;II)V	args	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189#potionById#(I)Lnet/minecraft/potion/Potion;	1	2
+C	net/minecraft/potion/PotionEffect	(II)V	(Lnet/minecraft/potion/Potion;I)V	args	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189#potionById#(I)Lnet/minecraft/potion/Potion;	1
+C	net/minecraft/potion/PotionEffect	(IIIZZ)V	(Lnet/minecraft/potion/Potion;IIZZ)V	args	0:org/kylebeep/legacyconnector/v1_8_9/bridge/Redirects189#potionById#(I)Lnet/minecraft/potion/Potion;	1	2	3	4
 M	net/minecraft/entity/EntityLivingBase	getHeldItem	()Lnet/minecraft/item/ItemStack;	getHeldItemMainhand

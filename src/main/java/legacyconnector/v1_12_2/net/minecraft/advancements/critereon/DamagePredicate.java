@@ -44,6 +44,6 @@ public class DamagePredicate {
     /** 1.12's JSON of this condition, JSON null for any damage. */
     public JsonElement mcc$json() {
         if (this == ANY) return com.google.gson.JsonNull.INSTANCE;
-        return org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("dealt", dealt, "taken", taken, "source_entity", sourceEntity, "blocked", blocked, "type", type);
+        return org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("dealt", dealt, "taken", taken, "source_entity", sourceEntity, "blocked", blocked, "type", type);
     }
 }

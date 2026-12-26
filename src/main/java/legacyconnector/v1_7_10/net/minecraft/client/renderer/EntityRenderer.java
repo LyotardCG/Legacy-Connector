@@ -35,7 +35,7 @@ public class EntityRenderer implements legacyconnector.v1_7_10.net.minecraft.cli
     /** Finds what the crosshair is on (block or entity), from the current camera entity: the modern pick. */
     /** The field of view in degrees: the one the modern renderer projects the world with ({@code client/LegacyFov}). */
     public float getFOVModifier(float partialTicks, boolean useSetting) {
-        return org.kylepitcock.legacyconnector.client.LegacyFov.degrees(partialTicks, useSetting);
+        return org.kylebeep.legacyconnector.client.LegacyFov.degrees(partialTicks, useSetting);
     }
 
     public void getMouseOver(float partialTicks) {
@@ -77,7 +77,7 @@ public class EntityRenderer implements legacyconnector.v1_7_10.net.minecraft.cli
      */
     public void updateCameraAndRender(float partialTicks) {
         if (theShaderGroup != null) theShaderGroup.loadShaderGroup(partialTicks);
-        org.kylepitcock.legacyconnector.v1_7_10.client.LegacyRendererOverrides.yieldToModernFrame();
+        org.kylebeep.legacyconnector.v1_7_10.client.LegacyRendererOverrides.yieldToModernFrame();
     }
 
     private legacyconnector.v1_7_10.net.minecraft.client.shader.ShaderGroup theShaderGroup;
@@ -100,7 +100,7 @@ public class EntityRenderer implements legacyconnector.v1_7_10.net.minecraft.cli
      * the game's renderer and leaves the main view as it was.
      */
     public void renderWorld(float partialTicks, long finishTimeNano) {
-        org.kylepitcock.legacyconnector.v1_7_10.client.SecondView1710.renderWorld(partialTicks);
+        org.kylebeep.legacyconnector.v1_7_10.client.SecondView1710.renderWorld(partialTicks);
     }
 
     public void deactivateShader() {
@@ -132,13 +132,13 @@ public class EntityRenderer implements legacyconnector.v1_7_10.net.minecraft.cli
 
     /** The camera shake of a hit: tilts the current matrix as the player's damage animation does. */
     public void hurtCameraEffect(float partialTicks) {
-        var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.pose();
+        var pose = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.pose();
         if (pose != null) net.minecraft.client.Minecraft.getInstance().gameRenderer.bobHurt(pose, partialTicks);
     }
 
     /** The walking sway of the camera: rotates and offsets the current matrix as the view bobbing option does (nothing when it is off). */
     public void setupViewBobbing(float partialTicks) {
-        var pose = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.pose();
+        var pose = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.pose();
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (pose != null && mc.options.bobView().get()) mc.gameRenderer.bobView(pose, partialTicks);
     }

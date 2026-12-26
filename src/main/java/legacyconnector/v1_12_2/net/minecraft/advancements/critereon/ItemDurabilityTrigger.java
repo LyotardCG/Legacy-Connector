@@ -36,7 +36,7 @@ public class ItemDurabilityTrigger implements ICriterionTrigger<ItemDurabilityTr
     public void trigger(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player, legacyconnector.v1_12_2.net.minecraft.item.ItemStack item, int newDurability) {
         var sp = player == null ? null : player.mcc$serverPlayer();
         if (sp == null) return;
-        net.minecraft.advancements.CriteriaTriggers.ITEM_DURABILITY_CHANGED.trigger(sp, org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item), newDurability);
+        net.minecraft.advancements.CriteriaTriggers.ITEM_DURABILITY_CHANGED.trigger(sp, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item), newDurability);
     }
 
     public static class Instance extends AbstractCriterionInstance {
@@ -48,7 +48,7 @@ public class ItemDurabilityTrigger implements ICriterionTrigger<ItemDurabilityTr
         /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
         public Instance(ItemPredicate item, MinMaxBounds durability, MinMaxBounds delta) {
             super(ID);
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("item", item, "durability", durability, "delta", delta));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("item", item, "durability", durability, "delta", delta));
         }
     }
 }

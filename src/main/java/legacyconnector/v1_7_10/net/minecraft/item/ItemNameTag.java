@@ -4,7 +4,7 @@ import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
 
 /** The name tag: right-clicking a living entity gives it the tag's display name (consumes one tag). */
 public class ItemNameTag extends Item {
-    public ItemNameTag(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemNameTag(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

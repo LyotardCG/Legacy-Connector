@@ -1,7 +1,7 @@
 package legacyconnector.v1_7_10.net.minecraft.block;
 
 import legacyconnector.v1_7_10.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaOps;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaOps;
 
 /**
  * The furnace. 1.7.10 swapped {@code furnace} and {@code lit_furnace} while it burned; the modern furnace (and smoker, blast
@@ -13,7 +13,7 @@ public class BlockFurnace extends BlockContainer {
     /** {@code field_149934_M}: set while the block is being swapped, so the tile entity is kept. */
     public static boolean field_149934_M;
 
-    public BlockFurnace(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockFurnace(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.isBurning = "minecraft:lit_furnace".equals(info.legacyName());
     }

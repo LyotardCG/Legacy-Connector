@@ -9,7 +9,7 @@ import com.google.gson.JsonParser;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.RecipeCompat;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.RecipeCompat;
 import org.junit.jupiter.api.Test;
 
 /**

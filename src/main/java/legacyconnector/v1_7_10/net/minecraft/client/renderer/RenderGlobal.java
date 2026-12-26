@@ -63,11 +63,11 @@ public class RenderGlobal {
         if (world == null || mcc$boundWorld != null && mcc$boundWorld != world) return 0;
         var camera = viewer.mcc$entity;
         if (pass == 0) {
-            int n = org.kylepitcock.legacyconnector.client.SecondWorldView.drawLayer(org.kylepitcock.legacyconnector.client.SecondWorldView.SOLID, camera, partialTicks);
-            n += org.kylepitcock.legacyconnector.client.SecondWorldView.drawLayer(org.kylepitcock.legacyconnector.client.SecondWorldView.CUTOUT_MIPPED, camera, partialTicks);
-            return n + org.kylepitcock.legacyconnector.client.SecondWorldView.drawLayer(org.kylepitcock.legacyconnector.client.SecondWorldView.CUTOUT, camera, partialTicks);
+            int n = org.kylebeep.legacyconnector.client.SecondWorldView.drawLayer(org.kylebeep.legacyconnector.client.SecondWorldView.SOLID, camera, partialTicks);
+            n += org.kylebeep.legacyconnector.client.SecondWorldView.drawLayer(org.kylebeep.legacyconnector.client.SecondWorldView.CUTOUT_MIPPED, camera, partialTicks);
+            return n + org.kylebeep.legacyconnector.client.SecondWorldView.drawLayer(org.kylebeep.legacyconnector.client.SecondWorldView.CUTOUT, camera, partialTicks);
         }
-        return pass == 1 ? org.kylepitcock.legacyconnector.client.SecondWorldView.drawLayer(org.kylepitcock.legacyconnector.client.SecondWorldView.TRANSLUCENT, camera, partialTicks) : 0;
+        return pass == 1 ? org.kylebeep.legacyconnector.client.SecondWorldView.drawLayer(org.kylebeep.legacyconnector.client.SecondWorldView.TRANSLUCENT, camera, partialTicks) : 0;
     }
 
     public static legacyconnector.v1_7_10.net.minecraft.client.multiplayer.WorldClient mcc$get$theWorld(RenderGlobal self) {

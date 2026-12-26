@@ -4,7 +4,7 @@ import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 import legacyconnector.v1_12_2.net.minecraftforge.items.IItemHandler;
-import org.kylepitcock.legacyconnector.core.crossversion.CrossVersion;
+import org.kylebeep.legacyconnector.core.crossversion.CrossVersion;
 
 /**
  * 1.12.2 Botania's {@code vazkii.botania.api.corporea.InvWithLocation} (an inventory's item handler, world and position), for 1.12.2 add-ons on

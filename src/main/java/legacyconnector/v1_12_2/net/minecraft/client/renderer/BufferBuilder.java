@@ -127,7 +127,7 @@ public class BufferBuilder {
     private static float getDistanceSq(FloatBuffer buf, float x, float y, float z, int integerSize, int offset) {
         float distance = getDistanceSq0(buf, x, y, z, integerSize, offset);
         // coremod hook site (no-op unless listed): at the end, the hook answers the distance
-        return org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.QUAD_DISTANCE.listed() ? org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.quadDistance(distance, buf, x, y, z, integerSize, offset) : distance;
+        return org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.QUAD_DISTANCE.listed() ? org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.quadDistance(distance, buf, x, y, z, integerSize, offset) : distance;
     }
 
     private static float getDistanceSq0(FloatBuffer buf, float x, float y, float z, int integerSize, int offset) {

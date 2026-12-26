@@ -41,7 +41,7 @@ public class EntityAIVillagerInteract extends EntityAIWatchClosest2 {
             } else if (item == net.minecraft.world.item.Items.WHEAT && stack.getCount() > 5) {
                 int used = stack.getCount() / 2 / 3 * 3;
                 stack.shrink(used);
-                thrown = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(new net.minecraft.world.item.ItemStack(
+                thrown = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(new net.minecraft.world.item.ItemStack(
                         net.minecraft.world.item.Items.BREAD, used / 3));
             }
             if (stack.isEmpty()) inv.setInventorySlotContents(i, ItemStack.EMPTY);

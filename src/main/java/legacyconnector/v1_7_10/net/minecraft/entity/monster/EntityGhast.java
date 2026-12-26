@@ -26,7 +26,7 @@ public class EntityGhast extends EntityFlying implements IMob {
     private Entity mcc$target;
 
     public static Entity mcc$get$targetedEntity(EntityGhast e) {
-        if (e.mcc$entity instanceof net.minecraft.world.entity.monster.Ghast g) return org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(g.getTarget());
+        if (e.mcc$entity instanceof net.minecraft.world.entity.monster.Ghast g) return org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(g.getTarget());
         return e.mcc$target;
     }
 

@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.mezz.jei.api.recipe.transfer;
 
-/** JEI 4 (Minecraft 1.12.2) API: moves a shown recipe's ingredients into an open container (recorded; the modern JEI's transfer is not bridged). Legacy plugins run on the modern JEI through org.kylepitcock.legacyconnector.compat.jei.Jei1122Bridge. */
+/** JEI 4 (Minecraft 1.12.2) API: moves a shown recipe's ingredients into an open container (recorded; the modern JEI's transfer is not bridged). Legacy plugins run on the modern JEI through org.kylebeep.legacyconnector.compat.jei.Jei1122Bridge. */
 public interface IRecipeTransferHandler<C extends legacyconnector.v1_12_2.net.minecraft.inventory.Container> {
     Class<C> getContainerClass();
 

@@ -14,20 +14,20 @@ public class BlockDispenser extends legacyconnector.v1_7_10.net.minecraft.block.
         @Override
         public void putObject(Object key, Object value) {
             super.putObject(key, value);
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.DispenserBridge.register(key, value);
+            org.kylebeep.legacyconnector.v1_7_10.bridge.DispenserBridge.register(key, value);
         }
 
         /** An item no 1.7.10 code registered for answers the modern dispenser's behaviour, as vanilla 1.7.10 answered its own (see DispenserBridge.modernOf). */
         @Override
         public Object getObject(Object key) {
             if (containsKey(key)) return super.getObject(key);
-            Object modern = org.kylepitcock.legacyconnector.v1_7_10.bridge.DispenserBridge.modernOf(key);
+            Object modern = org.kylebeep.legacyconnector.v1_7_10.bridge.DispenserBridge.modernOf(key);
             return modern != null ? modern : super.getObject(key);
         }
     };
 
     private static Object defaultBehavior() {
-        for (String prefix : org.kylepitcock.legacyconnector.compat.jdk.LegacyPrefixes.API_1710) {
+        for (String prefix : org.kylebeep.legacyconnector.compat.jdk.LegacyPrefixes.API_1710) {
             try {
                 return Class.forName(prefix + "net.minecraft.dispenser.BehaviorDefaultDispenseItem").getDeclaredConstructor().newInstance();
             } catch (ReflectiveOperationException | LinkageError e) {
@@ -37,7 +37,7 @@ public class BlockDispenser extends legacyconnector.v1_7_10.net.minecraft.block.
         return new Object();
     }
 
-    public BlockDispenser(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockDispenser(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

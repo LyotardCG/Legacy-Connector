@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.net.minecraft.client.model;
 
 import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
 import legacyconnector.v1_7_10.net.minecraft.util.MathHelper;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /** Humanoid model: head, hat layer, body, arms and legs on the 64x32 player/zombie layout. */
 public class ModelBiped extends ModelBase {
@@ -66,11 +66,11 @@ public class ModelBiped extends ModelBase {
     @Override
     public void render(Entity entity, float limbSwing, float limbSwingAmount, float age, float headYaw, float headPitch, float scale) {
         // 1.7.10 coremods hooked the start and the end of this method (CoremodSites)
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_PRE.active()) org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_PRE.fire(this, entity, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale);
+        if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_PRE.active()) org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_PRE.fire(this, entity, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale);
         setRotationAngles(limbSwing, limbSwingAmount, age, headYaw, headPitch, scale, entity);
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_POSED.active()) org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_POSED.fire(this, entity, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale);
+        if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_POSED.active()) org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_POSED.fire(this, entity, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale);
         mcc$renderParts(scale);
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_POST.active()) org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_POST.fire(this, entity, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale);
+        if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_POST.active()) org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.RENDER_POST.fire(this, entity, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale);
     }
 
     private void mcc$renderParts(float scale) {
@@ -104,19 +104,19 @@ public class ModelBiped extends ModelBase {
     @Override
     public void setRotationAngles(float limbSwing, float limbSwingAmount, float age, float headYaw, float headPitch, float scale, Entity entity) {
         // 1.7.10 coremods hooked the start and the end of this method (CoremodSites): poses applied before and after the vanilla ones
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_PRE.listed() || org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_POST.listed()) {
-            if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_PRE.active()) org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_PRE.fire(this, entity, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale);
+        if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_PRE.listed() || org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_POST.listed()) {
+            if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_PRE.active()) org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_PRE.fire(this, entity, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale);
             mcc$vanillaAngles(limbSwing, limbSwingAmount, age, headYaw, headPitch, scale, entity);
             mcc$seedModernPose();
-            if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_POST.active()) org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_POST.fire(this, entity, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale);
+            if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_POST.active()) org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.ANGLES_POST.fire(this, entity, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale);
             return;
         }
         // without the hook list (no 1.7.10 client jar to read the coremods against), Fisk's Heroes' pose hooks are called directly
-        final boolean heroPoses = org.kylepitcock.legacyconnector.v1_7_10.compat.fiskheroes.FiskHeroesHooks.poseHooks();
-        if (heroPoses) org.kylepitcock.legacyconnector.v1_7_10.compat.fiskheroes.FiskHeroesHooks.setRotationAnglesPre(this, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale, entity);
+        final boolean heroPoses = org.kylebeep.legacyconnector.v1_7_10.compat.fiskheroes.FiskHeroesHooks.poseHooks();
+        if (heroPoses) org.kylebeep.legacyconnector.v1_7_10.compat.fiskheroes.FiskHeroesHooks.setRotationAnglesPre(this, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale, entity);
         mcc$vanillaAngles(limbSwing, limbSwingAmount, age, headYaw, headPitch, scale, entity);
         mcc$seedModernPose();
-        if (heroPoses) org.kylepitcock.legacyconnector.v1_7_10.compat.fiskheroes.FiskHeroesHooks.setRotationAngles(this, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale, entity);
+        if (heroPoses) org.kylebeep.legacyconnector.v1_7_10.compat.fiskheroes.FiskHeroesHooks.setRotationAngles(this, limbSwing, limbSwingAmount, age, headYaw, headPitch, scale, entity);
     }
 
     /**
@@ -125,7 +125,7 @@ public class ModelBiped extends ModelBase {
      * onto the second-layer parts) would copy the legacy pose: arms through the suit, no crouch. The fields hold the modern pose from here on.
      */
     private void mcc$seedModernPose() {
-        if (org.kylepitcock.legacyconnector.client.LegacyArmorPose.modernOf(bipedHead) == null) return;
+        if (org.kylebeep.legacyconnector.client.LegacyArmorPose.modernOf(bipedHead) == null) return;
         mcc$seed(bipedHead);
         mcc$seed(bipedBody);
         mcc$seed(bipedRightArm);
@@ -141,7 +141,7 @@ public class ModelBiped extends ModelBase {
     }
 
     private static void mcc$seed(ModelRenderer part) {
-        var modern = org.kylepitcock.legacyconnector.client.LegacyArmorPose.modernOf(part);
+        var modern = org.kylebeep.legacyconnector.client.LegacyArmorPose.modernOf(part);
         if (modern == null) return;
         part.rotationPointX = modern.x;
         part.rotationPointY = modern.y;

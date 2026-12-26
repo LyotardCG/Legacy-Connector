@@ -1,7 +1,7 @@
 package legacyconnector.v1_7_10.net.minecraft.tileentity;
 
 import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaOps;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaOps;
 
 /** The comparator's output signal (0-15). A view of a vanilla comparator reads and writes the modern one. */
 public class TileEntityComparator extends TileEntity {

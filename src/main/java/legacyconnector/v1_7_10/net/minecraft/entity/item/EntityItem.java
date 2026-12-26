@@ -61,7 +61,7 @@ public class EntityItem extends Entity {
         }
         // the level as an object only (entity construction; a generator's region view is allowed), and no draw from the level's random,
         // which throws when a generation thread shares it with the server thread
-        return org.kylepitcock.legacyconnector.core.worldgen.GenerationSafe.itemEntity(world.mcc$levelObject(), x, y, z, stack);
+        return org.kylebeep.legacyconnector.core.worldgen.GenerationSafe.itemEntity(world.mcc$levelObject(), x, y, z, stack);
     }
 
     /** The client's level on a client, else the server's overworld; null before either exists. */
@@ -131,7 +131,7 @@ public class EntityItem extends Entity {
 
     public static void mcc$set$age(EntityItem e, int v) {
         // mods age an item to keep it (age = -32768) or to expire it; the modern age is private
-        if (e.mcc$entity instanceof ItemEntity ie) org.kylepitcock.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(ie, v);
+        if (e.mcc$entity instanceof ItemEntity ie) org.kylebeep.legacyconnector.v1_12_2.entity.ItemEntityAccess1122.setAge(ie, v);
     }
 
     /** The modern item entity's own (NeoForge) lifespan: the despawn age the tick compares against. */

@@ -9,7 +9,7 @@ public class ItemColored extends ItemBlock {
     private String[] field_150945_c;
 
     /** The item of a vanilla tinted block (grass, tall grass, vines), as 1.7.10 classed it (icons and tint stay the modern item's). */
-    public ItemColored(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block, String[] names) {
+    public ItemColored(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block, String[] names) {
         super(info, block);
         this.field_150944_b = block;
         this.field_150945_c = names;

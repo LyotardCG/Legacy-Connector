@@ -8,7 +8,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.Item;
 
 /** Glowstone: drops 2 to 4 dust (more with Fortune, at most 4) instead of itself. */
 public class BlockGlowstone extends Block {
-    public BlockGlowstone(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockGlowstone(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

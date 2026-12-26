@@ -1,6 +1,6 @@
 package legacyconnector.v1_7_10.net.minecraft.block;
 
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesPlants;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesPlants;
 import java.util.Random;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.IIconRegister;
 import legacyconnector.v1_7_10.net.minecraft.init.Blocks;
@@ -15,7 +15,7 @@ import legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection;
 public class BlockCrops extends BlockBush implements IGrowable {
     private IIcon[] icons;
 
-    public BlockCrops(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockCrops(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

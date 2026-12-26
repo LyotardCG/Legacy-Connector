@@ -20,7 +20,7 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     public void onHorseArmorTick(legacyconnector.v1_12_2.net.minecraft.world.World world, legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving horse, ItemStack armor) {
     }
 
-    public static final legacyconnector.v1_12_2.net.minecraft.util.registry.RegistryNamespaced<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, Item> REGISTRY = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.view(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ITEMS, "air");
+    public static final legacyconnector.v1_12_2.net.minecraft.util.registry.RegistryNamespaced<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, Item> REGISTRY = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.view(org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.ITEMS, "air");
     protected int maxStackSize = 64;
     private int maxDamage;
     private boolean hasSubtypes;
@@ -33,13 +33,13 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     /** The modern vanilla item this one stands for, when it is a vanilla item. */
     public net.minecraft.world.item.Item mcc$vanillaModern;
     /**
-     * What 1.12.2's own item answered (org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaTable1122), for the shim's vanilla items only (set when Items or
+     * What 1.12.2's own item answered (org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaTable1122), for the shim's vanilla items only (set when Items or
      * Vanilla1122 binds them; null for every mod item): the base methods below answer from it before their defaults.
      */
-    public org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaTable1122.Row mcc$vanilla;
+    public org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaTable1122.Row mcc$vanilla;
 
     /** Makes this item one of the shim's vanilla items with 1.12.2's answers, and the fields 1.12.2's constructor set. */
-    public final void mcc$vanilla(org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaTable1122.Row row) {
+    public final void mcc$vanilla(org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaTable1122.Row row) {
         mcc$vanilla = row;
         if (row == null) return;
         Integer i;
@@ -82,7 +82,7 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         if (vanilla != null) return vanilla;
         if (unlocalizedName == null) {
             var rn = getRegistryName();
-            if (rn != null && "minecraft".equals(rn.getNamespace())) unlocalizedName = org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaNames.unlocalized(false, rn.getPath());
+            if (rn != null && "minecraft".equals(rn.getNamespace())) unlocalizedName = org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaNames.unlocalized(false, rn.getPath());
         }
         return "item." + unlocalizedName;
     }
@@ -93,7 +93,7 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
      * metadata items name their variants this way).
      */
     public String getUnlocalizedName(ItemStack stack) {
-        if (org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "getTranslationKey", ItemStack.class)) return getTranslationKey(stack);
+        if (org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "getTranslationKey", ItemStack.class)) return getTranslationKey(stack);
         return defaultKey(stack);
     }
 
@@ -163,7 +163,7 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     }
 
     public CreativeTabs getCreativeTab() {
-        if (tabToDisplayOn == null && mcc$vanilla != null && mcc$vanilla.get("tab") != null) return org.kylepitcock.legacyconnector.v1_12_2.bridge.VanillaTable1122.tab(mcc$vanilla.get("tab"));
+        if (tabToDisplayOn == null && mcc$vanilla != null && mcc$vanilla.get("tab") != null) return org.kylebeep.legacyconnector.v1_12_2.bridge.VanillaTable1122.tab(mcc$vanilla.get("tab"));
         return tabToDisplayOn;
     }
 
@@ -347,28 +347,28 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         }
 
         public int getMaxUses() {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.material( // coremod hook site (no-op unless listed)
-                    org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.MATERIAL_MAX_USES, this, maxUses);
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.material( // coremod hook site (no-op unless listed)
+                    org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.MATERIAL_MAX_USES, this, maxUses);
         }
 
         public float getEfficiency() {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.material(
-                    org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.MATERIAL_EFFICIENCY, this, efficiency);
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.material(
+                    org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.MATERIAL_EFFICIENCY, this, efficiency);
         }
 
         public float getAttackDamage() {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.material(
-                    org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.MATERIAL_ATTACK_DAMAGE, this, attackDamage);
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.material(
+                    org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.MATERIAL_ATTACK_DAMAGE, this, attackDamage);
         }
 
         public int getHarvestLevel() {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.material(
-                    org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.MATERIAL_HARVEST_LEVEL, this, harvestLevel);
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.material(
+                    org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.MATERIAL_HARVEST_LEVEL, this, harvestLevel);
         }
 
         public int getEnchantability() {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.material(
-                    org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.MATERIAL_ENCHANTABILITY, this, enchantability);
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.material(
+                    org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.MATERIAL_ENCHANTABILITY, this, enchantability);
         }
 
         public ToolMaterial setRepairItem(ItemStack stack) {
@@ -415,12 +415,12 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     }
 
     public static Item getItemFromBlock(legacyconnector.v1_12_2.net.minecraft.block.Block block) {
-        if (org.kylepitcock.legacyconnector.v1_12_2.OracleRegistry1122.active) {
+        if (org.kylebeep.legacyconnector.v1_12_2.OracleRegistry1122.active) {
             // the dev-only vanilla oracle's blocks (OracleSelfTest1122) reach here through the base methods they inherit
-            Item oracle = org.kylepitcock.legacyconnector.v1_12_2.OracleRegistry1122.exactItemOf(block);
+            Item oracle = org.kylebeep.legacyconnector.v1_12_2.OracleRegistry1122.exactItemOf(block);
             if (oracle != null) return oracle;
         }
-        Item item = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.itemOf(block);
+        Item item = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.itemOf(block);
         return item != null ? item : legacyconnector.v1_12_2.net.minecraft.init.Items.AIR;
     }
 
@@ -447,7 +447,7 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     }
 
     public String getTranslationKey(ItemStack stack) {
-        if (org.kylepitcock.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "getUnlocalizedName", ItemStack.class)) return getUnlocalizedName(stack);
+        if (org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122.overrides(getClass(), "getUnlocalizedName", ItemStack.class)) return getUnlocalizedName(stack);
         return defaultKey(stack);
     }
 
@@ -544,7 +544,7 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
     /** The stack a legacy player holds in a hand, as a live view. */
     protected static ItemStack mcc$held(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.util.EnumHand hand) {
         if (player == null || !(player.mcc$entity instanceof net.minecraft.world.entity.LivingEntity l)) return ItemStack.EMPTY;
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.view(l.getItemInHand(
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.view(l.getItemInHand(
                 hand == legacyconnector.v1_12_2.net.minecraft.util.EnumHand.OFF_HAND ? net.minecraft.world.InteractionHand.OFF_HAND : net.minecraft.world.InteractionHand.MAIN_HAND));
     }
 
@@ -806,7 +806,7 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         if (player == null || level == null) return null;
         var eye = player.getEyePosition();
         var end = eye.add(player.getViewVector(1.0F).scale(player.getBlockReach()));
-        Object[] hooked = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.legacyItemRayTrace(worldIn, legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d.mcc$of(eye),
+        Object[] hooked = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.legacyItemRayTrace(worldIn, legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d.mcc$of(eye),
                 legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d.mcc$of(end), useLiquids); // coremod hook site (no-op unless listed)
         if (hooked != null) return hooked[0] instanceof legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult r ? r : null;
         var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, end, net.minecraft.world.level.ClipContext.Block.OUTLINE,
@@ -894,8 +894,8 @@ public class Item extends IForgeRegistryEntry.Impl<Item> {
         var out = r.getObject();
         var inHand = p.getItemInHand(hand == legacyconnector.v1_12_2.net.minecraft.util.EnumHand.OFF_HAND ? net.minecraft.world.InteractionHand.OFF_HAND
                 : net.minecraft.world.InteractionHand.MAIN_HAND);
-        ItemStack result = out == inHand ? org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.view(out)
-                : org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(out);
+        ItemStack result = out == inHand ? org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.view(out)
+                : org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(out);
         return new legacyconnector.v1_12_2.net.minecraft.util.ActionResult<>(type, result);
     }
 

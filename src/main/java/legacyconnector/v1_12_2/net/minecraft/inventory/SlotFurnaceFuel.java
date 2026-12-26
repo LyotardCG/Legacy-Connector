@@ -10,7 +10,7 @@ public class SlotFurnaceFuel extends Slot {
 
     @Override
     public boolean isItemValid(ItemStack stack) {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.SynthItems1122.burnTime(stack) > 0 || isBucket(stack);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.SynthItems1122.burnTime(stack) > 0 || isBucket(stack);
     }
 
     @Override

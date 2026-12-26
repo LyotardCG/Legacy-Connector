@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.forestry.api.genetics;
 
 import java.util.HashMap;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.compat.forestry.ForestryBridge;
+import org.kylebeep.legacyconnector.compat.forestry.ForestryBridge;
 
 public class AlleleManager {
     public static IAlleleRegistry alleleRegistry;

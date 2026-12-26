@@ -38,13 +38,13 @@ public class WorldType {
     }
 
     private static String mcc$activeMod() {
-        var owner = org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122.active();
+        var owner = org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122.active();
         return owner == null ? "legacyconnector" : owner.record().modernId;
     }
 
     /** Id of the world preset generated for a mod's world type. */
     public net.minecraft.resources.ResourceLocation mcc$presetId() {
-        return org.kylepitcock.legacyconnector.core.worldgen.LegacyWorldPresetPack.presetId(mcc$owner, name);
+        return org.kylebeep.legacyconnector.core.worldgen.LegacyWorldPresetPack.presetId(mcc$owner, name);
     }
 
     private WorldType(int id, String name, int version, String owner) {
@@ -185,7 +185,7 @@ public class WorldType {
 
     /** The mod world type whose preset the generator was created from (its noise settings), or null. */
     public static WorldType mcc$ofSettings(net.minecraft.world.level.chunk.ChunkGenerator generator) {
-        if (generator instanceof org.kylepitcock.legacyconnector.v1_12_2.dimension.LegacyChunkGenerator1122 hosted) {
+        if (generator instanceof org.kylebeep.legacyconnector.v1_12_2.dimension.LegacyChunkGenerator1122 hosted) {
             // the mod's own generator hosts the overworld of its type (LegacyWorldPresets1122)
             String name = hosted.mcc$worldType();
             if (name.isEmpty()) return null;

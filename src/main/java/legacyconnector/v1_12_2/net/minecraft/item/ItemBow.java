@@ -19,26 +19,26 @@ public class ItemBow extends Item {
         setCreativeTab(legacyconnector.v1_12_2.net.minecraft.creativetab.CreativeTabs.COMBAT);
         addPropertyOverride(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("pull"), (stack, world, entity) -> {
             if (entity == null || !(entity.mcc$entity instanceof net.minecraft.world.entity.LivingEntity l) || !l.isUsingItem()) return 0.0F;
-            var using = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(l.getUseItem());
+            var using = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(l.getUseItem());
             return using.getItem() != this ? 0.0F : (float) (stack.getMaxItemUseDuration() - l.getUseItemRemainingTicks()) / 20.0F;
         });
         addPropertyOverride(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("pulling"), (stack, world, entity) ->
                 entity != null && entity.mcc$entity instanceof net.minecraft.world.entity.LivingEntity l && l.isUsingItem()
-                        && org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(l.getUseItem()).getItem() == this ? 1.0F : 0.0F);
+                        && org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(l.getUseItem()).getItem() == this ? 1.0F : 0.0F);
     }
 
     /** The arrows the player would shoot (offhand, main hand, then the inventory), or EMPTY. */
     protected ItemStack findAmmo(EntityPlayer player) {
         if (player == null || !(player.mcc$entity instanceof net.minecraft.world.entity.player.Player p)) return ItemStack.EMPTY;
-        if (isArrow(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.view(p.getOffhandItem()))) {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.view(p.getOffhandItem());
+        if (isArrow(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.view(p.getOffhandItem()))) {
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.view(p.getOffhandItem());
         }
-        if (isArrow(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.view(p.getMainHandItem()))) {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.view(p.getMainHandItem());
+        if (isArrow(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.view(p.getMainHandItem()))) {
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.view(p.getMainHandItem());
         }
         var inv = p.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) {
-            var s = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.view(inv.getItem(i));
+            var s = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.view(inv.getItem(i));
             if (isArrow(s)) return s;
         }
         return ItemStack.EMPTY;
@@ -55,7 +55,7 @@ public class ItemBow extends Item {
     @Override
     public void onPlayerStoppedUsing(ItemStack stack, World world, EntityLivingBase entity, int timeLeft) {
         if (world == null || entity == null || !(entity.mcc$entity instanceof net.minecraft.world.entity.LivingEntity l)) return;
-        var modern = stack.mcc$backing() != null ? stack.mcc$backing() : org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
+        var modern = stack.mcc$backing() != null ? stack.mcc$backing() : org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
         var vanilla = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOW);
         net.minecraft.world.item.enchantment.EnchantmentHelper.setEnchantments(net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantments(modern), vanilla);
         vanilla.setDamageValue(modern.getDamageValue());

@@ -10,11 +10,11 @@ public final class ICarpenterManager {
     private ICarpenterManager() {}
 
     public static void addRecipe(legacyconnector.v1_7_10.forestry.api.recipes.ICarpenterManager self, int packagingTime, legacyconnector.v1_6_4.net.minecraftforge.liquids.LiquidStack liquid, legacyconnector.v1_7_10.net.minecraft.item.ItemStack box, legacyconnector.v1_7_10.net.minecraft.item.ItemStack product, java.lang.Object[] materials) {
-        java.lang.reflect.Method own = org.kylepitcock.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.find(self, "addRecipe", int.class, legacyconnector.v1_6_4.net.minecraftforge.liquids.LiquidStack.class, legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class, legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class, java.lang.Object[].class);
+        java.lang.reflect.Method own = org.kylebeep.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.find(self, "addRecipe", int.class, legacyconnector.v1_6_4.net.minecraftforge.liquids.LiquidStack.class, legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class, legacyconnector.v1_7_10.net.minecraft.item.ItemStack.class, java.lang.Object[].class);
         if (own != null) {
-            org.kylepitcock.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.invoke(own, self, packagingTime, liquid, box, product, materials);
+            org.kylebeep.legacyconnector.v1_6_4.bridge.OwnLegacyMethods.invoke(own, self, packagingTime, liquid, box, product, materials);
             return;
         }
-        self.addRecipe(packagingTime, org.kylepitcock.legacyconnector.v1_6_4.bridge.Liquids164.toFluid(liquid), box, product, materials);
+        self.addRecipe(packagingTime, org.kylebeep.legacyconnector.v1_6_4.bridge.Liquids164.toFluid(liquid), box, product, materials);
     }
 }

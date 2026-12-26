@@ -82,8 +82,8 @@ public class SoundSystemConfig {
     private static String overrideMidiSynthesizer = "";
 
     static {
-        CODECS.put("ogg", "org.kylepitcock.legacyconnector.core.client.LegacyCodecs$Ogg");
-        CODECS.put("wav", "org.kylepitcock.legacyconnector.core.client.LegacyCodecs$Wav");
+        CODECS.put("ogg", "org.kylebeep.legacyconnector.core.client.LegacyCodecs$Ogg");
+        CODECS.put("wav", "org.kylebeep.legacyconnector.core.client.LegacyCodecs$Wav");
     }
 
     // The libraries a mod lists: kept for mods that read them back; every source plays on the game's engine whatever is listed.

@@ -56,7 +56,7 @@ public class C17PacketCustomPayload extends Packet {
 
     @Override
     public void mcc$sendToServer() {
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.FmlChannelBridge.send(
+        org.kylebeep.legacyconnector.v1_7_10.bridge.FmlChannelBridge.send(
                 new legacyconnector.v1_7_10.cpw.mods.fml.common.network.internal.FMLProxyPacket(this),
                 legacyconnector.v1_7_10.cpw.mods.fml.common.network.FMLOutboundHandler.OutboundTarget.TOSERVER, null);
     }

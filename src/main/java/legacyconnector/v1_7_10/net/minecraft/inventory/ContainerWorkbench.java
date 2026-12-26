@@ -38,7 +38,7 @@ public class ContainerWorkbench extends Container {
         for (int col = 0; col < 9; ++col) addSlotToContainer(new Slot(inventory, col, 8 + col * 18, 142));
         onCraftMatrixChanged(craftMatrix);
         // coremod place WORKBENCH_INIT: the constructor's tail (before a subclass's own constructor body, as in 1.7.10)
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesServer.workbenchCreated(this, inventory, world, x, y, z);
+        org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesServer.workbenchCreated(this, inventory, world, x, y, z);
     }
 
     private ContainerWorkbench(World world, int x, int y, int z) {

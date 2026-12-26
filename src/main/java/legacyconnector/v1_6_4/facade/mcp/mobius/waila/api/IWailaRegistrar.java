@@ -2,7 +2,7 @@ package legacyconnector.v1_6_4.facade.mcp.mobius.waila.api;
 
 import legacyconnector.v1_6_4.net.minecraft.util.Ids;
 import legacyconnector.v1_7_10.mcp.mobius.waila.api.IWailaDataProvider;
-import org.kylepitcock.legacyconnector.compat.waila.WailaBridge;
+import org.kylebeep.legacyconnector.compat.waila.WailaBridge;
 
 /**
  * Facade of the bridged Waila registrar for 1.4.7 - 1.6.4 mods: Waila of that time registered providers by numeric block id.

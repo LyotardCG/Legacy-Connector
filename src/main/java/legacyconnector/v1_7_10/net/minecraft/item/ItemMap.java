@@ -16,7 +16,7 @@ import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
  * by the modern map renderer's terrain scan ({@link #updateMapData}).
  */
 public class ItemMap extends legacyconnector.v1_7_10.net.minecraft.item.ItemMapBase {
-    public ItemMap(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemMap(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

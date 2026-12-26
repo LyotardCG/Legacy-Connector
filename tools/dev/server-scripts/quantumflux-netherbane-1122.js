@@ -16,7 +16,7 @@ if (typeof nbPlayer === "undefined") { nbPlayer = null; nbT0 = -1; }
 function nbRun(label, fn) { try { fn(); } catch (e) { nbOut(label + " threw " + e); } }
 function nbLegacy(e) {
   try {
-    var w = Java.type("org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122").wrap(e);
+    var w = Java.type("org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122").wrap(e);
     return w.getClass().getName() + " item=" + w.getItem() + " displayName=[" + w.getItem().getDisplayName() + "] dimension=" + w.dimension + " dead=" + w.isDead + " age=" + w.age;
   } catch (x) { return "unreadable " + x; }
 }

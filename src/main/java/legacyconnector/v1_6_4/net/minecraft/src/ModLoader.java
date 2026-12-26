@@ -33,7 +33,7 @@ import legacyconnector.v1_7_10.net.minecraft.tileentity.TileEntity;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 import legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenBase;
 import legacyconnector.v1_7_10.net.minecraft.world.chunk.IChunkProvider;
-import org.kylepitcock.legacyconnector.v1_6_4.bridge.ModLoaderHooks125;
+import org.kylebeep.legacyconnector.v1_6_4.bridge.ModLoaderHooks125;
 
 /**
  * Forge 1.4.7's ModLoader emulation ({@code net.minecraft.src.ModLoader}, the static API of ModLoader mods). Every call is the equivalent of the
@@ -239,7 +239,7 @@ public class ModLoader {
     public static void registerPacketChannel(BaseMod mod, String channel) {
         if (mod == null || channel == null) return;
         CHANNEL_MODS.put(channel, mod);
-        org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164.registerChannel(
+        org.kylebeep.legacyconnector.v1_6_4.bridge.Network164.registerChannel(
                 (manager, packet, player) -> {
                     // FML's ModLoader: the server half gets serverCustomPayload with the sender's connection handler, the client half clientCustomPayload;
                     // the base class sends both on to receiveCustomPacket (a universal mod's receiveCustomPacket is client code, never run on the server
@@ -254,7 +254,7 @@ public class ModLoader {
 
     /** Sends a packet to the server (single player: the integrated one) from the client. */
     public static void sendPacket(legacyconnector.v1_7_10.net.minecraft.network.Packet packet) {
-        if (packet != null) org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164.sendToServer(packet);
+        if (packet != null) org.kylebeep.legacyconnector.v1_6_4.bridge.Network164.sendToServer(packet);
     }
 
     /** The host's channel dispatch hands custom payloads to the registered mod already; kept for mods that call it themselves. */
@@ -293,10 +293,10 @@ public class ModLoader {
     public static void registerKey(BaseMod mod, legacyconnector.v1_7_10.net.minecraft.client.settings.KeyBinding key, boolean allowRepeat) {
         if (mod == null || key == null) return;
         // ModLoader read the keyboard itself, also with a screen open, where the modern key mappings are released: poll the raw state for that case
-        if (org.kylepitcock.legacyconnector.v1_6_4.bridge.Mc125Host.active()) {
+        if (org.kylebeep.legacyconnector.v1_6_4.bridge.Mc125Host.active()) {
             Ticks.ensureClient();
-            org.kylepitcock.legacyconnector.v1_6_4.bridge.ModKeys125.add(new org.kylepitcock.legacyconnector.v1_6_4.bridge.ModKeys125.Key(
-                    () -> mod.keyboardEvent(key), allowRepeat, () -> org.kylepitcock.legacyconnector.v1_6_4.bridge.ModKeys125.rawDown(key)));
+            org.kylebeep.legacyconnector.v1_6_4.bridge.ModKeys125.add(new org.kylebeep.legacyconnector.v1_6_4.bridge.ModKeys125.Key(
+                    () -> mod.keyboardEvent(key), allowRepeat, () -> org.kylebeep.legacyconnector.v1_6_4.bridge.ModKeys125.rawDown(key)));
         }
         legacyconnector.v1_6_4.cpw.mods.fml.client.registry.KeyBindingRegistry.registerKeyBinding(
                 new legacyconnector.v1_6_4.cpw.mods.fml.client.registry.KeyBindingRegistry.KeyHandler(
@@ -330,7 +330,7 @@ public class ModLoader {
 
     static {
         // a stopped server is not kept alive by the bookkeeping of the commands registered on it
-        org.kylepitcock.legacyconnector.core.WorldStateReset.onServerStopped(() -> commandsRegisteredOn = null);
+        org.kylebeep.legacyconnector.core.WorldStateReset.onServerStopped(() -> commandsRegisteredOn = null);
     }
 
     /**
@@ -352,7 +352,7 @@ public class ModLoader {
                     commandsRegisteredOn = server;
                     for (legacyconnector.v1_7_10.net.minecraft.command.ICommand c : COMMANDS) {
                         try {
-                            org.kylepitcock.legacyconnector.v1_7_10.bridge.CommandBridge1710.register(server.mcc$modern(), c);
+                            org.kylebeep.legacyconnector.v1_7_10.bridge.CommandBridge1710.register(server.mcc$modern(), c);
                         } catch (RuntimeException e) {
                             LOG.warning("Could not register the command " + c.getCommandName() + ": " + e);
                         }
@@ -482,15 +482,15 @@ public class ModLoader {
     // hooks that need a client (no-ops here: accepted so the mod links and loads)
 
     public static int getUniqueSpriteIndex(String path) {
-        return org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.uniqueIndex(path);
+        return org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.uniqueIndex(path);
     }
 
     public static int addOverride(String fileToOverride, String fileToAdd) {
-        return org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.override(fileToOverride, fileToAdd);
+        return org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.override(fileToOverride, fileToAdd);
     }
 
     public static void addOverride(String path, String overlayPath, int index) {
-        org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.override(path, overlayPath, index);
+        org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.override(path, overlayPath, index);
     }
 
     /**
@@ -539,7 +539,7 @@ public class ModLoader {
 
     public static void addAnimation(Object textureFx) {
         ANIMATIONS.add(textureFx);
-        org.kylepitcock.legacyconnector.v1_6_4.bridge.Animations147.register(textureFx);
+        org.kylebeep.legacyconnector.v1_6_4.bridge.Animations147.register(textureFx);
     }
 
     public static void addAnimation(legacyconnector.v1_6_4.net.minecraft.client.renderer.texturefx.TextureFX textureFx) {
@@ -552,7 +552,7 @@ public class ModLoader {
      */
     static void mcc$checkPacks() {
         List<String> ids = List.copyOf(net.minecraft.client.Minecraft.getInstance().getResourcePackRepository().getSelectedIds());
-        if (!org.kylepitcock.legacyconnector.v1_6_4.bridge.Mc125Host.active()) return; // only Minecraft 1.2.5 mods get registerAnimation re-run on a resource pack change
+        if (!org.kylebeep.legacyconnector.v1_6_4.bridge.Mc125Host.active()) return; // only Minecraft 1.2.5 mods get registerAnimation re-run on a resource pack change
         List<String> before = lastPacks;
         lastPacks = ids;
         if (before == null || before.equals(ids)) return;
@@ -560,7 +560,7 @@ public class ModLoader {
     }
 
     static void mcc$reloadAnimations() {
-        for (Object fx : ANIMATIONS) org.kylepitcock.legacyconnector.v1_6_4.bridge.Animations147.unregister(fx);
+        for (Object fx : ANIMATIONS) org.kylebeep.legacyconnector.v1_6_4.bridge.Animations147.unregister(fx);
         ANIMATIONS.clear();
         for (BaseMod mod : MODS) {
             try {
@@ -629,7 +629,7 @@ public class ModLoader {
      * the render tick this call stood for), so a call from a mod only runs the due in-game hooks once, here, with the same rules.
      */
     public static void onTick(float partialTicks, Minecraft game) {
-        if (org.kylepitcock.legacyconnector.v1_6_4.bridge.Mc125Host.active()) Ticks.CLIENT.tickEnd(EnumSet.of(TickType.RENDER), partialTicks);
+        if (org.kylebeep.legacyconnector.v1_6_4.bridge.Mc125Host.active()) Ticks.CLIENT.tickEnd(EnumSet.of(TickType.RENDER), partialTicks);
     }
 
     /**
@@ -638,7 +638,7 @@ public class ModLoader {
      * that populates a chunk by hand.
      */
     public static void populateChunk(legacyconnector.v1_7_10.net.minecraft.world.chunk.IChunkProvider provider, int chunkX, int chunkZ, World world) {
-        if (!org.kylepitcock.legacyconnector.v1_6_4.bridge.Mc125Host.active()) return;
+        if (!org.kylebeep.legacyconnector.v1_6_4.bridge.Mc125Host.active()) return;
         Random random = ModLoaderHooks125.chunkRandom(world.getSeed(), chunkX, chunkZ);
         for (BaseMod m : MODS) dispatchGenerate(m, world, random, chunkX, chunkZ);
     }
@@ -731,7 +731,7 @@ public class ModLoader {
                     clientRegistered = true;
                     TickRegistry.registerTickHandler(CLIENT, Side.CLIENT);
                 }
-                if (!gui) org.kylepitcock.legacyconnector.v1_6_4.bridge.ClientWorldLoadTick164.register(Ticks::clientWorldLoaded);
+                if (!gui) org.kylebeep.legacyconnector.v1_6_4.bridge.ClientWorldLoadTick164.register(Ticks::clientWorldLoaded);
             }
         }
 
@@ -746,7 +746,7 @@ public class ModLoader {
                 Minecraft mc = Minecraft.getMinecraft();
                 if (Minecraft.mcc$get$theWorld(mc) == null) return;
                 World world = Minecraft.mcc$get$theWorld(mc);
-                CLIENT.game.runEach(m -> !org.kylepitcock.legacyconnector.v1_6_4.bridge.Mc125Host.singleWorld(m), m -> m.onTickInGame(0F, mc));
+                CLIENT.game.runEach(m -> !org.kylebeep.legacyconnector.v1_6_4.bridge.Mc125Host.singleWorld(m), m -> m.onTickInGame(0F, mc));
                 CLIENT.clock = world.getTotalWorldTime();
             } catch (RuntimeException e) {
                 LOG.warning("A ModLoader world-load tick hook failed: " + e);
@@ -786,7 +786,7 @@ public class ModLoader {
                     // ModLoader skips a useClock GUI hook only when the clock is unchanged AND a world exists (on the title screen it runs every frame)
                     if (screen != null) gui.run(changed || world == null, m -> m.onTickInGUI(partial, mc, screen));
                     mcc$checkPacks();
-                    org.kylepitcock.legacyconnector.v1_6_4.bridge.ModKeys125.poll(screen != null);
+                    org.kylebeep.legacyconnector.v1_6_4.bridge.ModKeys125.poll(screen != null);
                     clock = now;
                 }
             } catch (RuntimeException e) {

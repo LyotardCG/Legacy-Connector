@@ -21,7 +21,7 @@ public class MapStorage {
 
     public MapStorage(DimensionDataStorage storage) {
         this.storage = storage;
-        org.kylepitcock.legacyconnector.core.SavedDataFiles.migrate(storage);
+        org.kylebeep.legacyconnector.core.SavedDataFiles.migrate(storage);
     }
 
     /**
@@ -49,7 +49,7 @@ public class MapStorage {
     }
 
     private static String file(String name) {
-        return org.kylepitcock.legacyconnector.core.SavedDataFiles.file(name);
+        return org.kylebeep.legacyconnector.core.SavedDataFiles.file(name);
     }
 
     /** The saved data, or null if none was saved yet (mods then create it and call {@link #setData}). */

@@ -91,7 +91,7 @@ public final class CraftTweakerAPI {
         if (present == null) {
             boolean p;
             try {
-                p = org.kylepitcock.legacyconnector.core.NativeMods.isLoaded("crafttweaker");
+                p = org.kylebeep.legacyconnector.core.NativeMods.isLoaded("crafttweaker");
             } catch (RuntimeException | LinkageError e) {
                 p = false;
             }
@@ -108,7 +108,7 @@ public final class CraftTweakerAPI {
      */
     public static void registerClass(Class<?> scriptClass) {
         // recorded for translated scripts run by KubeJS (compat/kubejs/ZenAddons)
-        org.kylepitcock.legacyconnector.compat.kubejs.ZenAddons.register("1.12.2", scriptClass);
+        org.kylebeep.legacyconnector.compat.kubejs.ZenAddons.register("1.12.2", scriptClass);
         String className = scriptClass == null ? "<null>" : scriptClass.getName();
         String zenName = legacyZenClassName(scriptClass);
         if (!nativeCraftTweaker()) {

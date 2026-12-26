@@ -5,7 +5,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** The ender pearl: thrown (as a modern thrown pearl) unless the player rides something; stacks to 16. */
 public class ItemEnderPearl extends Item {
-    public ItemEnderPearl(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemEnderPearl(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

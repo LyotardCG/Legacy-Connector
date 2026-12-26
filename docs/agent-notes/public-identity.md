@@ -10,4 +10,4 @@ metadata:
 
 As of 2026-12-11 the maintainer renamed their GitHub account to `KyleBeep` (Ko-fi: `kylebeep`) to keep their real name from being associated with the project.
 
-**How to apply:** in anything public (links, docs, author fields, commits, User-Agent strings) use KyleBeep, and commit as `KyleBeep <40410003+KyleBeep@users.noreply.github.com>` (set in this repo's git config; the global config still has the old identity). The maintainer said to keep the Java package names `org.kylepitcock.*` as they are.
+**How to apply:** in anything public (links, docs, author fields, commits, User-Agent strings) use KyleBeep, and commit as `KyleBeep <40410003+KyleBeep@users.noreply.github.com>` (set in this repo's git config; the global config still has the old identity). The maintainer said to keep the Java package names `org.kylebeep.*` as they are.

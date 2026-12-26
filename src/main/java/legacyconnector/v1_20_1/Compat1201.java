@@ -43,28 +43,28 @@ public final class Compat1201 {
      */
     public static boolean hasChunk(net.minecraft.world.level.LevelReader level, int cx, int cz) {
         return level instanceof net.minecraft.server.level.ServerLevel sl
-                ? org.kylepitcock.legacyconnector.core.ReadyChunks.ready(sl, cx, cz) : level.hasChunk(cx, cz);
+                ? org.kylebeep.legacyconnector.core.ReadyChunks.ready(sl, cx, cz) : level.hasChunk(cx, cz);
     }
 
     public static boolean hasChunkAt(net.minecraft.world.level.LevelReader level, int x, int z) {
         return level instanceof net.minecraft.server.level.ServerLevel sl
-                ? org.kylepitcock.legacyconnector.core.ReadyChunks.ready(sl, x >> 4, z >> 4) : level.hasChunkAt(x, z);
+                ? org.kylebeep.legacyconnector.core.ReadyChunks.ready(sl, x >> 4, z >> 4) : level.hasChunkAt(x, z);
     }
 
     public static boolean hasChunkAt(net.minecraft.world.level.LevelReader level, net.minecraft.core.BlockPos pos) {
         return level instanceof net.minecraft.server.level.ServerLevel sl
-                ? org.kylepitcock.legacyconnector.core.ReadyChunks.ready(sl, pos.getX() >> 4, pos.getZ() >> 4) : level.hasChunkAt(pos);
+                ? org.kylebeep.legacyconnector.core.ReadyChunks.ready(sl, pos.getX() >> 4, pos.getZ() >> 4) : level.hasChunkAt(pos);
     }
 
     public static boolean isLoaded(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
         return level instanceof net.minecraft.server.level.ServerLevel sl
-                ? !sl.isOutsideBuildHeight(pos) && org.kylepitcock.legacyconnector.core.ReadyChunks.ready(sl, pos.getX() >> 4, pos.getZ() >> 4)
+                ? !sl.isOutsideBuildHeight(pos) && org.kylebeep.legacyconnector.core.ReadyChunks.ready(sl, pos.getX() >> 4, pos.getZ() >> 4)
                 : level.isLoaded(pos);
     }
 
     public static boolean hasChunk(net.minecraft.world.level.chunk.ChunkSource source, int cx, int cz) {
         return source instanceof net.minecraft.server.level.ServerChunkCache cache && cache.getLevel() instanceof net.minecraft.server.level.ServerLevel sl
-                ? org.kylepitcock.legacyconnector.core.ReadyChunks.ready(sl, cx, cz) : source.hasChunk(cx, cz);
+                ? org.kylebeep.legacyconnector.core.ReadyChunks.ready(sl, cx, cz) : source.hasChunk(cx, cz);
     }
 
     /**

@@ -23,7 +23,7 @@ import legacyconnector.v1_12_2.net.minecraftforge.items.VanillaDoubleChestItemHa
  */
 public class TileEntityChest extends TileEntityLockableLoot implements ITickable {
     // coremod hook site (no-op unless listed): the size of a chest (1.12's constructors and getSizeInventory read the constant 27)
-    private NonNullList<ItemStack> chestContents = NonNullList.withSize(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.size(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.CHEST_SIZE, 27), ItemStack.EMPTY);
+    private NonNullList<ItemStack> chestContents = NonNullList.withSize(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.size(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.CHEST_SIZE, 27), ItemStack.EMPTY);
     public boolean adjacentChestChecked;
     public TileEntityChest adjacentChestZNeg;
     public TileEntityChest adjacentChestXPos;
@@ -66,7 +66,7 @@ public class TileEntityChest extends TileEntityLockableLoot implements ITickable
     /** A view of a game chest. */
     public TileEntityChest(net.minecraft.world.level.block.entity.ChestBlockEntity chest) {
         this.mcc$chest = chest;
-        this.chestContents = new org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernStackList1122(chest);
+        this.chestContents = new org.kylebeep.legacyconnector.v1_12_2.bridge.ModernStackList1122(chest);
     }
 
     /** Refreshes a view's open count and lid from the modern chest. */
@@ -113,7 +113,7 @@ public class TileEntityChest extends TileEntityLockableLoot implements ITickable
     @Override
     public int getInventoryStackLimit() {
         // coremod hook site (no-op unless listed)
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.size(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.CHEST_STACK_LIMIT, 64);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.size(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.CHEST_STACK_LIMIT, 64);
     }
 
     @Override

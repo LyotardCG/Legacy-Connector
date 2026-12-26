@@ -5,7 +5,7 @@ import legacyconnector.v1_12_2.net.minecraft.item.ItemArmor;
 import legacyconnector.v1_12_2.net.minecraft.util.SoundEvent;
 
 /**
- * Forge's runtime enum extension; see {@link org.kylepitcock.legacyconnector.core.LegacyEnums}. Has Forge 1.12.2's members, private ones
+ * Forge's runtime enum extension; see {@link org.kylebeep.legacyconnector.core.LegacyEnums}. Has Forge 1.12.2's members, private ones
  * included (mods reach them by reflection); the JDK 8 {@code sun.reflect} objects in the private fields are stand-ins with the same method
  * shapes. Tiers the layer implements as plain classes (tool and armour materials, rarities) are simply created. Not here: {@code addDoor}
  * (the stronghold door enum is not part of the layer's legacy API).
@@ -68,7 +68,7 @@ public class EnumHelper {
      */
     public static legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureType addCreatureType(String name, Class<?> typeClass, int maxNumber,
             legacyconnector.v1_12_2.net.minecraft.block.material.Material material, boolean peaceful, boolean animal) {
-        var type = org.kylepitcock.legacyconnector.core.LegacyEnums.add(legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureType.class, name,
+        var type = org.kylebeep.legacyconnector.core.LegacyEnums.add(legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureType.class, name,
                 new Class<?>[] {int.class, boolean.class, boolean.class}, new Object[] {maxNumber, peaceful, animal});
         legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureType.mcc$setCreatureClass(type, typeClass);
         return type;
@@ -77,17 +77,17 @@ public class EnumHelper {
     /** A new use animation (mods' own item actions; the modern game shows it as no animation unless the mod renders one itself). */
     /** A new creature attribute (undead, arthropod, ...): only its identity matters, enchantments compare against vanilla's. */
     public static legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureAttribute addCreatureAttribute(String name) {
-        return org.kylepitcock.legacyconnector.core.LegacyEnums.add(legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureAttribute.class, name,
+        return org.kylebeep.legacyconnector.core.LegacyEnums.add(legacyconnector.v1_12_2.net.minecraft.entity.EnumCreatureAttribute.class, name,
                 new Class<?>[0], new Object[0]);
     }
 
     public static legacyconnector.v1_12_2.net.minecraft.item.EnumAction addAction(String name) {
-        return org.kylepitcock.legacyconnector.core.LegacyEnums.add(legacyconnector.v1_12_2.net.minecraft.item.EnumAction.class, name, new Class<?>[0], new Object[0]);
+        return org.kylebeep.legacyconnector.core.LegacyEnums.add(legacyconnector.v1_12_2.net.minecraft.item.EnumAction.class, name, new Class<?>[0], new Object[0]);
     }
 
     /** A new pressure plate sensitivity (mods that add one count the entities on their plate themselves). */
     public static legacyconnector.v1_12_2.net.minecraft.block.BlockPressurePlate.Sensitivity addSensitivity(String name) {
-        return org.kylepitcock.legacyconnector.core.LegacyEnums.add(legacyconnector.v1_12_2.net.minecraft.block.BlockPressurePlate.Sensitivity.class, name,
+        return org.kylebeep.legacyconnector.core.LegacyEnums.add(legacyconnector.v1_12_2.net.minecraft.block.BlockPressurePlate.Sensitivity.class, name,
                 new Class<?>[0], new Object[0]);
     }
 
@@ -110,19 +110,19 @@ public class EnumHelper {
 
     /** A new ray trace hit kind (mods that return it from their own ray traces handle it themselves; vanilla code ignores unknown kinds). */
     public static legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult.Type addMovingObjectType(String name) {
-        return org.kylepitcock.legacyconnector.core.LegacyEnums.add(legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult.Type.class, name,
+        return org.kylebeep.legacyconnector.core.LegacyEnums.add(legacyconnector.v1_12_2.net.minecraft.util.math.RayTraceResult.Type.class, name,
                 new Class<?>[0], new Object[0]);
     }
 
     /** A new light kind: as in 1.12.2, reading it from the world gives its default level (only sky and block light are stored). */
     public static legacyconnector.v1_12_2.net.minecraft.world.EnumSkyBlock addSkyBlock(String name, int lightValue) {
-        return org.kylepitcock.legacyconnector.core.LegacyEnums.add(legacyconnector.v1_12_2.net.minecraft.world.EnumSkyBlock.class, name,
+        return org.kylebeep.legacyconnector.core.LegacyEnums.add(legacyconnector.v1_12_2.net.minecraft.world.EnumSkyBlock.class, name,
                 new Class<?>[] {int.class}, new Object[] {lightValue});
     }
 
     /** A new sleep result: the mod returns it from its own sleep checks (a player-sleep event handler) and reads it back. */
     public static legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.SleepResult addStatus(String name) {
-        return org.kylepitcock.legacyconnector.core.LegacyEnums.add(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.SleepResult.class, name,
+        return org.kylebeep.legacyconnector.core.LegacyEnums.add(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.SleepResult.class, name,
                 new Class<?>[0], new Object[0]);
     }
 
@@ -162,33 +162,33 @@ public class EnumHelper {
 
     /** Adds a constant to a real enum (a synthesized or the mod's own); parameter types inferred from the values. */
     public static <T extends Enum<?>> T addEnum(Class<T> enumType, String enumName, Object... paramValues) {
-        return org.kylepitcock.legacyconnector.core.LegacyEnums.add(enumType, enumName, paramValues);
+        return org.kylebeep.legacyconnector.core.LegacyEnums.add(enumType, enumName, paramValues);
     }
 
     public static <T extends Enum<?>> T addEnum(Class<?>[][] map, Class<T> enumType, String enumName, Object... paramValues) {
-        return org.kylepitcock.legacyconnector.core.LegacyEnums.add(map, enumType, enumName, paramValues);
+        return org.kylebeep.legacyconnector.core.LegacyEnums.add(map, enumType, enumName, paramValues);
     }
 
     public static <T extends Enum<?>> T addEnum(Class<T> enumType, String enumName, Class<?>[] paramTypes, Object... paramValues) {
-        return org.kylepitcock.legacyconnector.core.LegacyEnums.add(enumType, enumName, paramTypes, paramValues);
+        return org.kylebeep.legacyconnector.core.LegacyEnums.add(enumType, enumName, paramTypes, paramValues);
     }
 
     /** Writes a field even when it is static final; a new {@code $VALUES} also drops the enum's constant caches. */
     public static void setFailsafeFieldValue(java.lang.reflect.Field field, Object target, Object value) throws Exception {
-        org.kylepitcock.legacyconnector.core.LegacyEnums.setFailsafeFieldValue(field, target, value);
+        org.kylebeep.legacyconnector.core.LegacyEnums.setFailsafeFieldValue(field, target, value);
     }
 
     /** Fills the private fields with the stand-ins of {@code LegacyEnums.ReflectionFactoryStandIn}. */
     private static void setup() {
         if (isSetup) return;
         try {
-            reflectionFactory = org.kylepitcock.legacyconnector.core.LegacyEnums.ReflectionFactoryStandIn.INSTANCE;
-            newConstructorAccessor = org.kylepitcock.legacyconnector.core.LegacyEnums.ReflectionFactoryStandIn.class.getMethod("newConstructorAccessor",
+            reflectionFactory = org.kylebeep.legacyconnector.core.LegacyEnums.ReflectionFactoryStandIn.INSTANCE;
+            newConstructorAccessor = org.kylebeep.legacyconnector.core.LegacyEnums.ReflectionFactoryStandIn.class.getMethod("newConstructorAccessor",
                     java.lang.reflect.Constructor.class);
-            newInstance = org.kylepitcock.legacyconnector.core.LegacyEnums.ConstructorAccessorStandIn.class.getMethod("newInstance", Object[].class);
-            newFieldAccessor = org.kylepitcock.legacyconnector.core.LegacyEnums.ReflectionFactoryStandIn.class.getMethod("newFieldAccessor",
+            newInstance = org.kylebeep.legacyconnector.core.LegacyEnums.ConstructorAccessorStandIn.class.getMethod("newInstance", Object[].class);
+            newFieldAccessor = org.kylebeep.legacyconnector.core.LegacyEnums.ReflectionFactoryStandIn.class.getMethod("newFieldAccessor",
                     java.lang.reflect.Field.class, boolean.class);
-            fieldAccessorSet = org.kylepitcock.legacyconnector.core.LegacyEnums.FieldAccessorStandIn.class.getMethod("set", Object.class, Object.class);
+            fieldAccessorSet = org.kylebeep.legacyconnector.core.LegacyEnums.FieldAccessorStandIn.class.getMethod("set", Object.class, Object.class);
         } catch (NoSuchMethodException e) {
             throw new IllegalStateException(e);
         }
@@ -197,21 +197,21 @@ public class EnumHelper {
 
     /** Returns a stand-in whose {@code newInstance(Object[])} runs the constructor {@code (String, int, additionalParameterTypes...)}. */
     private static Object getConstructorAccessor(Class<?> enumClass, Class<?>[] additionalParameterTypes) throws Exception {
-        return org.kylepitcock.legacyconnector.core.LegacyEnums.constructorAccessor(enumClass, additionalParameterTypes);
+        return org.kylebeep.legacyconnector.core.LegacyEnums.constructorAccessor(enumClass, additionalParameterTypes);
     }
 
     /** A new constant with this name and ordinal; NOT added to {@code values()}. */
     private static <T extends Enum<?>> T makeEnum(Class<T> enumClass, String value, int ordinal, Class<?>[] additionalTypes, Object[] additionalValues)
             throws Exception {
-        return org.kylepitcock.legacyconnector.core.LegacyEnums.make(enumClass, value, ordinal, additionalTypes, additionalValues);
+        return org.kylebeep.legacyconnector.core.LegacyEnums.make(enumClass, value, ordinal, additionalTypes, additionalValues);
     }
 
     private static void blankField(Class<?> enumClass, String fieldName) throws Exception {
-        org.kylepitcock.legacyconnector.core.LegacyEnums.blankClassField(enumClass, fieldName);
+        org.kylebeep.legacyconnector.core.LegacyEnums.blankClassField(enumClass, fieldName);
     }
 
     private static void cleanEnumCache(Class<?> enumClass) throws Exception {
-        org.kylepitcock.legacyconnector.core.LegacyEnums.cleanEnumCache(enumClass);
+        org.kylebeep.legacyconnector.core.LegacyEnums.cleanEnumCache(enumClass);
     }
 
     /** Forge's worker behind {@link #addEnum(Class, String, Class[], Object...)} and {@link #testEnum}: {@code test} only checks the constructor. */
@@ -220,7 +220,7 @@ public class EnumHelper {
             testEnum(enumType, paramTypes);
             return null;
         }
-        return org.kylepitcock.legacyconnector.core.LegacyEnums.add(enumType, enumName, paramTypes == null ? new Class<?>[0] : paramTypes,
+        return org.kylebeep.legacyconnector.core.LegacyEnums.add(enumType, enumName, paramTypes == null ? new Class<?>[0] : paramTypes,
                 paramValues == null ? new Object[0] : paramValues);
     }
 

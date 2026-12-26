@@ -12,6 +12,6 @@ public class WorldGenDesertWells extends WorldGenerator {
 
     @Override
     public boolean generate(World worldIn, Random rand, BlockPos position) {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(worldIn, net.minecraft.data.worldgen.features.MiscOverworldFeatures.DESERT_WELL, rand, position);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(worldIn, net.minecraft.data.worldgen.features.MiscOverworldFeatures.DESERT_WELL, rand, position);
     }
 }

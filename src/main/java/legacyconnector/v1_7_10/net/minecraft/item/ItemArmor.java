@@ -10,13 +10,13 @@ public class ItemArmor extends legacyconnector.v1_7_10.net.minecraft.item.Item {
     public final int renderIndex;
     private final ArmorMaterial material;
 
-    public ItemArmor(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemArmor(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         int type = 1;
         int defense = 0;
         // (info.modern() is often not the item itself: the modern item is looked up by name, as the item bridge does)
         net.minecraft.world.item.ArmorItem armor = info.modern() instanceof net.minecraft.world.item.ArmorItem a0 ? a0
-                : org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.vanillaItem(info.legacyName(), 0) instanceof net.minecraft.world.item.ArmorItem a1 ? a1 : null;
+                : org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge.vanillaItem(info.legacyName(), 0) instanceof net.minecraft.world.item.ArmorItem a1 ? a1 : null;
         if ((Object) armor instanceof net.minecraft.world.item.ArmorItem a) {
             type = switch (a.getType()) {
                 case HELMET -> 0;
@@ -58,7 +58,7 @@ public class ItemArmor extends legacyconnector.v1_7_10.net.minecraft.item.Item {
     /** {@code func_94602_b}: the outline icon an empty armor slot of this type shows (0 helmet ... 3 boots). */
     public static legacyconnector.v1_7_10.net.minecraft.util.IIcon getBackgroundIcon(int armorType) {
         if (armorType < 0 || armorType > 3) return null;
-        return org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaOps.itemIcon(mcc$EMPTY_SLOTS[armorType]);
+        return org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaOps.itemIcon(mcc$EMPTY_SLOTS[armorType]);
     }
 
     protected ItemArmor() {

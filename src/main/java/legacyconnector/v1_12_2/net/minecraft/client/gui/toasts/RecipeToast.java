@@ -22,6 +22,6 @@ public class RecipeToast implements IToast {
 
     @Override
     public Visibility draw(GuiToast toastGui, long delta) {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.LegacyToasts1122.drawModern(modern, delta);
+        return org.kylebeep.legacyconnector.v1_12_2.client.LegacyToasts1122.drawModern(modern, delta);
     }
 }

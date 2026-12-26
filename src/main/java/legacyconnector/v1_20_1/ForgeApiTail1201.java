@@ -251,7 +251,7 @@ public final class ForgeApiTail1201 {
         if (!(receiver instanceof net.neoforged.fml.event.lifecycle.ParallelDispatchEvent event))
             return (java.util.concurrent.CompletableFuture<Void>) otherEnqueueWork(receiver, Runnable.class, work);
         String unit = ForgeApi1201.copyBesideNative(work.getClass());
-        String mod = org.kylepitcock.legacyconnector.v1_20_1.LoadGuard1201.activeMod();
+        String mod = org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.activeMod();
         return event.enqueueWork(() -> {
             try {
                 work.run();
@@ -259,7 +259,7 @@ public final class ForgeApiTail1201 {
                 throw fatal;
             } catch (RuntimeException | Error e) {
                 if (unit != null && !(e instanceof Error && !(e instanceof LinkageError))) copyWorkSkipped(unit, e);
-                else if (!org.kylepitcock.legacyconnector.v1_20_1.LoadGuard1201.recordContained(mod, "deferred work", e)) throw e;
+                else if (!org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.recordContained(mod, "deferred work", e)) throw e;
             }
         });
     }
@@ -287,7 +287,7 @@ public final class ForgeApiTail1201 {
         if (!(receiver instanceof net.neoforged.fml.event.lifecycle.ParallelDispatchEvent event))
             return (java.util.concurrent.CompletableFuture<T>) otherEnqueueWork(receiver, java.util.function.Supplier.class, work);
         String unit = ForgeApi1201.copyBesideNative(work.getClass());
-        String mod = org.kylepitcock.legacyconnector.v1_20_1.LoadGuard1201.activeMod();
+        String mod = org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.activeMod();
         return event.enqueueWork(() -> {
             try {
                 return work.get();
@@ -295,7 +295,7 @@ public final class ForgeApiTail1201 {
                 throw fatal;
             } catch (RuntimeException | Error e) {
                 if (unit != null && !(e instanceof Error && !(e instanceof LinkageError))) copyWorkSkipped(unit, e);
-                else if (!org.kylepitcock.legacyconnector.v1_20_1.LoadGuard1201.recordContained(mod, "deferred work", e)) throw e;
+                else if (!org.kylebeep.legacyconnector.v1_20_1.LoadGuard1201.recordContained(mod, "deferred work", e)) throw e;
                 return null;
             }
         });
@@ -369,7 +369,7 @@ public final class ForgeApiTail1201 {
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static net.minecraft.resources.ResourceKey registrationKey(net.minecraft.resources.ResourceKey key) {
-        return net.minecraft.core.registries.Registries.ENCHANTMENT.equals(key) ? org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY : key;
+        return net.minecraft.core.registries.Registries.ENCHANTMENT.equals(key) ? org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY : key;
     }
 
     /**
@@ -387,7 +387,7 @@ public final class ForgeApiTail1201 {
     static net.minecraft.resources.ResourceLocation hostRegistryName(net.minecraft.resources.ResourceLocation registryName) {
         // enchantments: the layer's registry of legacy enchantments, as for a holder made by key (registrationKey); Registrate makes its holders by name
         if (registryName.equals(net.minecraft.core.registries.Registries.ENCHANTMENT.location()))
-            return org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY.location();
+            return org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyEnchantments.KEY.location();
         if (registryName.getNamespace().equals("forge")) {
             net.minecraft.resources.ResourceLocation neo = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("neoforge", registryName.getPath());
             if (neoForgeRegistryNames().contains(neo)) return neo;
@@ -482,11 +482,11 @@ public final class ForgeApiTail1201 {
 
     /** Brewing recipes are registered through RegisterBrewingRecipesEvent now; recipes added the old way are kept and replayed into the real brewing recipes (LegacyBrewing). */
     public static boolean brewAddRecipe(net.minecraft.world.item.crafting.Ingredient ingredient, net.minecraft.world.item.crafting.Ingredient input, net.minecraft.world.item.ItemStack output) {
-        return org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyBrewing.addRecipe(ingredient, input, output);
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyBrewing.addRecipe(ingredient, input, output);
     }
 
     public static java.util.List brewGetRecipes() {
-        return org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyBrewing.recipes();
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyBrewing.recipes();
     }
 
     // ---- item pickup, sleeping and sapling growth hooks of Forge's ForgeEventFactory
@@ -536,9 +536,9 @@ public final class ForgeApiTail1201 {
      * {@code minecraft} namespace, which rejects the colon.
      */
     public static net.minecraft.resources.ResourceLocation makeCustomStat(String name, net.minecraft.stats.StatFormatter formatter) {
-        net.minecraft.resources.ResourceLocation id = org.kylepitcock.legacyconnector.v1_20_1.migrate.CustomStats1201.canonical(net.minecraft.resources.ResourceLocation.parse(name));
+        net.minecraft.resources.ResourceLocation id = org.kylebeep.legacyconnector.v1_20_1.migrate.CustomStats1201.canonical(net.minecraft.resources.ResourceLocation.parse(name));
         // legacy mods make their stats in common setup, after 1.21.1 froze the stat registry: registered ahead from the loader's list (CustomStats1201)
-        org.kylepitcock.legacyconnector.v1_20_1.migrate.CustomStats1201.register(net.minecraft.core.registries.BuiltInRegistries.CUSTOM_STAT, id, id,
+        org.kylebeep.legacyconnector.v1_20_1.migrate.CustomStats1201.register(net.minecraft.core.registries.BuiltInRegistries.CUSTOM_STAT, id, id,
                 () -> net.minecraft.core.Registry.register(net.minecraft.core.registries.BuiltInRegistries.CUSTOM_STAT, id, id));
         net.minecraft.stats.Stats.CUSTOM.get(id, formatter);
         return id;
@@ -581,7 +581,7 @@ public final class ForgeApiTail1201 {
     static String reservedHostId(String modId) {
         if (modId == null) return null;
         String id = modId.toLowerCase(java.util.Locale.ROOT);
-        return org.kylepitcock.legacyconnector.core.Ids.reserved(id) ? org.kylepitcock.legacyconnector.core.Ids.modernModId(id) : null;
+        return org.kylebeep.legacyconnector.core.Ids.reserved(id) ? org.kylebeep.legacyconnector.core.Ids.modernModId(id) : null;
     }
 
     private static final java.util.regex.Pattern VALID_MOD_ID = java.util.regex.Pattern.compile("^[a-z][a-z0-9_]{1,63}$");
@@ -766,7 +766,7 @@ public final class ForgeApiTail1201 {
     public static <T> void dataPackRegistryFullSync(net.neoforged.neoforge.registries.DataPackRegistryEvent.NewRegistry event,
             net.minecraft.resources.ResourceKey<net.minecraft.core.Registry<T>> key, com.mojang.serialization.Codec<T> codec,
             com.mojang.serialization.Codec<T> networkCodec) {
-        if (networkCodec != null) org.kylepitcock.legacyconnector.v1_20_1.migrate.FullySyncedRegistries1201.add(key);
+        if (networkCodec != null) org.kylebeep.legacyconnector.v1_20_1.migrate.FullySyncedRegistries1201.add(key);
         event.dataPackRegistry(key, codec, networkCodec);
         DATA_PACK_REGISTRY_LOG.info("Data-pack registry {} added by a legacy 1.20.1 mod (codec {}, synced {})", key.location(),
                 codec == null ? "missing" : "set", networkCodec != null);
@@ -780,7 +780,7 @@ public final class ForgeApiTail1201 {
      */
     public static net.minecraft.world.level.storage.loot.LootTable loadLootTable(com.google.gson.Gson gson, net.minecraft.resources.ResourceLocation name,
             com.google.gson.JsonElement data, boolean custom) {
-        net.minecraft.world.level.storage.loot.LootTable table = org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyLootDeserializers.createLootTableSerializer()
+        net.minecraft.world.level.storage.loot.LootTable table = org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyLootDeserializers.createLootTableSerializer()
                 .create().fromJson(data, net.minecraft.world.level.storage.loot.LootTable.class);
         if (table != null && name != null && table.getLootTableId() == null) table.setLootTableId(name);
         return table;

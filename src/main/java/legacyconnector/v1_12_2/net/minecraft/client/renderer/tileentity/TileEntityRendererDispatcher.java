@@ -65,7 +65,7 @@ public class TileEntityRendererDispatcher {
 
     /** Draws a tile entity at the current matrix (the legacy offsets are relative to it). */
     public void render(TileEntity tileentityIn, float partialTicks, int destroyStage) {
-        var drawSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.TILE_DRAW; // coremod hook site (no-op unless listed)
+        var drawSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.TILE_DRAW; // coremod hook site (no-op unless listed)
         if (drawSite.listed() && drawSite.active() && tileentityIn != null) drawSite.fire(tileentityIn);
         render(tileentityIn, 0.0D, 0.0D, 0.0D, partialTicks, destroyStage, 1.0F);
     }
@@ -94,7 +94,7 @@ public class TileEntityRendererDispatcher {
                 renderer.render(tileEntityIn, x, y, z, partialTicks, destroyStage, alpha);
             }
         } catch (RuntimeException | LinkageError e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("rendering tile entity " + tileEntityIn.getClass().getName(), e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("rendering tile entity " + tileEntityIn.getClass().getName(), e);
         }
     }
 

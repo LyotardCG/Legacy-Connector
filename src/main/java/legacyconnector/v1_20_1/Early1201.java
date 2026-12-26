@@ -49,18 +49,18 @@ public final class Early1201 {
      * table by reading them reflectively; a list is handed out as the array they cast it to.
      */
     /** {@code Item.maxDamage}/{@code maxStackSize} looked up by reflection (names only: this class runs in mixin config plugins). */
-    private static final String REFLECTED_FIELDS_1165 = "org.kylepitcock.legacyconnector.v1_16_5.migrate.ReflectedFields1165";
+    private static final String REFLECTED_FIELDS_1165 = "org.kylebeep.legacyconnector.v1_16_5.migrate.ReflectedFields1165";
 
     public static Object fieldGet(java.lang.reflect.Field field, Object target) throws IllegalAccessException {
-        if (ComponentFields1201.isStandIn(field)) return org.kylepitcock.legacyconnector.v1_20_1.migrate.ItemComponentFields1201.get(field, target);
+        if (ComponentFields1201.isStandIn(field)) return org.kylebeep.legacyconnector.v1_20_1.migrate.ItemComponentFields1201.get(field, target);
         if (field.getDeclaringClass().getName().equals(REFLECTED_FIELDS_1165)) {
-            return org.kylepitcock.legacyconnector.v1_16_5.migrate.ReflectedFields1165.get(field, target);
+            return org.kylebeep.legacyconnector.v1_16_5.migrate.ReflectedFields1165.get(field, target);
         }
         if (field.getDeclaringClass().getName().equals(CONFIG_INTERNALS_1201)) {
-            return org.kylepitcock.legacyconnector.v1_20_1.migrate.ForgeConfigInternals1201.get(field, target);
+            return org.kylebeep.legacyconnector.v1_20_1.migrate.ForgeConfigInternals1201.get(field, target);
         }
         // a stand-in for a game object (Forge 40's model bakery): the field is read of the object behind it
-        if (target != null && !field.getDeclaringClass().isInstance(target)) target = org.kylepitcock.legacyconnector.v1_20_1.migrate.ReflectiveFields1201.receiver(target);
+        if (target != null && !field.getDeclaringClass().isInstance(target)) target = org.kylebeep.legacyconnector.v1_20_1.migrate.ReflectiveFields1201.receiver(target);
         Object value;
         try {
             value = field.get(target);
@@ -85,12 +85,12 @@ public final class Early1201 {
     private static boolean forgeLootListsCaller() {
         Class<?> caller = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE)
                 .walk(frames -> frames.map(StackWalker.StackFrame::getDeclaringClass).filter(c -> c != Early1201.class).findFirst().orElse(null));
-        String v = org.kylepitcock.legacyconnector.util.LegacyCallers.sourceVersion(caller);
+        String v = org.kylebeep.legacyconnector.util.LegacyCallers.sourceVersion(caller);
         return v.startsWith("1.16") || v.startsWith("1.17");
     }
 
     private static final String GUAVA_MEMOIZER = "com.google.common.base.Suppliers$";
-    private static final String CONFIG_INTERNALS_1201 = "org.kylepitcock.legacyconnector.v1_20_1.migrate.ForgeConfigInternals1201";
+    private static final String CONFIG_INTERNALS_1201 = "org.kylebeep.legacyconnector.v1_20_1.migrate.ForgeConfigInternals1201";
 
     /**
      * The {@code delegate} of a Guava memoizing supplier, read by a mod that wraps it (it then sets its own delegate around the old one). Guava 31
@@ -109,15 +109,15 @@ public final class Early1201 {
     /** {@code Field.set} in mod code: the array a mod built for a {@code LootPool} list goes back as a list. */
     public static void fieldSet(java.lang.reflect.Field field, Object target, Object value) throws IllegalAccessException {
         if (ComponentFields1201.isStandIn(field)) {
-            org.kylepitcock.legacyconnector.v1_20_1.migrate.ItemComponentFields1201.set(field, target, value);
+            org.kylebeep.legacyconnector.v1_20_1.migrate.ItemComponentFields1201.set(field, target, value);
             return;
         }
         if (field.getDeclaringClass().getName().equals(REFLECTED_FIELDS_1165)) {
-            org.kylepitcock.legacyconnector.v1_16_5.migrate.ReflectedFields1165.set(field, target, value);
+            org.kylebeep.legacyconnector.v1_16_5.migrate.ReflectedFields1165.set(field, target, value);
             return;
         }
         if (field.getDeclaringClass().getName().equals(CONFIG_INTERNALS_1201)) {
-            org.kylepitcock.legacyconnector.v1_20_1.migrate.ForgeConfigInternals1201.set(field, target, value);
+            org.kylebeep.legacyconnector.v1_20_1.migrate.ForgeConfigInternals1201.set(field, target, value);
             return;
         }
         if (value instanceof Object[] array && field.getType() == java.util.List.class
@@ -145,11 +145,11 @@ public final class Early1201 {
 
     /** {@code Field.getInt} in mod code: a stand-in of an item field that became a data component ({@link ComponentFields1201}) reads the component. */
     public static int fieldGetInt(java.lang.reflect.Field field, Object target) throws IllegalAccessException {
-        if (ComponentFields1201.isStandIn(field)) return org.kylepitcock.legacyconnector.v1_20_1.migrate.ItemComponentFields1201.getInt(field, target);
+        if (ComponentFields1201.isStandIn(field)) return org.kylebeep.legacyconnector.v1_20_1.migrate.ItemComponentFields1201.getInt(field, target);
         if (FinalFields1201.isModifiers(field)) return FinalFields1201.getModifiers(target);
         // a stand-in of a field 1.21.1 no longer has (an access row's helper answers it, ReflectedFields1165): its value unboxed, as Field.getInt widens
         if (field.getDeclaringClass().getName().equals(REFLECTED_FIELDS_1165)) {
-            Object value = org.kylepitcock.legacyconnector.v1_16_5.migrate.ReflectedFields1165.get(field, target);
+            Object value = org.kylebeep.legacyconnector.v1_16_5.migrate.ReflectedFields1165.get(field, target);
             if (value instanceof Number n) return n.intValue();
             if (value instanceof Character c) return c;
             throw new IllegalArgumentException("Legacy Connector: the field is not an int (" + (value == null ? "null" : value.getClass().getName()) + ")");
@@ -165,11 +165,11 @@ public final class Early1201 {
     /** {@code Field.setInt} in mod code: a stand-in of an item field that became a data component writes the component. */
     public static void fieldSetInt(java.lang.reflect.Field field, Object target, int value) throws IllegalAccessException {
         if (ComponentFields1201.isStandIn(field)) {
-            org.kylepitcock.legacyconnector.v1_20_1.migrate.ItemComponentFields1201.setInt(field, target, value);
+            org.kylebeep.legacyconnector.v1_20_1.migrate.ItemComponentFields1201.setInt(field, target, value);
             return;
         }
         if (field.getDeclaringClass().getName().equals(REFLECTED_FIELDS_1165)) {
-            org.kylepitcock.legacyconnector.v1_16_5.migrate.ReflectedFields1165.set(field, target, value);
+            org.kylebeep.legacyconnector.v1_16_5.migrate.ReflectedFields1165.set(field, target, value);
             return;
         }
         if (FinalFields1201.isModifiers(field)) {
@@ -187,14 +187,14 @@ public final class Early1201 {
 
     /**
      * {@code Method.invoke} in mod code: a method a reflective lookup answered with a stand-in of
-     * {@link org.kylepitcock.legacyconnector.v1_20_1.migrate.ReflectiveAdapters1201} is static and takes the receiver as its first argument.
+     * {@link org.kylebeep.legacyconnector.v1_20_1.migrate.ReflectiveAdapters1201} is static and takes the receiver as its first argument.
      */
     public static Object methodInvoke(java.lang.reflect.Method method, Object target, Object... args)
             throws IllegalAccessException, java.lang.reflect.InvocationTargetException {
         if (Reflect1201.isAdapter(method)) {
-            String missing = org.kylepitcock.legacyconnector.v1_20_1.migrate.ReflectiveAdapters1201.missingSymbol(method);
+            String missing = org.kylebeep.legacyconnector.v1_20_1.migrate.ReflectiveAdapters1201.missingSymbol(method);
             if (missing != null) {
-                throw new java.lang.reflect.InvocationTargetException(org.kylepitcock.legacyconnector.v1_20_1.migrate.SoftLink1201Runtime.unresolved(missing));
+                throw new java.lang.reflect.InvocationTargetException(org.kylebeep.legacyconnector.v1_20_1.migrate.SoftLink1201Runtime.unresolved(missing));
             }
             Object[] all = new Object[(args == null ? 0 : args.length) + 1];
             all[0] = target;
@@ -204,7 +204,7 @@ public final class Early1201 {
         // Item.toString() through reflection (a script engine calling it for a script): the item's 1.20.1 name, see RoundCompat.itemName
         if (target != null && method.getParameterCount() == 0 && "toString".equals(method.getName())
                 && method.getDeclaringClass().getName().equals("net.minecraft.world.item.Item")) {
-            return org.kylepitcock.legacyconnector.v1_20_1.migrate.RoundCompat.itemNameOf(target);
+            return org.kylebeep.legacyconnector.v1_20_1.migrate.RoundCompat.itemNameOf(target);
         }
         try {
             return method.invoke(target, args);
@@ -267,12 +267,12 @@ public final class Early1201 {
      */
     /** {@code Class.getDeclaredFields()}: {@code Registry}'s include the registry key constants 1.19.3 moved out (ReflectionCompat). */
     public static java.lang.reflect.Field[] classGetDeclaredFields(Class<?> owner) {
-        return org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat.getDeclaredFields(owner);
+        return org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat.getDeclaredFields(owner);
     }
 
     /** {@code Class.getFields()}: as {@link #classGetDeclaredFields}, for the public fields. */
     public static java.lang.reflect.Field[] classGetFields(Class<?> owner) {
-        return org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat.withMovedRegistryFields(owner, owner.getFields());
+        return org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat.withMovedRegistryFields(owner, owner.getFields());
     }
 
     public static java.lang.reflect.Field classGetDeclaredField(Class<?> owner, String name) throws NoSuchFieldException {
@@ -280,7 +280,7 @@ public final class Early1201 {
         if (owner == java.lang.reflect.Field.class && "modifiers".equals(name)) return FinalFields1201.MODIFIERS;
         // Forge's field where NeoForge's class has a different one of the same name (the item model shaper's locations): the stand-in
         if ("locations".equals(name)) {
-            java.lang.reflect.Field forgeFirst = org.kylepitcock.legacyconnector.v1_16_5.migrate.ReflectedFields1165.forgeFieldFirst(owner, name);
+            java.lang.reflect.Field forgeFirst = org.kylebeep.legacyconnector.v1_16_5.migrate.ReflectedFields1165.forgeFieldFirst(owner, name);
             if (forgeFirst != null) return forgeFirst;
         }
         try {
@@ -295,19 +295,19 @@ public final class Early1201 {
             // fluid through it (Phosphophyllite's fluid stack, in its static initializer) gets that field; fieldSet turns the holder it writes into its fluid
             if ("fluidDelegate".equals(name) && owner.getName().equals(FLUID_STACK)) return owner.getDeclaredField("fluid");
             // Forge's ForgeConfigSpec.childConfig (the loaded file): a stand-in that fieldGet answers with the NeoForge-loaded config as a file config
-            if ("childConfig".equals(name) && org.kylepitcock.legacyconnector.v1_20_1.migrate.ForgeConfigInternals1201.isChildConfig(owner, name)) {
-                return org.kylepitcock.legacyconnector.v1_20_1.migrate.ForgeConfigInternals1201.childConfigField();
+            if ("childConfig".equals(name) && org.kylebeep.legacyconnector.v1_20_1.migrate.ForgeConfigInternals1201.isChildConfig(owner, name)) {
+                return org.kylebeep.legacyconnector.v1_20_1.migrate.ForgeConfigInternals1201.childConfigField();
             }
             // Forge's ModConfig.configData (its private data): a stand-in that fieldGet answers with getConfigData() and fieldSet stores as the loaded data
             if ("configData".equals(name) && owner.getName().equals("net.neoforged.fml.config.ModConfig")) {
-                return org.kylepitcock.legacyconnector.v1_20_1.migrate.ForgeConfigInternals1201.configDataField();
+                return org.kylebeep.legacyconnector.v1_20_1.migrate.ForgeConfigInternals1201.configDataField();
             }
             // Item.maxDamage / maxStackSize are default data components now: a stand-in that fieldGet/fieldSet turn into the component
             java.lang.reflect.Field component = ComponentFields1201.find(owner, name);
             if (component != null) return component;
             // a game field 1.21.1 no longer has that a forward stage's access row answers (DisconnectedScreen.reason, SpawnEggItem.color1, ...): the
             // stand-in ObfuscationReflectionHelper already hands out, so getDeclaredField finds what a direct read of the field reads
-            java.lang.reflect.Field standIn = org.kylepitcock.legacyconnector.v1_16_5.migrate.ReflectedFields1165.standIn(owner, name);
+            java.lang.reflect.Field standIn = org.kylebeep.legacyconnector.v1_16_5.migrate.ReflectedFields1165.standIn(owner, name);
             if (standIn != null) return standIn;
             throw e;
         }
@@ -328,7 +328,7 @@ public final class Early1201 {
             return owner.getDeclaredMethod(name, params);
         } catch (NoSuchMethodException e) {
             if (ADAPTED_OWNERS.contains(owner.getName())) {
-                java.lang.reflect.Method adapter = org.kylepitcock.legacyconnector.v1_20_1.migrate.ReflectiveAdapters1201.find(owner, name,
+                java.lang.reflect.Method adapter = org.kylebeep.legacyconnector.v1_20_1.migrate.ReflectiveAdapters1201.find(owner, name,
                         params == null ? new Class<?>[0] : params);
                 if (adapter != null) return adapter;
             }
@@ -359,7 +359,7 @@ public final class Early1201 {
      */
     private static final java.util.Map<String, String> CONSTRUCTOR_STAND_INS = java.util.Map.of(
             "net.minecraft.client.resources.model.ModelBakery$ModelBakerImpl(net.minecraft.client.resources.model.ModelBakery,java.util.function.BiFunction,net.minecraft.resources.ResourceLocation)",
-            "org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyModelBakerImpl");
+            "org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyModelBakerImpl");
 
     /**
      * {@code Class.forName(name)}: a name the translation never saw (a script's string, a config value) is the 1.20.1 binary name. The loader maps class

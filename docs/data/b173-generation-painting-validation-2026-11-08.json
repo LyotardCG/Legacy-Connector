@@ -13,13 +13,13 @@
     "src/main/java/legacyconnector/vb1_7_3/net/minecraft/entity/decoration/painting/PaintingEntity.java": "d90608d48d83d3cea0c93eb8cd30222b65904869042691aede50d8eed17a76a0",
     "src/main/java/legacyconnector/vb1_7_3/net/minecraft/entity/decoration/painting/PaintingVariants.java": "d8163512661751a9bd9217f136a7eac6a36f364ce4c2f9c7b4d4046812083b15",
     "src/main/java/legacyconnector/vb1_7_3/net/minecraft/world/World.java": "babc9f7480285ecf7515b1c4c456ea96eca3da05ddef8eea618c68aa0db03055",
-    "src/main/java/org/kylepitcock/legacyconnector/mixin/BetaGenerationDependenciesMixin.java": "79de9a03daa205d4978d4d6bba6e3e4eb75f477d42c9f09237e06ecd002f9a76",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/PaintingsB173.java": "719d0eda2ab8ae4e8dc048ccfcf716dda63d9ae7d88687070f5497843d631b9b",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/PaintingsSelfTestB173.java": "2dab22d3bc793baa21ec55942e2df28724dd0740b82a680e1c8147f9c31e336a",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/WorldGenB173.java": "52f61409602d2e68f147f7257e4ff34134e14acfa86ee8abc7ad2c173af4300c",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/WorldGenEntitiesSelfTestB173.java": "ba81bf020777b898646b59487bd89fa1519455035e52417c3f1d3b149191d4f3",
+    "src/main/java/org/kylebeep/legacyconnector/mixin/BetaGenerationDependenciesMixin.java": "79de9a03daa205d4978d4d6bba6e3e4eb75f477d42c9f09237e06ecd002f9a76",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/PaintingsB173.java": "719d0eda2ab8ae4e8dc048ccfcf716dda63d9ae7d88687070f5497843d631b9b",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/PaintingsSelfTestB173.java": "2dab22d3bc793baa21ec55942e2df28724dd0740b82a680e1c8147f9c31e336a",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/WorldGenB173.java": "52f61409602d2e68f147f7257e4ff34134e14acfa86ee8abc7ad2c173af4300c",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/WorldGenEntitiesSelfTestB173.java": "ba81bf020777b898646b59487bd89fa1519455035e52417c3f1d3b149191d4f3",
     "src/main/resources/legacyconnector.mixins.json": "e72e3a5922aefa1bdbf0c899f2163dfa604f0ee9527160df3b858a3b5ba1960c",
-    "src/test/java/org/kylepitcock/legacyconnector/vb1_7_3/PaintingsB173Test.java": "9e773d5ae058fe13c3879e11acf43e6b4f26dcfa346d8b1d7a593b3ffcccbadd"
+    "src/test/java/org/kylebeep/legacyconnector/vb1_7_3/PaintingsB173Test.java": "9e773d5ae058fe13c3879e11acf43e6b4f26dcfa346d8b1d7a593b3ffcccbadd"
   },
   "generic_changes": [
     "Native FEATURES prerequisites request finished CARVERS terrain across the existing eight-chunk read area only when Beta generators are registered; native feature task/write radius and loading pyramid remain intact",

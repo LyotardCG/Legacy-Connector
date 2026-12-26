@@ -17,6 +17,6 @@ public class ClientNetworkHandler extends NetworkHandler {
     @Override public boolean isServerSide() { return false; }
 
     public void sendPacket(Packet packet) {
-        org.kylepitcock.legacyconnector.vb1_7_3.PacketsB173.toServer(packet);
+        org.kylebeep.legacyconnector.vb1_7_3.PacketsB173.toServer(packet);
     }
 }

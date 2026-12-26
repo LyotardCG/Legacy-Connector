@@ -33,7 +33,7 @@ public class SoundHandler implements legacyconnector.v1_12_2.net.minecraft.clien
         net.minecraft.client.sounds.SoundEventListener modern = (sound, accessor) -> {
             var id = sound.getLocation();
             var location = new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(id.getNamespace(), id.getPath());
-            listener.soundPlay(org.kylepitcock.legacyconnector.v1_12_2.client.LegacySounds1122.legacy(sound), SoundEventAccessor.mcc$of(location, accessor));
+            listener.soundPlay(org.kylebeep.legacyconnector.v1_12_2.client.LegacySounds1122.legacy(sound), SoundEventAccessor.mcc$of(location, accessor));
         };
         if (listeners.putIfAbsent(listener, modern) == null) net.minecraft.client.Minecraft.getInstance().getSoundManager().addListener(modern);
     }
@@ -58,19 +58,19 @@ public class SoundHandler implements legacyconnector.v1_12_2.net.minecraft.clien
     }
 
     public void playSound(ISound sound) {
-        org.kylepitcock.legacyconnector.v1_12_2.client.LegacySounds1122.play(sound, 0);
+        org.kylebeep.legacyconnector.v1_12_2.client.LegacySounds1122.play(sound, 0);
     }
 
     public void playDelayedSound(ISound sound, int delay) {
-        org.kylepitcock.legacyconnector.v1_12_2.client.LegacySounds1122.play(sound, delay);
+        org.kylebeep.legacyconnector.v1_12_2.client.LegacySounds1122.play(sound, delay);
     }
 
     public boolean isSoundPlaying(ISound sound) {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.LegacySounds1122.isPlaying(sound);
+        return org.kylebeep.legacyconnector.v1_12_2.client.LegacySounds1122.isPlaying(sound);
     }
 
     public void stopSound(ISound sound) {
-        org.kylepitcock.legacyconnector.v1_12_2.client.LegacySounds1122.stop(sound);
+        org.kylebeep.legacyconnector.v1_12_2.client.LegacySounds1122.stop(sound);
     }
 
     public void stopSounds() {

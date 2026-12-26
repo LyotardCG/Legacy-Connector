@@ -2,7 +2,7 @@ package legacyconnector.vb1_7_3.net.minecraft.src;
 
 import java.util.*;
 import legacyconnector.vb1_7_3.net.minecraft.achievement.Achievement;
-import org.kylepitcock.legacyconnector.vb1_7_3.ContentB173;
+import org.kylebeep.legacyconnector.vb1_7_3.ContentB173;
 
 /** ShockAhPI page membership, exposed through native advancement tabs. */
 public class ACPage {

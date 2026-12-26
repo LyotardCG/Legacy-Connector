@@ -18,7 +18,7 @@ public class ItemBlock extends Item {
     }
 
     /** Wrapper for the item form of a vanilla (or modern-only) block. */
-    public ItemBlock(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block) {
+    public ItemBlock(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block) {
         super(info);
         this.blockInstance = block;
     }
@@ -55,7 +55,7 @@ public class ItemBlock extends Item {
         // 1.4.7: Item.getIconFromDamage answered iconIndex, which an ItemBlock of a mod's sheet block got from the block's side 2 tile or set itself
         // (ExtrabiomesXL's cattail: setIconIndex(95), its 2D item tile of the block sheet); asking the block gave the flower its block's icon (#357)
         if (blockInstance != null && iconIndex >= 0 && mcc$vanilla == null && blockInstance.blockIndexInTexture >= 0 && blockInstance.mcc$vanilla == null) {
-            return org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.mcc$icon(this, iconIndex);
+            return org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.mcc$icon(this, iconIndex);
         }
         // 1.7.10: the item's own icon when the block names one (getItemIconName: doors, beds, cakes; registered in the item atlas by
         // registerIcons below), else the block's top face. Asking the block always gave LOTR's and Ganys' door items a block texture that
@@ -86,8 +86,8 @@ public class ItemBlock extends Item {
         if (y >= world.mcc$maxBuildHeight() - 1 && blockInstance.getMaterial().isSolid()) return false;
         if (!world.canPlaceEntityOnSide(blockInstance, x, y, z, false, side, player, stack)) return false;
         // a 1.7.10 coremod's "may the block go here" (a box of another block reaching into the space keeps it out)
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesCollision.PLACE_ALLOWED.listed()
-                && !org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesCollision.placeAllowed(stack, player, world, blockInstance, x, y, z, side)) {
+        if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesCollision.PLACE_ALLOWED.listed()
+                && !org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesCollision.placeAllowed(stack, player, world, blockInstance, x, y, z, side)) {
             return false;
         }
         int meta = getMetadata(stack.getItemDamage());
@@ -106,7 +106,7 @@ public class ItemBlock extends Item {
         // the modern onPlace is replayed only after the whole use, so Witchery's oven set its default direction AFTER the player's facing
         // and always stood facing south: run it now and skip the replay
         if (world.mcc$level() instanceof net.minecraft.world.level.Level lv && lv.captureBlockSnapshots && !lv.isClientSide) {
-            org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.mcc$addedNow(lv, new net.minecraft.core.BlockPos(x, y, z));
+            org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter.mcc$addedNow(lv, new net.minecraft.core.BlockPos(x, y, z));
             blockInstance.onBlockAdded(world, x, y, z);
         }
         if (world.getBlock(x, y, z) == blockInstance) {
@@ -168,7 +168,7 @@ public class ItemBlock extends Item {
 
     @Override
     public void getSubItems(Item item, CreativeTabs tab, List list) {
-        if (blockInstance != null && !org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.listForeignSubBlocks(this, blockInstance, item, tab, list)) {
+        if (blockInstance != null && !org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge.listForeignSubBlocks(this, blockInstance, item, tab, list)) {
             blockInstance.getSubBlocks(item, tab, list);
         }
         // an ItemBlock subclass that lists its own stacks through the Forge item hook (RedPower's ItemMicro: wires, tubes, covers, from its placers); only ever adds

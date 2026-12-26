@@ -2,8 +2,8 @@ package legacyconnector.v1_12_2.net.minecraft.client.renderer.vertex;
 
 import java.nio.ByteBuffer;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.WorldVertexBufferUploader;
-import org.kylepitcock.legacyconnector.v1_7_10.client.DisplayLists;
-import org.kylepitcock.legacyconnector.v1_7_10.client.LegacyVertices;
+import org.kylebeep.legacyconnector.v1_7_10.client.DisplayLists;
+import org.kylebeep.legacyconnector.v1_7_10.client.LegacyVertices;
 
 /**
  * 1.12.2 vertex buffer object. The legacy bytes are kept on the heap (a GL buffer would be drawn with the fixed-function client
@@ -31,7 +31,7 @@ public class VertexBuffer {
     }
 
     public void drawArrays(int mode) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("VB.drawArrays", vertexFormat, data, count, mode);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("VB.drawArrays", vertexFormat, data, count, mode);
         if (data == null || count == 0) return;
         LegacyVertices.Snapshot draw = WorldVertexBufferUploader.decode(new LegacyVertices(), data, vertexFormat, count, mode, false);
         if (!DisplayLists.recording() || !DisplayLists.record(() -> LegacyVertices.emit(draw))) LegacyVertices.emit(draw);

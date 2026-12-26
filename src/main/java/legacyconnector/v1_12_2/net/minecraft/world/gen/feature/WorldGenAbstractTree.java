@@ -24,7 +24,7 @@ public abstract class WorldGenAbstractTree extends WorldGenerator {
 
     protected boolean canGrowInto(Block blockType) {
         if (blockType == null) return true;
-        if (blockType.mcc$modern instanceof net.minecraft.world.level.block.Block modern && !(modern instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block)) {
+        if (blockType.mcc$modern instanceof net.minecraft.world.level.block.Block modern && !(modern instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Block)) {
             return growsInto(modern.defaultBlockState());
         }
         IBlockState state = blockType.getDefaultState();
@@ -43,7 +43,7 @@ public abstract class WorldGenAbstractTree extends WorldGenerator {
 
     public boolean isReplaceable(World world, BlockPos pos) {
         var s = mcc$modernAt(world, pos);
-        if (s.getBlock() instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block) {
+        if (s.getBlock() instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Block) {
             IBlockState legacy = world.getBlockState(pos);
             return legacy == null || canGrowInto(legacy.getBlock());
         }
@@ -54,7 +54,7 @@ public abstract class WorldGenAbstractTree extends WorldGenerator {
     protected boolean mcc$canSustain(World world, BlockPos pos) {
         var s = mcc$modernAt(world, pos);
         if (s.is(net.minecraft.tags.BlockTags.DIRT) || s.is(net.minecraft.world.level.block.Blocks.FARMLAND)) return true;
-        if (s.getBlock() instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block) {
+        if (s.getBlock() instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Block) {
             IBlockState legacy = world.getBlockState(pos);
             return legacy != null && (legacy.getMaterial() == Material.GRASS || legacy.getMaterial() == Material.GROUND);
         }
@@ -64,7 +64,7 @@ public abstract class WorldGenAbstractTree extends WorldGenerator {
     /** The trunk or leaves, placed so that modern leaves do not decay before their distance is computed. */
     @Override
     protected void setBlockAndNotifyAdequately(World worldIn, BlockPos pos, IBlockState state) {
-        var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
+        var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
         if (modern.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock && modern.hasProperty(net.minecraft.world.level.block.LeavesBlock.DISTANCE)) {
             mcc$setModern(worldIn, pos, modern.setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 1));
             return;

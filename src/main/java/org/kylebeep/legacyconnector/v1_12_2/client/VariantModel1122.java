@@ -1,0 +1,96 @@
+package org.kylebeep.legacyconnector.v1_12_2.client;
+
+import com.google.gson.JsonDeserializationContext;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import java.util.function.Function;
+import net.minecraft.client.renderer.block.model.ItemOverrides;
+import net.minecraft.client.renderer.block.model.Variant;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.BlockModelRotation;
+import net.minecraft.client.resources.model.Material;
+import net.minecraft.client.resources.model.ModelBaker;
+import net.minecraft.client.resources.model.ModelState;
+import net.minecraft.client.resources.model.UnbakedModel;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.client.model.geometry.IGeometryBakingContext;
+import net.minecraftforge.client.model.geometry.IGeometryLoader;
+import net.minecraftforge.client.model.geometry.IUnbakedGeometry;
+
+/**
+ * A blockstate variant as a standalone model ({@code "loader": "legacyconnector:variant1122", "model", "x", "y", "uvlock"}): the
+ * model baked with the variant's rotation and uvlock exactly as the game bakes a blockstate variant. The models of 1.12 states beyond
+ * their block's metadata (stairs corners: the shape comes from getActualState) cannot be variants of the modern blockstate file, and a
+ * root transform turns the geometry but not the texture coordinates, so uvlocked variants (most stairs) drew with turned textures.
+ */
+public record VariantModel1122(ResourceLocation model, int x, int y, boolean uvlock) implements IUnbakedGeometry<VariantModel1122> {
+    /**
+     * The sprite getter of the reload being baked (the new atlases' stitch result: right UVs before upload). 1.20.1's ModifyBakingResult
+     * has none, so it is taken from the first bake of this loader; null until one ran.
+     */
+    static volatile Function<Material, TextureAtlasSprite> bakingSprites;
+
+    public static final ResourceLocation ID = new ResourceLocation("legacyconnector", "variant1122");
+
+    @Override
+    public BakedModel bake(IGeometryBakingContext context, ModelBaker baker, Function<Material, TextureAtlasSprite> spriteGetter, ModelState modelState,
+            ItemOverrides overrides, ResourceLocation modelLocation) {
+        bakingSprites = spriteGetter;
+        BlockModelRotation rotation = BlockModelRotation.by(x, y);
+        if (rotation == null) rotation = BlockModelRotation.X0_Y0;
+        BakedModel baked = baker.bake(model, new Variant(model, rotation.getRotation(), uvlock, 1), spriteGetter);
+        // The child's own "render_type" (the layer a 1.12 block's multi-layer model draws this part in) is the geometry context's hint: the
+        // referenced model has none, so its baked quads advertised the solid layer and a composite parent dropped them from the translucent pass.
+        ResourceLocation hint = context.getRenderTypeHint();
+        if (baked != null && hint != null) {
+            var group = context.getRenderType(hint);
+            if (!group.isEmpty()) return new Layered(baked, group.block(), group.entity());
+        }
+        return baked;
+    }
+
+    private static final class Layered extends net.minecraftforge.client.model.BakedModelWrapper<BakedModel> {
+        private final net.minecraftforge.client.ChunkRenderTypeSet types;
+        private final net.minecraft.client.renderer.RenderType type;
+
+        Layered(BakedModel base, net.minecraft.client.renderer.RenderType type, net.minecraft.client.renderer.RenderType entity) {
+            super(base);
+            this.type = entity;
+            this.types = net.minecraftforge.client.ChunkRenderTypeSet.of(type);
+        }
+
+        @Override
+        public net.minecraftforge.client.ChunkRenderTypeSet getRenderTypes(net.minecraft.world.level.block.state.BlockState state,
+                net.minecraft.util.RandomSource rand, net.minecraftforge.client.model.data.ModelData data) {
+            return types;
+        }
+
+        @Override
+        public java.util.List<net.minecraft.client.renderer.RenderType> getRenderTypes(net.minecraft.world.item.ItemStack stack, boolean fabulous) {
+            return java.util.List.of(type);
+        }
+    }
+
+    @Override
+    public void resolveParents(Function<ResourceLocation, UnbakedModel> modelGetter, IGeometryBakingContext context) {
+        UnbakedModel unbaked = modelGetter.apply(model);
+        if (unbaked != null) unbaked.resolveParents(modelGetter);
+    }
+
+    public static final class Loader implements IGeometryLoader<VariantModel1122> {
+        public static final Loader INSTANCE = new Loader();
+
+        private Loader() {}
+
+        @Override
+        public VariantModel1122 read(JsonObject json, JsonDeserializationContext context) throws JsonParseException {
+            if (!json.has("model")) throw new JsonParseException("variant1122 model without a \"model\"");
+            ResourceLocation model = new ResourceLocation(json.get("model").getAsString());
+            int x = json.has("x") ? json.get("x").getAsInt() : 0;
+            int y = json.has("y") ? json.get("y").getAsInt() : 0;
+            boolean uvlock = json.has("uvlock") && json.get("uvlock").getAsBoolean();
+            return new VariantModel1122(model, x, y, uvlock);
+        }
+    }
+}

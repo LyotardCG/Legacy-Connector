@@ -6,7 +6,7 @@ import legacyconnector.v1_7_10.net.minecraft.client.renderer.IImageBuffer;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.ImageBufferDownload;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.ThreadDownloadImageData;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152;
+import org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152;
 
 /**
  * Facade of the 1.7.10 shim's {@code TextureManager} for 1.4.7 and 1.5.2 mods (their {@code RenderEngine}, and 1.5.2's own {@code TextureManager} singleton

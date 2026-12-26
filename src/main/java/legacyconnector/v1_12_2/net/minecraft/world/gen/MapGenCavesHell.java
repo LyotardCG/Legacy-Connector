@@ -10,7 +10,7 @@ import legacyconnector.v1_12_2.net.minecraft.world.chunk.ChunkPrimer;
  */
 public class MapGenCavesHell extends MapGenCaves {
     /** The 1.12 nether carver exposes this air state to subclasses. */
-    protected static final IBlockState AIR = org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
+    protected static final IBlockState AIR = org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
 
     @Override
     protected void recursiveGenerate(World worldIn, int chunkX, int chunkZ, int originalX, int originalZ, ChunkPrimer chunkPrimerIn) {
@@ -36,14 +36,14 @@ public class MapGenCavesHell extends MapGenCaves {
 
     @Override
     protected boolean canReplaceBlock(IBlockState state, IBlockState above) {
-        var m = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
+        var m = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state);
         return m.is(net.minecraft.world.level.block.Blocks.NETHERRACK) || m.is(net.minecraft.world.level.block.Blocks.DIRT)
                 || m.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK);
     }
 
     @Override
     protected boolean isOceanBlock(ChunkPrimer data, int x, int y, int z, int chunkX, int chunkZ) {
-        var m = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(data.getBlockState(x, y, z));
+        var m = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(data.getBlockState(x, y, z));
         return m.getFluidState().is(net.minecraft.tags.FluidTags.LAVA);
     }
 

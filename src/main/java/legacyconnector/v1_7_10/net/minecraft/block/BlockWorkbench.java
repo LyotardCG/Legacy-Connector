@@ -5,7 +5,7 @@ import legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.IIconRegist
 import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
 import legacyconnector.v1_7_10.net.minecraft.util.IIcon;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaMenus1710;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaMenus1710;
 
 /** The crafting table: a wooden block with top, front and side textures (planks below) that opens a 3x3 crafting grid. */
 public class BlockWorkbench extends Block {
@@ -14,7 +14,7 @@ public class BlockWorkbench extends Block {
     /** Front texture. */
     private IIcon field_150034_b;
 
-    public BlockWorkbench(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockWorkbench(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

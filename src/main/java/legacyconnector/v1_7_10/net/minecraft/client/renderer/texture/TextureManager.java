@@ -1,8 +1,8 @@
 package legacyconnector.v1_7_10.net.minecraft.client.renderer.texture;
 
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
-import org.kylepitcock.legacyconnector.v1_7_10.client.TextureLocations;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.TextureLocations;
 
 /** Binding a texture just records it in the render context; modern draw calls name their texture explicitly. */
 public class TextureManager implements ITickable {
@@ -11,24 +11,24 @@ public class TextureManager implements ITickable {
     public static final TextureManager INSTANCE = new TextureManager();
 
     public void bindTexture(ResourceLocation location) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("TM.bindTexture", location);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("TM.bindTexture", location);
         if (location == null) return; // legacy renderers with an unset texture keep the previous one
         mcc$flush();
         var modern = TextureLocations.modern(location);
         // a mod's own atlas: its sprites are in the modern block atlas
         if (mcc$modAtlases.contains(modern)) modern = net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS;
         // 1.7.10 loaded an unknown location into its map here, so getTexture(location) answers after a bind (shader uniforms read its GL id)
-        if (!mapTextureObjects.containsKey(location)) mapTextureObjects.put(location, new org.kylepitcock.legacyconnector.v1_7_10.client.ModernTextureObject(modern));
+        if (!mapTextureObjects.containsKey(location)) mapTextureObjects.put(location, new org.kylebeep.legacyconnector.v1_7_10.client.ModernTextureObject(modern));
         RenderContext.bindTexture(modern);
     }
 
     /** 1.4.7 and 1.5.2 (RenderEngine.bindTexture(int)): a texture by the OpenGL id {@link #getTexture} returned. */
     public void bindTexture(int glId) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("TM.bindTexture", glId);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("TM.bindTexture", glId);
         glId = mcc$resolve(glId);
         String viaPath = mcc$handlePaths.get(glId);
         if (viaPath != null) mcc$lastPath = viaPath; // a TextureFX binds the id getTexture(path) gave it: Animations147 learns the sheet from the path
-        if (org.kylepitcock.legacyconnector.core.pack.GeneratedPack.building()) return;
+        if (org.kylebeep.legacyconnector.core.pack.GeneratedPack.building()) return;
         var named = mcc$handles.get(glId);
         if (named != null) {
             // a texture of a mod that the game has not loaded yet: bound by location, which loads it
@@ -43,7 +43,7 @@ public class TextureManager implements ITickable {
 
     /** Forge 1.5.2 (RenderEngine): textures are string paths, resolved by Textures152. */
     public void bindTexture(String path) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("TM.bindTexture", path);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("TM.bindTexture", path);
         mcc$lastPath = path;
         // Forge 1.4.7 drew the vertices collected so far with the old texture before the new one was bound (a block renderer binds a
         // sheet per part while the chunk's Tessellator is drawing): the captured quads must keep the sheet they were added under
@@ -51,7 +51,7 @@ public class TextureManager implements ITickable {
             var t = legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator.mcc$get$instance();
             t.mcc$flush();
         }
-        bindTexture(org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.location(path));
+        bindTexture(org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.location(path));
         // a 1.4.7 index sheet: tessellator UVs are tile positions of this image, not atlas UVs (IsbrhQuads maps them to the cut tiles)
         if (path != null && path.indexOf(':') < 0 && path.endsWith(".png")) RenderContext.setSheet(path);
     }
@@ -64,7 +64,7 @@ public class TextureManager implements ITickable {
 
     /** 1.4.7 (RenderEngine.registerTextureFX): an animated tile. */
     public void registerTextureFX(legacyconnector.v1_6_4.net.minecraft.client.renderer.texturefx.TextureFX fx) {
-        org.kylepitcock.legacyconnector.v1_6_4.bridge.Animations147.register(fx);
+        org.kylebeep.legacyconnector.v1_6_4.bridge.Animations147.register(fx);
     }
 
     /** 1.5.2's cached binding is not tracked here (every bind goes through the render context). */
@@ -74,7 +74,7 @@ public class TextureManager implements ITickable {
     /** 1.5.2 RenderEngine.getTexture(path): the OpenGL id of a texture, 0 until it is loaded. */
     public int getTexture(String path) {
         mcc$lastPath = path;
-        var modern = TextureLocations.modern(org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.location(path));
+        var modern = TextureLocations.modern(org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.location(path));
         var mc = net.minecraft.client.Minecraft.getInstance();
         // a mod asking during its own initialization (Railcraft's animated tiles keep the id in their constructor) has no texture manager yet: it gets a handle.
         // So does a block renderer on a chunk-rebuild thread (a 1.4.7 one asks for /terrain.png's id): the texture manager and the GL ids belong to
@@ -83,12 +83,12 @@ public class TextureManager implements ITickable {
                 : mc.getTextureManager().getTexture(modern, null);
         if (tex != null) {
             // draws of the legacy GUI code name their texture through the render context, so the id is mapped back to its location when it is bound
-            mcc$handles.putIfAbsent(tex.getId(), org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.location(path));
+            mcc$handles.putIfAbsent(tex.getId(), org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.location(path));
             if (path != null) mcc$handlePaths.put(tex.getId(), path);
             return tex.getId();
         }
         // not loaded yet (a mod's GUI image is first bound through this id): a handle that bindTexture(int) maps back to the location
-        var location = org.kylepitcock.legacyconnector.v1_6_4.bridge.Textures152.location(path);
+        var location = org.kylebeep.legacyconnector.v1_6_4.bridge.Textures152.location(path);
         return mcc$handleIds.computeIfAbsent(location, l -> {
             int id = 0x40000000 + mcc$nextHandle.getAndIncrement(); // several threads may ask at once
             mcc$handles.put(id, l);
@@ -118,7 +118,7 @@ public class TextureManager implements ITickable {
 
     /** The real GL id for an {@link #allocateAndSetupTexture} handle (the image is uploaded on first use, on the render thread); other ids unchanged. */
     public int mcc$resolve(int id) {
-        if (org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.isPending(id)) return org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.resolve(id); // made on a loader thread
+        if (org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.isPending(id)) return org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.resolve(id); // made on a loader thread
         if (id < 0x50000000 || id >= 0x60000000) return id;
         Integer real = mcc$uploaded.get(id);
         if (real != null) return real;
@@ -226,8 +226,8 @@ public class TextureManager implements ITickable {
     public ITextureObject getTexture(ResourceLocation location) {
         if (location == null) return null;
         String path = location.getResourcePath();
-        if (path.equals("textures/atlas/blocks.png")) return org.kylepitcock.legacyconnector.v1_7_10.Assets1710.blockAtlas();
-        if (path.equals("textures/atlas/items.png")) return org.kylepitcock.legacyconnector.v1_7_10.Assets1710.itemAtlas();
+        if (path.equals("textures/atlas/blocks.png")) return org.kylebeep.legacyconnector.v1_7_10.Assets1710.blockAtlas();
+        if (path.equals("textures/atlas/items.png")) return org.kylebeep.legacyconnector.v1_7_10.Assets1710.itemAtlas();
         return (ITextureObject) mapTextureObjects.get(location);
     }
 
@@ -308,7 +308,7 @@ public class TextureManager implements ITickable {
 
     private boolean mcc$register(net.minecraft.client.renderer.texture.TextureManager manager, ResourceLocation location,
             net.minecraft.resources.ResourceLocation modern, ITextureObject texture) {
-        var wrapper = org.kylepitcock.legacyconnector.v1_7_10.client.LegacyGlTexture.of(texture);
+        var wrapper = org.kylebeep.legacyconnector.v1_7_10.client.LegacyGlTexture.of(texture);
         try {
             manager.register(modern, wrapper);
         } catch (RuntimeException | LinkageError e) {
@@ -359,11 +359,11 @@ public class TextureManager implements ITickable {
 
     /** 1.5.2's {@code RenderEngine.textureMapBlocks} (a public field there; Forestry's texture manager reads it): the blocks atlas legacy code registers into. */
     public static TextureMap mcc$get$textureMapBlocks(TextureManager manager) {
-        return org.kylepitcock.legacyconnector.v1_7_10.Assets1710.blockAtlas();
+        return org.kylebeep.legacyconnector.v1_7_10.Assets1710.blockAtlas();
     }
 
     /** 1.5.2's {@code RenderEngine.textureMapItems}. */
     public static TextureMap mcc$get$textureMapItems(TextureManager manager) {
-        return org.kylepitcock.legacyconnector.v1_7_10.Assets1710.itemAtlas();
+        return org.kylebeep.legacyconnector.v1_7_10.Assets1710.itemAtlas();
     }
 }

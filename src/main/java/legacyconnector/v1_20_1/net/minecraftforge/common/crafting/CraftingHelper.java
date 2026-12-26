@@ -15,7 +15,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.common.conditions.ICondition;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.ItemStackNbt;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.ItemStackNbt;
 
 /**
  * Forge 1.20.1's recipe JSON helpers, over NeoForge 1.21.1 (which reads recipes through codecs). A mod's own recipe type keeps its 1.20.1 JSON format
@@ -118,7 +118,7 @@ public final class CraftingHelper {
                 PENDING_TYPES.remove(key);
                 return; // the same id again (Forge's map let a mod overwrite it; the registry refuses a duplicate): the first type stays
             }
-            org.kylepitcock.legacyconnector.v1_20_1.migrate.MiscCompat.registerLate(registry, key, type);
+            org.kylebeep.legacyconnector.v1_20_1.migrate.MiscCompat.registerLate(registry, key, type);
             PENDING_TYPES.remove(key); // registered now: an earlier attempt parked for the flush must not register it again
         } catch (RuntimeException e) {
             PENDING_TYPES.put(key, (net.minecraftforge.common.crafting.IngredientType<?>) type); // not registrable now; the layer's register event retries
@@ -155,7 +155,7 @@ public final class CraftingHelper {
         if (writeLegacy(buffer, ingredient)) return;
         buffer.writeVarInt(-1);
         buffer.writeResourceLocation(VANILLA);
-        org.kylepitcock.legacyconnector.v1_20_1.migrate.MiscCompat.ingredientItemsToNetwork(ingredient, buffer);
+        org.kylebeep.legacyconnector.v1_20_1.migrate.MiscCompat.ingredientItemsToNetwork(ingredient, buffer);
     }
 
     /**
@@ -233,7 +233,7 @@ public final class CraftingHelper {
             }
         }).orElse(null);
         if (m == null) {
-            return org.kylepitcock.legacyconnector.v1_20_1.LegacyQueries1201.ingredientSerializer(ingredient) instanceof IIngredientSerializer<?> s ? s : null;
+            return org.kylebeep.legacyconnector.v1_20_1.LegacyQueries1201.ingredientSerializer(ingredient) instanceof IIngredientSerializer<?> s ? s : null;
         }
         try {
             return (IIngredientSerializer<?>) m.invoke(ingredient);
@@ -249,7 +249,7 @@ public final class CraftingHelper {
     public static net.minecraft.world.item.crafting.Ingredient getIngredient(ResourceLocation type, net.minecraft.network.FriendlyByteBuf buffer) {
         IIngredientSerializer<?> serializer = INGREDIENTS.get(type);
         if (serializer == null || serializer instanceof VanillaIngredientSerializer) {
-            if (VANILLA.equals(type)) return org.kylepitcock.legacyconnector.v1_20_1.migrate.MiscCompat.ingredientFromNetwork(buffer);
+            if (VANILLA.equals(type)) return org.kylebeep.legacyconnector.v1_20_1.migrate.MiscCompat.ingredientFromNetwork(buffer);
             throw new IllegalArgumentException("Can not deserialize unknown Ingredient type: " + type);
         }
         return serializer.parse(buffer);
@@ -278,7 +278,7 @@ public final class CraftingHelper {
     /** Registers a condition codec under an id now, or when NeoForge opens the condition serializer registry (a library bridge uses it too). */
     public static void registerConditionCodec(ResourceLocation id, com.mojang.serialization.MapCodec<? extends ICondition> codec) {
         try {
-            org.kylepitcock.legacyconnector.v1_20_1.migrate.MiscCompat.registerLate((net.minecraft.core.Registry) net.minecraftforge.registries.NeoForgeRegistries.CONDITION_SERIALIZERS, id, (Object) codec);
+            org.kylebeep.legacyconnector.v1_20_1.migrate.MiscCompat.registerLate((net.minecraft.core.Registry) net.minecraftforge.registries.NeoForgeRegistries.CONDITION_SERIALIZERS, id, (Object) codec);
             PENDING_CONDITIONS.remove(id);
         } catch (RuntimeException e) {
             PENDING_CONDITIONS.put(id, codec); // the registry is not open yet; the layer's register event retries
@@ -381,12 +381,12 @@ public final class CraftingHelper {
         String member = json.has(memberName) ? memberName : json.has("neoforge:conditions") ? "neoforge:conditions" : null;
         if (member == null) return true;
         ICondition.IContext ctx = context != null ? context : reloadContextOrEmpty();
-        JsonElement conditions = org.kylepitcock.legacyconnector.v1_20_1.migrate.RecipeCompat.modernConditions(json.get(member).deepCopy());
+        JsonElement conditions = org.kylebeep.legacyconnector.v1_20_1.migrate.RecipeCompat.modernConditions(json.get(member).deepCopy());
         return ICondition.LIST_CODEC.parse(JsonOps.INSTANCE, conditions).result().map(list -> list.stream().allMatch(c -> c.test(ctx))).orElse(true);
     }
 
     private static ICondition.IContext reloadContextOrEmpty() {
-        ICondition.IContext reload = org.kylepitcock.legacyconnector.core.event.GuardedReloadListeners.reloadContext();
+        ICondition.IContext reload = org.kylebeep.legacyconnector.core.event.GuardedReloadListeners.reloadContext();
         return reload != null ? reload : ICondition.IContext.EMPTY;
     }
 
@@ -396,7 +396,7 @@ public final class CraftingHelper {
 
     /** A condition from its JSON object ({"type": ...}). */
     public static ICondition getCondition(JsonObject json) {
-        JsonElement modern = org.kylepitcock.legacyconnector.v1_20_1.migrate.RecipeCompat.modernConditions(json.deepCopy());
+        JsonElement modern = org.kylebeep.legacyconnector.v1_20_1.migrate.RecipeCompat.modernConditions(json.deepCopy());
         return ICondition.CODEC.parse(JsonOps.INSTANCE, modern).getOrThrow(JsonSyntaxException::new);
     }
 
@@ -418,6 +418,6 @@ public final class CraftingHelper {
     public static net.minecraft.world.item.crafting.Ingredient getIngredient(JsonElement json, boolean array) {
         if (json == null || json.isJsonNull()) throw new JsonSyntaxException("Json cannot be null");
         // Forge's NBT ingredients are no 1.21.1 type: MiscCompat reads them as data component ingredients
-        return org.kylepitcock.legacyconnector.v1_20_1.migrate.MiscCompat.parseIngredient(json, net.minecraft.world.item.crafting.Ingredient.CODEC);
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.MiscCompat.parseIngredient(json, net.minecraft.world.item.crafting.Ingredient.CODEC);
     }
 }

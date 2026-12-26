@@ -13,7 +13,7 @@ import legacyconnector.v1_7_10.net.minecraft.util.IIcon;
 public class BlockMelon extends Block {
     private IIcon field_150201_a;
 
-    public BlockMelon(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockMelon(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

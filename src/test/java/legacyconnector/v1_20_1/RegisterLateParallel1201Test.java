@@ -19,7 +19,7 @@ import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.MiscCompat;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.MiscCompat;
 
 /** Late registrations from mods constructed in parallel: every entry lands, nothing throws, and the registry ends frozen. */
 class RegisterLateParallel1201Test {

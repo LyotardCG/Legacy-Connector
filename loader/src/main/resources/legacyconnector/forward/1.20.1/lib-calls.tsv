@@ -1,5 +1,5 @@
 # Library bridges for 1.20.1 mods: calls into libraries whose 1.21.1 build changed (same format as mc-calls.tsv, read after it; helpers in
-# org/kylepitcock/legacyconnector/v1_20_1/migrate). See docs/wiki/Legacy-1.20.1-Estimate.md, section 13.
+# org/kylebeep/legacyconnector/v1_20_1/migrate). See docs/wiki/Legacy-1.20.1-Estimate.md, section 13.
 # Curios 5.x to 9.x
 top/theillusivec4/curios/api/CuriosApi	getCuriosInventory	(Lnet/minecraft/world/entity/LivingEntity;)Llegacyconnector/v1_20_1/net/minecraftforge/common/util/LazyOptional;	CuriosCompat	getCuriosInventory	-
 top/theillusivec4/curios/api/CuriosApi	getCurio	(Lnet/minecraft/world/item/ItemStack;)Llegacyconnector/v1_20_1/net/minecraftforge/common/util/LazyOptional;	CuriosCompat	getCurio	-
@@ -27,7 +27,7 @@ vazkii/patchouli/api/VariableHelper	createFromJson	(Lcom/google/gson/JsonElement
 dev/architectury/event/events/common/LootEvent$LootTableModificationContext	addPool	(Lnet/minecraft/world/level/storage/loot/LootPool;)V	ArchitecturyCompat	addPool	(Ljava/lang/Object;Lnet/minecraft/world/level/storage/loot/LootPool;)V
 # Architectury 9 ArchitecturyRecordItem(analogOutput, RegistrySupplier<SoundEvent>, properties, lengthInSeconds): the supplier is a Supplier, the length
 # went to the vanilla constructor in seconds (the stand-in takes ticks)
-org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyRecordItem	<init>	(ILdev/architectury/registry/registries/RegistrySupplier;Lnet/minecraft/world/item/Item$Properties;I)V	=args	0,1,2,LegacyRecordItem.ticks@3	(ILjava/util/function/Supplier;Lnet/minecraft/world/item/Item$Properties;I)V
+org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyRecordItem	<init>	(ILdev/architectury/registry/registries/RegistrySupplier;Lnet/minecraft/world/item/Item$Properties;I)V	=args	0,1,2,LegacyRecordItem.ticks@3	(ILjava/util/function/Supplier;Lnet/minecraft/world/item/Item$Properties;I)V
 # GeckoLib 4.8 -> 4.9, hand written
 software/bernie/geckolib/GeckoLib	initialize	()V	GeckoCompat	initialize	-
 software/bernie/geckolib/GeckoLib	shadowInit	()V	GeckoCompat	initialize	-
@@ -690,7 +690,7 @@ com/teamabnormals/blueprint/core/util/registry/BlockSubRegistryHelper	createTrap
 # - a sub-registry helper subclass hands the parent's item register to its super constructor: typed DeferredRegister.Items now
 com/teamabnormals/blueprint/core/util/registry/ItemSubRegistryHelper	<init>	(Lcom/teamabnormals/blueprint/core/util/registry/RegistryHelper;Lnet/neoforged/neoforge/registries/DeferredRegister;)V	=args	0,BlueprintCompat.itemRegister@1	(Lcom/teamabnormals/blueprint/core/util/registry/RegistryHelper;Lnet/neoforged/neoforge/registries/DeferredRegister$Items;)V
 # - tracked data: built from a stream codec and saved with a map codec instead of a data processor (BlueprintCompat makes both from the processor)
-com/teamabnormals/blueprint/common/world/storage/tracking/TrackedData$Builder	create	(Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/BlueprintCompat$DataProcessor;Ljava/util/function/Supplier;)Lcom/teamabnormals/blueprint/common/world/storage/tracking/TrackedData$Builder;	=args	BlueprintCompat.streamCodec@0,1	(Lnet/minecraft/network/codec/StreamCodec;Ljava/util/function/Supplier;)Lcom/teamabnormals/blueprint/common/world/storage/tracking/TrackedData$Builder;
+com/teamabnormals/blueprint/common/world/storage/tracking/TrackedData$Builder	create	(Lorg/kylebeep/legacyconnector/v1_20_1/migrate/BlueprintCompat$DataProcessor;Ljava/util/function/Supplier;)Lcom/teamabnormals/blueprint/common/world/storage/tracking/TrackedData$Builder;	=args	BlueprintCompat.streamCodec@0,1	(Lnet/minecraft/network/codec/StreamCodec;Ljava/util/function/Supplier;)Lcom/teamabnormals/blueprint/common/world/storage/tracking/TrackedData$Builder;
 com/teamabnormals/blueprint/common/world/storage/tracking/TrackedData$Builder	enableSaving	()Lcom/teamabnormals/blueprint/common/world/storage/tracking/TrackedData$Builder;	=args	BlueprintCompat.savingCodec@this:java/lang/Object	(Lcom/mojang/serialization/MapCodec;)Lcom/teamabnormals/blueprint/common/world/storage/tracking/TrackedData$Builder;
 # Farmer's Delight 1.21.1: a mushroom colony names its mushroom by holder, first (1.20.1: properties, then a supplier)
 vectorwing/farmersdelight/common/block/MushroomColonyBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;Ljava/util/function/Supplier;)V	=args	RegistryCompat.holderOf@1,0	(Lnet/minecraft/core/Holder;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V
@@ -714,7 +714,7 @@ com/teamabnormals/blueprint/core/util/DataUtil	addParrotFood	([Lnet/minecraft/wo
 com/teamabnormals/blueprint/core/util/DataUtil	registerParrotImitation	(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/sounds/SoundEvent;)V	BlueprintCompat	registerParrotImitation	-
 com/teamabnormals/blueprint/core/util/item/CreativeModeTabContentsPopulator$Entry	addItemsAlphabetically	(Ljava/util/function/Predicate;[Ljava/util/function/Supplier;)Lcom/teamabnormals/blueprint/core/util/item/CreativeModeTabContentsPopulator$Entry;	=args	0,BlueprintCompat.plainNameSort@0,1	(Ljava/util/function/Predicate;Ljava/lang/String;[Ljava/util/function/Supplier;)Lcom/teamabnormals/blueprint/core/util/item/CreativeModeTabContentsPopulator$Entry;
 # Resourceful Lib 2 CodecPacketHandler(ByteCodec): the stand-in takes the codec as an Object (the layer is not compiled against bytecodecs)
-org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyRlNetwork$LegacyRlCodecPacketHandler	<init>	(Lcom/teamresourceful/bytecodecs/base/ByteCodec;)V	=	-	(Ljava/lang/Object;)V
+org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyRlNetwork$LegacyRlCodecPacketHandler	<init>	(Lcom/teamresourceful/bytecodecs/base/ByteCodec;)V	=	-	(Ljava/lang/Object;)V
 # mUtil 6 to 7: sendToAllPlayersNear(packet, pos, range, dimension) became (packet, level, pos, range)
 se/mickelus/mutil/network/PacketHandler	sendToAllPlayersNear	(Lse/mickelus/mutil/network/AbstractPacket;Lnet/minecraft/core/BlockPos;DLnet/minecraft/resources/ResourceKey;)V	=args	0,MutilCompat.serverLevel@3,1,2	(Lse/mickelus/mutil/network/AbstractPacket;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;D)V
 # Create 0.5 to 6: Flywheel 0.6 instance factories have no Flywheel 1.0 counterpart; the block entity renderer draws the block entity
@@ -752,8 +752,8 @@ com/github/alexthe666/citadel/server/event/EventMergeStructureSpawns	getResult	(
 com/github/alexthe666/citadel/server/item/CustomToolMaterial	<init>	(Ljava/lang/String;IIFFI)V	=args	0,1,2,3,4,5,MiscCompat.incorrectBlocksForLevel@1	(Ljava/lang/String;IIFFILnet/minecraft/tags/TagKey;)V
 # PuzzlesLib 8: RegistryManager.whenOn/whenNotOn name PuzzlesLib's ModLoader, which the layer cannot (PuzzlesLibCompat; a translated mod runs as on Forge)
 fuzs/puzzleslib/api/core/v1/ModLoaderEnvironment	getModLoader	()Lfuzs/puzzleslib/api/core/v1/ModLoader;@native	PuzzlesLibCompat	modLoader	(Ljava/lang/Object;)Ljava/lang/Object;
-org/kylepitcock/legacyconnector/v1_20_1/migrate/PuzzlesLibCompat$RegistryManager	whenOn	([Lfuzs/puzzleslib/api/core/v1/ModLoader;)Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/PuzzlesLibCompat$RegistryManager;	PuzzlesLibCompat	whenOn	(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
-org/kylepitcock/legacyconnector/v1_20_1/migrate/PuzzlesLibCompat$RegistryManager	whenNotOn	([Lfuzs/puzzleslib/api/core/v1/ModLoader;)Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/PuzzlesLibCompat$RegistryManager;	PuzzlesLibCompat	whenNotOn	(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
+org/kylebeep/legacyconnector/v1_20_1/migrate/PuzzlesLibCompat$RegistryManager	whenOn	([Lfuzs/puzzleslib/api/core/v1/ModLoader;)Lorg/kylebeep/legacyconnector/v1_20_1/migrate/PuzzlesLibCompat$RegistryManager;	PuzzlesLibCompat	whenOn	(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
+org/kylebeep/legacyconnector/v1_20_1/migrate/PuzzlesLibCompat$RegistryManager	whenNotOn	([Lfuzs/puzzleslib/api/core/v1/ModLoader;)Lorg/kylebeep/legacyconnector/v1_20_1/migrate/PuzzlesLibCompat$RegistryManager;	PuzzlesLibCompat	whenNotOn	(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
 # Fragmentum 5.6 (1.20.1) to 5.6 (1.21.1): PacketPayload.Info took an encoder, a decoder and a handler; 1.21.1 takes a payload type, a StreamCodec
 # and a log4j BiConsumer (FragmentumCompat)
 dev/obscuria/fragmentum/api/network/PacketPayload$Info	<init>	(Ljava/lang/Class;Ljava/util/function/BiConsumer;Ljava/util/function/Function;Ljava/util/function/BiConsumer;)V	=args	0,FragmentumCompat.payloadType@0,FragmentumCompat.codec@1+2,FragmentumCompat.handler@3	(Ljava/lang/Class;Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;Lnet/minecraft/network/codec/StreamCodec;Lorg/apache/logging/log4j/util/BiConsumer;)V
@@ -761,14 +761,14 @@ dev/obscuria/fragmentum/api/network/PacketPayload$Info	<init>	(Ljava/lang/Class;
 net/bettercombat/mixin/client/MinecraftClientAccessor	getEntityRenderDispatcher	()Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;	MiscCompat	minecraftEntityRenderDispatcher	(Ljava/lang/Object;)Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;
 # MolangParser.getVariable (4.8, answered a LazyVariable) is MathParser.getVariableFor in 4.9 (a Variable, which has the same get/set)
 software/bernie/geckolib/core/molang/MolangParser	getVariable	(Ljava/lang/String;)Lsoftware/bernie/geckolib/core/molang/LazyVariable;	GeckoCompat	molangVariable	(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
-org/kylepitcock/legacyconnector/v1_20_1/migrate/GeckoMolangParser	getVariable	(Ljava/lang/String;)Lsoftware/bernie/geckolib/loading/math/value/Variable;	GeckoCompat	molangVariable	(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
+org/kylebeep/legacyconnector/v1_20_1/migrate/GeckoMolangParser	getVariable	(Ljava/lang/String;)Lsoftware/bernie/geckolib/loading/math/value/Variable;	GeckoCompat	molangVariable	(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;
 com/github/alexthe666/citadel/Citadel	sendMSGToAll	(Ljava/lang/Object;)V	CitadelCompat	sendMSGToAll	-
 com/github/alexthe666/citadel/Citadel	sendMSGToServer	(Ljava/lang/Object;)V	CitadelCompat	sendMSGToServer	-
 com/github/alexthe666/citadel/server/message/PacketBufferUtils	readItemStack	(Lio/netty/buffer/ByteBuf;)Lnet/minecraft/world/item/ItemStack;	CitadelCompat	readItemStack	-
 com/github/alexthe666/citadel/server/message/PacketBufferUtils	writeItemStack	(Lio/netty/buffer/ByteBuf;Lnet/minecraft/world/item/ItemStack;)V	CitadelCompat	writeItemStack	-
 # Kotlin for Forge 4 registerObject / ObjectHolderDelegate (KFF 5 has neither; the layer does not compile against Kotlin, so Function0/KProperty become Object)
-thedarkcolour/kotlinforforge/forge/KDeferredRegisterKt	registerObject	(Lnet/neoforged/neoforge/registries/DeferredRegister;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/KotlinForForgeCompat$ObjectHolderDelegate;	KotlinForForgeCompat	registerObject	(Lnet/neoforged/neoforge/registries/DeferredRegister;Ljava/lang/String;Ljava/lang/Object;)Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/KotlinForForgeCompat$ObjectHolderDelegate;
-org/kylepitcock/legacyconnector/v1_20_1/migrate/KotlinForForgeCompat$ObjectHolderDelegate	getValue	(Ljava/lang/Object;Lkotlin/reflect/KProperty;)Ljava/lang/Object;	KotlinForForgeCompat	getValue	(Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/KotlinForForgeCompat$ObjectHolderDelegate;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+thedarkcolour/kotlinforforge/forge/KDeferredRegisterKt	registerObject	(Lnet/neoforged/neoforge/registries/DeferredRegister;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Lorg/kylebeep/legacyconnector/v1_20_1/migrate/KotlinForForgeCompat$ObjectHolderDelegate;	KotlinForForgeCompat	registerObject	(Lnet/neoforged/neoforge/registries/DeferredRegister;Ljava/lang/String;Ljava/lang/Object;)Lorg/kylebeep/legacyconnector/v1_20_1/migrate/KotlinForForgeCompat$ObjectHolderDelegate;
+org/kylebeep/legacyconnector/v1_20_1/migrate/KotlinForForgeCompat$ObjectHolderDelegate	getValue	(Ljava/lang/Object;Lkotlin/reflect/KProperty;)Ljava/lang/Object;	KotlinForForgeCompat	getValue	(Lorg/kylebeep/legacyconnector/v1_20_1/migrate/KotlinForForgeCompat$ObjectHolderDelegate;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
 # JEI 19: the vanilla recipe types hold RecipeHolders; a 1.20.1 plugin's plain recipes become holders of their ids (JeiCompat.holders).
 # @native: the methods still exist in JEI 19 (same signature), so the rows must apply to calls into the native library
 mezz/jei/api/registration/IRecipeRegistration	addRecipes	(Lmezz/jei/api/recipe/RecipeType;Ljava/util/List;)V@native	JeiCompat	addRecipes	(Lmezz/jei/api/registration/IRecipeRegistration;Lmezz/jei/api/recipe/RecipeType;Ljava/util/List;)V
@@ -788,8 +788,8 @@ mezz/jei/api/gui/builder/IRecipeLayoutBuilder	createFocusLink	([Lmezz/jei/api/gu
 snownee/jade/addon/harvest/SimpleToolHandler	<init>	(Ljava/lang/String;Lnet/minecraft/tags/TagKey;[Lnet/minecraft/world/item/Item;)V	JadeCompat	newSimpleToolHandler	(Ljava/lang/String;Lnet/minecraft/tags/TagKey;[Lnet/minecraft/world/item/Item;)Lsnownee/jade/addon/harvest/SimpleToolHandler;
 # Jade 11 progress bars and box styles (JadeCompat, JadeBoxStyle1201). Keyed by the names after lib-classes.tsv: IProgressStyle is ProgressStyle,
 # BoxStyle/IBoxStyle the stand-in, ProgressArrowElement IElement (calls are matched after the class renames)
-snownee/jade/api/ui/IElementHelper	progress	(FLnet/minecraft/network/chat/Component;Lsnownee/jade/api/ui/ProgressStyle;Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/JadeBoxStyle1201;Z)Lsnownee/jade/api/ui/IElement;	JadeCompat	progress	-
-snownee/jade/api/ui/IElementHelper	box	(Lsnownee/jade/api/ITooltip;Lorg/kylepitcock/legacyconnector/v1_20_1/migrate/JadeBoxStyle1201;)Lsnownee/jade/api/ui/IBoxElement;	JadeCompat	box	-
+snownee/jade/api/ui/IElementHelper	progress	(FLnet/minecraft/network/chat/Component;Lsnownee/jade/api/ui/ProgressStyle;Lorg/kylebeep/legacyconnector/v1_20_1/migrate/JadeBoxStyle1201;Z)Lsnownee/jade/api/ui/IElement;	JadeCompat	progress	-
+snownee/jade/api/ui/IElementHelper	box	(Lsnownee/jade/api/ITooltip;Lorg/kylebeep/legacyconnector/v1_20_1/migrate/JadeBoxStyle1201;)Lsnownee/jade/api/ui/IBoxElement;	JadeCompat	box	-
 snownee/jade/api/ui/ProgressStyle	vertical	(Z)Lsnownee/jade/api/ui/ProgressStyle;	JadeCompat	vertical	-
 snownee/jade/api/ui/IElement	<init>	(F)V	JadeCompat	newProgressArrow	(F)Lsnownee/jade/api/ui/IElement;
 # Jade 11 storage extensions: the default providers asked by target, the Forge helpers, the dropped group background (JadeCompat)
@@ -821,7 +821,7 @@ software/bernie/geckolib/renderer/GeoArmorRenderer	getLeftLegBone	()Lsoftware/be
 software/bernie/geckolib/renderer/GeoArmorRenderer	getRightBootBone	()Lsoftware/bernie/geckolib/cache/object/GeoBone;	=args	this>getGeoModel	(Lsoftware/bernie/geckolib/model/GeoModel;)Lsoftware/bernie/geckolib/cache/object/GeoBone;
 software/bernie/geckolib/renderer/GeoArmorRenderer	getLeftBootBone	()Lsoftware/bernie/geckolib/cache/object/GeoBone;	=args	this>getGeoModel	(Lsoftware/bernie/geckolib/model/GeoModel;)Lsoftware/bernie/geckolib/cache/object/GeoBone;
 # Guava 33 dropped Files.fileTreeTraverser (its TreeTraverser: lib-classes.tsv): the same file tree from GuavaCompat
-com/google/common/io/Files	fileTreeTraverser	()Llegacyconnector/v1_12_2/com/google/common/collect/TreeTraverser;	org/kylepitcock/legacyconnector/compat/jdk/GuavaCompat	fileTreeTraverser1122	-
+com/google/common/io/Files	fileTreeTraverser	()Llegacyconnector/v1_12_2/com/google/common/collect/TreeTraverser;	org/kylebeep/legacyconnector/compat/jdk/GuavaCompat	fileTreeTraverser1122	-
 # TerraBlender 3.0 (1.20.1) to 4.x: Config.add/addNumber took (comment, key relative to the pushed section, ...); 4.x takes (full path, ..., comment)
 terrablender/config/Config	addNumber	(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Number;Ljava/lang/Number;Ljava/lang/Number;)Ljava/lang/Number;	TerraBlenderCompat	addNumber	-
 terrablender/config/Config	add	(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;	TerraBlenderCompat	add	-

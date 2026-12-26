@@ -120,7 +120,7 @@ public class ForgeChunkManager {
                 if (migrate) mcc$setForced(level, pair.chunkXPos, pair.chunkZPos, false); // an older layer kept it in the vanilla list
                 // Forge had the chunks of a saved ticket loaded when the mod's callback ran (its tile entity is read there)
                 level.getChunk(pair.chunkXPos, pair.chunkZPos);
-                org.kylepitcock.legacyconnector.core.LegacyChunkLoading.force(level, t.id, pair.chunkXPos, pair.chunkZPos, true);
+                org.kylebeep.legacyconnector.core.LegacyChunkLoading.force(level, t.id, pair.chunkXPos, pair.chunkZPos, true);
             }
             byMod.computeIfAbsent(mod, k -> new java.util.ArrayList<>()).add(t);
         }
@@ -163,7 +163,7 @@ public class ForgeChunkManager {
             if (e.getLevel() instanceof ServerLevel level && FORCED.containsKey(level)) markDirty(level);
         });
         // perf.releaseUnloadedLevels: as Forge's unloadWorld, the tickets of an unloaded level go with it (they hold its world)
-        org.kylepitcock.legacyconnector.core.LevelReleases.onLevelUnload(level -> {
+        org.kylebeep.legacyconnector.core.LevelReleases.onLevelUnload(level -> {
             if (level instanceof ServerLevel s) {
                 FORCED.remove(s);
                 STORES.remove(s);
@@ -382,7 +382,7 @@ public class ForgeChunkManager {
         synchronized (forced) {
             forced.put(chunk, ticket);
         }
-        org.kylepitcock.legacyconnector.core.LegacyChunkLoading.force(level, ticket.id, chunk.chunkXPos, chunk.chunkZPos, true);
+        org.kylebeep.legacyconnector.core.LegacyChunkLoading.force(level, ticket.id, chunk.chunkXPos, chunk.chunkZPos, true);
         markDirty(level);
         // after the chunk is recorded: a handler may release it again
         legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new ForceChunkEvent(ticket, chunk));
@@ -422,7 +422,7 @@ public class ForgeChunkManager {
             }
         }
         // the chunk stays loaded while another ticket holds it: each ticket is its own owner of the native forced chunk
-        org.kylepitcock.legacyconnector.core.LegacyChunkLoading.force(level, ticket.id, chunk.chunkXPos, chunk.chunkZPos, false);
+        org.kylebeep.legacyconnector.core.LegacyChunkLoading.force(level, ticket.id, chunk.chunkXPos, chunk.chunkZPos, false);
         markDirty(level);
         legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new UnforceChunkEvent(ticket, chunk));
     }

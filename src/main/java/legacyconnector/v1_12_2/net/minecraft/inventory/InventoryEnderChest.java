@@ -4,7 +4,7 @@ import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagList;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 
 /**
  * 1.12.2 ender chest inventory. {@code player.getInventoryEnderChest()} is a live view of the player's modern ender chest; one a mod
@@ -24,7 +24,7 @@ public class InventoryEnderChest extends InventoryBasic {
 
     /** The size: the modern ender chest's (its own hook site applies there), else 27 after the hooks. */
     private static int mcc$size(net.minecraft.world.inventory.PlayerEnderChestContainer modern) {
-        return modern != null ? modern.getContainerSize() : org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.enderChestSize(27); // coremod hook site (no-op unless listed)
+        return modern != null ? modern.getContainerSize() : org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.enderChestSize(27); // coremod hook site (no-op unless listed)
     }
 
     public net.minecraft.world.inventory.PlayerEnderChestContainer mcc$modern() {

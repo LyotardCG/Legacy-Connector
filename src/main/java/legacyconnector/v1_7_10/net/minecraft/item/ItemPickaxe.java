@@ -8,7 +8,7 @@ public class ItemPickaxe extends ItemTool {
     /** 1.6.4: the same blocks as an array. */
     public static final legacyconnector.v1_7_10.net.minecraft.block.Block[] blocksEffectiveAgainst = effectiveBlocks.toArray(new legacyconnector.v1_7_10.net.minecraft.block.Block[0]);
 
-    public ItemPickaxe(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemPickaxe(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info, 2.0F);
     }
 
@@ -20,7 +20,7 @@ public class ItemPickaxe extends ItemTool {
     @Override
     public float getStrVsBlock(ItemStack stack, legacyconnector.v1_7_10.net.minecraft.block.Block block) {
         if (!mcc$vanillaShell()) {
-            Float hooked = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.pickaxeSpeed(this, stack, block);
+            Float hooked = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesWorld.pickaxeSpeed(this, stack, block);
             if (hooked != null) return hooked;
         }
         return super.getStrVsBlock(stack, block);

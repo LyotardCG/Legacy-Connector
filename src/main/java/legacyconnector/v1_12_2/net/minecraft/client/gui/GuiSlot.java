@@ -1,8 +1,8 @@
 package legacyconnector.v1_12_2.net.minecraft.client.gui;
 
 import legacyconnector.v1_12_2.net.minecraft.client.Minecraft;
-import org.kylepitcock.legacyconnector.v1_12_2.client.InputEvent1122;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_12_2.client.InputEvent1122;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.12.2's scrolling list (world list, config lists, mods' lists). Clicks, drags and the wheel arrive through {@link #handleMouseInput},
@@ -174,7 +174,7 @@ public abstract class GuiSlot {
     private static boolean leftButtonDown() {
         try {
             long window = net.minecraft.client.Minecraft.getInstance().getWindow().getWindow();
-            return org.kylepitcock.legacyconnector.core.input.MouseButtons.down(window, 0);
+            return org.kylebeep.legacyconnector.core.input.MouseButtons.down(window, 0);
         } catch (RuntimeException e) {
             return false;
         }

@@ -9,9 +9,9 @@ import legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 import net.minecraft.world.item.ItemDisplayContext;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
-import org.kylepitcock.legacyconnector.v1_12_2.client.Models1122;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.Models1122;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.12.2's item renderer: items are drawn by the game's item renderer into the render context (a screen's GuiGraphics for the GUI
@@ -65,7 +65,7 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
             modernRenderer().render(Stacks1122.toModern(stack), ItemDisplayContext.NONE, false, pose, RenderContext.buffers(), RenderContext.vertexLight(),
                     RenderContext.overlay(), Models1122.modern(model));
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing an item model", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing an item model", e);
         } finally {
             pose.popPose();
         }
@@ -99,25 +99,25 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
             var modernStack = Stacks1122.toModern(stack);
             var model = modernRenderer().getModel(modernStack, net.minecraft.client.Minecraft.getInstance().level, living, 0);
             // coremod hook site (no-op unless listed): the modern draw asks the held-item hooks for this stack and holder (CoremodSitesRender1122.itemDraw)
-            org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.staticDrawStart(living, modernStack);
+            org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.staticDrawStart(living, modernStack);
             try {
                 modernRenderer().render(modernStack, type.mcc$modern(), leftHanded, pose, RenderContext.buffers(), RenderContext.vertexLight(), RenderContext.overlay(), model);
             } finally {
-                org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.staticDrawEnd();
+                org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.staticDrawEnd();
             }
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing an item", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing an item", e);
         }
     }
 
     public void renderItemIntoGUI(ItemStack stack, int x, int y) {
         // 1.12.2's renderItemIntoGUI skipped the effect hooks of renderItemAndEffectIntoGUI (CoremodSitesRender1122.guiItem)
-        boolean plain = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.plainGuiItem;
-        org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.plainGuiItem = true;
+        boolean plain = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.plainGuiItem;
+        org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.plainGuiItem = true;
         try {
             renderGui(stack, x, y);
         } finally {
-            org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.plainGuiItem = plain;
+            org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.plainGuiItem = plain;
         }
     }
 
@@ -150,7 +150,7 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
             if (zLevel != 50.0F) gui.pose().translate(0.0F, 0.0F, zLevel - 50.0F);
             gui.renderItem(Stacks1122.toModern(stack), x, y);
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing an item in a screen", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing an item in a screen", e);
         } finally {
             gui.pose().popPose();
         }
@@ -173,7 +173,7 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
             pose.scale(16.0F, -16.0F, 16.0F);
             modernRenderer().render(modern, ItemDisplayContext.GUI, false, pose, buffers, RenderContext.vertexLight(), RenderContext.overlay(), model);
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a GUI item in the world", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a GUI item in the world", e);
         } finally {
             pose.popPose();
         }
@@ -205,7 +205,7 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
             if (zLevel != 0) gui.pose().translate(0.0F, 0.0F, zLevel);
             gui.renderItemDecorations(net.minecraft.client.Minecraft.getInstance().font, Stacks1122.toModern(stack), xPosition, yPosition, text);
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing item overlays", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing item overlays", e);
         } finally {
             gui.pose().popPose();
         }
@@ -216,25 +216,25 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
         var pose = RenderContext.pose();
         var buffers = RenderContext.buffers();
         if (pose == null || buffers == null || model == null) return;
-        var takenSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ITEM_TAKEN_MODEL; // coremod hook site (no-op unless listed)
+        var takenSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ITEM_TAKEN_MODEL; // coremod hook site (no-op unless listed)
         if (takenSite.listed() && takenSite.active() && takenSite.cancels(stack, null, ItemCameraTransforms.TransformType.GUI, true)) return;
         try {
             // a model baked with a mod's private sprite (uvs over a texture of its own, which the mod bound before drawing: Techguns' OBJ guns)
             // draws with the bound texture; through the block atlas its uvs sampled a corner of the atlas and the gun came out black
-            var buffer = mcc$ownSheet(model) ? org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.modelBuffer()
+            var buffer = mcc$ownSheet(model) ? org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.modelBuffer()
                     : buffers.getBuffer(RenderContext.gui() != null && !RenderContext.isLightingEnabled()
-                            ? org.kylepitcock.legacyconnector.v1_7_10.client.LegacyRenderTypes.guiUnlit(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS)
+                            ? org.kylebeep.legacyconnector.v1_7_10.client.LegacyRenderTypes.guiUnlit(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS)
                             : net.minecraft.client.renderer.Sheets.translucentItemSheet());
             modernRenderer().renderModelLists(Models1122.modern(model), stack == null ? net.minecraft.world.item.ItemStack.EMPTY : Stacks1122.toModern(stack),
                     RenderContext.vertexLight(), RenderContext.overlay(), pose, buffer);
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing an item model's quads", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing an item model's quads", e);
         }
     }
 
     /** Whether the model's quads use a sprite spanning a texture of its own ({@code TextureAtlasSprite.mcc$ownSheet}). */
     private static boolean mcc$ownSheet(IBakedModel model) {
-        if (model instanceof org.kylepitcock.legacyconnector.v1_12_2.client.Models1122.LegacyView) return false;
+        if (model instanceof org.kylebeep.legacyconnector.v1_12_2.client.Models1122.LegacyView) return false;
         try {
             for (var quad : model.getQuads(null, null, 0L)) {
                 return quad.getSprite() != null && quad.getSprite().mcc$ownSheet();
@@ -281,9 +281,9 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
      */
     public void renderEffect(IBakedModel model) {
         // coremod hook site (no-op unless listed): the glint colour hooks (CoremodSitesR8A1122.GLINT_TINT)
-        int color = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesR8A1122.glintColor();
-        net.minecraft.client.renderer.RenderType tinted = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesR8A1122.vanillaGlint(color) ? null
-                : org.kylepitcock.legacyconnector.v1_12_2.client.TintedGlint1122.tinted(net.minecraft.client.renderer.RenderType.glint(), RenderContext.buffers());
+        int color = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesR8A1122.glintColor();
+        net.minecraft.client.renderer.RenderType tinted = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesR8A1122.vanillaGlint(color) ? null
+                : org.kylebeep.legacyconnector.v1_12_2.client.TintedGlint1122.tinted(net.minecraft.client.renderer.RenderType.glint(), RenderContext.buffers());
         if (tinted != null) mcc$quads(model, tinted, color | 0xFF000000);
         else mcc$quads(model, net.minecraft.client.renderer.RenderType.glint(), -1);
     }
@@ -305,7 +305,7 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
             random.setSeed(42L);
             for (var quad : modern.getQuads(null, null, random)) buffer.putBulkData(pose.last(), quad, r, g, b, a, RenderContext.vertexLight(), RenderContext.overlay(), false);
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing an item model's quads", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing an item model's quads", e);
         }
     }
 
@@ -321,13 +321,13 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
         if (stack == null || stack.isEmpty() || bakedmodel == null) return;
         var pose = RenderContext.pose();
         if (pose == null) return;
-        var displaySite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ITEM_DISPLAY_MODEL; // coremod hook site (no-op unless listed)
+        var displaySite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.ITEM_DISPLAY_MODEL; // coremod hook site (no-op unless listed)
         if (displaySite.listed() && displaySite.active()) displaySite.fire(stack, bakedmodel, transform, leftHanded);
         try {
             modernRenderer().render(Stacks1122.toModern(stack), transform == null ? ItemDisplayContext.NONE : transform.mcc$modern(), leftHanded, pose,
                     RenderContext.buffers(), RenderContext.vertexLight(), RenderContext.overlay(), Models1122.modern(bakedmodel));
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing an item model", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing an item model", e);
         }
     }
 
@@ -336,7 +336,7 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
         if (stack == null || stack.isEmpty() || bakedmodel == null) return;
         var gui = RenderContext.gui();
         if (gui == null) return;
-        var modelSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.GUI_ITEM_MODEL; // coremod hook site (no-op unless listed)
+        var modelSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.GUI_ITEM_MODEL; // coremod hook site (no-op unless listed)
         if (modelSite.listed() && modelSite.active()) modelSite.fire(stack, x, y, bakedmodel);
         var modern = Models1122.modern(bakedmodel);
         gui.pose().pushPose();
@@ -350,7 +350,7 @@ public class RenderItem implements legacyconnector.v1_12_2.net.minecraft.client.
             gui.flush();
             if (flat) com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
         } catch (RuntimeException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing an item model in a screen", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing an item model in a screen", e);
         } finally {
             gui.pose().popPose();
         }

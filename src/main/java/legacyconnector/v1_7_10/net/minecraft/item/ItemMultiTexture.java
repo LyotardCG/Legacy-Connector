@@ -27,7 +27,7 @@ public class ItemMultiTexture extends ItemBlock {
     }
 
     /** The item of a vanilla block that 1.7.10 gave an ItemMultiTexture (sapling, flowers, logs...): its subtype names, the modern item behind it. */
-    public ItemMultiTexture(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block, String[] names) {
+    public ItemMultiTexture(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info, Block block, String[] names) {
         super(info, block);
         this.field_150945_b = block;
         this.field_150942_c = names;

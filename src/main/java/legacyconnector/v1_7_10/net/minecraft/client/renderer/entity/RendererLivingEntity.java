@@ -5,7 +5,7 @@ import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
 import legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * Legacy living-entity renderer: sets up the 1.7.10 model space (body rotation, the -1 scale flip, the 1.5 block
@@ -35,7 +35,7 @@ public abstract class RendererLivingEntity extends Render {
     }
 
     public void doRender(EntityLivingBase entity, double x, double y, double z, float yaw, float partialTicks) {
-        var start = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.LIVING_RENDER_START;
+        var start = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.LIVING_RENDER_START;
         if (start.active()) start.fire(this, entity, x, y, z, yaw, partialTicks);
         LivingEntity m = entity.mcc$entity instanceof LivingEntity l ? l : null;
         if (m == null) return;
@@ -96,14 +96,14 @@ public abstract class RendererLivingEntity extends Render {
         float t = (entity.mcc$entity == null ? 0 : entity.mcc$entity.tickCount) + 0.0F;
         bindTexture(GLINT);
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glEnable(3042);
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.color4(org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.LIVING_COLOR[0],
+        org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.color4(org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.LIVING_COLOR[0],
                 0.5F, 0.5F, 0.5F, 1.0F);
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glDepthFunc(514);
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glDepthMask(false);
         for (int k = 0; k < 2; k++) {
             legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glDisable(2896);
             // 1.7.10's glint layer colour: (0.5, 0.25, 0.8) times 0.76
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.color4(org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.LIVING_COLOR[1],
+            org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.color4(org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.LIVING_COLOR[1],
                     0.38F, 0.19F, 0.608F, 1.0F);
             legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glBlendFunc(768, 1);
             legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glMatrixMode(5890);
@@ -114,7 +114,7 @@ public abstract class RendererLivingEntity extends Render {
             legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glMatrixMode(5888);
             mcc$passRender(2, entity, swing, swingAmount, age, headYaw, pitch, scale);
         }
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.color4(org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.LIVING_COLOR[2],
+        org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.color4(org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.LIVING_COLOR[2],
                 1.0F, 1.0F, 1.0F, 1.0F);
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glMatrixMode(5890);
         legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glLoadIdentity();
@@ -131,7 +131,7 @@ public abstract class RendererLivingEntity extends Render {
      * ({@code CoremodSites.Client.PASS_MODEL_RENDER}).
      */
     private void mcc$passRender(int call, EntityLivingBase entity, float swing, float swingAmount, float age, float headYaw, float pitch, float scale) {
-        var site = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.Client.PASS_MODEL_RENDER[call];
+        var site = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.Client.PASS_MODEL_RENDER[call];
         if (site.active() && site.stands(renderPassModel, entity, swing, swingAmount, age, headYaw, pitch, scale, this, call)) return;
         renderPassModel.render(entity, swing, swingAmount, age, headYaw, pitch, scale);
     }

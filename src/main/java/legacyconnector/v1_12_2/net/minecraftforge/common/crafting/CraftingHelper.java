@@ -84,7 +84,7 @@ public class CraftingHelper {
         int count = legacyconnector.v1_12_2.net.minecraft.util.JsonUtils.getInt(json, "count", 1);
         if (item == null) {
             // an add-on's name for another version's mod's item (its mod's 1.12.2 name)
-            ItemStack foreign = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.foreign(itemName, data, count);
+            ItemStack foreign = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.foreign(itemName, data, count);
             if (foreign != null) return foreign;
             throw new com.google.gson.JsonSyntaxException("Unknown item '" + itemName + "'");
         }
@@ -197,9 +197,9 @@ public class CraftingHelper {
             String name = colon >= 0 ? type.substring(colon + 1) : type;
             ClassLoader loader = Thread.currentThread().getContextClassLoader();
             // the translated jar stages recipe JSON under legacyconnector_legacy/ (the loader's resource converter); read through the mod's container
-            try (var in = org.kylepitcock.legacyconnector.v1_12_2.bridge.JsonRecipes1122.open(modId, "_factories.json", loader)) {
+            try (var in = org.kylebeep.legacyconnector.v1_12_2.bridge.JsonRecipes1122.open(modId, "_factories.json", loader)) {
                 if (in == null) return null;
-                var mod = org.kylepitcock.legacyconnector.core.LegacyMods.find(modId);
+                var mod = org.kylebeep.legacyconnector.core.LegacyMods.find(modId);
                 if (mod != null && mod.mainClass != null) loader = mod.mainClass.getClassLoader();
                 com.google.gson.JsonObject root = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
                 if (!root.has(kind) || !root.getAsJsonObject(kind).has(name)) return null;

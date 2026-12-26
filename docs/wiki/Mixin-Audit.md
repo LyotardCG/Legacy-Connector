@@ -6,7 +6,7 @@ Part of [Development](Development.md). Written 2026-11-16 after a boot crash in 
 
 ## Method (offline, nothing was run in a game)
 
-1. Every mixin of the layer (`org/kylepitcock/legacyconnector/mixin/**`, 150 classes, two configs: `legacyconnector.mixins.json` with
+1. Every mixin of the layer (`org/kylebeep/legacyconnector/mixin/**`, 150 classes, two configs: `legacyconnector.mixins.json` with
    `defaultRequire: 1`, `legacyconnector.compat.mixins.json` with `defaultRequire: 0`) was read for its `@Mixin` target, every injector
    (186 in total) and every `@Shadow`/`@Accessor`/`@Invoker`.
 2. The jars in `run-perfmods/` (Sodium, Sodium Extra, Iris, Iris Veil, Colorwheel, EuphoriaPatcher, FerriteCore, ModernFix, C2ME with all its
@@ -95,7 +95,7 @@ AbstractClientPlayerFovHookMixin, AbstractClientPlayerRender1122Mixin, ActivePro
 
 ## Full table
 
-Columns: mixin class (package `org.kylepitcock.legacyconnector.mixin`, `perf/` and `compat/` subpackages as named), target, injections (`kind method@at(target) require`), class (a to d), overlap found in the perf jars, what was done.
+Columns: mixin class (package `org.kylebeep.legacyconnector.mixin`, `perf/` and `compat/` subpackages as named), target, injections (`kind method@at(target) require`), class (a to d), overlap found in the perf jars, what was done.
 
 | Mixin | Target | Injections | Class | Perf mod overlap | Done |
 |---|---|---|---|---|---|

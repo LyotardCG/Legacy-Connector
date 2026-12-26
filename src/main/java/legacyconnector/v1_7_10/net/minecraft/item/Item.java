@@ -13,7 +13,7 @@ import legacyconnector.v1_7_10.net.minecraft.util.IIcon;
 import legacyconnector.v1_7_10.net.minecraft.util.RegistryNamespaced;
 import legacyconnector.v1_7_10.net.minecraft.util.StatCollector;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge;
 
 /**
  * The 1.7.10 Item API. Like blocks, a legacy item is logic only: {@link ItemBridge} registers one modern item per
@@ -47,7 +47,7 @@ public class Item {
     public final java.util.Map<Integer, net.minecraft.world.item.Item> mcc$variants = new java.util.TreeMap<>();
 
     /** Non-null for wrappers of vanilla (or modern-only) items. */
-    public org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo mcc$vanilla;
+    public org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo mcc$vanilla;
     /** LC: the legacy id registered for this object, plus one (0: none yet); kept in step with the bridge's id table (lock-free idOf). */
     public volatile int mcc$registeredIdPlusOne;
     /** LC: a modern-only id, packed with the {@code IdCache} generation it was computed in (0: none). */
@@ -58,21 +58,21 @@ public class Item {
     }
 
     /** Wrapper constructor for vanilla items. */
-    public Item(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public Item(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         this.mcc$vanilla = info;
-        this.unlocalizedName = org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaNames.unlocalized(false, info.legacyName());
+        this.unlocalizedName = org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaNames.unlocalized(false, info.legacyName());
         this.iconString = info.legacyName();
         ItemBridge.initVanilla(this, info);
         // what 1.7.10's own registration gave this item (stack sizes, durability and subtypes stay the modern item's: its stacks live in modern inventories)
-        this.mcc$row = org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaObjects1710.item(info.legacyName());
+        this.mcc$row = org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaObjects1710.item(info.legacyName());
         if (mcc$row != null) {
-            if (org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaObjects1710.constant(CreativeTabs.class, mcc$row.tab()) instanceof CreativeTabs tab) this.tabToDisplayOn = tab;
+            if (org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaObjects1710.constant(CreativeTabs.class, mcc$row.tab()) instanceof CreativeTabs tab) this.tabToDisplayOn = tab;
             this.bFull3D = mcc$row.full3D();
         }
     }
 
     /** 1.7.10's values for a vanilla item (VanillaObjects1710), or null. */
-    private org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaObjects1710.ItemRow mcc$row;
+    private org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaObjects1710.ItemRow mcc$row;
 
     /** Lets the bridge copy modern properties into a vanilla wrapper. */
     public void mcc$setVanillaProperties(int stackSize, int maxDamage, boolean subtypes) {
@@ -86,7 +86,7 @@ public class Item {
     /** The block face the player is looking at (reach 4.5 survival / 5 creative), or null. */
     protected legacyconnector.v1_7_10.net.minecraft.util.MovingObjectPosition getMovingObjectPositionFromPlayer(
             legacyconnector.v1_7_10.net.minecraft.world.World world, legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer player, boolean liquids) {
-        var hooked = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.itemRayTrace(world, player, liquids);
+        var hooked = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.itemRayTrace(world, player, liquids);
         if (hooked != null) return hooked;
         double reach = player.mcc$player().isCreative() ? 5.0D : 4.5D;
         var eye = player.mcc$player().getEyePosition(1.0F);
@@ -109,7 +109,7 @@ public class Item {
         Item item = ItemBridge.fromBlock(block);
         // an id-based version's block that has no item (a mod never registered it, or registered it as a block only) still had an ItemBlock in 1.6.4
         if (item == null && block != null && block.mcc$vanilla == null
-                && org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.registerImplicitNow(block)) item = ItemBridge.fromBlock(block);
+                && org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.registerImplicitNow(block)) item = ItemBridge.fromBlock(block);
         return item;
     }
 
@@ -309,7 +309,7 @@ public class Item {
             net.minecraft.world.item.ItemStack modern = mcc$shellModern(stack);
             // 1.7.10 has an ItemBlock for water, lava and fire; the modern ones have no item and the empty stack's name is "Air"
             if (modern.isEmpty() && this instanceof ItemBlock ib && ib.mcc$block() != null) {
-                net.minecraft.world.level.block.Block block = org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(ib.mcc$block(), 0).getBlock();
+                net.minecraft.world.level.block.Block block = org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(ib.mcc$block(), 0).getBlock();
                 if (block != net.minecraft.world.level.block.Blocks.AIR) return block.getName().getString();
             }
             return modern.getHoverName().getString();
@@ -588,7 +588,7 @@ public class Item {
         if (mcc$vanillaShell() && block != null) {
             // a vanilla tool (pickaxe, shovel...): whether the modern tool drops the block (obsidian needs diamond)
             try {
-                return getDefaultModernStack().isCorrectToolForDrops(org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(block, 0));
+                return getDefaultModernStack().isCorrectToolForDrops(org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.toModern(block, 0));
             } catch (RuntimeException e) {
                 return false;
             }
@@ -636,7 +636,7 @@ public class Item {
 
     public IIcon getIconFromDamage(int damage) {
         // an index-based (1.4.7) item has no icon of its own: registerIcons would only have filled in a placeholder for it
-        if (iconIndex >= 0 && mcc$vanilla == null) return org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.mcc$icon(this, iconIndex);
+        if (iconIndex >= 0 && mcc$vanilla == null) return org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.mcc$icon(this, iconIndex);
         if (itemIcon == null) {
             if (mcc$vanilla != null) return mcc$vanillaItemIcon(damage, 0);
         }
@@ -683,10 +683,10 @@ public class Item {
     protected final IIcon mcc$vanillaItemIcon(int damage, int pass) {
         if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return null;
         var modern = new ItemStack(this, 1, damage).mcc$modern();
-        String name = org.kylepitcock.legacyconnector.v1_7_10.client.VanillaModelIcons.itemName(modern.getItem(), pass);
+        String name = org.kylebeep.legacyconnector.v1_7_10.client.VanillaModelIcons.itemName(modern.getItem(), pass);
         if (name != null) return VANILLA_ICONS.registerIcon("minecraft:" + name);
         // a modern item no 1.7.10 name stands for (another version's mod item a legacy renderer draws): its own model's sprite
-        String sprite = org.kylepitcock.legacyconnector.v1_7_10.client.VanillaModelIcons.itemSprite(modern.getItem(), pass);
+        String sprite = org.kylebeep.legacyconnector.v1_7_10.client.VanillaModelIcons.itemSprite(modern.getItem(), pass);
         return sprite == null ? null : MODERN_ICONS.computeIfAbsent(sprite,
                 legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureAtlasSprite::makeAtlasSprite);
     }
@@ -995,7 +995,7 @@ public class Item {
         var modern = ItemStack.mcc$toModern(stack);
         if (modern.isEmpty()) return null;
         try {
-            return org.kylepitcock.legacyconnector.forge.compat.capabilities.Capabilities.item(modern, org.kylepitcock.legacyconnector.forge.compat.capabilities.Capabilities.EnergyStorage.ITEM);
+            return org.kylebeep.legacyconnector.forge.compat.capabilities.Capabilities.item(modern, org.kylebeep.legacyconnector.forge.compat.capabilities.Capabilities.EnergyStorage.ITEM);
         } catch (RuntimeException e) {
             return null;
         }

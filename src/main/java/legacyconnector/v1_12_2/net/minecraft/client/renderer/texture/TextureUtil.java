@@ -41,14 +41,14 @@ public class TextureUtil extends legacyconnector.v1_7_10.net.minecraft.client.re
 
     /** Opens a resource of the client's packs, for code that read through the legacy resource manager. */
     public static InputStream open(ResourceLocation location) throws IOException {
-        var rl = org.kylepitcock.legacyconnector.v1_7_10.client.TextureLocations.modern(location.getNamespace(), location.getPath());
+        var rl = org.kylebeep.legacyconnector.v1_7_10.client.TextureLocations.modern(location.getNamespace(), location.getPath());
         var resource = net.minecraft.client.Minecraft.getInstance().getResourceManager().getResource(rl);
         if (resource.isPresent()) return resource.get().open();
         // A mod can read a resource from a pack it just registered, before the next modern resource reload.
         InputStream runtime = legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().mcc$runtimePackStream(location);
         if (runtime != null) return runtime;
         // Mods read their textures while loading (preInit/init), before the game's first resource load has put their packs in: read the mod jar directly.
-        String lower = org.kylepitcock.legacyconnector.core.Ids.normalizePath(location.getPath());
+        String lower = org.kylebeep.legacyconnector.core.Ids.normalizePath(location.getPath());
         for (var file : net.minecraftforge.fml.ModList.get().getModFiles()) {
             java.nio.file.Path p = file.getFile().findResource("assets", location.getNamespace(), location.getPath());
             if (p == null || !java.nio.file.Files.isRegularFile(p)) p = file.getFile().findResource("assets", location.getNamespace(), lower);
@@ -69,11 +69,11 @@ public class TextureUtil extends legacyconnector.v1_7_10.net.minecraft.client.re
         // (#393). A texture the thread made itself is pending (PendingTextures) and gets the call later; the block atlas, which every
         // legacy TextureMap reports, is never reallocated.
         if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
-            org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.record(glTextureId, real -> allocateTextureImpl(real, mipmapLevels, width, height));
+            org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.record(glTextureId, real -> allocateTextureImpl(real, mipmapLevels, width, height));
             return;
         }
-        glTextureId = org.kylepitcock.legacyconnector.v1_7_10.client.PendingTextures.resolve(glTextureId);
-        var atlas = org.kylepitcock.legacyconnector.v1_12_2.client.Sprites1122.blockAtlas();
+        glTextureId = org.kylebeep.legacyconnector.v1_7_10.client.PendingTextures.resolve(glTextureId);
+        var atlas = org.kylebeep.legacyconnector.v1_12_2.client.Sprites1122.blockAtlas();
         if (atlas != null && glTextureId == atlas.getId()) return; // every legacy TextureMap reports the block atlas: never reallocate it
         // 1.12 deleted the name and bound it again, which a compatibility context allows; the core profile makes that bind an error (the
         // upload then went to whatever texture was bound). Respecifying the levels of the live texture gives the same result.

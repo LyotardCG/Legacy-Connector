@@ -19,7 +19,7 @@ public class BlockWall extends Block {
     /** The block the wall is made of (its texture). */
     private Block mcc$base;
 
-    public BlockWall(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockWall(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

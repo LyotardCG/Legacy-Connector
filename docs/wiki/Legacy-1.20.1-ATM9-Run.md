@@ -14,7 +14,7 @@ the link probe (`gap1201` with `-Pgap.translate=true`), so "links" means every r
   CurseForge (the FTB suite, Structurize and MineColonies, Croptopia...) can have a 1.21.1 build that is not seen, so "abandoned" below is an upper bound, and the matcher can
   miss mods whose Modrinth title differs from the mod name. Spot checks (Botania, Tinkers' Construct, Alex's Mobs, Blood Magic) agree with the Modrinth API: no NeoForge 1.21.1 file.
 - Three tool defects were found and fixed while setting this up (they changed the numbers): a pack of 500 jars overflowed the Windows command line (`gap1201` now takes `@file`),
-  the layer's own migrate helpers (`org.kylepitcock.legacyconnector.v1_20_1.migrate.*`) were reported as missing classes in 300 jars, and `DataConverter1201` crashed on a loot
+  the layer's own migrate helpers (`org.kylebeep.legacyconnector.v1_20_1.migrate.*`) were reported as missing classes in 300 jars, and `DataConverter1201` crashed on a loot
   condition that is an object (translation of the whole set stopped).
 
 ## 2. Counts (baseline, 506 jars)

@@ -90,6 +90,6 @@ public class Packet14BlockDig extends Packet {
         var action = net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.valueOf(name);
         mc.getConnection().send(new net.minecraft.network.protocol.game.ServerboundPlayerActionPacket(action,
                 new net.minecraft.core.BlockPos(xPosition, yPosition, zPosition), net.minecraft.core.Direction.from3DDataValue(Math.min(5, face)),
-                org.kylepitcock.legacyconnector.core.ClientPrediction.sequence()));
+                org.kylebeep.legacyconnector.core.ClientPrediction.sequence()));
     }
 }

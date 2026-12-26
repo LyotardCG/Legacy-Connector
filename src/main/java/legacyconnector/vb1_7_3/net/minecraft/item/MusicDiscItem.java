@@ -7,7 +7,7 @@ public class MusicDiscItem extends Item {
     @Override public boolean useOnBlock(ItemStack stack,legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerEntity player,
             legacyconnector.vb1_7_3.net.minecraft.world.World world,int x,int y,int z,int side){
         if(world.mcc$level()==null||!(player.mcc$modern instanceof net.minecraft.world.entity.player.Player nativePlayer))return false;
-        var nativeStack=org.kylepitcock.legacyconnector.vb1_7_3.StacksB173.toModern(stack);
+        var nativeStack=org.kylebeep.legacyconnector.vb1_7_3.StacksB173.toModern(stack);
         var result=net.minecraft.world.item.JukeboxPlayable.tryInsertIntoJukebox(world.mcc$level(),new net.minecraft.core.BlockPos(x,y,z),nativeStack,nativePlayer);
         stack.count=nativeStack.getCount();return result.consumesAction();
     }

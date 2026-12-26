@@ -13,7 +13,7 @@ Mixin analysis remains static. It must never load or initialize classes from the
 
 ## Existing implementation audit
 
-The current implementation is `loader/src/main/java/org/kylepitcock/legacyconnector/loader/tools/Mixin1201Triage.java`. Source review at Universal branch `3e1291494b6c10cc58b2c54be8978df972e6cd68` found these concrete limitations:
+The current implementation is `loader/src/main/java/org/kylebeep/legacyconnector/loader/tools/Mixin1201Triage.java`. Source review at Universal branch `3e1291494b6c10cc58b2c54be8978df972e6cd68` found these concrete limitations:
 
 1. It is a CLI-only utility. Its result is a mutable `Stats` accumulator and a text file; there is no reusable per-run result model for `Forge1201PreflightAnalyzer` or JSON consumers.
 2. Target indexes and rename tables are static mutable maps (`MC_INDEX`, `CLASS_RENAMES`, `MEMBER_RENAMES`). They can leak state between analyses and are not safe for independent/repeated runs.

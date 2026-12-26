@@ -7,8 +7,8 @@ import legacyconnector.vb1_7_3.net.minecraft.client.Minecraft;
 import legacyconnector.vb1_7_3.net.minecraft.client.font.TextRenderer;
 import legacyconnector.vb1_7_3.net.minecraft.client.gui.DrawContext;
 import legacyconnector.vb1_7_3.net.minecraft.client.gui.widget.ButtonWidget;
-import org.kylepitcock.legacyconnector.vb1_7_3.GuiDrawB173;
-import org.kylepitcock.legacyconnector.vb1_7_3.MenusB173;
+import org.kylebeep.legacyconnector.vb1_7_3.GuiDrawB173;
+import org.kylebeep.legacyconnector.vb1_7_3.MenusB173;
 
 /**
  * Beta 1.7.3 {@code GuiScreen}. A modern screen wraps it ({@code LegacyB173Screen}): that screen sets the size ({@link #init(Minecraft, int, int)}),

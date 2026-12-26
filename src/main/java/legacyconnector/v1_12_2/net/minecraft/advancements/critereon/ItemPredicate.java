@@ -50,9 +50,9 @@ public class ItemPredicate {
     public JsonElement mcc$json() {
         if (mcc$source != null) return mcc$source;
         if (this == ANY) return com.google.gson.JsonNull.INSTANCE;
-        var j = org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("item", item, "data", data, "count", count, "durability", durability,
+        var j = org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("item", item, "data", data, "count", count, "durability", durability,
                 "potion", potion, "nbt", nbt);
-        if (enchantments != null && enchantments.length > 0) j.add("enchantments", org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.of(enchantments));
+        if (enchantments != null && enchantments.length > 0) j.add("enchantments", org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.of(enchantments));
         return j;
     }
 

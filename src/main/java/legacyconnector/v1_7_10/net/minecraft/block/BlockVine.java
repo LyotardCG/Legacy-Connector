@@ -12,7 +12,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
  * this (Witchery's Spanish moss, drawn as a full cube while these were missing).
  */
 public class BlockVine extends Block implements legacyconnector.v1_7_10.net.minecraftforge.common.IShearable {
-    public BlockVine(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockVine(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

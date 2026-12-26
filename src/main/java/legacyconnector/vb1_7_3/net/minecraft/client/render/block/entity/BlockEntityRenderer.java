@@ -17,7 +17,7 @@ public abstract class BlockEntityRenderer {
 
     public abstract void render(BlockEntity entity, double x, double y, double z, float partialTicks);
 
-    protected void bindTexture(String path) { org.kylepitcock.legacyconnector.vb1_7_3.RendererContextB173.bind(path); }
+    protected void bindTexture(String path) { org.kylebeep.legacyconnector.vb1_7_3.RendererContextB173.bind(path); }
 
     public void setWorld(World world) {}
 }

@@ -1,5 +1,5 @@
 # Call redirects only 1.9.x jars need (same format as forward/1.11.2/call-redirects.tsv); read last.
 # 1.9's skeleton and zombie types were ints (1.10 made the skeleton an enum, 1.11 split both into entity classes): the getters read the entity class, the setters cannot change it
-virtual	*	getSkeletonType	()I	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	getSkeletonType
-virtual	*	setSkeletonType	(I)V	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	setSkeletonType
-virtual	*	setVillagerType	(I)V	org/kylepitcock/legacyconnector/v1_9_4/bridge/Redirects194	setVillagerType
+virtual	*	getSkeletonType	()I	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	getSkeletonType
+virtual	*	setSkeletonType	(I)V	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	setSkeletonType
+virtual	*	setVillagerType	(I)V	org/kylebeep/legacyconnector/v1_9_4/bridge/Redirects194	setVillagerType

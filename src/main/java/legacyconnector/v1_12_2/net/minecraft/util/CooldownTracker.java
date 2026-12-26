@@ -25,7 +25,7 @@ public class CooldownTracker {
     }
 
     private static net.minecraft.world.item.Item modernItem(Item item) {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.modern(item, 0);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.ItemBridge1122.modern(item, 0);
     }
 
     public boolean hasCooldown(Item itemIn) {

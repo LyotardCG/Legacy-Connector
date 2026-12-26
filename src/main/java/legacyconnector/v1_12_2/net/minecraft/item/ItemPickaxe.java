@@ -33,7 +33,7 @@ public class ItemPickaxe extends ItemTool {
     /** A modern block with no 1.12.2 original (not in the vanilla table, not a legacy mod's block): its tags answer, not 1.12's rules. */
     static boolean mcc$modernOnly(legacyconnector.v1_12_2.net.minecraft.block.Block block) {
         return block != null && block.mcc$vanilla == null && block.mcc$modern instanceof net.minecraft.world.level.block.Block
-                && !(block.mcc$modern instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block);
+                && !(block.mcc$modern instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Block);
     }
 
     /** 1.12: every block of rock, iron or anvil material is mined at the tool material's speed, whatever tool the block names. */

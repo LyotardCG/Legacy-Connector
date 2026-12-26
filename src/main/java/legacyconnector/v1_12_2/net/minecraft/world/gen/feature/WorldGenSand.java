@@ -19,7 +19,7 @@ public class WorldGenSand extends WorldGenerator {
     @Override
     public boolean generate(World worldIn, Random rand, BlockPos position) {
         if (block == null || radius <= 2) return false;
-        var here = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(worldIn.getBlockState(position));
+        var here = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(worldIn.getBlockState(position));
         if (!here.getFluidState().is(net.minecraft.tags.FluidTags.WATER)) return false;
         int r = rand.nextInt(radius - 2) + 2;
         for (int x = position.getX() - r; x <= position.getX() + r; ++x) {
@@ -29,7 +29,7 @@ public class WorldGenSand extends WorldGenerator {
                 if (dx * dx + dz * dz > r * r) continue;
                 for (int y = position.getY() - 2; y <= position.getY() + 2; ++y) {
                     BlockPos p = new BlockPos(x, y, z);
-                    var m = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(worldIn.getBlockState(p));
+                    var m = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(worldIn.getBlockState(p));
                     if (m.is(net.minecraft.world.level.block.Blocks.DIRT) || m.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)) {
                         worldIn.setBlockState(p, block.getDefaultState(), 2);
                     }

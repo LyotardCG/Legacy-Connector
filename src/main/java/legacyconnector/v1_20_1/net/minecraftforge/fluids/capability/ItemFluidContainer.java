@@ -22,6 +22,6 @@ public class ItemFluidContainer extends Item implements Caps1201.InitCapabilitie
 
     @Override
     public ICapabilityProvider initCapabilities(ItemStack stack, CompoundTag nbt) {
-        return Caps1201.asProvider(new FluidHandlerItemStack(org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyComponents.fluidContent(stack), stack, capacity));
+        return Caps1201.asProvider(new FluidHandlerItemStack(org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyComponents.fluidContent(stack), stack, capacity));
     }
 }

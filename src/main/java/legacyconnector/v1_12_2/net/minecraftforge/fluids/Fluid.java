@@ -73,10 +73,10 @@ public class Fluid {
         var language = net.minecraft.locale.Language.getInstance();
         if (key != null && language.has(key)) return language.getOrDefault(key);
         try {
-            var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.modernOf(this);
+            var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.FluidBridge1122.modernOf(this);
             // the layer's own fluid type asks this method for its name (JEI's start overflowed the stack): only another fluid's name counts
             if (modern != null && modern != net.minecraft.world.level.material.Fluids.EMPTY
-                    && !org.kylepitcock.legacyconnector.v1_12_2.bridge.FluidBridge1122.isHostedType(modern.getFluidType())) {
+                    && !org.kylebeep.legacyconnector.v1_12_2.bridge.FluidBridge1122.isHostedType(modern.getFluidType())) {
                 return modern.getFluidType().getDescription().getString();
             }
         } catch (RuntimeException | LinkageError e) {

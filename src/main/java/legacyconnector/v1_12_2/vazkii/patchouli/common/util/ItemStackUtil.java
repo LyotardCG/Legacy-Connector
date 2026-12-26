@@ -1,7 +1,7 @@
 package legacyconnector.v1_12_2.vazkii.patchouli.common.util;
 
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 
 /** Patchouli's 1.12 internal helper, retained for old addons against modern Patchouli builds. */
 public final class ItemStackUtil {

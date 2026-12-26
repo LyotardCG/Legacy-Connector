@@ -29,8 +29,8 @@ public final class ForgeModelBakery {
      * Forge 1.18.2's {@code ModelBakery.MISSING_MODEL_LOCATION} ({@code builtin/missing#missing}): the key of the missing model in the baked model maps
      * (Balm hands it out as its fallback model). Built from its name, so this class's initialiser loads no bakery class.
      */
-    public static final org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyModelResourceLocation MISSING_MODEL_LOCATION =
-            new org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyModelResourceLocation(ResourceLocation.withDefaultNamespace("builtin/missing"), "missing");
+    public static final org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyModelResourceLocation MISSING_MODEL_LOCATION =
+            new org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyModelResourceLocation(ResourceLocation.withDefaultNamespace("builtin/missing"), "missing");
     private static ModelEvent.RegisterAdditional current;
 
     private final ModelBakery bakery;
@@ -95,16 +95,16 @@ public final class ForgeModelBakery {
      */
     public java.util.Map<ResourceLocation, BakedModel> getBakedTopLevelModels() {
         ModelBakery b = bakery();
-        return b == null ? java.util.Map.of() : new org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyModelMap(b.getBakedTopLevelModels());
+        return b == null ? java.util.Map.of() : new org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyModelMap(b.getBakedTopLevelModels());
     }
 
     /** Forge 36 to 40 {@code getSpriteMap()} (the bakery's {@code ModelBakery.getSpriteMap()}): the texture atlases, the model manager's since 1.19.3. */
     public net.minecraft.client.resources.model.AtlasSet getSpriteMap() {
-        return org.kylepitcock.legacyconnector.v1_19_2.migrate.ClientGaps1192.getAtlasSet(bakery());
+        return org.kylebeep.legacyconnector.v1_19_2.migrate.ClientGaps1192.getAtlasSet(bakery());
     }
 
     private ModelBaker baker(ResourceLocation location) {
-        ModelBaker inProgress = org.kylepitcock.legacyconnector.v1_19_2.client.model.Bakery1192.current();
+        ModelBaker inProgress = org.kylebeep.legacyconnector.v1_19_2.client.model.Bakery1192.current();
         if (inProgress != null) return inProgress;
         ModelBakery b = bakery();
         if (b == null) throw new IllegalStateException("A legacy mod asked the model bakery for " + location + " before the first model load");
@@ -116,9 +116,9 @@ public final class ForgeModelBakery {
      * load's bakery exists: a model resolved through that bakery later ({@code DeferredUnbakedModel1201}), as Forge 36's loader read it on demand.
      */
     public UnbakedModel getModel(ResourceLocation location) {
-        if (org.kylepitcock.legacyconnector.v1_20_1.DeferredUnbakedModel1201.reading()
-                && org.kylepitcock.legacyconnector.v1_19_2.client.model.Bakery1192.current() == null) {
-            return new org.kylepitcock.legacyconnector.v1_20_1.DeferredUnbakedModel1201(location);
+        if (org.kylebeep.legacyconnector.v1_20_1.DeferredUnbakedModel1201.reading()
+                && org.kylebeep.legacyconnector.v1_19_2.client.model.Bakery1192.current() == null) {
+            return new org.kylebeep.legacyconnector.v1_20_1.DeferredUnbakedModel1201(location);
         }
         return baker(location).getModel(location);
     }
@@ -145,15 +145,15 @@ public final class ForgeModelBakery {
     }
 
     /** Forge 36 {@code ModelLoader.getInventoryVariant(name)}: {@code name#inventory}. */
-    public static org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyModelResourceLocation getInventoryVariant(String name) {
-        return name.contains("#") ? new org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyModelResourceLocation(name)
-                : new org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyModelResourceLocation(ResourceLocation.parse(name), "inventory");
+    public static org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyModelResourceLocation getInventoryVariant(String name) {
+        return name.contains("#") ? new org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyModelResourceLocation(name)
+                : new org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyModelResourceLocation(ResourceLocation.parse(name), "inventory");
     }
 
     public static synchronized void addSpecialModel(ResourceLocation model) {
         if (!SPECIAL.add(model)) return;
         // a model location with the inventory variant (Forge 36 mods passed those) side-loads the item model, as Forge loaded it
-        if (current != null) org.kylepitcock.legacyconnector.v1_20_1.migrate.ModelLocationCompat.registerAdditional(current, model);
+        if (current != null) org.kylebeep.legacyconnector.v1_20_1.migrate.ModelLocationCompat.registerAdditional(current, model);
     }
 
     /** The models mods asked for with {@link #addSpecialModel}. */
@@ -175,8 +175,8 @@ public final class ForgeModelBakery {
      * {@code ModifyBakingResult} comes before ({@code material.sprite()} would throw "atlas is not initialized"). Elsewhere it looks up the installed atlas.
      */
     public static Function<Material, TextureAtlasSprite> defaultTextureGetter() {
-        Function<Material, TextureAtlasSprite> bake = org.kylepitcock.legacyconnector.v1_20_1.migrate.BakeTextures.current();
-        return bake != null ? bake : org.kylepitcock.legacyconnector.v1_20_1.migrate.BakeTextures::sprite;
+        Function<Material, TextureAtlasSprite> bake = org.kylebeep.legacyconnector.v1_20_1.migrate.BakeTextures.current();
+        return bake != null ? bake : org.kylebeep.legacyconnector.v1_20_1.migrate.BakeTextures::sprite;
     }
 
     /** Runs {@code body} (the 1.18.2 event) with {@code event} open for special models, then registers every special model known. */
@@ -189,7 +189,7 @@ public final class ForgeModelBakery {
         } finally {
             synchronized (ForgeModelBakery.class) {
                 current = null;
-                for (ResourceLocation model : SPECIAL) org.kylepitcock.legacyconnector.v1_20_1.migrate.ModelLocationCompat.registerAdditional(event, model);
+                for (ResourceLocation model : SPECIAL) org.kylebeep.legacyconnector.v1_20_1.migrate.ModelLocationCompat.registerAdditional(event, model);
             }
         }
     }

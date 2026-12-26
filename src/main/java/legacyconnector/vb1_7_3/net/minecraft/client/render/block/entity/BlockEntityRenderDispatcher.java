@@ -10,7 +10,7 @@ public class BlockEntityRenderDispatcher {
     public java.util.Map renderers = new java.util.HashMap<Object, Object>() {
         @Override
         public Object put(Object type, Object renderer) {
-            if (type instanceof Class<?> c && renderer instanceof BlockEntityRenderer r) org.kylepitcock.legacyconnector.vb1_7_3.ContentB173.registerTileEntityRenderer(c, r);
+            if (type instanceof Class<?> c && renderer instanceof BlockEntityRenderer r) org.kylebeep.legacyconnector.vb1_7_3.ContentB173.registerTileEntityRenderer(c, r);
             return super.put(type, renderer);
         }
     };

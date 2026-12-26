@@ -14,7 +14,7 @@ public class BlockWood extends Block {
     public static final String[] field_150096_a = {"oak", "spruce", "birch", "jungle", "acacia", "big_oak"};
     private IIcon[] field_150095_b;
 
-    public BlockWood(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockWood(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

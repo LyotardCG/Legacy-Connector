@@ -56,7 +56,7 @@ HOE = ("expect ^HOE \\S+ farmland=true damage=1 :: (function(){var r='HOE none';
        "var hoe=null;for(var i=0;i<Item.ITEMS.length&&hoe==null;i++){var it=Item.ITEMS[i];if(it!=null&&Hoe.class.isInstance(it)&&it.getClass()!=Hoe.class&&String(it.getClass().getName()).indexOf('legacyconnector.vb1_7_3.')!=0)hoe=it;}"
        "if(hoe==null)return;var p=server.getPlayerList().getPlayers().get(0);var L=p.level();var BP=Java.type('net.minecraft.core.BlockPos');var B=Java.type('net.minecraft.world.level.block.Blocks');"
        "var pos=new BP(Math.floor(p.getX())+2,Math.floor(p.getY())+3,Math.floor(p.getZ())+2);L.setBlock(pos,B.GRASS_BLOCK.defaultBlockState(),3);L.setBlock(pos.above(),B.AIR.defaultBlockState(),3);"
-       "var modern=Java.type('org.kylepitcock.legacyconnector.vb1_7_3.StacksB173').modernItem(hoe.id,0);var H=Java.type('net.minecraft.world.InteractionHand');"
+       "var modern=Java.type('org.kylebeep.legacyconnector.vb1_7_3.StacksB173').modernItem(hoe.id,0);var H=Java.type('net.minecraft.world.InteractionHand');"
        "var st=new (Java.type('net.minecraft.world.item.ItemStack'))(modern);p.setItemInHand(H.MAIN_HAND,st);"
        "var hit=new (Java.type('net.minecraft.world.phys.BlockHitResult'))(Java.type('net.minecraft.world.phys.Vec3').atCenterOf(pos).add(0,0.5,0),Java.type('net.minecraft.core.Direction').UP,pos,false);"
        "var GT=Java.type('net.minecraft.world.level.GameType');var mode=p.gameMode.getGameModeForPlayer();p.setGameMode(GT.SURVIVAL);"
@@ -69,7 +69,7 @@ HOE = ("expect ^HOE \\S+ farmland=true damage=1 :: (function(){var r='HOE none';
 LASTHURT = ("expect ^LH 6 6 3$ :: (function(){var r='LH none';server.executeBlocking(function(){try{"
             "var p=server.getPlayerList().getPlayers().get(0);var L=p.level();var pig=Java.type('net.minecraft.world.entity.EntityType').PIG.create(L);"
             "pig.moveTo(p.getX()+3,p.getY()+5,p.getZ());pig.setNoAi(true);L.addFreshEntity(pig);pig.setHealth(10);"
-            "var v=Java.type('org.kylepitcock.legacyconnector.vb1_7_3.EntityViewsB173').wrap(pig);"
+            "var v=Java.type('org.kylebeep.legacyconnector.vb1_7_3.EntityViewsB173').wrap(pig);"
             "v.damage(null,4);var h1=pig.getHealth();v.damage(null,3);var h2=pig.getHealth();Java.type('legacyconnector.vb1_7_3.net.minecraft.entity.LivingEntity').class.getField('prevHealth').setInt(v,0);v.damage(null,3);var h3=pig.getHealth();pig.discard();"
             "r='LH '+Math.round(h1)+' '+Math.round(h2)+' '+Math.round(h3);"
             "}catch(x){r='LH err '+x;}});log.info(r);return r;})()")

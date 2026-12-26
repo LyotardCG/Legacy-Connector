@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Set;
 import legacyconnector.v1_7_10.net.minecraft.client.resources.data.IMetadataSerializer;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_7_10.client.LegacyResourcePacks;
+import org.kylebeep.legacyconnector.v1_7_10.client.LegacyResourcePacks;
 
 /**
  * The packs of one resource domain, newest last: a lookup takes the newest pack that has the resource. Packs added here are

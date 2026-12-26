@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.forestry.api.apiculture;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import org.kylepitcock.legacyconnector.compat.forestry.ForestryBridge;
+import org.kylebeep.legacyconnector.compat.forestry.ForestryBridge;
 
 public class BeeManager {
     /** Village bees: [0] common, [1] rare (templates as IBeeGenome). */

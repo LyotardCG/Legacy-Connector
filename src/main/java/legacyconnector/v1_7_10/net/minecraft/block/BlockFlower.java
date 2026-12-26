@@ -28,7 +28,7 @@ public class BlockFlower extends BlockBush {
     /** 0 dandelion block, 1 the other flowers. */
     private int field_149862_O;
 
-    public BlockFlower(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockFlower(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.field_149862_O = info.legacyName().endsWith("red_flower") ? 1 : 0;
     }

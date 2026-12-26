@@ -9,7 +9,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString;
  * 1.12.2's sign: four lines of text (chat components), editable by the player who placed it, running the click commands of its lines
  * when right-clicked. A sign of the game is seen through a view of its front text; lines a mod sets are written back on markDirty.
  */
-public class TileEntitySign extends TileEntity implements org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
+public class TileEntitySign extends TileEntity implements org.kylebeep.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
     public final ITextComponent[] signText = new ITextComponent[] {new TextComponentString(""), new TextComponentString(""), new TextComponentString(""),
             new TextComponentString("")};
     public int lineBeingEdited = -1;

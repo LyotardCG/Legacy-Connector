@@ -50,7 +50,7 @@ public class CuredZombieVillagerTrigger implements ICriterionTrigger<CuredZombie
         /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
         public Instance(EntityPredicate zombie, EntityPredicate villager) {
             super(ID);
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("zombie", zombie, "villager", villager));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("zombie", zombie, "villager", villager));
         }
     }
 }

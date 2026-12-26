@@ -57,7 +57,7 @@ public class BlockFurnace extends BlockContainer {
         if (worldIn == null || pos == null) return;
         var level = worldIn.mcc$access();
         if (level != null) {
-            var mp = org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
+            var mp = org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
             var modern = level.getBlockState(mp);
             var lit = net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT;
             if (modern.hasProperty(lit)) {

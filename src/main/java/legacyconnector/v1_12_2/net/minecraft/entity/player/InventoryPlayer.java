@@ -6,8 +6,8 @@ import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagList;
 import legacyconnector.v1_12_2.net.minecraft.util.NonNullList;
 import net.minecraft.world.entity.player.Inventory;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
-import org.kylepitcock.legacyconnector.v1_12_2.entity.LiveStacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.entity.LiveStacks1122;
 
 /**
  * A view of the modern player inventory. The slot layout is the same (0-35 main with 0-8 the hotbar, 36-39 armor from the boots up,
@@ -519,7 +519,7 @@ public class InventoryPlayer implements IInventory {
     }
 
     public float getDestroySpeed(legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
-        return inv().getDestroySpeed(org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state));
+        return inv().getDestroySpeed(org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state));
     }
 
     public legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent getDisplayName() {
@@ -651,7 +651,7 @@ public class InventoryPlayer implements IInventory {
     @Override
     public int getInventoryStackLimit() {
         if (mcc$own != null) return 64;
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_PLAYER, inv().getMaxStackSize()); // coremod hook site (no-op unless listed)
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_PLAYER, inv().getMaxStackSize()); // coremod hook site (no-op unless listed)
     }
 
     @Override

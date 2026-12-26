@@ -8,7 +8,7 @@ public class BiomeEndDecorator extends BiomeDecorator {
 
     /** The ten spikes of the world's End (the modern layout for the world seed, which 1.12 shuffled the same way). */
     public static WorldGenSpikes.EndSpike[] getSpikesForWorld(legacyconnector.v1_12_2.net.minecraft.world.World world) {
-        net.minecraft.world.level.WorldGenLevel level = org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernFeatures1122.level(world);
+        net.minecraft.world.level.WorldGenLevel level = org.kylebeep.legacyconnector.v1_12_2.bridge.ModernFeatures1122.level(world);
         if (level == null) {
             var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
             level = server == null ? null : server.overworld();

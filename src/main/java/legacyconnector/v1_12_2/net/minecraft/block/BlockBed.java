@@ -63,7 +63,7 @@ public class BlockBed extends BlockHorizontal implements ITileEntityProvider {
             BlockPos foot = pos.offset(state.getValue(FACING).getOpposite());
             if (worldIn.getBlockState(foot).getBlock() == this) worldIn.setBlockToAir(foot);
             // coremod hook site (no-op unless listed)
-            if (!org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.bedExploded(worldIn, pos)) worldIn.newExplosion(null, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, 5.0F, true, true);
+            if (!org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.bedExploded(worldIn, pos)) worldIn.newExplosion(null, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D, 5.0F, true, true);
             return true;
         }
         playerIn.trySleep(pos);

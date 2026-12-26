@@ -4,7 +4,7 @@ import legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot;
 import legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry;
 
 public abstract class Enchantment extends IForgeRegistryEntry.Impl<Enchantment> {
-    public static final legacyconnector.v1_12_2.net.minecraft.util.registry.RegistryNamespaced<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, Enchantment> REGISTRY = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.view(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ENCHANTMENTS, null);
+    public static final legacyconnector.v1_12_2.net.minecraft.util.registry.RegistryNamespaced<legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation, Enchantment> REGISTRY = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.view(org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.ENCHANTMENTS, null);
     public EnumEnchantmentType type;
 
     /** The vanilla constants register themselves when their holder class loads. */
@@ -18,7 +18,7 @@ public abstract class Enchantment extends IForgeRegistryEntry.Impl<Enchantment> 
 
     public static Enchantment getEnchantmentByLocation(String location) {
         mcc$vanilla();
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ENCHANTMENTS.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(location));
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.ENCHANTMENTS.getValue(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(location));
     }
 
     public static Enchantment getEnchantmentByID(int id) {
@@ -109,11 +109,11 @@ public abstract class Enchantment extends IForgeRegistryEntry.Impl<Enchantment> 
         java.util.List<legacyconnector.v1_12_2.net.minecraft.item.ItemStack> out = new java.util.ArrayList<>();
         if (entity == null || !(entity.mcc$entity instanceof net.minecraft.world.entity.LivingEntity l)) return out;
         for (EntityEquipmentSlot slot : applicableEquipmentTypes) {
-            var s = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.view(l.getItemBySlot(mcc$slot(slot)));
+            var s = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.view(l.getItemBySlot(mcc$slot(slot)));
             if (!s.isEmpty()) out.add(s);
         }
         // coremod hook site (no-op unless listed)
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyEnchantedEquipment(this, entity, out);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyEnchantedEquipment(this, entity, out);
         return out;
     }
 
@@ -142,7 +142,7 @@ public abstract class Enchantment extends IForgeRegistryEntry.Impl<Enchantment> 
 
     public String getTranslatedName(int level) {
         // coremod hook site (no-op unless listed)
-        String hooked = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyEnchantmentName(this, level);
+        String hooked = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyEnchantmentName(this, level);
         if (hooked != null) return hooked;
         String s = legacyconnector.v1_12_2.net.minecraft.util.text.translation.I18n.translateToLocal(getName());
         if (isCurse()) s = legacyconnector.v1_12_2.net.minecraft.util.text.TextFormatting.RED + s;

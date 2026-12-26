@@ -24,7 +24,7 @@ import legacyconnector.v1_12_2.net.minecraftforge.fluids.Fluid;
 import legacyconnector.v1_12_2.net.minecraftforge.fluids.FluidStack;
 import legacyconnector.v1_12_2.net.minecraftforge.fluids.IFluidBlock;
 import org.apache.commons.lang3.tuple.Pair;
-import org.kylepitcock.legacyconnector.v1_12_2.compat.fluidlogged.FluidloggedBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.compat.fluidlogged.FluidloggedBridge1122;
 
 /**
  * The 1.12.2 library API's fluid state: a fluid and the state of its fluid block. The library kept one per position inside any block (its own
@@ -339,7 +339,7 @@ public class FluidState extends Pair<Fluid, IBlockState> implements it.unimi.dsi
 
         @Override
         public IBlockState getState() {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
         }
 
         @Override

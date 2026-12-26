@@ -10,7 +10,7 @@ import legacyconnector.v1_7_10.net.minecraft.util.ChunkCoordinates;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.LivingEntity;
-import org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHost;
+import org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost;
 
 /**
  * 1.7.10 DataWatcher: typed values by id that the server syncs to clients. Values a mod adds live here; for a legacy

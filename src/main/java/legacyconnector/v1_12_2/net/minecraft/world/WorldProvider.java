@@ -60,9 +60,9 @@ public abstract class WorldProvider {
         // 1.12: biomeProvider = terrainType.getBiomeProvider(world). Only for the world types the layer hosts (their generator asks the provider's biomes);
         // the plain ones keep the biomes of the world itself.
         // (the base implementation answers world.getBiomeProvider(), i.e. this very provider's: only a type's own override counts)
-        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.LegacyWorldPresets1122.hasOwnGenerator(terrainType)) {
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.LegacyWorldPresets1122.hasOwnGenerator(terrainType)) {
             try {
-                BiomeProvider own = org.kylepitcock.legacyconnector.v1_12_2.bridge.LegacyWorldPresets1122.hasOwnBiomeProvider(terrainType)
+                BiomeProvider own = org.kylebeep.legacyconnector.v1_12_2.bridge.LegacyWorldPresets1122.hasOwnBiomeProvider(terrainType)
                         ? terrainType.getBiomeProvider(world) : new BiomeProvider(world.getWorldInfo()); // 1.12's vanilla layers
                 if (own != null) this.biomeProvider = own;
             } catch (RuntimeException | LinkageError e) {
@@ -78,7 +78,7 @@ public abstract class WorldProvider {
 
     public boolean canCoordinateBeSpawn(int x, int z) {
         BlockPos pos = new BlockPos(x, 0, z);
-        return world.getBiome(pos).ignorePlayerSpawnSuitability() || org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(world.getGroundAboveSeaLevel(pos)).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK);
+        return world.getBiome(pos).ignorePlayerSpawnSuitability() || org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(world.getGroundAboveSeaLevel(pos)).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK);
     }
 
     public float calculateCelestialAngle(long worldTime, float partialTicks) {
@@ -395,14 +395,14 @@ public abstract class WorldProvider {
     public static WorldProvider mcc$forLevel(net.minecraft.world.level.Level level, World world) {
         WorldProvider p;
         var key = level.dimension();
-        Integer modId = org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location());
+        Integer modId = org.kylebeep.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location());
         // a mod that replaced the overworld's provider (DimensionManager.unregisterDimension(0) + registerDimension(0, its type)): its provider is the world's
-        if (modId == null && key == net.minecraft.world.level.Level.OVERWORLD && org.kylepitcock.legacyconnector.v1_12_2.dimension.SwitchGenerator1122.replaced()) modId = 0;
+        if (modId == null && key == net.minecraft.world.level.Level.OVERWORLD && org.kylebeep.legacyconnector.v1_12_2.dimension.SwitchGenerator1122.replaced()) modId = 0;
         // a mod that replaced the End's provider (DimensionManager.registerDimension(1, its type)): the mod's provider is the End's
-        if (modId == null && key == net.minecraft.world.level.Level.END && org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.replacedEnd() != null) modId = 1;
+        if (modId == null && key == net.minecraft.world.level.Level.END && org.kylebeep.legacyconnector.v1_12_2.dimension.Dimensions1122.replacedEnd() != null) modId = 1;
         if (modId != null) {
             // a mod's dimension: the mod's own provider class (its init() builds the biome provider, light table and so on)
-            WorldProvider mod = org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.newProvider(modId);
+            WorldProvider mod = org.kylebeep.legacyconnector.v1_12_2.dimension.Dimensions1122.newProvider(modId);
             if (mod != null) {
                 World.mcc$set$provider(world, mod); // init() and the mod's constructors may ask the world for its provider
                 try {

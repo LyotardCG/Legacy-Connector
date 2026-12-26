@@ -342,7 +342,7 @@ def verifySrgMojangInputs1201 = tasks.register('verifySrgMojangInputs1201') {
                         ]
                 ],
                 generator: [
-                        className: 'org.kylepitcock.legacyconnector.loader.mapping.SrgMojangTable',
+                        className: 'org.kylebeep.legacyconnector.loader.mapping.SrgMojangTable',
                         methodJoinKey: 'obfuscated owner + obfuscated member name + full JVM descriptor',
                         fieldJoinKey: 'obfuscated owner + obfuscated member name',
                         outputContract: 'SRG member id -> Mojang member name only; no class-name or descriptor-type mappings'
@@ -376,7 +376,7 @@ def genSrgMojang = tasks.register('genSrgMojang1201', JavaExec) {
     outputs.dir(srgMojangDir)
     outputs.file(srgMojangCoverage)
     classpath = sourceSets.main.output
-    mainClass = 'org.kylepitcock.legacyconnector.loader.mapping.SrgMojangTable'
+    mainClass = 'org.kylebeep.legacyconnector.loader.mapping.SrgMojangTable'
     argumentProviders.add({
         [
                 joinedTsrg1201.get().asFile.absolutePath,
@@ -487,7 +487,7 @@ def srgMojangTables = { String ver, String shortVer, org.gradle.api.artifacts.Co
         outputs.dir(outDir)
         outputs.file(coverage)
         classpath = sourceSets.main.output
-        mainClass = 'org.kylepitcock.legacyconnector.loader.mapping.SrgMojangTable'
+        mainClass = 'org.kylebeep.legacyconnector.loader.mapping.SrgMojangTable'
         // 1.16.5 (tsrg1, MCP class names): the fifth argument also writes the MCP -> Mojang class rows (mc-classes.tsv next to the table)
         argumentProviders.add({ [joined.get().asFile.absolutePath, mojangFile.get().asFile.absolutePath, tsv.get().asFile.absolutePath, coverage.get().asFile.absolutePath, outDir.get().file("legacyconnector/mappings/${ver}/mc-classes.tsv").asFile.absolutePath] } as CommandLineArgumentProvider)
         doLast {
@@ -528,7 +528,7 @@ def srgMojangTables = { String ver, String shortVer, org.gradle.api.artifacts.Co
         def out = outDir.map { it.file("legacyconnector/mappings/${ver}/srg-identity-changes.tsv") }
         outputs.file(out)
         classpath = sourceSets.main.output
-        mainClass = 'org.kylepitcock.legacyconnector.loader.mapping.SrgIdentityChanges'
+        mainClass = 'org.kylebeep.legacyconnector.loader.mapping.SrgIdentityChanges'
         argumentProviders.add({ [joined.get().asFile.absolutePath, mojangFile.get().asFile.absolutePath, joinedTsrg1201.get().asFile.absolutePath,
                                  mojang1201.get().asFile.absolutePath, out.get().asFile.absolutePath] + betweenFiles.collect { it.get().asFile.absolutePath } } as CommandLineArgumentProvider)
     }
@@ -656,7 +656,7 @@ def auditIntermediaryBridge1201To1211 = tasks.register('auditIntermediaryBridge1
     inputs.file(fabricIntermediary1211Tiny)
     outputs.file(intermediaryBridgeAuditReport)
     classpath = sourceSets.main.output
-    mainClass = 'org.kylepitcock.legacyconnector.loader.mapping.Forge1201IntermediaryBridgeAudit'
+    mainClass = 'org.kylebeep.legacyconnector.loader.mapping.Forge1201IntermediaryBridgeAudit'
     argumentProviders.add({
         [
                 joinedTsrg1201.get().asFile.absolutePath,
@@ -677,7 +677,7 @@ def auditSrgIntermediaryBridge1201To1211 = tasks.register('auditSrgIntermediaryB
     inputs.file(fabricIntermediary1211Tiny)
     outputs.file(srgIntermediaryComposedAuditReport)
     classpath = sourceSets.main.output + configurations.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.loader.mapping.Forge1201SrgIntermediaryBridgeAuditReport'
+    mainClass = 'org.kylebeep.legacyconnector.loader.mapping.Forge1201SrgIntermediaryBridgeAuditReport'
     argumentProviders.add({
         [joinedTsrg1201.get().asFile.absolutePath, fabricIntermediary1201Tiny.get().asFile.absolutePath,
          fabricIntermediary1211Tiny.get().asFile.absolutePath, srgIntermediaryComposedAuditReport.get().asFile.absolutePath]
@@ -695,7 +695,7 @@ def auditSrgObfuscatedBridge1201 = tasks.register('auditSrgObfuscatedBridge1201'
     // This standalone JavaExec audit imports ASM Type; sourceSets.main.output alone omits API/runtime dependencies.
     // Use the standard runtime dependency configuration without pulling generated mapping directories into this task.
     classpath = sourceSets.main.output + configurations.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.loader.mapping.Forge1201SrgObfuscatedBridgeAudit'
+    mainClass = 'org.kylebeep.legacyconnector.loader.mapping.Forge1201SrgObfuscatedBridgeAudit'
     argumentProviders.add({
         [
                 joinedTsrg1201.get().asFile.absolutePath,
@@ -742,7 +742,7 @@ def auditForge1201SourceRuntimeMember1201 = tasks.register(
     inputs.property('sourceMemberDescriptor', memberDescriptor ?: '<unset>')
     outputs.file(forge1201SourceMemberReport)
     classpath = sourceSets.main.output + configurations.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.loader.tools.forge1201.Forge1201SourceRuntimeMemberVerifier'
+    mainClass = 'org.kylebeep.legacyconnector.loader.tools.forge1201.Forge1201SourceRuntimeMemberVerifier'
     doFirst {
         if (!(memberMode in ['srg-official', 'direct-official'])) {
             throw new GradleException('Set -Pforge1201SourceMemberMode=srg-official or direct-official.')
@@ -894,7 +894,7 @@ tasks.register('auditSrgTargetApiBridge1201To1211', JavaExec) {
             configurations.compileClasspath.filter {
                 it.name.startsWith('gson') || it.name.startsWith('slf4j')
             }
-    mainClass = 'org.kylepitcock.legacyconnector.loader.tools.forge1201.Forge1201TargetOfficialBridgeAudit'
+    mainClass = 'org.kylebeep.legacyconnector.loader.tools.forge1201.Forge1201TargetOfficialBridgeAudit'
     maxHeapSize = '3g'
     argumentProviders.add({
         [
@@ -916,7 +916,7 @@ def genBetaMappings = tasks.register('genBetaMappings', JavaExec) {
     inputs.files(configurations.betaIntermediary, configurations.betaBiny)
     outputs.dir(betaMappingsDir)
     classpath = sourceSets.main.output
-    mainClass = 'org.kylepitcock.legacyconnector.loader.mapping.BetaMappings'
+    mainClass = 'org.kylebeep.legacyconnector.loader.mapping.BetaMappings'
     argumentProviders.add({
         def tmp = layout.buildDirectory.dir('tmp/beta-mappings').get().asFile
         tmp.mkdirs()
@@ -953,7 +953,7 @@ tasks.register('genMappings125', JavaExec) {
     description = 'Joins Ornithe Calamus+Feather 1.2.5 (client, server) with 1.4.7 into build/generated/mappings125 (notch-to-147.tsv, join-report.txt); dependency of the jar with -Pmappings125 (strict) or of bundleJar (lenient).'
     dependsOn tasks.named('classes')
     classpath = sourceSets.main.output + configurations.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.loader.mapping.Mc125Mappings'
+    mainClass = 'org.kylebeep.legacyconnector.loader.mapping.Mc125Mappings'
     def outDir = layout.buildDirectory.dir('generated/mappings125')
     outputs.dir(outDir)
     ignoreExitValue = mc125Lenient
@@ -1113,7 +1113,7 @@ tasks.register('auditForge1201InterfaceOwnerHierarchy1201To1211', JavaExec) {
     inputs.property('targetNeoForgeVersion', '21.1.258')
     outputs.file(forge1201InterfaceOwnerHierarchyReport)
     classpath = sourceSets.main.output + configurations.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.loader.tools.forge1201.Forge1201InterfaceOwnerHierarchyAudit'
+    mainClass = 'org.kylebeep.legacyconnector.loader.tools.forge1201.Forge1201InterfaceOwnerHierarchyAudit'
     maxHeapSize = '3g'
     doFirst {
         if (!forge1201SourceClasspath.isFile() || !forge1201SourceManifest.isFile()) {
@@ -1237,7 +1237,7 @@ tasks.register('auditSrgIntermediaryHierarchyOwner1201To1211', JavaExec) {
     inputs.property('targetNeoForgeVersion', '21.1.258')
     outputs.file(forge1201SrgIntermediaryHierarchyOwnerReport)
     classpath = sourceSets.main.output + configurations.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.loader.mapping.Forge1201SrgIntermediaryHierarchyAudit'
+    mainClass = 'org.kylebeep.legacyconnector.loader.mapping.Forge1201SrgIntermediaryHierarchyAudit'
     maxHeapSize = '2g'
     doFirst {
         if (!forge1201SourceClasspath.isFile() || !forge1201SourceManifest.isFile()) {
@@ -1351,7 +1351,7 @@ tasks.register('auditForge1201MobFinalizeSpawnEvolution1201To1211', JavaExec) {
     inputs.property('targetNeoForgeVersion', '21.1.258')
     outputs.file(forge1201MobFinalizeSpawnEvolutionReport)
     classpath = sourceSets.main.output + configurations.runtimeClasspath
-    mainClass = 'org.kylepitcock.legacyconnector.loader.tools.forge1201.Forge1201MobFinalizeSpawnEvolutionAudit'
+    mainClass = 'org.kylebeep.legacyconnector.loader.tools.forge1201.Forge1201MobFinalizeSpawnEvolutionAudit'
     doFirst {
         if (!forge1201SourceClasspath.isFile() || !forge1201SourceManifest.isFile()) {
             throw new GradleException('Export the Forge 1.20.1 source runtime classpath and manifest first with exportForge1201SourceRuntimeClasspath.')

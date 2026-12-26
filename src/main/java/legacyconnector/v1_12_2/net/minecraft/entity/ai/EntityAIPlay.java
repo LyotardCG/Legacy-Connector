@@ -3,7 +3,7 @@ package legacyconnector.v1_12_2.net.minecraft.entity.ai;
 import legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase;
 import legacyconnector.v1_12_2.net.minecraft.entity.passive.EntityVillager;
 import legacyconnector.v1_12_2.net.minecraft.util.math.Vec3d;
-import org.kylepitcock.legacyconnector.v1_12_2.entity.EntityQueries1122;
+import org.kylebeep.legacyconnector.v1_12_2.entity.EntityQueries1122;
 
 /** Villager children chase each other (or run around) for a while. */
 public class EntityAIPlay extends EntityAIBase {

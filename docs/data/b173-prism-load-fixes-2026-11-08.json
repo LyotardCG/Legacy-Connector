@@ -13,9 +13,9 @@
     "src/main/java/legacyconnector/vb1_7_3/net/minecraft/client/Minecraft.java": "03639f03e9181a0d2ca2ed2eac7ea19d745cfb03a2078f65c86826e8308743ab",
     "src/main/java/legacyconnector/vb1_7_3/net/minecraft/src/ItemCustomMaterialTool.java": "d01a03195d4285c4f548dba1b0a50ace360c4d6eafe5bbc5e62ed6348466a9fd",
     "src/main/java/legacyconnector/vb1_7_3/net/minecraft/src/CanHarvest.java": "bcaafd2984337fa65e84430625b32ff8079ecb53de84f1e1f4392e19899d1997",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/WorldGenB173.java": "25ba2a5a4afce9c44e2f6326039834b89b644c0d10c4f8969efe76752d803183",
-    "loader/src/main/java/org/kylepitcock/legacyconnector/loader/transform/BetaDeobfuscator.java": "5f7a975290476e8011a9390031d5aa1945105bea88194f090900787b71e4a11a",
-    "loader/src/main/java/org/kylepitcock/legacyconnector/loader/transform/LegacyJarTransformer.java": "7f556fb062b75777c8aa4454051a76201ffefbf0bdf220ac677932843b354b8a"
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/WorldGenB173.java": "25ba2a5a4afce9c44e2f6326039834b89b644c0d10c4f8969efe76752d803183",
+    "loader/src/main/java/org/kylebeep/legacyconnector/loader/transform/BetaDeobfuscator.java": "5f7a975290476e8011a9390031d5aa1945105bea88194f090900787b71e4a11a",
+    "loader/src/main/java/org/kylebeep/legacyconnector/loader/transform/LegacyJarTransformer.java": "7f556fb062b75777c8aa4454051a76201ffefbf0bdf220ac677932843b354b8a"
   },
   "generic_changes": [
     "Known shared Beta shim ancestry resolves inherited vanilla members when an original dependency class is absent from mod-jar metadata",

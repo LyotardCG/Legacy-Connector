@@ -15,9 +15,9 @@ public class NetworkManager {
 
     static {
         // perf.sweepDeadViews: a view holds its connection (and through its listener the player, or the client level)
-        if (org.kylepitcock.legacyconnector.core.ViewLiveness.sweepDeadViews()) {
-            org.kylepitcock.legacyconnector.core.ViewSweeper.register("1.7.10 connection", BY_CONNECTION,
-                    org.kylepitcock.legacyconnector.core.ViewLiveness::connectionGone);
+        if (org.kylebeep.legacyconnector.core.ViewLiveness.sweepDeadViews()) {
+            org.kylebeep.legacyconnector.core.ViewSweeper.register("1.7.10 connection", BY_CONNECTION,
+                    org.kylebeep.legacyconnector.core.ViewLiveness::connectionGone);
         }
     }
 
@@ -97,7 +97,7 @@ public class NetworkManager {
         var player = mcc$player();
         if (player != null) {
             return legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP.mcc$get$playerNetServerHandler((legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayerMP)
-                    org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(player));
+                    org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(player));
         }
         if (isClientSide) return legacyconnector.v1_7_10.net.minecraft.client.network.NetHandlerPlayClient.INSTANCE;
         return null;

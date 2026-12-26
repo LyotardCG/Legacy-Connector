@@ -16,7 +16,7 @@ import legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection;
  * floor and 0/7 the ceiling (along z or x), bit 8 on. When on it strongly powers the block it is attached to.
  */
 public class BlockLever extends Block {
-    public BlockLever(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockLever(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

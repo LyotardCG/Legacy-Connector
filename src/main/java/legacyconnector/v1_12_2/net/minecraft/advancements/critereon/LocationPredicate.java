@@ -37,8 +37,8 @@ public class LocationPredicate {
     /** 1.12's JSON of this condition, JSON null for any location. */
     public JsonElement mcc$json() {
         if (this == ANY) return com.google.gson.JsonNull.INSTANCE;
-        JsonObject position = org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("x", x, "y", y, "z", z);
-        return org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("position", position.size() == 0 ? null : position,
+        JsonObject position = org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("x", x, "y", y, "z", z);
+        return org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("position", position.size() == 0 ? null : position,
                 "biome", biome, "feature", feature, "dimension", dimension);
     }
 
@@ -62,7 +62,7 @@ public class LocationPredicate {
             if (key == null || !key.location().toString().equals(biome.toString())) return false;
         }
         if (feature != null && level instanceof net.minecraft.server.level.ServerLevel server) {
-            var tag = org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.structureTag(feature);
+            var tag = org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.structureTag(feature);
             if (tag == null || !server.structureManager().getStructureWithPieceAt(pos, tag).isValid()) return false;
         }
         return true;

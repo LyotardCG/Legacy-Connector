@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.net.minecraft.client.gui;
 import legacyconnector.v1_7_10.net.minecraft.client.Minecraft;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator;
 import legacyconnector.v1_7_10.org.lwjgl.input.Mouse;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.7.10's scrolling list (world list, server list, mod lists, config lists). Clicking and dragging poll the mouse inside

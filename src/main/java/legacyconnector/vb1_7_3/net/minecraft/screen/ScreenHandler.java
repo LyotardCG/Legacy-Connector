@@ -56,7 +56,7 @@ public abstract class ScreenHandler {
 
     /** Original virtual click entrypoint. Native-backed views reuse the shared slot transaction engine. */
     public ItemStack onSlotClick(int slot, int button, boolean quick, PlayerEntity player) {
-        return org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Menu.transactionClick(this, player, slot, button, quick);
+        return org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Menu.transactionClick(this, player, slot, button, quick);
     }
 
     public void onClosed(PlayerEntity player) {}
@@ -95,7 +95,7 @@ public abstract class ScreenHandler {
                 Slot slot = slots.get(k);
                 ItemStack s = slot.getStack();
                 if (s != null && s.itemId == stack.itemId && (!stack.hasSubtypes() || stack.getDamage() == s.getDamage())
-                        && org.kylepitcock.legacyconnector.vb1_7_3.StacksB173.sameComponents(s, stack)) {
+                        && org.kylebeep.legacyconnector.vb1_7_3.StacksB173.sameComponents(s, stack)) {
                     int total = s.count + stack.count;
                     if (total <= stack.getMaxCount()) {
                         stack.count = 0;

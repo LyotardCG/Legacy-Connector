@@ -64,9 +64,9 @@ public class ItemRecord extends Item {
         }
         if (world.isRemote) return legacyconnector.v1_12_2.net.minecraft.util.EnumActionResult.SUCCESS;
         ItemStack held = player.getHeldItem(hand);
-        jukebox.setRecordWithoutPlaying(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(held).copyWithCount(1));
+        jukebox.setRecordWithoutPlaying(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(held).copyWithCount(1));
         level.setBlock(at, level.getBlockState(at).setValue(net.minecraft.world.level.block.JukeboxBlock.HAS_RECORD, true), 3);
-        if (sound != null && sound.mcc$event() != null) org.kylepitcock.legacyconnector.v1_7_10.bridge.Records1710.playLoose(level, at, sound.mcc$event());
+        if (sound != null && sound.mcc$event() != null) org.kylebeep.legacyconnector.v1_7_10.bridge.Records1710.playLoose(level, at, sound.mcc$event());
         held.shrink(1);
         return legacyconnector.v1_12_2.net.minecraft.util.EnumActionResult.SUCCESS;
     }

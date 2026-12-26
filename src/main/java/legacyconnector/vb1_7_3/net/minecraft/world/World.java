@@ -16,8 +16,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
-import org.kylepitcock.legacyconnector.vb1_7_3.BlocksB173;
-import org.kylepitcock.legacyconnector.vb1_7_3.StacksB173;
+import org.kylebeep.legacyconnector.vb1_7_3.BlocksB173;
+import org.kylebeep.legacyconnector.vb1_7_3.StacksB173;
 
 /**
  * Beta 1.7.3 {@code World} as a view of a modern level: block ids and metadata ({@link BlocksB173}), block changes with or without
@@ -63,9 +63,9 @@ public class World implements BlockView {
         this.entities = liveEntities(false);
         this.players = liveEntities(true);
         this.blockEntities = new java.util.AbstractList<>() {
-            @Override public int size(){return org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173BlockEntity.loaded(level).size();}
-            @Override public BlockEntity get(int index){return org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173BlockEntity.loaded(level).get(index);}
-            @Override public java.util.Iterator<BlockEntity> iterator(){return org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173BlockEntity.loaded(level).iterator();}
+            @Override public int size(){return org.kylebeep.legacyconnector.vb1_7_3.LegacyB173BlockEntity.loaded(level).size();}
+            @Override public BlockEntity get(int index){return org.kylebeep.legacyconnector.vb1_7_3.LegacyB173BlockEntity.loaded(level).get(index);}
+            @Override public java.util.Iterator<BlockEntity> iterator(){return org.kylebeep.legacyconnector.vb1_7_3.LegacyB173BlockEntity.loaded(level).iterator();}
         };
         dimension.evaporatesWater = level.dimensionType().ultraWarm();
         dimension.hasNoSky = !level.dimensionType().hasSkyLight();
@@ -79,7 +79,7 @@ public class World implements BlockView {
             World view=VIEWS.get(level);
             if(view==null){
                 view=new World(level);VIEWS.put(level,view);
-                try{view.dimension=org.kylepitcock.legacyconnector.vb1_7_3.DimensionsB173.providerFor(view);}
+                try{view.dimension=org.kylebeep.legacyconnector.vb1_7_3.DimensionsB173.providerFor(view);}
                 catch(RuntimeException|LinkageError error){VIEWS.remove(level);throw error;}
             }
             view.difficulty=level.getDifficulty().getId();return view;
@@ -106,7 +106,7 @@ public class World implements BlockView {
             try{
                 var current=GENERATION.get();
                 if(current!=null&&(previous==null||previous.getLevel()!=current.getLevel()))
-                    org.kylepitcock.legacyconnector.vb1_7_3.WorldGenWritesB173.snapshot(current.getLevel());
+                    org.kylebeep.legacyconnector.vb1_7_3.WorldGenWritesB173.snapshot(current.getLevel());
             }finally{
                 if(previous==null)GENERATION.remove();else GENERATION.set(previous);
                 if(previousTerrain==null)TERRAIN.remove();else TERRAIN.set(previousTerrain);
@@ -130,7 +130,7 @@ public class World implements BlockView {
     }
     private boolean regionHasTerrain(int chunkX,int chunkZ){
         if(!(mcc$access() instanceof net.minecraft.server.level.WorldGenRegion region))return true;
-        if(!org.kylepitcock.legacyconnector.core.worldgen.RegionChunks.readable(region, chunkX,chunkZ))return false;
+        if(!org.kylebeep.legacyconnector.core.worldgen.RegionChunks.readable(region, chunkX,chunkZ))return false;
         var chunk=region.getChunk(chunkX,chunkZ,net.minecraft.world.level.chunk.status.ChunkStatus.EMPTY,false);
         return chunk!=null&&!chunk.getPersistedStatus().isBefore(net.minecraft.world.level.chunk.status.ChunkStatus.NOISE);
     }
@@ -180,7 +180,7 @@ public class World implements BlockView {
                 net.minecraft.world.phys.shapes.CollisionContext.empty());
         return net.minecraft.world.level.BlockGetter.traverseBlocks(start,end,context,(clip,p)->{
             var state=state(p.getX(),p.getY(),p.getZ());
-            if(state.getBlock() instanceof org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Block hosted){
+            if(state.getBlock() instanceof org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Block hosted){
                 var block=hosted.legacy();
                 synchronized(block){
                     double[] bounds={block.minX,block.minY,block.minZ,block.maxX,block.maxY,block.maxZ};
@@ -213,7 +213,7 @@ public class World implements BlockView {
         // a moving contraption's sub-level) end there instead of freezing the game (same rule as the 1.7.10 and 1.12.2 worlds)
         int min=access.getMinBuildHeight();
         if(y<min)return y==min-1?net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState():net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
-        var pending=org.kylepitcock.legacyconnector.vb1_7_3.WorldGenWritesB173.pending(this,pos(x,y,z));if(pending!=null)return pending;
+        var pending=org.kylebeep.legacyconnector.vb1_7_3.WorldGenWritesB173.pending(this,pos(x,y,z));if(pending!=null)return pending;
         var terrain=missingTerrain(x,z);if(terrain!=null){var value=terrain.read(x,y,z);if(value==null)throw new SpawnRegionUnavailable();return value;}
         requireRegionChunk(x>>4,z>>4);
         if(mcc$unloaded(access,x,z))return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
@@ -252,11 +252,11 @@ public class World implements BlockView {
     @Override
     public BlockEntity getBlockEntity(int x, int y, int z) {
         if (mcc$level == null) return null;
-        if(org.kylepitcock.legacyconnector.vb1_7_3.WorldGenWritesB173.outside(this,pos(x,y,z)))return org.kylepitcock.legacyconnector.vb1_7_3.WorldGenWritesB173.tile(this,pos(x,y,z));
+        if(org.kylebeep.legacyconnector.vb1_7_3.WorldGenWritesB173.outside(this,pos(x,y,z)))return org.kylebeep.legacyconnector.vb1_7_3.WorldGenWritesB173.tile(this,pos(x,y,z));
         var access=mcc$access();requireRegionChunk(x>>4,z>>4);
         var nativeBlockEntity=nativeBlockEntity(access,pos(x,y,z));
-        if(nativeBlockEntity instanceof org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173BlockEntity host)return host.legacy();
-        var view=org.kylepitcock.legacyconnector.vb1_7_3.BlockEntityViewsB173.wrap(nativeBlockEntity);if(view!=null)view.world=this;return view;
+        if(nativeBlockEntity instanceof org.kylebeep.legacyconnector.vb1_7_3.LegacyB173BlockEntity host)return host.legacy();
+        var view=org.kylebeep.legacyconnector.vb1_7_3.BlockEntityViewsB173.wrap(nativeBlockEntity);if(view!=null)view.world=this;return view;
     }
 
     /**
@@ -273,7 +273,7 @@ public class World implements BlockView {
     private static net.minecraft.world.level.block.entity.BlockEntity nativeBlockEntity(net.minecraft.world.level.LevelAccessor access,BlockPos pos){
         if(access instanceof net.minecraft.server.level.ServerLevel server&&!server.getServer().isSameThread()){
             // a block-shape query holds that block's lock: read the world it is about instead of waiting for the server thread
-            var shapeLevel=org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Block.shapeQueryLevel();
+            var shapeLevel=org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Block.shapeQueryLevel();
             if(shapeLevel!=null)return shapeLevel==server?null:shapeLevel.getBlockEntity(pos);
             // Client-side original code (rendering, chunk meshing, client ticks) sees the server's world in single player. Waiting for the
             // server thread there deadlocks whenever that code holds a lock the server needs (a block's shape fields): it reads the client's
@@ -291,11 +291,11 @@ public class World implements BlockView {
     /** MCP {@code setBlockTileEntity}: only a block with a tile entity can hold one. */
     public void setBlockEntity(int x, int y, int z, BlockEntity te) {
         if (mcc$level == null || clientRendererWrite()) return;
-        if(org.kylepitcock.legacyconnector.vb1_7_3.WorldGenWritesB173.outside(this,pos(x,y,z))){org.kylepitcock.legacyconnector.vb1_7_3.WorldGenWritesB173.replace(this,pos(x,y,z),te);return;}
+        if(org.kylebeep.legacyconnector.vb1_7_3.WorldGenWritesB173.outside(this,pos(x,y,z))){org.kylebeep.legacyconnector.vb1_7_3.WorldGenWritesB173.replace(this,pos(x,y,z),te);return;}
         requireRegionChunk(x>>4,z>>4);var nativeEntity=mcc$access().getBlockEntity(pos(x,y,z));
-        if (nativeEntity instanceof org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173BlockEntity host) host.setLegacy(te);
+        if (nativeEntity instanceof org.kylebeep.legacyconnector.vb1_7_3.LegacyB173BlockEntity host) host.setLegacy(te);
         else if(te instanceof legacyconnector.vb1_7_3.net.minecraft.block.entity.ChestBlockEntity chest&&nativeEntity instanceof net.minecraft.world.level.block.entity.ChestBlockEntity nativeChest){
-            chest.world=this;org.kylepitcock.legacyconnector.vb1_7_3.BlockEntityViewsB173.attachChest(chest,nativeChest);org.kylepitcock.legacyconnector.vb1_7_3.BlockEntityViewsB173.flush(chest);
+            chest.world=this;org.kylebeep.legacyconnector.vb1_7_3.BlockEntityViewsB173.attachChest(chest,nativeChest);org.kylebeep.legacyconnector.vb1_7_3.BlockEntityViewsB173.flush(chest);
         }
         else if(te instanceof legacyconnector.vb1_7_3.net.minecraft.block.entity.MobSpawnerBlockEntity spawner&&nativeEntity instanceof net.minecraft.world.level.block.entity.SpawnerBlockEntity nativeSpawner){
             spawner.world=this;spawner.x=x;spawner.y=y;spawner.z=z;spawner.mcc$host=nativeSpawner;spawner.mcc$apply();
@@ -305,7 +305,7 @@ public class World implements BlockView {
     /** MCP {@code removeBlockTileEntity}. */
     public void removeBlockEntity(int x, int y, int z) {
         if (mcc$level == null || clientRendererWrite()) return;
-        if (mcc$level.getBlockEntity(pos(x, y, z)) instanceof org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173BlockEntity host) host.setLegacy(null);
+        if (mcc$level.getBlockEntity(pos(x, y, z)) instanceof org.kylebeep.legacyconnector.vb1_7_3.LegacyB173BlockEntity host) host.setLegacy(null);
     }
 
     @Override
@@ -325,7 +325,7 @@ public class World implements BlockView {
         if (id == 0) return Material.AIR;
         Block b = Block.BLOCKS[id];
         if (b != null && b.material != null) return b.material;
-        return org.kylepitcock.legacyconnector.vb1_7_3.VanillaB173.materialOf(state(x, y, z).getBlock());
+        return org.kylebeep.legacyconnector.vb1_7_3.VanillaB173.materialOf(state(x, y, z).getBlock());
     }
 
     @Override
@@ -346,7 +346,7 @@ public class World implements BlockView {
     }
 
     public boolean isPosLoaded(int x, int y, int z) {
-        return mcc$level != null && (mcc$access() instanceof net.minecraft.server.level.WorldGenRegion region?org.kylepitcock.legacyconnector.core.worldgen.RegionChunks.readable(region, x>>4,z>>4):mcc$level.isLoaded(pos(x,y,z)));
+        return mcc$level != null && (mcc$access() instanceof net.minecraft.server.level.WorldGenRegion region?org.kylebeep.legacyconnector.core.worldgen.RegionChunks.readable(region, x>>4,z>>4):mcc$level.isLoaded(pos(x,y,z)));
     }
 
     /** Inclusive Beta chunk-presence query; never requests or generates a chunk. */
@@ -363,7 +363,7 @@ public class World implements BlockView {
     }
 
     /** Original renderer-owned block gameplay is replayed authoritatively by the hosted server tick. */
-    private boolean clientRendererWrite(){return mcc$level.isClientSide&&org.kylepitcock.legacyconnector.vb1_7_3.RendererContextB173.active();}
+    private boolean clientRendererWrite(){return mcc$level.isClientSide&&org.kylebeep.legacyconnector.vb1_7_3.RendererContextB173.active();}
     private boolean set(int x, int y, int z, int id, int meta, int flags) {
         return set(x, y, z, id, meta, flags, false);
     }
@@ -373,22 +373,22 @@ public class World implements BlockView {
                 |net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE:flags;
     }
     private boolean set(int x, int y, int z, int id, int meta, int flags, boolean inferDoorHalf) {
-        if (mcc$level == null || clientRendererWrite() || org.kylepitcock.legacyconnector.vb1_7_3.BlockRenderB173.capturing()) return false;
+        if (mcc$level == null || clientRendererWrite() || org.kylebeep.legacyconnector.vb1_7_3.BlockRenderB173.capturing()) return false;
         if(mcc$access() instanceof net.minecraft.server.level.WorldGenRegion)
-            id=org.kylepitcock.legacyconnector.vb1_7_3.BlockInterceptionB173.intercept(this,
+            id=org.kylebeep.legacyconnector.vb1_7_3.BlockInterceptionB173.intercept(this,
                     new legacyconnector.vb1_7_3.net.minecraft.src.Loc(x,y,z),id);
         BlockPos p = pos(x, y, z);
         BlockState previous=state(x,y,z);
         // Forge's Chunk.setBlockID: a block that overrides replacement may refuse the write, which then reports its getReplacedSuccess
-        if(previous.getBlock() instanceof org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Block hosted
+        if(previous.getBlock() instanceof org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Block hosted
                 &&hosted.legacy() instanceof legacyconnector.vb1_7_3.net.minecraft.src.forge.IOverrideReplace override
                 &&(BlocksB173.legacyId(previous)!=id||BlocksB173.legacyMeta(previous)!=meta)
                 &&!override.canReplaceBlock(this,x,y,z,id))return override.getReplacedSuccess();
         if(inferDoorHalf&&BlocksB173.legacyId(previous)==id
-                &&org.kylepitcock.legacyconnector.vb1_7_3.VanillaBlockStatesB173.isTorch(id,previous))return false;
+                &&org.kylebeep.legacyconnector.vb1_7_3.VanillaBlockStatesB173.isTorch(id,previous))return false;
         BlockState next = BlocksB173.modernState(id, meta);
         BlockState torch=BlocksB173.legacyId(previous)==id?null:
-                org.kylepitcock.legacyconnector.vb1_7_3.VanillaTorchPlacementB173.resolve(id,meta,next,
+                org.kylebeep.legacyconnector.vb1_7_3.VanillaTorchPlacementB173.resolve(id,meta,next,
                         direction->torchSupport(x,y,z,direction));
         boolean unsupportedTorch=torch!=null&&torch.isAir();
         if(torch!=null&&!unsupportedTorch)next=torch;
@@ -403,18 +403,18 @@ public class World implements BlockView {
         }
         // Live writes must reach the native before-write interceptor even when the requested state is unchanged.
         if (previous == next && (mcc$access() instanceof net.minecraft.server.level.WorldGenRegion
-                || !org.kylepitcock.legacyconnector.vb1_7_3.BlockInterceptionB173.hasInterceptors())) return false;
+                || !org.kylebeep.legacyconnector.vb1_7_3.BlockInterceptionB173.hasInterceptors())) return false;
         boolean chestChange=previous.is(net.minecraft.world.level.block.Blocks.CHEST)||next.is(net.minecraft.world.level.block.Blocks.CHEST);
-        if(org.kylepitcock.legacyconnector.vb1_7_3.WorldGenWritesB173.defer(this,p,next)){if(chestChange)chestChanged(p);return true;}
-        var access=mcc$access();if(!org.kylepitcock.legacyconnector.core.worldgen.InPlaceStructureGuard.allowWrite(access,p,next))return false;
+        if(org.kylebeep.legacyconnector.vb1_7_3.WorldGenWritesB173.defer(this,p,next)){if(chestChange)chestChanged(p);return true;}
+        var access=mcc$access();if(!org.kylebeep.legacyconnector.core.worldgen.InPlaceStructureGuard.allowWrite(access,p,next))return false;
         boolean changed=access.setBlock(p,next,writeFlags(access instanceof net.minecraft.server.level.WorldGenRegion?2:flags));
         if(changed&&chestChange)chestChanged(p);
-        if(changed&&skipsShapes(access,flags))org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.refreshShapes(access,p);
+        if(changed&&skipsShapes(access,flags))org.kylebeep.legacyconnector.v1_7_10.bridge.DeferredGenWrites.refreshShapes(access,p);
         // Original onBlockAdded drops an unsupported torch. Native destruction owns loot and neighbor updates.
         if(changed&&unsupportedTorch&&state(x,y,z)==next)access.destroyBlock(p,true);
         // Beta's chunk write ran the new block's onBlockAdded during population too (Twilight Forest's trees place fireflies with metadata 0
         // and let it pick the supporting side); a native generation write never calls onPlace, so the original callback runs here.
-        if(changed&&access instanceof net.minecraft.server.level.WorldGenRegion&&next.getBlock() instanceof org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Block hosted
+        if(changed&&access instanceof net.minecraft.server.level.WorldGenRegion&&next.getBlock() instanceof org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Block hosted
                 &&state(x,y,z)==next)mcc$generationAdded(hosted.legacy(),x,y,z);
         return changed;
     }
@@ -436,13 +436,13 @@ public class World implements BlockView {
     private void chestChanged(BlockPos pos){
         java.util.function.Function<BlockPos,BlockState> read=p->state(p.getX(),p.getY(),p.getZ());
         java.util.function.BiConsumer<BlockPos,BlockState> write=this::writeChestState;
-        org.kylepitcock.legacyconnector.vb1_7_3.VanillaChestPlacementB173.placed(pos,read,write);
+        org.kylebeep.legacyconnector.vb1_7_3.VanillaChestPlacementB173.placed(pos,read,write);
         for(var side:net.minecraft.core.Direction.Plane.HORIZONTAL)
-            org.kylepitcock.legacyconnector.vb1_7_3.VanillaChestPlacementB173.placed(pos.relative(side),read,write);
+            org.kylebeep.legacyconnector.vb1_7_3.VanillaChestPlacementB173.placed(pos.relative(side),read,write);
     }
     private void writeChestState(BlockPos pos,BlockState state){
-        if(org.kylepitcock.legacyconnector.vb1_7_3.WorldGenWritesB173.defer(this,pos,state))return;
-        var access=mcc$access();if(org.kylepitcock.legacyconnector.core.worldgen.InPlaceStructureGuard.allowWrite(access,pos,state))access.setBlock(pos,state,writeFlags(2));
+        if(org.kylebeep.legacyconnector.vb1_7_3.WorldGenWritesB173.defer(this,pos,state))return;
+        var access=mcc$access();if(org.kylebeep.legacyconnector.core.worldgen.InPlaceStructureGuard.allowWrite(access,pos,state))access.setBlock(pos,state,writeFlags(2));
     }
 
     private boolean torchSupport(int x,int y,int z,int meta){
@@ -478,30 +478,30 @@ public class World implements BlockView {
         if (mcc$level == null || clientRendererWrite()) return false;
         BlockPos p = pos(x, y, z);
         BlockState s = state(x,y,z);
-        if (s.getBlock() instanceof org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Block) {
-            BlockState next = s.setValue(org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Block.META, meta & 15);
+        if (s.getBlock() instanceof org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Block) {
+            BlockState next = s.setValue(org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Block.META, meta & 15);
             return next != s && writeMeta(p,next,flags);
         }
-        BlockState next = org.kylepitcock.legacyconnector.vb1_7_3.VanillaBlockStatesB173.modernState(BlocksB173.legacyId(s), meta, s);
+        BlockState next = org.kylebeep.legacyconnector.vb1_7_3.VanillaBlockStatesB173.modernState(BlocksB173.legacyId(s), meta, s);
         if (next == null) next = BlocksB173.modernState(BlocksB173.legacyId(s), meta);
         // Beta metadata writes validated nothing: a builder that writes the same metadata to both door halves and fixes each half afterwards
         // passes through a state the native door would repair by removing its partner. Without neighbour notification the shape is left alone.
         if (s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock && (flags & net.minecraft.world.level.block.Block.UPDATE_NEIGHBORS) == 0)
             flags |= net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE;
-        boolean torchVariant=org.kylepitcock.legacyconnector.vb1_7_3.VanillaBlockStatesB173.isTorch(BlocksB173.legacyId(s),s)
-                &&org.kylepitcock.legacyconnector.vb1_7_3.VanillaBlockStatesB173.isTorch(BlocksB173.legacyId(s),next);
+        boolean torchVariant=org.kylebeep.legacyconnector.vb1_7_3.VanillaBlockStatesB173.isTorch(BlocksB173.legacyId(s),s)
+                &&org.kylebeep.legacyconnector.vb1_7_3.VanillaBlockStatesB173.isTorch(BlocksB173.legacyId(s),next);
         return next != s && (next.getBlock() == s.getBlock()||torchVariant||BlocksB173.legacyId(next)==BlocksB173.legacyId(s)) && writeMeta(p,next,flags);
     }
     private boolean writeMeta(BlockPos pos,BlockState next,int flags){
-        if(org.kylepitcock.legacyconnector.vb1_7_3.BlockRenderB173.capturing())return false;
+        if(org.kylebeep.legacyconnector.vb1_7_3.BlockRenderB173.capturing())return false;
         boolean chest=next.is(net.minecraft.world.level.block.Blocks.CHEST);
-        if(chest)next=org.kylepitcock.legacyconnector.vb1_7_3.VanillaChestPlacementB173.metadata(pos,state(pos.getX(),pos.getY(),pos.getZ()),next,
+        if(chest)next=org.kylebeep.legacyconnector.vb1_7_3.VanillaChestPlacementB173.metadata(pos,state(pos.getX(),pos.getY(),pos.getZ()),next,
                 p->state(p.getX(),p.getY(),p.getZ()),this::writeChestState);
-        if(org.kylepitcock.legacyconnector.vb1_7_3.WorldGenWritesB173.defer(this,pos,next)){if(chest)chestChanged(pos);return true;}
-        var access=mcc$access();boolean changed=org.kylepitcock.legacyconnector.core.worldgen.InPlaceStructureGuard.allowWrite(access,pos,next)&&access.setBlock(pos,next,writeFlags(access instanceof net.minecraft.server.level.WorldGenRegion?2:flags));
+        if(org.kylebeep.legacyconnector.vb1_7_3.WorldGenWritesB173.defer(this,pos,next)){if(chest)chestChanged(pos);return true;}
+        var access=mcc$access();boolean changed=org.kylebeep.legacyconnector.core.worldgen.InPlaceStructureGuard.allowWrite(access,pos,next)&&access.setBlock(pos,next,writeFlags(access instanceof net.minecraft.server.level.WorldGenRegion?2:flags));
         if(changed&&chest)chestChanged(pos);
         // a metadata write rebuilds a fence or pane from its unconnected default state (Millenaire writes metadata after placing its fences)
-        if(changed&&skipsShapes(access,flags))org.kylepitcock.legacyconnector.v1_7_10.bridge.DeferredGenWrites.refreshShapes(access,pos);
+        if(changed&&skipsShapes(access,flags))org.kylebeep.legacyconnector.v1_7_10.bridge.DeferredGenWrites.refreshShapes(access,pos);
         return changed;
     }
 
@@ -554,7 +554,7 @@ public class World implements BlockView {
     public void mcc$scheduleVanillaFluidTick(int x,int y,int z,int id){
         if(mcc$level==null||mcc$level.isClientSide||(id!=8&&id!=10))return;
         var p=pos(x,y,z);
-        if(org.kylepitcock.legacyconnector.vb1_7_3.WorldGenWritesB173.outside(this,p))return;
+        if(org.kylebeep.legacyconnector.vb1_7_3.WorldGenWritesB173.outside(this,p))return;
         requireRegionChunk(x>>4,z>>4);var access=mcc$access();var fluid=access.getFluidState(p);
         if(!fluid.isEmpty()&&((id<=9&&fluid.is(net.minecraft.tags.FluidTags.WATER))
                 ||(id>=10&&fluid.is(net.minecraft.tags.FluidTags.LAVA))))
@@ -752,20 +752,20 @@ public class World implements BlockView {
     }
 
     public void playSound(double x, double y, double z, String sound, float volume, float pitch) {
-        org.kylepitcock.legacyconnector.vb1_7_3.AudioB173.play(mcc$level,new org.kylepitcock.legacyconnector.vb1_7_3.AudioB173.Request(org.kylepitcock.legacyconnector.vb1_7_3.AudioB173.Kind.SOUND,sound,x,y,z,volume,pitch,false));
+        org.kylebeep.legacyconnector.vb1_7_3.AudioB173.play(mcc$level,new org.kylebeep.legacyconnector.vb1_7_3.AudioB173.Request(org.kylebeep.legacyconnector.vb1_7_3.AudioB173.Kind.SOUND,sound,x,y,z,volume,pitch,false));
     }
 
     public void playSound(legacyconnector.vb1_7_3.net.minecraft.entity.Entity entity, String sound, float volume, float pitch) {
         if(entity!=null)playSound(entity.x,entity.y,entity.z,sound,volume,pitch);
     }
     public void playStreaming(String name,int x,int y,int z){
-        org.kylepitcock.legacyconnector.vb1_7_3.AudioB173.play(mcc$level,new org.kylepitcock.legacyconnector.vb1_7_3.AudioB173.Request(org.kylepitcock.legacyconnector.vb1_7_3.AudioB173.Kind.STREAMING,name,x+.5,y+.5,z+.5,4,1,false));
+        org.kylebeep.legacyconnector.vb1_7_3.AudioB173.play(mcc$level,new org.kylebeep.legacyconnector.vb1_7_3.AudioB173.Request(org.kylebeep.legacyconnector.vb1_7_3.AudioB173.Kind.STREAMING,name,x+.5,y+.5,z+.5,4,1,false));
     }
     /** Explicit legacy spawns during decoration enter proto chunks through their native generation region. */
     public boolean mcc$spawnNative(net.minecraft.world.entity.Entity entity) {
         if(mcc$level==null||mcc$level.isClientSide)return false;
         if(mcc$access() instanceof net.minecraft.server.level.WorldGenRegion region)
-            return org.kylepitcock.legacyconnector.vb1_7_3.BetaDeferredGenEntities.stage(region.getLevel(),entity);
+            return org.kylebeep.legacyconnector.vb1_7_3.BetaDeferredGenEntities.stage(region.getLevel(),entity);
         return mcc$access().addFreshEntity(entity);
     }
     /** MCP {@code sendTrackedEntityStatusUpdatePacket}: an entity status (hurt, death, a mod's own) for the clients tracking the entity. */
@@ -776,12 +776,12 @@ public class World implements BlockView {
     public boolean spawnEntity(legacyconnector.vb1_7_3.net.minecraft.entity.Entity entity) {
         if(entity instanceof legacyconnector.vb1_7_3.net.minecraft.entity.LightningEntity lightning)return mcc$spawnLightning(lightning);
         if(mcc$level==null||entity==null)return false;
-        if(entity instanceof legacyconnector.vb1_7_3.net.minecraft.entity.decoration.painting.PaintingEntity painting&&entity.getClass()==legacyconnector.vb1_7_3.net.minecraft.entity.decoration.painting.PaintingEntity.class)return org.kylepitcock.legacyconnector.vb1_7_3.PaintingsB173.spawn(painting);
+        if(entity instanceof legacyconnector.vb1_7_3.net.minecraft.entity.decoration.painting.PaintingEntity painting&&entity.getClass()==legacyconnector.vb1_7_3.net.minecraft.entity.decoration.painting.PaintingEntity.class)return org.kylebeep.legacyconnector.vb1_7_3.PaintingsB173.spawn(painting);
         if((entity.getClass()==legacyconnector.vb1_7_3.net.minecraft.entity.vehicle.MinecartEntity.class||entity.getClass()==legacyconnector.vb1_7_3.net.minecraft.entity.vehicle.BoatEntity.class)
-                &&org.kylepitcock.legacyconnector.vb1_7_3.VehiclesB173.spawn(entity))return true;
+                &&org.kylebeep.legacyconnector.vb1_7_3.VehiclesB173.spawn(entity))return true;
         if(entity instanceof legacyconnector.vb1_7_3.net.minecraft.entity.ItemEntity item) {
             if(entity.getClass()!=legacyconnector.vb1_7_3.net.minecraft.entity.ItemEntity.class)
-                return org.kylepitcock.legacyconnector.vb1_7_3.NeutralEntitiesB173.spawn(mcc$level,entity);
+                return org.kylebeep.legacyconnector.vb1_7_3.NeutralEntitiesB173.spawn(mcc$level,entity);
             if(mcc$level.isClientSide||item.mcc$modern!=null||item.stack==null)return false;
             var stack=StacksB173.toModern(item.stack);
             if(stack.isEmpty())return false;
@@ -789,26 +789,26 @@ public class World implements BlockView {
             host.setPickUpDelay(item.pickupDelay);host.setDeltaMovement(item.velocityX,item.velocityY,item.velocityZ);
             host.setYRot(item.yaw);host.setXRot(item.pitch);item.mcc$modern=host;
             boolean added=false;
-            try {added=mcc$spawnNative(host);if(added)org.kylepitcock.legacyconnector.vb1_7_3.EntityViewsB173.spawned(host,item);return added;}
+            try {added=mcc$spawnNative(host);if(added)org.kylebeep.legacyconnector.vb1_7_3.EntityViewsB173.spawned(host,item);return added;}
             finally {if(!added){item.mcc$modern=null;host.discard();}}
         }
         if(entity.getClass()==legacyconnector.vb1_7_3.net.minecraft.entity.projectile.ArrowEntity.class){
             if(mcc$level.isClientSide||entity.mcc$modern!=null)return false;
             var arrow=(legacyconnector.vb1_7_3.net.minecraft.entity.projectile.ArrowEntity)entity;
-            var host=new org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173VanillaArrow(mcc$level);
+            var host=new org.kylebeep.legacyconnector.vb1_7_3.LegacyB173VanillaArrow(mcc$level);
             host.setPos(entity.x,entity.y,entity.z);host.setYRot(entity.yaw);host.setXRot(entity.pitch);host.setDeltaMovement(entity.velocityX,entity.velocityY,entity.velocityZ);
             if(arrow.owner!=null)host.setOwner(arrow.owner.mcc$modern);
             entity.mcc$modern=host;boolean added=false;
-            try{added=mcc$spawnNative(host);if(added)org.kylepitcock.legacyconnector.vb1_7_3.EntityViewsB173.spawned(host,entity);return added;}
+            try{added=mcc$spawnNative(host);if(added)org.kylebeep.legacyconnector.vb1_7_3.EntityViewsB173.spawned(host,entity);return added;}
             finally{if(!added){entity.mcc$modern=null;host.discard();}}
         }
         if(entity instanceof legacyconnector.vb1_7_3.net.minecraft.entity.LivingEntity living) {
-            if(org.kylepitcock.legacyconnector.vb1_7_3.AnimalsB173.supports(living.getClass()))
-                return org.kylepitcock.legacyconnector.vb1_7_3.AnimalsB173.spawn(mcc$level,living);
-            return org.kylepitcock.legacyconnector.vb1_7_3.MobsB173.spawn(mcc$level,living);
+            if(org.kylebeep.legacyconnector.vb1_7_3.AnimalsB173.supports(living.getClass()))
+                return org.kylebeep.legacyconnector.vb1_7_3.AnimalsB173.spawn(mcc$level,living);
+            return org.kylebeep.legacyconnector.vb1_7_3.MobsB173.spawn(mcc$level,living);
         }
-        if(org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Arrow.supports(entity.getClass()))return org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Arrow.spawn(mcc$level,entity);
-        return org.kylepitcock.legacyconnector.vb1_7_3.NeutralEntitiesB173.spawn(mcc$level,entity);
+        if(org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Arrow.supports(entity.getClass()))return org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Arrow.spawn(mcc$level,entity);
+        return org.kylebeep.legacyconnector.vb1_7_3.NeutralEntitiesB173.spawn(mcc$level,entity);
     }
     public boolean spawnGlobalEntity(legacyconnector.vb1_7_3.net.minecraft.entity.Entity entity){
         if(entity instanceof legacyconnector.vb1_7_3.net.minecraft.entity.LightningEntity lightning)return mcc$spawnLightning(lightning);
@@ -818,14 +818,14 @@ public class World implements BlockView {
     protected boolean mcc$spawnLightning(legacyconnector.vb1_7_3.net.minecraft.entity.LightningEntity entity){
         if(mcc$level==null||mcc$level.isClientSide||entity.mcc$modern!=null)return false;
         if(entity.getClass()!=legacyconnector.vb1_7_3.net.minecraft.entity.LightningEntity.class){
-            if(!org.kylepitcock.legacyconnector.vb1_7_3.NeutralEntitiesB173.supports(entity.getClass()))return false;
-            var host=new org.kylepitcock.legacyconnector.vb1_7_3.LegacyB173Lightning(org.kylepitcock.legacyconnector.LegacyConnector.BETA_LIGHTNING.get(),mcc$level);
-            boolean added=false;try{host.bind(entity);added=mcc$spawnNative(host);if(added)org.kylepitcock.legacyconnector.vb1_7_3.EntityViewsB173.spawned(host,entity);return added;}
+            if(!org.kylebeep.legacyconnector.vb1_7_3.NeutralEntitiesB173.supports(entity.getClass()))return false;
+            var host=new org.kylebeep.legacyconnector.vb1_7_3.LegacyB173Lightning(org.kylebeep.legacyconnector.LegacyConnector.BETA_LIGHTNING.get(),mcc$level);
+            boolean added=false;try{host.bind(entity);added=mcc$spawnNative(host);if(added)org.kylebeep.legacyconnector.vb1_7_3.EntityViewsB173.spawned(host,entity);return added;}
             finally{if(!added){entity.mcc$modern=null;host.discard();}}
         }
         var bolt=new net.minecraft.world.entity.LightningBolt(net.minecraft.world.entity.EntityType.LIGHTNING_BOLT,mcc$level);bolt.setPos(entity.x,entity.y,entity.z);
         entity.mcc$modern=bolt;boolean added=false;
-        try{added=mcc$spawnNative(bolt);if(added)org.kylepitcock.legacyconnector.vb1_7_3.EntityViewsB173.spawned(bolt,entity);return added;}
+        try{added=mcc$spawnNative(bolt);if(added)org.kylebeep.legacyconnector.vb1_7_3.EntityViewsB173.spawned(bolt,entity);return added;}
         finally{if(!added){entity.mcc$modern=null;bolt.discard();}}
     }
     public legacyconnector.vb1_7_3.net.minecraft.world.explosion.Explosion createExplosion(legacyconnector.vb1_7_3.net.minecraft.entity.Entity source,double x,double y,double z,float power){return createExplosion(source,x,y,z,power,false);}
@@ -846,7 +846,7 @@ public class World implements BlockView {
             legacyconnector.vb1_7_3.net.minecraft.util.math.Box box){
         var result=new ArrayList<legacyconnector.vb1_7_3.net.minecraft.entity.Entity>();
         if(mcc$level!=null)for(var entity:mcc$level.getEntities(except==null?null:except.mcc$modern,box.mcc$box()))
-            if(legacyVisible(entity))result.add(org.kylepitcock.legacyconnector.vb1_7_3.EntityViewsB173.wrap(entity));
+            if(legacyVisible(entity))result.add(org.kylebeep.legacyconnector.vb1_7_3.EntityViewsB173.wrap(entity));
         return result;
     }
     public List<Object> getEntities(){return new ArrayList<>(entities);}
@@ -948,23 +948,23 @@ public class World implements BlockView {
                 return java.util.Collections.unmodifiableList(result);
             }
             @Override public int size(){return snapshot().size();}
-            @Override public Object get(int index){return org.kylepitcock.legacyconnector.vb1_7_3.EntityViewsB173.wrap(snapshot().get(index));}
+            @Override public Object get(int index){return org.kylebeep.legacyconnector.vb1_7_3.EntityViewsB173.wrap(snapshot().get(index));}
             /** Beta's {@code loadedEntityList.remove}: the entity leaves the world. A native player is never removed this way (a mod that replaces its player object does it). */
             @Override public Object remove(int index){
-                var entity=snapshot().get(index);var view=org.kylepitcock.legacyconnector.vb1_7_3.EntityViewsB173.wrap(entity);
+                var entity=snapshot().get(index);var view=org.kylebeep.legacyconnector.vb1_7_3.EntityViewsB173.wrap(entity);
                 if(!(entity instanceof net.minecraft.world.entity.player.Player)&&!entity.isRemoved())entity.discard();
                 return view;
             }
             @Override public boolean remove(Object object){
                 var all=snapshot();
                 for(int i=0;i<all.size();i++){
-                    var view=org.kylepitcock.legacyconnector.vb1_7_3.EntityViewsB173.wrap(all.get(i));
+                    var view=org.kylebeep.legacyconnector.vb1_7_3.EntityViewsB173.wrap(all.get(i));
                     if(view==object||view!=null&&view.equals(object)){remove(i);return true;}
                 }
                 return false;
             }
             @Override public java.util.Iterator<Object> iterator(){
-                return snapshot().stream().map(e -> (Object)org.kylepitcock.legacyconnector.vb1_7_3.EntityViewsB173.wrap(e)).iterator();
+                return snapshot().stream().map(e -> (Object)org.kylebeep.legacyconnector.vb1_7_3.EntityViewsB173.wrap(e)).iterator();
             }
         };
     }
@@ -1037,16 +1037,16 @@ public class World implements BlockView {
 
     public void addParticle(String name, double x, double y, double z, double vx, double vy, double vz) {
         if (mcc$level == null) return;
-        var particle = org.kylepitcock.legacyconnector.vb1_7_3.ParticlesB173.of(name);
+        var particle = org.kylebeep.legacyconnector.vb1_7_3.ParticlesB173.of(name);
         if (particle != null) {
             if(mcc$level instanceof net.minecraft.server.level.ServerLevel server)server.sendParticles(particle,x,y,z,0,vx,vy,vz,1);
             else mcc$level.addParticle(particle, x, y, z, vx, vy, vz);
         }
     }
 
-    public void updateSleepingPlayers(){if(mcc$level!=null)org.kylepitcock.legacyconnector.vb1_7_3.PlayerViewB173.updateSleepingPlayers(mcc$level);}
+    public void updateSleepingPlayers(){if(mcc$level!=null)org.kylebeep.legacyconnector.vb1_7_3.PlayerViewB173.updateSleepingPlayers(mcc$level);}
     public void worldEvent(int event, int x, int y, int z, int data) {worldEvent(null,event,x,y,z,data);}
     public void worldEvent(legacyconnector.vb1_7_3.net.minecraft.entity.player.PlayerEntity player,int event,int x,int y,int z,int data) {
-        org.kylepitcock.legacyconnector.vb1_7_3.RecordsB173.worldEvent(this,player,event,x,y,z,data);
+        org.kylebeep.legacyconnector.vb1_7_3.RecordsB173.worldEvent(this,player,event,x,y,z,data);
     }
 }

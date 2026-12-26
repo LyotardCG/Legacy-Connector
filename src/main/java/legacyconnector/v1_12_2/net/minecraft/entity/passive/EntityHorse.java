@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.entity.passive;
 
-import static org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
+import static org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
 
 import legacyconnector.v1_12_2.net.minecraft.entity.SharedMonsterAttributes;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
@@ -100,7 +100,7 @@ public class EntityHorse extends AbstractHorse {
     public void setHorseArmorStack(legacyconnector.v1_12_2.net.minecraft.item.ItemStack itemStackIn) {
         if (horseChest != null && horseChest.getSizeInventory() > 1) horseChest.setInventorySlotContents(1, itemStackIn);
         var h = mcc$self();
-        if (h != null && !mcc$hosted()) h.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(itemStackIn));
+        if (h != null && !mcc$hosted()) h.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(itemStackIn));
     }
 
     @Override

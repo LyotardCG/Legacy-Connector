@@ -28,8 +28,8 @@ public final class PermissionAPI {
         permissionHandler.registerNode(node, level, desc);
         // a node of the default handler is also a NeoForge permission node (a permission mod can grant or deny it); its default is this handler's answer
         if (permissionHandler == DefaultPermissionHandler.INSTANCE) {
-            org.kylepitcock.legacyconnector.core.permission.NativePermissions.declare(
-                    org.kylepitcock.legacyconnector.core.permission.NativePermissions.legacyNodeName(node), desc,
+            org.kylebeep.legacyconnector.core.permission.NativePermissions.declare(
+                    org.kylebeep.legacyconnector.core.permission.NativePermissions.legacyNodeName(node), desc,
                     player -> DefaultPermissionHandler.INSTANCE.hasPermission(player.getGameProfile(), node, null));
         }
         return node;
@@ -40,8 +40,8 @@ public final class PermissionAPI {
         if (permissionHandler == DefaultPermissionHandler.INSTANCE) {
             var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
             var online = server == null ? null : server.getPlayerList().getPlayer(profile.getId());
-            Boolean decided = org.kylepitcock.legacyconnector.core.permission.NativePermissions.query(online,
-                    org.kylepitcock.legacyconnector.core.permission.NativePermissions.legacyNodeName(node));
+            Boolean decided = org.kylebeep.legacyconnector.core.permission.NativePermissions.query(online,
+                    org.kylebeep.legacyconnector.core.permission.NativePermissions.legacyNodeName(node));
             if (decided != null) return decided;
         }
         return permissionHandler.hasPermission(profile, node, context);

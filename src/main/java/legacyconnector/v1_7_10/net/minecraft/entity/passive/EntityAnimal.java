@@ -50,7 +50,7 @@ public abstract class EntityAnimal extends EntityAgeable implements IAnimals {
     public EntityPlayer func_146083_cb() {
         if (mcc$entity instanceof net.minecraft.world.entity.animal.Animal a && !mcc$hosted()) {
             var cause = a.getLoveCause();
-            return cause == null ? null : (EntityPlayer) org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(cause);
+            return cause == null ? null : (EntityPlayer) org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(cause);
         }
         return mcc$loveCause;
     }

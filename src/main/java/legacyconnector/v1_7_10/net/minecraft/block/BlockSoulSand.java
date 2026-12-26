@@ -8,7 +8,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** Soul sand (1.7.10 {@code BlockSoulSand}): sand material, hardness 0.5; the box is an eighth lower and whoever walks in it is slowed. */
 public class BlockSoulSand extends Block {
-    public BlockSoulSand(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockSoulSand(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

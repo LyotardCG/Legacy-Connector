@@ -31,17 +31,17 @@ public class ItemBoat extends Item {
         Vec3d look = playerIn.getLook(1.0F);
         Vec3d eyes = playerIn.getPositionEyes(1.0F);
         RayTraceResult hit;
-        var site = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.BOAT_RAY_TRACE; // coremod hook site (no-op unless listed)
+        var site = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.BOAT_RAY_TRACE; // coremod hook site (no-op unless listed)
         Object[] hooked = site.listed() && site.active() ? site.answer(worldIn, eyes, eyes.add(look.scale(5.0D)), true) : null;
         if (hooked != null) {
             hit = hooked[0] instanceof RayTraceResult r ? r : null;
         } else {
             // 1.12's boat traced on its own, not through Item.rayTrace (whose hooks are for other items)
-            org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.boatTrace(true);
+            org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.boatTrace(true);
             try {
                 hit = rayTrace(worldIn, playerIn, true);
             } finally {
-                org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.boatTrace(false);
+                org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.boatTrace(false);
             }
         }
         if (hit == null) return new ActionResult<>(EnumActionResult.PASS, itemstack);

@@ -41,8 +41,8 @@ public class RegistryManager {
         if (key == null) return null;
         IForgeRegistry<?> reg = vanilla().get(key);
         if (reg == null) {
-            for (var custom : org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.customRegistries()) {
-                if (key.equals(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.customName(custom))) reg = custom;
+            for (var custom : org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.customRegistries()) {
+                if (key.equals(org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.customName(custom))) reg = custom;
             }
         }
         return reg instanceof ForgeRegistry<?> f ? (ForgeRegistry<V>) f : null;
@@ -56,7 +56,7 @@ public class RegistryManager {
 
     public <V extends IForgeRegistryEntry<V>> ResourceLocation getName(IForgeRegistry<V> reg) {
         for (var e : vanilla().entrySet()) if (e.getValue() == reg) return e.getKey();
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.customName(reg);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.customName(reg);
     }
 
     /** The registries' contents by name (what Forge saved into the world); ids are the modern game's business here. */

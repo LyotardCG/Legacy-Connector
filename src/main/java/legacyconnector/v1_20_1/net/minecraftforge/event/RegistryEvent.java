@@ -7,7 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 /**
  * Forge 1.18.2's registry events (Forge 41 replaced them with {@code RegisterEvent}, {@code NewRegistryEvent} and {@code MissingMappingsEvent}).
  * {@link Register} is posted on the mod buses of the hosted mods during NeoForge's {@code RegisterEvent} of each registry
- * ({@code org.kylepitcock.legacyconnector.v1_18_2.Registry1182}); a handler declared for {@code RegistryEvent.Register<Block>} only gets the block one
+ * ({@code org.kylebeep.legacyconnector.v1_18_2.Registry1182}); a handler declared for {@code RegistryEvent.Register<Block>} only gets the block one
  * (the generic guard of the 1.20.1 layer).
  */
 // a mod-bus event, as Forge's was: NeoForge's mod buses take listeners only for IModBusEvent types

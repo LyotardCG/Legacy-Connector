@@ -5,7 +5,7 @@ public class BlockBrewingStand extends BlockContainer {
     public java.util.Random rand = new java.util.Random();
     public legacyconnector.v1_7_10.net.minecraft.util.IIcon iconBrewingStandBase;
 
-    public BlockBrewingStand(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockBrewingStand(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

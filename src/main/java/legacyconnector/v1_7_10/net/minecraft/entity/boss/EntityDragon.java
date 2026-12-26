@@ -45,7 +45,7 @@ public class EntityDragon extends EntityLiving implements IBossDisplayData, IEnt
     public static legacyconnector.v1_7_10.net.minecraft.entity.item.EntityEnderCrystal mcc$get$healingEnderCrystal(EntityDragon d) {
         if (d.mcc$entity instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon dragon && !d.mcc$hosted()) {
             return dragon.nearestCrystal == null ? null
-                    : org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(dragon.nearestCrystal) instanceof legacyconnector.v1_7_10.net.minecraft.entity.item.EntityEnderCrystal c ? c : null;
+                    : org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(dragon.nearestCrystal) instanceof legacyconnector.v1_7_10.net.minecraft.entity.item.EntityEnderCrystal c ? c : null;
         }
         return d.mcc$local_healingEnderCrystal;
     }

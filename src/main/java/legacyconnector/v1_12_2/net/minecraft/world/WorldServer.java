@@ -122,7 +122,7 @@ public class WorldServer extends World implements legacyconnector.v1_12_2.net.mi
         ServerLevel s = server();
         if (s == null || uuid == null || mcc$liveLevel() == null) return null;
         var e = s.getEntity(uuid);
-        return e == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e);
+        return e == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e);
     }
 
     @Override

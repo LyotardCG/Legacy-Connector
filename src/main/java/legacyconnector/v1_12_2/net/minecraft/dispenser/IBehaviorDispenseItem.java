@@ -11,9 +11,9 @@ public interface IBehaviorDispenseItem {
     /** This behaviour as the modern dispenser runs it. */
     static net.minecraft.core.dispenser.DispenseItemBehavior mcc$modern(IBehaviorDispenseItem behavior) {
         return (source, stack) -> {
-            ItemStack legacy = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(stack);
+            ItemStack legacy = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(stack);
             ItemStack out = behavior.dispense(BlockSourceImpl.mcc$of(source), legacy);
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(out == null ? ItemStack.EMPTY : out);
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(out == null ? ItemStack.EMPTY : out);
         };
     }
 }

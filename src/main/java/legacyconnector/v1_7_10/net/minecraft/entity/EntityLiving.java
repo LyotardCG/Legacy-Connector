@@ -71,7 +71,7 @@ public abstract class EntityLiving extends EntityLivingBase {
         // a vanilla mob on 1.7.10's old AI (zombie pigmen, spiders, endermen...: isAIEnabled false) never ran the task lists, so tasks a mod adds to it are no-ops there
         // (Witchery adds a "target Elle" goal to every EntityZombie, which includes the pigman, and 1.7.10 pigmen ignored it); only vanilla types are skipped, other mods' mobs keep their goals
         boolean oldAi = !isAIEnabled() && "minecraft".equals(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(modern.getType()).getNamespace());
-        if (!oldAi && modern instanceof org.kylepitcock.legacyconnector.mixin.MobGoalsAccess goals) {
+        if (!oldAi && modern instanceof org.kylebeep.legacyconnector.mixin.MobGoalsAccess goals) {
             this.tasks.mcc$host(goals.legacyconnector$goals(), false);
             this.targetTasks.mcc$host(goals.legacyconnector$targets(), true);
         }
@@ -116,14 +116,14 @@ public abstract class EntityLiving extends EntityLivingBase {
 
     public EntityLivingBase getAttackTarget() {
         Mob m = mcc$mob();
-        return m == null || m.getTarget() == null ? null : (EntityLivingBase) org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(m.getTarget());
+        return m == null || m.getTarget() == null ? null : (EntityLivingBase) org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(m.getTarget());
     }
 
     public void setAttackTarget(EntityLivingBase target) {
         Mob m = mcc$mob();
         if (m == null) return;
         LivingEntity t = target == null ? null : target.mcc$living();
-        if (m instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyLivingHost h) h.mcc$superSetTarget(t);
+        if (m instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyLivingHost h) h.mcc$superSetTarget(t);
         else m.setTarget(t);
     }
 
@@ -232,7 +232,7 @@ public abstract class EntityLiving extends EntityLivingBase {
         // call despawnEntity from onLivingUpdate (Twilight Forest's hydra) run on the client copy too, where the cast crashed the game.
         var mob = mcc$mob();
         if (mob == null || mob.level().isClientSide) return;
-        if (mob instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyMobHost host) host.mcc$vanillaDespawn();
+        if (mob instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyMobHost host) host.mcc$vanillaDespawn();
         else mob.checkDespawn();
     }
 
@@ -319,7 +319,7 @@ public abstract class EntityLiving extends EntityLivingBase {
                 for (int y = net.minecraft.util.Mth.floor(box.minY); y <= net.minecraft.util.Mth.floor(box.maxY); y++) {
                     for (int z = net.minecraft.util.Mth.floor(box.minZ); z <= net.minecraft.util.Mth.floor(box.maxZ); z++) {
                         pos.set(x, y, z);
-                        if (!org.kylepitcock.legacyconnector.core.worldgen.RegionChunks.readable(region, x >> 4, z >> 4)) continue;
+                        if (!org.kylebeep.legacyconnector.core.worldgen.RegionChunks.readable(region, x >> 4, z >> 4)) continue;
                         var state = region.getBlockState(pos);
                         if (!state.getCollisionShape(region, pos).isEmpty() || !state.getFluidState().isEmpty()) return false;
                     }
@@ -448,7 +448,7 @@ public abstract class EntityLiving extends EntityLivingBase {
 
     public Entity getLeashedToEntity() {
         Mob m = mcc$mob();
-        return m == null || m.getLeashHolder() == null ? null : org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(m.getLeashHolder());
+        return m == null || m.getLeashHolder() == null ? null : org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(m.getLeashHolder());
     }
 
     /**

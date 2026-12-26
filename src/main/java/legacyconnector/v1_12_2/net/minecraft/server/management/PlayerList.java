@@ -9,7 +9,7 @@ import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP;
 import legacyconnector.v1_12_2.net.minecraft.network.Packet;
 import legacyconnector.v1_12_2.net.minecraft.server.MinecraftServer;
 import legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122;
 
 /** The server's online players: a view over the modern player list. */
 public class PlayerList {
@@ -269,7 +269,7 @@ public class PlayerList {
         var packet = packet(packetIn);
         if (m == null || packet == null) return;
         for (var p : m.getPlayers()) {
-            if (org.kylepitcock.legacyconnector.v1_12_2.bridge.EventBridge1122.dimensionId(p.level().dimension()) == dimension) p.connection.send(packet);
+            if (org.kylebeep.legacyconnector.v1_12_2.bridge.EventBridge1122.dimensionId(p.level().dimension()) == dimension) p.connection.send(packet);
         }
     }
 
@@ -279,7 +279,7 @@ public class PlayerList {
         if (m == null || packet == null) return;
         var skip = except == null ? null : except.mcc$player();
         for (var p : m.getPlayers()) {
-            if (p == skip || org.kylepitcock.legacyconnector.v1_12_2.bridge.EventBridge1122.dimensionId(p.level().dimension()) != dimension) continue;
+            if (p == skip || org.kylebeep.legacyconnector.v1_12_2.bridge.EventBridge1122.dimensionId(p.level().dimension()) != dimension) continue;
             if (p.distanceToSqr(x, y, z) < radius * radius) p.connection.send(packet);
         }
     }
@@ -301,13 +301,13 @@ public class PlayerList {
     public void transferPlayerToDimension(EntityPlayerMP player, int dimensionIn, legacyconnector.v1_12_2.net.minecraftforge.common.util.ITeleporter teleporter) {
         var sp = player == null ? null : player.mcc$serverPlayer();
         if (sp == null) return;
-        var target = org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.levelOf(sp.server, dimensionIn);
+        var target = org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.levelOf(sp.server, dimensionIn);
         if (target == null) return;
         if (target != sp.serverLevel()) sp.teleportTo(target, sp.getX(), sp.getY(), sp.getZ(), sp.getYRot(), sp.getXRot());
         if (teleporter != null) {
-            if (org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(target) instanceof legacyconnector.v1_12_2.net.minecraft.world.WorldServer ws) ws.mcc$rememberTeleporter(teleporter);
+            if (org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(target) instanceof legacyconnector.v1_12_2.net.minecraft.world.WorldServer ws) ws.mcc$rememberTeleporter(teleporter);
             legacyconnector.v1_12_2.net.minecraft.world.Teleporter.mcc$loadDestination(target, sp.getX(), sp.getZ());
-            teleporter.placeEntity(org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(target), player, sp.getYRot());
+            teleporter.placeEntity(org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(target), player, sp.getYRot());
             // the teleporter moved the server-side player: tell its client where it is now
             sp.connection.teleport(sp.getX(), sp.getY(), sp.getZ(), sp.getYRot(), sp.getXRot());
         }
@@ -383,7 +383,7 @@ public class PlayerList {
         var sp = playerIn == null ? null : playerIn.mcc$serverPlayer();
         if (m == null || sp == null) return playerIn;
         var fresh = m.respawn(sp, conqueredEnd);
-        var target = org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.levelOf(fresh.server, dimension);
+        var target = org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.levelOf(fresh.server, dimension);
         if (target != null && target != fresh.serverLevel()) {
             var spawn = target.getSharedSpawnPos();
             fresh.teleportTo(target, spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D, fresh.getYRot(), fresh.getXRot());

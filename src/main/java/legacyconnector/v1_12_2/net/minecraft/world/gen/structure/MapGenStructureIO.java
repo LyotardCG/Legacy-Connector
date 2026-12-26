@@ -18,7 +18,7 @@ public class MapGenStructureIO {
         ComponentScatteredFeaturePieces.registerScatteredFeaturePieces();
         StructureOceanMonumentPieces.registerOceanMonumentPieces();
         StructureVillagePieces.registerVillagePieces();
-        registerStructureComponent(org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernPiece1122.class, "MCCModern");
+        registerStructureComponent(org.kylebeep.legacyconnector.v1_12_2.bridge.ModernPiece1122.class, "MCCModern");
     }
 
     public static void registerStructure(Class<? extends StructureStart> startClass, String structureName) {

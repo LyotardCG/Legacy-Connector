@@ -12,7 +12,7 @@ public class BlockRedstoneWire extends legacyconnector.v1_7_10.net.minecraft.blo
      */
     private boolean wiresProvidePower = true;
 
-    public BlockRedstoneWire(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockRedstoneWire(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

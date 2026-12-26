@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.net.minecraft.client.renderer.entity;
 import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
 import net.minecraft.client.Minecraft;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * What {@link RenderManager} answers for an entity no legacy renderer is registered for (1.7.10 mapped every vanilla entity to
@@ -19,7 +19,7 @@ public class RenderModernEntity extends Render {
         var pose = RenderContext.pose();
         var modern = entity == null ? null : entity.mcc$entity;
         // a hosted legacy entity is drawn by its own legacy renderer or not at all (drawing the host would come back here)
-        if (pose == null || modern == null || modern instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHost) return;
+        if (pose == null || modern == null || modern instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost) return;
         try {
             Minecraft.getInstance().getEntityRenderDispatcher().render(modern, x, y, z, yaw, partialTicks, pose, RenderContext.buffers(), RenderContext.light());
         } catch (RuntimeException e) {

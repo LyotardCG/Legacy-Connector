@@ -60,7 +60,7 @@ public class WorldGenLakes extends WorldGenerator {
             }
         }
         IBlockState fluid = block.getDefaultState();
-        IBlockState air = org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
+        IBlockState air = org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
         for (int x = 0; x < 16; ++x) {
             for (int z = 0; z < 16; ++z) {
                 for (int y = 0; y < 8; ++y) {

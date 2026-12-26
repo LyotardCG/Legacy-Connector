@@ -2,7 +2,7 @@ package legacyconnector.vb1_7_3.net.minecraft.client.gui.widget;
 
 import legacyconnector.vb1_7_3.net.minecraft.client.Minecraft;
 import legacyconnector.vb1_7_3.net.minecraft.client.gui.DrawContext;
-import org.kylepitcock.legacyconnector.vb1_7_3.GuiDrawB173;
+import org.kylebeep.legacyconnector.vb1_7_3.GuiDrawB173;
 
 /** Beta 1.7.3 {@code GuiButton}: drawn from {@code /gui/gui.png} as before (the layer builds that sheet from the modern button sprites). */
 public class ButtonWidget extends DrawContext {

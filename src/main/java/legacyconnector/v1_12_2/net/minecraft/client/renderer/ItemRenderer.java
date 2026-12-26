@@ -40,8 +40,8 @@ public class ItemRenderer {
     public void renderItemInFirstPerson(legacyconnector.v1_12_2.net.minecraft.client.entity.AbstractClientPlayer player, float partialTicks, float pitch, EnumHand hand,
             float swingProgress, ItemStack stack, float equippedProgress) {
         if (hand == null) return;
-        org.kylepitcock.legacyconnector.v1_12_2.client.Hands1122.renderHand(partialTicks, pitch, hand.mcc$modern(), swingProgress,
-                stack == null ? net.minecraft.world.item.ItemStack.EMPTY : org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack), equippedProgress);
+        org.kylebeep.legacyconnector.v1_12_2.client.Hands1122.renderHand(partialTicks, pitch, hand.mcc$modern(), swingProgress,
+                stack == null ? net.minecraft.world.item.ItemStack.EMPTY : org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack), equippedProgress);
     }
 
     public void renderItemInFirstPerson(float partialTicks) {
@@ -61,7 +61,7 @@ public class ItemRenderer {
     public ItemStack itemStackMainHand;
 
     public static ItemStack mcc$get$itemStackMainHand(ItemRenderer r) {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(org.kylepitcock.legacyconnector.v1_12_2.client.Hands1122.shownStack(false));
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(org.kylebeep.legacyconnector.v1_12_2.client.Hands1122.shownStack(false));
     }
 
     public static void mcc$set$itemStackMainHand(ItemRenderer r, ItemStack value) {
@@ -72,7 +72,7 @@ public class ItemRenderer {
     public ItemStack itemStackOffHand;
 
     public static ItemStack mcc$get$itemStackOffHand(ItemRenderer r) {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(org.kylepitcock.legacyconnector.v1_12_2.client.Hands1122.shownStack(true));
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(org.kylebeep.legacyconnector.v1_12_2.client.Hands1122.shownStack(true));
     }
 
     public static void mcc$set$itemStackOffHand(ItemRenderer r, ItemStack value) {
@@ -135,11 +135,11 @@ public class ItemRenderer {
 
     /** The local player's bare arm on one side, drawn at the current matrix by the modern hand renderer. */
     public void renderArmFirstPerson(float equipProgress, float swingProgress, legacyconnector.v1_12_2.net.minecraft.util.EnumHandSide side) {
-        if (side != null) org.kylepitcock.legacyconnector.v1_12_2.client.Hands1122.renderArm(equipProgress, swingProgress, side.mcc$modern());
+        if (side != null) org.kylebeep.legacyconnector.v1_12_2.client.Hands1122.renderArm(equipProgress, swingProgress, side.mcc$modern());
     }
 
     /** Both arms as they hold a map, at the current matrix. */
     public void renderArms() {
-        org.kylepitcock.legacyconnector.v1_12_2.client.Hands1122.renderMapArms();
+        org.kylebeep.legacyconnector.v1_12_2.client.Hands1122.renderMapArms();
     }
 }

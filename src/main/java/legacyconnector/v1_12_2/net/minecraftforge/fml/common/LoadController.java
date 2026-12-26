@@ -32,14 +32,14 @@ public class LoadController {
         @Override
         public com.google.common.eventbus.EventBus get(Object key) {
             ModContainer c = key instanceof String id ? Loader.instance().getIndexedModList().get(id) : null;
-            return c instanceof org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122 legacy ? legacy.mcc$bus() : null;
+            return c instanceof org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122 legacy ? legacy.mcc$bus() : null;
         }
 
         @Override
         public Set<Entry<String, com.google.common.eventbus.EventBus>> entrySet() {
             Map<String, com.google.common.eventbus.EventBus> out = new LinkedHashMap<>();
             for (ModContainer c : Loader.instance().getModList()) {
-                if (c instanceof org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122 legacy) out.put(c.getModId(), legacy.mcc$bus());
+                if (c instanceof org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122 legacy) out.put(c.getModId(), legacy.mcc$bus());
             }
             return out.entrySet();
         }

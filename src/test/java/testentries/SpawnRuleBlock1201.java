@@ -7,7 +7,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacySpawnRuleSource;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.LegacySpawnRuleSource;
 
 /** A Forge 47 block that overrides {@code isValidSpawn(state, level, pos, placementType, entityType)}, as the migration marks it. */
 public class SpawnRuleBlock1201 extends Block implements LegacySpawnRuleSource {

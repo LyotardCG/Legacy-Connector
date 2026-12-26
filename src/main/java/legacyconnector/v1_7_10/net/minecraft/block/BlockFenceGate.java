@@ -16,7 +16,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
  * shut (a 1.5 block high collision box) and needs a solid block below.
  */
 public class BlockFenceGate extends BlockDirectional {
-    public BlockFenceGate(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockFenceGate(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

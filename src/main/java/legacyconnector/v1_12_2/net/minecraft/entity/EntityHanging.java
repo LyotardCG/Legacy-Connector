@@ -159,7 +159,7 @@ public abstract class EntityHanging extends Entity {
             }
         }
         for (var other : level.getEntities(m, m.getBoundingBox(), e -> e instanceof net.minecraft.world.entity.decoration.HangingEntity
-                || org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e) instanceof EntityHanging)) {
+                || org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e) instanceof EntityHanging)) {
             return false;
         }
         return true;

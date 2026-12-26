@@ -48,7 +48,7 @@ public class NetherTravelTrigger implements ICriterionTrigger<NetherTravelTrigge
         /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
         public Instance(LocationPredicate entered, LocationPredicate exited, DistancePredicate distance) {
             super(ID);
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("entered", entered, "exited", exited, "distance", distance));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("entered", entered, "exited", exited, "distance", distance));
         }
     }
 }

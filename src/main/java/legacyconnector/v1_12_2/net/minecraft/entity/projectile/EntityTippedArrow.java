@@ -7,7 +7,7 @@ import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_12_2.net.minecraft.potion.PotionEffect;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 
 /**
  * 1.12.2 arrow (plain or tipped with potion effects). {@code new EntityTippedArrow(world, shooter)} is a modern arrow; its effects are the
@@ -88,7 +88,7 @@ public class EntityTippedArrow extends EntityArrow {
     @Override
     protected ItemStack getArrowStack() {
         var a = mcc$modernArrow();
-        if (a != null) return Stacks1122.fromModern(org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.pickupItem(a));
+        if (a != null) return Stacks1122.fromModern(org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.pickupItem(a));
         if (customPotionEffects.isEmpty()) return new ItemStack(legacyconnector.v1_12_2.net.minecraft.init.Items.ARROW);
         var modern = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TIPPED_ARROW);
         java.util.List<net.minecraft.world.effect.MobEffectInstance> effects = new java.util.ArrayList<>();

@@ -9,7 +9,7 @@ import java.util.logging.Logger;
 
 import org.junit.jupiter.api.Test;
 
-import org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat;
+import org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat;
 
 /** 1.6.4 mods take {@code LogAgent}'s logger by reflection, under 1.6.4's name ({@code serverLogger}, SRG {@code field_98242_a}). */
 class LogAgentTest {

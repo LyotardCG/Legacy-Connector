@@ -18,8 +18,8 @@ import legacyconnector.v1_7_10.org.lwjgl.opengl.GL11;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyText;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyText;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * Legacy font renderer. The game's own instance ({@link #INSTANCE}, {@code mc.fontRenderer}) is a view over the modern
@@ -205,7 +205,7 @@ public class FontRenderer implements IResourceManagerReloadListener {
         try (InputStream in = getResourceInputStream(new ResourceLocation("font/glyph_sizes.bin"))) {
             in.read(glyphWidth);
         } catch (IOException | RuntimeException e) {
-            byte[] sizes = org.kylepitcock.legacyconnector.v1_7_10.client.LegacyFontPages.glyphSizes();
+            byte[] sizes = org.kylebeep.legacyconnector.v1_7_10.client.LegacyFontPages.glyphSizes();
             if (sizes != null) System.arraycopy(sizes, 0, glyphWidth, 0, Math.min(sizes.length, glyphWidth.length));
         }
         // 1.7.10's glyph_sizes.bin had no glyph for the control characters (drawn as nothing, no width); the sizes measured from the
@@ -322,7 +322,7 @@ public class FontRenderer implements IResourceManagerReloadListener {
     protected String bidiReorder(String text) {
         try {
             // ICU lives in its own class: no ICU type in this class's code (absent on a dedicated server, see BidiText)
-            return org.kylepitcock.legacyconnector.core.client.BidiText.reorder(text);
+            return org.kylebeep.legacyconnector.core.client.BidiText.reorder(text);
         } catch (LinkageError e) {
             return text;
         }

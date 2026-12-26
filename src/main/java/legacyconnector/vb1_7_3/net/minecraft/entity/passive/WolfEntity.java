@@ -40,7 +40,7 @@ public class WolfEntity extends AnimalEntity {
 
     /** Beta's wolf: an angry one hunts the closest player. */
     @Override protected Entity getTargetInRange(){
-        return isAngry()&&world!=null?org.kylepitcock.legacyconnector.vb1_7_3.CombatTargetsB173.closest(world,this,16,"wolf target"):null;
+        return isAngry()&&world!=null?org.kylebeep.legacyconnector.vb1_7_3.CombatTargetsB173.closest(world,this,16,"wolf target"):null;
     }
 
     /** Beta's wolf: leaps from two to six blocks, bites (2, tamed 4) closer than one and a half. */

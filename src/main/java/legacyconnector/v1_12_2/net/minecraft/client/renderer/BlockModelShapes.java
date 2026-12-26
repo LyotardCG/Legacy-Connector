@@ -6,8 +6,8 @@ import legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.IBakedM
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.block.model.ModelManager;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.block.statemap.IStateMapper;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122;
-import org.kylepitcock.legacyconnector.v1_12_2.client.Models1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.Models1122;
 
 /** The model of each block state: the game's model of the modern state. */
 public class BlockModelShapes {
@@ -33,7 +33,7 @@ public class BlockModelShapes {
             if (own != null) return own;
         }
         var renderer = net.minecraft.client.Minecraft.getInstance().getBlockRenderer();
-        if (renderer == null) return org.kylepitcock.legacyconnector.v1_12_2.client.Models1122.unbaked();
+        if (renderer == null) return org.kylebeep.legacyconnector.v1_12_2.client.Models1122.unbaked();
         var shaper = renderer.getBlockModelShaper();
         var modern = shaper.getBlockModel(StatesBridge1122.toModern(state));
         IBakedModel model = Models1122.legacy(modern == null ? shaper.getModelManager().getMissingModel() : modern);

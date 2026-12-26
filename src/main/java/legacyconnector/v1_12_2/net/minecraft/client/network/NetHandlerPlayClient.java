@@ -45,7 +45,7 @@ public class NetHandlerPlayClient implements legacyconnector.v1_12_2.net.minecra
     public void sendPacket(Packet<?> packet) {
         if (packet == null) return;
         if (packet instanceof legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.internal.FMLProxyPacket fml) {
-            org.kylepitcock.legacyconnector.v1_12_2.bridge.FmlChannelBridge1122.send(fml,
+            org.kylebeep.legacyconnector.v1_12_2.bridge.FmlChannelBridge1122.send(fml,
                     legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.FMLOutboundHandler.OutboundTarget.TOSERVER, null);
             return;
         }
@@ -53,7 +53,7 @@ public class NetHandlerPlayClient implements legacyconnector.v1_12_2.net.minecra
         var modernPacket = packet.mcc$modern();
         if (modernPacket != null && connection != null) {
             // sent from an item's onBlockStartBreak: after the client's own digging packet, as 1.12 ordered them
-            if (org.kylepitcock.legacyconnector.v1_12_2.bridge.StartBreak1122.hold(modernPacket)) return;
+            if (org.kylebeep.legacyconnector.v1_12_2.bridge.StartBreak1122.hold(modernPacket)) return;
             connection.send(modernPacket);
         } else if (modernPacket == null && UNSENDABLE.add(packet.getClass().getName())) {
             LOG.warn("A legacy {} has no modern counterpart and is not sent", packet.getClass().getName());

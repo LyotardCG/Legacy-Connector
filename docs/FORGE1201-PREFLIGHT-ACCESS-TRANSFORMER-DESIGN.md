@@ -63,7 +63,7 @@ The output is evidence to feed the Phase 2 namespace engine and later Phase 4 AT
 From a clean, isolated worktree of this feature branch:
 
 ```powershell
-.\gradlew.bat :loader:test --tests org.kylepitcock.legacyconnector.loader.tools.forge1201.Forge1201AccessTransformerAnalyzerTest --tests org.kylepitcock.legacyconnector.loader.tools.forge1201.Forge1201PreflightAnalyzerTest --no-daemon --console=plain
+.\gradlew.bat :loader:test --tests org.kylebeep.legacyconnector.loader.tools.forge1201.Forge1201AccessTransformerAnalyzerTest --tests org.kylebeep.legacyconnector.loader.tools.forge1201.Forge1201PreflightAnalyzerTest --no-daemon --console=plain
 ```
 
 Do not run `:loader:clean` for this validation; preserve existing local build reports and generated target/source classpath evidence.

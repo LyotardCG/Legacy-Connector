@@ -6,7 +6,7 @@ import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 
 /** 1.12.2's flower pot tile entity: the item planted and its metadata (mods' pots extend it). */
-public class TileEntityFlowerPot extends TileEntity implements org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
+public class TileEntityFlowerPot extends TileEntity implements org.kylebeep.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
     private Item flowerPotItem;
     private int flowerPotData;
 
@@ -54,7 +54,7 @@ public class TileEntityFlowerPot extends TileEntity implements org.kylepitcock.l
             flowerPotData = 0;
             return;
         }
-        ItemStack legacy = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(new net.minecraft.world.item.ItemStack(plant));
+        ItemStack legacy = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(new net.minecraft.world.item.ItemStack(plant));
         flowerPotItem = legacy.isEmpty() ? null : legacy.getItem();
         flowerPotData = legacy.isEmpty() ? 0 : legacy.getMetadata();
     }

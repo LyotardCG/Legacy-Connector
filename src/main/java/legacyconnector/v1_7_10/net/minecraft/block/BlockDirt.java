@@ -8,7 +8,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 public class BlockDirt extends Block {
     public static final String[] field_150009_a = {"default", "default", "podzol"};
 
-    public BlockDirt(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockDirt(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

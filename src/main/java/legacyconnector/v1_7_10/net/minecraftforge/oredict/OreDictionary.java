@@ -9,7 +9,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge;
 import legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.OreDictBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.OreDictBridge;
 
 /**
  * The Forge ore dictionary. Legacy registrations are kept here and exported as modern item tags
@@ -56,7 +56,7 @@ public class OreDictionary {
     }
 
     public static String[] getOreNames() {
-        for (String name : org.kylepitcock.legacyconnector.v1_7_10.bridge.CrossVersion1710.foreignOreNames()) getOreID(name);
+        for (String name : org.kylebeep.legacyconnector.v1_7_10.bridge.CrossVersion1710.foreignOreNames()) getOreID(name);
         return idToName.toArray(new String[0]);
     }
 
@@ -99,7 +99,7 @@ public class OreDictionary {
             if (own != null && own.contains(id)) continue;
             if (!out.contains(id)) out.add(id);
         }
-        for (String name : org.kylepitcock.legacyconnector.v1_7_10.bridge.CrossVersion1710.foreignOreNames(stack)) {
+        for (String name : org.kylebeep.legacyconnector.v1_7_10.bridge.CrossVersion1710.foreignOreNames(stack)) {
             int id = getOreID(name);
             if (!out.contains(id)) out.add(id);
         }
@@ -118,8 +118,8 @@ public class OreDictionary {
      */
     public static long mcc$stamp() {
         drainPending();
-        return (long) org.kylepitcock.legacyconnector.core.crossversion.CrossOreDict.stamp()
-                + org.kylepitcock.legacyconnector.v1_7_10.bridge.OreDictBridge.tagGeneration();
+        return (long) org.kylebeep.legacyconnector.core.crossversion.CrossOreDict.stamp()
+                + org.kylebeep.legacyconnector.v1_7_10.bridge.OreDictBridge.tagGeneration();
     }
 
     /** All stacks registered under {@code name}, plus modern items in the equivalent tag. */
@@ -130,9 +130,9 @@ public class OreDictionary {
         out.oreName = name;
         List<ItemStack> modern = OreDictBridge.modernItemsCached(name);
         // what other legacy versions registered under the name (CrossOreDict), as 1.7.10 stacks
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.CrossVersion1710.addForeignOres(name, out);
+        org.kylebeep.legacyconnector.v1_7_10.bridge.CrossVersion1710.addForeignOres(name, out);
         if (modern.isEmpty()) {
-            if (out.isEmpty()) org.kylepitcock.legacyconnector.core.degraded.Ledgers.missName("ore", String.valueOf(name));
+            if (out.isEmpty()) org.kylebeep.legacyconnector.core.degraded.Ledgers.missName("ore", String.valueOf(name));
             return out;
         }
         // itemMatches(registered, modern): the same item, at any metadata (wildcard) or at the modern stack's own
@@ -184,7 +184,7 @@ public class OreDictionary {
     public static ArrayList<ItemStack> getOres(String name, boolean alwaysCreateEntry) {
         if (alwaysCreateEntry || name == null || nameToId.containsKey(name)) return getOres(name);
         ArrayList<ItemStack> out = new UnmodifiableArrayList<>(new ArrayList<>(OreDictBridge.modernItemsCached(name)));
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.CrossVersion1710.addForeignOres(name, out);
+        org.kylebeep.legacyconnector.v1_7_10.bridge.CrossVersion1710.addForeignOres(name, out);
         return out.isEmpty() ? EMPTY_LIST : out;
     }
 
@@ -200,7 +200,7 @@ public class OreDictionary {
     }
 
     public static boolean doesOreNameExist(String name) {
-        return nameToId.containsKey(name) || org.kylepitcock.legacyconnector.v1_7_10.bridge.CrossVersion1710.foreignOreNames().contains(name);
+        return nameToId.containsKey(name) || org.kylebeep.legacyconnector.v1_7_10.bridge.CrossVersion1710.foreignOreNames().contains(name);
     }
 
     public static boolean containsMatch(boolean strict, ItemStack[] inputs, ItemStack... targets) {
@@ -269,14 +269,14 @@ public class OreDictionary {
         if (!mine.contains(id)) mine.add(id);
         itemToIds.computeIfAbsent(Item.getIdFromItem(copy.getItem()), k -> new java.util.HashSet<>()).add(id);
         OreDictBridge.onRegister(name, copy);
-        org.kylepitcock.legacyconnector.core.crossversion.CrossOreDict.changed("1.7.10");
+        org.kylebeep.legacyconnector.core.crossversion.CrossOreDict.changed("1.7.10");
         if (name.startsWith("stone") && copy.getItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock stone && copy.getItemDamage() != WILDCARD_VALUE) {
             // a mod's 1.8 stone (stoneAndesite, stoneGranitePolished, ...) stands for the vanilla one
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaEquivalents.considerOre(name, stone.mcc$block(), copy.getItemDamage());
+            org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaEquivalents.considerOre(name, stone.mcc$block(), copy.getItemDamage());
         }
         if (name.length() > 3 && name.startsWith("ore") && Character.isUpperCase(name.charAt(3)) && copy.getItem() instanceof legacyconnector.v1_7_10.net.minecraft.item.ItemBlock ib) {
             // a block registered as an ore generates deep too (deepslate twin); generators that build their WorldGenMinable while generating cannot register one then
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.oreRegisteredInOreDict(ib, copy.getItemDamage(), name);
+            org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.oreRegisteredInOreDict(ib, copy.getItemDamage(), name);
         }
         MinecraftForge.EVENT_BUS.post(new OreRegisterEvent(name, copy));
     }

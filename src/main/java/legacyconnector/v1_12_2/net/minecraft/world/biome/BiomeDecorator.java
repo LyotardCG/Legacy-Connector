@@ -38,7 +38,7 @@ public class BiomeDecorator {
             @Override
             public boolean generate(legacyconnector.v1_12_2.net.minecraft.world.World world, java.util.Random rand,
                     legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos pos) {
-                return org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(world, key, rand, pos);
+                return org.kylebeep.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(world, key, rand, pos);
             }
         };
     }
@@ -64,7 +64,7 @@ public class BiomeDecorator {
 
     private static legacyconnector.v1_12_2.net.minecraft.block.Block mcc$block(String name) {
         try {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", name));
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.find(new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation("minecraft", name));
         } catch (RuntimeException | LinkageError e) {
             return null;
         }

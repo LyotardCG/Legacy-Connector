@@ -24,7 +24,7 @@ public abstract class MapGenStructure extends MapGenBase {
     }
 
     {
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.LegacyStructures.track(this);
+        org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyStructures.track(this);
     }
 
     /**
@@ -59,13 +59,13 @@ public abstract class MapGenStructure extends MapGenBase {
 
     @Override
     public void generate(legacyconnector.v1_7_10.net.minecraft.world.chunk.IChunkProvider provider, World world, int chunkX, int chunkZ, Block[] blocks) {
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.MapGenStructures1710.modern(this, world, false)) return;
+        if (org.kylebeep.legacyconnector.v1_7_10.bridge.MapGenStructures1710.modern(this, world, false)) return;
         super.generate(provider, world, chunkX, chunkZ, blocks);
     }
 
     public boolean generateStructuresInChunk(World world, Random rand, int cx, int cz) {
         // a modern structure: the game places its pieces in this chunk, now that the mod asked for them
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.MapGenStructures1710.modern(this, world, true)) return false;
+        if (org.kylebeep.legacyconnector.v1_7_10.bridge.MapGenStructures1710.modern(this, world, true)) return false;
         int k = (cx << 4) + 8;
         int l = (cz << 4) + 8;
         boolean flag = false;
@@ -194,7 +194,7 @@ public abstract class MapGenStructure extends MapGenBase {
             this.rand.setSeed((long) cx * l ^ (long) cz * i1 ^ seed);
             this.rand.nextInt();
             // /place structure asks for a start here whatever the generator's own spacing says (LegacyPlace)
-            if (!org.kylepitcock.legacyconnector.core.worldgen.LegacyPlace.forced() && !this.canSpawnStructureAtCoords(cx, cz)) return null;
+            if (!org.kylebeep.legacyconnector.core.worldgen.LegacyPlace.forced() && !this.canSpawnStructureAtCoords(cx, cz)) return null;
             return this.getStructureStart(cx, cz);
         }
     }

@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.net.minecraft.entity.ai;
 import legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase;
 import legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.world.entity.LivingEntity;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge;
 
 /** Tamed: attack whatever the owner attacked. */
 public class EntityAIOwnerHurtTarget extends EntityAITarget {

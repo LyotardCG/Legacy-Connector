@@ -6,7 +6,7 @@ import legacyconnector.v1_7_10.net.minecraft.util.IIcon;
 
 /** A hay bale (1.7.10 {@code BlockHay}): a pillar of grass material, hardness 0.5, with its own top and side textures. */
 public class BlockHay extends BlockRotatedPillar {
-    public BlockHay(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockHay(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

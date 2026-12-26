@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.net.minecraft.block;
 
 /** The enchanting table block; custom tables subclass it (their tile entity and GUI are the mod's own). */
 public class BlockEnchantmentTable extends BlockContainer {
-    public BlockEnchantmentTable(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockEnchantmentTable(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.mezz.jei.api.ingredients;
 
-/** JEI 4 API: identifies an ingredient of a mod's own type. Legacy plugins run on the modern JEI through org.kylepitcock.legacyconnector.compat.jei.Jei1122Bridge. */
+/** JEI 4 API: identifies an ingredient of a mod's own type. Legacy plugins run on the modern JEI through org.kylebeep.legacyconnector.compat.jei.Jei1122Bridge. */
 public interface IIngredientHelper<V> {
     default java.util.List<V> expandSubtypes(java.util.List<V> ingredients) {
         return ingredients;

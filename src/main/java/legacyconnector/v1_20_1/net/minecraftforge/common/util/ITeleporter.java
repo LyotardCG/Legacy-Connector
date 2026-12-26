@@ -17,8 +17,8 @@ public interface ITeleporter {
     }
 
     /** The arrival position, speed and rotation; the default is what the vanilla placement would answer. */
-    default org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyPortalInfo getPortalInfo(Entity entity, ServerLevel destWorld,
-            Function<ServerLevel, org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyPortalInfo> defaultPortalInfo) {
+    default org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyPortalInfo getPortalInfo(Entity entity, ServerLevel destWorld,
+            Function<ServerLevel, org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyPortalInfo> defaultPortalInfo) {
         return defaultPortalInfo.apply(destWorld);
     }
 

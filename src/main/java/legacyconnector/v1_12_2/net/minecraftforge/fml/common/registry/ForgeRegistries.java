@@ -4,7 +4,7 @@ import legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistry;
 
 import legacyconnector.v1_12_2.net.minecraft.block.Block;
 import legacyconnector.v1_12_2.net.minecraft.item.Item;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122;
 
 /** The registries mods register into from their {@code RegistryEvent.Register} handlers. */
 public class ForgeRegistries {

@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.forestry.api.core;
 
 import java.util.HashSet;
 import java.util.Set;
-import org.kylepitcock.legacyconnector.compat.forestry.ForestryBridge;
+import org.kylebeep.legacyconnector.compat.forestry.ForestryBridge;
 
 public class ForestryAPI {
     public static Object instance;

@@ -49,8 +49,8 @@ public class BlockRenderManager {
         float[][] normals={{0,-1,0},{0,1,0},{0,0,-1},{0,0,1},{-1,0,0},{1,0,0}};
         for(int side=0;side<6;side++){
             Tessellator.INSTANCE.startQuads();var normal=normals[side];Tessellator.INSTANCE.normal(normal[0],normal[1],normal[2]);
-            if(org.kylepitcock.legacyconnector.vb1_7_3.RendererContextB173.active()){
-                int color=org.kylepitcock.legacyconnector.vb1_7_3.RendererContextB173.argb();
+            if(org.kylebeep.legacyconnector.vb1_7_3.RendererContextB173.active()){
+                int color=org.kylebeep.legacyconnector.vb1_7_3.RendererContextB173.argb();
                 Tessellator.INSTANCE.color(color&0xFFFFFF,(color>>>24)&255);
             }
             face(block,0,0,0,side,block.getTexture(side,metadata));Tessellator.INSTANCE.draw();

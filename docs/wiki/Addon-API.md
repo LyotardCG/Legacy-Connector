@@ -11,7 +11,7 @@ for what works for which version). Examples of what an addon can do:
   dependency) with modern code;
 - look up the modern counterpart of a legacy fluid, bucket or creative tab, or ask which legacy version an object belongs to.
 
-The API lives in the package `org.kylepitcock.legacyconnector.api` (and `api.event`). It is part of the normal Legacy Connector
+The API lives in the package `org.kylebeep.legacyconnector.api` (and `api.event`). It is part of the normal Legacy Connector
 jar. Addons are ordinary NeoForge mods that compile against the API and the NeoForge 1.21.1 types only.
 
 ## Stability promise
@@ -41,7 +41,7 @@ dependencies {
     // From this repository: ./gradlew apiJar  ->  build/dist/legacyconnector-api-<version>.jar (classes and sources)
     compileOnly files('libs/legacyconnector-api-<version>.jar')
     // A maven coordinate will be published with 1.0; placeholder:
-    // compileOnly 'org.kylepitcock.legacyconnector:legacyconnector-api:<version>'
+    // compileOnly 'org.kylebeep.legacyconnector:legacyconnector-api:<version>'
 }
 ```
 
@@ -67,7 +67,7 @@ legacyconnector-addon = "com.example.MyAddon"      # or a list: ["com.example.A"
 ```
 
 Legacy Connector reads the `legacyconnector-addon` property of every installed mod, so an addon needs no other registration. A
-`META-INF/services/org.kylepitcock.legacyconnector.api.LegacyAddon` file is read as well. The class is created once. Addons run in
+`META-INF/services/org.kylebeep.legacyconnector.api.LegacyAddon` file is read as well. The class is created once. Addons run in
 order of `priority()` (lower first), then by class name. `requiredLegacyMods()` lists legacy mod ids (for example
 `List.of("thaumcraft")`): while one is missing or failed, the addon gets no callback at all, so it needs no `isLoaded` checks.
 Exceptions in a callback are logged and do not stop the game or other addons.
@@ -319,12 +319,12 @@ Helpers for addon code that runs inside legacy mods' code paths (hooks called fr
 ## Class patches (loader API)
 
 Some changes cannot be made once a legacy mod runs: a fix inside one method of the mod's own class. For those an addon can hand the
-loader a **class patcher**, `org.kylepitcock.legacyconnector.api.loader.LegacyClassPatcher` (loader API 1.0, in the loader jar, not in
+loader a **class patcher**, `org.kylebeep.legacyconnector.api.loader.LegacyClassPatcher` (loader API 1.0, in the loader jar, not in
 the addon API jar). Use it only for what the addon API above cannot express.
 
-- **How it is found.** Name the implementation in `META-INF/services/org.kylepitcock.legacyconnector.api.loader.LegacyClassPatcher` of a
+- **How it is found.** Name the implementation in `META-INF/services/org.kylebeep.legacyconnector.api.loader.LegacyClassPatcher` of a
   jar directly in the `mods` folder (not a version subfolder). The loader runs before any mod, so it reads that jar on its own: the
-  patcher classes get a class loader whose parent is the loader's and may use only `org.kylepitcock.legacyconnector.api.loader`, ASM and the JDK (not Minecraft,
+  patcher classes get a class loader whose parent is the loader's and may use only `org.kylebeep.legacyconnector.api.loader`, ASM and the JDK (not Minecraft,
   NeoForge or the addon's other classes). The jar is still loaded as an ordinary mod afterwards.
 - **What it does.** `configure(gameDirectory)` is called once per launch (read the addon's own config there). `targets(minecraftVersion)` names the classes (internal names) it changes in that version's legacy jars (the jar's own version: a 1.11.2 jar
   hosted on the 1.12.2 platform is asked for as `1.11.2`, a 1.2.5 jar as `1.2.5`);

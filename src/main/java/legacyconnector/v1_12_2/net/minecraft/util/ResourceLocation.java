@@ -84,6 +84,6 @@ public class ResourceLocation implements Comparable<ResourceLocation> {
     }
 
     public net.minecraft.resources.ResourceLocation mcc$modern() {
-        return new net.minecraft.resources.ResourceLocation(org.kylepitcock.legacyconnector.core.Ids.normalizePath(namespace), org.kylepitcock.legacyconnector.core.Ids.normalizePath(path));
+        return new net.minecraft.resources.ResourceLocation(org.kylebeep.legacyconnector.core.Ids.normalizePath(namespace), org.kylebeep.legacyconnector.core.Ids.normalizePath(path));
     }
 }

@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManager;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_12_2.client.Sprites1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.Sprites1122;
 
 /**
  * The 1.12.2 block atlas as legacy code sees it: a registry of sprites by name. The modern block atlas does the stitching
@@ -121,7 +121,7 @@ public class TextureMap extends AbstractTexture implements ITickableTextureObjec
             }
             Sprites1122.register(name);
         }
-        if (made != null && org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SPRITE_REGISTERED.listed()) org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SPRITE_REGISTERED, this, made); // coremod hook site (no-op unless listed)
+        if (made != null && org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SPRITE_REGISTERED.listed()) org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.SPRITE_REGISTERED, this, made); // coremod hook site (no-op unless listed)
         return sprite;
     }
 
@@ -162,7 +162,7 @@ public class TextureMap extends AbstractTexture implements ITickableTextureObjec
         // a sprite the atlas has without a mod registering it: 1.12's atlas held the textures of every model and Forge stitched every fluid's
         // still and flowing texture, so mods find them by name (Techguns' tank gauges look up getFluid().getStill(): null, they drew nothing)
         if (name == null || name.isEmpty()) return null;
-        var modern = org.kylepitcock.legacyconnector.v1_12_2.client.Sprites1122.sprite(name);
+        var modern = org.kylebeep.legacyconnector.v1_12_2.client.Sprites1122.sprite(name);
         if (modern == null || modern.contents().name().equals(net.minecraft.client.renderer.texture.MissingTextureAtlasSprite.getLocation())) return null;
         return getAtlasSprite(name);
     }
@@ -234,7 +234,7 @@ public class TextureMap extends AbstractTexture implements ITickableTextureObjec
             try {
                 sprite.mcc$sync(atlas.getSprite(Sprites1122.modernName(sprite.getIconName())));
             } catch (RuntimeException e) {
-                org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("placing a legacy sprite", e);
+                org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("placing a legacy sprite", e);
             }
         }
         initMissingImage();

@@ -6,7 +6,7 @@ import legacyconnector.v1_6_4.cpw.mods.fml.common.TickType;
 import legacyconnector.v1_7_10.cpw.mods.fml.client.registry.ClientRegistry;
 import legacyconnector.v1_7_10.cpw.mods.fml.relauncher.Side;
 import legacyconnector.v1_7_10.net.minecraft.client.settings.KeyBinding;
-import org.kylepitcock.legacyconnector.v1_6_4.bridge.Ticks164;
+import org.kylebeep.legacyconnector.v1_6_4.bridge.Ticks164;
 
 /** FML 1.6's key binding registry: a {@link KeyHandler} owns bindings and is called on key presses; registering it also lists the bindings in the controls screen. */
 public final class KeyBindingRegistry {

@@ -10,7 +10,7 @@ public class BlockStoneBrick extends Block {
     /** The texture suffixes of the variants. */
     public static final String[] field_150141_b = new String[] {null, "mossy", "cracked", "carved"};
 
-    public BlockStoneBrick(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockStoneBrick(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

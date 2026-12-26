@@ -92,14 +92,14 @@ public abstract class GuiContainer extends GuiScreen {
      * screen would do itself is done here, where the GUI's own {@code super.keyTyped} call reaches it.
      */
     protected boolean checkHotbarKeys(int key) {
-        var player = org.kylepitcock.legacyconnector.v1_7_10.client.ClientPlayers.local();
+        var player = org.kylebeep.legacyconnector.v1_7_10.client.ClientPlayers.local();
         var slot = mcc$theSlot();
         if (player == null || slot == null || !player.containerMenu.getCarried().isEmpty()) return false;
         var settings = legacyconnector.v1_7_10.net.minecraft.client.Minecraft.mcc$get$gameSettings(mc);
         if (settings == null) return false;
         for (int j = 0; j < 9; j++) {
             if (key == settings.keyBindsHotbar[j].getKeyCode()
-                    && org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesClient.hotbarKeyAllowed(this, slot, j, key)) { // coremod place HOTBAR_KEY
+                    && org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesClient.hotbarKeyAllowed(this, slot, j, key)) { // coremod place HOTBAR_KEY
                 handleMouseClick(slot, slot.slotNumber, j, 2);
                 return true;
             }
@@ -144,9 +144,9 @@ public abstract class GuiContainer extends GuiScreen {
         if (slot != null) slotId = slot.slotNumber;
         var mcm = net.minecraft.client.Minecraft.getInstance();
         if (mcm.gameMode == null || mcm.player == null || inventorySlots == null) return;
-        if (org.kylepitcock.legacyconnector.v1_7_10.client.HostSlotClicks.ownedByHost(inventorySlots.windowId, slotId, mode)) return;
+        if (org.kylebeep.legacyconnector.v1_7_10.client.HostSlotClicks.ownedByHost(inventorySlots.windowId, slotId, mode)) return;
         var types = net.minecraft.world.inventory.ClickType.values();
-        mcm.gameMode.handleInventoryMouseClick(inventorySlots.windowId, slotId, button, types[Math.max(0, Math.min(mode, types.length - 1))], org.kylepitcock.legacyconnector.v1_7_10.client.ClientPlayers.local());
+        mcm.gameMode.handleInventoryMouseClick(inventorySlots.windowId, slotId, button, types[Math.max(0, Math.min(mode, types.length - 1))], org.kylebeep.legacyconnector.v1_7_10.client.ClientPlayers.local());
     }
 
     /** The hosting screen's entry to a GUI's own {@link #handleMouseClick} override (Applied Energistics' terminals send their own packet for a click on a network slot). */
@@ -253,7 +253,7 @@ public abstract class GuiContainer extends GuiScreen {
             // no settings yet
         }
         if (keyCode == 1 || inventoryKey) {
-            var player = org.kylepitcock.legacyconnector.v1_7_10.client.ClientPlayers.local();
+            var player = org.kylebeep.legacyconnector.v1_7_10.client.ClientPlayers.local();
             if (player != null) player.closeContainer();
             else super.keyTyped(c, keyCode);
             return;

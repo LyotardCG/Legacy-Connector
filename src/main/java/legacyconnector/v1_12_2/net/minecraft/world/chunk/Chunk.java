@@ -31,7 +31,7 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
     private boolean unloadedStandIn;
 
     /** Forge capabilities of a chunk a generator builds from a primer: 1.12 gathered them in the constructor; they move to the native chunk it fills. */
-    private org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.Data primerCapabilities;
+    private org.kylebeep.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.Data primerCapabilities;
 
     private static final int STAND_IN_GENERATIONS_PER_TICK = 1;
     private static long standInTick = Long.MIN_VALUE;
@@ -72,7 +72,7 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
         if (access == null) return null;
         if (world == null || !(world.mcc$access() instanceof net.minecraft.world.level.Level level)
                 || !level.isClientSide() || !(access instanceof net.minecraft.world.level.chunk.LevelChunk)) return new Chunk(world, access);
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.clientView(access, () -> new Chunk(world, access));
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.clientView(access, () -> new Chunk(world, access));
     }
 
     /** The modern chunk this one views, or null for a chunk built from a primer. */
@@ -81,9 +81,9 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
     }
 
     /** The capabilities gathered for this primer chunk (made on first use when {@code create}), or null. Stand-ins for unloaded chunks have none. */
-    public synchronized org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.Data mcc$primerCapabilities(boolean create) {
+    public synchronized org.kylebeep.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.Data mcc$primerCapabilities(boolean create) {
         if (primerCapabilities == null && create && access == null && !unloadedStandIn)
-            primerCapabilities = new org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.Data();
+            primerCapabilities = new org.kylebeep.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.Data();
         return primerCapabilities;
     }
 
@@ -219,8 +219,8 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
     public IBlockState getBlockState(int bx, int by, int bz) {
         if (access == null) return primer.getBlockState(bx & 15, by, bz & 15);
         if (world != null && World.mcc$oreViewActive()) return world.mcc$chunkReadState(legacyAbsolute(bx, by, bz));
-        IBlockState s = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(access.getBlockState(absolute(bx, by, bz)));
-        return s == null ? org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState() : s;
+        IBlockState s = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(access.getBlockState(absolute(bx, by, bz)));
+        return s == null ? org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.airState() : s;
     }
 
     /** Sets a block in the chunk without neighbour updates; returns the previous state, or null when nothing changed. */
@@ -234,7 +234,7 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
             return world.mcc$chunkWriteState(legacyAbsolute(pos.getX(), pos.getY(), pos.getZ()), state, 2) ? old : null;
         }
         var previous = access.setBlockState(absolute(pos.getX(), pos.getY(), pos.getZ()),
-                org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state), false);
+                org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(state), false);
         return previous == null ? null : old;
     }
 
@@ -269,7 +269,7 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
     public TileEntity getTileEntity(BlockPos pos, EnumCreateEntityType type) {
         if (access == null) return null;
         var be = access.getBlockEntity(absolute(pos.getX(), pos.getY(), pos.getZ()));
-        return be instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity l ? l.legacy() : null;
+        return be instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity l ? l.legacy() : null;
     }
 
     public void addTileEntity(TileEntity te) {
@@ -297,7 +297,7 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
     /** The chunk's tile entities by position: a live view (writes add and remove tile entities in the chunk). */
     public Map<BlockPos, TileEntity> getTileEntityMap() {
         if (mcc$liveTiles == null) {
-            mcc$liveTiles = org.kylepitcock.legacyconnector.core.LiveMaps.map(this::mcc$tileSnapshot, this::addTileEntity, pos -> removeTileEntity(pos));
+            mcc$liveTiles = org.kylebeep.legacyconnector.core.LiveMaps.map(this::mcc$tileSnapshot, this::addTileEntity, pos -> removeTileEntity(pos));
         }
         return mcc$liveTiles;
     }
@@ -307,7 +307,7 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
         if (access == null) return out;
         for (var p : access.getBlockEntitiesPos()) {
             var be = access.getBlockEntity(p);
-            if (be instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity l && l.legacy() != null) {
+            if (be instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122BlockEntity l && l.legacy() != null) {
                 out.put(BlockPos.mcc$of(p), l.legacy());
             }
         }
@@ -413,7 +413,7 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
         // a loaded server chunk: writing into the array changes the world's biomes
         if (access instanceof net.minecraft.world.level.chunk.LevelChunk chunk && chunk.getLevel() instanceof net.minecraft.server.level.ServerLevel level
                 && level.getServer().isSameThread()) {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkBiomes1122.array(level, chunk, this::mcc$readBiomes);
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.ChunkBiomes1122.array(level, chunk, this::mcc$readBiomes);
         }
         blockBiomeArray = mcc$readBiomes();
         return blockBiomeArray;
@@ -427,7 +427,7 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
                 for (int j = 0; j < 16; j++) {
                     int y = Math.max(access.getMinBuildHeight(), Math.min(access.getMaxBuildHeight() - 1, getHeightValue(i, j)));
                     var holder = access.getNoiseBiome(((x << 4) + i) >> 2, y >> 2, ((z << 4) + j) >> 2);
-                    var legacy = org.kylepitcock.legacyconnector.v1_12_2.bridge.BiomeBridge1122.legacy(holder);
+                    var legacy = org.kylebeep.legacyconnector.v1_12_2.bridge.BiomeBridge1122.legacy(holder);
                     out[j << 4 | i] = (byte) (legacy == null ? -1 : legacyconnector.v1_12_2.net.minecraft.world.biome.Biome.getIdForBiome(legacy));
                 }
             }
@@ -494,14 +494,14 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
     @Override
     public boolean hasCapability(legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.Capability<?> capability,
             legacyconnector.v1_12_2.net.minecraft.util.EnumFacing facing) {
-        var providers = org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.attach(this);
+        var providers = org.kylebeep.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.attach(this);
         return providers != null && providers.has(capability, facing);
     }
 
     @Override
     public <T> T getCapability(legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.Capability<T> capability,
             legacyconnector.v1_12_2.net.minecraft.util.EnumFacing facing) {
-        var providers = org.kylepitcock.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.attach(this);
+        var providers = org.kylebeep.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.attach(this);
         return providers == null ? null : providers.get(capability, facing);
     }
 
@@ -538,7 +538,7 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
         var out = mcc$sections.clone();
         if (access != null) for (int i = 0; i < 16; i++) if (isEmptyBetween(i << 4, (i << 4) + 15)) out[i] = NULL_BLOCK_STORAGE;
         // an index outside 0..15 (a block below y=0 of the modern world) is answered with a view of this chunk at that height
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.ChunkSections.remember(out, i -> new legacyconnector.v1_12_2.net.minecraft.world.chunk.storage.ExtendedBlockStorage(this, i << 4));
+        org.kylebeep.legacyconnector.v1_7_10.bridge.ChunkSections.remember(out, i -> new legacyconnector.v1_12_2.net.minecraft.world.chunk.storage.ExtendedBlockStorage(this, i << 4));
         return out;
     }
 
@@ -548,7 +548,7 @@ public class Chunk implements legacyconnector.v1_12_2.net.minecraftforge.common.
      */
     public void setStorageArrays(legacyconnector.v1_12_2.net.minecraft.world.chunk.storage.ExtendedBlockStorage[] newArray) {
         if (newArray == null || newArray.length != 16) return;
-        var air = org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
+        var air = org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
         for (int i = 0; i < 16; i++) {
             var section = newArray[i];
             int base = i << 4;

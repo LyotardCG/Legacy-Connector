@@ -7,9 +7,9 @@ import java.util.Map;
 import legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManager;
 import legacyconnector.v1_12_2.net.minecraft.client.resources.IResourceManagerReloadListener;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_12_2.client.LegacyGlTexture1122;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
-import org.kylepitcock.legacyconnector.v1_7_10.client.TextureLocations;
+import org.kylebeep.legacyconnector.v1_12_2.client.LegacyGlTexture1122;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.TextureLocations;
 
 /**
  * 1.12.2 texture manager. Binding a location makes it the texture of the render context (modern draws name their texture); the
@@ -48,15 +48,15 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
         if (path.equals("textures/atlas/blocks.png") || ATLAS_ALIASES.contains(location)) return net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS;
         // 1.12's zombie pigman skin (64x64 biped) is gone; composed from the zombified piglin's (Techguns' pigman soldier drew the missing texture)
         if (path.equals("textures/entity/zombie_pigman.png") && "minecraft".equals(location.getNamespace())) {
-            return org.kylepitcock.legacyconnector.v1_7_10.client.LegacyEntityTextures.pigman(64);
+            return org.kylebeep.legacyconnector.v1_7_10.client.LegacyEntityTextures.pigman(64);
         }
         return TextureLocations.modern(location.getNamespace(), path);
     }
 
     public void bindTexture(ResourceLocation resource) {
-        if (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.on) org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace.op("TM.bindTexture", resource);
+        if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("TM.bindTexture", resource);
         if (resource == null) return; // legacy renderers with an unset texture keep the previous one
-        if (org.kylepitcock.legacyconnector.core.pack.GeneratedPack.building()) return; // see RenderContext#bindTexture
+        if (org.kylebeep.legacyconnector.core.pack.GeneratedPack.building()) return; // see RenderContext#bindTexture
         flush();
         var modern = mcc$modern(resource);
         // 1.12 registered a SimpleTexture for a location bound for the first time; mods ask getTexture(location).getGlTextureId() right after binding
@@ -67,10 +67,10 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
         }
         // 1.12's HUD sheet (hearts, armor, food) is gone since 1.20.2: composed from the modern sprites the first time it is bound
         // (Tinkers' Mantle cancels the vanilla hearts and draws its own from it; nothing showed)
-        if (modern.equals(org.kylepitcock.legacyconnector.v1_7_10.client.LegacyIcons.LOCATION)) org.kylepitcock.legacyconnector.v1_7_10.client.LegacyIcons.ensure();
+        if (modern.equals(org.kylebeep.legacyconnector.v1_7_10.client.LegacyIcons.LOCATION)) org.kylebeep.legacyconnector.v1_7_10.client.LegacyIcons.ensure();
         // and the button and creative tab sheets (legacy buttons and mods' own inventory tabs blit from them)
-        if (modern.equals(org.kylepitcock.legacyconnector.v1_7_10.client.LegacyWidgets.LOCATION)) org.kylepitcock.legacyconnector.v1_7_10.client.LegacyWidgets.ensure();
-        if (modern.equals(org.kylepitcock.legacyconnector.v1_7_10.client.LegacyCreativeTabs.LOCATION)) org.kylepitcock.legacyconnector.v1_7_10.client.LegacyCreativeTabs.ensure();
+        if (modern.equals(org.kylebeep.legacyconnector.v1_7_10.client.LegacyWidgets.LOCATION)) org.kylebeep.legacyconnector.v1_7_10.client.LegacyWidgets.ensure();
+        if (modern.equals(org.kylebeep.legacyconnector.v1_7_10.client.LegacyCreativeTabs.LOCATION)) org.kylebeep.legacyconnector.v1_7_10.client.LegacyCreativeTabs.ensure();
         RenderContext.bindTexture(modern);
     }
 
@@ -90,7 +90,7 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
         }
         ATLAS_ALIASES.remove(textureLocation);
         var manager = modernManager();
-        if (manager == null || !com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread() || org.kylepitcock.legacyconnector.core.pack.GeneratedPack.building()) {
+        if (manager == null || !com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread() || org.kylebeep.legacyconnector.core.pack.GeneratedPack.building()) {
             synchronized (pending) {
                 pending.put(textureLocation, textureObj);
             }
@@ -107,7 +107,7 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
      * left it after uploading. A texture loaded off the render thread reaches here when it is registered ({@link #flush}).
      */
     private void mcc$loaded(ResourceLocation location, ITextureObject texture) {
-        if (!org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.TEXTURE_LOADED.listed() || !org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.TEXTURE_LOADED.active()) return;
+        if (!org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.TEXTURE_LOADED.listed() || !org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.TEXTURE_LOADED.active()) return;
         if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return;
         if (!(texture instanceof TextureMap)) {
             try {
@@ -116,7 +116,7 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
                 LOGGER.debug("Binding texture {} for its load hooks failed", location, e);
             }
         }
-        org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.TEXTURE_LOADED, location);
+        org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.fire(org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122b.TEXTURE_LOADED, location);
     }
 
     private static net.minecraft.client.renderer.texture.TextureManager modernManager() {

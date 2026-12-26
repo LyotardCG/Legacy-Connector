@@ -25,10 +25,10 @@ COMPAT_ONLY = re.compile(r"gl(TexEnv|TexGen|Light|LightModel|Material|ColorMater
                          r"DisableClientState|ColorPointer|VertexPointer|NormalPointer|TexCoordPointer|EdgeFlagPointer|PrioritizeTextures|"
                          r"AreTexturesResident|GetLight|GetMaterial|GetTexEnv|GetTexGen|GetClipPlane|GetMap|GetPixelMap|GetPolygonStipple|"
                          r"CallLists|MultiTexCoord|ClientActiveTexture|LoadTransposeMatrix|MultTransposeMatrix|FogCoord|SecondaryColor|WindowPos|FogCoordPointer|SecondaryColorPointer)")
-# The render oracle's recorder hooks (org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace, see docs/wiki/Development.md,
+# The render oracle's recorder hooks (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace, see docs/wiki/Development.md,
 # "Rendering oracle"): a regenerated file keeps them. Hand-written bodies of these files (GL14.glBlendFuncSeparate, GL13.glActiveTexture)
 # are not generated and must be merged back by hand after a regeneration.
-TRACE = "org.kylepitcock.legacyconnector.client.renderoracle.RenderTrace"
+TRACE = "org.kylebeep.legacyconnector.client.renderoracle.RenderTrace"
 TRACED = {"GL11": {"glClearColor", "glClearDepth", "glCullFace", "glFrontFace", "glScissor", "glLineWidth", "glTexEnvi", "glTexEnvf",
                    "glViewport", "glLogicOp", "glColorMaterial"},
           "GL13": {"glActiveTexture", "glMultiTexCoord2f"},
@@ -36,7 +36,7 @@ TRACED = {"GL11": {"glClearColor", "glClearDepth", "glCullFace", "glFrontFace", 
           "GL30": {"glBindFramebuffer"}}
 # Calls that change what batched legacy geometry is drawn under: what was batched is drawn first, under the state it was batched with
 # (found by the render oracle). A legacy bind of framebuffer 0 means the window, which is the main target here.
-FLUSH = "org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext"
+FLUSH = "org.kylebeep.legacyconnector.v1_7_10.client.RenderContext"
 CUSTOM = {("GL11", "glCullFace"): f"{FLUSH}.mcc$cullFace(p0);",
           ("GL11", "glFrontFace"): f"{FLUSH}.mcc$frontFace(p0);",
           ("GL11", "glViewport"): f"{FLUSH}.mcc$beforeTargetChange();\n            org.lwjgl.opengl.GL11.glViewport(p0, p1, p2, p3);",

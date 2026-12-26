@@ -4,7 +4,7 @@ import java.util.Map;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.entity.Render;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.entity.RenderManager;
 import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.ClientRegistrations1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.ClientRegistrations1122;
 
 /**
  * Forge 1.12's entity renderer registry. Registrations are kept in order ({@link ClientRegistrations1122}); the shim's
@@ -39,7 +39,7 @@ public class RenderingRegistry {
                 if (value instanceof Render<?> r) render = (Render<? extends Entity>) r;
                 else if (value instanceof IRenderFactory<?> f) render = (Render<? extends Entity>) f.createRenderFor(manager);
             } catch (RuntimeException | LinkageError ex) {
-                org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("creating the entity renderer of " + e.getKey().getName(), ex);
+                org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("creating the entity renderer of " + e.getKey().getName(), ex);
             }
             if (render != null) renderMap.put((Class<? extends Entity>) e.getKey(), render);
         }

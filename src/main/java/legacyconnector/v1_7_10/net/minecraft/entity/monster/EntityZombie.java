@@ -145,7 +145,7 @@ public class EntityZombie extends EntityMob {
     protected void startConversion(int ticks) {
         var z = mcc$zombie();
         if (z != null) {
-            if (z instanceof net.minecraft.world.entity.monster.ZombieVillager zv) org.kylepitcock.legacyconnector.v1_7_10.entity.ModernAccess.startZombieConversion(zv, ticks);
+            if (z instanceof net.minecraft.world.entity.monster.ZombieVillager zv) org.kylebeep.legacyconnector.v1_7_10.entity.ModernAccess.startZombieConversion(zv, ticks);
             return;
         }
         conversionTime = ticks;

@@ -27,7 +27,7 @@ public class BlockCauldron extends Block {
     public IIcon iconTop;
     public IIcon iconBottom;
 
-    public BlockCauldron(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockCauldron(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 
@@ -91,7 +91,7 @@ public class BlockCauldron extends Block {
     @Override
     public int getRenderType() {
         // coremod place (CoremodSitesBlockRender.CAULDRON_RENDER_TYPE): the constant 24 a hook answers in its stead
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.CAULDRON_RENDER_TYPE.listed()) return org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.renderType(org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.CAULDRON_RENDER_TYPE, this, 24);
+        if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.CAULDRON_RENDER_TYPE.listed()) return org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.renderType(org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.CAULDRON_RENDER_TYPE, this, 24);
         return 24;
     }
 

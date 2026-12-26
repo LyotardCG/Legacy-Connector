@@ -9,7 +9,7 @@ import legacyconnector.v1_7_10.net.minecraft.util.IIcon;
 
 /** The bookshelf: planks on top and bottom, drops three books. */
 public class BlockBookshelf extends Block {
-    public BlockBookshelf(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockBookshelf(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

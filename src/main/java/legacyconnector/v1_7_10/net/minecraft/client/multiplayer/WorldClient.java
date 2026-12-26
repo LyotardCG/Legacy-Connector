@@ -70,7 +70,7 @@ public class WorldClient extends World {
         if (level == null) return null;
         var modern = level.getEntity(id);
         if (modern == null) return null;
-        var legacy = org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(modern);
+        var legacy = org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(modern);
         level.removeEntity(id, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
         return legacy;
     }

@@ -7,7 +7,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
-import org.kylepitcock.legacyconnector.v1_16_5.migrate.Hooks1165;
+import org.kylebeep.legacyconnector.v1_16_5.migrate.Hooks1165;
 
 /**
  * A Forge 36 block that overrides {@code canCreatureSpawn(state, world, pos, placementType, entityType)}, as the migration leaves it: marked with

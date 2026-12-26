@@ -37,8 +37,8 @@ public class ChangeDimensionTrigger implements ICriterionTrigger<ChangeDimension
         var sp = player == null ? null : player.mcc$serverPlayer();
         if (sp == null || from == null || to == null) return;
         net.minecraft.advancements.CriteriaTriggers.CHANGED_DIMENSION.trigger(sp,
-                org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.levelKey(from.getId()),
-                org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.levelKey(to.getId()));
+                org.kylebeep.legacyconnector.v1_12_2.dimension.Dimensions1122.levelKey(from.getId()),
+                org.kylebeep.legacyconnector.v1_12_2.dimension.Dimensions1122.levelKey(to.getId()));
     }
 
     public static class Instance extends AbstractCriterionInstance {
@@ -50,7 +50,7 @@ public class ChangeDimensionTrigger implements ICriterionTrigger<ChangeDimension
         /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
         public Instance(legacyconnector.v1_12_2.net.minecraft.world.DimensionType from, legacyconnector.v1_12_2.net.minecraft.world.DimensionType to) {
             super(ID);
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("from", from, "to", to));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("from", from, "to", to));
         }
     }
 }

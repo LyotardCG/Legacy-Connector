@@ -83,9 +83,9 @@ public class EntityFishHook extends Entity {
     public EntityFishHook(net.minecraft.world.entity.projectile.FishingHook modern) {
         super(modern);
         var owner = modern.getPlayerOwner();
-        this.angler = owner == null ? null : (EntityPlayer) org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(owner);
+        this.angler = owner == null ? null : (EntityPlayer) org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(owner);
         var hooked = modern.getHookedIn();
-        this.caughtEntity = hooked == null ? null : org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(hooked);
+        this.caughtEntity = hooked == null ? null : org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(hooked);
     }
 
     private net.minecraft.world.entity.projectile.FishingHook mcc$vanilla() {

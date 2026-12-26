@@ -20,7 +20,7 @@ public class WorldProviderHell extends WorldProvider {
 
     @Override
     protected void generateLightBrightnessTable() {
-        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.netherTableLeftOut()) return; // coremod hook site (no-op unless listed)
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.netherTableLeftOut()) return; // coremod hook site (no-op unless listed)
         for (int i = 0; i <= 15; i++) {
             float f1 = 1.0F - i / 15.0F;
             lightBrightnessTable[i] = (1.0F - f1) / (f1 * 3.0F + 1.0F) * 0.9F + 0.1F;

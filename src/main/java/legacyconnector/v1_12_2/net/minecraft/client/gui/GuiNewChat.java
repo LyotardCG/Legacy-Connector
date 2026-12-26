@@ -97,7 +97,7 @@ public class GuiNewChat extends Gui {
 
     /** Whether the open screen is a mod's own chat screen (the modern chat then shows its history and answers clicks, as for the game's). */
     public static boolean mcc$legacyChatOpen() {
-        return net.minecraft.client.Minecraft.getInstance().screen instanceof org.kylepitcock.legacyconnector.v1_12_2.client.LegacyScreen1122 ls
+        return net.minecraft.client.Minecraft.getInstance().screen instanceof org.kylebeep.legacyconnector.v1_12_2.client.LegacyScreen1122 ls
                 && ls.legacy() instanceof GuiChat;
     }
 
@@ -113,7 +113,7 @@ public class GuiNewChat extends Gui {
         double y = (window.getHeight() - 1 - mouseY) * (double) window.getGuiScaledHeight() / window.getHeight();
         var style = chat().getClickedComponentStyleAt(x, y);
         if (style == null || style.isEmpty()) return null;
-        return org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.legacy(net.minecraft.network.chat.Component.literal("").withStyle(style));
+        return org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.legacy(net.minecraft.network.chat.Component.literal("").withStyle(style));
     }
 
     public int getChatWidth() {
@@ -154,11 +154,11 @@ public class GuiNewChat extends Gui {
 
     public static java.util.List<ChatLine> mcc$get$chatLines(GuiNewChat chat) {
         java.util.List<ChatLine> out = new java.util.ArrayList<>();
-        Object messages = org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.get(chatClass(), chat(), "allMessages");
+        Object messages = org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.get(chatClass(), chat(), "allMessages");
         if (messages instanceof java.util.List<?> list) {
             for (Object o : list) {
                 if (o instanceof net.minecraft.client.GuiMessage message) {
-                    out.add(new ChatLine(message.addedTime(), org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.legacy(message.content()), 0));
+                    out.add(new ChatLine(message.addedTime(), org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.legacy(message.content()), 0));
                 }
             }
         }
@@ -167,12 +167,12 @@ public class GuiNewChat extends Gui {
 
     public static java.util.List<ChatLine> mcc$get$drawnChatLines(GuiNewChat chat) {
         java.util.List<ChatLine> out = new java.util.ArrayList<>();
-        Object lines = org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.get(chatClass(), chat(), "trimmedMessages");
+        Object lines = org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.get(chatClass(), chat(), "trimmedMessages");
         if (lines instanceof java.util.List<?> list) {
             for (Object o : list) {
                 if (o instanceof net.minecraft.client.GuiMessage.Line line) {
-                    out.add(new ChatLine(line.addedTime(), org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.legacy(
-                            org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.component(line.content())), 0));
+                    out.add(new ChatLine(line.addedTime(), org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.legacy(
+                            org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.component(line.content())), 0));
                 }
             }
         }
@@ -180,24 +180,24 @@ public class GuiNewChat extends Gui {
     }
 
     public static boolean mcc$get$isScrolled(GuiNewChat chat) {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.getBoolean(chatClass(), chat(), "newMessageSinceScroll");
+        return org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.getBoolean(chatClass(), chat(), "newMessageSinceScroll");
     }
 
     public static void mcc$set$isScrolled(GuiNewChat chat, boolean value) {
-        org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.set(chatClass(), chat(), "newMessageSinceScroll", value);
+        org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.set(chatClass(), chat(), "newMessageSinceScroll", value);
     }
 
     public static int mcc$get$scrollPos(GuiNewChat chat) {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.getInt(chatClass(), chat(), "chatScrollbarPos");
+        return org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.getInt(chatClass(), chat(), "chatScrollbarPos");
     }
 
     public static void mcc$set$scrollPos(GuiNewChat chat, int value) {
-        org.kylepitcock.legacyconnector.v1_12_2.client.Fields1122.set(chatClass(), chat(), "chatScrollbarPos", value);
+        org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.set(chatClass(), chat(), "chatScrollbarPos", value);
     }
 
     /** Draws the chat as the HUD does (mods that move or redraw the chat call this). */
     public void drawChat(int updateCounter) {
-        var gui = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.gui();
+        var gui = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.gui();
         if (gui == null) return;
         var mc = net.minecraft.client.Minecraft.getInstance();
         double scale = mc.getWindow().getGuiScale();

@@ -1,9 +1,9 @@
 {
   "required": false,
   "minVersion": "0.8",
-  "package": "org.kylepitcock.legacyconnector.mixin.compat",
+  "package": "org.kylebeep.legacyconnector.mixin.compat",
   "compatibilityLevel": "JAVA_21",
-  "plugin": "org.kylepitcock.legacyconnector.mixinplugin.LegacyMixinPlugin",
+  "plugin": "org.kylebeep.legacyconnector.mixinplugin.LegacyMixinPlugin",
   "mixins": [
     "ArchitecturyEventImplMixin",
     "GroovyLegacyClassResolverMixin",

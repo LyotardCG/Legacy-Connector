@@ -205,8 +205,8 @@ class InventoryChangeTriggerTest {
         displays.put("mod:a", own);
         displays.put("mod:b", new legacyconnector.v1_12_2.net.minecraft.advancements.DisplayInfo(legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY,
                 title, description, null, legacyconnector.v1_12_2.net.minecraft.advancements.FrameType.TASK, false, false, true));
-        var read = org.kylepitcock.legacyconnector.v1_12_2.advancement.AdvancementDisplays1122.read(
-                org.kylepitcock.legacyconnector.v1_12_2.advancement.AdvancementDisplays1122.write(displays));
+        var read = org.kylebeep.legacyconnector.v1_12_2.advancement.AdvancementDisplays1122.read(
+                org.kylebeep.legacyconnector.v1_12_2.advancement.AdvancementDisplays1122.write(displays));
         assertEquals(java.util.List.of("mod:a", "mod:b"), java.util.List.copyOf(read.keySet()));
         var a = read.get("mod:a");
         assertEquals("Spells", a.getTitle().getUnformattedText());

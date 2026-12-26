@@ -90,7 +90,7 @@ public class StatList {
     }
 
     private static net.minecraft.world.item.Item modernItem(Item item) {
-        return item == null ? null : org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.modern(item, 0);
+        return item == null ? null : org.kylebeep.legacyconnector.v1_12_2.bridge.ItemBridge1122.modern(item, 0);
     }
 
     private static <T> StatBase itemStat(String kind, String prefix, Item item, net.minecraft.stats.StatType<net.minecraft.world.item.Item> type) {

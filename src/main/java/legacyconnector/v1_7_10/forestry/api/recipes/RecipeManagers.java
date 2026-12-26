@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.forestry.api.recipes;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import org.kylepitcock.legacyconnector.compat.forestry.ForestryBridge;
+import org.kylebeep.legacyconnector.compat.forestry.ForestryBridge;
 
 public class RecipeManagers {
     public static Collection<ICraftingProvider> craftingProviders = new ArrayList<>();

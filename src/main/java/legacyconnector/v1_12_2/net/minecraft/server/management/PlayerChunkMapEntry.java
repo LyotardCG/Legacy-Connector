@@ -34,7 +34,7 @@ public class PlayerChunkMapEntry {
     public legacyconnector.v1_12_2.net.minecraft.world.chunk.Chunk getChunk() {
         var level = playerChunkMap.mcc$level();
         if (level == null) return null;
-        var world = org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
+        var world = org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
         return world == null ? null : world.getChunkProvider().getLoadedChunk(pos.x, pos.z);
     }
 

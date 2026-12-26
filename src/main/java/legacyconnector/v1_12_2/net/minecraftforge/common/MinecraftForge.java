@@ -18,7 +18,7 @@ public class MinecraftForge {
      */
     public static void addGrassSeed(legacyconnector.v1_12_2.net.minecraft.item.ItemStack seed, int weight) {
         ForgeHooks.mcc$addSeedEntry(seed, weight);
-        org.kylepitcock.legacyconnector.v1_12_2.bridge.GrassSeeds1122.add(seed, weight);
+        org.kylebeep.legacyconnector.v1_12_2.bridge.GrassSeeds1122.add(seed, weight);
     }
 
     public static String getBrandingVersion() {

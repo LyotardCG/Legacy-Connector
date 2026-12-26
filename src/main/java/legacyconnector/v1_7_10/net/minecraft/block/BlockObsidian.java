@@ -7,7 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.Item;
 
 /** Obsidian: stone that drops exactly one block of itself and maps as black. */
 public class BlockObsidian extends BlockStone {
-    public BlockObsidian(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockObsidian(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

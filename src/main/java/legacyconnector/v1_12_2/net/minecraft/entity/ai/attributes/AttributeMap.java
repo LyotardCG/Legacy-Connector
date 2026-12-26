@@ -29,7 +29,7 @@ public class AttributeMap extends AbstractAttributeMap {
     public void onAttributeModified(IAttributeInstance instance) {
         if (instance == null || !instance.getAttribute().getShouldWatch() || instance.getAttribute().mcc$modern() != null) return;
         mcc$dirty.add(instance);
-        org.kylepitcock.legacyconnector.v1_12_2.entity.ModAttributeSync1122.changed(this);
+        org.kylebeep.legacyconnector.v1_12_2.entity.ModAttributeSync1122.changed(this);
     }
 
     /** Attribute instances whose values changed and must be sent to clients (the modern entity sends its own). */

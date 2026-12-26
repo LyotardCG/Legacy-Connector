@@ -46,7 +46,7 @@ public class FluidStackRenderer implements legacyconnector.v1_12_2.mezz.jei.api.
 
     @Override
     public void render(Minecraft minecraft, int xPosition, int yPosition, FluidStack fluidStack) {
-        org.kylepitcock.legacyconnector.compat.jei.Jei1122Renderers.fluid(xPosition, yPosition, width, height, capacityMb, fluidStack);
+        org.kylebeep.legacyconnector.compat.jei.Jei1122Renderers.fluid(xPosition, yPosition, width, height, capacityMb, fluidStack);
         if (overlay != null) overlay.draw(minecraft, xPosition, yPosition);
     }
 

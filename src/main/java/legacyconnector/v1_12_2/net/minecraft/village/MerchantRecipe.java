@@ -109,7 +109,7 @@ public class MerchantRecipe {
         var costA = mcc$cost(itemToBuy);
         if (costA == null) return null;
         var costB = java.util.Optional.ofNullable(mcc$cost(secondItemToBuy));
-        var result = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(itemToSell);
+        var result = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(itemToSell);
         if (result.isEmpty()) return null;
         // villager experience 1 per trade, as 1.12's trades levelled careers by use count; no xp when the trade gives none
         return new net.minecraft.world.item.trading.MerchantOffer(costA, costB.orElse(net.minecraft.world.item.ItemStack.EMPTY), result, toolUses, maxTradeUses, rewardsExp ? 1 : 0, 0.05F);
@@ -118,13 +118,13 @@ public class MerchantRecipe {
     // Forge 1.20.1: a payment is a stack; the villager compares its tag itself (no item-cost predicate)
     private static net.minecraft.world.item.ItemStack mcc$cost(ItemStack legacy) {
         if (legacy == null || legacy.isEmpty()) return null;
-        var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(legacy);
+        var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(legacy);
         return modern.isEmpty() ? null : modern;
     }
 
     /** A legacy trade for a modern offer. */
     public static MerchantRecipe mcc$of(net.minecraft.world.item.trading.MerchantOffer offer) {
-        var fromModern = (java.util.function.Function<net.minecraft.world.item.ItemStack, ItemStack>) org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122::fromModern;
+        var fromModern = (java.util.function.Function<net.minecraft.world.item.ItemStack, ItemStack>) org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122::fromModern;
         MerchantRecipe r = new MerchantRecipe(fromModern.apply(offer.getBaseCostA()), fromModern.apply(offer.getCostB()), fromModern.apply(offer.getResult()),
                 offer.getUses(), offer.getMaxUses());
         r.rewardsExp = offer.shouldRewardExp();

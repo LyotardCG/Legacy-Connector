@@ -1,7 +1,7 @@
 package legacyconnector.vb1_7_3.net.minecraft.entity;
 
 import java.util.*;
-import org.kylepitcock.legacyconnector.vb1_7_3.ContentB173;
+import org.kylebeep.legacyconnector.vb1_7_3.ContentB173;
 
 /** Beta's reflective entity-name registry, including registrations made after the map was obtained. */
 public final class EntityRegistry {
@@ -48,7 +48,7 @@ public final class EntityRegistry {
         var registrations=ContentB173.entities();
         for(int i=registrations.size()-1;i>=0;i--){var registration=registrations.get(i);if(registration.type()==type)return registration.name();}
         for(var entry:VANILLA.entrySet())if(entry.getValue()==type)return entry.getKey();
-        return org.kylepitcock.legacyconnector.vb1_7_3.NativeEntityNamesB173.ordinary(entity);
+        return org.kylebeep.legacyconnector.vb1_7_3.NativeEntityNamesB173.ordinary(entity);
     }
     private EntityRegistry(){}
 }

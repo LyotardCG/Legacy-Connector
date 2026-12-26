@@ -2,7 +2,7 @@ package legacyconnector.vb1_7_3.net.minecraft.nbt;
 
 import java.io.*;
 import net.minecraft.nbt.NbtAccounter;
-import org.kylepitcock.legacyconnector.vb1_7_3.NbtB173;
+import org.kylebeep.legacyconnector.vb1_7_3.NbtB173;
 
 /** Original binary NBT format, including gzip compression. */
 public final class NbtIo {

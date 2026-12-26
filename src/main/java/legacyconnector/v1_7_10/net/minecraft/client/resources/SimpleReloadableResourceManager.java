@@ -42,7 +42,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
         if (pack == null) return;
         Set domains = pack.getResourceDomains();
         if (domains == null || domains.isEmpty()) {
-            org.kylepitcock.legacyconnector.v1_7_10.client.LegacyResourcePacks.add(pack);
+            org.kylebeep.legacyconnector.v1_7_10.client.LegacyResourcePacks.add(pack);
             return;
         }
         for (Object o : domains) {
@@ -54,7 +54,7 @@ public class SimpleReloadableResourceManager implements IReloadableResourceManag
                 domainResourceManagers.put(domain, fallback);
             }
             fallback.addResourcePack(pack);
-            org.kylepitcock.legacyconnector.v1_7_10.client.ClasspathTextures.forgetDomain(domain);
+            org.kylebeep.legacyconnector.v1_7_10.client.ClasspathTextures.forgetDomain(domain);
         }
     }
 

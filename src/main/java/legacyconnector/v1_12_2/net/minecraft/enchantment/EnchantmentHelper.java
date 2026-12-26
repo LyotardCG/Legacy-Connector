@@ -37,7 +37,7 @@ public class EnchantmentHelper {
         NBTTagList list = list(stack);
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound e = list.getCompoundTagAt(i);
-            if (org.kylepitcock.legacyconnector.v1_12_2.bridge.Enchantments1122.ofEntry(e.mcc$modern()) == enchantment) return e.getShort("lvl");
+            if (org.kylebeep.legacyconnector.v1_12_2.bridge.Enchantments1122.ofEntry(e.mcc$modern()) == enchantment) return e.getShort("lvl");
         }
         return 0;
     }
@@ -46,10 +46,10 @@ public class EnchantmentHelper {
         Map<Enchantment, Integer> out = new LinkedHashMap<>();
         NBTTagList list = list(stack);
         // coremod hook site (no-op unless listed)
-        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.ENCHANTMENT_LIST.listed()) list = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyEnchantmentList(list, stack);
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.ENCHANTMENT_LIST.listed()) list = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyEnchantmentList(list, stack);
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound e = list.getCompoundTagAt(i);
-            Enchantment enchantment = org.kylepitcock.legacyconnector.v1_12_2.bridge.Enchantments1122.ofEntry(e.mcc$modern());
+            Enchantment enchantment = org.kylebeep.legacyconnector.v1_12_2.bridge.Enchantments1122.ofEntry(e.mcc$modern());
             if (enchantment != null) out.put(enchantment, (int) e.getShort("lvl"));
         }
         return out;
@@ -87,7 +87,7 @@ public class EnchantmentHelper {
         if ("minecraft".equals(name.getNamespace())) {
             path = RENAMED.getOrDefault(name.getPath(), name.getPath());
         } else {
-            var id = org.kylepitcock.legacyconnector.v1_12_2.bridge.Enchantments1122.modernId(name);
+            var id = org.kylebeep.legacyconnector.v1_12_2.bridge.Enchantments1122.modernId(name);
             if (id == null) return 0;
             namespace = id.getNamespace();
             path = id.getPath();
@@ -178,7 +178,7 @@ public class EnchantmentHelper {
             if (e.getKey() != null) total += e.getKey().calcDamageByCreature(e.getValue(), creatureAttribute);
         }
         // coremod hook site (no-op unless listed)
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyCreatureDamage(total, stack, creatureAttribute);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyCreatureDamage(total, stack, creatureAttribute);
     }
 
     /** The equipment of the entity (held items and armour) whose enchantments react to it being hurt or hurting. */
@@ -226,7 +226,7 @@ public class EnchantmentHelper {
             }
         }
         // coremod hook site (no-op unless listed)
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyProtection(total, stacks, source);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyProtection(total, stacks, source);
     }
 
 
@@ -296,14 +296,14 @@ public class EnchantmentHelper {
 
     public static void removeIncompatible(java.util.List<EnchantmentData> list, EnchantmentData data) {
         // coremod hook site (no-op unless listed)
-        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyRemoveIncompatible(list, data)) return;
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyRemoveIncompatible(list, data)) return;
         list.removeIf(e -> !data.enchantment.isCompatibleWith(e.enchantment));
     }
 
     /** Every enchantment (at the highest fitting level) the table may put on the stack at a level. */
     public static java.util.List<EnchantmentData> getEnchantmentDatas(int level, ItemStack stack, boolean allowTreasure) {
         // coremod hook site (no-op unless listed)
-        java.util.List<EnchantmentData> hooked = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyTableCandidates(level, stack, allowTreasure);
+        java.util.List<EnchantmentData> hooked = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122.legacyTableCandidates(level, stack, allowTreasure);
         if (hooked != null) return hooked;
         java.util.List<EnchantmentData> list = new java.util.ArrayList<>();
         boolean book = stack.getItem() == legacyconnector.v1_12_2.net.minecraft.init.Items.BOOK;

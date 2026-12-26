@@ -7,7 +7,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
 import net.minecraft.world.level.levelgen.structure.structures.StrongholdPieces;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernPiece1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.ModernPiece1122;
 
 /**
  * 1.12.2 stronghold pieces, built from the modern game's own: a mod's stronghold generator starts with {@link Stairs2} and either lets it

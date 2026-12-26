@@ -15,7 +15,7 @@ public class BlockStatePaletteRegistry implements IBlockStatePalette {
     @Override
     public IBlockState getBlockState(int indexKey) {
         IBlockState state = Block.BLOCK_STATE_IDS.getByValue(indexKey);
-        return state == null ? org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState() : state;
+        return state == null ? org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.airState() : state;
     }
 
     @Override

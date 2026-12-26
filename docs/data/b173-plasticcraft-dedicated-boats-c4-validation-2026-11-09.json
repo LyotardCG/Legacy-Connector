@@ -26,12 +26,12 @@
   ],
   "source_sha256": {
     "src/main/java/legacyconnector/vb1_7_3/net/minecraft/world/World.java": "2ceaea3a9d56e0e4884f5724fdebe5960ca81d2e6d23be9981a9d66be1f6679a",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/LegacyB173Entity.java": "0a3fd5501ab26602a44637bbc56d524b52c425ca4f2c5099631fbd4e6183f01a",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/NeutralEntityStateB173.java": "53f42a5ffb15d5276c41c729b61c81433fafb11f9e9674ee98409eda74d0e20e",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/ItemCallbacksB173.java": "d703c2598f299c0b476b3a8bbe6bb897bc0b209c868aaf4af9a740f45d010c57",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/LegacyB173Item.java": "037f0e349ee452861da311b30dbee4a185172830a8a910e3096b34bec82432bd",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/LegacyB173Block.java": "fce3b9294bbed7975fe5a017b33c89380bc423cd767343f19ea4cfdc251b6b00",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/client/NeutralEntityRendererB173.java": "bd3be448bdf06b9d4f039a73ca4cbdc87cdbfd8ef42d6400df9d0e6a25c11dcc"
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/LegacyB173Entity.java": "0a3fd5501ab26602a44637bbc56d524b52c425ca4f2c5099631fbd4e6183f01a",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/NeutralEntityStateB173.java": "53f42a5ffb15d5276c41c729b61c81433fafb11f9e9674ee98409eda74d0e20e",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/ItemCallbacksB173.java": "d703c2598f299c0b476b3a8bbe6bb897bc0b209c868aaf4af9a740f45d010c57",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/LegacyB173Item.java": "037f0e349ee452861da311b30dbee4a185172830a8a910e3096b34bec82432bd",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/LegacyB173Block.java": "fce3b9294bbed7975fe5a017b33c89380bc423cd767343f19ea4cfdc251b6b00",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/client/NeutralEntityRendererB173.java": "bd3be448bdf06b9d4f039a73ca4cbdc87cdbfd8ef42d6400df9d0e6a25c11dcc"
   },
   "distribution_classes_equal_live_test_classes": true,
   "distribution_classes_compared": 6749,
@@ -296,12 +296,12 @@
       "floor_changed_cells": 0,
       "executed_before_explosion_patch": true,
       "callback_sources_equal_7575b46f": [
-        "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/LegacyB173Entity.java",
-        "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/NeutralEntityStateB173.java",
-        "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/ItemCallbacksB173.java",
-        "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/LegacyB173Item.java",
-        "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/LegacyB173Block.java",
-        "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/client/NeutralEntityRendererB173.java"
+        "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/LegacyB173Entity.java",
+        "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/NeutralEntityStateB173.java",
+        "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/ItemCallbacksB173.java",
+        "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/LegacyB173Item.java",
+        "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/LegacyB173Block.java",
+        "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/client/NeutralEntityRendererB173.java"
       ]
     },
     "blasts": {

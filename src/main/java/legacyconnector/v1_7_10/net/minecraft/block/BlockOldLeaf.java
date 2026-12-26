@@ -10,7 +10,7 @@ public class BlockOldLeaf extends BlockLeaves {
             {"leaves_oak_opaque", "leaves_spruce_opaque", "leaves_birch_opaque", "leaves_jungle_opaque"}};
     public static final String[] field_150131_O = {"oak", "spruce", "birch", "jungle"};
 
-    public BlockOldLeaf(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockOldLeaf(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

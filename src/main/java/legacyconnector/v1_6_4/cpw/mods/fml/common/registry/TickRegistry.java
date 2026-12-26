@@ -3,7 +3,7 @@ package legacyconnector.v1_6_4.cpw.mods.fml.common.registry;
 import legacyconnector.v1_6_4.cpw.mods.fml.common.IScheduledTickHandler;
 import legacyconnector.v1_6_4.cpw.mods.fml.common.ITickHandler;
 import legacyconnector.v1_7_10.cpw.mods.fml.relauncher.Side;
-import org.kylepitcock.legacyconnector.v1_6_4.bridge.Ticks164;
+import org.kylebeep.legacyconnector.v1_6_4.bridge.Ticks164;
 
 /** FML 1.6's tick handler registry; the handlers are driven by {@code bridge.Ticks164} from the 1.7.10 shim's tick events. */
 public final class TickRegistry {

@@ -7,7 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_12_2.net.minecraft.util.registry.RegistryNamespacedDefaultedByKey;
 import legacyconnector.v1_12_2.net.minecraftforge.registries.IForgeRegistryEntry;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122;
 
 /**
  * A brewable potion (water, awkward, long swiftness, ...): a list of effects. The vanilla types carry the effects of the modern potion of

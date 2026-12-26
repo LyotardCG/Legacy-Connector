@@ -7,7 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.block.material.Material;
 public class BlockCompressed extends Block {
     private final MapColor field_150202_a;
 
-    public BlockCompressed(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockCompressed(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.field_150202_a = null;
     }

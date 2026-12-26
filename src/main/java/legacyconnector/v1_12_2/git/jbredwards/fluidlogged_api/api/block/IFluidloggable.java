@@ -10,7 +10,7 @@ import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.IBlockAccess;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
 import legacyconnector.v1_12_2.net.minecraftforge.fluids.Fluid;
-import org.kylepitcock.legacyconnector.v1_12_2.compat.fluidlogged.FluidloggedBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.compat.fluidlogged.FluidloggedBridge1122;
 
 /**
  * A block that can hold a fluid. A mod block implementing it is hosted by a waterloggable modern block (it carries

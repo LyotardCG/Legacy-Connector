@@ -5,7 +5,7 @@ import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 
 /** 1.12.2's bed tile entity: the bed's colour. A bed of the game is seen through a view reading its colour and part. */
-public class TileEntityBed extends TileEntity implements org.kylepitcock.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
+public class TileEntityBed extends TileEntity implements org.kylebeep.legacyconnector.v1_12_2.bridge.TileViews1122.Refreshable {
     private EnumDyeColor color = EnumDyeColor.RED;
     private final net.minecraft.world.level.block.entity.BedBlockEntity mcc$bed;
 
@@ -27,7 +27,7 @@ public class TileEntityBed extends TileEntity implements org.kylepitcock.legacyc
     /** The colour of the bed item placed (its metadata). */
     public void setItemValues(ItemStack stack) {
         var backing = stack.mcc$backing();
-        if (backing == null && !stack.isEmpty()) backing = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
+        if (backing == null && !stack.isEmpty()) backing = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
         if (backing != null && backing.getItem() instanceof net.minecraft.world.item.BedItem b
                 && b.getBlock() instanceof net.minecraft.world.level.block.BedBlock bed) {
             setColor(EnumDyeColor.byMetadata(bed.getColor().getId()));
@@ -94,6 +94,6 @@ public class TileEntityBed extends TileEntity implements org.kylepitcock.legacyc
             case 14 -> net.minecraft.world.item.Items.RED_BED;
             default -> net.minecraft.world.item.Items.BLACK_BED;
         };
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(new net.minecraft.world.item.ItemStack(item));
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(new net.minecraft.world.item.ItemStack(item));
     }
 }

@@ -21,7 +21,7 @@ public class BlockEndPortal extends BlockContainer {
     /** Set while a portal is being built on purpose: {@link #onBlockAdded} keeps it in any dimension. */
     public static boolean field_149948_a;
 
-    public BlockEndPortal(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockEndPortal(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

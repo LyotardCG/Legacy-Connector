@@ -34,7 +34,7 @@ public class BlockChorusFlower extends Block {
     public static void generatePlant(World worldIn, BlockPos pos, Random rand, int p_185603_3_) {
         var access = worldIn.mcc$access();
         if (access == null) return;
-        var mp = org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
+        var mp = org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
         try {
             // through the generation region while decorating (never the live level from a worker)
             net.minecraft.world.level.block.ChorusFlowerBlock.generatePlant(access, mp, net.minecraft.util.RandomSource.create(rand.nextLong()), p_185603_3_);
@@ -48,7 +48,7 @@ public class BlockChorusFlower extends Block {
         var access = worldIn == null ? null : worldIn.mcc$access();
         if (access == null || pos == null) return false;
         return net.minecraft.world.level.block.Blocks.CHORUS_FLOWER.defaultBlockState()
-                .canSurvive(access, org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos));
+                .canSurvive(access, org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos));
     }
 
     @Override

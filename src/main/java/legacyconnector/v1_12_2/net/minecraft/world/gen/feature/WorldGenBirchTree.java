@@ -15,6 +15,6 @@ public class WorldGenBirchTree extends WorldGenAbstractTree {
 
     @Override
     public boolean generate(World worldIn, Random rand, BlockPos position) {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(worldIn, useExtraRandomHeight ? net.minecraft.data.worldgen.features.TreeFeatures.SUPER_BIRCH_BEES_0002 : net.minecraft.data.worldgen.features.TreeFeatures.BIRCH, rand, position);
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.ModernFeatures1122.place(worldIn, useExtraRandomHeight ? net.minecraft.data.worldgen.features.TreeFeatures.SUPER_BIRCH_BEES_0002 : net.minecraft.data.worldgen.features.TreeFeatures.BIRCH, rand, position);
     }
 }

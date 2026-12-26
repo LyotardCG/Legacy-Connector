@@ -68,7 +68,7 @@ public interface ILanguageAdapter {
                 return;
             }
             // as FML: the field is on the object's singleton, Foo$.MODULE$ (the proxy may be declared in Foo or in Foo$)
-            Object module = org.kylepitcock.legacyconnector.v1_7_10.Platform1710.scalaModule(proxyTarget);
+            Object module = org.kylebeep.legacyconnector.v1_7_10.Platform1710.scalaModule(proxyTarget);
             if (module == null) throw new IllegalArgumentException("no Scala object singleton for " + proxyTarget.getName());
             target.set(module, proxy);
         }

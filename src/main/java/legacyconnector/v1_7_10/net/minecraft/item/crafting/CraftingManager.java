@@ -8,8 +8,8 @@ import legacyconnector.v1_7_10.net.minecraft.inventory.InventoryCrafting;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.RecipeBridge;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaRecipes1710;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.RecipeBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaRecipes1710;
 
 /**
  * The legacy crafting registry. Its list holds the recipes legacy mods registered (vanilla recipes live in the modern
@@ -48,7 +48,7 @@ public class CraftingManager {
             }
         }
         java.util.Map<Character, ItemStack> key = new java.util.HashMap<>();
-        java.util.Map<?, ?> hooked = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesServer.shapedKeys(i, params);
+        java.util.Map<?, ?> hooked = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesServer.shapedKeys(i, params);
         if (hooked != null) {
             // a coremod took over reading the key (DragonAPI: registry names "modid:name[:meta]" as ingredients)
             for (var e : hooked.entrySet()) {
@@ -214,7 +214,7 @@ public class CraftingManager {
      * can make) otherwise found no vanilla recipe at all. They are replaced when the views change (a world loads) and left out of matching,
      * bridging and the bridge's snapshot, as the views of the unswapped list are.
      */
-    private final org.kylepitcock.legacyconnector.v1_7_10.bridge.SwappedListViews swappedViews = new org.kylepitcock.legacyconnector.v1_7_10.bridge.SwappedListViews();
+    private final org.kylebeep.legacyconnector.v1_7_10.bridge.SwappedListViews swappedViews = new org.kylebeep.legacyconnector.v1_7_10.bridge.SwappedListViews();
 
     private void syncSwappedViews() {
         swappedViews.sync(recipes, VanillaRecipes1710.views());
@@ -360,7 +360,7 @@ public class CraftingManager {
         }
 
         private static void droppedVanilla(Object recipe) {
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaRecipes1710.remove(recipe);
+            org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaRecipes1710.remove(recipe);
         }
 
         @Override

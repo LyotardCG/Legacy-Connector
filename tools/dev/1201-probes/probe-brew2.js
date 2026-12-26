@@ -15,7 +15,7 @@ if (tick === 1) {
         say("registry field " + rf[i].getName() + " size " + v.size() + " " + JSON.stringify(by));
       }
     }
-    var LB = Java.type("org.kylepitcock.legacyconnector.v1_20_1.migrate.LegacyBrewing");
+    var LB = Java.type("org.kylebeep.legacyconnector.v1_20_1.migrate.LegacyBrewing");
     say("LegacyBrewing loaded " + LB);
     var Items = Java.type("net.minecraft.world.item.Items");
     var Potions = Java.type("net.minecraft.world.item.alchemy.Potions");

@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.net.minecraft.block;
 
 /** Cobweb: a cross-shaped, non-solid block that slows entities inside it (the engine applies the slowdown to the vanilla block). */
 public class BlockWeb extends Block {
-    public BlockWeb(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockWeb(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

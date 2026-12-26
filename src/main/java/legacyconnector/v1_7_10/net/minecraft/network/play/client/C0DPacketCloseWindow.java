@@ -27,6 +27,6 @@ public class C0DPacketCloseWindow extends Packet {
 
     @Override
     public void mcc$sendToServer() {
-        org.kylepitcock.legacyconnector.v1_7_10.client.ClientNetwork1710.send(new net.minecraft.network.protocol.game.ServerboundContainerClosePacket(windowId));
+        org.kylebeep.legacyconnector.v1_7_10.client.ClientNetwork1710.send(new net.minecraft.network.protocol.game.ServerboundContainerClosePacket(windowId));
     }
 }

@@ -1,7 +1,7 @@
 package legacyconnector.vb1_7_3.net.minecraft.src;
 
 import legacyconnector.vb1_7_3.net.minecraft.entity.player.ClientPlayerEntity;
-import org.kylepitcock.legacyconnector.vb1_7_3.PlayerApiB173;
+import org.kylebeep.legacyconnector.vb1_7_3.PlayerApiB173;
 
 /** Registration and lookup entry points of the Beta PlayerAPI. */
 public final class PlayerAPI {

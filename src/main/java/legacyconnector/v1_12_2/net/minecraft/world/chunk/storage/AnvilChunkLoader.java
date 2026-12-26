@@ -97,7 +97,7 @@ public class AnvilChunkLoader implements IChunkLoader {
         if (level == null || compound == null || !((Object) compound.mcc$modern() instanceof net.minecraft.nbt.CompoundTag tag)) return null;
         try {
             var created = net.minecraft.world.entity.EntityType.loadEntityRecursive(tag.copy(), level, e -> e);
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(created);
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(created);
         } catch (RuntimeException e) {
             return null;
         }
@@ -111,7 +111,7 @@ public class AnvilChunkLoader implements IChunkLoader {
         if (access instanceof net.minecraft.world.level.ServerLevelAccessor server) {
             server.addFreshEntityWithPassengers(modern);
         } else if (worldIn.spawnEntity(entityIn)) {
-            for (var p : modern.getPassengers()) worldIn.spawnEntity(org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(p));
+            for (var p : modern.getPassengers()) worldIn.spawnEntity(org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(p));
         }
     }
 }

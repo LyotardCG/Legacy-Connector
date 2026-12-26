@@ -32,7 +32,7 @@ public class RenderPlayer extends RenderLivingBase<AbstractClientPlayer> {
 
     public RenderPlayer(RenderManager renderManager, boolean useSmallArms) {
         super(renderManager, new ModelPlayer(0.0F, useSmallArms), 0.5F);
-        var modelSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.PLAYER_MODEL; // coremod hook site (no-op unless listed)
+        var modelSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.PLAYER_MODEL; // coremod hook site (no-op unless listed)
         if (modelSite.listed() && modelSite.active()) {
             // only a player model fits this renderer (getMainModel, the arms and the legacy player layers read one)
             Object model = modelSite.modify(1, this, mainModel, useSmallArms);
@@ -48,7 +48,7 @@ public class RenderPlayer extends RenderLivingBase<AbstractClientPlayer> {
         addLayer(new LayerEntityOnShoulder(renderManager));
         mcc$builtInLayers.addAll(layerRenderers);
         // after the built-in layers are noted: layers the hooks add are mod layers, drawn over modern players too
-        var layersSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.PLAYER_LAYERS; // coremod hook site (no-op unless listed)
+        var layersSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.PLAYER_LAYERS; // coremod hook site (no-op unless listed)
         if (layersSite.listed() && layersSite.active()) layersSite.fire(this);
     }
 
@@ -130,13 +130,13 @@ public class RenderPlayer extends RenderLivingBase<AbstractClientPlayer> {
 
     public void renderRightArm(AbstractClientPlayer clientPlayer) {
         renderArm(clientPlayer, getMainModel().bipedRightArm, getMainModel().bipedRightArmwear, true);
-        var drawnSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.RIGHT_ARM_DRAWN; // coremod hook site (no-op unless listed)
+        var drawnSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.RIGHT_ARM_DRAWN; // coremod hook site (no-op unless listed)
         if (drawnSite.listed() && drawnSite.active()) drawnSite.fire(this, clientPlayer, EnumHandSide.RIGHT);
     }
 
     public void renderLeftArm(AbstractClientPlayer clientPlayer) {
         renderArm(clientPlayer, getMainModel().bipedLeftArm, getMainModel().bipedLeftArmwear, false);
-        var drawnSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.LEFT_ARM_DRAWN; // coremod hook site (no-op unless listed)
+        var drawnSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.LEFT_ARM_DRAWN; // coremod hook site (no-op unless listed)
         if (drawnSite.listed() && drawnSite.active()) drawnSite.fire(this, clientPlayer, EnumHandSide.LEFT);
     }
 
@@ -150,7 +150,7 @@ public class RenderPlayer extends RenderLivingBase<AbstractClientPlayer> {
         model.swingProgress = 0.0F;
         model.isSneak = false;
         model.setRotationAngles(0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0625F, clientPlayer);
-        var posedSite = right ? org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.RIGHT_ARM_POSED : org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.LEFT_ARM_POSED; // coremod hook site (no-op unless listed)
+        var posedSite = right ? org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.RIGHT_ARM_POSED : org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.LEFT_ARM_POSED; // coremod hook site (no-op unless listed)
         if (posedSite.listed() && posedSite.active()) posedSite.fire(this, clientPlayer, right ? EnumHandSide.RIGHT : EnumHandSide.LEFT);
         arm.rotateAngleX = 0.0F;
         arm.render(0.0625F);

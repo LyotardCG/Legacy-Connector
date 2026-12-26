@@ -132,7 +132,7 @@ public abstract class Container {
      */
     public ItemStack slotClick(int slotId, int dragType, ClickType clickType, EntityPlayer player) {
         ItemStack before = slotId >= 0 && slotId < inventorySlots.size() ? inventorySlots.get(slotId).getStack().copy() : ItemStack.EMPTY;
-        if (mcc$menu instanceof org.kylepitcock.legacyconnector.v1_12_2.gui.LegacyMenu1122 menu) menu.mcc$modernClick(slotId, dragType, clickType);
+        if (mcc$menu instanceof org.kylebeep.legacyconnector.v1_12_2.gui.LegacyMenu1122 menu) menu.mcc$modernClick(slotId, dragType, clickType);
         return before;
     }
 
@@ -150,7 +150,7 @@ public abstract class Container {
         for (int i = 0; i < inventory.getSizeInventory(); ++i) {
             ItemStack legacy = inventory.removeStackFromSlot(i);
             if (legacy == null || legacy.isEmpty() || modern == null) continue;
-            var stack = org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(legacy);
+            var stack = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(legacy);
             boolean gone = !modern.isAlive() || modern instanceof net.minecraft.server.level.ServerPlayer sp && sp.hasDisconnected();
             if (gone) modern.drop(stack, false);
             else modern.getInventory().placeItemBackInInventory(stack);
@@ -316,12 +316,12 @@ public abstract class Container {
             itemstack = recipe.getCraftingResult(inv);
         } else {
             result.setRecipeUsed(null);
-            itemstack = org.kylepitcock.legacyconnector.v1_12_2.bridge.Crafting1122.modernResult(inv, world);
+            itemstack = org.kylebeep.legacyconnector.v1_12_2.bridge.Crafting1122.modernResult(inv, world);
         }
         result.setInventorySlotContents(0, itemstack);
-        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.player(player) instanceof net.minecraft.server.level.ServerPlayer sp) {
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.player(player) instanceof net.minecraft.server.level.ServerPlayer sp) {
             sp.connection.send(new net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket(windowId, 0, 0,
-                    org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(itemstack)));
+                    org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(itemstack)));
         }
     }
 }

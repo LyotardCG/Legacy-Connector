@@ -53,27 +53,27 @@ public class Mouse extends legacyconnector.v1_7_10.org.lwjgl.input.Mouse {
     // and InputEvent.MouseInputEvent) its LWJGL 2 state is in InputEvent1122; otherwise the 1.7.10 shim's (the event being played).
 
     public static int getEventButton() {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.InputEvent1122.mouseDispatching
-                ? org.kylepitcock.legacyconnector.v1_12_2.client.InputEvent1122.eventButton : legacyconnector.v1_7_10.org.lwjgl.input.Mouse.getEventButton();
+        return org.kylebeep.legacyconnector.v1_12_2.client.InputEvent1122.mouseDispatching
+                ? org.kylebeep.legacyconnector.v1_12_2.client.InputEvent1122.eventButton : legacyconnector.v1_7_10.org.lwjgl.input.Mouse.getEventButton();
     }
 
     public static boolean getEventButtonState() {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.InputEvent1122.mouseDispatching
-                ? org.kylepitcock.legacyconnector.v1_12_2.client.InputEvent1122.eventButtonState : legacyconnector.v1_7_10.org.lwjgl.input.Mouse.getEventButtonState();
+        return org.kylebeep.legacyconnector.v1_12_2.client.InputEvent1122.mouseDispatching
+                ? org.kylebeep.legacyconnector.v1_12_2.client.InputEvent1122.eventButtonState : legacyconnector.v1_7_10.org.lwjgl.input.Mouse.getEventButtonState();
     }
 
     public static int getEventX() {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.InputEvent1122.mouseDispatching
-                ? org.kylepitcock.legacyconnector.v1_12_2.client.InputEvent1122.eventX : legacyconnector.v1_7_10.org.lwjgl.input.Mouse.getEventX();
+        return org.kylebeep.legacyconnector.v1_12_2.client.InputEvent1122.mouseDispatching
+                ? org.kylebeep.legacyconnector.v1_12_2.client.InputEvent1122.eventX : legacyconnector.v1_7_10.org.lwjgl.input.Mouse.getEventX();
     }
 
     public static int getEventY() {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.InputEvent1122.mouseDispatching
-                ? org.kylepitcock.legacyconnector.v1_12_2.client.InputEvent1122.eventY : legacyconnector.v1_7_10.org.lwjgl.input.Mouse.getEventY();
+        return org.kylebeep.legacyconnector.v1_12_2.client.InputEvent1122.mouseDispatching
+                ? org.kylebeep.legacyconnector.v1_12_2.client.InputEvent1122.eventY : legacyconnector.v1_7_10.org.lwjgl.input.Mouse.getEventY();
     }
 
     public static int getEventDWheel() {
-        return org.kylepitcock.legacyconnector.v1_12_2.client.InputEvent1122.mouseDispatching
+        return org.kylebeep.legacyconnector.v1_12_2.client.InputEvent1122.mouseDispatching
                 ? event_dwheel : legacyconnector.v1_7_10.org.lwjgl.input.Mouse.getEventDWheel();
     }
 }

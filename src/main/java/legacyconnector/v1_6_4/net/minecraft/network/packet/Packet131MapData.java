@@ -46,16 +46,16 @@ public class Packet131MapData extends Packet {
 
     @Override
     public void processPacket(legacyconnector.v1_7_10.net.minecraft.network.INetHandler handler) {
-        org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164.dispatchTiny(this, handler);
+        org.kylebeep.legacyconnector.v1_6_4.bridge.Network164.dispatchTiny(this, handler);
     }
 
     @Override
     public void mcc$send(ServerPlayer player) {
-        if (org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164.resolveTinyMod(this)) org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164.tiny(this).mcc$send(player);
+        if (org.kylebeep.legacyconnector.v1_6_4.bridge.Network164.resolveTinyMod(this)) org.kylebeep.legacyconnector.v1_6_4.bridge.Network164.tiny(this).mcc$send(player);
     }
 
     @Override
     public void mcc$sendToServer() {
-        if (org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164.resolveTinyMod(this)) org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164.tiny(this).mcc$sendToServer();
+        if (org.kylebeep.legacyconnector.v1_6_4.bridge.Network164.resolveTinyMod(this)) org.kylebeep.legacyconnector.v1_6_4.bridge.Network164.tiny(this).mcc$sendToServer();
     }
 }

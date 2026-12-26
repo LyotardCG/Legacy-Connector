@@ -22,7 +22,7 @@ public class TileEntityDispenser extends TileEntityLockableLoot {
     /** A view of a game dispenser (or dropper). */
     public TileEntityDispenser(net.minecraft.world.level.block.entity.DispenserBlockEntity dispenser) {
         this.mcc$dispenser = dispenser;
-        this.stacks = new org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernStackList1122(dispenser);
+        this.stacks = new org.kylebeep.legacyconnector.v1_12_2.bridge.ModernStackList1122(dispenser);
     }
 
     @Override
@@ -81,7 +81,7 @@ public class TileEntityDispenser extends TileEntityLockableLoot {
 
     @Override
     public int getInventoryStackLimit() {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_DISPENSER, 64); // coremod hook site (no-op unless listed)
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_DISPENSER, 64); // coremod hook site (no-op unless listed)
     }
 
     @Override

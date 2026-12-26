@@ -89,12 +89,12 @@ public class WorldInfo {
     /** The info of a modern level (one per level). */
     public static WorldInfo mcc$of(net.minecraft.world.level.Level level) {
         if (level == null) return new WorldInfo();
-        return org.kylepitcock.legacyconnector.core.LevelReleases.view(VIEWS, level, WorldInfo::new);
+        return org.kylebeep.legacyconnector.core.LevelReleases.view(VIEWS, level, WorldInfo::new);
     }
 
     static {
-        org.kylepitcock.legacyconnector.core.LevelReleases.onLevelUnload(level -> {
-            if (level instanceof net.minecraft.world.level.Level l) org.kylepitcock.legacyconnector.core.LevelReleases.release(VIEWS, l);
+        org.kylebeep.legacyconnector.core.LevelReleases.onLevelUnload(level -> {
+            if (level instanceof net.minecraft.world.level.Level l) org.kylebeep.legacyconnector.core.LevelReleases.release(VIEWS, l);
         });
     }
 
@@ -309,7 +309,7 @@ public class WorldInfo {
 
     public String getGeneratorOptions() {
         if ((generatorOptions == null || generatorOptions.isEmpty()) && level instanceof net.minecraft.server.level.ServerLevel s) {
-            return org.kylepitcock.legacyconnector.v1_12_2.bridge.GeneratorOptions1122.of(s.getServer());
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.GeneratorOptions1122.of(s.getServer());
         }
         return generatorOptions == null ? "" : generatorOptions;
     }

@@ -60,7 +60,7 @@ public class BlockFalling extends Block {
             return;
         }
         var falling = net.minecraft.world.entity.item.FallingBlockEntity.fall(server, mp, state);
-        if (org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(falling) instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityFallingBlock legacy) onStartFalling(legacy);
+        if (org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(falling) instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityFallingBlock legacy) onStartFalling(legacy);
     }
 
     @Override

@@ -78,6 +78,6 @@ public abstract class GoalTask1122 extends EntityAIBase {
     /** A modern entity class filter for a legacy class: every living entity whose legacy view is of that class. */
     protected static java.util.function.Predicate<net.minecraft.world.entity.LivingEntity> legacyClass(Class<?> cls) {
         if (cls == null) return e -> true;
-        return e -> cls.isInstance(org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e));
+        return e -> cls.isInstance(org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e));
     }
 }

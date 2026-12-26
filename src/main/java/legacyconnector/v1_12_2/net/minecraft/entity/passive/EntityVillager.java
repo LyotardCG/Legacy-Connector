@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.entity.passive;
 
-import static org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
+import static org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
 
 import java.util.Random;
 import legacyconnector.v1_12_2.net.minecraft.entity.EntityAgeable;
@@ -330,7 +330,7 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
         var v = mcc$villager();
         if (v != null) {
             var p = v.getTradingPlayer();
-            return p == null ? null : (EntityPlayer) org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(p);
+            return p == null ? null : (EntityPlayer) org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(p);
         }
         return buyingPlayer;
     }
@@ -541,7 +541,7 @@ public class EntityVillager extends EntityAgeable implements INpc, IMerchant {
     public static class ListEnchantedBookForEmeralds implements ITradeList {
         @Override
         public void addMerchantRecipe(IMerchant merchant, MerchantRecipeList recipeList, Random random) {
-            var site = org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.ENCHANTED_BOOK_TRADE; // coremod hook site (no-op unless listed)
+            var site = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.ENCHANTED_BOOK_TRADE; // coremod hook site (no-op unless listed)
             if (site.listed() && site.active() && site.stands(recipeList, random)) return;
             legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment.getEnchantmentByLocation("protection"); // the vanilla enchantments register on first use
             legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment enchantment = legacyconnector.v1_12_2.net.minecraft.enchantment.Enchantment.REGISTRY.getRandomObject(random);

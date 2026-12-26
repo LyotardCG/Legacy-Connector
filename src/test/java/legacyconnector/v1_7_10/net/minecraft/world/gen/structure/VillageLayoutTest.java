@@ -17,7 +17,7 @@ import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.VillagerBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.VillagerBridge;
 
 /** The village a mod dimension's generator lays out. */
 class VillageLayoutTest {

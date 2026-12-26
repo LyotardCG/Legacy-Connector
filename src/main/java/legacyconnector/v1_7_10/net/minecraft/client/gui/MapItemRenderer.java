@@ -7,7 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureMana
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_7_10.net.minecraft.world.storage.MapData;
 import legacyconnector.v1_7_10.org.lwjgl.opengl.GL11;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * Draws a legacy {@link MapData} (a mod's map, or one a mod built for a lectern, atlas or wireless map) as 1.7.10 did:

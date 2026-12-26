@@ -39,7 +39,7 @@ public final class Configuration {
     private static void noteSharedId(String what, legacyconnector.v1_7_10.net.minecraftforge.common.config.Configuration self, String category, String key, int id,
             String message) {
         try {
-            org.kylepitcock.legacyconnector.core.degraded.Degraded.note(org.kylepitcock.legacyconnector.core.degraded.Degraded.Category.ID_CONFLICT,
+            org.kylebeep.legacyconnector.core.degraded.Degraded.note(org.kylebeep.legacyconnector.core.degraded.Degraded.Category.ID_CONFLICT,
                     self.toString(), what + " " + id + " " + category + "." + key, message);
         } catch (RuntimeException | LinkageError e) {
             // no runtime collector (unit tests)

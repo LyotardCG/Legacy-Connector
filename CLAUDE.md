@@ -6,7 +6,7 @@ generation, dimensions, entities, rendering, recipes, performance, development, 
 status table, install, config table, links); put technical detail in the matching `docs/wiki` page (relative links, wiki-compatible file names,
 so the folder can be pushed to the GitHub wiki as is). (Architecture summary: loader = FML service that translates jars; runtime = NeoForge mod
 holding the hand-written shim under `src/main/java/legacyconnector/v1_7_10`, bridges under
-`src/main/java/org/kylepitcock/legacyconnector/v1_7_10/bridge`, synthesized API generator under `loader/.../synth`).
+`src/main/java/org/kylebeep/legacyconnector/v1_7_10/bridge`, synthesized API generator under `loader/.../synth`).
 
 ## Picking up the project
 
@@ -100,7 +100,7 @@ Say plainly in commits and replies what was not tested in a game client. Pushing
 
 ## 1.12.2 (beta since 2026-11-07; issue #64)
 
-- Shim: `src/main/java/legacyconnector/v1_12_2`; bridges and the platform: `src/main/java/org/kylepitcock/legacyconnector/v1_12_2` (`Platform1122`
+- Shim: `src/main/java/legacyconnector/v1_12_2`; bridges and the platform: `src/main/java/org/kylebeep/legacyconnector/v1_12_2` (`Platform1122`
   runs FML's lifecycle and posts `RegistryEvent.Register<T>` after preInit; `bridge/*1122` turn legacy registrations into modern ones).
 - Design: a 1.12 block keeps its legacy state as ONE modern property `meta` (0-15, `Legacy1122Block.META`) mapped through the block's own
   `getStateFromMeta`/`getMetaFromState`; `Assets1122` rewrites each mod blockstate file to `meta=N` variants. Items with subtypes become one modern item per
@@ -158,7 +158,7 @@ Say plainly in commits and replies what was not tested in a game client. Pushing
 
 ## Addon API
 
-- Public API for other mods: `src/main/java/org/kylepitcock/legacyconnector/api` (+ `api.event`); implementation and the only code touching shim types: `api/internal` (`Convert`, `ContentKeys`, `BuiltinAdapters`). Docs `docs/wiki/Addon-API.md`, example `examples/thaumcraft-modern-aspects` (standalone build, `./gradlew apiJar` first).
+- Public API for other mods: `src/main/java/org/kylebeep/legacyconnector/api` (+ `api.event`); implementation and the only code touching shim types: `api/internal` (`Convert`, `ContentKeys`, `BuiltinAdapters`). Docs `docs/wiki/Addon-API.md`, example `examples/thaumcraft-modern-aspects` (standalone build, `./gradlew apiJar` first).
 - Rule: API signatures never contain shim types (legacy objects are `Object`, reached through `LegacyAccess`); keep the API stable (PATCH-compatible), hook calls live in `LegacyLifecycle` (`AddonHost.enter`) and `LegacyConnector.registerCapabilities` (`CapabilityRules.apply`). Update the doc when adding API. Covers every supported version (API 0.3: Beta 1.7.3, `versionOf`, failure event, fluids, tabs); `LegacySupport` is the per-version matrix and `LegacySupportTest` keeps the doc table in sync (`API_DOCS_UPDATE=1` rewrites it), `ApiSignatureTest` rejects shim types in signatures.
 
 ## Generated site data and the protected branch

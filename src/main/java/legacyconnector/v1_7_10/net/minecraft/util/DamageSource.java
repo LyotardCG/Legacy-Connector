@@ -185,7 +185,7 @@ public class DamageSource {
         boolean plain = c == DamageSource.class || c == EntityDamageSource.class || c == EntityDamageSourceIndirect.class;
         // a mod's own source: its death message (override or "death.attack.<type>" of its own language entry) must show
         if (plain && (damageType == null || MCC$VANILLA_TYPES.contains(damageType))) return base;
-        return new org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyDamageSource1710(base, this);
+        return new org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyDamageSource1710(base, this);
     }
 
     /**
@@ -237,7 +237,7 @@ public class DamageSource {
     /** Legacy view of a modern damage source (vanilla names and flags; attacker entities as legacy views). */
     public static DamageSource mcc$wrap(net.minecraft.world.damagesource.DamageSource modern) {
         if (modern == null) return null;
-        if (modern instanceof org.kylepitcock.legacyconnector.v1_7_10.adapter.LegacyDamageSource1710 own) return own.legacy();
+        if (modern instanceof org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyDamageSource1710 own) return own.legacy();
         // sources without an entity are the 1.7.10 constants: mods compare them by identity (source == DamageSource.outOfWorld in an
         // immune mob's attackEntityFrom, fall, drown, inWall ...), and /kill's modern genericKill is 1.7.10's outOfWorld
         if (modern.getEntity() == null && modern.getDirectEntity() == null) {
@@ -265,8 +265,8 @@ public class DamageSource {
             case "mob" -> "mob";
             default -> type;
         };
-        Entity attacker = modern.getEntity() == null ? null : org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(modern.getEntity());
-        Entity direct = modern.getDirectEntity() == null ? null : org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(modern.getDirectEntity());
+        Entity attacker = modern.getEntity() == null ? null : org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(modern.getEntity());
+        Entity direct = modern.getDirectEntity() == null ? null : org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(modern.getDirectEntity());
         DamageSource out;
         if (attacker != null && direct != null && direct != attacker) out = new EntityDamageSourceIndirect(legacyType, direct, attacker);
         else if (attacker != null) out = new EntityDamageSource(legacyType, attacker);

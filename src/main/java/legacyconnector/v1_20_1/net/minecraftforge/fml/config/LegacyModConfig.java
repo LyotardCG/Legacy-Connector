@@ -129,7 +129,7 @@ public class LegacyModConfig {
         try {
             java.lang.reflect.Constructor<?> ctor = ModConfig.class.getDeclaredConstructor(ModConfig.Type.class, IConfigSpec.class, ModContainer.class, String.class,
                     java.util.concurrent.locks.ReentrantLock.class);
-            org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat.setAccessible(ctor, true);
+            org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat.setAccessible(ctor, true);
             return (ModConfig) ctor.newInstance(type, spec, container, fileName, new java.util.concurrent.locks.ReentrantLock());
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("Cannot make a config object for " + fileName, e);

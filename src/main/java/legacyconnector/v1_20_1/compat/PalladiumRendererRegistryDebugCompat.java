@@ -5,7 +5,7 @@ import java.util.function.Supplier;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
-import org.kylepitcock.legacyconnector.compat.CompatFlags;
+import org.kylebeep.legacyconnector.compat.CompatFlags;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

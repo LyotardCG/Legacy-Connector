@@ -19,8 +19,8 @@ import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 import legacyconnector.v1_7_10.net.minecraftforge.oredict.OreDictionary;
-import org.kylepitcock.legacyconnector.v1_6_4.bridge.Crafting164;
-import org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164;
+import org.kylebeep.legacyconnector.v1_6_4.bridge.Crafting164;
+import org.kylebeep.legacyconnector.v1_6_4.bridge.Network164;
 
 /**
  * Forge 3.x's registration API for ModLoader mods (Minecraft 1.2.x): ore dictionary, handlers, GUI handlers, network mods and tracked entities.

@@ -8,7 +8,7 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 
 /** Vanilla 1.7.10 shears: fast on wool, leaves and cobwebs, harvest cobwebs and redstone, shear {@code IShearable} entities. */
 public class ItemShears extends Item {
-    public ItemShears(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemShears(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

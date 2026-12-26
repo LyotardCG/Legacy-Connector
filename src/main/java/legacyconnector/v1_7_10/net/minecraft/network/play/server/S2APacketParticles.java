@@ -95,7 +95,7 @@ public class S2APacketParticles extends Packet {
 
     @Override
     public void mcc$send(net.minecraft.server.level.ServerPlayer player) {
-        var options = org.kylepitcock.legacyconnector.v1_7_10.bridge.SoundBridge.particle(particleName, xOffset, yOffset, zOffset);
+        var options = org.kylebeep.legacyconnector.v1_7_10.bridge.SoundBridge.particle(particleName, xOffset, yOffset, zOffset);
         if (options == null) return;
         player.connection.send(new net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket(options, false, xCoord, yCoord, zCoord,
                 xOffset, yOffset, zOffset, particleSpeed, particleCount));

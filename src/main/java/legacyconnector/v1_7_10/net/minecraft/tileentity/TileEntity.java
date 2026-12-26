@@ -7,7 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.network.Packet;
 import legacyconnector.v1_7_10.net.minecraft.network.play.server.S35PacketUpdateTileEntity;
 import legacyconnector.v1_7_10.net.minecraft.util.AxisAlignedBB;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.TileEntityBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.TileEntityBridge;
 
 /**
  * 1.7.10 tile entity. Legacy tile entities are logic objects hosted by a modern {@code LegacyBlockEntity},
@@ -131,8 +131,8 @@ public class TileEntity {
 
     public double getDistanceFrom(double x, double y, double z) {
         // both where they show in the world: a tile entity on a ship measures from the ship (see WorldPositions)
-        if (org.kylepitcock.legacyconnector.core.WorldPositions.active() && worldObj != null) {
-            return org.kylepitcock.legacyconnector.core.WorldPositions.distanceSq(worldObj.mcc$levelObject(), xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, x, y, z);
+        if (org.kylebeep.legacyconnector.core.WorldPositions.active() && worldObj != null) {
+            return org.kylebeep.legacyconnector.core.WorldPositions.distanceSq(worldObj.mcc$levelObject(), xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D, x, y, z);
         }
         double dx = xCoord + 0.5D - x, dy = yCoord + 0.5D - y, dz = zCoord + 0.5D - z;
         return dx * dx + dy * dy + dz * dz;
@@ -163,13 +163,13 @@ public class TileEntity {
     }
 
     public void invalidate() {
-        var site = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.TILE_INVALIDATE; // coremod hook site (no-op unless listed)
+        var site = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.TILE_INVALIDATE; // coremod hook site (no-op unless listed)
         if (site.listed() && site.active()) site.fire(this);
         tileEntityInvalid = true;
     }
 
     public void validate() {
-        var site = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.TILE_VALIDATE; // coremod hook site (no-op unless listed)
+        var site = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.TILE_VALIDATE; // coremod hook site (no-op unless listed)
         if (site.listed() && site.active()) site.fire(this);
         tileEntityInvalid = false;
     }

@@ -183,7 +183,7 @@ public final class Forward164 {
             byte[] bytes = new byte[length];
             in.readFully(bytes);
             if (stack != null) {
-                net.minecraft.nbt.CompoundTag tag = org.kylepitcock.legacyconnector.core.network.PeerNbt.readCompressed(bytes);
+                net.minecraft.nbt.CompoundTag tag = org.kylebeep.legacyconnector.core.network.PeerNbt.readCompressed(bytes);
                 stack.setTagCompound(new NBTTagCompound(tag));
             }
         }
@@ -478,7 +478,7 @@ public final class Forward164 {
     /** 1.6.4 {@code new NetServerHandler(server, connection, player)}: the 1.7.10 handler over the connection the 1.6.4 manager wraps (a mod's own manager: none). */
     public static legacyconnector.v1_7_10.net.minecraft.network.NetworkManager connection(legacyconnector.v1_6_4.net.minecraft.network.INetworkManager manager) {
         legacyconnector.v1_7_10.net.minecraft.network.NetworkManager connection =
-                manager instanceof org.kylepitcock.legacyconnector.v1_6_4.bridge.Manager164 m ? m.mcc$connection() : null;
+                manager instanceof org.kylebeep.legacyconnector.v1_6_4.bridge.Manager164 m ? m.mcc$connection() : null;
         return connection != null ? connection : legacyconnector.v1_7_10.net.minecraft.network.NetworkManager.MCC_DUMMY;
     }
 

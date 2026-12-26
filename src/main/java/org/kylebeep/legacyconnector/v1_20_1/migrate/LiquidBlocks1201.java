@@ -1,0 +1,123 @@
+package org.kylebeep.legacyconnector.v1_20_1.migrate;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.function.Supplier;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.FluidState;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Forge 1.18.2 to 1.20.1 liquid blocks took their fluid as a supplier and read it when first needed; 1.21.1's {@code LiquidBlock} takes the fluid itself
+ * and builds its fluid states in the constructor. A supplier that answers when the block is built gives its fluid at once (1.20.1 and 1.19.2: fluids
+ * register before blocks). One that does not (Forge 40 fired the block event first, so a 1.18.2 mod's fluid does not exist yet) builds the block on a
+ * placeholder fluid; the supplier is held and the real fluid and its states are written into the block once it answers (the next register event).
+ */
+public final class LiquidBlocks1201 {
+    private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/Forge1201");
+    /** The supplier whose fluid was not there, between {@link #fluidOf} and the end of the {@code LiquidBlock} constructor it feeds. */
+    private static final ThreadLocal<Supplier<?>> UNRESOLVED = new ThreadLocal<>();
+    private static final List<Object[]> PENDING = new ArrayList<>();
+
+    private LiquidBlocks1201() {}
+
+    /** The argument of {@code new LiquidBlock(Supplier, Properties)} (stage D row, through {@code EntityCompat.fluidOf}). */
+    public static FlowingFluid fluidOf(Supplier<? extends FlowingFluid> fluid) {
+        // a fluid that is still being built (Immersive Engineering 1.16 builds its block inside the fluid's constructor, before the flowing fluid
+        // exists): Forge 1.16 to 1.20.1 read the fluid's states when the block first needed them, 1.21.1's constructor reads them at once
+        return resolveReadyOr(fluid, LiquidBlocks1201::ready, () -> net.minecraft.world.level.material.Fluids.WATER);
+    }
+
+    /** {@link #resolveOr} where a value that is not {@code ready} yet counts as not there: the block waits for it as for a missing one. */
+    static <F> F resolveReadyOr(Supplier<? extends F> supplier, java.util.function.Predicate<? super F> ready, Supplier<? extends F> placeholder) {
+        return resolveOr(() -> {
+            F f = supplier.get();
+            return f == null || ready.test(f) ? f : null;
+        }, placeholder);
+    }
+
+    /** Whether the fluid answers its source and flowing forms, which the {@code LiquidBlock} constructor builds its states from. */
+    static boolean ready(FlowingFluid fluid) {
+        try {
+            return fluid.getSource() != null && fluid.getFlowing() != null;
+        } catch (RuntimeException e) {
+            return false; // a fluid whose forms are registry objects not registered yet
+        }
+    }
+
+    /** The supplier's value, or the placeholder (the supplier then waits for the constructor's end, {@link #takeUnresolved}). */
+    static <F> F resolveOr(Supplier<? extends F> supplier, Supplier<? extends F> placeholder) {
+        F value;
+        try {
+            value = supplier.get();
+        } catch (RuntimeException e) {
+            value = null; // a registry object of a fluid not registered yet
+        }
+        if (value != null) return value;
+        UNRESOLVED.set(supplier);
+        return placeholder.get();
+    }
+
+    /** The supplier {@link #resolveOr} put aside on this thread, once (the end of the {@code LiquidBlock} constructor takes it). */
+    static Supplier<?> takeUnresolved() {
+        Supplier<?> s = UNRESOLVED.get();
+        if (s != null) UNRESOLVED.remove();
+        return s;
+    }
+
+    /** End of a {@code LiquidBlock} constructor (mixin): a block built on the placeholder waits for its fluid. */
+    public static void constructed(LiquidBlock block) {
+        Supplier<?> supplier = takeUnresolved();
+        if (supplier == null) return;
+        synchronized (PENDING) {
+            PENDING.add(new Object[] {block, supplier});
+        }
+    }
+
+    /** Writes the fluid of every waiting block whose supplier answers now; the others wait for the next call. */
+    public static void resolvePending() {
+        List<Object[]> todo;
+        synchronized (PENDING) {
+            if (PENDING.isEmpty()) return;
+            todo = new ArrayList<>(PENDING);
+        }
+        List<Object[]> done = new ArrayList<>();
+        for (Object[] p : todo) {
+            Object fluid;
+            try {
+                fluid = ((Supplier<?>) p[1]).get();
+            } catch (RuntimeException | LinkageError e) {
+                continue; // not registered yet
+            }
+            if (!(fluid instanceof FlowingFluid flowing) || !ready(flowing)) continue;
+            try {
+                setFluid((LiquidBlock) p[0], flowing);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                LOG.warn("Liquid block {}: its fluid could not be set: {}", p[0], e.toString());
+            }
+            done.add(p);
+        }
+        synchronized (PENDING) {
+            for (Iterator<Object[]> it = PENDING.iterator(); it.hasNext(); ) if (done.contains(it.next())) it.remove();
+        }
+    }
+
+    /** What the 1.21.1 constructor does with its fluid: the field and the source, flowing and falling states. */
+    @SuppressWarnings("unchecked")
+    static void setFluid(LiquidBlock block, FlowingFluid fluid) throws ReflectiveOperationException {
+        Field f = LiquidBlock.class.getDeclaredField("fluid");
+        f.setAccessible(true);
+        f.set(block, fluid);
+        Field c = LiquidBlock.class.getDeclaredField("stateCache");
+        c.setAccessible(true);
+        List<FluidState> cache = (List<FluidState>) c.get(block);
+        cache.clear();
+        cache.add(fluid.getSource(false));
+        for (int i = 1; i < 8; i++) cache.add(fluid.getFlowing(8 - i, false));
+        cache.add(fluid.getFlowing(8, true));
+    }
+}

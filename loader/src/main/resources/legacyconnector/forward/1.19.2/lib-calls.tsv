@@ -1,3 +1,3 @@
 # Library bridges for 1.19.2 mods (stage C), read after mc-calls.tsv of this stage; skipped when the library runs translated.
 # Architectury 6 -> native Architectury 13
-dev/architectury/registry/CreativeTabRegistry	create	(Lnet/minecraft/resources/ResourceLocation;Ljava/util/function/Supplier;)Lorg/kylepitcock/legacyconnector/v1_19_2/migrate/LegacyCreativeModeTab1192;	org/kylepitcock/legacyconnector/v1_19_2/migrate/Architectury1192	createTab	-
+dev/architectury/registry/CreativeTabRegistry	create	(Lnet/minecraft/resources/ResourceLocation;Ljava/util/function/Supplier;)Lorg/kylebeep/legacyconnector/v1_19_2/migrate/LegacyCreativeModeTab1192;	org/kylebeep/legacyconnector/v1_19_2/migrate/Architectury1192	createTab	-

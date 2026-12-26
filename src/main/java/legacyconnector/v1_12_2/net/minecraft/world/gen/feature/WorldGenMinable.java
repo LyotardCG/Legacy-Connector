@@ -29,11 +29,11 @@ public class WorldGenMinable extends WorldGenerator {
     private boolean replaceable(World world, BlockPos pos) {
         var modern = mcc$modernAt(world, pos);
         if (predicate == null) return isStone(modern);
-        IBlockState state = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(modern);
+        IBlockState state = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(modern);
         if (state != null && predicate.apply(state)) return true;
         // a "replace stone" predicate also replaces the modern stone variants and deepslate
         if (isStone(modern) && state != null && !modern.is(net.minecraft.world.level.block.Blocks.STONE)) {
-            IBlockState stone = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            IBlockState stone = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
             return stone != null && predicate.apply(stone);
         }
         return false;

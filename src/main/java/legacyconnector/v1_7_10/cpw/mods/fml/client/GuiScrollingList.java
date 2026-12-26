@@ -7,7 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.client.gui.GuiButton;
 import legacyconnector.v1_7_10.net.minecraft.client.gui.GuiScreen;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.Tessellator;
 import legacyconnector.v1_7_10.org.lwjgl.input.Mouse;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * FML's scrolling list (the mod list's, and mods' own lists). As in 1.7.10 clicks and drags are polled in {@link #drawScreen};

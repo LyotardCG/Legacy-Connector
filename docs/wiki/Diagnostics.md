@@ -169,7 +169,7 @@ The bundle command includes the newest probe text files (the screenshot is a PNG
       1.7.10 entity tick on the server of danger.orespawn.UltimateFishHook: java.lang.NullPointerException at danger.orespawn.UltimateFishHook.onUpdate(UltimateFishHook.java:227) x100
           java.lang.NullPointerException: Cannot invoke "...EntityPlayer.getCurrentEquippedItem()" because "this.angler" is null
             at danger.orespawn.UltimateFishHook.onUpdate(UltimateFishHook.java:227)
-            at org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyEntityHost.tick(LegacyEntityHost.java:105)
+            at org.kylebeep.legacyconnector.v1_7_10.entity.LegacyEntityHost.tick(LegacyEntityHost.java:105)
     world generation: block writes applied, deferred or dropped: 16 distinct, 188214 time(s)
       danger.orespawn.OreSpawnWorld [minecraft:overworld] block dropped: ore split between normal and deep pass x110118
       danger.orespawn.OreSpawnWorld [orespawn:ore_spawn] block applied x19255

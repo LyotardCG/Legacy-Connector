@@ -9,8 +9,8 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.MixinTargetCompat;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.VertexCompat;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.MixinTargetCompat;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.VertexCompat;
 
 /**
  * A legacy mod's own vertex consumer, in a package outside the layer (as a translated mod's class is): 1.20.1 methods plus the bridges the loader

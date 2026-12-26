@@ -130,7 +130,7 @@ public abstract class EntityMinecart extends Entity {
     /** Forge: the item this cart drops and is picked as (a plain minecart for spawner carts and mods' own kinds). */
     public legacyconnector.v1_12_2.net.minecraft.item.ItemStack getCartItem() {
         var c = mcc$cart();
-        if (c != null) return org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(c.getPickResult());
+        if (c != null) return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(c.getPickResult());
         String name = switch (getType()) {
             case CHEST -> "chest_minecart";
             case FURNACE -> "furnace_minecart";
@@ -174,7 +174,7 @@ public abstract class EntityMinecart extends Entity {
     public legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState getDisplayTile() {
         var c = mcc$cart();
         if (c != null) {
-            var s = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(c.getDisplayBlockState());
+            var s = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toLegacy(c.getDisplayBlockState());
             if (s != null) return s;
         }
         return mcc$displayTile != null ? mcc$displayTile : legacyconnector.v1_12_2.net.minecraft.init.Blocks.AIR.getDefaultState();
@@ -184,7 +184,7 @@ public abstract class EntityMinecart extends Entity {
         mcc$displayTile = displayTile;
         var c = mcc$cart();
         if (c != null && displayTile != null) {
-            var modern = org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(displayTile);
+            var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122.toModern(displayTile);
             if (modern != null) c.setDisplayBlockState(modern);
         }
         setHasDisplayTile(true);
@@ -582,7 +582,7 @@ public abstract class EntityMinecart extends Entity {
             legacyconnector.v1_12_2.net.minecraft.block.state.IBlockState state) {
         var modern = mcc$modernState(world, pos);
         if (modern != null && modern.getBlock() instanceof net.minecraft.world.level.block.BaseRailBlock
-                && !(modern.getBlock() instanceof org.kylepitcock.legacyconnector.v1_12_2.adapter.Legacy1122Block)) return null;
+                && !(modern.getBlock() instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Block)) return null;
         return state != null && state.getBlock() instanceof legacyconnector.v1_12_2.net.minecraft.block.BlockRailBase rail ? rail : null;
     }
 

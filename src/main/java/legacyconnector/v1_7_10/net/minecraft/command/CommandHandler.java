@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.CommandBridge1710;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.CommandBridge1710;
 
 /** Command registry of a server view: registering adds the command to the modern dispatcher. */
 public class CommandHandler implements ICommandManager {

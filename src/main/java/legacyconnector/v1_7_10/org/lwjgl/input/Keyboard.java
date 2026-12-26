@@ -1,6 +1,6 @@
 package legacyconnector.v1_7_10.org.lwjgl.input;
 
-import org.kylepitcock.legacyconnector.v1_7_10.client.KeyCodes;
+import org.kylebeep.legacyconnector.v1_7_10.client.KeyCodes;
 
 /** LWJGL 2 keyboard polling on top of the modern game's window (legacy tooltips test for Shift this way). */
 public class Keyboard {

@@ -121,13 +121,13 @@ public class LootContext {
     /** The legacy view of a modern loot context. */
     public static LootContext mcc$of(net.minecraft.world.level.storage.loot.LootContext modern) {
         var level = modern.getLevel();
-        var world = org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level) instanceof WorldServer w ? w : null;
+        var world = org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level) instanceof WorldServer w ? w : null;
         var looted = modern.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY);
         var killer = modern.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.LAST_DAMAGE_PLAYER);
         var source = modern.getParamOrNull(net.minecraft.world.level.storage.loot.parameters.LootContextParams.DAMAGE_SOURCE);
-        EntityPlayer player = org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(killer) instanceof EntityPlayer p ? p : null;
+        EntityPlayer player = org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(killer) instanceof EntityPlayer p ? p : null;
         var result = new LootContext(modern.getLuck(), world, LootTableManager.mcc$of(level.getServer()),
-                org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(looted), player, source == null ? null : DamageSource.mcc$of(source));
+                org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(looted), player, source == null ? null : DamageSource.mcc$of(source));
         result.mcc$source = modern;
         return result;
     }

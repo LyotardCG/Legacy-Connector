@@ -61,15 +61,15 @@ public class WorldServer extends World {
     @Deprecated private java.util.Set<NextTickListEntry> pendingTickListEntriesHashSet;
     @Deprecated private java.util.TreeSet<NextTickListEntry> pendingTickListEntriesTreeSet;
     @Deprecated private java.util.List<NextTickListEntry> pendingTickListEntriesThisTick;
-    private org.kylepitcock.legacyconnector.v1_7_10.bridge.ScheduledTicks1710.LiveSet mcc$tickSet;
-    private org.kylepitcock.legacyconnector.v1_7_10.bridge.ScheduledTicks1710.DueList mcc$dueList;
+    private org.kylebeep.legacyconnector.v1_7_10.bridge.ScheduledTicks1710.LiveSet mcc$tickSet;
+    private org.kylebeep.legacyconnector.v1_7_10.bridge.ScheduledTicks1710.DueList mcc$dueList;
 
     private net.minecraft.server.level.ServerLevel mcc$tickLevel() {
         return mcc$liveLevel() instanceof net.minecraft.server.level.ServerLevel level ? level : null;
     }
 
     public static java.util.TreeSet<NextTickListEntry> mcc$get$pendingTickListEntriesTreeSet(WorldServer w) {
-        if (w.mcc$tickSet == null) w.mcc$tickSet = new org.kylepitcock.legacyconnector.v1_7_10.bridge.ScheduledTicks1710.LiveSet(w::mcc$tickLevel);
+        if (w.mcc$tickSet == null) w.mcc$tickSet = new org.kylebeep.legacyconnector.v1_7_10.bridge.ScheduledTicks1710.LiveSet(w::mcc$tickLevel);
         return w.mcc$tickSet;
     }
 
@@ -78,7 +78,7 @@ public class WorldServer extends World {
     }
 
     public static java.util.List<NextTickListEntry> mcc$get$pendingTickListEntriesThisTick(WorldServer w) {
-        if (w.mcc$dueList == null) w.mcc$dueList = new org.kylepitcock.legacyconnector.v1_7_10.bridge.ScheduledTicks1710.DueList(w::mcc$tickLevel);
+        if (w.mcc$dueList == null) w.mcc$dueList = new org.kylebeep.legacyconnector.v1_7_10.bridge.ScheduledTicks1710.DueList(w::mcc$tickLevel);
         return w.mcc$dueList;
     }
 

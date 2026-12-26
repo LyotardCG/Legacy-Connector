@@ -54,7 +54,7 @@ public class DimensionManager {
             if (key == net.minecraft.world.level.Level.OVERWORLD) id = 0;
             else if (key == net.minecraft.world.level.Level.NETHER) id = -1;
             else if (key == net.minecraft.world.level.Level.END) id = 1;
-            else id = org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location());
+            else id = org.kylebeep.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location());
             // Only 1.12-registered worlds were exposed here before. Native-only worlds use a
             // separate ID bridge, so enumerating them would introduce incompatible synthetic IDs.
             if (id != null && DIMENSIONS.containsKey(id)) loaded.add(id);
@@ -94,7 +94,7 @@ public class DimensionManager {
 
     static {
         // the ids are numbered from the levels of the server that is running: the next world of the same session numbers its own (as after a restart)
-        org.kylepitcock.legacyconnector.core.WorldStateReset.onWorldLeft(() -> {
+        org.kylebeep.legacyconnector.core.WorldStateReset.onWorldLeft(() -> {
             synchronized (DimensionManager.class) {
                 MODERN_IDS.clear();
             }
@@ -106,7 +106,7 @@ public class DimensionManager {
         if (key == null || key == net.minecraft.world.level.Level.OVERWORLD) return 0;
         if (key == net.minecraft.world.level.Level.NETHER) return -1;
         if (key == net.minecraft.world.level.Level.END) return 1;
-        Integer modId = org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location());
+        Integer modId = org.kylebeep.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location());
         if (modId != null) return modId;
         Integer known = MODERN_IDS.get(key);
         if (known != null) return known;
@@ -145,7 +145,7 @@ public class DimensionManager {
             Integer known;
             if (key == net.minecraft.world.level.Level.NETHER) known = -1;
             else if (key == net.minecraft.world.level.Level.END) known = 1;
-            else known = org.kylepitcock.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location());
+            else known = org.kylebeep.legacyconnector.v1_12_2.dimension.Dimensions1122.idOf(key.location());
             if (known == null) {
                 synchronized (DimensionManager.class) {
                     known = MODERN_IDS.get(key);
@@ -167,12 +167,12 @@ public class DimensionManager {
         var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server == null) return null;
         // a dimension a mod registered while the server runs (Galacticraft's planets, at server start): its world is made on first use
-        return org.kylepitcock.legacyconnector.v1_12_2.dimension.RuntimeDimensions1122.getOrCreate(server, id);
+        return org.kylebeep.legacyconnector.v1_12_2.dimension.RuntimeDimensions1122.getOrCreate(server, id);
     }
 
     public static legacyconnector.v1_12_2.net.minecraft.world.WorldServer getWorld(int id) {
         var level = mcc$loadedLevel(id);
-        return level == null ? null : (legacyconnector.v1_12_2.net.minecraft.world.WorldServer) org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
+        return level == null ? null : (legacyconnector.v1_12_2.net.minecraft.world.WorldServer) org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level);
     }
 
     /** Forge's reset-unload-delay overload also only returns an already loaded world. */
@@ -185,7 +185,7 @@ public class DimensionManager {
         if (server == null) return new legacyconnector.v1_12_2.net.minecraft.world.WorldServer[0];
         java.util.List<legacyconnector.v1_12_2.net.minecraft.world.WorldServer> out = new java.util.ArrayList<>();
         for (var level : server.getAllLevels()) {
-            out.add((legacyconnector.v1_12_2.net.minecraft.world.WorldServer) org.kylepitcock.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level));
+            out.add((legacyconnector.v1_12_2.net.minecraft.world.WorldServer) org.kylebeep.legacyconnector.v1_12_2.bridge.WorldBridge1122.wrap(level));
         }
         return out.toArray(new legacyconnector.v1_12_2.net.minecraft.world.WorldServer[0]);
     }

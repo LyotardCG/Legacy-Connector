@@ -29,7 +29,7 @@ public class FurnaceBlockEntity extends BlockEntity implements Inventory {
         return mcc$host instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
     }
 
-    @Override public void markDirty(){if(!mcc$view()){super.markDirty();return;}if(!org.kylepitcock.legacyconnector.vb1_7_3.WorldGenWritesB173.generation())super.markDirty();org.kylepitcock.legacyconnector.vb1_7_3.BlockEntityViewsB173.flush(this);}
+    @Override public void markDirty(){if(!mcc$view()){super.markDirty();return;}if(!org.kylebeep.legacyconnector.vb1_7_3.WorldGenWritesB173.generation())super.markDirty();org.kylebeep.legacyconnector.vb1_7_3.BlockEntityViewsB173.flush(this);}
 
     @Override
     public int size() {

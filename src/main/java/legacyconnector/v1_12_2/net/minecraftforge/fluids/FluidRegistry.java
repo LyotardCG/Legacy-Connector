@@ -118,7 +118,7 @@ public abstract class FluidRegistry {
     // Live views: putting "modid:name" -> fluid registers the fluid and makes that mod its default; putting name -> "modid:name" makes that
     // mod's fluid the default; removing takes the fluid out of the tables (Forge's own tables, which mods edit by reflection)
     public static com.google.common.collect.BiMap<String, Fluid> mcc$get$masterFluidReference() {
-        return org.kylepitcock.legacyconnector.core.LiveMaps.biMap(FluidRegistry::mcc$masterTable, (unique, fluid) -> {
+        return org.kylebeep.legacyconnector.core.LiveMaps.biMap(FluidRegistry::mcc$masterTable, (unique, fluid) -> {
             if (unique == null || fluid == null) return;
             String[] parts = mcc$split(unique);
             synchronized (FluidRegistry.class) {
@@ -137,7 +137,7 @@ public abstract class FluidRegistry {
     }
 
     public static com.google.common.collect.BiMap<String, String> mcc$get$defaultFluidName() {
-        return org.kylepitcock.legacyconnector.core.LiveMaps.biMap(FluidRegistry::mcc$defaultTable, (name, unique) -> {
+        return org.kylebeep.legacyconnector.core.LiveMaps.biMap(FluidRegistry::mcc$defaultTable, (name, unique) -> {
             if (name == null || unique == null) return;
             synchronized (FluidRegistry.class) {
                 if (FLUIDS.containsKey(name)) OWNERS.put(name, mcc$split(unique)[0]);

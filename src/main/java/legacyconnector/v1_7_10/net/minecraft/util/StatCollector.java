@@ -12,13 +12,13 @@ public class StatCollector {
         if (key == null || lang.has(key)) return lang.getOrDefault(key);
         // Code-registered translations (LanguageRegistry, StringTranslate) and the jars' own en_US lang files, which FML loaded
         // before constructing the mods: on a server, and on a client before its languages load, no resource pack serves them.
-        String registered = org.kylepitcock.legacyconnector.core.pack.GeneratedTranslations.get("en_US", key);
+        String registered = org.kylebeep.legacyconnector.core.pack.GeneratedTranslations.get("en_US", key);
         if (registered != null) return registered;
-        String generic = org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaNames.genericName(key);
+        String generic = org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaNames.genericName(key);
         if (generic != null) return generic;
         String modern = mcc$modernKey(key);
         if (modern != null && lang.has(modern)) return lang.getOrDefault(modern);
-        String old = org.kylepitcock.legacyconnector.core.VanillaLangKeys.text(lang, key);
+        String old = org.kylebeep.legacyconnector.core.VanillaLangKeys.text(lang, key);
         return old != null ? old : lang.getOrDefault(key);
     }
 
@@ -72,14 +72,14 @@ public class StatCollector {
             return "entity.minecraft." + id;
         }
         // 1.7.10 vanilla block/item names ("tile.stone.name", "item.ingotIron.name", "tile.cloth.red.name")
-        return org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaNames.modernKey(key);
+        return org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaNames.modernKey(key);
     }
 
     public static String translateToLocalFormatted(String key, Object... args) {
         String pattern = translateToLocal(key);
         // a number of the wrong kind for its conversion (%d of a double) printed "Format error" in 1.7.10; it is coerced instead
         try {
-            return org.kylepitcock.legacyconnector.core.LegacyPrintf.format(pattern, args);
+            return org.kylebeep.legacyconnector.core.LegacyPrintf.format(pattern, args);
         } catch (RuntimeException e) {
             return "Format error: " + pattern;
         }
@@ -91,8 +91,8 @@ public class StatCollector {
 
     public static boolean canTranslate(String key) {
         String modern = key == null ? null : mcc$modernKey(key);
-        return Language.getInstance().has(key) || modern != null && Language.getInstance().has(modern) || org.kylepitcock.legacyconnector.core.pack.GeneratedTranslations.get("en_US", key) != null
-                || org.kylepitcock.legacyconnector.core.VanillaLangKeys.text(Language.getInstance(), key) != null;
+        return Language.getInstance().has(key) || modern != null && Language.getInstance().has(modern) || org.kylebeep.legacyconnector.core.pack.GeneratedTranslations.get("en_US", key) != null
+                || org.kylebeep.legacyconnector.core.VanillaLangKeys.text(Language.getInstance(), key) != null;
     }
 
     public static long getLastTranslationUpdateTimeInMilliseconds() {

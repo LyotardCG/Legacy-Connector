@@ -12,7 +12,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.MiscCompat;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.MiscCompat;
 
 /**
  * A deferred register's supplier that also registers its value under its own id (Balm's creative tabs: {@code Registry.register(CREATIVE_MODE_TAB, id,

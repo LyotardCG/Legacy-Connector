@@ -215,18 +215,18 @@ public class RenderBlocks {
     private static IIcon mcc$inSheet(IIcon icon) {
         // outside a capture the same holds while the atlas is bound with a sheet named (quads are mapped from sheet positions, see sheetMapped): a vanilla
         // furnace drawn into a cart with /terrain.png bound got its atlas UVs mapped as a sheet position, one flat colour (Railcraft's Furnace Cart, #323)
-        if (icon == null || !(org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.capturing() || mcc$sheetImageBound()
-                || org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.sheetMapped())) return icon;
-        String sheet = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.sheet();
+        if (icon == null || !(org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.capturing() || mcc$sheetImageBound()
+                || org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.sheetMapped())) return icon;
+        String sheet = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.sheet();
         if (sheet == null) return icon;
         // a /terrain.png index drawn while a mod's sheet is bound: the renderer of a block that never named a sheet binds the image its indices are
         // meant for (Xycraft's formed glass walls: the connected-glass tile of the copied block drew as the vanilla texture of that index, #327)
-        if (icon instanceof org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.TerrainTile terrain && mcc$modSheet(sheet)) {
+        if (icon instanceof org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.TerrainTile terrain && mcc$modSheet(sheet)) {
             return mcc$tile(null, terrain.index);
         }
         String name = icon.mcc$modernName();
         if (name == null) return icon;
-        String slug = "/" + org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.slug(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(sheet)) + "/";
+        String slug = "/" + org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.slug(org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(sheet)) + "/";
         int at = name.lastIndexOf(slug);
         if (at < 0) {
             // a tile index the block named in ITS sheet while the renderer bound another one: 1.4.7 read the index in the bound image (Railcraft's walls of
@@ -241,8 +241,8 @@ public class RenderBlocks {
             }
             // a vanilla block's icon drawn with /terrain.png bound (a renderer drawing a block it copies, Xycraft's tank walls): the quads must carry the
             // vanilla tile's position in the sheet, else IsbrhQuads reads the atlas UVs of the icon as a tile of the sheet and draws another block
-            if (org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(sheet).equals(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.TERRAIN))) {
-                int index = org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.terrainIndexOf(icon.getIconName());
+            if (org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(sheet).equals(org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.TERRAIN))) {
+                int index = org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.terrainIndexOf(icon.getIconName());
                 if (index >= 0) return mcc$tile(null, index);
             }
             return icon;
@@ -256,10 +256,10 @@ public class RenderBlocks {
 
     /** Whether the bound sheet is a mod's, whose tiles the pack cut. */
     private static boolean mcc$modSheet(String sheet) {
-        String name = org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(sheet);
-        return !name.equals(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.TERRAIN)
-                && !name.equals(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.ITEMS)
-                && org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.isCutSheet(name);
+        String name = org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(sheet);
+        return !name.equals(org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.TERRAIN)
+                && !name.equals(org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.ITEMS)
+                && org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.isCutSheet(name);
     }
 
     /**
@@ -267,14 +267,14 @@ public class RenderBlocks {
      * sheet and draws the block's faces): the quads need positions in that image, the cut tile's atlas UVs read a wrong spot of it (#323).
      */
     private static boolean mcc$sheetImageBound() {
-        if (org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.capturing()) return false;
-        String sheet = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.sheet();
+        if (org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.capturing()) return false;
+        String sheet = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.sheet();
         if (sheet == null) return false;
-        var bound = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.texture();
+        var bound = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.texture();
         if (bound == null || net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS.equals(bound)) return false;
-        String name = org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(sheet);
-        return !name.equals(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.TERRAIN))
-                && !name.equals(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.ITEMS));
+        String name = org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(sheet);
+        return !name.equals(org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.TERRAIN))
+                && !name.equals(org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.normalize(org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.ITEMS));
     }
 
     /** The icon, or the block atlas's missing-texture sprite for null (1.7.10 drew "missingno" rather than failing). */
@@ -335,8 +335,8 @@ public class RenderBlocks {
      * Also used by the layer's per-position standard block handler, which stands for that dispatch.
      */
     public boolean mcc$standardBlock(Block block, int x, int y, int z) {
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.STANDARD_BLOCK.listed()) {
-            Boolean drawn = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.standardBlock(this, block, x, y, z);
+        if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.STANDARD_BLOCK.listed()) {
+            Boolean drawn = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.standardBlock(this, block, x, y, z);
             if (drawn != null) return drawn;
         }
         return renderStandardBlock(block, x, y, z);
@@ -348,7 +348,7 @@ public class RenderBlocks {
         boolean tinted = r < 1.0F || g < 1.0F || b < 1.0F;
         boolean any = false;
         enableAO = false;
-        boolean standard = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.standardFaces(true);
+        boolean standard = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.standardFaces(true);
         try {
             if (renderAllFaces || block.shouldSideBeRendered(blockAccess, x, y - 1, z, 0)) {
                 faceColor(t, tinted, r, g, b, 0.5F);
@@ -378,7 +378,7 @@ public class RenderBlocks {
             }
         } finally {
             t.mcc$setColorState(saved);
-            org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.standardFaces(standard);
+            org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.standardFaces(standard);
         }
         return any;
     }
@@ -393,7 +393,7 @@ public class RenderBlocks {
         faceColor(t, tinted && !grass, r, g, b, shade);
         mcc$face(block, x, y, z, side, icon);
         if (fancyGrass && !hasOverrideBlockTexture() && icon != null && mcc$isGrassSide(icon.getIconName())) {
-            IIcon overlay = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.grassSideOverlay(
+            IIcon overlay = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.grassSideOverlay(
                     legacyconnector.v1_7_10.net.minecraft.block.BlockGrass.getIconSideOverlay(), block, blockAccess, x, y, z);
             if (overlay != null) {
                 faceColor(t, tinted, r, g, b, shade);
@@ -437,7 +437,7 @@ public class RenderBlocks {
         if (block == null || block == legacyconnector.v1_7_10.net.minecraft.init.Blocks.grass) return;
         try {
             int rgb = block.getRenderColor(meta);
-            org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.color((rgb >> 16 & 255) / 255.0F * brightness, (rgb >> 8 & 255) / 255.0F * brightness,
+            org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.color((rgb >> 16 & 255) / 255.0F * brightness, (rgb >> 8 & 255) / 255.0F * brightness,
                     (rgb & 255) / 255.0F * brightness, 1.0F);
         } catch (RuntimeException | LinkageError e) {
             // a render colour that needs a world: untinted
@@ -460,12 +460,12 @@ public class RenderBlocks {
         // renderBlockAsItem for every placer whose tile has no TESR (AI Shutdown, Life Emitter: -1 blocks with no icons), which
         // drew a missing-texture cube here.
         if (renderType == -1 || renderType > 41) return;
-        if (renderType == 22 && !org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.capturing()) {
+        if (renderType == 22 && !org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.capturing()) {
             // the chest shape: 1.4.7 to 1.7.10 turned and shifted, drew the chest and left the matrix like that (Railcraft's chest cart
             // undoes exactly these two steps); a cube with the chest's particle icon was drawn here before (#323)
             legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glRotatef(90.0F, 0.0F, 1.0F, 0.0F);
             legacyconnector.v1_7_10.org.lwjgl.opengl.GL11.glTranslatef(-0.5F, -0.5F, -0.5F);
-            org.kylepitcock.legacyconnector.v1_7_10.client.LegacyChestItemRenderer.renderInContext(block, meta, brightness);
+            org.kylebeep.legacyconnector.v1_7_10.client.LegacyChestItemRenderer.renderInContext(block, meta, brightness);
             return;
         }
         Tessellator t = Tessellator.mcc$get$instance();
@@ -607,12 +607,12 @@ public class RenderBlocks {
         // not capturing a block's geometry (an item in a slot or the hand): quads are drawn against the atlas, so the tile's cut sprite. The sheet
         // is the one the renderer bound, else the block's own (1.4.7's item renderers got the item's sheet bound; BuildCraft's pipe items draw
         // the pipe block's faces by tile index with nothing bound by name)
-        if (!org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.capturing()) {
-            String sheet = org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.sheet();
+        if (!org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.capturing()) {
+            String sheet = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.sheet();
             if (sheet == null && block != null) {
                 try {
                     String own = block.getTextureFile();
-                    if (own != null && org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.isCutSheet(own)) sheet = own;
+                    if (own != null && org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.isCutSheet(own)) sheet = own;
                 } catch (RuntimeException | LinkageError e) {
                     sheet = null;
                 }
@@ -620,16 +620,16 @@ public class RenderBlocks {
             // a sheet the renderer bound by name while the atlas is bound: RenderContext.quad maps UVs that are positions in that sheet onto the tile
             // the pack cut (Thermal Expansion 1.4.7's Machine Frame item), so the tile's sheet-space icon (below) is what it needs; an atlas sprite
             // would be mapped a second time and land on an empty tile (#248)
-            if (sheet != null && !org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.sheetMapped() && !mcc$sheetImageBound()) {
-                return org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.icon(sheet, tile, true);
+            if (sheet != null && !org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.sheetMapped() && !mcc$sheetImageBound()) {
+                return org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.icon(sheet, tile, true);
             }
-        } else if (block != null && org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.sheet() == null) {
+        } else if (block != null && org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.sheet() == null) {
             // capturing a block's geometry with no sheet bound by name: Forge 1.4.7 had bound the block's own texture file before the block was rendered, so the tile
             // index is a position in it (Xycraft's coloured overlay faces draw tile 255 of the block's sheet with nothing bound). IsbrhQuads maps the quads onto the cut tile.
             try {
                 String own = block.getTextureFile();
-                if (own != null && org.kylepitcock.legacyconnector.v1_6_4.bridge.SpriteSheets147.isCutSheet(own)) {
-                    org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext.setSheet(own);
+                if (own != null && org.kylebeep.legacyconnector.v1_6_4.bridge.SpriteSheets147.isCutSheet(own)) {
+                    org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.setSheet(own);
                 }
             } catch (RuntimeException | LinkageError e) {
                 // a block without a texture file
@@ -4635,8 +4635,8 @@ public class RenderBlocks {
 
     /** The icon of a liquid face: its metadata icon, or a coremod hook's world icon there (CoremodSitesBlockRender.LIQUID_ICON). */
     private IIcon mcc$liquidIcon(Block block, int side, int meta, int x, int y, int z) {
-        if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.LIQUID_ICON.listed()) {
-            IIcon icon = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.liquidIcon(this, block, side, meta, x, y, z);
+        if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.LIQUID_ICON.listed()) {
+            IIcon icon = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesBlockRender.liquidIcon(this, block, side, meta, x, y, z);
             if (icon != null) return icon;
         }
         return this.getBlockIconFromSideAndMetadata(block, side, meta);

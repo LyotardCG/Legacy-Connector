@@ -9,7 +9,7 @@ public class BlockSlab extends legacyconnector.v1_7_10.net.minecraft.block.Block
     /** Whether this is the double slab (mods create the other half when it is false). */
     protected boolean isFullBlock;
 
-    public BlockSlab(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockSlab(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.isFullBlock = mcc$vanillaDouble(info.legacyName());
     }

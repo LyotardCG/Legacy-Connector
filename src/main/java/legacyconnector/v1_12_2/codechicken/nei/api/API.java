@@ -2,12 +2,12 @@ package legacyconnector.v1_12_2.codechicken.nei.api;
 
 import legacyconnector.v1_12_2.net.minecraft.item.Item;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.compat.nei.NeiBridge;
+import org.kylebeep.legacyconnector.compat.nei.NeiBridge;
 
 /** NEI's public registration API on 1.12.2: hidden items go to JEI; item panel layout calls are accepted and ignored. */
 public class API {
     public static void hideItem(ItemStack stack) {
-        if (stack != null) NeiBridge.hideModern(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack));
+        if (stack != null) NeiBridge.hideModern(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack));
     }
 
     public static void hideItem(Item item) {

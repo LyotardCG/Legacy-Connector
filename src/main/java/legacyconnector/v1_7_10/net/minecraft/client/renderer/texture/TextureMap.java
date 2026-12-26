@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import legacyconnector.v1_7_10.net.minecraft.util.IIcon;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_7_10.Assets1710;
+import org.kylebeep.legacyconnector.v1_7_10.Assets1710;
 
 /**
  * The icon register mods see while registering block (type 0) and item (type 1) icons. Names become modern sprite ids
@@ -70,8 +70,8 @@ public class TextureMap implements IIconRegister, ITickableTextureObject {
         java.util.Set<String> out = new java.util.HashSet<>();
         java.util.List<TextureMap> maps = new java.util.ArrayList<>(MOD_MAPS.values());
         try {
-            maps.add(org.kylepitcock.legacyconnector.v1_7_10.Assets1710.blockAtlas());
-            maps.add(org.kylepitcock.legacyconnector.v1_7_10.Assets1710.itemAtlas());
+            maps.add(org.kylebeep.legacyconnector.v1_7_10.Assets1710.blockAtlas());
+            maps.add(org.kylebeep.legacyconnector.v1_7_10.Assets1710.itemAtlas());
         } catch (RuntimeException | LinkageError e) {
             // no atlases yet
         }
@@ -103,14 +103,14 @@ public class TextureMap implements IIconRegister, ITickableTextureObject {
             // a mod's atlas over a folder of its own (Fisk's Heroes' effect icons in textures/icons): the pack's block atlas gets that folder
             // as a source (see mcc$extraFolders), so the sprite is named after it
             int colon = name.indexOf(':');
-            String domain = colon < 0 ? "minecraft" : org.kylepitcock.legacyconnector.core.Ids.namespace(name.substring(0, colon));
-            return domain + ":" + sub + "/" + org.kylepitcock.legacyconnector.core.Ids.normalizePath(colon < 0 ? name : name.substring(colon + 1));
+            String domain = colon < 0 ? "minecraft" : org.kylebeep.legacyconnector.core.Ids.namespace(name.substring(0, colon));
+            return domain + ":" + sub + "/" + org.kylebeep.legacyconnector.core.Ids.normalizePath(colon < 0 ? name : name.substring(colon + 1));
         }
         if (textureType == 0 || textureType == 1 || name == null || !(sub.startsWith("items/") || sub.startsWith("blocks/"))) {
             if (textureType == 0 && name != null) {
                 // an icon of another version's add-on registered the 1.7.10 parent's way, whose art that add-on names in its own blockstate
                 int colon = name.indexOf(':');
-                String other = colon <= 0 ? null : org.kylepitcock.legacyconnector.v1_7_10.client.LegacySprites.otherVersionSprite(name.substring(0, colon), name.substring(colon + 1));
+                String other = colon <= 0 ? null : org.kylebeep.legacyconnector.v1_7_10.client.LegacySprites.otherVersionSprite(name.substring(0, colon), name.substring(colon + 1));
                 if (other != null) return other;
             }
             return Assets1710.texture(name, textureType == 0);
@@ -134,9 +134,9 @@ public class TextureMap implements IIconRegister, ITickableTextureObject {
         String domain = name.substring(0, colon), path = name.substring(colon + 1);
         if (!path.startsWith(folder) || domain.equals("minecraft")) return name;
         try {
-            if (org.kylepitcock.legacyconnector.v1_7_10.client.LegacySprites.modTextureExists(domain, "textures/" + folder + path + ".png")) return name;
+            if (org.kylebeep.legacyconnector.v1_7_10.client.LegacySprites.modTextureExists(domain, "textures/" + folder + path + ".png")) return name;
             String bare = path.substring(folder.length());
-            return org.kylepitcock.legacyconnector.v1_7_10.client.LegacySprites.modTextureExists(domain, "textures/" + folder + bare + ".png")
+            return org.kylebeep.legacyconnector.v1_7_10.client.LegacySprites.modTextureExists(domain, "textures/" + folder + bare + ".png")
                     ? domain + ":" + bare : name;
         } catch (RuntimeException | LinkageError e) {
             return name;
@@ -186,7 +186,7 @@ public class TextureMap implements IIconRegister, ITickableTextureObject {
         if (textureType == 0 || textureType == 1) return;
         var bus = legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
         bus.post(new legacyconnector.v1_7_10.net.minecraftforge.client.event.TextureStitchEvent.Pre(this));
-        for (var item : org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.modItems()) {
+        for (var item : org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge.modItems()) {
             try {
                 if (item.getSpriteNumber() == textureType) item.registerIcons(this);
             } catch (RuntimeException | LinkageError e) {

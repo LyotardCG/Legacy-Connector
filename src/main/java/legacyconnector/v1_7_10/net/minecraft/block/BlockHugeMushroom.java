@@ -18,7 +18,7 @@ public class BlockHugeMushroom extends Block {
     private IIcon field_149791_b;
     private IIcon field_149792_N;
 
-    public BlockHugeMushroom(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockHugeMushroom(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.field_149793_a = info.legacyName().contains("red") ? 1 : 0;
     }

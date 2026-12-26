@@ -5,7 +5,7 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
 import net.minecraft.world.entity.PathfinderMob;
 
 /** 1.12.2 EntityCreature: path weights and the home area (the modern restriction of the mob). */
-public abstract class EntityCreature extends EntityLiving implements org.kylepitcock.legacyconnector.compat.jdk.ReflectionCompat.FieldSync {
+public abstract class EntityCreature extends EntityLiving implements org.kylebeep.legacyconnector.compat.jdk.ReflectionCompat.FieldSync {
     public static final java.util.UUID FLEEING_SPEED_MODIFIER_UUID = java.util.UUID.fromString("E199AD21-BA8A-4C53-8D13-6182D5C69D3A");
     private BlockPos mcc$homePosition = BlockPos.ORIGIN;
     private float maximumHomeDistance = -1.0F;
@@ -34,7 +34,7 @@ public abstract class EntityCreature extends EntityLiving implements org.kylepit
     public void mcc$afterFieldWrite(java.lang.reflect.Field field) {
         if (field.getDeclaringClass() == EntityCreature.class && field.getName().equals("maximumHomeDistance")) {
             PathfinderMob mob = mcc$creature();
-            if (mob != null) ((org.kylepitcock.legacyconnector.mixin.MobRestrictionAccess) mob).legacyconnector$setRestrictRadius(maximumHomeDistance);
+            if (mob != null) ((org.kylebeep.legacyconnector.mixin.MobRestrictionAccess) mob).legacyconnector$setRestrictRadius(maximumHomeDistance);
         }
     }
 

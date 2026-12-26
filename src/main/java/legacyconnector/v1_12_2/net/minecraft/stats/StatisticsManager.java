@@ -34,7 +34,7 @@ public class StatisticsManager {
 
     /** 1.11.2: whether the player earned the achievement (unknown on a client: false). */
     public boolean hasAchievementUnlocked(Achievement achievement) {
-        return org.kylepitcock.legacyconnector.v1_11_2.bridge.Achievements1112.unlocked(mcc$owner, achievement);
+        return org.kylebeep.legacyconnector.v1_11_2.bridge.Achievements1112.unlocked(mcc$owner, achievement);
     }
 
     /** 1.11.2: whether the achievement's parent is earned (an achievement without one always can be). */
@@ -122,12 +122,12 @@ public class StatisticsManager {
     /** 1.11.2: the progress value of a statistic (null when none was set), kept with the player ({@code StatProgress1112}). */
     @SuppressWarnings("unchecked")
     public <T extends legacyconnector.v1_12_2.net.minecraft.util.IJsonSerializable> T getProgress(StatBase stat) {
-        return (T) org.kylepitcock.legacyconnector.v1_11_2.bridge.StatProgress1112.get(mcc$owner, stat);
+        return (T) org.kylebeep.legacyconnector.v1_11_2.bridge.StatProgress1112.get(mcc$owner, stat);
     }
 
     /** 1.11.2: sets the progress value of a statistic; the mod may change the value in place afterwards, as in 1.11.2. */
     public <T extends legacyconnector.v1_12_2.net.minecraft.util.IJsonSerializable> T setProgress(StatBase stat, T progress) {
-        org.kylepitcock.legacyconnector.v1_11_2.bridge.StatProgress1112.set(mcc$owner, stat, progress);
+        org.kylebeep.legacyconnector.v1_11_2.bridge.StatProgress1112.set(mcc$owner, stat, progress);
         return progress;
     }
 

@@ -59,7 +59,7 @@ def devJar = tasks.register('legacy1710DevJar', Jar) {
 tasks.register('legacy1710Jar', JavaExec) {
     dependsOn devJar, ':legacyApiStubs1_7_10'
     classpath = configurations.reobfTool
-    mainClass = 'org.kylepitcock.legacyconnector.loader.tools.Reobfuscator'
+    mainClass = 'org.kylebeep.legacyconnector.loader.tools.Reobfuscator'
     def input = devJar.get().archiveFile
     def output = layout.buildDirectory.file('libs/LegacyTest-1.0-1.7.10.jar')
     def forge = configurations.forgeUserdev1710

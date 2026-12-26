@@ -16,7 +16,7 @@ public class ItemRecord extends Item {
     private static final Map<String, ItemRecord> records = new HashMap<>();
     public final String recordName;
 
-    public ItemRecord(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemRecord(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         String name = info.legacyName() == null ? "" : info.legacyName().substring(info.legacyName().indexOf(':') + 1);
         this.recordName = name.startsWith("record_") ? name.substring("record_".length()) : name;

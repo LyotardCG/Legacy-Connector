@@ -6,8 +6,8 @@
   "branch": "legacy-b1.7.3",
   "version": "0.4.13",
   "source_sha256": {
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/AdvancementsB173.java": "f7b49826ebaaf22aedf987256259cf178e9a307accd8827c84671b5a473c8b4a",
-    "src/test/java/org/kylepitcock/legacyconnector/vb1_7_3/AdvancementsB173Test.java": "18d5cbb0142a5309ac778a84a6b5467901de10a4f4d805187e4607de3ea632f7"
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/AdvancementsB173.java": "f7b49826ebaaf22aedf987256259cf178e9a307accd8827c84671b5a473c8b4a",
+    "src/test/java/org/kylebeep/legacyconnector/vb1_7_3/AdvancementsB173Test.java": "18d5cbb0142a5309ac778a84a6b5467901de10a4f4d805187e4607de3ea632f7"
   },
   "tests": {
     "runtime": {

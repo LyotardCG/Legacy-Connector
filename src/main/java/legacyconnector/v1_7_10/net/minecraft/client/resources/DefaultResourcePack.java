@@ -26,7 +26,7 @@ public class DefaultResourcePack implements IResourcePack {
     private static net.minecraft.server.packs.resources.IoSupplier<InputStream> find(ResourceLocation location) {
         if (location == null) return null;
         try {
-            return vanilla().getResource(PackType.CLIENT_RESOURCES, org.kylepitcock.legacyconnector.v1_7_10.client.TextureLocations.modern(location));
+            return vanilla().getResource(PackType.CLIENT_RESOURCES, org.kylebeep.legacyconnector.v1_7_10.client.TextureLocations.modern(location));
         } catch (RuntimeException e) {
             return null;
         }

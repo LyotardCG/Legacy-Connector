@@ -5,7 +5,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /** 1.7.10's first-person/held item renderer: mods' entity renderers call it to draw the item an entity holds. */
 public class ItemRenderer {
@@ -178,7 +178,7 @@ public class ItemRenderer {
                     RenderContext.releaseItemLock(itemLock);
                 }
             } catch (RuntimeException | LinkageError e) {
-                org.kylepitcock.legacyconnector.core.degraded.LegacyCall.failed("IItemRenderer.renderItem", custom, e, null);
+                org.kylebeep.legacyconnector.core.degraded.LegacyCall.failed("IItemRenderer.renderItem", custom, e, null);
             } finally {
                 RenderContext.pop();
             }

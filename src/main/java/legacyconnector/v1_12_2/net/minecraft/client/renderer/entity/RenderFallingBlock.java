@@ -3,7 +3,7 @@ package legacyconnector.v1_12_2.net.minecraft.client.renderer.entity;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureMap;
 import legacyconnector.v1_12_2.net.minecraft.entity.item.EntityFallingBlock;
 import legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_12_2.client.LegacyEntityRenderer1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.LegacyEntityRenderer1122;
 
 /** 1.12.2 falling block renderer: the modern falling block renderer (the block of its state) at the legacy matrix. */
 public class RenderFallingBlock extends Render<EntityFallingBlock> {

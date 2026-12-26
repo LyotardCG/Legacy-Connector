@@ -96,9 +96,9 @@ public final class NBTUtil {
     }
 
     public static IBlockState readBlockState(NBTTagCompound tag) {
-        if (!tag.hasKey("Name", 8)) return org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
-        Block block = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.getValue(new ResourceLocation(tag.getString("Name")));
-        if (block == null) return org.kylepitcock.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
+        if (!tag.hasKey("Name", 8)) return org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
+        Block block = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.BLOCKS.getValue(new ResourceLocation(tag.getString("Name")));
+        if (block == null) return org.kylebeep.legacyconnector.v1_12_2.bridge.Vanilla1122.airState();
         IBlockState state = block.getDefaultState();
         if (tag.hasKey("Properties", 10)) {
             NBTTagCompound props = tag.getCompoundTag("Properties");

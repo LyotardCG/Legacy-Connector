@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.mezz.jei.transfer;
 
-/** JEI 4 (Minecraft 1.12.2) internals some plugins reach into; here a small working copy. Legacy plugins run on the modern JEI through org.kylepitcock.legacyconnector.compat.jei.Jei1122Bridge. */
+/** JEI 4 (Minecraft 1.12.2) internals some plugins reach into; here a small working copy. Legacy plugins run on the modern JEI through org.kylebeep.legacyconnector.compat.jei.Jei1122Bridge. */
 /** JEI's basic handler. The bridge reads the info out of it and lets the modern JEI's own basic transfer do the work. */
 public class BasicRecipeTransferHandler<C extends legacyconnector.v1_12_2.net.minecraft.inventory.Container> implements legacyconnector.v1_12_2.mezz.jei.api.recipe.transfer.IRecipeTransferHandler<C> {
     private final legacyconnector.v1_12_2.mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper handlerHelper;

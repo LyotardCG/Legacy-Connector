@@ -1,4 +1,4 @@
-package org.kylepitcock.legacyconnector.v1_20_1.migrate;
+package org.kylebeep.legacyconnector.v1_20_1.migrate;
 
 import java.util.AbstractMap;
 import java.util.AbstractSet;

@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import legacyconnector.vb1_7_3.net.minecraft.entity.Entity;
 import legacyconnector.vb1_7_3.net.minecraft.nbt.NbtCompound;
 import legacyconnector.vb1_7_3.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.vb1_7_3.PaintingsB173;
+import org.kylebeep.legacyconnector.vb1_7_3.PaintingsB173;
 
 /** Original Beta attachment coordinates, motive selection and validity; spawned paintings use the native entity. */
 public class PaintingEntity extends Entity {

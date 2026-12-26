@@ -24,7 +24,7 @@ public class BlockQuartz extends Block {
     private IIcon field_150190_P;
     private IIcon field_150188_Q;
 
-    public BlockQuartz(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockQuartz(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

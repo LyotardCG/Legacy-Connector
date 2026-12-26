@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.net.minecraft.creativetab;
 import java.util.List;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.CreativeTabBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.CreativeTabBridge;
 
 /**
  * Vanilla legacy tabs map onto the modern vanilla tabs; every mod-created tab becomes a modern creative tab
@@ -184,7 +184,7 @@ public abstract class CreativeTabs {
     }
 
     private static int mcc$order(Item item) {
-        int id = org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge.idOf(item);
+        int id = org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge.idOf(item);
         return id < 0 ? Integer.MAX_VALUE : id;
     }
 

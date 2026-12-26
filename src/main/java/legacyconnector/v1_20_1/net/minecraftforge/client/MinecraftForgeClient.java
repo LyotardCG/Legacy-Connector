@@ -7,7 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
-import org.kylepitcock.legacyconnector.v1_18_2.migrate.Render1182;
+import org.kylebeep.legacyconnector.v1_18_2.migrate.Render1182;
 
 /**
  * Forge 1.18.2's {@code MinecraftForgeClient} (removed in Forge 41: the layer goes to {@code getQuads}, tooltip factories to an event, the partial

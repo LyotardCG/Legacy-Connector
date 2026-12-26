@@ -19,7 +19,7 @@ import legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.ArrowNockE
 public class ItemBow extends legacyconnector.v1_7_10.net.minecraft.item.Item {
     public static final String[] bowPullIconNameArray = {"pulling_0", "pulling_1", "pulling_2"};
 
-    public ItemBow(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemBow(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

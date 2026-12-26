@@ -96,8 +96,8 @@ public class FMLClientHandler {
         if (pack == null) return;
         resourcePackList.add(pack);
         resourcePackMap.put(container.getModId(), pack);
-        if (!(container instanceof org.kylepitcock.legacyconnector.v1_7_10.LegacyModContainer1710)) {
-            org.kylepitcock.legacyconnector.v1_7_10.LegacyModPacks.mcc$addContainer(container);
+        if (!(container instanceof org.kylebeep.legacyconnector.v1_7_10.LegacyModContainer1710)) {
+            org.kylebeep.legacyconnector.v1_7_10.LegacyModPacks.mcc$addContainer(container);
         }
     }
 
@@ -119,8 +119,8 @@ public class FMLClientHandler {
 
     /** The mod's {@code @Mod(guiFactory)} instance, or null. */
     public IModGuiFactory getGuiFactoryFor(legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer container) {
-        if (!(container instanceof org.kylepitcock.legacyconnector.v1_7_10.LegacyModContainer1710 legacy)) return null;
-        return org.kylepitcock.legacyconnector.v1_7_10.client.LegacyConfigScreens.factory(legacy.record());
+        if (!(container instanceof org.kylebeep.legacyconnector.v1_7_10.LegacyModContainer1710 legacy)) return null;
+        return org.kylebeep.legacyconnector.v1_7_10.client.LegacyConfigScreens.factory(legacy.record());
     }
 
     /** Joins a server entry, coming back to the current screen if the connection fails. */

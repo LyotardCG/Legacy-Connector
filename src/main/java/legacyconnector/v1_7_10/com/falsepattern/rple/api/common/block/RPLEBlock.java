@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.com.falsepattern.rple.api.common.block;
 /** The colors of any block: configured (registered or from the color files), the block's own, or derived from its vanilla light. */
 public interface RPLEBlock {
     static RPLEBlock of(legacyconnector.v1_7_10.net.minecraft.block.Block block) {
-        return org.kylepitcock.legacyconnector.compat.rple.HostedRple.block(block);
+        return org.kylebeep.legacyconnector.compat.rple.HostedRple.block(block);
     }
 
     short rple$getRawBrightnessColor();

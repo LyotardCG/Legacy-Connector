@@ -5,7 +5,7 @@ import java.util.WeakHashMap;
 import legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureManager;
 import legacyconnector.v1_12_2.net.minecraft.world.storage.MapData;
 import legacyconnector.v1_12_2.net.minecraft.world.storage.MapDecoration;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.12.2's map renderer: draws a map's 128x128 picture (and its icons) at the current matrix through the game's map renderer. A map
@@ -74,7 +74,7 @@ public class MapItemRenderer {
             var gui = RenderContext.gui();
             if (gui != null) gui.flush();
         } catch (RuntimeException | LinkageError e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a map", e);
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("drawing a map", e);
         }
     }
 

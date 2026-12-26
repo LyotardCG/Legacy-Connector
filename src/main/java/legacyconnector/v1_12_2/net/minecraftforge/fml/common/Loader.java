@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraftforge.fml.common;
 
-import org.kylepitcock.legacyconnector.core.flags.Flags;
+import org.kylebeep.legacyconnector.core.flags.Flags;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -9,9 +9,9 @@ import java.util.Locale;
 import java.util.Map;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLPaths;
-import org.kylepitcock.legacyconnector.core.LegacyModRecord;
-import org.kylepitcock.legacyconnector.core.LegacyMods;
-import org.kylepitcock.legacyconnector.v1_12_2.LegacyModContainer1122;
+import org.kylebeep.legacyconnector.core.LegacyModRecord;
+import org.kylebeep.legacyconnector.core.LegacyMods;
+import org.kylebeep.legacyconnector.v1_12_2.LegacyModContainer1122;
 
 public class Loader {
     /** Read by reflection (Custom Main Menu's {@code #mcpversion#} placeholder). */
@@ -120,10 +120,10 @@ public class Loader {
         var record = LegacyMods.byLegacyId(modname);
         if (record != null) {
             // a mod that crashed while constructing or in preInit is disabled and its content hidden: other mods' integration skips it
-            return !org.kylepitcock.legacyconnector.core.LegacyLifecycle.hasFailed(record)
-                    || org.kylepitcock.legacyconnector.core.LegacyLifecycle.isPartlyLoaded(record);
+            return !org.kylebeep.legacyconnector.core.LegacyLifecycle.hasFailed(record)
+                    || org.kylebeep.legacyconnector.core.LegacyLifecycle.isPartlyLoaded(record);
         }
-        if (org.kylepitcock.legacyconnector.core.LegacyMods.presentOnDisk(modname, "1.12.2")) return true;
+        if (org.kylebeep.legacyconnector.core.LegacyMods.presentOnDisk(modname, "1.12.2")) return true;
         // Legacy libraries replaced by a modern mod (LibraryBridges in the loader) count as loaded.
         for (String bridged : Flags.BRIDGED_MODS.get("").split(",")) {
             if (!bridged.isEmpty() && bridged.equalsIgnoreCase(modname)) return true;
@@ -223,7 +223,7 @@ public class Loader {
         // case-insensitive scan of the growing map for every declared mod id.
         java.util.Set<String> presentIds = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         presentIds.addAll(out.keySet());
-        for (String present : org.kylepitcock.legacyconnector.core.LegacyMods.presentIdsOnDisk("1.12.2")) {
+        for (String present : org.kylebeep.legacyconnector.core.LegacyMods.presentIdsOnDisk("1.12.2")) {
             if (presentIds.add(present)) out.put(present, pseudo(present));
         }
         return out;

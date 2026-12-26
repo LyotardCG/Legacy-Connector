@@ -15,8 +15,8 @@ import legacyconnector.v1_7_10.net.minecraft.util.Vec3;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 import legacyconnector.v1_7_10.net.minecraft.world.WorldProvider;
 import legacyconnector.v1_7_10.net.minecraft.command.ICommandSender;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.SoundBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.SoundBridge;
 
 /**
  * 1.7.10 Entity. For entities that exist in the modern world this is a view over the modern entity: every public
@@ -265,7 +265,7 @@ public abstract class Entity implements ICommandSender {
         dataWatcher.addObject(0, Byte.valueOf((byte) 0));
         dataWatcher.addObject(1, Short.valueOf((short) 300));
         // a class swap's mod subclass of a vanilla entity class: a view of the existing modern entity
-        var viewed = org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.takeViewBinding();
+        var viewed = org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.takeViewBinding();
         if (viewed != null) {
             this.mcc$entity = viewed;
             try {
@@ -276,11 +276,11 @@ public abstract class Entity implements ICommandSender {
             return;
         }
         // A host constructing this legacy entity, or a new host for an entity a mod constructs itself.
-        org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHost host = org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.takeBinding();
+        org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost host = org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHosts.takeBinding();
         // An exact vanilla class (new EntityGhast(world)) is a view of the real modern entity.
-        net.minecraft.world.entity.Entity vanilla = host == null ? org.kylepitcock.legacyconnector.v1_7_10.entity.VanillaEntities.create(this, world) : null;
+        net.minecraft.world.entity.Entity vanilla = host == null ? org.kylebeep.legacyconnector.v1_7_10.entity.VanillaEntities.create(this, world) : null;
         if (vanilla != null) EntityBridge.bind(this, vanilla);
-        else if (host == null && world != null) host = org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.adopt(this, world);
+        else if (host == null && world != null) host = org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHosts.adopt(this, world);
         if (host != null) this.mcc$entity = host.mcc$self();
         entityInit();
         mcc$fireConstructing();
@@ -351,11 +351,11 @@ public abstract class Entity implements ICommandSender {
 
     /** True when this legacy object is run by a host (rather than being a view of a vanilla entity). */
     public final boolean mcc$hosted() {
-        return mcc$entity instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHost h && h.mcc$legacy() == this;
+        return mcc$entity instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost h && h.mcc$legacy() == this;
     }
 
-    protected final org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHost mcc$host() {
-        return mcc$entity instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHost h ? h : null;
+    protected final org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost mcc$host() {
+        return mcc$entity instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost h ? h : null;
     }
 
     public DataWatcher getDataWatcher() {
@@ -415,7 +415,7 @@ public abstract class Entity implements ICommandSender {
      * is read, so those entities opt out ({@link #mcc$writePos}).
      */
     public boolean mcc$posWriteMovesBox() {
-        return !org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.overrides(getClass(), "moveEntity", double.class, double.class, double.class);
+        return !org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHosts.overrides(getClass(), "moveEntity", double.class, double.class, double.class);
     }
 
     /** A position field write: the modern position, with the legacy box left where it was for entities that opt out. */
@@ -463,8 +463,8 @@ public abstract class Entity implements ICommandSender {
      * from, so on those players such a write is held for legacy reads only. {@link #setPosition} still moves the player.
      */
     private static boolean mcc$posYFromBox(net.minecraft.world.entity.Entity m) {
-        return m instanceof net.minecraft.world.entity.player.Player && org.kylepitcock.legacyconnector.core.swap.ClassSwaps.ACTIVE
-                && org.kylepitcock.legacyconnector.core.swap.PlayerSwapRuntime.wants(m, org.kylepitcock.legacyconnector.core.swap.SwapSlot.MOVE);
+        return m instanceof net.minecraft.world.entity.player.Player && org.kylebeep.legacyconnector.core.swap.ClassSwaps.ACTIVE
+                && org.kylebeep.legacyconnector.core.swap.PlayerSwapRuntime.wants(m, org.kylebeep.legacyconnector.core.swap.SwapSlot.MOVE);
     }
 
     public static void mcc$set$posY(Entity e, double v) {
@@ -613,7 +613,7 @@ public abstract class Entity implements ICommandSender {
     private static void mcc$velocityChanged(net.minecraft.world.entity.Entity m) {
         if (m instanceof net.minecraft.server.level.ServerPlayer) return;
         // a mob's motion writes inside its own update are routine movement (Invasion's mobs wrote every tick: 150+ velocity packets a second)
-        if (org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyMobHost.mcc$inOwnTick(m)) return;
+        if (org.kylebeep.legacyconnector.v1_7_10.entity.LegacyMobHost.mcc$inOwnTick(m)) return;
         m.hurtMarked = true;
     }
 
@@ -906,7 +906,7 @@ public abstract class Entity implements ICommandSender {
      * default back (which ends its override).
      */
     private static float mcc$legacyPlayerSize(net.minecraft.world.entity.player.Player p, boolean height) {
-        float set = height ? org.kylepitcock.legacyconnector.core.LegacyEntitySizes.storedHeight(p) : org.kylepitcock.legacyconnector.core.LegacyEntitySizes.storedWidth(p);
+        float set = height ? org.kylebeep.legacyconnector.core.LegacyEntitySizes.storedHeight(p) : org.kylebeep.legacyconnector.core.LegacyEntitySizes.storedWidth(p);
         if (set == set) return set;
         var standing = p.getDimensions(net.minecraft.world.entity.Pose.STANDING);
         return height ? standing.height : standing.width;
@@ -918,7 +918,7 @@ public abstract class Entity implements ICommandSender {
             // the modern entity takes its size from its dimensions: a hosted legacy entity resizes its host, any other one gets a size override
             var host = e.mcc$host();
             if (host != null) host.mcc$setSize(v, m.getBbHeight());
-            else org.kylepitcock.legacyconnector.v1_7_10.entity.EntitySizes1710.setWidth(m, v);
+            else org.kylebeep.legacyconnector.v1_7_10.entity.EntitySizes1710.setWidth(m, v);
         } else {
             e.mcc$local_width = v;
         }
@@ -936,7 +936,7 @@ public abstract class Entity implements ICommandSender {
             // the modern entity takes its size from its dimensions: a hosted legacy entity resizes its host, any other one gets a size override
             var host = e.mcc$host();
             if (host != null) host.mcc$setSize(m.getBbWidth(), v);
-            else org.kylepitcock.legacyconnector.v1_7_10.entity.EntitySizes1710.setHeight(m, v);
+            else org.kylebeep.legacyconnector.v1_7_10.entity.EntitySizes1710.setHeight(m, v);
         } else {
             e.mcc$local_height = v;
         }
@@ -974,7 +974,7 @@ public abstract class Entity implements ICommandSender {
             }
         } else {
             e.mcc$local_stepHeight = v;
-            if (m != null) org.kylepitcock.legacyconnector.core.LegacyStepHeight.set(m, v);
+            if (m != null) org.kylebeep.legacyconnector.core.LegacyStepHeight.set(m, v);
         }
     }
 
@@ -1205,7 +1205,7 @@ public abstract class Entity implements ICommandSender {
     }
 
     public String getCommandSenderName() {
-        if (mcc$entity instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHost && !mcc$entity.hasCustomName()) {
+        if (mcc$entity instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost && !mcc$entity.hasCustomName()) {
             String inherited = mcc$inheritedVanillaName(getClass());
             if (inherited != null) return inherited;
         }
@@ -1340,7 +1340,7 @@ public abstract class Entity implements ICommandSender {
 
     public void moveEntity(double dx, double dy, double dz) {
         if (mcc$entity != null) {
-            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.MOVE)) {
+            try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.MOVE)) {
                 mcc$entity.move(net.minecraft.world.entity.MoverType.SELF, new net.minecraft.world.phys.Vec3(dx, dy, dz));
             }
             mcc$posYPending = Double.NaN; // 1.7.10 took posY from the moved box here
@@ -1362,7 +1362,7 @@ public abstract class Entity implements ICommandSender {
         // target moves with the legacy y offset (the client player's eye-level posY), so plain worlds get the 1.7.10 result.
         // The point is projected first (WorldPositions): a point of a ship's plot measures from where the ship shows.
         if (m != null) {
-            var p = org.kylepitcock.legacyconnector.core.WorldPositions.project(m.level(), x, y - (mcc$y() - m.getY()), z);
+            var p = org.kylebeep.legacyconnector.core.WorldPositions.project(m.level(), x, y - (mcc$y() - m.getY()), z);
             return m.distanceToSqr(p.x, p.y, p.z);
         }
         double dx = mcc$x() - x, dy = mcc$y() - y, dz = mcc$z() - z;
@@ -1404,10 +1404,10 @@ public abstract class Entity implements ICommandSender {
 
     public void setInPortal() {
         // only the class swap replays it: the game's portal call, with the arguments of the dispatch that reached the mod's override
-        var pending = org.kylepitcock.legacyconnector.core.swap.PlayerSwapRuntime.pending(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.PORTAL);
+        var pending = org.kylebeep.legacyconnector.core.swap.PlayerSwapRuntime.pending(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.PORTAL);
         net.minecraft.core.BlockPos pos = pending == null ? null : pending[2] instanceof net.minecraft.core.BlockPos p2 ? p2 : pending[3] instanceof net.minecraft.core.BlockPos p3 ? p3 : null;
         if (pos == null) return;
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.PORTAL)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.PORTAL)) {
             mcc$entity.handleInsidePortal(pos); // Forge 1.20.1: the portal call takes the position only
         }
     }
@@ -1417,13 +1417,13 @@ public abstract class Entity implements ICommandSender {
 
     public float getShadowSize() {
         float size = mcc$get$height(this) / 2.0F;
-        var hooks = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSites.SHADOW_SIZE;
+        var hooks = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSites.SHADOW_SIZE;
         return hooks.active() && hooks.modify(0, size, this) instanceof Number n ? n.floatValue() : size;
     }
 
     public Vec3 getLookVec() {
         if (mcc$entity == null) return Vec3.createVectorHelper(0, 0, 1);
-        var v = org.kylepitcock.legacyconnector.core.ClickAim.look(mcc$entity);
+        var v = org.kylebeep.legacyconnector.core.ClickAim.look(mcc$entity);
         if (v == null) v = mcc$entity.getLookAngle();
         return Vec3.createVectorHelper(v.x, v.y, v.z);
     }
@@ -1431,7 +1431,7 @@ public abstract class Entity implements ICommandSender {
     /** The look direction, interpolated by the partial tick (1.0 = current). */
     public Vec3 getLook(float partialTick) {
         if (mcc$entity == null) return Vec3.createVectorHelper(0, 0, 1);
-        var v = org.kylepitcock.legacyconnector.core.ClickAim.look(mcc$entity);
+        var v = org.kylebeep.legacyconnector.core.ClickAim.look(mcc$entity);
         if (v == null) v = mcc$entity.getViewVector(partialTick);
         return Vec3.createVectorHelper(v.x, v.y, v.z);
     }
@@ -1493,14 +1493,14 @@ public abstract class Entity implements ICommandSender {
 
     public float getEyeHeight() {
         if (mcc$entity == null) return 1.62F;
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.EYE_HEIGHT)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.EYE_HEIGHT)) {
             return mcc$entity.getEyeHeight();
         }
     }
 
     public boolean isSneaking() {
         if (mcc$entity == null) return false;
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.SNEAKING)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.SNEAKING)) {
             return mcc$entity.isShiftKeyDown();
         }
     }
@@ -1626,11 +1626,11 @@ public abstract class Entity implements ICommandSender {
     public void mountEntity(Entity vehicle) {
         if (mcc$entity == null) return;
         if (vehicle == null) {
-            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.DISMOUNT)) {
+            try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.DISMOUNT)) {
                 mcc$entity.stopRiding();
             }
         } else if (vehicle.mcc$entity != null) {
-            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.MOUNT)) {
+            try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.MOUNT)) {
                 mcc$entity.startRiding(vehicle.mcc$entity, true);
             }
         }
@@ -1643,10 +1643,10 @@ public abstract class Entity implements ICommandSender {
     public boolean attackEntityFrom(DamageSource source, float amount) {
         if (mcc$entity == null) return false;
         if (source == null) source = DamageSource.generic;
-        if (mcc$entity instanceof org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHost h) {
+        if (mcc$entity instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost h) {
             return h.mcc$superHurt(source.mcc$modern(mcc$entity.level()), amount);
         }
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.HURT)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.HURT)) {
             return mcc$entity.hurt(source.mcc$modern(mcc$entity.level()), amount);
         }
     }
@@ -1727,7 +1727,7 @@ public abstract class Entity implements ICommandSender {
             }
         } else {
             // players, vanilla mobs and other modern entities: the modern entity takes its size from its type and pose, so the size is an override
-            org.kylepitcock.legacyconnector.v1_7_10.entity.EntitySizes1710.setSize(mcc$entity, width, height);
+            org.kylebeep.legacyconnector.v1_7_10.entity.EntitySizes1710.setSize(mcc$entity, width, height);
         }
         // 1.7.10 picked the tracker's position rounding from the width (HBM's TrackerUtil reads it)
         float f = width % 2.0F;
@@ -1795,7 +1795,7 @@ public abstract class Entity implements ICommandSender {
     public void onUpdate() {
         // a coremod's swapped player class runs this override from the modern tick (PlayerSwapRuntime): its super call is the modern tick itself
         // a hosted mod entity (AE2 EntityChargedQuartz...) is driven by its host: its super call is the host's own super tick, never the modern tick again (StackOverflowError)
-        if (!mcc$hosted() && mcc$entity != null && org.kylepitcock.legacyconnector.core.swap.SwapGuard.inside(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.TICK)) {
+        if (!mcc$hosted() && mcc$entity != null && org.kylebeep.legacyconnector.core.swap.SwapGuard.inside(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.TICK)) {
             mcc$entity.tick();
             return;
         }
@@ -1847,7 +1847,7 @@ public abstract class Entity implements ICommandSender {
         if (mcc$entity != null) {
             mcc$entity.load(tag.mcc$modern());
             // EntityPlayerMP.readEntityFromNBT also applied the stored game mode, which 1.21.1's load leaves out
-            org.kylepitcock.legacyconnector.core.LegacyPlayerGameType.apply(mcc$entity, tag.mcc$modern());
+            org.kylebeep.legacyconnector.core.LegacyPlayerGameType.apply(mcc$entity, tag.mcc$modern());
         }
         if (!mcc$hosted()) readEntityFromNBT(tag);
     }
@@ -1974,7 +1974,7 @@ public abstract class Entity implements ICommandSender {
      */
     public boolean isEntityInsideOpaqueBlock() {
         if (mcc$entity == null) return false;
-        try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.IN_WALL)) {
+        try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.IN_WALL)) {
             return mcc$entity.isInWall();
         }
     }
@@ -2065,7 +2065,7 @@ public abstract class Entity implements ICommandSender {
     public void updateRiderPosition() {
         Entity rider = mcc$get$riddenByEntity(this);
         if (rider == null || rider.mcc$entity == null || mcc$entity == null) return;
-        if (org.kylepitcock.legacyconnector.v1_7_10.entity.LegacyHosts.overrides(getClass(), "getMountedYOffset")) {
+        if (org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHosts.overrides(getClass(), "getMountedYOffset")) {
             rider.mcc$entity.setPos(mcc$entity.getX(), mcc$get$posY(this) + getMountedYOffset() + rider.getYOffset() - rider.mcc$yShift(), mcc$entity.getZ());
             return;
         }
@@ -2079,7 +2079,7 @@ public abstract class Entity implements ICommandSender {
         var host = mcc$host();
         if (host != null) host.mcc$superRideTick();
         else if (mcc$entity != null) {
-            try (var scope = org.kylepitcock.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylepitcock.legacyconnector.core.swap.SwapSlot.RIDE)) {
+            try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(mcc$entity, org.kylebeep.legacyconnector.core.swap.SwapSlot.RIDE)) {
                 mcc$entity.rideTick();
             }
         }

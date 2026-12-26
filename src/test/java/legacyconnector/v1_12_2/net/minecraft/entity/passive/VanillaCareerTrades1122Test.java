@@ -109,7 +109,7 @@ class VanillaCareerTrades1122Test {
         farmer.addTrade(2, modTrade);
         assertFalse(VillagerRegistry.mcc$vanillaTrade(modTrade));
         var bus = net.neoforged.bus.api.BusBuilder.builder().build();
-        org.kylepitcock.legacyconnector.v1_12_2.entity.VillagerTrades1122.register(bus);
+        org.kylebeep.legacyconnector.v1_12_2.entity.VillagerTrades1122.register(bus);
         it.unimi.dsi.fastutil.ints.Int2ObjectMap<List<net.minecraft.world.entity.npc.VillagerTrades.ItemListing>> trades =
                 new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
         for (int level = 1; level <= 5; level++) trades.put(level, new ArrayList<>());

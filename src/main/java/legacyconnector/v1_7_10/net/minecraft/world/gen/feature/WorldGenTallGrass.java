@@ -5,7 +5,7 @@ import legacyconnector.v1_7_10.net.minecraft.block.Block;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge;
 
 /** Scatters a plant (tall grass, ferns, mod plants) on the ground around a position. */
 public class WorldGenTallGrass extends WorldGenerator {

@@ -7,7 +7,7 @@ import legacyconnector.v1_7_10.net.minecraft.util.IIcon;
 
 /** A two-block-tall door (and the base of mods' doors). */
 public class BlockDoor extends Block {
-    public BlockDoor(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockDoor(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

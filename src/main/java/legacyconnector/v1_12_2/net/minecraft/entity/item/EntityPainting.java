@@ -87,14 +87,14 @@ public class EntityPainting extends EntityHanging {
     @Override
     public void onBroken(Entity brokenEntity) {
         if (mcc$entity == null || !mcc$entity.level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOENTITYDROPS)) return;
-        playSound(org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.PAINTING_BREAK), 1.0F, 1.0F);
+        playSound(org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.PAINTING_BREAK), 1.0F, 1.0F);
         if (brokenEntity instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer p && p.isCreative()) return;
         entityDropItem(new legacyconnector.v1_12_2.net.minecraft.item.ItemStack(legacyconnector.v1_12_2.net.minecraft.item.Item.getByNameOrId("minecraft:painting")), 0.0F);
     }
 
     @Override
     public void playPlaceSound() {
-        playSound(org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.PAINTING_PLACE), 1.0F, 1.0F);
+        playSound(org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(net.minecraft.sounds.SoundEvents.PAINTING_PLACE), 1.0F, 1.0F);
     }
 
     @Override

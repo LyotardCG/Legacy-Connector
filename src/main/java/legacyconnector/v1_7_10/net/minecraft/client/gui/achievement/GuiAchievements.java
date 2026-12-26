@@ -17,7 +17,7 @@ import legacyconnector.v1_7_10.net.minecraft.util.MathHelper;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
 import legacyconnector.v1_7_10.net.minecraftforge.common.AchievementPage;
 import legacyconnector.v1_7_10.org.lwjgl.input.Mouse;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.7.10's achievement map with Forge's pages: the achievements of the page laid out on their grid over a terrain background,
@@ -90,7 +90,7 @@ public class GuiAchievements extends GuiScreen implements IProgressMeter {
     @Override
     protected void keyTyped(char c, int keyCode) {
         var inventoryKey = net.minecraft.client.Minecraft.getInstance().options.keyInventory;
-        if (keyCode != 0 && org.kylepitcock.legacyconnector.v1_7_10.client.KeyCodes.toGlfw(keyCode) == inventoryKey.getKey().getValue()) {
+        if (keyCode != 0 && org.kylebeep.legacyconnector.v1_7_10.client.KeyCodes.toGlfw(keyCode) == inventoryKey.getKey().getValue()) {
             mc.displayGuiScreen(null);
             mc.setIngameFocus();
         } else {

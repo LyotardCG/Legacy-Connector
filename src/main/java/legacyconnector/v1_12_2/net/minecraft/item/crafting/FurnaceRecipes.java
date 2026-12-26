@@ -3,7 +3,7 @@ package legacyconnector.v1_12_2.net.minecraft.item.crafting;
 import legacyconnector.v1_12_2.net.minecraft.block.Block;
 import legacyconnector.v1_12_2.net.minecraft.item.Item;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.RecipeBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.RecipeBridge1122;
 
 /** Legacy smelting registry: registrations become modern smelting recipes; one removed from {@link #getSmeltingList()} is left out. */
 public class FurnaceRecipes {
@@ -110,7 +110,7 @@ public class FurnaceRecipes {
      */
     private void seedModern() {
         try {
-            for (var e : org.kylepitcock.legacyconnector.core.ModernSmelting.entries()) {
+            for (var e : org.kylebeep.legacyconnector.core.ModernSmelting.entries()) {
                 ItemStack in = modern(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(e.input()).toString());
                 if (in.isEmpty() || listed(in)) continue;
                 ItemStack out = modern(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(e.result().getItem()).toString());
@@ -132,7 +132,7 @@ public class FurnaceRecipes {
         if (rl == null) return ItemStack.EMPTY;
         var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl);
         if (item == net.minecraft.world.item.Items.AIR) return ItemStack.EMPTY;
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(new net.minecraft.world.item.ItemStack(item));
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(new net.minecraft.world.item.ItemStack(item));
     }
 
     /** Whether an input of the list already takes this stack. */

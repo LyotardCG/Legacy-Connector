@@ -11,8 +11,8 @@
   },
   "source_sha256": {
     "src/main/java/legacyconnector/vb1_7_3/net/minecraft/item/Item.java": "0a638044d0a2a5f3ce139fd4fa842f0538e740cca307149b21f6f998501653d6",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/LegacyB173Item.java": "786bc555b467db1a186887fab7e6b1565e74d37269e829713be8adc70ef92f97",
-    "src/test/java/org/kylepitcock/legacyconnector/vb1_7_3/ItemAttackDamageB173Test.java": "bedfb78aa07bca5faf49ac6c9e3ddce3741d11feadaa7eb2a0cf05e1c77721bd"
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/LegacyB173Item.java": "786bc555b467db1a186887fab7e6b1565e74d37269e829713be8adc70ef92f97",
+    "src/test/java/org/kylebeep/legacyconnector/vb1_7_3/ItemAttackDamageB173Test.java": "bedfb78aa07bca5faf49ac6c9e3ddce3741d11feadaa7eb2a0cf05e1c77721bd"
   },
   "generic_changes": [
     "Original Beta Item.getAttackDamage(Entity) supplies target-aware melee contribution through the native attack-bonus hook; native cooldown, critical hits, attributes and enchantments retain ownership"

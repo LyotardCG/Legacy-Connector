@@ -1,8 +1,8 @@
 package legacyconnector.vb1_7_3.net.minecraft.client.render;
 
 import java.util.*;
-import org.kylepitcock.legacyconnector.vb1_7_3.GuiDrawB173;
-import org.kylepitcock.legacyconnector.vb1_7_3.RendererContextB173;
+import org.kylebeep.legacyconnector.vb1_7_3.GuiDrawB173;
+import org.kylebeep.legacyconnector.vb1_7_3.RendererContextB173;
 
 /** Beta immediate-mode vertices captured per chunk worker, then baked into modern quads. */
 public class Tessellator {
@@ -40,7 +40,7 @@ public class Tessellator {
     private static RendererContextB173.Vertex vertex(Vertex v,RendererContextB173.Normal n){int color=v.color();int argb=(color&0xff00ff00)|((color&255)<<16)|((color>>16)&255);return new RendererContextB173.Vertex(v.x(),v.y(),v.z(),v.u(),v.v(),argb,n.x(),n.y(),n.z());}
     public void draw(){
         // a world block renderer that flushes mid-block (Forge's second pass) still adds to the same chunk geometry
-        if(org.kylepitcock.legacyconnector.vb1_7_3.BlockRenderB173.capturing())return;
+        if(org.kylebeep.legacyconnector.vb1_7_3.BlockRenderB173.capturing())return;
         var list=LIST.get();
         if(list!=null){
             var c=CAPTURE.get();

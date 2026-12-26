@@ -15,7 +15,7 @@ public class ItemSeeds extends Item implements IPlantable {
     private Block field_150184_b;
 
     /** Vanilla seeds are the modern items; the crop block is looked up lazily (the blocks do not exist yet when items are created). */
-    public ItemSeeds(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemSeeds(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

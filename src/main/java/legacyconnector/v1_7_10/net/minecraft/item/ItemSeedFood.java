@@ -13,7 +13,7 @@ public class ItemSeedFood extends ItemFood implements IPlantable {
     private final Block crop;
     private final Block soil;
 
-    public ItemSeedFood(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public ItemSeedFood(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.crop = null;
         this.soil = null;

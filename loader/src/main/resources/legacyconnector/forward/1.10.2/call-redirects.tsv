@@ -1,32 +1,32 @@
 # Call redirects of 1.10.2 jars (see ForwardRedirects; same format as forward/1.11.2/call-redirects.tsv, read after it). {S} = the 1.12.2 shim prefix.
 # --- ItemStack: 1.11 made loadItemStackFromNBT a constructor; an invalid or empty stack was null
-static	net/minecraft/item/ItemStack	loadItemStackFromNBT	(L{S}net/minecraft/nbt/NBTTagCompound;)L{S}net/minecraft/item/ItemStack;	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	loadItemStackFromNBT
+static	net/minecraft/item/ItemStack	loadItemStackFromNBT	(L{S}net/minecraft/nbt/NBTTagCompound;)L{S}net/minecraft/item/ItemStack;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	loadItemStackFromNBT
 # --- super calls of the overridden 1.10 hooks (the bridge methods call the mod's override, so the shim's default must not call back)
-special	*	getSubItems	(L{S}net/minecraft/item/Item;L{S}net/minecraft/creativetab/CreativeTabs;Ljava/util/List;)V	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	superSubItems
-special	*	getSubBlocks	(L{S}net/minecraft/item/Item;L{S}net/minecraft/creativetab/CreativeTabs;Ljava/util/List;)V	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	superSubBlocks
+special	*	getSubItems	(L{S}net/minecraft/item/Item;L{S}net/minecraft/creativetab/CreativeTabs;Ljava/util/List;)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	superSubItems
+special	*	getSubBlocks	(L{S}net/minecraft/item/Item;L{S}net/minecraft/creativetab/CreativeTabs;Ljava/util/List;)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	superSubBlocks
 # --- calls of the 1.10 sub-item hooks on shim types (the list is a plain List: the helper fills a NonNullList and copies it over)
-virtual	*	getSubItems	(L{S}net/minecraft/item/Item;L{S}net/minecraft/creativetab/CreativeTabs;Ljava/util/List;)V	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	callSubItems
-virtual	*	getSubBlocks	(L{S}net/minecraft/item/Item;L{S}net/minecraft/creativetab/CreativeTabs;Ljava/util/List;)V	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	callSubBlocks
+virtual	*	getSubItems	(L{S}net/minecraft/item/Item;L{S}net/minecraft/creativetab/CreativeTabs;Ljava/util/List;)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	callSubItems
+virtual	*	getSubBlocks	(L{S}net/minecraft/item/Item;L{S}net/minecraft/creativetab/CreativeTabs;Ljava/util/List;)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	callSubBlocks
 # --- World: 1.11 dropped the stack of canBlockBePlaced (mayPlace) and renamed notifyBlockOfStateChange
-virtual	*	canBlockBePlaced	(L{S}net/minecraft/block/Block;L{S}net/minecraft/util/math/BlockPos;ZL{S}net/minecraft/util/EnumFacing;L{S}net/minecraft/entity/Entity;L{S}net/minecraft/item/ItemStack;)Z	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	canBlockBePlaced
-virtual	*	notifyBlockOfStateChange	(L{S}net/minecraft/util/math/BlockPos;L{S}net/minecraft/block/Block;)V	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	notifyBlockOfStateChange
+virtual	*	canBlockBePlaced	(L{S}net/minecraft/block/Block;L{S}net/minecraft/util/math/BlockPos;ZL{S}net/minecraft/util/EnumFacing;L{S}net/minecraft/entity/Entity;L{S}net/minecraft/item/ItemStack;)Z	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	canBlockBePlaced
+virtual	*	notifyBlockOfStateChange	(L{S}net/minecraft/util/math/BlockPos;L{S}net/minecraft/block/Block;)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	notifyBlockOfStateChange
 # --- calls 1.11 reshaped
-virtual	*	sendStatusMessage	(L{S}net/minecraft/util/text/ITextComponent;)V	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	sendStatusMessage
-virtual	*	getInput	()Ljava/util/ArrayList;	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	shapelessInput
-virtual	*	displayAllRelevantItems	(Ljava/util/List;)V	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	displayAllRelevantItems
-virtual	*	getSubCompound	(Ljava/lang/String;Z)L{S}net/minecraft/nbt/NBTTagCompound;	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	getSubCompound
-virtual	*	isShowAdvancedItemTooltips	()Z	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	isShowAdvancedItemTooltips
-static	net/minecraftforge/common/ForgeHooks	defaultRecipeGetRemainingItems	(L{S}net/minecraft/inventory/InventoryCrafting;)[L{S}net/minecraft/item/ItemStack;	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	defaultRecipeGetRemainingItems
-static	net/minecraftforge/common/BiomeDictionary	getTypesForBiome	(L{S}net/minecraft/world/biome/Biome;)[L{S}net/minecraftforge/common/BiomeDictionary$Type;	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	getTypesForBiome
+virtual	*	sendStatusMessage	(L{S}net/minecraft/util/text/ITextComponent;)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	sendStatusMessage
+virtual	*	getInput	()Ljava/util/ArrayList;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	shapelessInput
+virtual	*	displayAllRelevantItems	(Ljava/util/List;)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	displayAllRelevantItems
+virtual	*	getSubCompound	(Ljava/lang/String;Z)L{S}net/minecraft/nbt/NBTTagCompound;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	getSubCompound
+virtual	*	isShowAdvancedItemTooltips	()Z	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	isShowAdvancedItemTooltips
+static	net/minecraftforge/common/ForgeHooks	defaultRecipeGetRemainingItems	(L{S}net/minecraft/inventory/InventoryCrafting;)[L{S}net/minecraft/item/ItemStack;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	defaultRecipeGetRemainingItems
+static	net/minecraftforge/common/BiomeDictionary	getTypesForBiome	(L{S}net/minecraft/world/biome/Biome;)[L{S}net/minecraftforge/common/BiomeDictionary$Type;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	getTypesForBiome
 # --- 1.11 split skeletons, zombies and elder guardians into entity classes: the 1.10 'type' calls read the class
-virtual	*	getSkeletonType	()L{S}net/minecraft/entity/monster/SkeletonType;	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	getSkeletonType
-virtual	*	setSkeletonType	(L{S}net/minecraft/entity/monster/SkeletonType;)V	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	setSkeletonType
-virtual	*	getZombieType	()L{S}net/minecraft/entity/monster/ZombieType;	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	getZombieType
-virtual	*	setZombieType	(L{S}net/minecraft/entity/monster/ZombieType;)V	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	setZombieType
-virtual	*	isVillager	()Z	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	isZombieVillager
-virtual	*	isElder	()Z	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	isElder
-virtual	*	setElder	(Z)V	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	setElder
+virtual	*	getSkeletonType	()L{S}net/minecraft/entity/monster/SkeletonType;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	getSkeletonType
+virtual	*	setSkeletonType	(L{S}net/minecraft/entity/monster/SkeletonType;)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	setSkeletonType
+virtual	*	getZombieType	()L{S}net/minecraft/entity/monster/ZombieType;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	getZombieType
+virtual	*	setZombieType	(L{S}net/minecraft/entity/monster/ZombieType;)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	setZombieType
+virtual	*	isVillager	()Z	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	isZombieVillager
+virtual	*	isElder	()Z	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	isElder
+virtual	*	setElder	(Z)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	setElder
 # --- banners
-virtual	*	getPatternID	()Ljava/lang/String;	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	bannerPatternId
-virtual	*	setItemValues	(L{S}net/minecraft/item/ItemStack;)V	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	bannerSetItemValues
-static	net/minecraft/tileentity/TileEntityBanner	setBaseColorAndPatterns	(L{S}net/minecraft/nbt/NBTTagCompound;IL{S}net/minecraft/nbt/NBTTagList;)V	org/kylepitcock/legacyconnector/v1_10_2/bridge/Redirects1102	setBaseColorAndPatterns
+virtual	*	getPatternID	()Ljava/lang/String;	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	bannerPatternId
+virtual	*	setItemValues	(L{S}net/minecraft/item/ItemStack;)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	bannerSetItemValues
+static	net/minecraft/tileentity/TileEntityBanner	setBaseColorAndPatterns	(L{S}net/minecraft/nbt/NBTTagCompound;IL{S}net/minecraft/nbt/NBTTagList;)V	org/kylebeep/legacyconnector/v1_10_2/bridge/Redirects1102	setBaseColorAndPatterns

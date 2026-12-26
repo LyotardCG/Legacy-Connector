@@ -55,7 +55,7 @@ public class C0CPacketInput extends Packet {
 
     @Override
     public void mcc$sendToServer() {
-        org.kylepitcock.legacyconnector.v1_7_10.client.ClientNetwork1710.send(
+        org.kylebeep.legacyconnector.v1_7_10.client.ClientNetwork1710.send(
                 new net.minecraft.network.protocol.game.ServerboundPlayerInputPacket(strafeSpeed, forwardSpeed, jumping, sneaking));
     }
 }

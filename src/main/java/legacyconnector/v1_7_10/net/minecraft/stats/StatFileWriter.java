@@ -28,14 +28,14 @@ public class StatFileWriter {
         var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server == null) return null;
         var p = server.getPlayerList().getPlayer(mcc$player);
-        return p == null ? null : (EntityPlayer) org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(p);
+        return p == null ? null : (EntityPlayer) org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.wrap(p);
     }
 
     public boolean hasAchievementUnlocked(Achievement achievement) {
         if (achievement == null) return false;
         EntityPlayer player = mcc$serverPlayer();
         if (player != null) return player.hasAchievementUnlocked(achievement);
-        if (achievement.mcc$advancement != null) return org.kylepitcock.legacyconnector.v1_7_10.bridge.Achievements1710.advancementDone(achievement.mcc$advancement, null);
+        if (achievement.mcc$advancement != null) return org.kylebeep.legacyconnector.v1_7_10.bridge.Achievements1710.advancementDone(achievement.mcc$advancement, null);
         return mcc$values.getOrDefault(achievement.statId, 0) > 0;
     }
 
@@ -64,7 +64,7 @@ public class StatFileWriter {
         mcc$values.put(stat.statId, value);
         if (!(stat instanceof Achievement)) {
             var sp = mcc$modernPlayer(player);
-            var modern = org.kylepitcock.legacyconnector.v1_7_10.bridge.StatBridge1710.modern(stat);
+            var modern = org.kylebeep.legacyconnector.v1_7_10.bridge.StatBridge1710.modern(stat);
             if (sp != null && modern != null) sp.getStats().setValue(sp, modern, value);
         }
         if (stat instanceof Achievement a && value > 0) {
@@ -82,7 +82,7 @@ public class StatFileWriter {
         if (stat == null) return 0;
         if (!(stat instanceof Achievement)) {
             var sp = mcc$modernPlayer(null);
-            int value = sp == null ? -1 : org.kylepitcock.legacyconnector.v1_7_10.bridge.StatBridge1710.value(sp, stat);
+            int value = sp == null ? -1 : org.kylebeep.legacyconnector.v1_7_10.bridge.StatBridge1710.value(sp, stat);
             if (value >= 0) return value;
         }
         if (stat instanceof Achievement a && hasAchievementUnlocked(a)) return Math.max(1, mcc$values.getOrDefault(stat.statId, 0));

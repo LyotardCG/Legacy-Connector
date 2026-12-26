@@ -16,7 +16,7 @@ cmd /gamerule doDaylightCycle false
 cmd /weather clear
 look 0 -80
 wait 100
-expect ^SKY overworld handler=[a-z.]*ChainingSkyRenderer$ :: (function(){try{var S=Java.type('org.kylepitcock.legacyconnector.v1_16_5.client.Sky1165');var h=S.getSkyRenderHandler(mc.level.effects());return 'SKY overworld handler='+(h==null?'none':h.getClass().getName());}catch(x){return 'err '+x;}})()
-expect ^NETHER handler=none$ :: (function(){try{var S=Java.type('org.kylepitcock.legacyconnector.v1_16_5.client.Sky1165');var E=Java.type('net.minecraft.client.renderer.DimensionSpecialEffects');var R=Java.type('net.minecraft.resources.ResourceLocation');var n=null;var m=E.class.getDeclaredField('EFFECTS');m.setAccessible(true);n=m.get(null).get(R.withDefaultNamespace('the_nether'));var h=S.getSkyRenderHandler(n);return 'NETHER handler='+(h==null?'none':h.getClass().getName());}catch(x){return 'err '+x;}})()
+expect ^SKY overworld handler=[a-z.]*ChainingSkyRenderer$ :: (function(){try{var S=Java.type('org.kylebeep.legacyconnector.v1_16_5.client.Sky1165');var h=S.getSkyRenderHandler(mc.level.effects());return 'SKY overworld handler='+(h==null?'none':h.getClass().getName());}catch(x){return 'err '+x;}})()
+expect ^NETHER handler=none$ :: (function(){try{var S=Java.type('org.kylebeep.legacyconnector.v1_16_5.client.Sky1165');var E=Java.type('net.minecraft.client.renderer.DimensionSpecialEffects');var R=Java.type('net.minecraft.resources.ResourceLocation');var n=null;var m=E.class.getDeclaredField('EFFECTS');m.setAccessible(true);n=m.get(null).get(R.withDefaultNamespace('the_nether'));var h=S.getSkyRenderHandler(n);return 'NETHER handler='+(h==null?'none':h.getClass().getName());}catch(x){return 'err '+x;}})()
 shot sky1165-astral-night
 logabsent LevelRendererHandlers1165|Exception rendering sky|ChainingSkyRenderer.*Exception

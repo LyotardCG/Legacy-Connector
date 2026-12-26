@@ -3,7 +3,7 @@ package legacyconnector.v1_12_2.net.minecraft.item;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 
 /** 1.12.2 {@code ItemStack}: an item, a count, a damage/metadata value and a tag. Converted to the modern stack at the boundaries. */
-@com.google.gson.annotations.JsonAdapter(org.kylepitcock.legacyconnector.v1_12_2.bridge.LegacyGson1122.ItemStackAdapter.class)
+@com.google.gson.annotations.JsonAdapter(org.kylebeep.legacyconnector.v1_12_2.bridge.LegacyGson1122.ItemStackAdapter.class)
 public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.ICapabilityProvider {
     public static final ItemStack EMPTY = new ItemStack((Item) null);
 
@@ -14,7 +14,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     /**
      * The modern stack this one is a live view of (a stack in a hand, an inventory slot, ...), or null. Count and damage changes are
      * written through at once, tag changes when the bridges flush the views after a legacy callback ({@link
-     * org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122#flushViews}).
+     * org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122#flushViews}).
      */
     private net.minecraft.world.item.ItemStack mcc$backing;
     /** The stack came from a mod ore's deepslate variant: legacy code sees the ore's own item, the conversion back keeps the variant. */
@@ -55,13 +55,13 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     }
 
     public ItemStack(legacyconnector.v1_12_2.net.minecraft.block.Block block, int amount, int meta) {
-        this(org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.itemOf(block), amount, meta);
+        this(org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.itemOf(block), amount, meta);
     }
 
     public ItemStack(NBTTagCompound tag) {
         this((Item) null);
         if (tag != null && tag.hasKey("id")) {
-            var found = org.kylepitcock.legacyconnector.v1_12_2.bridge.Registries1122.ITEMS.getValue(
+            var found = org.kylebeep.legacyconnector.v1_12_2.bridge.Registries1122.ITEMS.getValue(
                     new legacyconnector.v1_12_2.net.minecraft.util.ResourceLocation(tag.getString("id")));
             if (found != null) {
                 this.item = found;
@@ -109,14 +109,14 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
             stackTagCompound = modern == null || modern.isEmpty() ? null : new NBTTagCompound(modern.copy());
             mcc$seenTag = stackTagCompound == null ? null : stackTagCompound.mcc$modern().copy();
         }
-        if (markTouched) org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.touched(this);
+        if (markTouched) org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.touched(this);
     }
 
     /** Writes the tag of a view back into its modern stack. */
     public void mcc$commit() {
         var b = mcc$backing;
         if (b == null || b.isEmpty()) return;
-        if (stackTagCompound != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.Enchantments1122.toModern(stackTagCompound.mcc$modern());
+        if (stackTagCompound != null) org.kylebeep.legacyconnector.v1_12_2.bridge.Enchantments1122.toModern(stackTagCompound.mcc$modern());
         net.minecraft.nbt.CompoundTag now = stackTagCompound == null || stackTagCompound.isEmpty() ? null : stackTagCompound.mcc$modern();
         if (java.util.Objects.equals(now, mcc$seenTag == null || mcc$seenTag.isEmpty() ? null : mcc$seenTag)) return;
         var before = mcc$seenTag;
@@ -225,7 +225,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
 
     /** The item's durability depends on the stack: its damage lives in the modern stack's damage value although that item has no durability. */
     private boolean mcc$stackDurability() {
-        return item != null && org.kylepitcock.legacyconnector.v1_12_2.bridge.ItemBridge1122.stackDurability(item);
+        return item != null && org.kylebeep.legacyconnector.v1_12_2.bridge.ItemBridge1122.stackDurability(item);
     }
 
     public void mcc$setRawDamage(int damage) {
@@ -233,7 +233,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         mcc$changed();
         var b = mcc$backing;
         if (b != null && (b.isDamageableItem() || mcc$stackDurability())) b.setDamageValue(Math.max(0, damage));
-        else if (b != null && !b.isEmpty() && item != null) org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.followSubtype(this, b, damage);
+        else if (b != null && !b.isEmpty() && item != null) org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.followSubtype(this, b, damage);
     }
 
     public int getMaxStackSize() {
@@ -614,7 +614,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
                 }
                 mcc$capabilities = provider;
                 if (provider != null) {
-                    org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.mcc$pin(this);
+                    org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.mcc$pin(this);
                     if (key != null) CAPS.put(key, new Object[] {item, provider});
                 }
             } catch (RuntimeException | LinkageError e) {
@@ -716,7 +716,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
      */
     public static boolean mcc$sameVariant(ItemStack a, ItemStack b) {
         return a.mcc$deepslate == b.mcc$deepslate || a.item != b.item || a.itemDamage != b.itemDamage
-                || org.kylepitcock.legacyconnector.core.flatten.RecipeCallers.matching();
+                || org.kylebeep.legacyconnector.core.flatten.RecipeCallers.matching();
     }
 
     public static boolean areItemStacksEqual(ItemStack a, ItemStack b) {
@@ -816,7 +816,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         if (mcc$itemFrame != null) return mcc$itemFrame;
         var b = mcc$backing;
         if (b != null && b.getFrame() != null
-                && org.kylepitcock.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(b.getFrame()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItemFrame f) {
+                && org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(b.getFrame()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.item.EntityItemFrame f) {
             return f;
         }
         return null;

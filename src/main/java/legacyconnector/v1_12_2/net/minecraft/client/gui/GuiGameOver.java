@@ -3,7 +3,7 @@ package legacyconnector.v1_12_2.net.minecraft.client.gui;
 import java.io.IOException;
 import legacyconnector.v1_12_2.net.minecraft.client.resources.I18n;
 import legacyconnector.v1_12_2.net.minecraft.util.text.ITextComponent;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.12.2's death screen. Displaying this class itself shows the modern death screen; mods' subclasses run this 1.12 screen: respawn and

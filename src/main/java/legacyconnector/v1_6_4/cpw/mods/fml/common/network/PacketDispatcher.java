@@ -4,7 +4,7 @@ import legacyconnector.v1_6_4.net.minecraft.network.packet.Packet131MapData;
 import legacyconnector.v1_6_4.net.minecraft.network.packet.Packet250CustomPayload;
 import legacyconnector.v1_7_10.cpw.mods.fml.common.network.Player;
 import legacyconnector.v1_7_10.net.minecraft.network.Packet;
-import org.kylepitcock.legacyconnector.v1_6_4.bridge.Network164;
+import org.kylebeep.legacyconnector.v1_6_4.bridge.Network164;
 
 /** FML 1.6's helper for sending packets to players, dimensions, everyone, or the server. */
 public final class PacketDispatcher {

@@ -38,7 +38,7 @@ public final class LiquidDictionary {
         } catch (RuntimeException | LinkageError e) {
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Liquids").warn("A handler of the registration of the liquid {} failed: {}", name, e.toString());
         }
-        org.kylepitcock.legacyconnector.v1_6_4.bridge.Liquids164.liquidNamed(name, liquid);
+        org.kylebeep.legacyconnector.v1_6_4.bridge.Liquids164.liquidNamed(name, liquid);
         return liquid;
     }
 
@@ -69,7 +69,7 @@ public final class LiquidDictionary {
         legacyconnector.v1_7_10.net.minecraftforge.fluids.Fluid fluid = legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidRegistry.getFluid(name);
         if (fluid == null) fluid = legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidRegistry.getFluid(name.toLowerCase(java.util.Locale.ROOT));
         if (fluid == null) return null;
-        LiquidStack liquid = org.kylepitcock.legacyconnector.v1_6_4.bridge.Liquids164.toLiquid(
+        LiquidStack liquid = org.kylebeep.legacyconnector.v1_6_4.bridge.Liquids164.toLiquid(
                 new legacyconnector.v1_7_10.net.minecraftforge.fluids.FluidStack(fluid, LiquidContainerRegistry.BUCKET_VOLUME));
         if (liquid == null) return null;
         synchronized (LiquidDictionary.class) {

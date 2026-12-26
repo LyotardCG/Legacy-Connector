@@ -26,7 +26,7 @@ public class FakePlayer extends EntityPlayerMP {
         if (!(level instanceof net.minecraft.server.level.ServerLevel sl)) {
             throw new IllegalStateException("A fake player needs a server world");
         }
-        return org.kylepitcock.legacyconnector.core.LegacyFakePlayers.get(sl, profile);
+        return org.kylebeep.legacyconnector.core.LegacyFakePlayers.get(sl, profile);
     }
 
     @Override

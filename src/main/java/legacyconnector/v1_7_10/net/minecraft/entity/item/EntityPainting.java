@@ -84,7 +84,7 @@ public class EntityPainting extends EntityHanging {
         p.level().registryAccess().registryOrThrow(Registries.PAINTING_VARIANT).getHolder(key).ifPresent(holder -> {
             p.setVariant(holder);
             // the box depends on the size of the picture
-            org.kylepitcock.legacyconnector.v1_7_10.entity.ModernAccess.setHangingDirection(p, p.getDirection());
+            org.kylebeep.legacyconnector.v1_7_10.entity.ModernAccess.setHangingDirection(p, p.getDirection());
         });
     }
 

@@ -1,8 +1,8 @@
 # Library bridges for 1.18.2 mods (stage B): class renames (old TAB new), applied like mc-classes.tsv; skipped when the library runs translated.
 # Architectury 4 -> native Architectury 13: ChatEvent.SERVER became DECORATE + RECEIVED in Architectury 6 (1.19); the layer keeps the old event
-dev/architectury/event/events/common/ChatEvent	org/kylepitcock/legacyconnector/v1_18_2/migrate/ArchChatEvent1182
-dev/architectury/event/events/common/ChatEvent$Server	org/kylepitcock/legacyconnector/v1_18_2/migrate/ArchChatEvent1182$Server
-dev/architectury/event/events/common/ChatEvent$ChatComponent	org/kylepitcock/legacyconnector/v1_18_2/migrate/ArchChatEvent1182$ChatComponent
+dev/architectury/event/events/common/ChatEvent	org/kylebeep/legacyconnector/v1_18_2/migrate/ArchChatEvent1182
+dev/architectury/event/events/common/ChatEvent$Server	org/kylebeep/legacyconnector/v1_18_2/migrate/ArchChatEvent1182$Server
+dev/architectury/event/events/common/ChatEvent$ChatComponent	org/kylebeep/legacyconnector/v1_18_2/migrate/ArchChatEvent1182$ChatComponent
 # Architectury 4's RegistryEntry was its ForgeRegistryEntry (getRegistryName/setRegistryName/getRegistryType); Architectury 13 has none. Like
 # ForgeRegistryEntry (forge-classes.tsv) it becomes Object, and its methods reach the registry name helpers of mc-calls.tsv
 dev/architectury/core/RegistryEntry	java/lang/Object

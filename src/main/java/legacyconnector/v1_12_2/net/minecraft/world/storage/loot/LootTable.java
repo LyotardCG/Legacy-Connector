@@ -31,7 +31,7 @@ public class LootTable {
         this.pools = new ArrayList<>();
         this.mcc$modern = modern;
         try {
-            var nativePools = org.kylepitcock.legacyconnector.v1_12_2.bridge.LootMetadata1122.pools(modern);
+            var nativePools = org.kylebeep.legacyconnector.v1_12_2.bridge.LootMetadata1122.pools(modern);
             java.util.Set<String> usedNames = new java.util.HashSet<>();
             int unnamed = 0;
             int position = 0;
@@ -86,7 +86,7 @@ public class LootTable {
         for (LootPool p : pools) {
             // the 1.12 deserializer keeps pools of the same name; the modern table refuses them, so later ones go unnamed
             if (p.mcc$isView() || p.getName() == null || names.add(p.getName())) table.addPool(p.mcc$modern());
-            else table.addPool(org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.modernPool(p, false));
+            else table.addPool(org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.modernPool(p, false));
         }
         return table;
     }
@@ -96,9 +96,9 @@ public class LootTable {
         if (mcc$modern != null) return false;
         for (LootPool pool : pools) {
             if (pool.mcc$sourcePool() != null || pool.mcc$conflictingSources()
-                    || !org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.canRebuildEntries(pool.mcc$entries())) return false;
+                    || !org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.canRebuildEntries(pool.mcc$entries())) return false;
             for (LootEntry entry : pool.mcc$entries())
-                if (entry instanceof org.kylepitcock.legacyconnector.v1_12_2.bridge.OpaqueNativeLootEntry) return false;
+                if (entry instanceof org.kylebeep.legacyconnector.v1_12_2.bridge.OpaqueNativeLootEntry) return false;
         }
         return true;
     }
@@ -108,11 +108,11 @@ public class LootTable {
         if (source.mcc$modern == null || !source.mcc$snapshotValid) return false;
         for (LootPool pool : pools) {
             if (pool.mcc$conflictingSources()) return false;
-            if (!org.kylepitcock.legacyconnector.v1_12_2.bridge.Loot1122.canRebuildEntries(pool.mcc$entries())) return false;
+            if (!org.kylebeep.legacyconnector.v1_12_2.bridge.Loot1122.canRebuildEntries(pool.mcc$entries())) return false;
             for (LootPool original : source.pools) {
                 if (java.util.Objects.equals(pool.getName(), original.getName()) && pool.mcc$sourcePool() != original.mcc$sourcePool()
                         && original.mcc$sourcePool() != null
-                        && !org.kylepitcock.legacyconnector.v1_12_2.bridge.LootMetadata1122.functions(original.mcc$sourcePool()).isEmpty()) return false;
+                        && !org.kylebeep.legacyconnector.v1_12_2.bridge.LootMetadata1122.functions(original.mcc$sourcePool()).isEmpty()) return false;
             }
         }
         return true;
@@ -123,7 +123,7 @@ public class LootTable {
         if (mcc$modern != null) {
             var params = context.mcc$params();
             if (params == null) return out;
-            for (var s : mcc$modern.getRandomItems(params, rand.nextLong())) out.add(org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(s));
+            for (var s : mcc$modern.getRandomItems(params, rand.nextLong())) out.add(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(s));
             return out;
         }
         if (context.addLootTable(this)) {
@@ -200,7 +200,7 @@ public class LootTable {
         else return null;
         try {
             int unnamed = 0;
-            for (var pool : org.kylepitcock.legacyconnector.v1_12_2.bridge.LootMetadata1122.pools(mcc$modern)) {
+            for (var pool : org.kylebeep.legacyconnector.v1_12_2.bridge.LootMetadata1122.pools(mcc$modern)) {
                 if (pool.getName() == null && unnamed++ == index) return pool;
             }
             return null;
@@ -243,7 +243,7 @@ public class LootTable {
             var nativePool = snapshot != null ? snapshot.mcc$sourcePool() : mcc$modern.getPool(name);
             if (nativePool == null) nativePool = mcc$legacyNamedPool(name);
             if (nativePool == null) return null;
-            org.kylepitcock.legacyconnector.v1_12_2.bridge.LootMetadata1122.removePool(mcc$modern, nativePool);
+            org.kylebeep.legacyconnector.v1_12_2.bridge.LootMetadata1122.removePool(mcc$modern, nativePool);
             if (snapshot != null) pools.remove(snapshot);
             return snapshot != null ? snapshot : LootPool.mcc$view(nativePool);
         }

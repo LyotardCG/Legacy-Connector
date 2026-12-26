@@ -1,0 +1,110 @@
+package org.kylebeep.legacyconnector.v1_20_1.migrate;
+
+import com.google.common.collect.MapMaker;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+/**
+ * The superclass of a mod's subclass of the attribute modifier (1.16 to 1.20.1; the loader's {@code ModifierSubclasses1201} puts it in place). Up to
+ * 1.20.1 the modifier was a class and a mod could compute its amount ({@code getAmount()} overridden, by a mob's growth stage or a
+ * skill level); 1.21.1's modifier is a final record. The subclass keeps its methods on this class, and each {@code new Sub(...)}
+ * becomes a 1.21.1 modifier through {@link #record(Object)}, which remembers the object it came from. As in 1.16, where an attribute read a
+ * modifier's amount when it recalculated after a modifier was added, the amount is read again when the modifier is added to an attribute
+ * ({@link #addTransient}, {@link #addPermanent}) and when the mod reads it ({@link #amount(AttributeModifier)}).
+ */
+public abstract class LegacyAttributeModifier1201 {
+    /** The record each subclass instance became, by record identity (weak: a modifier the mod dropped goes). */
+    private static final Map<AttributeModifier, LegacyAttributeModifier1201> SOURCES = new MapMaker().weakKeys().makeMap();
+
+    private final UUID id;
+    private final Supplier<String> name;
+    private final double amount;
+    private final AttributeModifier.Operation operation;
+
+    protected LegacyAttributeModifier1201(UUID id, String name, double amount, AttributeModifier.Operation operation) {
+        this(id, () -> name, amount, operation);
+    }
+
+    protected LegacyAttributeModifier1201(UUID id, Supplier<String> name, double amount, AttributeModifier.Operation operation) {
+        this.id = id;
+        this.name = name;
+        this.amount = amount;
+        this.operation = operation;
+    }
+
+    /** 1.20.1's name-only constructor: the id comes from the name, as {@code HolderCompat.newModifier(String, ...)} makes it. */
+    protected LegacyAttributeModifier1201(String name, double amount, AttributeModifier.Operation operation) {
+        this(UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8)), name, amount, operation);
+    }
+
+    /** The amount; a subclass overrides this or {@link #amount()} to compute it. */
+    public double getAmount() {
+        return amount;
+    }
+
+    public double amount() {
+        return getAmount();
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name.get();
+    }
+
+    public AttributeModifier.Operation getOperation() {
+        return operation;
+    }
+
+    public AttributeModifier.Operation operation() {
+        return getOperation();
+    }
+
+    /** The 1.21.1 id of the modifier, as for a modifier made with the same UUID. */
+    public ResourceLocation id() {
+        return HolderCompat.newModifier(id, getName(), 0, operation).id();
+    }
+
+    /** {@code new Sub(...)}: the 1.21.1 modifier for a subclass instance, its amount read now and again when it is added or read. */
+    public static AttributeModifier record(Object source) {
+        LegacyAttributeModifier1201 s = (LegacyAttributeModifier1201) source;
+        AttributeModifier m = HolderCompat.newModifier(s.getId(), s.getName(), s.amount(), s.operation());
+        SOURCES.put(m, s);
+        return m;
+    }
+
+    /** The modifier with its amount as its source computes it now (itself for a modifier not made from a subclass). */
+    public static AttributeModifier current(AttributeModifier m) {
+        LegacyAttributeModifier1201 s = m == null ? null : SOURCES.get(m);
+        if (s == null) return m;
+        double now = s.amount();
+        if (now == m.amount()) return m;
+        AttributeModifier fresh = new AttributeModifier(m.id(), now, m.operation());
+        SOURCES.put(fresh, s);
+        return fresh;
+    }
+
+    /** {@code modifier.getAmount()}: the amount its source computes now, for a modifier made from a subclass. */
+    public static double amount(AttributeModifier m) {
+        LegacyAttributeModifier1201 s = SOURCES.get(m);
+        return s == null ? m.amount() : s.amount();
+    }
+
+    /** {@code instance.addTransientModifier(modifier)} with the amount read now. */
+    public static void addTransient(AttributeInstance instance, AttributeModifier m) {
+        instance.addTransientModifier(current(m));
+    }
+
+    /** {@code instance.addPermanentModifier(modifier)} with the amount read now. */
+    public static void addPermanent(AttributeInstance instance, AttributeModifier m) {
+        instance.addPermanentModifier(current(m));
+    }
+}

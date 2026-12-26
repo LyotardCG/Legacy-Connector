@@ -16,8 +16,8 @@ public class Project {
      */
     public static boolean gluProject(float objx, float objy, float objz, java.nio.FloatBuffer modelMatrix, java.nio.FloatBuffer projMatrix,
             java.nio.IntBuffer viewport, java.nio.FloatBuffer winPos) {
-        org.joml.Matrix4f model = org.kylepitcock.legacyconnector.core.glsl.MatrixBuffers.read(modelMatrix);
-        org.joml.Matrix4f proj = org.kylepitcock.legacyconnector.core.glsl.MatrixBuffers.read(projMatrix);
+        org.joml.Matrix4f model = org.kylebeep.legacyconnector.core.glsl.MatrixBuffers.read(modelMatrix);
+        org.joml.Matrix4f proj = org.kylebeep.legacyconnector.core.glsl.MatrixBuffers.read(projMatrix);
         org.joml.Vector4f v = new org.joml.Vector4f(objx, objy, objz, 1.0F);
         model.transform(v);
         proj.transform(v);
@@ -35,8 +35,8 @@ public class Project {
     /** The inverse of {@link #gluProject}: window coordinates and depth back to object coordinates, written into {@code objPos}. */
     public static boolean gluUnProject(float winx, float winy, float winz, java.nio.FloatBuffer modelMatrix, java.nio.FloatBuffer projMatrix,
             java.nio.IntBuffer viewport, java.nio.FloatBuffer objPos) {
-        org.joml.Matrix4f model = org.kylepitcock.legacyconnector.core.glsl.MatrixBuffers.read(modelMatrix);
-        org.joml.Matrix4f m = org.kylepitcock.legacyconnector.core.glsl.MatrixBuffers.read(projMatrix).mul(model);
+        org.joml.Matrix4f model = org.kylebeep.legacyconnector.core.glsl.MatrixBuffers.read(modelMatrix);
+        org.joml.Matrix4f m = org.kylebeep.legacyconnector.core.glsl.MatrixBuffers.read(projMatrix).mul(model);
         if (Math.abs(m.determinant()) < 1.0E-30F) return false;
         m.invert();
         int vp = viewport.position();

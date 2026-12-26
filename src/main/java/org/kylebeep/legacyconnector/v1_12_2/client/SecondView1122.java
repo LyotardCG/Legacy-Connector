@@ -1,0 +1,80 @@
+package org.kylebeep.legacyconnector.v1_12_2.client;
+
+import java.util.Iterator;
+import java.util.List;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.RenderGlobal;
+import legacyconnector.v1_12_2.net.minecraft.client.renderer.chunk.RenderChunk;
+import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
+import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
+import org.kylebeep.legacyconnector.client.DetachedSection;
+import org.kylebeep.legacyconnector.client.SecondWorldView;
+
+/**
+ * 1.12.2's {@code EntityRenderer.renderWorld} as a second view: the render view entity's view into the framebuffer legacy code bound
+ * ({@link SecondWorldView#renderWorld}). Like 1.12's frame it first runs the game's {@code RenderGlobal.setupTerrain}, so a mod that hooks it
+ * for its own view (SecurityCraft's camera feeds) does its part there. When the mod has filled {@code renderInfos} with the chunks it chose,
+ * the view draws those: the game's sections for chunks of the game's grid and for the mod's own chunks at places inside it, and the mod's
+ * own chunks outside the grid compiled and drawn for the view ({@link DetachedSection}). The chunks the mod queued in {@code chunksToUpdate}
+ * are compiled for the frame (within its budget) and leave the queue, as 1.12's {@code updateChunks} took them.
+ */
+public final class SecondView1122 {
+    private static int frame;
+    private static boolean failureLogged;
+
+    private SecondView1122() {}
+
+    public static void renderWorld(float partialTicks) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var camera = mc.getCameraEntity();
+        if (camera == null) camera = mc.player;
+        RenderGlobal global = RenderGlobal.mcc$instance();
+        try {
+            var viewEntity = legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft().getRenderViewEntity();
+            var frustum = new legacyconnector.v1_12_2.net.minecraft.client.renderer.culling.Frustum();
+            if (viewEntity != null) global.setupTerrain(viewEntity, partialTicks, frustum, frame++, mc.player != null && mc.player.isSpectator());
+        } catch (RuntimeException e) {
+            if (!failureLogged) {
+                failureLogged = true;
+                org.slf4j.LoggerFactory.getLogger("LegacyConnector/SecondView").warn("A mod's terrain setup for a second view failed", e);
+            }
+        }
+        SecondWorldView.renderWorld(camera, partialTicks, legacyconnector.v1_12_2.net.minecraft.client.shader.Framebuffer.mcc$boundTarget(),
+                (position, cull, game, own) -> chosen(global, game, own));
+    }
+
+    /** The chunks the mod chose ({@code renderInfos}) as the view's sections; false when it chose none. */
+    static boolean chosen(RenderGlobal global, List<ChunkRenderDispatcher.RenderChunk> game, List<DetachedSection> own) {
+        for (Iterator<Object> it = global.chunksToUpdate.iterator(); it.hasNext(); ) {
+            Object o = it.next();
+            it.remove();
+            if (o instanceof RenderChunk chunk) {
+                DetachedSection section = chunk.mcc$ownIfAny();
+                if (section != null) section.markDirty();
+                chunk.clearNeedsUpdate();
+            }
+        }
+        if (global.renderInfos.isEmpty()) return false;
+        for (Object o : global.renderInfos) {
+            if (!(o instanceof RenderGlobal.ContainerLocalRenderInformation info) || info.renderChunk == null) continue;
+            place(info.renderChunk, game, own);
+        }
+        return true;
+    }
+
+    private static void place(RenderChunk chunk, List<ChunkRenderDispatcher.RenderChunk> game, List<DetachedSection> own) {
+        ChunkRenderDispatcher.RenderChunk section = chunk.mcc$section();
+        if (section != null) {
+            game.add(section);
+            return;
+        }
+        BlockPos pos = chunk.getPosition();
+        ChunkRenderDispatcher.RenderChunk inGrid = SecondWorldView.gameSectionAt(pos.getX(), pos.getY(), pos.getZ());
+        if (inGrid != null) {
+            // the game's section at that place serves it (and is rebuilt when dirty)
+            chunk.mcc$releaseOwn();
+            game.add(inGrid);
+        } else {
+            own.add(chunk.mcc$own());
+        }
+    }
+}

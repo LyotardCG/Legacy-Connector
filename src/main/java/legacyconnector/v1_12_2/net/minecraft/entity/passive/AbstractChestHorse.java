@@ -1,6 +1,6 @@
 package legacyconnector.v1_12_2.net.minecraft.entity.passive;
 
-import static org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
+import static org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy;
 
 import legacyconnector.v1_12_2.net.minecraft.entity.SharedMonsterAttributes;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
@@ -66,7 +66,7 @@ public abstract class AbstractChestHorse extends AbstractHorse {
     }
 
     protected void playChestEquipSound() {
-        playSound(org.kylepitcock.legacyconnector.v1_12_2.entity.Sounds1122.legacy(SoundEvents.DONKEY_CHEST), 1.0F,
+        playSound(org.kylebeep.legacyconnector.v1_12_2.entity.Sounds1122.legacy(SoundEvents.DONKEY_CHEST), 1.0F,
                 (getRNG().nextFloat() - getRNG().nextFloat()) * 0.2F + 1.0F);
     }
 

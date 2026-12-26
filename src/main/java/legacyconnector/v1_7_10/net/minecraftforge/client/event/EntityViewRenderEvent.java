@@ -20,7 +20,7 @@ public abstract class EntityViewRenderEvent extends Event {
             var fluid = camera.getFluidInCamera();
             if (fluid == net.minecraft.world.level.material.FogType.WATER) state = net.minecraft.world.level.block.Blocks.WATER.defaultBlockState();
             else if (fluid == net.minecraft.world.level.material.FogType.LAVA) state = net.minecraft.world.level.block.Blocks.LAVA.defaultBlockState();
-            var legacy = org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge.legacyBlock(state);
+            var legacy = org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge.legacyBlock(state);
             return legacy != null ? legacy : legacyconnector.v1_7_10.net.minecraft.init.Blocks.air;
         } catch (RuntimeException | LinkageError e) {
             return legacyconnector.v1_7_10.net.minecraft.init.Blocks.air;

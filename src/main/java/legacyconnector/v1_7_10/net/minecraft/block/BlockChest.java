@@ -6,7 +6,7 @@ package legacyconnector.v1_7_10.net.minecraft.block;
  * Regenerate with tools/gen_vanilla_shims.py; replace with a hand-written class to add behaviour.
  */
 public class BlockChest extends legacyconnector.v1_7_10.net.minecraft.block.BlockContainer {
-    public BlockChest(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockChest(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
         this.field_149956_a = "trapped_chest".equals(info.legacyName()) ? 1 : 0;
     }
@@ -94,7 +94,7 @@ public class BlockChest extends legacyconnector.v1_7_10.net.minecraft.block.Bloc
             var state = level.getBlockState(pos);
             if (!(state.getBlock() instanceof net.minecraft.world.level.block.ChestBlock chest)) return null;
             var container = net.minecraft.world.level.block.ChestBlock.getContainer(chest, state, level, pos, false);
-            return container == null ? null : new org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInventoryTile(container);
+            return container == null ? null : new org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInventoryTile(container);
         }
         if (!(world.getTileEntity(x, y, z) instanceof legacyconnector.v1_7_10.net.minecraft.inventory.IInventory own)) return null;
         var down = legacyconnector.v1_7_10.net.minecraftforge.common.util.ForgeDirection.DOWN;

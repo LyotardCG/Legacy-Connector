@@ -5,7 +5,7 @@ import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.StatesBridge1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122;
 
 /**
  * 1.12.2 falling block. {@code new EntityFallingBlock(world, x, y, z, state)} is a modern falling block of that state (it falls, lands
@@ -123,36 +123,36 @@ public class EntityFallingBlock extends Entity {
     /** hurtEntities: whether the block damages what it lands on (anvils). */
     public static boolean mcc$get$hurtEntities(EntityFallingBlock e) {
         var f = e.mcc$falling();
-        return f != null ? org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.fallingHurts(f) : e.mcc$hurtEntities;
+        return f != null ? org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.fallingHurts(f) : e.mcc$hurtEntities;
     }
 
     public static void mcc$set$hurtEntities(EntityFallingBlock e, boolean v) {
         var f = e.mcc$falling();
-        if (f != null) org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.setFallingHurts(f, v);
+        if (f != null) org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.setFallingHurts(f, v);
         e.mcc$hurtEntities = v;
     }
 
     /** fallHurtMax: the most damage a landing deals. */
     public static int mcc$get$fallHurtMax(EntityFallingBlock e) {
         var f = e.mcc$falling();
-        return f != null ? org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.fallDamageMax(f) : e.mcc$fallHurtMax;
+        return f != null ? org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.fallDamageMax(f) : e.mcc$fallHurtMax;
     }
 
     public static void mcc$set$fallHurtMax(EntityFallingBlock e, int v) {
         var f = e.mcc$falling();
-        if (f != null) org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.setFallDamageMax(f, v);
+        if (f != null) org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.setFallDamageMax(f, v);
         e.mcc$fallHurtMax = v;
     }
 
     /** fallHurtAmount: the damage per block fallen. */
     public static float mcc$get$fallHurtAmount(EntityFallingBlock e) {
         var f = e.mcc$falling();
-        return f != null ? org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.fallDamagePerDistance(f) : e.mcc$fallHurtAmount;
+        return f != null ? org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.fallDamagePerDistance(f) : e.mcc$fallHurtAmount;
     }
 
     public static void mcc$set$fallHurtAmount(EntityFallingBlock e, float v) {
         var f = e.mcc$falling();
-        if (f != null) org.kylepitcock.legacyconnector.v1_12_2.entity.ModernAccess1122.setFallDamagePerDistance(f, v);
+        if (f != null) org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.setFallDamagePerDistance(f, v);
         e.mcc$fallHurtAmount = v;
     }
 

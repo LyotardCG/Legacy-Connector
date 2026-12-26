@@ -16,7 +16,7 @@ public class SpiderEntity extends MonsterEntity {
     }
 
     @Override protected Entity getTargetInRange() {
-        return getBrightnessAtEyes(1.0F) < 0.5F ? org.kylepitcock.legacyconnector.vb1_7_3.CombatTargetsB173.monsterClosest(this, 16) : null;
+        return getBrightnessAtEyes(1.0F) < 0.5F ? org.kylebeep.legacyconnector.vb1_7_3.CombatTargetsB173.monsterClosest(this, 16) : null;
     }
 
     @Override protected void attack(Entity victim, float distance) {

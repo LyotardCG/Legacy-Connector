@@ -99,7 +99,7 @@ public class Advancement {
     /** How it shows in the advancements screen (null for a hidden-root or recipe advancement without display). */
     public DisplayInfo getDisplay() {
         if (holder == null) return display;
-        DisplayInfo own = org.kylepitcock.legacyconnector.v1_12_2.advancement.BuiltAdvancements1122.display(holder.getId().toString());
+        DisplayInfo own = org.kylebeep.legacyconnector.v1_12_2.advancement.BuiltAdvancements1122.display(holder.getId().toString());
         if (own != null) return own;
         return DisplayInfo.mcc$of(holder.getDisplay());
     }

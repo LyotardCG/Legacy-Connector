@@ -40,7 +40,7 @@ public class BehaviorDefaultDispenseItem implements IBehaviorDispenseItem {
     public static void doDispense(World worldIn, ItemStack stack, int speed, EnumFacing facing, IPosition position) {
         if (worldIn == null || worldIn.mcc$level() == null || stack == null || stack.isEmpty()) return;
         net.minecraft.core.dispenser.DefaultDispenseItemBehavior.spawnItem(worldIn.mcc$level(),
-                org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack), speed, facing.mcc$modern(),
+                org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack), speed, facing.mcc$modern(),
                 new net.minecraft.world.phys.Vec3(position.getX(), position.getY(), position.getZ()));
     }
 

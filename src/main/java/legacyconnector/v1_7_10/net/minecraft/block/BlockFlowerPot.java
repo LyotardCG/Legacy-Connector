@@ -2,7 +2,7 @@ package legacyconnector.v1_7_10.net.minecraft.block;
 
 /** The flower pot; RenderBlocks draws the plant its tile entity holds inside it (render type 33). */
 public class BlockFlowerPot extends BlockContainer {
-    public BlockFlowerPot(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockFlowerPot(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

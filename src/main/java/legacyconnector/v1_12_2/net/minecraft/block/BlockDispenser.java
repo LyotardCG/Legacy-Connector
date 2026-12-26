@@ -31,13 +31,13 @@ import legacyconnector.v1_12_2.net.minecraft.world.World;
 /**
  * 1.12.2's dispenser: faces any side, fires on a rising redstone edge (a 4-tick update), and dispenses a random filled slot with the
  * behaviour {@link #DISPENSE_BEHAVIOR_REGISTRY} holds for its item. The registry is the modern dispenser's as well
- * ({@link org.kylepitcock.legacyconnector.v1_12_2.bridge.Dispensers1122}).
+ * ({@link org.kylebeep.legacyconnector.v1_12_2.bridge.Dispensers1122}).
  */
 public class BlockDispenser extends BlockContainer {
     public static final PropertyDirection FACING = BlockDirectional.FACING;
     public static final PropertyBool TRIGGERED = PropertyBool.create("triggered");
     public static final RegistryDefaulted<Item, IBehaviorDispenseItem> DISPENSE_BEHAVIOR_REGISTRY =
-            new org.kylepitcock.legacyconnector.v1_12_2.bridge.Dispensers1122.Registry();
+            new org.kylebeep.legacyconnector.v1_12_2.bridge.Dispensers1122.Registry();
     protected Random rand = new Random();
 
     /** Minecraft 1.9 to 1.10: the facing a dispenser's metadata encodes (bits 0 to 2). */

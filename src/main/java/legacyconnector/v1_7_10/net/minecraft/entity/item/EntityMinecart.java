@@ -21,7 +21,7 @@ import net.minecraft.world.entity.vehicle.AbstractMinecart;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.PoweredRailBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge;
 
 /**
  * Base of minecarts (rideable 0, chest 1, furnace 2, TNT 3, spawner 4, hopper 5, command block 6) and of mods' carts. A mod's cart
@@ -334,7 +334,7 @@ public abstract class EntityMinecart extends Entity {
 
     public static void setCollisionHandler(IMinecartCollisionHandler handler) {
         collisionHandler = handler;
-        org.kylepitcock.legacyconnector.v1_7_10.bridge.MinecartCollisionBridge.install(handler);
+        org.kylebeep.legacyconnector.v1_7_10.bridge.MinecartCollisionBridge.install(handler);
     }
 
     /** The item this cart drops and is picked with (the plain minecart for mods' carts that do not say). */
@@ -411,7 +411,7 @@ public abstract class EntityMinecart extends Entity {
         for (Object o : getItemsDropped()) {
             // a cart that lists a vanilla cart item meant whatever had its id: the item of a mod that replaced it
             if (o instanceof ItemStack stack && stack.getItem() != null) {
-                entityDropItem(org.kylepitcock.legacyconnector.v1_6_4.bridge.VanillaReplacements.held(stack), 0.0F);
+                entityDropItem(org.kylebeep.legacyconnector.v1_6_4.bridge.VanillaReplacements.held(stack), 0.0F);
             }
         }
     }
@@ -432,7 +432,7 @@ public abstract class EntityMinecart extends Entity {
     @Override
     public void setDead() {
         if (!mcc$keepContents && !(this instanceof EntityMinecartContainer) && mcc$cart() == null && isEntityAlive() && !mcc$world().isRemote
-                && org.kylepitcock.legacyconnector.v1_7_10.gui.LegacyMenu.isPreDragEraClass(getClass())) {
+                && org.kylebeep.legacyconnector.v1_7_10.gui.LegacyMenu.isPreDragEraClass(getClass())) {
             for (int i = 0; i < getSizeInventory(); ++i) {
                 ItemStack stack = getStackInSlot(i);
                 if (stack == null) continue;
@@ -595,7 +595,7 @@ public abstract class EntityMinecart extends Entity {
     /** Breaks the cart and drops it as an item (named after the cart). */
     public void killMinecart(DamageSource source) {
         // a pre-1.5 mod's cart drops what it lists in getItemsDropped (its own item), not a plain minecart
-        if (org.kylepitcock.legacyconnector.v1_7_10.gui.LegacyMenu.isPreDragEraClass(getClass())) {
+        if (org.kylebeep.legacyconnector.v1_7_10.gui.LegacyMenu.isPreDragEraClass(getClass())) {
             dropCartAsItem();
             return;
         }

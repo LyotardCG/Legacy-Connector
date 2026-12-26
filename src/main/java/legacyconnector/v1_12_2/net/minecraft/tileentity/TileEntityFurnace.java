@@ -17,7 +17,7 @@ import legacyconnector.v1_12_2.net.minecraftforge.common.capabilities.Capability
 import legacyconnector.v1_12_2.net.minecraftforge.items.CapabilityItemHandler;
 import legacyconnector.v1_12_2.net.minecraftforge.items.IItemHandler;
 import legacyconnector.v1_12_2.net.minecraftforge.items.wrapper.SidedInvWrapper;
-import org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122;
+import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 
 /**
  * 1.12.2's furnace: input, fuel and output slots, burn and cook times, smelting through {@link FurnaceRecipes}. Fuel values are the
@@ -47,7 +47,7 @@ public class TileEntityFurnace extends TileEntityLockable implements ITickable, 
     /** A view of a game furnace. */
     public TileEntityFurnace(net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity furnace) {
         this.mcc$furnace = furnace;
-        this.furnaceItemStacks = new org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernStackList1122(furnace);
+        this.furnaceItemStacks = new org.kylebeep.legacyconnector.v1_12_2.bridge.ModernStackList1122(furnace);
         try {
             var f = net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity.class.getDeclaredField("dataAccess");
             f.setAccessible(true);
@@ -146,7 +146,7 @@ public class TileEntityFurnace extends TileEntityLockable implements ITickable, 
 
     @Override
     public int getInventoryStackLimit() {
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_FURNACE, 64); // coremod hook site (no-op unless listed)
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.stackLimit(org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.LIMIT_FURNACE, 64); // coremod hook site (no-op unless listed)
     }
 
     public boolean isBurning() {
@@ -256,7 +256,7 @@ public class TileEntityFurnace extends TileEntityLockable implements ITickable, 
     @Override
     public boolean isItemValidForSlot(int index, ItemStack stack) {
         if (index == 2) return false;
-        if (index != 1) return index != 0 || org.kylepitcock.legacyconnector.v1_12_2.bridge.CoremodSites1122.furnaceInput(stack, true);
+        if (index != 1) return index != 0 || org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSites1122.furnaceInput(stack, true);
         Item item = stack.getItem();
         return isItemFuel(stack) || item == legacyconnector.v1_12_2.net.minecraft.init.Items.BUCKET
                 && furnaceItemStacks.get(1).getItem() != legacyconnector.v1_12_2.net.minecraft.init.Items.BUCKET;

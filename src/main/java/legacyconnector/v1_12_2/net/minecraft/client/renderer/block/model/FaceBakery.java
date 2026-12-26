@@ -4,7 +4,7 @@ import legacyconnector.v1_12_2.net.minecraft.client.renderer.texture.TextureAtla
 import legacyconnector.v1_12_2.net.minecraft.util.EnumFacing;
 import legacyconnector.v1_12_2.net.minecraftforge.common.model.ITransformation;
 import legacyconnector.v1_12_2.org.lwjgl.util.vector.Vector3f;
-import org.kylepitcock.legacyconnector.v1_12_2.client.Quads1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.Quads1122;
 
 /**
  * 1.12.2 face bakery: one element face into a baked quad. The modern face bakery does the work (same corner order, uv rotation, uv lock,

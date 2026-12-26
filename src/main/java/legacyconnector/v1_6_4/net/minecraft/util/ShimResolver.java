@@ -1,7 +1,7 @@
 package legacyconnector.v1_6_4.net.minecraft.util;
 
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.BlockBridge;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.ItemBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.BlockBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge;
 
 /**
  * Resolves the vanilla ids of {@link IdRegistry#vanilla} to the 1.7.10 shim objects (blocks and items by registry name through

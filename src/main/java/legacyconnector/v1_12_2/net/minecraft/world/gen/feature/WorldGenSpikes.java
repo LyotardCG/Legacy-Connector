@@ -34,7 +34,7 @@ public class WorldGenSpikes extends WorldGenerator {
                 beamTarget == null ? null : beamTarget.mcc$modern());
         // the modern feature builds the spikes whose centre lies in the origin's chunk
         BlockPos origin = new BlockPos(spike.getCenterX(), position == null ? 45 : position.getY(), spike.getCenterZ());
-        return org.kylepitcock.legacyconnector.v1_12_2.bridge.ModernFeatures1122.placeFeature(worldIn,
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.ModernFeatures1122.placeFeature(worldIn,
                 net.minecraft.world.level.levelgen.feature.Feature.END_SPIKE, config, rand, origin);
     }
 

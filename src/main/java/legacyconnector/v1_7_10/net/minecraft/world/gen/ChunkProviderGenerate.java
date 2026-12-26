@@ -226,25 +226,25 @@ public class ChunkProviderGenerate implements IChunkProvider {
         long j1 = rand.nextLong() / 2L * 2L + 1L;
         rand.setSeed(cx * i1 + cz * j1 ^ worldObj.getSeed());
         // coremod places (CoremodSitesGen): a hook may run the biome decorator in the game's stead, and answer where ice and snow form
-        if (!org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesGen.biomeDecorator(biome, worldObj, rand, k, l)) biome.decorate(worldObj, rand, k, l);
+        if (!org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesGen.biomeDecorator(biome, worldObj, rand, k, l)) biome.decorate(worldObj, rand, k, l);
         k += 8;
         l += 8;
-        boolean iceHook = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesGen.ICE_ON_GEN.active();
-        boolean snowHook = org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesGen.SNOW_ON_GEN.active();
+        boolean iceHook = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesGen.ICE_ON_GEN.active();
+        boolean snowHook = org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesGen.SNOW_ON_GEN.active();
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 int bx = k + x, bz = l + z;
                 int top = worldObj.getPrecipitationHeight(bx, bz);
                 if (iceHook) {
                     // 1.7.10's own pass: World.isBlockFreezable below the top and World.func_147478_e at it, each answered by the hook
-                    if (org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesGen.iceOnGen(worldObj, bx, top - 1, bz)) {
+                    if (org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesGen.iceOnGen(worldObj, bx, top - 1, bz)) {
                         worldObj.setBlock(bx, top - 1, bz, Blocks.ice, 0, 2);
                     }
                 } else if (top > 0 && top < 255 && biome.getFloatTemperature(bx, top, bz) < 0.15F && worldObj.getBlock(bx, top, bz) == Blocks.air
                         && worldObj.getBlock(bx, top - 1, bz) == Blocks.water) {
                     worldObj.setBlock(bx, top - 1, bz, Blocks.ice, 0, 2);
                 }
-                if (snowHook && org.kylepitcock.legacyconnector.v1_7_10.bridge.CoremodSitesGen.snowOnGen(worldObj, bx, top, bz, true)) {
+                if (snowHook && org.kylebeep.legacyconnector.v1_7_10.bridge.CoremodSitesGen.snowOnGen(worldObj, bx, top, bz, true)) {
                     worldObj.setBlock(bx, top, bz, Blocks.snow_layer, 0, 2);
                 }
             }

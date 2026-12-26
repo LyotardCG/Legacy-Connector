@@ -36,7 +36,7 @@ public class EnchantedItemTrigger implements ICriterionTrigger<EnchantedItemTrig
     public void trigger(legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayerMP player, legacyconnector.v1_12_2.net.minecraft.item.ItemStack item, int levelsSpent) {
         var sp = player == null ? null : player.mcc$serverPlayer();
         if (sp == null) return;
-        net.minecraft.advancements.CriteriaTriggers.ENCHANTED_ITEM.trigger(sp, org.kylepitcock.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item), levelsSpent);
+        net.minecraft.advancements.CriteriaTriggers.ENCHANTED_ITEM.trigger(sp, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item), levelsSpent);
     }
 
     public static class Instance extends AbstractCriterionInstance {
@@ -48,7 +48,7 @@ public class EnchantedItemTrigger implements ICriterionTrigger<EnchantedItemTrig
         /** 1.12's constructor (its conditions, kept as their 1.12 JSON). */
         public Instance(ItemPredicate item, MinMaxBounds levels) {
             super(ID);
-            mcc$with(org.kylepitcock.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("item", item, "levels", levels));
+            mcc$with(org.kylebeep.legacyconnector.v1_12_2.advancement.LegacyJson1122.obj("item", item, "levels", levels));
         }
     }
 }

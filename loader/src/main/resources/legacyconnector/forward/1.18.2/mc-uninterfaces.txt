@@ -1,11 +1,11 @@
 # Interfaces of 1.18.2 that are classes from 1.19 on: calls on them get invokevirtual (StageInterfaces.applyClasses). Host names. An optional second
 # column names the layer's abstract class a mod class implementing it extends instead (StageInterfaces.adopt), so it still is one.
 # a mod class that implemented it (a delegating text wrapper) extends LegacyMutableComponent1182, so it still is a component
-net/minecraft/network/chat/MutableComponent	org/kylepitcock/legacyconnector/v1_18_2/migrate/LegacyMutableComponent1182
+net/minecraft/network/chat/MutableComponent	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyMutableComponent1182
 # Tag.Entry (an interface with one implementation per entry kind) is the class TagEntry from 1.19 on
-net/minecraft/tags/TagEntry	org/kylepitcock/legacyconnector/v1_18_2/migrate/LegacyTagEntry1182
+net/minecraft/tags/TagEntry	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyTagEntry1182
 # 1.19 made Resource a class (a pack entry: open(), sourcePackId(), metadata()); 1.16 IResource and 1.18.2 Resource were interfaces
 # a mod's own resource (a resource manager answering from its own packs: Selene) extends LegacyResource1182, whose 1.21.1 methods ask the mod's
-net/minecraft/server/packs/resources/Resource	org/kylepitcock/legacyconnector/v1_18_2/migrate/LegacyResource1182
+net/minecraft/server/packs/resources/Resource	org/kylebeep/legacyconnector/v1_18_2/migrate/LegacyResource1182
 # StructurePlacement (isFeatureChunk, type) is an abstract class from 1.19 on (offset, frequency, salt, exclusion zone; isPlacementChunk on the structure state)
-net/minecraft/world/level/levelgen/structure/placement/StructurePlacement org/kylepitcock/legacyconnector/v1_18_2/world/structure/LegacyStructurePlacement1182
+net/minecraft/world/level/levelgen/structure/placement/StructurePlacement org/kylebeep/legacyconnector/v1_18_2/world/structure/LegacyStructurePlacement1182

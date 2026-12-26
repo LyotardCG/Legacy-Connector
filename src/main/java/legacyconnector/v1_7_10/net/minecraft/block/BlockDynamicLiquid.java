@@ -18,7 +18,7 @@ public class BlockDynamicLiquid extends BlockLiquid {
     /** Flow cost per direction. */
     int[] field_149816_M = new int[4];
 
-    public BlockDynamicLiquid(org.kylepitcock.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
+    public BlockDynamicLiquid(org.kylebeep.legacyconnector.v1_7_10.bridge.VanillaInfo info) {
         super(info);
     }
 

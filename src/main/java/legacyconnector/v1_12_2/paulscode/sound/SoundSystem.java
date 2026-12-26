@@ -39,7 +39,7 @@ public class SoundSystem {
     private static void installBackend() {
         if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return;
         try {
-            Class.forName("org.kylepitcock.legacyconnector.v1_12_2.client.LegacySoundSystem1122", true, SoundSystem.class.getClassLoader());
+            Class.forName("org.kylebeep.legacyconnector.v1_12_2.client.LegacySoundSystem1122", true, SoundSystem.class.getClassLoader());
         } catch (ClassNotFoundException | LinkageError e) {
             SoundSystemConfig.getLogger().errorMessage("SoundSystem", "No sound engine for legacy sources: " + e, 0);
         }

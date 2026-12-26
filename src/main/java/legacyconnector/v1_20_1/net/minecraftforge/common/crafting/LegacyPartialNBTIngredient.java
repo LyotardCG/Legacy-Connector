@@ -5,7 +5,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
-import org.kylepitcock.legacyconnector.v1_20_1.migrate.ItemStackNbt;
+import org.kylebeep.legacyconnector.v1_20_1.migrate.ItemStackNbt;
 
 /**
  * The parent a mod class written against Forge 1.20.1's {@code PartialNBTIngredient} gets (the loader's {@code StrictIngredientSubclass1201} moves it
@@ -63,7 +63,7 @@ public abstract class LegacyPartialNBTIngredient extends AbstractIngredient {
             int n = buffer.readVarInt();
             java.util.Set<Item> items = new java.util.LinkedHashSet<>();
             for (int i = 0; i < n; i++) items.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.byId(buffer.readVarInt()));
-            net.minecraft.nbt.Tag tag = buffer.readNbt(org.kylepitcock.legacyconnector.core.network.PeerNbt.accounterFor(buffer));
+            net.minecraft.nbt.Tag tag = buffer.readNbt(org.kylebeep.legacyconnector.core.network.PeerNbt.accounterFor(buffer));
             return new Plain(items, tag instanceof CompoundTag c ? c : null);
         }
 

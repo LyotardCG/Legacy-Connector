@@ -5,7 +5,7 @@ import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
 import legacyconnector.v1_7_10.net.minecraft.entity.EntityCreature;
 import legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase;
 import net.minecraft.world.entity.LivingEntity;
-import org.kylepitcock.legacyconnector.v1_7_10.bridge.EntityBridge;
+import org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge;
 
 /**
  * Targets the nearest suitable entity of a legacy class within follow range (every {@code targetChance} ticks), optionally

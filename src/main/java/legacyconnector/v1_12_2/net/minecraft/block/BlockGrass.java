@@ -54,7 +54,7 @@ public class BlockGrass extends Block implements IGrowable {
     private static boolean isPlainDirt(World world, BlockPos pos, IBlockState state) {
         if (!Block.mcc$named(state.getBlock(), "dirt")) return false;
         var level = world.mcc$access();
-        return level == null || level.getBlockState(org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos)).is(net.minecraft.world.level.block.Blocks.DIRT);
+        return level == null || level.getBlockState(org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos)).is(net.minecraft.world.level.block.Blocks.DIRT);
     }
 
     @Override
@@ -92,7 +92,7 @@ public class BlockGrass extends Block implements IGrowable {
                 ++j;
             }
             if (!placed || !worldIn.isAirBlock(p)) continue;
-            var mp = org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(p);
+            var mp = org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(p);
             var plant = rand.nextInt(8) == 0 ? (rand.nextBoolean() ? net.minecraft.world.level.block.Blocks.DANDELION : net.minecraft.world.level.block.Blocks.POPPY)
                     : net.minecraft.world.level.block.Blocks.GRASS;
             level.setBlock(mp, plant.defaultBlockState(), 3);

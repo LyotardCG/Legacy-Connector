@@ -84,18 +84,18 @@ net/minecraft/server/level/ServerPlayer	processDimensionDelay	()V	processPortalC
 net/minecraft/server/network/ServerGamePacketListenerImpl	handleRecipeBookUpdatePacket	(Lnet/minecraft/network/protocol/game/ServerboundRecipeBookUpdatePacket;)V	handleRecipeBookSeenRecipePacket	gen
 net/minecraft/server/packs/repository/PackRepository	getAvailable	()Ljava/util/Collection;	getAvailablePacks	gen
 net/minecraft/server/packs/repository/PackRepository	getSelected	()Ljava/util/Collection;	getSelectedPacks	gen
-net/minecraft/tags/BlockTags	source	:Lorg/kylepitcock/legacyconnector/v1_17_1/migrate/TagCollection1171;	HELPER	gen
-net/minecraft/tags/EntityTypeTags	source	:Lorg/kylepitcock/legacyconnector/v1_17_1/migrate/TagCollection1171;	HELPER	gen
-net/minecraft/tags/FluidTags	source	:Lorg/kylepitcock/legacyconnector/v1_17_1/migrate/TagCollection1171;	HELPER	gen
-net/minecraft/tags/ItemTags	source	:Lorg/kylepitcock/legacyconnector/v1_17_1/migrate/TagCollection1171;	HELPER	gen
+net/minecraft/tags/BlockTags	source	:Lorg/kylebeep/legacyconnector/v1_17_1/migrate/TagCollection1171;	HELPER	gen
+net/minecraft/tags/EntityTypeTags	source	:Lorg/kylebeep/legacyconnector/v1_17_1/migrate/TagCollection1171;	HELPER	gen
+net/minecraft/tags/FluidTags	source	:Lorg/kylebeep/legacyconnector/v1_17_1/migrate/TagCollection1171;	HELPER	gen
+net/minecraft/tags/ItemTags	source	:Lorg/kylebeep/legacyconnector/v1_17_1/migrate/TagCollection1171;	HELPER	gen
 net/minecraft/util/profiling/InactiveProfiler	INACTIVE	:Lnet/minecraft/util/profiling/InactiveProfiler;	INSTANCE	gen
-net/minecraft/world/entity/Entity	checkAndHandleWater	(Lorg/kylepitcock/legacyconnector/v1_17_1/migrate/Tag1171;)Z	updateFluidHeightAndDoFluidPushing	gen
+net/minecraft/world/entity/Entity	checkAndHandleWater	(Lorg/kylebeep/legacyconnector/v1_17_1/migrate/Tag1171;)Z	updateFluidHeightAndDoFluidPushing	gen
 net/minecraft/world/entity/Entity	checkInBlock	(DDD)V	moveTowardsClosestSpace	gen
 net/minecraft/world/entity/Entity	forceMove	(DDD)V	moveTo	gen
 net/minecraft/world/entity/Entity	getRideHeight	()D	getPassengersRidingOffset	gen
 net/minecraft/world/entity/Entity	getRidingHeight	()D	getMyRidingOffset	gen
 net/minecraft/world/entity/Entity	isPushedByWater	()Z	isPushedByFluid	gen
-net/minecraft/world/entity/Entity	isUnderLiquid	(Lorg/kylepitcock/legacyconnector/v1_17_1/migrate/Tag1171;)Z	isEyeInFluid	gen
+net/minecraft/world/entity/Entity	isUnderLiquid	(Lorg/kylebeep/legacyconnector/v1_17_1/migrate/Tag1171;)Z	isEyeInFluid	gen
 net/minecraft/world/entity/Entity	processDimensionDelay	()V	processPortalCooldown	gen
 net/minecraft/world/entity/Entity	teleported	:Z	forceChunkAddition	gen
 net/minecraft/world/entity/Entity	updateUnderWaterState	()V	updateFluidOnEyes	gen
@@ -198,8 +198,8 @@ net/minecraft/world/level/pathfinder/Path	next	()V	advance	gen
 net/minecraft/world/level/pathfinder/Path	set	(ILnet/minecraft/world/level/pathfinder/Node;)V	replaceNode	gen
 net/minecraft/world/level/pathfinder/Path	setIndex	(I)V	setNextNodeIndex	gen
 net/minecraft/world/level/pathfinder/Path	truncate	(I)V	truncateNodes	gen
-org/kylepitcock/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165	getSurfaceBuilderConfiguration	()Lorg/kylepitcock/legacyconnector/v1_16_5/migrate/SurfaceBuilderConfiguration1165;	config	gen
-org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMeleeAttackGoal	lastUpdate	:J	lastCanUseCheck	gen
-org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMeleeAttackGoal	timeToRecalcPath	:I	ticksUntilNextPathRecalculation	gen
-org/kylepitcock/legacyconnector/v1_20_1/migrate/LegacyMeleeAttackGoal	trackTarget	:Z	followingTargetEvenIfNotSeen	gen
+org/kylebeep/legacyconnector/v1_16_5/migrate/ConfiguredSurfaceBuilder1165	getSurfaceBuilderConfiguration	()Lorg/kylebeep/legacyconnector/v1_16_5/migrate/SurfaceBuilderConfiguration1165;	config	gen
+org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMeleeAttackGoal	lastUpdate	:J	lastCanUseCheck	gen
+org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMeleeAttackGoal	timeToRecalcPath	:I	ticksUntilNextPathRecalculation	gen
+org/kylebeep/legacyconnector/v1_20_1/migrate/LegacyMeleeAttackGoal	trackTarget	:Z	followingTargetEvenIfNotSeen	gen
 # END gen_member_renames_1152.py

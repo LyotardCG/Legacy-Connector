@@ -221,7 +221,7 @@ public class ForgeHooksClient {
         try {
             return hook.get().invoke(item, entityLiving, itemStack, slot, _default) instanceof legacyconnector.v1_12_2.net.minecraft.client.model.ModelBiped m ? m : _default;
         } catch (java.lang.reflect.InvocationTargetException e) {
-            org.kylepitcock.legacyconnector.v1_12_2.client.RenderErrors1122.report("asking " + item.getClass().getName() + " for its armour model",
+            org.kylebeep.legacyconnector.v1_12_2.client.RenderErrors1122.report("asking " + item.getClass().getName() + " for its armour model",
                     e.getCause() == null ? e : e.getCause());
             return _default;
         } catch (ReflectiveOperationException | RuntimeException e) {

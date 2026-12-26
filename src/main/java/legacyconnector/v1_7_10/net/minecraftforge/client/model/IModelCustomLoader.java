@@ -6,7 +6,7 @@ import java.net.URL;
 import java.net.URLConnection;
 import java.net.URLStreamHandler;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
-import org.kylepitcock.legacyconnector.v1_7_10.client.LegacySprites;
+import org.kylebeep.legacyconnector.v1_7_10.client.LegacySprites;
 
 public interface IModelCustomLoader {
     String getType();

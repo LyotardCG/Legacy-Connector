@@ -11,7 +11,7 @@ import sys as _sys; [_s.reconfigure(encoding="utf-8", errors="replace") for _s i
 import pathlib
 import sys
 
-DIR = pathlib.Path(__file__).resolve().parents[2] / "src/main/java/org/kylepitcock/legacyconnector/v1_7_10/entity"
+DIR = pathlib.Path(__file__).resolve().parents[2] / "src/main/java/org/kylebeep/legacyconnector/v1_7_10/entity"
 SOURCE = DIR / "LegacyEntityHost.java"
 TARGET = DIR / "LegacyProjectileHost.java"
 

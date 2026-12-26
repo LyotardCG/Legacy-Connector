@@ -89,7 +89,7 @@ public class BlockTallGrass extends BlockBush implements IGrowable, IShearable {
     public void grow(World worldIn, Random rand, BlockPos pos, IBlockState state) {
         var level = worldIn.mcc$access();
         if (level == null) return;
-        var mp = org.kylepitcock.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
+        var mp = org.kylebeep.legacyconnector.v1_12_2.bridge.Inventories1122.pos(pos);
         var tall = state.getValue(TYPE) == EnumType.FERN ? net.minecraft.world.level.block.Blocks.LARGE_FERN : net.minecraft.world.level.block.Blocks.TALL_GRASS;
         if (level.isEmptyBlock(mp.above())) net.minecraft.world.level.block.DoublePlantBlock.placeAt(level, tall.defaultBlockState(), mp, 2);
     }

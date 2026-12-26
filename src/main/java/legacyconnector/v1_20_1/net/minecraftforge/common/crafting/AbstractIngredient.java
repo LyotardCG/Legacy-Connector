@@ -38,21 +38,21 @@ public abstract class AbstractIngredient extends Ingredient {
     public abstract IIngredientSerializer<? extends Ingredient> getSerializer();
 
     public final boolean checkInvalidation() {
-        return org.kylepitcock.legacyconnector.v1_20_1.migrate.MiddleCompat.checkInvalidation(this);
+        return org.kylebeep.legacyconnector.v1_20_1.migrate.MiddleCompat.checkInvalidation(this);
     }
 
     protected final void markValid() {
-        org.kylepitcock.legacyconnector.v1_20_1.migrate.MiddleCompat.markValid(this);
+        org.kylebeep.legacyconnector.v1_20_1.migrate.MiddleCompat.markValid(this);
     }
 
     /** Dispatch the old invalidation hook, including overrides on legacy ingredients. */
     public final void mcc$invalidate() {
-        org.kylepitcock.legacyconnector.v1_20_1.migrate.MiddleCompat.invalidate(this);
+        org.kylebeep.legacyconnector.v1_20_1.migrate.MiddleCompat.invalidate(this);
         invalidate();
     }
 
     protected void invalidate() {
-        org.kylepitcock.legacyconnector.v1_20_1.migrate.MiddleCompat.invalidate(this);
+        org.kylebeep.legacyconnector.v1_20_1.migrate.MiddleCompat.invalidate(this);
     }
 
     /** The 1.20.1 JSON form; subclasses override it. */

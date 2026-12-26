@@ -42,7 +42,7 @@ public class NetHandlerPlayClient implements legacyconnector.v1_7_10.net.minecra
     /** Queues a packet for the server: custom-channel packets go through the channel bridge, vanilla ones as their modern equivalent. */
     public void addToSendQueue(legacyconnector.v1_7_10.net.minecraft.network.Packet packet) {
         if (packet instanceof legacyconnector.v1_7_10.cpw.mods.fml.common.network.internal.FMLProxyPacket fml) {
-            org.kylepitcock.legacyconnector.v1_7_10.bridge.FmlChannelBridge.send(fml,
+            org.kylebeep.legacyconnector.v1_7_10.bridge.FmlChannelBridge.send(fml,
                     legacyconnector.v1_7_10.cpw.mods.fml.common.network.FMLOutboundHandler.OutboundTarget.TOSERVER, null);
         } else if (packet != null) {
             packet.mcc$sendToServer();
@@ -57,7 +57,7 @@ public class NetHandlerPlayClient implements legacyconnector.v1_7_10.net.minecra
 
     /** The connection to the server. */
     public legacyconnector.v1_7_10.net.minecraft.network.NetworkManager getNetworkManager() {
-        return org.kylepitcock.legacyconnector.v1_7_10.client.ClientNetwork1710.manager();
+        return org.kylebeep.legacyconnector.v1_7_10.client.ClientNetwork1710.manager();
     }
 
     /** The server ended the connection (mods call it to drop the player with their reason after a failed handshake). */

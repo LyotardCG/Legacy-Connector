@@ -4,7 +4,7 @@ import legacyconnector.v1_12_2.net.minecraft.client.renderer.GlStateManager;
 import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
 import legacyconnector.v1_12_2.net.minecraft.util.EnumHandSide;
 import legacyconnector.v1_12_2.net.minecraft.util.math.MathHelper;
-import org.kylepitcock.legacyconnector.v1_12_2.client.EntityPose1122;
+import org.kylebeep.legacyconnector.v1_12_2.client.EntityPose1122;
 
 /** 1.12.2's humanoid model (players, zombies, armour), with vanilla's pose animation. */
 public class ModelBiped extends ModelBase {
@@ -84,14 +84,14 @@ public class ModelBiped extends ModelBase {
             bipedHeadwear.render(scale);
         }
         GlStateManager.popMatrix();
-        var renderSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BIPED_RENDER; // coremod hook site (no-op unless listed)
+        var renderSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BIPED_RENDER; // coremod hook site (no-op unless listed)
         if (renderSite.listed() && renderSite.active()) renderSite.fire(this, entityIn, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, scale);
     }
 
     @Override
     public void setRotationAngles(float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch, float scaleFactor, Entity entityIn) {
         boolean flying = EntityPose1122.elytraTicks(entityIn) > 4;
-        var pointsSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BIPED_POINTS; // coremod hook site (no-op unless listed)
+        var pointsSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BIPED_POINTS; // coremod hook site (no-op unless listed)
         if (pointsSite.listed() && pointsSite.active()) pointsSite.fire(this, entityIn);
         bipedHead.rotateAngleY = netHeadYaw * 0.017453292F;
         bipedHead.rotateAngleX = flying ? -((float) Math.PI / 4F) : headPitch * 0.017453292F;
@@ -211,7 +211,7 @@ public class ModelBiped extends ModelBase {
             bipedLeftArm.rotateAngleX = -((float) Math.PI / 2F) + bipedHead.rotateAngleX;
         }
         copyModelAngles(bipedHead, bipedHeadwear);
-        var anglesSite = org.kylepitcock.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BIPED_ANGLES; // coremod hook site (no-op unless listed)
+        var anglesSite = org.kylebeep.legacyconnector.v1_12_2.client.CoremodSitesRender1122.BIPED_ANGLES; // coremod hook site (no-op unless listed)
         if (anglesSite.listed() && anglesSite.active()) anglesSite.fire(this, entityIn, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, scaleFactor);
     }
 

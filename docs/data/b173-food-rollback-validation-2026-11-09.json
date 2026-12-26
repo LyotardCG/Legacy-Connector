@@ -26,31 +26,31 @@
   ],
   "source_sha256": {
     "src/main/java/legacyconnector/vb1_7_3/net/minecraft/entity/player/PlayerEntity.java": "8026b53b9f8682c45bbb1aceeb4d7dec08396ddb274771f32aa62ab305adba28",
-    "src/main/java/org/kylepitcock/legacyconnector/client/LegacyConnectorConfigScreen.java": "8b49a8e11fcfb89dfc9b370e65c41b1a07d1205aacb76a871098c4ec61515027",
-    "src/main/java/org/kylepitcock/legacyconnector/core/LegacyConfig.java": "79f4268849b9e88067cdcd927f472ffc5c10f15c3ef4c987a5d9784d5df0d545",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/BridgeB173.java": "3c89b4147e6cefab9218f86e83fdd25477fb324a27836c336fa6d4646c432896",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/ItemCallbacksB173.java": "d703c2598f299c0b476b3a8bbe6bb897bc0b209c868aaf4af9a740f45d010c57",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/LegacyB173Item.java": "037f0e349ee452861da311b30dbee4a185172830a8a910e3096b34bec82432bd",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/client/ClientB173.java": "fa1dd276256941b26698bae37711901040aba458e80e06b0d67e65aa21b4b5f9",
-    "src/main/java/org/kylepitcock/legacyconnector/LegacyConnector.java": "20fb15085a3a83747356727dd7ddbf9f2574d53755ffcfb3961d522eb726105d",
-    "loader/src/test/java/org/kylepitcock/legacyconnector/loader/transform/PalladiumKubeJS1201Test.java": "dfabf3721f2d360e37d09360aa15eab9aca1b89ef75405da608dcd856f68112c"
+    "src/main/java/org/kylebeep/legacyconnector/client/LegacyConnectorConfigScreen.java": "8b49a8e11fcfb89dfc9b370e65c41b1a07d1205aacb76a871098c4ec61515027",
+    "src/main/java/org/kylebeep/legacyconnector/core/LegacyConfig.java": "79f4268849b9e88067cdcd927f472ffc5c10f15c3ef4c987a5d9784d5df0d545",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/BridgeB173.java": "3c89b4147e6cefab9218f86e83fdd25477fb324a27836c336fa6d4646c432896",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/ItemCallbacksB173.java": "d703c2598f299c0b476b3a8bbe6bb897bc0b209c868aaf4af9a740f45d010c57",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/LegacyB173Item.java": "037f0e349ee452861da311b30dbee4a185172830a8a910e3096b34bec82432bd",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/client/ClientB173.java": "fa1dd276256941b26698bae37711901040aba458e80e06b0d67e65aa21b4b5f9",
+    "src/main/java/org/kylebeep/legacyconnector/LegacyConnector.java": "20fb15085a3a83747356727dd7ddbf9f2574d53755ffcfb3961d522eb726105d",
+    "loader/src/test/java/org/kylebeep/legacyconnector/loader/transform/PalladiumKubeJS1201Test.java": "dfabf3721f2d360e37d09360aa15eab9aca1b89ef75405da608dcd856f68112c"
   },
   "removed_production_files": [
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/BetaGameplayConfigB173.java",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/BetaGameplaySettingsNetworkB173.java",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/FoodUseB173.java",
-    "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/client/BetaGameplaySettingsClientB173.java"
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/BetaGameplayConfigB173.java",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/BetaGameplaySettingsNetworkB173.java",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/FoodUseB173.java",
+    "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/client/BetaGameplaySettingsClientB173.java"
   ],
   "pre_change_source_proof": {
     "revision": "4616993a",
     "files": [
       "src/main/java/legacyconnector/vb1_7_3/net/minecraft/entity/player/PlayerEntity.java",
-      "src/main/java/org/kylepitcock/legacyconnector/client/LegacyConnectorConfigScreen.java",
-      "src/main/java/org/kylepitcock/legacyconnector/core/LegacyConfig.java",
-      "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/BridgeB173.java",
-      "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/ItemCallbacksB173.java",
-      "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/LegacyB173Item.java",
-      "src/main/java/org/kylepitcock/legacyconnector/vb1_7_3/client/ClientB173.java"
+      "src/main/java/org/kylebeep/legacyconnector/client/LegacyConnectorConfigScreen.java",
+      "src/main/java/org/kylebeep/legacyconnector/core/LegacyConfig.java",
+      "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/BridgeB173.java",
+      "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/ItemCallbacksB173.java",
+      "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/LegacyB173Item.java",
+      "src/main/java/org/kylebeep/legacyconnector/vb1_7_3/client/ClientB173.java"
     ],
     "all_equal_after_line_ending_normalization": true
   },

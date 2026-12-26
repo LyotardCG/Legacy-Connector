@@ -3,7 +3,7 @@ package legacyconnector.v1_7_10.net.minecraft.client.gui.inventory;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.InventoryEffectRenderer;
 import legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase;
 import legacyconnector.v1_7_10.net.minecraft.entity.player.EntityPlayer;
-import org.kylepitcock.legacyconnector.v1_7_10.client.RenderContext;
+import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
  * 1.7.10's survival inventory. Displaying one opens the modern inventory screen (see ClientGui); mods mostly construct it
