@@ -8,9 +8,9 @@ import legacyconnector.v1_7_10.net.minecraftforge.common.DimensionManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.server.ServerLifecycleHooks;
 import org.kylebeep.legacyconnector.core.LegacyConfig;
 import org.kylebeep.legacyconnector.core.WorldStateReset;
 import org.slf4j.Logger;
@@ -27,7 +27,7 @@ public final class EndResetHooks {
 
     static {
         WorldStateReset.onServerStopped(EndResetHooks::serverStopped);
-        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
             if (held && e.getEntity().hasPermissions(2)) e.getEntity().sendSystemMessage(Component.literal(HELD));
         });
     }

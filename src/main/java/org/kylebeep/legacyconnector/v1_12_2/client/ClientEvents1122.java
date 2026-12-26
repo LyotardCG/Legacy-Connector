@@ -1218,6 +1218,18 @@ public final class ClientEvents1122 {
 
     private static boolean providerMusicFailed;
 
+    /** The music of the dimension's 1.12.2 provider, or the game's own choice. */
+    public static net.minecraft.sounds.Music situationalMusic(net.minecraft.sounds.Music own) {
+        try {
+            var music = Client1122.present() ? Minecraft1122.providerMusic() : null;
+            return music != null ? music : own;
+        } catch (RuntimeException | LinkageError ex) {
+            if (!providerMusicFailed) LOG.warn("The music of the dimension's provider was not read: {}", ex.toString());
+            providerMusicFailed = true;
+            return own;
+        }
+    }
+
     private static legacyconnector.v1_12_2.net.minecraft.client.audio.MusicTicker replacedMusic() {
         return musicFailed || !Client1122.present() ? null : legacyMc().mcc$replacedMusicTicker();
     }

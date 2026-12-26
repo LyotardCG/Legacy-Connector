@@ -7604,3 +7604,12 @@ org/kylebeep/legacyconnector/mixin/OpenContainerClick1122Mixin.java
 org/kylebeep/legacyconnector/mixin/ForgeHooksLevelDatMixin.java
 org/kylebeep/legacyconnector/mixin/ClientPacketListenerSizeAttributesMixin.java
 org/kylebeep/legacyconnector/mixin/mixinextras/MultiNoiseBiomeSourceLegacyBiomeMixin.java
+org/kylebeep/legacyconnector/compat/mods/hee/EndResetHooks.java
+org/kylebeep/legacyconnector/core/NumberTables.java
+org/kylebeep/legacyconnector/v1_12_2/bridge/AccessWorld1122.java
+org/kylebeep/legacyconnector/v1_12_2/bridge/BuildHeight1122.java
+org/kylebeep/legacyconnector/v1_6_4/bridge/EditedEnums.java
+org/kylebeep/legacyconnector/v1_6_4/bridge/PortalDimensions.java
+org/kylebeep/legacyconnector/v1_7_10/bridge/AccessWorld.java
+org/kylebeep/legacyconnector/v1_7_10/bridge/LibraryTwins.java
+org/kylebeep/legacyconnector/mixin/SituationalMusic1122Mixin.java

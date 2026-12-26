@@ -417,6 +417,7 @@
     "ForgeHooksLevelDatMixin"
   ],
   "client": [
+    "SituationalMusic1122Mixin",
     "ShaderInstanceOwnBlendMixin",
     "ClientLevelSkyDarkenHookMixin",
     "LegacyInsetFaceLightMixin",
