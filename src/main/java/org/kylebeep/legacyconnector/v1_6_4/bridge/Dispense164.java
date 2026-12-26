@@ -10,7 +10,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.dispenser.BlockSource;
+import net.minecraft.core.BlockSource;
 import net.minecraft.core.dispenser.DefaultDispenseItemBehavior;
 import net.minecraft.world.level.block.DispenserBlock;
 import org.slf4j.Logger;
@@ -54,9 +54,9 @@ public final class Dispense164 {
     public static net.minecraft.world.item.ItemStack dispense(BlockSource source, net.minecraft.world.item.ItemStack stack,
             Supplier<net.minecraft.world.item.ItemStack> usual) {
         if (HANDLERS.isEmpty() || stack.isEmpty()) return usual.get();
-        Direction facing = source.state().getValue(DispenserBlock.FACING);
-        BlockPos pos = source.pos();
-        World world = World.mcc$wrap(source.level());
+        Direction facing = source.getBlockState().getValue(DispenserBlock.FACING);
+        BlockPos pos = source.getPos();
+        World world = World.mcc$wrap(source.getLevel());
         // the old dispensers only faced sideways; one that faces up or down gives no sideways direction
         int answer = tryDispense(world, pos.getX(), pos.getY(), pos.getZ(), facing.getStepX(), facing.getStepZ(), ItemStack.mcc$wrap(stack), world.rand,
                 pos.getX() + facing.getStepX() * 0.6D + 0.5D, pos.getY() + facing.getStepY() * 0.6D + 0.5D, pos.getZ() + facing.getStepZ() * 0.6D + 0.5D);

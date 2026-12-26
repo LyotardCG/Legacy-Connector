@@ -20,9 +20,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.common.IOUtilities;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.common.world.chunk.ForcedChunkManager;
+import net.minecraftforge.common.world.ForgeChunkManager;
 import net.minecraftforge.event.level.LevelEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -152,7 +151,7 @@ public final class LevelUnloads {
 
     /** Chunks kept loaded by the game's command or by any mod, modern or legacy. */
     public static boolean hasTickets(ServerLevel level) {
-        return ForcedChunkManager.hasForcedChunks(level);
+        return ForgeChunkManager.hasForcedChunks(level);
     }
 
     /**
@@ -198,7 +197,6 @@ public final class LevelUnloads {
         } catch (ReflectiveOperationException | RuntimeException e) {
             LOG.debug("The world border still names the closed level {}", key.location(), e);
         }
-        IOUtilities.waitUntilIOWorkerComplete();
         LOG.info("Unloading dimension {} (a legacy mod asked for it)", key.location());
         return Result.UNLOADED;
     }
@@ -218,10 +216,10 @@ public final class LevelUnloads {
 
     /** The saved chunk loading of a level is put to work, as {@code MinecraftServer.prepareLevels} does for every level at the start. */
     private static void keepChunks(ServerLevel level) {
-        ForcedChunksSavedData saved = level.getDataStorage().get(ForcedChunksSavedData.factory(), "chunks");
+        ForcedChunksSavedData saved = level.getDataStorage().get(ForcedChunksSavedData::load, "chunks");
         if (saved == null) return;
         for (long pos : saved.getChunks().toLongArray()) level.getChunkSource().updateChunkForced(new ChunkPos(pos), true);
-        ForcedChunkManager.reinstatePersistentChunks(level, saved);
+        ForgeChunkManager.reinstatePersistentChunks(level, saved);
     }
 
     /** Whether a level is closed now (a quick answer for the common case that none is). */
@@ -265,6 +263,6 @@ public final class LevelUnloads {
     static LevelStem fresh(MinecraftServer server, LevelStem stem) {
         if (!stem.generator().getClass().getName().startsWith("org.kylebeep.legacyconnector.")) return stem;
         var ops = RegistryOps.create(JsonOps.INSTANCE, server.registryAccess());
-        return LevelStem.CODEC.encodeStart(ops, stem).flatMap(json -> LevelStem.CODEC.parse(ops, json)).getOrThrow(IllegalStateException::new);
+        return LevelStem.CODEC.encodeStart(ops, stem).flatMap(json -> LevelStem.CODEC.parse(ops, json)).getOrThrow(false, LOG::error);
     }
 }

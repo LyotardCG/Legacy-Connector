@@ -18,7 +18,7 @@ public final class HorseWindow1122 {
 
     public static void open(ServerPlayer player, EntityPlayer legacy, AbstractHorse horse, IInventory inventory) {
         if (GuiBridge1122.menuType() == null) return;
-        player.openMenu(new SimpleMenuProvider((windowId, inv, p) -> new LegacyMenu1122(GuiBridge1122.menuType(), windowId, inv,
+        net.minecraftforge.network.NetworkHooks.openScreen(player, new SimpleMenuProvider((windowId, inv, p) -> new LegacyMenu1122(GuiBridge1122.menuType(), windowId, inv,
                 new ContainerHorseInventory(EntityPlayer.mcc$get$inventory(legacy), inventory, horse, legacy), null), Component.empty()), buf -> {
                     buf.writeUtf(ID);
                     buf.writeVarInt(horse.getEntityId());

@@ -25,7 +25,7 @@ public final class ScriptTooltipsClient {
 
     public static void register() {
         LegacyNetwork.registerReceiver(ScriptTooltips.FAMILY, (payload, context) -> {
-            if (!ScriptTooltips.CHANNEL.equals(payload.channel()) || !context.flow().isClientbound()) return;
+            if (!ScriptTooltips.CHANNEL.equals(payload.channel()) || context.flow() != net.minecraft.network.protocol.PacketFlow.CLIENTBOUND) return;
             byte[] data = payload.data();
             context.enqueueWork(() -> receive(data, context.player().registryAccess()));
         });

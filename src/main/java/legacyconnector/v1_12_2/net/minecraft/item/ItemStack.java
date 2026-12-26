@@ -78,7 +78,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
 
     public ItemStack(NBTTagCompound tag) {
         this((Item) null);
-        var present = tag == null ? null : org.kylebeep.legacyconnector.core.OldStackTags.present(tag.mcc$modern(), org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122::registries);
+        var present = tag == null ? null : org.kylebeep.legacyconnector.core.OldStackTags.present(tag.mcc$modern());
         if (present != null) { // the present game's shape: a mod reads the save of one of the game's entities or chests
             ItemStack read = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(present);
             if (read.isEmpty()) return;
@@ -308,7 +308,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
 
     /** The modern stack's damage is wear; an unbreakable one keeps what it had, though the game no longer calls it damageable. */
     private static boolean mcc$worn(net.minecraft.world.item.ItemStack b) {
-        return b.has(net.minecraft.core.component.DataComponents.MAX_DAMAGE);
+        return b.getMaxDamage() > 0;
     }
 
     /** The item's durability depends on the stack: its damage lives in the modern stack's damage value although that item has no durability. */
@@ -688,11 +688,8 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
                 if (a == b || a.isEmpty() || b.isEmpty() || a.getItem() != b.getItem()) return;
                 mcc$keepCaps(a);
                 mcc$keepCaps(b);
-                if (a.isComponentsPatchEmpty() && b.isComponentsPatchEmpty()) return;
-                var type = org.kylebeep.legacyconnector.core.LegacyStackData.capsType();
-                if (type == null) return;
-                boolean has = a.has(type);
-                if (has == b.has(type)) return;
+                boolean has = org.kylebeep.legacyconnector.core.LegacyStackData.caps(a) != null;
+                if (has == (org.kylebeep.legacyconnector.core.LegacyStackData.caps(b) != null)) return;
                 // Forge made the providers with the stack: one nobody asked for holds what a new one holds
                 var other = has ? b : a;
                 var view = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(other);
@@ -707,15 +704,9 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     private static void mcc$keepCaps(net.minecraft.world.item.ItemStack modern) {
         Object[] known = modern.isEmpty() ? null : mcc$caps(modern);
         if (known == null) return;
-        var type = org.kylebeep.legacyconnector.core.LegacyStackData.capsType();
-        if (type == null) return;
         try {
             var data = mcc$write(known[1]);
-            if (data == null) {
-                if (modern.has(type)) modern.remove(type);
-            } else if (!data.mcc$modern().equals(modern.get(type))) {
-                modern.set(type, data.mcc$modern().copy());
-            }
+            org.kylebeep.legacyconnector.core.LegacyStackData.caps(modern, data == null ? null : data.mcc$modern().copy());
         } catch (RuntimeException | LinkageError e) {
             mcc$capsFailed(modern.getItem(), e); // what was saved before stays
         }
@@ -765,9 +756,8 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
 
     /** The data a new provider of this stack starts with: the modern stack's, else what the stack was made with. Not to be changed. */
     private NBTTagCompound mcc$storedCaps() {
-        var type = org.kylebeep.legacyconnector.core.LegacyStackData.capsType();
-        var key = type == null ? null : mcc$capStack();
-        var data = key == null ? null : key.get(type);
+        var key = mcc$capStack();
+        var data = key == null ? null : org.kylebeep.legacyconnector.core.LegacyStackData.caps(key);
         if (data != null) return new NBTTagCompound(data);
         return mcc$capNbt == null || mcc$capNbt.getKeySet().isEmpty() ? null : mcc$capNbt;
     }
@@ -785,10 +775,7 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         }
         if (mcc$backing.isEmpty()) return;
         mcc$caps(mcc$backing, null);
-        var type = org.kylebeep.legacyconnector.core.LegacyStackData.capsType();
-        if (type == null) return;
-        if (data == null || data.getKeySet().isEmpty()) mcc$backing.remove(type);
-        else mcc$backing.set(type, data.mcc$modern().copy());
+        org.kylebeep.legacyconnector.core.LegacyStackData.caps(mcc$backing, data == null ? null : data.mcc$modern().copy());
     }
 
     /** Makes the capabilities this stack already made the ones every legacy view of {@code modern} answers with (Forge: one ItemStack object). */
@@ -810,9 +797,8 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
         boolean none = modern == null || modern.isEmpty();
         this.mcc$capKey = none ? null : new java.lang.ref.WeakReference<>(modern);
         this.mcc$capKnown = none ? null : mcc$caps(modern);
-        var type = none ? null : org.kylebeep.legacyconnector.core.LegacyStackData.capsType();
-        var data = type == null ? null : modern.get(type);
-        if (data != null) this.mcc$capNbt = new NBTTagCompound(data); // the component's own, only read
+        var data = none ? null : org.kylebeep.legacyconnector.core.LegacyStackData.caps(modern);
+        if (data != null) this.mcc$capNbt = new NBTTagCompound(data); // the stack's own, only read
     }
 
     /** The legacy stack {@link #mcc$capabilities} was made for, when that is another one. */
@@ -834,8 +820,8 @@ public final class ItemStack implements legacyconnector.v1_12_2.net.minecraftfor
     public void mcc$rebind(net.minecraft.world.item.ItemStack modern) {
         if (mcc$backing != modern) mcc$commit();
         mcc$bind(modern);
-        mcc$seenData = this; // nothing the stack holds: it is read again before the next use
-        mcc$seenPatch = null;
+        // read again before the next use: what this view says is not what the stack held
+        mcc$refreshTag(false);
     }
 
     /** The provider {@code Item.initCapabilities} and {@code AttachCapabilitiesEvent<ItemStack>} attach to the stack, made once per stack as Forge did. */

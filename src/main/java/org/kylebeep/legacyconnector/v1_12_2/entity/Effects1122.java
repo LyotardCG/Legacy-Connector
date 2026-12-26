@@ -152,9 +152,9 @@ public final class Effects1122 {
 
         /** Forge's {@code getCurativeItems}: the items the mod names end the effect, not milk (often nothing does). */
         @Override
-        public void fillEffectCures(java.util.Set<net.minecraftforge.common.EffectCure> cures, net.minecraft.world.effect.MobEffectInstance instance) {
-            super.fillEffectCures(cures, instance);
-            Cures1122.fill(cures, potion);
+        public java.util.List<net.minecraft.world.item.ItemStack> getCurativeItems() {
+            var own = Cures1122.of(potion);
+            return own != null ? own : super.getCurativeItems();
         }
 
         private static EntityLivingBase view(net.minecraft.world.entity.LivingEntity entity) {

@@ -109,7 +109,7 @@ public final class VillagerTrades1122 {
             MerchantRecipe recipe = list.get(0);
             MerchantOffer made = recipe.mcc$toModern();
             if (made == null || made.getXp() == 0) return made;
-            return new MerchantOffer(made.getItemCostA(), made.getItemCostB(), made.getResult(), made.getUses(), made.getMaxUses(),
+            return new MerchantOffer(made.getBaseCostA(), made.getCostB(), made.getResult(), made.getUses(), made.getMaxUses(),
                     EXPERIENCE[Math.max(1, Math.min(LEVELS, level)) - 1], made.getPriceMultiplier());
         } catch (RuntimeException | LinkageError ex) {
             LoggerFactory.getLogger("LegacyConnector/Villagers").debug("A 1.12.2 trade list failed: {}", ex.toString());

@@ -324,7 +324,7 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
         if (!Hosts1122.overrides(legacy.getClass(), "getItemStackFromSlot", legacyconnector.v1_12_2.net.minecraft.inventory.EntityEquipmentSlot.class)) return;
         if (equipmentReports == null) equipmentReports = new org.kylebeep.legacyconnector.core.EquipmentReports();
         for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) {
-            if (slot != net.minecraft.world.entity.EquipmentSlot.BODY) equipmentReports.look(this, slot);
+            equipmentReports.look(this, slot);
         }
     }
 
@@ -565,7 +565,7 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
     @Override
     public void jumpInFluid(net.minecraftforge.fluids.FluidType type) {
         EntityLivingBase l = living();
-        boolean lava = type == net.minecraftforge.common.ForgeMod.LAVA_TYPE.value();
+        boolean lava = type == net.minecraftforge.common.ForgeMod.LAVA_TYPE.get();
         String own = lava ? "handleJumpLava" : type == net.minecraftforge.common.ForgeMod.WATER_TYPE.get() ? "handleJumpWater" : null;
         if (l != null && own != null && (Hosts1122.overrides(legacy.getClass(), own) || legacy.mcc$answers(own))) l.mcc$handleJump(lava);
         else super.jumpInFluid(type);
@@ -576,11 +576,11 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
      * strength, which counted only for the jump its rider makes; a horse that jumps by itself does so like every mob.
      */
     @Override
-    protected float getJumpPower(float multiplier) {
+    protected float getJumpPower() {
         EntityLivingBase l = living();
         if (l == null || !(legacy instanceof legacyconnector.v1_12_2.net.minecraft.entity.passive.AbstractHorse)
-                && !Hosts1122.answers(legacy.getClass(), "getJumpUpwardsMotion")) return super.getJumpPower(multiplier);
-        return l.mcc$jumpUpwardsMotion() * multiplier * getBlockJumpFactor() + getJumpBoostPower();
+                && !Hosts1122.answers(legacy.getClass(), "getJumpUpwardsMotion")) return super.getJumpPower();
+        return l.mcc$jumpUpwardsMotion() * getBlockJumpFactor() + getJumpBoostPower();
     }
 
     /** 1.12 {@code getWaterSlowDown}: the share of its speed the mob keeps each tick in water. */
@@ -730,7 +730,7 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
 
     /** 1.12 {@code getTeam}: a tamed animal is of its owner's team. */
     @Override
-    public net.minecraft.world.scores.PlayerTeam getTeam() {
+    public net.minecraft.world.scores.Team getTeam() {
         if (legacy == null || inTeam || !Hosts1122.answers(legacy.getClass(), "getTeam")) return super.getTeam();
         inTeam = true;
         try {
@@ -1435,7 +1435,12 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
     public EntityDimensions getDimensions(Pose pose) {
         // without a size of its own a mob keeps the one its type was made with, and still has its own eyes
         var size = width > 0 ? EntityDimensions.scalable(width, height) : super.getDimensions(pose);
-        return size.withEyeHeight(eyes = legacy == null ? size.height() * 0.85F : legacy.getEyeHeight());
+        return size;
+    }
+
+    @Override
+    protected float getStandingEyeHeight(Pose pose, EntityDimensions size) {
+        return eyes = legacy == null ? size.height * 0.85F : legacy.getEyeHeight();
     }
 
     /** Forge's {@code updateEquipmentIfNeeded}: the mob takes the item in its own way (a villager keeps food). */
@@ -1486,8 +1491,9 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
 
     /** What a lead does is in the legacy {@code updateLeashedState}, run by {@link #tick}. */
     @Override
-    public boolean handleLeashAtDistance(net.minecraft.world.entity.Entity holder, float distance) {
-        return legacy == null && super.handleLeashAtDistance(holder, distance);
+    protected void tickLeash() {
+        if (legacy == null) super.tickLeash();
+        else org.kylebeep.legacyconnector.core.SavedLiving.checkLeash(this);
     }
 
     // ------------------------------------------------------------------ saving and spawn data
@@ -1499,7 +1505,7 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
     }
 
     private void takeDropChance(net.minecraft.world.entity.EquipmentSlot slot) {
-        if (legacy instanceof EntityLiving l && slot.getType() != net.minecraft.world.entity.EquipmentSlot.Type.ANIMAL_ARMOR) {
+        if (legacy instanceof EntityLiving l) {
             l.mcc$takeDropChance(slot, org.kylebeep.legacyconnector.core.OwnDropChances.of(this, slot));
         }
     }
@@ -1525,8 +1531,7 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
 
     private void readDropChances(CompoundTag tag) {
         for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) {
-            if (slot.getType() != net.minecraft.world.entity.EquipmentSlot.Type.ANIMAL_ARMOR
-                    && org.kylebeep.legacyconnector.core.OwnDropChances.counts(tag, slot, this)) takeDropChance(slot);
+            if (org.kylebeep.legacyconnector.core.OwnDropChances.counts(tag, slot, this)) takeDropChance(slot);
         }
     }
 
@@ -1669,8 +1674,8 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
     }
 
     @Override
-    public net.minecraft.world.phys.Vec3 getVehicleAttachmentPoint(net.minecraft.world.entity.Entity vehicle) {
-        return HostForwards1122.seat(legacy, this, vehicle, super.getVehicleAttachmentPoint(vehicle));
+    public double getMyRidingOffset() {
+        return HostForwards1122.seat(legacy, getVehicle(), super.getMyRidingOffset());
     }
 
     @Override
@@ -1904,7 +1909,7 @@ public class MobHost1122 extends PathfinderMob implements LivingHost1122, org.ky
         boolean fluid = mcc$updateWater();
         if (!Boolean.FALSE.equals(HostForwards1122.inLava(legacy))) return fluid;
         // jumping looks at the height of the fluid, not at isInLava: one that is not in lava hops off its ground instead of swimming up
-        forgeFluidTypeHeight.removeDouble(net.minecraftforge.common.ForgeMod.LAVA_TYPE.value());
+        forgeFluidTypeHeight.removeDouble(net.minecraftforge.common.ForgeMod.LAVA_TYPE.get());
         return wasTouchingWater || isInFluidType();
     }
 

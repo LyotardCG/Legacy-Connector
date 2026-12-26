@@ -71,7 +71,7 @@ public final class Achievements1112 {
         game.addListener((net.minecraftforge.event.entity.player.AdvancementEvent.AdvancementEarnEvent e) -> {
             var bus = legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS;
             if (!bus.mcc$hasListeners(AchievementEvent.class)) return;
-            for (Achievement a : vanillaOf(e.getAdvancement().id())) {
+            for (Achievement a : vanillaOf(e.getAdvancement().getId())) {
                 if (org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.wrap(e.getEntity())
                         instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer p) bus.post(new AchievementEvent(p, a));
             }

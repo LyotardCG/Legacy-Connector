@@ -340,6 +340,12 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
         this.enableRain = climate.rain();
         this.waterColor = climate.water();
         this.mcc$climateBase = climate;
+        mcc$settle();
+    }
+
+    /** The present temperature is the one the modern biome has: only what a mod changes from here on (a season) is a shift. */
+    public final void mcc$settle() {
+        mcc$ownTemperature = temperature;
     }
 
     /**
@@ -372,7 +378,7 @@ public class Biome extends IForgeRegistryEntry.Impl<Biome> {
         return heightVariation;
     }
 
-    /** How much warmer (or colder) a mod made the biome since it was built. */
+    /** How much warmer (or colder) a mod made the biome while the game runs. */
     public final float mcc$temperatureShift() {
         return temperature - mcc$ownTemperature;
     }

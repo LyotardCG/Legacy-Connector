@@ -277,9 +277,11 @@ public final class Client1710 {
 
             // Forge's Item.renderHelmetOverlay: what a worn helmet draws over the view (gas masks, goggles)
             @Override
-            public void renderHelmetOverlay(net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player,
-                    net.minecraft.client.gui.GuiGraphics graphics, net.minecraft.client.DeltaTracker partial) {
-                HudEvents1710.helmetOverlay(stack, graphics, partial.getGameTimeDeltaPartialTick(false));
+            public void renderHelmetOverlay(net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player, int width, int height, float partial) {
+                var mc = net.minecraft.client.Minecraft.getInstance();
+                var graphics = new net.minecraft.client.gui.GuiGraphics(mc, mc.renderBuffers().bufferSource());
+                HudEvents1710.helmetOverlay(stack, graphics, partial);
+                graphics.flush();
             }
         };
         IClientItemExtensions custom = new IClientItemExtensions() {
@@ -299,9 +301,11 @@ public final class Client1710 {
 
             // Forge's Item.renderHelmetOverlay: what a worn helmet draws over the view (gas masks, goggles)
             @Override
-            public void renderHelmetOverlay(net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player,
-                    net.minecraft.client.gui.GuiGraphics graphics, net.minecraft.client.DeltaTracker partial) {
-                HudEvents1710.helmetOverlay(stack, graphics, partial.getGameTimeDeltaPartialTick(false));
+            public void renderHelmetOverlay(net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player, int width, int height, float partial) {
+                var mc = net.minecraft.client.Minecraft.getInstance();
+                var graphics = new net.minecraft.client.gui.GuiGraphics(mc, mc.renderBuffers().bufferSource());
+                HudEvents1710.helmetOverlay(stack, graphics, partial);
+                graphics.flush();
             }
         };
         for (var twin : org.kylebeep.legacyconnector.v1_7_10.bridge.TwinOreItems1710.all()) event.registerItem(custom, twin.item());

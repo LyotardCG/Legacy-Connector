@@ -23,10 +23,10 @@ public final class SpawnAgain {
         if (entity == null || entity.isRemoved() || !(entity.level() instanceof ServerLevel level)) return null;
         if (player == null) player = level.players().stream().findFirst().orElse(null);
         if (player == null || player.level() != level) return null;
-        List<Packet<? super ClientGamePacketListener>> parts = new ArrayList<>();
+        List<Packet<ClientGamePacketListener>> parts = new ArrayList<>();
         var type = entity.getType();
         new ServerEntity(level, entity, type.updateInterval(), type.trackDeltas(), p -> {})
-                .sendPairingData(player, new net.minecraftforge.network.bundle.PacketAndPayloadAcceptor<ClientGamePacketListener>(parts::add));
+                .sendPairingData(player, parts::add);
         return new ClientboundBundlePacket(parts);
     }
 }

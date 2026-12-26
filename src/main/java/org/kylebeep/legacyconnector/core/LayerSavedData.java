@@ -4,7 +4,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.DimensionDataStorage;
@@ -44,7 +43,7 @@ public final class LayerSavedData extends SavedData {
     }
 
     private static LayerSavedData open(DimensionDataStorage storage, String file) {
-        SavedData found = storage.get(new Factory<SavedData>(() -> new LayerSavedData(new CompoundTag()), (tag, registries) -> new LayerSavedData(tag), null), file);
+        SavedData found = storage.<SavedData>get(LayerSavedData::new, file);
         if (found == null || found instanceof LayerSavedData) return (LayerSavedData) found;
         throw new IllegalStateException("the name is used by " + found.getClass().getName());
     }
@@ -90,7 +89,7 @@ public final class LayerSavedData extends SavedData {
             if (version.equals(owner)) data = written;
             else others.put(version, written);
             setDirty();
-            save(target, net.minecraft.core.RegistryAccess.EMPTY); // save(tag, registries) above does not use them
+            save(target);
         } finally {
             if (live != null) parts.put(version, live);
         }
@@ -124,7 +123,7 @@ public final class LayerSavedData extends SavedData {
     }
 
     @Override
-    public synchronized CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public synchronized CompoundTag save(CompoundTag tag) {
         parts.forEach((version, part) -> {
             CompoundTag written = part.write();
             if (version.equals(owner)) data = written;

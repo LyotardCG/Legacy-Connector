@@ -46,22 +46,17 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
 
     /**
      * Legacy items of one kind often differ only in their NBT (a filled bucket, a configured part): without this JEI
-     * collapses them into one ingredient and reports the rest as duplicates. In the ingredient list the NBT tells them
-     * apart; when matching recipes only the legacy metadata does, so changing NBT (charge, damage) cannot break a lookup.
+     * collapses them into one ingredient and reports the rest as duplicates. In the ingredient list NBT and damage tell them
+     * apart ({@link ListedSubtypes}); when matching recipes only the legacy metadata does, so changing NBT (charge, damage) cannot break a lookup.
      */
     @Override
     public void registerItemSubtypes(mezz.jei.api.registration.ISubtypeRegistration registration) {
         for (net.minecraft.world.item.Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
             if (!(item instanceof org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyItemHolder)) continue;
             registration.registerSubtypeInterpreter(item, (stack, context) -> {
-                StringBuilder data = new StringBuilder();
-                Integer meta = org.kylebeep.legacyconnector.core.data.CompatComponents.get(stack);
-                if (meta != null) data.append('#').append(meta);
-                if (context == mezz.jei.api.ingredients.subtypes.UidContext.Ingredient) {
-                    var custom = stack.getTag();
-                    if (custom != null && !custom.isEmpty()) data.append(custom);
-                }
-                return data.isEmpty() ? mezz.jei.api.ingredients.subtypes.IIngredientSubtypeInterpreter.NONE : data.toString();
+                if (context == mezz.jei.api.ingredients.subtypes.UidContext.Ingredient) return ListedSubtypes.of(stack);
+                Integer meta = org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyItemHolder.recipeSubtype(stack);
+                return meta == null ? mezz.jei.api.ingredients.subtypes.IIngredientSubtypeInterpreter.NONE : "#" + meta;
             });
         }
     }
@@ -156,6 +151,15 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
             for (NeiBridge.Slot slot : recipe.others()) height = Math.max(height, slot.y() - shift + 28);
         }
         return height;
+    }
+
+    /** What mods registered with NEI to move a recipe into their GUI. */
+    @Override
+    public void registerRecipeTransferHandlers(mezz.jei.api.registration.IRecipeTransferRegistration registration) {
+        if (NeiBridge.emiNative()) return;
+        List<RecipeType<NeiBridge.Recipe>> types = new ArrayList<>();
+        for (Category c : categories) types.add(c.type);
+        NeiTransfer.register(registration, types);
     }
 
     /** The machines that run each category's recipes (JEI lists them beside the category and under the machine's uses). */
@@ -303,10 +307,17 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
         if (NeiBridge.emiNative()) return;
         jeiRuntime = runtime;
         NeiBridge.lookupOpener = (usage, ingredient) -> show(runtime, usage, ingredient);
-        List<net.minecraft.world.item.ItemStack> hidden = NeiBridge.hiddenItems();
-        hidden = new ArrayList<>(hidden);
-        hidden.addAll(unnamedTechnicalItems());
-        if (!hidden.isEmpty()) runtime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK, hidden);
+        var relisted = NeiBridge.relistedItems();
+        if (!relisted.isEmpty()) {
+            List<net.minecraft.world.item.ItemStack> own = new ArrayList<>();
+            for (var s : runtime.getIngredientManager().getAllIngredients(VanillaTypes.ITEM_STACK)) if (relisted.contains(s.getItem())) own.add(s);
+            if (!own.isEmpty()) runtime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK, own);
+        }
+        List<net.minecraft.world.item.ItemStack> listed = NeiBridge.listedItems();
+        if (!listed.isEmpty()) runtime.getIngredientManager().addIngredientsAtRuntime(VanillaTypes.ITEM_STACK, listed);
+        JeiViewer viewer = new JeiViewer(runtime, this::shownCategory, unnamedTechnicalItems());
+        viewer.refreshHidden();
+        NeiBridge.viewer = viewer;
     }
 
     /**
@@ -342,6 +353,15 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
     public void onRuntimeUnavailable() {
         jeiRuntime = null;
         NeiBridge.lookupOpener = null;
+        NeiBridge.viewer = null;
+        Jei1122Overlay.ended();
+    }
+
+    /** The JEI category that lists the handler's recipes, null when it has none to list. */
+    private RecipeType<?> shownCategory(TemplateRecipeHandler handler) {
+        String key = NeiBridge.keyName(handler);
+        for (Category c : categories) if (!c.recipes.isEmpty() && NeiBridge.keyName(c.handler).equals(key)) return c.type;
+        return null;
     }
 
     /** NEI's {@code openRecipeGui}: JEI's recipes (output focus) or uses (input focus) of an item or fluid stack. */
@@ -575,9 +595,7 @@ public final class LegacyConnectorJeiPlugin implements IModPlugin {
                 List<String> tips = new RecipeScreen(h, recipe.index(), mx, my).getTooltip(h, recipe.index());
                 if (tips == null || tips.isEmpty()) tips = NeiBridge.fluidTooltip(recipe, mx, my);
                 if (tips.isEmpty()) return List.of();
-                List<Component> out = new ArrayList<>(tips.size());
-                for (String line : tips) out.add(Component.literal(line));
-                return out;
+                return org.kylebeep.legacyconnector.core.PrivateUseColors.components(tips);
             } catch (RuntimeException | LinkageError e) {
                 if (TOOLTIP_FAILED.add(h.getClass())) LOG.warn("NEI handler {} failed to give a tooltip: {}", h.getClass().getName(), e.toString());
                 return List.of();

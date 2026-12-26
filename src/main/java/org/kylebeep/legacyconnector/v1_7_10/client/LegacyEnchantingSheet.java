@@ -15,8 +15,8 @@ import org.slf4j.LoggerFactory;
  */
 public final class LegacyEnchantingSheet {
     static final String PATH = "textures/gui/container/enchanting_table.png";
-    private static final ResourceLocation MODERN = ResourceLocation.withDefaultNamespace(PATH);
-    private static final ResourceLocation SHEET = ResourceLocation.withDefaultNamespace("textures/gui/legacy_enchanting_table.png");
+    private static final ResourceLocation MODERN = new ResourceLocation(PATH);
+    private static final ResourceLocation SHEET = new ResourceLocation("textures/gui/legacy_enchanting_table.png");
     private static boolean done, composed;
 
     private LegacyEnchantingSheet() {}
@@ -52,7 +52,7 @@ public final class LegacyEnchantingSheet {
     }
 
     private static void put(NativeImage sheet, String path, int x, int y) throws IOException {
-        var resource = Minecraft.getInstance().getResourceManager().getResourceOrThrow(ResourceLocation.withDefaultNamespace(path));
+        var resource = Minecraft.getInstance().getResourceManager().getResourceOrThrow(new ResourceLocation(path));
         try (InputStream in = resource.open(); NativeImage image = NativeImage.read(in)) {
             image.copyRect(sheet, 0, 0, x, y, Math.min(image.getWidth(), 256 - x), Math.min(image.getHeight(), 256 - y), false, false);
         }

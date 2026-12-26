@@ -126,23 +126,15 @@ public final class Enchantments1710 {
             if (id == null) continue;
             try {
                 String itemsTag = id.getNamespace() + ":enchantable/" + id.getPath();
-                Set<String> table = items(enchantment::canApplyAtEnchantingTable);
-                Set<String> items = items(enchantment::canApply);
-                items.addAll(table); // 1.21.1 enchants no item outside supported_items, 1.7.10 asked the table's rule alone
-                put(out, "data/" + id.getNamespace() + "/tags/item/enchantable/" + id.getPath() + ".json", itemTag(items));
-                JsonObject definition = json(enchantment, "#" + itemsTag);
-                if (!table.equals(items)) {
-                    String tableTag = id.getNamespace() + ":enchantable/table/" + id.getPath();
-                    put(out, "data/" + id.getNamespace() + "/tags/item/enchantable/table/" + id.getPath() + ".json", itemTag(table));
-                    definition.addProperty("primary_items", "#" + tableTag);
-                }
-                org.kylebeep.legacyconnector.core.data.CompatEnchantments.writeExclusive(definition, excluded(enchantment));
-                boolean books = safe(enchantment::isAllowedOnBooks, true);
-                if (!books) org.kylebeep.legacyconnector.core.data.CompatEnchantments.writeNotOnBooks(definition);
-                put(out, "data/" + id.getNamespace() + "/enchantment/" + id.getPath() + ".json", definition);
+                JsonObject tag = new JsonObject();
+                JsonArray values = new JsonArray();
+                for (String item : applicableItems(enchantment)) values.add(item);
+                tag.add("values", values);
+                put(out, "data/" + id.getNamespace() + "/tags/item/enchantable/" + id.getPath() + ".json", tag);
+                put(out, "data/" + id.getNamespace() + "/enchantment/" + id.getPath() + ".json", json(enchantment, "#" + itemsTag));
                 String key = id.toString();
-                if (books || !table.isEmpty()) tags.computeIfAbsent("in_enchanting_table", k -> new LinkedHashSet<>()).add(key);
-                if (books) {
+                if (safe(enchantment::isAllowedOnBooks, true)) {
+                    tags.computeIfAbsent("in_enchanting_table", k -> new LinkedHashSet<>()).add(key);
                     tags.computeIfAbsent("on_random_loot", k -> new LinkedHashSet<>()).add(key);
                     tags.computeIfAbsent("tradeable", k -> new LinkedHashSet<>()).add(key);
                 }
@@ -162,18 +154,6 @@ public final class Enchantments1710 {
         if (n > 0) LOG.info("1.4.7-1.7.10: generated {} mod enchantment(s)", n);
     }
 
-    /** The modern ids of the enchantments (vanilla's and mods') that may not be on one item with this one; 1.7.10 asked both sides. */
-    private static Set<String> excluded(Enchantment enchantment) {
-        Set<String> out = new java.util.TreeSet<>();
-        for (Enchantment other : Enchantment.enchantmentsList) {
-            if (other == null || other == enchantment
-                    || safe(() -> enchantment.canApplyTogether(other) && other.canApplyTogether(enchantment), true)) continue;
-            ResourceLocation id = vanilla(other) ? EnchantmentTags.vanillaId(other.effectId) : modernId(other);
-            if (id != null) out.add(id.toString());
-        }
-        return out;
-    }
-
     private static JsonObject json(Enchantment enchantment, String itemsTag) {
         JsonObject o = new JsonObject();
         JsonObject description = new JsonObject();
@@ -182,15 +162,13 @@ public final class Enchantments1710 {
         o.add("description", description);
         o.addProperty("supported_items", itemsTag);
         o.addProperty("weight", Math.max(1, Math.min(1024, safe(enchantment::getWeight, 1))));
-        int max = Math.max(1, Math.min(255, safe(enchantment::getMaxLevel, 1)));
-        o.addProperty("max_level", max);
+        o.addProperty("max_level", Math.max(1, Math.min(255, safe(enchantment::getMaxLevel, 1))));
         o.add("min_cost", cost(enchantment, true));
         o.add("max_cost", cost(enchantment, false));
         o.addProperty("anvil_cost", 4);
         JsonArray slots = new JsonArray();
         slots.add("any");
         o.add("slots", slots);
-        org.kylebeep.legacyconnector.core.data.CompatEnchantments.writeMinLevel(o, safe(enchantment::getMinLevel, 1), max);
         return o;
     }
 
@@ -212,16 +190,8 @@ public final class Enchantments1710 {
         }
     }
 
-    private static JsonObject itemTag(Set<String> items) {
-        JsonObject tag = new JsonObject();
-        JsonArray values = new JsonArray();
-        for (String item : items) values.add(item);
-        tag.add("values", values);
-        return tag;
-    }
-
-    /** The modern ids of every item whose stack passes one of the enchantment's rules, over the vanilla items and every legacy mod item. */
-    private static Set<String> items(java.util.function.Predicate<legacyconnector.v1_7_10.net.minecraft.item.ItemStack> rule) {
+    /** The modern ids of every item the enchantment applies to: the legacy canApply over the vanilla items and every legacy mod item. */
+    private static Set<String> applicableItems(Enchantment enchantment) {
         Set<String> out = new TreeSet<>();
         for (net.minecraft.world.item.Item modern : BuiltInRegistries.ITEM) {
             var key = BuiltInRegistries.ITEM.getKey(modern);
@@ -231,7 +201,7 @@ public final class Enchantments1710 {
             boolean applies;
             try {
                 var legacy = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$wrap(new net.minecraft.world.item.ItemStack(modern));
-                applies = legacy != null && rule.test(legacy);
+                applies = legacy != null && enchantment.canApply(legacy);
             } catch (RuntimeException | LinkageError e) {
                 applies = false;
             }
@@ -247,77 +217,6 @@ public final class Enchantments1710 {
         } catch (RuntimeException | LinkageError e) {
             return fallback;
         }
-    }
-
-    /**
-     * The extra melee damage of the weapon's mod enchantments against the target ({@code Enchantment.func_152376_a} by creature kind; 1.6.4 and older
-     * mods override {@code calcModifierLiving(level, target)}). 1.7.10 added it to a hit on a living entity, not to projectiles. Vanilla's enchantments
-     * are left out, 1.21.1 adds theirs from their data.
-     */
-    public static float meleeBonus(net.minecraft.world.item.ItemStack tool, net.minecraft.world.entity.Entity target) {
-        if (!(target instanceof net.minecraft.world.entity.LivingEntity)) return 0.0F;
-        float bonus = 0.0F;
-        for (var e : tool.getTagEnchantments().entrySet()) {
-            var key = e.getKey().unwrapKey().orElse(null);
-            if (key == null || "minecraft".equals(key.location().getNamespace())) continue;
-            try {
-                int id = legacyId(key.location());
-                Enchantment legacy = id < 0 ? null : Enchantment.enchantmentsList[id];
-                if (legacy != null && EntityBridge.wrap(target) instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase living) {
-                    bonus += damage(legacy, e.getIntValue(), living);
-                }
-            } catch (RuntimeException | LinkageError ex) {
-                if (FAILED.add(key.location())) LOG.warn("{} failed while adding its melee damage: {}", key.location(), ex.toString());
-            }
-        }
-        return bonus;
-    }
-
-    /** The protection points of the mod enchantments the entity wears ({@code Enchantment.calcModifierDamage}), through the shim's helper. */
-    public static float protection(net.minecraft.world.entity.LivingEntity entity, net.minecraft.world.damagesource.DamageSource source) {
-        boolean any = false;
-        for (var stack : entity.getAllSlots()) if (!stack.isEmpty()) any = true;
-        if (!any) return 0.0F;
-        try {
-            var living = EntityBridge.wrap(entity) instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase l ? l : null;
-            return living == null ? 0.0F : protection(living.getLastActiveItems(), legacyconnector.v1_7_10.net.minecraft.util.DamageSource.mcc$wrap(source));
-        } catch (RuntimeException | LinkageError ex) {
-            failed("protection", ex);
-            return 0.0F;
-        }
-    }
-
-    static int protection(legacyconnector.v1_7_10.net.minecraft.item.ItemStack[] worn, legacyconnector.v1_7_10.net.minecraft.util.DamageSource source) {
-        int[] points = new int[1];
-        org.kylebeep.legacyconnector.core.EnchantmentCalls.run(worn,
-                () -> points[0] = legacyconnector.v1_7_10.net.minecraft.enchantment.EnchantmentHelper.getEnchantmentModifierDamage(worn, source));
-        return points[0];
-    }
-
-    /**
-     * What the mod enchantments of both sides do after a hit: the hurt entity's {@code func_151367_b}, then the attacker's {@code func_151368_a} (1.7.x;
-     * 1.6.4 and older had no such hooks, their mods' enchantments do not override them).
-     */
-    public static void afterHit(net.minecraft.world.entity.Entity target, net.minecraft.world.entity.LivingEntity attacker, boolean askHurt, boolean askAttacker) {
-        try {
-            if (EntityBridge.wrap(attacker) instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase by) afterHit(EntityBridge.wrap(target), by, askHurt, askAttacker);
-        } catch (RuntimeException | LinkageError ex) {
-            failed("after-hit effects", ex);
-        }
-    }
-
-    static void afterHit(legacyconnector.v1_7_10.net.minecraft.entity.Entity target, legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase attacker) {
-        afterHit(target, attacker, true, true);
-    }
-
-    private static void afterHit(legacyconnector.v1_7_10.net.minecraft.entity.Entity target, legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase attacker, boolean askHurt,
-            boolean askAttacker) {
-        if (askHurt && target instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase hurt) {
-            org.kylebeep.legacyconnector.core.EnchantmentCalls.run(hurt,
-                    () -> legacyconnector.v1_7_10.net.minecraft.enchantment.EnchantmentHelper.func_151384_a(hurt, attacker));
-        }
-        if (askAttacker) org.kylebeep.legacyconnector.core.EnchantmentCalls.run(attacker,
-                () -> legacyconnector.v1_7_10.net.minecraft.enchantment.EnchantmentHelper.func_151385_b(attacker, target));
     }
 
     /** One enchantment's hook in the engine's call: vanilla's have their data effects, and a failure is told once and stays with that enchantment. */
@@ -336,8 +235,17 @@ public final class Enchantments1710 {
         if (FAILED_CALLS.add(what)) LOG.warn("a mod enchantment's combat hook failed ({}): {}", what, ex.toString());
     }
 
-    private static final Set<ResourceLocation> FAILED = ConcurrentHashMap.newKeySet();
+    /** The living entity a melee hit is adding the enchantments' damage against ({@code mixin/MeleeTarget1710Mixin}); the modern hook names only its kind. */
+    public static final ThreadLocal<net.minecraft.world.entity.LivingEntity> TARGET = new ThreadLocal<>();
+
     private static final Map<Class<?>, java.util.Optional<java.lang.reflect.Method>> BY_TARGET = new ConcurrentHashMap<>();
+
+    /** The extra melee damage against the entity being hit; {@code kind} when nothing says which that is. */
+    public static float damage(Enchantment enchantment, int level, legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureAttribute kind) {
+        var target = TARGET.get();
+        return target != null && EntityBridge.wrap(target) instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase living
+                ? damage(enchantment, level, living) : enchantment.func_152376_a(level, kind);
+    }
 
     static float damage(Enchantment enchantment, int level, legacyconnector.v1_7_10.net.minecraft.entity.EntityLivingBase target) {
         java.lang.reflect.Method old = BY_TARGET.computeIfAbsent(enchantment.getClass(), Enchantments1710::byTarget).orElse(null);

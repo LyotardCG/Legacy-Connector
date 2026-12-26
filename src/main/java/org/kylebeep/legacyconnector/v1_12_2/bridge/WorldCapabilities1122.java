@@ -78,7 +78,7 @@ public final class WorldCapabilities1122 {
 
     private static SavedData read(DimensionDataStorage storage) {
         SavedDataFiles.adoptForgeCapabilities(storage, FILE);
-        return storage.get(new SavedData.Factory<SavedData>(() -> new Record(new CompoundTag()), (tag, registries) -> new Record(tag), null), FILE);
+        return storage.<SavedData>get(Record::new, FILE);
     }
 
     /**

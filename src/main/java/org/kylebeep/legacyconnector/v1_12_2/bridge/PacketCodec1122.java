@@ -3,13 +3,10 @@ package org.kylebeep.legacyconnector.v1_12_2.bridge;
 import com.mojang.authlib.GameProfile;
 import java.util.UUID;
 import java.util.function.Consumer;
-import net.minecraft.core.RegistryAccess;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamDecoder;
-import net.minecraft.server.level.ClientInformation;
+import java.util.function.Function;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fml.loading.FMLEnvironment;
-import net.minecraftforge.network.connection.ConnectionType;
 
 /** What the 1.12.2 packets need to describe themselves as modern ones: packets without a public constructor and the client's current state. */
 public final class PacketCodec1122 {
@@ -17,11 +14,11 @@ public final class PacketCodec1122 {
     }
 
     /** A modern packet read from what the given writer writes: the only way to some that take a live entity or objective otherwise. */
-    public static <T> T read(StreamDecoder<? super RegistryFriendlyByteBuf, T> decoder, Consumer<RegistryFriendlyByteBuf> writer) {
-        var buf = new RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), RegistryAccess.EMPTY, ConnectionType.NEOFORGE);
+    public static <T> T read(Function<FriendlyByteBuf, T> decoder, Consumer<FriendlyByteBuf> writer) {
+        var buf = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         try {
             writer.accept(buf);
-            return decoder.decode(buf);
+            return decoder.apply(buf);
         } finally {
             buf.release();
         }
@@ -47,9 +44,13 @@ public final class PacketCodec1122 {
         return FMLEnvironment.dist.isClient() ? Client.cursor(windowId) : ItemStack.EMPTY;
     }
 
-    /** The client's own settings, the game's defaults on a server. */
-    public static ClientInformation clientSettings() {
-        return FMLEnvironment.dist.isClient() ? Client.settings() : ClientInformation.createDefault();
+    /** The client's settings 1.12.2 did not have, the game's defaults on a server. */
+    public static boolean filtered() {
+        return FMLEnvironment.dist.isClient() && Client.filtered();
+    }
+
+    public static boolean listed() {
+        return FMLEnvironment.dist.isClient() && Client.listed();
     }
 
     /** Client classes, loaded on a client only. */
@@ -74,9 +75,14 @@ public final class PacketCodec1122 {
             return p == null || p.containerMenu.containerId != windowId ? ItemStack.EMPTY : p.containerMenu.getCarried().copy();
         }
 
-        static ClientInformation settings() {
+        static boolean filtered() {
             var mc = net.minecraft.client.Minecraft.getInstance();
-            return mc == null || mc.options == null ? ClientInformation.createDefault() : mc.options.buildPlayerInformation();
+            return mc != null && mc.isTextFilteringEnabled();
+        }
+
+        static boolean listed() {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            return mc != null && mc.options != null && mc.options.allowServerListing().get();
         }
     }
 }

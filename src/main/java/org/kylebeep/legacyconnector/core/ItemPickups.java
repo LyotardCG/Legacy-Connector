@@ -5,7 +5,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.event.EventHooks;
+import net.minecraftforge.event.ForgeEventFactory;
 
 /**
  * What {@code EntityItem.onCollideWithPlayer} of 1.7.10 and 1.12.2 did once the mods had been asked, for the cases the game itself cannot finish:
@@ -66,10 +66,10 @@ public final class ItemPickups {
     }
 
     /** Whether the mods are asked at all: once the delay is over, for an item that is still there and that nobody refused or took already. */
-    public static boolean asks(net.minecraftforge.event.entity.player.ItemEntityPickupEvent.Pre e) {
-        ItemEntity entity = e.getItemEntity();
+    public static boolean asks(net.minecraftforge.event.entity.player.EntityItemPickupEvent e) {
+        ItemEntity entity = e.getItem();
         // an entity that was merged away has an empty stack; the old games never reported those, and handlers read the stack unchecked
-        return !entity.hasPickUpDelay() && entity.isAlive() && !entity.getItem().isEmpty() && !e.canPickup().isFalse();
+        return !entity.hasPickUpDelay() && entity.isAlive() && !entity.getItem().isEmpty() && !e.isCanceled() && e.getResult() != net.minecraftforge.eventbus.api.Event.Result.ALLOW;
     }
 
     /** An item entity of the game. {@code told} runs before the events. */
@@ -78,7 +78,7 @@ public final class ItemPickups {
             @Override
             public boolean free() {
                 // the old games let anybody take a reserved item in its last 200 ticks
-                return !entity.hasPickUpDelay() && (entity.getTarget() == null || entity.lifespan - entity.getAge() <= 200 || entity.getTarget().equals(player.getUUID()));
+                return !entity.hasPickUpDelay() && (entity.target == null || entity.lifespan - entity.getAge() <= 200 || entity.target.equals(player.getUUID()));
             }
 
             @Override
@@ -94,7 +94,7 @@ public final class ItemPickups {
             @Override
             public void tell(ItemStack original) {
                 told.run();
-                EventHooks.fireItemPickupPost(entity, player, original); // the bridges of all versions listen to it, as modern mods do
+                ForgeEventFactory.firePlayerItemPickupEvent(player, entity, original); // the bridges of all versions listen to it, as modern mods do
             }
 
             @Override

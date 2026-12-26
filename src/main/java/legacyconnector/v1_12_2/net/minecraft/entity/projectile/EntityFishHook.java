@@ -97,7 +97,7 @@ public class EntityFishHook extends Entity {
         var m = mcc$entity;
         double length = Math.sqrt(x * x + y * y + z * z);
         if (m == null || length == 0) return;
-        var random = m.getRandom();
+        var random = m.level().getRandom();
         double spread = 0.0075D * inaccuracy;
         var v = new net.minecraft.world.phys.Vec3(x / length + random.nextGaussian() * spread, y / length + random.nextGaussian() * spread,
                 z / length + random.nextGaussian() * spread).scale(velocity);

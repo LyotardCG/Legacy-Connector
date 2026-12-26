@@ -131,9 +131,11 @@ public final class Client1122 {
 
                 // Forge's Item.renderHelmetOverlay: what a worn helmet draws over the view (gas masks, goggles)
                 @Override
-                public void renderHelmetOverlay(net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player,
-                        net.minecraft.client.gui.GuiGraphics graphics, net.minecraft.client.DeltaTracker partial) {
-                    ClientEvents1122.helmetOverlay(stack, graphics, partial.getGameTimeDeltaPartialTick(false));
+                public void renderHelmetOverlay(net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player, int width, int height, float partial) {
+                    var mc = net.minecraft.client.Minecraft.getInstance();
+                    var graphics = new net.minecraft.client.gui.GuiGraphics(mc, mc.renderBuffers().bufferSource());
+                    ClientEvents1122.helmetOverlay(stack, graphics, partial);
+                    graphics.flush();
                 }
             };
             for (var item : org.kylebeep.legacyconnector.v1_12_2.bridge.ItemBridge1122.modItems()) {
@@ -150,7 +152,7 @@ public final class Client1122 {
         // the models of states beyond the metadata are blockstate variants baked on their own (rotation with uvlock, weighted alternatives)
         modBus.addListener((net.minecraftforge.client.event.ModelEvent.RegisterGeometryLoaders e) -> {
             e.register(VariantModel1122.ID.getPath(), VariantModel1122.Loader.INSTANCE);
-            e.register(WeightedVariants1122.ID, WeightedVariants1122.Loader.INSTANCE);
+            e.register(WeightedVariants1122.ID.getPath(), WeightedVariants1122.Loader.INSTANCE);
         });
         // model predicates of mod items (Item.addPropertyOverride)
         modBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(() -> {

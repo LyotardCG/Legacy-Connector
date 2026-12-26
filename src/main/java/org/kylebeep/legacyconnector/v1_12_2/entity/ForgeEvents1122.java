@@ -95,6 +95,7 @@ public final class ForgeEvents1122 {
             if (r == legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer.SleepResult.OK) {
                 // Forge 1.20.1 has no "force sleep" result: the time check is waived; the bed-distance and monster checks still apply
                 FORCED_SLEEP.add(e.getEntity().getUUID());
+                e.setResult((net.minecraft.world.entity.player.Player.BedSleepingProblem) null);
                 return;
             }
             // a status a mod added (EnumHelper.addStatus): some other problem
@@ -332,12 +333,15 @@ public final class ForgeEvents1122 {
             if (event.getResult() == Event.Result.ALLOW) e.setResult(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
             else if (event.getResult() == Event.Result.DENY) e.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
         });
-        game.addListener((net.minecraftforge.event.entity.living.SpawnClusterSizeEvent e) -> {
+        game.addListener((net.minecraftforge.event.entity.living.LivingPackSizeEvent e) -> {
             if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.LivingPackSizeEvent.class)) return;
             if (!(entity(e.getEntity()) instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLiving mob)) return;
             var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.LivingPackSizeEvent(mob);
             post(event);
-            if (event.getResult() == Event.Result.ALLOW) e.setSize(event.getMaxPackSize());
+            if (event.getResult() == Event.Result.ALLOW) {
+                e.setMaxPackSize(event.getMaxPackSize());
+                e.setResult(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
+            }
         });
         game.addListener((net.minecraftforge.event.entity.living.MobSpawnEvent.FinalizeSpawn e) -> {
             // Forge 1.12's performWorldGenSpawning calls onInitialSpawn directly, without posting SpecialSpawn.

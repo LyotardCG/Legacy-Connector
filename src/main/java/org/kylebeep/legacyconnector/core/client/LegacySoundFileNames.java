@@ -51,7 +51,7 @@ public final class LegacySoundFileNames {
     }
 
     private static byte[] read(String name) {
-        ResourceLocation id = ResourceLocation.withDefaultNamespace("sounds/" + name + ".ogg");
+        ResourceLocation id = new ResourceLocation("sounds/" + name + ".ogg");
         try (InputStream in = Minecraft.getInstance().getResourceManager().open(id)) {
             return in.readAllBytes();
         } catch (IOException e) {

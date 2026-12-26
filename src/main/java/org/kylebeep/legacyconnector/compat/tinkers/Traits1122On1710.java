@@ -13,12 +13,10 @@ import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_7_10.net.minecraft.util.DamageSource;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.component.CustomData;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.StatesBridge1122;
@@ -125,10 +123,8 @@ public final class Traits1122On1710 {
     /** The tag of a 1.7.10 tool, only to be read; null for anything else. */
     private static CompoundTag tag(net.minecraft.world.item.ItemStack modern) {
         if (!installed || modern == null || modern.isEmpty()) return null;
-        CustomData data = modern.get(DataComponents.CUSTOM_DATA);
-        if (data == null) return null;
-        @SuppressWarnings("deprecation") CompoundTag tag = data.getUnsafe();
-        return tag.contains(ToolStats1710.INFI, Tag.TAG_COMPOUND) ? tag : null;
+        CompoundTag tag = modern.getTag();
+        return tag != null && tag.contains(ToolStats1710.INFI, Tag.TAG_COMPOUND) ? tag : null;
     }
 
     /** Whether the tool's 1.12.2 list {@code name} has entries. A tool of a carried material that has no lists yet gets them. */
@@ -139,7 +135,7 @@ public final class Traits1122On1710 {
                 org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge.legacyItemOf(modern))) return false;
         var view = Stacks1122.fromModern(modern);
         if (view.getItem().mcc$stackView == null || view.getTagCompound() == null) return false;
-        modern.set(DataComponents.CUSTOM_DATA, CustomData.of(view.getTagCompound().mcc$modern()));
+        ToolStandIns1122.setData(modern, view.getTagCompound().mcc$modern());
         return true;
     }
 

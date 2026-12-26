@@ -54,7 +54,7 @@ public final class GuiHold {
     static boolean hold(GuiGraphics now, RenderType drawn, float at) {
         boolean same = gui == null || type == drawn;
         // quads of one depth keep their order in the batch's sorting by depth
-        if (!on || !same || drawn == null || Float.isNaN(at) || drawn.sortOnUpload() && RenderSystem.getVertexSorting() != VertexSorting.ORTHOGRAPHIC_Z) {
+        if (!on || !same || drawn == null || Float.isNaN(at) || RenderSystem.getVertexSorting() != VertexSorting.ORTHOGRAPHIC_Z) {
             gui = null;
             type = null;
             return false;

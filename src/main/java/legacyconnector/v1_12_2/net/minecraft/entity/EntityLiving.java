@@ -432,7 +432,7 @@ public abstract class EntityLiving extends EntityLivingBase {
             tag.setTag("Leash", leash);
         }
         tag.setBoolean("LeftHanded", isLeftHanded());
-        String table = deathLootTable != null ? deathLootTable.toString() : !own && m.lootTable != null ? m.lootTable.location().toString() : null;
+        String table = deathLootTable != null ? deathLootTable.toString() : !own && m.lootTable != null ? m.lootTable.toString() : null;
         if (table != null) {
             tag.setString("DeathLootTable", table);
             long seed = deathLootTable != null ? deathLootTableSeed : m.lootTableSeed;
@@ -472,10 +472,8 @@ public abstract class EntityLiving extends EntityLivingBase {
         if (m != null) m.persistenceRequired = tag.getBoolean("PersistenceRequired");
         mcc$readSlots(tag, "ArmorItems", "ArmorDropChances", MCC$ARMOR);
         mcc$readSlots(tag, "HandItems", "HandDropChances", MCC$HANDS);
-        if (m != null && tag.mcc$modern().contains("leash")) {
-            m.setLeashData(m.readLeashData(tag.mcc$modern()));
-        } else if (m != null && !tag.getBoolean("Leashed")) {
-            m.setLeashData(null);
+        if (m != null && !tag.getBoolean("Leashed")) {
+            m.dropLeash(true, false);
         } else if (m != null) {
             mcc$readLeash(tag);
         }
@@ -797,7 +795,7 @@ public abstract class EntityLiving extends EntityLivingBase {
                 && (!(level instanceof net.minecraft.server.level.ServerLevel live) || live.getServer().isSameThread())) {
             // a mob of the game: its modern spawn setup, which gives it its gear
             modern.finalizeSpawn(level, difficulty == null ? level.getCurrentDifficultyAt(modern.blockPosition()) : mcc$modernDifficulty(difficulty, m),
-                    net.minecraft.world.entity.MobSpawnType.MOB_SUMMONED, org.kylebeep.legacyconnector.v1_12_2.entity.SpawnData1122.Group.modern(livingdata));
+                    net.minecraft.world.entity.MobSpawnType.MOB_SUMMONED, org.kylebeep.legacyconnector.v1_12_2.entity.SpawnData1122.Group.modern(livingdata), null);
             return livingdata;
         }
         var follow = getEntityAttribute(SharedMonsterAttributes.FOLLOW_RANGE);

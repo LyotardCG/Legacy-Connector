@@ -19,7 +19,7 @@ import snownee.jade.api.IServerDataProvider;
 final class LegacyWailaData1710 implements IServerDataProvider<BlockAccessor> {
     /** Key of the synced legacy NBT in Jade's server data. */
     static final String DATA_KEY = "mcc_waila_1710";
-    private static final ResourceLocation BLOCK_DATA = ResourceLocation.fromNamespaceAndPath("legacyconnector", "legacy_waila_block_data");
+    private static final ResourceLocation BLOCK_DATA = new ResourceLocation("legacyconnector", "legacy_waila_block_data");
 
     @Override
     public void appendServerData(net.minecraft.nbt.CompoundTag data, BlockAccessor accessor) {
@@ -45,7 +45,7 @@ final class LegacyWailaData1710 implements IServerDataProvider<BlockAccessor> {
         }
     }
 
-    @Override
+    // Jade 11 always asks: kept for the providers that call it
     public boolean shouldRequestData(BlockAccessor accessor) {
         if (WailaBridge.INSTANCE.nbt.isEmpty() || !(accessor.getBlockEntity() instanceof LegacyBlockEntity be)) return false;
         TileEntity te = be.legacy();

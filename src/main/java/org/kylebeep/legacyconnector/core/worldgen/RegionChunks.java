@@ -1,5 +1,8 @@
 package org.kylebeep.legacyconnector.core.worldgen;
 
+import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.world.level.chunk.ChunkStatus;
+
 /**
  * Whether a generation region can serve a chunk without throwing.
  *
@@ -47,10 +50,9 @@ public final class RegionChunks {
         if (!(level instanceof WorldGenRegion region)) return true;
         var center = region.getCenter();
         if (center.x == cx && center.z == cz) return true;
-        if (center.getChessboardDistance(cx, cz) > 1) return finished(region, cx, cz) || orderedBefore(region, cx, cz);
+        if (center.getChessboardDistance(new net.minecraft.world.level.ChunkPos(cx, cz)) > 1) return finished(region, cx, cz) || orderedBefore(region, cx, cz);
         try {
-            GenerationChunkHolder holder = region.cache.get(cx, cz);
-            var chunk = holder == null ? null : holder.getFutureIfPresentUnchecked(ChunkStatus.EMPTY).getNow(net.minecraft.server.level.ChunkHolder.UNLOADED_CHUNK).left().orElse(null);
+            var chunk = region.getChunk(cx, cz);
             return chunk != null && terrainDone(chunk.getStatus());
         } catch (RuntimeException e) {
             return false;
@@ -64,7 +66,7 @@ public final class RegionChunks {
      */
     public static boolean madeForPopulation(WorldGenRegion region, int cx, int cz) {
         if (!region.hasChunk(cx, cz)) return false;
-        return madeForPopulation(region.getCenter().getChessboardDistance(cx, cz)) || finished(region, cx, cz);
+        return madeForPopulation(region.getCenter().getChessboardDistance(new net.minecraft.world.level.ChunkPos(cx, cz))) || finished(region, cx, cz);
     }
 
     static boolean madeForPopulation(int distance) {
@@ -83,10 +85,9 @@ public final class RegionChunks {
         if (!hasTerrain(level, cx, cz)) return false;
         if (!(level instanceof WorldGenRegion region) || !legacyPopulation(region)) return true;
         var center = region.getCenter();
-        if (populatedTogether(cx - center.x, cz - center.z) || center.getChessboardDistance(cx, cz) > 1) return true;
+        if (populatedTogether(cx - center.x, cz - center.z) || center.getChessboardDistance(new net.minecraft.world.level.ChunkPos(cx, cz)) > 1) return true;
         try {
-            GenerationChunkHolder holder = region.cache.get(cx, cz);
-            var chunk = holder == null ? null : holder.getFutureIfPresentUnchecked(ChunkStatus.EMPTY).getNow(net.minecraft.server.level.ChunkHolder.UNLOADED_CHUNK).left().orElse(null);
+            var chunk = region.getChunk(cx, cz);
             if (chunk == null) return false;
             if (region.getLevel().players().isEmpty()) return chunk.getStatus().isOrAfter(ChunkStatus.FEATURES);
         } catch (RuntimeException e) {
@@ -98,8 +99,7 @@ public final class RegionChunks {
     /** A chunk that is all done, not one another thread is at work on: the player came from there. */
     private static boolean finished(WorldGenRegion region, int cx, int cz) {
         try {
-            GenerationChunkHolder holder = region.cache.get(cx, cz);
-            return holder != null && holder.getFutureIfPresentUnchecked(ChunkStatus.FULL).getNow(net.minecraft.server.level.ChunkHolder.UNLOADED_CHUNK).left().orElse(null) != null;
+            return region.hasChunk(cx, cz) && region.getChunk(cx, cz).getStatus().isOrAfter(ChunkStatus.FULL);
         } catch (RuntimeException e) {
             return false;
         }

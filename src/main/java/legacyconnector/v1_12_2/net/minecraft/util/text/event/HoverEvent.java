@@ -80,8 +80,7 @@ public class HoverEvent {
     static ITextComponent mcc$value(Action action, com.google.gson.JsonObject event, net.minecraft.core.HolderLookup.Provider registries) {
         if (action == Action.SHOW_TEXT) return ITextComponent.Serializer.mcc$fromTree(event.get("contents"));
         try {
-            var ops = registries.createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
-            var modern = net.minecraft.network.chat.HoverEvent.CODEC.parse(ops, event).result().orElse(null);
+            var modern = net.minecraft.network.chat.HoverEvent.deserialize(event);
             if (modern == null) return null;
             var item = modern.getValue(net.minecraft.network.chat.HoverEvent.Action.SHOW_ITEM);
             if (item != null) {
@@ -93,7 +92,7 @@ public class HoverEvent {
             var tag = new net.minecraft.nbt.CompoundTag();
             tag.putString("id", entity.id.toString());
             tag.putString("type", net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.type).toString());
-            entity.name.ifPresent(name -> tag.putString("name", name.getString()));
+            if (entity.name != null) tag.putString("name", entity.name.getString());
             return new legacyconnector.v1_12_2.net.minecraft.util.text.TextComponentString(tag.toString());
         } catch (RuntimeException | LinkageError e) {
             return null; // no hover text

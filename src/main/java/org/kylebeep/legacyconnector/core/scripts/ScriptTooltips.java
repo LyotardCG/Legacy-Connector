@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.OnDatapackSyncEvent;
-import net.minecraftforge.network.PacketDistributor;
+import org.kylebeep.legacyconnector.forge.compat.network.PacketDistributor;
 import org.kylebeep.legacyconnector.core.network.LegacyPayload;
 
 /**
@@ -48,7 +48,7 @@ public final class ScriptTooltips {
 
     private static void send(ServerPlayer player, LegacyPayload payload) {
         // a client without the layer has no such channel (the payload is optional)
-        if (player.connection != null && player.connection.hasChannel(LegacyPayload.TYPE)) PacketDistributor.sendToPlayer(player, payload);
+        if (player.connection != null && org.kylebeep.legacyconnector.forge.compat.network.Payloads.reaches(player.connection)) PacketDistributor.sendToPlayer(player, payload);
     }
 
     public static byte[] encode(List<Entry> list) {

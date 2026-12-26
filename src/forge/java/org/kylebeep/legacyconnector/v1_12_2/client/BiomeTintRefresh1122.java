@@ -26,7 +26,7 @@ public final class BiomeTintRefresh1122 {
             return;
         }
         if (mc.level == known && --wait > 0) return;
-        int now = BiomeClimate1122.fingerprint();
+        int now = BiomeClimate1122.fingerprint(mc.level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME));
         boolean changed = mc.level == known && now != shown;
         known = mc.level;
         shown = now;

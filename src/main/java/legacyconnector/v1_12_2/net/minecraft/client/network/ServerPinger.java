@@ -35,8 +35,8 @@ public class ServerPinger {
     public void pingPendingNetworks() {
         modern.tick();
         pending.forEach((legacy, data) -> {
-            boolean done = answered(data);
-            copy(legacy, data);
+            boolean done = data.ping >= 0L;
+            legacy.mcc$update(data);
             if (done) pending.remove(legacy, data);
         });
     }

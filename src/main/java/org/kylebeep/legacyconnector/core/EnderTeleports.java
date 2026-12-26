@@ -10,7 +10,7 @@ public final class EnderTeleports {
     /** @return whether the entity moved: false when a mod cancels the event or there is no free ground at the target */
     public static boolean teleport(LivingEntity entity, double x, double y, double z) {
         if (entity == null) return false;
-        var event = net.minecraftforge.event.EventHooks.onEnderTeleport(entity, x, y, z);
+        var event = net.minecraftforge.event.ForgeEventFactory.onEnderTeleport(entity, x, y, z);
         if (event.isCanceled()) return false;
         double fromX = entity.getX(), fromY = entity.getY(), fromZ = entity.getZ();
         if (!entity.randomTeleport(event.getTargetX(), event.getTargetY(), event.getTargetZ(), true)) return false;

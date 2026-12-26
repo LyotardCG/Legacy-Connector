@@ -170,7 +170,7 @@ public class ModelRenderer {
             var flats = RenderContext.flatModelBuffer();
             for (Object o : cubeList) {
                 ModelBox box = (ModelBox) o;
-                if (box.mcc$flat && !box.mcc$drawsItself()) box.mcc$cube.compile(pose.last(), flats, light, overlay, color);
+                if (box.mcc$flat && !box.mcc$drawsItself()) box.mcc$cube.compile(pose.last(), flats, light, overlay, (color >> 16 & 255) / 255.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, (color >>> 24) / 255.0F);
             }
             if (rescale) pose.popPose();
         }

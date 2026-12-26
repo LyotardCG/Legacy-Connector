@@ -12,7 +12,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.ToolActions;
-import net.minecraftforge.event.level.BlockDropsEvent;
+import org.kylebeep.legacyconnector.forge.compat.event.BlockDropsEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter;
 import org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyItemHolder;
@@ -78,7 +78,7 @@ final class Shears1710 {
 
     /** Whether the tool is shears; a block of the game is left to its loot table when that knows the tool as shears. */
     static boolean asks(net.minecraft.world.item.ItemStack tool, BlockState state) {
-        return isShears(tool) && (state.getBlock() instanceof LegacyBlockAdapter || !tool.canPerformAction(ItemAbilities.SHEARS_DIG));
+        return isShears(tool) && (state.getBlock() instanceof LegacyBlockAdapter || !tool.canPerformAction(ToolActions.SHEARS_DIG));
     }
 
     /** Vanilla shears, or a legacy item that is (extends) the shim's ItemShears or declares the "shears" tool class. */

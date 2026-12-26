@@ -143,13 +143,12 @@ public final class HostForwards1122 {
      * Where a rider that answers {@code getYOffset} itself sits on {@code vehicle}: 1.12.2 put its feet at the vehicle's y plus the vehicle's mounted offset
      * plus the rider's own offset, whatever the vehicle was (a kite worn by a player sits at the player's feet). The game takes this point off the seat.
      */
-    public static net.minecraft.world.phys.Vec3 seat(Entity legacy, net.minecraft.world.entity.Entity host, net.minecraft.world.entity.Entity vehicle,
-            net.minecraft.world.phys.Vec3 modern) {
+    public static double seat(Entity legacy, net.minecraft.world.entity.Entity vehicle, double modern) {
         if (vehicle == null || !declares(legacy, "getYOffset")) return modern;
         Entity mount = EntityBridge1122.wrap(vehicle);
         if (mount == null) return modern;
         Object y = run(legacy, "getYOffset", () -> mount.getMountedYOffset() + legacy.getYOffset());
-        return y == null ? modern : new net.minecraft.world.phys.Vec3(modern.x, vehicle.getPassengerRidingPosition(host).y - vehicle.getY() - (Double) y, modern.z);
+        return y == null ? modern : (Double) y - vehicle.getPassengersRidingOffset();
     }
 
     /** Whether the modern removePassenger runs because the mod's own method called its default. */

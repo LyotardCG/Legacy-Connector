@@ -1,6 +1,5 @@
 package org.kylebeep.legacyconnector.core;
 
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -15,10 +14,10 @@ public final class SavedName {
     private SavedName() {}
 
     /** Turns the present game's name in {@code tag} into the old one. */
-    public static void old(CompoundTag tag, HolderLookup.Provider registries) {
+    public static void old(CompoundTag tag) {
         if (!tag.contains(KEY, Tag.TAG_STRING)) return;
         String json = tag.getString(KEY);
-        Component text = text(json, registries);
+        Component text = text(json);
         if (text == null) return;
         tag.putString(KEY, text.getString());
         tag.putString(PRESENT, json);
@@ -42,26 +41,26 @@ public final class SavedName {
     }
 
     /** The tag as the present game reads it; the same one when {@link #old} did not write it. */
-    public static CompoundTag present(CompoundTag tag, HolderLookup.Provider registries) {
+    public static CompoundTag present(CompoundTag tag) {
         if (!isOld(tag)) return tag;
         CompoundTag out = new CompoundTag();
         for (String key : tag.getAllKeys()) if (!key.equals(PRESENT) && !key.equals(KEY)) out.put(key, tag.get(key));
-        Component name = name(tag, registries);
-        if (name != null) out.putString(KEY, Component.Serializer.toJson(name, registries));
+        Component name = name(tag);
+        if (name != null) out.putString(KEY, Component.Serializer.toJson(name));
         return out;
     }
 
     /** The name in a tag of {@link #old}, with its colour when the mod left it alone; null for none. */
-    public static Component name(CompoundTag tag, HolderLookup.Provider registries) {
+    public static Component name(CompoundTag tag) {
         String plain = tag.getString(KEY);
         if (plain.isEmpty()) return null;
-        Component text = text(tag.getString(PRESENT), registries);
+        Component text = text(tag.getString(PRESENT));
         return text != null && text.getString().equals(plain) ? text : Component.literal(plain);
     }
 
-    private static Component text(String json, HolderLookup.Provider registries) {
+    private static Component text(String json) {
         try {
-            return Component.Serializer.fromJson(json, registries);
+            return Component.Serializer.fromJson(json);
         } catch (RuntimeException e) {
             return null; // plain already
         }

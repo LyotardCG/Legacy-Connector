@@ -50,7 +50,7 @@ public final class LegacyNetwork {
             LoggerFactory.getLogger("LegacyConnector/Network").debug("Dropping legacy message for unknown family {}", PeerNames.shown(payload.version()));
             return;
         }
-        if (!fits(payload, context.flow().isServerbound())) {
+        if (!fits(payload, context.flow() == net.minecraft.network.protocol.PacketFlow.SERVERBOUND)) {
             if (TOO_LONG.first(payload.version() + " " + payload.channel()))
                 LoggerFactory.getLogger("LegacyConnector/Network").warn("Dropped a message of {} bytes from a client on legacy channel {} ({}): more than a server takes",
                         payload.data().length, PeerNames.shown(payload.channel()), payload.version());

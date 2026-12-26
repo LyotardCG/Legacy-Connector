@@ -28,81 +28,80 @@ public class GuiIngame extends Gui {
         org.kylebeep.legacyconnector.v1_12_2.client.Hud1122.drawAll();
     }
 
-    private static net.minecraft.client.DeltaTracker timer() {
-        return net.minecraft.client.Minecraft.getInstance().getTimer();
+    private static float partial() {
+        return net.minecraft.client.Minecraft.getInstance().getFrameTime();
     }
 
-    private static void draw(String element, Object... args) {
-        org.kylebeep.legacyconnector.v1_12_2.client.Hud1122.draw(element, args);
+    private static void draw(String element, org.kylebeep.legacyconnector.v1_12_2.client.Hud1122.Drawing drawing) {
+        org.kylebeep.legacyconnector.v1_12_2.client.Hud1122.draw(element, drawing);
     }
 
-    private static void drawKeepingBlend(String element, Object... args) {
-        org.kylebeep.legacyconnector.v1_12_2.client.Hud1122.drawKeepingBlend(element, args);
+    private static void drawKeepingBlend(String element, org.kylebeep.legacyconnector.v1_12_2.client.Hud1122.Drawing drawing) {
+        org.kylebeep.legacyconnector.v1_12_2.client.Hud1122.drawKeepingBlend(element, drawing);
     }
 
     /** The crosshair with the attack indicator below it. */
     protected void renderAttackIndicator(float partialTicks, ScaledResolution resolution) {
-        drawKeepingBlend("renderCrosshair", timer());
+        drawKeepingBlend("renderCrosshair", (hud, graphics) -> hud.renderCrosshair(graphics));
     }
 
     protected void renderPotionEffects(ScaledResolution resolution) {
-        draw("renderEffects", timer());
+        draw("renderEffects", (hud, graphics) -> hud.renderEffects(graphics));
     }
 
     protected void renderHotbar(ScaledResolution resolution, float partialTicks) {
-        draw("renderItemHotbar", timer());
+        draw("renderHotbar", (hud, graphics) -> hud.renderHotbar(partial(), graphics));
     }
 
     /** The charge of a ridden horse's jump; {@code x} is the bar's left edge. */
     public void renderHorseJumpBar(ScaledResolution resolution, int x) {
         var player = net.minecraft.client.Minecraft.getInstance().player;
         var ridden = player == null ? null : player.jumpableVehicle();
-        if (ridden != null) drawKeepingBlend("renderJumpMeter", ridden, x);
+        if (ridden != null) drawKeepingBlend("renderJumpMeter", (hud, graphics) -> hud.renderJumpMeter(ridden, graphics, x));
     }
 
     /** The experience bar and the level above it. */
     public void renderExpBar(ScaledResolution resolution, int x) {
-        drawKeepingBlend("renderExperienceBar", x);
-        draw("renderExperienceLevel", timer());
+        drawKeepingBlend("renderExperienceBar", (hud, graphics) -> hud.renderExperienceBar(graphics, x)); // with the level
     }
 
     /** The name of the item just selected, above the hotbar. */
     public void renderSelectedItem(ScaledResolution resolution) {
-        draw("renderSelectedItemName", 0);
+        draw("renderSelectedItemName", (hud, graphics) -> hud.renderSelectedItemName(graphics));
     }
 
     public void renderDemo(ScaledResolution resolution) {
-        draw("renderDemoOverlay", timer());
+        draw("renderDemoOverlay", (hud, graphics) -> hud.renderDemoOverlay(graphics));
     }
 
     protected void renderScoreboard(legacyconnector.v1_12_2.net.minecraft.scoreboard.ScoreObjective objective, ScaledResolution resolution) {
-        if (objective != null) draw("displayScoreboardSidebar", objective.mcc$modern());
+        if (objective != null) draw("displayScoreboardSidebar", (hud, graphics) -> hud.displayScoreboardSidebar(graphics, objective.mcc$modern()));
     }
 
     /** Hearts, armour, food and air. */
     protected void renderPlayerStats(ScaledResolution resolution) {
-        drawKeepingBlend("renderPlayerHealth");
+        org.kylebeep.legacyconnector.v1_12_2.client.HudElements1122.playerStats();
     }
 
     /** The hearts of the living thing being ridden. */
     protected void renderMountHealth(ScaledResolution resolution) {
-        drawKeepingBlend("renderVehicleHealth");
+        org.kylebeep.legacyconnector.v1_12_2.client.HudElements1122.mountHealth();
     }
 
     private static final net.minecraft.resources.ResourceLocation PUMPKIN_BLUR = new net.minecraft.resources.ResourceLocation("textures/misc/pumpkinblur.png");
 
     protected void renderPumpkinOverlay(ScaledResolution resolution) {
-        drawKeepingBlend("renderTextureOverlay", PUMPKIN_BLUR, 1.0F);
+        drawKeepingBlend("renderTextureOverlay", (hud, graphics) -> org.kylebeep.legacyconnector.v1_12_2.client.HudElements1122.pumpkin(hud, graphics, PUMPKIN_BLUR));
     }
 
     /** The dark edge of the view, red near the world border. The modern game eases its brightness itself, so {@code lightLevel} is not used. */
     protected void renderVignette(float lightLevel, ScaledResolution resolution) {
-        drawKeepingBlend("renderVignette", net.minecraft.client.Minecraft.getInstance().getCameraEntity());
+        drawKeepingBlend("renderVignette", (hud, graphics) -> hud.renderVignette(graphics, net.minecraft.client.Minecraft.getInstance().getCameraEntity()));
     }
 
     /** The purple veil of a nether portal, {@code timeInPortal} from 0 to 1. */
     protected void renderPortal(float timeInPortal, ScaledResolution resolution) {
-        drawKeepingBlend("renderPortalOverlay", timeInPortal);
+        drawKeepingBlend("renderPortalOverlay", (hud, graphics) -> org.kylebeep.legacyconnector.v1_12_2.client.HudElements1122.portal(hud, graphics, timeInPortal));
     }
 
     /** 1.12's chat listeners by kind: the game's own are the modern HUD, so the lists hold what mods add to them (BnBGaming Lib's chat copy, #393). */
@@ -341,7 +340,7 @@ public class GuiIngame extends Gui {
     private static boolean mcc$crosshairShown() {
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.player == null || mc.level == null || mc.gameMode == null) return true;
-        if (mc.getDebugOverlay().showDebugScreen() && !mc.player.isReducedDebugInfo() && !mc.options.reducedDebugInfo().get()) return false;
+        if (mc.options.renderDebug && !mc.player.isReducedDebugInfo() && !mc.options.reducedDebugInfo().get()) return false;
         if (mc.gameMode.getPlayerMode() != net.minecraft.world.level.GameType.SPECTATOR) return true;
         if (mc.crosshairPickEntity != null) return true;
         return mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK

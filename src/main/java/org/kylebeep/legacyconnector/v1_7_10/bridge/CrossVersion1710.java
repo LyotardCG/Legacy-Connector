@@ -112,7 +112,6 @@ public final class CrossVersion1710 {
                 if (s == null || s.getItem() == null) return modern;
                 var out = ItemBridge.toModern(s.getItem(), modern.getCount(), damage);
                 if (modern.getTag() != null) out.setTag(modern.getTag().copy()); // Forge 1.20.1: the custom name is in the tag
-                for (String key : EnchantmentTags.KEYS) if (EnchantmentTags.of(modern, key) != null) out.set(EnchantmentTags.type(key), EnchantmentTags.of(modern, key));
                 return out;
             }
         });

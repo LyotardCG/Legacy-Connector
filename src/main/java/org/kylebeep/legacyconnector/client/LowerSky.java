@@ -41,8 +41,9 @@ public final class LowerSky {
 
         var colour = level.getSkyColor(at, e.getPartialTick());
         var view = RenderSystem.getModelViewStack();
-        view.pushMatrix();
-        view.set(e.getPoseStack().last().pose());
+        view.pushPose();
+        view.setIdentity();
+        view.mulPoseMatrix(e.getPoseStack().last().pose());
         RenderSystem.applyModelViewMatrix();
         RenderSystem.depthMask(false);
         RenderSystem.disableCull();
@@ -50,21 +51,22 @@ public final class LowerSky {
         RenderSystem.setShaderColor((float) colour.x, (float) colour.y, (float) colour.z, 1.0F);
         try {
             // in cells, because the shader takes the fog from the distance of each corner
-            var buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
+            var buffer = Tesselator.getInstance().getBuilder();
+            buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
             for (int x = -REACH; x < REACH; x += CELL) {
                 for (int z = -REACH; z < REACH; z += CELL) {
-                    buffer.addVertex(x, -below, z);
-                    buffer.addVertex(x, -below, z + CELL);
-                    buffer.addVertex(x + CELL, -below, z + CELL);
-                    buffer.addVertex(x + CELL, -below, z);
+                    buffer.vertex(x, -below, z).endVertex();
+                    buffer.vertex(x, -below, z + CELL).endVertex();
+                    buffer.vertex(x + CELL, -below, z + CELL).endVertex();
+                    buffer.vertex(x + CELL, -below, z).endVertex();
                 }
             }
-            BufferUploader.drawWithShader(buffer.buildOrThrow());
+            BufferUploader.drawWithShader(buffer.end());
         } finally {
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             RenderSystem.enableCull();
             RenderSystem.depthMask(true);
-            view.popMatrix();
+            view.popPose();
             RenderSystem.applyModelViewMatrix();
         }
     }

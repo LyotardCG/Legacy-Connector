@@ -45,11 +45,12 @@ public final class HoledSprites {
         Set<ResourceLocation> names = new TreeSet<>();
         for (SpriteContents sprite : contents) {
             // a subclass draws itself: its copy would stand still
-            if (sprite.getClass() != SpriteContents.class || !wanted.test(sprite.name())) continue;
+            // shortcut: 1.20.1 drops the animation data once a sprite is made, so an animated one keeps its first look; keep the section by a mixin if one shows
+            if (sprite.getClass() != SpriteContents.class || sprite.animatedTexture != null || !wanted.test(sprite.name())) continue;
             try {
                 NativeImage image = sprite.getOriginalImage();
                 if (!FaintCutout.faint(image.getWidth(), image.getHeight(), image::getPixelRGBA)) continue;
-                out.add(new SpriteContents(copyName(sprite.name()), new FrameSize(sprite.width(), sprite.height()), holed(image), sprite.metadata()));
+                out.add(new SpriteContents(copyName(sprite.name()), new FrameSize(sprite.width(), sprite.height()), holed(image), net.minecraft.client.resources.metadata.animation.AnimationMetadataSection.EMPTY));
                 names.add(sprite.name());
             } catch (RuntimeException e) {
                 LOG.warn("No copy with holes of the sprite {}: {}", sprite.name(), e.toString());
@@ -64,7 +65,7 @@ public final class HoledSprites {
     private static boolean ofLegacyBlocks(ResourceLocation name) {
         String namespace = name.getNamespace();
         ModList mods = ModList.get();
-        return namespace.equals("minecraft") || mods == null || !mods.isLoaded(namespace) || LegacyMods.find(namespace) != null || FaintCutout.inPlaceHalfAlpha(namespace);
+        return namespace.equals("minecraft") || mods == null || !mods.isLoaded(namespace) || LegacyMods.find(namespace) != null;
     }
 
     static ResourceLocation copyName(ResourceLocation name) {

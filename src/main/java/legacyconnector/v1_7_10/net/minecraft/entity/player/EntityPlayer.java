@@ -335,7 +335,7 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
 
     /** Forge: asks the NameFormat handlers again. */
     public void refreshDisplayName() {
-        if ((Object) mcc$ownName()) mcc$displayname = legacyconnector.v1_7_10.net.minecraftforge.event.ForgeEventFactory.getPlayerDisplayName(this, getCommandSenderName());
+        if (mcc$ownName()) mcc$displayname = legacyconnector.v1_7_10.net.minecraftforge.event.ForgeEventFactory.getPlayerDisplayName(this, getCommandSenderName());
         else mcc$player().refreshDisplayName();
     }
 
@@ -358,7 +358,7 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
         var original = destroyed == null ? net.minecraft.world.item.ItemStack.EMPTY : destroyed.mcc$asOne();
         modern.getInventory().setItem(modern.getInventory().selected, net.minecraft.world.item.ItemStack.EMPTY);
         // the game's own event: EventBridge1710 hands it to 1.7.10 mods, and the mods of the other versions hear it too
-        if (!original.isEmpty()) net.minecraftforge.event.EventHooks.onPlayerDestroyItem(modern, original, net.minecraft.world.InteractionHand.MAIN_HAND);
+        if (!original.isEmpty()) net.minecraftforge.event.ForgeEventFactory.onPlayerDestroyItem(modern, original, net.minecraft.world.InteractionHand.MAIN_HAND);
     }
 
     public ItemStack getCurrentArmor(int slot) {

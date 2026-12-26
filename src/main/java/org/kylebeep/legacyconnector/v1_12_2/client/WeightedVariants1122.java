@@ -34,7 +34,7 @@ public record WeightedVariants1122(List<Alternative> alternatives) implements IU
 
     @Override
     public BakedModel bake(IGeometryBakingContext context, ModelBaker baker, Function<Material, TextureAtlasSprite> spriteGetter, ModelState modelState,
-            ItemOverrides overrides) {
+            ItemOverrides overrides, ResourceLocation modelLocation) {
         var builder = new WeightedBakedModel.Builder();
         for (Alternative a : alternatives) builder.add(baker.bake(a.model(), modelState, spriteGetter), a.weight());
         return builder.build();

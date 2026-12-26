@@ -11,7 +11,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
-import org.kylebeep.legacyconnector.v1_20_1.migrate.MissingMappings1201;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -181,7 +180,6 @@ public final class MissingContent {
 
     public static void onLevelRead(CompoundTag root) {
         try {
-            if (!org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.active()) MissingMappings1201.clear();
             read(root.getCompound(KEY), lanes());
         } catch (Throwable t) {
             LOG.error("Reading the legacy names of the world failed; renamed content is not remapped", t);
@@ -200,11 +198,10 @@ public final class MissingContent {
     /** The world's own registries (biomes, enchantments) are there, no chunk or stack is read yet. */
     public static void onServerStarting(net.minecraft.core.RegistryAccess registries) {
         WORLDS.forEach((key, aliases) -> registries.registry(key).ifPresent(registry -> aliases.forEach((from, to) -> alias(registry, from, to))));
-        MissingMappings1201.onServerStarting(registries);
     }
 
     public static void alias(Registry<?> registry, ResourceLocation from, ResourceLocation to) {
-        if (from.equals(to) || registry.containsKey(from) || !registry.containsKey(registry.resolve(to))) return;
+        if (from.equals(to) || registry.containsKey(from) || !registry.containsKey(org.kylebeep.legacyconnector.forge.compat.RegistryAliases.resolve(registry, to))) return;
         try {
             org.kylebeep.legacyconnector.forge.compat.RegistryAliases.add(registry, from, to);
         } catch (IllegalArgumentException e) {
@@ -229,7 +226,6 @@ public final class MissingContent {
 
     public static void onServerStopped() {
         clear();
-        MissingMappings1201.clear();
         WorldNotes.clear();
     }
 
@@ -369,7 +365,7 @@ public final class MissingContent {
                 for (int i = 0; i < list.size(); i++) {
                     CompoundTag e = list.getCompound(i);
                     ResourceLocation key = ResourceLocation.tryParse(e.getString("K"));
-                    if (key == null || registry.containsKey(registry.resolve(key))) continue;
+                    if (key == null || registry.containsKey(org.kylebeep.legacyconnector.forge.compat.RegistryAliases.resolve(registry, key))) continue;
                     String name = nameOf(e);
                     if (current.isEmpty()) collect(lane, current);
                     Map<Integer, ResourceLocation> now = current.get(kind).get(name);
@@ -475,7 +471,7 @@ public final class MissingContent {
         if (key == null || m.modern == null || to == null || to.equals(m.modern)) return true;
         Registry<?> registry = BuiltInRegistries.REGISTRY.get(key.location());
         if (registry == null) WORLDS.computeIfAbsent(key, k -> new LinkedHashMap<>()).put(m.modern, to);
-        else if (!registry.containsKey(m.modern) && registry.containsKey(registry.resolve(to))) MissingMappings1201.alias(key.location(), registry, m.modern, to);
+        else if (!registry.containsKey(m.modern) && registry.containsKey(org.kylebeep.legacyconnector.forge.compat.RegistryAliases.resolve(registry, to))) alias(registry, m.modern, to);
         return true;
     }
 
@@ -494,8 +490,8 @@ public final class MissingContent {
 
     private static boolean alias(Kind kind, ResourceLocation from, ResourceLocation to) {
         Registry<?> registry = kind.registry;
-        if (registry.containsKey(from) || !registry.containsKey(registry.resolve(to))) return false;
-        if (!MissingMappings1201.alias(registry.key().location(), registry, from, to)) return false;
+        if (registry.containsKey(from) || !registry.containsKey(org.kylebeep.legacyconnector.forge.compat.RegistryAliases.resolve(registry, to))) return false;
+        alias(registry, from, to);
         ALIASES.computeIfAbsent(kind, k -> new LinkedHashMap<>()).put(from, to);
         return true;
     }

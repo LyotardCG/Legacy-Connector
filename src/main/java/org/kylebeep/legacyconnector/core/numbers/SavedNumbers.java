@@ -157,7 +157,7 @@ public final class SavedNumbers {
     private static void keep(CompoundTag root, Path levelDat) {
         if (!Files.isRegularFile(levelDat)) return;
         try {
-            CompoundTag before = NbtIo.readCompressed(levelDat, NbtAccounter.UNLIMITED);
+            CompoundTag before = NbtIo.readCompressed(levelDat.toFile());
             for (String key : before.getAllKeys()) if (key.startsWith(KEY)) root.put(key, before.get(key));
         } catch (IOException | RuntimeException e) {
             LOG.error("The numbers of old blocks and items in {} cannot be read and are lost", levelDat, e);

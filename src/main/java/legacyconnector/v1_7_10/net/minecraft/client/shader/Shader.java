@@ -12,14 +12,14 @@ public class Shader {
     /** A pass of the named program (a post-processing shader of the game's resource manager) from one framebuffer into another. */
     public Shader(legacyconnector.v1_7_10.net.minecraft.client.resources.IResourceManager resourceManager, String programName, Framebuffer in, Framebuffer out)
             throws java.io.IOException {
-        this(programName, in, out, false);
+        this(programName, in, out);
     }
 
     /** A pass of a legacy group: the chain runs it through {@link #loadShader}, which a mod's pass overrides to set its uniforms. */
     @net.minecraftforge.api.distmarker.OnlyIn(net.minecraftforge.api.distmarker.Dist.CLIENT)
     private final class Pass extends PostPass {
-        Pass(String program, Framebuffer in, Framebuffer out, boolean linear) throws java.io.IOException {
-            super(net.minecraft.client.Minecraft.getInstance().getResourceManager(), program, in.mcc$target(), out.mcc$target(), linear);
+        Pass(String program, Framebuffer in, Framebuffer out) throws java.io.IOException {
+            super(net.minecraft.client.Minecraft.getInstance().getResourceManager(), program, in.mcc$target(), out.mcc$target());
         }
 
         @Override
@@ -32,9 +32,9 @@ public class Shader {
         }
     }
 
-    Shader(String program, Framebuffer in, Framebuffer out, boolean linear) throws java.io.IOException {
+    Shader(String program, Framebuffer in, Framebuffer out) throws java.io.IOException {
         // through Object: the verifier would load both client classes to check the assignment (a dedicated server refuses that)
-        this.mcc$pass = (PostPass) (Object) new Pass(program, in, out, linear);
+        this.mcc$pass = (PostPass) (Object) new Pass(program, in, out);
         this.manager = new ShaderManager(mcc$pass.getEffect());
         this.framebufferIn = in;
         this.framebufferOut = out;

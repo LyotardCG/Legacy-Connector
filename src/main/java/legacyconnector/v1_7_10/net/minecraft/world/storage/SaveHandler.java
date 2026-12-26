@@ -38,7 +38,7 @@ public class SaveHandler implements ISaveHandler, IPlayerFileData {
             File level = new File(worldDirectory, file);
             if (!level.exists()) continue;
             try {
-                CompoundTag data = net.minecraft.nbt.NbtIo.readCompressed(level.toPath(), net.minecraft.nbt.NbtAccounter.UNLIMITED).getCompound("Data");
+                CompoundTag data = net.minecraft.nbt.NbtIo.readCompressed(level).getCompound("Data");
                 CompoundTag generation = data.getCompound("WorldGenSettings"); // where the seed and the structures switch went after 1.7.10
                 if (!data.contains("RandomSeed") && generation.contains("seed")) data.putLong("RandomSeed", generation.getLong("seed"));
                 if (!data.contains("MapFeatures") && generation.contains("generate_features")) data.putBoolean("MapFeatures", generation.getBoolean("generate_features"));

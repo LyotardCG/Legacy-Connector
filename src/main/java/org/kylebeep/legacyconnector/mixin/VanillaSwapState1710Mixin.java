@@ -6,7 +6,6 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -35,22 +34,12 @@ public abstract class VanillaSwapState1710Mixin {
         return s != null && s.ticksRandomly();
     }
 
-    @WrapOperation(method = "useItemOn", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;useItemOn(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/ItemInteractionResult;"))
-    private ItemInteractionResult legacyconnector$swapUseItemOn(Block block, ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit, Operation<ItemInteractionResult> original) {
+    @WrapOperation(method = "use", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;use(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;"))
+    private InteractionResult legacyconnector$swapUse(Block block, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
+            BlockHitResult hit, Operation<InteractionResult> original) {
         var s = VanillaSwap1710.swapOf(block, state);
-        ItemInteractionResult answer = s == null ? null : VanillaSwap1710.useItemOn(s, state, level, pos, player, hand, hit,
-                () -> original.call(block, stack, state, level, pos, player, hand, hit));
-        return answer != null ? answer : original.call(block, stack, state, level, pos, player, hand, hit);
-    }
-
-    @WrapOperation(method = "useWithoutItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;"))
-    private InteractionResult legacyconnector$swapUseWithoutItem(Block block, BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit,
-            Operation<InteractionResult> original) {
-        var s = VanillaSwap1710.swapOf(block, state);
-        InteractionResult answer = s == null ? null : VanillaSwap1710.useWithoutItem(s, level, pos, player, hit,
-                () -> original.call(block, state, level, pos, player, hit));
-        return answer != null ? answer : original.call(block, state, level, pos, player, hit);
+        InteractionResult answer = s == null ? null : VanillaSwap1710.use(s, level, pos, player, hand, hit, () -> original.call(block, state, level, pos, player, hand, hit));
+        return answer != null ? answer : original.call(block, state, level, pos, player, hand, hit);
     }
 
     @WrapOperation(method = "attack", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;attack(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;)V"))
@@ -66,13 +55,6 @@ public abstract class VanillaSwapState1710Mixin {
         var s = VanillaSwap1710.swapOf(block, state);
         Boolean answer = s == null ? null : VanillaSwap1710.triggerEvent(s, level, pos, id, param, () -> original.call(block, state, level, pos, id, param));
         return answer != null ? answer : original.call(block, state, level, pos, id, param);
-    }
-
-    @WrapOperation(method = "onExplosionHit", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V"))
-    private void legacyconnector$swapExplosion(Block block, BlockState state, Level level, BlockPos pos, net.minecraft.world.level.Explosion explosion,
-            java.util.function.BiConsumer<ItemStack, BlockPos> drops, Operation<Void> original) {
-        if (VanillaSwap1710.swapOf(block, state) == null) original.call(block, state, level, pos, explosion, drops);
-        else VanillaSwap1710.explode(explosion.radius(), () -> original.call(block, state, level, pos, explosion, drops));
     }
 
     @WrapOperation(method = "getDrops", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;getDrops(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/storage/loot/LootParams$Builder;)Ljava/util/List;"))

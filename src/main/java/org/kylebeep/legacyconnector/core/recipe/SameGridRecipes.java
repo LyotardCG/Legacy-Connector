@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -25,7 +25,7 @@ import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.common.crafting.DataComponentIngredient;
+import net.minecraftforge.common.crafting.StrictNBTIngredient;
 import net.minecraftforge.event.TagsUpdatedEvent;
 import org.kylebeep.legacyconnector.api.LegacyApi;
 import org.kylebeep.legacyconnector.api.LegacyVersion;
@@ -55,6 +55,8 @@ import org.slf4j.LoggerFactory;
 public final class SameGridRecipes {
     private static final Logger LOG = LoggerFactory.getLogger("LegacyConnector/SameGrid");
     static final String PREFIX = "same_grid/";
+    /** What a stack without a tag has for data (null means any). */
+    private static final CompoundTag NO_DATA = new CompoundTag();
     /** Added to a legacy recipe's tier: 5 is behind vanilla's 0 to 4, and the legacy ones keep their order. */
     private static final int BEHIND_VANILLA = 5;
     private static final int NOT_VANILLA = 10;
@@ -110,7 +112,7 @@ public final class SameGridRecipes {
     static void apply(RecipeManager manager, Function<String, Optional<LegacyVersion>> versions) {
         behind = Set.of();
         if (!LegacyConfig.sameGridRecipes()) return;
-        List<RecipeHolder<CraftingRecipe>> crafting = manager.getAllRecipesFor(RecipeType.CRAFTING);
+        List<CraftingRecipe> crafting = manager.getAllRecipesFor(RecipeType.CRAFTING);
         Reader reader = new Reader(versions);
         List<EqualGrids.Grid> grids = new ArrayList<>();
         List<Integer> at = new ArrayList<>();
@@ -133,8 +135,15 @@ public final class SameGridRecipes {
         for (EqualGrids.Exchange x : plan.exchanges()) added.add(reader.recipe(x, names));
         List<net.minecraft.world.item.crafting.Recipe<?>> all = new ArrayList<>(ordered);
         all.addAll(added);
-        for (net.minecraft.world.item.crafting.Recipe<?> h : manager.getOrderedRecipes()) if (h.value().getType() != RecipeType.CRAFTING) all.add(h);
+        for (Recipe<?> h : manager.getRecipes()) if (h.getType() != RecipeType.CRAFTING) all.add(h);
         manager.replaceRecipes(all);
+        // Forge 1.20.1: replaceRecipes keeps the recipes of a type in a hash map, and the first match of that map is the one made
+        Map<ResourceLocation, Recipe<?>> inOrder = new java.util.LinkedHashMap<>();
+        for (Recipe<?> r : ordered) inOrder.put(r.getId(), r);
+        for (Recipe<?> r : added) inOrder.put(r.getId(), r);
+        Map<RecipeType<?>, Map<ResourceLocation, Recipe<?>>> types = new HashMap<>(manager.recipes);
+        types.put(RecipeType.CRAFTING, java.util.Collections.unmodifiableMap(inOrder));
+        manager.recipes = java.util.Collections.unmodifiableMap(types);
 
         Set<ResourceLocation> second = new HashSet<>();
         for (EqualGrids.Clash c : plan.clashes()) {
@@ -155,7 +164,7 @@ public final class SameGridRecipes {
     }
 
     private static String describe(EqualGrids.Grid g) {
-        return g.count() + " " + BuiltInRegistries.ITEM.getKey((Item) g.result().item()) + (DataComponentPatch.EMPTY.equals(g.result().data()) ? "" : " (subtype)");
+        return g.count() + " " + BuiltInRegistries.ITEM.getKey((Item) g.result().item()) + (NO_DATA.equals(g.result().data()) ? "" : " (subtype)");
     }
 
     /** Reads the game's recipes; ingredients are shared by many recipes, so their cells are kept. */
@@ -183,8 +192,7 @@ public final class SameGridRecipes {
             return versions.computeIfAbsent(id.getNamespace(), lookup);
         }
 
-        EqualGrids.Grid read(RecipeHolder<CraftingRecipe> holder, int index) {
-            CraftingRecipe recipe = holder.value();
+        EqualGrids.Grid read(CraftingRecipe recipe, int index) {
             Class<?> kind = recipe.getClass();
             boolean strict = kind == StrictShapedRecipe.class;
             boolean shaped = strict || kind == ShapedRecipe.class || kind == OversizedCraftingRecipe.Shaped.class;
@@ -202,7 +210,7 @@ public final class SameGridRecipes {
                 modernOnly |= c.items().stream().noneMatch(item -> old1710.contains(item) || isLegacy((Item) item));
                 had1122 &= c.items().stream().anyMatch(old1122::contains);
             }
-            ResourceLocation id = holder.id();
+            ResourceLocation id = recipe.getId();
             EqualGrids.Key result = key(made);
             stacks.putIfAbsent(result, made.copyWithCount(1));
 
@@ -232,34 +240,37 @@ public final class SameGridRecipes {
         }
 
         private static EqualGrids.Cell cell(Ingredient ingredient) {
-            if (ingredient.hasNoItems()) return EqualGrids.Cell.EMPTY;
-            boolean strict = ingredient.getCustomIngredient() instanceof DataComponentIngredient d && d.isStrict();
+            if (ingredient.getItems().length == 0) return EqualGrids.Cell.EMPTY;
+            boolean strict = ingredient instanceof StrictNBTIngredient;
             List<EqualGrids.Key> keys = new ArrayList<>();
             for (ItemStack s : ingredient.getItems()) {
                 if (s.isEmpty()) continue;
-                boolean any = !ingredient.isCustom() || s.getComponentsPatch().isEmpty() && !strict;
-                keys.add(new EqualGrids.Key(s.getItem(), any ? null : s.getComponentsPatch()));
+                boolean any = ingredient.isVanilla() || !s.hasTag() && !strict;
+                keys.add(new EqualGrids.Key(s.getItem(), any ? null : data(s)));
             }
             return new EqualGrids.Cell(keys);
         }
 
         /** What a recipe makes: a stack without components is that very subtype, not any of them. */
         private static EqualGrids.Key key(ItemStack made) {
-            return new EqualGrids.Key(made.getItem(), made.getComponentsPatch());
+            return new EqualGrids.Key(made.getItem(), data(made));
+        }
+
+        private static CompoundTag data(ItemStack stack) {
+            return stack.hasTag() ? stack.getTag() : NO_DATA;
         }
 
         net.minecraft.world.item.crafting.Recipe<?> recipe(EqualGrids.Exchange x, Map<String, Integer> names) {
             ItemStack from = stacks.get(x.from());
             ItemStack to = stacks.get(x.to()).copyWithCount(x.get());
             // an item of the game or of a modern mod is taken as it is; a legacy item only as the subtype the grid makes
-            Ingredient in = DataComponentPatch.EMPTY.equals(x.from().data()) && !isLegacy(from.getItem()) ? Ingredient.of(from.getItem())
-                    : DataComponentIngredient.of(from.getComponentsPatch().isEmpty(), from);
+            Ingredient in = NO_DATA.equals(x.from().data()) && !isLegacy(from.getItem()) ? Ingredient.of(from.getItem())
+                    : from.hasTag() ? net.minecraftforge.common.crafting.PartialNBTIngredient.of(from.getItem(), from.getTag()) : StrictNBTIngredient.of(from);
             net.minecraft.core.NonNullList<Ingredient> list = net.minecraft.core.NonNullList.withSize(x.give(), in);
             ResourceLocation item = BuiltInRegistries.ITEM.getKey(to.getItem());
             String path = PREFIX + item.getNamespace() + "/" + item.getPath();
             int n = names.merge(path, 1, Integer::sum);
-            return new RecipeHolder<>(new ResourceLocation("legacyconnector", n == 1 ? path : path + "_" + n),
-                    new ShapelessRecipe("", CraftingBookCategory.MISC, to, list));
+            return new ShapelessRecipe(new ResourceLocation("legacyconnector", n == 1 ? path : path + "_" + n), "", CraftingBookCategory.MISC, to, list);
         }
     }
 }

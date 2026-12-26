@@ -124,7 +124,7 @@ public final class SavedChunks {
             if (in == null) return null;
             var fields = new CollectFields(new FieldSelector(StringTag.TYPE, "Status"), new FieldSelector(IntTag.TYPE, "xPos"), new FieldSelector(IntTag.TYPE, "zPos"),
                     new FieldSelector("below_zero_retrogen", StringTag.TYPE, "target_status"));
-            NbtIo.parse(in, fields, NbtAccounter.UNLIMITED);
+            NbtIo.parse(in, fields);
             if (!(fields.getResult() instanceof CompoundTag tag)) return null;
             if (tag.contains("xPos") && tag.contains("zPos") && (tag.getInt("xPos") != x || tag.getInt("zPos") != z)) return null;
             String state = tag.getString("Status");

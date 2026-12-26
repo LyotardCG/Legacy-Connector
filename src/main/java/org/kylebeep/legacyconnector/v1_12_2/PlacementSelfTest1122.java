@@ -178,7 +178,7 @@ public final class PlacementSelfTest1122 {
             }
             while (next < items.size() && System.nanoTime() - start < TICK_NANOS) {
                 if (one(items.get(next++)) < LIGHT_WRITES) continue;
-                light = level.getChunkSource().getLightEngine().waitForPendingTasks(ground.getX() >> 4, ground.getZ() >> 4);
+                light = level.getChunkSource().getLightEngine().lightChunk(level.getChunkAt(ground), true);
                 lightSince = System.nanoTime();
                 return false;
             }

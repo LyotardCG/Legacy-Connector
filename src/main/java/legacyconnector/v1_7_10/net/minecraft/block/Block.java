@@ -1709,8 +1709,7 @@ public class Block {
             // the loot table reads Fortune from the tool; the legacy caller passes the level alone
             try {
                 tool = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_PICKAXE);
-                tool.enchant(level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
-                        .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.BLOCK_FORTUNE), fortune);
+                tool.enchant(net.minecraft.world.item.enchantment.Enchantments.BLOCK_FORTUNE, fortune);
             } catch (RuntimeException | LinkageError e) {
                 return null; // fall back to the shell's own answer
             }

@@ -114,7 +114,7 @@ public final class GuiBridge {
     /** Opens a legacy container for the player; the client builds its half from the mod id, GUI id and position ({@link #clientMenu}). */
     public static void openContainer(ServerPlayer sp, Container container, String modId, int id, int x, int y, int z) {
         flushVehiclePassengers(sp);
-        sp.openMenu(new SimpleMenuProvider((windowId, inv, p) -> new LegacyMenu(menuType, windowId, inv, container, null), Component.empty()),
+        net.minecraftforge.network.NetworkHooks.openScreen(sp, new SimpleMenuProvider((windowId, inv, p) -> new LegacyMenu(menuType, windowId, inv, container, null), Component.empty()),
                 buf -> {
                     buf.writeUtf(modId);
                     buf.writeVarInt(id);
@@ -190,7 +190,7 @@ public final class GuiBridge {
     static void receive(LegacyPayload payload, IPayloadContext context) {
         if ("resync".equals(payload.channel())) {
             // the client took a manually opened menu after its first contents had arrived: send them again
-            if (context.flow().isServerbound() && context.player() instanceof ServerPlayer sp && payload.data().length >= 4) {
+            if (context.flow() == net.minecraft.network.protocol.PacketFlow.SERVERBOUND && context.player() instanceof ServerPlayer sp && payload.data().length >= 4) {
                 int id = org.kylebeep.legacyconnector.core.network.LegacyBuffers.wrap(payload.data()).readInt();
                 context.enqueueWork(() -> {
                     if (sp.containerMenu instanceof LegacyMenu menu && menu.containerId == id) menu.sendAllDataToRemote();

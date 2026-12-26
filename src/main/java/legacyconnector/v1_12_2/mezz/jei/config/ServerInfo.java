@@ -12,6 +12,6 @@ public final class ServerInfo {
     public static boolean isJeiOnServer() {
         var minecraft = net.minecraft.client.Minecraft.getInstance();
         var connection = minecraft == null ? null : minecraft.getConnection();
-        return connection != null && connection.hasChannel(org.kylebeep.legacyconnector.core.network.LegacyPayload.TYPE);
+        return connection != null && org.kylebeep.legacyconnector.forge.compat.network.Payloads.present(connection.getConnection());
     }
 }

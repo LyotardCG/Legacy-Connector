@@ -30,15 +30,15 @@ public class CPacketClientSettings implements Packet<INetHandlerPlayServer> {
     }
 
     /** The packet for the settings the game's client sent. */
-    public static CPacketClientSettings mcc$of(net.minecraft.server.level.ClientInformation settings) {
+    public static CPacketClientSettings mcc$of(net.minecraft.network.protocol.game.ServerboundClientInformationPacket settings) {
         return new CPacketClientSettings(settings.language(), settings.viewDistance(), EntityPlayer.EnumChatVisibility.mcc$of(settings.chatVisibility()),
                 settings.chatColors(), settings.modelCustomisation(), EnumHandSide.mcc$of(settings.mainHand()));
     }
 
-    /** The modern settings this packet describes; the two 1.12.2 does not have are taken from the given ones. */
-    public net.minecraft.server.level.ClientInformation mcc$settings(net.minecraft.server.level.ClientInformation others) {
-        return new net.minecraft.server.level.ClientInformation(lang, view, chatVisibility.mcc$modern(), enableColors, modelPartFlags, mainHand.mcc$modern(),
-                others.textFilteringEnabled(), others.allowsListing());
+    /** The modern settings this packet describes; the two 1.12.2 does not have are given. */
+    public net.minecraft.network.protocol.game.ServerboundClientInformationPacket mcc$settings(boolean filtered, boolean listed) {
+        return new net.minecraft.network.protocol.game.ServerboundClientInformationPacket(lang, view, chatVisibility.mcc$modern(), enableColors, modelPartFlags, mainHand.mcc$modern(),
+                filtered, listed);
     }
 
     public String getLang() {
@@ -89,6 +89,6 @@ public class CPacketClientSettings implements Packet<INetHandlerPlayServer> {
     @Override
     public net.minecraft.network.protocol.Packet<?> mcc$modern() {
         return lang == null ? null
-                : new net.minecraft.network.protocol.common.ServerboundClientInformationPacket(mcc$settings(org.kylebeep.legacyconnector.v1_12_2.bridge.PacketCodec1122.clientSettings()));
+                : mcc$settings(org.kylebeep.legacyconnector.v1_12_2.bridge.PacketCodec1122.filtered(), org.kylebeep.legacyconnector.v1_12_2.bridge.PacketCodec1122.listed());
     }
 }

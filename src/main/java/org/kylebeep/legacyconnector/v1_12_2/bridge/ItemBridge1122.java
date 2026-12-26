@@ -593,42 +593,6 @@ public final class ItemBridge1122 {
         return out;
     }
 
-    /**
-     * Mod bus: the durability of every 1.12 item as its finished object answers it. The modern item is built when the mod registers the legacy one,
-     * and mods register from a superclass constructor before their own constructor sets the durability (IC2's electric tools, armour and
-     * batteries call setMaxDamage(27) after ItemIC2 registered them): 1.12 read getMaxDamage on use, so the modern defaults follow the item now.
-     */
-    public static void onModifyDefaultComponents(net.minecraftforge.event.ModifyDefaultComponentsEvent event) {
-        List<Map.Entry<Item, Map<Integer, net.minecraft.world.item.Item>>> entries;
-        synchronized (ItemBridge1122.class) {
-            entries = new ArrayList<>(VARIANTS.entrySet());
-        }
-        var seen = java.util.Collections.newSetFromMap(new IdentityHashMap<net.minecraft.world.item.Item, Boolean>());
-        for (var e : entries) {
-            Item item = e.getKey();
-            if (item.mcc$vanillaModern != null || stackDurability(item)) continue;
-            int max = maxDamage(item);
-            boolean wear = damageable(item) && max > 0;
-            int stack = Math.max(1, Math.min(99, stackLimit(item)));
-            for (var modern : e.getValue().values()) {
-                if (modern == null || !seen.add(modern) || !(modern instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Item
-                        || modern instanceof org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122BlockItem)) continue;
-                var have = modern.components();
-                Integer haveMax = have.get(net.minecraft.core.component.DataComponents.MAX_DAMAGE);
-                if (wear) {
-                    if (haveMax != null && haveMax == max + 1) continue;
-                    event.modify(modern, b -> b.set(net.minecraft.core.component.DataComponents.MAX_DAMAGE, max + 1)
-                            .set(net.minecraft.core.component.DataComponents.DAMAGE, 0)
-                            .set(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE, 1));
-                } else if (haveMax != null) {
-                    event.modify(modern, b -> b.remove(net.minecraft.core.component.DataComponents.MAX_DAMAGE)
-                            .remove(net.minecraft.core.component.DataComponents.DAMAGE)
-                            .set(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE, stack));
-                }
-            }
-        }
-    }
-
     static net.minecraft.world.item.Item.Properties properties(Item item) {
         var p = org.kylebeep.legacyconnector.core.host.HostProperties.item();
         int maxDamage = maxDamage(item);

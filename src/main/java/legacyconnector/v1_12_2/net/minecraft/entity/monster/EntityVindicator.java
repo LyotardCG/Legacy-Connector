@@ -90,7 +90,7 @@ public class EntityVindicator extends AbstractIllager {
     /** Named Johnny: after everything that lives. */
     private final class JohnnysTarget extends legacyconnector.v1_12_2.net.minecraft.entity.ai.EntityAINearestAttackableTarget<legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase> {
         JohnnysTarget() {
-            super(EntityVindicator.this, legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase.class, 0, true, true, e -> e instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase living && living.attackable());
+            super(EntityVindicator.this, legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase.class, 0, true, true, e -> (Object) e instanceof legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase living && living.attackable());
         }
 
         @Override

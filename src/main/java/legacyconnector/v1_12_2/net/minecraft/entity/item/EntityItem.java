@@ -458,7 +458,7 @@ public class EntityItem extends Entity {
         legacyconnector.v1_12_2.net.minecraftforge.fml.common.FMLCommonHandler.instance().firePlayerItemPickupEvent(player, this, clone);
         // modern mods listen to NeoForge's event of the same pickup
         if (mcc$item() != null && player.mcc$entity instanceof net.minecraft.world.entity.player.Player taker) {
-            net.minecraftforge.event.EventHooks.fireItemPickupPost(mcc$item(), taker, whole);
+            net.minecraftforge.event.ForgeEventFactory.firePlayerItemPickupEvent(taker, mcc$item(), whole);
         }
         if (stack.isEmpty()) {
             player.onItemPickup(this, before);

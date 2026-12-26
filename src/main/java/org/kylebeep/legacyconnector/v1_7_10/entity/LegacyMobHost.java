@@ -578,13 +578,6 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
         else super.jumpFromGround();
     }
 
-    /** A horse that jumps by itself does so like every mob; the game reads the attribute that is its strength when a rider makes it jump. */
-    @Override
-    protected float getJumpPower(float multiplier) {
-        if (!(legacy instanceof legacyconnector.v1_7_10.net.minecraft.entity.passive.EntityHorse)) return super.getJumpPower(multiplier);
-        return 0.42F * multiplier * getBlockJumpFactor() + getJumpBoostPower();
-    }
-
     @Override
     public void mcc$superTravel(float strafe, float forward) {
         inTravel = true;
@@ -659,8 +652,8 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
     }
 
     @Override
-    public net.minecraft.world.phys.Vec3 getVehicleAttachmentPoint(net.minecraft.world.entity.Entity vehicle) {
-        return LegacyHookState.seat(legacy, this, vehicle, super.getVehicleAttachmentPoint(vehicle));
+    public double getMyRidingOffset() {
+        return LegacyHookState.seat(legacy, getVehicle(), super.getMyRidingOffset());
     }
 
     @Override
@@ -1158,7 +1151,12 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
     public EntityDimensions getDimensions(Pose pose) {
         // without a size of its own a mob keeps the one its type was made with, and still has its own eyes
         var size = width > 0 ? EntityDimensions.scalable(width, height) : super.getDimensions(pose);
-        return size.withEyeHeight(eyes = legacy == null ? size.height() * 0.85F : legacy.getEyeHeight());
+        return size;
+    }
+
+    @Override
+    protected float getStandingEyeHeight(Pose pose, EntityDimensions size) {
+        return eyes = legacy == null ? size.height * 0.85F : legacy.getEyeHeight();
     }
 
     /** The eye height the dimensions were last made with. */
@@ -1171,8 +1169,9 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
 
     /** What a lead does is in the legacy {@code updateLeashedState}, run by {@link #tick}. */
     @Override
-    public boolean handleLeashAtDistance(net.minecraft.world.entity.Entity holder, float distance) {
-        return legacy == null && super.handleLeashAtDistance(holder, distance);
+    protected void tickLeash() {
+        if (legacy == null) super.tickLeash();
+        else org.kylebeep.legacyconnector.core.SavedLiving.checkLeash(this);
     }
 
     // ------------------------------------------------------------------ saving and spawn data
@@ -1184,7 +1183,7 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
     }
 
     private void takeDropChance(net.minecraft.world.entity.EquipmentSlot slot) {
-        if (legacy instanceof EntityLiving l && slot.getType() != net.minecraft.world.entity.EquipmentSlot.Type.ANIMAL_ARMOR) {
+        if (legacy instanceof EntityLiving l) {
             l.mcc$takeDropChance(slot, org.kylebeep.legacyconnector.core.OwnDropChances.of(this, slot));
         }
     }
@@ -1210,8 +1209,7 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
 
     private void readDropChances(CompoundTag tag) {
         for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) {
-            if (slot.getType() != net.minecraft.world.entity.EquipmentSlot.Type.ANIMAL_ARMOR
-                    && org.kylebeep.legacyconnector.core.OwnDropChances.counts(tag, slot, this)) takeDropChance(slot);
+            if (org.kylebeep.legacyconnector.core.OwnDropChances.counts(tag, slot, this)) takeDropChance(slot);
         }
     }
 
@@ -1457,9 +1455,9 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
 
     /** {@code allowLeashing}: whether a lead can be put on the mob. */
     @Override
-    public boolean canBeLeashed() {
+    public boolean canBeLeashed(net.minecraft.world.entity.player.Player player) {
         Boolean leash = HostForwards1710.leashable(legacy);
-        return leash != null ? leash : super.canBeLeashed();
+        return leash != null ? leash : super.canBeLeashed(player);
     }
 
     /** Set while the game looks at the fluids around an entity whose {@code handleWaterMovement} the mod has: water's push and splash are then the mod's. */
@@ -1482,7 +1480,7 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
         boolean fluid = mcc$updateWater();
         if (!Boolean.FALSE.equals(HostForwards1710.inLava(legacy))) return fluid;
         // jumping looks at the height of the fluid, not at isInLava: one that is not in lava hops off its ground instead of swimming up
-        forgeFluidTypeHeight.removeDouble(net.minecraftforge.common.ForgeMod.LAVA_TYPE.value());
+        forgeFluidTypeHeight.removeDouble(net.minecraftforge.common.ForgeMod.LAVA_TYPE.get());
         return wasTouchingWater || isInFluidType();
     }
 
@@ -1520,7 +1518,7 @@ public class LegacyMobHost extends PathfinderMob implements LegacyLivingHost, or
 
     /** {@code getTeam}: a mod's own answer; a tamed animal is of its owner's team. */
     @Override
-    public net.minecraft.world.scores.PlayerTeam getTeam() {
+    public net.minecraft.world.scores.Team getTeam() {
         if (inTeam || !(legacy instanceof EntityLivingBase l) || !LegacyHosts.overrides(l.getClass(), "getTeam") && !l.mcc$answers("getTeam")) return super.getTeam();
         inTeam = true;
         try {

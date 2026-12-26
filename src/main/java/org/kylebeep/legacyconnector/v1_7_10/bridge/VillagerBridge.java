@@ -64,7 +64,7 @@ public final class VillagerBridge {
                     named(i) ? OldVillagerNames.title(key.getPath()) : SKINS.containsKey(i) ? nameFromSkin(SKINS.get(i)) : "Villager");
             try {
                 VillagerProfession registered = LegacyRegistrar.register(BuiltInRegistries.VILLAGER_PROFESSION, key, profession);
-                aliasOldKeys(i, key);
+                aliasOldKey(i, key);
                 org.kylebeep.legacyconnector.core.entity.LegacyProfessions.add(registered, key, () -> SKINS.get(i), null);
                 return registered;
             } catch (RuntimeException e) {
@@ -112,11 +112,7 @@ public final class VillagerBridge {
 
     /** Villagers saved while the professions were {@code legacyconnector:villager_<id>} keep their job. */
     private static void aliasOldKey(int id, ResourceLocation key) {
-        try {
-            // shortcut: 1.20.1 registries have no aliases, so old "legacyconnector:villager_N" ids do not resolve; add a missing-mappings handler if saved villagers lose their job.
-        } catch (RuntimeException e) {
-            LOG.debug("No alias for the old key of villager profession {}: {}", id, e.toString());
-        }
+        org.kylebeep.legacyconnector.forge.compat.RegistryAliases.add(BuiltInRegistries.VILLAGER_PROFESSION, new ResourceLocation("legacyconnector", "villager_" + id), key);
     }
 
     public static void registerSkin(int id, ResourceLocation skin) {

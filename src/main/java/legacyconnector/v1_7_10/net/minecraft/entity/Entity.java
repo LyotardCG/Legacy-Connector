@@ -2231,7 +2231,7 @@ public abstract class Entity implements ICommandSender {
     public static net.minecraft.nbt.CompoundTag mcc$present(net.minecraft.nbt.CompoundTag tag, org.kylebeep.legacyconnector.core.OldKeys.Held held) {
         return org.kylebeep.legacyconnector.core.OldKeys.present(tag, name -> {
             var attribute = SharedMonsterAttributes.mcc$modern(new legacyconnector.v1_7_10.net.minecraft.entity.ai.attributes.RangedAttribute(name, 0.0D, 0.0D, Double.MAX_VALUE));
-            return attribute == null ? null : attribute.unwrapKey().orElseThrow().location().toString();
+            return attribute == null ? null : net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE.getKey(attribute).toString();
         }, held);
     }
 
@@ -2255,7 +2255,7 @@ public abstract class Entity implements ICommandSender {
                 return;
             }
             mcc$entity.saveWithoutId(tag.mcc$modern());
-            org.kylebeep.legacyconnector.core.SavedName.old(tag.mcc$modern(), mcc$entity.registryAccess());
+            org.kylebeep.legacyconnector.core.SavedName.old(tag.mcc$modern());
             mcc$addOldKeys(tag);
             return;
         }
@@ -2265,14 +2265,14 @@ public abstract class Entity implements ICommandSender {
         for (String key : saved.getAllKeys()) tag.mcc$modern().put(key, saved.get(key));
         mcc$callWrite(tag);
         for (String key : saved.getAllKeys()) if (!MCC$OTHER_MEANING.contains(key)) tag.mcc$modern().put(key, saved.get(key));
-        org.kylebeep.legacyconnector.core.SavedName.old(tag.mcc$modern(), mcc$entity.registryAccess());
+        org.kylebeep.legacyconnector.core.SavedName.old(tag.mcc$modern());
         mcc$addOldKeys(tag);
     }
 
     public void readFromNBT(NBTTagCompound saved) {
         NBTTagCompound tag = mcc$present(saved);
         if (mcc$entity != null) {
-            var present = org.kylebeep.legacyconnector.core.SavedName.present(tag.mcc$modern(), mcc$entity.registryAccess());
+            var present = org.kylebeep.legacyconnector.core.SavedName.present(tag.mcc$modern());
             mcc$entity.load(mcc$hosted() ? present : org.kylebeep.legacyconnector.core.OldStackTags.present(mcc$entity, present,
                     old -> legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(legacyconnector.v1_7_10.net.minecraft.item.ItemStack.loadItemStackFromNBT(new NBTTagCompound(old))),
                     old -> org.kylebeep.legacyconnector.v1_7_10.bridge.MerchantBridge.offers(new legacyconnector.v1_7_10.net.minecraft.village.MerchantRecipeList(new NBTTagCompound(old)))));

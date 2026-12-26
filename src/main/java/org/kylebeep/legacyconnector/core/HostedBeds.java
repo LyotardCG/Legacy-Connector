@@ -13,7 +13,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.event.entity.player.CanPlayerSleepEvent;
+import net.minecraftforge.event.entity.player.PlayerSleepInBedEvent;
 import net.minecraftforge.event.entity.player.PlayerWakeUpEvent;
 
 /**
@@ -95,22 +95,18 @@ public final class HostedBeds {
         return state.getBlock() instanceof Host && !state.hasProperty(HorizontalDirectionalBlock.FACING) && state.isBed(level, pos, sleeper);
     }
 
-    /** Before the mods' own handlers, which may answer otherwise. */
-    private static void liesDown(CanPlayerSleepEvent e) {
-        ServerPlayer player = e.getEntity();
-        if (isBed(player.level(), e.getPos(), e.getState(), player)) {
-            if (e.getProblem() == null) e.setProblem(problem(player, e.getPos(), e.getState()));
-        } else if (e.getProblem() == null || e.getProblem() == Player.BedSleepingProblem.NOT_POSSIBLE_NOW) {
-            // a bed whose rules the game has just gone through: the mods have their say in the time here too, and the monsters come after it
-            Boolean own = time.allows(player, e.getPos(), e.getState());
-            if (Boolean.FALSE.equals(own)) e.setProblem(Player.BedSleepingProblem.NOT_POSSIBLE_NOW);
-            else if (Boolean.TRUE.equals(own) && e.getProblem() != null) {
-                // the game stopped at the time and looked for no monsters: its own are counted as it does, around the middle of the bed
-                boolean awake = !player.isCreative() && (monstersNear(player, around(Vec3.atBottomCenterOf(e.getPos())), true) || hostedNear(player, e.getPos()));
-                e.setProblem(awake ? Player.BedSleepingProblem.NOT_SAFE : null);
-            } else if (e.getProblem() == null && !player.isCreative() && hostedNear(player, e.getPos())) {
-                e.setProblem(Player.BedSleepingProblem.NOT_SAFE); // the game counted its own monsters only
-            }
+    /**
+     * Before the mods' own handlers, which may answer otherwise. Forge 1.20.1 asks before the game's own rules: for a bed of the game only the old mods'
+     * monsters are looked for here, and only when its time and place let the player lie down; the mods' say in the time is Forge's SleepingTimeCheckEvent.
+     */
+    private static void liesDown(PlayerSleepInBedEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer player) || e.getOptionalPos().isEmpty() || e.getResultStatus() != null) return;
+        Level level = player.level();
+        BlockPos pos = e.getPos();
+        BlockState state = level.getBlockState(pos);
+        if (isBed(level, pos, state, player)) e.setResult(problem(player, pos, state));
+        else if (level.dimensionType().natural() && !player.isCreative() && isTime(player, pos, state, level.isDay()) && hostedNear(player, pos)) {
+            e.setResult(Player.BedSleepingProblem.NOT_SAFE); // the game counts its own monsters only
         }
     }
 
@@ -167,8 +163,8 @@ public final class HostedBeds {
         BlockState state = level.getBlockState(pos);
         if (!isBed(level, pos, state, sleeper)) return;
         state.setBedOccupied(level, pos, sleeper, false);
-        var spot = state.getRespawnPosition(sleeper.getType(), level, pos, sleeper.getYRot());
-        Vec3 beside = spot.isPresent() ? spot.get().position() : Vec3.atBottomCenterOf(pos.above()).add(0, 0.1, 0);
+        var spot = state.getRespawnPosition(sleeper.getType(), level, pos, sleeper.getYRot(), sleeper);
+        Vec3 beside = spot.isPresent() ? spot.get() : Vec3.atBottomCenterOf(pos.above()).add(0, 0.1, 0);
         Vec3 towards = Vec3.atBottomCenterOf(pos).subtract(beside).normalize();
         sleeper.setPos(beside.x, beside.y, beside.z);
         sleeper.setYRot((float) Mth.wrapDegrees(Mth.atan2(towards.z, towards.x) * 180 / Math.PI - 90));

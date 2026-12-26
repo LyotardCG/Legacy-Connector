@@ -211,7 +211,7 @@ public final class LegacyEnchantments {
             var kind = type == MobType.UNDEAD ? legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureAttribute.UNDEAD
                     : type == MobType.ARTHROPOD ? legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureAttribute.ARTHROPOD
                     : legacyconnector.v1_7_10.net.minecraft.entity.EnumCreatureAttribute.UNDEFINED;
-            return ask(0.0F, () -> legacy.func_152376_a(level, kind));
+            return ask(0.0F, () -> Enchantments1710.damage(legacy, level, kind));
         }
 
         @Override

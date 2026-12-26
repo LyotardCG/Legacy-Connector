@@ -89,7 +89,7 @@ public final class LegacySpawn1710 {
         if (spot.getY() < level.getMinBuildHeight() || !level.getWorldBorder().isWithinBounds(spot)) return null;
         level.getChunk(spot);
         AABB box = player.getDimensions(Pose.STANDING).makeBoundingBox(Vec3.ZERO);
-        while (spot.getY() < level.getMaxBuildHeight() && !level.noCollision(player, box.move(spot.getBottomCenter()))) spot = spot.above();
+        while (spot.getY() < level.getMaxBuildHeight() && !level.noCollision(player, box.move(Vec3.atBottomCenterOf(spot)))) spot = spot.above();
         return spot;
     }
 

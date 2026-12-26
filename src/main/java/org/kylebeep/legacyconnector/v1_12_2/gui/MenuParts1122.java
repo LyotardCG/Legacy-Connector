@@ -10,7 +10,6 @@ import legacyconnector.v1_12_2.net.minecraft.potion.Potion;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
 import legacyconnector.v1_12_2.net.minecraft.world.ILockableContainer;
 import legacyconnector.v1_12_2.net.minecraft.world.World;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.effect.MobEffect;
@@ -110,8 +109,8 @@ final class MenuParts1122 {
     }
 
     /** The 1.12.2 id of an effect (0 for none). */
-    static int potion(Holder<MobEffect> effect) {
-        var key = effect == null ? null : BuiltInRegistries.MOB_EFFECT.getKey(effect.value());
+    static int potion(MobEffect effect) {
+        var key = effect == null ? null : BuiltInRegistries.MOB_EFFECT.getKey(effect);
         Potion legacy = key == null ? null : Potion.getPotionFromResourceLocation(key.toString());
         return legacy == null ? 0 : Potion.getIdFromPotion(legacy);
     }

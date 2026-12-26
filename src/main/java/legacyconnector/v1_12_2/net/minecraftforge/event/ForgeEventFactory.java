@@ -76,7 +76,7 @@ public class ForgeEventFactory {
             return event;
         }
         var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickItem(player, EnumHand.MAIN_HAND);
-        var answer = net.minecraftforge.common.CommonHooks.onItemRightClick(p, net.minecraft.world.InteractionHand.MAIN_HAND);
+        var answer = net.minecraftforge.common.ForgeHooks.onItemRightClick(p, net.minecraft.world.InteractionHand.MAIN_HAND);
         if (answer != null) {
             event.setCanceled(true);
             event.setCancellationResult(EnumActionResult.mcc$of(answer));
@@ -212,11 +212,11 @@ public class ForgeEventFactory {
         var modern = entityItem.mcc$modern();
         if (modern instanceof org.kylebeep.legacyconnector.v1_12_2.entity.Host1122 || !(modern instanceof net.minecraft.world.entity.item.ItemEntity)) {
             // a mod's own item entity: the modern event passes hosts over (Pickups1122.ask), so the legacy listeners are asked here, after the modern ones
-            var asked = modern instanceof net.minecraft.world.entity.item.ItemEntity own ? EventHooks.fireItemPickupPre(own, p).canPickup() : net.minecraftforge.common.util.TriState.DEFAULT;
-            if (asked.isFalse()) return -1;
+            var asked = modern instanceof net.minecraft.world.entity.item.ItemEntity own ? net.minecraftforge.event.ForgeEventFactory.onItemPickup(own, p) : 0;
+            if (asked < 0) return -1;
             var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.EntityItemPickupEvent(player, entityItem);
             if (legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event)) return -1;
-            return asked.isTrue() || event.getResult() == legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.ALLOW ? 1 : 0;
+            return asked > 0 || event.getResult() == legacyconnector.v1_12_2.net.minecraftforge.fml.common.eventhandler.Event.Result.ALLOW ? 1 : 0;
         }
         return net.minecraftforge.event.ForgeEventFactory.onItemPickup((net.minecraft.world.entity.item.ItemEntity) modern, p);
     }
@@ -230,7 +230,7 @@ public class ForgeEventFactory {
             var event = new legacyconnector.v1_12_2.net.minecraftforge.event.entity.item.ItemExpireEvent(entity, life);
             if (legacyconnector.v1_12_2.net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(event)) return event.getExtraLife();
             // modern listeners add ticks to an item's life; none added is "despawn" there
-            int extra = modern == null ? 0 : EventHooks.onItemExpire(modern);
+            int extra = modern == null ? 0 : net.minecraftforge.event.ForgeEventFactory.onItemExpire(modern, modern.getItem());
             return extra > 0 ? extra : -1;
         }
         return net.minecraftforge.event.ForgeEventFactory.onItemExpire(modern, modern.getItem());
@@ -638,7 +638,7 @@ public class ForgeEventFactory {
 
     /** A chat line the player is about to send: what handlers made of it, empty when one cancelled it. */
     public static String onClientSendMessage(String message) {
-        return net.minecraftforge.client.ClientHooks.onClientSendMessage(message);
+        return net.minecraftforge.client.ForgeHooksClient.onClientSendMessage(message);
     }
 
     /**

@@ -199,7 +199,7 @@ public final class WorldQuestion {
     /** Whether a dedicated server may open the world it has read. Waits for the console, as long as it takes. */
     public static boolean askServer(LevelStorageSource.LevelStorageAccess world) {
         WorldQuestion q = take();
-        return q == null || q.askServer(System.in, () -> zip(world.getLevelDirectory().path(), world.parent().getBaseDir()));
+        return q == null || q.askServer(System.in, () -> zip(world.getWorldDir().resolve(world.getLevelId()), world.getWorldDir()));
     }
 
     interface Backup {

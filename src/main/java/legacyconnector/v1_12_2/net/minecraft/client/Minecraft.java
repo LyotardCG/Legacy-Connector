@@ -602,8 +602,8 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
     public com.mojang.authlib.properties.PropertyMap getProfileProperties() {
         if (profileProperties.isEmpty() && client()) {
             var profile = getSession().getProfile();
-            var filled = profile == null || profile.getId() == null ? null : getSessionService().fetchProfile(profile.getId(), false);
-            if (filled != null) profileProperties.putAll(filled.profile().getProperties());
+            var filled = profile == null || profile.getId() == null ? null : getSessionService().fillProfileProperties(profile, false);
+            if (filled != null) profileProperties.putAll(filled.getProperties());
         }
         return profileProperties;
     }
@@ -625,8 +625,8 @@ public class Minecraft implements legacyconnector.v1_12_2.net.minecraft.util.ITh
 
     /** Whether the game plays on a Realm (the game marks the server entry it connected with), or a mod said so. */
     public boolean isConnectedToRealms() {
-        var server = net.minecraft.client.Minecraft.getInstance() == null ? null : net.minecraft.client.Minecraft.getInstance().getCurrentServer();
-        return connectedToRealms || server != null && server.isRealm();
+        var game = net.minecraft.client.Minecraft.getInstance();
+        return connectedToRealms || game != null && game.isConnectedToRealms();
     }
 
     public void setConnectedToRealms(boolean value) {

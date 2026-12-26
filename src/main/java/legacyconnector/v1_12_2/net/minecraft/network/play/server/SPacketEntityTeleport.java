@@ -101,7 +101,7 @@ public class SPacketEntityTeleport implements Packet<INetHandlerPlayClient> {
     @Override
     public net.minecraft.network.protocol.Packet<?> mcc$modern() {
         // the modern packet has the same fields; its public constructor takes them from a live entity, which may have moved on since
-        return org.kylebeep.legacyconnector.v1_12_2.bridge.PacketCodec1122.read(net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket.STREAM_CODEC, b -> {
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.PacketCodec1122.read(net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket::new, b -> {
             b.writeVarInt(entityId);
             b.writeDouble(posX);
             b.writeDouble(posY);

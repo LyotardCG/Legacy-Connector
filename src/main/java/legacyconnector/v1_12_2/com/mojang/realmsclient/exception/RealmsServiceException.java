@@ -18,12 +18,7 @@ public class RealmsServiceException extends Exception {
 
     public static RealmsServiceException mcc$of(com.mojang.realmsclient.exception.RealmsServiceException modern) {
         var error = modern.realmsError;
-        int http = error instanceof com.mojang.realmsclient.client.RealmsError.CustomError c ? c.httpCode()
-                : error instanceof com.mojang.realmsclient.client.RealmsError.ErrorWithJsonPayload j ? j.httpCode()
-                : error instanceof com.mojang.realmsclient.client.RealmsError.ErrorWithRawPayload r ? r.httpCode()
-                : error.errorCode();
-        var legacy = new RealmsServiceException(http, error.logMessage(), error instanceof com.mojang.realmsclient.client.RealmsError.ErrorWithJsonPayload j ? j.code() : -1,
-                error.errorMessage().getString());
+        var legacy = new RealmsServiceException(modern.httpResultCode, modern.rawResponse, modern.realmsErrorCodeOrDefault(-1), error == null ? "" : error.getErrorMessage());
         legacy.initCause((Throwable) (Object) modern); // a cast at run time: else the verifier loads the client-only class
         return legacy;
     }

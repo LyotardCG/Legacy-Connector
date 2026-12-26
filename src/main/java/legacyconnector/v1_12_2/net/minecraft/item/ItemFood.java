@@ -137,7 +137,7 @@ public class ItemFood extends Item {
         boolean creative = false;
         if (entity instanceof legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer player && player.mcc$player() != null) {
             var modern = player.mcc$player();
-            creative = modern.hasInfiniteMaterials();
+            creative = modern.getAbilities().instabuild;
             player.getFoodStats().addStats(this, stack);
             modern.level().playSound(null, modern.getX(), modern.getY(), modern.getZ(), net.minecraft.sounds.SoundEvents.PLAYER_BURP,
                     net.minecraft.sounds.SoundSource.PLAYERS, 0.5F, modern.getRandom().nextFloat() * 0.1F + 0.9F);

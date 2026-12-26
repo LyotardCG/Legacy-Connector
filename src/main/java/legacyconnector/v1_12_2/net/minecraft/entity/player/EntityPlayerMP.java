@@ -65,14 +65,14 @@ public class EntityPlayerMP extends EntityPlayer implements legacyconnector.v1_1
     public void openGuiHorseInventory(legacyconnector.v1_12_2.net.minecraft.entity.passive.AbstractHorse horse,
             legacyconnector.v1_12_2.net.minecraft.inventory.IInventory inventoryIn) {
         var p = mcc$serverPlayer();
-        if (p != null && horse != null && horse.mcc$modern() instanceof net.minecraft.world.entity.animal.horse.AbstractHorse h) p.openHorseInventory(h, h.getInventory());
+        if (p != null && horse != null && horse.mcc$modern() instanceof net.minecraft.world.entity.animal.horse.AbstractHorse h) p.openHorseInventory(h, h.inventory);
         else if (p != null && horse != null && inventoryIn != null) org.kylebeep.legacyconnector.v1_12_2.gui.HorseWindow1122.open(p, this, horse, inventoryIn);
     }
 
     /** The settings a client sent: language, chat, skin parts and main hand. */
     public void handleClientSettings(legacyconnector.v1_12_2.net.minecraft.network.play.client.CPacketClientSettings packetIn) {
         var p = mcc$serverPlayer();
-        if (p != null && packetIn != null && packetIn.getLang() != null) p.updateOptions(packetIn.mcc$settings(p.clientInformation()));
+        if (p != null && packetIn != null && packetIn.getLang() != null) p.updateOptions(packetIn.mcc$settings(p.isTextFilteringEnabled(), p.allowsListing()));
     }
 
     /** The chat messages the player's client wants (its chat visibility setting). */

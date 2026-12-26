@@ -25,8 +25,23 @@ public final class Payloads {
         });
     }
 
+    /** A message for the client in the login handshake, which waits for no answer; {@code make} is told whether the client is in the same game. */
+    public static synchronized <T> void login(Class<T> type, BiConsumer<T, FriendlyByteBuf> encode, Function<FriendlyByteBuf, T> decode,
+            Function<Boolean, java.util.List<org.apache.commons.lang3.tuple.Pair<String, T>>> make, BiConsumer<T, net.minecraft.network.Connection> handler) {
+        CHANNEL.messageBuilder(type, next++, net.minecraftforge.network.NetworkDirection.LOGIN_TO_CLIENT).encoder(encode).decoder(decode)
+                .buildLoginPacketList(make).noResponse().consumerNetworkThread((payload, ctx) -> {
+                    handler.accept(payload, ctx.get().getNetworkManager());
+                    ctx.get().setPacketHandled(true);
+                }).add();
+    }
+
     /** Whether the other end of {@code connection} has the layer's channel. */
     public static boolean present(net.minecraft.network.Connection connection) {
         return connection != null && CHANNEL.isRemotePresent(connection);
+    }
+
+    /** Whether the player's client has the layer's channel. */
+    public static boolean reaches(net.minecraft.server.network.ServerGamePacketListenerImpl player) {
+        return present(player.connection);
     }
 }

@@ -20,7 +20,6 @@ import org.kylebeep.legacyconnector.core.worldgen.LegacySearches;
 import org.kylebeep.legacyconnector.v1_12_2.dimension.SwitchGenerator1122;
 import org.kylebeep.legacyconnector.v1_12_2.entity.Hosts1122;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.LegacySpawn1710;
-import org.kylebeep.legacyconnector.v1_15_2.world.ModDimensions1152;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,7 +43,7 @@ public final class LegacySpawn1122 {
         try {
             BlockPos spot = playerSpot1122(level, player);
             if (spot == null) spot = LegacySpawn1710.playerSpot(level, player);
-            return spot != null ? spot : ModDimensions1152.playerSpot(level, player);
+            return spot;
         } catch (RuntimeException | LinkageError e) {
             LOG.warn("The spawn place a mod gives players in {} failed; the game's own is used: {}", level.dimension().location(), e.toString());
             return null;

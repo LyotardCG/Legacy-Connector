@@ -19,7 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import org.kylebeep.legacyconnector.compat.nei.NeiBridge;
 import org.kylebeep.legacyconnector.v1_7_10.gui.LegacyMenu;
@@ -96,9 +96,9 @@ final class NeiTransfer {
     }
 
     /** A crafting table recipe as NEI's own crafting page showed it (overlay id {@code crafting}). */
-    private static Page crafting(GuiContainer gui, RecipeHolder<CraftingRecipe> holder, IRecipeSlotsView slots) {
+    private static Page crafting(GuiContainer gui, CraftingRecipe holder, IRecipeSlotsView slots) {
         if (!RecipeInfo.hasOverlayHandler(gui, "crafting") && !RecipeInfo.hasDefaultOverlay(gui, "crafting")) return null;
-        CraftingRecipe recipe = holder.value();
+        CraftingRecipe recipe = holder;
         List<ItemStack[]> ingredients = new java.util.ArrayList<>();
         for (var ingredient : recipe.getIngredients()) ingredients.add(legacy(List.of(ingredient.getItems())));
         int width = recipe instanceof ShapedRecipe shaped ? shaped.getWidth() : 0;

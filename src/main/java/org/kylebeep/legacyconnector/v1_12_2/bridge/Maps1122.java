@@ -17,7 +17,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122BlockItem;
 import org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Item;
@@ -66,7 +65,7 @@ public final class Maps1122 {
     public static Packet<?> livePacket(MapData data, ItemStack stack, EntityPlayer player) {
         if (player == null || player.mcc$player() == null) return null;
         data.mcc$live.getHoldingPlayer(player.mcc$player());
-        var modern = data.mcc$live.getUpdatePacket(new MapId(stack.getMetadata()), player.mcc$player());
+        var modern = data.mcc$live.getUpdatePacket(stack.getMetadata(), player.mcc$player());
         return modern == null ? null : new Packet<INetHandler>() {
             @Override
             public void readPacketData(PacketBuffer buf) {

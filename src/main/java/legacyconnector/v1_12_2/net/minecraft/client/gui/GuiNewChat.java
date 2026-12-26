@@ -206,7 +206,7 @@ public class GuiNewChat extends Gui {
             return gui == null ? new java.util.ArrayList<net.minecraft.client.GuiMessage>() : gui.getChat().allMessages;
         }, m -> new ChatLine(m.addedTime(), org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.legacy(m.content()), 0),
                 l -> new net.minecraft.client.GuiMessage(l.getUpdatedCounter(), mcc$text(l), null, net.minecraft.client.GuiMessageTag.system()),
-                () -> net.minecraft.client.Minecraft.getInstance().gui.getChat().refreshTrimmedMessages());
+                () -> net.minecraft.client.Minecraft.getInstance().gui.getChat().rescaleChat());
 
         static final java.util.List<ChatLine> DRAWN = new org.kylebeep.legacyconnector.core.client.ChatLineList<>(() -> {
             org.kylebeep.legacyconnector.v1_12_2.client.Chat1122.settle();
@@ -260,7 +260,7 @@ public class GuiNewChat extends Gui {
         gui.pose().translate(0.0F, 48.0F - gui.guiHeight(), 0.0F);
         try {
             boolean open = getChatOpen();
-            org.kylebeep.legacyconnector.v1_12_2.client.Chat1122.gamePart(() -> chat().render(gui, updateCounter, (int) (mc.mouseHandler.xpos() / scale), (int) (mc.mouseHandler.ypos() / scale), open));
+            org.kylebeep.legacyconnector.v1_12_2.client.Chat1122.gamePart(() -> chat().render(gui, updateCounter, (int) (mc.mouseHandler.xpos() / scale), (int) (mc.mouseHandler.ypos() / scale)));
         } finally {
             gui.pose().popPose();
         }

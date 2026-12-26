@@ -1,7 +1,6 @@
 package org.kylebeep.legacyconnector.core.client;
 
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import java.util.List;
 import net.minecraft.client.renderer.texture.atlas.SpriteSource;
 import net.minecraft.client.renderer.texture.atlas.SpriteSourceType;
@@ -17,7 +16,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
  */
 public record SuffixedSprites(String folder) implements SpriteSource {
     public static final ResourceLocation ID = new ResourceLocation("legacyconnector", "suffixed_sprites");
-    private static final MapCodec<SuffixedSprites> CODEC = Codec.STRING.fieldOf("source").xmap(SuffixedSprites::new, SuffixedSprites::folder);
+    private static final Codec<SuffixedSprites> CODEC = Codec.STRING.fieldOf("source").xmap(SuffixedSprites::new, SuffixedSprites::folder).codec();
     private static final SpriteSourceType TYPE = new SpriteSourceType(CODEC);
     private static final String TEXTURES = "textures/", PNG = ".png";
     private static boolean listening;
@@ -26,7 +25,7 @@ public record SuffixedSprites(String folder) implements SpriteSource {
     public static synchronized void install(net.minecraftforge.eventbus.api.IEventBus modBus) {
         if (listening) return;
         listening = true;
-        modBus.addListener((net.minecraftforge.client.event.RegisterSpriteSourceTypesEvent e) -> e.register(ID, TYPE));
+        ((org.kylebeep.legacyconnector.core.client.SpriteSourceTypes) new net.minecraft.client.renderer.texture.atlas.SpriteSources()).legacyconnector$add(ID, TYPE);
     }
 
     public static boolean registered() {

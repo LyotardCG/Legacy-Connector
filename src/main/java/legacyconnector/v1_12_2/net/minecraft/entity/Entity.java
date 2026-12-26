@@ -1297,8 +1297,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
     public void readFromNBT(NBTTagCompound tag) {
         if (mcc$entity != null) {
             // converted here, so that load passes this very tag on (the host's callback is known by it)
-            var modernTag = org.kylebeep.legacyconnector.v1_20_1.migrate.OldEntityTags.present(tag.mcc$modern().copy());
-            if (modernTag.contains("attributes")) modernTag.remove("Attributes");
+            var modernTag = tag.mcc$modern().copy();
             if (!mcc$hosted()) modernTag = org.kylebeep.legacyconnector.core.OldStackTags.present(mcc$entity, modernTag, Entity::mcc$readStack,
                     old -> new legacyconnector.v1_12_2.net.minecraft.village.MerchantRecipeList(new NBTTagCompound(old)).mcc$toModern());
             boolean emptyName = tag.hasKey("CustomName", 8) && tag.getString("CustomName").isEmpty();
@@ -2597,7 +2596,7 @@ public abstract class Entity implements legacyconnector.v1_12_2.net.minecraft.co
         }
         // the game's own waiting time and journey: a mod's portal block that calls this leads to the nether
         try (var scope = org.kylebeep.legacyconnector.core.swap.SwapGuard.forward(m, org.kylebeep.legacyconnector.core.swap.SwapSlot.PORTAL)) {
-            m.setAsInsidePortal((net.minecraft.world.level.block.Portal) net.minecraft.world.level.block.Blocks.NETHER_PORTAL, pos.mcc$modern());
+            m.handleInsidePortal(pos.mcc$modern());
         }
     }
 

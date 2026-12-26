@@ -379,11 +379,11 @@ public final class Redirects189 {
     private static int drinkableMeta(ItemStack stack) {
         try {
             var contents = legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class.isInstance(stack)
-                    ? org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack).get(net.minecraft.core.component.DataComponents.POTION_CONTENTS) : null;
-            if (contents == null || contents.potion().isEmpty()) return 0;
-            var key = contents.potion().get().unwrapKey();
-            if (key.isEmpty()) return 0;
-            String name = key.get().location().getPath();
+                    ? org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack) : null;
+            if (contents == null) return 0;
+            var potion = net.minecraft.world.item.alchemy.PotionUtils.getPotion(contents);
+            if (potion == net.minecraft.world.item.alchemy.Potions.EMPTY) return 0;
+            String name = net.minecraft.core.registries.BuiltInRegistries.POTION.getKey(potion).getPath();
             int flags = 0;
             if (name.startsWith("long_")) { flags = 64; name = name.substring(5); }
             else if (name.startsWith("strong_")) { flags = 32; name = name.substring(7); }
@@ -892,35 +892,35 @@ public final class Redirects189 {
      * on a server's own entities that is 0, as 1.8's field was.
      */
     public static int serverPosX(Entity entity) {
-        return entity.mcc$entity == null ? (int) (entity.serverPosX >> 7) : serverPos(entity.mcc$entity.getPositionCodec().getBase().x);
+        return entity.mcc$entity == null ? (int) (entity.serverPosX >> 7) : serverPos(entity.mcc$entity.getPositionCodec().decode(0, 0, 0).x);
     }
 
     public static int serverPosY(Entity entity) {
-        return entity.mcc$entity == null ? (int) (entity.serverPosY >> 7) : serverPos(entity.mcc$entity.getPositionCodec().getBase().y);
+        return entity.mcc$entity == null ? (int) (entity.serverPosY >> 7) : serverPos(entity.mcc$entity.getPositionCodec().decode(0, 0, 0).y);
     }
 
     public static int serverPosZ(Entity entity) {
-        return entity.mcc$entity == null ? (int) (entity.serverPosZ >> 7) : serverPos(entity.mcc$entity.getPositionCodec().getBase().z);
+        return entity.mcc$entity == null ? (int) (entity.serverPosZ >> 7) : serverPos(entity.mcc$entity.getPositionCodec().decode(0, 0, 0).z);
     }
 
     public static void setServerPosX(Entity entity, int value) {
         entity.serverPosX = (long) value << 7; // 1/32 to 1/4096
         if (entity.mcc$entity == null) return;
-        var base = entity.mcc$entity.getPositionCodec().getBase();
+        var base = entity.mcc$entity.getPositionCodec().decode(0, 0, 0);
         entity.mcc$entity.syncPacketPositionCodec(value / 32.0D, base.y, base.z);
     }
 
     public static void setServerPosY(Entity entity, int value) {
         entity.serverPosY = (long) value << 7;
         if (entity.mcc$entity == null) return;
-        var base = entity.mcc$entity.getPositionCodec().getBase();
+        var base = entity.mcc$entity.getPositionCodec().decode(0, 0, 0);
         entity.mcc$entity.syncPacketPositionCodec(base.x, value / 32.0D, base.z);
     }
 
     public static void setServerPosZ(Entity entity, int value) {
         entity.serverPosZ = (long) value << 7;
         if (entity.mcc$entity == null) return;
-        var base = entity.mcc$entity.getPositionCodec().getBase();
+        var base = entity.mcc$entity.getPositionCodec().decode(0, 0, 0);
         entity.mcc$entity.syncPacketPositionCodec(base.x, base.y, value / 32.0D);
     }
 

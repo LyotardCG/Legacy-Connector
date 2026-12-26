@@ -99,8 +99,8 @@ public final class ScreenEvents1710 {
     private static boolean waits(net.minecraft.client.gui.screens.Screen screen) {
         return screen instanceof net.minecraft.client.gui.screens.ReceivingLevelScreen || screen instanceof net.minecraft.client.gui.screens.ConnectScreen
                 || screen instanceof net.minecraft.client.gui.screens.LevelLoadingScreen || screen instanceof net.minecraft.client.gui.screens.ProgressScreen
-                || screen instanceof net.minecraft.client.gui.screens.GenericMessageScreen
-                || screen instanceof net.minecraft.client.gui.screens.GenericWaitingScreen || screen instanceof net.minecraft.client.gui.screens.multiplayer.ServerReconfigScreen;
+                || screen instanceof net.minecraft.client.gui.screens.GenericDirtMessageScreen
+                || screen instanceof net.minecraft.client.gui.screens.GenericWaitingScreen;
     }
 
     /** Forge asked for every screen, whoever opened it; a handler can keep it closed or put another in its place. */

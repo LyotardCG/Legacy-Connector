@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * A modern biome follows the 1.12.2 biome mods see there ({@link BiomeClimate1122}). The final colours are changed, not the climate tint they come
  * from: Embeddium replaces both colour methods.
  */
-@Mixin(Biome.class)
+@Mixin(value = Biome.class, priority = 900) // before the colour listeners of BiomeColorEventsMixin
 public abstract class BiomeClimate1122Mixin implements BiomeClimate1122.Linked {
     @Unique
     private legacyconnector.v1_12_2.net.minecraft.world.biome.Biome legacyconnector$legacy;
@@ -40,10 +40,5 @@ public abstract class BiomeClimate1122Mixin implements BiomeClimate1122.Linked {
     @ModifyReturnValue(method = "getFoliageColor", at = @At("RETURN"))
     private int legacyconnector$foliage(int color) {
         return BiomeClimate1122.foliage((Biome) (Object) this, legacyconnector$legacy, color);
-    }
-
-    @ModifyReturnValue(method = "getWaterColor", at = @At("RETURN"))
-    private int legacyconnector$water(int color) {
-        return BiomeClimate1122.water(legacyconnector$legacy, color);
     }
 }

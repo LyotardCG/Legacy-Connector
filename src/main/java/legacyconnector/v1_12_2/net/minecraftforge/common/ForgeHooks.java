@@ -478,14 +478,14 @@ public class ForgeHooks {
     public static void onEmptyClick(EntityPlayer player, legacyconnector.v1_12_2.net.minecraft.util.EnumHand hand) {
         var p = player == null ? null : player.mcc$player();
         if (p == null) return;
-        net.minecraftforge.common.CommonHooks.onEmptyClick(p, hand == legacyconnector.v1_12_2.net.minecraft.util.EnumHand.OFF_HAND
+        net.minecraftforge.common.ForgeHooks.onEmptyClick(p, hand == legacyconnector.v1_12_2.net.minecraft.util.EnumHand.OFF_HAND
                 ? net.minecraft.world.InteractionHand.OFF_HAND : net.minecraft.world.InteractionHand.MAIN_HAND);
     }
 
     /** A left click at nothing (client). */
     public static void onEmptyLeftClick(EntityPlayer player) {
         var p = player == null ? null : player.mcc$player();
-        if (p != null) net.minecraftforge.common.CommonHooks.onEmptyLeftClick(p);
+        if (p != null) net.minecraftforge.common.ForgeHooks.onEmptyLeftClick(p);
     }
 
     public static legacyconnector.v1_12_2.net.minecraftforge.event.entity.player.PlayerInteractEvent.LeftClickBlock onLeftClickBlock(EntityPlayer player,

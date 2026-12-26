@@ -120,8 +120,8 @@ public class ModelBox {
         var n = new org.joml.Vector3f();
         for (int i = 0; i + 7 < q.length; i += 8) {
             pose.pose().transformPosition(q[i], q[i + 1], q[i + 2], at);
-            pose.transformNormal(q[i + 5], q[i + 6], q[i + 7], n);
-            buffer.addVertex(at.x, at.y, at.z, color, q[i + 3], q[i + 4], overlay, light, n.x, n.y, n.z);
+            pose.normal().transform(q[i + 5], q[i + 6], q[i + 7], n).normalize();
+            buffer.vertex(at.x, at.y, at.z, (color >> 16 & 255) / 255.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, (color >>> 24) / 255.0F, q[i + 3], q[i + 4], overlay, light, n.x, n.y, n.z);
         }
     }
 

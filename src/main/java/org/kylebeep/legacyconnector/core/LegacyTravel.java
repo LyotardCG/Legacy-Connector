@@ -8,7 +8,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.feature.EndPlatformFeature;
 
 /**
  * A dimension change of the shims (Minecraft 1.12.2 and older): the traveller moves first, then the mod's teleporter places it. The modern game asks an event
@@ -79,9 +78,15 @@ public final class LegacyTravel {
     /** What the game's own teleporter did in the End: a floor of obsidian under the entrance, and the traveller on it. Not for one that is elsewhere. */
     public static void onEndPlatform(ServerLevel end, Entity traveller, BlockPos entrance) {
         if (traveller.level() != end || !traveller.blockPosition().equals(entrance)) return;
-        EndPlatformFeature.createEndPlatform(end, entrance.below(), true);
+        platform(end, entrance.below());
         traveller.moveTo(entrance.getX() + 0.5D, entrance.getY() - 1.0D, entrance.getZ() + 0.5D, 90.0F, 0.0F);
         tellPlace(traveller);
+    }
+
+    /** {@code ServerLevel.makeObsidianPlatform} at a place of the caller's. */
+    private static void platform(ServerLevel end, BlockPos middle) {
+        for (BlockPos p : BlockPos.betweenClosed(middle.offset(-2, 0, -2), middle.offset(2, 2, 2))) end.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        for (BlockPos p : BlockPos.betweenClosed(middle.offset(-2, -1, -2), middle.offset(2, -1, 2))) end.setBlockAndUpdate(p, net.minecraft.world.level.block.Blocks.OBSIDIAN.defaultBlockState());
     }
 
     /**

@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import legacyconnector.v1_12_2.net.minecraft.stats.StatisticsManager;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.StatsCounter;
-import net.minecraftforge.network.PacketDistributor;
+import org.kylebeep.legacyconnector.forge.compat.network.PacketDistributor;
 import org.kylebeep.legacyconnector.core.network.LegacyNetwork;
 import org.kylebeep.legacyconnector.core.network.LegacyPayload;
 import org.slf4j.Logger;
@@ -36,7 +36,7 @@ public final class ModStats1122 {
         if (installed) return;
         installed = true;
         LegacyNetwork.registerReceiver(FAMILY, (payload, context) -> {
-            if (!context.flow().isClientbound()) return;
+            if (context.flow() != net.minecraft.network.protocol.PacketFlow.CLIENTBOUND) return;
             byte[] data = payload.data();
             context.enqueueWork(() -> {
                 StatsCounter counter = Client.stats(context.player());
@@ -52,7 +52,7 @@ public final class ModStats1122 {
 
     /** The game sent the player its statistics: mods' own follow. */
     public static void sent(ServerPlayer player) {
-        if (!installed || player == null || player.connection == null || !player.connection.hasChannel(LegacyPayload.TYPE)) return;
+        if (!installed || player == null || player.connection == null || !org.kylebeep.legacyconnector.forge.compat.network.Payloads.reaches(player.connection)) return;
         Map<String, Integer> values = StatisticsManager.mcc$recorded(player);
         if (values.isEmpty()) return;
         try {

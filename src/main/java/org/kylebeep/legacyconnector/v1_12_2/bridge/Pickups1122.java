@@ -9,8 +9,6 @@ import legacyconnector.v1_12_2.net.minecraftforge.fml.common.gameevent.PlayerEve
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.common.util.TriState;
-import net.minecraftforge.event.entity.player.ItemEntityPickupEvent;
 import org.kylebeep.legacyconnector.core.ItemPickups;
 import org.kylebeep.legacyconnector.v1_12_2.entity.Host1122;
 import org.kylebeep.legacyconnector.v1_12_2.entity.LiveStacks1122;
@@ -20,11 +18,11 @@ public final class Pickups1122 {
     private Pickups1122() {}
 
     /** {@code EntityItemPickupEvent}; {@code post} answers whether it was cancelled. */
-    static void ask(ItemEntityPickupEvent.Pre e, java.util.function.Predicate<Event> post) {
-        if (e.getItemEntity() instanceof Host1122) return; // EntityItem.onCollideWithPlayer posts its own
+    static void ask(net.minecraftforge.event.entity.player.EntityItemPickupEvent e, java.util.function.Predicate<Event> post) {
+        if (e.getItem() instanceof Host1122) return; // EntityItem.onCollideWithPlayer posts its own
         if (!MinecraftForge.EVENT_BUS.mcc$hasListeners(EntityItemPickupEvent.class) || !ItemPickups.asks(e)) return;
-        ItemEntity entity = e.getItemEntity();
-        if (!(EntityBridge1122.wrap(e.getPlayer()) instanceof EntityPlayer player) || !(EntityBridge1122.wrap(entity) instanceof EntityItem item)) return;
+        ItemEntity entity = e.getItem();
+        if (!(EntityBridge1122.wrap(e.getEntity()) instanceof EntityPlayer player) || !(EntityBridge1122.wrap(entity) instanceof EntityItem item)) return;
         ItemStack games = entity.getItem(), before = games.copy();
         var shown = item.getItem();
         var event = new EntityItemPickupEvent(player, item);
@@ -38,8 +36,8 @@ public final class Pickups1122 {
         ItemStack stack = sameStack ? entity.getItem() : games;
         boolean allow = event.getResult() == Event.Result.ALLOW;
         if (!cancelled && !allow && stack == games && !stack.isEmpty()) return;
-        e.setCanPickup(TriState.FALSE);
-        if (!cancelled) ItemPickups.rest1122(ItemPickups.ground(entity, e.getPlayer(), () -> {}), allow, stack, before);
+        e.setCanceled(true); // the game does nothing more
+        if (!cancelled) ItemPickups.rest1122(ItemPickups.ground(entity, e.getEntity(), () -> {}), allow, stack, before);
     }
 
     /** {@code PlayerEvent.ItemPickupEvent}: {@code original} less what the entity still holds; nothing when a mod took the item itself. */

@@ -17,7 +17,6 @@ import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
-import org.kylebeep.legacyconnector.v1_16_5.world.OverworldSurface1165;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -128,8 +127,6 @@ public final class BiomePlacement {
                 } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
                     LOG.warn("1.16 surface builders could not join the overworld's surface rules: {}", e.toString());
                 }
-            } else {
-                OverworldSurface1165.enable();
             }
         });
     }

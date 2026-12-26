@@ -53,20 +53,13 @@ public class GuiScreenHorseInventory extends GuiContainer {
         int x = (width - xSize) / 2;
         int y = (height - ySize) / 2;
         drawTexturedModalRect(x, y, 0, 0, xSize, ySize);
-        // the slots' frames were on the sheet below the window; they are sprites of their own now
-        GuiGraphics gui = RenderContext.gui();
-        if (gui != null) {
             if (horseEntity instanceof AbstractChestHorse chested && chested.hasChest())
-                gui.blitSprite(sprite("chest_slots"), 90, 54, 0, 0, x + 79, y + 17, chested.getInventoryColumns() * 18, 54);
-            if (horseEntity.canBeSaddled()) gui.blitSprite(sprite("saddle_slot"), x + 7, y + 17, 18, 18);
-            if (horseEntity.wearsArmor()) gui.blitSprite(sprite(horseEntity instanceof EntityLlama ? "llama_armor_slot" : "armor_slot"), x + 7, y + 35, 18, 18);
-        }
+                drawTexturedModalRect(x + 79, y + 17, 0, ySize, chested.getInventoryColumns() * 18, 54);
+            if (horseEntity.canBeSaddled()) drawTexturedModalRect(x + 7, y + 17, 18, ySize + 54, 18, 18);
+            if (horseEntity.wearsArmor()) drawTexturedModalRect(x + 7, y + 35, horseEntity instanceof EntityLlama ? 36 : 0, ySize + 54, 18, 18);
         GuiInventory.drawEntityOnScreen(x + 51, y + 60, 17, x + 51 - mousePosx, y + 25 - mousePosY, horseEntity);
     }
 
-    private static net.minecraft.resources.ResourceLocation sprite(String name) {
-        return new net.minecraft.resources.ResourceLocation("container/horse/" + name);
-    }
 
     @Override
     public void drawScreen(int mouseX, int mouseY, float partialTicks) {

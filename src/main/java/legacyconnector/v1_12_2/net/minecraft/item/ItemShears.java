@@ -54,7 +54,7 @@ public class ItemShears extends Item {
         if (world.isRemote || !(entity instanceof IShearable target)) return false;
         BlockPos pos = new BlockPos(Entity.mcc$get$posX(entity), Entity.mcc$get$posY(entity), Entity.mcc$get$posZ(entity));
         if (target.isShearable(stack, world, pos)) {
-            var drops = target.onSheared(stack, world, pos, EnchantmentHelper.getEnchantmentLevel(Enchantments.BLOCK_FORTUNE, stack));
+            var drops = target.onSheared(stack, world, pos, EnchantmentHelper.getEnchantmentLevel(legacyconnector.v1_12_2.net.minecraft.init.Enchantments.FORTUNE, stack));
             java.util.Random rand = new java.util.Random();
             for (ItemStack drop : drops) {
                 Entity item = entity.entityDropItem(drop, 1.0F);

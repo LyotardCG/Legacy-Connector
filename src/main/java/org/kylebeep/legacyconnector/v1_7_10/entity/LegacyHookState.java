@@ -220,14 +220,13 @@ final class LegacyHookState {
      * Where a rider that answers {@code getYOffset} itself sits on {@code vehicle}: 1.7.10 put its feet at the vehicle's y plus the vehicle's mounted offset
      * plus the rider's own offset, whatever the vehicle was. The game takes this point off the seat.
      */
-    static net.minecraft.world.phys.Vec3 seat(Entity legacy, net.minecraft.world.entity.Entity host, net.minecraft.world.entity.Entity vehicle,
-            net.minecraft.world.phys.Vec3 modern) {
+    static double seat(Entity legacy, net.minecraft.world.entity.Entity vehicle, double modern) {
         if (legacy == null || vehicle == null || !(LegacyHosts.overrides(legacy.getClass(), "getYOffset") || legacy.mcc$answers("getYOffset"))) return modern;
         try {
             Entity mount = EntityBridge.wrap(vehicle);
             if (mount == null) return modern;
             double y = mount.getMountedYOffset() + legacy.getYOffset() - legacy.mcc$yShift();
-            return new net.minecraft.world.phys.Vec3(modern.x, vehicle.getPassengerRidingPosition(host).y - vehicle.getY() - y, modern.z);
+            return y - vehicle.getPassengersRidingOffset();
         } catch (RuntimeException | LinkageError e) {
             LegacyHosts.failed(legacy.getClass(), "getYOffset", e);
             return modern;

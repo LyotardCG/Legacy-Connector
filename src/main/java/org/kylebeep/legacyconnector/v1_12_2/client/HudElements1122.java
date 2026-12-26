@@ -11,12 +11,12 @@ import legacyconnector.v1_12_2.net.minecraftforge.client.GuiIngameForge;
 import legacyconnector.v1_12_2.net.minecraftforge.client.event.RenderGameOverlayEvent;
 import legacyconnector.v1_12_2.net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.client.gui.VanillaGuiLayers;
+import net.minecraftforge.client.gui.overlay.ForgeGui;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import org.kylebeep.legacyconnector.util.OwnMethods;
 import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
@@ -48,12 +48,9 @@ public final class HudElements1122 {
     }
 
     /** The layer in whose place the element is drawn. */
-    private static final Map<ResourceLocation, Element> LAYERS = Map.of(VanillaGuiLayers.BOSS_OVERLAY, Element.BOSS_HEALTH, VanillaGuiLayers.PLAYER_HEALTH,
-            Element.HEALTH, VanillaGuiLayers.ARMOR_LEVEL, Element.ARMOR, VanillaGuiLayers.FOOD_LEVEL, Element.FOOD, VanillaGuiLayers.EXPERIENCE_BAR,
-            Element.EXPERIENCE, VanillaGuiLayers.SELECTED_ITEM_NAME, Element.TOOL_HIGHLIGHT);
-    /** The layers that are part of an element drawn already. */
-    private static final Map<ResourceLocation, Element> PARTS = Map.of(VanillaGuiLayers.EXPERIENCE_LEVEL, Element.EXPERIENCE, VanillaGuiLayers.SPECTATOR_TOOLTIP,
-            Element.TOOL_HIGHLIGHT);
+    private static final Map<ResourceLocation, Element> LAYERS = Map.of(VanillaGuiOverlay.BOSS_EVENT_PROGRESS.id(), Element.BOSS_HEALTH, VanillaGuiOverlay.PLAYER_HEALTH.id(),
+            Element.HEALTH, VanillaGuiOverlay.ARMOR_LEVEL.id(), Element.ARMOR, VanillaGuiOverlay.FOOD_LEVEL.id(), Element.FOOD, VanillaGuiOverlay.EXPERIENCE_BAR.id(),
+            Element.EXPERIENCE, VanillaGuiOverlay.ITEM_NAME.id(), Element.TOOL_HIGHLIGHT);
     private static final ClassValue<Set<Element>> OWN = new ClassValue<>() {
         @Override
         protected Set<Element> computeValue(Class<?> type) {
@@ -78,11 +75,10 @@ public final class HudElements1122 {
     /** Draws a layer's element with the mod's HUD, if that has its own; whether it did, and the layer is to be left out. */
     static boolean replaces(GuiIngame hud, ResourceLocation layer, GuiGraphics graphics, boolean shown) {
         if (hud == GuiIngame.mcc$INSTANCE || !(hud instanceof GuiIngameForge forge)) return false;
-        Element element = LAYERS.get(layer), part = PARTS.get(layer);
-        if (element == null && part == null) return false;
-        if (!own(hud.getClass()).contains(element != null ? element : part) || FAILED.contains(hud)) return false;
-        if (element == null || !shown || !hasElement(element)) return true;
-        Gui gui = Minecraft.getInstance().gui;
+        Element element = LAYERS.get(layer);
+        if (element == null || !(Minecraft.getInstance().gui instanceof ForgeGui gui)) return false;
+        if (!own(hud.getClass()).contains(element) || FAILED.contains(hud)) return false;
+        if (!shown || !hasElement(element)) return true;
         int left = gui.leftHeight, right = gui.rightHeight, legacyLeft = GuiIngameForge.left_height, legacyRight = GuiIngameForge.right_height;
         RenderContext.beginGui(graphics);
         try {
@@ -126,30 +122,26 @@ public final class HudElements1122 {
 
     // ------------------------------------------------------------------ the bodies of GuiIngameForge's methods
 
-    private interface Drawing {
-        void draw(Gui hud, GuiGraphics graphics);
-    }
-
     /** Draws a modern element at the rows' height as the mods left it, between the element's two events ({@code type} null: it has none). */
-    private static void draw(ElementType type, Drawing drawing) {
+    private static void draw(ElementType type, Hud1122.Drawing drawing) {
         GuiGraphics graphics = RenderContext.gui();
         Minecraft mc = Minecraft.getInstance();
-        if (graphics == null || mc.gui == null || mc.player == null || mc.level == null || mc.gameMode == null) return;
-        RenderGameOverlayEvent parent = new RenderGameOverlayEvent(mc.getTimer().getGameTimeDeltaPartialTick(false),
+        if (graphics == null || !(mc.gui instanceof ForgeGui gui) || mc.player == null || mc.level == null || mc.gameMode == null) return;
+        RenderGameOverlayEvent parent = new RenderGameOverlayEvent(mc.getFrameTime(),
                 new ScaledResolution(legacyconnector.v1_12_2.net.minecraft.client.Minecraft.getMinecraft()));
         if (type != null) {
             // handlers draw from the icon sheet without binding it, as Forge had done
             if (type != ElementType.BOSSHEALTH) bindIcons();
             if (ClientEvents1122.post(new RenderGameOverlayEvent.Pre(parent, type), "HUD")) return;
         }
-        int left = mc.gui.leftHeight, right = mc.gui.rightHeight;
-        mc.gui.leftHeight = GuiIngameForge.left_height;
-        mc.gui.rightHeight = GuiIngameForge.right_height;
+        int left = gui.leftHeight, right = gui.rightHeight;
+        gui.leftHeight = GuiIngameForge.left_height;
+        gui.rightHeight = GuiIngameForge.right_height;
         try {
-            drawing.draw(mc.gui, graphics);
+            drawing.draw(gui, graphics);
         } finally {
-            mc.gui.leftHeight = left;
-            mc.gui.rightHeight = right;
+            gui.leftHeight = left;
+            gui.rightHeight = right;
         }
         if (type == null) return;
         ClientEvents1122.countRow(type);
@@ -163,12 +155,24 @@ public final class HudElements1122 {
 
     private static final Map<String, java.lang.reflect.Method> METHODS = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** One of the modern HUD's private methods. */
-    private static void call(Gui hud, String method, Class<?>[] parameters, Object... args) {
+    public static void pumpkin(ForgeGui hud, GuiGraphics graphics, ResourceLocation texture) {
+        call(net.minecraft.client.gui.Gui.class, hud, "renderTextureOverlay", new Class<?>[] {GuiGraphics.class, ResourceLocation.class, float.class}, graphics, texture, 1.0F);
+    }
+
+    public static void portal(ForgeGui hud, GuiGraphics graphics, float alpha) {
+        call(net.minecraft.client.gui.Gui.class, hud, "renderPortalOverlay", new Class<?>[] {GuiGraphics.class, float.class}, graphics, alpha);
+    }
+
+    private static void call(ForgeGui hud, String method, Class<?>[] parameters, Object... args) {
+        call(ForgeGui.class, hud, method, parameters, args);
+    }
+
+    /** One of the HUD's protected methods. */
+    private static void call(Class<?> owner, ForgeGui hud, String method, Class<?>[] parameters, Object... args) {
         try {
             var m = METHODS.get(method);
             if (m == null) {
-                m = Gui.class.getDeclaredMethod(method, parameters);
+                m = owner.getDeclaredMethod(method, parameters);
                 m.setAccessible(true);
                 METHODS.put(method, m);
             }
@@ -182,30 +186,49 @@ public final class HudElements1122 {
         }
     }
 
-    private static final Class<?>[] GRAPHICS = {GuiGraphics.class};
+    private static final Class<?>[] ARMOR = {GuiGraphics.class, int.class, int.class}, EXPERIENCE = {int.class, GuiGraphics.class};
 
     public static void bossHealth() {
         draw(ElementType.BOSSHEALTH, (hud, graphics) -> hud.getBossOverlay().render(graphics));
     }
 
     public static void health() {
-        draw(ElementType.HEALTH, (hud, graphics) -> call(hud, "renderHealthLevel", GRAPHICS, graphics));
+        draw(ElementType.HEALTH, (hud, graphics) -> hud.renderHealth(graphics.guiWidth(), graphics.guiHeight(), graphics));
     }
 
     public static void armor() {
-        draw(ElementType.ARMOR, (hud, graphics) -> call(hud, "renderArmorLevel", GRAPHICS, graphics));
+        draw(ElementType.ARMOR, (hud, graphics) -> call(hud, "renderArmor", ARMOR, graphics, graphics.guiWidth(), graphics.guiHeight()));
     }
 
     public static void food() {
-        draw(ElementType.FOOD, (hud, graphics) -> call(hud, "renderFoodLevel", GRAPHICS, graphics));
+        draw(ElementType.FOOD, (hud, graphics) -> hud.renderFood(graphics.guiWidth(), graphics.guiHeight(), graphics));
     }
 
     public static void experience() {
         draw(ElementType.EXPERIENCE, (hud, graphics) -> {
-            Minecraft mc = Minecraft.getInstance();
-            if (!mc.gameMode.hasExperience()) return;
-            call(hud, "renderExperienceBar", new Class<?>[] {GuiGraphics.class, int.class}, graphics, graphics.guiWidth() / 2 - 91);
-            call(hud, "renderExperienceLevel", new Class<?>[] {GuiGraphics.class, net.minecraft.client.DeltaTracker.class}, graphics, mc.getTimer());
+            if (Minecraft.getInstance().gameMode.hasExperience()) call(hud, "renderExperience", EXPERIENCE, graphics.guiWidth() / 2 - 91, graphics);
+        });
+    }
+
+    /** Hearts, armour, food and air at once, without events ({@code GuiIngame.renderPlayerStats}). */
+    public static void playerStats() {
+        Hud1122.drawKeepingBlend("renderPlayerStats", (hud, graphics) -> {
+            int width = graphics.guiWidth(), height = graphics.guiHeight(), left = hud.leftHeight, right = hud.rightHeight;
+            hud.renderHealth(width, height, graphics);
+            call(hud, "renderArmor", ARMOR, graphics, width, height);
+            hud.renderFood(width, height, graphics);
+            call(hud, "renderAir", new Class<?>[] {int.class, int.class, GuiGraphics.class}, width, height, graphics);
+            hud.leftHeight = left;
+            hud.rightHeight = right;
+        });
+    }
+
+    /** The hearts of a ridden animal, without events. */
+    public static void mountHealth() {
+        Hud1122.drawKeepingBlend("renderHealthMount", (hud, graphics) -> {
+            int right = hud.rightHeight;
+            call(hud, "renderHealthMount", new Class<?>[] {int.class, int.class, GuiGraphics.class}, graphics.guiWidth(), graphics.guiHeight(), graphics);
+            hud.rightHeight = right;
         });
     }
 

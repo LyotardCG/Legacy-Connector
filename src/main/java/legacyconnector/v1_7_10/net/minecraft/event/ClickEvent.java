@@ -72,7 +72,7 @@ public class ClickEvent {
     public net.minecraft.network.chat.ClickEvent mcc$modern() {
         if (value == null) return null;
         for (var modern : net.minecraft.network.chat.ClickEvent.Action.values()) {
-            if (modern.getSerializedName().equals(action.getCanonicalName())) return new net.minecraft.network.chat.ClickEvent(modern, value);
+            if (modern.getName().equals(action.getCanonicalName())) return new net.minecraft.network.chat.ClickEvent(modern, value);
         }
         return null;
     }

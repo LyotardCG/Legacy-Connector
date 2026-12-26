@@ -56,7 +56,7 @@ public final class Professions1122 {
         ResourceLocation from = ResourceLocation.tryParse(old), to = ResourceLocation.tryParse(now);
         if (from == null || to == null) return;
         try {
-            BuiltInRegistries.VILLAGER_PROFESSION.addAlias(from, to);
+            org.kylebeep.legacyconnector.forge.compat.RegistryAliases.add(BuiltInRegistries.VILLAGER_PROFESSION, from, to);
         } catch (RuntimeException e) {
             LoggerFactory.getLogger("LegacyConnector/Villagers").debug("No alias {} for {}: {}", old, now, e.toString());
         }

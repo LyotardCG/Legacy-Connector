@@ -13,14 +13,6 @@ public final class CompatComponents {
      */
     public static final String KEY = "legacyconnector:legacy_meta";
 
-
-    /**
-     * The same of a stack's Forge 1.12.2 providers. A component of its own: both kinds of mods may attach something to the same stack. Forge 1.12.2 saved
-     * and copied this data and never sent it, so it is taken out of what goes to the other side ({@code LegacyStackData.withoutCaps}).
-     */
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<net.minecraft.nbt.CompoundTag>> FORGE_CAPS_1122 = REGISTER.register("forge_caps_1122",
-            () -> DataComponentType.<net.minecraft.nbt.CompoundTag>builder().persistent(net.minecraft.nbt.CompoundTag.CODEC).build());
-
     private CompatComponents() {}
 
     public static Integer get(ItemStack stack) {

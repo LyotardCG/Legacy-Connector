@@ -2167,7 +2167,7 @@ public final class Legacy1122BlockCore {
 
     /** Forge's {@code isBed}: a sleeper stays asleep only in a block that says it is one. */
     @HostOverride
-    public boolean isBed(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable LivingEntity sleeper) {
+    public boolean isBed(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable net.minecraft.world.entity.Entity sleeper) {
         try {
             return legacy.isBed(state(state), WorldBridge1122.access(level), pos(pos), entity(sleeper));
         } catch (RuntimeException | LinkageError e) {
@@ -2197,14 +2197,14 @@ public final class Legacy1122BlockCore {
 
     /** Forge's {@code getBedSpawnPosition}: where one gets up from the bed, or respawns by it; none when the way is blocked. */
     @HostOverride
-    public java.util.Optional<net.minecraft.server.level.ServerPlayer.RespawnPosAngle> getRespawnPosition(BlockState state, net.minecraft.world.entity.EntityType<?> type,
-            net.minecraft.world.level.LevelReader level, BlockPos pos, float yaw) {
+    public java.util.Optional<net.minecraft.world.phys.Vec3> getRespawnPosition(BlockState state, net.minecraft.world.entity.EntityType<?> type,
+            net.minecraft.world.level.LevelReader level, BlockPos pos, float yaw, @javax.annotation.Nullable LivingEntity sleeper) {
         if (!isBed(state, level, pos, null)) return java.util.Optional.empty();
         try {
             var spot = legacy.getBedSpawnPosition(state(state), WorldBridge1122.access(level), pos(pos), null);
             if (spot == null) return java.util.Optional.empty();
             var at = net.minecraft.world.phys.Vec3.atBottomCenterOf(spot.mcc$modern());
-            return java.util.Optional.of(net.minecraft.server.level.ServerPlayer.RespawnPosAngle.of(at.add(0, 0.1, 0), pos));
+            return java.util.Optional.of(at.add(0, 0.1, 0));
         } catch (RuntimeException | LinkageError e) {
             LegacyCall.failed("getBedSpawnPosition", legacy, e, null);
             return java.util.Optional.empty();

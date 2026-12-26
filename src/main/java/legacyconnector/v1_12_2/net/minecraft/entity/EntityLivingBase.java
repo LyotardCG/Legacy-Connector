@@ -139,7 +139,6 @@ public abstract class EntityLivingBase extends Entity {
     private legacyconnector.v1_12_2.net.minecraft.entity.ai.attributes.AbstractAttributeMap mcc$attributeMap;
     // 1.12 names: mods set them by reflection (Techguns' DamageSystem credits its own damage this way)
     private DamageSource lastDamageSource;
-    private long lastDamageStamp;
 
     public EntityLivingBase(World world) {
         super(world);
@@ -946,7 +945,7 @@ public abstract class EntityLivingBase extends Entity {
         if (source != null) {
             lastDamageSource = source;
             var w = mcc$get$world(this);
-            lastDamageStamp = w == null ? 0L : w.getTotalWorldTime();
+            mcc$local_lastDamageStamp = w == null ? 0L : w.getTotalWorldTime();
         }
         return super.attackEntityFrom(source, amount);
     }
@@ -2029,7 +2028,7 @@ public abstract class EntityLivingBase extends Entity {
         if (l != null && !mcc$hosted()) {
             var modern = effect.mcc$toModern();
             // asks PotionApplicableEvent first, as Forge did here
-            return modern == null || net.minecraftforge.common.CommonHooks.canMobEffectBeApplied(l, modern, null);
+            return modern == null || l.canBeAffected(modern);
         }
         if (getCreatureAttribute() == EnumCreatureAttribute.UNDEAD) {
             Potion p = effect.getPotion();

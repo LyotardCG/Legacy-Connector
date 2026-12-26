@@ -65,7 +65,7 @@ public class GuiAchievements extends GuiScreen implements IProgressMeter, MccPar
         var player = net.minecraft.client.Minecraft.getInstance().player;
         if (player != null && currentPage >= 0 && currentPage < AchievementPage.getAchievementPages().size()) {
             var advancements = player.connection.getAdvancements();
-            var tab = advancements.get(org.kylebeep.legacyconnector.v1_7_10.bridge.Achievements1710.pageRoot(AchievementPage.getTitle(currentPage)));
+            var tab = advancements.getAdvancements().get(org.kylebeep.legacyconnector.v1_7_10.bridge.Achievements1710.pageRoot(AchievementPage.getTitle(currentPage)));
             if (tab != null) advancements.setSelectedTab(tab, true);
         }
         mc.displayGuiScreen(new GuiAchievements(parentScreen, statFileWriter));

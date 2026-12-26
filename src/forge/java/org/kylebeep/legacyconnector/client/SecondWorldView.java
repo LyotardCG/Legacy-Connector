@@ -22,6 +22,16 @@ public final class SecondWorldView {
         return 0;
     }
 
+    /** Whether a whole second view is being drawn: never. */
+    public static boolean drawingWholeView() {
+        return false;
+    }
+
+    /** The game's compiled section at the origin: none is given out. */
+    public static ChunkRenderDispatcher.CompiledChunk gameCompiledAt(int x, int y, int z) {
+        return null;
+    }
+
     /** The sections a legacy renderer chose for a second view itself. */
     public interface ModView {
         boolean collect(Vec3 camera, Frustum frustum, List<ChunkRenderDispatcher.RenderChunk> game, List<DetachedSection> own);

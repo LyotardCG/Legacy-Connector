@@ -7,8 +7,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.common.NeoForge;
+import org.kylebeep.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent;
+import net.minecraftforge.common.MinecraftForge;
 import org.kylebeep.legacyconnector.util.LegacyCallers;
 import org.kylebeep.legacyconnector.v1_12_2.entity.ProjectileHost1122;
 import org.kylebeep.legacyconnector.v1_7_10.entity.LegacyProjectileHost;
@@ -28,7 +28,7 @@ public final class LateProjectileRemoval {
     private LateProjectileRemoval() {}
 
     public static void register() {
-        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> {
             if (!HELD.isEmpty()) release(Minecraft.getInstance().level);
         });
     }

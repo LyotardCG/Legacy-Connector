@@ -85,15 +85,14 @@ public final class ServerLagLog {
 
     private static void tick(MinecraftServer server) {
         count(server);
-        var rate = server.tickRateManager();
-        if (rate.isSprinting() || server.getTickCount() < START_TICKS) {
+        if (server.getTickCount() < START_TICKS) {
             behind = 0;
             PACE.reset();
             return;
         }
-        long now = Util.getNanos(), perTick = rate.nanosecondsPerTick();
+        long now = Util.getNanos(), perTick = 50_000_000L;
         // the game has already moved the time on by this tick
-        long late = now - (server.getNextTickTime() - perTick);
+        long late = now - (server.getNextTickTime() * 1_000_000L - perTick);
         behind = late;
         serverThread = Thread.currentThread();
         String rush = PACE.tick(now, late, perTick);

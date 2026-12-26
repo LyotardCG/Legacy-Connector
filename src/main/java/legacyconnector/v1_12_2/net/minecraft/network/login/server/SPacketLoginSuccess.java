@@ -39,7 +39,7 @@ public class SPacketLoginSuccess implements Packet<INetHandlerLoginClient> {
 
     @Override
     public net.minecraft.network.protocol.Packet<?> mcc$modern() {
-        return profile == null ? null : new net.minecraft.network.protocol.login.ClientboundGameProfilePacket(profile, true);
+        return profile == null ? null : new net.minecraft.network.protocol.login.ClientboundGameProfilePacket(profile);
     }
 
     @Override

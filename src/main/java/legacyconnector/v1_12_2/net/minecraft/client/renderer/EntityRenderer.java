@@ -388,7 +388,6 @@ public class EntityRenderer implements legacyconnector.v1_12_2.net.minecraft.cli
         if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()
                 || !com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix().equals(new org.joml.Matrix4f(), 1.0E-6F)) return;
         var camera = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera();
-        GlStateManager.rotate(camera.getRoll(), 0.0F, 0.0F, 1.0F);
         GlStateManager.rotate(camera.getXRot(), 1.0F, 0.0F, 0.0F);
         GlStateManager.rotate(camera.getYRot() + 180.0F, 0.0F, 1.0F, 0.0F);
     }

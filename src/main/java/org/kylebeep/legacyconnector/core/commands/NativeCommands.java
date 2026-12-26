@@ -58,7 +58,7 @@ public final class NativeCommands {
             return 0;
         }
         int[] done = {0};
-        server.getCommands().performPrefixedCommand(source.withCallback((success, result) -> {
+        server.getCommands().performPrefixedCommand(source.withCallback((context, success, result) -> {
             if (success) done[0]++;
         }), "/" + line);
         return done[0];

@@ -235,7 +235,7 @@ public final class ClientGui {
             ByteBuf buf = org.kylebeep.legacyconnector.core.network.LegacyBuffers.buffer().writeInt(windowId);
             byte[] data = new byte[buf.readableBytes()];
             buf.readBytes(data);
-            net.minecraftforge.network.PacketDistributor.sendToServer(new org.kylebeep.legacyconnector.core.network.LegacyPayload("1.7.10-gui", "resync", 0, data));
+            org.kylebeep.legacyconnector.forge.compat.network.PacketDistributor.sendToServer(new org.kylebeep.legacyconnector.core.network.LegacyPayload("1.7.10-gui", "resync", 0, data));
         }
 
         @Override

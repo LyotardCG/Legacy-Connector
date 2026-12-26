@@ -161,10 +161,8 @@ public class NetHandlerPlayClient implements legacyconnector.v1_12_2.net.minecra
             }
             var mode = packet.getGameType() == null || packet.getGameType().mcc$modern() == null ? net.minecraft.world.level.GameType.SURVIVAL : packet.getGameType().mcc$modern();
             // the seed only blurs biome borders for the client; 1.12.2 used 0 for it
-            var info = new net.minecraft.network.protocol.game.CommonPlayerSpawnInfo(type, key, 0L, mode, null, false,
-                    packet.getWorldType() == legacyconnector.v1_12_2.net.minecraft.world.WorldType.FLAT, java.util.Optional.empty(), 0);
-            connection.handleRespawn(new net.minecraft.network.protocol.game.ClientboundRespawnPacket(info,
-                    net.minecraft.network.protocol.game.ClientboundRespawnPacket.KEEP_ALL_DATA));
+            connection.handleRespawn(new net.minecraft.network.protocol.game.ClientboundRespawnPacket(type.unwrapKey().orElseThrow(), key, 0L, mode, null, false,
+                    packet.getWorldType() == legacyconnector.v1_12_2.net.minecraft.world.WorldType.FLAT, net.minecraft.network.protocol.game.ClientboundRespawnPacket.KEEP_ALL_DATA, java.util.Optional.empty(), 0));
         });
     }
 

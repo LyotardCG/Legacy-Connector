@@ -1,8 +1,8 @@
 package org.kylebeep.legacyconnector.client;
 
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import org.kylebeep.legacyconnector.core.numbers.SavedNumbers;
 
 /** A client uses the numbers of the server it is on, and its own again when it leaves or never gets in. */

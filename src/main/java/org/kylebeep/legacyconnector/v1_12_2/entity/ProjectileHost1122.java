@@ -490,8 +490,8 @@ public class ProjectileHost1122 extends net.minecraft.world.entity.projectile.Pr
     }
 
     @Override
-    public net.minecraft.world.phys.Vec3 getVehicleAttachmentPoint(net.minecraft.world.entity.Entity vehicle) {
-        return HostForwards1122.seat(legacy, this, vehicle, super.getVehicleAttachmentPoint(vehicle));
+    public double getMyRidingOffset() {
+        return HostForwards1122.seat(legacy, getVehicle(), super.getMyRidingOffset());
     }
 
     @Override

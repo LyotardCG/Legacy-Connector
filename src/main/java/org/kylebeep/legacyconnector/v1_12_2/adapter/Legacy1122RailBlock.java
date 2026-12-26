@@ -620,7 +620,7 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     }
 
     @Override
-    public boolean isBed(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable LivingEntity sleeper) {
+    public boolean isBed(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable net.minecraft.world.entity.Entity sleeper) {
         Legacy1122BlockCore c = core;
         return c == null ? super.isBed(state, level, pos, sleeper) : c.isBed(state, level, pos, sleeper);
     }
@@ -639,9 +639,9 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     }
 
     @Override
-    public java.util.Optional<net.minecraft.server.level.ServerPlayer.RespawnPosAngle> getRespawnPosition(BlockState state, net.minecraft.world.entity.EntityType<?> type, net.minecraft.world.level.LevelReader level, BlockPos pos, float yaw) {
+    public java.util.Optional<net.minecraft.world.phys.Vec3> getRespawnPosition(BlockState state, net.minecraft.world.entity.EntityType<?> type, net.minecraft.world.level.LevelReader level, BlockPos pos, float yaw, @javax.annotation.Nullable LivingEntity sleeper) {
         Legacy1122BlockCore c = core;
-        return c == null ? super.getRespawnPosition(state, type, level, pos, yaw) : c.getRespawnPosition(state, type, level, pos, yaw);
+        return c == null ? super.getRespawnPosition(state, type, level, pos, yaw, sleeper) : c.getRespawnPosition(state, type, level, pos, yaw, sleeper);
     }
 
     /** Block's own (the core does not forward it), not BaseRailBlock's rail logic. */
@@ -957,7 +957,7 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
 
     @Override
     public boolean mcc$super$hasDynamicLightEmission(BlockState state) {
-        return super.hasDynamicLightEmission(state);
+        return false; // NeoForge only
     }
 
     @Override
@@ -1001,7 +1001,7 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     }
 
     @Override
-    public boolean mcc$super$isBed(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable LivingEntity sleeper) {
+    public boolean mcc$super$isBed(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, @javax.annotation.Nullable net.minecraft.world.entity.Entity sleeper) {
         return super.isBed(state, level, pos, sleeper);
     }
 
@@ -1016,7 +1016,7 @@ public class Legacy1122RailBlock extends BaseRailBlock implements Legacy1122Bloc
     }
 
     @Override
-    public java.util.Optional<net.minecraft.server.level.ServerPlayer.RespawnPosAngle> mcc$super$getRespawnPosition(BlockState state, net.minecraft.world.entity.EntityType<?> type, net.minecraft.world.level.LevelReader level, BlockPos pos, float yaw) {
-        return super.getRespawnPosition(state, type, level, pos, yaw);
+    public java.util.Optional<net.minecraft.world.phys.Vec3> mcc$super$getRespawnPosition(BlockState state, net.minecraft.world.entity.EntityType<?> type, net.minecraft.world.level.LevelReader level, BlockPos pos, float yaw, @javax.annotation.Nullable LivingEntity sleeper) {
+        return super.getRespawnPosition(state, type, level, pos, yaw, sleeper);
     }
 }

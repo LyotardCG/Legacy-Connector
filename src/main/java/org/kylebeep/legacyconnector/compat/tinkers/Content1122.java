@@ -159,7 +159,7 @@ final class Content1122 {
         for (int meta = 0; meta < names.size(); meta++) {
             var stack = source.stack(names.get(meta));
             // a metadata the other version did not list as a subtype is a component on the base item: that item is not this subtype
-            if (!stack.isEmpty() && stack.getComponentsPatch().isEmpty()) items.put(meta, stack.getItem());
+            if (!stack.isEmpty() && !stack.hasTag()) items.put(meta, stack.getItem());
             var state = source.state(names.get(meta));
             if (state != null && !state.isAir()) states.put(meta, state);
         }

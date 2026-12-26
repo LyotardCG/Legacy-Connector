@@ -37,7 +37,7 @@ public class CPacketKeepAlive implements Packet<INetHandlerPlayServer> {
 
     @Override
     public net.minecraft.network.protocol.Packet<?> mcc$modern() {
-        return new net.minecraft.network.protocol.common.ServerboundKeepAlivePacket(key);
+        return new net.minecraft.network.protocol.game.ServerboundKeepAlivePacket(key);
     }
 
     /** Handled by the modern server as the modern packet. */

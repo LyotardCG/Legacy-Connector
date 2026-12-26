@@ -316,7 +316,7 @@ public final class EntityBridge1122 {
         if (target == null || target == current) return target == current ? entity : null;
         var entrance = endEntrance(current, target);
         var at = entrance == null ? legacyconnector.v1_12_2.net.minecraft.server.management.PlayerList.mcc$arrival(current, target, m.position())
-                : entrance.getBottomCenter();
+                : net.minecraft.world.phys.Vec3.atBottomCenterOf(entrance);
         if (m instanceof ServerPlayer sp) {
             if (org.kylebeep.legacyconnector.core.LegacyTravel.move(sp, target, at.x, at.y, at.z) != null && entrance != null) {
                 org.kylebeep.legacyconnector.core.LegacyTravel.onEndPlatform(target, sp, entrance);
@@ -343,7 +343,7 @@ public final class EntityBridge1122 {
         // only one that a mod knows has anything to take along
         org.kylebeep.legacyconnector.core.EntityLegacyData.keepTravelling((old, copy) -> {
             Entity view = existing(old);
-            if (view != null && wrap(copy) instanceof Entity arrived) arrived.mcc$copyPortal(view);
+            if (view != null && (Object) wrap(copy) instanceof Entity arrived) arrived.mcc$copyPortal(view);
         });
         bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) -> saveCaps(e.getEntity()));
         bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.SaveToFile e) -> saveCaps(e.getEntity()));

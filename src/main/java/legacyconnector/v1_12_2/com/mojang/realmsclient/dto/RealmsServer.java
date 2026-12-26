@@ -53,8 +53,8 @@ public class RealmsServer extends ValueObject {
         return other;
     }
 
-    static String mcc$id(java.util.UUID id) {
-        return id == null || id.equals(net.minecraft.Util.NIL_UUID) ? "" : com.mojang.util.UndashedUuid.toString(id);
+    static String mcc$id(String id) {
+        return id == null ? "" : id.replace("-", "");
     }
 
     public static RealmsServer parse(com.google.gson.JsonObject json) {

@@ -43,12 +43,12 @@ public class DisplayInfo {
     /** The modern display info with the same texts, icon and place (not a 1.12 method). */
     public net.minecraft.advancements.DisplayInfo mcc$modern() {
         var type = switch (frame) {
-            case CHALLENGE -> net.minecraft.advancements.AdvancementType.CHALLENGE;
-            case GOAL -> net.minecraft.advancements.AdvancementType.GOAL;
-            default -> net.minecraft.advancements.AdvancementType.TASK;
+            case CHALLENGE -> net.minecraft.advancements.FrameType.CHALLENGE;
+            case GOAL -> net.minecraft.advancements.FrameType.GOAL;
+            default -> net.minecraft.advancements.FrameType.TASK;
         };
         var out = new net.minecraft.advancements.DisplayInfo(org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(icon), title.mcc$modern(),
-                description.mcc$modern(), java.util.Optional.ofNullable(background == null ? null : background.mcc$modern()), type, showToast, announceToChat, hidden);
+                description.mcc$modern(), background == null ? null : background.mcc$modern(), type, showToast, announceToChat, hidden);
         out.setLocation(x, y);
         return out;
     }

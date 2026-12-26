@@ -189,13 +189,13 @@ public interface LegacyBlockHostBase {
 
     net.minecraft.world.item.ItemStack mcc$super$getCloneItemStack(net.minecraft.world.level.BlockGetter level, BlockPos pos, BlockState state);
 
-    boolean mcc$super$isBed(BlockState state, BlockGetter level, BlockPos pos, @javax.annotation.Nullable LivingEntity sleeper);
+    boolean mcc$super$isBed(BlockState state, BlockGetter level, BlockPos pos, @javax.annotation.Nullable net.minecraft.world.entity.Entity sleeper);
 
     Direction mcc$super$getBedDirection(BlockState state, net.minecraft.world.level.LevelReader level, BlockPos pos);
 
     void mcc$super$setBedOccupied(BlockState state, Level level, BlockPos pos, LivingEntity sleeper, boolean occupied);
 
-    java.util.Optional<net.minecraft.server.level.ServerPlayer.RespawnPosAngle> mcc$super$getRespawnPosition(BlockState state, net.minecraft.world.entity.EntityType<?> type, net.minecraft.world.level.LevelReader level, BlockPos pos, float yaw);
+    java.util.Optional<net.minecraft.world.phys.Vec3> mcc$super$getRespawnPosition(BlockState state, net.minecraft.world.entity.EntityType<?> type, net.minecraft.world.level.LevelReader level, BlockPos pos, float yaw, @javax.annotation.Nullable LivingEntity sleeper);
 
     default LegacyBlockAdapter createMember(int[] metas, int key) {
         return mcc$core().createMember(metas, key);

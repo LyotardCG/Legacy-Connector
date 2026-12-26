@@ -17,7 +17,7 @@ public final class SavedItems1122 {
 
     /** Marks the tag of a stack whose name alone does not lead back to its item. */
     public static void write(NBTTagCompound tag, Item item) {
-        if (item != null && item.getRegistryName() != null && item.mcc$vanillaModern instanceof net.minecraft.world.item.Item modern
+        if (item != null && item.getRegistryName() != null && (Object) item.mcc$vanillaModern instanceof net.minecraft.world.item.Item modern
                 && Registries1122.ITEMS.mcc$has(item.getRegistryName()) != item) tag.setString(WAS, BuiltInRegistries.ITEM.getKey(modern).toString());
         else tag.removeTag(WAS); // a mod writes into a tag it read
     }

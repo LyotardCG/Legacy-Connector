@@ -32,13 +32,13 @@ final class HeldItemModels189 {
         return Hosts1122.overrides(item, "getModel", legacyconnector.v1_12_2.net.minecraft.item.ItemStack.class, EntityPlayer.class, int.class);
     }
 
-    static void wrap(Map<net.minecraft.client.resources.model.ModelResourceLocation, BakedModel> models, Map<String, BakedModel> putByName) {
+    static void wrap(Map<net.minecraft.resources.ResourceLocation, BakedModel> models, Map<String, BakedModel> putByName) {
         Map<String, BakedModel> named = new HashMap<>(putByName);
         for (var item : ItemBridge1122.modItems()) {
             if (!chooses(item.getClass())) continue;
             for (var modern : ItemBridge1122.variants(item).values()) {
                 if (modern == null) continue;
-                var key = net.minecraft.client.resources.model.ModelResourceLocation.inventory(BuiltInRegistries.ITEM.getKey(modern));
+                var key = new net.minecraft.client.resources.model.ModelResourceLocation(BuiltInRegistries.ITEM.getKey(modern), "inventory");
                 var base = models.get(key);
                 if (base != null && !(base instanceof View)) models.put(key, new View(base, item, named));
             }

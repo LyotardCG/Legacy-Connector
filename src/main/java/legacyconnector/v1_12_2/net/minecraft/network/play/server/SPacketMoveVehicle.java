@@ -70,7 +70,7 @@ public class SPacketMoveVehicle implements Packet<INetHandlerPlayClient> {
 
     @Override
     public net.minecraft.network.protocol.Packet<?> mcc$modern() {
-        return org.kylebeep.legacyconnector.v1_12_2.bridge.PacketCodec1122.read(net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket.STREAM_CODEC, b -> {
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.PacketCodec1122.read(net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket::new, b -> {
             b.writeDouble(x);
             b.writeDouble(y);
             b.writeDouble(z);

@@ -11,10 +11,9 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.ChunkEvent;
-import org.kylebeep.legacyconnector.compat.SodiumSecondView;
+import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.level.ChunkEvent;
 import org.kylebeep.legacyconnector.core.FarChunks;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -59,7 +58,7 @@ public abstract class ClientChunkCacheFarChunksMixin implements FarChunks.Keeper
     private void legacyconnector$release(long pos) {
         LevelChunk chunk = legacyconnector$far.remove(pos);
         if (chunk == null) return;
-        NeoForge.EVENT_BUS.post(new ChunkEvent.Unload(chunk));
+        MinecraftForge.EVENT_BUS.post(new ChunkEvent.Unload(chunk));
         level.unload(chunk);
     }
 
@@ -80,7 +79,7 @@ public abstract class ClientChunkCacheFarChunksMixin implements FarChunks.Keeper
         }
     }
 
-    @Inject(method = "getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/LevelChunk;", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/LevelChunk;", at = @At("RETURN"), cancellable = true)
     private void legacyconnector$farChunk(int x, int z, ChunkStatus status, boolean require, CallbackInfoReturnable<LevelChunk> cir) {
         if (legacyconnector$far.isEmpty()) return;
         LevelChunk found = cir.getReturnValue();
@@ -105,8 +104,7 @@ public abstract class ClientChunkCacheFarChunksMixin implements FarChunks.Keeper
         chunk.replaceWithPacketData(buffer, tag, consumer);
         legacyconnector$far.put(key, chunk);
         level.onChunkLoaded(pos);
-        SodiumSecondView.chunkTaken(level, x, z);
-        NeoForge.EVENT_BUS.post(new ChunkEvent.Load(chunk, false));
+        MinecraftForge.EVENT_BUS.post(new ChunkEvent.Load(chunk, false));
         cir.setReturnValue(chunk);
     }
 
@@ -124,8 +122,8 @@ public abstract class ClientChunkCacheFarChunksMixin implements FarChunks.Keeper
     }
 
     @Inject(method = "drop", at = @At("HEAD"))
-    private void legacyconnector$dropFar(ChunkPos pos, CallbackInfo ci) {
-        if (!legacyconnector$far.isEmpty()) legacyconnector$release(pos.toLong());
+    private void legacyconnector$dropFar(int x, int z, CallbackInfo ci) {
+        if (!legacyconnector$far.isEmpty()) legacyconnector$release(ChunkPos.asLong(x, z));
     }
 
     @Inject(method = "updateViewCenter", at = @At("TAIL"))

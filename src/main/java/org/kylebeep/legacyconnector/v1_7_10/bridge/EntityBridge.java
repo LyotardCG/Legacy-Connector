@@ -54,7 +54,7 @@ public final class EntityBridge {
         // only one that a mod knows has anything to take along
         org.kylebeep.legacyconnector.core.EntityLegacyData.keepTravelling((old, copy) -> {
             Entity view = existing(old);
-            if (view != null && wrap(copy) instanceof Entity arrived) arrived.mcc$copyPortal(view);
+            if (view != null && (Object) wrap(copy) instanceof Entity arrived) arrived.mcc$copyPortal(view);
         });
         var bus = net.minecraftforge.common.MinecraftForge.EVENT_BUS;
         bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) -> saveExtended(e.getEntity()));
@@ -340,7 +340,7 @@ public final class EntityBridge {
 
     private static boolean addWithoutEvent(ServerLevel level, net.minecraft.world.entity.Entity modern) {
         if (!level.entityManager.addNewEntityWithoutEvent(modern)) return false;
-        modern.onAddedToLevel();
+        modern.onAddedToWorld();
         // what the layer itself does on the join event
         DimensionPhysics1710.joined(modern, level);
         CoremodSitesMobs.joined(modern);
@@ -388,10 +388,9 @@ public final class EntityBridge {
         }
         var entrance = endEntrance(current, target);
         if (entrance != null) {
-            var at = entrance.getBottomCenter();
+            var at = net.minecraft.world.phys.Vec3.atBottomCenterOf(entrance);
             var there = m instanceof ServerPlayer sp ? org.kylebeep.legacyconnector.core.LegacyTravel.move(sp, target, at.x, at.y, at.z)
-                    : m.changeDimension(new net.minecraft.world.level.portal.DimensionTransition(target, at, m.getDeltaMovement(), m.getYRot(),
-                            m.getXRot(), net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING));
+                    : m.changeDimension(target, org.kylebeep.legacyconnector.core.SameSpotTeleporter.of(m, at, m.getYRot(), m.getXRot()));
             if (there != null) org.kylebeep.legacyconnector.core.LegacyTravel.onEndPlatform(target, there, entrance);
             return;
         }

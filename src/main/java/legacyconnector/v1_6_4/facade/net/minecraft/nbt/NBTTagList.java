@@ -21,7 +21,7 @@ public final class NBTTagList {
         for (int i = 0; i < count; i++) {
             // an entry of type 0 (end) has no data and the modern list takes none; no list the game wrote holds one
             if (type == 0) continue;
-            net.minecraft.nbt.Tag tag = net.minecraft.nbt.TagTypes.getType(type).load(in, net.minecraft.nbt.NbtAccounter.UNLIMITED);
+            net.minecraft.nbt.Tag tag = net.minecraft.nbt.TagTypes.getType(type).load(in, 0, net.minecraft.nbt.NbtAccounter.UNLIMITED);
             self.appendTag(legacyconnector.v1_7_10.net.minecraft.nbt.NBTBase.mcc$wrap(tag, null));
         }
     }

@@ -4,10 +4,10 @@ import legacyconnector.v1_12_2.net.minecraft.item.ItemArmor;
 import net.minecraft.core.cauldron.CauldronInteraction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.stats.Stats;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
-import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 
 /**
@@ -22,16 +22,16 @@ public final class CauldronWash1122 {
     }
 
     private static void register() {
-        var water = CauldronInteraction.WATER.map();
+        var water = CauldronInteraction.WATER;
         for (var item : BuiltInRegistries.ITEM) {
             if (item instanceof Legacy1122Item hosted && hosted.legacy() instanceof ItemArmor armor && armor.getArmorMaterial() == ItemArmor.ArmorMaterial.LEATHER) {
                 water.putIfAbsent(item, (state, level, pos, player, hand, stack) -> {
-                    if (!wash(armor, stack, level.isClientSide)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+                    if (!wash(armor, stack, level.isClientSide)) return InteractionResult.PASS;
                     if (!level.isClientSide) {
                         player.awardStat(Stats.CLEAN_ARMOR);
                         LayeredCauldronBlock.lowerFillLevel(state, level, pos);
                     }
-                    return ItemInteractionResult.sidedSuccess(level.isClientSide);
+                    return InteractionResult.sidedSuccess(level.isClientSide);
                 });
             }
         }

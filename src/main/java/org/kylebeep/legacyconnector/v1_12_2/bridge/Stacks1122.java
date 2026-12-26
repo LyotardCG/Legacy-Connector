@@ -71,10 +71,8 @@ public final class Stacks1122 {
             org.kylebeep.legacyconnector.core.data.CompatComponents.set(out, stack.getMetadata());
         if (tag != null && out.getItem() instanceof net.minecraft.world.item.SpawnEggItem) out = spawnEggToModern(tag.mcc$modern(), out);
         if (item.mcc$vanillaModern != null) out = org.kylebeep.legacyconnector.core.crossversion.CrossVersion.withForeignDamage("1.12.2", out, stack.getMetadata());
-        tagToModern(tag == null ? new net.minecraft.nbt.CompoundTag() : tag.mcc$modern(), out);
-        var capsType = org.kylebeep.legacyconnector.core.LegacyStackData.capsType();
-        var caps = capsType == null ? null : stack.mcc$capsToNbt();
-        if (caps != null) out.set(capsType, caps.mcc$modern());
+        var caps = stack.mcc$capsToNbt();
+        if (caps != null) org.kylebeep.legacyconnector.core.LegacyStackData.caps(out, caps.mcc$modern());
         for (Hook hook : HOOKS) out = hook.toModern(stack, out);
         return out;
     }
@@ -261,16 +259,12 @@ public final class Stacks1122 {
             if (backing.isEmpty()) return;
             net.minecraft.world.item.ItemStack now = toModern(new ItemStack(view.getItem(), 1, view.mcc$rawDamage()));
             if (now.isEmpty() || now.getItem() == backing.getItem()) return;
-            var patch = backing.getComponentsPatch();
             var access = (org.kylebeep.legacyconnector.mixin.ItemStackItemAccess) (Object) backing;
             access.legacyconnector$setItem(now.getItem());
-            access.legacyconnector$setComponents(net.minecraft.core.component.PatchedDataComponentMap.fromPatch(now.getItem().components(), patch));
-            var meta = legacyMetaType();
-            if (meta != null) {
-                Integer value = now.get(meta);
-                if (value == null) backing.remove(meta);
-                else backing.set(meta, value);
-            }
+            access.legacyconnector$setDelegate(net.minecraftforge.registries.ForgeRegistries.ITEMS.getDelegateOrThrow(now.getItem()));
+            Integer value = org.kylebeep.legacyconnector.core.data.CompatComponents.get(now);
+            if (value == null) org.kylebeep.legacyconnector.core.data.CompatComponents.remove(backing);
+            else org.kylebeep.legacyconnector.core.data.CompatComponents.set(backing, value);
         } finally {
             if (count <= 0) backing.setCount(count);
         }
@@ -368,8 +362,6 @@ public final class Stacks1122 {
             }
             if (dataTag.isEmpty()) dataTag = null;
         }
-        dataTag = ItemTags1122.PARTS.show(stack, dataTag == null ? new net.minecraft.nbt.CompoundTag() : dataTag);
-        if (data == null && dataTag.isEmpty()) dataTag = null;
         ItemStack out = new ItemStack(legacy, stack.getCount(), meta);
         if (dataTag != null && legacy.mcc$stackView != null) legacy.mcc$stackView.read(dataTag);
         if (dataTag != null) out.setTagCompound(new NBTTagCompound(dataTag));

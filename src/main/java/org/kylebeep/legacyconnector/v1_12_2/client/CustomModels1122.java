@@ -34,15 +34,15 @@ public final class CustomModels1122 {
      * (ModernFix's dynamic resources) answers the missing model for a name it does not know, where the game's own map answers null; taken as a
      * model, it kept a blockstate file no block owns from being baked from the mod's json (a loader model's parts drew the missing cube).
      */
-    public static BakedModel bakingModel(net.minecraft.client.resources.model.ModelResourceLocation location) {
+    public static BakedModel bakingModel(net.minecraft.resources.ResourceLocation location) {
         return present(baking, location);
     }
 
-    static BakedModel present(Map<net.minecraft.client.resources.model.ModelResourceLocation, BakedModel> models,
-            net.minecraft.client.resources.model.ModelResourceLocation location) {
+    static BakedModel present(Map<net.minecraft.resources.ResourceLocation, BakedModel> models,
+            net.minecraft.resources.ResourceLocation location) {
         if (models == null) return null;
         BakedModel found = models.get(location);
-        return found == null || found == models.get(net.minecraft.client.resources.model.ModelBakery.MISSING_MODEL_VARIANT) ? null : found;
+        return found == null || found == models.get(net.minecraft.client.resources.model.ModelBakery.MISSING_MODEL_LOCATION) ? null : found;
     }
 
     static void setBaking(Map<net.minecraft.resources.ResourceLocation, BakedModel> models) {
@@ -329,7 +329,7 @@ public final class CustomModels1122 {
     }
 
     /** The block states' loader models as baked from the blockstate files, by location. */
-    private static final Map<net.minecraft.client.resources.model.ModelResourceLocation, BakedModel> OF_BLOCKSTATE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<net.minecraft.resources.ResourceLocation, BakedModel> OF_BLOCKSTATE = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Whether the model at a location is still the loader model its blockstate file names (no mod put its own there). */
     static boolean ofBlockstate(net.minecraft.client.resources.model.ModelResourceLocation location, BakedModel model) {

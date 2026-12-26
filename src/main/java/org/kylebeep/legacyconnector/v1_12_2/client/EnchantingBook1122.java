@@ -34,7 +34,7 @@ public final class EnchantingBook1122 {
         pose.mulPose(Axis.YP.rotationDegrees(-(1.0F - open) * 90.0F - 90.0F));
         pose.mulPose(Axis.XP.rotationDegrees(180.0F));
         model.setupAnim(0.0F, Mth.clamp(Mth.frac(flip + 0.25F) * 1.6F - 0.3F, 0.0F, 1.0F), Mth.clamp(Mth.frac(flip + 0.75F) * 1.6F - 0.3F, 0.0F, 1.0F), open);
-        model.renderToBuffer(pose, gui.bufferSource().getBuffer(model.renderType(TEXTURE)), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        model.renderToBuffer(pose, gui.bufferSource().getBuffer(model.renderType(TEXTURE)), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
         gui.flush();
         pose.popPose();
         Lighting.setupFor3DItems();

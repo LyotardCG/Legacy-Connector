@@ -38,15 +38,13 @@ public final class LegacyRecipes1122 {
     private static final RegistryObject<RecipeSerializer<Shapeless>> SHAPELESS = SERIALIZERS.register("legacy_shapeless_1122", ShapelessSerializer::new);
     private static final RegistryObject<RecipeSerializer<Custom>> CUSTOM = SERIALIZERS.register("legacy_custom_1122", CustomSerializer::new);
 
-    private static final DeferredHolder<IngredientType<?>, IngredientType<OwnIngredient>> OWN = INGREDIENTS.register("legacy_ingredient",
-            () -> new IngredientType<>(OwnIngredient.CODEC));
-
     private static int failures;
 
     private LegacyRecipes1122() {}
 
     public static void register(IEventBus modBus) {
         SERIALIZERS.register(modBus);
+        OwnIngredient1122.register();
     }
 
     public static String shapedType() {
@@ -59,7 +57,7 @@ public final class LegacyRecipes1122 {
 
     /** An ingredient of the mod's own class: the legacy object says what it takes. */
     public static String ingredientType() {
-        return "legacyconnector:legacy_ingredient";
+        return OwnIngredient1122.TYPE;
     }
 
     /** A recipe class of the mod's own (neither shaped nor shapeless): matching, result and leftovers are all the legacy object's. */
@@ -83,7 +81,7 @@ public final class LegacyRecipes1122 {
      */
     private static final java.util.Map<String, IRecipe> BY_NAME = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private static IRecipe legacy(String id) {
+    static IRecipe legacy(String id) {
         IRecipe known = BY_NAME.get(id);
         if (known != null && Registries1122.RECIPES.containsValue(known)) return known;
         BY_NAME.clear();
@@ -127,7 +125,7 @@ public final class LegacyRecipes1122 {
         return grid;
     }
 
-    private static void failed(String name, Throwable e) {
+    static void failed(String name, Throwable e) {
         if (failures++ < 5 || failures % 500 == 0) LOG.warn("The 1.12.2 recipe {} failed ({} so far): {}", name, failures, e.toString());
     }
 
@@ -216,18 +214,17 @@ public final class LegacyRecipes1122 {
     };
 
     /** What the legacy recipe leaves in the grid; null for the game's own rule ({@code onlyOwn}: also when no class of the mod's has one). */
-    private static NonNullList<ItemStack> leftovers(String name, CraftingInput input, boolean onlyOwn) {
+    private static NonNullList<ItemStack> leftovers(String name, CraftingContainer input, boolean onlyOwn) {
         IRecipe r = legacy(name);
         if (r == null || onlyOwn && !OWN_LEFTOVERS.get(r.getClass())) return null;
         try {
-            int[] at = placement(name);
-            InventoryCrafting grid = grid(substitute(input, SUBSTITUTED.get(name)), at[0], at[1]);
+            InventoryCrafting grid = grid(input, SUBSTITUTED.get(name));
             var left = r.getRemainingItems(grid);
-            NonNullList<ItemStack> out = NonNullList.withSize(input.size(), ItemStack.EMPTY);
-            for (int y = 0; y < input.height(); y++) {
-                for (int x = 0; x < input.width(); x++) {
-                    int slot = x + at[0] + (y + at[1]) * grid.getWidth();
-                    if (left != null && slot < left.size()) out.set(x + y * input.width(), Stacks1122.toModern(left.get(slot)).copy());
+            NonNullList<ItemStack> out = NonNullList.withSize(input.getContainerSize(), ItemStack.EMPTY);
+            for (int y = 0; y < input.getHeight(); y++) {
+                for (int x = 0; x < input.getWidth(); x++) {
+                    int slot = x + y * grid.getWidth();
+                    if (left != null && slot < left.size()) out.set(x + y * input.getWidth(), Stacks1122.toModern(left.get(slot)).copy());
                 }
             }
             return out;
@@ -257,7 +254,7 @@ public final class LegacyRecipes1122 {
         }
 
         @Override
-        public NonNullList<ItemStack> getRemainingItems(CraftingInput input) {
+        public NonNullList<ItemStack> getRemainingItems(CraftingContainer input) {
             NonNullList<ItemStack> left = LegacyRecipes1122.leftovers(name, input, true);
             return left != null ? left : super.getRemainingItems(input);
         }
@@ -287,7 +284,7 @@ public final class LegacyRecipes1122 {
         }
 
         @Override
-        public NonNullList<ItemStack> getRemainingItems(CraftingInput input) {
+        public NonNullList<ItemStack> getRemainingItems(CraftingContainer input) {
             NonNullList<ItemStack> left = LegacyRecipes1122.leftovers(name, input, true);
             return left != null ? left : super.getRemainingItems(input);
         }
@@ -319,7 +316,7 @@ public final class LegacyRecipes1122 {
         }
 
         @Override
-        public NonNullList<ItemStack> getRemainingItems(CraftingInput input) {
+        public NonNullList<ItemStack> getRemainingItems(CraftingContainer input) {
             NonNullList<ItemStack> left = LegacyRecipes1122.leftovers(name, input, false);
             return left != null ? left : super.getRemainingItems(input);
         }
@@ -342,7 +339,7 @@ public final class LegacyRecipes1122 {
                         ItemStack modern = Stacks1122.toModern(stack);
                         if (!modern.isEmpty()) shown.add(modern.copy());
                     }
-                    if (!shown.isEmpty()) list.add(ShownStacks.of(shown));
+                    if (!shown.isEmpty()) list.add(OwnIngredient1122.shown(shown));
                 }
             } catch (RuntimeException | LinkageError e) {
                 failed(name, e);
@@ -433,68 +430,6 @@ public final class LegacyRecipes1122 {
         @Override public void toNetwork(FriendlyByteBuf buf, Shapeless recipe) {
             RecipeSerializer.SHAPELESS_RECIPE.toNetwork(buf, recipe);
             buf.writeUtf(recipe.name);
-        }
-    }
-
-    /** Asks the ingredient in a slot of the legacy recipe {@code legacy}, whose class is a mod's own; shows {@code stacks}. */
-    public record OwnIngredient(String legacy, int slot, int part, List<ItemStack> stacks) implements ICustomIngredient {
-        public static final Codec<OwnIngredient> CODEC = RecordCodecBuilder.create(i -> i.group(
-                Codec.STRING.fieldOf("legacy").forGetter(OwnIngredient::legacy),
-                Codec.INT.fieldOf("slot").forGetter(OwnIngredient::slot),
-                Codec.INT.optionalFieldOf("part", -1).forGetter(OwnIngredient::part),
-                Codec.list(ItemStack.STRICT_CODEC).fieldOf("stacks").forGetter(OwnIngredient::stacks)).apply(i, OwnIngredient::new));
-
-        private legacyconnector.v1_12_2.net.minecraft.item.crafting.Ingredient own() {
-            IRecipe r = LegacyRecipes1122.legacy(legacy);
-            var slots = r instanceof legacyconnector.v1_12_2.net.minecraft.item.crafting.ShapedRecipes s ? s.recipeItems
-                    : r instanceof legacyconnector.v1_12_2.net.minecraft.item.crafting.ShapelessRecipes s ? s.recipeItems : null;
-            var all = slots == null || slot < 0 || slot >= slots.size() ? null : slots.get(slot);
-            if (part < 0) return all;
-            return all instanceof legacyconnector.v1_12_2.net.minecraftforge.common.crafting.CompoundIngredient c
-                    ? c.getChildren().stream().skip(part).findFirst().orElse(null) : null;
-        }
-
-        @Override
-        public boolean test(ItemStack stack) {
-            var own = own();
-            if (own == null) return false;
-            try {
-                if (own.apply(Stacks1122.fromModern(stack))) return true;
-                // an item an addon's group lets stand in for another, as in matches
-                if (!stack.isEmpty() && org.kylebeep.legacyconnector.api.internal.RecipeRewrites.anyGroup()) {
-                    for (var other : org.kylebeep.legacyconnector.api.internal.RecipeRewrites.sameAs(stack.getItem())) {
-                        if (own.apply(Stacks1122.fromModern(stack.transmuteCopy(other, stack.getCount())))) return true;
-                    }
-                }
-            } catch (RuntimeException | LinkageError e) {
-                failed(legacy, e);
-            }
-            return false;
-        }
-
-        @Override
-        public Stream<ItemStack> getItems() {
-            return stacks.stream();
-        }
-
-        @Override
-        public boolean isSimple() {
-            return false;
-        }
-
-        @Override
-        public IngredientType<?> getType() {
-            return OWN.get();
-        }
-    }
-
-    /** Matches by item, as a 1.12 stack ingredient did (NBT ignored), and shows the registered stacks with their NBT: vanilla 1.20.1's own stack ingredient does both. */
-    public static final class ShownStacks {
-        private ShownStacks() {}
-
-        // shortcut: the NBT shown in viewers is lost when the ingredient goes through JSON (data pack); upgrade to a Forge IIngredientSerializer if that matters
-        public static Ingredient of(List<ItemStack> stacks) {
-            return Ingredient.of(stacks.stream());
         }
     }
 }

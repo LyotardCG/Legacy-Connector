@@ -146,7 +146,7 @@ public class EntityTippedArrow extends EntityArrow {
     /** What the arrow in the game or an arrow item carries. */
     private void mcc$take(net.minecraft.world.item.ItemStack stack) {
         var tag = stack.getTag();
-        potion = legacyconnector.v1_12_2.net.minecraft.potion.PotionType.mcc$of(net.minecraft.world.item.alchemy.PotionUtils.getPotion(tag));
+        potion = legacyconnector.v1_12_2.net.minecraft.potion.PotionType.mcc$of(net.minecraft.core.registries.BuiltInRegistries.POTION.wrapAsHolder(net.minecraft.world.item.alchemy.PotionUtils.getPotion(tag)));
         for (var e : net.minecraft.world.item.alchemy.PotionUtils.getCustomEffects(tag)) {
             var legacy = PotionEffect.mcc$fromModern(e);
             if (legacy != null) customPotionEffects.add(legacy);
@@ -162,7 +162,7 @@ public class EntityTippedArrow extends EntityArrow {
             var m = e.mcc$toModern();
             if (m != null) effects.add(m);
         }
-        if (potion != null && potion != legacyconnector.v1_12_2.net.minecraft.init.PotionTypes.EMPTY && potion.mcc$modern() != null) net.minecraft.world.item.alchemy.PotionUtils.setPotion(modern, potion.mcc$modern());
+        if (potion != null && potion != legacyconnector.v1_12_2.net.minecraft.init.PotionTypes.EMPTY && potion.mcc$modern() != null) net.minecraft.world.item.alchemy.PotionUtils.setPotion(modern, potion.mcc$modern().value());
         net.minecraft.world.item.alchemy.PotionUtils.setCustomEffects(modern, effects);
         if (fixedColor) modern.getOrCreateTag().putInt("CustomPotionColor", mcc$color);
         return modern;

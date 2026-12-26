@@ -79,7 +79,7 @@ public class SPacketUpdateScore implements Packet<INetHandlerPlayClient> {
     @Override
     public net.minecraft.network.protocol.Packet<?> mcc$modern() {
         if (action == null) return null;
-        if (action == Action.REMOVE) return new net.minecraft.network.protocol.game.ClientboundResetScorePacket(name, objective == null || objective.isEmpty() ? null : objective);
-        return new net.minecraft.network.protocol.game.ClientboundSetScorePacket(name, objective, value, java.util.Optional.empty(), java.util.Optional.empty());
+        if (action == Action.REMOVE) return new net.minecraft.network.protocol.game.ClientboundSetScorePacket(net.minecraft.server.ServerScoreboard.Method.REMOVE, objective == null || objective.isEmpty() ? null : objective, name, 0);
+        return new net.minecraft.network.protocol.game.ClientboundSetScorePacket(net.minecraft.server.ServerScoreboard.Method.CHANGE, objective, name, value);
     }
 }

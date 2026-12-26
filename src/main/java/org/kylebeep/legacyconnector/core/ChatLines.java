@@ -64,12 +64,12 @@ public final class ChatLines {
     }
 
     static ChatType.Bound bound(Component name) {
-        return new ChatType.Bound(Holder.direct(LINE_TYPE), name, Optional.empty());
+        return new ChatType.Bound(LINE_TYPE, name, null);
     }
 
     /** On the client: whether a message is a player's line that a mod of the server wrote anew. The event itself calls it one of the system, as nobody signed it. */
     public static boolean isLine(ChatType.Bound type) {
-        return type != null && type.chatType().value().equals(LINE_TYPE);
+        return type != null && type.chatType().equals(LINE_TYPE);
     }
 
     /** On the client: the message as the server's mod wrote it, without the chat type's wrapping. */

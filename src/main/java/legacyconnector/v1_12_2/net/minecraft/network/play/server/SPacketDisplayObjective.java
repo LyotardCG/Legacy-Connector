@@ -47,7 +47,7 @@ public class SPacketDisplayObjective implements Packet<INetHandlerPlayClient> {
     @Override
     public net.minecraft.network.protocol.Packet<?> mcc$modern() {
         if (scoreName == null || position < 0 || position > 18) return null; // 1.12.2's scoreboard had no place for other numbers
-        return org.kylebeep.legacyconnector.v1_12_2.bridge.PacketCodec1122.read(net.minecraft.network.protocol.game.ClientboundSetDisplayObjectivePacket.STREAM_CODEC, b -> {
+        return org.kylebeep.legacyconnector.v1_12_2.bridge.PacketCodec1122.read(net.minecraft.network.protocol.game.ClientboundSetDisplayObjectivePacket::new, b -> {
             b.writeVarInt(position);
             b.writeUtf(scoreName);
         });

@@ -3,7 +3,7 @@ package org.kylebeep.legacyconnector.v1_7_10.entity;
 import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
 import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -69,9 +69,9 @@ public class LegacyItemHost extends net.minecraft.world.entity.item.ItemEntity i
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder);
-        builder.define(WATCHER, new CompoundTag());
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(WATCHER, new CompoundTag());
     }
 
     @Override
@@ -361,8 +361,8 @@ public class LegacyItemHost extends net.minecraft.world.entity.item.ItemEntity i
     }
 
     @Override
-    public net.minecraft.world.phys.Vec3 getVehicleAttachmentPoint(net.minecraft.world.entity.Entity vehicle) {
-        return LegacyHookState.seat(legacy, this, vehicle, super.getVehicleAttachmentPoint(vehicle));
+    public double getMyRidingOffset() {
+        return LegacyHookState.seat(legacy, getVehicle(), super.getMyRidingOffset());
     }
 
     @Override
@@ -388,9 +388,9 @@ public class LegacyItemHost extends net.minecraft.world.entity.item.ItemEntity i
     }
 
     @Override
-    public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps) {
+    public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps, boolean teleport) {
         if (legacy != null && LegacyHookState.customLerp(legacy)) legacy.setPositionAndRotation2(x, y + legacy.mcc$yShift(), z, yaw, pitch, steps);
-        else super.lerpTo(x, y, z, yaw, pitch, steps);
+        else super.lerpTo(x, y, z, yaw, pitch, steps, teleport);
     }
 
     /**
@@ -405,7 +405,7 @@ public class LegacyItemHost extends net.minecraft.world.entity.item.ItemEntity i
 
     @Override
     public void mcc$superLerpTo(double x, double y, double z, float yaw, float pitch, int steps) {
-        super.lerpTo(x, y, z, yaw, pitch, steps);
+        super.lerpTo(x, y, z, yaw, pitch, steps, false);
     }
 
     @Override
@@ -472,12 +472,12 @@ public class LegacyItemHost extends net.minecraft.world.entity.item.ItemEntity i
     private CompoundTag lastGoodNbt;
 
     @Override
-    public void writeSpawnData(RegistryFriendlyByteBuf buf) {
+    public void writeSpawnData(FriendlyByteBuf buf) {
         LegacySpawnData.write(this, legacy, buf);
     }
 
     @Override
-    public void readSpawnData(RegistryFriendlyByteBuf buf) {
+    public void readSpawnData(FriendlyByteBuf buf) {
         Entity read = LegacySpawnData.read(this, legacy, buf);
         if (legacy == null && read != null) {
             legacy = read;

@@ -14,6 +14,7 @@ import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemBlock;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
+import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagList;
 import legacyconnector.v1_7_10.net.minecraft.util.RegistryNamespaced;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -532,7 +533,7 @@ public final class ItemBridge {
     private static Object[] carriedBy(net.minecraft.world.item.ItemStack stack) {
         Map<Carried, Object[]> reverse = carriedReverse;
         if (reverse == null) return null;
-        Integer meta = stack.get(CompatComponents.legacyMeta());
+        Integer meta = org.kylebeep.legacyconnector.core.data.CompatComponents.get(stack);
         return meta == null ? null : reverse.get(new Carried(stack.getItem(), meta));
     }
 
@@ -1458,7 +1459,7 @@ public final class ItemBridge {
             Map<Item, Map<Integer, Carried>> hosted = carried;
             Carried own = hosted == null || !hosted.containsKey(item) ? null : hosted.get(item).get(meta);
             if (own != null) {
-                stack.set(CompatComponents.legacyMeta(), own.hostedMeta());
+                org.kylebeep.legacyconnector.core.data.CompatComponents.set(stack, own.hostedMeta());
                 return stack;
             }
             if (modern instanceof net.minecraft.world.item.MapItem) {
@@ -1676,7 +1677,7 @@ public final class ItemBridge {
 
     /** Whether the stack's damage is wear; an unbreakable tool keeps the damage it had, though the game no longer calls it damageable. */
     private static boolean hasDurability(net.minecraft.world.item.ItemStack stack) {
-        return stack.isDamageableItem() || stack.has(DataComponents.UNBREAKABLE) && stack.has(DataComponents.MAX_DAMAGE);
+        return stack.getMaxDamage() > 0;
     }
 
     public static int legacyDamage(Item item, net.minecraft.world.item.ItemStack stack) {
@@ -1856,7 +1857,7 @@ public final class ItemBridge {
 
     public static ItemStack readLegacyNBT(NBTTagCompound nbt) {
         // the present game's shape: a mod reads the save of one of the game's entities or chests
-        var present = org.kylebeep.legacyconnector.core.OldStackTags.present(nbt.mcc$modern(), org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext::provider);
+        var present = org.kylebeep.legacyconnector.core.OldStackTags.present(nbt.mcc$modern());
         if (present != null) return present.isEmpty() ? null : ItemStack.mcc$wrap(present);
         Item item = null;
         if (nbt.hasKey("mcc:legacy")) item = byName(nbt.getString("mcc:legacy"));
@@ -1885,8 +1886,7 @@ public final class ItemBridge {
      */
     public static void syncEnchantments(ItemStack legacy, boolean stored) {
         try {
-            var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-            if (legacy == null || server == null) return;
+            if (legacy == null) return;
             NBTTagCompound tag = legacy.getTagCompound();
             String key = stored ? "StoredEnchantments" : "ench";
             if (tag == null || !tag.hasKey(key, 9)) return;
@@ -1907,6 +1907,20 @@ public final class ItemBridge {
         } catch (Throwable t) {
             // best effort: the legacy tag stays the source of truth
         }
+    }
+
+    private static final Map<String, Integer> ENCHANT_IDS = Map.ofEntries(
+            Map.entry("protection", 0), Map.entry("fire_protection", 1), Map.entry("feather_falling", 2), Map.entry("blast_protection", 3),
+            Map.entry("projectile_protection", 4), Map.entry("respiration", 5), Map.entry("aqua_affinity", 6), Map.entry("thorns", 7),
+            Map.entry("sharpness", 16), Map.entry("smite", 17), Map.entry("bane_of_arthropods", 18), Map.entry("knockback", 19),
+            Map.entry("fire_aspect", 20), Map.entry("looting", 21), Map.entry("efficiency", 32), Map.entry("silk_touch", 33),
+            Map.entry("unbreaking", 34), Map.entry("fortune", 35), Map.entry("power", 48), Map.entry("punch", 49), Map.entry("flame", 50),
+            Map.entry("infinity", 51), Map.entry("luck_of_the_sea", 61), Map.entry("lure", 62));
+
+    /** The modern id of vanilla's enchantment with this 1.7.10 number, or null. */
+    static ResourceLocation vanillaEnchantment(int id) {
+        for (var e : ENCHANT_IDS.entrySet()) if (e.getValue() == id) return new ResourceLocation(e.getKey());
+        return null;
     }
 
     /** The 1.7.10 numeric id of an enchantment, vanilla's or a legacy mod's; null when 1.7.10 has none. */

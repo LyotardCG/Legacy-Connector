@@ -38,8 +38,6 @@ import org.kylebeep.legacyconnector.core.LegacyMods;
 import org.kylebeep.legacyconnector.util.LegacyCallers;
 import org.kylebeep.legacyconnector.v1_12_2.adapter.Legacy1122Block;
 import org.kylebeep.legacyconnector.v1_12_2.client.Models1122;
-import org.kylebeep.legacyconnector.v1_18_2.migrate.LegacyQuads1182;
-import org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime;
 import org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter;
 import org.kylebeep.legacyconnector.v1_7_10.client.IsbrhBlockModel;
 
@@ -69,7 +67,7 @@ public final class FaintCutout {
 
     public static void register(IEventBus modBus) {
         // last: the models as the mods left them
-        modBus.addListener(EventPriority.LOWEST, (ModelEvent.ModifyBakingResult event) -> wrap(event.getModels(), event.getTextureGetter()));
+        modBus.addListener(EventPriority.LOWEST, (ModelEvent.ModifyBakingResult event) -> wrap(event.getModels(), sprites));
     }
 
     /** Whether the version of a translated jar discarded cut out texels up to half opacity (1.6.4 and older: up to a tenth, as the game does now). */
@@ -83,26 +81,19 @@ public final class FaintCutout {
             LegacyModRecord mod = LegacyMods.find(BuiltInRegistries.BLOCK.getKey(block).getNamespace());
             return mod != null && halfAlpha(mod.version);
         }
-        // by its name: a mod's block may be of a class of the game
-        return inPlaceHalfAlpha(BuiltInRegistries.BLOCK.getKey(block).getNamespace());
+        return false;
     }
 
-    /** Whether a namespace is that of an in-place mod (1.13.2 and newer; {@link LegacyMods} does not list those) of a version with the old limit. */
-    static boolean inPlaceHalfAlpha(String namespace) {
-        return inPlaceHalfAlpha(namespace, Forge1201Runtime.modIds(), Forge1201Runtime::sourceVersion);
-    }
-
-    static boolean inPlaceHalfAlpha(String namespace, Set<String> inPlace, UnaryOperator<String> version) {
-        return inPlace.contains(namespace) && halfAlpha(version.apply(namespace));
-    }
+    /** The sprites of the models being baked now ({@code mixin/ModelManagerSpritesMixin}): Forge 1.20.1's event does not hand them over. */
+    public static volatile Function<Material, TextureAtlasSprite> sprites;
 
     /** Whether no mod is there that this is for. */
     static boolean idle() {
-        return LegacyMods.isEmpty() && Forge1201Runtime.modIds().stream().noneMatch(FaintCutout::inPlaceHalfAlpha);
+        return LegacyMods.isEmpty();
     }
 
-    private static void wrap(Map<ModelResourceLocation, BakedModel> models, Function<Material, TextureAtlasSprite> atlas) {
-        if (idle()) return;
+    private static void wrap(Map<ResourceLocation, BakedModel> models, Function<Material, TextureAtlasSprite> atlas) {
+        if (idle() || atlas == null) return;
         Map<TextureAtlasSprite, Boolean> sprites = new ConcurrentHashMap<>(); // the meshing threads ask it too
         Map<ResourceLocation, HoledSprites.Pair> copies = HoledSprites.pairs(atlas);
         Holes holes = new Holes(quad -> copy(quad, copies), quad -> faint(quad, sprites));
@@ -116,7 +107,7 @@ public final class FaintCutout {
                 ModelResourceLocation key = BlockModelShaper.stateToModelLocation(state);
                 BakedModel model = models.get(key);
                 // a model a mod wrote in code is found by its class again (Models1122.legacy); its faces come by in ofLegacyModel and ofModel
-                if (model == null || model instanceof HalfAlpha || model instanceof Models1122.ModernView || model instanceof LegacyQuads1182) continue;
+                if (model == null || model instanceof HalfAlpha || model instanceof Models1122.ModernView) continue;
                 BakedModel now = done.get(model);
                 if (now == null) {
                     now = shows(model, state, layerKnown, holes) ? new HalfAlpha(model, holes) : model;

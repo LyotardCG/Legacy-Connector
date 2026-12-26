@@ -80,7 +80,7 @@ public class SPacketWindowItems implements Packet<INetHandlerPlayClient> {
         List<ItemStack> itemStacks = getItemStacks();
         if (itemStacks == null) return null;
         // slot by slot: the modern packet for the whole window also replaces the stack on the cursor, which this one says nothing about
-        java.util.List<net.minecraft.network.protocol.Packet<? super net.minecraft.network.protocol.game.ClientGamePacketListener>> slots = new java.util.ArrayList<>();
+        java.util.List<net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener>> slots = new java.util.ArrayList<>();
         for (int i = 0; i < itemStacks.size(); i++) {
             slots.add(new net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket(windowId, 0, i,
                     org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(itemStacks.get(i))));

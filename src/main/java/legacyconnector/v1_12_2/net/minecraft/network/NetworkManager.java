@@ -8,12 +8,12 @@ public class NetworkManager {
 
     /** The threads of the game's client connections, made on first use: the game's own groups. */
     public static final legacyconnector.v1_12_2.net.minecraft.util.LazyLoadBase<io.netty.channel.nio.NioEventLoopGroup> CLIENT_NIO_EVENTLOOP =
-            mcc$lazy(net.minecraft.network.Connection.NETWORK_WORKER_GROUP);
+            mcc$lazy(net.minecraft.network.Connection.NETWORK_WORKER_GROUP::get);
     public static final legacyconnector.v1_12_2.net.minecraft.util.LazyLoadBase<io.netty.channel.epoll.EpollEventLoopGroup> CLIENT_EPOLL_EVENTLOOP =
-            mcc$lazy(net.minecraft.network.Connection.NETWORK_EPOLL_WORKER_GROUP);
+            mcc$lazy(net.minecraft.network.Connection.NETWORK_EPOLL_WORKER_GROUP::get);
     /** 1.12's type; the game's group for connections inside the process is netty's newer one of the same base. */
     public static final legacyconnector.v1_12_2.net.minecraft.util.LazyLoadBase<io.netty.channel.DefaultEventLoopGroup> CLIENT_LOCAL_EVENTLOOP =
-            mcc$lazy(net.minecraft.network.Connection.LOCAL_WORKER_GROUP);
+            mcc$lazy(net.minecraft.network.Connection.LOCAL_WORKER_GROUP::get);
 
     private static <T> legacyconnector.v1_12_2.net.minecraft.util.LazyLoadBase<T> mcc$lazy(java.util.function.Supplier<T> group) {
         return new legacyconnector.v1_12_2.net.minecraft.util.LazyLoadBase<>() {

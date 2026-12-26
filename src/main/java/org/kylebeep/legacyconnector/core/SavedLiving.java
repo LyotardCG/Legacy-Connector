@@ -5,7 +5,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -20,9 +19,13 @@ public final class SavedLiving {
 
     /** The attributes and effects as the present game writes them, when the tag has them. */
     public static void present(LivingEntity entity, CompoundTag tag) {
-        if (tag.contains("attributes", Tag.TAG_LIST) && !entity.level().isClientSide()) entity.getAttributes().load(tag.getList("attributes", Tag.TAG_COMPOUND));
-        if (!tag.contains("active_effects", Tag.TAG_LIST)) return;
-        for (Tag t : tag.getList("active_effects", Tag.TAG_COMPOUND)) effect(entity, MobEffectInstance.load((CompoundTag) t));
+        // Forge 1.20.1 port: 1.20.1 has 1.12.2's own keys (Attributes, ActiveEffects); its entries are told apart by a namespaced attribute name and by
+        // the effect name Forge writes beside the number
+        if (tag.contains("Attributes", Tag.TAG_LIST) && !entity.level().isClientSide()) {
+            var list = tag.getList("Attributes", Tag.TAG_COMPOUND);
+            if (!list.isEmpty() && list.getCompound(0).getString("Name").indexOf(':') >= 0) entity.getAttributes().load(list);
+        }
+        for (Tag t : tag.getList("ActiveEffects", Tag.TAG_COMPOUND)) if (((CompoundTag) t).contains("forge:id")) effect(entity, MobEffectInstance.load((CompoundTag) t));
     }
 
     /** An effect put back as it was saved: neither announced nor asked whether it may be, and its attribute changes are in the saved attributes. */
@@ -32,15 +35,15 @@ public final class SavedLiving {
 
     /** The stack as the present game writes it, or null for an old one (empty stacks are written alike). */
     public static ItemStack stack(LivingEntity entity, CompoundTag tag) {
-        return tag.contains("count") || tag.contains("components") ? ItemStack.parseOptional(entity.registryAccess(), tag) : null;
+        return OldStackTags.present(tag);
     }
 
     /**
-     * Whether only an old version's reader can read this stack: {@code Count}, {@code Damage} and {@code tag}. The present game takes such an entry for one
-     * undamaged item. An id alone is the present game's short form, and an empty entry is written alike.
+     * Whether only an old version's reader can read this stack: one with {@code Damage} beside its {@code Count} (1.20.1 keeps it in {@code tag}), or a number
+     * for its id. An empty entry is written alike.
      */
     public static boolean older(CompoundTag tag) {
-        return !tag.contains("count") && !tag.contains("components") && (tag.contains("Count") || tag.contains("Damage") || tag.contains("tag"));
+        return tag.contains("Damage") || tag.contains("id") && !tag.contains("id", Tag.TAG_STRING);
     }
 
     /** Puts a loaded stack into its slot as the originals and the present game do: straight into the list, without a sound and without asking the mob. */
@@ -52,24 +55,22 @@ public final class SavedLiving {
     private static Iterable<ItemStack> slots(LivingEntity entity, net.minecraft.world.entity.EquipmentSlot slot) {
         return switch (slot.getType()) {
             case HAND -> entity.getHandSlots();
-            case HUMANOID_ARMOR -> entity.getArmorSlots();
+            case ARMOR -> entity.getArmorSlots();
             default -> null;
         };
     }
 
-    /**
-     * The id of the present game's own modifier an old one was read from (an effect's, a spawn bonus), or null for a mod's. Its name is that id then and
-     * its UUID made from it; under another id the game could not take it off again.
-     */
-    public static ResourceLocation modifier(UUID id, String name) {
-        if (name == null || name.indexOf(':') < 0) return null;
-        ResourceLocation origin = ResourceLocation.tryParse(name);
-        return origin != null && UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8)).equals(id) ? origin : null;
+    /** The game's own look at a lead: finds the saved holder, lets go of a dead one. It pulls nothing ({@code PathfinderMob.tickLeash}): the old game did that its way. */
+    public static void checkLeash(Mob mob) {
+        var access = (org.kylebeep.legacyconnector.mixin.MobGoalsAccess) mob;
+        if (access.legacyconnector$leashInfoTag() != null) access.legacyconnector$findLeashHolder();
+        var holder = mob.getLeashHolder();
+        if (holder != null && (!mob.isAlive() || !holder.isAlive())) mob.dropLeash(true, true);
     }
 
     /** Whether the mob is on a lead, also when the holder is still to be found after loading. */
     public static boolean leashed(Mob mob) {
-        return mob.getLeashData() != null;
+        return mob.isLeashed() || ((org.kylebeep.legacyconnector.mixin.MobGoalsAccess) mob).legacyconnector$leashInfoTag() != null;
     }
 
     /** Ties the mob to the saved holder, which the game looks for in the mob's next ticks; neither given: the lead falls down, as it did. */
@@ -78,14 +79,8 @@ public final class SavedLiving {
             mob.dropLeash(false, true);
             return;
         }
-        CompoundTag tag = new CompoundTag();
-        if (holder != null) {
-            CompoundTag id = new CompoundTag();
-            id.putUUID("UUID", holder);
-            tag.put("leash", id);
-        } else {
-            tag.put("leash", NbtUtils.writeBlockPos(knot));
-        }
-        mob.setLeashData(mob.readLeashData(tag));
+        CompoundTag tag = holder != null ? new CompoundTag() : NbtUtils.writeBlockPos(knot);
+        if (holder != null) tag.putUUID("UUID", holder);
+        ((org.kylebeep.legacyconnector.mixin.MobGoalsAccess) mob).legacyconnector$leashInfoTag(tag);
     }
 }

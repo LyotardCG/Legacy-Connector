@@ -72,6 +72,6 @@ public class SPacketScoreboardObjective implements Packet<INetHandlerPlayClient>
         var render = type == IScoreCriteria.EnumRenderType.HEARTS ? net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.HEARTS
                 : net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER;
         return new net.minecraft.network.protocol.game.ClientboundSetObjectivePacket(new net.minecraft.world.scores.Objective(new net.minecraft.world.scores.Scoreboard(), objectiveName,
-                net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY, title, render, false, null), action);
+                net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY, title, render), action);
     }
 }

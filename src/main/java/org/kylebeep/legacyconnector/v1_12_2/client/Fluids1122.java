@@ -199,7 +199,7 @@ public final class Fluids1122 {
             if (density <= 0.0F) return;
             if (density == 0.1F && camera.getEntity() instanceof net.minecraft.world.entity.LivingEntity living) {
                 density = waterDensity(living.hasEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING),
-                        living.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.OXYGEN_BONUS));
+                        net.minecraft.world.item.enchantment.EnchantmentHelper.getRespiration(living));
             }
             float[] range = org.kylebeep.legacyconnector.core.glsl.ExpFogSource.range(false, density);
             com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(range[0]);

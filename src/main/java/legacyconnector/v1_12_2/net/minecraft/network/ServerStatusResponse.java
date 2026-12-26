@@ -98,7 +98,7 @@ public class ServerStatusResponse {
                 // no icon
             }
         }
-        return new ServerStatus(description == null ? net.minecraft.network.chat.Component.empty() : description.mcc$modern(), count, named, icon, false);
+        return new ServerStatus(description == null ? net.minecraft.network.chat.Component.empty() : description.mcc$modern(), count, named, icon, false, Optional.empty());
     }
 
     private static final String ICON = "data:image/png;base64,";
@@ -106,7 +106,7 @@ public class ServerStatusResponse {
     public static ServerStatusResponse mcc$of(ServerStatus status) {
         ServerStatusResponse r = new ServerStatusResponse();
         r.description = ITextComponent.Serializer.jsonToComponent(
-                net.minecraft.network.chat.Component.Serializer.toJson(status.description(), net.minecraft.core.RegistryAccess.EMPTY));
+                net.minecraft.network.chat.Component.Serializer.toJson(status.description()));
         status.players().ifPresent(p -> {
             r.players = new PlayerCountData(p.max(), p.online());
             if (!p.sample().isEmpty()) r.players.setPlayers(p.sample().toArray(new GameProfile[0]));

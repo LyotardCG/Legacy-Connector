@@ -7,9 +7,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import net.minecraft.server.MinecraftServer;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.common.MinecraftForge;
+import org.kylebeep.legacyconnector.forge.compat.event.TickEvents.ServerTickEvent;
 import org.kylebeep.legacyconnector.core.flags.Flags;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,8 +45,8 @@ public final class ServerLoadLog {
         start = 0;
         if (listening) return;
         listening = true;
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre e) -> start = System.nanoTime());
-        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> tick(e.getServer()));
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ServerTickEvent.Pre e) -> start = System.nanoTime());
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> tick(e.getServer()));
     }
 
     private static synchronized void tick(MinecraftServer server) {

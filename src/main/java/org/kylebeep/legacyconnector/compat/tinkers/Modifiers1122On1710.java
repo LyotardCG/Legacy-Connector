@@ -12,11 +12,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_12_2.net.minecraft.util.NonNullList;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.world.item.component.CustomData;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,7 +57,7 @@ public final class Modifiers1122On1710 {
     /** {@code ItemModifier.modify}. */
     public static void modify(ItemStack[] items, ItemStack tool) {
         CompoundTag tag = modified(items, tool);
-        if (tag != null) tool.mcc$modern().set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        if (tag != null) ToolStandIns1122.setData(tool.mcc$modern(), tag);
     }
 
     /** {@code ItemModifier.addMatchingEffect}: 1.7.10 draws a layer by number here; a 1.12.2 modifier has none. */

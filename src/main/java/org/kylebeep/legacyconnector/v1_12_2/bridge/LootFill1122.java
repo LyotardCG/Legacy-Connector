@@ -22,7 +22,7 @@ public final class LootFill1122 {
 
     /** Fills empty slots in random order; luck and looter come from the player when one opened the container. A seed of 0 is a random one. */
     public static void fill(ServerLevel level, ResourceLocation name, long seed, Vec3 at, EntityPlayer player, List<ItemStack> slots) {
-        var table = level.getServer().reloadableRegistries().getLootTable(ResourceKey.create(Registries.LOOT_TABLE, name.mcc$modern()));
+        var table = level.getServer().getLootData().getLootTable(name.mcc$modern());
         var builder = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, at);
         if (player != null && player.mcc$entity instanceof Player p) builder.withLuck(p.getLuck()).withParameter(LootContextParams.THIS_ENTITY, p);
         var params = builder.create(LootContextParamSets.CHEST);

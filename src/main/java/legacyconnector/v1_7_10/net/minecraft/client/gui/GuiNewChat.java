@@ -25,7 +25,7 @@ public class GuiNewChat extends Gui {
         return gui == null ? new java.util.ArrayList<net.minecraft.client.GuiMessage>() : gui.getChat().allMessages;
     }, m -> new ChatLine(m.addedTime(), IChatComponent.mcc$fromModern(m.content()), 0),
             l -> new net.minecraft.client.GuiMessage(l.getUpdatedCounter(), mcc$text(l), null, net.minecraft.client.GuiMessageTag.system()),
-            () -> net.minecraft.client.Minecraft.getInstance().gui.getChat().refreshTrimmedMessages());
+            () -> net.minecraft.client.Minecraft.getInstance().gui.getChat().rescaleChat());
 
     public static java.util.List<ChatLine> mcc$get$chatLines(GuiNewChat chat) {
         return MCC_LINES;
@@ -180,7 +180,7 @@ public class GuiNewChat extends Gui {
         var gui = net.minecraft.client.Minecraft.getInstance().gui;
         if (gui == null) return;
         // removed, not replaced: the modern deleteMessage leaves a "deleted by the server" line for a second and marks young messages only later
-        if (gui.getChat().allMessages.removeIf(m -> signature.equals(m.signature()))) gui.getChat().refreshTrimmedMessages();
+        if (gui.getChat().allMessages.removeIf(m -> signature.equals(m.signature()))) gui.getChat().rescaleChat();
     }
 
     /** The lines the player sent (oldest first): the modern chat's recent-message list, live. */

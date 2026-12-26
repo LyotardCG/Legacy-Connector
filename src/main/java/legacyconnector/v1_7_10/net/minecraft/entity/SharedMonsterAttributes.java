@@ -71,8 +71,7 @@ public class SharedMonsterAttributes {
 
     public static AttributeModifier readAttributeModifierFromNBT(NBTTagCompound tag) {
         UUID id = new UUID(tag.getLong("UUIDMost"), tag.getLong("UUIDLeast"));
-        return new AttributeModifier(id, tag.getString("Name"), tag.getDouble("Amount"), tag.getInteger("Operation"))
-                .mcc$readFrom(org.kylebeep.legacyconnector.core.SavedLiving.modifier(id, tag.getString("Name")));
+        return new AttributeModifier(id, tag.getString("Name"), tag.getDouble("Amount"), tag.getInteger("Operation"));
     }
 
     // ------------------------------------------------------------------ modern backing
@@ -154,7 +153,7 @@ public class SharedMonsterAttributes {
 
         /** Unsaved ones (equipment) say so: they are not written to an entity's tag. */
         private AttributeModifier wrap(net.minecraft.world.entity.ai.attributes.AttributeModifier m) {
-            return AttributeModifier.mcc$wrap(m).setSaved(org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.isPermanent(modern, m.id()));
+            return AttributeModifier.mcc$wrap(m).setSaved(org.kylebeep.legacyconnector.v1_12_2.entity.ModernAccess1122.isPermanent(modern, m.getId()));
         }
 
         /** By the id of a mod's modifier, else the game's own one that this id was made up for. */
@@ -176,7 +175,7 @@ public class SharedMonsterAttributes {
         @Override
         public void removeModifier(AttributeModifier modifier) {
             var m = find(modifier.getID());
-            if (m != null) modern.removeModifier(m.id());
+            if (m != null) modern.removeModifier(m.getId());
         }
 
         @Override

@@ -371,7 +371,7 @@ public class NetHandlerPlayServer implements legacyconnector.v1_12_2.net.minecra
 
     private static java.lang.reflect.Field keepAliveTime() {
         try {
-            var f = net.minecraft.server.network.ServerCommonPacketListenerImpl.class.getDeclaredField("keepAliveTime");
+            var f = net.minecraft.server.network.ServerGamePacketListenerImpl.class.getDeclaredField("keepAliveTime");
             f.setAccessible(true);
             return f;
         } catch (ReflectiveOperationException | RuntimeException e) {

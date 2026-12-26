@@ -278,24 +278,5 @@ public class EntitySkeleton extends EntityMob implements legacyconnector.v1_7_10
         return true;
     }
 
-    // 1.7.10 vanilla sounds: mods' subclasses (OreSpawn's cows...) inherit them
-    @Override
-    protected String getLivingSound() {
-        return "mob.skeleton.say";
-    }
-
-    @Override
-    protected String getHurtSound() {
-        return "mob.skeleton.hurt";
-    }
-
-    @Override
-    protected String getDeathSound() {
-        return "mob.skeleton.death";
-    }
-
-    @Override
-    protected void playStepSound(int x, int y, int z, legacyconnector.v1_7_10.net.minecraft.block.Block block) {
-        playSound("mob.skeleton.step", 0.15F, 1.0F);
-    }
+    // 1.7.10 vanilla sounds: mods' subclasses (OreSpawn's cows...) inherit them}
 }

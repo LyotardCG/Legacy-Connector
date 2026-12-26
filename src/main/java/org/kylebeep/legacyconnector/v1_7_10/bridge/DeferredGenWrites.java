@@ -908,7 +908,7 @@ public final class DeferredGenWrites {
                 queue(level, key(pos), w -> merge(w, pos.getX(), pos.getY(), pos.getZ(), value, source, true, true));
                 n++;
             }
-            n += restoreTiles(level, tag.getList("tiles", 10), level.registryAccess());
+            n += restoreTiles(level, tag.getList("tiles", 10));
             for (long at : tag.getLongArray("redstone")) {
                 add(level, new Write(BlockPos.of(at), null, REDSTONE_UPDATE));
                 n++;
@@ -965,11 +965,11 @@ public final class DeferredGenWrites {
     }
 
     /** Puts saved contents back in the queue behind their blocks; returns how many. */
-    static int restoreTiles(ServerLevel level, net.minecraft.nbt.ListTag tiles, net.minecraft.core.HolderLookup.Provider registries) {
+    static int restoreTiles(ServerLevel level, net.minecraft.nbt.ListTag tiles) {
         for (int i = 0; i < tiles.size(); i++) {
             var pos = BlockPos.of(tiles.getCompound(i).getLong("pos"));
             var contents = tiles.getCompound(i).getCompound("contents");
-            var fill = new Fill(be -> be.loadCustomOnly(contents, registries), state -> contents);
+            var fill = new Fill(be -> be.load(contents), state -> contents);
             ATTACHES.computeIfAbsent(level, l -> new ConcurrentHashMap<>()).put(pos, fill);
             add(level, new Write(pos, null, -1, fill, false, 0));
         }
@@ -1267,7 +1267,7 @@ public final class DeferredGenWrites {
                     }, false);
                     return;
                 }
-                level.getBlockState(pos).handleNeighborChanged(level, pos, e.getValue().getBlock(), pos, false);
+                level.getBlockState(pos).neighborChanged(level, pos, e.getValue().getBlock(), pos, false);
                 refreshShapes(level, pos); // a fence connects to the one beside it
             } catch (RuntimeException x) {
                 LOG.debug("Deferred neighbour update at {} failed", pos, x);

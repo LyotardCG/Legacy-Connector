@@ -360,7 +360,7 @@ public class EntityItem extends Entity {
         mcc$set$prevPosX(this, x);
         mcc$set$prevPosY(this, y);
         mcc$set$prevPosZ(this, z);
-        mcc$set$motionY(this, mcc$get$motionY(this) - mcc$gravity());
+        mcc$set$motionY(this, mcc$get$motionY(this) - 0.03999999910593033D);
         var box = mcc$get$boundingBox(this);
         mcc$set$noClip(this, pushOutOfBlocks(x, (box.minY + box.maxY) / 2.0D, z));
         moveEntity(mcc$get$motionX(this), mcc$get$motionY(this), mcc$get$motionZ(this));
@@ -400,12 +400,6 @@ public class EntityItem extends Entity {
             }
         }
         if (stack == null ? mcc$filled : stack.mcc$count() <= 0) setDead();
-    }
-
-    /** 1.7.10's constant, scaled where a coremod's or another mod's hook changes the modern entity's gravity. */
-    private double mcc$gravity() {
-        double modern = mcc$entity.getGravity();
-        return modern == 0.04D ? 0.03999999910593033D : modern;
     }
 
     private void mcc$searchForOtherItemsNearby() {
@@ -466,16 +460,16 @@ public class EntityItem extends Entity {
         String owner = getOwner();
         if (mcc$get$delayBeforeCanPickup(this) > 0
                 || owner != null && mcc$get$lifespan(this) - mcc$get$age(this) > 200 && !owner.equals(player.getCommandSenderName())) return;
-        // modern mods (backpacks, filters) listen to NeoForge's events of the same pickup
+        // modern mods (backpacks, filters) listen to Forge's events of the same pickup
         var taker = mcc$entity instanceof ItemEntity && player.mcc$entity instanceof net.minecraft.world.entity.player.Player p ? p : null;
-        if (taker != null && net.minecraftforge.event.EventHooks.fireItemPickupPre(mcc$item(), taker).canPickup().isFalse()) return;
+        if (taker != null && net.minecraftforge.event.ForgeEventFactory.onItemPickup(mcc$item(), taker) < 0) return;
         var before = stack.mcc$modern().copy();
         if (event.getResult() != legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.Event.Result.ALLOW && count > 0
                 && !player.inventory.addItemStackToInventory(stack)) return;
         mcc$pickedUp(before);
         mcc$achievements(player, item);
         legacyconnector.v1_7_10.cpw.mods.fml.common.FMLCommonHandler.instance().firePlayerItemPickupEvent(player, this);
-        if (taker != null) net.minecraftforge.event.EventHooks.fireItemPickupPost(mcc$item(), taker, before);
+        if (taker != null) net.minecraftforge.event.ForgeEventFactory.firePlayerItemPickupEvent(taker, mcc$item(), before);
         world.playSoundAtEntity(player, "random.pop", 0.2F, ((rand.nextFloat() - rand.nextFloat()) * 0.7F + 1.0F) * 2.0F);
         player.onItemPickup(this, count);
         if (stack.mcc$count() <= 0) setDead();

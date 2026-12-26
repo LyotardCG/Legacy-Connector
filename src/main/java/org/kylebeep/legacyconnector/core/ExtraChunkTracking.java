@@ -12,7 +12,7 @@ import org.kylebeep.legacyconnector.mixinplugin.LegacyHookTargets;
  * load)}; mods that show a far place to a player (a remote camera, a viewing screen) called that method for the chunks around the place and kept
  * them tracked by answering the distance test. 1.21.1 tracks one square view per player ({@code ChunkTrackingView}) and sends through
  * {@code PlayerChunkSender}. This keeps, per chunk map (one per level) and player, the chunks tracked on top of that view: they are sent once,
- * count as tracked for block, light and entity updates ({@code ChunkMap.isChunkTracked}), and are not forgotten when they leave the player's
+ * count as tracked for block and light updates ({@code ChunkMap.getPlayers}), and are not forgotten when they leave the player's
  * view, until released ({@link FarChunkSets}). Fed by the put-back 1.16 methods ({@code ChunkMapExtraTrackingMixin}, {@code E} rows of the mixin targets) and open to
  * any layer code; server thread only.
  */
@@ -34,13 +34,13 @@ public final class ExtraChunkTracking {
         /** 1.21.1's forget with the chunk unwatch event ({@code ChunkMap.dropChunk}), past this class's keep test. */
         void legacyconnector$forget(ServerPlayer player, ChunkPos pos);
 
-        /** 1.16's {@code checkerboardDistance(pos, player, true)} as the put-back answers it, with any legacy mixin's changes. */
-        int legacyconnector$legacyDistance(ChunkPos pos, ServerPlayer player);
+        /** Whether the player's own view holds the chunk. */
+        boolean legacyconnector$inView(ServerPlayer player, int x, int z);
+
+        /** The chunk when it can be sent, or null. */
+        LevelChunk legacyconnector$ready(long pos);
 
         net.minecraft.server.level.ServerLevel legacyconnector$level();
-
-        /** The player's view distance as 1.21.1's chunk map applies it. */
-        int legacyconnector$viewDistance(ServerPlayer player);
     }
 
     /**
@@ -51,18 +51,12 @@ public final class ExtraChunkTracking {
             java.util.Comparator.<java.util.UUID>naturalOrder());
     private static final int WATCH_RADIUS = 2;
 
-    private static final String CHUNK_MAP = "net/minecraft/server/level/ChunkMap";
-    private static final String DISTANCE_DESC = "(Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/server/level/ServerPlayer;Z)I";
-
-    /** 0 not asked yet, 1 no translated mixin hooks the 1.16 distance test, 2 one does; decided once ({@link LegacyHookTargets}). */
-    private static byte distanceHooked;
-
     /** The game's side of a chunk map's far chunks. */
     public static FarChunkSets.Game<ServerPlayer> game(ChunkMap map) {
         return new FarChunkSets.Game<>() {
             @Override
             public boolean inView(ServerPlayer player, long pos) {
-                return player.getChunkTrackingView().contains(new ChunkPos(pos));
+                return ((Holder) map).legacyconnector$inView(player, ChunkPos.getX(pos), ChunkPos.getZ(pos));
             }
 
             @Override
@@ -87,7 +81,7 @@ public final class ExtraChunkTracking {
 
             @Override
             public void send(ServerPlayer player, long pos) {
-                LevelChunk chunk = map.getChunkToSend(pos);
+                LevelChunk chunk = ((Holder) map).legacyconnector$ready(pos);
                 if (chunk != null) ((Holder) map).legacyconnector$send(player, chunk);
             }
 
@@ -140,20 +134,6 @@ public final class ExtraChunkTracking {
         return sets(map).contains(player, pos);
     }
 
-    /**
-     * Answer of {@code ChunkMap.isChunkTracked} for a chunk outside the player's view: tracked beyond the view and not waiting to be sent, or
-     * (when a legacy mixin changes it) within the view distance by 1.16's distance test, as 1.16's {@code getPlayers} asked it.
-     */
-    public static boolean trackedOutsideView(ChunkMap map, ServerPlayer player, int x, int z) {
-        long pos = ChunkPos.asLong(x, z);
-        if (player.connection == null || player.connection.chunkSender.isPending(pos)) return false;
-        if (tracks(map, player, pos)) return true;
-        if (!legacyDistanceHooked()) return false;
-        Holder h = (Holder) map;
-        // 1.16's view distance counted the border ring (setViewDistance: distance + 1)
-        return h.legacyconnector$legacyDistance(new ChunkPos(x, z), player) <= h.legacyconnector$viewDistance(player) + 1;
-    }
-
     /** Whether the chunk stays on the client when 1.21.1 drops it from the player's view; a {@link #watch} of it ends there. */
     public static boolean keeps(ServerPlayer player, ChunkPos pos) {
         return player.level() instanceof net.minecraft.server.level.ServerLevel level && sets(level.getChunkSource().chunkMap).leftView(player, pos.toLong());
@@ -162,11 +142,5 @@ public final class ExtraChunkTracking {
     /** The player leaves the map (logout, other level): the chunks it tracked beyond its view are forgotten as the view's own are. */
     public static void release(ChunkMap map, ServerPlayer player) {
         sets(map).leave(player);
-    }
-
-    static boolean legacyDistanceHooked() {
-        byte b = distanceHooked;
-        if (b == 0) distanceHooked = b = LegacyHookTargets.hooked(CHUNK_MAP, "checkerboardDistance", DISTANCE_DESC) ? (byte) 2 : (byte) 1;
-        return b == 2;
     }
 }

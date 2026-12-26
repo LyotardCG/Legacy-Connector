@@ -26,7 +26,6 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.server.ServerLifecycleHooks;
 import org.kylebeep.legacyconnector.core.commands.NativeCommands;
 import org.kylebeep.legacyconnector.core.commands.OldCommandLine;
-import org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext;
 
 /** Command lines 1.12.2 mods run through the command manager, for commands the game or another mod has. */
 public final class OldCommands1122 {
@@ -112,7 +111,7 @@ public final class OldCommands1122 {
         @Override
         public String item(String name, int damage, String tag) {
             var stack = stack(name, damage, tag);
-            return stack.isEmpty() ? null : new ItemInput(stack.getItemHolder(), stack.getComponentsPatch()).serialize(MigrateContext.registries());
+            return stack.isEmpty() ? null : new ItemInput(stack.getItemHolder(), stack.getTag()).serialize();
         }
 
         @Override
@@ -148,7 +147,7 @@ public final class OldCommands1122 {
         public String effect(String name) {
             Potion potion = name.matches("\\d+") ? Potion.getPotionById(Integer.parseInt(name)) : Potion.getPotionFromResourceLocation(new ResourceLocation(name).toString());
             var effect = potion == null ? null : new PotionEffect(potion, 1).mcc$toModern();
-            return effect == null ? null : effect.getEffect().getRegisteredName();
+            return effect == null ? null : String.valueOf(BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect()));
         }
     };
 }

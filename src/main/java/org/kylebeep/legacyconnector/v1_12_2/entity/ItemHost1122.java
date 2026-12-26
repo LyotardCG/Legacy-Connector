@@ -4,7 +4,7 @@ import legacyconnector.v1_12_2.net.minecraft.entity.Entity;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -57,9 +57,9 @@ public class ItemHost1122 extends net.minecraft.world.entity.item.ItemEntity imp
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder);
-        builder.define(DATA, new CompoundTag());
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(DATA, new CompoundTag());
     }
 
     @Override
@@ -315,9 +315,9 @@ public class ItemHost1122 extends net.minecraft.world.entity.item.ItemEntity imp
     }
 
     @Override
-    public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps) {
+    public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps, boolean teleport) {
         if (legacy != null && HookState1122.customLerp(legacy)) legacy.setPositionAndRotationDirect(x, y, z, yaw, pitch, steps, false);
-        else super.lerpTo(x, y, z, yaw, pitch, steps);
+        else super.lerpTo(x, y, z, yaw, pitch, steps, teleport);
     }
 
     @Override
@@ -341,7 +341,7 @@ public class ItemHost1122 extends net.minecraft.world.entity.item.ItemEntity imp
 
     @Override
     public void mcc$superLerpTo(double x, double y, double z, float yaw, float pitch, int steps) {
-        super.lerpTo(x, y, z, yaw, pitch, steps);
+        super.lerpTo(x, y, z, yaw, pitch, steps, false);
     }
 
     @Override
@@ -410,12 +410,12 @@ public class ItemHost1122 extends net.minecraft.world.entity.item.ItemEntity imp
     private CompoundTag lastGoodNbt;
 
     @Override
-    public void writeSpawnData(RegistryFriendlyByteBuf buf) {
+    public void writeSpawnData(FriendlyByteBuf buf) {
         SpawnData1122.write(this, legacy, buf);
     }
 
     @Override
-    public void readSpawnData(RegistryFriendlyByteBuf buf) {
+    public void readSpawnData(FriendlyByteBuf buf) {
         Entity read = SpawnData1122.read(this, legacy, buf);
         if (legacy == null && read != null) {
             legacy = read;
@@ -480,8 +480,8 @@ public class ItemHost1122 extends net.minecraft.world.entity.item.ItemEntity imp
     }
 
     @Override
-    public net.minecraft.world.phys.Vec3 getVehicleAttachmentPoint(net.minecraft.world.entity.Entity vehicle) {
-        return HostForwards1122.seat(legacy, this, vehicle, super.getVehicleAttachmentPoint(vehicle));
+    public double getMyRidingOffset() {
+        return HostForwards1122.seat(legacy, getVehicle(), super.getMyRidingOffset());
     }
 
     @Override
@@ -545,9 +545,9 @@ public class ItemHost1122 extends net.minecraft.world.entity.item.ItemEntity imp
     }
 
     @Override
-    public boolean ignoreExplosion(net.minecraft.world.level.Explosion explosion) {
+    public boolean ignoreExplosion() {
         Boolean answer = HostForwards1122.immuneToExplosions(legacy);
-        return answer != null ? answer : super.ignoreExplosion(explosion);
+        return answer != null ? answer : super.ignoreExplosion();
     }
 
     @Override

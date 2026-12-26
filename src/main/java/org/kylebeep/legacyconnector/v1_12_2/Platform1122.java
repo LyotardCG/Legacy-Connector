@@ -109,7 +109,7 @@ public final class Platform1122 implements LegacyPlatform {
 
     @Override
     public void loaded() {
-        savedNumbers().getFirst().loaded();
+        savedNumbers().get(0).loaded();
     }
 
     @Override

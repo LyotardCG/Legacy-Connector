@@ -14,6 +14,6 @@ public class GuiOverlayDebug extends Gui {
     public void renderDebugInfo(ScaledResolution scaledResolutionIn) {
         var gui = org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.gui();
         var game = net.minecraft.client.Minecraft.getInstance();
-        if (gui != null && game.player != null && game.level != null) game.getDebugOverlay().render(gui);
+        if (gui != null && game.player != null && game.level != null) new net.minecraft.client.gui.components.DebugScreenOverlay(game).render(gui);
     }
 }

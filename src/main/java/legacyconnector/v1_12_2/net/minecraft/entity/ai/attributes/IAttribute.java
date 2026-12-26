@@ -42,6 +42,12 @@ public interface IAttribute {
         return net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE.getOptional(id).orElse(null);
     }
 
+    /** 1.12.2's names of the attributes the game still has. */
+    static java.util.List<String> mcc$gameNames() {
+        return java.util.List.of("generic.maxHealth", "generic.followRange", "generic.knockbackResistance", "generic.movementSpeed", "generic.flyingSpeed", "generic.attackDamage",
+                "generic.attackSpeed", "generic.armor", "generic.armorToughness", "generic.luck", "generic.reachDistance", "horse.jumpStrength", "zombie.spawnReinforcements", "forge.swimSpeed");
+    }
+
     /** Entity data saved by 1.12 (structure templates): its "Attributes" get the modern names and modifier ids, which the modern entity would drop. */
     static void mcc$modernize(net.minecraft.nbt.CompoundTag entityData) {
         for (var a : entityData.getList("Attributes", 10)) {

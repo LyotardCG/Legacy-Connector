@@ -607,10 +607,11 @@ public final class Registries1122 {
         }
 
         /** The place in the modern registry of what only stands for a modern block or item there, else -1. */
-        private int modernPlace(V value) {
+        private int modernPlace(V entry) {
+            Object value = entry;
             net.minecraft.resources.ResourceLocation key;
             int place;
-            if (value instanceof Item i && i.mcc$vanillaModern instanceof net.minecraft.world.item.Item m) {
+            if (value instanceof Item i && (Object) i.mcc$vanillaModern instanceof net.minecraft.world.item.Item m) {
                 key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(m);
                 place = net.minecraft.core.registries.BuiltInRegistries.ITEM.getId(m);
             } else if (value instanceof Block b && b.mcc$modern instanceof net.minecraft.world.level.block.Block m
@@ -620,7 +621,7 @@ public final class Registries1122 {
             } else {
                 return -1;
             }
-            ResourceLocation name = value.getRegistryName();
+            ResourceLocation name = entry.getRegistryName();
             // a mod's own thing that a modern one stands in for goes by its own name
             return name != null && name.getPath().equals(key.getPath()) && name.getNamespace().equals(key.getNamespace()) ? place : -1;
         }

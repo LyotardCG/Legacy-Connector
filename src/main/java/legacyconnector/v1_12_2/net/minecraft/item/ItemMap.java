@@ -50,9 +50,9 @@ public class ItemMap extends ItemMapBase {
             var spawn = server.getSharedSpawnPos();
             data = net.minecraft.world.level.saveddata.maps.MapItemSavedData.createFresh(spawn.getX(), spawn.getZ(), (byte) 3, false, false, server.dimension());
             var made = server.getFreeMapId();
-            server.setMapData(made, data);
-            stack.setItemDamage(made.id());
-            return MapData.mcc$of(made.key(), data);
+            server.setMapData(net.minecraft.world.item.MapItem.makeKey(made), data);
+            stack.setItemDamage(made);
+            return MapData.mcc$of(net.minecraft.world.item.MapItem.makeKey(made), data);
         }
         if (data == null) return null;
         var id = net.minecraft.world.item.MapItem.getMapId(m);

@@ -90,11 +90,11 @@ public class ItemRenderer {
     public int equippedItemSlot;
 
     public static int mcc$get$equippedItemSlot(ItemRenderer r) {
-        return org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.getInt(net.minecraftforge.client.ClientHooks.class, null, "slotMainHand");
+        return org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.getInt(net.minecraftforge.client.ForgeHooksClient.class, null, "slotMainHand");
     }
 
     public static void mcc$set$equippedItemSlot(ItemRenderer r, int value) {
-        org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.set(net.minecraftforge.client.ClientHooks.class, null, "slotMainHand", value);
+        org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.set(net.minecraftforge.client.ForgeHooksClient.class, null, "slotMainHand", value);
     }
 
     /** Phantom: the stack the first-person hand shows in the main hand (the modern hand renderer's). */

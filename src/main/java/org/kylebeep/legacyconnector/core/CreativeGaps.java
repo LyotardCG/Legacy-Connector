@@ -38,7 +38,7 @@ public final class CreativeGaps {
     public static Collection<ItemStack> arrange(CreativeModeTab tab, Collection<ItemStack> shown) {
         if (tab == null || LISTED.isEmpty()) return shown;
         List<ItemStack> listing = LISTED.get(BuiltInRegistries.CREATIVE_MODE_TAB.getKey(tab));
-        return listing == null ? shown : withGaps(shown, listing, ItemStack::isEmpty, ItemStack::isSameItemSameComponents, ItemStack.EMPTY);
+        return listing == null ? shown : withGaps(shown, listing, ItemStack::isEmpty, ItemStack::isSameItemSameTags, ItemStack.EMPTY);
     }
 
     /** {@code shown} with a {@code gap} for every blank entry {@code listing} has before the same stack; stacks the listing lacks stay where they are. */

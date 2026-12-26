@@ -107,7 +107,7 @@ public final class SavedDataFiles {
             if (folder == null) return;
             Path file = folder.resolve("capabilities.dat"), target = folder.resolve(own + ".dat");
             if (!Files.exists(file) || Files.exists(target)) return;
-            var root = net.minecraft.nbt.NbtIo.readCompressed(file, net.minecraft.nbt.NbtAccounter.UNLIMITED);
+            var root = net.minecraft.nbt.NbtIo.readCompressed(file.toFile());
             if (root.contains("DataVersion") || !root.contains("data", net.minecraft.nbt.Tag.TAG_COMPOUND)) return;
             Path part = folder.resolve(own + ".dat.part");
             Files.copy(file, part, java.nio.file.StandardCopyOption.REPLACE_EXISTING);

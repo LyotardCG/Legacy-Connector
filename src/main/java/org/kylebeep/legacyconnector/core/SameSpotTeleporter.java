@@ -15,6 +15,10 @@ public record SameSpotTeleporter(PortalInfo info) implements ITeleporter {
         return new SameSpotTeleporter(new PortalInfo(e.position(), e.getDeltaMovement(), yaw, pitch));
     }
 
+    public static SameSpotTeleporter of(Entity e, net.minecraft.world.phys.Vec3 at, float yaw, float pitch) {
+        return new SameSpotTeleporter(new PortalInfo(at, e.getDeltaMovement(), yaw, pitch));
+    }
+
     @Override
     public PortalInfo getPortalInfo(Entity entity, ServerLevel destination, Function<ServerLevel, PortalInfo> defaultPortalInfo) {
         return info;

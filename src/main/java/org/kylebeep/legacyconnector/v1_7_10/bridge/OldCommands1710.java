@@ -23,7 +23,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.kylebeep.legacyconnector.core.commands.NativeCommands;
 import org.kylebeep.legacyconnector.core.commands.OldCommandLine;
-import org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext;
 
 /** Command lines 1.7.10 mods (and older ones on its shim) run through the command manager, for commands the game or another mod has. */
 public final class OldCommands1710 {
@@ -119,7 +118,7 @@ public final class OldCommands1710 {
         @Override
         public String item(String name, int damage, String tag) {
             var stack = stack(name, damage, tag);
-            return stack.isEmpty() ? null : new ItemInput(stack.getItemHolder(), stack.getComponentsPatch()).serialize(MigrateContext.registries());
+            return stack.isEmpty() ? null : new ItemInput(stack.getItemHolder(), stack.getTag()).serialize();
         }
 
         @Override
@@ -138,7 +137,7 @@ public final class OldCommands1710 {
 
         @Override
         public String enchantment(int id) {
-            var known = EnchantmentTags.vanillaId(id);
+            var known = ItemBridge.vanillaEnchantment(id);
             return known == null ? null : known.toString();
         }
 
@@ -148,7 +147,7 @@ public final class OldCommands1710 {
             int id = Integer.parseInt(name);
             var potions = legacyconnector.v1_7_10.net.minecraft.potion.Potion.potionTypes;
             return id >= potions.length || potions[id] == null ? null
-                    : new legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect(id, 1).mcc$modern().getEffect().getRegisteredName();
+                    : String.valueOf(BuiltInRegistries.MOB_EFFECT.getKey(new legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect(id, 1).mcc$modern().getEffect()));
         }
     };
 }

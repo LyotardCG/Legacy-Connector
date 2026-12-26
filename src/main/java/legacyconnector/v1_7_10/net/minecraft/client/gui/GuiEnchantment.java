@@ -23,9 +23,6 @@ import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 public class GuiEnchantment extends GuiContainer {
     private static final ResourceLocation BACKGROUND = new ResourceLocation("textures/gui/container/enchanting_table.png");
     private static final ResourceLocation BOOK = new ResourceLocation("textures/entity/enchanting_table_book.png");
-    private static final ResourceLocation SLOT = new ResourceLocation("container/enchanting_table/enchantment_slot");
-    private static final ResourceLocation SLOT_HOVERED = new ResourceLocation("container/enchanting_table/enchantment_slot_highlighted");
-    private static final ResourceLocation SLOT_DISABLED = new ResourceLocation("container/enchanting_table/enchantment_slot_disabled");
     private static final ResourceLocation GALACTIC = new ResourceLocation("alt");
     private final java.util.Random random = new java.util.Random();
     private final ContainerEnchantment container;
@@ -83,12 +80,12 @@ public class GuiEnchantment extends GuiContainer {
             String words = EnchantmentNameParts.instance.generateNewRandomName();
             int x = left + 60, y = top + 14 + 19 * i, level = container.enchantLevels[i];
             if (level == 0) {
-                gui.blitSprite(SLOT_DISABLED, x, y, 108, 19);
+                gui.blit(BACKGROUND, x, y, 0, 185, 108, 19);
                 continue;
             }
             boolean affordable = player != null && (player.experienceLevel >= level || player.getAbilities().instabuild);
             boolean hovered = affordable && over(i, mouseX, mouseY);
-            gui.blitSprite(affordable ? hovered ? SLOT_HOVERED : SLOT : SLOT_DISABLED, x, y, 108, 19);
+            gui.blit(BACKGROUND, x, y, 0, affordable ? hovered ? 204 : 166 : 185, 108, 19);
             int wordColor = affordable ? hovered ? 16777088 : 6839882 : (6839882 & 16711422) >> 1;
             gui.drawWordWrap(font, Component.literal(words).withStyle(s -> s.withFont(GALACTIC)), x + 2, y + 2, 104, wordColor);
             String cost = Integer.toString(level);
@@ -109,7 +106,7 @@ public class GuiEnchantment extends GuiContainer {
         pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-(1.0F - opened) * 90.0F - 90.0F));
         pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(180.0F));
         book.setupAnim(0.0F, Mth.clamp(Mth.frac(flipped + 0.25F) * 1.6F - 0.3F, 0.0F, 1.0F), Mth.clamp(Mth.frac(flipped + 0.75F) * 1.6F - 0.3F, 0.0F, 1.0F), opened);
-        book.renderToBuffer(pose, gui.bufferSource().getBuffer(book.renderType(BOOK)), 15728880, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+        book.renderToBuffer(pose, gui.bufferSource().getBuffer(book.renderType(BOOK)), 15728880, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
         gui.flush();
         pose.popPose();
         com.mojang.blaze3d.platform.Lighting.setupFor3DItems();

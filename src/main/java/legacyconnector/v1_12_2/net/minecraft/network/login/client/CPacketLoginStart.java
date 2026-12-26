@@ -39,6 +39,6 @@ public class CPacketLoginStart implements Packet<INetHandlerLoginServer> {
 
     @Override
     public net.minecraft.network.protocol.Packet<?> mcc$modern() {
-        return profile == null ? null : new net.minecraft.network.protocol.login.ServerboundHelloPacket(profile.getName(), profile.getId());
+        return profile == null ? null : new net.minecraft.network.protocol.login.ServerboundHelloPacket(profile.getName(), java.util.Optional.ofNullable(profile.getId()));
     }
 }

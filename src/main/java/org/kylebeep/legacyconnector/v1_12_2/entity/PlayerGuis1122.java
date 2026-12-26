@@ -182,7 +182,7 @@ public final class PlayerGuis1122 {
             if (id.equals("minecraft:enchanting_table")) {
                 provider = org.kylebeep.legacyconnector.v1_12_2.gui.EnchantingTable1122.provider(provider, sp.level(), at, own[0]);
             }
-            sp.openMenu(provider);
+            org.kylebeep.legacyconnector.v1_12_2.gui.EnchantingTable1122.open(sp, provider);
             return;
         }
         if (object instanceof IInventory inventory && !id.equals("minecraft:beacon")) {

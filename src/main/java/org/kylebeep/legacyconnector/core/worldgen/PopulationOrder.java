@@ -1,6 +1,5 @@
 package org.kylebeep.legacyconnector.core.worldgen;
 
-import com.google.common.collect.ImmutableList;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -10,18 +9,13 @@ import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Supplier;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.status.ChunkDependencies;
 import net.minecraft.world.level.chunk.ChunkStatus;
-import net.minecraft.world.level.chunk.status.ChunkStep;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.attachment.AttachmentType;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.level.ChunkDataEvent;
 
 /**
  * Populates the chunks of a dimension a 1.12.2 or 1.7.10 mod makes in the order its game did, where the land allows it.
@@ -75,13 +69,18 @@ public final class PopulationOrder {
         abstract int compare(double px, double pz, int ax, int az, int bx, int bz);
     }
 
-    private static final DeferredRegister<AttachmentType<?>> TYPES = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, "legacyconnector");
     /** Kept with a chunk that was populated ahead of its own features step: a world saved and closed in between must not populate it again. */
-    private static final Supplier<AttachmentType<Boolean>> AHEAD = TYPES.register("populated_ahead",
-            () -> AttachmentType.builder(() -> Boolean.FALSE).serialize(com.mojang.serialization.Codec.BOOL).build());
+    private static final String KEY = "legacyconnector:populated_ahead";
+    private static final Set<ChunkAccess> AHEAD = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
-    public static void register(IEventBus bus) {
-        TYPES.register(bus);
+    /** Forge 1.20.1 port: chunks have no attachments there, so the mark goes through Forge's chunk data events. */
+    public static void register() {
+        MinecraftForge.EVENT_BUS.addListener((ChunkDataEvent.Save e) -> {
+            if (AHEAD.contains(e.getChunk())) e.getData().putBoolean(KEY, true);
+        });
+        MinecraftForge.EVENT_BUS.addListener((ChunkDataEvent.Load e) -> {
+            if (e.getData().getBoolean(KEY)) AHEAD.add(e.getChunk());
+        });
     }
 
     private static final Map<Object, ReentrantLock> LOCKS = Collections.synchronizedMap(new WeakHashMap<>());
@@ -104,13 +103,13 @@ public final class PopulationOrder {
                 // the step did this before it came here, while another worker may have put blocks into this chunk from a chunk close by; now none can
                 Heightmap.primeHeightmaps(chunk, ChunkStatus.FULL.heightmapsAfter());
                 if (done(chunk)) {
-                    if (chunk.hasData(AHEAD)) chunk.removeData(AHEAD); // its own step is here
+                    AHEAD.remove(chunk); // its own step is here
                     return false;
                 }
                 for (ChunkAccess earlier : earlier(game, region, at)) {
                     WorldGenRegion own = regionAround(region, earlier);
                     Heightmap.primeHeightmaps(earlier, ChunkStatus.FULL.heightmapsAfter()); // as the features step does for its own chunk
-                    earlier.setData(AHEAD, Boolean.TRUE);
+                    AHEAD.add(earlier);
                     POPULATED.add(earlier);
                     AHEAD_COUNT.incrementAndGet();
                     body.run(own, earlier);
@@ -125,7 +124,7 @@ public final class PopulationOrder {
     }
 
     private static boolean done(ChunkAccess chunk) {
-        return POPULATED.contains(chunk) || chunk.hasData(AHEAD);
+        return POPULATED.contains(chunk) || AHEAD.contains(chunk);
     }
 
     private static List<ChunkAccess> earlier(Game game, WorldGenRegion region, ChunkPos at) {
@@ -200,13 +199,9 @@ public final class PopulationOrder {
 
     /** The chunk with its terrain, or null: not there, or not that far. */
     private static ChunkAccess chunkAt(WorldGenRegion region, int x, int z) {
-        if (region.getCenter().getChessboardDistance(x, z) >= region.generatingStep.directDependencies().size()) return null;
-        try {
-            var holder = region.cache.get(x, z);
-            return holder == null ? null : holder.getFutureIfPresentUnchecked(ChunkStatus.CARVERS).getNow(net.minecraft.server.level.ChunkHolder.UNLOADED_CHUNK).left().orElse(null);
-        } catch (RuntimeException e) {
-            return null;
-        }
+        if (!region.hasChunk(x, z)) return null;
+        ChunkAccess chunk = region.getChunk(x, z);
+        return chunk.getStatus().isOrAfter(ChunkStatus.CARVERS) ? chunk : null;
     }
 
     private static boolean neighboursStand(WorldGenRegion region, int x, int z) {
@@ -220,10 +215,11 @@ public final class PopulationOrder {
 
     /** The region the chunk's own features step would get, as far as the chunks this step holds reach. */
     private static WorldGenRegion regionAround(WorldGenRegion region, ChunkAccess chunk) {
-        ChunkStep step = region.generatingStep;
-        ImmutableList<ChunkStatus> all = step.directDependencies().asList();
-        int held = all.size() - region.getCenter().getChessboardDistance(chunk.getPos().x, chunk.getPos().z);
-        ChunkStep near = new ChunkStep(step.targetStatus(), new ChunkDependencies(all.subList(0, held)), step.accumulatedDependencies(), step.blockStateWriteRadius(), step.task());
-        return new WorldGenRegion(region.getLevel(), region.cache, near, chunk);
+        ChunkPos at = chunk.getPos();
+        int radius = 0; // a region holds a square with its centre in the middle
+        while (region.hasChunk(at.x - radius - 1, at.z - radius - 1) && region.hasChunk(at.x + radius + 1, at.z + radius + 1)) radius++;
+        List<ChunkAccess> held = new ArrayList<>((2 * radius + 1) * (2 * radius + 1));
+        for (int z = at.z - radius; z <= at.z + radius; z++) for (int x = at.x - radius; x <= at.x + radius; x++) held.add(region.getChunk(x, z));
+        return new WorldGenRegion(region.getLevel(), held, ChunkStatus.FEATURES, 1); // the features step writes one chunk around
     }
 }

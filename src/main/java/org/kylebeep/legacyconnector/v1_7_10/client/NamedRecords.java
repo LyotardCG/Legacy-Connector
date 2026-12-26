@@ -29,7 +29,7 @@ public final class NamedRecords {
         PLAYING.values().removeIf(s -> !mc.getSoundManager().isActive(s));
         var sound = name == null ? null : SoundBridge.sound(name);
         if (sound == null) return;
-        SoundInstance instance = SimpleSoundInstance.forJukeboxSong(sound, Vec3.atCenterOf(at));
+        SoundInstance instance = SimpleSoundInstance.forRecord(sound, Vec3.atCenterOf(at));
         PLAYING.put(at, instance);
         mc.getSoundManager().play(instance);
     }

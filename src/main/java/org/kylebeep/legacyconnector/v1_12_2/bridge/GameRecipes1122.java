@@ -310,15 +310,15 @@ public final class GameRecipes1122 {
 
     private static boolean holds(RecipeManager manager, Game game) {
         var was = game.recipe();
-        if (was == null) return game.ids().stream().anyMatch(id -> manager.byKey(id).filter(h -> h.value().isSpecial()).isPresent());
+        if (was == null) return game.ids().stream().anyMatch(id -> manager.byKey(id).filter(h -> h.isSpecial()).isPresent());
         var holder = manager.byKey(game.ids().get(0)).orElse(null);
         if (holder == null) return false;
         List<net.minecraft.world.item.crafting.Ingredient> cells;
         if (was.shaped()) {
-            if (!(holder.value() instanceof ShapedRecipe s) || s.getWidth() != was.width() || s.getHeight() != was.height()) return false;
+            if (!(holder instanceof ShapedRecipe s) || s.getWidth() != was.width() || s.getHeight() != was.height()) return false;
             cells = s.getIngredients();
         } else {
-            if (!(holder.value() instanceof ShapelessRecipe s)) return false;
+            if (!(holder instanceof ShapelessRecipe s)) return false;
             cells = s.getIngredients();
         }
         if (cells.size() != was.cells().size()) return false;
@@ -327,7 +327,7 @@ public final class GameRecipes1122 {
             if (options.isEmpty() ? !cells.get(i).isEmpty() : !cells.get(i).test(new net.minecraft.world.item.ItemStack(options.get(0)))) return false;
         }
         var registries = ReloadRecipes.registries();
-        var result = holder.value().getResultItem(registries != null ? registries : net.minecraft.core.RegistryAccess.EMPTY);
+        var result = holder.getResultItem(registries instanceof net.minecraft.core.RegistryAccess access ? access : net.minecraft.core.RegistryAccess.EMPTY);
         return result.is(was.result()) && result.getCount() == was.count();
     }
 }

@@ -141,7 +141,6 @@ public class ServerConfigurationManager {
         } catch (RuntimeException | LinkageError e) {
             return 1.0D;
         }
-        mcc$syncPosition(sp);
     }
 
     /** Set while a legacy transfer runs: the dimension change events wait there until the player was placed. */
@@ -289,7 +288,7 @@ public class ServerConfigurationManager {
         var m = entity.mcc$entity;
         if (m == null) return;
         var entrance = EntityBridge.endEntrance(m.level(), target);
-        var at = entrance == null ? m.position() : entrance.getBottomCenter();
+        var at = entrance == null ? m.position() : net.minecraft.world.phys.Vec3.atBottomCenterOf(entrance);
         double x = at.x, y = at.y, z = at.z;
         var arrival = entrance == null ? mcc$arrival(m.level(), target, at) : at;
         float yaw = m.getYRot();

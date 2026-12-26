@@ -16,7 +16,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -376,7 +375,7 @@ public final class VanillaSwap1710 {
     public static void addedFirst(BlockSwap s, Level level, BlockPos pos, BlockState state) {
         if (!s.added || !s.placedBy || level.isClientSide || !level.captureBlockSnapshots) return;
         BlockState old = null;
-        for (var snapshot : level.capturedBlockSnapshots) if (snapshot.getPos().equals(pos)) old = snapshot.getState();
+        for (var snapshot : level.capturedBlockSnapshots) if (snapshot.getPos().equals(pos)) old = snapshot.getReplacedBlock();
         if (old == null || same(s, old)) return;
         state.onPlace(level, pos, old, false);
         ADDED.put(key(level, pos), level.getGameTime());
@@ -453,29 +452,10 @@ public final class VanillaSwap1710 {
                 () -> s.replacement.onBlockEventReceived(world(level), pos.getX(), pos.getY(), pos.getZ(), id, param)).answer);
     }
 
-    /**
-     * A right click, or null when the replacement has no say in it. Its one hook covers both modern ones, so its {@code super} call runs both: the
-     * click with the held item, and without one where that one leaves it to the block.
-     */
-    public static ItemInteractionResult useItemOn(BlockSwap s, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit,
-            Supplier<ItemInteractionResult> vanilla) {
-        if (!s.activated) return null;
-        if (hand != InteractionHand.MAIN_HAND) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION; // 1.7.10 had no off hand
-        ItemInteractionResult[] of = {null};
-        boolean used = activate(s, level, pos, player, hit, () -> {
-            of[0] = vanilla.get();
-            if (of[0] == ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION) {
-                plain(s.replacement, () -> of[0] = state.useWithoutItem(level, player, hit).consumesAction() ? ItemInteractionResult.sidedSuccess(level.isClientSide) : of[0]);
-            }
-            return of[0].consumesAction();
-        });
-        if (!used) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
-        return of[0] != null && of[0].consumesAction() ? of[0] : ItemInteractionResult.sidedSuccess(level.isClientSide);
-    }
-
-    /** A right click asked for without an item (code of other mods; the game's own click went through {@link #useItemOn}), or null as there. */
-    public static InteractionResult useWithoutItem(BlockSwap s, Level level, BlockPos pos, Player player, BlockHitResult hit, Supplier<InteractionResult> vanilla) {
+    /** A right click, or null when the replacement has no say in it. */
+    public static InteractionResult use(BlockSwap s, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit, Supplier<InteractionResult> vanilla) {
         if (!s.activated || takePlain(s)) return null;
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS; // 1.7.10 had no off hand
         return activate(s, level, pos, player, hit, () -> vanilla.get().consumesAction()) ? InteractionResult.sidedSuccess(level.isClientSide) : InteractionResult.PASS;
     }
 
@@ -530,18 +510,17 @@ public final class VanillaSwap1710 {
 
     /** What the block drops as the replacement says, or null to ask the vanilla loot table. */
     public static List<net.minecraft.world.item.ItemStack> drops(BlockSwap s, BlockState state, net.minecraft.world.level.storage.loot.LootParams.Builder params) {
-        float blast = EXPLODING.get() == null ? 0.0F : EXPLODING.get();
+        // 1.7.10's explosion called dropBlockAsItemWithChance with the chance 1 / size
+        Float radius = params.getOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.EXPLOSION_RADIUS);
+        float blast = radius == null ? 0.0F : radius;
         if (blast > 0.0F && (s.dropChance || s.ownDrops) && DROPS.get() != s.replacement) {
             var at = BlockPos.containing(params.getParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN));
-            EXPLODING.remove();
             try {
                 s.replacement.dropBlockAsItemWithChance(world(params.getLevel()), at.getX(), at.getY(), at.getZ(), BlockBridge.legacyMeta(state), 1.0F / blast, 0);
                 return List.of();
             } catch (RuntimeException | LinkageError e) {
                 LegacyCall.failed("dropBlockAsItemWithChance", s.replacement, e, null);
                 return null;
-            } finally {
-                EXPLODING.set(blast);
             }
         }
         if (!s.ownDrops || DROPS.get() == s.replacement) return null;
@@ -556,20 +535,6 @@ public final class VanillaSwap1710 {
         } finally {
             if (outer == null) DROPS.remove();
             else DROPS.set(outer);
-        }
-    }
-
-    /** The size of the explosion that is asking a replacement for its drops: 1.7.10's called {@code dropBlockAsItemWithChance} with the chance 1 / size. */
-    private static final ThreadLocal<Float> EXPLODING = new ThreadLocal<>();
-
-    public static void explode(float size, Runnable vanilla) {
-        Float outer = EXPLODING.get();
-        EXPLODING.set(size);
-        try {
-            vanilla.run();
-        } finally {
-            if (outer == null) EXPLODING.remove();
-            else EXPLODING.set(outer);
         }
     }
 

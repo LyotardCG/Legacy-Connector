@@ -53,8 +53,8 @@ public class EntityPlayerSP extends AbstractClientPlayer {
     /** The software name the server announced ("vanilla", "forge", a proxy's), null until it has; a name a mod stored in this player comes first. */
     public String getServerBrand() {
         if (mcc$serverBrand != null) return mcc$serverBrand;
-        var connection = net.minecraft.client.Minecraft.getInstance().getConnection();
-        return connection == null ? null : connection.serverBrand();
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        return player == null ? null : player.getServerBrand();
     }
 
     // ------------------------------------------------------------------ area R2b: the local player's client side

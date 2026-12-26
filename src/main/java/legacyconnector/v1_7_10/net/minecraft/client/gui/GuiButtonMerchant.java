@@ -11,6 +11,7 @@ import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
  * Public here, package-private in 1.7.10: a mod's class in the same package reaches it either way.
  */
 public class GuiButtonMerchant extends GuiButton {
+    private static final ResourceLocation BOOK = new ResourceLocation("textures/gui/recipe_book.png");
     /** True for the arrow to the right (the next offer). */
     private final boolean mirrored;
 
@@ -26,9 +27,8 @@ public class GuiButtonMerchant extends GuiButton {
         boolean over = mouseX >= xPosition && mouseY >= yPosition && mouseX < xPosition + width && mouseY < yPosition + height;
         var gui = RenderContext.gui();
         if (gui == null) return;
-        String arrow = "recipe_book/page_" + (mirrored ? "forward" : "backward") + (enabled && over ? "_highlighted" : "");
         if (!enabled) gui.setColor(0.35F, 0.35F, 0.35F, 1.0F);
-        gui.blitSprite(new ResourceLocation(arrow), xPosition, yPosition + 1, 12, 17);
+        gui.blit(BOOK, xPosition, yPosition + 1, mirrored ? 1 : 14, enabled && over ? 226 : 208, 12, 17);
         if (!enabled) gui.setColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 }

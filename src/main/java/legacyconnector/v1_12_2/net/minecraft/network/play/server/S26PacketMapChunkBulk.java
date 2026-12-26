@@ -78,7 +78,7 @@ public class S26PacketMapChunkBulk implements Packet<INetHandlerPlayClient> {
 
     @Override
     public net.minecraft.network.protocol.Packet<?> mcc$modern() {
-        List<net.minecraft.network.protocol.Packet<? super net.minecraft.network.protocol.game.ClientGamePacketListener>> out = new java.util.ArrayList<>();
+        List<net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener>> out = new java.util.ArrayList<>();
         for (Chunk chunk : mcc$chunks) {
             if (chunk.mcc$access() instanceof net.minecraft.world.level.chunk.LevelChunk level) {
                 out.add(new net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket(level, level.getLevel().getLightEngine(), null, null));

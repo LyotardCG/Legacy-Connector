@@ -6,20 +6,15 @@ import java.util.function.ToIntFunction;
 import legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentHelper;
 import legacyconnector.v1_12_2.net.minecraft.enchantment.EnchantmentProtection;
 import legacyconnector.v1_12_2.net.minecraft.entity.EntityLivingBase;
-import net.minecraft.core.Holder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.Enchantments;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import org.kylebeep.legacyconnector.mixinplugin.LegacyHookTargets;
 import org.slf4j.LoggerFactory;
 
 /**
  * The getters of 1.12.2's {@code EnchantmentHelper} and {@code EnchantmentProtection} that mods' mixins change (an "advanced looting" adds its levels to
- * {@code getLootingModifier}). The game asked them wherever such an enchantment counts; 1.21.1 reads the vanilla enchantment's data there and never
+ * {@code getLootingModifier}). The game asked them wherever such an enchantment counts; 1.20.1 asks its own class there and never
  * asks the legacy class. Where a mod hooks a getter, the difference it makes is added to the modern value; without a hook nothing is asked.
  */
 public final class EnchantmentGetters1122 {
@@ -56,11 +51,6 @@ public final class EnchantmentGetters1122 {
         return Math.max(0.0F, modern + hooked - plain);
     }
 
-    /** What an efficiency level adds to the digging speed. */
-    static int efficiencyBonus(int level) {
-        return level > 0 ? level * level + 1 : 0;
-    }
-
     /** What the hooks change of an entity's level of a vanilla enchantment; 0 when nothing hooks the getter. */
     private static int change(boolean hooked, Entity entity, String name, ToIntFunction<EntityLivingBase> getter) {
         if (!hooked || !(entity instanceof LivingEntity)) return 0;
@@ -72,34 +62,24 @@ public final class EnchantmentGetters1122 {
         }
     }
 
-    /** The looting level of an entity's kill, in loot tables. */
-    public static int level(Holder<Enchantment> enchantment, LivingEntity entity, int level) {
-        if (!Hooked.LOOTING || !enchantment.is(Enchantments.MOB_LOOTING)) return level;
-        return (int) adjusted(level, change(true, entity, "looting", EnchantmentHelper::getLootingModifier), 0);
+    public static int looting(LivingEntity entity, int level) {
+        return (int) adjusted(level, change(Hooked.LOOTING, entity, "looting", EnchantmentHelper::getLootingModifier), 0);
     }
 
-    /** The knockback of a melee hit: the modern value counts one per level, as 1.12.2 did. */
-    public static float knockback(LivingEntity attacker, float knockback) {
-        int change = change(Hooked.KNOCKBACK, attacker, "knockback", EnchantmentHelper::getKnockbackModifier);
-        return change == 0 ? knockback : adjusted(knockback, change, 0);
+    public static int knockback(LivingEntity attacker, int level) {
+        return (int) adjusted(level, change(Hooked.KNOCKBACK, attacker, "knockback", EnchantmentHelper::getKnockbackModifier), 0);
     }
 
-    /** The efficiency attribute's share of the digging speed. */
-    public static double efficiency(LivingEntity player, double bonus) {
-        if (!Hooked.EFFICIENCY || player.getMainHandItem().isEmpty()) return bonus;
-        try {
-            if (!(EntityBridge1122.wrap(player) instanceof EntityLivingBase view)) return bonus;
-            int hooked = EnchantmentHelper.getEfficiencyModifier(view), plain = EnchantmentHelper.mcc$level("efficiency", view);
-            return hooked == plain ? bonus : Math.max(0.0, bonus + efficiencyBonus(hooked) - efficiencyBonus(plain));
-        } catch (RuntimeException | LinkageError e) {
-            failed("efficiency", e);
-            return bonus;
-        }
+    public static int fireAspect(LivingEntity attacker, int level) {
+        return (int) adjusted(level, change(Hooked.FIRE_ASPECT, attacker, "fire_aspect", EnchantmentHelper::getFireAspectModifier), 0);
     }
 
-    /** The seconds a rod takes off the waiting time: five per level. */
-    public static float lure(ItemStack rod, float seconds) {
-        return Hooked.LURE ? adjusted(seconds, 5 * change(rod, "lure", EnchantmentHelper::getFishingSpeedBonus), 0) : seconds;
+    public static int efficiency(LivingEntity player, int level) {
+        return (int) adjusted(level, change(Hooked.EFFICIENCY, player, "efficiency", EnchantmentHelper::getEfficiencyModifier), 0);
+    }
+
+    public static int lure(ItemStack rod, int level) {
+        return Hooked.LURE ? (int) adjusted(level, change(rod, "lure", EnchantmentHelper::getFishingSpeedBonus), 0) : level;
     }
 
     public static int fishingLuck(ItemStack rod, int luck) {
@@ -117,7 +97,7 @@ public final class EnchantmentGetters1122 {
         }
     }
 
-    /** How long an entity burns: the mods' hooks can only shorten what the burning time attribute leaves. */
+    /** How long an entity burns: the mods' hooks can only shorten what the game leaves. */
     public static int burning(LivingEntity entity, int ticks, int modern) {
         if (!Hooked.BURNING || ticks <= 0) return modern;
         try {
@@ -132,38 +112,16 @@ public final class EnchantmentGetters1122 {
         return Math.max(0, Math.min(modern, hooked));
     }
 
-    /** The explosion knockback resistance of an entity the blast pushes by {@code factor}. */
-    public static double blastResistance(LivingEntity entity, double factor, double resistance) {
-        if (!Hooked.BLAST || !(factor > 0.0)) return resistance;
+    /** The push of an explosion: the mods' hooks can only weaken what the game leaves of it. */
+    public static double blast(LivingEntity entity, double factor, double modern) {
+        if (!Hooked.BLAST || !(factor > 0.0)) return modern;
         try {
-            if (!(EntityBridge1122.wrap(entity) instanceof EntityLivingBase view)) return resistance;
-            return stronger(resistance, factor, EnchantmentProtection.getBlastDamageReduction(view, factor));
+            return EntityBridge1122.wrap(entity) instanceof EntityLivingBase view
+                    ? Math.max(0.0, Math.min(modern, EnchantmentProtection.getBlastDamageReduction(view, factor))) : modern;
         } catch (RuntimeException | LinkageError e) {
             failed("blast_protection", e);
-            return resistance;
+            return modern;
         }
-    }
-
-    /** The game multiplies the push by (1 - resistance): the resistance that leaves {@code left} of {@code factor}, if it is more than the modern one. */
-    static double stronger(double resistance, double factor, double left) {
-        return Math.max(resistance, Math.min(1.0, 1.0 - left / factor));
-    }
-
-    /** The fire of a melee hit, four seconds per level; vanilla's own levels burn through the enchantment's data. */
-    public static void fire(Entity target, LivingEntity attacker, Entity direct) {
-        if (!Hooked.FIRE_ASPECT || direct != attacker) return;
-        int change = change(true, attacker, "fire_aspect", EnchantmentHelper::getFireAspectModifier);
-        if (change <= 0 || !(EntityBridge1122.wrap(attacker) instanceof EntityLivingBase view)) return;
-        target.setSecondsOnFire(4.0F * (EnchantmentHelper.mcc$level("fire_aspect", view) + change));
-    }
-
-    static void register(IEventBus bus) {
-        // 1.12.2 lit the target before the hit, so that a killed animal drops cooked meat; the after-hit effects come too late for the loot
-        bus.addListener((LivingDamageEvent e) -> {
-            if (e.getEntity().isDeadOrDying() && e.getSource().getEntity() instanceof LivingEntity attacker) {
-                fire(e.getEntity(), attacker, e.getSource().getDirectEntity());
-            }
-        });
     }
 
     private static final Set<String> FAILED = ConcurrentHashMap.newKeySet();

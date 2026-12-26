@@ -186,16 +186,11 @@ public final class LegacyEntitySizes {
         synchronized (OVERRIDES) {
             ov = OVERRIDES.get(event.getEntity());
         }
-        if (ov == null) {
-            SizeAttributes.Size size = event.getEntity() instanceof LivingEntity living ? SizeAttributes.read(living) : null;
-            if (size != null) {
-                event.setNewSize(answer(size.width(), size.height(), size.eyeHeight(), size.absolute(), event.getNewSize(),
-                        event.getEntity().getType().getDimensions(), event.getPose() == net.minecraft.world.entity.Pose.STANDING));
-            }
-            return;
-        }
+        SizeAttributes.Size size = ov != null ? new SizeAttributes.Size(ov.width, ov.height, ov.eyeHeight, ov.absolute)
+                : event.getEntity() instanceof LivingEntity living ? SizeAttributes.read(living) : null;
+        if (size == null) return;
         var base = event.getEntity().getType().getDimensions();
-        Answer answer = answer(ov.width, ov.height, ov.eyeHeight, ov.absolute, event.getNewSize(), event.getNewEyeHeight(), base,
+        Answer answer = answer(size.width(), size.height(), size.eyeHeight(), size.absolute(), event.getNewSize(), event.getNewEyeHeight(), base,
                 event.getEntity().getEyeHeightAccess(net.minecraft.world.entity.Pose.STANDING, base), event.getPose() == net.minecraft.world.entity.Pose.STANDING);
         event.setNewSize(answer.size());
         event.setNewEyeHeight(answer.eyeHeight());

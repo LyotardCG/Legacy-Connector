@@ -242,11 +242,6 @@ public class EntityAreaEffectCloud extends Entity {
         mcc$param2 = value;
     }
 
-    private net.minecraft.world.item.alchemy.PotionContents mcc$contents() {
-        return net.minecraft.world.item.alchemy.PotionContents.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, mcc$saved().get("potion_contents")).result()
-                .orElse(net.minecraft.world.item.alchemy.PotionContents.EMPTY);
-    }
-
     @Override
     protected void writeEntityToNBT(legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound tag) {
         if (mcc$cloud() != null && mcc$ownTag(tag)) return;
@@ -254,7 +249,7 @@ public class EntityAreaEffectCloud extends Entity {
             var saved = mcc$saved();
             mcc$writeKept(tag, "Age", "Duration", "WaitTime", "ReapplicationDelay", "DurationOnUse", "RadiusOnUse", "RadiusPerTick", "Radius");
             ownerUniqueId = saved.hasUUID("Owner") ? saved.getUUID("Owner") : null;
-            if (mcc$potionType == null) mcc$potionType = PotionType.mcc$of(mcc$contents().potion().orElse(null));
+            if (mcc$potionType == null) mcc$potionType = PotionType.mcc$of(net.minecraft.core.registries.BuiltInRegistries.POTION.wrapAsHolder(net.minecraft.world.item.alchemy.PotionUtils.getPotion(saved)));
         } else {
             tag.setInteger("Age", mcc$get$ticksExisted(this));
             tag.setInteger("Duration", mcc$duration);

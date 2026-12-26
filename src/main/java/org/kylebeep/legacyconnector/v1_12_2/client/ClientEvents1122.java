@@ -396,10 +396,10 @@ public final class ClientEvents1122 {
     }
 
     private static void onLayerPre(net.minecraftforge.client.event.RenderGuiOverlayEvent.Pre e) {
-        if (Hud1122.leavesOut(e.getName())) return;
+        if (Hud1122.leavesOut(e.getOverlay().id())) return;
         ElementType type = LAYERS.get(e.getOverlay().id());
         // an element a mod's HUD draws itself, with its events
-        if ((type == null || !switchedOff(type)) && HudElements1122.replaces(legacyMc().ingameGUI, e.getName(), e.getGuiGraphics(), hudShown() && (type == null || drawnForMode(type)))) {
+        if ((type == null || !switchedOff(type)) && HudElements1122.replaces(legacyMc().ingameGUI, e.getOverlay().id(), e.getGuiGraphics(), hudShown() && (type == null || drawnForMode(type)))) {
             e.setCanceled(true);
             return;
         }
@@ -418,7 +418,7 @@ public final class ClientEvents1122 {
         }
         RenderContext.beginGui(e.getGuiGraphics());
         try {
-            bindIcons(e.getName());
+            bindIcons(e.getOverlay().id());
             var root = root(e.getPartialTick());
             if (post(new RenderGameOverlayEvent.Pre(root, type), "HUD")) e.setCanceled(true);
             else if (type == ElementType.CROSSHAIRS && HudElements1122.hidesCrosshair(legacyMc().ingameGUI)) {
@@ -431,14 +431,14 @@ public final class ClientEvents1122 {
     }
 
     private static void onLayerPost(net.minecraftforge.client.event.RenderGuiOverlayEvent.Post e) {
-        if (Hud1122.leavesOut(e.getName())) return;
+        if (Hud1122.leavesOut(e.getOverlay().id())) return;
         ElementType type = LAYERS.get(e.getOverlay().id());
         if (type == null) return;
         countRow(type);
         if (!wantsHud(RenderGameOverlayEvent.Post.class) || !drawnForMode(type)) return;
         RenderContext.beginGui(e.getGuiGraphics());
         try {
-            if (type != ElementType.EXPERIENCE) bindIcons(e.getName()); // the level number left the font bound
+            if (type != ElementType.EXPERIENCE) bindIcons(e.getOverlay().id()); // the level number left the font bound
             post(new RenderGameOverlayEvent.Post(root(e.getPartialTick()), type), "HUD");
         } finally {
             RenderContext.end();
@@ -693,7 +693,7 @@ public final class ClientEvents1122 {
         var renderer = livingRenderer(e.getEntity(), living);
         // 1.12 posted this after RenderPlayer.setModelVisibilities had set the arm poses for the held items, and drew the model with what handlers
         // left there (Techguns raises both arms for its two-handed guns); the modern model draws the same poses
-        var biped = renderer != null && renderer.getMainModel() instanceof legacyconnector.v1_12_2.net.minecraft.client.model.ModelBiped b ? b : null;
+        var biped = renderer != null && (Object) renderer.getMainModel() instanceof legacyconnector.v1_12_2.net.minecraft.client.model.ModelBiped b ? b : null;
         var humanoid = e.getRenderer().getModel() instanceof net.minecraft.client.model.HumanoidModel<?> h ? h : null;
         if (biped != null && humanoid != null) {
             biped.leftArmPose = legacyPose(humanoid.leftArmPose);
@@ -811,7 +811,7 @@ public final class ClientEvents1122 {
                 RenderContext.end();
             }
         }
-        if (hidden) e.setCanRender(net.minecraftforge.common.util.TriState.FALSE);
+        if (hidden) e.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
         else specialsOpen = entity;
     }
 
@@ -852,8 +852,8 @@ public final class ClientEvents1122 {
     private static void onPlayerPre(net.minecraftforge.client.event.RenderPlayerEvent.Pre e) {
         if (!wants(RenderPlayerEvent.Pre.class) && !wants(RenderPlayerEvent.Specials.Pre.class)) {
             // the legacy model keeps what a Post handler hid for the next player drawn (a mask that covers the head)
-            if ((wants(RenderPlayerEvent.Post.class) || wants(RenderPlayerEvent.Specials.Post.class)) && playerRenderer(e.getEntity()) instanceof
-                    legacyconnector.v1_12_2.net.minecraft.client.renderer.entity.RenderPlayer kept && kept.getMainModel() instanceof legacyconnector.v1_12_2.net.minecraft.client.model.ModelBiped biped) {
+            if ((wants(RenderPlayerEvent.Post.class) || wants(RenderPlayerEvent.Specials.Post.class)) && (Object) playerRenderer(e.getEntity()) instanceof
+                    legacyconnector.v1_12_2.net.minecraft.client.renderer.entity.RenderPlayer kept && (Object) kept.getMainModel() instanceof legacyconnector.v1_12_2.net.minecraft.client.model.ModelBiped biped) {
                 hideParts(biped, e.getRenderer().getModel());
             }
             return;
@@ -872,7 +872,7 @@ public final class ClientEvents1122 {
                 e.setCanceled(true);
                 return;
             }
-            if (renderer != null && renderer.getMainModel() instanceof legacyconnector.v1_12_2.net.minecraft.client.model.ModelBiped biped) {
+            if (renderer != null && (Object) renderer.getMainModel() instanceof legacyconnector.v1_12_2.net.minecraft.client.model.ModelBiped biped) {
                 hideParts(biped, e.getRenderer().getModel());
             }
             if (wants(RenderPlayerEvent.Specials.Pre.class)) post(new RenderPlayerEvent.Specials.Pre(player, renderer, partial), "player specials");

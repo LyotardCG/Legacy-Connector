@@ -69,7 +69,7 @@ public class Explosion {
         // the modern explosion plays its sound on the client only (the server's own explosions send a packet); 1.7.10's server told everyone near
         var level = mcc$world.mcc$liveLevel();
         if (!level.isClientSide()) {
-            level.playSound(null, explosionX, explosionY, explosionZ, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(), net.minecraft.sounds.SoundSource.BLOCKS, 4.0F,
+            level.playSound(null, explosionX, explosionY, explosionZ, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE, net.minecraft.sounds.SoundSource.BLOCKS, 4.0F,
                     (1.0F + (level.random.nextFloat() - level.random.nextFloat()) * 0.2F) * 0.7F);
         }
         modern.finalizeExplosion(spawnParticles);

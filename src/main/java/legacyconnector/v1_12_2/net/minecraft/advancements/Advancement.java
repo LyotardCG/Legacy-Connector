@@ -64,7 +64,8 @@ public class Advancement {
     /** The parent's id; unlike the parent itself a client has it too. */
     private ResourceLocation mcc$parentId() {
         if (holder == null) return parent == null ? null : parent.getId();
-        return holder.value().parent().map(p -> new ResourceLocation(p.getNamespace(), p.getPath())).orElse(null);
+        var above = holder.getParent();
+        return above == null ? null : new ResourceLocation(above.getId().getNamespace(), above.getId().getPath());
     }
 
     /** A builder with this advancement's parts; the parent is named by its id. */
@@ -228,14 +229,13 @@ public class Advancement {
         /** What the client is told of this advancement (the criteria stay on the server; the client knows them by the requirement groups). */
         public net.minecraft.advancements.Advancement mcc$modern(ResourceLocation id) {
             if (mcc$holder != null) return mcc$holder;
-            java.util.List<java.util.List<String>> groups = new java.util.ArrayList<>();
-            for (String[] group : mcc$groups()) groups.add(java.util.List.of(group));
             DisplayInfo shown = mcc$shown();
             ResourceLocation parentName = mcc$parentId();
-            return new net.minecraft.advancements.Advancement(id.mcc$modern(), new net.minecraft.advancements.Advancement(
-                    java.util.Optional.ofNullable(parentName == null ? null : parentName.mcc$modern()),
-                    java.util.Optional.ofNullable(shown == null ? null : shown.mcc$modern()), rewards.mcc$modern(), java.util.Map.of(),
-                    new net.minecraft.advancements.AdvancementRequirements(groups), false));
+            // only the parent's id is sent
+            var above = parentName == null ? null : new net.minecraft.advancements.Advancement(parentName.mcc$modern(), null, null,
+                    net.minecraft.advancements.AdvancementRewards.EMPTY, java.util.Map.of(), new String[0][], false);
+            return new net.minecraft.advancements.Advancement(id.mcc$modern(), above, shown == null ? null : shown.mcc$modern(), rewards.mcc$modern(),
+                    java.util.Map.of(), mcc$groups(), false);
         }
 
         /** Looks the parent up by its id: false when it has a parent id that names nothing. */

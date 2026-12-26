@@ -3,11 +3,9 @@ package org.kylebeep.legacyconnector.v1_8_9.bridge;
 import java.util.Map;
 import legacyconnector.v1_12_2.net.minecraft.util.WeightedRandomChestContent;
 import legacyconnector.v1_12_2.net.minecraftforge.common.ChestGenHooks;
-import net.minecraft.core.component.DataComponentType;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
-import net.minecraft.world.level.storage.loot.functions.LootItemConditionalFunction;
-import net.minecraft.world.level.storage.loot.functions.SetComponentsFunction;
+import net.minecraft.world.level.storage.loot.functions.SetNbtFunction;
 import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
 import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -67,11 +65,6 @@ public final class ChestLoot189 {
         });
     }
 
-    @SuppressWarnings("unchecked")
-    private static <T> LootItemConditionalFunction.Builder<?> component(DataComponentType<T> type, Object value) {
-        return SetComponentsFunction.setComponent(type, (T) value);
-    }
-
     private static LootPool pool(String category) {
         ChestGenHooks info = ChestGenHooks.mcc$existing(category);
         if (info == null) return null;
@@ -86,9 +79,7 @@ public final class ChestLoot189 {
             var item = LootItem.lootTableItem(stack.getItem()).setWeight(Math.max(1, c.itemWeight))
                     .apply(SetItemCountFunction.setCount(UniformGenerator.between(min, Math.max(min, c.maxStackSize))));
             // the stack's data (NBT, damage) comes with it
-            for (var component : stack.getComponentsPatch().entrySet()) {
-                if (component.getValue().isPresent()) item.apply(component(component.getKey(), component.getValue().get()));
-            }
+            if (stack.hasTag()) item.apply(SetNbtFunction.setTag(stack.getTag()));
             builder.add(item);
             weight += Math.max(1, c.itemWeight);
             added++;

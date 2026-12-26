@@ -126,7 +126,7 @@ public final class ModernScreens1122 {
 
         DisconnectedView(net.minecraft.client.gui.screens.DisconnectedScreen modern) {
             super(Fields1122.get(net.minecraft.client.gui.screens.DisconnectedScreen.class, modern, "parent") instanceof Screen last
-                    ? ScreenEvents1122.legacyOf(last) : null, modern.getTitle().getString(), Fields1122.legacy(modern.details.reason()));
+                    ? ScreenEvents1122.legacyOf(last) : null, modern.getTitle().getString(), Fields1122.legacy((net.minecraft.network.chat.Component) Fields1122.get(net.minecraft.client.gui.screens.DisconnectedScreen.class, modern, "reason")));
             this.modern = modern;
             init(this, modern);
         }

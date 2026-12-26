@@ -21,7 +21,8 @@ public class EntityFireworkRocket extends legacyconnector.v1_12_2.net.minecraft.
             var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
             // the Fireworks tag says how it flies and explodes, whatever item holds it (a mod's own rocket)
             if (stack != null && stack.getTagCompound() != null && stack.getTagCompound().hasKey("Fireworks", 10)) {
-                modern = org.kylebeep.legacyconnector.core.itemdata.PlainItemData.rocketOf(stack.getTagCompound().mcc$modern());
+                modern = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FIREWORK_ROCKET);
+                modern.getOrCreateTag().put("Fireworks", stack.getTagCompound().mcc$modern().getCompound("Fireworks").copy());
             }
             var tag = new net.minecraft.nbt.CompoundTag();
             m.saveWithoutId(tag);
@@ -163,7 +164,7 @@ public class EntityFireworkRocket extends legacyconnector.v1_12_2.net.minecraft.
         mcc$reload(saved -> {
             saved.putInt("Life", tag.getInteger("Life"));
             saved.putInt("LifeTime", tag.getInteger("LifeTime"));
-            if (!item.isEmpty()) saved.put("FireworksItem", org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item).save(mcc$entity.registryAccess()));
+            if (!item.isEmpty()) saved.put("FireworksItem", org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(item).save(new net.minecraft.nbt.CompoundTag()));
         });
     }
 }

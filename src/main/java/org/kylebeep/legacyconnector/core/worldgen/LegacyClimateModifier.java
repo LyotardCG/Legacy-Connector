@@ -2,7 +2,6 @@ package org.kylebeep.legacyconnector.core.worldgen;
 
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -31,14 +30,14 @@ public record LegacyClimateModifier(HolderSet<Biome> biomes, Optional<Float> tem
             Codec.FLOAT.optionalFieldOf("downfall").forGetter(LegacyClimateModifier::downfall),
             Codec.BOOL.optionalFieldOf("precipitation").forGetter(LegacyClimateModifier::precipitation),
             Codec.INT.optionalFieldOf("water_color").forGetter(LegacyClimateModifier::waterColor)).apply(i, LegacyClimateModifier::new));
-    public static final DeferredRegister<MapCodec<? extends BiomeModifier>> REGISTER = DeferredRegister.create(NeoForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS, "legacyconnector");
+    public static final DeferredRegister<Codec<? extends BiomeModifier>> REGISTER = DeferredRegister.create(ForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS, "legacyconnector");
 
     static {
         REGISTER.register("legacy_climate", () -> CODEC);
     }
 
     @Override
-    public MapCodec<? extends BiomeModifier> codec() {
+    public Codec<? extends BiomeModifier> codec() {
         return CODEC;
     }
 
@@ -67,6 +66,6 @@ public record LegacyClimateModifier(HolderSet<Biome> biomes, Optional<Float> tem
         // for user reports: which biome is colder or wetter because of a legacy mod
         org.slf4j.LoggerFactory.getLogger("LegacyConnector/Biomes").info("A legacy mod ({}) changed the climate of {}: {}", lane, biome, json);
         byte[] bytes = json.toString().getBytes(StandardCharsets.UTF_8);
-        out.put("data/legacyconnector/neoforge/biome_modifier/climate_" + lane + "/" + biome.getPath() + ".json", () -> bytes);
+        out.put("data/legacyconnector/forge/biome_modifier/climate_" + lane + "/" + biome.getPath() + ".json", () -> bytes);
     }
 }

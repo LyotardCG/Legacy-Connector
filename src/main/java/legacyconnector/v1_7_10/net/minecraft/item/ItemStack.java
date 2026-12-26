@@ -14,7 +14,6 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge;
-import org.kylebeep.legacyconnector.v1_7_10.bridge.ItemTags1710;
 
 /**
  * Legacy item stack as a <em>live view</em> over a modern {@link net.minecraft.world.item.ItemStack}.
@@ -171,10 +170,6 @@ public final class ItemStack {
     public net.minecraft.world.item.ItemStack mcc$modern() {
         if (mcc$deferredBlock != null) mcc$resolveDeferred();
         if (!mcc$wrapped) mcc$stack = ItemBridge.upgradeVariant(mcc$item, mcc$stack);
-        if (mcc$enchantmentsWait && EnchantmentTags.ready()) {
-            mcc$enchantmentsWait = false;
-            ItemTags1710.adopt(mcc$stack);
-        }
         return mcc$stack;
     }
 
@@ -385,7 +380,7 @@ public final class ItemStack {
     }
 
     public boolean isItemStackDamageable() {
-        return mcc$item != null && mcc$item.getMaxDamage() > 0 && !mcc$item.getHasSubtypes() && !mcc$stack.has(DataComponents.UNBREAKABLE);
+        return mcc$item != null && mcc$item.getMaxDamage() > 0 && !mcc$item.getHasSubtypes() && !(mcc$stack.getTag() != null && mcc$stack.getTag().getBoolean("Unbreakable"));
     }
 
     public boolean isItemDamaged() {
@@ -495,54 +490,7 @@ public final class ItemStack {
             mcc$tagView = view;
             mcc$tagSource = data.copy();
         }
-        mcc$tagPatch = mcc$stack.getComponentsPatch();
-        mcc$tagItem = mcc$stack.getItem();
         return mcc$tagView;
-    }
-
-    /**
-     * What a legacy tag of this stack last matched. The same stack may be written through another legacy stack object or by the game, so a later write of
-     * the tag puts only those keys on the stack that differ from this.
-     */
-    private static final class TagBase {
-        /** The tag was assigned whole and not written yet: it replaces the stack's data. */
-        boolean whole;
-        CustomData data;
-        net.minecraft.core.component.DataComponentPatch extra;
-        net.minecraft.nbt.Tag carried;
-        /** The components the tag shows as keys, and the values it showed. */
-        Object[] sources;
-        net.minecraft.nbt.Tag[] values;
-
-        TagBase(boolean whole) {
-            this.whole = whole;
-        }
-
-        /** The tag and the stack say the same now. */
-        void saw(net.minecraft.world.item.ItemStack stack, CompoundTag tag) {
-            whole = false;
-            data = stack.get(DataComponents.CUSTOM_DATA);
-            extra = ComponentCarrier.extra(stack);
-            net.minecraft.nbt.Tag now = tag.get(ComponentCarrier.KEY);
-            carried = now == null ? null : now.copy();
-            sources = ItemTags1710.PARTS.sources(stack);
-            values = ItemTags1710.PARTS.values(stack, tag);
-        }
-
-        boolean matches(net.minecraft.world.item.ItemStack stack) {
-            return stack.get(DataComponents.CUSTOM_DATA) == data && java.util.Arrays.equals(ItemTags1710.PARTS.sources(stack), sources)
-                    && java.util.Objects.equals(ComponentCarrier.extra(stack), extra);
-        }
-    }
-
-    private void mcc$listen(NBTTagCompound tag, TagBase base) {
-        tag.mcc$setChangeListener(() -> mcc$writeTag(tag, base));
-    }
-
-    private void mcc$forgetTag() {
-        mcc$tagView = null;
-        mcc$tagBase = null;
-        mcc$tagPatch = null;
     }
 
     public void setTagCompound(NBTTagCompound tag) {
@@ -550,10 +498,8 @@ public final class ItemStack {
             Integer meta = org.kylebeep.legacyconnector.core.data.CompatComponents.get(mcc$stack);
             mcc$stack.setTag(null);
             if (meta != null) org.kylebeep.legacyconnector.core.data.CompatComponents.set(mcc$stack, meta);
-            // what the tag shows was in the tag; what 1.7.10 cannot name was never the mod's to take away
-            if (!mcc$stack.isEmpty()) ItemTags1710.PARTS.clear(mcc$stack);
-            mcc$enchantmentsWait = false;
-            mcc$forgetTag();
+            mcc$tagView = null;
+            mcc$tagSource = null;
             mcc$looseTag = null;
             mcc$looseTagSet = false;
             return;
@@ -599,23 +545,14 @@ public final class ItemStack {
             if (mine == null) merged.remove(k);
             else merged.put(k, mine.copy());
         }
-        if (!base.whole) {
-            var extra = ComponentCarrier.extra(mcc$stack);
-            if (!java.util.Objects.equals(extra, base.extra)) {
-                var now = extra == null ? null : ComponentCarrier.encode(extra);
-                if (now != null) shown.put(ComponentCarrier.KEY, now);
-                else shown.remove(ComponentCarrier.KEY);
-            }
+        CompoundTag back = tag.mcc$modern();
+        for (String k : merged.getAllKeys()) {
+            if (!java.util.Objects.equals(back.get(k), merged.get(k))) back.put(k, merged.get(k).copy());
         }
         for (String k : new java.util.ArrayList<>(back.getAllKeys())) {
             if (!merged.contains(k)) back.remove(k);
         }
-        for (String k : new java.util.ArrayList<>(held.getAllKeys())) {
-            if (k.equals(ComponentCarrier.KEY) || wanted.contains(k)) continue;
-            if (held.get(k) instanceof CompoundTag had && shown.get(k) instanceof CompoundTag to && k.equals("display")) for (String part : new java.util.ArrayList<>(had.getAllKeys())) to.remove(part);
-            else shown.remove(k);
-        }
-        ItemTags1710.PARTS.refresh(mcc$stack, shown, mcc$stack.get(DataComponents.CUSTOM_DATA), own);
+        return merged;
     }
 
     /** AM2's inscription slot already holds a written book, so finish that stack in place. */
@@ -637,12 +574,15 @@ public final class ItemStack {
 
     public NBTTagList getEnchantmentTagList() {
         NBTTagCompound tag = getTagCompound();
+        if (tag != null && tag.hasKey("ench", 9)) return tag.getTagList("ench", 10);
+        NBTTagList modern = ItemBridge.legacyEnchantments(mcc$stack);
+        if (modern != null) return modern;
         // 1.7.10 answered stackTagCompound.getTagList("ench", 10): an empty list for any stack with a tag, null only without one
         // (mods check hasTagCompound() and then loop over the list)
         return tag == null ? null : tag.getTagList("ench", 10);
     }
 
-    /** Adds a legacy {@code ench} tag entry, which becomes the stack's modern enchantment ({@code EnchantmentTags}). */
+    /** Legacy {@code ench} tag entry; custom enchantments have no modern equivalent, so the tag is the source of truth. */
     public void addEnchantment(legacyconnector.v1_7_10.net.minecraft.enchantment.Enchantment enchantment, int level) {
         NBTTagCompound tag = getTagCompound();
         if (tag == null) {
@@ -657,6 +597,7 @@ public final class ItemStack {
         list.appendTag(entry);
         tag.setTag("ench", list);
         setTagCompound(tag);
+        ItemBridge.syncEnchantments(this, false);
     }
 
     public boolean isItemEnchanted() {
@@ -678,8 +619,7 @@ public final class ItemStack {
         if (read != null) {
             this.mcc$item = read.mcc$item;
             this.mcc$stack = read.mcc$stack;
-            this.mcc$enchantmentsWait = read.mcc$enchantmentsWait;
-            mcc$forgetTag();
+            this.mcc$tagView = null;
         }
     }
 
@@ -820,7 +760,6 @@ public final class ItemStack {
             return c;
         }
         ItemStack c = new ItemStack(ItemBridge.upgradeVariant(mcc$item, mcc$stack.copy()), mcc$item);
-        c.mcc$enchantmentsWait = mcc$enchantmentsWait;
         c.mcc$shownAsOre = mcc$shownAsOre;
         return c;
     }
@@ -847,7 +786,6 @@ public final class ItemStack {
         net.minecraft.world.item.ItemStack split = mcc$stack.copyWithCount(Math.min(amount, Math.max(mcc$count(), 0)));
         mcc$setCount(mcc$count() - split.getCount());
         ItemStack part = new ItemStack(split, mcc$item);
-        part.mcc$enchantmentsWait = mcc$enchantmentsWait;
         part.mcc$shownAsOre = mcc$shownAsOre;
         return part;
     }
@@ -894,10 +832,9 @@ public final class ItemStack {
         if (made == null || from == null || made.mcc$stack.isEmpty() || from.mcc$stack.isEmpty()) return made;
         var item = from.mcc$stack.getItem();
         if (made.mcc$stack.getItem() == item || !mcc$deepslateOre(item) || made.mcc$item != from.mcc$item || made.getItemDamage() != from.getItemDamage()) return made;
-        var meta = org.kylebeep.legacyconnector.core.data.CompatComponents.legacyMeta();
         var stack = new net.minecraft.world.item.ItemStack(item, made.mcc$count());
-        Integer stored = from.mcc$stack.get(meta);
-        if (stored != null) stack.set(meta, stored);
+        Integer stored = org.kylebeep.legacyconnector.core.data.CompatComponents.get(from.mcc$stack);
+        if (stored != null) org.kylebeep.legacyconnector.core.data.CompatComponents.set(stack, stored);
         made.mcc$stack = stack;
         return made;
     }

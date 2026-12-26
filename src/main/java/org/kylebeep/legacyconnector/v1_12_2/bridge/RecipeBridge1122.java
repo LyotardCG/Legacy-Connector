@@ -418,7 +418,7 @@ public final class RecipeBridge1122 {
         o.addProperty("slot", slot);
         if (part >= 0) o.addProperty("part", part);
         JsonArray shown = new JsonArray();
-        for (var stack : shown(ing)) shown.add(org.kylebeep.legacyconnector.core.pack.RecipeStacks.encode(stack, StoredEnchantments1122.NAMES));
+        for (var stack : shown(ing)) shown.add(org.kylebeep.legacyconnector.core.pack.RecipeStacks.encode(stack));
         o.add("stacks", shown);
         return o;
     }
@@ -501,7 +501,7 @@ public final class RecipeBridge1122 {
             var modern = org.kylebeep.legacyconnector.core.LegacyStackData.withoutCaps(named(nbt.mcc$stack())); // it compared the share tag
             if (!modern.isEmpty() && modern.hasTag()) {
                 try {
-                    return org.kylebeep.legacyconnector.core.pack.RecipeStacks.ingredient(modern, StoredEnchantments1122.NAMES);
+                    return org.kylebeep.legacyconnector.core.pack.RecipeStacks.ingredient(modern);
                 } catch (RuntimeException e) {
                     // fall through to the plain item
                 }
@@ -555,7 +555,7 @@ public final class RecipeBridge1122 {
         }
         if (!tagged) return null;
         try {
-            return org.kylebeep.legacyconnector.core.pack.RecipeStacks.ingredient(stacks, LegacyRecipes1122.ShownStacks::of, "stacks");
+            return org.kylebeep.legacyconnector.core.pack.RecipeStacks.ingredient(stacks, org.kylebeep.legacyconnector.v1_12_2.adapter.OwnIngredient1122::shown);
         } catch (RuntimeException e) {
             return null; // the plain item
         }

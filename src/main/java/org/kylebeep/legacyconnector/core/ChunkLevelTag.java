@@ -26,7 +26,7 @@ public final class ChunkLevelTag {
         level.putBoolean("TerrainPopulated", populated);
         level.putBoolean("LightPopulated", root.getBoolean("isLightOn"));
         // the list itself: what a mod changes in it before the block entities are made counts
-        if (root.get("block_entities") instanceof Tag tiles) level.put("TileEntities", tiles);
+        if ((Object) root.get("block_entities") instanceof Tag tiles) level.put("TileEntities", tiles);
         try {
             listeners.accept(root);
         } finally {
@@ -41,7 +41,7 @@ public final class ChunkLevelTag {
     private static CompoundTag open(CompoundTag root) {
         CompoundTag level = root.getCompound(LEVEL);
         root.put(LEVEL, level);
-        for (String key : NUMBERS) if (root.get(key) instanceof Tag number) level.put(key, number.copy());
+        for (String key : NUMBERS) if ((Object) root.get(key) instanceof Tag number) level.put(key, number.copy());
         return level;
     }
 

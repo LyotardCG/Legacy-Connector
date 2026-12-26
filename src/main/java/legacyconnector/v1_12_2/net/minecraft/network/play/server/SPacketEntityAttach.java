@@ -84,6 +84,6 @@ public class SPacketEntityAttach implements Packet<INetHandlerPlayClient> {
         var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         buf.writeVarInt(vehicle.getId());
         buf.writeVarIntArray(ids.toIntArray());
-        return net.minecraft.network.protocol.game.ClientboundSetPassengersPacket.STREAM_CODEC.decode(buf);
+        return new net.minecraft.network.protocol.game.ClientboundSetPassengersPacket(buf);
     }
 }

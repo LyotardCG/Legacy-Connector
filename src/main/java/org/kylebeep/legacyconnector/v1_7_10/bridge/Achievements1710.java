@@ -340,7 +340,7 @@ public final class Achievements1710 {
             for (var t : list) award(sp, t.getAsString());
         });
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.entity.player.AdvancementEvent.AdvancementEarnEvent e) ->
-                earned(e.getEntity(), e.getAdvancement().id()));
+                earned(e.getEntity(), e.getAdvancement().getId()));
     }
 
     /** The sub-tag of a player's persistent data the game copies to the new player on respawn (ServerPlayer.restoreFrom). */

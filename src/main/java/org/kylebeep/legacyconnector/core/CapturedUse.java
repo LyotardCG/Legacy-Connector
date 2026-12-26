@@ -39,10 +39,10 @@ public final class CapturedUse {
         try {
             for (var snapshot : mine) {
                 var pos = snapshot.getPos();
-                var before = snapshot.getState();
+                var before = snapshot.getReplacedBlock();
                 var now = level.getBlockState(pos);
                 if (now != before) now.onPlace(level, pos, before, false);
-                level.markAndNotifyBlock(pos, level.getChunkAt(pos), before, now, snapshot.getFlags(), 512);
+                level.markAndNotifyBlock(pos, level.getChunkAt(pos), before, now, snapshot.getFlag(), 512);
             }
         } finally {
             level.captureBlockSnapshots = capturing;

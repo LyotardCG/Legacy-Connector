@@ -143,7 +143,7 @@ public final class Vanilla1122 {
 
     /** Registers a stand-in made by {@link #standIn} as the item's legacy wrapper (the same object); anything else stays as it is. */
     static synchronized void adoptStandIn(Item item) {
-        if (item.mcc$vanillaModern instanceof net.minecraft.world.item.Item m && STAND_INS.get(m) == item) itemForModern(m);
+        if ((Object) item.mcc$vanillaModern instanceof net.minecraft.world.item.Item m && STAND_INS.get(m) == item) itemForModern(m);
     }
 
     /** The legacy wrapper of a modern vanilla item (made on first use). */

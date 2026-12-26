@@ -14,7 +14,6 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import org.kylebeep.legacyconnector.core.OldKeys;
-import org.kylebeep.legacyconnector.v1_20_1.migrate.MigrateContext;
 
 /**
  * The data a 1.7.10 spawner spawned its mob with ({@code Properties} of a spawn entry: held items and armour, a name, health, effects, what kind of
@@ -35,11 +34,11 @@ public final class SpawnerEntities1710 {
         out.putString("id", EntityType.getKey(kind(type, out)).toString());
         if (!EntityType.getKey(type).getNamespace().equals("minecraft")) return out;
         if (org.kylebeep.legacyconnector.core.SavedName.isOld(out)) {
-            out = org.kylebeep.legacyconnector.core.SavedName.present(out, RegistryAccess.EMPTY);
+            out = org.kylebeep.legacyconnector.core.SavedName.present(out);
         } else if (out.contains("CustomName", Tag.TAG_STRING)) {
             String name = out.getString("CustomName");
             if (name.isEmpty()) out.remove("CustomName");
-            else out.putString("CustomName", Component.Serializer.toJson(Component.literal(name), RegistryAccess.EMPTY));
+            else out.putString("CustomName", Component.Serializer.toJson(Component.literal(name)));
         }
         if (out.contains("HealF", Tag.TAG_ANY_NUMERIC)) {
             out.putFloat("Health", out.getFloat("HealF"));
@@ -112,14 +111,14 @@ public final class SpawnerEntities1710 {
     private static CompoundTag item(CompoundTag old) {
         ItemStack stack = old.isEmpty() ? null : ItemStack.loadItemStackFromNBT(new NBTTagCompound(old.copy()));
         var modern = stack == null ? null : ItemStack.mcc$toModern(stack);
-        return modern == null || modern.isEmpty() ? new CompoundTag() : (CompoundTag) modern.save(MigrateContext.registries());
+        return modern == null || modern.isEmpty() ? new CompoundTag() : modern.save(new CompoundTag());
     }
 
     private static CompoundTag attribute(CompoundTag old) {
         var attribute = SharedMonsterAttributes.mcc$modern(new RangedAttribute(old.getString("Name"), 0.0D, 0.0D, Double.MAX_VALUE));
         if (attribute == null) return null;
         CompoundTag out = new CompoundTag();
-        out.putString("id", attribute.unwrapKey().orElseThrow().location().toString());
+        out.putString("id", net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE.getKey(attribute).toString());
         out.putDouble("base", old.getDouble("Base"));
         ListTag modifiers = new ListTag();
         for (Tag t : old.getList("Modifiers", Tag.TAG_COMPOUND)) {
@@ -134,6 +133,6 @@ public final class SpawnerEntities1710 {
     private static CompoundTag effect(CompoundTag old) {
         PotionEffect effect = PotionEffect.readCustomPotionEffectFromNBT(new NBTTagCompound(old));
         var modern = effect == null ? null : effect.mcc$modern();
-        return modern == null ? null : (CompoundTag) modern.save();
+        return modern == null ? null : modern.save(new CompoundTag());
     }
 }

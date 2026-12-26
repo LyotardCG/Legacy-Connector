@@ -62,7 +62,7 @@ public final class LightViews {
         }
 
         private BlockGetter chunk(BlockPos pos) {
-            return level.getChunkSource().getChunkForLighting(pos.getX() >> 4, pos.getZ() >> 4) instanceof BlockGetter c ? c : null;
+            return (Object) level.getChunkSource().getChunkForLighting(pos.getX() >> 4, pos.getZ() >> 4) instanceof BlockGetter c ? c : null;
         }
 
         @Override

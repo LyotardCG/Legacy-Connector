@@ -97,11 +97,7 @@ public class SharedMonsterAttributes {
     public static AttributeModifier readAttributeModifierFromNBT(NBTTagCompound tag) {
         UUID id = org.kylebeep.legacyconnector.v1_12_2.bridge.CoremodSitesGame1122b.modifierId(tag.getUniqueId("UUID")); // coremod hook site (no-op unless listed)
         try {
-            var modifier = new AttributeModifier(id, tag.getString("Name"), tag.getDouble("Amount"), tag.getInteger("Operation"));
-            var origin = org.kylebeep.legacyconnector.core.SavedLiving.modifier(id, tag.getString("Name"));
-            if (origin == null) return modifier;
-            var made = modifier.mcc$modern();
-            return modifier.mcc$readFrom(new net.minecraft.world.entity.ai.attributes.AttributeModifier(origin, made.amount(), made.operation()), true);
+            return new AttributeModifier(id, tag.getString("Name"), tag.getDouble("Amount"), tag.getInteger("Operation"));
         } catch (IllegalArgumentException e) {
             return null;
         }

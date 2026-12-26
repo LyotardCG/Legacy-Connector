@@ -46,11 +46,10 @@ public final class OldChunkFormat {
     private static final String SAVED = "legacyconnector:saved";
     /** Beside it: the hash of all the rest, to see whether the mod changed something. */
     private static final String SAVED_HASH = "legacyconnector:saved_hash";
-    /** What the present game and NeoForge write into a chunk ({@code ChunkSerializer.write}); every other tag is a mod's own. */
+    /** What the present game and Forge write into a chunk ({@code ChunkSerializer.write}); every other tag is a mod's own. */
     private static final Set<String> TODAYS = Set.of("DataVersion", "xPos", "yPos", "zPos", "LastUpdate", "InhabitedTime", "Status", "blending_data",
             "below_zero_retrogen", "UpgradeData", "sections", "isLightOn", "block_entities", "entities", "CarvingMasks", "block_ticks", "fluid_ticks",
-            "PostProcessing", "Heightmaps", "structures", net.minecraftforge.common.world.LevelChunkAuxiliaryLightManager.LIGHT_NBT_KEY,
-            net.minecraftforge.attachment.AttachmentHolder.ATTACHMENTS_NBT_KEY);
+            "PostProcessing", "Heightmaps", "structures", "ForgeCaps");
     private static volatile boolean told;
     /** The files a mod's change was left out of: one line in the log for each. */
     private static final Set<File> TOLD_CHANGED = java.util.concurrent.ConcurrentHashMap.newKeySet();

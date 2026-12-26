@@ -1,13 +1,10 @@
 package org.kylebeep.legacyconnector.core;
 
 import java.util.function.Function;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.animal.horse.AbstractChestedHorse;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.MerchantOffers;
@@ -24,9 +21,10 @@ public final class OldStackTags {
     private OldStackTags() {}
 
     /** The stack of an entry in the present shape, or null when it is none: for the old versions' own readers, which mods hand entries of either shape. */
-    public static ItemStack present(CompoundTag tag, java.util.function.Supplier<HolderLookup.Provider> registries) {
-        if (tag.contains("Count") || !tag.contains("count") && !tag.contains("components")) return null;
-        return ItemStack.parseOptional(registries.get(), tag);
+    public static ItemStack present(CompoundTag tag) {
+        if (!tag.contains("Count") || !tag.contains("id", Tag.TAG_STRING) || SavedLiving.older(tag)) return null;
+        ItemStack stack = ItemStack.of(tag);
+        return stack.isEmpty() && tag.getByte("Count") > 0 ? null : stack; // a name only the old version knows
     }
 
     /**
@@ -35,34 +33,30 @@ public final class OldStackTags {
      */
     public static CompoundTag present(Entity entity, CompoundTag tag, Function<CompoundTag, ItemStack> stack, Function<CompoundTag, MerchantOffers> offers) {
         CompoundTag out = tag;
-        var registries = entity.registryAccess();
         for (String key : SINGLE) {
             if (!(tag.get(key) instanceof CompoundTag old) || !SavedLiving.older(old)) continue;
             out = shallow(out, tag);
-            put(out, key, stack.apply(old), registries);
+            put(out, key, stack.apply(old));
         }
-        if (entity instanceof AbstractHorse && !tag.contains("body_armor_item")) {
+        if (entity instanceof AbstractHorse) {
             for (String key : new String[] {"ArmorItem", "DecorItem"}) {
                 if (!(tag.get(key) instanceof CompoundTag old) || !SavedLiving.older(old)) continue;
                 out = shallow(out, tag);
-                put(out, "body_armor_item", stack.apply(old), registries);
-                out.putFloat("body_armor_drop_chance", 2.0F); // always dropped, as the game's own upgrade writes it
+                put(out, key, stack.apply(old));
             }
         }
         for (String key : LISTS) {
-            // the saddle and the armour had the first two numbers up to 1.20.4
-            ListTag made = list(tag.get(key), entity instanceof AbstractChestedHorse && key.equals("Items") ? 2 : 0, stack, registries);
+            ListTag made = list(tag.get(key), stack);
             if (made != null) (out = shallow(out, tag)).put(key, made);
         }
         if (tag.get("Offers") instanceof CompoundTag old && oldOffers(old)) {
-            var now = MerchantOffers.CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), offers.apply(old)).result();
             out = shallow(out, tag);
-            if (now.isPresent()) out.put("Offers", now.get()); else out.remove("Offers");
+            out.put("Offers", offers.apply(old).createTag());
         }
         return out;
     }
 
-    private static ListTag list(Tag value, int first, Function<CompoundTag, ItemStack> stack, HolderLookup.Provider registries) {
+    private static ListTag list(Tag value, Function<CompoundTag, ItemStack> stack) {
         if (!(value instanceof ListTag old)) return null;
         ListTag out = null;
         for (int i = 0; i < old.size(); i++) {
@@ -75,10 +69,9 @@ public final class OldStackTags {
                 for (int j = 0; j < i; j++) out.add(old.get(j));
             }
             var read = stack.apply(entry);
-            int slot = (entry.getByte("Slot") & 255) - first;
-            if (read.isEmpty() || slot < 0) continue;
-            var made = (CompoundTag) read.save(registries);
-            if (entry.contains("Slot")) made.putByte("Slot", (byte) slot);
+            if (read.isEmpty()) continue;
+            var made = read.save(new CompoundTag());
+            if (entry.contains("Slot")) made.putByte("Slot", entry.getByte("Slot"));
             out.add(made);
         }
         return out;
@@ -91,8 +84,8 @@ public final class OldStackTags {
         return false;
     }
 
-    private static void put(CompoundTag out, String key, ItemStack stack, HolderLookup.Provider registries) {
-        if (stack.isEmpty()) out.remove(key); else out.put(key, stack.save(registries));
+    private static void put(CompoundTag out, String key, ItemStack stack) {
+        if (stack.isEmpty()) out.remove(key); else out.put(key, stack.save(new CompoundTag()));
     }
 
     private static CompoundTag shallow(CompoundTag out, CompoundTag tag) {

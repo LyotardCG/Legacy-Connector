@@ -10,7 +10,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.IIconRegister;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.util.IIcon;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import org.slf4j.Logger;
@@ -62,9 +61,8 @@ public final class Overlays1122On1710 {
     public static IIcon icon(IIcon blank, Object tool, ItemStack stack, int pass, int parts) {
         if (ICONS.isEmpty() || pass < parts || stack == null) return blank;
         Map<String, IIcon> icons = ICONS.get(tool);
-        var data = icons == null ? null : stack.mcc$modern().get(DataComponents.CUSTOM_DATA);
-        if (data == null) return blank;
-        @SuppressWarnings("deprecation") CompoundTag tag = data.getUnsafe();
+        CompoundTag tag = icons == null ? null : stack.mcc$modern().getTag();
+        if (tag == null) return blank;
         List<String> shown = shown(tag, icons.keySet());
         int layer = layer(tag.getCompound(ToolStats1710.INFI), pass - parts);
         return layer >= 0 && layer < shown.size() ? icons.get(shown.get(layer)) : blank;

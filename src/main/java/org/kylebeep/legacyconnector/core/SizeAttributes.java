@@ -1,10 +1,8 @@
 package org.kylebeep.legacyconnector.core;
 
 import java.util.List;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.LivingEntity;
@@ -30,28 +28,28 @@ import net.minecraftforge.registries.DeferredRegister;
  */
 public final class SizeAttributes {
     private static final DeferredRegister<Attribute> ATTRIBUTES = DeferredRegister.create(Registries.ATTRIBUTE, "legacyconnector");
-    static final DeferredHolder<Attribute, Attribute> WIDTH = attribute("hitbox_width");
-    static final DeferredHolder<Attribute, Attribute> HEIGHT = attribute("hitbox_height");
-    static final DeferredHolder<Attribute, Attribute> EYE_HEIGHT = attribute("eye_height");
+    static final RegistryObject<Attribute> WIDTH = attribute("hitbox_width");
+    static final RegistryObject<Attribute> HEIGHT = attribute("hitbox_height");
+    static final RegistryObject<Attribute> EYE_HEIGHT = attribute("eye_height");
     /** A legacy size that a pose changes in proportion, and one that is the same in every pose ({@link LegacyEntitySizes}). */
-    private static final ResourceLocation BY_POSE = new ResourceLocation("legacyconnector", "legacy_size");
-    private static final ResourceLocation ABSOLUTE = new ResourceLocation("legacyconnector", "legacy_size_absolute");
+    private static final java.util.UUID BY_POSE = java.util.UUID.nameUUIDFromBytes("legacyconnector:legacy_size".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    private static final java.util.UUID ABSOLUTE = java.util.UUID.nameUUIDFromBytes("legacyconnector:legacy_size_absolute".getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
     /** An entity's size by its attributes; 0: that one is not changed. */
     record Size(float width, float height, float eyeHeight, boolean absolute) {}
 
     private SizeAttributes() {}
 
-    private static DeferredHolder<Attribute, Attribute> attribute(String name) {
+    private static RegistryObject<Attribute> attribute(String name) {
         return ATTRIBUTES.register(name, () -> new RangedAttribute("attribute.name.legacyconnector." + name, 1.0, 1.0E-4, 1024.0).setSyncable(true));
     }
 
     public static void register(IEventBus modBus) {
         ATTRIBUTES.register(modBus);
         modBus.addListener((EntityAttributeModificationEvent event) -> event.getTypes().forEach(type -> {
-            event.add(type, WIDTH);
-            event.add(type, HEIGHT);
-            event.add(type, EYE_HEIGHT);
+            event.add(type, WIDTH.get());
+            event.add(type, HEIGHT.get());
+            event.add(type, EYE_HEIGHT.get());
         }));
         LegacyEntitySizes.install();
         // Back from the End the server's new player has no modifiers (ServerPlayer.restoreFrom takes over the base values only), but the client's new one
@@ -60,27 +58,36 @@ public final class SizeAttributes {
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
             AttributeMap attributes = player.getAttributes();
             player.connection.send(new ClientboundUpdateAttributesPacket(player.getId(),
-                    List.of(attributes.getInstance(WIDTH), attributes.getInstance(HEIGHT), attributes.getInstance(EYE_HEIGHT))));
+                    List.of(attributes.getInstance(WIDTH.get()), attributes.getInstance(HEIGHT.get()), attributes.getInstance(EYE_HEIGHT.get()))));
         });
     }
 
-    /** Called when an attribute of the entity changed, on both sides (on a client: the server sent it). */
-    public static void changed(LivingEntity entity, Holder<Attribute> attribute) {
-        if (attribute.is(WIDTH.getKey()) || attribute.is(HEIGHT.getKey()) || attribute.is(EYE_HEIGHT.getKey())) entity.refreshDimensions();
+    /** The server sent these attributes of the entity. shortcut: a size changed by /attribute on the server shows there with the next change of pose. */
+    public static void received(LivingEntity entity, List<ClientboundUpdateAttributesPacket.AttributeSnapshot> sent) {
+        for (var s : sent) {
+            if (s.getAttribute() != WIDTH.get() && s.getAttribute() != HEIGHT.get() && s.getAttribute() != EYE_HEIGHT.get()) continue;
+            entity.refreshDimensions();
+            return;
+        }
+    }
+
+    /** The type's standing eye height ({@code EntityDimensions} of 1.20.1 holds none). */
+    private static float baseEye(LivingEntity entity, EntityDimensions base) {
+        return entity.getEyeHeightAccess(net.minecraft.world.entity.Pose.STANDING, base);
     }
 
     /** Writes the server's legacy size of an entity (0: that one is not changed). */
     static void write(LivingEntity entity, float width, float height, float eyeHeight, boolean absolute) {
         if (entity.level() == null || entity.level().isClientSide() || entity.getAttributes() == null) return;
         EntityDimensions base = entity.getType().getDimensions();
-        write(entity.getAttributes(), WIDTH, factor(width, base.width()), absolute);
-        write(entity.getAttributes(), HEIGHT, factor(height, base.height()), absolute);
-        write(entity.getAttributes(), EYE_HEIGHT, factor(eyeHeight, base.eyeHeight()), absolute);
+        write(entity.getAttributes(), WIDTH.get(), factor(width, base.width), absolute);
+        write(entity.getAttributes(), HEIGHT.get(), factor(height, base.height), absolute);
+        write(entity.getAttributes(), EYE_HEIGHT.get(), factor(eyeHeight, baseEye(entity, base)), absolute);
     }
 
-    private static void write(AttributeMap attributes, Holder<Attribute> attribute, double factor, boolean absolute) {
+    private static void write(AttributeMap attributes, Attribute attribute, double factor, boolean absolute) {
         if (!attributes.hasAttribute(attribute)) return;
-        ResourceLocation id = absolute ? ABSOLUTE : BY_POSE, other = absolute ? BY_POSE : ABSOLUTE;
+        java.util.UUID id = absolute ? ABSOLUTE : BY_POSE, other = absolute ? BY_POSE : ABSOLUTE;
         if (attributes.hasModifier(attribute, other)) attributes.getInstance(attribute).removeModifier(other);
         if (factor == 1.0) {
             if (attributes.hasModifier(attribute, id)) attributes.getInstance(attribute).removeModifier(id);
@@ -89,8 +96,9 @@ public final class SizeAttributes {
         // mods write the size every tick: only a new one is sent
         AttributeInstance instance = attributes.getInstance(attribute);
         AttributeModifier now = instance.getModifier(id);
-        if (now == null || now.amount() != factor - 1.0) {
-            instance.addOrUpdateTransientModifier(new AttributeModifier(id, factor - 1.0, AttributeModifier.Operation.MULTIPLY_TOTAL));
+        if (now == null || now.getAmount() != factor - 1.0) {
+            if (now != null) instance.removeModifier(id);
+            instance.addTransientModifier(new AttributeModifier(id, "legacy size", factor - 1.0, AttributeModifier.Operation.MULTIPLY_TOTAL));
         }
     }
 
@@ -98,14 +106,14 @@ public final class SizeAttributes {
     static Size read(LivingEntity entity) {
         AttributeMap attributes = entity.getAttributes();
         if (attributes == null) return null; // asked by the entity's constructor
-        double width = value(attributes, WIDTH), height = value(attributes, HEIGHT), eye = value(attributes, EYE_HEIGHT);
+        double width = value(attributes, WIDTH.get()), height = value(attributes, HEIGHT.get()), eye = value(attributes, EYE_HEIGHT.get());
         if (width == 1.0 && height == 1.0 && eye == 1.0) return null;
         EntityDimensions base = entity.getType().getDimensions();
-        boolean absolute = attributes.hasModifier(WIDTH, ABSOLUTE) || attributes.hasModifier(HEIGHT, ABSOLUTE) || attributes.hasModifier(EYE_HEIGHT, ABSOLUTE);
-        return new Size(size(width, base.width()), size(height, base.height()), size(eye, base.eyeHeight()), absolute);
+        boolean absolute = attributes.hasModifier(WIDTH.get(), ABSOLUTE) || attributes.hasModifier(HEIGHT.get(), ABSOLUTE) || attributes.hasModifier(EYE_HEIGHT.get(), ABSOLUTE);
+        return new Size(size(width, base.width), size(height, base.height), size(eye, baseEye(entity, base)), absolute);
     }
 
-    private static double value(AttributeMap attributes, Holder<Attribute> attribute) {
+    private static double value(AttributeMap attributes, Attribute attribute) {
         return attributes.hasAttribute(attribute) ? attributes.getValue(attribute) : 1.0;
     }
 

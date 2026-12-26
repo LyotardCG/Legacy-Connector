@@ -3497,7 +3497,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
         JsonObject json = modelJson(model, out);
         if (json == null) return;
         if (json.has("loader") || json.has("render_type")) chain.blocked = true;
-        if (depth == 0 && compositeChildren(json) instanceof JsonObject children && !json.has("render_type")) {
+        if (depth == 0 && (Object) compositeChildren(json) instanceof JsonObject children && !json.has("render_type")) {
             for (var c : children.entrySet()) {
                 String ref = childModel(c.getValue());
                 if (ref == null || c.getValue().getAsJsonObject().has("render_type")) continue;
@@ -3621,7 +3621,7 @@ public final class Assets1122 implements GeneratedPack.Contributor {
                         String copyFile = "assets/" + model.substring(0, colon) + "/models/" + path + ".json";
                         if (!out.containsKey(copyFile)) {
                             json.addProperty("render_type", renderType);
-                            if (compositeChildren(json) instanceof JsonObject children) layerChildren(children, renderType, blockId, out);
+                            if ((Object) compositeChildren(json) instanceof JsonObject children) layerChildren(children, renderType, blockId, out);
                             byte[] bytes = GSON.toJson(json).getBytes(StandardCharsets.UTF_8);
                             out.put(copyFile, () -> bytes);
                         }

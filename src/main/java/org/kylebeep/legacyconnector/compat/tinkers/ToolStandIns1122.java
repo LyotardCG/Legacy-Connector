@@ -240,12 +240,18 @@ final class ToolStandIns1122 {
     }
 
     /** Gives a tool that has none its 1.12.2 lists, whatever it is made of. @return its tag, or null when it is no 1.7.10 tool */
+    static void setData(net.minecraft.world.item.ItemStack stack, CompoundTag tag) {
+        Integer meta = org.kylebeep.legacyconnector.core.data.CompatComponents.get(stack);
+        stack.setTag(tag);
+        if (meta != null) org.kylebeep.legacyconnector.core.data.CompatComponents.set(stack, meta);
+    }
+
     static CompoundTag listed(net.minecraft.world.item.ItemStack tool) {
         var view = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(tool);
         if (view.isEmpty() || !(view.getItem().mcc$stackView instanceof View v) || view.getTagCompound() == null) return null;
         CompoundTag tag = view.getTagCompound().mcc$modern().copy();
         if (!tag.contains(ToolStats1710.INFI, Tag.TAG_COMPOUND) || !tag.contains(TRAITS) && !v.start(tag)) return null;
-        tool.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag.copy()));
+        setData(tool, tag.copy());
         return tag;
     }
 

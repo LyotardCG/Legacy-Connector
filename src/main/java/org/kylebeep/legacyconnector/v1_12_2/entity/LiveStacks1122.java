@@ -7,7 +7,6 @@ import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
 import legacyconnector.v1_12_2.net.minecraft.item.ItemStack;
 import legacyconnector.v1_12_2.net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -123,16 +122,16 @@ public final class LiveStacks1122 {
         // once it is a live view of the modern stack
         boolean bound;
         net.minecraft.world.item.Item modernItem;
-        DataComponentPatch seen;
+        net.minecraft.nbt.CompoundTag seen;
         /** What the slot was last told about. */
-        DataComponentPatch toldPatch;
+        net.minecraft.nbt.CompoundTag toldPatch;
         int toldCount;
 
         Entry(Slot slot, ItemStack legacy, net.minecraft.world.item.ItemStack modern) {
             this.slot = slot;
             this.legacy = legacy;
             snapshot(modern);
-            toldPatch = modern.getComponentsPatch();
+            toldPatch = copyOf(modern.getTag(), null);
             toldCount = modern.getCount();
         }
 
@@ -205,10 +204,10 @@ public final class LiveStacks1122 {
         /** Whether the legacy stack is the live view of what the slot holds now; its written tag is in the modern stack then. */
         boolean live(net.minecraft.world.item.ItemStack now) {
             if (now != modern || !isBound() || now.isEmpty()) return false;
-            boolean same = now.getItem() == modernItem && legacy.getItem() == item && now.getComponentsPatch().equals(seen);
+            boolean same = now.getItem() == modernItem && legacy.getItem() == item && java.util.Objects.equals(now.getTag(), seen);
             legacy.mcc$commitWrites();
             if (same) {
-                seen = now.getComponentsPatch(); // what the tag just wrote changed no metadata
+                seen = copyOf(now.getTag(), seen); // what the tag just wrote changed no metadata
                 return true;
             }
             // its components changed: count, damage and tag are read from the modern stack, any other metadata is not
@@ -218,7 +217,7 @@ public final class LiveStacks1122 {
             if (fresh.getItemDamage() != legacy.getItemDamage()) legacy.setItemDamage(fresh.getItemDamage());
             item = legacy.getItem();
             modernItem = now.getItem();
-            seen = now.getComponentsPatch();
+            seen = copyOf(now.getTag(), seen);
             return true;
         }
     }
@@ -333,7 +332,6 @@ public final class LiveStacks1122 {
         e.legacy.setCount(fresh.getCount());
         e.legacy.setItemDamage(fresh.getItemDamage());
         e.legacy.setTagCompound(fresh.getTagCompound());
-        e.legacy.mcc$modernExtra = fresh.mcc$modernExtra;
         e.snapshot(now);
         return true;
     }
@@ -485,12 +483,17 @@ public final class LiveStacks1122 {
         }
     }
 
+    /** Forge 1.20.1 port: a stack's tag is changed in place, so what was seen is a copy; {@code before} itself while the tag still says that. */
+    private static net.minecraft.nbt.CompoundTag copyOf(net.minecraft.nbt.CompoundTag tag, net.minecraft.nbt.CompoundTag before) {
+        return tag == null ? null : tag.equals(before) ? before : tag.copy();
+    }
+
     private static void tell(Entry e) {
-        var patch = e.modern.getComponentsPatch();
+        var patch = e.modern.getTag();
         int count = e.modern.getCount();
-        if (count == e.toldCount && patch.equals(e.toldPatch)) return;
+        if (count == e.toldCount && java.util.Objects.equals(patch, e.toldPatch)) return;
         e.toldCount = count;
-        e.toldPatch = patch;
+        e.toldPatch = copyOf(patch, e.toldPatch);
         e.slot.changed();
     }
 
@@ -509,7 +512,7 @@ public final class LiveStacks1122 {
         Stacks1122.bind(e.legacy, now);
         if (!e.isBound()) return false;
         e.modernItem = now.getItem();
-        e.seen = now.getComponentsPatch();
+        e.seen = copyOf(now.getTag(), e.seen);
         return true;
     }
 

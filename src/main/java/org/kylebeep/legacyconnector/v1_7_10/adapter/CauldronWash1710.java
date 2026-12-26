@@ -3,10 +3,10 @@ package org.kylebeep.legacyconnector.v1_7_10.adapter;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemArmor;
 import net.minecraft.core.cauldron.CauldronInteraction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
-import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 
 /**
  * Washing dyed armour in a cauldron: 1.7.10's cauldron called {@code removeColor} of any armour of the cloth material; the modern one has a table by
@@ -20,13 +20,13 @@ public final class CauldronWash1710 {
     }
 
     private static void register() {
-        var water = CauldronInteraction.WATER.map();
+        var water = CauldronInteraction.WATER;
         for (var item : BuiltInRegistries.ITEM) {
             if (item instanceof LegacyItemHolder hosted && hosted.legacyItem() instanceof ItemArmor armor && armor.getArmorMaterial() == ItemArmor.ArmorMaterial.CLOTH) {
                 water.putIfAbsent(item, (state, level, pos, player, hand, stack) -> {
-                    if (!wash(armor, stack, level.isClientSide)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+                    if (!wash(armor, stack, level.isClientSide)) return InteractionResult.PASS;
                     if (!level.isClientSide) LayeredCauldronBlock.lowerFillLevel(state, level, pos);
-                    return ItemInteractionResult.sidedSuccess(level.isClientSide);
+                    return InteractionResult.sidedSuccess(level.isClientSide);
                 });
             }
         }

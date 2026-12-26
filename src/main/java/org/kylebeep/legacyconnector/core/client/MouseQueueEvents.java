@@ -4,7 +4,7 @@ import legacyconnector.v1_7_10.org.lwjgl.input.Mouse;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.client.ClientHooks;
+import net.minecraftforge.client.ForgeHooksClient;
 import org.kylebeep.legacyconnector.forge.compat.event.TickEvents.ClientTickEvent;
 import org.kylebeep.legacyconnector.forge.compat.event.TickEvents.RenderFrameEvent;
 import net.minecraftforge.client.event.ScreenEvent;
@@ -21,26 +21,26 @@ public final class MouseQueueEvents {
             int button = e.getButton();
             if (arrived(button, true, 0, screen -> {
                 screen.afterMouseAction();
-                if (ClientHooks.onScreenMouseClickedPre(screen, x, y, button)) return;
-                ClientHooks.onScreenMouseClickedPost(screen, x, y, button, screen.mouseClicked(x, y, button));
+                if (ForgeHooksClient.onScreenMouseClickedPre(screen, x, y, button)) return;
+                ForgeHooksClient.onScreenMouseClickedPost(screen, x, y, button, screen.mouseClicked(x, y, button));
             }, "mouseClicked event handler")) e.setCanceled(true);
         });
         bus.addListener(EventPriority.HIGHEST, (ScreenEvent.MouseButtonReleased.Pre e) -> {
             double x = e.getMouseX(), y = e.getMouseY();
             int button = e.getButton();
             if (arrived(button, false, 0, screen -> {
-                if (ClientHooks.onScreenMouseReleasedPre(screen, x, y, button)) return;
-                ClientHooks.onScreenMouseReleasedPost(screen, x, y, button, screen.mouseReleased(x, y, button));
+                if (ForgeHooksClient.onScreenMouseReleasedPre(screen, x, y, button)) return;
+                ForgeHooksClient.onScreenMouseReleasedPost(screen, x, y, button, screen.mouseReleased(x, y, button));
             }, "mouseReleased event handler")) e.setCanceled(true);
         });
         bus.addListener(EventPriority.HIGHEST, (ScreenEvent.MouseScrolled.Pre e) -> {
-            double x = e.getMouseX(), y = e.getMouseY(), dx = e.getScrollDeltaX(), dy = e.getScrollDelta();
+            double x = e.getMouseX(), y = e.getMouseY(), dy = e.getScrollDelta();
             int wheel = (int) Math.round(dy * 120.0D);
             if (wheel == 0) return;
             if (arrived(-1, false, wheel, screen -> {
                 var handler = Minecraft.getInstance().mouseHandler;
-                if (!ClientHooks.onScreenMouseScrollPre(handler, screen, dx, dy) && !screen.mouseScrolled(x, y, dx, dy)) {
-                    ClientHooks.onScreenMouseScrollPost(handler, screen, dx, dy);
+                if (!ForgeHooksClient.onScreenMouseScrollPre(handler, screen, dy) && !screen.mouseScrolled(x, y, dy)) {
+                    ForgeHooksClient.onScreenMouseScrollPost(handler, screen, dy);
                 }
                 screen.afterMouseAction();
             }, "mouseScrolled event handler")) e.setCanceled(true);

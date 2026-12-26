@@ -35,7 +35,6 @@ public final class DimensionHooks1710 {
         gameBus.addListener((net.minecraftforge.event.entity.living.LivingDeathEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer sp) DIED_IN.put(sp.getUUID(), sp.serverLevel().dimension());
         });
-        gameBus.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, org.kylebeep.legacyconnector.core.AskedRespawn::place);
         gameBus.addListener((LevelTickEvent.Post e) -> {
             // 1.7.10 asked the teleporters on every tick; their own work is a modulo 100 check, so every 20th tick is plenty
             if (!(e.getLevel() instanceof ServerLevel level)) return;

@@ -4,7 +4,7 @@ import java.nio.ByteBuffer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraftforge.fml.loading.FMLEnvironment;
-import net.minecraftforge.network.PacketDistributor;
+import org.kylebeep.legacyconnector.forge.compat.network.PacketDistributor;
 import org.kylebeep.legacyconnector.core.network.LegacyNetwork;
 import org.kylebeep.legacyconnector.core.network.LegacyPayload;
 
@@ -31,7 +31,7 @@ public final class FarChunks {
         if (installed) return;
         installed = true;
         LegacyNetwork.registerReceiver(FAMILY, (payload, context) -> {
-            if (!context.flow().isClientbound() || payload.data().length != Long.BYTES || !FMLEnvironment.dist.isClient()) return;
+            if (context.flow() != net.minecraft.network.protocol.PacketFlow.CLIENTBOUND || payload.data().length != Long.BYTES || !FMLEnvironment.dist.isClient()) return;
             ChunkPos pos = new ChunkPos(ByteBuffer.wrap(payload.data()).getLong());
             boolean keep = payload.discriminator() == 1;
             context.enqueueWork(() -> {
@@ -42,7 +42,7 @@ public final class FarChunks {
 
     /** Tells the player's client to keep ({@code keep}) or no longer keep the chunk outside its range; a client without the layer is not told. */
     static void tell(ServerPlayer player, long pos, boolean keep) {
-        if (player.connection == null || !player.connection.hasChannel(LegacyPayload.TYPE)) return;
+        if (player.connection == null || !org.kylebeep.legacyconnector.forge.compat.network.Payloads.reaches(player.connection)) return;
         PacketDistributor.sendToPlayer(player, new LegacyPayload(FAMILY, "", keep ? 1 : 0, ByteBuffer.allocate(Long.BYTES).putLong(pos).array()));
     }
 }

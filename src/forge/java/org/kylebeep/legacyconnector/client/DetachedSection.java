@@ -43,4 +43,9 @@ public final class DetachedSection {
     }
 
     public void release() {}
+
+    /** The last compile's result: none, sections are not compiled. */
+    public net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.CompiledChunk compiled() {
+        return null;
+    }
 }

@@ -106,6 +106,17 @@ public final class LegacyConnectorForge {
         LegacyMods.registerPlatform(new org.kylebeep.legacyconnector.v1_7_10.Platform1710());
         LegacyMods.registerPlatform(new org.kylebeep.legacyconnector.v1_12_2.Platform1122());
         org.kylebeep.legacyconnector.v1_12_2.bridge.ChunkCapabilities1122.register(modBus);
+        org.kylebeep.legacyconnector.core.SelfTestStalls.register();
+        org.kylebeep.legacyconnector.core.WorldNotes.lane("1.7.10", new org.kylebeep.legacyconnector.v1_7_10.bridge.WorldNotes1710());
+        org.kylebeep.legacyconnector.core.WorldNotes.lane("1.12.2", new org.kylebeep.legacyconnector.v1_12_2.bridge.WorldNotes1122());
+        org.kylebeep.legacyconnector.core.worldgen.PopulationOrder.register();
+        org.kylebeep.legacyconnector.core.worldgen.LegacyClimateModifier.REGISTER.register(modBus);
+        org.kylebeep.legacyconnector.core.SizeAttributes.register(modBus);
+        org.kylebeep.legacyconnector.core.SavedChunks.init();
+        org.kylebeep.legacyconnector.core.numbers.NumbersSync.register();
+        modBus.addListener(org.kylebeep.legacyconnector.v1_12_2.adapter.CauldronWash1122::onCommonSetup);
+        modBus.addListener(org.kylebeep.legacyconnector.v1_7_10.adapter.CauldronWash1710::onCommonSetup);
+        if (!FMLEnvironment.dist.isClient()) org.kylebeep.legacyconnector.core.problems.StuckThreads.watchServerStart();
 
         org.kylebeep.legacyconnector.core.recipe.OversizedCraftingRecipe.REGISTER.register(modBus);
         org.kylebeep.legacyconnector.core.recipe.StrictShapedRecipe.REGISTER.register(modBus);
@@ -159,6 +170,12 @@ public final class LegacyConnectorForge {
         // a client freeze longer than legacyconnector.frameStallMs is logged with the render and server thread stacks
         if (FMLEnvironment.dist.isClient()) org.kylebeep.legacyconnector.core.client.FrameStallLog.register();
         if (FMLEnvironment.dist.isClient()) org.kylebeep.legacyconnector.client.LegacyConnectorClient.register();
+        if (FMLEnvironment.dist.isClient()) org.kylebeep.legacyconnector.v1_7_10.client.DrawStats.install();
+        if (FMLEnvironment.dist.isClient()) org.kylebeep.legacyconnector.core.client.LateProjectileRemoval.register();
+        if (FMLEnvironment.dist.isClient()) org.kylebeep.legacyconnector.client.FaintCutout.register(modBus);
+        if (FMLEnvironment.dist.isClient()) org.kylebeep.legacyconnector.core.client.LegacySplitSheets.register();
+        if (FMLEnvironment.dist.isClient()) org.kylebeep.legacyconnector.core.client.LegacySoundFileNames.register();
+        if (FMLEnvironment.dist.isClient()) org.kylebeep.legacyconnector.client.NumbersClient.register(game);
         // LOWEST: legacy loading runs after every modern mod registered its own entries for that registry.
         modBus.addListener(EventPriority.LOWEST, LegacyLifecycle::onRegister);
         modBus.addListener(LegacyLifecycle::onCommonSetup);
@@ -192,7 +209,10 @@ public final class LegacyConnectorForge {
         org.kylebeep.legacyconnector.v1_7_10.bridge.Achievements1710.register();
         org.kylebeep.legacyconnector.core.worldgen.LegacyStructureIndex.register();
         GeneratedPack.addRecipeContributor((type, out) -> {
-            if (type == PackType.SERVER_DATA) org.kylebeep.legacyconnector.v1_12_2.bridge.RecipeBridge1122.generate(out);
+            if (type != PackType.SERVER_DATA) return;
+            org.kylebeep.legacyconnector.v1_12_2.bridge.RecipeBridge1122.generate(out);
+            // recipes 1.12.2 mods took out of the registry, or put in the place of the game's
+            org.kylebeep.legacyconnector.v1_12_2.bridge.GameRecipes1122.generate(out);
         });
         org.kylebeep.legacyconnector.core.pack.LegacyRecipeSync.watch(org.kylebeep.legacyconnector.v1_7_10.bridge.RecipeBridge::changedSinceGenerate);
         org.kylebeep.legacyconnector.core.pack.LegacyRecipeSync.watch(org.kylebeep.legacyconnector.v1_12_2.bridge.RecipeBridge1122::changedSinceGenerate);
@@ -202,7 +222,12 @@ public final class LegacyConnectorForge {
         GeneratedPack.addRecipeContributor(org.kylebeep.legacyconnector.core.recipe.SameThings::contribute);
 
         org.kylebeep.legacyconnector.core.LevelReleases.register(game);
+        org.kylebeep.legacyconnector.core.LevelUnloads.register(game);
         org.kylebeep.legacyconnector.core.WorldStateReset.register(game);
+        org.kylebeep.legacyconnector.core.recipe.SameGridRecipes.register(game);
+        org.kylebeep.legacyconnector.core.ServerLagLog.register(game);
+        org.kylebeep.legacyconnector.core.ServerLoadLog.register(game);
+        org.kylebeep.legacyconnector.v1_8_9.bridge.ChestLoot189.register(game);
         org.kylebeep.legacyconnector.core.pack.LegacyRecipeSync.register(game);
         org.kylebeep.legacyconnector.v1_7_10.bridge.EventBridge1710.register(game);
         org.kylebeep.legacyconnector.v1_7_10.bridge.ForgeEvents1710.register(game);
@@ -219,6 +244,21 @@ public final class LegacyConnectorForge {
         // renamed legacy biomes (core/NameMappings): their old ids resolve in the server's biome registry before any level reads a chunk
         game.addListener((net.minecraftforge.event.server.ServerAboutToStartEvent e) -> org.kylebeep.legacyconnector.core.NameMappings.addAliases(
                 org.kylebeep.legacyconnector.core.NameMappings.Kind.BIOME, e.getServer().registryAccess().registryOrThrow(Registries.BIOME)));
+        // the same for biomes and enchantments a mod renamed itself (core/MissingContent)
+        game.addListener((net.minecraftforge.event.server.ServerAboutToStartEvent e) -> org.kylebeep.legacyconnector.core.MissingContent.onServerStarting(e.getServer().registryAccess()));
+        // what old mods keep in level.dat (core/WorldNotes): after their own handlers of this event and before the first level is made
+        game.addListener(EventPriority.LOWEST, (net.minecraftforge.event.server.ServerAboutToStartEvent e) -> org.kylebeep.legacyconnector.core.WorldNotes.onServerStarting());
+        game.addListener((net.minecraftforge.event.server.ServerStoppedEvent e) -> {
+            org.kylebeep.legacyconnector.core.MissingContent.onServerStopped();
+            org.kylebeep.legacyconnector.core.numbers.SavedNumbers.onServerStopped();
+        });
+        game.addListener((net.minecraftforge.event.TickEvent.ServerTickEvent e) -> {
+            var server = e.getServer();
+            // numbers a mod asked for since the file was written: a chunk may be saved with one long before the game saves the file
+            if (e.phase == net.minecraftforge.event.TickEvent.Phase.END && server.getTickCount() % 100 == 0 && org.kylebeep.legacyconnector.core.numbers.SavedNumbers.unwritten())
+                org.kylebeep.legacyconnector.core.RuntimeLevels.storage(server).saveDataTag(server.registryAccess(), server.getWorldData(), server.getPlayerList().getSingleplayerData());
+        });
+        game.addListener((net.minecraftforge.registries.IdMappingEvent e) -> org.kylebeep.legacyconnector.core.numbers.SavedNumbers.onPlacesChanged());
         // the names legacy content resolved to (core/NameMappings), for the player to look up instead of guessing numbers
         game.addListener((net.minecraftforge.event.server.ServerStartedEvent e) -> {
             try {

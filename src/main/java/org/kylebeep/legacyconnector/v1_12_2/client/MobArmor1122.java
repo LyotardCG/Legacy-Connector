@@ -32,7 +32,7 @@ final class MobArmor1122 {
     /** Whether the entity wears an armour piece of a legacy mod. */
     static boolean worn(LivingEntity entity) {
         for (EquipmentSlot slot : EquipmentSlot.values()) {
-            if (slot.getType() != EquipmentSlot.Type.HUMANOID_ARMOR) continue;
+            if (!slot.isArmor()) continue;
             var stack = entity.getItemBySlot(slot);
             if (!stack.isEmpty() && stack.getItem() instanceof Legacy1122Item item && item.legacy() instanceof ItemArmor) return true;
         }

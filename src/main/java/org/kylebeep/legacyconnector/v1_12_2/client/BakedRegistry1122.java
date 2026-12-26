@@ -66,7 +66,7 @@ public final class BakedRegistry1122 extends legacyconnector.v1_12_2.net.minecra
     }
 
     /** Whether this shows the given model map. */
-    public boolean shows(Map<net.minecraft.client.resources.model.ModelResourceLocation, BakedModel> map) {
+    public boolean shows(Map<net.minecraft.resources.ResourceLocation, BakedModel> map) {
         return models == map;
     }
 

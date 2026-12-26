@@ -94,7 +94,7 @@ public final class EventBridge1122 {
         // and before both the channels of the other end, from its handshake
         bus.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST, (net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> {
             if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp && sp.connection != null) {
-                channelsKnown(sp.connection.getConnection(), Side.SERVER, legacyconnector.v1_12_2.net.minecraft.network.NetHandlerPlayServer.class);
+                channelsKnown(sp.connection.connection, Side.SERVER, legacyconnector.v1_12_2.net.minecraft.network.NetHandlerPlayServer.class);
             }
         });
         // FML posted the connection event just before the login event
@@ -314,11 +314,6 @@ public final class EventBridge1122 {
                     legacyconnector.v1_12_2.net.minecraft.util.DamageSource.mcc$of(e.getSource()), e.getAmount());
             if (post(event)) e.setCanceled(true);
             else e.setAmount(event.getAmount());
-            // after the event, with the same source object: mods leave values on it there that their armour hooks read
-            if (armour) {
-                e.addReductionModifier(net.minecraftforge.common.damagesource.DamageContainer.Reduction.ARMOR, (container, reduction) ->
-                        org.kylebeep.legacyconnector.v1_12_2.entity.LivingSteps1122.armour(entity, source, container.getNewDamage(), reduction));
-            }
         });
         bus.addListener((net.minecraftforge.event.entity.living.LivingDamageEvent e) -> {
             if (!wants(legacyconnector.v1_12_2.net.minecraftforge.event.entity.living.LivingDamageEvent.class)) return;
@@ -657,8 +652,7 @@ public final class EventBridge1122 {
      */
     private static <S extends legacyconnector.v1_12_2.net.minecraft.network.INetHandler> void channelsKnown(net.minecraft.network.Connection connection, Side side, Class<S> type) {
         if (connection == null || !wants(FMLNetworkEvent.CustomPacketRegistrationEvent.class)) return;
-        if (!net.minecraftforge.network.registration.NetworkRegistry.hasChannel(connection, net.minecraft.network.ConnectionProtocol.PLAY,
-                org.kylebeep.legacyconnector.core.network.LegacyPayload.TYPE.id())) return;
+        if (!org.kylebeep.legacyconnector.forge.compat.network.Payloads.present(connection)) return;
         var names = legacyconnector.v1_12_2.net.minecraftforge.fml.common.network.NetworkRegistry.INSTANCE.mcc$channelNames();
         if (names.isEmpty()) return;
         var manager = legacyconnector.v1_12_2.net.minecraft.network.NetworkManager.mcc$of(connection);
@@ -779,7 +773,7 @@ public final class EventBridge1122 {
             if (canceled) e.setCanceled(true);
         });
         bus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.ItemPickupEvent e) ->
-                Pickups1122.tell(e.getEntity(), e.getOriginalEntity(), e.getStack(), EventBridge1122::post));
+                Pickups1122.tell(e.getEntity(), e.getOriginalEntity(), e.getStack(), e.getOriginalEntity().getItem(), EventBridge1122::post));
     }
 
     /** The looting level of the kill: a legacy mob asked for it when it dropped its loot (the event is posted once a kill), others are asked for here. */

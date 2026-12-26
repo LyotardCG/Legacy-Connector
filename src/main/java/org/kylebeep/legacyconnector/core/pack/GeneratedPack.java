@@ -337,14 +337,6 @@ public final class GeneratedPack implements PackResources {
 
     public static void onAddPackFinders(AddPackFindersEvent event) {
         PackType type = event.getPackType();
-        if (type == PackType.SERVER_DATA && event.isTrusted()) {
-            // The client's known packs, asked on every join: files it need not be sent because it has them as well. A required pack is always selected
-            // there and was built in full on the main thread, though the server never names a generated pack as known and sends what is in it. The top
-            // pack is of no use there. Building the recipe pack also fills the tables a client reads the server's recipes by (RecipeBridge), so
-            // it is built if this game has not done so yet, or recipes changed since: once, for a client that joins a dedicated server.
-            if (!recipesBuilt || LegacyRecipeSync.changed()) addPack(event, "legacyconnector_legacy_recipes", "Legacy Connector: legacy mod recipes", type, true, Pack.Position.BOTTOM);
-            return;
-        }
         String id = type == PackType.SERVER_DATA ? "legacyconnector_legacy_data" : GeneratedPackOrder.ASSETS;
         addPack(event, id, "Legacy Connector: legacy mod content", type, false, Pack.Position.TOP);
         if (type == PackType.CLIENT_RESOURCES) LegacyRuntimePacks1122.onAddPackFinders(event);

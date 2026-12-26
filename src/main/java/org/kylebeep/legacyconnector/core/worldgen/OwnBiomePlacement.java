@@ -57,7 +57,7 @@ public final class OwnBiomePlacement {
 
     private static boolean keepsItsPlace(Holder<Biome> own) {
         return own.is(BiomeTags.IS_OCEAN) || own.is(BiomeTags.IS_RIVER) || own.is(BiomeTags.IS_BEACH) || own.is(Biomes.STONY_SHORE)
-                || own.is(Biomes.MUSHROOM_FIELDS) || own.is(Tags.Biomes.IS_MOUNTAIN_PEAK) || own.is(Tags.Biomes.IS_UNDERGROUND) || own.is(Tags.Biomes.IS_CAVE);
+                || own.is(Biomes.MUSHROOM_FIELDS) || own.is(Tags.Biomes.IS_PEAK) || own.is(Tags.Biomes.IS_UNDERGROUND) || own.is(Tags.Biomes.IS_CAVE);
     }
 
     static void clear() {
@@ -79,7 +79,7 @@ public final class OwnBiomePlacement {
                 if (!stem.type().is(BuiltinDimensionTypes.OVERWORLD)) continue;
                 if (!(stem.generator().getBiomeSource() instanceof MultiNoiseBiomeSource source)) continue;
                 addPossibleBiomes(source, entries, biomes);
-                stem.generator().refreshFeaturesPerStep();
+                ((FeatureIndex) stem.generator()).legacyconnector$refreshFeatures();
                 sources.add(source);
             }
             placement = new Placement(List.copyOf(sources), new BiomeAreas(server.getWorldData().worldGenOptions().seed()), layout);

@@ -31,7 +31,7 @@ public final class TypedChat {
                 server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), text);
                 return;
             }
-            Component line = net.minecraftforge.common.CommonHooks.onServerChatSubmittedEvent(player, text, Component.literal(text));
+            Component line = net.minecraftforge.common.ForgeHooks.onServerChatSubmittedEvent(player, text, Component.literal(text));
             if (line == null) return;
             var signed = PlayerChatMessage.unsigned(player.getUUID(), text).withUnsignedContent(line);
             server.getPlayerList().broadcastChatMessage(signed, player, ChatType.bind(ChatType.CHAT, player));

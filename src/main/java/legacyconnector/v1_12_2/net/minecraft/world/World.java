@@ -2187,7 +2187,7 @@ public class World implements IBlockAccess, legacyconnector.v1_12_2.net.minecraf
             if (!(org.kylebeep.legacyconnector.v1_7_10.bridge.DeferredGenWrites.standIn(r.getLevel(), p) instanceof TileEntity te)
                     || !(modernState.getBlock() instanceof net.minecraft.world.level.block.EntityBlock provider)) return null;
             var detached = provider.newBlockEntity(p.immutable(), modernState);
-            return detached != null && attachStandIn(detached, te) ? detached.saveCustomOnly(r.getLevel().registryAccess()) : null;
+            return detached != null && attachStandIn(detached, te) ? detached.saveWithoutMetadata() : null;
         });
         return tile instanceof TileEntity te ? te : null;
     }
@@ -2303,7 +2303,7 @@ public class World implements IBlockAccess, legacyconnector.v1_12_2.net.minecraf
         if (Entity.mcc$get$world(entity) == null) Entity.mcc$set$world(entity, this);
         mcc$entityListKey = Long.MIN_VALUE;
         if (!sl.entityManager.addNewEntityWithoutEvent(modern)) return;
-        modern.onAddedToLevel();
+        modern.onAddedToWorld();
         org.kylebeep.legacyconnector.v1_12_2.bridge.DimensionPhysics1122.joined(modern, sl);
     }
 

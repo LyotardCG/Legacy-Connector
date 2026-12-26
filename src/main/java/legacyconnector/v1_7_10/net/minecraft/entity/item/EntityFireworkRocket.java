@@ -4,9 +4,7 @@ import legacyconnector.v1_7_10.net.minecraft.entity.Entity;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound;
 import legacyconnector.v1_7_10.net.minecraft.world.World;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
-import org.kylebeep.legacyconnector.core.itemdata.PlainItemData;
 
 /**
  * A firework rocket in flight. Constructing this exact class makes a modern rocket, which flies and explodes; a mod's subclass is hosted: it carries its item in
@@ -26,8 +24,10 @@ public class EntityFireworkRocket extends Entity {
         this(world);
         setPosition(x, y, z);
         var tag = stack == null ? null : stack.getTagCompound();
-        var rocket = PlainItemData.rocketOf(tag == null ? null : tag.mcc$modern());
-        this.lifetime = 10 * (1 + rocket.get(DataComponents.FIREWORKS).flightDuration()) + rand.nextInt(6) + rand.nextInt(7);
+        var fireworks = tag == null ? new net.minecraft.nbt.CompoundTag() : tag.mcc$modern().getCompound("Fireworks").copy();
+        var rocket = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FIREWORK_ROCKET);
+        rocket.getOrCreateTag().put("Fireworks", fireworks);
+        this.lifetime = 10 * (1 + fireworks.getByte("Flight")) + rand.nextInt(6) + rand.nextInt(7);
         setVelocity(rand.nextGaussian() * 0.001D, 0.05D, rand.nextGaussian() * 0.001D);
         var m = mcc$rocket();
         if (m == null) {
@@ -36,7 +36,7 @@ public class EntityFireworkRocket extends Entity {
         }
         var data = new net.minecraft.nbt.CompoundTag();
         m.saveWithoutId(data);
-        data.put("FireworksItem", rocket.save(m.registryAccess()));
+        data.put("FireworksItem", rocket.save(new net.minecraft.nbt.CompoundTag()));
         data.putInt("LifeTime", lifetime);
         m.load(data);
     }

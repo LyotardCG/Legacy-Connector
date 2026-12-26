@@ -6,20 +6,12 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.function.Consumer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.network.protocol.configuration.ServerConfigurationPacketListener;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.network.ConfigurationTask;
-import net.neoforged.neoforge.network.configuration.ICustomConfigurationTask;
-import net.neoforged.neoforge.network.event.RegisterConfigurationTasksEvent;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import org.apache.commons.lang3.tuple.Pair;
+import org.kylebeep.legacyconnector.forge.compat.network.Payloads;
 import org.slf4j.LoggerFactory;
 
 /** Sends a joining client the world's numbers, before the first packet of any mod: compressed and in pieces, a big pack has tens of thousands of names. */
@@ -28,54 +20,36 @@ public final class NumbersSync {
     /** Far more than any pack's names; a server cannot make the client keep more. */
     private static final int MOST = 64 * 1024 * 1024;
 
-    public record Piece(int index, int count, byte[] data) implements CustomPacketPayload {
-        public static final Type<Piece> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("legacyconnector", "numbers"));
-        static final StreamCodec<FriendlyByteBuf, Piece> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Piece::index, ByteBufCodecs.VAR_INT, Piece::count,
-                ByteBufCodecs.byteArray(PIECE), Piece::data, Piece::new);
-
-        @Override
-        public Type<Piece> type() {
-            return TYPE;
-        }
-    }
-
-    private record Task(ServerConfigurationPacketListener listener) implements ICustomConfigurationTask {
-        static final ConfigurationTask.Type TYPE = new ConfigurationTask.Type(ResourceLocation.fromNamespaceAndPath("legacyconnector", "numbers"));
-
-        @Override
-        public void run(Consumer<CustomPacketPayload> sender) {
-            // a client in the same game reads the same tables; one without the layer has no old mods
-            if (!listener.getConnection().isMemoryConnection() && listener.hasChannel(Piece.TYPE)) {
-                CompoundTag table = SavedNumbers.toSend();
-                if (!table.isEmpty()) for (Piece piece : pieces(table)) sender.accept(piece);
-            }
-            listener.finishCurrentTask(TYPE); // no answer needed: the pieces are handled before anything that is sent after them
+    public record Piece(int index, int count, byte[] data) {
+        void write(FriendlyByteBuf out) {
+            out.writeVarInt(index).writeVarInt(count).writeByteArray(data);
         }
 
-        @Override
-        public ConfigurationTask.Type type() {
-            return TYPE;
+        static Piece read(FriendlyByteBuf in) {
+            return new Piece(in.readVarInt(), in.readVarInt(), in.readByteArray(PIECE));
         }
     }
 
     private NumbersSync() {}
 
-    public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
+    /** Forge 1.20.1 has no configuration phase: the pieces go out in the login handshake, also before the first packet of any mod. */
+    public static void register() {
         Joiner joiner = new Joiner();
-        // optional: an older layer on the other side, or none, can still connect
-        event.registrar("1").optional().configurationToClient(Piece.TYPE, Piece.CODEC, (piece, context) -> {
+        Payloads.login(Piece.class, Piece::write, Piece::read, local -> {
+            // a client in the same game reads the same tables
+            CompoundTag table = local ? new CompoundTag() : SavedNumbers.toSend();
+            List<Pair<String, Piece>> out = new ArrayList<>();
+            if (!table.isEmpty()) for (Piece piece : pieces(table)) out.add(Pair.of("numbers " + piece.index(), piece));
+            return out;
+        }, (piece, connection) -> {
             try {
                 CompoundTag table = joiner.add(piece);
                 if (table != null) SavedNumbers.onServersTable(table);
             } catch (IOException | RuntimeException e) {
                 LoggerFactory.getLogger("LegacyConnector/Numbers").error("The server's numbers of old blocks and items cannot be read", e);
-                context.disconnect(net.minecraft.network.chat.Component.literal("Legacy Connector: the server's list of block and item numbers cannot be read"));
+                connection.disconnect(net.minecraft.network.chat.Component.literal("Legacy Connector: the server's list of block and item numbers cannot be read"));
             }
         });
-    }
-
-    public static void onConfigurationTasks(RegisterConfigurationTasksEvent event) {
-        event.register(new Task(event.getListener()));
     }
 
     static List<Piece> pieces(CompoundTag table) {
@@ -111,7 +85,9 @@ public final class NumbersSync {
             byte[] all = got.toByteArray();
             got.reset();
             next = 0;
-            return NbtIo.readCompressed(new ByteArrayInputStream(all), NbtAccounter.create(8L * MOST));
+            try (var in = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.util.zip.GZIPInputStream(new ByteArrayInputStream(all))))) {
+                return NbtIo.read(in, new NbtAccounter(8L * MOST));
+            }
         }
     }
 }

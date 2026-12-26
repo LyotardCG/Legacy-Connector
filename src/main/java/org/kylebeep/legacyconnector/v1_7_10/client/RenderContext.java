@@ -129,8 +129,6 @@ public final class RenderContext {
         boolean bakeColorDep;
         /** Matrices pushed by legacy code outside any context (should be rare): count only, so pops stay balanced. */
         int strayPushes;
-        /** Overlay coordinates of the hit colour a 1.12.2 renderer asked for ({@link HitTint}), or -1: the frame's own. */
-        int hitTint = -1;
         boolean texture2d = true;
         boolean alphaTest = true;
         /** GL_FOG: sky geometry fogs by it, world geometry through LegacyFixedFunction (on: the frame's or the legacy code's own fog; off: none). */
@@ -2399,7 +2397,7 @@ public final class RenderContext {
                 if (!s.lighting) slot.unlit(vc);
                 else if (s.noOwnNormal) slot.lit(vc, oldLights(s), 0.0F, 0.0F, 1.0F);
                 else {
-                    org.joml.Vector3f n = last.transformNormal(nx, ny, nz, new org.joml.Vector3f());
+                    org.joml.Vector3f n = last.normal().transform(nx, ny, nz, new org.joml.Vector3f()).normalize();
                     slot.lit(vc, oldLights(s), n.x, n.y, n.z);
                 }
             } else if (!s.lighting && gui(s) == null) {

@@ -2499,7 +2499,7 @@ public class World implements IBlockAccess {
             }
             if (detached == null) return null;
             copyStandIn(te, detached);
-            return detached.saveCustomOnly(r.getLevel().registryAccess());
+            return detached.saveWithoutMetadata();
         });
         return tile instanceof TileEntity te ? te : null;
     }
@@ -4439,10 +4439,7 @@ public class World implements IBlockAccess {
 
     public void makeFireworks(double x, double y, double z, double motionX, double motionY, double motionZ, legacyconnector.v1_7_10.net.minecraft.nbt.NBTTagCompound tag) {
         if (!isRemote) return;
-        var root = new net.minecraft.nbt.CompoundTag();
-        if (tag != null) root.put("Fireworks", tag.mcc$modern());
-        var explosions = org.kylebeep.legacyconnector.core.itemdata.PlainItemData.rocketOf(root).get(net.minecraft.core.component.DataComponents.FIREWORKS).explosions();
-        if (lvl() instanceof net.minecraft.world.level.Level level) level.createFireworks(x, y, z, motionX, motionY, motionZ, explosions);
+        if (lvl() instanceof net.minecraft.world.level.Level level) level.createFireworks(x, y, z, motionX, motionY, motionZ, tag == null ? null : tag.mcc$modern());
     }
 
     /** Whether any fluid block is inside the box (vanilla's func_147470_e). */

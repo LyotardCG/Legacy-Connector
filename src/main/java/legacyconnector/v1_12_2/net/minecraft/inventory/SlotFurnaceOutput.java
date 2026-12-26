@@ -44,7 +44,7 @@ public class SlotFurnaceOutput extends Slot {
         mcc$experience(player, stack, removeCount);
         removeCount = 0;
         var modern = player.mcc$player();
-        if (modern != null) net.minecraftforge.event.EventHooks.firePlayerSmeltedEvent(modern, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack));
+        if (modern != null) net.minecraftforge.event.ForgeEventFactory.firePlayerSmeltedEvent(modern, org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack));
     }
 
     /** The experience of {@code taken} smelted items, as orbs at the player. */

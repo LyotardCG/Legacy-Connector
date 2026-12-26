@@ -40,7 +40,7 @@ public final class BlendedBlockItems1122 {
 
     private BlendedBlockItems1122() {}
 
-    static void wrap(Map<ModelResourceLocation, BakedModel> models) {
+    static void wrap(Map<net.minecraft.resources.ResourceLocation, BakedModel> models) {
         List<Item> items = new ArrayList<>();
         for (var item : ItemBridge1122.modItems()) items.addAll(ItemBridge1122.variants(item).values());
         wrap(models, items);
@@ -62,17 +62,17 @@ public final class BlendedBlockItems1122 {
         return sourceVersion.startsWith("1.13") || sourceVersion.startsWith("1.14");
     }
 
-    private static void wrap(Map<ModelResourceLocation, BakedModel> models, List<Item> items) {
+    private static void wrap(Map<net.minecraft.resources.ResourceLocation, BakedModel> models, List<Item> items) {
         Map<TextureAtlasSprite, Boolean> sprites = new IdentityHashMap<>();
         for (Item modern : items) {
             if (!(modern instanceof BlockItem)) continue;
-            var key = ModelResourceLocation.inventory(BuiltInRegistries.ITEM.getKey(modern));
+            var key = new ModelResourceLocation(BuiltInRegistries.ITEM.getKey(modern), "inventory");
             BakedModel model = models.get(key);
             if (model == null || model instanceof Blended || model.isCustomRenderer()) continue;
             try {
                 if (cutOut(model, new ItemStack(modern)) && showsBlendedTexel(model, sprites)) models.put(key, new Blended(model));
             } catch (RuntimeException | LinkageError e) {
-                RenderErrors1122.report("looking for see-through texels in the item model of " + key.id(), e);
+                RenderErrors1122.report("looking for see-through texels in the item model of " + key, e);
             }
         }
     }

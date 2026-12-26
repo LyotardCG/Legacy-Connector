@@ -48,18 +48,14 @@ public final class SavedTickets extends SavedData {
 
     /** The tickets of {@code version} in {@code storage}; {@code live} lists them as they are when the level is saved. */
     public static SavedTickets open(DimensionDataStorage storage, String version, Supplier<ListTag> live) {
-        SavedTickets own = storage.get(factory(live), file(version));
+        SavedTickets own = storage.get(tag -> new SavedTickets(tag, live), file(version));
         if (own != null) return own;
-        SavedTickets old = storage.get(factory(ListTag::new), SHARED);
+        SavedTickets old = storage.get(tag -> new SavedTickets(tag, ListTag::new), SHARED);
         own = new SavedTickets(old == null || old.loaded == null ? null : old.loaded.copy(), live);
         own.shared = own.loaded != null;
         if (own.shared) own.setDirty(); // the version has a file of its own from now on: a ticket released later does not come back from the shared one
         storage.set(file(version), own);
         return own;
-    }
-
-    private static Factory<SavedTickets> factory(Supplier<ListTag> live) {
-        return new Factory<>(() -> new SavedTickets(null, live), (tag, registries) -> new SavedTickets(tag, live), null);
     }
 
     /** Whether the tickets read back were saved with their chunks in the vanilla forced chunk list (asked before {@link #take}). */

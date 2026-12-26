@@ -214,18 +214,18 @@ public class MapItemRenderer {
                     k++;
                     continue;
                 }
-                // 1.12's icon sheet is one texture per icon now
-                RenderContext.bindTexture(dec.getType().mcc$modern().value().assetId().withPath(p -> "textures/map/decorations/" + p + ".png"));
+                RenderContext.bindTexture(new net.minecraft.resources.ResourceLocation("textures/map/map_icons.png")); // 1.20.1's sheet is 16 by 16 icons
+                double u = (dec.getImage() % 16) / 16.0D, v = (dec.getImage() / 16) / 16.0D, size = 1.0D / 16.0D;
                 GlStateManager.pushMatrix();
                 GlStateManager.translate(dec.getX() / 2.0F + 64.0F, dec.getY() / 2.0F + 64.0F, -0.02F);
                 GlStateManager.rotate(dec.getRotation() * 360 / 16.0F, 0.0F, 0.0F, 1.0F);
                 GlStateManager.scale(4.0F, 4.0F, 3.0F);
                 GlStateManager.translate(-0.125F, 0.125F, 0.0F);
                 buffer.begin(7, DefaultVertexFormats.POSITION_TEX);
-                buffer.pos(-1.0D, 1.0D, k * -0.001F).tex(0.0D, 0.0D).endVertex();
-                buffer.pos(1.0D, 1.0D, k * -0.001F).tex(1.0D, 0.0D).endVertex();
-                buffer.pos(1.0D, -1.0D, k * -0.001F).tex(1.0D, 1.0D).endVertex();
-                buffer.pos(-1.0D, -1.0D, k * -0.001F).tex(0.0D, 1.0D).endVertex();
+                buffer.pos(-1.0D, 1.0D, k * -0.001F).tex(u, v).endVertex();
+                buffer.pos(1.0D, 1.0D, k * -0.001F).tex(u + size, v).endVertex();
+                buffer.pos(1.0D, -1.0D, k * -0.001F).tex(u + size, v + size).endVertex();
+                buffer.pos(-1.0D, -1.0D, k * -0.001F).tex(u, v + size).endVertex();
                 tessellator.draw();
                 GlStateManager.popMatrix();
                 k++;

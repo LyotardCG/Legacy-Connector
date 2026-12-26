@@ -101,7 +101,7 @@ public final class ChatListeners164 {
     static Component shown(ServerPlayer player, String line) {
         REPLACING.set(Boolean.TRUE);
         try {
-            return net.minecraftforge.common.CommonHooks.onServerChatSubmittedEvent(player, line, Component.literal(line));
+            return net.minecraftforge.common.ForgeHooks.onServerChatSubmittedEvent(player, line, Component.literal(line));
         } finally {
             REPLACING.remove();
         }

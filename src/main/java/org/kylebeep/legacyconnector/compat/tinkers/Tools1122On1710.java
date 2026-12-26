@@ -276,7 +276,7 @@ public final class Tools1122On1710 {
 
     /** A stack for the original tool code; a 1.7.10 part is the 1.12.2 part of its kind. */
     private static legacyconnector.v1_12_2.net.minecraft.item.ItemStack view(ItemStack stack) throws ReflectiveOperationException {
-        if (PART_ITEMS.containsKey(stack.getItem()) && part(stack) instanceof Part p) {
+        if (PART_ITEMS.containsKey(stack.getItem()) && (Object) part(stack) instanceof Part p) {
             var part = (legacyconnector.v1_12_2.net.minecraft.item.ItemStack) withMaterial.invoke(p.part(), p.material());
             part.setCount(stack.mcc$modern().getCount());
             return part;

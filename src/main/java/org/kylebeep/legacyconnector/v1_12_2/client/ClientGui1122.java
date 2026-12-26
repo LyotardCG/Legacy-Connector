@@ -205,9 +205,7 @@ public final class ClientGui1122 {
             case "ScreenChatOptions" -> new net.minecraft.client.gui.screens.ChatOptionsScreen(parent, mc.options);
             // the snooper (usage data) became telemetry
             case "GuiSnooper" -> new net.minecraft.client.gui.screens.telemetry.TelemetryInfoScreen(parent, mc.options);
-            case "GuiDownloadTerrain" -> new net.minecraft.client.gui.screens.ReceivingLevelScreen(
-                    () -> mc.player == null || mc.level == null || mc.level.getChunkSource().hasChunk(mc.player.chunkPosition().x, mc.player.chunkPosition().z),
-                    net.minecraft.client.gui.screens.ReceivingLevelScreen.Reason.OTHER);
+            case "GuiDownloadTerrain" -> new net.minecraft.client.gui.screens.ReceivingLevelScreen();
             case "GuiIngameMenu" -> new net.minecraft.client.gui.screens.PauseScreen(true);
             case "GuiStats" -> mc.player == null ? null : new net.minecraft.client.gui.screens.achievement.StatsScreen(parent, mc.player.getStats());
             case "GuiModList" -> new net.minecraftforge.client.gui.ModListScreen(parent);
@@ -281,7 +279,7 @@ public final class ClientGui1122 {
             var buf = org.kylebeep.legacyconnector.core.network.LegacyBuffers.buffer().writeInt(windowId);
             byte[] data = new byte[buf.readableBytes()];
             buf.readBytes(data);
-            net.minecraftforge.network.PacketDistributor.sendToServer(new org.kylebeep.legacyconnector.core.network.LegacyPayload("1.12.2-gui", "resync", 0, data));
+            org.kylebeep.legacyconnector.forge.compat.network.PacketDistributor.sendToServer(new org.kylebeep.legacyconnector.core.network.LegacyPayload("1.12.2-gui", "resync", 0, data));
         }
 
         @Override

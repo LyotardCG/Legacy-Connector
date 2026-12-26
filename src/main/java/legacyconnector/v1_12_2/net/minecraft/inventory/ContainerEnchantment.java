@@ -169,7 +169,7 @@ public class ContainerEnchantment extends Container {
     private int mcc$levelSet(int row, int power, ItemStack stack, int level) {
         var modern = world.mcc$level();
         if (modern == null) return level;
-        return net.minecraftforge.event.EventHooks.onEnchantmentLevelSet(modern, position.mcc$modern(), row, power,
+        return net.minecraftforge.event.ForgeEventFactory.onEnchantmentLevelSet(modern, position.mcc$modern(), row, power,
                 org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack), level);
     }
 

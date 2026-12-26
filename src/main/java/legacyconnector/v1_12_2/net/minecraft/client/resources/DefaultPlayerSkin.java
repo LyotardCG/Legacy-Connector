@@ -10,7 +10,7 @@ public class DefaultPlayerSkin {
 
     /** Whether the game's default skin for the UUID has slim arms (1.12.2 went by the UUID's hash; the game has more than two skins now). */
     private static boolean isSlimSkin(UUID id) {
-        return net.minecraft.client.resources.DefaultPlayerSkin.get(id).model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
+        return net.minecraft.client.resources.DefaultPlayerSkin.getSkinModelName(id).equals("slim");
     }
 
     private static ResourceLocation legacy(net.minecraft.resources.ResourceLocation id) {

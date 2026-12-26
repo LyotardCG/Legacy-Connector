@@ -414,7 +414,7 @@ public abstract class EntityLiving extends EntityLivingBase {
     protected static void mcc$setUp(EntityLiving mob, net.minecraft.world.entity.MobSpawnType reason) {
         World world = mob.mcc$world();
         if (mob.mcc$entity instanceof Mob modern && !mob.mcc$hosted() && world != null && world.mcc$level() instanceof net.minecraft.world.level.ServerLevelAccessor level) {
-            modern.finalizeSpawn(level, level.getCurrentDifficultyAt(modern.blockPosition()), reason, null);
+            modern.finalizeSpawn(level, level.getCurrentDifficultyAt(modern.blockPosition()), reason, null, null);
         } else {
             mob.onSpawnWithEgg(null);
         }
@@ -506,7 +506,7 @@ public abstract class EntityLiving extends EntityLivingBase {
         return new org.kylebeep.legacyconnector.core.OldKeys.Held() {
             @Override
             public net.minecraft.nbt.CompoundTag item() {
-                for (var stack : m.getHandSlots()) return (net.minecraft.nbt.CompoundTag) stack.saveOptional(m.registryAccess());
+                for (var stack : m.getHandSlots()) return stack.isEmpty() ? new net.minecraft.nbt.CompoundTag() : stack.save(new net.minecraft.nbt.CompoundTag());
                 return new net.minecraft.nbt.CompoundTag();
             }
 
@@ -545,7 +545,7 @@ public abstract class EntityLiving extends EntityLivingBase {
         setCanPickUpLoot(tag.getBoolean("CanPickUpLoot"));
         if (m != null) m.persistenceRequired = tag.getBoolean("PersistenceRequired");
         if (mcc$entity != null && org.kylebeep.legacyconnector.core.SavedName.isOld(tag.mcc$modern())) {
-            var name = org.kylebeep.legacyconnector.core.SavedName.name(tag.mcc$modern(), mcc$entity.registryAccess());
+            var name = org.kylebeep.legacyconnector.core.SavedName.name(tag.mcc$modern());
             if (name != null) mcc$entity.setCustomName(name);
         } else if (tag.hasKey("CustomName", 8) && !tag.getString("CustomName").isEmpty()) {
             setCustomNameTag(mcc$savedName(tag));
@@ -573,10 +573,10 @@ public abstract class EntityLiving extends EntityLivingBase {
             }
         }
         if (m == null) return;
-        if (modern.contains("leash")) {
-            m.setLeashData(m.readLeashData(modern));
+        if (modern.contains("Leash", 10)) {
+            ((org.kylebeep.legacyconnector.mixin.MobGoalsAccess) m).legacyconnector$leashInfoTag(modern.getCompound("Leash"));
         } else if (!tag.getBoolean("Leashed")) {
-            m.setLeashData(null);
+            ((org.kylebeep.legacyconnector.mixin.MobGoalsAccess) m).legacyconnector$leashInfoTag(null);
         } else {
             mcc$readLeash(tag);
         }
@@ -613,7 +613,7 @@ public abstract class EntityLiving extends EntityLivingBase {
         if (mcc$entity == null || org.kylebeep.legacyconnector.core.SavedName.isOld(tag.mcc$modern())) return name;
         if (!tag.hasKey("HurtByTimestamp") && (tag.hasKey("HealF") || tag.hasKey("Equipment") || !name.startsWith("{") && !name.startsWith("\""))) return name;
         try {
-            var text = Component.Serializer.fromJson(name, mcc$entity.registryAccess());
+            var text = Component.Serializer.fromJson(name);
             return text == null ? name : text.getString();
         } catch (RuntimeException e) {
             return name;

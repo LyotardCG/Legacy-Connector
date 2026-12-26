@@ -53,7 +53,7 @@ public class IntegratedServer extends legacyconnector.v1_12_2.net.minecraft.serv
 
     /** Whether the server stands still because the player has the game paused. */
     public static boolean mcc$get$isGamePaused(IntegratedServer s) {
-        return mcc$server() instanceof net.minecraft.client.server.IntegratedServer host && host.isPaused();
+        return mcc$server() instanceof net.minecraft.client.server.IntegratedServer host && org.kylebeep.legacyconnector.v1_12_2.client.Fields1122.getBoolean(net.minecraft.client.server.IntegratedServer.class, host, "paused");
     }
 
     /** The server sets it anew at the start of every tick from what the client says, in 1.12 as today, so a value from outside never lasted. */

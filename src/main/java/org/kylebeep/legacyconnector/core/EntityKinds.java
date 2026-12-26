@@ -128,7 +128,7 @@ public final class EntityKinds {
     private static void copyBaseValues(LivingEntity old, LivingEntity fresh) {
         @SuppressWarnings("unchecked")
         var defaults = DefaultAttributes.getSupplier((EntityType<? extends LivingEntity>) old.getType());
-        BuiltInRegistries.ATTRIBUTE.holders().forEach(attribute -> {
+        BuiltInRegistries.ATTRIBUTE.forEach(attribute -> {
             var from = old.getAttribute(attribute);
             var to = fresh.getAttribute(attribute);
             if (from == null || to == null) return;

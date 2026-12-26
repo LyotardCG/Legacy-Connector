@@ -276,7 +276,7 @@ public final class EventBridge1710 {
             }
         });
         gameBus.addListener((net.minecraftforge.event.entity.player.PlayerEvent.ItemPickupEvent e) -> {
-            if (e.getItemEntity() instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost) return; // EntityItem.onCollideWithPlayer posts its own
+            if (e.getOriginalEntity() instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost) return; // EntityItem.onCollideWithPlayer posts its own
             if (wants(fml(), PlayerEvent.ItemPickupEvent.class)) {
                 EntityItem item = (EntityItem) EntityBridge.wrap(e.getOriginalEntity());
                 item.mcc$pickedUp(e.getStack());
@@ -419,9 +419,8 @@ public final class EventBridge1710 {
             int fortune = 0;
             boolean silk = false;
             if (!e.getTool().isEmpty()) {
-                var enchantments = e.getLevel().registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
-                fortune = e.getTool().getEnchantmentLevel(enchantments.getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.BLOCK_FORTUNE));
-                silk = e.getTool().getEnchantmentLevel(enchantments.getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH)) > 0;
+                fortune = e.getTool().getEnchantmentLevel(net.minecraft.world.item.enchantment.Enchantments.BLOCK_FORTUNE);
+                silk = e.getTool().getEnchantmentLevel(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH) > 0;
             }
             BlockEvent.HarvestDropsEvent legacy = new BlockEvent.HarvestDropsEvent(p.getX(), p.getY(), p.getZ(), World.mcc$wrap(e.getLevel()),
                     BlockBridge.legacyBlock(e.getState()), BlockBridge.legacyMeta(e.getState()), fortune, 1.0F, stacks,
@@ -618,12 +617,15 @@ public final class EventBridge1710 {
             if (legacy.getResult() == Event.Result.ALLOW) e.setResult(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
             else if (legacy.getResult() == Event.Result.DENY) e.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
         });
-        gameBus.addListener((net.minecraftforge.event.entity.living.SpawnClusterSizeEvent e) -> {
+        gameBus.addListener((net.minecraftforge.event.entity.living.LivingPackSizeEvent e) -> {
             if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.entity.living.LivingPackSizeEvent.class)) return;
             if (!(EntityBridge.wrap(e.getEntity()) instanceof legacyconnector.v1_7_10.net.minecraft.entity.EntityLiving mob)) return;
             var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.entity.living.LivingPackSizeEvent(mob);
             forge().post(legacy);
-            if (legacy.getResult() == Event.Result.ALLOW) e.setSize(legacy.maxPackSize);
+            if (legacy.getResult() == Event.Result.ALLOW) {
+                e.setMaxPackSize(legacy.maxPackSize);
+                e.setResult(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
+            }
         });
         // 1.21's bow zoom (vanilla gives it to its own bow only): a legacy bow narrows the view while drawn, by vanilla's formula
         gameBus.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGH, (net.minecraftforge.client.event.ComputeFovModifierEvent e) -> {
@@ -1183,14 +1185,14 @@ public final class EventBridge1710 {
         specialsOpen = null;
         if (!(e.getEntity() instanceof net.minecraft.world.entity.LivingEntity entity)) return;
         if (e.getEntityRenderer() instanceof org.kylebeep.legacyconnector.v1_7_10.client.LegacyEntityRenderer) {
-            if (legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RendererLivingEntity.mcc$takeTagHidden(entity)) e.setCanRender(net.minecraftforge.common.util.TriState.FALSE);
+            if (legacyconnector.v1_7_10.net.minecraft.client.renderer.entity.RendererLivingEntity.mcc$takeTagHidden(entity)) e.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
             return;
         }
         if (!(e.getEntityRenderer() instanceof net.minecraft.client.renderer.entity.LivingEntityRenderer<?, ?>)) return; // no Post would follow
         boolean pre = wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Specials.Pre.class);
         if (!pre && !wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.client.event.RenderLivingEvent.Specials.Post.class)) return;
         if (pre && postSpecials(entity, true, e.getPartialTick(), e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight())) {
-            e.setCanRender(net.minecraftforge.common.util.TriState.FALSE);
+            e.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
         } else {
             specialsOpen = entity;
         }
@@ -1617,22 +1619,22 @@ public final class EventBridge1710 {
     }
 
     /** {@code EntityItemPickupEvent}, by the rules of Forge's {@code EntityItem.onCollideWithPlayer} ({@code ItemPickups}). */
-    private static void askPickup(ItemEntityPickupEvent.Pre e) {
-        var entity = e.getItemEntity();
+    private static void askPickup(net.minecraftforge.event.entity.player.EntityItemPickupEvent e) {
+        var entity = e.getItem();
         if (entity instanceof org.kylebeep.legacyconnector.v1_7_10.entity.LegacyHost) return; // EntityItem.onCollideWithPlayer posts its own
         if (!wants(forge(), legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.EntityItemPickupEvent.class)
                 || !org.kylebeep.legacyconnector.core.ItemPickups.asks(e)) return;
         var games = entity.getItem();
         var before = games.copy();
         EntityItem item = (EntityItem) EntityBridge.wrap(entity);
-        EntityPlayer player = player(e.getPlayer());
+        EntityPlayer player = player(e.getEntity());
         var legacy = new legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.EntityItemPickupEvent(player, item);
         boolean cancelled = forge().post(legacy), allow = legacy.getResult() == Event.Result.ALLOW;
         // the game goes on with the stack it read before the event; the old one read it afterwards
         if (!cancelled && !allow && entity.getItem() == games && !games.isEmpty()) return;
-        e.setCanPickup(TriState.FALSE);
+        e.setCanceled(true);
         if (cancelled) return;
-        org.kylebeep.legacyconnector.core.ItemPickups.rest1710(org.kylebeep.legacyconnector.core.ItemPickups.ground(entity, e.getPlayer(), () -> {
+        org.kylebeep.legacyconnector.core.ItemPickups.rest1710(org.kylebeep.legacyconnector.core.ItemPickups.ground(entity, e.getEntity(), () -> {
             item.mcc$pickedUp(before);
             item.mcc$achievements(player, ItemStack.mcc$wrap(before).getItem());
         }), allow, before);

@@ -64,16 +64,15 @@ public final class AttributeView1122 extends legacyconnector.v1_12_2.net.minecra
             var instance = entity.getAttribute(attribute);
             if (instance == null) continue;
             for (var m : java.util.List.copyOf(instance.getModifiers())) {
-                if (!STRAYS.contains(m.id()) || !ModernAccess1122.isPermanent(instance, m.id())) continue;
-                instance.removeModifier(m.id());
+                if (!STRAYS.contains(m.getId()) || !ModernAccess1122.isPermanent(instance, m.getId())) continue;
+                instance.removeModifier(m.getId());
                 removed++;
             }
         }
         return removed;
     }
 
-    private static final java.util.Set<net.minecraft.resources.ResourceLocation> STRAYS = java.util.Set.of(id(BASE_ATTACK_DAMAGE), id(BASE_ATTACK_SPEED),
-            id(UUID.nameUUIDFromBytes("minecraft:base_attack_damage".getBytes())), id(UUID.nameUUIDFromBytes("minecraft:base_attack_speed".getBytes())));
+    private static final java.util.Set<UUID> STRAYS = java.util.Set.of(BASE_ATTACK_DAMAGE, BASE_ATTACK_SPEED);
 
     /** The applied modern modifier standing for this legacy UUID (own id first, then item-sourced ids), or null. */
     private net.minecraft.world.entity.ai.attributes.AttributeModifier find(UUID id) {

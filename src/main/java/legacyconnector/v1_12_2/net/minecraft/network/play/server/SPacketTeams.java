@@ -144,7 +144,7 @@ public class SPacketTeams implements Packet<INetHandlerPlayClient> {
     public net.minecraft.network.protocol.Packet<?> mcc$modern() {
         if (mcc$hasPlayers() && action != 0) {
             // the modern packet has a constructor for one player only
-            return org.kylebeep.legacyconnector.v1_12_2.bridge.PacketCodec1122.read(net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket.STREAM_CODEC, b -> {
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.PacketCodec1122.read(net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket::new, b -> {
                 b.writeUtf(name);
                 b.writeByte(action);
                 b.writeCollection(players, net.minecraft.network.FriendlyByteBuf::writeUtf);

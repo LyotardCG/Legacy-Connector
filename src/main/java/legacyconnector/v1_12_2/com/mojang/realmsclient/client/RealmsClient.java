@@ -22,7 +22,7 @@ public class RealmsClient {
     /** The player's Realms; asks the service and waits for the answer, as in 1.12.2. */
     public RealmsServerList listWorlds() throws RealmsServiceException, IOException {
         try {
-            return RealmsServerList.mcc$of(modern.listRealms());
+            return RealmsServerList.mcc$of(modern.listWorlds());
         } catch (com.mojang.realmsclient.exception.RealmsServiceException e) {
             throw RealmsServiceException.mcc$of(e);
         }

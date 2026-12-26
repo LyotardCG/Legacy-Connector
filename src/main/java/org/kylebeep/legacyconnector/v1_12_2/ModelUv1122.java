@@ -38,8 +38,8 @@ final class ModelUv1122 {
         float a = uv[at], b = uv[at + 2], low = Math.min(a, b), high = Math.max(a, b);
         if (low >= 0 && high <= 16) return false;
         float shift = low >= 16 ? 16 * (float) Math.floor(low / 16) : high <= 0 ? 16 * (float) (Math.ceil(high / 16) - 1) : 0;
-        uv[at] = Math.clamp(a - shift, 0, 16);
-        uv[at + 2] = Math.clamp(b - shift, 0, 16);
+        uv[at] = net.minecraft.util.Mth.clamp(a - shift, 0, 16);
+        uv[at + 2] = net.minecraft.util.Mth.clamp(b - shift, 0, 16);
         return true;
     }
 

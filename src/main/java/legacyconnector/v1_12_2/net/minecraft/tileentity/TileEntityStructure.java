@@ -220,9 +220,7 @@ public class TileEntityStructure extends TileEntity {
     /** Places the named structure; a mod's own tile that does not override this places nothing. */
     public boolean load(boolean requireLoadedSize) {
         if (mcc$structure == null || getMode() != Mode.LOAD || !(mcc$structure.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) return false;
-        if (requireLoadedSize) return mcc$structure.placeStructureIfSameSize(level);
-        mcc$structure.placeStructure(level);
-        return true;
+        return mcc$structure.loadStructure(level, requireLoadedSize);
     }
 
     public void unloadStructure() {

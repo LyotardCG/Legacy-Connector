@@ -11,7 +11,7 @@ public class ScoreObjective {
     /** 1.12's own constructor: an objective that is not registered with the scoreboard (a HUD preview draws such a one). */
     public ScoreObjective(Scoreboard scoreboard, String name, IScoreCriteria criteria) {
         this(new net.minecraft.world.scores.Objective(scoreboard.mcc$modern(), name, mcc$criteria(criteria), net.minecraft.network.chat.Component.literal(name),
-                mcc$criteria(criteria).getDefaultRenderType(), false, null));
+                mcc$criteria(criteria).getDefaultRenderType()));
     }
 
     private static net.minecraft.world.scores.criteria.ObjectiveCriteria mcc$criteria(IScoreCriteria criteria) {

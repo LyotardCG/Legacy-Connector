@@ -60,8 +60,7 @@ public class NetworkDispatcher {
     /** MODDED when the other end can take the layer's mod packets; null when the connection is not known. */
     public ConnectionType getConnectionType() {
         if (manager == null) return null;
-        return manager.mcc$modern().getPacketListener() instanceof net.minecraftforge.common.extensions.ICommonPacketListener listener
-                && listener.hasChannel(org.kylebeep.legacyconnector.core.network.LegacyPayload.TYPE) ? ConnectionType.MODDED : ConnectionType.VANILLA;
+        return org.kylebeep.legacyconnector.forge.compat.network.Payloads.present(manager.mcc$modern()) ? ConnectionType.MODDED : ConnectionType.VANILLA;
     }
 
     public INetHandler getNetHandler() {

@@ -26,8 +26,8 @@ final class PotionEvents1122 {
             if (entity == null || effect == null) return;
             var event = new PotionEvent.PotionApplicableEvent(entity, effect);
             ForgeEvents1122.post(event);
-            if (event.getResult() == Event.Result.ALLOW) e.setResult(MobEffectEvent.Applicable.Result.APPLY);
-            else if (event.getResult() == Event.Result.DENY) e.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
+            if (event.getResult() == Event.Result.ALLOW) e.setResult(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
+            else if (event.getResult() == Event.Result.DENY) e.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
         });
         game.addListener((MobEffectEvent.Added e) -> {
             if (!ForgeEvents1122.wants(PotionEvent.PotionAddedEvent.class)) return;

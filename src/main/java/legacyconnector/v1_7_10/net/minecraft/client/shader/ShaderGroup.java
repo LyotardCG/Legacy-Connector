@@ -84,22 +84,14 @@ public class ShaderGroup {
 
         // called from the super constructor: the enclosing instance is there already, fields of this class are not
         @Override
-        public PostPass addPass(String name, com.mojang.blaze3d.pipeline.RenderTarget in, com.mojang.blaze3d.pipeline.RenderTarget out, boolean linear)
+        public PostPass addPass(String name, com.mojang.blaze3d.pipeline.RenderTarget in, com.mojang.blaze3d.pipeline.RenderTarget out)
                 throws java.io.IOException {
             mcc$chain = this;
-            mcc$linear = linear;
-            try {
-                Shader shader = ShaderGroup.this.addShader(name, mcc$view(in), mcc$view(out));
-                mcc$syncPasses();
-                return shader == null ? null : shader.mcc$pass();
-            } finally {
-                mcc$linear = false;
-            }
+            Shader shader = ShaderGroup.this.addShader(name, mcc$view(in), mcc$view(out));
+            mcc$syncPasses();
+            return shader == null ? null : shader.mcc$pass();
         }
     }
-
-    /** The filter of the pass being read from the file (legacy files have none). */
-    private boolean mcc$linear;
 
     private Framebuffer mcc$view(com.mojang.blaze3d.pipeline.RenderTarget target) {
         return target != null && mainFramebuffer != null && mainFramebuffer.mcc$target() == target ? mainFramebuffer : Framebuffer.mcc$wrap(target);
@@ -115,22 +107,14 @@ public class ShaderGroup {
         passes.addAll(now);
     }
 
-    @SuppressWarnings("unchecked")
     private static List<PostPass> mcc$passes(PostChain chain) {
-        try {
-            var f = PostChain.class.getDeclaredField("passes");
-            f.setAccessible(true);
-            return (List<PostPass>) f.get(chain);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            LOG.debug("The passes of a post shader cannot be listed: {}", e.toString());
-            return null;
-        }
+        return chain == null ? null : ((org.kylebeep.legacyconnector.core.client.ChainPasses) chain).legacyconnector$passes();
     }
 
     /** Adds a pass; the chain's file is read through here too. */
     public Shader addShader(String programName, Framebuffer in, Framebuffer out) throws java.io.IOException {
         if (mcc$chain == null || in == null || out == null) return null;
-        Shader shader = new Shader(programName, in, out, mcc$linear);
+        Shader shader = new Shader(programName, in, out);
         listShaders.add(shader);
         return shader;
     }

@@ -110,9 +110,9 @@ public final class SlotLight {
 
     /** Sets the normal that takes this brightness (0.4 to 1). */
     void put(VertexConsumer vertex, float brightness) {
-        float c = brightness >= 0.999F ? 1.0F : Math.clamp((brightness - AMBIENT) / (2 * DIFFUSE * cos), 0.0F, 1.0F);
+        float c = brightness >= 0.999F ? 1.0F : net.minecraft.util.Mth.clamp((brightness - AMBIENT) / (2 * DIFFUSE * cos), 0.0F, 1.0F);
         float s = (float) Math.sqrt(1.0F - c * c);
-        vertex.setNormal(bright.x * c + side.x * s, bright.y * c + side.y * s, bright.z * c + side.z * s);
+        vertex.normal(bright.x * c + side.x * s, bright.y * c + side.y * s, bright.z * c + side.z * s);
     }
 
     /** A surface drawn with GL lighting off. */
@@ -280,9 +280,7 @@ public final class SlotLight {
             LegacyVersion v = InPlaceMods.versionOfNamespace(mod).orElse(null);
             if (v == null) return java.util.Optional.empty();
             if (v == LegacyVersion.VB1_7_3) return java.util.Optional.of(BETA);
-            if (v != LegacyVersion.V1_20_1) return java.util.Optional.of(OLD);
-            String source = org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.sourceVersion(mod);
-            return source.equals("1.14.4") || source.equals("1.13.2") ? java.util.Optional.of(OLD) : java.util.Optional.empty();
+            return v == LegacyVersion.V1_20_1 ? java.util.Optional.empty() : java.util.Optional.of(OLD);
         }).orElse(null);
     }
 }

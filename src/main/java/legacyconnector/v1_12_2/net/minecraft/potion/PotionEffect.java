@@ -120,7 +120,7 @@ public class PotionEffect implements Comparable<PotionEffect> {
         Potion potion = Potion.getPotionFromResourceLocation(id.toString());
         if (potion == null) return null;
         var effect = new PotionEffect(potion, e.getDuration(), e.getAmplifier(), e.isAmbient(), e.isVisible());
-        effect.mcc$curativeItems = org.kylebeep.legacyconnector.v1_12_2.entity.Cures1122.own(e.getCures());
+        effect.mcc$curativeItems = org.kylebeep.legacyconnector.v1_12_2.entity.Cures1122.own(e);
         return effect;
     }
 
@@ -131,7 +131,7 @@ public class PotionEffect implements Comparable<PotionEffect> {
         var instance = new net.minecraft.world.effect.MobEffectInstance(modern, duration, amplifier, isAmbient, showParticles);
         // the items this effect names (changed through it, or a mod's own class of effect); the potion's are in the new instance already
         if (mcc$curativeItems != null || getClass() != PotionEffect.class) {
-            org.kylebeep.legacyconnector.v1_12_2.entity.Cures1122.name(instance.getCures(), getCurativeItems());
+            instance.setCurativeItems(org.kylebeep.legacyconnector.v1_12_2.entity.Cures1122.modern(getCurativeItems()));
         }
         return instance;
     }

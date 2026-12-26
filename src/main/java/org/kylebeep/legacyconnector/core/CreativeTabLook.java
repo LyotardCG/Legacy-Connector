@@ -68,7 +68,7 @@ public final class CreativeTabLook {
     public static void apply(CreativeModeTab.Builder builder, String label, Look look) {
         try {
             ResourceLocation background = background(look.background(), CreativeTabLook::shipped);
-            if (background != null) builder.backgroundTexture(background);
+            if (background != null) builder.withBackgroundLocation(background);
             if (!look.title()) builder.hideTitle();
             if (!look.scrollBar()) builder.noScrollBar();
             builder.withLabelColor(look.titleColor());

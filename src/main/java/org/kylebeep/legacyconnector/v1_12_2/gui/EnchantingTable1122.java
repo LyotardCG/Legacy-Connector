@@ -4,7 +4,7 @@ import java.util.Set;
 import legacyconnector.v1_12_2.net.minecraft.entity.player.EntityPlayer;
 import legacyconnector.v1_12_2.net.minecraft.inventory.ContainerEnchantment;
 import legacyconnector.v1_12_2.net.minecraft.util.math.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -77,14 +77,19 @@ public final class EnchantingTable1122 {
             return modern.createMenu(windowId, inventory, player);
         }
 
-        @Override
-        public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buf) {
-            if (!(menu instanceof LegacyMenu1122)) return;
+        void write(FriendlyByteBuf buf) {
             buf.writeUtf(ID);
             buf.writeVarInt(0);
             buf.writeInt(pos.getX());
             buf.writeInt(pos.getY());
             buf.writeInt(pos.getZ());
         }
+    }
+
+    /** Opens the window of {@link #provider}; the game's own menu goes the game's way. */
+    public static java.util.OptionalInt open(net.minecraft.server.level.ServerPlayer player, MenuProvider provider) {
+        if (!(provider instanceof Legacy table)) return player.openMenu(provider);
+        net.minecraftforge.network.NetworkHooks.openScreen(player, table, table::write);
+        return java.util.OptionalInt.empty();
     }
 }

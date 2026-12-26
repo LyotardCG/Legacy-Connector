@@ -111,11 +111,9 @@ public final class LegacyCraftingRecipe implements CraftingRecipe {
         try {
             var extra = r.mcc$remainingItems(view(input));
             if (extra == null) return left;
-            int width = gridSide(input.width());
             for (int i = 0; i < left.size(); i++) {
-                int slot = i / input.width() * width + i % input.width(); // the view's slot of this input slot
-                if (slot >= extra.length || extra[slot] == null) continue;
-                ItemStack modern = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(extra[slot]);
+                if (i >= extra.length || extra[i] == null) continue;
+                ItemStack modern = legacyconnector.v1_7_10.net.minecraft.item.ItemStack.mcc$toModern(extra[i]);
                 if (!modern.isEmpty()) left.set(i, modern.copy());
             }
         } catch (RuntimeException | LinkageError e) {

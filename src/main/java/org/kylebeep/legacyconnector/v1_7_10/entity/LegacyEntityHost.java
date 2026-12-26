@@ -354,8 +354,8 @@ public class LegacyEntityHost extends net.minecraft.world.entity.Entity implemen
     }
 
     @Override
-    public net.minecraft.world.phys.Vec3 getVehicleAttachmentPoint(net.minecraft.world.entity.Entity vehicle) {
-        return LegacyHookState.seat(legacy, this, vehicle, super.getVehicleAttachmentPoint(vehicle));
+    public double getMyRidingOffset() {
+        return LegacyHookState.seat(legacy, getVehicle(), super.getMyRidingOffset());
     }
 
     @Override

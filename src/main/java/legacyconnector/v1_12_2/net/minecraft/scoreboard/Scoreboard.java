@@ -53,7 +53,7 @@ public class Scoreboard {
 
     /** 1.8, called when a name lost all its scores: a server's scoreboard tells every player and marks itself changed; any other does nothing. */
     public void broadcastScoreUpdate(String name) {
-        if (scoreboard instanceof net.minecraft.server.ServerScoreboard server) server.onPlayerRemoved(holder(name));
+        if (scoreboard instanceof net.minecraft.server.ServerScoreboard server) server.onPlayerRemoved(name);
     }
 
     public Score getOrCreateScore(String username, ScoreObjective objective) {

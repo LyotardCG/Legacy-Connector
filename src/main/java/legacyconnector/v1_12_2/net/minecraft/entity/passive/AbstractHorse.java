@@ -1146,7 +1146,7 @@ public abstract class AbstractHorse extends EntityAnimal implements legacyconnec
     final legacyconnector.v1_12_2.net.minecraft.item.ItemStack mcc$chestSlot(int slot) {
         var h = mcc$horse();
         if (h != null) {
-            return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(slot == 1 ? h.getBodyArmorItem() : h.getSlot(slot == 0 ? 400 : 498 + slot).get());
+            return org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.fromModern(h.inventory.getItem(slot));
         }
         if (horseChest == null) initHorseChest();
         return slot < horseChest.getSizeInventory() ? horseChest.getStackInSlot(slot) : legacyconnector.v1_12_2.net.minecraft.item.ItemStack.EMPTY;
@@ -1156,8 +1156,7 @@ public abstract class AbstractHorse extends EntityAnimal implements legacyconnec
         var h = mcc$horse();
         if (h != null) {
             var modern = org.kylebeep.legacyconnector.v1_12_2.bridge.Stacks1122.toModern(stack);
-            if (slot == 1) h.setBodyArmorItem(modern);
-            else h.getSlot(slot == 0 ? 400 : 498 + slot).set(modern);
+            if (slot < h.inventory.getContainerSize()) h.inventory.setItem(slot, modern);
         }
         if (horseChest == null) initHorseChest();
         if (slot < horseChest.getSizeInventory()) horseChest.setInventorySlotContents(slot, stack);

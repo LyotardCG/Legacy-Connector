@@ -147,6 +147,7 @@ public final class BiomeBridge1122 {
             var change = b == null || b.getRegistryName() == null ? null : b.mcc$climateChange();
             String modern = change == null ? null : MAIN.get(VanillaBiomeNames1122.constant(b.getRegistryName().getPath()));
             if (modern != null) org.kylebeep.legacyconnector.core.worldgen.LegacyClimateModifier.contribute(out, "1122", new ResourceLocation(modern), change);
+            if (b != null) b.mcc$settle();
         }
     }
 

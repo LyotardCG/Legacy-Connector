@@ -4,12 +4,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.potion.PotionEffect;
 import legacyconnector.v1_7_10.net.minecraft.potion.PotionHelper;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -103,21 +102,19 @@ public final class Brewing1710 {
             "Resistance", "fire_resistance", "water_breathing", "invisibility", "Blindness", "night_vision", "Hunger", "weakness", "poison", "Decay", "Health Boost",
             "Absorption", "Saturation"};
 
-    private static Component name(int effect, Holder<MobEffect> modern, boolean splash) {
+    private static Component name(int effect, MobEffect modern, boolean splash) {
         String name = effect > 0 && effect < NAMES.length ? NAMES[effect] : null;
         if (name != null && Character.isLowerCase(name.charAt(0))) return Component.translatable((splash ? "item.minecraft.splash_potion" : "item.minecraft.potion") + ".effect." + name);
-        return Component.translatable(splash ? "legacyconnector.splash_potion_of" : "legacyconnector.potion_of", name != null ? name : modern.value().getDisplayName());
+        return Component.translatable(splash ? "legacyconnector.splash_potion_of" : "legacyconnector.potion_of", name != null ? name : modern.getDisplayName());
     }
 
     /** The damage a potion with effects of its own had, or -1: the bottle a mod put {@code CustomPotionEffects} on. */
     static int damageOf(ItemStack stack) {
         int value = valueOf(stack);
         if (value >= 0) return value;
-        PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
-        if (contents == null || contents.potion().isEmpty() || contents.customEffects().isEmpty()) return -1;
-        ItemStack bottle = new ItemStack(stack.getItem());
-        bottle.set(DataComponents.POTION_CONTENTS, new PotionContents(contents.potion().get()));
-        return valueOf(bottle);
+        Potion potion = PotionUtils.getPotion(stack);
+        if (potion == Potions.EMPTY || PotionUtils.getCustomEffects(stack).isEmpty()) return -1;
+        return valueOf(PotionUtils.setPotion(new ItemStack(stack.getItem()), potion));
     }
 
     /**
@@ -126,40 +123,75 @@ public final class Brewing1710 {
      */
     static void customEffects(ItemStack stack, List<MobEffectInstance> effects) {
         int value = damageOf(stack);
-        if (value < 0) {
-            PotionContents old = stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY);
-            stack.set(DataComponents.POTION_CONTENTS, new PotionContents(old.potion(), old.customColor(), effects));
-            return;
+        CompoundTag tag = stack.getOrCreateTag();
+        tag.remove("CustomPotionEffects"); // setCustomEffects adds to the list
+        if (value >= 0) {
+            tag.putInt("CustomPotionColor", PotionHelper.func_77915_a(value, false));
+            if (value == 0) PotionUtils.setPotion(stack, Potions.WATER);
+            else {
+                tag.remove("Potion");
+                CompatComponents.set(stack, value);
+                int first = effects.isEmpty() ? -1 : PotionBridge.idOf(effects.get(0).getEffect());
+                boolean splash = stack.is(Items.SPLASH_POTION);
+                // a name a mod or player gave stays; ours is marked by its style
+                if (!stack.hasCustomHoverName() || ownName(stack)) named(stack, effects.isEmpty() ? Component.translatable(splash ? "item.minecraft.splash_potion" : "item.minecraft.potion")
+                        : name(first, effects.get(0).getEffect(), splash));
+            }
         }
-        Optional<Integer> colour = Optional.of(0xFF000000 | PotionHelper.func_77915_a(value, false));
-        if (value == 0) {
-            stack.set(DataComponents.POTION_CONTENTS, new PotionContents(Optional.of(Potions.WATER), colour, effects));
-            return;
-        }
-        boolean splash = stack.is(Items.SPLASH_POTION);
-        stack.set(DataComponents.POTION_CONTENTS, new PotionContents(Optional.empty(), colour, effects));
-        stack.set(CompatComponents.legacyMeta(), value);
-        int first = effects.isEmpty() ? -1 : PotionBridge.idOf(effects.get(0).getEffect());
-        stack.set(DataComponents.ITEM_NAME, effects.isEmpty() ? Component.translatable(splash ? "item.minecraft.splash_potion" : "item.minecraft.potion")
-                : name(first, effects.get(0).getEffect(), splash));
+        PotionUtils.setCustomEffects(stack, effects);
+    }
+
+    // shortcut: 1.20.1 has no item-name component, so the name is a custom one (renameable, the anvil shows it); its explicit "not italic" tells it from others
+    private static void named(ItemStack stack, Component name) {
+        stack.setHoverName(name.copy().withStyle(s -> s.withItalic(false)));
+    }
+
+    private static boolean ownName(ItemStack stack) {
+        CompoundTag display = stack.getTagElement("display");
+        return display != null && display.getString("Name").contains("\"italic\":false") && display.getString("Name").contains("\"translate\"");
     }
 
     /** Takes a potion's {@code CustomPotionEffects} away: it is what its damage says again. */
     static void withoutCustomEffects(ItemStack stack) {
         int value = damageOf(stack);
-        PotionContents old = stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY);
-        if (value < 0) {
-            stack.set(DataComponents.POTION_CONTENTS, new PotionContents(old.potion(), old.customColor(), List.of()));
-            return;
-        }
-        ItemStack plain = stackOf(value);
-        for (var type : List.of(DataComponents.POTION_CONTENTS, DataComponents.ITEM_NAME, CompatComponents.legacyMeta())) copy(plain, stack, type);
+        if (stack.getTag() != null) stack.getTag().remove("CustomPotionEffects");
+        if (value >= 0) copyValue(stackOf(value), stack);
     }
 
-    private static <T> void copy(ItemStack from, ItemStack to, net.minecraft.core.component.DataComponentType<T> type) {
-        T value = from.get(type);
-        if (value == null) to.remove(type);
-        else to.set(type, value);
+    /** What the damage value of a potion says, from one potion to another: contents, colour, name and the value itself. */
+    private static void copyValue(ItemStack from, ItemStack to) {
+        CompoundTag old = to.getOrCreateTag(), now = from.getTag() == null ? new CompoundTag() : from.getTag();
+        for (String key : List.of("Potion", "CustomPotionColor", "CustomPotionEffects", CompatComponents.KEY)) {
+            old.remove(key);
+            if (now.contains(key)) old.put(key, now.get(key).copy());
+        }
+        if (ownName(to)) to.resetHoverName();
+        if (from.hasCustomHoverName() && !to.hasCustomHoverName()) to.setHoverName(from.getHoverName());
+        if (to.getTag() != null && to.getTag().isEmpty()) to.setTag(null);
+    }
+
+    /**
+     * Mirrors a potion stack's legacy CustomPotionEffects list (numeric effect ids, as Roguelike Dungeons' loot writes it) into the
+     * modern potion contents, so the potion has the effects, name and colour the game shows.
+     */
+    public static void syncCustomEffects(legacyconnector.v1_7_10.net.minecraft.item.ItemStack legacy) {
+        try {
+            ItemStack modern = legacy.mcc$modern();
+            if (!(modern.is(Items.POTION) || modern.is(Items.SPLASH_POTION) || modern.is(Items.LINGERING_POTION))) return;
+            var tag = legacy.getTagCompound();
+            if (tag == null || !tag.hasKey("CustomPotionEffects", 9)) return;
+            var list = tag.getTagList("CustomPotionEffects", 10);
+            List<MobEffectInstance> effects = new ArrayList<>();
+            for (int i = 0; i < list.tagCount(); i++) {
+                var e = list.getCompoundTagAt(i);
+                MobEffect effect = PotionBridge.effectOrNull(e.getByte("Id") & 0xFF);
+                if (effect == null) continue;
+                effects.add(new MobEffectInstance(effect, e.getInteger("Duration"), e.getByte("Amplifier"), e.getBoolean("Ambient"), true));
+            }
+            customEffects(modern, effects);
+        } catch (Throwable t) {
+            // best effort
+        }
     }
 
     /** The 1.7.10 value of a modern potion stack, or -1. */
@@ -230,18 +262,19 @@ public final class Brewing1710 {
         PotionUtils.setCustomEffects(stack, effects);
         stack.getOrCreateTag().putInt("CustomPotionColor", PotionHelper.func_77915_a(value, false));
         CompatComponents.set(stack, value); // not in the mod's own tag keys, which it can replace
-        // shortcut: 1.20.1 has no item-name component, so this is a custom name (renameable)
-        stack.setHoverName(name.copy().withStyle(s -> s.withItalic(false)));
+        named(stack, name);
         return stack;
     }
 
     /** The potion with another damage value, as {@code setItemDamage} left it: its tag stays, and with it its name and the effects of its own. */
     static ItemStack withValue(ItemStack stack, int value) {
-        List<MobEffectInstance> own = hasCustomEffects(stack) ? stack.get(DataComponents.POTION_CONTENTS).customEffects() : List.of();
-        ItemStack bottle = stackOf(value), out = stack.transmuteCopy(bottle.getItem(), stack.getCount());
-        CustomData data = out.get(DataComponents.CUSTOM_DATA);
-        if (data != null && data.contains(TAG)) CustomData.update(DataComponents.CUSTOM_DATA, out, tag -> tag.remove(TAG));
-        for (var type : List.of(DataComponents.POTION_CONTENTS, DataComponents.ITEM_NAME, CompatComponents.legacyMeta())) copy(bottle, out, type);
+        List<MobEffectInstance> own = hasCustomEffects(stack) ? PotionUtils.getCustomEffects(stack) : List.of();
+        ItemStack bottle = stackOf(value), out = new ItemStack(bottle.getItem(), stack.getCount());
+        if (stack.getTag() != null) {
+            out.setTag(stack.getTag().copy());
+            out.getTag().remove(TAG);
+        }
+        copyValue(bottle, out);
         if (!own.isEmpty()) customEffects(out, own);
         return out;
     }
@@ -259,8 +292,10 @@ public final class Brewing1710 {
 
     /** Whether the potion has effects of its own ({@code CustomPotionEffects}) and not only those of its damage. */
     private static boolean hasCustomEffects(ItemStack stack) {
-        PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
-        return contents != null && !contents.customEffects().isEmpty() && !ComponentCarrier.expressedByDamage(stack, contents);
+        List<MobEffectInstance> has = PotionUtils.getCustomEffects(stack);
+        if (has.isEmpty()) return false;
+        int value = valueOf(stack);
+        return value < 0 || !has.equals(PotionUtils.getCustomEffects(stackOf(value)));
     }
 
     /** What the brewing stand makes of a potion with an ingredient, or the empty stack when it leaves it (or leaves it to the game). */
@@ -302,7 +337,7 @@ public final class Brewing1710 {
             if (ingredient.isEmpty()) return ItemStack.EMPTY;
             boolean modIngredient = !BuiltInRegistries.ITEM.getKey(ingredient.getItem()).getNamespace().equals("minecraft");
             CompoundTag data = input.getTag();
-            boolean legacyPotion = data != null && data.contains(TAG) || input.has(CompatComponents.legacyMeta()) || hasCustomEffects(input);
+            boolean legacyPotion = data != null && data.contains(TAG) || CompatComponents.get(input) != null || hasCustomEffects(input);
             if (!modIngredient && !legacyPotion) return ItemStack.EMPTY; // vanilla on vanilla: the modern mixes
             int from = damageOf(input);
             String expression = expression(ingredient);

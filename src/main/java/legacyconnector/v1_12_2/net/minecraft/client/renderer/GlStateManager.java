@@ -375,12 +375,6 @@ public class GlStateManager {
 
     public static void glTexEnv(int target, int parameterName, FloatBuffer parameters) {
         if (org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.on) org.kylebeep.legacyconnector.client.renderoracle.RenderTrace.op("GSM.glTexEnv", target, parameterName, parameters);
-        if (parameterName == 8705 && parameters.remaining() >= 4) { // GL_TEXTURE_ENV_COLOR: a living renderer's own hit colour (setBrightness)
-            int at = parameters.position();
-            org.kylebeep.legacyconnector.v1_7_10.client.RenderContext.setHitTint(org.kylebeep.legacyconnector.v1_7_10.client.HitTint.coords(
-                    parameters.get(at), parameters.get(at + 1), parameters.get(at + 2), parameters.get(at + 3)));
-            return;
-        }
         GL11.glTexEnv(target, parameterName, parameters);
     }
 

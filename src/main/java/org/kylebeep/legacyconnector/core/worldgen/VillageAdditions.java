@@ -180,7 +180,7 @@ public final class VillageAdditions {
         // each piece knows its village: legacy components see its streets and buildings in their component list, as in 1.7.10
         for (Plot p : plots) {
             builder.addPiece(new PoolElementStructurePiece(context.structureTemplateManager(), p.building().inVillage(streets, neighbours(others, added, p.box())),
-                    p.pos(), 0, rotationOf(p.mode()), p.box(), LiquidSettings.IGNORE_WATERLOGGING));
+                    p.pos(), 0, rotationOf(p.mode()), p.box()));
         }
         int beard = placed.isEmpty() ? 0 : beard(builder, context, area(streets, others, added, plots));
         if (VILLAGES_LOGGED.getAndIncrement() < 20) {
@@ -287,12 +287,12 @@ public final class VillageAdditions {
     /** Where legacy components may build: around the streets, on their plots, and along the paths of the village where a wall follows them. */
     static List<BoundingBox> area(List<BoundingBox> streets, List<BoundingBox> others, List<BoundingBox> added, List<Plot> plots) {
         List<BoundingBox> area = new ArrayList<>();
-        for (BoundingBox b : streets) area.add(b.inflatedBy(AREA_MARGIN, 0, AREA_MARGIN));
-        for (BoundingBox b : added) area.add(b.inflatedBy(1, 0, 1));
+        for (BoundingBox b : streets) area.add(grown(b, AREA_MARGIN, AREA_MARGIN));
+        for (BoundingBox b : added) area.add(grown(b, 1, 1));
         for (Plot p : plots) {
             for (BoundingBox path : p.building().pathsItFollows(streets, neighbours(others, added, p.box()))) {
                 boolean alongX = path.getXSpan() > path.getZSpan();
-                area.add(path.inflatedBy(alongX ? WALL_ALONG : WALL_ACROSS, 0, alongX ? WALL_ACROSS : WALL_ALONG));
+                area.add(grown(path, alongX ? WALL_ALONG : WALL_ACROSS, alongX ? WALL_ACROSS : WALL_ALONG));
             }
         }
         return area;
@@ -439,5 +439,9 @@ public final class VillageAdditions {
         if (stub.isEmpty()) return stub;
         String type = villageType(startPool);
         return type == null ? stub : Optional.of(wrap(stub.get(), context, type));
+    }
+
+    private static BoundingBox grown(BoundingBox b, int x, int z) {
+        return new BoundingBox(b.minX() - x, b.minY(), b.minZ() - z, b.maxX() + x, b.maxY(), b.maxZ() + z);
     }
 }

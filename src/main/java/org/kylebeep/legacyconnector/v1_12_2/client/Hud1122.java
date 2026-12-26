@@ -1,16 +1,12 @@
 package org.kylebeep.legacyconnector.v1_12_2.client;
 
-import java.lang.reflect.Method;
 import java.util.Collections;
-import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.concurrent.ConcurrentHashMap;
 import legacyconnector.v1_12_2.net.minecraft.client.gui.GuiIngame;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraftforge.client.gui.overlay.ForgeGui;
 import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
 
 /**
@@ -18,7 +14,6 @@ import org.kylebeep.legacyconnector.v1_7_10.client.RenderContext;
  * HUDs of mods ({@code Minecraft.ingameGUI} replaced by a subclass) drawn in place of the game's, as 1.12.2 did.
  */
 public final class Hud1122 {
-    private static final Map<String, Optional<Method>> METHODS = new ConcurrentHashMap<>();
     /** HUDs of mods that threw while drawing: the game's HUD is shown again instead of them. */
     private static final Set<GuiIngame> FAILED = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
     /** The layers of the frame while a mod's HUD is drawing: a game HUD drawn now is the one that mod asked for with {@code super.renderGameOverlay}. */
@@ -29,23 +24,20 @@ public final class Hud1122 {
 
     private Hud1122() {}
 
-    /** Runs one of the HUD's private drawing methods at the current legacy GUI frame; its first {@link GuiGraphics} argument is added here. */
-    public static void draw(String method, Object... args) {
+    /** Draws an element with the modern HUD. */
+    public interface Drawing {
+        void draw(ForgeGui hud, GuiGraphics graphics);
+    }
+
+    /** Runs one of the HUD's drawing methods at the current legacy GUI frame. */
+    public static void draw(String element, Drawing drawing) {
         GuiGraphics gui = RenderContext.gui();
         Minecraft mc = Minecraft.getInstance();
-        if (gui == null || mc.gui == null || mc.player == null || mc.level == null || mc.gameMode == null) return;
-        Optional<Method> found = METHODS.computeIfAbsent(method + "/" + (args.length + 1), k -> find(method, args.length + 1));
-        if (found.isEmpty()) return;
-        Object[] all = new Object[args.length + 1];
-        int next = 0;
-        Class<?>[] types = found.get().getParameterTypes();
-        for (int i = 0; i < all.length; i++) all[i] = types[i] == GuiGraphics.class ? gui : args[next++];
+        if (gui == null || !(mc.gui instanceof ForgeGui hud) || mc.player == null || mc.level == null || mc.gameMode == null) return;
         try {
-            found.get().invoke(mc.gui, all);
-        } catch (java.lang.reflect.InvocationTargetException e) {
-            RenderErrors1122.report("drawing the HUD (" + method + ")", e.getCause() == null ? e : e.getCause());
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            RenderErrors1122.report("drawing the HUD (" + method + ")", e);
+            drawing.draw(hud, gui);
+        } catch (RuntimeException | LinkageError e) {
+            RenderErrors1122.report("drawing the HUD (" + element + ")", e);
         }
     }
 
@@ -53,26 +45,11 @@ public final class Hud1122 {
      * {@link #draw} for the elements 1.12.2 drew without touching the blending: the modern ones switch it off when they are done, and what a mod's
      * HUD draws after them would lose its transparency.
      */
-    public static void drawKeepingBlend(String method, Object... args) {
-        var before = new net.minecraftforge.client.GlStateBackup();
-        com.mojang.blaze3d.systems.RenderSystem.backupGlState(before);
-        draw(method, args);
-        if (before.blendEnabled) com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+    public static void drawKeepingBlend(String element, Drawing drawing) {
+        boolean blend = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_BLEND);
+        draw(element, drawing);
+        if (blend) com.mojang.blaze3d.systems.RenderSystem.enableBlend();
         else com.mojang.blaze3d.systems.RenderSystem.disableBlend();
-    }
-
-    static Optional<Method> find(String name, int parameters) {
-        for (Method m : Gui.class.getDeclaredMethods()) {
-            if (m.isSynthetic() || !m.getName().equals(name) || m.getParameterCount() != parameters) continue;
-            if (!java.util.Arrays.asList(m.getParameterTypes()).contains(GuiGraphics.class)) continue;
-            try {
-                m.setAccessible(true);
-                return Optional.of(m);
-            } catch (RuntimeException e) {
-                return Optional.empty();
-            }
-        }
-        return Optional.empty();
     }
 
     /**
@@ -82,15 +59,15 @@ public final class Hud1122 {
     public static void drawAll() {
         GuiGraphics gui = RenderContext.gui();
         Minecraft mc = Minecraft.getInstance();
-        if (gui == null || mc.gui == null || mc.player == null || mc.level == null) return;
+        if (gui == null || !(mc.gui instanceof ForgeGui hud) || mc.player == null || mc.level == null) return;
         if (gameLayers == null) {
-            mc.gui.render(gui, mc.getTimer());
+            hud.render(gui, mc.getFrameTime());
             return;
         }
         gameHudDrawn = true;
-        mc.gui.leftHeight = 39;
-        mc.gui.rightHeight = 39;
-        float partial = mc.getTimer().getGameTimeDeltaPartialTick(false);
+        hud.leftHeight = 39;
+        hud.rightHeight = 39;
+        float partial = mc.getFrameTime();
         if (ClientEvents1122.hudStart(gui, partial)) return;
         gameLayers.run();
         ClientEvents1122.hudEnd(gui, partial);

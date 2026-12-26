@@ -75,7 +75,7 @@ public class PlayerList {
             mcc$joinType = java.util.Map.entry(new java.lang.ref.WeakReference<>(server), type);
             if (mcc$joinListener) return;
             mcc$joinListener = true;
-            net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST,
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST, false,
                     net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent.class, PlayerList::mcc$joined);
         }
     }
@@ -348,7 +348,7 @@ public class PlayerList {
     private static void mcc$transfer(EntityPlayerMP player, net.minecraft.server.level.ServerPlayer sp, net.minecraft.server.level.ServerLevel target,
             legacyconnector.v1_12_2.net.minecraftforge.common.util.ITeleporter teleporter) {
         var entrance = org.kylebeep.legacyconnector.v1_12_2.bridge.EntityBridge1122.endEntrance(sp.serverLevel(), target);
-        var at = entrance == null ? mcc$arrival(sp.serverLevel(), target, sp.position()) : entrance.getBottomCenter();
+        var at = entrance == null ? mcc$arrival(sp.serverLevel(), target, sp.position()) : net.minecraft.world.phys.Vec3.atBottomCenterOf(entrance);
         var asked = mcc$staysPut(teleporter, sp.serverLevel(), target) ? null : teleporter;
         LegacyTravel.go(target, net.minecraft.server.level.ServerPlayer::serverLevel,
                 () -> target == sp.serverLevel() ? sp : LegacyTravel.move(sp, target, at.x, at.y, at.z), asked == null ? null : there -> {

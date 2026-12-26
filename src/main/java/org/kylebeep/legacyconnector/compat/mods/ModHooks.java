@@ -6,8 +6,6 @@ public final class ModHooks {
 
     public static void install() {
         org.kylebeep.legacyconnector.compat.mods.chromaticraft.RenderTileReset.install();
-        org.kylebeep.legacyconnector.compat.mods.betterstrongholds.StrongholdLocating.install();
-        org.kylebeep.legacyconnector.compat.mods.midnight.LadderSteps.install();
         org.kylebeep.legacyconnector.compat.mods.thaumcraft.Tc4ObjectTags.install();
     }
 }

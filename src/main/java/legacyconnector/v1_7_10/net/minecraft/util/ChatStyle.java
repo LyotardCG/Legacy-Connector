@@ -33,7 +33,7 @@ public class ChatStyle {
         s.obfuscated = modern.isObfuscated() ? Boolean.TRUE : on.isObfuscated() ? null : Boolean.FALSE;
         var click = modern.getClickEvent();
         if (click != null) {
-            var action = legacyconnector.v1_7_10.net.minecraft.event.ClickEvent.Action.getValueByCanonicalName(click.getAction().getSerializedName());
+            var action = legacyconnector.v1_7_10.net.minecraft.event.ClickEvent.Action.getValueByCanonicalName(click.getAction().getName());
             if (action != null) s.clickEvent = new legacyconnector.v1_7_10.net.minecraft.event.ClickEvent(action, click.getValue());
         }
         var hover = modern.getHoverEvent();
