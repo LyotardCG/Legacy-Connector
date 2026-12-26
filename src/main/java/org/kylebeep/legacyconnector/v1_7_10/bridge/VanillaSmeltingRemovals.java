@@ -114,7 +114,7 @@ public final class VanillaSmeltingRemovals {
                 }
                 json.add("ingredient", ingredient);
                 JsonObject result = new JsonObject();
-                result.addProperty("id", c.result());
+                result.addProperty("item", c.result());
                 if (c.count() != 1) result.addProperty("count", c.count());
                 json.add("result", result);
                 json.addProperty("experience", c.experience());

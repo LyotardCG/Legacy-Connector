@@ -725,7 +725,7 @@
     "PanoramaRenderer1201Mixin",
     "LogoEdition1201Mixin",
     "LegacyJukeboxStreaming1201Mixin", "LegacyLevelEvents1201Mixin",
-    "OverlayTextureAccessor", "PanoramaRendererAccessor", "PlayerTabOverlayAccessor",
+    "PanoramaRendererAccessor", "PlayerTabOverlayAccessor",
     "ScreenMenuBackground1201Mixin", "ScreenDirt1192Mixin", "ListDirt1192Mixin",
     "MenuSeparators1201Mixin", "AbstractSelectionListLookLegacy1201Mixin", "ListRowWidth1201Mixin",
     "MenuFooterSeparators1201Mixin",

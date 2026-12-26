@@ -66,13 +66,13 @@ public final class ModernCrafting {
         try {
             var pack = net.minecraft.server.packs.repository.ServerPacksSource.createVanillaPackSource();
             Map<ResourceLocation, JsonObject> files = new java.util.LinkedHashMap<>();
-            pack.listResources(PackType.SERVER_DATA, "minecraft", "recipe", (id, supplier) -> {
+            pack.listResources(PackType.SERVER_DATA, "minecraft", "recipes", (id, supplier) -> {
                 try (var in = new InputStreamReader(supplier.get(), StandardCharsets.UTF_8)) {
                     JsonElement json = JsonParser.parseReader(in);
                     if (json.isJsonObject()) {
                         String type = ModernSmelting.string(json.getAsJsonObject(), "type");
-                        // data/minecraft/recipe/<path>.json is the recipe minecraft:<path>
-                        String path = id.getPath().substring("recipe/".length(), id.getPath().length() - ".json".length());
+                        // data/minecraft/recipes/<path>.json is the recipe minecraft:<path>
+                        String path = id.getPath().substring("recipes/".length(), id.getPath().length() - ".json".length());
                         if ("minecraft:crafting_shaped".equals(type) || "minecraft:crafting_shapeless".equals(type)) {
                             files.put(new ResourceLocation(id.getNamespace(), path), json.getAsJsonObject());
                         }
@@ -99,7 +99,7 @@ public final class ModernCrafting {
     private static Recipe parse(ResourceLocation id, JsonObject file, Map<ResourceLocation, JsonObject> tags) {
         JsonElement result = file.get("result");
         if (result == null || !result.isJsonObject()) return null;
-        Item item = ModernSmelting.item(ModernSmelting.string(result.getAsJsonObject(), "id"));
+        Item item = ModernSmelting.item(ModernSmelting.string(result.getAsJsonObject(), "item"));
         if (item == null) return null;
         String group = ModernSmelting.string(file, "group");
         if (group == null) group = "";

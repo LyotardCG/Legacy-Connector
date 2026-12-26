@@ -58,7 +58,7 @@ public final class ModernSmelting {
             for (JsonObject recipe : recipes) {
                 JsonElement result = recipe.get("result");
                 String outId = result == null ? null : result.isJsonPrimitive() ? result.getAsString()
-                        : result.isJsonObject() ? string(result.getAsJsonObject(), "id") : null;
+                        : result.isJsonObject() ? string(result.getAsJsonObject(), "item") : null;
                 Item outItem = item(outId);
                 if (outItem == null) continue;
                 int count = result.isJsonObject() && result.getAsJsonObject().has("count") ? result.getAsJsonObject().get("count").getAsInt() : 1;
@@ -115,12 +115,12 @@ public final class ModernSmelting {
         try {
             var pack = net.minecraft.server.packs.repository.ServerPacksSource.createVanillaPackSource();
             Map<ResourceLocation, JsonObject> files = new java.util.LinkedHashMap<>();
-            pack.listResources(PackType.SERVER_DATA, "minecraft", "recipe", (id, supplier) -> {
+            pack.listResources(PackType.SERVER_DATA, "minecraft", "recipes", (id, supplier) -> {
                 try (var in = new InputStreamReader(supplier.get(), StandardCharsets.UTF_8)) {
                     JsonElement json = JsonParser.parseReader(in);
                     if (json.isJsonObject() && COOKING.contains(string(json.getAsJsonObject(), "type"))) {
-                        String path = id.getPath(); // recipe/<path>.json
-                        files.put(new ResourceLocation(id.getNamespace(), path.substring("recipe/".length(), path.length() - ".json".length())), json.getAsJsonObject());
+                        String path = id.getPath(); // recipes/<path>.json
+                        files.put(new ResourceLocation(id.getNamespace(), path.substring("recipes/".length(), path.length() - ".json".length())), json.getAsJsonObject());
                     }
                 } catch (IOException | RuntimeException e) {
                     // an unreadable recipe is left out

@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(ChatComponent.class)
 public abstract class ChatComponentReplacedMixin {
     @Inject(method = "render", at = @At("HEAD"), cancellable = true, require = 0)
-    private void legacyconnector$draw(GuiGraphics graphics, int tick, int mouseX, int mouseY, boolean focused, CallbackInfo ci) {
+    private void legacyconnector$draw(GuiGraphics graphics, int tick, int mouseX, int mouseY, CallbackInfo ci) {
         if (Chat1122.draw(graphics, tick)) ci.cancel();
     }
 

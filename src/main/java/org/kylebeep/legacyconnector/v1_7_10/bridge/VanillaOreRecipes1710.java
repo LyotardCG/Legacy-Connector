@@ -99,8 +99,8 @@ public final class VanillaOreRecipes1710 {
         Gson gson = new Gson();
         List<String> changed = new ArrayList<>();
         try (var vanilla = ServerPacksSource.createVanillaPackSource()) {
-            vanilla.listResources(PackType.SERVER_DATA, "minecraft", "recipe", (location, supplier) -> {
-                String path = "data/minecraft/" + location.getPath();
+            vanilla.listResources(PackType.SERVER_DATA, "minecraft", "recipes", (location, supplier) -> {
+                String path = "data/minecraft/recipe/" + location.getPath().substring("recipes/".length()); // the pack layer renames the folder
                 try {
                     Supplier<byte[]> already = out.get(path);
                     JsonObject recipe;
@@ -114,7 +114,7 @@ public final class VanillaOreRecipes1710 {
                     if (!rewrite(recipe, extra)) return;
                     byte[] bytes = gson.toJson(recipe).getBytes(StandardCharsets.UTF_8);
                     out.put(path, () -> bytes);
-                    changed.add(location.getPath().substring("recipe/".length()).replace(".json", ""));
+                    changed.add(location.getPath().substring("recipes/".length()).replace(".json", ""));
                 } catch (java.io.IOException | RuntimeException e) {
                     LOG.warn("Could not read the vanilla recipe {}: {}", location, e.toString());
                 }
@@ -186,9 +186,9 @@ public final class VanillaOreRecipes1710 {
     /** Widens the crafting recipe's ingredients in place; false when it is not a shaped/shapeless recipe, is excluded, or takes none. */
     static boolean rewrite(JsonObject recipe, Map<String, List<JsonElement>> extra) {
         if (!recipe.has("type") || !recipe.get("type").getAsString().startsWith("minecraft:crafting_sha")) return false;
-        if (recipe.has("neoforge:conditions")) return false; // disabled (a removal) or conditional: leave it
-        if (recipe.has("result") && recipe.get("result").isJsonObject() && recipe.getAsJsonObject("result").has("id")
-                && EXCLUDED_OUTPUTS.contains(recipe.getAsJsonObject("result").get("id").getAsString())) return false;
+        if (recipe.has("neoforge:conditions") || recipe.has("conditions")) return false; // disabled (a removal) or conditional: leave it
+        if (recipe.has("result") && recipe.get("result").isJsonObject() && recipe.getAsJsonObject("result").has("item")
+                && EXCLUDED_OUTPUTS.contains(recipe.getAsJsonObject("result").get("item").getAsString())) return false;
         boolean changed = false;
         if (recipe.has("key")) {
             JsonObject key = recipe.getAsJsonObject("key");

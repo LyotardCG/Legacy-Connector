@@ -163,7 +163,10 @@ public final class CommandBridge1122 {
             ICommandSender sender = senderOf.get();
             if (sender == null) return sub.buildFuture();
             var server = MinecraftServer.mcc$instance();
-            org.kylebeep.legacyconnector.core.LegacyCompletions.fitting(command.getTabCompletions(server, sender, args, sender.getPosition()), args,
+            java.util.Collection<String> own = command.getTabCompletions(server, sender, args, sender.getPosition());
+            // the command offers none: the words its own code compares the typed ones with
+            if (own == null || own.isEmpty()) own = org.kylebeep.legacyconnector.v1_7_10.bridge.UsageCompletion1710.words(command.getClass(), "execute", args);
+            org.kylebeep.legacyconnector.core.LegacyCompletions.fitting(own == null ? null : java.util.List.copyOf(own), args,
                     () -> command.getTabCompletions(server, sender, new String[] {""}, sender.getPosition()), sender.getName()).forEach(sub::suggest);
         } catch (RuntimeException | LinkageError e) {
             // no suggestions

@@ -7603,3 +7603,4 @@ org/kylebeep/legacyconnector/client/WorldQuestionScreen.java
 org/kylebeep/legacyconnector/mixin/OpenContainerClick1122Mixin.java
 org/kylebeep/legacyconnector/mixin/ForgeHooksLevelDatMixin.java
 org/kylebeep/legacyconnector/mixin/ClientPacketListenerSizeAttributesMixin.java
+org/kylebeep/legacyconnector/mixin/mixinextras/MultiNoiseBiomeSourceLegacyBiomeMixin.java

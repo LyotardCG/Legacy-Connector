@@ -79,7 +79,7 @@
     "TargetingConditionsMixin",
     "JigsawStructureLegacyVillageMixin",
     "MultiNoiseBiomeSourceAccessor",
-    "MultiNoiseBiomeSourceLegacyBiomeMixin",
+    "mixinextras.MultiNoiseBiomeSourceLegacyBiomeMixin",
     "perf.BlockSlotMixin",
     "perf.BlockStateSlotMixin",
     "perf.LevelSlotMixin",

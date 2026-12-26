@@ -1,6 +1,5 @@
 package org.kylebeep.legacyconnector.mixin;
 
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.kylebeep.legacyconnector.v1_12_2.bridge.TileViewData1122;
@@ -13,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(BlockEntity.class)
 public abstract class BlockEntityTileData1122Mixin {
     @Inject(method = "saveWithoutMetadata", at = @At("HEAD"))
-    private void legacyconnector$saveTileData1122(HolderLookup.Provider registries, CallbackInfoReturnable<CompoundTag> cir) {
+    private void legacyconnector$saveTileData1122(CallbackInfoReturnable<CompoundTag> cir) {
         TileViewData1122.save((BlockEntity) (Object) this);
     }
 }

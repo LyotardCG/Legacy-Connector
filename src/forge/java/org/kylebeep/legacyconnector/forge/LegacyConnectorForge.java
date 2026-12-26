@@ -37,6 +37,7 @@ public final class LegacyConnectorForge {
     static {
         FEATURES.register("legacy_worldgen", () -> new org.kylebeep.legacyconnector.core.worldgen.LegacyWorldGenFeature(NoneFeatureConfiguration.CODEC));
         FEATURES.register("legacy_biome", () -> new org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeFeature(NoneFeatureConfiguration.CODEC));
+        FEATURES.register("legacy_vanilla_biome", () -> new org.kylebeep.legacyconnector.core.worldgen.LegacyBiomeFeature(NoneFeatureConfiguration.CODEC, true));
         FEATURES.register("legacy_generator", org.kylebeep.legacyconnector.core.worldgen.LegacyGeneratorFeature::new);
         FEATURES.register("legacy_generator_deep", org.kylebeep.legacyconnector.core.worldgen.LegacyGeneratorDeepFeature::new);
         FEATURES.register("legacy_worldgen_deep", org.kylebeep.legacyconnector.v1_7_10.bridge.LegacyDeepWorldGenFeature::new);

@@ -22,7 +22,7 @@ public final class DataFormat120 {
             {"item_modifier/", "item_modifiers/"}, {"tags/block/", "tags/blocks/"}, {"tags/item/", "tags/items/"},
             {"tags/fluid/", "tags/fluids/"}, {"tags/entity_type/", "tags/entity_types/"}, {"tags/game_event/", "tags/game_events/"},
             {"tags/function/", "tags/functions/"}, {"neoforge/", "forge/"}};
-    private static final String[] TYPES = {"add_features", "remove_features", "add_spawns", "remove_spawns", "any", "compound"};
+    private static final String[] TYPES = {"add_features", "remove_features", "add_spawns", "remove_spawns", "any", "compound", "false"};
 
     /** data/ns/recipe/x.json -> data/ns/recipes/x.json, data/ns/neoforge/biome_modifier/... -> data/ns/forge/biome_modifier/... */
     public static String path(String path) {
@@ -39,6 +39,7 @@ public final class DataFormat120 {
     public static byte[] content(byte[] json) {
         String s = new String(json, StandardCharsets.UTF_8);
         if (!s.contains("\"neoforge:")) return json;
+        s = s.replace("\"neoforge:conditions\"", "\"conditions\""); // a disabled recipe
         for (String t : TYPES) s = s.replace("\"neoforge:" + t + "\"", "\"forge:" + t + "\"");
         return s.getBytes(StandardCharsets.UTF_8);
     }
