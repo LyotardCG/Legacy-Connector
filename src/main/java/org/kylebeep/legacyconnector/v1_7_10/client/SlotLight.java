@@ -132,26 +132,29 @@ public final class SlotLight {
     // ------------------------------------------------------------------ the item being drawn
 
     /** What {@link #enter} replaced. */
-    public record Scope(SlotLight slot, SlotLight model, boolean modelLit, boolean nested, Lights lights) {}
+    public record Scope(SlotLight slot, SlotLight model, boolean modelLit, boolean nested, boolean kept, Lights lights) {}
 
     /** The lights of the slot item being drawn, and set while its baked model's quads need the old light (render thread). */
     private static SlotLight slot, model;
     private static boolean modelLit;
     /** The model is drawn by a legacy renderer in the middle of a slot: under the lights that renderer has now. */
     private static boolean nested;
+    /** The model's quads have the right light as they are, whatever lighting the legacy code around the slot has on (GUI tabs with item icons). */
+    private static boolean kept;
     /** The old lights the item was lit by in its own game. */
     private static Lights lights = OLD;
     /** The shader itself has the old lights ({@link #withOldShaderLights}): normals stay as they are. */
     private static boolean shaderOld;
 
     private static Scope scope() {
-        return new Scope(slot, model, modelLit, nested, lights);
+        return new Scope(slot, model, modelLit, nested, kept, lights);
     }
 
     /** An item model starts drawing in a slot; {@link #exit} ends it. */
     public static Scope enter(ItemStack stack, BakedModel baked) {
         Scope before = scope();
         if (shaderOld) return before;
+        kept = false;
         SlotLight outer = RenderContext.slotLight();
         if (outer != null) {
             // drawn by a legacy item renderer that is itself drawing a slot: the slot's lights stay
@@ -180,6 +183,7 @@ public final class SlotLight {
             boolean ownModel = baked instanceof org.kylebeep.legacyconnector.v1_12_2.client.Models1122.ModernView;
             if (!keepsNormals(block, modelLit, ownModel, r.x, r.y)) model = slot;
         }
+        kept = model == null && !baked.isCustomRenderer();
         return before;
     }
 
@@ -196,6 +200,7 @@ public final class SlotLight {
             model = baked.isCustomRenderer() ? null : outer;
             modelLit = RenderContext.isLightingEnabled();
             nested = true;
+            kept = false;
         }
         return before;
     }
@@ -205,6 +210,7 @@ public final class SlotLight {
         model = before.model;
         modelLit = before.modelLit;
         nested = before.nested;
+        kept = before.kept;
         lights = before.lights;
     }
 
@@ -219,7 +225,7 @@ public final class SlotLight {
 
     /** The buffer a baked model's quads go to. */
     public static VertexConsumer quads(VertexConsumer buffer) {
-        if (shaderOld || !RenderSystem.isOnRenderThread()) return buffer;
+        if (shaderOld || kept || !RenderSystem.isOnRenderThread()) return buffer;
         return model == null ? RenderContext.legacyLit(buffer) : new SlotNormalConsumer(buffer, model, modelLit, nested ? RenderContext.oldLights() : lights);
     }
 
