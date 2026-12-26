@@ -36,6 +36,8 @@ public final class LegacyBossBarSheet {
     public static void ensure() {
         if (done || !RenderSystem.isOnRenderThread()) return;
         done = true;
+        // the host still ships the sheet (Minecraft before 1.20.2): composing it would replace the real one with an empty one
+        if (Minecraft.getInstance().getResourceManager().getResource(LOCATION).isPresent()) return;
         try {
             NativeImage sheet = new NativeImage(NativeImage.Format.RGBA, 256, 256, true);
             layout().forEach((sprite, y) -> LegacyToastSheet.put(sheet, sprite, 0, y));

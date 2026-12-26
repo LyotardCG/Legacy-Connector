@@ -25,6 +25,8 @@ public final class LegacyToastSheet {
     public static void ensure() {
         if (done || !RenderSystem.isOnRenderThread()) return;
         done = true;
+        // the host still ships the sheet (Minecraft before 1.20.2): composing it would replace the real one with an empty one
+        if (Minecraft.getInstance().getResourceManager().getResource(LOCATION).isPresent()) return;
         try {
             NativeImage sheet = new NativeImage(NativeImage.Format.RGBA, 256, 256, true);
             for (int row = 0; row < ROWS.length; row++) put(sheet, "toast/" + ROWS[row], 0, row * 32);

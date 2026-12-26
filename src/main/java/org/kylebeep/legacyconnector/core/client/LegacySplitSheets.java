@@ -253,6 +253,7 @@ public final class LegacySplitSheets {
     /** A mod that ships one of the files keeps its own. */
     static void contribute(Map<String, Supplier<byte[]>> out) {
         for (Sheet sheet : SHEETS.values()) {
+            if (shipped(sheet.path())) continue;
             out.putIfAbsent(file(sheet.path()), () -> {
                 try {
                     return compose(sheet, LegacyGuiIcons::texture);
@@ -262,12 +263,15 @@ public final class LegacySplitSheets {
                 }
             });
         }
-        MOVED.forEach((old, now) -> out.putIfAbsent(file(old), () -> {
-            byte[] png = LegacyGuiIcons.texture(now);
-            if (png == null) throw new java.io.UncheckedIOException(new java.io.FileNotFoundException(file(now)));
-            return png;
-        }));
-        out.putIfAbsent(file("gui/light_dirt_background"), () -> {
+        MOVED.forEach((old, now) -> {
+            if (shipped(old)) return;
+            out.putIfAbsent(file(old), () -> {
+                byte[] png = LegacyGuiIcons.texture(now);
+                if (png == null) throw new java.io.UncheckedIOException(new java.io.FileNotFoundException(file(now)));
+                return png;
+            });
+        });
+        if (!shipped("gui/light_dirt_background")) out.putIfAbsent(file("gui/light_dirt_background"), () -> {
             try {
                 return darkDirt(LegacyGuiIcons.texture("block/dirt"));
             } catch (IOException e) {
@@ -290,6 +294,11 @@ public final class LegacySplitSheets {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ImageIO.write(out, "png", bytes);
         return bytes.toByteArray();
+    }
+
+    /** The host still has the file (every GUI sheet on 1.20.1): one put together from sprites it lacks would cover it with an empty one. */
+    static boolean shipped(String path) {
+        return net.minecraft.client.Minecraft.class.getResource("/" + file(path)) != null;
     }
 
     static String file(String path) {
