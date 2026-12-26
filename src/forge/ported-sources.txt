@@ -7404,6 +7404,8 @@ org/kylebeep/legacyconnector/v1_7_10/bridge/VanillaSwap1710.java
 org/kylebeep/legacyconnector/v1_7_10/bridge/VanillaTools1710.java
 org/kylebeep/legacyconnector/v1_7_10/bridge/VanillaTrees1710.java
 org/kylebeep/legacyconnector/v1_7_10/bridge/ViewItems1710.java
+org/kylebeep/legacyconnector/v1_7_10/client/HitTint.java
+org/kylebeep/legacyconnector/mixin/OverlayTextureAccessor.java
 org/kylebeep/legacyconnector/v1_7_10/client/ConstantMix.java
 org/kylebeep/legacyconnector/v1_7_10/client/DescriptionRedraw.java
 org/kylebeep/legacyconnector/v1_7_10/client/DrawOnly1710.java
@@ -7571,6 +7573,8 @@ org/kylebeep/legacyconnector/mixin/VanillaSwapBreak1710Mixin.java
 org/kylebeep/legacyconnector/mixin/VanillaSwapClientBreak1710Mixin.java
 org/kylebeep/legacyconnector/mixin/VanillaSwapPlace1710Mixin.java
 org/kylebeep/legacyconnector/mixin/VanillaSwapState1710Mixin.java
+org/kylebeep/legacyconnector/mixin/StructureOldNamesMixin.java
+org/kylebeep/legacyconnector/mixin/StructureStartOldNamesMixin.java
 org/kylebeep/legacyconnector/mixin/WorldOpenFlowsMissingContentMixin.java
 org/kylebeep/legacyconnector/mixin/mixinextras/FallingDustColor1122Mixin.java
 org/kylebeep/legacyconnector/mixin/mixinextras/FramedLegacyMapMixin.java

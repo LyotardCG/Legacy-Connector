@@ -8,6 +8,8 @@
     "defaultRequire": 1
   },
   "mixins": [
+    "StructureOldNamesMixin",
+    "StructureStartOldNamesMixin",
     "FiniteMotionMixin",
     "ScriptItemNameMixin",
     "RemoteRegistryNamesMixin",
@@ -417,6 +419,7 @@
     "ForgeHooksLevelDatMixin"
   ],
   "client": [
+    "OverlayTextureAccessor",
     "SituationalMusic1122Mixin",
     "ShaderInstanceOwnBlendMixin",
     "ClientLevelSkyDarkenHookMixin",

@@ -47,7 +47,9 @@ public final class ConstantMix {
         end();
         // the overlay texture's red row is exactly the old hurt colour
         boolean hurt = r == 1.0F && g == 0.0F && b == 0.0F && Math.abs(share - 0.3F) < 0.01F;
-        mixing = RenderContext.beginTint(hurt ? 0 : channel(share) << 24 | channel(r) << 16 | channel(g) << 8 | channel(b), hurt);
+        // another colour has a texel of its own there: the exact mix, where a tint could only darken
+        int texel = hurt ? -1 : HitTint.coords(r, g, b, share);
+        mixing = texel >= 0 ? RenderContext.beginOverlay(texel) : RenderContext.beginTint(hurt ? 0 : channel(share) << 24 | channel(r) << 16 | channel(g) << 8 | channel(b), hurt);
     }
 
     private static int channel(float v) {
